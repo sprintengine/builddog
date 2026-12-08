@@ -16,13 +16,16 @@ export type RichClipboardPayload = { text: string; html: string }
  */
 export function richClipboardPayload(value: unknown): RichClipboardPayload {
   if (typeof value !== 'object' || value === null) {
+    // not-copy: Only a window that ignores the typed preload API sends a payload of the wrong shape, and the error names the channel for a developer.
     throw new TypeError('clipboard:write-rich expects { text, html }')
   }
   const { text, html } = value as Record<string, unknown>
   if (typeof text !== 'string' || typeof html !== 'string') {
+    // not-copy: Only a window that ignores the typed preload API sends a payload of the wrong shape, and the error names the channel for a developer.
     throw new TypeError('clipboard:write-rich expects string text and html')
   }
   if (text.length > MAX_RICH_CLIPBOARD_CHARS || html.length > MAX_RICH_CLIPBOARD_CHARS) {
+    // not-copy: The size limit sits far above anything a person copies, so only a broken window reaches it, and the error names the channel for a developer.
     throw new RangeError('clipboard:write-rich payload is too large')
   }
   return { text, html }
@@ -32,6 +35,7 @@ export function registerClipboardIpc(ipcMain: IpcMain): void {
   ipcMain.handle('clipboard:read-text', () => clipboard.readText())
   ipcMain.handle('clipboard:write-text', (_event, text: unknown) => {
     if (typeof text !== 'string') {
+      // not-copy: Only a window that ignores the typed preload API sends a payload of the wrong shape, and the error names the channel for a developer.
       throw new TypeError('clipboard:write-text expects a string payload')
     }
     return clipboard.writeText(text)

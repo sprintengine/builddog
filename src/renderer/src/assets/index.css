@@ -3796,12 +3796,17 @@ samp,
  *                                  every pane — a door that has just opened has
  *                                  one focused selection, never zero.
  *
+ * Whether any pane holds focus is stamped on the body by
+ * utils/selectionPaneFocus.ts, as `data-selection-pane-focused`. It is not
+ * asked here with `body:has(…)`, which the browser would check again on every
+ * element added or removed anywhere in the window.
+ *
  * An unmarked list is a single-pane surface: it never rests. Marking a pane
  * whose fill is painted on a wrapper around the row rather than on the row that
  * carries the ARIA state does nothing — the rebinding lands on the row. */
 [data-selection-pane="auto"]:not(:focus-within)
   :is([aria-current="true"], [aria-current="page"], [aria-selected="true"]),
-body:has([data-selection-pane]:focus-within)
+body[data-selection-pane-focused]
   [data-selection-pane="primary"]:not(:focus-within)
   :is([aria-current="true"], [aria-current="page"], [aria-selected="true"]) {
   --bg-selected: var(--bg-selected-resting);
@@ -4964,11 +4969,14 @@ body:has([data-selection-pane]:focus-within)
 /* The tray's rows and the requests pinned in full sit in wrappers that take no
  * box of their own (display: contents), so the minimised tray can fold the rows
  * away in one place. The hairline between rows is drawn across those wrappers
- * here, and the tray is not drawn while neither holds a row. */
+ * here, and the tray is not drawn while neither holds a row. The hairline over
+ * the first pinned request is asked of the rows wrapper beside it, not of the
+ * tray with :has(): a :has() selector that ends on an element named by position
+ * alone lets any :has() change restyle every descendant. */
 .composer-tray > * + *,
 .composer-tray > [data-tray-rows] > * + *,
 .composer-tray > [data-tray-pinned] > * + *,
-.composer-tray:has(> [data-tray-rows] > *) > [data-tray-pinned] > :first-child {
+.composer-tray > [data-tray-rows]:not(:empty) + [data-tray-pinned] > :first-child {
   border-top: 1px solid var(--border-subtle);
 }
 

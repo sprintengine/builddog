@@ -153,7 +153,7 @@ function ForkFromHereButton({
     <Tooltip content={running ? copy.panels.agentChat.forkFromHere.stopTheRunningTurnTo : tooltip}>
       <span className={className}>
         <GhostButton size="inline" disabled={running || pending} onClick={() => void fork()}>
-          {pending ? 'Forking…' : 'Fork from here'}
+          {pending ? copy.panels.agentChat.forkFromHere.forking : copy.panels.agentChat.forkFromHere.forkFromHere}
         </GhostButton>
       </span>
     </Tooltip>
@@ -184,7 +184,7 @@ export async function forkChat(input: {
   open?: ForkOpener
 }): Promise<void> {
   const { key, target } = input
-  if (!input.transport.fork) throw new Error('This chat cannot be forked here.')
+  if (!input.transport.fork) throw new Error(copy.panels.agentChat.forkFromHere.thisChatCannotBeForked)
   const newAgentId = `conversation-${input.providerId}-${newAgentIdSuffix()}`
   const forked = await input.transport.fork({
     key,
@@ -195,7 +195,7 @@ export async function forkChat(input: {
   })
   if (!forked.ok) throw new Error(forked.message)
   const { environment } = input.transport
-  const lost = 'Forked, but couldn’t find it. Reload the window.'
+  const lost = copy.panels.agentChat.forkFromHere.forkedButCouldntFindIt
   if (!forked.name || (environment.id !== null && forked.address.environmentId !== environment.id))
     throw new Error(lost)
   if (input.open) {
@@ -309,7 +309,7 @@ async function openPairedFork(input: {
   // A pane following the chat from another chat's layout is a paired desktop's alone.
   const connectionId = pairedConnectionOf(input.route) // chat-locality-allow: a pane following a fork is a paired desktop's alone
   const remote = { route: input.route, workspaceId: input.remoteWorkspaceId }
-  const machineName = input.machineName ?? 'the other machine'
+  const machineName = input.machineName ?? copy.panels.agentChat.forkFromHere.theOtherMachine
   // The fork is a new agent of the same chat over there. In the chat's own
   // view (opened by its address) it is that chat's agent tab, after the one
   // it was forked from; in a pane following the chat from another chat's

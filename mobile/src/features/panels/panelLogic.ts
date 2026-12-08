@@ -46,6 +46,7 @@ export function surfacePanelsOf(result: ExtensionContributionsResult): PhonePane
  * view to the registry in `surface/SurfaceView.tsx`, which the type checker
  * holds to this list.
  */
+// not-copy-block: these are component type names that code compares, not words.
 export const PHONE_DRAWN_COMPONENTS = [
   "Stack",
   "Row",

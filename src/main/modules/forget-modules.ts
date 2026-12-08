@@ -6,6 +6,7 @@ import { moduleAppStateMirrorFor } from '../module-host/module-app-state-mirror'
 import { deleteModuleSecrets } from '../module-host/module-secrets'
 import { MODULE_DATA_DIRECTORY } from '../module-host/module-storage'
 import { getSharedCredentialStore } from '../secret-store'
+import { copy } from '../../shared/copy'
 
 // Everything the app kept for a module outside its folder, dropped once the
 // module is uninstalled — by whichever door: Settings → Extensions, or the
@@ -37,7 +38,9 @@ export async function forgetModules(userData: string, moduleIds: readonly string
     try {
       moduleAppStateMirrorFor(userData).forget(id)
     } catch (error) {
-      problems.push(`its Settings values (${error instanceof Error ? error.message : String(error)})`)
+      problems.push(
+        copy.main.modules.forgetModules.itsSettingsValues(error instanceof Error ? error.message : String(error)),
+      )
     }
     await deleteModuleSecrets(userData, id).catch(() => undefined)
     await rm(join(userData, 'module-storage', id), { recursive: true, force: true }).catch(() => undefined)

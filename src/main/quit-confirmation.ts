@@ -16,6 +16,7 @@
  * headless under test; the dialog itself is `quit-confirmation-electron.ts`.
  */
 import type { AgentPhase, TerminalSessionSnapshot } from '../shared/ipc/terminal'
+import { copy } from '../shared/copy'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
 export type QuitConfirmationAnswer = { quit: boolean; dontAskAgain: boolean }
@@ -25,7 +26,16 @@ export type QuitConfirmationAnswer = { quit: boolean; dontAskAgain: boolean }
  * and pull request watches this computer's servers run (its own and its WSL
  * distributions').
  */
-export type QuitStopping = { agents: number; schedules: readonly string[]; watches: readonly string[] }
+export type QuitStopping = {
+  agents: number
+  /**
+   * How many of those agents are chats, whose turns the app sends on when it
+   * next opens (usage-limits/resume.ts). Absent, all of them stop.
+   */
+  chats?: number
+  schedules: readonly string[]
+  watches: readonly string[]
+}
 
 const stopsAnything = (stopping: QuitStopping): boolean =>
   stopping.agents > 0 || stopping.schedules.length > 0 || stopping.watches.length > 0
@@ -229,32 +239,22 @@ export function countWorkingTerminalAgents(
 /** How many names a list in the question spells out before "and N more". */
 const NAMED = 3
 
-function named(kind: [string, string], names: readonly string[]): string {
+function named(kind: (count: number, list: string) => string, names: readonly string[]): string {
   const shown = names.slice(0, NAMED).map((name) => `“${name}”`)
-  const more = names.length - shown.length
-  const list =
-    more > 0
-      ? `${shown.join(', ')} and ${more} more`
-      : shown.length > 1
-        ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`
-        : (shown[0] ?? '')
-  return `${names.length === 1 ? kind[0] : kind[1]} ${list}`
+  return kind(names.length, copy.main.quitConfirmation.namedList(shown, names.length - shown.length))
 }
 
 /** The question's words. Something stops: at least one agent, schedule or watch. */
 export function quitConfirmationDetail(stopping: QuitStopping): string {
   const lines: string[] = []
-  if (stopping.agents > 0)
-    lines.push(
-      stopping.agents === 1
-        ? '1 agent is still working. Quitting stops it.'
-        : `${stopping.agents} agents are still working. Quitting stops them.`,
-    )
+  const chats = Math.min(stopping.chats ?? 0, stopping.agents)
+  const terminals = stopping.agents - chats
+  if (terminals > 0) lines.push(copy.server.quitConfirmation.agentsStop(terminals, chats > 0))
+  if (chats > 0) lines.push(copy.server.quitConfirmation.chatsCarryOn(chats))
   const background = [
-    ...(stopping.schedules.length > 0 ? [named(['the schedule', 'the schedules'], stopping.schedules)] : []),
-    ...(stopping.watches.length > 0 ? [named(['the watch on', 'the watches on'], stopping.watches)] : []),
+    ...(stopping.schedules.length > 0 ? [named(copy.main.quitConfirmation.theSchedule, stopping.schedules)] : []),
+    ...(stopping.watches.length > 0 ? [named(copy.main.quitConfirmation.theWatchOn, stopping.watches)] : []),
   ]
-  if (background.length > 0)
-    lines.push(`Quitting also stops ${background.join(' and ')} until ${STUDIO_PRODUCT_NAME} opens again.`)
+  if (background.length > 0) lines.push(copy.main.quitConfirmation.quittingAlsoStops(background, STUDIO_PRODUCT_NAME))
   return lines.join('\n\n')
 }

@@ -41,6 +41,7 @@ export function useComposerRecall(history: readonly string[], draft: string, set
   }, [])
   const handleRecallKeyDown = (event: ComposerKeyEvent): boolean => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isImeKey(event)) return false
+    // not-copy: KeyboardEvent key values that code compares, which no person reads.
     if (!['ArrowUp', 'ArrowDown', 'Escape'].includes(event.key)) return false
     if (shown.current !== null && shown.current !== draft) detachRecall()
     // The field measures its own line boxes, soft wraps included; counting

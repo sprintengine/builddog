@@ -13,6 +13,7 @@
 // Pure and Node-free: main, preload and the renderer all read it.
 
 import type { BranchStepSelection } from './ipc/git'
+import { copy } from './copy'
 
 /** 1-based, inclusive, the way Monaco and every agent's `file:line` count. */
 export type EditorRange = {
@@ -72,32 +73,32 @@ function positiveInteger(value: unknown): number | null {
  */
 export function parseEditorRange(value: unknown): Parsed<EditorRange> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return { ok: false, message: '`range` must be an object with a 1-based `startLine`.' }
+    return { ok: false, message: copy.shared.editorReveal.rangeMustBeAnObject }
   }
   const raw = value as Record<string, unknown>
   const startLine = positiveInteger(raw.startLine)
-  if (startLine === null) return { ok: false, message: '`range.startLine` must be a positive integer (1-based).' }
+  if (startLine === null) return { ok: false, message: copy.shared.editorReveal.rangeStartLineMustBeA }
   const range: EditorRange = { startLine }
   for (const key of ['endLine', 'startColumn', 'endColumn'] as const) {
     if (raw[key] === undefined) continue
     const parsed = positiveInteger(raw[key])
-    if (parsed === null) return { ok: false, message: `\`range.${key}\` must be a positive integer (1-based).` }
+    if (parsed === null) return { ok: false, message: copy.shared.editorReveal.rangeMustBeAPositive(key) }
     range[key] = parsed
   }
   if (range.endLine !== undefined && range.endLine < startLine) {
-    return { ok: false, message: '`range.endLine` is before `range.startLine`.' }
+    return { ok: false, message: copy.shared.editorReveal.rangeEndLineIsBeforeRange }
   }
   return { ok: true, value: range }
 }
 
 export function parseEditorLocation(value: unknown): Parsed<EditorLocation> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return { ok: false, message: 'Each location must be an object with a `path`.' }
+    return { ok: false, message: copy.shared.editorReveal.eachLocationMustBeAn }
   }
   const raw = value as Record<string, unknown>
   const path = typeof raw.path === 'string' ? raw.path.trim() : ''
-  if (!path) return { ok: false, message: 'Each location needs a non-empty `path`.' }
-  if (path.includes('\0')) return { ok: false, message: '`path` contains a NUL byte.' }
+  if (!path) return { ok: false, message: copy.shared.editorReveal.eachLocationNeedsANon }
+  if (path.includes('\0')) return { ok: false, message: copy.shared.editorReveal.pathContainsANULByte }
   const location: EditorLocation = { path }
   if (raw.range !== undefined) {
     const range = parseEditorRange(raw.range)
@@ -105,12 +106,13 @@ export function parseEditorLocation(value: unknown): Parsed<EditorLocation> {
     location.range = range.value
   }
   if (raw.view !== undefined) {
-    if (raw.view !== 'file' && raw.view !== 'diff') return { ok: false, message: '`view` must be "file" or "diff".' }
+    if (raw.view !== 'file' && raw.view !== 'diff')
+      return { ok: false, message: copy.shared.editorReveal.viewMustBeFileOr }
     location.view = raw.view
   }
   if (raw.side !== undefined) {
     if (raw.side !== 'modified' && raw.side !== 'original') {
-      return { ok: false, message: '`side` must be "modified" or "original".' }
+      return { ok: false, message: copy.shared.editorReveal.sideMustBeModifiedOr }
     }
     location.side = raw.side
   }

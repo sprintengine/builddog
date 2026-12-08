@@ -1,6 +1,7 @@
 import { BrowserWindow, app, dialog, shell, type OpenDialogOptions, type WebContents } from 'electron'
 
 import { resolveTestOpenDirOverride } from './menu-dialog-ipc'
+import { copy } from '../../shared/copy'
 
 /**
  * The folder a board is exported into, chosen by the person in the system's
@@ -16,8 +17,8 @@ export async function pickCanvasExportDirectory(sender: WebContents, defaultPath
 
   const win = BrowserWindow.fromWebContents(sender)
   const options: OpenDialogOptions = {
-    title: 'Export board to folder',
-    buttonLabel: 'Export',
+    title: copy.main.ipc.canvasExportDialog.exportBoardToFolder,
+    buttonLabel: copy.main.ipc.canvasExportDialog.export,
     properties: process.platform === 'darwin' ? ['openDirectory', 'createDirectory'] : ['openDirectory'],
     ...(typeof defaultPath === 'string' && defaultPath.trim() ? { defaultPath } : {}),
   }

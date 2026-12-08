@@ -10,6 +10,7 @@ import { isMachinePath } from '../../shared/machine-paths'
 import { LOCAL_SKILL_SOURCE_ID_PREFIX } from '../../shared/skills'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // The router's answers to `agent-skills` (`skillSources.*`, `skills.*`,
 // `skillPlugins.*`, `workspaceSkills.list`, `installedSkills.*`,
@@ -45,7 +46,7 @@ export type StudioAgentSkillsHandlerOptions = {
   mayName(path: string, asking: Asking, purpose: StudioPathPurpose): Promise<boolean>
 }
 
-const UNKNOWN_FOLDER = 'That folder is not one BuildDog knows.'
+const UNKNOWN_FOLDER = copy.server.rpc.studioAgentSkills.thatFolderIsNotOne
 
 /** The folder a source stands for: a local source's (its id is the prefix and the path); none for a repository. */
 function sourceFolder(sourceId: string): string | null {
@@ -110,7 +111,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
     asking: Asking,
     answer: (domain: StudioAgentSkills) => Promise<T> | T,
   ): Promise<{ ok: true; result: T } | Refused<'unavailable' | 'not_found'>> {
-    if (!skills) return refuse('unavailable', `This BuildDog does not serve ${method}.`)
+    if (!skills) return refuse('unavailable', copy.server.rpc.studioAgentSkills.thisBuildDogDoesNotServe(method))
     const named = [
       ...(folders.read ?? []).map((folder) => [folder, 'read'] as const),
       ...(folders.write ?? []).map((folder) => [folder, 'write'] as const),
@@ -118,7 +119,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
     for (const [folder, purpose] of named) {
       if (folder === null || folder === undefined) continue
       if (isMachinePath(folder))
-        return refuse('unavailable', `Not available for SSH machines yet (BuildDog's ${method}).`)
+        return refuse('unavailable', copy.server.rpc.studioAgentSkills.notAvailableForSSHMachines(method))
       if (!(await options.mayName(folder, asking, purpose))) return refuse('not_found', UNKNOWN_FOLDER)
     }
     return ok(await answer(skills))
@@ -129,7 +130,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
     method: StudioAgentSkillsMethod,
     answer: (domain: StudioAgentSkills) => Promise<T> | T,
   ): Promise<{ ok: true; result: T } | Refused<'unavailable'>> {
-    if (!skills) return refuse('unavailable', `This BuildDog does not serve ${method}.`)
+    if (!skills) return refuse('unavailable', copy.server.rpc.studioAgentSkills.thisBuildDogDoesNotServe(method))
     return ok(await answer(skills))
   }
 
@@ -201,7 +202,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       at('skillPlugins.scanLinked', { read: [sourceFolder(input.sourceId)] }, asking, (d) =>
         d.skills.scanLinkedPlugin(input),
       ),
-    // Owner-only (the table says why), and held to known folders where the owner's connection is.
+    // Owner-only (the table says why).
     'skillPlugins.install': ({ commandId: _commandId, ...input }, asking) =>
       at('skillPlugins.install', { read: [sourceFolder(input.sourceId)], write: [input.workspaceRoot] }, asking, (d) =>
         d.skills.installPlugin(input),
@@ -255,7 +256,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       at('designSystem.register', { read: [folder] }, asking, (d) => d.designSystem.register(folder)),
     // A library entry is the folder it was registered at: forgetting it is naming that folder.
     'designSystem.forget': async ({ id }, asking) => {
-      if (!skills) return refuse('unavailable', 'This BuildDog does not serve designSystem.forget.')
+      if (!skills) return refuse('unavailable', copy.server.rpc.studioAgentSkills.thisBuildDogDoesNotServe2)
       return at('designSystem.forget', { read: [await libraryFolder(skills, id)] }, asking, (d) =>
         d.designSystem.forget(id),
       )
@@ -266,7 +267,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       at('designSystem.seed', { read: [input.sourceFolder], write: [input.targetFolder] }, asking, (d) =>
         d.designSystem.seed(input),
       ),
-    // Owner-only (the table says why), and held to known folders where the owner's connection is.
+    // Owner-only (the table says why).
     'designSystem.lint': ({ bundleFolder }, asking) =>
       at('designSystem.lint', { read: [bundleFolder] }, asking, (d) => d.designSystem.lint(bundleFolder)),
     'designSystem.attach': async ({ source, workspaceFolder }, asking) => {
@@ -276,7 +277,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
         )
       // A library entry is the folder it was registered at: that folder is
       // what the attach copies from, so it is what the asker must be able to name.
-      if (!skills) return refuse('unavailable', 'This BuildDog does not serve designSystem.attach.')
+      if (!skills) return refuse('unavailable', copy.server.rpc.studioAgentSkills.thisBuildDogDoesNotServe3)
       return at(
         'designSystem.attach',
         { read: [await libraryFolder(skills, source.id)], write: [workspaceFolder] },
@@ -286,11 +287,9 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
     },
     'designSystem.detach': ({ workspaceFolder }, asking) =>
       at('designSystem.detach', { write: [workspaceFolder] }, asking, (d) => d.designSystem.detach(workspaceFolder)),
-    // Owner-only (the table says why), and held to known folders where the owner's
-    // connection is: the workspace a card installs into. Its clone parent is the
-    // open workspace's parent, never itself a folder Studio knows, and a clone
-    // only makes a new folder there (run-card.ts refuses to adopt one that is not
-    // that repository's).
+    // Owner-only (the table says why): the workspace a card installs into. A
+    // clone only makes a new folder beside it (run-card.ts refuses to adopt one
+    // that is not that repository's).
     'cards.run': ({ commandId: _commandId, ...input }, asking) =>
       at('cards.run', { write: [input.workspaceRoot] }, asking, (d) => d.runCard(input)),
   }

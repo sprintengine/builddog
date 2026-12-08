@@ -27,6 +27,7 @@ export function portDuplex(port: MessagePortLike): Duplex {
     },
     write(chunk: Buffer, _encoding, callback) {
       if (closed) {
+        // not-copy: A write after the port closed fails the stream, and its owner takes any stream error as the end of the connection without showing its text.
         callback(new Error('The port is closed.'))
         return
       }

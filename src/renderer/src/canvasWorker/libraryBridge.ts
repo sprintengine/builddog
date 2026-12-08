@@ -26,6 +26,7 @@ import type { CanvasEditorBridge, ExportImageRequest } from './editorBridge'
 import { CanvasWorkerError } from './errors'
 import { exportDimensions } from './exportSize'
 import type { LibrarySkeleton } from './skeletonMap'
+import { copy } from '../../../shared/copy'
 
 /** The padding the export leaves around the board's own bounds. */
 const EXPORT_PADDING = 16
@@ -57,11 +58,11 @@ function runConvert(skeletons: LibrarySkeleton[], regenerateIds: boolean): Canva
 function restoreScene(scene: unknown): { elements: CanvasElement[]; files: Record<string, unknown> } {
   const source = Array.isArray(scene) ? { elements: scene } : isRecord(scene) ? scene : null
   if (!source) {
-    throw new CanvasWorkerError('invalid_scene', 'A scene must be an object or an array of elements.')
+    throw new CanvasWorkerError('invalid_scene', copy.canvasWorker.libraryBridge.aSceneMustBeAn)
   }
   const elements = source.elements
   if (!Array.isArray(elements)) {
-    throw new CanvasWorkerError('invalid_scene', 'A scene must carry an `elements` array.')
+    throw new CanvasWorkerError('invalid_scene', copy.canvasWorker.libraryBridge.aSceneMustCarryAn)
   }
   let restored: readonly ExcalidrawElement[]
   try {
@@ -72,7 +73,7 @@ function restoreScene(scene: unknown): { elements: CanvasElement[]; files: Recor
   } catch (error) {
     throw new CanvasWorkerError(
       'invalid_scene',
-      `That scene could not be read: ${error instanceof Error ? error.message : String(error)}`,
+      copy.canvasWorker.libraryBridge.thatSceneCouldNotBe(error instanceof Error ? error.message : String(error)),
     )
   }
   return {
@@ -84,7 +85,7 @@ function restoreScene(scene: unknown): { elements: CanvasElement[]; files: Recor
 async function exportImage(request: ExportImageRequest): Promise<CanvasImage> {
   const elements = request.elements.filter((element) => element.isDeleted !== true)
   if (elements.length === 0) {
-    throw new CanvasWorkerError('invalid_scene', 'There is nothing on this board to render.')
+    throw new CanvasWorkerError('invalid_scene', copy.canvasWorker.libraryBridge.thereIsNothingOnThis)
   }
 
   const background = isRecord(request.appState) ? request.appState.viewBackgroundColor : undefined
@@ -137,7 +138,9 @@ async function parseMermaid(
   } catch (error) {
     throw new CanvasWorkerError(
       'worker_unavailable',
-      `The diagram importer could not be loaded: ${error instanceof Error ? error.message : String(error)}`,
+      copy.canvasWorker.libraryBridge.theDiagramImporterCouldNot(
+        error instanceof Error ? error.message : String(error),
+      ),
     )
   }
   try {
@@ -151,7 +154,9 @@ async function parseMermaid(
   } catch (error) {
     throw new CanvasWorkerError(
       'invalid_edit',
-      `That diagram definition could not be parsed: ${error instanceof Error ? error.message : String(error)}`,
+      copy.canvasWorker.libraryBridge.thatDiagramDefinitionCouldNot(
+        error instanceof Error ? error.message : String(error),
+      ),
     )
   }
 }

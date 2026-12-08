@@ -392,7 +392,7 @@ function PlainTerminalPanelOnThisComputer({
     })
 
     const disposeExit = onTerminalExit(sessionId, (code) => {
-      term.write(`\r\n\x1b[31m[Terminal exited with code ${code}]\x1b[0m\r\n`)
+      term.write(`\r\n\x1b[31m${appCopy.panels.plainTerminalPanel.terminalExitedBanner(code)}\x1b[0m\r\n`)
       if (code !== 0 && !reportedTerminalFailure) {
         reportedTerminalFailure = true
         publishDiagnosticSync({
@@ -481,7 +481,7 @@ function PlainTerminalPanelOnThisComputer({
         launchExecutionRoot = terminalCwd ?? null
         if (resolved.missing) {
           term.write(
-            `\r\n\x1b[31m[worktree missing — opened in main checkout: ${terminalCwd ?? savedFolderPath ?? 'the workspace folder'}]\x1b[0m\r\n`,
+            `\r\n\x1b[31m${appCopy.panels.plainTerminalPanel.worktreeMissingBanner(terminalCwd ?? savedFolderPath)}\x1b[0m\r\n`,
           )
         }
         void terminalStatus(sessionId)
@@ -648,7 +648,7 @@ function PlainTerminalPanelOnThisComputer({
     // stops a skill that did reach here falling through to the file path and
     // reporting "no file was dropped", which explains nothing.
     if (isSkillDrop) {
-      showDropError('This is a plain terminal. Drop a skill onto an agent instead.')
+      showDropError(appCopy.panels.plainTerminalPanel.thisIsAPlainTerminal)
       return
     }
 
@@ -722,8 +722,7 @@ function PlainTerminalPanelOnThisComputer({
         ) : null}
         {folderBlocked && folderMissing ? (
           <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
-            {folderStatusMessage ??
-              'Saved workspace folder is missing. Relink it from the Files pane before starting this terminal.'}
+            {folderStatusMessage ?? appCopy.panels.plainTerminalPanel.savedWorkspaceFolderIsMissing}
           </div>
         ) : null}
       </div>
@@ -738,6 +737,7 @@ function PlainTerminalPanelOnThisComputer({
  */
 export default function PlainTerminalPanel(props: Props) {
   const reach = usePaneReach(props.workspaceId)
-  if (!reach.terminal && reach.machine) return <NotOnMachineYet what="Terminals" machine={reach.machine} />
+  if (!reach.terminal && reach.machine)
+    return <NotOnMachineYet what={appCopy.panels.plainTerminalPanel.terminals} machine={reach.machine} />
   return <PlainTerminalPanelOnThisComputer {...props} />
 }

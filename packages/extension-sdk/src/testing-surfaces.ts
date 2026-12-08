@@ -38,6 +38,7 @@ import {
   type FakeMainHost,
   type FakeMainHostOptions,
 } from './testing.js'
+import { runAsViewer } from './testing-invocations.js'
 import { createPanelWindow, type PanelControls, type PanelTreeNode } from './testing-window.js'
 import type { ModuleChatRuntimeOption } from './conversation.js'
 
@@ -230,7 +231,8 @@ export async function openSurface(
     openFile: (file) => openedFiles.push(structuredClone(file)),
     send(up) {
       sent.push(up)
-      const handled = server.receive(viewerId, up, invoker).catch((error: unknown) => {
+      // The action runs as the viewer until it has answered, as BuildDog runs it.
+      const handled = runAsViewer(invoker, () => server.receive(viewerId, up, invoker)).catch((error: unknown) => {
         errors.push(`The panel failed on an action: ${error instanceof Error ? error.message : String(error)}`)
       })
       inFlight.add(handled)

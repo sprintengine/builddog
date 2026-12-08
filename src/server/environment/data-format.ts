@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { basename, dirname, join, relative, sep } from 'node:path'
 
 import { flushFolderSync, writeFileAtomicSync } from '../platform/atomic-file'
+import { copy } from '../../shared/copy'
 
 // The format a data folder is written in, and what a start does with a folder
 // in another one.
@@ -90,7 +91,7 @@ export type PrepareDataFolderOptions = {
 export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOptions): PreparedDataFolder {
   const tooNew = (format: number, writtenBy: string | null) =>
     new StudioDataTooNewError(
-      `This data was written by BuildDog ${writtenBy ?? 'a newer version'} (data format ${format}); this BuildDog server (${options.version}) reads format ${STUDIO_DATA_FORMAT} or older. Update this server.`,
+      copy.server.environment.dataFormat.dataWrittenByNewer(writtenBy, format, options.version, STUDIO_DATA_FORMAT),
     )
   // A newer build's data is never touched, a move it was making included:
   // checked before any note is read, and the note says whose move it is.
@@ -112,23 +113,19 @@ export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOpt
     }
   }
   if (options.setAside === false)
-    throw new StudioDataFolderNotSetAsideError(
-      `${dataDir} holds data an older BuildDog wrote, which is set aside when the app starts, and it was not. The diagnostics log says why. Quit BuildDog and start it again.`,
-    )
+    throw new StudioDataFolderNotSetAsideError(copy.server.environment.dataFormat.holdsDataAnOlderBuildDog(dataDir))
   const target = interrupted ?? setAsideFolderFor(dataDir, (options.now ?? (() => new Date()))())
   const byHand = (why: string) =>
-    new StudioDataFolderNotSetAsideError(
-      `${dataDir} holds data an older BuildDog wrote, and it cannot be set aside: ${why} Move its contents to a folder of your own by hand (leave run/ where it is), then start BuildDog again.`,
-    )
+    new StudioDataFolderNotSetAsideError(copy.server.environment.dataFormat.holdsDataAnOlderBuildDog2(dataDir, why))
   // A rename cannot leave the folder's file system (the data folder is a mount
   // point): said before anything moves, never found part way.
   const deviceOf = options.deviceOf ?? ((path: string) => statSync(path).dev)
   if (deviceOf(dataDir) !== deviceOf(dirname(dataDir)))
-    throw byHand(`it is on a file system of its own, and ${dirname(target)} is not.`)
+    throw byHand(copy.server.environment.dataFormat.itIsOnAFile(dirname(target)))
   try {
     mkdirSync(target, { recursive: true, mode: 0o700 })
   } catch (error) {
-    throw byHand(`${target} could not be made (${messageOf(error)}).`)
+    throw byHand(copy.server.environment.dataFormat.couldNotBeMade(target, messageOf(error)))
   }
   // The note first, durably: from here a crash is finished by the next start.
   const noted = { to: target, format: STUDIO_DATA_FORMAT, writtenBy: options.version }
@@ -141,7 +138,7 @@ export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOpt
       renameSync(join(dataDir, name), freeName(target, name))
     } catch (error) {
       // What moved stays moved: the note finishes the move at the next start.
-      throw byHand(`${join(dataDir, name)} could not be moved to ${target} (${messageOf(error)}).`)
+      throw byHand(copy.server.environment.dataFormat.couldNotBeMovedTo(join(dataDir, name), target, messageOf(error)))
     }
   }
   flushFolderSync(target)
@@ -168,7 +165,7 @@ function readFormat(dataDir: string): FoundFormat {
     // Not read now (no permission, a disk error, a folder in its place): the
     // data may be fine, so nothing moves and the start is refused, naming it.
     throw new StudioDataFolderUnreadableError(
-      `${join(dataDir, DATA_FORMAT_FILENAME)} could not be read (${messageOf(error)}), so BuildDog cannot tell which build wrote this data. Make it readable, then start again.`,
+      copy.server.environment.dataFormat.couldNotBeReadSo(join(dataDir, DATA_FORMAT_FILENAME), messageOf(error)),
     )
   }
   try {
@@ -207,9 +204,9 @@ function readSetAsideNote(
   // A note that is there but does not say where its move was going: with no
   // format beside it, a move may have taken it, and the folder may be half
   // moved. Nothing is written over that.
-  const unusable = (why: string) =>
+  const unusable = () =>
     new StudioDataFolderUnreadableError(
-      `${path} ${why}, and ${join(dataDir, DATA_FORMAT_FILENAME)} is not there: a move of this folder may have been cut short. Finish it by hand (or put the folder back as it was), remove that note, then start again.`,
+      copy.server.environment.dataFormat.doesNotSayWhereItsMove(path, join(dataDir, DATA_FORMAT_FILENAME)),
     )
   let text: string
   try {
@@ -217,7 +214,7 @@ function readSetAsideNote(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw new StudioDataFolderUnreadableError(
-      `${path} could not be read (${messageOf(error)}), so BuildDog cannot tell whether a move of this folder was cut short. Make it readable, then start again.`,
+      copy.server.environment.dataFormat.couldNotBeReadSo2(path, messageOf(error)),
     )
   }
   try {
@@ -240,7 +237,7 @@ function readSetAsideNote(
   // A note torn before it was whole was written before anything moved, so
   // the format is still there; without it, nothing is assumed.
   if (formatThere) return null
-  throw unusable('does not say where its move was going')
+  throw unusable()
 }
 
 /** `<data>-set-aside-YYYY-MM-DD` beside the folder, numbered when that day's is taken. */
@@ -414,8 +411,6 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'tailnet-oauth.json',
   'tailnet-remote-devices.json',
   'tailnet-remote-settings.json',
-  'telemetry-consent.json',
-  'telemetry-install-id.json',
   'text-generation.json',
   'trusted-modules.json',
   'usage-limit-resumes.json',

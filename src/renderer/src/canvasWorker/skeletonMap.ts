@@ -33,6 +33,7 @@ export const CANVAS_FONT_FAMILY_ID: Record<NonNullable<CanvasSkeleton['fontFamil
 }
 
 /** The CSS family name each numeric id resolves to, for the font preload. */
+// not-copy: these are CSS font family names that the browser matches, not words that a person reads.
 export const CANVAS_FONT_FAMILY_NAME: Record<number, string> = {
   5: 'Excalifont',
   6: 'Nunito',

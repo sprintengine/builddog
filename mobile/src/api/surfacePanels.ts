@@ -88,10 +88,20 @@ export function openSurfacePanel(options: OpenSurfacePanel): SurfacePanelSession
   return createSurfacePanelSession({
     client: options.client,
     panel: { extensionId: options.extensionId, panelId: options.panelId, workspaceId: options.workspaceId },
-    words: { actionTooLarge: words.actionTooLarge, tooLarge: words.tooLarge, ended: words.ended, unreadable: words.unreadable },
+    words: {
+      actionTooLarge: words.actionTooLarge,
+      tooLarge: words.tooLarge,
+      ended: words.ended,
+      unreadable: words.unreadable,
+      chatNotHere: words.chatNotHere,
+    },
     commandId: options.commandId,
     openUrl: options.openUrl,
-    openChat: options.openChat,
+    // The phone opens a chat through its link screen, which says so itself when the chat cannot be found.
+    openChat: (id) => {
+      options.openChat(id);
+      return true;
+    },
     openFile: options.openFile,
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.warn ? { warn: options.warn } : {}),

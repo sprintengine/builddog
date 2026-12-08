@@ -64,7 +64,12 @@ test('a child opens by being pushed, with its name, from the chat in view', () =
 test('from a lane, the parent is the main chat, and only that lane’s children are named', () => {
   const views: SubagentView[] = [{ kind: 'lane', ownerAgentId: 'root', laneId: 'outer' }]
   const { result, pop } = family(views, [lane('outer', [lane('inner', [lane('deeper')])])])
-  expect(result.parent).toMatchObject({ name: 'Calendar screen rebuild', relation: 'Main chat', cli: 'claude-code' })
+  expect(result.parent).toMatchObject({
+    name: 'Calendar screen rebuild',
+    kind: 'main',
+    relation: 'Main chat',
+    cli: 'claude-code',
+  })
   expect(result.children.map((member) => member.name)).toEqual(['inner'])
   result.parent!.open()
   expect(pop).toHaveBeenCalledOnce()
@@ -77,6 +82,7 @@ test('two levels down, the parent is the agent between', () => {
   ]
   expect(family(views, [lane('outer')]).result.parent).toMatchObject({
     name: 'Design review',
+    kind: 'agent',
     relation: 'Parent agent',
   })
 })

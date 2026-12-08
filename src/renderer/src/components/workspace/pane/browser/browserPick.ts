@@ -49,6 +49,7 @@ export function buildBrowserElementBlock(picked: BrowserPickedElement, screensho
     `<html>${withoutBlockTags(picked.outerHtml)}</html>`,
     styles ? `<styles>${styles}</styles>` : null,
     '</browser_element>',
+    // not-copy: a line of the picked element's block that is sent to the agent as its input.
     screenshotPath ? `Screenshot: ${screenshotPath}` : null,
   ].filter((line): line is string => line !== null)
   return lines.join('\n')
@@ -351,6 +352,7 @@ export function readPickTheme(): BrowserPickTheme {
   // Fallbacks are CSS system colours, never literals of our own: a token that
   // failed to resolve is the theme's problem, not a second palette.
   const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
+  // not-copy: the fallbacks are CSS system colour keywords, which no person reads.
   return {
     accent: read('--accent-primary', 'Highlight'),
     accentSoft: read('--accent-primary-soft', 'transparent'),

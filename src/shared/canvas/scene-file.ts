@@ -7,6 +7,7 @@
 import type { CanvasElement, CanvasResult, CanvasSceneFile } from './types'
 import { canvasFail, canvasOk } from './types'
 import { isRecord } from '../records'
+import { copy } from '../copy'
 
 /** The file format's own `type` marker. A technical identifier, not a product. */
 export const CANVAS_SCENE_TYPE = 'excalidraw'
@@ -63,14 +64,14 @@ export function parseSceneFile(text: string): CanvasResult<CanvasSceneFile> {
     parsed = JSON.parse(text)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    return canvasFail('invalid_scene', `The board file is not valid JSON: ${message}`)
+    return canvasFail('invalid_scene', copy.shared.canvas.sceneFile.theBoardFileIsNot(message))
   }
   if (!isRecord(parsed)) {
-    return canvasFail('invalid_scene', 'The board file must contain a JSON object.')
+    return canvasFail('invalid_scene', copy.shared.canvas.sceneFile.theBoardFileMustContain)
   }
   const declaredType = parsed.type
   if (declaredType !== undefined && declaredType !== CANVAS_SCENE_TYPE) {
-    return canvasFail('invalid_scene', `The board file declares type ${String(declaredType)}, not a scene.`)
+    return canvasFail('invalid_scene', copy.shared.canvas.sceneFile.theBoardFileDeclaresType(String(declaredType)))
   }
   const elements: CanvasElement[] = []
   if (Array.isArray(parsed.elements)) {

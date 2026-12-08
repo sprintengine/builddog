@@ -11,6 +11,7 @@ import React, {
 } from 'react'
 import { Input } from './Input'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from './Modal'
+import { copy } from '../../../../shared/copy'
 
 type ConfirmTone = 'default' | 'danger'
 
@@ -130,8 +131,8 @@ function ConfirmDialog({
   onConfirm,
   title,
   body,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel = copy.ui.confirmDialog.confirm,
+  cancelLabel = copy.ui.confirmDialog.cancel,
   pendingLabel,
   tone = 'default',
   pending = false,
@@ -300,6 +301,7 @@ export function useOptionalConfirmDialog(): ConfirmDialogApi | null {
 export function useConfirmDialog(): ConfirmDialogApi {
   const context = useContext(ConfirmDialogContext)
   if (!context) {
+    // not-copy: only a component rendered outside the provider, a programming mistake, can raise this.
     throw new Error('useConfirmDialog must be used within ConfirmDialogProvider')
   }
   return context
@@ -410,10 +412,10 @@ function PromptDialog({
         </ModalBody>
         <ModalFooter>
           <ModalButton type="button" onClick={onCancel}>
-            {options.cancelLabel ?? 'Cancel'}
+            {options.cancelLabel ?? copy.ui.confirmDialog.cancel}
           </ModalButton>
           <ModalButton type="submit" variant={options.tone === 'danger' ? 'danger' : 'primary'} disabled={!canSubmit}>
-            {options.confirmLabel ?? 'Continue'}
+            {options.confirmLabel ?? copy.ui.confirmDialog.continue}
           </ModalButton>
         </ModalFooter>
       </form>

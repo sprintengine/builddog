@@ -12,6 +12,7 @@ import type { ExtensionManifest } from '../../shared/modules/third-party-manifes
 import { resolveContainedEntry } from './entry-containment'
 import { isExtensionRunnable } from './module-signature'
 import type { InstalledModule } from './user-module-registry'
+import { copy } from '../../shared/copy'
 
 // What a content extension adds, served to every client the same way a frame
 // is (`extension.content`): the file its extension.json names, read now from
@@ -28,7 +29,7 @@ type Issue = { path: string; message: string }
 
 function firstProblem(path: string, issues: readonly Issue[]): string {
   const first = issues[0]
-  return `${path}${first?.path ? ` (${first.path})` : ''}: ${first?.message ?? 'is not valid.'}`
+  return copy.main.modules.extensionContent.firstProblem(path, first?.path, first?.message)
 }
 
 /** A file the extension ships, read once and held to its verified digest. */
@@ -38,25 +39,29 @@ async function readVerifiedText(
   maxBytes: number,
 ): Promise<{ ok: true; text: string } | { ok: false; message: string }> {
   const expected = installed.standing.verifiedFiles?.[path]
-  if (expected === undefined) return { ok: false, message: `${path} is not among the extension’s verified files.` }
+  if (expected === undefined)
+    return { ok: false, message: copy.main.modules.extensionContent.isNotAmongTheExtensions(path) }
   let absolute: string
   try {
     absolute = resolveContainedEntry(installed.moduleRoot, path, path)
   } catch {
-    return { ok: false, message: `${path} is not inside the extension.` }
+    return { ok: false, message: copy.main.modules.extensionContent.isNotInsideTheExtension(path) }
   }
   try {
     const info = await stat(absolute)
-    if (!info.isFile()) return { ok: false, message: `${path} is not a file.` }
+    if (!info.isFile()) return { ok: false, message: copy.main.modules.extensionContent.isNotAFile(path) }
     if (info.size > maxBytes)
-      return { ok: false, message: `${path} is larger than ${Math.round(maxBytes / 1024)} KiB.` }
+      return {
+        ok: false,
+        message: copy.main.modules.extensionContent.isLargerThanKiB(path, Math.round(maxBytes / 1024)),
+      }
     // The bytes used are the bytes hashed: read once, checked, then used.
     const bytes = await readFile(absolute)
     if (createHash('sha256').update(bytes).digest('hex') !== expected)
-      return { ok: false, message: `${path} changed after the extension was verified, so it was not used.` }
+      return { ok: false, message: copy.main.modules.extensionContent.changedAfterTheExtensionWas(path) }
     return { ok: true, text: bytes.toString('utf8') }
   } catch {
-    return { ok: false, message: `${path} could not be read.` }
+    return { ok: false, message: copy.main.modules.extensionContent.couldNotBeRead(path) }
   }
 }
 
@@ -66,9 +71,10 @@ export async function readExtensionContent(
   request: Pick<StudioExtensionContentRequest, 'kind' | 'id'>,
 ): Promise<ContentAnswer> {
   if (!isExtensionRunnable(installed.standing))
-    return { ok: false, message: `Extension "${installed.key}" may not run as it is now.` }
+    return { ok: false, message: copy.main.modules.extensionContent.extensionMayNotRunAs(installed.key) }
   const syntax = installed.extension.contributes.syntaxes.find((candidate) => candidate.id === request.id)
-  if (!syntax) return { ok: false, message: `Extension "${installed.key}" has no syntax "${request.id}".` }
+  if (!syntax)
+    return { ok: false, message: copy.main.modules.extensionContent.extensionHasNoSyntax(installed.key, request.id) }
   const file = await readVerifiedText(installed, syntax.path, GRAMMAR_MAX_BYTES)
   if (!file.ok) return file
   const grammar = parseTextMateGrammar(file.text, syntax.scopeName)
@@ -98,7 +104,10 @@ export async function contentFileIssues(
     const at = `contributes.syntaxes[${index}]`
     const text = await read(syntax.path, GRAMMAR_MAX_BYTES)
     if (text === null)
-      issues.push({ path: `${at}.path`, message: `names ${syntax.path}, which is missing or too large.` })
+      issues.push({
+        path: `${at}.path`,
+        message: copy.main.modules.extensionContent.namesWhichIsMissingOr(syntax.path),
+      })
     else {
       const grammar = parseTextMateGrammar(text, syntax.scopeName)
       if (!grammar.ok) issues.push({ path: `${at}.path`, message: firstProblem(syntax.path, grammar.issues) })
@@ -108,7 +117,7 @@ export async function contentFileIssues(
     if (configuration === null)
       issues.push({
         path: `${at}.configuration`,
-        message: `names ${syntax.configuration}, which is missing or too large.`,
+        message: copy.main.modules.extensionContent.namesWhichIsMissingOr2(syntax.configuration),
       })
     else {
       const parsed = parseLanguageConfiguration(configuration)

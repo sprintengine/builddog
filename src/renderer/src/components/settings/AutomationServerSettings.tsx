@@ -49,11 +49,15 @@ export function AutomationServerSettings() {
             status.running && status.socketPath ? (
               <span className="break-all font-mono text-meta">{status.socketPath}</span>
             ) : (
-              'Not running'
+              appCopy.settings.automationServerSettings.notRunning
             )
           }
         >
-          <span className="text-body text-[color:var(--text-muted)]">{status.running ? 'Always on' : 'Off'}</span>
+          <span className="text-body text-[color:var(--text-muted)]">
+            {status.running
+              ? appCopy.settings.automationServerSettings.alwaysOn
+              : appCopy.settings.automationServerSettings.off}
+          </span>
         </SettingsRow>
         {bridgeCommand ? (
           <SettingsRow label={appCopy.settings.automationServerSettings.bridgeCommand}>

@@ -125,7 +125,7 @@ function AgentNoticeRow({ id, notice, at }: { id: string; notice: ConversationAg
 function NoticeClock({ at }: { at: number }) {
   useClockFormat()
   if (!at) return null
-  const full = `Arrived ${formatMessageDateTime(at)}`
+  const full = copy.panels.agentChat.agentNoticeRow.arrived(formatMessageDateTime(at))
   return (
     <span className="shrink-0 whitespace-nowrap text-micro tabular-nums text-[color:var(--text-subtle)]">
       <Tooltip content={full}>

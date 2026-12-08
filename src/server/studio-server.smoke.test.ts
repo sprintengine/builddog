@@ -343,7 +343,8 @@ test('a server started with a bootstrap envelope on stdin says ready, answers pi
     legs.push(frame.leg)
     if (frame.done === frame.total) break
   }
-  assert.deepEqual(legs, ['modules (begin)', 'studio-rpc', 'gateway', 'modules', 'core'])
+  // First the work that the stop cuts short is written down, while every chat still works.
+  assert.deepEqual(legs, ['stopped work', 'modules (begin)', 'studio-rpc', 'gateway', 'modules', 'core'])
   assert.equal(await exited, 0, stderr)
   assert.equal(existsSync(join(dataDir, 'run', 'studio.lock')), false, 'the run lock is let go')
 })

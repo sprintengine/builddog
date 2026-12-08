@@ -63,6 +63,7 @@ export function createMacProcessReader(uid: number, run: Run = runCommand): Proc
         run('ps', ['-ww', '-axo', 'pid=,command=']),
         listeners(run, uid),
       ])
+      // not-copy: The process domain only logs this and answers that the list is unavailable.
       if (withEnv.failed || argsOnly.failed) throw new Error('ps could not list this machine’s processes.')
       return {
         processes: parseMacProcesses(withEnv.stdout, argsOnly.stdout, uid),
@@ -137,6 +138,7 @@ export function createLinuxProcessReader(uid: number, run: Run = runCommand, pro
   return {
     async read() {
       const bootLine = /^btime\s+(\d+)$/mu.exec((await readText(`${proc}/stat`)) ?? '')
+      // not-copy: The process domain only logs this and answers that the list is unavailable.
       if (!bootLine) throw new Error('/proc could not be read.')
       const bootSeconds = Number(bootLine[1])
       const entries = (await readdir(proc)).filter((name) => /^\d+$/u.test(name))

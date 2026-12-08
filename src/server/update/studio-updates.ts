@@ -3,6 +3,7 @@ import {
   type StudioProtocolWindow,
   type StudioUpdateStatus,
 } from '../../../packages/studio-protocol/src/public'
+import { copy } from '../../shared/copy'
 
 // How this Studio is kept up to date, as the update methods tell a client
 // (`packages/studio-protocol/src/update.ts`). Each host says which way it is
@@ -39,8 +40,7 @@ export type StudioUpdates = {
 }
 
 /** The words a standalone server's clients are told: someone started it, and updates it. */
-export const MANUAL_UPDATE_WORDS =
-  'This BuildDog server was started by hand. Update BuildDog on its machine and start the server again.'
+export const MANUAL_UPDATE_WORDS = copy.server.update.studioUpdates.thisBuildDogServerWasStarted
 
 /** A host nothing here can update: `manual` or `bootstrap`, with the words that say how to. */
 export function externalStudioUpdates(method: 'manual' | 'bootstrap', words: string): StudioUpdates {

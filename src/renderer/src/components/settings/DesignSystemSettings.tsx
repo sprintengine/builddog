@@ -242,8 +242,8 @@ export function DesignSystemSettings({ workspaceRoot }: { workspaceRoot: string 
                   {bundle.name}
                 </div>
                 <div className="truncate font-mono text-meta tabular-nums text-[color:var(--text-subtle)]">
-                  v{bundle.version} · {bundle.componentCount} component
-                  {bundle.componentCount === 1 ? '' : 's'} · {BUNDLE_ORIGIN_LABEL[bundle.origin]}
+                  v{bundle.version} · {copy.settings.designSystemSettings.componentCount(bundle.componentCount)} ·{' '}
+                  {BUNDLE_ORIGIN_LABEL[bundle.origin]}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -251,7 +251,9 @@ export function DesignSystemSettings({ workspaceRoot }: { workspaceRoot: string 
                   {copy.settings.designSystemSettings.replace}
                 </OutlineButton>
                 <OutlineButton size="xs" onClick={() => void onDetach()} disabled={busy}>
-                  {pending === 'detach' ? 'Detaching…' : 'Detach'}
+                  {pending === 'detach'
+                    ? copy.settings.designSystemSettings.detaching
+                    : copy.settings.designSystemSettings.detach}
                 </OutlineButton>
               </div>
             </div>
@@ -261,10 +263,16 @@ export function DesignSystemSettings({ workspaceRoot }: { workspaceRoot: string 
             {update?.version ? (
               <div className="flex items-center gap-3 px-3 py-2 text-meta text-[color:var(--text-muted)]">
                 <span>
-                  <span className="font-medium text-[color:var(--text-strong)]">v{update.version}</span> available
+                  {copy.settings.designSystemSettings.versionAvailable(
+                    <span key="version" className="font-medium text-[color:var(--text-strong)]">
+                      v{update.version}
+                    </span>,
+                  )}
                 </span>
                 <OutlineButton size="xs" className="ml-auto" onClick={() => void onUpdate(update)} disabled={busy}>
-                  {pending === 'update' ? 'Updating…' : 'Update'}
+                  {pending === 'update'
+                    ? copy.settings.designSystemSettings.updating
+                    : copy.settings.designSystemSettings.update}
                 </OutlineButton>
               </div>
             ) : null}
@@ -279,7 +287,9 @@ export function DesignSystemSettings({ workspaceRoot }: { workspaceRoot: string 
           detail={bundle.message}
           action={
             <OutlineButton size="xs" onClick={() => void onDetach()} disabled={busy}>
-              {pending === 'detach' ? 'Detaching…' : 'Detach'}
+              {pending === 'detach'
+                ? copy.settings.designSystemSettings.detaching
+                : copy.settings.designSystemSettings.detach}
             </OutlineButton>
           }
         />
@@ -317,7 +327,9 @@ export function DesignSystemSettings({ workspaceRoot }: { workspaceRoot: string 
               disabled={pickerSelection === null || busy}
               onClick={() => pickerSelection && void runAttach(pickerSelection, 'attach')}
             >
-              {pending === 'attach' ? 'Attaching…' : 'Attach'}
+              {pending === 'attach'
+                ? copy.settings.designSystemSettings.attaching
+                : copy.settings.designSystemSettings.attach}
             </PrimaryButton>
             <GhostButton size="sm" onClick={() => setPickerOpen(false)} disabled={busy}>
               {copy.settings.designSystemSettings.cancel}

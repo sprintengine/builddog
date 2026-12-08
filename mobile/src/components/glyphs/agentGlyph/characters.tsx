@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { Circle, Ellipse, G, Path, Rect } from "react-native-svg";
 
 import type { AgentCharacterId } from "./seasons";
+import { copy } from "../../../../../src/shared/copy";
 
 // Port of ../multicode/src/renderer/src/components/ui/agentGlyph/characters.tsx,
 // path for path, drawn on the 16 grid in currentColor line work. Each drawing
@@ -75,7 +76,7 @@ const santaHat = (
 
 export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
   robot: {
-    name: "Robot",
+    name: copy.phone.components.glyphs.agentGlyph.characters.robot,
     body: (
       <G>
         <Rect {...BODY} x="3" y="5.4" width="10" height="7.8" rx="2.4" />
@@ -95,7 +96,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     eyes: [6.2, 9.8, 9.2],
   },
   blob: {
-    name: "Bubble",
+    name: copy.phone.components.glyphs.agentGlyph.characters.bubble,
     body: <Path {...BODY} d="M8 3.2c3.1 0 5.1 2.6 5.1 5.9 0 2.6-1.6 4.1-5.1 4.1s-5.1-1.5-5.1-4.1C2.9 5.8 4.9 3.2 8 3.2z" />,
     parts: {
       eyes: (
@@ -110,7 +111,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     doneExtra: <Path {...LINE} d="M7.2 10.4q.8.6 1.6 0" />,
   },
   octopus: {
-    name: "Octopus",
+    name: copy.phone.components.glyphs.agentGlyph.characters.octopus,
     body: (
       <G>
         <Path {...BODY} d="M3.6 9.4C3.4 5.8 5.4 3 8 3s4.6 2.8 4.4 6.4" />
@@ -130,7 +131,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     eyes: [6.5, 9.5, 7],
   },
   owl: {
-    name: "Owl",
+    name: copy.phone.components.glyphs.agentGlyph.characters.owl,
     body: (
       <G>
         <Path {...BODY} d="M3.4 4.6l2 1.1q2.6-.9 5.2 0l2-1.1q.7 2.4.2 4.9-.6 4.3-4.8 4.3T3.2 9.5q-.5-2.5.2-4.9z" />
@@ -152,7 +153,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     crossSize: 0.55,
   },
   ghost: {
-    name: "Ghost",
+    name: copy.phone.components.glyphs.agentGlyph.characters.ghost,
     body: <Path {...BODY} d="M3.2 13.6V7.4a4.8 4.8 0 0 1 9.6 0v6.2l-1.6-1.2-1.6 1.2L8 12.4l-1.6 1.2-1.6-1.2z" />,
     parts: {
       eyes: (
@@ -166,7 +167,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     eyes: [6.4, 9.6, 7.6],
   },
   pumpkin: {
-    name: "Pumpkin",
+    name: copy.phone.components.glyphs.agentGlyph.characters.pumpkin,
     body: (
       <G>
         <Path {...BODY} d="M8 5.6C5.9 4.7 2.4 5.5 2.4 9.5 2.4 12.9 5.2 14 8 14s5.6-1.1 5.6-4.5c0-4-3.5-4.8-5.6-3.9z" />
@@ -182,7 +183,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     doneExtra: <Path {...LINE} d="M6.4 11.2q1.6 1 3.2 0" />,
   },
   cat: {
-    name: "Black cat",
+    name: copy.phone.components.glyphs.agentGlyph.characters.blackCat,
     body: (
       <G>
         <Path {...BODY} d="M3.3 7.2L3.5 2.9l3 2.3q1.5-.4 3 0l3-2.3.2 4.3q.9 6.6-4.7 6.6T3.3 7.2z" />
@@ -197,7 +198,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     eyes: [6.3, 9.7, 8.7],
   },
   elf: {
-    name: "Elf",
+    name: copy.phone.components.glyphs.agentGlyph.characters.elf,
     body: (
       <G>
         <Path {...BODY} d="M4.4 7.6C3.9 11 5.6 14 8 14s4.1-3 3.6-6.4" />
@@ -218,7 +219,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     crossSize: 0.55,
   },
   santa: {
-    name: "Santa",
+    name: copy.phone.components.glyphs.agentGlyph.characters.santa,
     body: (
       <G>
         <Path {...BODY} d="M3.9 8q-.6 3.9 1.6 5.3 1.2.7 2.5-.1 1.3.8 2.5.1 2.2-1.4 1.6-5.3" />

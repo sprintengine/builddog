@@ -13,6 +13,7 @@
 // - the resolved unsubscribe closure tears down the fs watcher.
 
 import { watchEventPaths } from '../../../shared/file-watch-event'
+import { copy } from '../../../shared/copy'
 
 export type WorkspaceFileWatchEvent = {
   relativePath: string
@@ -36,13 +37,13 @@ const DEFAULT_DEBOUNCE_MS = 300
 
 // Reject separators that escape the workspace and Windows-style absolutes.
 function validateRelativePath(relativePath: string): string | null {
-  if (relativePath.trim().length === 0) return 'relativePath must be a non-empty workspace-relative path.'
+  if (relativePath.trim().length === 0) return copy.modules.workspaceFileWatch.relativePathMustBeNonEmpty
   if (relativePath.startsWith('/') || /^[A-Za-z]:[\\/]/.test(relativePath) || relativePath.startsWith('\\')) {
-    return `relativePath must be workspace-relative, got an absolute path: ${relativePath}`
+    return copy.modules.workspaceFileWatch.relativePathMustBeWorkspaceRelative(relativePath)
   }
   const segments = relativePath.split(/[\\/]+/)
   if (segments.some((segment) => segment === '..')) {
-    return `relativePath must stay inside the workspace root: ${relativePath}`
+    return copy.modules.workspaceFileWatch.relativePathMustStayInside(relativePath)
   }
   return null
 }
@@ -63,9 +64,7 @@ export function createWorkspaceFileWatcher(ports: WorkspaceFileWatchPorts): Work
     if (pathIssue) throw new Error(pathIssue)
     const folderPath = ports.resolveFolderPath(workspaceId)
     if (!folderPath) {
-      throw new Error(
-        `Workspace "${workspaceId}" has no project folder to watch (unknown, folderless, or not resolvable yet).`,
-      )
+      throw new Error(copy.modules.workspaceFileWatch.workspaceHasNoProjectFolder(workspaceId))
     }
     const separator = folderPath.includes('\\') && !folderPath.includes('/') ? '\\' : '/'
     const absolutePath = `${folderPath.replace(/[\\/]+$/, '')}${separator}${relativePath}`

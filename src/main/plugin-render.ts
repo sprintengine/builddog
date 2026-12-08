@@ -17,6 +17,7 @@ import type {
   PluginRenderedCommand,
 } from '../shared/plugin-manifest'
 import { mergeJsonEnv } from './json-env-value'
+import { copy } from '../shared/copy'
 
 // Render a plugin manifest into a concrete spawnable command.
 //
@@ -230,7 +231,8 @@ export function declaredPermissionModes(manifest: PluginManifest): CliPermission
     const level = ownModeLevel(entry)
     if (level && parseCliPermissionModeId(key)) modes.push({ id: key, label: entry.label, level, ...describe(entry) })
   }
-  if (!modes.some((mode) => mode.id === 'none')) modes.push({ id: 'none', label: 'No flag', level: 'none' })
+  if (!modes.some((mode) => mode.id === 'none'))
+    modes.push({ id: 'none', label: copy.main.pluginRender.noFlag, level: 'none' })
   return modes
 }
 

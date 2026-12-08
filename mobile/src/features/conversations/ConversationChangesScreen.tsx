@@ -13,7 +13,7 @@ import { useLiveConversation, type LiveConversationKey } from "./liveConversatio
 import { copy } from "../../../../src/shared/copy";
 
 const STATUS_LETTER: Record<ChangedFile["status"], string> = { added: "A", modified: "M", deleted: "D" };
-const STATUS_WORD: Record<ChangedFile["status"], string> = { added: "added", modified: "modified", deleted: "deleted" };
+const STATUS_WORD: Record<ChangedFile["status"], string> = copy.phone.conversations.conversationChangesScreen.statusWord;
 
 /**
  * The files one turn changed, each opening onto its diff. The chat's row only
@@ -43,7 +43,7 @@ export function ConversationChangesScreen({
       subtitle={
         totals?.files ? (
           <Text numberOfLines={1} style={styles.summary}>
-            {totals.files} {totals.files === 1 ? "file" : "files"} · <LineCounts added={totals.added} removed={totals.removed} />
+            {copy.phone.conversations.conversationChangesScreen.fileCount(totals.files)} · <LineCounts added={totals.added} removed={totals.removed} />
           </Text>
         ) : undefined
       }
@@ -57,8 +57,8 @@ export function ConversationChangesScreen({
       ) : view.status === "offline" ? (
         <Text style={styles.meta}>
           {view.closed
-            ? "Open the chat to see what this turn changed."
-            : "This chat isn't connected to the desktop right now. Its changes load when it reconnects."}
+            ? copy.phone.conversations.conversationChangesScreen.openTheChatToSee
+            : copy.phone.conversations.conversationChangesScreen.thisChatIsntConnectedTo}
         </Text>
       ) : view.status === "error" ? (
         <View style={styles.block}>
@@ -69,9 +69,9 @@ export function ConversationChangesScreen({
         </View>
       ) : !files?.length ? (
         <View style={styles.block}>
-          <Text style={styles.emptyTitle}>{"This turn didn't change any files."}</Text>
+          <Text style={styles.emptyTitle}>{copy.phone.conversations.conversationChangesScreen.thisTurnDidntChangeAny}</Text>
           <Text style={styles.meta}>
-            {"Changes made by agents working in their own branch or worktree aren't included here."}
+            {copy.phone.conversations.conversationChangesScreen.changesMadeByAgentsWorking}
           </Text>
         </View>
       ) : (
@@ -88,7 +88,9 @@ export function ConversationChangesScreen({
 function ChangedFileRow({ file, first, onOpen }: { file: ChangedFile; first: boolean; onOpen: () => void }) {
   const styles = useThemedStyles(createStyles);
   const { dir, name } = splitPath(file.path);
-  const counts = file.binary ? "binary" : `${file.addedLines} added, ${file.removedLines} removed`;
+  const counts = file.binary
+    ? copy.phone.conversations.conversationChangesScreen.binary
+    : copy.phone.conversations.conversationChangesScreen.addedRemoved(file.addedLines, file.removedLines);
   return (
     <CardRow
       first={first}
@@ -111,7 +113,7 @@ function ChangedFileRow({ file, first, onOpen }: { file: ChangedFile; first: boo
       }
       trailing={
         file.binary ? (
-          <Text style={styles.counts}>binary</Text>
+          <Text style={styles.counts}>{copy.phone.conversations.conversationChangesScreen.binary}</Text>
         ) : (
           <Text style={styles.counts}>
             <LineCounts added={file.addedLines} removed={file.removedLines} />

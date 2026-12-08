@@ -1,5 +1,6 @@
 export type { HostGhStatus, HostGhMachine } from '../../packages/studio-protocol/src/public'
 import type { HostGhMachine } from '../../packages/studio-protocol/src/public'
+import { copy } from './copy'
 // GitHub CLI (`gh`) on a machine other than this one: a WSL distribution or an
 // SSH machine. A chat there opens its pull requests with that machine's `gh`,
 // and the pull request marks for its chats are looked up with it, so Settings
@@ -8,7 +9,7 @@ import type { HostGhMachine } from '../../packages/studio-protocol/src/public'
 // Studio never signs anyone in: it names the command, and the person runs it.
 
 /** Why the row is there at all. */
-export const GH_NEEDED_FOR = 'Needed to open pull requests and show pull request marks for chats on this machine.'
+export const GH_NEEDED_FOR = copy.shared.hostGh.neededToOpenPullRequests
 
 /** Where the GitHub CLI's own install instructions are, for a machine whose package manager cannot be named. */
 export const GH_INSTALL_URL = 'https://github.com/cli/cli#installation'
@@ -29,6 +30,7 @@ export function ghInstallHint(machine: HostGhMachine): { command: string | null;
  * `gh.exe` is This PC's `gh`, reachable from the distribution.
  */
 export function ghSignInCommands(machine: HostGhMachine): string[] {
+  // not-copy: these are shell command lines that the person runs as they are.
   return machine.kind === 'wsl'
     ? ['gh auth login', 'gh.exe auth token | gh auth login --with-token']
     : ['gh auth login']

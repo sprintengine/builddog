@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events'
 import { expect, test } from 'vitest'
 import {
   CodexRpcError,
+  CodexRpcTimeoutError,
   codexAppServerArgs,
   codexStartupStderrLine,
   codexToolFailure,
@@ -76,6 +77,9 @@ test('server requests keep string identities and use a result envelope', async (
 test('timeouts and process exit reject outstanding calls and close once', async () => {
   const f = fixture(10)
   await expect(f.transport.request('slow', {})).rejects.toThrow('timed out')
+  const timeout = await f.transport.request('slower', {}).catch((error: unknown) => error)
+  expect(timeout).toBeInstanceOf(CodexRpcTimeoutError)
+  expect((timeout as CodexRpcTimeoutError).method).toBe('slower')
   const request = f.transport.request('pending', {})
   f.child.emit('close', 1)
   await expect(request).rejects.toThrow('exited')

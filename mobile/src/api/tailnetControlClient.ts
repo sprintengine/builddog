@@ -124,6 +124,7 @@ export async function readTailnetIdentity(input: {
   try {
     response = await fetchWithTimeout(`${input.baseUrl}${TAILNET_IDENTITY_PATH}`, {
       method: "GET",
+      // not-copy: an HTTP authorization header that the desktop parses, which no person reads.
       headers: { authorization: `Bearer ${input.deviceToken}` },
     });
   } catch {

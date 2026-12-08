@@ -7,6 +7,7 @@
 import type { CloneProgress } from '../../../../../shared/electron-api'
 import { providerLabel, validateCloneUrl, type GitHostProvider } from '../../../../../shared/git-clone-url'
 import { basename, parentPath } from '../../../utils/paths'
+import { copy } from '../../../../../shared/copy'
 
 export type CloneSource = {
   url: string
@@ -48,16 +49,16 @@ export function resolveCloneSource(urlDraft: string): CloneSourceResolution {
 }
 
 const STAGE_WORDS: Record<CloneProgress['stage'], string> = {
-  connecting: 'Connecting',
-  counting: 'Counting objects',
-  receiving: 'Receiving objects',
-  resolving: 'Resolving deltas',
-  checkout: 'Checking out files',
+  connecting: copy.workspace.newWorkspace.githubClone.connecting,
+  counting: copy.workspace.newWorkspace.githubClone.countingObjects,
+  receiving: copy.workspace.newWorkspace.githubClone.receivingObjects,
+  resolving: copy.workspace.newWorkspace.githubClone.resolvingDeltas,
+  checkout: copy.workspace.newWorkspace.githubClone.checkingOutFiles,
 }
 
 /** A clone's progress as one line: `Receiving objects · 45% · 12.30 MiB | 5.00 MiB/s`. */
 export function describeCloneProgress(progress: Pick<CloneProgress, 'stage' | 'percent' | 'detail'> | null): string {
-  if (!progress) return 'Starting…'
+  if (!progress) return copy.workspace.newWorkspace.githubClone.starting
   return [STAGE_WORDS[progress.stage], progress.percent === null ? null : `${progress.percent}%`, progress.detail]
     .filter(Boolean)
     .join(' · ')

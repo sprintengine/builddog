@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
+import { copy } from '../../shared/copy'
 
 // Compatibility store for releases that exposed an opt-in automation toggle.
 // The SprintEngine Studio MCP gateway is infrastructure and defaults on; the
@@ -23,7 +24,10 @@ export function readAutomationSettings(userDataDir: string): AutomationSettingsR
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT') return { settings: { enabled: true }, error: null }
-    return { settings: { enabled: true }, error: `Could not read ${AUTOMATION_SETTINGS_FILENAME}: ${message(error)}` }
+    return {
+      settings: { enabled: true },
+      error: copy.main.automation.automationSettings.couldNotRead(AUTOMATION_SETTINGS_FILENAME, message(error)),
+    }
   }
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -34,14 +38,14 @@ export function readAutomationSettings(userDataDir: string): AutomationSettingsR
     ) {
       return {
         settings: { enabled: true },
-        error: `${AUTOMATION_SETTINGS_FILENAME} is malformed (expected {"enabled": boolean}); the BuildDog MCP remains on.`,
+        error: copy.main.automation.automationSettings.isMalformedExpectedEnabledBoolean(AUTOMATION_SETTINGS_FILENAME),
       }
     }
     return { settings: { enabled: (parsed as { enabled: boolean }).enabled }, error: null }
   } catch (error) {
     return {
       settings: { enabled: true },
-      error: `${AUTOMATION_SETTINGS_FILENAME} is not valid JSON (${message(error)}); the BuildDog MCP remains on.`,
+      error: copy.main.automation.automationSettings.isNotValidJSONThe(AUTOMATION_SETTINGS_FILENAME, message(error)),
     }
   }
 }

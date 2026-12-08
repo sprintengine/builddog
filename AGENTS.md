@@ -132,8 +132,23 @@ its count in `scripts/report-copy-baseline.json`, exactly:
 Agent tool definitions (a tool's `description` in a `*-tools.ts` or
 `mcp-dispatch` file, and any `inputSchema`) are exempt: an agent reads them,
 not a person. So are log lines, tests and the published packages. The gate
-catches the usual shapes; a sentence kept in a local variable before it is
-shown slips past it, and review catches that.
+also counts a sentence that a function returns, a constant holds, a list or a
+map carries, or a call takes, and a sentence joined with `+`. In those places
+it counts only text that reads as words, so code and commands pass. Prompts
+that an agent reads as its input are not copy either; mark them.
+
+Text that sits where words usually do but that no person reads, such as an
+error that only a broken caller can raise or a value that a protocol compares,
+is marked with a `// not-copy: <reason>` comment on the line above it. The
+marker covers the statement, property, argument or element that starts right
+after it, and nothing else; a marker without a reason covers nothing. The gate
+refuses a plain marker that would cover a function, a class or more than 12
+lines, because a sentence added inside it later would hide there. A block that
+is not copy as a whole, such as a table of names, a script or a prompt built
+in one place, takes the explicit form `// not-copy-block: <reason>`. The report
+lists what the markers cover, with their reasons, and lists the blocks
+separately with their line counts, so that review can read them. If a person can see the text in a window, on the phone, in a
+notification, a menu or a chat, it is copy, and a marker is the wrong tool.
 
 ## No status dots
 

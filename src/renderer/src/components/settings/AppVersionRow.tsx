@@ -15,6 +15,7 @@ import { copy } from '../../../../shared/copy'
 //   available      … · Stable · 0.7.0 available                    Download
 //   downloading    … · Stable · downloading 0.7.0 · 42%  [progress bar]
 //   downloaded     … · Stable · 0.7.0 ready to install      Restart to update
+//   waiting        … · Stable · 2 agents are working. The update waits…   Update now
 //   installing     … · Stable · installing 0.7.0…              Restarting… (busy)
 //
 // and the two ways it can go wrong: a download that failed says why and offers
@@ -32,11 +33,14 @@ import { copy } from '../../../../shared/copy'
 // One action at a time, the one the current step needs: the update is a line
 // (check → download → restart), so only the next step renders.
 
-export type AppVersionRowAction = 'check' | 'download' | 'restart' | 'installing' | 'none'
+export type AppVersionRowAction = 'check' | 'download' | 'restart' | 'updateNow' | 'installing' | 'none'
 
 /** The one action the row offers for this state. */
 export function appVersionRowAction(state: AppUpdateState | null): AppVersionRowAction {
   if (state && !state.packaged) return 'none'
+  // Restart was pressed while agents work: the install waits for them, and
+  // the button is Update now.
+  if (state?.status === 'waiting') return 'updateNow'
   // Restart was pressed: the button stays, busy, until the app hands over.
   if (state?.status === 'installing') return 'installing'
   if (state?.downloaded) return 'restart'
@@ -57,13 +61,13 @@ function appUpdateDownloadPercent(state: AppUpdateState | null): number | null {
 function formatUpdateChannel(channel: AppUpdateState['channel'] | undefined): string {
   switch (channel) {
     case 'stable':
-      return 'Stable'
+      return copy.settings.appVersionRow.stable
     case 'nightly':
-      return 'Nightly'
+      return copy.settings.appVersionRow.nightly
     case 'dev':
-      return 'Development'
+      return copy.settings.appVersionRow.development
     default:
-      return 'Unknown'
+      return copy.settings.appVersionRow.unknown
   }
 }
 
@@ -71,29 +75,31 @@ function formatUpdateChannel(channel: AppUpdateState['channel'] | undefined): st
 // Where an update exists the clause names its version, so the row says which
 // release Download fetches and Restart installs.
 export function formatUpdateStatus(state: AppUpdateState | null, now: number = Date.now()): string {
-  if (!state) return 'loading'
-  if (!state.packaged) return 'unpackaged build'
+  const words = copy.settings.appVersionRow
+  if (!state) return words.statusLoading
+  if (!state.packaged) return words.unpackagedBuild
   const next = state.updateVersion
-  if (state.status === 'installing') return next ? `installing ${next}…` : 'installing…'
+  if (state.status === 'installing') return words.installingUpdate(next)
+  if (state.status === 'waiting') return copy.appUpdate.waiting(state.agentWait?.agents ?? 1)
   // A refused restart comes back as `downloaded` with the reason.
-  if (state.downloaded) return state.errorMessage ?? (next ? `${next} ready to install` : 'ready to install')
+  if (state.downloaded) return state.errorMessage ?? words.readyToInstall(next)
   switch (state.status) {
     case 'checking':
-      return 'checking…'
+      return words.statusChecking
     case 'available':
-      return next ? `${next} available` : 'update available'
+      return words.updateAvailable(next)
     case 'downloading': {
       const percent = appUpdateDownloadPercent(state) ?? 0
-      return next ? `downloading ${next} · ${percent}%` : `downloading · ${percent}%`
+      return words.downloadingUpdate(next, percent)
     }
     case 'not_available':
-      return 'up to date'
+      return words.statusUpToDate
     case 'error':
-      return state.errorMessage ?? 'check failed'
+      return state.errorMessage ?? words.checkFailed
     default:
       return state.lastCheckedAt
-        ? `checked ${formatRelativeMsAgo(Date.parse(state.lastCheckedAt), now) || 'just now'}`
-        : 'not checked yet'
+        ? words.checkedAgo(formatRelativeMsAgo(Date.parse(state.lastCheckedAt), now))
+        : words.notCheckedYet
   }
 }
 
@@ -143,7 +149,13 @@ export function AppVersionRow({
               <ReleaseNotesIcon className="icon-sm" />
             </IconButton>
           </Tooltip>
-          {action === 'restart' || action === 'installing' ? (
+          {action === 'updateNow' ? (
+            // The first press is still pending while the install waits: this
+            // one ends the wait.
+            <PrimaryButton size="md" onClick={onRestart}>
+              {copy.appUpdate.updateNow}
+            </PrimaryButton>
+          ) : action === 'restart' || action === 'installing' ? (
             <PrimaryButton
               size="md"
               onClick={onRestart}
@@ -151,7 +163,9 @@ export function AppVersionRow({
               disabled={pending || action === 'installing'}
             >
               {pending || action === 'installing' ? <Spinner className="icon-sm" /> : null}
-              {pending || action === 'installing' ? 'Restarting…' : 'Restart to update'}
+              {pending || action === 'installing'
+                ? copy.settings.appVersionRow.restarting
+                : copy.settings.appVersionRow.restartToUpdate}
             </PrimaryButton>
           ) : action === 'download' ? (
             <PrimaryButton

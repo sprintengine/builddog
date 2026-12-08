@@ -9,6 +9,7 @@ import {
 import type { McpConnectionContext, McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
 import type { ActionEntry, BrowserControl, BrowserControlError } from '../browser/browser-control'
 import type { BrowserRecorder, FinishedRecording } from '../browser/browser-recorder'
+import { copy } from '../../shared/copy'
 
 // The `browser.*` gateway tools (browser-pane epic, child 6): an agent's view
 // of the workspace pane's browser tabs — the SAME tabs the person sees, not a
@@ -219,12 +220,12 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
     const bound = context?.metadata.workspaceId
     const explicit = str(args, 'workspaceId')
     if (bound && explicit && explicit !== bound) {
-      return failure('forbidden', 'This connection is bound to its own workspace; drop `workspaceId`.')
+      return failure('forbidden', copy.main.automation.browserTools.thisConnectionIsBoundTo)
     }
     const workspaceId = bound ?? explicit
-    if (!workspaceId) return failure('no_workspace', 'This connection is not bound to a workspace; pass `workspaceId`.')
+    if (!workspaceId) return failure('no_workspace', copy.main.automation.browserTools.thisConnectionIsNotBound)
     if (!deps.hasWorkspace(workspaceId))
-      return failure('unknown_workspace', `Workspace "${workspaceId}" is not known to the running app.`)
+      return failure('unknown_workspace', copy.main.automation.browserTools.workspaceIsNotKnownTo(workspaceId))
     return workspaceId
   }
 
@@ -250,11 +251,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
     const named = str(args, 'tabId')
     if (named) {
       const owned = manager.listTabs(workspaceId).some((tab) => tab.tabId === named)
-      if (!owned)
-        return failure(
-          'no_tab',
-          `Browser tab "${named}" is not open in this workspace. browser.status lists the open tabs.`,
-        )
+      if (!owned) return failure('no_tab', copy.main.automation.browserTools.browserTabIsNotOpen(named))
       // Naming a tab is a deliberate move to it, and the agent stays there.
       if (agentId) manager.assignTab(workspaceId, agentId, named)
       return { tabId: named, workspaceId }
@@ -263,10 +260,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
     if (held) return { tabId: held.tabId, workspaceId }
     const active = manager.activeTab(workspaceId)
     if (!active) {
-      return failure(
-        'no_tab',
-        'No browser tab is open in this workspace. browser.open starts one (the workspace must be showing in a window).',
-      )
+      return failure('no_tab', copy.main.automation.browserTools.noBrowserTabIsOpen)
     }
     if (agentId) manager.assignTab(workspaceId, agentId, active.tabId)
     return { tabId: active.tabId, workspaceId }
@@ -288,9 +282,9 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
     await sleep(POLL_MS)
     const loaded = await waitUntil(LOAD_WAIT_MS, () => manager.state(tabId)?.loading === false)
     const state = manager.state(tabId)
-    if (!state) return failure('no_tab', 'The browser tab closed while loading.')
+    if (!state) return failure('no_tab', copy.main.automation.browserTools.theBrowserTabClosedWhile)
     if (state.error) return failure('load_failed', `${state.error.description} (${state.error.url})`)
-    if (!loaded) return failure('timeout', `The page was still loading after ${LOAD_WAIT_MS}ms.`)
+    if (!loaded) return failure('timeout', copy.main.automation.browserTools.thePageWasStillLoading(LOAD_WAIT_MS))
     // `active` is what the person is looking at, not what the tool touched.
     return success({ tab: describeTab(state, manager.activeTab(workspaceId)?.tabId === tabId) })
   }
@@ -334,7 +328,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
         const workspaceId = resolveWorkspace(args, context)
         if (typeof workspaceId !== 'string') return workspaceId
         const url = normalizeBrowserUrlInput(str(args, 'url') ?? '')
-        if (!url) return failure('invalid_url', 'Only http(s) URLs can be opened in the pane.')
+        if (!url) return failure('invalid_url', copy.main.automation.browserTools.onlyHttpSURLsCan)
         const agentId = context?.metadata.agentId
         // Reuse this agent's OWN tab before the person's active one. Without
         // this, a second agent's `browser.open` navigated whatever the person
@@ -343,7 +337,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
         const reusable = held ?? manager.activeTab(workspaceId)
         if (reusable && !bool(args, 'newTab')) {
           if (!manager.navigate(reusable.tabId, url))
-            return failure('no_tab', 'The active browser tab could not navigate.')
+            return failure('no_tab', copy.main.automation.browserTools.theActiveBrowserTabCould)
           manager.noteAgentActivity(reusable.tabId)
           if (agentId) manager.assignTab(workspaceId, agentId, reusable.tabId)
           // The person should see what the agent opened: a collapsed pane is
@@ -359,10 +353,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
           manager.listTabs(workspaceId).some((tab) => !before.has(tab.tabId)),
         )
         if (!appeared) {
-          return failure(
-            'pane_unavailable',
-            'No window is showing this workspace, so no browser tab could open. Switch to it in the app first.',
-          )
+          return failure('pane_unavailable', copy.main.automation.browserTools.noWindowIsShowingThis)
         }
         const tab = manager.listTabs(workspaceId).find((candidate) => !before.has(candidate.tabId))!
         manager.noteAgentActivity(tab.tabId)
@@ -393,17 +384,19 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
         let ok: boolean
         if (rawUrl) {
           const url = normalizeBrowserUrlInput(rawUrl)
-          if (!url) return failure('invalid_url', 'Only http(s) URLs can be opened in the pane.')
+          if (!url) return failure('invalid_url', copy.main.automation.browserTools.onlyHttpSURLsCan)
           ok = manager.navigate(resolved.tabId, url)
         } else if (action === 'back') ok = manager.back(resolved.tabId)
         else if (action === 'forward') ok = manager.forward(resolved.tabId)
         else if (action === 'reload') ok = manager.reload(resolved.tabId, false)
         else if (action === 'hard_reload') ok = manager.reload(resolved.tabId, true)
-        else return failure('invalid', 'Give `url` or one of the actions.')
+        else return failure('invalid', copy.main.automation.browserTools.giveUrlOrOneOf)
         if (!ok)
           return failure(
             'unavailable',
-            action === 'back' || action === 'forward' ? `Nothing to go ${action} to.` : 'The tab could not navigate.',
+            action === 'back' || action === 'forward'
+              ? copy.main.automation.browserTools.nothingToGoTo(action)
+              : copy.main.automation.browserTools.theTabCouldNotNavigate,
           )
         manager.noteAgentActivity(resolved.tabId)
         return settle(resolved.tabId, resolved.workspaceId)
@@ -479,7 +472,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
         const resolved = resolveTab(args, context)
         if ('content' in resolved) return resolved
         const where = target(args)
-        if (!where) return failure('invalid', 'Give `ref` or `selector`.')
+        if (!where) return failure('invalid', copy.main.automation.browserTools.giveRefOrSelector)
         const button = str(args, 'button')
         const result = await control.click(resolved.tabId, where, {
           button: button === 'right' ? 'right' : 'left',
@@ -496,7 +489,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
         const resolved = resolveTab(args, context)
         if ('content' in resolved) return resolved
         const where = target(args)
-        if (!where) return failure('invalid', 'Give `ref` or `selector`.')
+        if (!where) return failure('invalid', copy.main.automation.browserTools.giveRefOrSelector)
         const result = await control.hover(resolved.tabId, where)
         return result.ok ? success({ hovered: where }) : controlFailure(result)
       },
@@ -520,7 +513,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
         const resolved = resolveTab(args, context)
         if ('content' in resolved) return resolved
         const text = typeof args.text === 'string' ? args.text : null
-        if (text === null) return failure('invalid', '`text` must be a string.')
+        if (text === null) return failure('invalid', copy.main.automation.browserTools.textMustBeAString)
         const result = await control.type(resolved.tabId, target(args), text, {
           clear: bool(args, 'clear'),
           submit: bool(args, 'submit'),
@@ -545,7 +538,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
         const resolved = resolveTab(args, context)
         if ('content' in resolved) return resolved
         const key = str(args, 'key')
-        if (!key) return failure('invalid', '`key` is required.')
+        if (!key) return failure('invalid', copy.main.automation.browserTools.keyIsRequired)
         const result = await control.press(resolved.tabId, key)
         return result.ok ? success({ pressed: key }) : controlFailure(result)
       },
@@ -590,7 +583,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
         const resolved = resolveTab(args, context)
         if ('content' in resolved) return resolved
         const expression = str(args, 'expression')
-        if (!expression) return failure('invalid', '`expression` is required.')
+        if (!expression) return failure('invalid', copy.main.automation.browserTools.expressionIsRequired)
         const result = await control.evaluate(resolved.tabId, expression)
         return result.ok ? success({ value: result.value, truncated: result.truncated }) : controlFailure(result)
       },
@@ -731,7 +724,10 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
           if (!match)
             return failure(
               'invalid',
-              `Unknown preset "${preset}". Known: ${BROWSER_DEVICE_PRESETS.map((p) => p.label).join(', ')}.`,
+              copy.main.automation.browserTools.unknownPresetKnown(
+                preset,
+                BROWSER_DEVICE_PRESETS.map((p) => p.label).join(', '),
+              ),
             )
           viewport = presetViewport(match.id)
         } else if (width !== null && height !== null) {
@@ -760,8 +756,9 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
         if ('content' in resolved) return resolved
         const scheme = str(args, 'scheme')
         if (scheme !== 'system' && scheme !== 'light' && scheme !== 'dark')
-          return failure('invalid', '`scheme` must be system, light or dark.')
-        if (!manager.setColorScheme(resolved.tabId, scheme)) return failure('no_tab', 'The tab is gone.')
+          return failure('invalid', copy.main.automation.browserTools.schemeMustBeSystemLight)
+        if (!manager.setColorScheme(resolved.tabId, scheme))
+          return failure('no_tab', copy.main.automation.browserTools.theTabIsGone)
         manager.noteAgentActivity(resolved.tabId)
         return success({ scheme })
       },
@@ -786,7 +783,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
         if ('content' in resolved) return resolved
         const action = str(args, 'action')
         if (action !== 'accept' && action !== 'dismiss')
-          return failure('invalid', '`action` must be accept or dismiss.')
+          return failure('invalid', copy.main.automation.browserTools.actionMustBeAcceptOr)
         const text = typeof args.text === 'string' ? args.text : undefined
         const result = await control.dialog(resolved.tabId, {
           accept: action === 'accept',

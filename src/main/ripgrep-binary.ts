@@ -1,5 +1,6 @@
 import { existsSync } from 'fs'
 import { errorMessage } from '../shared/errors'
+import { copy } from '../shared/copy'
 
 // Where the search panels' ripgrep lives, and what to say when it cannot run.
 //
@@ -34,12 +35,12 @@ export async function locateRipgrep(deps: {
     // dependency) was not installed for this OS and architecture.
     return {
       ok: false,
-      message: `Search can't run: ripgrep isn't installed for ${process.platform}-${process.arch} (${errorMessage(error)}).`,
+      message: copy.main.ripgrepBinary.searchCantRunRipgrepIsnt(process.platform, process.arch, errorMessage(error)),
     }
   }
   const path = unpackedAsarPath(rgPath)
   if (!deps.exists(path)) {
-    return { ok: false, message: `Search can't run: ripgrep is missing from this install (${path}).` }
+    return { ok: false, message: copy.main.ripgrepBinary.searchCantRunRipgrepIs(path) }
   }
   return { ok: true, path }
 }
@@ -80,7 +81,7 @@ export function describeRipgrepSpawnFailure(
 ): { message: string; unusable: boolean } {
   const code = (error as NodeJS.ErrnoException | null)?.code
   if (code && START_FAILURE_CODES.has(code)) {
-    return { message: `Search can't run: ripgrep at ${binaryPath} could not be started (${code}).`, unusable: true }
+    return { message: copy.main.ripgrepBinary.searchCantRunRipgrepAt(binaryPath, code), unusable: true }
   }
   return { message: errorMessage(error), unusable: false }
 }

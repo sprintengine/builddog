@@ -27,8 +27,15 @@ import { createTailnetDeviceAuthenticator, tailnetDeviceGrant } from './tailnet-
 //
 // Each row names the device scopes that reach it on their own. A device
 // holding several reaches what any of them does.
+//
+// The tables are for the family scopes. A device that holds `machine:operate`
+// is the owner's own: it reaches every method and topic but the ones that
+// decide who else reaches this machine (`OWNERS_DEVICE_REFUSED`), whatever
+// else it holds, and the router's window and shell gates still apply to it.
 
 const ANY = TAILNET_SCOPES
+/** The scopes that name a family: every one but `machine:operate`. */
+const FAMILY_SCOPES = TAILNET_SCOPES.filter((scope) => scope !== 'machine:operate')
 const CHAT_READ = ['conversation:read', 'conversation:operate'] as const
 const CHAT_OPERATE = ['conversation:operate'] as const
 const WORKSPACE = ['workspace:read', 'workspace:operate'] as const
@@ -272,8 +279,9 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
 }
 
 /**
- * What no device reaches, whatever it was paired with, and why. Each of these
- * was reachable before; listed so the reason is next to the row it removed.
+ * What no device reaches on its family scopes, and why. Each of these was
+ * reachable before; listed so the reason is next to the row it removed. A
+ * device that is the owner's own reaches them.
  */
 const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'localServers.list': 'an agent’s servers on this machine, the commands that start them and their output',
@@ -297,7 +305,9 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
 }
 
 /**
- * Everything else a device never reaches, family by family, with the reason.
+ * Everything else a device does not reach on its family scopes, family by
+ * family, with the reason. A device that is the owner's own reaches all of
+ * these but the ones that decide who reaches this machine.
  * With the tables above this is a decision for every method and topic the
  * contract defines: a new one that is in none of them fails, whether a device
  * reaches it or not, so whoever adds it says whether a device may.
@@ -760,8 +770,63 @@ function reachOf(grant: StudioGrant | null): Reach {
   }
 }
 
+/**
+ * What the owner's own device never reaches: deciding who else reaches this
+ * machine (`access:manage`). Pairing, approving and revoking stay with the
+ * desktop's own windows and the owner's credential.
+ */
+const OWNERS_DEVICE_REFUSED = {
+  methods: [
+    'gateway.status',
+    'mcpHttp.status',
+    'mcpHttp.create',
+    'mcpHttp.revoke',
+    'localApps.status',
+    'localApps.offer',
+    'localApps.cancelOffer',
+    'localApps.revoke',
+    'localApps.setReach',
+    'webDevices.status',
+    'webDevices.revoke',
+    'webDevices.approve',
+    'webDevices.decline',
+    'tailnet.status',
+    'tailnet.liveState',
+    'tailnet.setEnabled',
+    'tailnet.setHttps',
+    'tailnet.offerPairing',
+    'tailnet.cancelPairing',
+    'tailnet.approvePairRequest',
+    'tailnet.denyPairRequest',
+    'tailnet.revokeDevice',
+    'tailnet.updateDeviceScopes',
+    'tailnet.forgetMachine',
+    'tailnet.resetMcpRegistrations',
+    'tailnet.peers',
+    'tailnet.shares',
+    'tailnet.share',
+    'tailnet.unshare',
+    'mesh.connections',
+    'mesh.liveState',
+    'mesh.pair',
+    'mesh.requestPairing',
+    'mesh.cancelPairing',
+    'mesh.forget',
+  ].sort(),
+  topics: ['localApps.changed', 'webDevices.changed', 'tailnet.changed', 'mesh.changed'].sort(),
+}
+
 /** What the table says a device holding `scopes` reaches. */
 function expectedReach(scopes: readonly TailnetScope[]): Reach {
+  if (scopes.includes('machine:operate'))
+    return {
+      methods: Object.keys(STUDIO_METHODS)
+        .filter((method) => !OWNERS_DEVICE_REFUSED.methods.includes(method))
+        .sort(),
+      topics: Object.keys(STUDIO_TOPICS)
+        .filter((topic) => !OWNERS_DEVICE_REFUSED.topics.includes(topic))
+        .sort(),
+    }
   const reached = (table: Readonly<Record<string, readonly TailnetScope[]>>) =>
     Object.entries(table)
       .filter(([, by]) => by.some((scope) => scopes.includes(scope)))
@@ -788,21 +853,48 @@ test('every method and topic has a device decision, and only one', () => {
 })
 
 test('each device scope on its own reaches exactly its rows of the table', () => {
-  for (const scope of TAILNET_SCOPES)
+  for (const scope of FAMILY_SCOPES)
     assert.deepEqual(reachOf(grantOf([scope])), expectedReach([scope]), `a device paired with ${scope} alone`)
 })
 
-test('a fully paired device reaches the whole table and nothing beyond it', () => {
-  const reach = reachOf(grantOf(TAILNET_SCOPES))
+test('a device paired with every family reaches the whole table and nothing beyond it', () => {
+  const reach = reachOf(grantOf(FAMILY_SCOPES))
   assert.deepEqual(reach, {
     methods: Object.keys(DEVICE_METHODS).sort(),
     topics: Object.keys(DEVICE_TOPICS).sort(),
   })
   for (const name of Object.keys(REFUSED_TO_DEVICES))
     assert.ok(!reach.methods.includes(name) && !reach.topics.includes(name), `${name}: ${REFUSED_TO_DEVICES[name]}`)
-  // Never a terminal, whatever it holds.
-  assert.ok(!reach.methods.some((method) => method.startsWith('terminals.')))
-  assert.ok(!reach.topics.some((topic) => topic.startsWith('terminals.')))
+  // No terminal on the family scopes.
+  assert.ok(!reach.methods.some((method) => method.startsWith('terminal.')))
+  assert.ok(!reach.topics.some((topic) => topic.startsWith('terminal.')))
+})
+
+test('a device paired the standard way is the owner’s own: it reaches everything but deciding who reaches this machine', () => {
+  for (const scopes of [TAILNET_SCOPES, ['machine:operate'] as const]) {
+    const grant = grantOf(scopes)
+    assert.equal(grant.owner, true)
+    assert.ok(!grant.scopes.includes('access:manage'))
+    const reach = reachOf(grant)
+    assert.deepEqual(reach, expectedReach(scopes))
+    for (const name of [...OWNERS_DEVICE_REFUSED.methods, ...OWNERS_DEVICE_REFUSED.topics])
+      assert.ok(!reach.methods.includes(name) && !reach.topics.includes(name), name)
+    for (const method of [
+      'terminal.open',
+      'terminal.write',
+      'files.listDirectory',
+      'agentSync.apply',
+      'processes.list',
+      'worktrees.create',
+    ])
+      assert.ok(reach.methods.includes(method), method)
+    assert.ok(reach.topics.includes('terminal.sessions'))
+  }
+})
+
+test('a device paired without machine:operate is never an owner, whatever families it holds', () => {
+  assert.equal(grantOf(FAMILY_SCOPES).owner, false)
+  assert.equal(grantOf([]).owner, false)
 })
 
 test('a read-only device follows chats and reads workspaces, and drives, starts or changes nothing', () => {

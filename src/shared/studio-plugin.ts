@@ -10,6 +10,7 @@
 // do nothing and a Remove button would lie.
 
 import type { StudioPluginStatus } from './electron-api'
+import { copy } from './copy'
 
 /**
  * The plugin's id — its directory in the marketplace, and its `name` in both
@@ -21,7 +22,7 @@ export const STUDIO_PLUGIN_ID = 'sprintengine-studio'
 
 const STUDIO_PLUGIN_ROW_NAME = 'BuildDog'
 
-const STUDIO_PLUGIN_ROW_DESCRIPTION = 'The bridge to this app, and the hook that tells it what each agent is doing.'
+const STUDIO_PLUGIN_ROW_DESCRIPTION = copy.shared.studioPlugin.theBridgeToThisApp
 
 export type StudioPluginRow = {
   name: string
@@ -52,19 +53,19 @@ export function deriveStudioPluginRow(status: Partial<StudioPluginStatus> | null
   const installed = installedVersion !== ''
   const updateAvailable = installed && installedVersion !== bundledVersion
   const summary = !installed
-    ? `Version ${bundledVersion}. Open a workspace and it is installed into it.`
+    ? copy.shared.studioPlugin.versionOpenAWorkspaceAnd(bundledVersion)
     : updateAvailable
-      ? `This workspace has ${installedVersion}; the app ships ${bundledVersion}. Reopening it applies the newer one.`
-      : `Version ${bundledVersion}. Installed in this workspace.`
+      ? copy.shared.studioPlugin.thisWorkspaceHasTheApp(installedVersion, bundledVersion)
+      : copy.shared.studioPlugin.versionInstalledInThisWorkspace(bundledVersion)
   return {
     name: STUDIO_PLUGIN_ROW_NAME,
     description: STUDIO_PLUGIN_ROW_DESCRIPTION,
     summary,
     chips: [
-      'Plugin',
-      ...(installed ? ['Installed'] : []),
-      'Built in',
-      ...(updateAvailable ? ['Update available'] : []),
+      copy.shared.studioPlugin.plugin,
+      ...(installed ? [copy.shared.studioPlugin.installed] : []),
+      copy.shared.studioPlugin.builtIn,
+      ...(updateAvailable ? [copy.shared.studioPlugin.updateAvailable] : []),
     ],
     updateAvailable,
   }

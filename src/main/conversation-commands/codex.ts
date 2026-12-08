@@ -1,5 +1,6 @@
 import type { ConversationCommand } from '../../shared/conversation/commands'
 import { leadingSlashCommand } from './leading-command'
+import { copy } from '../../shared/copy'
 
 /**
  * Codex's app-server has no command list: the terminal's slash commands are
@@ -9,7 +10,7 @@ import { leadingSlashCommand } from './leading-command'
  */
 export const CODEX_COMPACT_COMMAND: ConversationCommand = {
   name: 'compact',
-  description: 'Summarise the conversation to free context',
+  description: copy.main.conversationCommands.codex.summariseTheConversationToFree,
   source: 'cli',
 }
 
@@ -35,8 +36,8 @@ export type CodexListedSkill = { name: string; path: string | null; description?
  */
 export const CODEX_GOAL_COMMAND: ConversationCommand = {
   name: 'goal',
-  description: 'Set a goal Codex keeps working toward',
-  argumentHint: '[objective | pause | resume | clear]',
+  description: copy.main.conversationCommands.codex.setAGoalCodexKeeps,
+  argumentHint: copy.main.conversationCommands.codex.objectivePauseResumeClear,
   source: 'cli',
 }
 
@@ -57,7 +58,7 @@ export type CodexGoalRequest =
  */
 export function codexGoalRequest(message: string, attachments = 0): CodexGoalRequest | null {
   if (leadingSlashCommand(message) !== CODEX_GOAL_COMMAND.name) return null
-  if (attachments > 0) return { action: 'refuse', message: 'A Codex goal is words only: send /goal without images.' }
+  if (attachments > 0) return { action: 'refuse', message: copy.main.conversationCommands.codex.aCodexGoalIsWords }
   const rest = message.trim().slice('/goal'.length).trim()
   if (!rest) return { action: 'show' }
   const word = rest.toLowerCase()

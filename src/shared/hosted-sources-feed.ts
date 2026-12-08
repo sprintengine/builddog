@@ -24,6 +24,7 @@
 
 import type { HostedSource, HostedSourceKind, HostedSourcesFeed } from '../../packages/studio-protocol/src/public'
 import { isRecord } from './records'
+import { copy } from './copy'
 
 export type { HostedSource, HostedSourceKind, HostedSourcesFeed } from '../../packages/studio-protocol/src/public'
 
@@ -75,47 +76,52 @@ export function parseHostedSourcesFeed(source: unknown): HostedSourcesFeedParse 
     try {
       raw = JSON.parse(source)
     } catch {
-      return { ok: false, message: 'The sources feed is not valid JSON.' }
+      return { ok: false, message: copy.shared.hostedSourcesFeed.theSourcesFeedIsNot }
     }
   }
-  if (!isRecord(raw)) return { ok: false, message: 'The sources feed must be a JSON object.' }
+  if (!isRecord(raw)) return { ok: false, message: copy.shared.hostedSourcesFeed.theSourcesFeedMustBe }
   if (raw.schemaVersion !== HOSTED_SOURCES_FEED_SCHEMA_VERSION) {
     return {
       ok: false,
-      message: `The sources feed declares schemaVersion ${String(raw.schemaVersion)}; this build reads 1.`,
+      message: copy.shared.hostedSourcesFeed.theSourcesFeedDeclaresSchemaVersion(String(raw.schemaVersion)),
     }
   }
   const updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt.trim() : ''
   if (!updatedAt || Number.isNaN(Date.parse(updatedAt))) {
-    return { ok: false, message: 'The sources feed needs an ISO `updatedAt`.' }
+    return { ok: false, message: copy.shared.hostedSourcesFeed.theSourcesFeedNeedsAn }
   }
-  if (!Array.isArray(raw.sources)) return { ok: false, message: 'The sources feed needs a `sources` array.' }
+  if (!Array.isArray(raw.sources)) return { ok: false, message: copy.shared.hostedSourcesFeed.theSourcesFeedNeedsA }
 
   const sources: HostedSource[] = []
   const ids = new Set<string>()
   const repos = new Set<string>()
   for (const [index, entry] of raw.sources.entries()) {
-    if (!isRecord(entry)) return { ok: false, message: `sources[${index}] is not an object.` }
+    if (!isRecord(entry)) return { ok: false, message: copy.shared.hostedSourcesFeed.sourcesIsNotAnObject(index) }
     const id = typeof entry.id === 'string' ? entry.id.trim() : ''
-    if (!id) return { ok: false, message: `sources[${index}] has no id.` }
-    if (ids.has(id)) return { ok: false, message: `sources[${index}] repeats the id "${id}".` }
+    if (!id) return { ok: false, message: copy.shared.hostedSourcesFeed.sourcesHasNoId(index) }
+    if (ids.has(id)) return { ok: false, message: copy.shared.hostedSourcesFeed.sourcesRepeatsTheId(index, id) }
     if (!isRepoName(entry.repo)) {
-      return { ok: false, message: `sources[${index}] ("${id}") needs a repo as owner/name.` }
+      return { ok: false, message: copy.shared.hostedSourcesFeed.sourcesNeedsARepoAs(index, id) }
     }
     const repo = entry.repo.trim()
     // Two rows for one repository would offer the same Add twice, and the
     // second could never be added because the first already claimed the id.
     if (repos.has(repo.toLowerCase())) {
-      return { ok: false, message: `sources[${index}] repeats the repository "${repo}".` }
+      return { ok: false, message: copy.shared.hostedSourcesFeed.sourcesRepeatsTheRepository(index, repo) }
     }
     if (!HOSTED_SOURCE_KINDS.includes(entry.kind as HostedSourceKind)) {
       return {
         ok: false,
-        message: `sources[${index}] ("${id}") has kind ${JSON.stringify(entry.kind)}; expected one of ${HOSTED_SOURCE_KINDS.join(', ')}.`,
+        message: copy.shared.hostedSourcesFeed.sourcesHasKindExpectedOne(
+          index,
+          id,
+          JSON.stringify(entry.kind),
+          HOSTED_SOURCE_KINDS.join(', '),
+        ),
       }
     }
     const description = typeof entry.description === 'string' ? entry.description.trim() : ''
-    if (!description) return { ok: false, message: `sources[${index}] ("${id}") has no description.` }
+    if (!description) return { ok: false, message: copy.shared.hostedSourcesFeed.sourcesHasNoDescription(index, id) }
     ids.add(id)
     repos.add(repo.toLowerCase())
     sources.push({ id, repo, kind: entry.kind as HostedSourceKind, description })

@@ -121,15 +121,15 @@ export type ConflictSideLabels = {
 export function conflictSideLabels(operation: GitRepoOperation | null): ConflictSideLabels {
   switch (operation) {
     case 'merge':
-      return { ours: 'Current branch', theirs: 'Incoming branch', useOurs: 'Use current', useTheirs: 'Use incoming' }
+      return { ...copy.utils.gitConflictMarkers.mergeSides }
     case 'rebase':
       // A rebase replays your commits onto the other branch: HEAD is that branch.
-      return { ours: 'Rebasing onto', theirs: 'Your commit', useOurs: 'Use theirs', useTheirs: 'Use your commit' }
+      return { ...copy.utils.gitConflictMarkers.rebaseSides }
     case 'cherry-pick':
-      return { ours: 'Current branch', theirs: 'Picked commit', useOurs: 'Use current', useTheirs: 'Use picked' }
+      return { ...copy.utils.gitConflictMarkers.cherryPickSides }
     case 'revert':
-      return { ours: 'Current branch', theirs: 'The revert', useOurs: 'Use current', useTheirs: 'Use the revert' }
+      return { ...copy.utils.gitConflictMarkers.revertSides }
     default:
-      return { ours: 'Pulled version', theirs: 'Your stashed changes', useOurs: 'Use pulled', useTheirs: 'Use stashed' }
+      return { ...copy.utils.gitConflictMarkers.stashSides }
   }
 }

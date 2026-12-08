@@ -149,7 +149,7 @@ export function ChatPage({
         const agents = subagents ?? activity.agents ?? { total: 0, working: 0 };
         return {
           label: copy.phone.conversations.chatPage.subagents,
-          meta: agents.working ? `${agents.working} working` : "All done",
+          meta: agents.working ? copy.phone.conversations.chatPage.working(agents.working) : copy.phone.conversations.chatPage.allDone,
           live: agents.working > 0,
           ...(onOpenAgents ? { onPress: leaveFor(onOpenAgents) } : {}),
         };
@@ -157,14 +157,14 @@ export function ChatPage({
       case "browser":
         return {
           label: copy.phone.conversations.chatPage.browser,
-          meta: activity.browser?.live ? "Agent here" : urlHost(activity.browser?.url ?? null),
+          meta: activity.browser?.live ? copy.phone.conversations.chatPage.agentHere : urlHost(activity.browser?.url ?? null),
           live: activity.browser?.live ?? false,
           onPress: () => setView("browser"),
         };
       case "canvas":
         return {
           label: copy.phone.conversations.chatPage.canvas,
-          meta: activity.canvas?.live ? "Drawing" : (activity.canvas?.board ?? null),
+          meta: activity.canvas?.live ? copy.phone.conversations.chatPage.drawing : (activity.canvas?.board ?? null),
           live: activity.canvas?.live ?? false,
           // The board the agent named opens as its picture; otherwise this
           // page's Canvas view says what is known.
@@ -348,7 +348,7 @@ export function ChatPage({
                   first
                   glyph={<BrowserGlyph size={iconSize.md} tone={activity.browser?.live ? "markViolet" : "textMuted"} />}
                   label={activity.browser?.url ?? copy.phone.conversations.chatPage.aPageInTheDesktop}
-                  meta={activity.browser?.live ? "Agent here" : null}
+                  meta={activity.browser?.live ? copy.phone.conversations.chatPage.agentHere : null}
                   metaTone="live"
                 />
               </Group>
@@ -361,7 +361,7 @@ export function ChatPage({
                   first
                   glyph={<CanvasGlyph size={iconSize.md} tone={activity.canvas?.live ? "markViolet" : "textMuted"} />}
                   label={activity.canvas?.board ?? copy.phone.conversations.chatPage.aBoardOnTheDesktop}
-                  meta={activity.canvas?.live ? "Drawing" : null}
+                  meta={activity.canvas?.live ? copy.phone.conversations.chatPage.drawing : null}
                   metaTone="live"
                 />
               </Group>

@@ -1231,6 +1231,7 @@ export async function mergeAgentStateHooks(
   if (statusLine) applyStatusLineForwarder(settings, statusLine)
 
   await mkdir(resolve(settingsPath, '..'), { recursive: true })
+  // not-copy: this writes JSON to a settings file, and the plus only adds the closing newline.
   await writeFileAtomically(settingsPath, JSON.stringify(settings, null, 2) + '\n')
 }
 
@@ -1246,6 +1247,7 @@ export async function unmergeAgentStateHooks(settingsPath: string): Promise<void
   stripAgentStateEntries(existing.hooks)
   if (Object.keys(existing.hooks).length === 0) delete existing.hooks
 
+  // not-copy: this writes JSON to a settings file, and the plus only adds the closing newline.
   await writeFileAtomically(settingsPath, JSON.stringify(existing, null, 2) + '\n')
 }
 
@@ -1800,6 +1802,7 @@ export async function unmergeStatusLineForwarder(settingsPath: string): Promise<
   // place to argue.
   if (!isOurStatusLine(existing.statusLine)) return
   removeStatusLineForwarder(existing)
+  // not-copy: this writes JSON to a settings file, and the plus only adds the closing newline.
   await writeFileAtomically(settingsPath, JSON.stringify(existing, null, 2) + '\n')
 }
 
@@ -1861,6 +1864,7 @@ async function mergeFlatAgentStateHooks(
   }
 
   await mkdir(resolve(hooksPath, '..'), { recursive: true })
+  // not-copy: this writes JSON to a settings file, and the plus only adds the closing newline.
   await writeFileAtomically(hooksPath, JSON.stringify(file, null, 2) + '\n')
 }
 
@@ -1880,12 +1884,15 @@ async function mergeFlatAgentStateHooks(
 // change.
 // =============================================================================
 
+// not-copy: this line marks the managed block in a CLI's config file, and code finds the block by matching it.
 export const AGENT_STATE_TOML_START = '# >>> sprintengine agent-state hooks managed'
+// not-copy: this line marks the managed block in a CLI's config file, and code finds the block by matching it.
 export const AGENT_STATE_TOML_END = '# <<< sprintengine agent-state hooks managed'
 
 // Marker pairs this block was written under before. They keep the app's former
 // name on purpose: they are the bytes in people's files, and every write and
 // removal below strips a block found under one.
+// not-copy: these lines mark blocks that earlier versions wrote into CLI config files, and code finds them by matching them.
 export const LEGACY_AGENT_STATE_TOML_MARKERS: readonly ManagedBlockMarkers[] = [
   { start: '# >>> multicode agent-state hooks managed', end: '# <<< multicode agent-state hooks managed' },
 ]
@@ -1907,6 +1914,7 @@ export function renderTomlAgentStateHooksBlock(
 ): string {
   const lines: string[] = [
     AGENT_STATE_TOML_START,
+    // not-copy: this comment is part of the managed block in a CLI's config file, which the CLI reads and the app never shows.
     '# Generated for authoritative agent-state reporting. Remove this block to disable.',
   ]
   for (const { event, matcher } of events) {
@@ -1947,6 +1955,7 @@ export function renderTomlArrayAgentStateHooksBlock(
 ): string {
   const lines: string[] = [
     AGENT_STATE_TOML_START,
+    // not-copy: this comment is part of the managed block in a CLI's config file, which the CLI reads and the app never shows.
     '# Generated for authoritative agent-state reporting. Remove this block to disable.',
   ]
   for (const { event, matcher } of events) {
@@ -2228,8 +2237,11 @@ export async function installAgentStateReporter(
     hostId?: string
   },
 ): Promise<AgentStateInstallResult> {
+  // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
   if (!workspaceRoot?.trim()) return { ok: false, message: 'Workspace root is required.' }
+  // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
   if (!options.socketPath?.trim()) return { ok: false, message: 'Agent-state socket path is required.' }
+  // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
   if (!options.sourceScriptPath || !existsSync(options.sourceScriptPath)) {
     return { ok: false, message: 'Agent-state reporter script is missing from this build.' }
   }
@@ -2334,6 +2346,7 @@ export async function installAgentStateReporter(
           if (!isRecord(existing)) throw new Error(copy.server.agentStateInstall.notAJsonObject(targetPath))
           const merged = mergeNamedAgentStateHooks(existing, command, events)
           if (!merged) throw new Error(copy.server.agentStateInstall.nameTaken(targetPath, AGENT_STATE_HOOK_NAME))
+          // not-copy: this writes JSON to a settings file, and the plus only adds the closing newline.
           await writeFileAtomically(targetPath, JSON.stringify(merged, null, 2) + '\n')
           break
         }
@@ -2359,6 +2372,7 @@ export async function installAgentStateReporter(
   } catch (error) {
     return {
       ok: false,
+      // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
       message: error instanceof Error ? error.message : 'Failed to install agent-state reporter.',
     }
   }
@@ -2468,6 +2482,7 @@ export async function removeWorkspaceAgentStateRegistration(
             await rm(settingsPath, { force: true })
             await rmdir(resolve(settingsPath, '..')).catch(() => undefined)
           } else {
+            // not-copy: this writes JSON to a settings file, and the plus only adds the closing newline.
             await writeFileAtomically(settingsPath, JSON.stringify(settings, null, 2) + '\n')
           }
           changed.push(registration.path)

@@ -1,4 +1,5 @@
 import type { StudioCatalogueListing } from '../../../../../packages/studio-protocol/src/public'
+import { copy } from '../../../../shared/copy'
 
 // What Browse shows of a catalogue, without the DOM: searching and filtering
 // its listings, and the words for what an extension adds and how it runs.
@@ -33,14 +34,14 @@ const CATEGORY_BY_SLUG: Readonly<Record<string, string>> = {
 }
 
 const CATEGORY_WORDS: Readonly<Record<string, string>> = {
-  themes: 'Themes',
-  icons: 'Icons',
-  languages: 'Code languages',
-  translations: 'Translations',
-  editors: 'Editors',
-  commands: 'Commands & panels',
-  agents: 'Skills & MCP',
-  models: 'Model providers',
+  themes: copy.settings.extensionCatalogueModel.themes,
+  icons: copy.settings.extensionCatalogueModel.icons,
+  languages: copy.settings.extensionCatalogueModel.codeLanguages,
+  translations: copy.settings.extensionCatalogueModel.translations,
+  editors: copy.settings.extensionCatalogueModel.editors,
+  commands: copy.settings.extensionCatalogueModel.commandsPanels,
+  agents: copy.settings.extensionCatalogueModel.skillsMCP,
+  models: copy.settings.extensionCatalogueModel.modelProviders,
 }
 
 /** The category a catalogue's slug folds into. */
@@ -88,22 +89,22 @@ export function listingCategories(listings: readonly StudioCatalogueListing[]): 
 }
 
 const CONTRIBUTION_WORDS: Record<string, string> = {
-  commands: 'Command',
-  menus: 'Menu item',
-  topBarItems: 'Top bar item',
-  panels: 'Panel',
-  doors: 'Door',
-  settingsSections: 'Settings section',
-  mcpTools: 'Tool for agents',
-  hooks: 'Agent hook',
-  syntaxes: 'Syntax highlighting',
-  customEditors: 'Editor',
-  keybindings: 'Keyboard shortcut',
-  statusBarItems: 'Status bar item',
-  settings: 'Setting',
-  skills: 'Skill',
-  mcpServers: 'MCP server',
-  providers: 'Model provider',
+  commands: copy.settings.extensionCatalogueModel.command,
+  menus: copy.settings.extensionCatalogueModel.menuItem,
+  topBarItems: copy.settings.extensionCatalogueModel.topBarItem,
+  panels: copy.settings.extensionCatalogueModel.panel,
+  doors: copy.settings.extensionCatalogueModel.door,
+  settingsSections: copy.settings.extensionCatalogueModel.settingsSection,
+  mcpTools: copy.settings.extensionCatalogueModel.toolForAgents,
+  hooks: copy.settings.extensionCatalogueModel.agentHook,
+  syntaxes: copy.settings.extensionCatalogueModel.syntaxHighlighting,
+  customEditors: copy.settings.extensionCatalogueModel.editor,
+  keybindings: copy.settings.extensionCatalogueModel.keyboardShortcut,
+  statusBarItems: copy.settings.extensionCatalogueModel.statusBarItem,
+  settings: copy.settings.extensionCatalogueModel.setting,
+  skills: copy.settings.extensionCatalogueModel.skill,
+  mcpServers: copy.settings.extensionCatalogueModel.mCPServer,
+  providers: copy.settings.extensionCatalogueModel.modelProvider,
 }
 
 // A slug or kind is the catalogue's word, so a lookup must not reach an
@@ -119,13 +120,13 @@ export function contributionWords(kind: string): string {
 export function tierWords(tier: StudioCatalogueListing['tier']): string {
   switch (tier) {
     case 'content':
-      return 'Content only: nothing runs.'
+      return copy.settings.extensionCatalogueModel.contentOnlyNothingRuns
     case 'declarative':
-      return 'Declarative: it adds what its extension.json says, and runs no code of its own in BuildDog.'
+      return copy.settings.extensionCatalogueModel.declarativeItAddsWhatIts
     case 'ui':
-      return 'Draws its own surfaces in sandboxed frames.'
+      return copy.settings.extensionCatalogueModel.drawsItsOwnSurfacesIn
     case 'worker':
-      return 'Runs code on this machine, in a process of its own, with full access to your account here.'
+      return copy.settings.extensionCatalogueModel.runsCodeOnThisMachine
   }
 }
 
@@ -138,9 +139,11 @@ export function installState(
   | { kind: 'update'; version: string }
   | { kind: 'elsewhere' }
   | { kind: 'blocked'; words: string } {
-  if (listing.killed) return { kind: 'blocked', words: 'Removed by BuildDog’s kill list' }
+  if (listing.killed)
+    return { kind: 'blocked', words: copy.settings.extensionCatalogueModel.removedByBuildDogsKillList }
   if (listing.installed && !listing.installed.fromHere) return { kind: 'elsewhere' }
-  if (!listing.installable) return { kind: 'blocked', words: `Needs BuildDog ${listing.needsStudio ?? 'newer'}` }
+  if (!listing.installable)
+    return { kind: 'blocked', words: copy.settings.extensionCatalogueModel.needsBuildDog(listing.needsStudio) }
   if (!listing.installed) return { kind: 'install' }
   return listing.installed.version === listing.version
     ? { kind: 'installed' }

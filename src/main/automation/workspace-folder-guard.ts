@@ -1,3 +1,4 @@
+import { copy } from '../../shared/copy'
 import { realpath } from 'node:fs/promises'
 import { posix, win32 } from 'node:path'
 
@@ -63,7 +64,9 @@ const POSIX_SYSTEM_TREES = [
   '/usr/share',
 ]
 /** The same, under any drive letter. */
+// not-copy: folder names on disk, which the guard compares with paths and never shows.
 const WINDOWS_SHARED_FOLDERS = ['Users', 'Program Files', 'Program Files (x86)', 'ProgramData']
+// not-copy: a folder name on disk, which the guard compares with paths and never shows.
 const WINDOWS_SYSTEM_TREES = ['Windows']
 
 type Paths = typeof posix
@@ -92,16 +95,16 @@ export function workspaceFolderRefusal(folder: string, guard: WorkspaceFolderGua
   const path = comparable(folder, guard)
   const shown = paths.resolve(folder)
   if (path === comparable(paths.parse(path).root, guard)) {
-    return `${shown} is the root of a disk, not a project folder.`
+    return copy.main.automation.workspaceFolderGuard.isTheRootOfA(shown)
   }
   const home = comparable(guard.homeDir, guard)
   if (isInside(home, path, paths)) {
-    return `${shown} is ${path === home ? 'your home folder' : 'a folder that holds your home folder'}, not a project folder.`
+    return copy.main.automation.workspaceFolderGuard.isYourHomeFolder(shown, path === home)
   }
   for (const data of guard.dataDirs) {
     const dir = comparable(data, guard)
     if (isInside(path, dir, paths) || isInside(dir, path, paths)) {
-      return `${shown} holds BuildDog's own data, not a project.`
+      return copy.main.automation.workspaceFolderGuard.holdsBuildDogsOwnDataNot(shown)
     }
   }
   const drive = paths.parse(path).root
@@ -114,7 +117,7 @@ export function workspaceFolderRefusal(folder: string, guard: WorkspaceFolderGua
       ? WINDOWS_SYSTEM_TREES.map((name) => comparable(paths.join(drive, name), guard))
       : POSIX_SYSTEM_TREES.map((name) => comparable(name, guard))
   if (shared.includes(path) || trees.some((tree) => isInside(path, tree, paths))) {
-    return `${shown} is a system folder, not a project folder.`
+    return copy.main.automation.workspaceFolderGuard.isASystemFolderNot(shown)
   }
   return null
 }

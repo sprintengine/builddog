@@ -8,6 +8,7 @@ import type {
   ConversationTranscriptInput,
   ConversationTranscriptResult,
 } from '../../shared/conversation-runtime'
+import { copy } from '../../shared/copy'
 
 // What an export is read from, both ends of it.
 //
@@ -65,7 +66,7 @@ export async function readChatExport(
   | { ok: false; code?: 'not_found'; message: string }
 > {
   const meta = chatExportChatOf(workspaces, chat.workspaceId, chat.agentId)
-  if (!meta) return { ok: false, code: 'not_found', message: 'This chat could not be found.' }
+  if (!meta) return { ok: false, code: 'not_found', message: copy.main.chatExport.chatExportSource.thisChatCouldNotBe }
   const transcript = await reader.readTranscript(
     { workspaceRoot: meta.workspaceRoot, workspaceId: chat.workspaceId, agentId: chat.agentId },
     { all: true },

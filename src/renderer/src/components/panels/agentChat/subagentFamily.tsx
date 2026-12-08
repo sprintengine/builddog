@@ -18,6 +18,7 @@ import {
 } from './subagentViewStack'
 import { useConversationSession } from './useConversationSession'
 import { useThrottledValue } from './useThrottledValue'
+import { copy } from '../../../../../shared/copy'
 
 // What sits beside a chat's tab needs of its family: for the agent being viewed,
 // the way up to its parent and its direct children, and only those. A child's
@@ -45,7 +46,9 @@ export type SubagentFamilyMember = {
 
 export type SubagentFamilyParent = {
   name: string
-  /** "Main chat" for the chat the tab holds, "Parent agent" for one between. */
+  /** Whether it is the chat that the tab holds, or an agent between that chat and the one in view. */
+  kind: 'main' | 'agent'
+  /** The words for `kind`: "Main chat" or "Parent agent". */
   relation: string
   cli: AgentCli | null
   open(): void
@@ -100,12 +103,12 @@ function laneMemberState(lane: TranscriptToolEntry): SubagentFamilyState {
 }
 
 const STATE_WORDS: Readonly<Record<SubagentFamilyState, string>> = {
-  working: 'Working',
-  waiting: 'Waiting on you',
-  done: 'Done',
-  failed: 'Failed',
-  stopped: 'Stopped',
-  unknown: 'Ran in the background',
+  working: copy.panels.agentChat.subagentFamily.working,
+  waiting: copy.panels.agentChat.subagentFamily.waitingOnYou,
+  done: copy.panels.agentChat.subagentFamily.done,
+  failed: copy.panels.agentChat.subagentFamily.failed,
+  stopped: copy.panels.agentChat.subagentFamily.stopped,
+  unknown: copy.panels.agentChat.subagentFamily.ranInTheBackground,
 }
 
 /** A family's members and parent from what is read of the chat in view. Pure, so it is tested without a view. */
@@ -176,10 +179,20 @@ export function subagentFamilyOf(input: {
   const parent: SubagentFamilyParent | null = !top
     ? null
     : !under
-      ? { name: input.rootName, relation: 'Main chat', cli: input.rootCli, open: input.pop }
+      ? {
+          name: input.rootName,
+          kind: 'main',
+          relation: copy.panels.agentChat.subagentFamily.mainChat,
+          cli: input.rootCli,
+          open: input.pop,
+        }
       : {
-          name: (under.kind === 'chat' ? input.nameOfChat(under.agentId) : undefined) ?? under.label ?? 'Subagent',
-          relation: 'Parent agent',
+          name:
+            (under.kind === 'chat' ? input.nameOfChat(under.agentId) : undefined) ??
+            under.label ??
+            copy.panels.agentChat.subagentFamily.subagent,
+          kind: 'agent',
+          relation: copy.panels.agentChat.subagentFamily.parentAgent,
           cli: viewedCli,
           open: input.pop,
         }

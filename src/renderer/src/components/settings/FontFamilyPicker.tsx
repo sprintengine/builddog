@@ -431,9 +431,9 @@ const FontOptionRow = React.memo(function FontOptionRow({
       }`}
       trailing={
         <span className="flex shrink-0 items-center gap-1.5 text-micro text-[color:var(--text-subtle)]">
-          {option.kind === 'default' ? 'Default' : null}
-          {option.kind === 'typed' ? 'Use this name' : null}
-          {mono ? 'Monospace' : null}
+          {option.kind === 'default' ? copy.settings.fontFamilyPicker.default2 : null}
+          {option.kind === 'typed' ? copy.settings.fontFamilyPicker.useThisName : null}
+          {mono ? copy.settings.fontFamilyPicker.monospace : null}
           <CheckIcon className={`icon-xs ${selected ? 'text-[color:var(--accent-primary)]' : 'invisible'}`} />
         </span>
       }

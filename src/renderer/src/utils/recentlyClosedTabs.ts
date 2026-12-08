@@ -1,5 +1,6 @@
 import type { WorkspacePaneTab } from '../../../shared/workspace'
 import type { WorkspacePaneOpenInput } from '../store/slices/workspacePaneSlice'
+import { copy } from '../../../shared/copy'
 
 // Reopen a closed tab (`layout.tab.reopen`, ⌘⇧T): the tabs closed in this
 // window this session, newest last, each kept as what is needed to open its
@@ -96,7 +97,12 @@ export function rememberClosedLayoutTab(workspaceId: string, node: ClosedLayoutN
   if (node.component === 'file-editor' && typeof config.filePath === 'string' && config.filePath) {
     remember({ where: 'layout', workspaceId, kind: 'file', filePath: config.filePath, name: node.name })
   } else if (node.component === 'terminal') {
-    remember({ where: 'layout', workspaceId, kind: 'terminal', name: node.name || 'Terminal' })
+    remember({
+      where: 'layout',
+      workspaceId,
+      kind: 'terminal',
+      name: node.name || copy.utils.recentlyClosedTabs.terminal,
+    })
   }
 }
 

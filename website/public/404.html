@@ -3,23 +3,26 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Not found · BuildDog</title>
+<title>Page not found · BuildDog</title>
 <link rel="icon" href="/brand/hound-color.svg" type="image/svg+xml" />
-<meta name="theme-color" content="#171416" />
-<link rel="stylesheet" href="/styles.css" />
+<meta name="theme-color" content="#f84924" />
+<link rel="stylesheet" href="/app-clone-tokens.css" />
+<link rel="stylesheet" href="/base.css" />
 <style>
-  .lost { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-  .lost .card { max-width: 560px; width: 100%; padding: 56px; display: grid; gap: 28px; justify-items: start; }
-  .lost .tile { width: 72px; height: 72px; }
+  /* The homepage's look: heavy Inter on the brand's orange. */
+  :root { --orange: #f84924; --hi: #ff6b32; --deep: #d82d1c; --ink: #190d08; --cream: #f6efdf; }
+  body { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 40px clamp(20px, 6vw, 96px); background: radial-gradient(110% 90% at 26% 8%, var(--hi), var(--orange) 48%, var(--deep)); color: var(--ink); }
+  img { width: clamp(88px, 12vw, 140px); height: auto; margin-bottom: 28px; }
+  h1 { font-weight: 800; font-size: clamp(1.9rem, 1rem + 4vw, 3.6rem); line-height: 1.05; letter-spacing: -0.045em; max-width: 16ch; }
+  p { margin-top: 14px; max-width: 32rem; font-size: 1.1rem; line-height: 1.5; color: rgba(25, 13, 8, 0.8); }
+  a { display: inline-flex; align-self: flex-start; margin-top: 28px; padding: 0.8em 1.35em; border-radius: 10px; background: var(--ink); color: var(--cream); font-weight: 600; font-size: 1rem; text-decoration: none; border-radius: 12px; }
+  a:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
 </style>
 </head>
 <body>
-<main class="lost">
-  <div class="card dawn on-dawn">
-    <div class="tile"><img src="/brand/hound-color.svg" alt="BuildDog" /></div>
-    <p class="say">Nothing buried here.<span class="soft">That page doesn't exist.</span></p>
-    <a class="pill brand" href="/">Back to BuildDog</a>
-  </div>
-</main>
+<img src="/brand/hound-mono-on-light.svg" alt="" />
+<h1>This page doesn’t exist.</h1>
+<p>The link may be old, or the address may have a typo in it.</p>
+<a href="/">Go to the homepage</a>
 </body>
 </html>

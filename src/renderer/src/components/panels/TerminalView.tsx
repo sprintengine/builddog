@@ -648,9 +648,9 @@ function TerminalViewOnThisComputer({
     })
     let reportedTerminalFailure = false
     let terminalLaunchDetails = [
-      `Session: ${sessionId}`,
+      appCopy.panels.terminalView.session(sessionId),
       `CLI: ${initialContext.cli}${initialContext.agent?.cliModel ? ` · ${initialContext.agent.cliModel}` : ''}`,
-      `Workspace path: ${folderReadyPath ?? initialContext.savedFolderPath ?? 'default app path'}`,
+      appCopy.panels.terminalView.workspacePath(folderReadyPath ?? initialContext.savedFolderPath),
     ].join('\n')
     // Flow control: tell main what this pane has parsed, so a burst the pane
     // cannot keep up with pauses the pty instead of queueing ahead of the
@@ -708,7 +708,7 @@ function TerminalViewOnThisComputer({
       // a genuine startup error surfaces ahead of the exit banner — under the
       // frozen view, which stays.
       replayGate.releaseResumeHoldForExit()
-      term.write(`\r\n\x1b[31m[Terminal exited with code ${code}]\x1b[0m\r\n`)
+      term.write(`\r\n\x1b[31m${appCopy.panels.terminalView.terminalExitedBanner(code)}\x1b[0m\r\n`)
       const currentSessionId = useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.agents[
         agentId
       ]?.cliSessionId
@@ -1095,7 +1095,7 @@ function TerminalViewOnThisComputer({
         // the main checkout — the dead-cwd relaunch loop. Inert outranks that
         // fallback: there is nothing to spawn, so there is nothing to redirect.
         setCursorFrozen(true)
-        term.write('\r\n\x1b[2m[agent is not running — click or type to start it]\x1b[0m\r\n')
+        term.write(`\r\n\x1b[2m${appCopy.panels.terminalView.agentIsNotRunningBanner}\x1b[0m\r\n`)
         logPerfEvent('TerminalView', 'terminal-inert-on-open', {
           sessionId,
           workspaceId,
@@ -1164,7 +1164,7 @@ function TerminalViewOnThisComputer({
           fallbackCwd: executionRoot.cwd ?? null,
         })
         term.write(
-          `\r\n\x1b[31m[worktree missing — opened in main checkout: ${executionRoot.cwd ?? folderReadyPath ?? 'the workspace folder'}]\x1b[0m\r\n`,
+          `\r\n\x1b[31m${appCopy.panels.terminalView.worktreeMissingBanner(executionRoot.cwd ?? folderReadyPath)}\x1b[0m\r\n`,
         )
       }
       // A worktree can be removed out from under a persisted agent (merge
@@ -1208,11 +1208,13 @@ function TerminalViewOnThisComputer({
       // checkout. Read through a thunk, so this lands on links already drawn.
       launchExecutionRoot = executionRoot.cwd ?? launchExecutionRoot
       terminalLaunchDetails = [
-        `Session: ${sessionId}`,
+        appCopy.panels.terminalView.session(sessionId),
         `CLI: ${launchCli}${launchAgent.cliModel ? ` · ${launchAgent.cliModel}` : ''}`,
-        launchContext.cliPermissionPreset ? `CLI permissions: ${launchContext.cliPermissionPreset}` : null,
-        `Workspace path: ${folderReadyPath ?? launchContext.savedFolderPath ?? 'default app path'}`,
-        executionRoot.worktreePath ? `Worktree path: ${executionRoot.worktreePath}` : null,
+        launchContext.cliPermissionPreset
+          ? appCopy.panels.terminalView.cLIPermissions(launchContext.cliPermissionPreset)
+          : null,
+        appCopy.panels.terminalView.workspacePath(folderReadyPath ?? launchContext.savedFolderPath),
+        executionRoot.worktreePath ? appCopy.panels.terminalView.worktreePath(executionRoot.worktreePath) : null,
       ]
         .filter(Boolean)
         .join('\n')
@@ -1584,10 +1586,10 @@ function TerminalViewOnThisComputer({
     if (!sessionId) {
       showDropError(
         isCommitDrop
-          ? 'Start this agent terminal before dropping a commit into it.'
+          ? appCopy.panels.terminalView.startThisAgentTerminalBefore
           : isSkillDrop
-            ? 'Start this agent terminal before dropping a skill into it.'
-            : 'Start this agent terminal before dropping files into it.',
+            ? appCopy.panels.terminalView.startThisAgentTerminalBefore2
+            : appCopy.panels.terminalView.startThisAgentTerminalBefore3,
       )
       return
     }
@@ -1597,7 +1599,7 @@ function TerminalViewOnThisComputer({
       // invocation is decided by what THIS agent's harness directory holds.
       const workspaceRoot = folderReadyPath ?? savedFolderPath
       if (!workspaceRoot) {
-        showDropError('Open this workspace’s project folder before dropping a skill into it.')
+        showDropError(appCopy.panels.terminalView.openThisWorkspacesProjectFolder)
         return
       }
       const skillResult = await pasteDroppedSkillIntoTerminal({
@@ -1702,8 +1704,7 @@ function TerminalViewOnThisComputer({
       ) : null}
       {folderBlocked && folderMissing ? (
         <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
-          {folderStatusMessage ??
-            'Saved workspace folder is missing. Relink it from the Files pane before starting this terminal.'}
+          {folderStatusMessage ?? appCopy.panels.terminalView.savedWorkspaceFolderIsMissing}
         </div>
       ) : null}
     </div>
@@ -1717,6 +1718,7 @@ function TerminalViewOnThisComputer({
  */
 export default function TerminalView(props: Props) {
   const reach = usePaneReach(props.workspaceId)
-  if (!reach.terminal && reach.machine) return <NotOnMachineYet what="Terminals" machine={reach.machine} />
+  if (!reach.terminal && reach.machine)
+    return <NotOnMachineYet what={appCopy.panels.terminalView.terminals} machine={reach.machine} />
   return <TerminalViewOnThisComputer {...props} />
 }

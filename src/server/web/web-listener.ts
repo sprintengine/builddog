@@ -32,6 +32,7 @@ import {
 } from './web-socket'
 import { resolveStaticFile, serveStaticFile, type WebStaticRoot } from './web-static'
 import type { WebUploads } from './web-uploads'
+import { copy } from '../../shared/copy'
 
 // The web listener: the Studio server's HTTP door for browsers (phase 9 spec,
 // 3.1, 6.2 to 6.4). Off unless the owner turns it on; bound to loopback only.
@@ -125,9 +126,34 @@ function withHostPlatform(html: string): string {
   return html.replace('<head>', `<head>\n    <meta name="sprintengine-host-platform" content="${process.platform}" />`)
 }
 
-function routeOf(host: string, policy: WebOriginPolicy): WebRoute {
-  const loopback = /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/u.test(host.toLowerCase())
-  return loopback ? 'loopback' : policy.publicOrigins.length > 0 ? 'tailnet' : 'loopback'
+/**
+ * The headers that say a request was forwarded to this listener. `tailscale
+ * serve` removes whatever a client sent under these names and then sets
+ * `X-Forwarded-Host` on every request that it proxies, with `X-Forwarded-For`
+ * and, for a person's device, its identity headers beside it. So a request
+ * from the tailnet always arrives with them and cannot arrive without them. A
+ * program on this machine that sends them itself is only read as being on the
+ * tailnet.
+ */
+const FORWARDED_HEADERS = [
+  'forwarded',
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'tailscale-funnel-request',
+  'tailscale-headers-info',
+  'tailscale-user-login',
+] as const
+
+/**
+ * Where a request came from, which decides what a browser that pairs by it
+ * holds. It is loopback only when the request names a loopback address and
+ * nothing says that it was forwarded. Anything else is the tailnet.
+ */
+function webRouteOf(headers: IncomingMessage['headers']): WebRoute {
+  if (FORWARDED_HEADERS.some((name) => headers[name] !== undefined)) return 'tailnet'
+  const host = (headers.host ?? '').toLowerCase()
+  return /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/u.test(host) ? 'loopback' : 'tailnet'
 }
 
 export function createWebListener(options: WebListenerOptions): WebListener {
@@ -136,7 +162,8 @@ export function createWebListener(options: WebListenerOptions): WebListener {
   // Every socket a session holds, so a revocation closes them at once.
   const socketsBySession = new Map<string, Set<WebSocketPeer>>()
   const stopRevocations = options.sessions.onRevoked((sessionId) => {
-    for (const peer of socketsBySession.get(sessionId) ?? []) peer.close(WEB_CLOSE_REVOKED, 'This browser was removed.')
+    for (const peer of socketsBySession.get(sessionId) ?? [])
+      peer.close(WEB_CLOSE_REVOKED, copy.server.web.webListener.thisBrowserWasRemoved)
     socketsBySession.delete(sessionId)
   })
 
@@ -200,7 +227,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     if (minting && url.pathname === '/pair/mint') {
       const presented = /^Bearer (.+)$/u.exec(request.headers.authorization ?? '')?.[1] ?? ''
       if (originHeader !== undefined || !secretsMatch(presented, options.mintKey)) {
-        sendJson(response, 403, { ok: false, message: 'Not allowed.' })
+        sendJson(response, 403, { ok: false, message: copy.server.web.webListener.notAllowed })
         return
       }
       sendJson(response, 200, { ok: true, ...listener.pairingUrl() })
@@ -230,7 +257,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
       }
       const exchanged = options.sessions.exchange(code, {
         userAgent: request.headers['user-agent'] ?? null,
-        route: routeOf(host, policy()),
+        route: webRouteOf(request.headers),
       })
       if (!exchanged.ok) {
         sendJson(response, 400, { ok: false, message: exchanged.message })
@@ -261,7 +288,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
       const created = options.pairRequests.create({
         name,
         userAgent: request.headers['user-agent'] ?? null,
-        route: routeOf(host, policy()),
+        route: webRouteOf(request.headers),
       })
       sendJson(response, created.ok ? 200 : 429, created)
       return
@@ -300,7 +327,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     if (url.pathname === '/api/session' && method === 'GET') {
       const session = sessionOf(request)
       if (!session) {
-        sendJson(response, 401, { ok: false, message: 'This browser is not paired.' })
+        sendJson(response, 401, { ok: false, message: copy.server.web.webListener.thisBrowserIsNotPaired })
         return
       }
       options.sessions.recordSeen(session.id)
@@ -316,7 +343,10 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     if (url.pathname === '/api/upload' && method === 'POST' && options.uploads) {
       const session = sessionOf(request)
       if (!session || !authorizeStudioAccess(webSessionPrincipal(session), WEB_HTTP_ACCESS.upload).ok) {
-        sendJson(response, session ? 403 : 401, { ok: false, message: 'Only a paired owner browser can upload.' })
+        sendJson(response, session ? 403 : 401, {
+          ok: false,
+          message: copy.server.web.webListener.onlyAPairedOwnerBrowser,
+        })
         return
       }
       const saved = await options.uploads.save({ sessionId: session.id, name: url.searchParams.get('name'), request })
@@ -351,13 +381,14 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     }
 
     if (method !== 'GET' && method !== 'HEAD') {
+      // not-copy: An error code and the methods of an Allow header, which a program reads and no person does.
       sendText(response, 405, 'method_not_allowed', { Allow: 'GET, HEAD' })
       return
     }
 
     const root = options.staticRoot
     if (!root) {
-      sendText(response, 503, 'This server was built without the web client (npm run build:web).')
+      sendText(response, 503, copy.server.web.webListener.thisServerWasBuiltWithout)
       return
     }
 
@@ -371,7 +402,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     if (url.pathname === '/pair') {
       const file = resolveStaticFile(root.directory, '/pair.html')
       if (!file) {
-        sendText(response, 503, 'This server was built without the pairing page (npm run build:web).')
+        sendText(response, 503, copy.server.web.webListener.thisServerWasBuiltWithout2)
         return
       }
       serveStaticFile(request, response, file, '/pair.html', headersForPage(origin))
@@ -416,7 +447,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     options.sessions.recordSeen(session.id)
     const html = root.indexHtml()
     if (!html) {
-      sendText(response, 503, 'This server was built without the web client (npm run build:web).')
+      sendText(response, 503, copy.server.web.webListener.thisServerWasBuiltWithout)
       return
     }
     sendPage(response, withHostPlatform(html), origin)
@@ -503,7 +534,8 @@ export function createWebListener(options: WebListenerOptions): WebListener {
       stopRevocations()
       const current = server
       server = null
-      for (const set of socketsBySession.values()) for (const peer of set) peer.close(1001, 'BuildDog is closing.')
+      for (const set of socketsBySession.values())
+        for (const peer of set) peer.close(1001, copy.server.web.webListener.buildDogIsClosing)
       socketsBySession.clear()
       if (!current) return
       await new Promise<void>((resolve) => {
@@ -514,7 +546,8 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     port: () => boundPort,
     closeEmbedSockets(embedId) {
       const key = `embed:${embedId}`
-      for (const peer of socketsBySession.get(key) ?? []) peer.close(WEB_CLOSE_REVOKED, 'This embed was revoked.')
+      for (const peer of socketsBySession.get(key) ?? [])
+        peer.close(WEB_CLOSE_REVOKED, copy.server.web.webListener.thisEmbedWasRevoked)
       socketsBySession.delete(key)
     },
     pageHeaders: (origin, frameAncestors) => pageHeaders({ origin, frameAncestors }),
@@ -528,6 +561,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     },
     addTailscaleServeOrigin(origin) {
       const normalized = normalizeOrigin(origin)
+      // not-copy: The tailnet setup always hands over an HTTPS origin, so only a programming mistake raises this.
       if (!normalized?.startsWith('https://')) throw new Error(`Not an HTTPS origin: ${origin}`)
       if (!publicOrigins.includes(normalized)) publicOrigins = [...publicOrigins, normalized]
     },

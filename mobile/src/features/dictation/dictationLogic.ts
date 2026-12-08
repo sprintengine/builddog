@@ -5,6 +5,7 @@
 // send, so a recogniser's revisions can land in it safely.
 
 import { plainLineBreaks } from "../conversations/sendRules";
+import { copy } from "../../../../src/shared/copy";
 
 /**
  * The draft with what was just said added to it. A new utterance is a new
@@ -239,8 +240,8 @@ export function shouldKeepDictating(session: {
  * usual hint: that it is listening, and where the audio is going.
  */
 export function dictationPlaceholder(state: "idle" | "starting" | "listening", source: string | null): string | null {
-  if (state === "starting") return "Starting the microphone…";
-  if (state === "listening") return `Listening${source ? ` ${source}` : ""}…`;
+  if (state === "starting") return copy.phone.dictation.dictationLogic.startingTheMicrophone;
+  if (state === "listening") return copy.phone.dictation.dictationLogic.listening(source);
   return null;
 }
 
@@ -255,8 +256,8 @@ function capitalise(text: string): string {
  * finding out from a privacy policy.
  */
 export function dictationSourceLabel(onDevice: boolean, platform: string): string {
-  if (onDevice) return "on this phone";
-  return platform === "ios" ? "by Apple" : "by Google";
+  if (onDevice) return copy.phone.dictation.dictationLogic.onThisPhone;
+  return platform === "ios" ? copy.phone.dictation.dictationLogic.byApple : copy.phone.dictation.dictationLogic.byGoogle;
 }
 
 /**
@@ -277,23 +278,23 @@ export function dictationErrorMessage(code: string, platform: string): string | 
       return null;
     case "no-speech":
     case "speech-timeout":
-      return "Didn’t catch that. Tap the mic and speak.";
+      return copy.phone.dictation.dictationLogic.didntCatchThatTapThe;
     case "not-allowed":
       return platform === "ios"
-        ? "Allow the microphone and speech recognition for BuildDog in Settings to dictate."
-        : "Allow the microphone for BuildDog in Settings to dictate.";
+        ? copy.phone.dictation.dictationLogic.allowTheMicrophoneAndSpeech
+        : copy.phone.dictation.dictationLogic.allowTheMicrophone;
     case "service-not-allowed":
     case "language-not-supported":
       return platform === "ios"
-        ? "Dictation is off on this iPhone. Turn it on in Settings › General › Keyboard."
-        : "This phone has no speech recogniser. Install or update the Google app to dictate.";
+        ? copy.phone.dictation.dictationLogic.dictationIsOffOnThis
+        : copy.phone.dictation.dictationLogic.thisPhoneHasNoSpeech;
     case "network":
-      return "Dictation needs a connection on this phone. Try again when it has one.";
+      return copy.phone.dictation.dictationLogic.dictationNeedsAConnectionOn;
     case "audio-capture":
-      return "The microphone is in use by something else.";
+      return copy.phone.dictation.dictationLogic.theMicrophoneIsInUse;
     case "busy":
-      return "Dictation is still finishing. Try again in a moment.";
+      return copy.phone.dictation.dictationLogic.dictationIsStillFinishingTry;
     default:
-      return "Dictation stopped. Try again.";
+      return copy.phone.dictation.dictationLogic.dictationStoppedTryAgain;
   }
 }

@@ -3,6 +3,7 @@ import { isDraft, original } from 'immer'
 import type { PluginCatalogEntry, PluginCatalogStatus } from '../../../../shared/workspace'
 import { reuseUnchanged } from '../../utils/reuseUnchanged'
 import { extensionsApi, type ExtensionsApi, windowHasStudio } from '../../studio/extensions'
+import { copy } from '../../../../shared/copy'
 
 // `resumeCapabilitiesForCli` moved to the shared resume-capability module
 // (main-process consumers resolve caps from
@@ -79,7 +80,7 @@ export function createPluginsSlice(
         set((state) => {
           state.pluginCatalogEntries = []
           state.pluginCatalogStatus = 'error'
-          state.pluginCatalogError = 'Plugin registry API is unavailable.'
+          state.pluginCatalogError = copy.store.slices.pluginsSlice.pluginRegistryAPIIsUnavailable
         })
       }
       return

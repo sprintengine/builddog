@@ -365,7 +365,6 @@ export interface WorkspaceStore
   setFollowUpBehavior: (behavior: FollowUpBehavior) => void
   /** Keep the app (and its running agents) alive after the last window closes. */
   setKeepRunningInBackground: (enabled: boolean) => void
-  setTelemetryEnabled: (enabled: boolean) => void
   setModuleEnabled: (moduleId: string, enabled: boolean) => void
   /** Drop what the app kept for uninstalled modules: the enablement choice and the settings namespace. */
   forgetModules: (moduleIds: readonly string[]) => void

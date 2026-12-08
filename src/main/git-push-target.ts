@@ -2,6 +2,8 @@
 // the chat's Create PR push and the Git panel's Push, so both send a branch
 // cut from `origin/main` to its own name rather than wherever it tracks.
 
+import { copy } from '../shared/copy'
+
 /** A git command's trimmed output, or null when it failed. */
 export type GitOutput = (cwd: string, args: string[]) => Promise<string | null>
 
@@ -52,7 +54,7 @@ export async function gitPushTarget(
     if (named.startsWith('-')) {
       return {
         ok: false,
-        message: `Git is set to push this branch to “${named}” (${key}), which is not a remote name or address. Change the setting, then push again.`,
+        message: copy.main.gitPushTarget.gitIsSetToPush(named, key),
       }
     }
     // A URL in the setting is a remote too, for git.
@@ -61,7 +63,7 @@ export async function gitPushTarget(
     }
     return {
       ok: false,
-      message: `Git is set to push this branch to “${named}” (${key}), and this checkout has no remote of that name. Add the remote or change the setting, then push again.`,
+      message: copy.main.gitPushTarget.gitIsSetToPush2(named, key),
     }
   }
   const [upstreamRemote, upstreamMerge] = await Promise.all([

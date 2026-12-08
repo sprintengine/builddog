@@ -38,9 +38,12 @@ const triggerOf = (menu: ComponentNode): ComponentNode | undefined =>
 const itemsOf = (menu: ComponentNode): ComponentNode[] =>
   menu.children.filter((child): child is ComponentNode => isNode(child, "MenuItem"));
 
+// not-copy: a component type name that code compares, not words.
+const MENU = "Menu";
+
 /** A BoardCard's or ListItem's context menu: a Menu it holds directly with no button to open it. */
 export function contextMenuOf(node: ComponentNode): ComponentNode | null {
-  return node.children.find((child): child is ComponentNode => isNode(child, "Menu") && !triggerOf(child)) ?? null;
+  return node.children.find((child): child is ComponentNode => isNode(child, MENU) && !triggerOf(child)) ?? null;
 }
 
 /** A node's children without its context menu. */

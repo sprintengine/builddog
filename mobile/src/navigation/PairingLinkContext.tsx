@@ -39,6 +39,7 @@ export function PairingLinkProvider({ value, children }: { value: PairingLinkVal
 export function usePairingLink(): PairingLinkValue {
   const value = useContext(PairingLinkContext);
   if (!value) {
+    // not-copy: only a programming mistake, a hook used outside its provider, can raise this.
     throw new Error("usePairingLink must be called inside a PairingLinkProvider.");
   }
   return value;

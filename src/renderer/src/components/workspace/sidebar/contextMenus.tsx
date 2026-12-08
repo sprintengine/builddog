@@ -287,7 +287,7 @@ function ChatRestAndMarkItems({
           />
         }
       >
-        {starred ? 'Unstar' : 'Star'}
+        {starred ? appCopy.workspace.sidebar.contextMenus.unstar : appCopy.workspace.sidebar.contextMenus.star}
       </ChatMenuItem>
       {between}
       {/* Rest by hand (settled-chats, 2026-09-07). Un-settle also holds the
@@ -595,7 +595,9 @@ export function EnvironmentChatContextMenu({
                   tooltip={tips.newChat(isProjectlessChatsRoot(newChatTarget))}
                   onClick={() => onSelect('new-chat')}
                 >
-                  {isProjectlessChatsRoot(newChatTarget) ? 'New chat without a project' : 'New chat in project'}
+                  {isProjectlessChatsRoot(newChatTarget)
+                    ? appCopy.workspace.sidebar.contextMenus.newChatWithoutAProject
+                    : appCopy.workspace.sidebar.contextMenus.newChatInProject}
                 </ChatMenuItem>
               ) : null
             ) : canNewChat ? (
@@ -694,7 +696,9 @@ export function EnvironmentChatContextMenu({
                             tooltip={tips.schedule(local.schedule.paused)}
                             onClick={() => onSelect('toggle-schedule-pause')}
                           >
-                            {local.schedule.paused ? 'Resume this schedule' : 'Pause this schedule'}
+                            {local.schedule.paused
+                              ? appCopy.workspace.sidebar.contextMenus.resumeThisSchedule
+                              : appCopy.workspace.sidebar.contextMenus.pauseThisSchedule}
                           </ChatMenuItem>
                         ) : null}
                       </>
@@ -813,7 +817,9 @@ export function FolderContextMenu({
         <MenuItem onClick={() => onSelect('new-chat')}>
           {/* The "No project" header starts another chat of its kind, in a
               folder of its own, never one inside the root itself. */}
-          {isProjectlessChatsRoot(group.fullPath) ? 'New chat without a project' : 'New chat in project'}
+          {isProjectlessChatsRoot(group.fullPath)
+            ? appCopy.workspace.sidebar.contextMenus.newChatWithoutAProject
+            : appCopy.workspace.sidebar.contextMenus.newChatInProject}
         </MenuItem>
       ) : null}
       {canReveal ? (

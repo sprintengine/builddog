@@ -26,18 +26,18 @@ export const DIFFICULTY_LABEL: Record<BacklogDifficulty, string> = {
 };
 
 export const DIFFICULTY_WORD: Record<BacklogDifficulty, string> = {
-  xs: "Extra small",
-  s: "Small",
-  m: "Medium",
-  l: "Large",
-  xl: "Extra large",
+  xs: copy.phone.components.glyphs.triage.extraSmall,
+  s: copy.phone.components.glyphs.triage.small,
+  m: copy.phone.components.glyphs.triage.medium,
+  l: copy.phone.components.glyphs.triage.large,
+  xl: copy.phone.components.glyphs.triage.extraLarge,
 };
 
 export const CRITICALITY_LABEL: Record<BacklogCriticality, string> = {
-  low: "Low",
-  normal: "Normal",
-  high: "High",
-  critical: "Critical",
+  low: copy.phone.components.glyphs.triage.low,
+  normal: copy.phone.components.glyphs.triage.normal,
+  high: copy.phone.components.glyphs.triage.high,
+  critical: copy.phone.components.glyphs.triage.critical,
 };
 
 const UNSET_DASH = "–"; // en dash, matching the desktop row
@@ -80,7 +80,7 @@ export function CriticalityBars({ level, size = iconSize.xs }: CriticalityBarsPr
   // High and critical earn the stronger ink; low and normal stay quiet.
   const urgent = level === "high" || level === "critical";
   const color = urgent ? colors.textDefault : colors.textSubtle;
-  const label = `Priority ${CRITICALITY_LABEL[level]}`;
+  const label = copy.phone.components.glyphs.triage.priority(CRITICALITY_LABEL[level]);
 
   if (level === "critical") {
     return (

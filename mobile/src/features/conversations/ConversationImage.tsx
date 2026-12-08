@@ -70,11 +70,11 @@ export function useSentImages(
 export function conversationImageProblemText(problem: ConversationImageProblem): string {
   switch (problem) {
     case "gone":
-      return "This image is no longer on the desktop.";
+      return appCopy.phone.conversations.conversationImage.thisImageIsNoLonger;
     case "too_large":
-      return "This image is too large to show.";
+      return appCopy.phone.conversations.conversationImage.thisImageIsTooLarge;
     default:
-      return "This image could not be loaded.";
+      return appCopy.phone.conversations.conversationImage.thisImageCouldNotBe;
   }
 }
 

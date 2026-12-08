@@ -3,6 +3,7 @@ import { conversationProviderForCli, CONVERSATION_DEFAULT_MODEL_ID } from '../..
 import type { ModuleOpenChatResult } from '../../../../../shared/modules/conversation-service'
 import type { WorkspaceChatOpener } from '../../../modules/chat-opener'
 import type { AgentState, CliPermissionPreset } from '../../../../../shared/workspace'
+import { copy } from '../../../../../shared/copy'
 
 // What `RendererHost.openChat` does once the shell has a store to do it in
 // (see modules/chat-opener.ts): a chat agent seeded into a workspace that is
@@ -66,14 +67,21 @@ function optionalText(value: unknown, max: number): string | null | undefined {
 export function createWorkspaceChatOpener(deps: WorkspaceChatOpenerDeps): WorkspaceChatOpener {
   return async (input) => {
     const name = optionalText(input.name, MAX_NAME_CHARS)
-    if (name === null) return refuse('invalid_input', `"name" must be a title of at most ${MAX_NAME_CHARS} characters.`)
+    if (name === null)
+      return refuse('invalid_input', copy.workspace.manager.workspaceChatOpener.nameMustBeATitle(MAX_NAME_CHARS))
     const dedupeKey = optionalText(input.dedupeKey, MAX_DEDUPE_KEY_CHARS)
     if (dedupeKey === null) {
-      return refuse('invalid_input', `"dedupeKey" must be a string of at most ${MAX_DEDUPE_KEY_CHARS} characters.`)
+      return refuse(
+        'invalid_input',
+        copy.workspace.manager.workspaceChatOpener.dedupeKeyMustBeAString(MAX_DEDUPE_KEY_CHARS),
+      )
     }
     const workspace = deps.getWorkspace(input.workspaceId)
     if (!workspace) {
-      return refuse('unknown_workspace', `There is no open workspace "${input.workspaceId}" to open a chat in.`)
+      return refuse(
+        'unknown_workspace',
+        copy.workspace.manager.workspaceChatOpener.thereIsNoOpenWorkspace(input.workspaceId),
+      )
     }
     if (dedupeKey) {
       const existing = Object.entries(workspace.agents).find(
@@ -86,10 +94,7 @@ export function createWorkspaceChatOpener(deps: WorkspaceChatOpenerDeps): Worksp
     }
     const folderPath = workspace.folderPath?.trim()
     if (!folderPath) {
-      return refuse(
-        'workspace_folder_missing',
-        'That workspace has no project folder, so there is nowhere for a chat to work.',
-      )
+      return refuse('workspace_folder_missing', copy.workspace.manager.workspaceChatOpener.thatWorkspaceHasNoProject)
     }
 
     const cli = input.cli?.trim() || deps.lastSelectedCli()?.trim() || ''
@@ -98,8 +103,8 @@ export function createWorkspaceChatOpener(deps: WorkspaceChatOpenerDeps): Worksp
       return refuse(
         'cli_not_conversational',
         cli
-          ? `"${cli}" cannot run as a chat agent here. Ask for another CLI, or leave it out to use the person's own.`
-          : 'No agent CLI is chosen on this machine to run a chat on.',
+          ? copy.workspace.manager.workspaceChatOpener.cannotRunAsAChat(cli)
+          : copy.workspace.manager.workspaceChatOpener.noAgentCLIIsChosen,
       )
     }
     const modelId = input.model?.trim() || CONVERSATION_DEFAULT_MODEL_ID
@@ -115,7 +120,8 @@ export function createWorkspaceChatOpener(deps: WorkspaceChatOpenerDeps): Worksp
         ...(deps.permissionModeFor?.(cli) ? { permissionMode: deps.permissionModeFor(cli) } : {}),
       },
     )
-    if (!seed) return refuse('cli_not_conversational', `"${cli}" cannot run as a chat agent here.`)
+    if (!seed)
+      return refuse('cli_not_conversational', copy.workspace.manager.workspaceChatOpener.cannotRunAsAChat2(cli))
 
     const agentId = deps.newAgentId(providerId)
     const title = name ?? deps.pickName(Object.values(workspace.agents).map((agent) => agent.name))

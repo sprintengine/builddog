@@ -15,6 +15,7 @@
 import type { CanvasEditRequest, CanvasElement, CanvasError, CanvasSkeleton, CanvasSkeletonType } from './types'
 import { canvasError } from './types'
 import { isRecord } from '../records'
+import { copy } from '../copy'
 
 /** Past this, an edit is a scene import and belongs in `canvas.import`. */
 export const CANVAS_MAX_CREATES_PER_EDIT = 500
@@ -343,7 +344,7 @@ export function validateSkeleton(input: unknown, options: ValidateSkeletonOption
   const label = options.label ?? 'element'
   const errors: CanvasError[] = []
   if (!isRecord(input)) {
-    return [canvasError('invalid_edit', `${label} must be an object.`)]
+    return [canvasError('invalid_edit', copy.shared.canvas.skeleton.mustBeAnObject(label))]
   }
   for (const [key, value] of Object.entries(input)) {
     if (value === undefined) continue
@@ -352,13 +353,13 @@ export function validateSkeleton(input: unknown, options: ValidateSkeletonOption
       errors.push(
         canvasError(
           'invalid_edit',
-          `${label} has an unknown field "${key}". Known fields: ${Object.keys(SKELETON_RULES).join(', ')}.`,
+          copy.shared.canvas.skeleton.hasAnUnknownFieldKnown(label, key, Object.keys(SKELETON_RULES).join(', ')),
         ),
       )
       continue
     }
     if (options.partial && PATCH_FORBIDDEN.has(key)) {
-      errors.push(canvasError('invalid_edit', `${label} must not set "${key}" — it is fixed for the element's life.`))
+      errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.mustNotSetItIs(label, key)))
       continue
     }
     const problem = checkField(`${label}.${key}`, rule, value)
@@ -366,11 +367,16 @@ export function validateSkeleton(input: unknown, options: ValidateSkeletonOption
   }
   if (!options.partial) {
     if (typeof (input as CanvasSkeleton).type !== 'string') {
-      errors.push(canvasError('invalid_edit', `${label}.type is required, one of ${CANVAS_SKELETON_TYPES.join(', ')}.`))
+      errors.push(
+        canvasError(
+          'invalid_edit',
+          copy.shared.canvas.skeleton.typeIsRequiredOneOf(label, CANVAS_SKELETON_TYPES.join(', ')),
+        ),
+      )
     }
     for (const axis of ['x', 'y'] as const) {
       if (typeof (input as Record<string, unknown>)[axis] !== 'number') {
-        errors.push(canvasError('invalid_edit', `${label}.${axis} is required and must be a finite number.`))
+        errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.isRequiredAndMustBe(label, axis)))
       }
     }
   }
@@ -380,31 +386,35 @@ export function validateSkeleton(input: unknown, options: ValidateSkeletonOption
 function checkField(where: string, rule: FieldRule, value: unknown): CanvasError | null {
   switch (rule.kind) {
     case 'string':
-      return typeof value === 'string' ? null : canvasError('invalid_edit', `${where} must be a string.`)
+      return typeof value === 'string'
+        ? null
+        : canvasError('invalid_edit', copy.shared.canvas.skeleton.mustBeAString(where))
     case 'nullableString':
       return value === null || typeof value === 'string'
         ? null
-        : canvasError('invalid_edit', `${where} must be a string or null.`)
+        : canvasError('invalid_edit', copy.shared.canvas.skeleton.mustBeAStringOr(where))
     case 'boolean':
-      return typeof value === 'boolean' ? null : canvasError('invalid_edit', `${where} must be true or false.`)
+      return typeof value === 'boolean'
+        ? null
+        : canvasError('invalid_edit', copy.shared.canvas.skeleton.mustBeTrueOrFalse(where))
     case 'number':
       // NaN and Infinity survive JSON only as a caller's arithmetic mistake, and
       // either one poisons every geometry read downstream.
       return typeof value === 'number' && Number.isFinite(value)
         ? null
-        : canvasError('invalid_edit', `${where} must be a finite number.`)
+        : canvasError('invalid_edit', copy.shared.canvas.skeleton.mustBeAFiniteNumber(where))
     case 'enum':
       return typeof value === 'string' && rule.values.includes(value)
         ? null
-        : canvasError('invalid_edit', `${where} must be one of ${rule.values.join(', ')}.`)
+        : canvasError('invalid_edit', copy.shared.canvas.skeleton.mustBeOneOf(where, rule.values.join(', ')))
     case 'stringArray': {
-      if (!Array.isArray(value)) return canvasError('invalid_edit', `${where} must be an array of ids.`)
+      if (!Array.isArray(value)) return canvasError('invalid_edit', copy.shared.canvas.skeleton.mustBeAnArrayOf(where))
       return value.every((entry) => typeof entry === 'string')
         ? null
-        : canvasError('invalid_edit', `${where} must contain ids only.`)
+        : canvasError('invalid_edit', copy.shared.canvas.skeleton.mustContainIdsOnly(where))
     }
     case 'points': {
-      if (!Array.isArray(value)) return canvasError('invalid_edit', `${where} must be an array of [x, y] pairs.`)
+      if (!Array.isArray(value)) return canvasError('invalid_edit', copy.shared.canvas.skeleton.mustBeAnArrayOf2(where))
       for (let i = 0; i < value.length; i += 1) {
         const point = value[i]
         if (
@@ -412,7 +422,7 @@ function checkField(where: string, rule: FieldRule, value: unknown): CanvasError
           point.length !== 2 ||
           !point.every((n) => typeof n === 'number' && Number.isFinite(n))
         ) {
-          return canvasError('invalid_edit', `${where}[${i}] must be a pair of finite numbers.`)
+          return canvasError('invalid_edit', copy.shared.canvas.skeleton.mustBeAPairOf(where, i))
         }
       }
       return null
@@ -434,13 +444,11 @@ const EDIT_KEYS = new Set(['delete', 'update', 'create'])
  * tempIds are for.
  */
 export function validateEditRequest(input: unknown, existingIds: Iterable<string>): CanvasError[] {
-  if (!isRecord(input)) return [canvasError('invalid_edit', 'An edit must be an object.')]
+  if (!isRecord(input)) return [canvasError('invalid_edit', copy.shared.canvas.skeleton.anEditMustBeAn)]
   const errors: CanvasError[] = []
   for (const key of Object.keys(input)) {
     if (!EDIT_KEYS.has(key)) {
-      errors.push(
-        canvasError('invalid_edit', `An edit has an unknown field "${key}". Known fields: delete, update, create.`),
-      )
+      errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.anEditHasAnUnknown(key)))
     }
   }
   const known = new Set(existingIds)
@@ -448,13 +456,13 @@ export function validateEditRequest(input: unknown, existingIds: Iterable<string
 
   if (request.delete !== undefined) {
     if (!Array.isArray(request.delete)) {
-      errors.push(canvasError('invalid_edit', 'edit.delete must be an array of ids.'))
+      errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.editDeleteMustBeAn))
     } else {
       request.delete.forEach((id, i) => {
         if (typeof id !== 'string') {
-          errors.push(canvasError('invalid_edit', `delete[${i}] must be an id string.`))
+          errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.deleteMustBeAnId(i)))
         } else if (!known.has(id)) {
-          errors.push(canvasError('unknown_element', `delete[${i}] names ${id}, which is not on this board.`))
+          errors.push(canvasError('unknown_element', copy.shared.canvas.skeleton.deleteNamesWhichIsNot(i, id)))
         }
       })
     }
@@ -462,26 +470,26 @@ export function validateEditRequest(input: unknown, existingIds: Iterable<string
 
   if (request.update !== undefined) {
     if (!Array.isArray(request.update)) {
-      errors.push(canvasError('invalid_edit', 'edit.update must be an array of { id, set } entries.'))
+      errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.editUpdateMustBeAn))
     } else {
       request.update.forEach((entry, i) => {
         const label = `update[${i}]`
         if (!isRecord(entry)) {
-          errors.push(canvasError('invalid_edit', `${label} must be an object with id and set.`))
+          errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.mustBeAnObjectWith(label)))
           return
         }
         for (const key of Object.keys(entry)) {
           if (key !== 'id' && key !== 'set') {
-            errors.push(canvasError('invalid_edit', `${label} has an unknown field "${key}". Known fields: id, set.`))
+            errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.hasAnUnknownFieldKnown2(label, key)))
           }
         }
         if (typeof entry.id !== 'string') {
-          errors.push(canvasError('invalid_edit', `${label}.id must be an id string.`))
+          errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.idMustBeAnId(label)))
         } else if (!known.has(entry.id)) {
-          errors.push(canvasError('unknown_element', `${label}.id names ${entry.id}, which is not on this board.`))
+          errors.push(canvasError('unknown_element', copy.shared.canvas.skeleton.idNamesWhichIsNot(label, entry.id)))
         }
         if (entry.set === undefined) {
-          errors.push(canvasError('invalid_edit', `${label}.set is required.`))
+          errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.setIsRequired(label)))
         } else {
           errors.push(...validateSkeleton(entry.set, { partial: true, label: `${label}.set` }))
         }
@@ -492,13 +500,13 @@ export function validateEditRequest(input: unknown, existingIds: Iterable<string
   const tempIds = new Set<string>()
   if (request.create !== undefined) {
     if (!Array.isArray(request.create)) {
-      errors.push(canvasError('invalid_edit', 'edit.create must be an array of elements.'))
+      errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.editCreateMustBeAn))
     } else {
       if (request.create.length > CANVAS_MAX_CREATES_PER_EDIT) {
         errors.push(
           canvasError(
             'invalid_edit',
-            `An edit may create at most ${CANVAS_MAX_CREATES_PER_EDIT} elements; this one creates ${request.create.length}. Build the board section by section.`,
+            copy.shared.canvas.skeleton.anEditMayCreateAt(CANVAS_MAX_CREATES_PER_EDIT, request.create.length),
           ),
         )
       }
@@ -509,7 +517,7 @@ export function validateEditRequest(input: unknown, existingIds: Iterable<string
         const tempId = entry.tempId
         if (typeof tempId === 'string') {
           if (tempIds.has(tempId)) {
-            errors.push(canvasError('invalid_edit', `${label}.tempId "${tempId}" is used twice in this edit.`))
+            errors.push(canvasError('invalid_edit', copy.shared.canvas.skeleton.tempIdIsUsedTwiceIn(label, tempId)))
           }
           tempIds.add(tempId)
         }
@@ -526,10 +534,7 @@ export function validateEditRequest(input: unknown, existingIds: Iterable<string
       const value = entry[field]
       if (typeof value === 'string' && !resolvable(value)) {
         errors.push(
-          canvasError(
-            'unknown_element',
-            `${label}.${field} names ${value}, which is neither on this board nor a tempId in this edit.`,
-          ),
+          canvasError('unknown_element', copy.shared.canvas.skeleton.namesWhichIsNeitherOn(label, field, value)),
         )
       }
     }
@@ -538,10 +543,7 @@ export function validateEditRequest(input: unknown, existingIds: Iterable<string
       children.forEach((child, i) => {
         if (typeof child === 'string' && !resolvable(child)) {
           errors.push(
-            canvasError(
-              'unknown_element',
-              `${label}.children[${i}] names ${child}, which is neither on this board nor a tempId in this edit.`,
-            ),
+            canvasError('unknown_element', copy.shared.canvas.skeleton.childrenNamesWhichIsNeither(label, i, child)),
           )
         }
       })

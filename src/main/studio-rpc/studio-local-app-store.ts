@@ -19,6 +19,7 @@ import type {
   StudioLocalAppToolReach,
 } from '../../shared/studio-local-apps'
 import { hashSecret, secretsMatch } from '../automation/tailnet/secret-hash'
+import { copy } from '../../shared/copy'
 
 // The applications paired with Studio's owner socket, and how each proves it.
 //
@@ -126,11 +127,11 @@ function publicOffer(offer: Offer): StudioLocalAppOffer {
 export function parseStudioLocalAppOfferInput(value: unknown): StudioLocalAppOfferInput {
   const input = value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {}
   const name = typeof input.name === 'string' ? input.name.trim().slice(0, 80) : ''
-  if (!name) throw new Error('Name the app, so it can be told apart in Settings and in the audit.')
+  if (!name) throw new Error(copy.main.studioRpc.studioLocalAppStore.nameTheAppSoIt)
   const scopes: StudioScope[] = normalizeStudioScopes(input.scopes)
-  if (!scopes.length) throw new Error('Give the app at least one thing it may do.')
+  if (!scopes.length) throw new Error(copy.main.studioRpc.studioLocalAppStore.giveTheAppAtLeast)
   const ceiling: CliPermissionPreset | null = parseCliPermissionPreset(input.ceiling)
-  if (!ceiling) throw new Error('Choose the loosest permission preset its chats may run on.')
+  if (!ceiling) throw new Error(copy.main.studioRpc.studioLocalAppStore.chooseTheLoosestPermissionPreset)
   // Reach means nothing without the scope to offer tools; it stays at its narrowest.
   const toolReach: StudioLocalAppToolReach = scopes.includes('tools:offer') && input.toolReach === 'all' ? 'all' : 'own'
   return { name, scopes, ceiling, toolReach }
@@ -222,8 +223,9 @@ export function createStudioLocalAppStore(options: {
     offer(value) {
       const input = parseStudioLocalAppOfferInput(value)
       prune()
-      if (pending.size >= MAX_OFFERS) throw new Error('Too many pairing codes are waiting. Cancel one first.')
-      if (apps.length >= MAX_APPS) throw new Error(`${MAX_APPS} apps are paired already. Revoke one first.`)
+      if (pending.size >= MAX_OFFERS) throw new Error(copy.main.studioRpc.studioLocalAppStore.tooManyPairingCodesAre)
+      if (apps.length >= MAX_APPS)
+        throw new Error(copy.main.studioRpc.studioLocalAppStore.appsArePairedAlreadyRevoke(MAX_APPS))
       const code = `sepair_${randomBytes(18).toString('base64url')}`
       const expiresAtMs = now().getTime() + OFFER_TTL_MS
       const offer: Offer = {
@@ -256,8 +258,7 @@ export function createStudioLocalAppStore(options: {
       const offer = [...pending.values()].find((candidate) => secretsMatch(presented, candidate.codeHash))
       // One answer for a wrong code and a spent or expired one, and a wrong
       // guess never burns an outstanding code.
-      if (!offer)
-        return { ok: false, message: 'That pairing code is not valid. Mint a new one in BuildDog’s Settings.' }
+      if (!offer) return { ok: false, message: copy.main.studioRpc.studioLocalAppStore.thatPairingCodeIsNot }
       const token = `sest_${randomBytes(32).toString('base64url')}`
       const earlier = offer.appId ? apps.find((candidate) => candidate.id === offer.appId) : undefined
       const app: StoredApp = earlier
@@ -281,7 +282,9 @@ export function createStudioLocalAppStore(options: {
         changed()
         return {
           ok: false,
-          message: `The pairing could not be saved: ${error instanceof Error ? error.message : String(error)}`,
+          message: copy.main.studioRpc.studioLocalAppStore.thePairingCouldNotBe(
+            error instanceof Error ? error.message : String(error),
+          ),
         }
       }
       offer.appId = app.id

@@ -84,6 +84,7 @@ export function commitMessageIsConventional(input: Pick<CommitMessageInput, 'con
  */
 export function buildCommitMessagePrompt(input: CommitMessageInput): string {
   const branch = input.branch?.trim().slice(0, MAX_BRANCH_NAME_LENGTH)
+  // not-copy-block: these rules are the prompt that a model is given to write a commit message
   const rules = [
     branch
       ? `Write the commit message for the staged changes below, which are committed on the branch "${branch}".`
@@ -110,8 +111,11 @@ export function buildCommitMessagePrompt(input: CommitMessageInput): string {
   return [
     rules.join('\n'),
     ...(guide ? [guide] : []),
+    // not-copy: this section is part of the prompt that a model is given to write a commit message
     `Recent commit subjects:\n${limitSection(subjects || '(none)', MAX_COMMIT_SUBJECTS_CHARS)}`,
+    // not-copy: this section is part of the prompt that a model is given to write a commit message
     `Files changed:\n${limitSection(input.diffStat.trim() || '(none)', MAX_COMMIT_DIFF_STAT_CHARS)}`,
+    // not-copy: this section is part of the prompt that a model is given to write a commit message
     `Diff:\n${limitSection(input.patch.trim() || '(not available: work from the files changed)', MAX_COMMIT_PATCH_CHARS)}`,
   ].join('\n\n')
 }

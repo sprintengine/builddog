@@ -7,6 +7,7 @@ import {
 } from '../../../../packages/client-runtime/src/public'
 import type { StudioWelcomeFrame } from '../../../../packages/studio-protocol/src/public'
 import type { ElectronApi } from '../../../shared/electron-api'
+import { copy } from '../../../shared/copy'
 
 // This window's client of the Studio RPC: the same `@builddog/agent-sdk`
 // client a script or a web page uses, over a WebSocket to the window listener
@@ -157,7 +158,7 @@ export function windowStudioClient(api: TicketApi = window.api): Promise<StudioC
     // Read through the api at each connection, so a page that swaps its
     // ticket call (a test) is heard on the next one.
     transport: windowSocketTransport(api, setup),
-    client: { name: 'BuildDog window' },
+    client: { name: copy.studio.windowStudioClient.buildDogWindow },
     // A window and the Studio it belongs to come and go together; a short
     // ceiling brings a window back quickly after a restart of the server.
     reconnect: { initialDelayMs: 100, maxDelayMs: 5_000 },

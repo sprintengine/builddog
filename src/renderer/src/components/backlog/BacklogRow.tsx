@@ -41,18 +41,18 @@ export function backlogStatusToLifecycle(status: BacklogItemStatus): LifecycleSt
 // Backlog-specific readiness words for the glyph tooltip — accurate to the
 // item's status, independent of the (coarser) lifecycle shape it maps to.
 export const BACKLOG_STATUS_LABEL: Record<BacklogItemStatus, string> = {
-  idea: 'Idea',
-  ready: 'Ready',
-  in_progress: 'In progress',
-  needs_input: 'Needs input',
-  completed: 'Completed',
-  archived: 'Archived',
+  idea: copy.backlog.backlogRow.idea,
+  ready: copy.backlog.backlogRow.ready,
+  in_progress: copy.backlog.backlogRow.inProgress,
+  needs_input: copy.backlog.backlogRow.needsInput,
+  completed: copy.backlog.backlogRow.completed,
+  archived: copy.backlog.backlogRow.archived,
 }
 
 // The derived-blocked presentation word. Not a BacklogItemStatus — nothing is
 // persisted; a stored `ready` gated by unresolved prerequisites *presents* as
 // this instead of Ready (see backlogDependencies.isBlocked).
-export const BACKLOG_BLOCKED_LABEL = 'Blocked'
+export const BACKLOG_BLOCKED_LABEL = copy.backlog.backlogRow.blocked
 
 // Canonical backlog row interior, shared by every surface that lists backlog
 // items so they cannot drift. The selectable wrapper (listbox option, drag,
@@ -130,7 +130,9 @@ export function BacklogRowHoverCard({
       <span className="whitespace-normal text-[color:var(--text-muted)]">
         {statusLabel}
         {item.displayId ? ` · ${item.displayId}` : ''}
-        {item.isEpic && epicProgress ? ` · ${epicProgress.done}/${epicProgress.total} complete` : ''}
+        {item.isEpic && epicProgress
+          ? ` · ${copy.backlog.backlogRow.epicComplete(epicProgress.done, epicProgress.total)}`
+          : ''}
       </span>
       <span className="whitespace-normal break-all font-mono text-micro text-[color:var(--text-subtle)]">
         {item.relativePath}
@@ -380,11 +382,7 @@ function EpicBlockedCount({ rollup }: { rollup: BacklogEpicBlockedRollup }): JSX
   return (
     <span
       role="img"
-      aria-label={copy.backlog.backlogRow.ofRemainingBlockedByPrerequisites(
-        rollup.blocked,
-        rollup.remaining,
-        rollup.remaining === 1 ? 'item' : 'items',
-      )}
+      aria-label={copy.backlog.backlogRow.ofRemainingBlockedByPrerequisites(rollup.blocked, rollup.remaining)}
       className="inline-flex shrink-0 items-center gap-1 text-micro text-[color:var(--text-muted)]"
     >
       <svg viewBox="0 0 16 16" fill="none" className="icon-xs shrink-0" aria-hidden="true">
@@ -392,7 +390,7 @@ function EpicBlockedCount({ rollup }: { rollup: BacklogEpicBlockedRollup }): JSX
         <path d="M5.6 8h4.8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
       </svg>
       <span aria-hidden="true" className="tabular-nums">
-        {rollup.blocked} blocked
+        {copy.backlog.backlogRow.blockedCount(rollup.blocked)}
       </span>
     </span>
   )
@@ -413,13 +411,10 @@ const EPIC_ORDER_TERMINAL_STATUSES: ReadonlySet<BacklogItemStatus> = new Set<Bac
 //
 // Small and muted, deliberately not a status: it changes nothing about what the
 // epic IS, only that whoever picks it up has to work out the order first.
-const UNORDERED_EPIC_LABEL = 'Order not planned'
+const UNORDERED_EPIC_LABEL = copy.backlog.backlogRow.orderNotPlanned
 
 function UnorderedEpicMark(): JSX.Element {
-  const explanation =
-    'Ordering not marked done — work started from this epic has to plan first. ' +
-    'Set `dependenciesPlanned: true` on the epic once its children’s order is authored ' +
-    '(no dependsOn edges at all is a valid answer: it means deliberately parallel).'
+  const explanation = copy.backlog.backlogRow.orderingNotMarkedDone
   return (
     <Tooltip content={explanation} placement="top" wrapperClassName="inline-flex shrink-0">
       <span
@@ -455,8 +450,8 @@ function UnorderedEpicMark(): JSX.Element {
 function DanglingMockupBadge({ refs }: { refs: readonly string[] }): JSX.Element {
   const label =
     refs.length === 1
-      ? `Missing mockup: ${refs[0]} was not found on disk — fix the path or remove the reference`
-      : `${refs.length} missing mockups: ${refs.join(', ')} were not found on disk — fix the paths or remove the references`
+      ? copy.backlog.backlogRow.missingMockupWasNotFound(refs[0])
+      : copy.backlog.backlogRow.missingMockupsWereNotFound(refs.length, refs.join(', '))
   return (
     <Tooltip content={label} placement="top" wrapperClassName="inline-flex shrink-0">
       <span
@@ -468,7 +463,7 @@ function DanglingMockupBadge({ refs }: { refs: readonly string[] }): JSX.Element
           <path d="M8 2.75 14.5 13.5h-13z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
           <path d="M8 6.4v3.1M8 11.4h.01" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
         </svg>
-        {refs.length === 1 ? 'Missing mockup' : `${refs.length} missing mockups`}
+        {copy.backlog.backlogRow.missingMockups(refs.length)}
       </span>
     </Tooltip>
   )

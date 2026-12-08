@@ -3,6 +3,7 @@ import { open, realpath, stat, type FileHandle } from 'node:fs/promises'
 
 import { inferConversationToolKind } from '../../../shared/conversation/toolKind'
 import { MAX_IMAGE_DATA_URL_BYTES } from '../../filesystem-read-limits'
+import { copy } from '../../../shared/copy'
 
 // The pictures a chat shows under its steps — one Codex generated, one an
 // agent looked at — served to a paired device by the tool call's id.
@@ -88,7 +89,7 @@ export type OpenedConversationImage = {
 const gone = (): ConversationImageRefusal => ({
   status: 404,
   code: 'unknown_image',
-  message: 'That picture is no longer on this machine.',
+  message: copy.main.automation.tailnet.tailnetConversationImages.thatPictureIsNoLonger,
 })
 
 /**
@@ -140,7 +141,11 @@ export async function openConversationImage(
       await file.close()
       return {
         ok: false,
-        refusal: { status: 415, code: 'not_an_image', message: 'That file is not a PNG, JPEG, WebP or GIF picture.' },
+        refusal: {
+          status: 415,
+          code: 'not_an_image',
+          message: copy.main.automation.tailnet.tailnetConversationImages.thatFileIsNotA,
+        },
       }
     }
     return { ok: true, image: { file, size: opened.size, mediaType } }
@@ -154,6 +159,8 @@ function tooLarge(maxBytes: number): ConversationImageRefusal {
   return {
     status: 413,
     code: 'image_too_large',
-    message: `That picture is over the ${Math.floor(maxBytes / (1024 * 1024))}MB this machine serves.`,
+    message: copy.main.automation.tailnet.tailnetConversationImages.thatPictureIsOverThe(
+      Math.floor(maxBytes / (1024 * 1024)),
+    ),
   }
 }

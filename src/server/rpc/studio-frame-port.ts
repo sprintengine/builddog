@@ -3,6 +3,7 @@ import { Duplex } from 'node:stream'
 
 import { STUDIO_SCOPES, type StudioGrant } from '../../../packages/studio-protocol/src/public'
 import type { StudioAuthenticator } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // A Studio connection over a message port: one frame per message instead of
 // one per line. It is how the desktop's shell reaches its own server (the
@@ -102,7 +103,13 @@ function sameSecret(presented: string, expected: string): boolean {
 
 /** The grant a Studio window holds: the owner's, under a name the audit and diagnostics can tell apart. */
 export function studioWindowGrant(): StudioGrant {
-  return { clientId: 'owner', name: 'BuildDog window', owner: true, scopes: [...STUDIO_SCOPES], ceiling: 'bypass' }
+  return {
+    clientId: 'owner',
+    name: copy.server.rpc.studioFramePort.buildDogWindow,
+    owner: true,
+    scopes: [...STUDIO_SCOPES],
+    ceiling: 'bypass',
+  }
 }
 
 /**
@@ -121,7 +128,7 @@ export function createTicketAuthenticator(
   return {
     authenticate(auth) {
       if (spent || !('token' in auth) || now() - minted > TICKET_TTL_MS || !sameSecret(auth.token, ticket))
-        return { ok: false, message: 'This window’s connection ticket is spent, expired or wrong. Reconnect.' }
+        return { ok: false, message: copy.server.rpc.studioFramePort.thisWindowsConnectionTicketIs }
       spent = true
       return { ok: true, grant: grant() }
     },

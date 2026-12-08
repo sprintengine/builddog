@@ -17,6 +17,7 @@ import type {
   TerminalVisibilityOptions,
 } from '../../../shared/electron-api'
 import { watchWindowStudio, windowStudioClient, windowStudioState } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // This window's terminals, over its Studio connection (`terminal.*` in
 // packages/studio-protocol/src/terminals.ts). The Studio runs the ptys; a pane
@@ -66,10 +67,9 @@ function windowApi(): Api | null {
 /** The window's client, when it serves terminals; rejects otherwise. */
 async function terminalsClient(sessionId?: string): Promise<StudioClient> {
   const api = windowApi()
-  if (!api) throw new Error('This window has no BuildDog connection.')
+  if (!api) throw new Error(copy.studio.terminals.thisWindowHasNoBuildDog)
   const client = await windowStudioClient(api)
-  if (!client.supports(STUDIO_TERMINALS_CAPABILITY))
-    throw new Error('This copy of BuildDog does not run terminals on its machine: its terminal module did not load.')
+  if (!client.supports(STUDIO_TERMINALS_CAPABILITY)) throw new Error(copy.studio.terminals.thisCopyOfBuildDogDoes)
   const follow = sessionId === undefined ? undefined : follows.get(sessionId)
   if (follow) subscribeOn(follow, client)
   return client

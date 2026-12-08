@@ -1,5 +1,6 @@
 import type { StudioPlatform } from '../server/platform/platform'
 import { prepareDesktopDataFolder, type DesktopDataFolderDeps } from '../server/core/desktop-data-folder'
+import { copy } from '../shared/copy'
 
 // The shell's first act on `userData` (`server/core/desktop-data-folder.ts`):
 // a folder an older build wrote is set aside before any service reads it, and
@@ -25,10 +26,10 @@ export type StartRefusalDeps = {
 export async function refuseStartOverDataFolder(message: string, deps: StartRefusalDeps): Promise<void> {
   await deps.whenReady()
   const pressed = await deps.ask({
-    title: 'BuildDog cannot start',
-    message: 'BuildDog cannot start on its data folder.',
+    title: copy.main.dataFolderSetAside.buildDogCannotStart,
+    message: copy.main.dataFolderSetAside.buildDogCannotStartOnIts,
     detail: message,
-    buttons: ['Open log', 'Quit'],
+    buttons: [copy.main.dataFolderSetAside.openLog, copy.main.dataFolderSetAside.quit],
   })
   if (pressed === 0) await deps.openLogs().catch(() => undefined)
   deps.exit(1)

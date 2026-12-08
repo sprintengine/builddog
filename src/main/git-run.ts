@@ -5,6 +5,7 @@ import { withGitExecutable } from './git-executable'
 import { killProcessTree } from './process-tree-kill'
 import type { ExecutionHost } from './hosts/execution-host'
 import { isWslDriveMountPath } from '../shared/host-paths'
+import { copy } from '../shared/copy'
 
 /**
  * The one place a git process is started for the app's own reads and writes.
@@ -419,8 +420,11 @@ async function execGitOnHost(
   }
   const failure = new Error(
     outcome.timedOut
-      ? `git ${splitSubcommand(args).subcommand ?? ''} did not finish within ${Math.round((timeoutMs ?? 0) / 1000)} s and was stopped.`
-      : outcome.stderr.trim() || `git exited with code ${outcome.code}.`,
+      ? copy.main.gitRun.gitDidNotFinishWithin(
+          splitSubcommand(args).subcommand ?? '',
+          Math.round((timeoutMs ?? 0) / 1000),
+        )
+      : outcome.stderr.trim() || copy.main.gitRun.gitExitedWithCode(outcome.code),
   ) as ExecGitError
   failure.stdout = outcome.stdout
   failure.stderr = outcome.timedOut ? '' : outcome.stderr
@@ -490,7 +494,7 @@ function execGitFile(
           resolvePromise({ stdout, stderr })
           return
         }
-        const failure = (error ?? new Error('git was stopped.')) as ExecGitError
+        const failure = (error ?? new Error(copy.main.gitRun.gitWasStopped)) as ExecGitError
         failure.stdout = stdout
         failure.stderr = stderr
         if (timedOut) {
@@ -553,7 +557,7 @@ export async function runGitCommand(
       stderr,
       message: execError.timedOut
         ? execError.message
-        : stderr || removeLineEndingWarnings(execError.message ?? '') || 'Git command failed.',
+        : stderr || removeLineEndingWarnings(execError.message ?? '') || copy.main.gitRun.gitCommandFailed,
       ...(execError.timedOut ? { timedOut: true as const } : {}),
     }
   }

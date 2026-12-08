@@ -121,7 +121,7 @@ function LaneBody({
   // One of a workflow's agents: the runtime gives no way to reach it or stop
   // it by itself, so its box says so and it has no Stop of its own.
   const workflowAgent = isWorkflowAgentLane(projection.workflows, view.laneId)
-  const name = lane ? laneName(lane) : (view.label ?? 'Subagent')
+  const name = lane ? laneName(lane) : (view.label ?? copy.panels.agentChat.laneChatView.subagent)
   const providerId = binding.agent.conversation.providerId
   const cli = cliForConversationProvider(providerId) as AgentCli | null
   const transport = useConversationTransport()
@@ -288,7 +288,7 @@ function LaneConversation({
     operate: transport.capabilities.operate,
     providerRelays: relays,
     transportRelays: transport.capabilities.agentMessages && typeof transport.messageSubagent === 'function',
-    harnessName: cli ? harnessName(cli) : 'This harness',
+    harnessName: cli ? harnessName(cli) : copy.panels.agentChat.laneChatView.thisHarness,
     ...(transport.environment.label ? { machineName: transport.environment.label } : {}),
   })
   const question = pending.some(coversComposer)

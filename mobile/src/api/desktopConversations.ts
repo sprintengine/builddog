@@ -741,9 +741,9 @@ function openStream(input: {
   const ended = (error: unknown) => {
     if (closed) return;
     const { code, message } = refusalOf(error);
-    if (code === "unauthorized" || code === "revoked") return stop("revoked", "This phone is no longer paired with the desktop.");
+    if (code === "unauthorized" || code === "revoked") return stop("revoked", copy.phone.api.desktopConversations.thisPhoneIsNoLonger);
     if (code === "peer_mismatch") return stop("blocked", message);
-    if (code === "scope_required") return stop("blocked", "This device no longer has access to this conversation.");
+    if (code === "scope_required") return stop("blocked", copy.phone.api.desktopConversations.thisDeviceNoLongerHas);
     // A version mismatch is final until one side updates: said, with which
     // side, and not tried again.
     const failure = presentStudioFailure(error);
@@ -787,7 +787,7 @@ function openStream(input: {
         return;
       }
       synchronized = false;
-      if (state === "closed" || (state === "parked" && error && error.code !== "offline")) ended(error ?? new StudioError("closed", "The desktop closed the connection."));
+      if (state === "closed" || (state === "parked" && error && error.code !== "offline")) ended(error ?? new StudioError("closed", copy.phone.api.desktopConversations.theDesktopClosedTheConnection));
       else handlers.onState("offline", error?.message);
     });
     // The chat, from its cursor, resumed by the client across every drop.
@@ -799,7 +799,7 @@ function openStream(input: {
     void (async () => {
       try {
         for await (const frame of events) followed(frame);
-        if (client === reached) ended(new StudioError("closed", "The desktop ended the conversation's stream."));
+        if (client === reached) ended(new StudioError("closed", copy.phone.api.desktopConversations.theDesktopEndedTheConversations));
       } catch (error) {
         if (client === reached) ended(error);
       }
@@ -844,7 +844,7 @@ function openStream(input: {
         flushSend();
         flushHeld();
         flushSteer();
-      } else if (!synchronized || !offer(commandId, command)) throw new Error("Reconnect before using this action.");
+      } else if (!synchronized || !offer(commandId, command)) throw new Error(copy.phone.api.desktopConversations.reconnectBeforeUsingThisAction);
       return commandId;
     },
     cancelPending(commandId) {
@@ -857,7 +857,7 @@ function openStream(input: {
       if (steering.get(commandId)?.client === -1) steering.delete(commandId);
     },
     async read(request) {
-      if (!client || !synchronized) throw new Error("Reconnect before requesting conversation details.");
+      if (!client || !synchronized) throw new Error(copy.phone.api.desktopConversations.reconnectBeforeRequesting);
       const reading = client;
       const answer = async (): Promise<unknown> => {
         switch (request.type) {
@@ -927,9 +927,9 @@ async function upload(
   file: { uri: string; name: string; mediaType: string },
   purpose: "picture" | "attachment",
 ): Promise<string> {
-  const what = purpose === "picture" ? "picture" : "file";
+  const picture = purpose === "picture";
   const info = await LegacyFileSystem.getInfoAsync(file.uri);
-  if (!info.exists || typeof info.size !== "number" || info.size <= 0) throw new Error(`The ${what} could not be read.`);
+  if (!info.exists || typeof info.size !== "number" || info.size <= 0) throw new Error(copy.phone.api.desktopConversations.couldNotBeRead(picture));
   const byteLength = info.size;
   try {
     const { uploadId, chunkBytes } = await client.request("uploads.begin", {
@@ -950,8 +950,8 @@ async function upload(
   } catch (error) {
     const { code, message } = refusalOf(error);
     if (code === "too_large")
-      throw new Error(purpose === "picture" ? "The picture is over the desktop's size limit." : message);
-    throw new Error(message || `The desktop refused the ${what} upload.`);
+      throw new Error(picture ? copy.phone.api.desktopConversations.pictureIsOverTheSizeLimit : message);
+    throw new Error(message || copy.phone.api.desktopConversations.desktopRefusedTheUpload(picture));
   }
 }
 

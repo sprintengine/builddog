@@ -1,4 +1,4 @@
-/* The app clone on the homepage, and the tour's extension scene, draw with
+/* The app clone on the homepage's laptop draws with
    the app's own tokens. These values are copied from
    design-system/foundations/tokens.css (the light and dark blocks and the
    shared scale), because the site is served on its own and cannot load files
@@ -10,13 +10,14 @@
    and the light block after it is the app's light tokens, which the window
    wears. Both are copied from design-system/foundations/tokens.css. */
 
-/* The faces carry their own names so that the rest of the page, whose font
-   stacks also list Inter and JetBrains Mono, keeps the fonts it had. */
+/* The page and the clone share these faces. Inter 800 is for the page's
+   headings. JetBrains Mono is kept at one weight, for the terminal and for
+   code and JSON. */
 @font-face { font-family: 'Clone Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/inter-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Clone Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/inter-latin-500-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Clone Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/inter-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Clone Inter'; font-style: normal; font-weight: 800; font-display: swap; src: url('fonts/inter-latin-800-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Clone JetBrains Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Clone JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2'); }
 
 .ac, .ac[data-mode='light'] .ac-phone {
   --sem-color-bg-app: #040404;
@@ -140,4 +141,34 @@
   --sem-color-pill-skills: #c23b7e;
   --sem-shadow-popover: 0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22);
   --sem-shadow-control-raised: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* The app's Tokyo Night theme, which the laptop's window wears. The values
+   are those of :root[data-theme="tokyo-night"] in the app's index.css. The
+   status, diff, chart and pill colours are the dark ones above, as in the
+   app, where a dark theme changes only the surfaces, the ink, the borders
+   and the accent. */
+.ac[data-mode='tokyo'] {
+  --sem-color-bg-app: #181824;
+  --sem-color-bg-surface: #1c1c28;
+  --sem-color-bg-surface-raised: #24283c;
+  --sem-color-bg-well: rgba(192, 200, 220, 0.06);
+  --sem-color-bg-unread: rgba(192, 200, 220, 0.035);
+  --sem-color-bg-hover: #2c3048;
+  --sem-color-bg-active: #383c58;
+  --sem-color-bg-selected: #444868;
+  --sem-color-bg-selected-resting: #383c58;
+  --sem-color-text-primary: #c0c8dc;
+  --sem-color-text-default: #a0a8c0;
+  --sem-color-text-muted: #8088a8;
+  --sem-color-text-subtle: #787c9c;
+  --sem-color-text-disabled: #707490;
+  --sem-color-text-on-accent: #181824;
+  --sem-color-border-subtle: rgba(192, 200, 220, 0.06);
+  --sem-color-border-default: rgba(192, 200, 220, 0.1);
+  --sem-color-border-strong: rgba(192, 200, 220, 0.16);
+  --sem-color-accent-primary: #7cb4fc;
+  --sem-color-accent-hover: #94c4fc;
+  --sem-color-accent-soft: rgba(124, 180, 252, 0.14);
+  --sem-color-accent-soft-strong: rgba(124, 180, 252, 0.22);
 }

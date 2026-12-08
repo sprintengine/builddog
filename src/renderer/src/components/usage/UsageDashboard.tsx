@@ -266,11 +266,11 @@ function UsageOverview({
   const chartTitle =
     window.unit === 'hour'
       ? metric === 'cost'
-        ? 'Hourly cost'
-        : 'Hourly processed tokens'
+        ? copy.usage.usageDashboard.hourlyCost
+        : copy.usage.usageDashboard.hourlyProcessedTokens
       : metric === 'cost'
-        ? 'Daily cost'
-        : 'Daily processed tokens'
+        ? copy.usage.usageDashboard.dailyCost
+        : copy.usage.usageDashboard.dailyProcessedTokens
   return (
     <section
       aria-label={copy.usage.usageDashboard.overview}
@@ -282,9 +282,7 @@ function UsageOverview({
             {format(headline)}
           </div>
           <div className="flex items-center gap-1.5 text-meta text-[color:var(--text-muted)]">
-            <span className="tabular-nums">
-              {report.totals.sessions.toLocaleString()} {report.totals.sessions === 1 ? 'session' : 'sessions'}
-            </span>
+            <span className="tabular-nums">{copy.usage.usageDashboard.sessionCount(report.totals.sessions)}</span>
             {metric === 'cost' ? (
               <>
                 <span aria-hidden="true">·</span>
@@ -309,14 +307,21 @@ function UsageOverview({
                     {usageAgentLabel(agent.id)}
                   </span>
                   <span className="shrink-0 text-meta tabular-nums text-[color:var(--text-subtle)]">
-                    {agent.sessions.toLocaleString()} {agent.sessions === 1 ? 'session' : 'sessions'}
+                    {copy.usage.usageDashboard.sessionCount(agent.sessions)}
                   </span>
                 </span>
                 <span className="font-medium tabular-nums text-[color:var(--text-strong)]">{format(value)}</span>
                 <div className="col-span-2 col-start-2 text-meta tabular-nums text-[color:var(--text-muted)]">
-                  {formatUsageShare(value, share)} of {metric === 'cost' ? 'cost' : 'tokens'} ·{' '}
-                  {metric === 'cost' ? `${formatUsageTokens(tokens)} tokens` : formatUsageUsd(agent.costUsd)}
-                  {agent.unpricedTokens > 0 && metric === 'cost' ? ' · partly unpriced' : ''}
+                  {metric === 'cost'
+                    ? copy.usage.usageDashboard.shareOfCost(
+                        formatUsageShare(value, share),
+                        formatUsageTokens(tokens),
+                        agent.unpricedTokens > 0,
+                      )
+                    : copy.usage.usageDashboard.shareOfTokens(
+                        formatUsageShare(value, share),
+                        formatUsageUsd(agent.costUsd),
+                      )}
                 </div>
               </li>
             )
@@ -480,7 +485,7 @@ function UsageBreakdown({
 }): JSX.Element {
   const headingId = useId()
   const [by, setBy] = useState<BreakdownBy>('model')
-  const periodLabel = window.unit === 'hour' ? 'Hour' : 'Day'
+  const periodLabel = window.unit === 'hour' ? copy.usage.usageDashboard.hour : copy.usage.usageDashboard.day
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
@@ -610,8 +615,11 @@ function PeriodTable({
                       <span tabIndex={0} className="inline-flex rounded-sm focus-visible:focus-ring">
                         <UsageAgentKey agent={agent.agent} />
                         <span className="sr-only">
-                          {usageAgentLabel(agent.agent)}: {formatUsageUsd(agent.costUsd)},{' '}
-                          {formatUsageTokens(agent.tokens)} tokens
+                          {copy.usage.usageDashboard.agentCostAndTokens(
+                            usageAgentLabel(agent.agent),
+                            formatUsageUsd(agent.costUsd),
+                            formatUsageTokens(agent.tokens),
+                          )}
                         </span>
                       </span>
                     </Tooltip>

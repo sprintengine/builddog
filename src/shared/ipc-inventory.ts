@@ -26,29 +26,47 @@ const shell =
   (reason: string) =>
   (dir: IpcDirection): IpcInventoryRow => ({ dir, shell: reason })
 
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const WINDOW = shell('It acts on a window of this app.')
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const DESKTOP = shell("It acts on this computer's desktop: a dialog, a menu, the clipboard or another app.")
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const UPDATE = shell('It updates this installed app.')
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const PREFERENCE = shell('A preference of this installed app on this computer.')
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const BOOT = shell("This window's own startup.")
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const BROWSER_PANE = shell('The browser pane, a page this app shows (the browser tool agents are offered).')
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const CANVAS = shell('The canvas this window draws (the canvas tool agents are offered).')
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const EDITOR = shell("This window's editor and tours (the editor and tour tools agents are offered).")
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const ATTACHED = shell('A file the person attached or opens on this computer.')
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const SERVER_PROCESS = shell("It supervises this computer's Studio server process.")
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const CONNECTION = shell("It brokers this window's connection to its Studio server.")
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const ENVIRONMENTS = shell(
   "The machines this desktop knows and how each stands: this client's own saved list, kept like its windows.",
 )
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const SSH_SETUP = shell('It sets up an SSH machine from this computer.')
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const ACCOUNT = shell(
   "This install's account sign-in: its tokens in this computer's keychain, through the system browser.",
 )
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const DIAGNOSTICS = shell("This app's own logs and processes.")
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const CHAT_LINK = shell("A chat link from the operating system, opened in one of this app's windows.")
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const EXTENSION_OPEN = shell(
   "An extension's panel or custom editor shown in one of this app's windows (the extension tool agents are offered).",
 )
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const EXTENSION_LINK = shell(
   "An install link from the operating system: an extension's page opened in one of this app's windows, never an install.",
 )
@@ -99,6 +117,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'clipboard:write-rich': DESKTOP('invoke'),
   'clipboard:write-text': DESKTOP('invoke'),
   // Export chat's writing: the chat itself is read from its Studio (`conversation.exportPage`).
+  // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
   'chat-export:save': shell(
     "This computer's save dialog, print window, clipboard and disk, writing a chat its Studio read.",
   )('invoke'),
@@ -135,7 +154,6 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'app:set-background-mode': PREFERENCE('invoke'),
   'app:set-keep-awake': PREFERENCE('invoke'),
   'app:set-quit-confirmation': PREFERENCE('invoke'),
-  'app:set-telemetry-enabled': PREFERENCE('invoke'),
   'app:boot-complete': BOOT('send'),
   'app:build-stamp': BOOT('send'),
   'app:startup-mark': BOOT('send'),

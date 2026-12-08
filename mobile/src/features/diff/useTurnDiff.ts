@@ -43,7 +43,7 @@ export type FileDiff = { files: ChangedFile[]; file: ChangedFile; patch: string 
 async function loadFile(request: Request, turn: TurnDiffKey, path: string): Promise<FileDiff> {
   const files = await loadFiles(request, turn);
   const file = files.find((candidate) => candidate.path === path);
-  if (!file) throw new Error("This file isn't among this turn's changes.");
+  if (!file) throw new Error(copy.phone.diff.useTurnDiff.thisFileIsntAmongThis);
   // The desktop refuses a binary file's text; the list already said so.
   if (file.binary) return { files, file, patch: null };
   const read = readTurnDiff(await request({ type: "getTurnDiff", turnSeq: turn.turnSeq, path }));

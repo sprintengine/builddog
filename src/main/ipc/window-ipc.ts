@@ -17,6 +17,7 @@ import type {
   OpenAuxWindowResult,
 } from '../../shared/electron-api'
 import { DIFF_TO_CHAT_MAX_CHARS } from '../../shared/ipc/window'
+import { copy } from '../../shared/copy'
 
 // The kinds a renderer may open by name. `pane` is not one: a popped-out pane
 // belongs to the window it came from, and only `pane-popout:open` records that
@@ -152,7 +153,7 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
       await shell.openExternal(safe.url)
       return { ok: true }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'Could not open link.' }
+      return { ok: false, message: error instanceof Error ? error.message : copy.main.ipc.windowIpc.couldNotOpenLink }
     }
   })
 

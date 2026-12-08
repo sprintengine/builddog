@@ -97,6 +97,7 @@ function backToChat(
  * the screen it replaced.
  */
 const inPlaceOfTop = (target: HomeStackParamList["Conversation"]) => (state: NavigationState) => {
+  // not-copy: this is a route name that the navigator matches, and no person reads it.
   const routes = routesInPlaceOfTop(state.routes, { name: "Conversation", params: target }, { name: "HomeOverview" });
   return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
 };
@@ -142,13 +143,17 @@ export function AppNavigator() {
           <ConversationsScreen
             noticeCount={bellCount(lanes)}
             onNew={() => navigation.navigate("ChooseProject")}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpen={(target) => navigation.navigate("Conversation", target)}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenNotices={() => navigation.navigate("Notices")}
             onOpenPullRequest={(deviceId) =>
               viewsPullRequests(deviceId) ? (url) => navigation.navigate("PullRequest", { deviceId, url }) : null
             }
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenScheduled={() => navigation.navigate("Scheduled")}
             onOpenSettings={() => navigation.navigate("SettingsHome")}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onPairAgain={() => navigation.navigate("Pairing")}
           />
         )}
@@ -164,6 +169,7 @@ export function AppNavigator() {
               opening={route.params.opening}
               onOpeningTaken={() => navigation.setParams({ opening: undefined })}
               onBack={() => navigation.goBack()}
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
               onPairAgain={() => navigation.navigate("Pairing")}
               parent={route.params.parent}
               onOpenParent={
@@ -177,6 +183,7 @@ export function AppNavigator() {
               onOpenAgent={(laneId) => navigation.push("ConversationAgent", { ...chat, laneId })}
               onOpenWorkflow={(taskId) => navigation.push("ConversationWorkflow", { ...chat, taskId })}
               onOpenSubagent={({ thread, parent }) =>
+                // not-copy: this is a route name that the navigator matches, and no person reads it.
                 navigation.push("Conversation", { deviceId: chat.deviceId, thread, parent })
               }
               // A fork made here opens over the chat it came from, by its ids.
@@ -195,6 +202,7 @@ export function AppNavigator() {
                 if (target) navigation.push("CanvasBoard", canvasTargetParams(target));
               }}
               onOpenCanvases={(projectName) =>
+                // not-copy: this is a route name that the navigator matches, and no person reads it.
                 navigation.push("Canvases", {
                   deviceId: chat.deviceId,
                   workspaceId: chat.workspaceId,
@@ -222,6 +230,7 @@ export function AppNavigator() {
             onOpenAgent={(laneId) => navigation.push("ConversationAgent", { ...route.params, laneId })}
             // A chat of its own, on a socket of its own, stacked over its parent.
             onOpenSubagent={({ thread, parent }) =>
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
               navigation.push("Conversation", { deviceId: route.params.deviceId, thread, parent })
             }
           />
@@ -315,10 +324,12 @@ export function AppNavigator() {
             key={JSON.stringify([route.params.deviceId, route.params.workspaceId, route.params.agentId])}
             target={route.params}
             onBack={() => navigation.goBack()}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onPairAgain={() => navigation.navigate("Pairing")}
             onOpenAgents={() => navigation.push("ConversationAgents", route.params)}
             onOpenAgent={(laneId) => navigation.push("ConversationAgent", { ...route.params, laneId })}
             onOpenSubagent={({ thread, parent }) =>
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
               navigation.push("Conversation", { deviceId: route.params.deviceId, thread, parent })
             }
             onOpenPlan={(requestId) => navigation.push("ConversationPlan", { ...route.params, requestId })}
@@ -377,6 +388,7 @@ export function AppNavigator() {
               // too, so Back from the new chat lands on the list.
               navigation.dispatch((state: NavigationState) => {
                 const routes = routesAfterNewChat(state.routes, {
+                  // not-copy: this is a route name that the navigator matches, and no person reads it.
                   name: "Conversation",
                   params: { deviceId, thread, ...(opening ? { opening } : {}) },
                 });
@@ -386,6 +398,7 @@ export function AppNavigator() {
             onScheduled={() =>
               // New leaves, as it does for a chat, and the schedules are on top.
               navigation.dispatch((state: NavigationState) => {
+                // not-copy: this is a route name that the navigator matches, and no person reads it.
                 const routes = routesAfterSchedule(state.routes, { name: "Scheduled" as const });
                 return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
               })
@@ -401,6 +414,7 @@ export function AppNavigator() {
             desktopName={session?.desktopName ?? null}
             onBack={() => navigation.goBack()}
             onMarkAllRead={notices.markAllRead}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenChat={(target) => navigation.navigate("Conversation", target)}
             onPruneRead={notices.prune}
             openedAt={openedAt}
@@ -413,11 +427,16 @@ export function AppNavigator() {
         {({ navigation }) => (
           <SettingsRoute
             onBack={() => navigation.goBack()}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenAppearance={() => navigation.navigate("Appearance")}
             onOpenChatGrouping={() => navigation.navigate("ChatGrouping")}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenDesktops={() => navigation.navigate("Desktop", { deviceId: "" })}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenWeb={() => navigation.navigate("Web")}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenScheduled={() => navigation.navigate("Scheduled")}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenCanvases={() => navigation.navigate("Canvases")}
           />
         )}
@@ -455,6 +474,7 @@ export function AppNavigator() {
         {({ navigation, route }) => (
           <CanvasBoardRoute
             onBack={() => navigation.goBack()}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onStarted={(deviceId, thread) => navigation.push("Conversation", { deviceId, thread })}
             params={route.params}
             sessions={sessions}
@@ -485,6 +505,7 @@ export function AppNavigator() {
                 }}
                 onRename={(name) => renameSession(route.params.deviceId, name)}
                 onSelect={() => selectSession(route.params.deviceId)}
+                // not-copy: this is a route name that the navigator matches, and no person reads it.
                 onStartPairing={() => navigation.navigate("Pairing")}
                 session={sessions.find((candidate) => candidate.deviceId === route.params.deviceId) ?? null}
               />
@@ -494,8 +515,10 @@ export function AppNavigator() {
               activeDeviceId={activeDeviceId}
               isFleetRefreshing={isFleetRefreshing}
               onBack={() => navigation.goBack()}
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
               onOpenDesktop={(deviceId) => navigation.push("Desktop", { deviceId })}
               onRefreshFleet={refreshFleet}
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
               onStartPairing={() => navigation.navigate("Pairing")}
               sessions={sessions}
             />

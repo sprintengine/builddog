@@ -100,7 +100,7 @@ export function TextGenerationSettingsSection(): JSX.Element {
           label={appCopy.settings.textGenerationSettingsSection.nameChatsWithYourAgent}
           enabled={textGeneration.enabled}
           onChange={setTextGenerationEnabled}
-          requirement={noRuntime ? 'Needs Claude Code or Codex' : undefined}
+          requirement={noRuntime ? appCopy.settings.textGenerationSettingsSection.needsClaudeCodeOrCodex : undefined}
         />
         <SettingsRow label={appCopy.settings.textGenerationSettingsSection.textGenerationModel}>
           {noRuntime || !effective ? (

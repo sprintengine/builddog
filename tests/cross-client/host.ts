@@ -3,6 +3,7 @@ import { createServer, type Socket } from 'node:net'
 import { createInterface } from 'node:readline'
 
 import { writeTailnetSettings } from '../../src/main/automation/tailnet/tailnet-settings'
+import { TAILNET_SCOPES } from '../../src/shared/tailnet'
 import { defaultAgent, type AgentState } from '../../src/shared/agent-state'
 import { readStudioEnvironmentId } from '../../src/server/environment/environment-id'
 import type { StudioServer, StudioServerOptions } from '../../src/server/studio-server'
@@ -125,7 +126,9 @@ async function main(): Promise<void> {
     void (async () => {
       try {
         if (request.op === 'pairing') {
-          const offer = server.gateway.offerTailnetPairing()
+          // The Standard pairing that a person offers from Settings, which
+          // names every scope. No default makes a device the owner's own.
+          const offer = server.gateway.offerTailnetPairing({ scopes: TAILNET_SCOPES })
           say({ id: request.id, result: { token: offer.token } })
         } else if (request.op === 'transcript') {
           const read = await core.conversations.readTranscript({

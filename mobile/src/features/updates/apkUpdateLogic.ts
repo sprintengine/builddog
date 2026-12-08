@@ -115,26 +115,36 @@ export function isTrustedApkUrl(url: unknown): url is string {
 
 /** The manifest the publish job writes, checked field by field. */
 export function parseUpdateManifest(raw: unknown): ManifestResult {
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, reason: "not an object" };
   const record = raw as Record<string, unknown>;
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (record.schema !== 1) return { ok: false, reason: "unknown schema" };
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (record.packageName !== PACKAGE_NAME) return { ok: false, reason: "another app's manifest" };
   const versionCode = record.versionCode;
   if (typeof versionCode !== "number" || !Number.isSafeInteger(versionCode) || versionCode < 1) {
+    // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
     return { ok: false, reason: "bad versionCode" };
   }
   const versionName = typeof record.versionName === "string" ? record.versionName.trim() : "";
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (!versionName || versionName.length > 100) return { ok: false, reason: "bad versionName" };
   const commit = typeof record.commit === "string" ? record.commit.toLowerCase() : "";
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (!/^[0-9a-f]{40}$/.test(commit)) return { ok: false, reason: "bad commit" };
   const sha256 = normalizeSha256(record.sha256);
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (!sha256) return { ok: false, reason: "bad sha256" };
   const size = record.size;
   if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 1 || size > MAX_APK_BYTES) {
+    // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
     return { ok: false, reason: "bad size" };
   }
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (!isTrustedApkUrl(record.url)) return { ok: false, reason: "untrusted url" };
   const certSha256 = normalizeCertSha256(record.certSha256);
+  // not-copy: each reason only names the field that failed, and the app drops a bad manifest without showing why.
   if (certSha256 !== RELEASE_CERT_SHA256) return { ok: false, reason: "not the release certificate" };
   return { ok: true, manifest: { versionCode, versionName, commit, sha256, size, url: record.url, certSha256 } };
 }
@@ -298,7 +308,7 @@ export function updateProblemMessage(problem: UpdateProblem): { title: string; d
 }
 
 /** The one-line reason given before sending the person to Android's setting. */
-export const INSTALL_PERMISSION_MESSAGE = `To install updates, turn on "Allow from this source" for ${APP_NAME}.`;
+export const INSTALL_PERMISSION_MESSAGE = appCopy.phone.updates.apkUpdateLogic.toInstallUpdatesTurnOn(APP_NAME);
 
 /**
  * Why a build signed with another key cannot take the update, and what to do.
@@ -306,12 +316,12 @@ export const INSTALL_PERMISSION_MESSAGE = `To install updates, turn on "Allow fr
  * what to check it against: the release page lists each asset's SHA-256.
  */
 export function reinstallMessage(manifest: Pick<UpdateManifest, "commit" | "sha256">): string {
-  return (
-    `This copy of ${APP_NAME} was signed with a different key from the published build, so Android won't ` +
-    `install over it. Uninstall ${APP_NAME} once, then install the update from the browser. You'll need ` +
-    `to pair with your desktop again.\n\nThe app can't check a download you install yourself: get it only ` +
-    `from the ${UPDATE_TAG} release on github.com/${UPDATE_REPOSITORY}, and check it is commit ` +
-    `${manifest.commit.slice(0, 7)} with a SHA-256 starting ${manifest.sha256.slice(0, 12)}.`
+  return appCopy.phone.updates.apkUpdateLogic.thisCopyWasSignedWithADifferentKey(
+    APP_NAME,
+    UPDATE_TAG,
+    UPDATE_REPOSITORY,
+    manifest.commit.slice(0, 7),
+    manifest.sha256.slice(0, 12),
   );
 }
 
@@ -334,7 +344,7 @@ export function appUpdateView(state: {
   received: number;
   total: number;
 }): AppUpdateView | null {
-  const name = state.versionName ? `update ${state.versionName}` : "the update";
+  const name = appCopy.phone.updates.apkUpdateLogic.updateName(state.versionName);
   switch (state.phase) {
     case "none":
       return null;

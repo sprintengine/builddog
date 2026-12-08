@@ -358,14 +358,13 @@ export function CodeBlock(props: CodeBlockProps) {
             <ChevronDownIcon
               className={`size-icon-xs ds-code-block__chevron${folded ? '' : ' ds-code-block__chevron--open'}`}
             />
-            {folded ? `Show all ${lineCount} lines` : 'Show less'}
+            {folded ? appCopy.ui.codeBlock.showAllLines(lineCount) : appCopy.ui.codeBlock.showLess}
           </GhostButton>
         </div>
       ) : null}
       {lineCount > HIGHLIGHT_LINE_LIMIT && !drawn ? (
         <div className="ds-code-block__note" data-copy-exclude="">
-          {appCopy.ui.codeBlock.highlightingStoppedAt}
-          {HIGHLIGHT_LINE_LIMIT} lines
+          {appCopy.ui.codeBlock.highlightingStoppedAt(HIGHLIGHT_LINE_LIMIT)}
         </div>
       ) : null}
       {props.note ? (

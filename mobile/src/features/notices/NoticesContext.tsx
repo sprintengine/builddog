@@ -86,6 +86,7 @@ export function NoticesProvider({ store, children }: { store: DeviceNotesStore |
 export function useNotices(): NoticesValue {
   const value = useContext(NoticesContext);
   if (!value) {
+    // not-copy: only a programming mistake, a hook used outside its provider, can raise this.
     throw new Error("useNotices must be called inside a NoticesProvider.");
   }
   return value;

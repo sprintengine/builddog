@@ -20,6 +20,7 @@ import {
   artifactsSetupQuestion,
   type ArtifactsSetupConsent,
 } from './artifacts-setup-consent'
+import { copy } from '../../shared/copy'
 
 // The `artifacts.*` tools: an agent publishes an HTML page (a mockup, a
 // prototype, a report) so the person can open it from any device, and finds,
@@ -59,16 +60,16 @@ function invalid(message: string): Invalid {
 function optionalString(args: Args, key: string, max: number): string | undefined | Invalid {
   const value = args[key]
   if (value === undefined || value === null) return undefined
-  if (typeof value !== 'string') return invalid(`"${key}" is a string.`)
-  if (value.length > max) return invalid(`"${key}" is at most ${max} characters.`)
-  if (value.includes('\0')) return invalid(`"${key}" holds a NUL character.`)
+  if (typeof value !== 'string') return invalid(copy.main.artifacts.artifactsTools.isAString(key))
+  if (value.length > max) return invalid(copy.main.artifacts.artifactsTools.isAtMostCharacters(key, max))
+  if (value.includes('\0')) return invalid(copy.main.artifacts.artifactsTools.holdsANULCharacter(key))
   return value
 }
 
 function optionalPath(args: Args, key: string): string | undefined | Invalid {
   const value = optionalString(args, key, LIMITS.path)
   if (value === undefined || typeof value !== 'string') return value
-  if (!isAbsolute(value)) return invalid(`"${key}" is an absolute path on this machine.`)
+  if (!isAbsolute(value)) return invalid(copy.main.artifacts.artifactsTools.isAnAbsolutePathOn(key))
   return value
 }
 
@@ -76,10 +77,10 @@ function optionalStrings(args: Args, key: string, maxItems: number, maxLength: n
   const value = args[key]
   if (value === undefined || value === null) return undefined
   if (!Array.isArray(value) || value.length > maxItems)
-    return invalid(`"${key}" is a list of at most ${maxItems} strings.`)
+    return invalid(copy.main.artifacts.artifactsTools.isAListOfAt(key, maxItems))
   for (const item of value) {
     if (typeof item !== 'string' || item.length > maxLength)
-      return invalid(`Each of "${key}" is a string of at most ${maxLength} characters.`)
+      return invalid(copy.main.artifacts.artifactsTools.eachOfIsAString(key, maxLength))
   }
   return value as string[]
 }
@@ -105,32 +106,35 @@ function readPageFields(args: Args): Invalid | Record<string, string | string[] 
   }
   for (const value of Object.values(fields)) if (isInvalid(value)) return value
   if (typeof fields.commit === 'string' && !/^[0-9a-f]{4,40}$/i.test(fields.commit))
-    return invalid('"commit" is a commit hash.')
+    return invalid(copy.main.artifacts.artifactsTools.commitIsACommitHash)
   if (typeof fields.entry === 'string' && (isAbsolute(fields.entry) || fields.entry.split(/[\\/]/).includes('..'))) {
-    return invalid('"entry" is a page inside the published folder, relative to it.')
+    return invalid(copy.main.artifacts.artifactsTools.entryIsAPageInside)
   }
   for (const sheet of (fields.stylesheets as string[] | undefined) ?? []) {
-    if (!isAbsolute(sheet)) return invalid('Each of "stylesheets" is an absolute path to a .css file.')
+    if (!isAbsolute(sheet)) return invalid(copy.main.artifacts.artifactsTools.eachOfStylesheetsIsAn)
   }
-  if (typeof fields.title === 'string' && !fields.title.trim()) return invalid('"title" is not blank.')
+  if (typeof fields.title === 'string' && !fields.title.trim())
+    return invalid(copy.main.artifacts.artifactsTools.titleIsNotBlank)
   return fields as Record<string, string | string[] | undefined>
 }
 
 function slugArg(args: Args): string | Invalid {
   const slug = args.slug
   if (typeof slug !== 'string' || !SLUG_PATTERN.test(slug)) {
-    return invalid('"slug" is an artifact’s slug, as artifacts.list or artifacts.publish answered it.')
+    return invalid(copy.main.artifacts.artifactsTools.slugIsAnArtifactsSlug)
   }
   return slug
 }
 
 /** A service answer as a tool's: its failure code and message, or the rest of it. */
 function answer(result: { ok: boolean; code?: string; message?: string } & Record<string, unknown>): McpToolResult {
-  if (!result.ok) return toolError(result.code ?? 'failed', result.message ?? 'It failed.')
+  if (!result.ok)
+    return toolError(result.code ?? 'failed', result.message ?? copy.main.artifacts.artifactsTools.itFailed)
   const { ok: _ok, ...rest } = result
   return toolSuccess(rest)
 }
 
+// not-copy: this ends the tools' descriptions, which an agent reads as part of a tool definition, not a person.
 const NOT_SET_UP_NOTE = `Refused with "not_configured" until a host is set up, on ${ARTIFACTS_SETTINGS_PAGE} or with artifacts.setup.`
 
 const SOURCE_PROPERTIES = {
@@ -209,10 +213,7 @@ export function createArtifactsTools(deps: {
   const rootsFor = async (context: McpConnectionContext | undefined): Promise<readonly string[] | McpToolResult> => {
     const roots = await deps.publishRoots(context)
     if (roots && roots.length > 0) return roots
-    return toolError(
-      'forbidden',
-      'Only an agent BuildDog started publishes a page here, and only from its own chat’s folders.',
-    )
+    return toolError('forbidden', copy.main.artifacts.artifactsTools.onlyAnAgentBuildDogStarted)
   }
   return [
     createSetupTool(deps.setup),
@@ -248,8 +249,9 @@ export function createArtifactsTools(deps: {
         const fields = readPageFields(args)
         if (isInvalid(fields)) return toolError('invalid_arguments', fields.invalid)
         if (typeof fields.path !== 'string')
-          return toolError('invalid_arguments', '"path" is required: the page, or its folder.')
-        if (typeof fields.title !== 'string') return toolError('invalid_arguments', '"title" is required.')
+          return toolError('invalid_arguments', copy.main.artifacts.artifactsTools.pathIsRequiredThePage)
+        if (typeof fields.title !== 'string')
+          return toolError('invalid_arguments', copy.main.artifacts.artifactsTools.titleIsRequired)
         let slug: string | undefined
         if (args.slug !== undefined) {
           const checked = slugArg(args)
@@ -392,10 +394,10 @@ async function list(service: ArtifactsService, args: Args, search: boolean): Pro
   const project = optionalString(args, 'project', LIMITS.project)
   for (const value of [query, tags, project]) if (isInvalid(value)) return toolError('invalid_arguments', value.invalid)
   if (search && (typeof query !== 'string' || !query.trim()))
-    return toolError('invalid_arguments', '"query" is the words to look for.')
+    return toolError('invalid_arguments', copy.main.artifacts.artifactsTools.queryIsTheWordsTo)
   const limit = args.limit
   if (limit !== undefined && (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 200)) {
-    return toolError('invalid_arguments', '"limit" is a whole number from 1 to 200.')
+    return toolError('invalid_arguments', copy.main.artifacts.artifactsTools.limitIsAWholeNumber)
   }
   return answer(
     await service.list({
@@ -458,7 +460,8 @@ function createSetupTool(setup: ArtifactsSetupToolDeps | undefined): McpToolRegi
     },
     mutates: true,
     handler: async (args, context) => {
-      if (!setup) return toolError('unavailable', `Set artifacts up on ${ARTIFACTS_SETTINGS_PAGE}.`)
+      if (!setup)
+        return toolError('unavailable', copy.main.artifacts.artifactsTools.setArtifactsUpOn(ARTIFACTS_SETTINGS_PAGE))
       const fields: Record<string, string | undefined> = {}
       for (const key of [
         'repositoryUrl',
@@ -470,14 +473,15 @@ function createSetupTool(setup: ArtifactsSetupToolDeps | undefined): McpToolRegi
         const value = args[key]
         if (value === undefined || value === null) continue
         if (typeof value !== 'string' || value.length > 4096 || value.includes('\0')) {
-          return toolError('invalid_arguments', `"${key}" is a string.`)
+          return toolError('invalid_arguments', copy.main.artifacts.artifactsTools.isAString(key))
         }
         fields[key] = value.trim()
       }
       if (args.provider === 'github-pages') {
         const repositoryUrl = fields.repositoryUrl ?? ''
         const parsed = parseArtifactsRepositoryUrl(repositoryUrl)
-        if (!parsed.ok) return toolError('invalid_arguments', `"repositoryUrl": ${parsed.message}`)
+        if (!parsed.ok)
+          return toolError('invalid_arguments', copy.main.artifacts.artifactsTools.repositoryUrl(parsed.message))
         return confirmAndRun(
           setup,
           context,
@@ -491,7 +495,11 @@ function createSetupTool(setup: ArtifactsSetupToolDeps | undefined): McpToolRegi
       if (args.provider === 'cloudflare-pages') {
         if (fields.sourceRepositoryUrl) {
           const parsed = parseArtifactsRepositoryUrl(fields.sourceRepositoryUrl)
-          if (!parsed.ok) return toolError('invalid_arguments', `"sourceRepositoryUrl": ${parsed.message}`)
+          if (!parsed.ok)
+            return toolError(
+              'invalid_arguments',
+              copy.main.artifacts.artifactsTools.sourceRepositoryUrl(parsed.message),
+            )
         }
         // Read only, and before the person is asked: which account it would be.
         const account = await setup.cloudflareAccount(
@@ -503,7 +511,7 @@ function createSetupTool(setup: ArtifactsSetupToolDeps | undefined): McpToolRegi
             return toolSuccess({
               ok: false,
               needsAccount: true,
-              message: `${account.message} Ask the person which, then call again with its "accountId".`,
+              message: copy.main.artifacts.artifactsTools.askThePersonWhichThen(account.message),
               accounts: account.accounts,
             })
           }
@@ -527,7 +535,7 @@ function createSetupTool(setup: ArtifactsSetupToolDeps | undefined): McpToolRegi
           },
         )
       }
-      return toolError('invalid_arguments', '"provider" is "github-pages" or "cloudflare-pages".')
+      return toolError('invalid_arguments', copy.main.artifacts.artifactsTools.providerIsGithubPagesOr)
     },
   }
 }
@@ -542,7 +550,7 @@ async function confirmAndRun(
   input: ArtifactsSetupInput,
 ): Promise<McpToolResult> {
   if (asking.has(setup)) {
-    return toolError('busy', 'The person is already being asked about setting artifacts up. Wait for that answer.')
+    return toolError('busy', copy.main.artifacts.artifactsTools.thePersonIsAlreadyBeing)
   }
   const question = artifactsSetupQuestion(request, context?.metadata.agentName ?? null)
   asking.add(setup)
@@ -553,7 +561,7 @@ async function confirmAndRun(
   if (!confirmed) {
     return toolError(
       'not_confirmed',
-      `The person did not confirm setting artifacts up, so nothing was changed. They can set it up on ${ARTIFACTS_SETTINGS_PAGE}.`,
+      copy.main.artifacts.artifactsTools.thePersonDidNotConfirm(ARTIFACTS_SETTINGS_PAGE),
     )
   }
   const result = await setup.run(input)

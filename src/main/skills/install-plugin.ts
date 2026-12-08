@@ -64,6 +64,7 @@ import { commandOnPath } from '../command-on-path'
 import { installSkill, uninstallSkill, type SkillInstallProvenance } from './install'
 import { installPluginDirectory, uninstallPluginDirectory, type PluginDirectoryFile } from './plugin-directory'
 import { isRecord } from '../../shared/records'
+import { copy } from '../../shared/copy'
 
 // The mapping is shared with the renderer's own "Add this server" row, so both
 // stamp the same provenance; re-exported here because this module was where it
@@ -170,7 +171,7 @@ export function selectPluginItems(
   if (skillIds) {
     for (const id of skillIds) {
       const skill = plugin.components.skills.find((candidate) => candidate.id === id)
-      if (!skill) return { ok: false, message: `${id} is not a skill in ${plugin.name}.` }
+      if (!skill) return { ok: false, message: copy.main.skills.installPlugin.isNotASkillIn(id, plugin.name) }
       selectedSkills.push(skill)
     }
   }
@@ -178,12 +179,12 @@ export function selectPluginItems(
   if (mcpServerIds) {
     for (const id of mcpServerIds) {
       const server = plugin.components.mcpServers.find((candidate) => candidate.id === id)
-      if (!server) return { ok: false, message: `${id} is not an MCP server in ${plugin.name}.` }
+      if (!server) return { ok: false, message: copy.main.skills.installPlugin.isNotAnMCPServer(id, plugin.name) }
       selectedServers.push(server)
     }
   }
   if (selectedSkills.length === 0 && selectedServers.length === 0) {
-    return { ok: false, message: `Select a skill or MCP server in ${plugin.name} to install.` }
+    return { ok: false, message: copy.main.skills.installPlugin.selectASkillOrMCP(plugin.name) }
   }
   return {
     ok: true,
@@ -218,7 +219,7 @@ export async function installPlugin(options: PluginInstallOptions): Promise<Plug
     // one scan reads" — a reason that had nothing to do with what happened.
     return {
       ok: false,
-      message: `${plugin.name} has not been read whole, so it cannot be installed. ${describeUnreadPlugin(plugin)}`,
+      message: copy.main.skills.installPlugin.hasNotBeenReadWhole(plugin.name, describeUnreadPlugin(plugin)),
     }
   }
   if (plugin.id === STUDIO_PLUGIN_ID) {
@@ -233,7 +234,7 @@ export async function installPlugin(options: PluginInstallOptions): Promise<Plug
     // repository (marketplace-plugin-install ruling, 2026-09-06).
     return {
       ok: false,
-      message: `${plugin.name} is built in: the app installs and updates it in every workspace it opens, so it cannot be installed from a catalogue.`,
+      message: copy.main.skills.installPlugin.isBuiltInTheApp(plugin.name),
     }
   }
   const outcomes: PluginInstallHarnessOutcome[] = []
@@ -256,7 +257,7 @@ export async function installPlugin(options: PluginInstallOptions): Promise<Plug
     if (files.length === 0 || !readPluginFile) {
       return {
         ok: false,
-        message: `${plugin.name} declares an MCP server that runs from the plugin's own directory, and that directory's files could not be read from ${describeOrigin(plugin)}.`,
+        message: copy.main.skills.installPlugin.declaresAnMCPServerThat(plugin.name, describeOrigin(plugin)),
       }
     }
     const copied = await installPluginDirectory({
@@ -315,7 +316,7 @@ export async function installPlugin(options: PluginInstallOptions): Promise<Plug
         skillDirNames: dirs,
         message:
           dirs.length === 0
-            ? 'No skill could be copied.'
+            ? copy.main.skills.installPlugin.noSkillCouldBeCopied
             : `${dirs.length} ${dirs.length === 1 ? 'skill' : 'skills'} copied. ${unsupportedComponents(plugin, harness)}`.trim(),
       })
     }
@@ -335,7 +336,10 @@ export async function installPlugin(options: PluginInstallOptions): Promise<Plug
       await sweepPluginDirectory(options.workspaceRoot, plugin.id, pluginDirName)
       return {
         ok: false,
-        message: `${plugin.name} has nothing the agent CLIs on this machine can use. ${nothingMessage(plugin, options.harnesses[0] ?? 'codex')}`,
+        message: copy.main.skills.installPlugin.hasNothingTheAgentClisCanUse(
+          plugin.name,
+          nothingMessage(plugin, options.harnesses[0] ?? 'codex'),
+        ),
       }
     }
   }
@@ -417,9 +421,7 @@ function missingRuntimeWarnings(servers: readonly McpServerConfig[], exists: (co
     const command = server.command?.trim() ?? ''
     if (server.transport !== 'stdio' || command === '') continue
     if (exists(command)) continue
-    warnings.push(
-      `${server.name} runs \`${command}\`, which is not on this machine's PATH, so it will not start until that is installed.`,
-    )
+    warnings.push(copy.main.skills.installPlugin.runsWhichIsNotOn(server.name, command))
   }
   return warnings
 }
@@ -433,9 +435,9 @@ async function sweepPluginDirectory(workspaceRoot: string, pluginId: string, dir
 /** Where a plugin's bytes come from, for a sentence about not being able to read them. */
 function describeOrigin(plugin: ScannedPlugin): string {
   const origin = plugin.origin
-  if (origin.kind === 'linked') return origin.repo || origin.url || 'its repository'
-  if (origin.kind === 'registry') return 'the BuildDog marketplace, which ships no plugin directory'
-  return 'its source'
+  if (origin.kind === 'linked') return origin.repo || origin.url || copy.main.skills.installPlugin.itsRepository
+  if (origin.kind === 'registry') return copy.main.skills.installPlugin.theBuildDogMarketplaceWhichShips
+  return copy.main.skills.installPlugin.itsSource
 }
 
 export type PluginUninstallOptions = {
@@ -593,13 +595,16 @@ async function readClaudeSettings(
     raw = await readFile(path, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true, settings: {} }
-    return { ok: false, message: `${CLAUDE_SETTINGS_RELATIVE_PATH} could not be read: ${describe(error)}` }
+    return {
+      ok: false,
+      message: copy.main.skills.installPlugin.couldNotBeRead(CLAUDE_SETTINGS_RELATIVE_PATH, describe(error)),
+    }
   }
   if (raw.trim() === '') return { ok: true, settings: {} }
   try {
     const parsed: unknown = JSON.parse(raw)
     if (!isRecord(parsed)) {
-      return { ok: false, message: `${CLAUDE_SETTINGS_RELATIVE_PATH} is not a JSON object, so it was left alone.` }
+      return { ok: false, message: copy.main.skills.installPlugin.isNotAJSONObject(CLAUDE_SETTINGS_RELATIVE_PATH) }
     }
     return { ok: true, settings: parsed as ClaudeSettings }
   } catch (error) {
@@ -607,7 +612,7 @@ async function readClaudeSettings(
     // it would destroy whatever they were typing.
     return {
       ok: false,
-      message: `${CLAUDE_SETTINGS_RELATIVE_PATH} is not valid JSON, so it was left alone: ${describe(error)}`,
+      message: copy.main.skills.installPlugin.isNotValidJSONSo(CLAUDE_SETTINGS_RELATIVE_PATH, describe(error)),
     }
   }
 }
@@ -623,7 +628,10 @@ async function writeClaudeSettings(
     await rename(temp, path)
     return { ok: true }
   } catch (error) {
-    return { ok: false, message: `${CLAUDE_SETTINGS_RELATIVE_PATH} could not be written: ${describe(error)}` }
+    return {
+      ok: false,
+      message: copy.main.skills.installPlugin.couldNotBeWritten(CLAUDE_SETTINGS_RELATIVE_PATH, describe(error)),
+    }
   }
 }
 
@@ -631,10 +639,10 @@ async function writeClaudeSettings(
 
 function nothingMessage(plugin: ScannedPlugin, harness: SkillHarness): string {
   const parts = claudeOnlyComponents(plugin)
-  if (parts === '') return 'It declares no skills.'
+  if (parts === '') return copy.main.skills.installPlugin.itDeclaresNoSkills
   return harness === 'claude'
-    ? `Its ${parts} are not installed: Claude Code loads those only from a plugin \`claude plugin install\` put in its own cache.`
-    : `Its ${parts} are Claude Code-format and have no equivalent here.`
+    ? copy.main.skills.installPlugin.itsPartsAreNotInstalled(parts)
+    : copy.main.skills.installPlugin.itsPartsAreClaudeCodeFormat(parts)
 }
 
 function unsupportedComponents(plugin: ScannedPlugin, harness: SkillHarness): string {
@@ -644,18 +652,18 @@ function unsupportedComponents(plugin: ScannedPlugin, harness: SkillHarness): st
   // all three — this app simply does not write them. Saying it has none would
   // be the same false implication, pointed the other way.
   return harness === 'claude'
-    ? `Its ${parts} are not installed: Claude Code loads those only from a plugin \`claude plugin install\` put in its own cache.`
-    : `Its ${parts} have no equivalent here.`
+    ? copy.main.skills.installPlugin.itsPartsAreNotInstalled(parts)
+    : copy.main.skills.installPlugin.itsPartsHaveNoEquivalentHere(parts)
 }
 
 /** The component kinds only Claude Code loads, named for a sentence. */
 function claudeOnlyComponents(plugin: ScannedPlugin): string {
   const c = plugin.components
   const parts: string[] = []
-  if (c.commands.length > 0) parts.push('commands')
-  if (c.agents.length > 0) parts.push('agents')
-  if (c.hooks.length > 0) parts.push('hooks')
-  if (c.lspServers.length > 0) parts.push('LSP servers')
+  if (c.commands.length > 0) parts.push(copy.main.skills.installPlugin.commands)
+  if (c.agents.length > 0) parts.push(copy.main.skills.installPlugin.agents)
+  if (c.hooks.length > 0) parts.push(copy.main.skills.installPlugin.hooks)
+  if (c.lspServers.length > 0) parts.push(copy.main.skills.installPlugin.lspServers)
   return parts.join(', ')
 }
 

@@ -11,6 +11,7 @@ import {
   reportTerminalRepaintPauseWindow,
   subscribeTerminalRepaintPause,
 } from './terminalRepaintPause'
+import { copy } from '../../../shared/copy'
 
 const MAX_TERMINAL_WRITE_CHARS = 32 * 1024
 const MAX_QUEUED_TERMINAL_CHARS = TERMINAL_RECENT_REPLAY_BYTES
@@ -21,7 +22,7 @@ const DRAIN_WITHOUT_FRAME_MS = 250
 // RIS: full terminal reset, as an escape sequence so it is parsed in order
 // with the replay it precedes.
 const FULL_RESET = '\x1bc'
-const TERMINAL_THROTTLE_MESSAGE = '\r\n[Terminal output throttled to keep the UI responsive]\r\n'
+const TERMINAL_THROTTLE_MESSAGE = `\r\n${copy.utils.xtermOutputQueue.terminalOutputThrottled}\r\n`
 
 type TerminalOutputQueueOptions = {
   recordWrite: (data: string, elapsedMs: number) => void

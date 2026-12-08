@@ -1,4 +1,5 @@
 import { parseServerBootstrapEnvelope, type ServerBootstrapEnvelope } from './envelope'
+import { copy } from '../../shared/copy'
 
 // The server's end of the channel to whoever started it. Two carriers make
 // one: a utility process's parent port on the desktop (parent-port.ts), and
@@ -104,7 +105,8 @@ export function readEnvelope(
       outcome()
     }
     const timer = setTimeout(
-      () => finish(() => reject(new ServerBootstrapError('No bootstrap envelope arrived.'))),
+      () =>
+        finish(() => reject(new ServerBootstrapError(copy.server.bootstrap.controlChannel.noBootstrapEnvelopeArrived))),
       options.timeoutMs ?? ENVELOPE_WAIT_MS,
     )
     stopMessages = channel.onMessage((message) => {
@@ -115,6 +117,7 @@ export function readEnvelope(
       )
     })
     stopClose = channel.onClose(() =>
+      // not-copy: The channel that would carry this to the app has closed, so only the server's log reads it.
       finish(() => reject(new ServerBootstrapError('The control channel closed before the envelope arrived.'))),
     )
     if (done) {

@@ -44,6 +44,8 @@ export const STUDIO_PERMISSIONS = [
   'settings:write',
   // Keep this machine's Studio itself: update it, which drains and restarts it.
   'environment:maintain',
+  // Decide who else reaches this machine: pair, approve, list and revoke devices, browsers and apps.
+  'access:manage',
 ] as const
 
 export type StudioPermission = (typeof STUDIO_PERMISSIONS)[number]
@@ -138,6 +140,7 @@ export const STUDIO_SCOPE_PERMISSIONS: { readonly [S in StudioScope]: readonly S
   'extensions:read': ['extension:read'],
   'extensions:operate': ['extension:read', 'extension:operate'],
   'workspaces:operate': ['workspace:read', 'workspace:operate'],
+  'access:manage': ['access:manage'],
 }
 
 /** The permission each Studio scope is the grant name for. */
@@ -157,6 +160,7 @@ const STUDIO_SCOPE_NAMES: { readonly [S in StudioScope]: StudioPermission } = {
   'extensions:read': 'extension:read',
   'extensions:operate': 'extension:operate',
   'workspaces:operate': 'workspace:operate',
+  'access:manage': 'access:manage',
 }
 
 /**

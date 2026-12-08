@@ -188,9 +188,11 @@ export function deviceLivenessText(
   device: Pick<TailnetLiveDevice, 'connectedSince' | 'lastActivityAt'>,
   now: number,
 ): string {
-  if (device.connectedSince !== null) return `Connected for ${formatElapsedMs(device.connectedSince, now)}`
-  if (device.lastActivityAt !== null) return `Last seen ${formatRelativeMsAgo(device.lastActivityAt, now)}`
-  return 'Connected'
+  if (device.connectedSince !== null)
+    return copy.workspace.topbar.remotePopover.connectedFor(formatElapsedMs(device.connectedSince, now))
+  if (device.lastActivityAt !== null)
+    return copy.workspace.topbar.remotePopover.lastSeen(formatRelativeMsAgo(device.lastActivityAt, now))
+  return copy.workspace.topbar.remotePopover.connected
 }
 
 /**
@@ -340,7 +342,7 @@ function MachineRow({
           wrapperClassName="shrink-0"
         >
           <OutlineButton size="xs" onClick={onPairAgain}>
-            {state?.actionLabel ?? 'Pair again'}
+            {state?.actionLabel ?? copy.workspace.topbar.remotePopover.pairAgain}
           </OutlineButton>
         </Tooltip>
       ) : null}

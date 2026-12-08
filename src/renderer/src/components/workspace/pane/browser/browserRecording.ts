@@ -1,5 +1,6 @@
 import type { BrowserPointerEvent, BrowserRecordingStart } from '../../../../../../shared/browser'
 import { AGENT_CURSOR_LINGER_MS } from './agentCursor'
+import { copy } from '../../../../../../shared/copy'
 
 // Recording a browser tab, in the window that hosts it (main's half is
 // `src/main/browser/recording-encoder.ts`).
@@ -106,6 +107,7 @@ export function readRecordingTheme(): RecordingTheme {
   const style = getComputedStyle(document.documentElement)
   // Fallbacks are CSS system colours, never literals of our own.
   const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
+  // not-copy: the fallbacks are CSS system colour keywords, which no person reads.
   return {
     fill: read('--accent-primary', 'Highlight'),
     stroke: read('--text-on-accent', 'HighlightText'),
@@ -175,7 +177,7 @@ export async function startGuestRecording(
   io: GuestRecordingIo,
 ): Promise<GuestRecording> {
   const mimeType = chooseRecordingMimeType((type) => MediaRecorder.isTypeSupported(type))
-  if (!mimeType) throw new Error('This build cannot encode WebM video.')
+  if (!mimeType) throw new Error(copy.workspace.pane.browser.browserRecording.thisBuildCannotEncodeWebM)
   const stream = await navigator.mediaDevices.getDisplayMedia({
     audio: false,
     video: {
@@ -187,7 +189,7 @@ export async function startGuestRecording(
   const track = stream.getVideoTracks()[0]
   if (!track) {
     for (const other of stream.getTracks()) other.stop()
-    throw new Error('The capture gave no video.')
+    throw new Error(copy.workspace.pane.browser.browserRecording.theCaptureGaveNoVideo)
   }
 
   const box = globalThis as unknown as BreakoutBox
@@ -249,7 +251,10 @@ export async function startGuestRecording(
     }
 
     const firstFrame = new Promise<{ width: number; height: number }>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('The tab gave no picture to record.')), FIRST_FRAME_TIMEOUT_MS)
+      const timer = setTimeout(
+        () => reject(new Error(copy.workspace.pane.browser.browserRecording.theTabGaveNoPicture)),
+        FIRST_FRAME_TIMEOUT_MS,
+      )
       void (async () => {
         try {
           for (;;) {
@@ -332,9 +337,7 @@ export async function startGuestRecording(
       } catch (failure) {
         chunkLost = true
         const reason = failure instanceof Error ? failure.message : String(failure)
-        error ??= reason
-          ? `A piece of the video could not be read: ${reason}`
-          : 'A piece of the video could not be read.'
+        error ??= copy.workspace.pane.browser.browserRecording.aPieceOfTheVideoCouldNotBeRead(reason)
         stop()
       }
     })
@@ -345,12 +348,12 @@ export async function startGuestRecording(
   })
   recorder.onerror = (event: Event) => {
     const reason = (event as Event & { error?: { message?: string } }).error?.message
-    error = reason ? `The encoder failed: ${reason}` : 'The encoder failed.'
+    error = copy.workspace.pane.browser.browserRecording.theEncoderFailed(reason)
     stop()
   }
   // The guest went away (the tab closed, or its page crashed).
   track.addEventListener('ended', () => {
-    error ??= 'The tab stopped being captured.'
+    error ??= copy.workspace.pane.browser.browserRecording.theTabStoppedBeingCaptured
     stop()
   })
   try {

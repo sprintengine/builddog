@@ -17,7 +17,13 @@ import { KnowledgeBaseOption, KnowledgeBasePageView, type PhoneKnowledgeBase } f
 import { knowledgePageTitle, type KnowledgeBasePage } from "./knowledgeBaseLogic";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
-import { desktopMachineMark, pullRequestUrl, type MachineMarkView, type PullRequestMarkView } from "./chatMarks";
+import {
+  desktopMachineMark,
+  pullRequestMarkLabel,
+  pullRequestUrl,
+  type MachineMarkView,
+  type PullRequestMarkView,
+} from "./chatMarks";
 import { START_AS_LABELS, type AttachSource, type ComposerOption, type StartAs } from "./composerOptions";
 import { SchedulePageView } from "../scheduled/SchedulePageView";
 import { schedulePageTitle, type PhoneScheduleMenu } from "../scheduled/schedulePage";
@@ -28,6 +34,7 @@ import {
   type ChatActionsPage,
   type PhoneThisChat,
 } from "./ChatActionsSheet";
+import { copy } from "../../../../src/shared/copy";
 
 /** A machine's glyph in its colour, then its name in the caller's text ink. */
 export function MachineMarkLabel({
@@ -81,14 +88,6 @@ export function openPullRequest(mark: Pick<PullRequestMarkView, "url">): void {
   });
 }
 
-/**
- * The mark spoken, saying where it opens: here, where the chat's desktop
- * reads pull requests for the phone, else the browser.
- */
-export function pullRequestMarkLabel(mark: Pick<PullRequestMarkView, "accessibilityLabel">, here: boolean): string {
-  return here ? mark.accessibilityLabel.replace("Opens it in the browser.", "Opens it here.") : mark.accessibilityLabel;
-}
-
 /** The mark's drawn height: one line of meta text. */
 const PR_MARK_HEIGHT = typography.meta.lineHeight;
 
@@ -104,7 +103,7 @@ export function PullRequestMarkButton({ mark, onOpen }: { mark: PullRequestMarkV
   const { colors } = useTheme();
   return (
     <Pressable
-      accessibilityLabel={pullRequestMarkLabel(mark, !!onOpen)}
+      accessibilityLabel={pullRequestMarkLabel(mark, onOpen ? "here" : "browser")}
       accessibilityRole={onOpen ? "button" : "link"}
       hitSlop={touchSlop(PR_MARK_HEIGHT)}
       onPress={onOpen ?? (() => openPullRequest(mark))}
@@ -252,7 +251,7 @@ export function ComposerOptionsSheet({
         <ChatActionsPageView model={thisChat} onBack={back} onDone={onClose} onPage={toPage} page={page} />
       </BottomSheet>
     );
-  const title = rows.some((row) => row.kind !== "attach") || thisChat || knowledge ? "Options" : "Attach";
+  const title = rows.some((row) => row.kind !== "attach") || thisChat || knowledge ? copy.phone.conversations.chatMarkViews.options : copy.phone.conversations.chatMarkViews.attach;
   return (
     <BottomSheet onClose={onClose} onDismiss={onDismiss} title={title} visible={visible}>
       {knowledge ? (

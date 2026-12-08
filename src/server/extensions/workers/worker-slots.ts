@@ -3,6 +3,8 @@
 // its place back when it is stopped; `background` workers share another
 // (WORKER_MAX_BACKGROUND) and keep theirs while they are switched on.
 
+import { copy } from '../../../shared/copy'
+
 export type WorkerSlot = { release(): void }
 
 export class WorkerSlotPool {
@@ -16,6 +18,7 @@ export class WorkerSlotPool {
   private closed = false
 
   constructor(readonly capacity: number) {
+    // not-copy: The pools are made with fixed capacities, so only a programming mistake can raise this.
     if (!Number.isInteger(capacity) || capacity <= 0) throw new Error('A worker pool holds at least one worker.')
   }
 
@@ -29,8 +32,10 @@ export class WorkerSlotPool {
   }
 
   acquire(signal: AbortSignal): Promise<WorkerSlot> {
-    if (this.closed) return Promise.reject(new Error('Extension workers are shut down.'))
-    if (signal.aborted) return Promise.reject(new Error('The worker was stopped while it waited to start.'))
+    if (this.closed)
+      return Promise.reject(new Error(copy.server.extensions.workers.workerSlots.extensionWorkersAreShutDown))
+    if (signal.aborted)
+      return Promise.reject(new Error(copy.server.extensions.workers.workerSlots.theWorkerWasStoppedWhile))
     if (this.hasRoom()) {
       this.leased += 1
       return Promise.resolve(this.slot())
@@ -43,7 +48,7 @@ export class WorkerSlotPool {
         onAbort: () => {
           const at = this.waiters.indexOf(waiter)
           if (at >= 0) this.waiters.splice(at, 1)
-          reject(new Error('The worker was stopped while it waited to start.'))
+          reject(new Error(copy.server.extensions.workers.workerSlots.theWorkerWasStoppedWhile))
           this.drain()
         },
       }
@@ -56,7 +61,7 @@ export class WorkerSlotPool {
     this.closed = true
     for (const waiter of this.waiters.splice(0)) {
       waiter.signal.removeEventListener('abort', waiter.onAbort)
-      waiter.reject(new Error('Extension workers are shut down.'))
+      waiter.reject(new Error(copy.server.extensions.workers.workerSlots.extensionWorkersAreShutDown))
     }
   }
 

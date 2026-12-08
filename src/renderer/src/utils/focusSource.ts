@@ -18,6 +18,7 @@
  */
 export type FocusSource = 'pointer' | 'keyboard'
 
+// not-copy: these are key names that code compares with KeyboardEvent.key, not words that a person reads.
 const NAVIGATION_KEYS = new Set([
   'ArrowUp',
   'ArrowDown',

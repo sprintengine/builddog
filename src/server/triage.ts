@@ -4,6 +4,7 @@ import { arch, homedir, release } from 'node:os'
 import { join, posix, win32 } from 'node:path'
 
 import { redactSecrets } from '../main/redact-secrets'
+import { copy } from '../shared/copy'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
 // `studio-server triage`: gather what Studio wrote about itself on this
@@ -50,10 +51,13 @@ export function triageLogDirectories(input: {
 }): string[] {
   const desktop = (app: string) =>
     input.platform === 'darwin'
-      ? posix.join(input.home, 'Library', 'Logs', app)
+      ? // not-copy: These are the names of folders on disk that the operating system gives each app's logs.
+        posix.join(input.home, 'Library', 'Logs', app)
       : input.platform === 'win32'
-        ? win32.join(input.env.APPDATA?.trim() || win32.join(input.home, 'AppData', 'Roaming'), app, 'logs')
+        ? // not-copy: These are the names of folders on disk that the operating system gives each app's logs.
+          win32.join(input.env.APPDATA?.trim() || win32.join(input.home, 'AppData', 'Roaming'), app, 'logs')
         : posix.join(input.env.XDG_CONFIG_HOME?.trim() || posix.join(input.home, '.config'), app, 'logs')
+  // not-copy: The names that the desktop app has had, which name the folders that its logs were written to.
   return [
     ...new Set([
       desktop('SprintEngine Studio'),
@@ -118,6 +122,7 @@ export async function readTriageEntries(
 }
 
 /** What the agent is asked, with the facts and the entries in it. */
+// not-copy-block: The prompt that is sent to the person's agent CLI as its input.
 export function triagePrompt(facts: TriageFacts, entries: readonly string[]): string {
   return [
     'You are helping someone work out what is wrong with their BuildDog install, an Electron app that runs agent CLIs (Claude Code, Codex and others) in chats and terminals.',
@@ -167,10 +172,7 @@ export async function runTriage(input: {
   return new Promise<number>((resolve) => {
     const child = spawn(input.agent, [prompt], { stdio: 'inherit' })
     child.once('error', (error) => {
-      input.write(
-        `Could not start ${input.agent}: ${error.message}. Is it installed and on PATH? ` +
-          'Run triage --print to get the prompt and paste it into the agent yourself.\n',
-      )
+      input.write(`${copy.server.triage.couldNotStart(input.agent, error.message)}\n`)
       resolve(1)
     })
     child.once('exit', (code) => resolve(code ?? 1))

@@ -188,7 +188,7 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
       const stat = await transport.services.files.stat(resolved)
       if (!stat.isFile) {
         rememberPathKind(resolved, 'other')
-        report(`File not found: ${target.path}`)
+        report(copy.panels.agentChat.conversationLinks.fileNotFound(target.path))
         return
       }
       const name = resolved.split(/[\\/]/).at(-1) ?? resolved
@@ -201,7 +201,7 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
           useWorkspaceStore.getState().appSettings.lastFolderOpenTarget,
         )
         if (!editor) {
-          report('No external editor is available')
+          report(copy.panels.agentChat.conversationLinks.noExternalEditorIsAvailable)
           return
         }
         const result = await window.api.openFolderInTarget({ target: editor, path: resolved })
@@ -216,7 +216,7 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
           rootPath: context.cwd,
         })
     } catch {
-      report(`File not found: ${target.path}`)
+      report(copy.panels.agentChat.conversationLinks.fileNotFound(target.path))
     }
   }
   const onContextMenu = (event: React.MouseEvent) => {

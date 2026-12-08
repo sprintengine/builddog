@@ -30,8 +30,8 @@ type BlockedLink = { reason: "scheme" | "navigation"; url: string };
 // The refusal names what refused. Nothing here consults `Linking.canOpenURL`, so
 // a `tel:` or `slack://` link is refused by this app's allowlist, not by the phone.
 const blockedMessage: Record<BlockedLink["reason"], string> = {
-  scheme: "Not opened — documents only open web and email links.",
-  navigation: "Not opened — the preview sandbox does not follow links.",
+  scheme: copy.phone.components.document.documentView.notOpenedDocumentsOnlyOpen,
+  navigation: copy.phone.components.document.documentView.notOpenedThePreviewSandbox,
 };
 
 /**

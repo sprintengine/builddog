@@ -123,6 +123,7 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
                     buttons plus their gap.
                     design-tokens-allow: reserved action slot, not a rhythm step */}
                 <RowButton density="nav" className="pr-16" onClick={() => onOpen(server.url)}>
+                  {/* not-copy: a local server's address, which is a host name and a port and not words. */}
                   <span className="font-mono text-meta text-[color:var(--text-strong)]">localhost:{server.port}</span>
                   <span className="min-w-0 truncate text-meta text-[color:var(--text-muted)]">{server.command}</span>
                   {sharedUrl ? (

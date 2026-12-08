@@ -8,6 +8,7 @@ import { isTailnetAddress } from './tailnet-interface'
 import { runTailscale } from './tailscale-cli'
 import { isRecord } from '../../../shared/records'
 import { mapWithLimit } from '../../../shared/concurrency'
+import { copy } from '../../../shared/copy'
 
 // Which machines are on this tailnet, and which of them answer as a Studio.
 //
@@ -64,8 +65,7 @@ export function createTailnetPeerScanner(
       if (raw === null) {
         return {
           tailscaleAvailable: false,
-          unavailableReason:
-            'Tailscale did not answer on this machine. Install Tailscale and sign in, then scan again.',
+          unavailableReason: copy.main.automation.tailnet.tailnetPeers.tailscaleDidNotAnswerOn,
           probedPort: port,
           peers: [],
         }
@@ -81,7 +81,7 @@ export function createTailnetPeerScanner(
           tailscaleAvailable: false,
           // Installed but not up is a different problem from not installed, and
           // the fix is different too, so it gets its own sentence.
-          unavailableReason: 'Tailscale is installed but not connected. Start it and sign in, then scan again.',
+          unavailableReason: copy.main.automation.tailnet.tailnetPeers.tailscaleIsInstalledButNot,
           probedPort: port,
           peers: [],
         }
@@ -115,10 +115,10 @@ export function parseTailscaleStatus(raw: string): ParsedStatus {
   try {
     parsed = JSON.parse(raw)
   } catch (error) {
-    return { ok: false, reason: `Tailscale reported a status this build could not read (${message(error)}).` }
+    return { ok: false, reason: copy.main.automation.tailnet.tailnetPeers.tailscaleReportedAStatusThis(message(error)) }
   }
   if (!isRecord(parsed)) {
-    return { ok: false, reason: 'Tailscale reported a status this build could not read.' }
+    return { ok: false, reason: copy.main.automation.tailnet.tailnetPeers.tailscaleReportedAStatusThis2 }
   }
 
   const peers: Array<Omit<TailnetPeer, 'studio'>> = []

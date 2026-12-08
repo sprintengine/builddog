@@ -18,8 +18,8 @@ function blank(): Api {
   return {
     usageLimits: async () => ({ snapshots: [] }),
     onUsageLimitsChanged: () => () => undefined,
-    usageLimitResumes: async () => ({ autoResume: false, notices: [] }),
-    updateUsageLimitResume: async () => ({ autoResume: false, notices: [] }),
+    usageLimitResumes: async () => ({ autoResume: true, notices: [] }),
+    updateUsageLimitResume: async () => ({ autoResume: true, notices: [] }),
     onUsageLimitResumesChanged: () => () => undefined,
     usageReport: async () => ({ ok: false, message: copy.studio.chatStoresDouble.noUsageHere }),
     scanImportableConversations: async () => ({ ok: true, folders: [], sources: [] }),

@@ -30,6 +30,7 @@ import {
   type StudioServer,
   type StudioServerOptions,
 } from './studio-server'
+import { copy } from '../shared/copy'
 
 // `studio-server`: the Studio core under plain Node.
 //
@@ -81,68 +82,7 @@ declare const __STUDIO_SERVER_BUILD__: { version: string; commit: string | null;
 // chats' children are told to stop and the registry is flushed in that time.
 const SHUTDOWN_BUDGET_MS = 10_000
 
-const USAGE = `Usage: studio-server [serve] [options]
-
-  --data-dir <dir>           Where the server keeps its data (default: the XDG data directory,
-                             or SPRINTENGINE_USER_DATA_DIR)
-  --logs-dir <dir>           Where it writes diagnostics (default: logs/ in a data directory given
-                             by flag or SPRINTENGINE_USER_DATA_DIR, else the XDG state directory)
-  --app-root <dir>           The checkout or install the server runs from (default: beside the bundle)
-  --resources-dir <dir>      An installed build's resources directory
-  --packaged                 This is an installed build, not a source checkout
-  --share-desktop-data-dir   Run against the desktop app's data directory, with saved keys and extensions off
-  --stdio                    Driven by a parent over stdin: stop on {"t":"shutdown"} or when stdin closes
-  --bootstrap stdio          Read a bootstrap envelope on stdin and speak control frames on stdout
-  --web                      Serve the web client on a loopback port (off by default)
-  --web-port <n>             The web listener's port (default 4791; 0 picks one)
-  --public-origin <url>      An HTTPS origin a proxy serves the web client on, such as the
-                             tailscale serve name (repeatable). Never plain HTTP off loopback.
-  --tailscale-serve          Publish the web client on this machine's tailnet name over HTTPS
-                             with tailscale serve; the listener stays on loopback
-  --tailscale-serve-port <n> The HTTPS port serve publishes it on (default 443)
-  --web-root <dir>           Where the web bundle is (default: out/web beside this bundle)
-  --version                  Print the version and exit
-
-Usage: studio-server pair [--data-dir <dir>] [--origin <url>]
-
-  Print a one-time link that pairs a browser with the server running on the data
-  directory. The link works once, within five minutes. It asks the server's web
-  listener, so the server must run with --web.
-
-Usage: studio-server mcp-token --name <client> [--data-dir <dir>]
-
-  Make a token for an MCP client on this machine to reach the agents of the
-  server running on the data directory over its loopback HTTP endpoint, and
-  print the client's configuration with the token in it. It asks the server's
-  web listener, so the server must run with --web. The token is shown this
-  once; revoke it in Settings > MCPs, from a desktop window or a web tab.
-
-Usage: studio-server embed --workspace <id> --agent <id> [--frame-origin <url>]... [--ttl-hours <n>]
-       studio-server embed --list
-       studio-server embed --revoke <embed id>
-
-  Print a link that shows one conversation, read-only, in another page's iframe;
-  list the embeds the server holds; or revoke one, which closes it at once.
-
-Usage: studio-server triage [--agent claude|codex] [--logs-dir <dir>] [--print]
-
-  Gather BuildDog's diagnostics log, its version and this computer's OS, with the
-  home folder and secrets taken out, and start Claude Code (or Codex) in this
-  terminal with a prompt to work out what is wrong with the install. --print
-  prints the prompt instead. Nothing is sent anywhere but to that agent.
-
-Usage: studio-server start --detach --data-dir <dir> [options]
-
-  Start a server that outlives this command (an SSH machine's managed server),
-  or report the one already running on that data directory.
-
-  --idle-ms <n>              Stop after this long with no client and no work: no chat working, no
-                             schedule, pull request watch or message to send (default 5 minutes)
-  --keep-running             Never stop for being idle
-  --started-by-b64 <label>   Who started it, base64url, for Settings ("BuildDog on dev-macbook-air")
-  --replace                  Drain and stop a running server first (an upgrade)
-  --channel <latest|nightly> The release channel of the client that starts it
-`
+const USAGE = copy.server.main.usage
 
 /** How long a managed server on an SSH machine waits with no client and no work (phase 8 spec, 6.4). */
 const DEFAULT_DETACHED_IDLE_MS = 5 * 60_000
@@ -202,7 +142,7 @@ function parseTriage(
   env: NodeJS.ProcessEnv,
 ): Extract<Command, { kind: 'triage' }> {
   const agent = values.agent ?? 'claude'
-  if (!TRIAGE_AGENTS.includes(agent as TriageAgent)) throw new Error('triage --agent takes claude or codex.')
+  if (!TRIAGE_AGENTS.includes(agent as TriageAgent)) throw new Error(copy.server.main.triageAgentTakesClaudeOr)
   return {
     kind: 'triage',
     agent: agent as TriageAgent,
@@ -254,23 +194,23 @@ export function parseServerArgs(argv: string[], env = process.env): Command {
   if (values.version) return { kind: 'version' }
   if (values.help) return { kind: 'help' }
   if (values.bootstrap !== undefined) {
-    if (values.bootstrap !== 'stdio') throw new Error(`Unknown bootstrap carrier: ${values.bootstrap}`)
+    if (values.bootstrap !== 'stdio') throw new Error(copy.server.main.unknownBootstrapCarrier(values.bootstrap))
     // Everything a flag would say, the envelope says instead.
     if (positionals.length > 0 || Object.keys(values).some((key) => key !== 'bootstrap')) {
-      throw new Error('--bootstrap takes no other options: the envelope carries them.')
+      throw new Error(copy.server.main.bootstrapTakesNoOtherOptions)
     }
     return { kind: 'bootstrap', carrier: 'stdio' }
   }
   const [command = 'serve', ...rest] = positionals
   if (command === 'start' && rest.length === 0) return parseDetachedStart(values)
   for (const name of ['detach', 'idle-ms', 'keep-running', 'started-by-b64', 'replace', 'channel'] as const) {
-    if (values[name] !== undefined) throw new Error(`--${name} goes with start --detach.`)
+    if (values[name] !== undefined) throw new Error(copy.server.main.goesWithStartDetach(name))
   }
   if (command === 'triage' && rest.length === 0) return parseTriage(values, env)
-  if (values.print !== undefined) throw new Error('--print goes with triage.')
+  if (values.print !== undefined) throw new Error(copy.server.main.printGoesWithTriage)
   if ((command !== 'serve' && command !== 'pair' && command !== 'embed' && command !== 'mcp-token') || rest.length > 0)
-    throw new Error(`Unknown command: ${positionals.join(' ')}`)
-  if (values.packaged && !values['resources-dir']) throw new Error('--packaged needs --resources-dir.')
+    throw new Error(copy.server.main.unknownCommand(positionals.join(' ')))
+  if (values.packaged && !values['resources-dir']) throw new Error(copy.server.main.packagedNeedsResourcesDir)
 
   const defaults = defaultServerLocations({ env })
   const profile = readStudioEnv('SPRINTENGINE_USER_DATA_DIR', env)?.trim()
@@ -281,15 +221,15 @@ export function parseServerArgs(argv: string[], env = process.env): Command {
   const dataDir = resolve(chosenDataDir ?? defaults.dataDir)
   if (command === 'pair') return { kind: 'pair', dataDir, origin: values.origin ?? null }
   if (command === 'mcp-token') {
-    if (!values.name?.trim()) throw new Error('mcp-token needs --name: what the client is called.')
+    if (!values.name?.trim()) throw new Error(copy.server.main.mcpTokenNeedsNameWhat)
     return { kind: 'mcp-token', dataDir, name: values.name.trim() }
   }
   if (command === 'embed') {
     if (values.list === true) return { kind: 'embed-list', dataDir }
     if (values.revoke !== undefined) return { kind: 'embed-revoke', dataDir, embedId: values.revoke }
-    if (!values.workspace || !values.agent) throw new Error('embed needs --workspace and --agent.')
+    if (!values.workspace || !values.agent) throw new Error(copy.server.main.embedNeedsWorkspaceAndAgent)
     const ttlHours = values['ttl-hours'] === undefined ? null : Number(values['ttl-hours'])
-    if (ttlHours !== null && !(ttlHours > 0)) throw new Error('--ttl-hours takes a positive number.')
+    if (ttlHours !== null && !(ttlHours > 0)) throw new Error(copy.server.main.ttlHoursTakesAPositive)
     return {
       kind: 'embed',
       dataDir,
@@ -326,17 +266,16 @@ function parseWebOptions(values: {
   'tailscale-serve-port'?: string
 }): NonNullable<StudioServerOptions['web']> {
   const port = values['web-port'] === undefined ? DEFAULT_WEB_PORT : Number(values['web-port'])
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--web-port takes a port number.')
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(copy.server.main.webPortTakesAPort)
   const publicOrigins = (values['public-origin'] ?? []).map((value) => {
     const origin = normalizeOrigin(value)
     // Off loopback the web client is served over HTTPS or not at all (R19):
     // plain HTTP is not a secure context, and the cookie could not be Secure.
-    if (!origin || !origin.startsWith('https://'))
-      throw new Error(`--public-origin takes an https:// origin with no path: ${value}`)
+    if (!origin || !origin.startsWith('https://')) throw new Error(copy.server.main.publicOriginTakesAnHttps(value))
     return origin
   })
   if (values['tailscale-serve-port'] !== undefined && values['tailscale-serve'] !== true)
-    throw new Error('--tailscale-serve-port goes with --tailscale-serve.')
+    throw new Error(copy.server.main.tailscaleServePortGoesWith)
   let tailscaleServe: { port: number } | null = null
   if (values['tailscale-serve'] === true) {
     const servePort =
@@ -359,14 +298,13 @@ function parseWebOptions(values: {
 async function mintEmbed(command: Extract<Command, { kind: 'embed' }>): Promise<number> {
   const run = readWebRunFile(command.dataDir)
   if (!run) {
-    say(
-      `No BuildDog server with its web listener on is running on ${command.dataDir}. Start one with: studio-server serve --web`,
-    )
+    say(copy.server.main.noBuildDogServerWithIts(command.dataDir))
     return EXIT_FAILED
   }
   try {
     const response = await fetch(`${run.url}/embed/mint`, {
       method: 'POST',
+      // not-copy: An HTTP Authorization header, which the server reads and no person does.
       headers: { Authorization: `Bearer ${run.mintKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         workspaceId: command.workspaceId,
@@ -382,14 +320,14 @@ async function mintEmbed(command: Extract<Command, { kind: 'embed' }>): Promise<
       embed?: { expiresAt?: string }
     }
     if (!response.ok || !body.ok || typeof body.url !== 'string') {
-      say(body.message ?? `The server refused (${response.status}).`)
+      say(body.message ?? copy.server.main.theServerRefused(response.status))
       return EXIT_FAILED
     }
     process.stdout.write(`${body.url}\n`)
-    say(`Anyone with the link can read this conversation until ${body.embed?.expiresAt ?? 'it expires'}.`)
+    say(copy.server.main.anyoneWithTheLinkCanRead(body.embed?.expiresAt))
     return 0
   } catch (error) {
-    say(`The server on ${run.url} did not answer: ${error instanceof Error ? error.message : String(error)}`)
+    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
     return EXIT_FAILED
   }
 }
@@ -400,15 +338,14 @@ async function manageEmbeds(
 ): Promise<number> {
   const run = readWebRunFile(command.dataDir)
   if (!run) {
-    say(
-      `No BuildDog server with its web listener on is running on ${command.dataDir}. Start one with: studio-server serve --web`,
-    )
+    say(copy.server.main.noBuildDogServerWithIts(command.dataDir))
     return EXIT_FAILED
   }
   const listing = command.kind === 'embed-list'
   try {
     const response = await fetch(`${run.url}/embed/${listing ? 'list' : 'revoke'}`, {
       method: 'POST',
+      // not-copy: An HTTP Authorization header, which the server reads and no person does.
       headers: { Authorization: `Bearer ${run.mintKey}`, 'Content-Type': 'application/json' },
       body: listing ? '{}' : JSON.stringify({ embedId: command.embedId }),
     })
@@ -423,23 +360,22 @@ async function manageEmbeds(
       }>
     }
     if (!response.ok || !body.ok) {
-      say(body.message ?? `The server refused (${response.status}).`)
+      say(body.message ?? copy.server.main.theServerRefused(response.status))
       return EXIT_FAILED
     }
     if (!listing) {
-      say(`Embed ${command.embedId} was revoked; pages showing it lost it at once.`)
+      say(copy.server.main.embedWasRevokedPagesShowing(command.embedId))
       return 0
     }
     for (const embed of body.embeds ?? []) {
       process.stdout.write(
-        `${embed.embedId}  ${embed.conversation.workspaceId}/${embed.conversation.agentId}  until ${embed.expiresAt}  ` +
-          `framed by ${embed.origins.length > 0 ? embed.origins.join(' ') : 'no page'}\n`,
+        `${copy.server.main.embedLine(embed.embedId, embed.conversation.workspaceId, embed.conversation.agentId, embed.expiresAt, embed.origins)}\n`,
       )
     }
-    if ((body.embeds ?? []).length === 0) say('No embeds.')
+    if ((body.embeds ?? []).length === 0) say(copy.server.main.noEmbeds)
     return 0
   } catch (error) {
-    say(`The server on ${run.url} did not answer: ${error instanceof Error ? error.message : String(error)}`)
+    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
     return EXIT_FAILED
   }
 }
@@ -460,19 +396,20 @@ async function mintMcpToken(dataDir: string, name: string): Promise<number> {
   try {
     const response = await fetch(`${run.url}/mcp-http/mint`, {
       method: 'POST',
+      // not-copy: An HTTP Authorization header, which the server reads and no person does.
       headers: { Authorization: `Bearer ${run.mintKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ name }),
     })
     const body = (await response.json()) as { ok?: boolean; url?: string; token?: string; message?: string }
     if (!response.ok || !body.ok || typeof body.url !== 'string' || typeof body.token !== 'string') {
-      say(body.message ?? `The server refused (${response.status}).`)
+      say(body.message ?? copy.server.main.theServerRefused(response.status))
       return EXIT_FAILED
     }
     process.stdout.write(`${mcpHttpClientConfig(STUDIO_MCP_SERVER_ID, body.url, body.token)}\n`)
-    say(`The token for ${name} is shown this once. It works only on this machine, at ${body.url}.`)
+    say(copy.server.main.theTokenForIsShown(name, body.url))
     return 0
   } catch (error) {
-    say(`The server on ${run.url} did not answer: ${error instanceof Error ? error.message : String(error)}`)
+    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
     return EXIT_FAILED
   }
 }
@@ -484,14 +421,9 @@ async function mintMcpToken(dataDir: string, name: string): Promise<number> {
  * directory, are each named, so the person is not told to start a second one.
  */
 export function noWebListener(command: 'pair' | 'mcp-token', dataDir: string, holder: DataDirHolder | null): string {
-  const needs = `studio-server ${command} asks the server's web listener`
-  if (holder?.role === 'server')
-    return `The BuildDog server running on ${dataDir} (pid ${holder.pid}) was started without --web, and ${needs}. Stop it and start it again with: studio-server serve --web`
-  if (holder?.role === 'desktop') {
-    const instead = command === 'mcp-token' ? ' Make the token in the app, in Settings > MCPs.' : ''
-    return `BuildDog's desktop app has ${dataDir} open without a web listener, and ${needs}.${instead}`
-  }
-  return `No BuildDog server is running on ${dataDir}, and ${needs}. Start one with: studio-server serve --web`
+  if (holder?.role === 'server') return copy.server.main.startedWithoutWeb(dataDir, holder.pid, command)
+  if (holder?.role === 'desktop') return copy.server.main.desktopHasItOpenWithoutWeb(dataDir, command)
+  return copy.server.main.noServerIsRunningOn(dataDir, command)
 }
 
 /** `studio-server pair`: a one-time pairing link from the server running on a data directory. */
@@ -503,31 +435,32 @@ async function pairBrowser(dataDir: string, origin: string | null): Promise<numb
   }
   const target = origin ? normalizeOrigin(origin) : null
   if (origin && (!target || !run.origins.includes(target))) {
-    say(`${origin} is not one of the server's origins: ${run.origins.join(', ')}`)
+    say(copy.server.main.isNotOneOfThe(origin, run.origins.join(', ')))
     return EXIT_USAGE
   }
   try {
     const response = await fetch(`${run.url}/pair/mint`, {
       method: 'POST',
+      // not-copy: An HTTP Authorization header, which the server reads and no person does.
       headers: { Authorization: `Bearer ${run.mintKey}` },
     })
     const body = (await response.json()) as { ok?: boolean; url?: string; expiresAt?: string; message?: string }
     if (!response.ok || !body.ok || typeof body.url !== 'string') {
-      say(body.message ?? `The server refused (${response.status}).`)
+      say(body.message ?? copy.server.main.theServerRefused(response.status))
       return EXIT_FAILED
     }
     const link = target ? body.url.replace(run.url, target) : body.url
     process.stdout.write(`${link}\n`)
-    say(`Open the link in the browser to pair. It works once, until ${body.expiresAt ?? 'five minutes from now'}.`)
+    say(copy.server.main.openTheLinkInTheBrowser(body.expiresAt))
     return 0
   } catch (error) {
-    say(`The server on ${run.url} did not answer: ${error instanceof Error ? error.message : String(error)}`)
+    say(copy.server.main.theServerOnDidNot(run.url, error instanceof Error ? error.message : String(error)))
     return EXIT_FAILED
   }
 }
 
 function parseDetachedStart(values: Record<string, string | boolean | string[] | undefined>): Command {
-  if (values.detach !== true) throw new Error('start runs a server detached: give --detach.')
+  if (values.detach !== true) throw new Error(copy.server.main.startRunsAServerDetached)
   // A managed server on an SSH machine is reached through the desktop's SSH
   // session, never by a browser, so it serves no web client and pairs none.
   for (const name of [
@@ -538,22 +471,22 @@ function parseDetachedStart(values: Record<string, string | boolean | string[] |
     'tailscale-serve',
     'tailscale-serve-port',
   ] as const) {
-    if (values[name] !== undefined) throw new Error(`--${name} goes with serve --web, not start --detach.`)
+    if (values[name] !== undefined) throw new Error(copy.server.main.goesWithServeWebNot(name))
   }
   const dataDir = values['data-dir']
   if (typeof dataDir !== 'string' || !dataDir.startsWith('/'))
-    throw new Error('start --detach needs an absolute --data-dir.')
+    throw new Error(copy.server.main.startDetachNeedsAnAbsolute)
   let idleMs: number | null = DEFAULT_DETACHED_IDLE_MS
   if (values['keep-running'] === true) idleMs = null
   else if (typeof values['idle-ms'] === 'string') {
     idleMs = Number(values['idle-ms'])
-    if (!Number.isInteger(idleMs) || idleMs <= 0) throw new Error('--idle-ms must be a whole number of milliseconds.')
+    if (!Number.isInteger(idleMs) || idleMs <= 0) throw new Error(copy.server.main.idleMsMustBeA)
   }
   const label = values['started-by-b64']
   if (label !== undefined && (typeof label !== 'string' || !/^[A-Za-z0-9_-]{0,400}$/u.test(label)))
-    throw new Error('--started-by-b64 must be base64url.')
+    throw new Error(copy.server.main.startedByB64MustBe)
   const channel = values.channel ?? 'latest'
-  if (channel !== 'latest' && channel !== 'nightly') throw new Error('--channel is latest or nightly.')
+  if (channel !== 'latest' && channel !== 'nightly') throw new Error(copy.server.main.channelIsLatestOrNightly)
   const resolved = resolve(dataDir)
   const logsDir =
     typeof values['logs-dir'] === 'string'
@@ -632,10 +565,12 @@ async function main(argv: string[]): Promise<number> {
     }
     if (stopping) return
     stopping = true
+    // not-copy: This line goes only to the server's log, so no person reads it as copy.
     say(`stopping (${reason})`)
     const budget = setTimeout(() => {
       // The lock stays: the chats' transcripts may still be closing, and the
       // next process to start finds the lock abandoned once this one is gone.
+      // not-copy: This line goes only to the server's log, so no person reads it as copy.
       say(`stop took longer than ${SHUTDOWN_BUDGET_MS / 1000}s; leaving anyway`)
       settle(code)
     }, SHUTDOWN_BUDGET_MS)
@@ -647,6 +582,7 @@ async function main(argv: string[]): Promise<number> {
       },
       (error: unknown) => {
         clearTimeout(budget)
+        // not-copy: This line goes only to the server's log, so no person reads it as copy.
         say(`stop failed: ${error instanceof Error ? error.message : String(error)}`)
         settle(EXIT_FAILED)
       },
@@ -662,13 +598,16 @@ async function main(argv: string[]): Promise<number> {
     })
   }
   process.on('uncaughtException', (error) => {
+    // not-copy: This line goes only to the server's log, so no person reads it as copy.
     say(`uncaught: ${error.stack ?? error.message}`)
     void writeDiagnosticLog({ level: 'error', source: 'workspace', title: 'BuildDog server', message: error.message })
+    // not-copy: A stop reason, which goes only to the server's log.
     stop('uncaught exception', EXIT_FAILED)
   })
   process.on('unhandledRejection', (reason) => {
     // Logged, not fatal: the desktop runs the same code, where an unhandled
     // rejection has never ended the process.
+    // not-copy: This line goes only to the server's log, so no person reads it as copy.
     say(`unhandled rejection: ${reason instanceof Error ? (reason.stack ?? reason.message) : String(reason)}`)
   })
   if (command.stdio) {
@@ -678,11 +617,14 @@ async function main(argv: string[]): Promise<number> {
       try {
         message = JSON.parse(line) as { t?: unknown }
       } catch {
+        // not-copy: This line goes only to the server's log, so no person reads it as copy.
         say('ignored a stdin line that is not JSON')
         return
       }
+      // not-copy: A stop reason, which goes only to the server's log.
       if (message.t === 'shutdown') stop('asked to')
     })
+    // not-copy: A stop reason, which goes only to the server's log.
     lines.on('close', () => stop('stdin closed'))
   }
 
@@ -691,6 +633,7 @@ async function main(argv: string[]): Promise<number> {
       ...command.options,
       // The desktop app opened this data directory and took its lock: it is the
       // one writer there now, and waits for this process to go.
+      // not-copy: A stop reason, which goes only to the server's log.
       onDataDirLost: () => stop('BuildDog opened this data directory', EXIT_DATA_DIR_BUSY),
       log: say,
     })
@@ -703,6 +646,7 @@ async function main(argv: string[]): Promise<number> {
   }
   const { ready } = server
   emit({ ready })
+  // not-copy: This line goes only to the server's log, so no person reads it as copy.
   say(
     `ready: ${ready.dataDir}, gateway ${ready.gatewaySocket ?? 'not running'}` +
       (ready.secrets ? '' : ', saved keys off (desktop data directory)'),
@@ -710,6 +654,7 @@ async function main(argv: string[]): Promise<number> {
   if (server.web) {
     // No pairing code is printed here: stderr may be a service's log, which
     // keeps it. `studio-server pair` prints one link to whoever asks.
+    // not-copy: This line goes only to the server's log, so no person reads it as copy.
     say(`web client on ${server.web.url}; pair a browser with: studio-server pair --data-dir ${ready.dataDir}`)
   }
   const asked = pending as { reason: string; code: number } | null

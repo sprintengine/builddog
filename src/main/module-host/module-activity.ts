@@ -30,6 +30,7 @@ import type {
 } from '../../shared/modules/activity-service'
 import { redactEvent } from '../companion-agent-service'
 import { quotesToPlainText } from '../../shared/chat-quotes'
+import { copy } from '../../shared/copy'
 
 export type ModuleActivityWorkspace = {
   id: string
@@ -237,20 +238,24 @@ function invalidWindow(from: unknown, to: unknown, required: boolean): string | 
     ['to', to],
   ] as const) {
     if (value === undefined && !required) continue
-    if (typeof value !== 'number' || !Number.isFinite(value)) return `"${name}" must be a time in epoch ms.`
+    if (typeof value !== 'number' || !Number.isFinite(value))
+      return copy.main.moduleHost.moduleActivity.mustBeATimeIn(name)
   }
-  if (typeof from === 'number' && typeof to === 'number' && to <= from) return '"to" must be after "from".'
+  if (typeof from === 'number' && typeof to === 'number' && to <= from)
+    return copy.main.moduleHost.moduleActivity.toMustBeAfterFrom
   return null
 }
 
 function invalidWorkspace(workspaceId: unknown): string | null {
   if (workspaceId === undefined) return null
-  return typeof workspaceId === 'string' && workspaceId.trim() ? null : '"workspaceId" must be a workspace id.'
+  return typeof workspaceId === 'string' && workspaceId.trim()
+    ? null
+    : copy.main.moduleHost.moduleActivity.workspaceIdMustBeAWorkspace
 }
 
 function invalidLimit(limit: unknown): string | null {
   if (limit === undefined) return null
   return typeof limit === 'number' && Number.isInteger(limit) && limit > 0 && limit <= MAX_LIMIT
     ? null
-    : `"limit" must be a whole number from 1 to ${MAX_LIMIT}.`
+    : copy.main.moduleHost.moduleActivity.limitMustBeAWhole(MAX_LIMIT)
 }

@@ -1,6 +1,7 @@
 import { structuredPatch, diffWordsWithSpace } from 'diff'
 import { parseUnifiedDiff, type DiffHunk } from '../git/hunks'
 import type { ConversationJsonValue } from '../conversation-runtime'
+import { copy } from '../copy'
 
 export type ConversationEdit = {
   path: string
@@ -27,7 +28,7 @@ export function editPreviewSources(edit: ConversationEdit): { original: string; 
           .map((line) => line.slice(1))
           .join('\n'),
       )
-      .join('\n… omitted unchanged lines …\n'),
+      .join(`\n${copy.shared.conversation.editHunks.omittedUnchangedLines}\n`),
     modified: edit.hunks
       .map((hunk) =>
         hunk.lines
@@ -35,7 +36,7 @@ export function editPreviewSources(edit: ConversationEdit): { original: string; 
           .map((line) => line.slice(1))
           .join('\n'),
       )
-      .join('\n… omitted unchanged lines …\n'),
+      .join(`\n${copy.shared.conversation.editHunks.omittedUnchangedLines}\n`),
   }
 }
 function text(value: unknown): string {

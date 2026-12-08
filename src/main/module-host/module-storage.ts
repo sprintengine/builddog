@@ -3,6 +3,7 @@ import { mkdirSync } from 'fs'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises'
 import { isAbsolute, join } from 'path'
 import { workspaceStorePath, workspaceStoreReady } from '../workspace-store'
+import { copy } from '../../shared/copy'
 
 // Per-module, per-workspace JSON storage for capability modules (SDK
 // getModuleStorage). The host owns file placement so modules stop inventing
@@ -138,7 +139,7 @@ export function createModuleStorageRegistry(options: {
     | { ok: true; dir: string; workspaceRoot: string | null }
     | { ok: false; code: ModuleStorageErrorCode; message: string } => {
     if (UNSAFE_SEGMENT.test(moduleId) || moduleId.trim().length === 0) {
-      return { ok: false, code: 'io_error', message: `Module id "${moduleId}" is not usable as a storage folder.` }
+      return { ok: false, code: 'io_error', message: copy.main.moduleHost.moduleStorage.moduleIdIsNotUsable(moduleId) }
     }
     const workspaceRoot = scope?.workspaceRoot
     if (workspaceRoot !== undefined) {
@@ -146,7 +147,7 @@ export function createModuleStorageRegistry(options: {
         return {
           ok: false,
           code: 'invalid_workspace_root',
-          message: 'workspaceRoot must be an absolute path (resolve it via the workspace context).',
+          message: copy.main.moduleHost.moduleStorage.workspaceRootMustBeAnAbsolute,
         }
       }
       try {
@@ -259,16 +260,16 @@ export function createModuleStorageRegistry(options: {
     } catch {
       // A corrupt record is an explicit error, never silently "missing" —
       // callers must not overwrite data the user might want to recover.
-      return failure('io_error', `Stored value for "${key}" is not valid JSON.`)
+      return failure('io_error', copy.main.moduleHost.moduleStorage.storedValueForIsNot(key))
     }
   }
 
   const validateKey = (key: string): string | null => {
     if (!KEY_PATTERN.test(key)) {
-      return `Key "${key}" is invalid — keys match ${KEY_PATTERN} (lowercase alphanumerics, dot, dash, underscore; max 64 chars).`
+      return copy.main.moduleHost.moduleStorage.keyIsInvalidKeysMatch(key, KEY_PATTERN)
     }
     if (WINDOWS_RESERVED_KEY.test(key)) {
-      return `Key "${key}" is a reserved device name on Windows and cannot be used.`
+      return copy.main.moduleHost.moduleStorage.keyIsAReservedDevice(key)
     }
     return null
   }
@@ -285,12 +286,15 @@ export function createModuleStorageRegistry(options: {
 
     async getMany(moduleId, input) {
       const keys = (input as { keys?: unknown } | undefined)?.keys
-      if (!Array.isArray(keys)) return failure('invalid_key', 'getMany takes { keys: string[] }.')
+      if (!Array.isArray(keys)) return failure('invalid_key', copy.main.moduleHost.moduleStorage.getManyTakesKeysString)
       if (keys.length > MODULE_STORAGE_GET_MANY_LIMIT) {
-        return failure('invalid_key', `getMany reads at most ${MODULE_STORAGE_GET_MANY_LIMIT} keys at once.`)
+        return failure(
+          'invalid_key',
+          copy.main.moduleHost.moduleStorage.getManyReadsAtMostKeys(MODULE_STORAGE_GET_MANY_LIMIT),
+        )
       }
       for (const key of keys) {
-        const keyIssue = typeof key === 'string' ? validateKey(key) : 'Every key must be a string.'
+        const keyIssue = typeof key === 'string' ? validateKey(key) : copy.main.moduleHost.moduleStorage.everyKeyMustBeA
         if (keyIssue) return failure('invalid_key', keyIssue)
       }
       const dir = resolveDir(moduleId, input)
@@ -317,10 +321,13 @@ export function createModuleStorageRegistry(options: {
         return failure('invalid_value', error instanceof Error ? error.message : String(error))
       }
       if (serialized === undefined) {
-        return failure('invalid_value', 'Value must be JSON-serializable (undefined is not).')
+        return failure('invalid_value', copy.main.moduleHost.moduleStorage.valueMustBeJSONSerializable)
       }
       if (Buffer.byteLength(serialized, 'utf8') > MODULE_STORAGE_VALUE_LIMIT_BYTES) {
-        return failure('value_too_large', `Value exceeds the ${MODULE_STORAGE_VALUE_LIMIT_BYTES / 1024 / 1024} MB cap.`)
+        return failure(
+          'value_too_large',
+          copy.main.moduleHost.moduleStorage.valueExceedsTheMBCap(MODULE_STORAGE_VALUE_LIMIT_BYTES / 1024 / 1024),
+        )
       }
       return enqueue(async () => {
         const path = join(dir.dir, `${input.key}.json`)
@@ -384,7 +391,7 @@ export function createModuleStorageRegistry(options: {
       }
       const prefix = input?.prefix
       if (prefix !== undefined && typeof prefix !== 'string') {
-        return failure('invalid_key', 'prefix must be a string.')
+        return failure('invalid_key', copy.main.moduleHost.moduleStorage.prefixMustBeAString)
       }
       const keys = entries
         .filter((entry) => entry.endsWith('.json'))
@@ -395,7 +402,8 @@ export function createModuleStorageRegistry(options: {
     },
 
     watch(moduleId, input, listener) {
-      if (typeof listener !== 'function') throw new Error('watch needs a listener function.')
+      if (typeof listener !== 'function')
+        throw new Error(copy.main.moduleHost.moduleStorage.watchNeedsAListenerFunction)
       const dir = resolveDir(moduleId, input)
       if (!dir.ok) throw new Error(dir.message)
       const watcher: ModuleStorageWatcher = { dir: dir.dir, listener, seen: null }
@@ -419,7 +427,7 @@ export function createModuleStorageRegistry(options: {
 
     dataDir(moduleId) {
       if (UNSAFE_SEGMENT.test(moduleId) || moduleId.trim().length === 0) {
-        throw new Error(`Module id "${moduleId}" is not usable as a data folder.`)
+        throw new Error(copy.main.moduleHost.moduleStorage.moduleIdIsNotUsable2(moduleId))
       }
       const dir = join(options.userDataDir(), MODULE_DATA_DIRECTORY, moduleId)
       mkdirSync(dir, { recursive: true })

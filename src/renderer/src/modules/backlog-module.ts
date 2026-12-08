@@ -3,17 +3,18 @@ import React from 'react'
 import { subscribeBacklogScan } from '../hooks/useSharedBacklogScan'
 import { createBacklogReader } from './backlog-reader'
 import type { RendererModule } from './renderer-host'
+import { copy } from '../../../shared/copy'
 
 const BacklogPanel = React.lazy(() => import('../components/panels/BacklogPanel'))
 
 export const backlogRendererModule: RendererModule = {
   manifest: {
     id: 'backlog',
-    displayName: 'Backlog',
+    displayName: copy.modules.backlogModule.backlog,
     version: 1,
     publisher: 'sprintengine',
     category: 'orchestration',
-    summary: 'Local work-intake items backed by backlog files and sidecar metadata.',
+    summary: copy.modules.backlogModule.localWorkIntakeItemsBacked,
     defaultEnabled: true,
     dependsOn: ['dev-tools'],
   },

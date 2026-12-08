@@ -380,6 +380,8 @@ export type StudioCatalogueView = {
   url?: string
   fetchedAt?: number
   error?: string
+  /** It has never been read, and `error` only says so: there is no failure to show. */
+  unread?: true
   entries: StudioCatalogueListing[]
 }
 

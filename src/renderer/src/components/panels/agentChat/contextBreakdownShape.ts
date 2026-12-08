@@ -4,6 +4,7 @@ import type {
   ConversationContextItem,
 } from '../../../../../shared/conversation-runtime'
 import { formatTokenCount } from '../../../utils/tokenFormat'
+import { copy } from '../../../../../shared/copy'
 
 // The breakdown's picture, worked out apart from its drawing so it can be
 // tested: the bar's segments and their colours, the thin rows folded into one,
@@ -79,7 +80,7 @@ export function contextSegments(breakdown: ConversationContextBreakdown): Contex
   }
   if (folded) {
     folded.members.sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name))
-    folded.name = `${folded.members.length} more under 1%`
+    folded.name = copy.panels.agentChat.contextBreakdownShape.moreUnder1(folded.members.length)
   }
   let next = 1
   for (const segment of out)

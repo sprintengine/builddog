@@ -326,7 +326,9 @@ test('premiumFeelSeam', async () => {
       )
 
     await check('Switch renders the 32×18 track and 12px thumb the ruling pinned', () => {
-      const off = parse(renderToStaticMarkup(<Switch checked={false} onChange={() => {}} ariaLabel="Telemetry" />))
+      const off = parse(
+        renderToStaticMarkup(<Switch checked={false} onChange={() => {}} ariaLabel="Keep running in the background" />),
+      )
       const track = off.querySelector('[role="switch"]')
       const thumb = off.querySelector('.switch-thumb')
       assert.ok(track && thumb, 'the switch renders a track and a thumb')

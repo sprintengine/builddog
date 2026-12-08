@@ -82,7 +82,9 @@ function writtenNumber(pr: BranchPullRequest, spans: boolean): string {
  * sentence, and the visible line is a label.
  */
 function spokenNumber(pr: BranchPullRequest, spans: boolean): string {
-  return spans ? `Pull request ${pr.number} in ${pr.repoName}` : `Pull request ${pr.number}`
+  return spans
+    ? appCopy.workspace.pullRequestMark.pullRequestNumberIn(pr.number, pr.repoName)
+    : appCopy.workspace.pullRequestMark.pullRequestNumber(pr.number)
 }
 
 // Shared with main, whose rest sweep leaves a chat with a watched pull request alone.
@@ -122,9 +124,15 @@ export function sidebarMarkCopy(list: readonly BranchPullRequest[]): PullRequest
   if (!primary) return null
   const spans = pullRequestsSpanRepositories(list)
   const earlier = earlierPullRequests(list).length
-  const identity = spans ? writtenNumber(primary, spans) : `Pull request ${writtenNumber(primary, spans)}`
+  const identity = spans
+    ? writtenNumber(primary, spans)
+    : appCopy.workspace.pullRequestMark.pullRequestNumber(writtenNumber(primary, spans))
   return {
-    title: [identity, briefStateLabel(primary), ...(earlier > 0 ? [`+${earlier} earlier`] : [])].join(' · '),
+    title: [
+      identity,
+      briefStateLabel(primary),
+      ...(earlier > 0 ? [appCopy.workspace.pullRequestMark.earlierCount(earlier)] : []),
+    ].join(' · '),
     lines: [...watchLines(primary), pullRequestOpenLabel(primary)],
     // The spoken name says the count too: the tooltip is portalled on hover
     // and a person who cannot summon it must lose nothing
@@ -132,7 +140,7 @@ export function sidebarMarkCopy(list: readonly BranchPullRequest[]): PullRequest
     ariaLabel: [
       `${spokenNumber(primary, spans)}, ${pullRequestStateLabel(primary)}.`,
       ...watchLines(primary),
-      ...(earlier > 0 ? [`${earlier} earlier pull request${earlier === 1 ? '' : 's'}.`] : []),
+      ...(earlier > 0 ? [appCopy.workspace.pullRequestMark.earlierPullRequests(earlier)] : []),
       pullRequestOpenLabel(primary),
     ].join(' '),
   }
@@ -151,7 +159,9 @@ export function peekMarkCopy(list: readonly BranchPullRequest[], now: number): P
   // A paired machine's list carries no opening time (read as 0), and an age
   // counted from 1970 is worse than none.
   const opened = primary.openedAt > 0 ? relativeFromNow(primary.openedAt, now) : ''
-  const identity = spans ? writtenNumber(primary, spans) : `Pull request ${writtenNumber(primary, spans)}`
+  const identity = spans
+    ? writtenNumber(primary, spans)
+    : appCopy.workspace.pullRequestMark.pullRequestNumber(writtenNumber(primary, spans))
   // A pull request recorded from its URL alone has no title until GitHub
   // answers — and never gets one if `gh` cannot reach it, or it is on
   // another forge. Untitled, the identity moves up
@@ -347,7 +357,7 @@ export function openPullRequestExternally(url: string): void {
 }
 
 function withPaneHint(copy: PullRequestCopy): PullRequestCopy {
-  const hint = `Opens in the browser pane; ${window.api?.platform === 'darwin' ? '⌘' : 'Ctrl'}-click opens your browser.`
+  const hint = appCopy.workspace.pullRequestMark.opensInTheBrowserPane(window.api?.platform === 'darwin')
   return { ...copy, lines: [...copy.lines, hint], ariaLabel: `${copy.ariaLabel} ${hint}` }
 }
 
@@ -523,7 +533,7 @@ export function ProjectPullRequestMark({
   dim?: boolean
 }): JSX.Element | null {
   if (openCount <= 0) return null
-  const words = `${openCount} pull request${openCount === 1 ? '' : 's'} open`
+  const words = appCopy.workspace.pullRequestMark.pullRequestsOpen(openCount)
   return (
     <Tooltip content={`${projectName} — ${words}`} wrapperClassName="flex shrink-0 items-center">
       <span
@@ -693,23 +703,23 @@ export function stripPullRequestCopy(
   if (!pr || !tooltip) return null
   const number = pullRequestsSpanRepositories(shown) ? `${pr.repoName} #${pr.number}` : `#${pr.number}`
   const text = pr.forge
-    ? `Opened PR ${number}`
+    ? appCopy.workspace.pullRequestMark.openedPR(number)
     : pr.state === 'merged'
-      ? `Merged PR ${number}`
+      ? appCopy.workspace.pullRequestMark.mergedPR(number)
       : pr.watch
-        ? `PR ${number} · ${pullRequestWatchWords(pr.watch)}`
+        ? appCopy.workspace.pullRequestMark.watchedPR(number, pullRequestWatchWords(pr.watch))
         : pr.isDraft
-          ? `Open draft PR ${number}`
-          : `Open PR ${number}`
+          ? appCopy.workspace.pullRequestMark.openDraftPR(number)
+          : appCopy.workspace.pullRequestMark.openPR(number)
   // The panel's row is already named Pull request, so its words start at the number.
   const short = pr.forge
-    ? `Opened ${number}`
+    ? appCopy.workspace.pullRequestMark.opened(number)
     : pr.state === 'merged'
-      ? `Merged ${number}`
+      ? appCopy.workspace.pullRequestMark.mergedNumber(number)
       : pr.watch
         ? `${number} · ${pullRequestWatchWords(pr.watch)}`
         : pr.isDraft
-          ? `Draft ${number}`
+          ? appCopy.workspace.pullRequestMark.draft(number)
           : number
   return { pr, text, short, tooltip }
 }
@@ -748,7 +758,7 @@ export function PullRequestPanelButton({
   if (watching)
     items.push({
       id: 'stop-watching',
-      group: 'BuildDog is watching',
+      group: appCopy.workspace.pullRequestMark.buildDogIsWatching,
       label: appCopy.workspace.pullRequestMark.stopWatching(watching.number),
       ariaLabel: appCopy.workspace.pullRequestMark.stopWatchingPullRequest(watching.number),
       onSelect: () => onStopWatching?.(watching.url),

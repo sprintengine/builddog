@@ -53,9 +53,13 @@ export function TourStepList({
               aria-label={copy.ui.tourStepList.step(
                 index + 1,
                 step.title,
-                state
-                  ? ` (${state === 'gone' ? copy.ui.tourStepList.fileNoLongerInThe : state === 'moved' ? copy.ui.tourStepList.codeHasChanged : 'visited'})`
-                  : '',
+                state === 'gone'
+                  ? copy.ui.tourStepList.fileNoLongerInThe
+                  : state === 'moved'
+                    ? copy.ui.tourStepList.codeHasChanged
+                    : state
+                      ? copy.ui.tourStepList.visited
+                      : null,
               )}
               className="items-start px-3"
             >
@@ -69,8 +73,7 @@ export function TourStepList({
                   {step.title}
                 </span>
                 <span className="truncate font-mono text-micro text-[color:var(--text-subtle)]">
-                  {step.file}
-                  {step.kind === 'caveat' ? ' · caveat' : ''}
+                  {step.kind === 'caveat' ? copy.ui.tourStepList.fileCaveat(step.file) : step.file}
                 </span>
               </span>
               <span aria-hidden className="flex size-icon-sm shrink-0 items-center justify-center pt-0.5">
@@ -141,14 +144,16 @@ export function TourReadyCard({
       <section aria-label={copy.ui.tourStepList.tourReady(title)} className="tour-ready-card w-full max-w-md">
         <div className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
           <TourGlyph className="icon-sm shrink-0" />
-          <span>{closed ? 'Tour' : 'Tour ready'}</span>
+          <span>{closed ? copy.ui.tourStepList.tour : copy.ui.tourStepList.tourReady2}</span>
         </div>
         <h2 className="mt-2 text-title font-medium tracking-tight text-[color:var(--text-strong)]">{title}</h2>
         <p className="mt-1 text-meta tabular-nums text-[color:var(--text-muted)]">{meta}</p>
         {overview ? <div className="tour-ready-overview mt-3 max-h-56 overflow-y-auto">{overview}</div> : null}
         <div className="mt-5 flex items-center gap-2">
           <PrimaryButton size="md" onClick={onStart}>
-            {resumeAt !== null && resumeAt > 0 ? `Resume at step ${resumeAt + 1}` : 'Start'}
+            {resumeAt !== null && resumeAt > 0
+              ? copy.ui.tourStepList.resumeAtStep(resumeAt + 1)
+              : copy.ui.tourStepList.start}
           </PrimaryButton>
           <GhostButton size="md" onClick={onDismiss}>
             {copy.ui.tourStepList.notNow}

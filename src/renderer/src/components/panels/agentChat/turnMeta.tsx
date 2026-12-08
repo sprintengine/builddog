@@ -19,7 +19,7 @@ type HandoffEntry = Extract<TranscriptEntry, { kind: 'handoff' }>
 // A provider's model id as the footer names it. The dated snapshot suffix is
 // noise next to the family and version; the harness's "default" is not a name.
 export function formatTurnModel(modelId: string): string {
-  if (modelId === CONVERSATION_DEFAULT_MODEL_ID) return 'Default model'
+  if (modelId === CONVERSATION_DEFAULT_MODEL_ID) return copy.panels.agentChat.turnMeta.defaultModel
   return modelId.replace(/-\d{8}$/u, '')
 }
 
@@ -83,28 +83,30 @@ export function TurnMeta({ entry, modelSwitched = false }: { entry: AssistantEnt
 // compaction before the cache expired says so: the CLI calls it a manual one,
 // since what it was sent was `/compact`, but nobody asked for it.
 export function compactionLabel(entry: CompactionEntry): string {
+  const words = copy.panels.agentChat.turnMeta
   const tokens =
     entry.preTokens === undefined
       ? undefined
       : entry.postTokens === undefined
-        ? `from ${formatTokenCount(entry.preTokens)} tokens`
-        : `${formatTokenCount(entry.preTokens)} → ${formatTokenCount(entry.postTokens)} tokens`
+        ? words.fromTokens(formatTokenCount(entry.preTokens))
+        : words.tokensFromTo(formatTokenCount(entry.preTokens), formatTokenCount(entry.postTokens))
   const trigger = entry.beforeCacheExpiry
-    ? 'automatically, before the cache expired'
+    ? words.automaticallyBeforeTheCacheExpired
     : entry.askedByAgent
-      ? 'at the agent’s request'
+      ? words.atTheAgentsRequest
       : entry.trigger === 'auto'
-        ? 'automatically'
+        ? words.automatically
         : entry.trigger === 'manual'
-          ? 'on request'
+          ? words.onRequest
           : undefined
-  return ['Context compacted', trigger, tokens].filter(Boolean).join(' · ')
+  return [words.contextCompacted, trigger, tokens].filter(Boolean).join(' · ')
 }
 
 // "Handed off to a new session · 221k tokens left behind".
 export function handoffLabel(entry: HandoffEntry): string {
-  const left = entry.preTokens !== undefined ? `${formatTokenCount(entry.preTokens)} tokens left behind` : undefined
-  return ['Handed off to a new session', left].filter(Boolean).join(' · ')
+  const words = copy.panels.agentChat.turnMeta
+  const left = entry.preTokens !== undefined ? words.tokensLeftBehind(formatTokenCount(entry.preTokens)) : undefined
+  return [words.handedOffToANewSession, left].filter(Boolean).join(' · ')
 }
 
 // A seam across the transcript column: a hairline either side of a quiet

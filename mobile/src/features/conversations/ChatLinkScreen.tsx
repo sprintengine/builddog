@@ -98,14 +98,14 @@ export function ChatLinkScreen({
           <Card>
             <View style={styles.none}>
               <Text accessibilityRole="alert" style={styles.noneTitle}>
-                {"That chat isn't on a desktop you're paired with."}
+                {copy.phone.conversations.chatLinkScreen.thatChatIsntOnA}
               </Text>
               <Text style={styles.notice}>
                 {streamingDesktops === 0
-                  ? "No paired desktop shares its chats with this phone. Update BuildDog there, or pair again with chat access."
+                  ? copy.phone.conversations.chatLinkScreen.noPairedDesktopSharesIts
                   : failures.length
-                    ? `${failures.join(", ")} didn't answer, so it may be there.`
-                    : "It may have been settled, or it is on a desktop this phone has not paired with."}
+                    ? copy.phone.conversations.chatLinkScreen.didntAnswerSoItMay(failures)
+                    : copy.phone.conversations.chatLinkScreen.itMayHaveBeenSettled}
               </Text>
               <PrimaryButton label={copy.phone.conversations.chatLinkScreen.tryAgain} onPress={() => setAttempt((value) => value + 1)} variant="secondary" />
             </View>

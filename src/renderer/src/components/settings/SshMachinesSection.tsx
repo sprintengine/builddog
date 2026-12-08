@@ -170,7 +170,10 @@ export function SshMachineDetail({
         <SettingsRow label={copy.settings.sshMachinesSection.reachedAs}>
           <span className="font-mono text-body text-[color:var(--text-default)]">
             {resolved
-              ? `${resolved.user}@${resolved.hostname}:${resolved.port}${resolved.proxyJump ? ` via ${resolved.proxyJump}` : ''}`
+              ? copy.settings.sshMachinesSection.addressVia(
+                  `${resolved.user}@${resolved.hostname}:${resolved.port}`,
+                  resolved.proxyJump,
+                )
               : machine.destination}
           </span>
         </SettingsRow>
@@ -228,8 +231,7 @@ export function SshMachineDetail({
               }).then((yes) => (yes ? api.sshEnvironmentStopServer(machine.id) : undefined))
             }
           >
-            {copy.settings.sshMachinesSection.stopServerOn}
-            {machine.label}
+            {copy.settings.sshMachinesSection.stopServerOnMachine(machine.label)}
           </GhostButton>
         ) : null}
         <GhostButton
@@ -388,17 +390,14 @@ export function AddSshMachine({ api }: { api: Api }): React.JSX.Element {
       {checked?.ok ? (
         <div className="space-y-2">
           <p className={MUTED}>
-            {copy.settings.sshMachinesSection.studioWillConnectTo}{' '}
-            <ProviderStateId>
-              {checked.resolved.user}@{checked.resolved.hostname}:{checked.resolved.port}
-            </ProviderStateId>
-            {checked.resolved.proxyJump ? (
-              <>
-                {' '}
-                through <ProviderStateId>{checked.resolved.proxyJump}</ProviderStateId>
-              </>
-            ) : null}
-            {copy.settings.sshMachinesSection.sSHWillShowItsFingerprint}
+            {copy.settings.sshMachinesSection.willConnectTo(
+              <ProviderStateId key="address">
+                {checked.resolved.user}@{checked.resolved.hostname}:{checked.resolved.port}
+              </ProviderStateId>,
+              checked.resolved.proxyJump ? (
+                <ProviderStateId key="proxyJump">{checked.resolved.proxyJump}</ProviderStateId>
+              ) : null,
+            )}
           </p>
           {checked.resolved.notes.map((note) => (
             <p key={note} className={MUTED}>
@@ -406,8 +405,7 @@ export function AddSshMachine({ api }: { api: Api }): React.JSX.Element {
             </p>
           ))}
           <OutlineButton size="sm" disabled={busy} onClick={() => void add()}>
-            {copy.settings.sshMachinesSection.add}
-            {checked.destination}
+            {copy.settings.sshMachinesSection.addDestination(checked.destination)}
           </OutlineButton>
         </div>
       ) : null}

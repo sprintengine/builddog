@@ -29,6 +29,7 @@ import {
 import { BUILTIN_SKILLS } from './builtin-skills'
 import { SKILL_PROVENANCE_FILE, parseSkillProvenance } from './skills/install'
 import { NO_SKILL_PLUGIN_ARTWORK, type SkillPluginArtworkLookup } from '../shared/skill-plugin-artwork'
+import { copy } from '../shared/copy'
 
 // The .sprintengine-skill.json manifest a builtin install writes next to SKILL.md;
 // version drift against BUILTIN_SKILLS marks the entry update-available without
@@ -66,10 +67,10 @@ export function createWorkspaceSkillsService(
     async listWorkspaceSkills(input): Promise<WorkspaceSkillsListResult> {
       const workspaceRoot = input.workspaceRoot?.trim() || null
       if (workspaceRoot && !existsSync(workspaceRoot)) {
-        return { ok: false, message: 'Workspace root does not exist.' }
+        return { ok: false, message: copy.main.workspaceSkillsService.workspaceRootDoesNotExist }
       }
       if (!workspaceRoot && !input.includeGlobal) {
-        return { ok: false, message: 'Workspace root does not exist.' }
+        return { ok: false, message: copy.main.workspaceSkillsService.workspaceRootDoesNotExist }
       }
       // The folder's copies first, then the ones every project reads: a skill
       // in both is one row, and the copy nearest the work is the one it shows.
@@ -122,7 +123,7 @@ export function createFsSkillDirectoryReader(): SkillDirectoryReader {
         // where the directory should be (ENOTDIR), is a fault the surface must
         // name rather than render as "no skills".
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-          return { ok: false, reason: 'missing', message: 'No skills directory here yet.' }
+          return { ok: false, reason: 'missing', message: copy.main.workspaceSkillsService.noSkillsDirectoryHereYet }
         }
         return { ok: false, reason: 'unreadable', message: formatFsError(error) }
       }
@@ -174,7 +175,7 @@ export function createAgentCapabilityService(options: {
     async resolve({ workspaceRoot, pluginId, includeGlobal }): Promise<AgentCapabilitiesResult> {
       const root = workspaceRoot?.trim() || null
       if (root ? !existsSync(root) : !includeGlobal) {
-        return { ok: false, message: 'Workspace root does not exist.' }
+        return { ok: false, message: copy.main.workspaceSkillsService.workspaceRootDoesNotExist }
       }
       const home = includeGlobal ? (options.homeDir ?? homedir()) : null
 

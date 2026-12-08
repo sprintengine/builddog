@@ -1,4 +1,5 @@
 import type { ReactNode, JSX } from 'react'
+import { copy } from '../../../../shared/copy'
 
 // The "New" mark: a soft-accent pill saying a thing arrived recently.
 //
@@ -22,7 +23,7 @@ import type { ReactNode, JSX } from 'react'
 
 export function NewChip({
   /** The word, when a count belongs in it ("3 new"). Defaults to "New". */
-  children = 'New',
+  children = copy.ui.newChip.new,
   /**
    * Hide from assistive tech — correct ONLY where the surrounding element writes
    * its own accessible name and has already composed the word into it (a tile

@@ -1,5 +1,6 @@
 import { lstat, readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { copy } from '../../shared/copy'
 
 // What one published version of an artifact is made of: the page and every
 // local file it reaches, laid out exactly as they sit on disk relative to one
@@ -123,7 +124,7 @@ export async function isInsideArtifactRoots(path: string, roots: readonly string
 function outsideRoots(path: string): Failure {
   return {
     ok: false,
-    message: `${path} is outside the folders this chat may publish from (its project, its worktree), so nothing was published.`,
+    message: copy.main.artifacts.artifactBundle.isOutsideTheFoldersThis(path),
   }
 }
 
@@ -298,7 +299,7 @@ async function walkFolder(root: string, into: string[]): Promise<Failure | null>
       if (into.length > ARTIFACT_BUNDLE_LIMITS.files) {
         return {
           ok: false,
-          message: `The folder holds more than ${ARTIFACT_BUNDLE_LIMITS.files} files; publish a smaller one.`,
+          message: copy.main.artifacts.artifactBundle.theFolderHoldsMoreThan(ARTIFACT_BUNDLE_LIMITS.files),
         }
       }
     }
@@ -311,7 +312,7 @@ async function folderEntry(folder: string, entry: string | undefined): Promise<s
   if (entry) {
     const path = resolve(folder, entry)
     if (!path.startsWith(`${folder}${sep}`) || !(await isFile(path))) {
-      return { ok: false, message: `"${entry}" is not a file in ${folder}.` }
+      return { ok: false, message: copy.main.artifacts.artifactBundle.isNotAFileIn(entry, folder) }
     }
     return path
   }
@@ -323,8 +324,8 @@ async function folderEntry(folder: string, entry: string | undefined): Promise<s
   return {
     ok: false,
     message: pages.length
-      ? `The folder has ${pages.length} pages and no index.html; say which to open with "entry".`
-      : 'The folder has no HTML page to publish.',
+      ? copy.main.artifacts.artifactBundle.theFolderHasPagesAnd(pages.length)
+      : copy.main.artifacts.artifactBundle.theFolderHasNoHTML,
   }
 }
 
@@ -332,10 +333,11 @@ async function folderEntry(folder: string, entry: string | undefined): Promise<s
 export async function collectArtifactBundle(
   input: ArtifactBundleInput,
 ): Promise<{ ok: true; bundle: ArtifactBundle } | Failure> {
-  if (!isAbsolute(input.path)) return { ok: false, message: `"${input.path}" is not an absolute path.` }
+  if (!isAbsolute(input.path))
+    return { ok: false, message: copy.main.artifacts.artifactBundle.isNotAnAbsolutePath(input.path) }
   const target = resolve(input.path)
   const info = await stat(target).catch(() => null)
-  if (!info) return { ok: false, message: `Nothing is at ${target}.` }
+  if (!info) return { ok: false, message: copy.main.artifacts.artifactBundle.nothingIsAt(target) }
   const roots = input.roots ? await realRoots(input.roots) : null
   if (roots && !(await isInsideRoots(target, roots))) return outsideRoots(target)
 
@@ -351,7 +353,7 @@ export async function collectArtifactBundle(
     if (failed) return failed
   } else {
     if (!HTML_EXTENSIONS.has(extname(target).toLowerCase())) {
-      return { ok: false, message: `${target} is not an HTML page (.html or .htm).` }
+      return { ok: false, message: copy.main.artifacts.artifactBundle.isNotAnHTMLPage(target) }
     }
     entry = target
     seeds.push(target)
@@ -360,7 +362,7 @@ export async function collectArtifactBundle(
   const stylesheets: string[] = []
   for (const sheet of input.stylesheets ?? []) {
     if (!isAbsolute(sheet) || !(await isFile(sheet)) || extname(sheet).toLowerCase() !== '.css') {
-      return { ok: false, message: `"${sheet}" is not a stylesheet (an absolute path to a .css file).` }
+      return { ok: false, message: copy.main.artifacts.artifactBundle.isNotAStylesheetAn(sheet) }
     }
     if (roots && !(await isInsideRoots(sheet, roots))) return outsideRoots(resolve(sheet))
     stylesheets.push(resolve(sheet))
@@ -416,7 +418,7 @@ export async function collectArtifactBundle(
           rewrite(file, raw, relativeLink(file, inFolder) + raw.slice(raw.split(/[?#]/, 1)[0].length))
         } else {
           warnings.add(
-            `${raw} (in ${posix(relative(dirname(entry), file)) || file}) is root-relative and will not load from the published site.`,
+            copy.main.artifacts.artifactBundle.inIsRootRelativeAnd(raw, posix(relative(dirname(entry), file)) || file),
           )
           continue
         }
@@ -432,7 +434,9 @@ export async function collectArtifactBundle(
         }
       }
       if (!resolved) {
-        warnings.add(`${raw} (in ${posix(relative(dirname(entry), file)) || file}) is not on disk; it is left out.`)
+        warnings.add(
+          copy.main.artifacts.artifactBundle.inIsNotOnDisk(raw, posix(relative(dirname(entry), file)) || file),
+        )
         continue
       }
       if (!included.has(resolved)) {
@@ -440,8 +444,8 @@ export async function collectArtifactBundle(
         if (kind !== 'file' || isHiddenFrom(dirname(entry), resolved)) {
           warnings.add(
             kind === 'link'
-              ? `${raw} (in ${posix(relative(dirname(entry), file))}) is a symbolic link; links are not followed, so it is left out.`
-              : `${raw} (in ${posix(relative(dirname(entry), file))}) is a hidden file; it is left out.`,
+              ? copy.main.artifacts.artifactBundle.inIsASymbolicLink(raw, posix(relative(dirname(entry), file)))
+              : copy.main.artifacts.artifactBundle.inIsAHiddenFile(raw, posix(relative(dirname(entry), file))),
           )
           continue
         }
@@ -451,16 +455,14 @@ export async function collectArtifactBundle(
         if (included.size > ARTIFACT_BUNDLE_LIMITS.files) {
           return {
             ok: false,
-            message: `The page reaches more than ${ARTIFACT_BUNDLE_LIMITS.files} files; publish a smaller one.`,
+            message: copy.main.artifacts.artifactBundle.thePageReachesMoreThan(ARTIFACT_BUNDLE_LIMITS.files),
           }
         }
       }
     }
   }
   if (remoteHosts.size > 0) {
-    warnings.add(
-      `It loads from the network (${[...remoteHosts].sort().join(', ')}); those files are not published with it.`,
-    )
+    warnings.add(copy.main.artifacts.artifactBundle.itLoadsFromTheNetwork([...remoteHosts].sort().join(', ')))
   }
 
   const all = [...included]
@@ -470,7 +472,10 @@ export async function collectArtifactBundle(
   for (const source of all) {
     const size = (await stat(source)).size
     if (size > ARTIFACT_BUNDLE_LIMITS.fileBytes) {
-      return { ok: false, message: `${source} is over ${ARTIFACT_BUNDLE_LIMITS.fileBytes / 1024 / 1024} MB.` }
+      return {
+        ok: false,
+        message: copy.main.artifacts.artifactBundle.isOverMB(source, ARTIFACT_BUNDLE_LIMITS.fileBytes / 1024 / 1024),
+      }
     }
     let content: Buffer | undefined
     const forFile = rewrites.get(source)
@@ -489,7 +494,7 @@ export async function collectArtifactBundle(
     if (bytes > ARTIFACT_BUNDLE_LIMITS.bytes) {
       return {
         ok: false,
-        message: `The page and what it references come to over ${ARTIFACT_BUNDLE_LIMITS.bytes / 1024 / 1024} MB.`,
+        message: copy.main.artifacts.artifactBundle.thePageAndWhatIt(ARTIFACT_BUNDLE_LIMITS.bytes / 1024 / 1024),
       }
     }
     files.push({ path: posix(relative(root, source)), source, bytes: fileBytes, ...(content ? { content } : {}) })

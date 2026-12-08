@@ -3,6 +3,7 @@ import { join } from 'path'
 
 import type { CanvasWorkerReport, CanvasWorkerRequest, CanvasWorkerResponse } from '../../shared/canvas/worker-protocol'
 import type { CanvasWorkerTransport } from './canvas-worker-host'
+import { copy } from '../../shared/copy'
 
 // The canvas worker's window: a renderer that exists only to hold a DOM.
 //
@@ -132,7 +133,7 @@ export function createCanvasWorkerTransport(deps: CanvasWorkerWindowDeps): Canva
     failReady = null
     // A start still waiting on the handshake has to be told, or the host's
     // first call would sit on a promise for a window that no longer exists.
-    fail?.(new Error('The canvas worker window closed before it was ready.'))
+    fail?.(new Error(copy.main.canvas.canvasWorkerWindow.theCanvasWorkerWindowClosed))
     if (going && !going.isDestroyed()) going.destroy()
   }
 
@@ -214,7 +215,7 @@ export function createCanvasWorkerTransport(deps: CanvasWorkerWindowDeps): Canva
 
     const handshake = new Promise<void>((settle, reject) => {
       const timer = setTimeout(() => {
-        reject(new Error('The canvas worker did not report ready.'))
+        reject(new Error(copy.main.canvas.canvasWorkerWindow.theCanvasWorkerDidNot))
       }, READY_TIMEOUT_MS)
       signalReady = () => {
         clearTimeout(timer)
@@ -250,7 +251,7 @@ export function createCanvasWorkerTransport(deps: CanvasWorkerWindowDeps): Canva
 
     post(request: CanvasWorkerRequest): void {
       if (!win || win.isDestroyed() || win.webContents.isDestroyed()) {
-        throw new Error('The canvas worker window is gone.')
+        throw new Error(copy.main.canvas.canvasWorkerWindow.theCanvasWorkerWindowIs)
       }
       win.webContents.send(REQUEST_CHANNEL, request)
     },

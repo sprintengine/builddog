@@ -77,6 +77,7 @@ export async function runRemovalCommand(input: RemovalCommandInput): Promise<num
     await appendFile(log, `${new Date().toISOString()}\n${lines.join('\n')}\n`).catch(() => undefined)
     return removalExitCode(report)
   } catch (error) {
+    // not-copy: This is tab-separated output that the uninstaller parses, and it also goes to the removal log.
     write(`failed\tremoval\t${error instanceof Error ? error.message : String(error)}\n`)
     return removalExitCode(null)
   }
@@ -90,6 +91,7 @@ export async function runHeadlessRemoval(app: App, argv: readonly string[] = pro
   process.on('uncaughtException', fail)
   process.on('unhandledRejection', fail)
   const timer = setTimeout(() => {
+    // not-copy: This is tab-separated output that the uninstaller parses.
     process.stdout.write('failed\ttime limit\tThe removal ran past its time limit.\n')
     fail()
   }, headlessTimeoutMs(argv))

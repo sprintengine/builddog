@@ -621,7 +621,7 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
     // to a host the text chose, made before anyone has read the line. So it is a
     // quiet chip naming the picture, and a web one opens in the browser on a
     // click — never inside a link's label, where it would be a second control.
-    const label = alt ? `Image: ${alt}` : 'Image'
+    const label = appCopy.utils.markdown.image(alt)
     const chip = joinClasses(
       className,
       'inline-block rounded-xs border border-[color:var(--border-subtle)] px-[0.35em] text-[0.9em] text-[color:var(--text-muted)]',

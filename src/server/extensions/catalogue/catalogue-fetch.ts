@@ -8,6 +8,7 @@ import {
   type GitOptions,
 } from '../../../../packages/extension-sdk/src/git-source'
 import { readStudioEnv } from '../../../shared/studio-env'
+import { copy } from '../../../shared/copy'
 
 // Where Studio reads its catalogues and the lists beside them, and how. The
 // official and community catalogues, the owner records, the release lock and
@@ -83,9 +84,12 @@ async function readBounded(url: string, maxBytes: number, tooLarge: string): Pro
     return readFile(path)
   }
   if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLoopback(parsed.hostname)))
-    throw new Error(`${url} is not an https:// address.`)
+    throw new Error(copy.server.extensions.catalogue.catalogueFetch.isNotAnHttpsAddress(url))
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(new Error(`${url} took too long to answer.`)), FETCH_TIMEOUT_MS)
+  const timer = setTimeout(
+    () => controller.abort(new Error(copy.server.extensions.catalogue.catalogueFetch.tookTooLongToAnswer(url))),
+    FETCH_TIMEOUT_MS,
+  )
   try {
     const response = await fetch(url, {
       cache: 'no-store',
@@ -93,7 +97,8 @@ async function readBounded(url: string, maxBytes: number, tooLarge: string): Pro
       redirect: 'error',
       signal: controller.signal,
     })
-    if (!response.ok) throw new Error(`${url} answered HTTP ${response.status}.`)
+    if (!response.ok)
+      throw new Error(copy.server.extensions.catalogue.catalogueFetch.answeredHTTP(url, response.status))
     const declared = Number(response.headers.get('content-length') ?? '0')
     if (Number.isFinite(declared) && declared > maxBytes) {
       controller.abort()
@@ -122,17 +127,24 @@ async function readBounded(url: string, maxBytes: number, tooLarge: string): Pro
 
 /** GET one public JSON file, capped (`readBounded`). */
 export async function fetchCatalogueJson(url: string, maxBytes = MAX_JSON_BYTES): Promise<unknown> {
-  const text = (await readBounded(url, maxBytes, `${url} is larger than BuildDog reads.`)).toString('utf8')
+  const text = (
+    await readBounded(url, maxBytes, copy.server.extensions.catalogue.catalogueFetch.isLargerThanBuildDogReads2(url))
+  ).toString('utf8')
   try {
     return JSON.parse(text) as unknown
   } catch (error) {
-    throw new Error(`${url} is not JSON: ${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(
+      copy.server.extensions.catalogue.catalogueFetch.isNotJSON(
+        url,
+        error instanceof Error ? error.message : String(error),
+      ),
+    )
   }
 }
 
 /** The bytes of one file at a URL (a catalogue image), capped (`readBounded`). */
 export function fetchCatalogueBytes(url: string, maxBytes: number): Promise<Buffer> {
-  return readBounded(url, maxBytes, 'The image is larger than BuildDog shows.')
+  return readBounded(url, maxBytes, copy.server.extensions.catalogue.catalogueFetch.theImageIsLargerThan)
 }
 
 /** One file of a fetched repository at its commit, capped. */
@@ -149,8 +161,9 @@ export async function readFetchedFile(
     })
   ).toString('utf8')
   const match = /^100(?:644|755) blob ([0-9a-f]{40}) +(\d+)\t/.exec(listing)
-  if (!match) throw new Error(`The repository holds no ${path} at its main branch.`)
-  if (Number(match[2]) > maxBytes) throw new Error(`${path} is larger than BuildDog reads.`)
+  if (!match) throw new Error(copy.server.extensions.catalogue.catalogueFetch.theRepositoryHoldsNoAt(path))
+  if (Number(match[2]) > maxBytes)
+    throw new Error(copy.server.extensions.catalogue.catalogueFetch.isLargerThanBuildDogReads(path))
   return runGit(['cat-file', 'blob', match[1]!], {
     ...options,
     cwd: fetched.repository,
@@ -174,7 +187,10 @@ export async function fetchGitCatalogue(
       return { raw: JSON.parse(bytes.toString('utf8')) as unknown, fetched }
     } catch (error) {
       throw new Error(
-        `${ADDED_CATALOGUE_FILENAME} is not JSON: ${error instanceof Error ? error.message : String(error)}`,
+        copy.server.extensions.catalogue.catalogueFetch.isNotJSON2(
+          ADDED_CATALOGUE_FILENAME,
+          error instanceof Error ? error.message : String(error),
+        ),
       )
     }
   } catch (error) {

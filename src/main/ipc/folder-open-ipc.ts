@@ -15,6 +15,7 @@ import {
 } from '../../shared/folder-open-targets'
 import { errorMessage } from '../../shared/errors'
 import { isMachinePath, parseMachinePath } from '../../shared/machine-paths'
+import { copy } from '../../shared/copy'
 
 /**
  * How a target is launched. `reveal` is the OS file manager and goes through
@@ -99,6 +100,7 @@ type EditorLauncherSpec = {
   notTheEditor?(candidate: string, probe: LauncherProbe): boolean
 }
 
+// not-copy-block: The table holds command names, app bundle names and bundle ids that the search for each editor matches.
 const EDITOR_LAUNCHERS: Record<Exclude<FolderOpenTargetId, 'finder'>, EditorLauncherSpec> = {
   vscode: {
     cliNames: ['code'],
@@ -222,6 +224,7 @@ const EDITOR_LAUNCHERS: Record<Exclude<FolderOpenTargetId, 'finder'>, EditorLaun
   },
 }
 
+// not-copy-block: The table holds the product names of the editors, which are names rather than words.
 const TARGET_NAMES: Record<FolderOpenTargetId, string> = {
   vscode: 'VS Code',
   'vscode-insiders': 'VS Code Insiders',
@@ -243,7 +246,7 @@ const TARGET_NAMES: Record<FolderOpenTargetId, string> = {
   rubymine: 'RubyMine',
   rustrover: 'RustRover',
   datagrip: 'DataGrip',
-  finder: 'the file manager',
+  finder: copy.main.ipc.folderOpenIpc.theFileManager,
 }
 
 // A launcher that has not exited by this point started the editor: the editor
@@ -361,6 +364,7 @@ export function pickInstalledBundle(candidates: readonly string[], home: string)
   if (bundles.length === 0) return null
   const rank = (bundle: string): number => {
     if (bundle.startsWith('/Applications/')) return 0
+    // not-copy: This is the name of a folder on disk, which makes a path.
     if (home && bundle.startsWith(posixPath.join(home, 'Applications') + '/')) return 1
     return 2
   }
@@ -375,12 +379,13 @@ export function registerFolderOpenIpc(ipcMain: IpcMain, deps: FolderOpenIpcDepen
   ipcMain.handle('fs:open-folder-in-target', async (_, request: FolderOpenRequest): Promise<FolderOpenResult> => {
     const target = request?.target
     if (!isFolderOpenTargetId(target)) {
+      // not-copy: The window offers only targets from the typed list, so only a broken caller sends an unknown one.
       return { ok: false, target: null, reason: 'unknown_target', message: `Unknown open target: ${String(target)}.` }
     }
 
     const folderPath = typeof request?.path === 'string' ? request.path : ''
     if (!folderPath.trim()) {
-      return { ok: false, target, reason: 'path_unavailable', message: 'No folder was given to open.' }
+      return { ok: false, target, reason: 'path_unavailable', message: copy.main.ipc.folderOpenIpc.noFolderWasGivenTo }
     }
     // A folder on an SSH machine is not on this disk, and never reaches it:
     // the editor, installed here, opens it over SSH from its Remote - SSH link.
@@ -395,7 +400,12 @@ export function registerFolderOpenIpc(ipcMain: IpcMain, deps: FolderOpenIpcDepen
     // editor can be uninstalled between the menu opening and the click.
     const launcher = await deps.resolveLauncher(target)
     if (!launcher) {
-      return { ok: false, target, reason: 'target_unavailable', message: `${TARGET_NAMES[target]} is not installed.` }
+      return {
+        ok: false,
+        target,
+        reason: 'target_unavailable',
+        message: copy.main.ipc.folderOpenIpc.isNotInstalled(TARGET_NAMES[target]),
+      }
     }
 
     if (launcher.kind === 'reveal') {
@@ -412,7 +422,7 @@ export function registerFolderOpenIpc(ipcMain: IpcMain, deps: FolderOpenIpcDepen
         ok: false,
         target,
         reason: 'launch_failed',
-        message: `${TARGET_NAMES[target]} is opened through its command-line shim here, which cannot be given a folder path containing & | < > ^ % ! or ". Open the folder from ${TARGET_NAMES[target]} instead.`,
+        message: copy.main.ipc.folderOpenIpc.isOpenedThroughItsCommand(TARGET_NAMES[target]),
       }
     }
 
@@ -439,19 +449,24 @@ async function openOverSsh(
   const onMachine = parseMachinePath(spelled)
   const destination = onMachine ? (deps.sshDestination?.(onMachine.id) ?? null) : null
   if (!onMachine || destination === null)
-    return { ok: false, target, reason: 'path_unavailable', message: 'That SSH machine is not saved on this computer.' }
+    return { ok: false, target, reason: 'path_unavailable', message: copy.main.ipc.folderOpenIpc.thatSSHMachineIsNot }
   const remotePath = onMachine.path
   if (!folderOpenTargetOpensOverSsh(target) || !deps.openExternal)
     return {
       ok: false,
       target,
       reason: 'target_unavailable',
-      message: `${TARGET_NAMES[target]} cannot open a folder on an SSH machine.`,
+      message: copy.main.ipc.folderOpenIpc.cannotOpenAFolderOn(TARGET_NAMES[target]),
     }
   const link = sshRemoteFolderUrl(target, destination, remotePath)
   if (!link.ok) return { ok: false, target, reason: 'path_unavailable', message: link.message }
   if (!(await deps.resolveLauncher(target)))
-    return { ok: false, target, reason: 'target_unavailable', message: `${TARGET_NAMES[target]} is not installed.` }
+    return {
+      ok: false,
+      target,
+      reason: 'target_unavailable',
+      message: copy.main.ipc.folderOpenIpc.isNotInstalled(TARGET_NAMES[target]),
+    }
   try {
     await deps.openExternal(link.url)
     return { ok: true, target }
@@ -518,16 +533,20 @@ function wellKnownCliDirs(probe: LauncherProbe): string[] {
   const { platform, env } = probe
   if (platform === 'darwin') {
     const home = env.HOME ?? ''
+    // not-copy: This is a folder on disk.
     return home ? [posixPath.join(home, 'Library/Application Support/JetBrains/Toolbox/scripts')] : []
   }
   if (platform === 'win32') {
     const dirs: string[] = []
     const local = env.LOCALAPPDATA
     if (local) {
+      // not-copy: These are the names of folders on disk, which make a path.
       dirs.push(windowsPath.join(local, 'JetBrains', 'Toolbox', 'scripts'))
+      // not-copy: These are the names of folders on disk, which make a path.
       dirs.push(windowsPath.join(local, 'Programs', 'Microsoft VS Code', 'bin'))
     }
     const programFiles = env.ProgramFiles
+    // not-copy: These are the names of folders on disk, which make a path.
     if (programFiles) dirs.push(windowsPath.join(programFiles, 'Microsoft VS Code', 'bin'))
     return dirs
   }
@@ -576,6 +595,7 @@ function findMacApp(appNames: string[], probe: LauncherProbe): string | null {
   const home = probe.env.HOME ?? ''
   // JetBrains Toolbox keeps its installs in a folder of their own under the
   // user's Applications, so that folder is one of the places an IDE lives.
+  // not-copy: These are folders on disk.
   const searchDirs = home
     ? ['/Applications', posixPath.join(home, 'Applications'), posixPath.join(home, 'Applications/JetBrains Toolbox')]
     : ['/Applications']
@@ -624,7 +644,11 @@ function runLauncher(command: string, args: string[], settleMs: number): Promise
     settleTimer = setTimeout(() => settle({ ok: true }), settleMs)
     child.on('error', (error) => settle({ ok: false, message: errorMessage(error) }))
     child.on('close', (code) => {
-      settle(code === 0 ? { ok: true } : { ok: false, message: `${command} exited with code ${String(code)}.` })
+      settle(
+        code === 0
+          ? { ok: true }
+          : { ok: false, message: copy.main.ipc.folderOpenIpc.exitedWithCode(command, String(code)) },
+      )
     })
     child.unref()
   })

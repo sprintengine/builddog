@@ -14,6 +14,7 @@
 // Nothing here derives a skill count. A count needs the repository scanned, and
 // the scan is the existing add-a-source path a chosen candidate hands off to.
 
+import { copy } from '../../shared/copy'
 import {
   MIN_SKILL_SEARCH_QUERY_LENGTH,
   parseSkillFragment,
@@ -36,8 +37,7 @@ const MAX_CACHE_ENTRIES = 32
 const SKILL_REPO_TOPICS = ['claude-skills', 'agent-skills'] as const
 const MARKETPLACE_MANIFEST_QUERY = 'filename:marketplace.json path:.claude-plugin'
 
-const NEEDS_TOKEN_MESSAGE =
-  'Searching inside skill files needs a GitHub access token. Add one in Settings under GitHub.'
+const NEEDS_TOKEN_MESSAGE = copy.main.skills.discover.searchingInsideSkillFilesNeeds
 
 export type SkillDiscoveryOptions = {
   fetcher?: SkillFetch
@@ -96,7 +96,7 @@ export function createSkillDiscoveryClient(options: SkillDiscoveryOptions = {}):
           rateLimit: null,
           degraded: condition(
             'query_too_short',
-            `Type at least ${MIN_SKILL_SEARCH_QUERY_LENGTH} characters to search skills.`,
+            copy.main.skills.discover.typeAtLeastCharactersTo(MIN_SKILL_SEARCH_QUERY_LENGTH),
           ),
         }
       }
@@ -232,6 +232,7 @@ async function fetchSearch(
     try {
       response = await fetcher(url.toString(), {
         method: 'GET',
+        // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
         headers: { accept, ...(token ? { authorization: `Bearer ${token}` } : {}) },
         signal: controller.signal,
       })
@@ -244,8 +245,8 @@ async function fetchSearch(
         condition: condition(
           'unavailable',
           timedOut
-            ? 'GitHub did not answer the search in time.'
-            : `Could not reach GitHub. ${error instanceof Error ? error.message : String(error)}`,
+            ? copy.main.skills.discover.gitHubDidNotAnswerThe
+            : copy.main.skills.discover.couldNotReachGitHub(error instanceof Error ? error.message : String(error)),
         ),
       }
     }
@@ -263,7 +264,7 @@ async function fetchSearch(
         ok: false,
         items: [],
         rateLimit,
-        condition: condition('unavailable', 'GitHub returned a search result that could not be read.'),
+        condition: condition('unavailable', copy.main.skills.discover.gitHubReturnedASearchResult),
       }
     }
     const items = Array.isArray(body.items)
@@ -277,7 +278,7 @@ async function fetchSearch(
         ok: true,
         items,
         rateLimit,
-        condition: condition('unavailable', 'GitHub stopped this search early, so these results are partial.'),
+        condition: condition('unavailable', copy.main.skills.discover.gitHubStoppedThisSearchEarly),
       }
     }
     return { ok: true, items, rateLimit, condition: null }
@@ -295,16 +296,16 @@ async function failureCondition(
     return condition(
       'rate_limited',
       retryAfterSeconds > 0
-        ? `GitHub's search limit is used up. It resets in about ${Math.ceil(retryAfterSeconds / 60)} min.`
-        : "GitHub's search limit is used up. Try again shortly.",
+        ? copy.main.skills.discover.gitHubsSearchLimitIsUsed(Math.ceil(retryAfterSeconds / 60))
+        : copy.main.skills.discover.gitHubsSearchLimitIsUsed2,
       retryAfterSeconds,
     )
   }
   if (response.status === 401 || response.status === 403) {
-    return condition('needs_token', `GitHub rejected the search. ${NEEDS_TOKEN_MESSAGE}`)
+    return condition('needs_token', copy.main.skills.discover.gitHubRejectedTheSearch(NEEDS_TOKEN_MESSAGE))
   }
   const message = await githubMessage(response)
-  return condition('unavailable', message ?? `GitHub replied with HTTP ${response.status}.`)
+  return condition('unavailable', message ?? copy.main.skills.discover.gitHubRepliedWithHTTP(response.status))
 }
 
 async function githubMessage(response: Response): Promise<string | null> {
@@ -430,6 +431,7 @@ function isPresent<T>(value: T | null): value is T {
 }
 
 async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
+  // not-copy: Electron always provides fetch, so only a broken runtime could raise this.
   if (typeof globalThis.fetch !== 'function') throw new Error('fetch is not available.')
   return globalThis.fetch(url, init)
 }

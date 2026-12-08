@@ -1,6 +1,7 @@
 import { parseConversationWireEvent } from '../../../../packages/conversation-protocol/src/public'
 import { formatChatAddress, isChatAddress } from '../../../../packages/studio-protocol/src/environment'
 import type { ConversationEvent } from '../../../shared/conversation-runtime'
+import { copy } from '../../../shared/copy'
 
 // Each chat on another machine as this window last saw it: its newest turns
 // in the timeline's own events, kept in the window's IndexedDB, in a database
@@ -309,8 +310,9 @@ function openChatSnapshotsDatabase(factory: IDBFactory, name: string): () => Pro
         }
         resolve(db)
       }
-      request.onerror = () => reject(request.error ?? new Error('The chat snapshot store did not open.'))
-      request.onblocked = () => reject(new Error('The chat snapshot store is held open by another window.'))
+      request.onerror = () =>
+        reject(request.error ?? new Error(copy.studio.environmentChatSnapshots.theChatSnapshotStoreDid))
+      request.onblocked = () => reject(new Error(copy.studio.environmentChatSnapshots.theChatSnapshotStoreIs))
     }).catch((error: unknown) => {
       opened = null
       throw error
@@ -335,7 +337,7 @@ export function indexedDbEnvironmentChatSnapshots(
           const request = work(transaction.objectStore(CHAT_SNAPSHOT_STORE), transaction.objectStore(MARK_STORE))
           transaction.oncomplete = () => resolve(request ? request.result : undefined)
           transaction.onabort = () =>
-            reject(transaction.error ?? new Error('The chat snapshot store refused the change.'))
+            reject(transaction.error ?? new Error(copy.studio.environmentChatSnapshots.theChatSnapshotStoreRefused))
         }),
     )
   // Every snapshot its test says to drop, deleted in one transaction with

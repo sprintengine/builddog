@@ -8,5 +8,6 @@ import { attachedFileName, type ConversationAttachedFile } from '../shared/conve
  */
 export function attachedFilesContext(files: readonly ConversationAttachedFile[] | undefined): string {
   if (!files?.length) return ''
+  // not-copy: this is added to the agent's copy of the message, which it takes as its input, so it is part of a prompt.
   return files.map((file) => `Attached file ${JSON.stringify(attachedFileName(file.path))}: ${file.path}`).join('\n')
 }

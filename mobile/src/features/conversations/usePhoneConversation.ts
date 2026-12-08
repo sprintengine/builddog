@@ -119,14 +119,14 @@ const isWireEvent = (value: unknown): value is ConversationEvent => parseConvers
 
 /** What to tell the person when the desktop refused something without saying why. */
 function refusalText(code: string | undefined, fallback: string): string {
-  if (code === "too_large") return "This message is too large for the desktop.";
-  if (code === "busy") return "The desktop is busy. Try again in a moment.";
+  if (code === "too_large") return appCopy.phone.conversations.usePhoneConversation.thisMessageIsTooLarge;
+  if (code === "busy") return appCopy.phone.conversations.usePhoneConversation.theDesktopIsBusyTry;
   if (code === "conversation_operate_required")
-    return "This phone can read this conversation but not send to it.";
+    return appCopy.phone.conversations.usePhoneConversation.thisPhoneCanReadThis;
   if (code === "unsupported_model")
-    return "That model is not in this chat's list on the desktop.";
+    return appCopy.phone.conversations.usePhoneConversation.thatModelIsNotIn;
   if (code === "unsupported_command")
-    return "This desktop does not support that. Update BuildDog there.";
+    return appCopy.phone.conversations.usePhoneConversation.thisDesktopDoesNotSupport;
   return fallback;
 }
 type Cursor = { lastSeq: number; generation?: string };
@@ -486,7 +486,7 @@ export function usePhoneConversation(
     const owner = lifecycle.current;
     const result = sendChain.current.then(() => {
       if (owner !== lifecycle.current)
-        throw new Error("Conversation changed before the action completed.");
+        throw new Error(appCopy.phone.conversations.usePhoneConversation.conversationChangedBeforeTheAction);
       return work();
     });
     sendChain.current = result.catch(() => {});
@@ -679,7 +679,7 @@ export function usePhoneConversation(
     setPage({ hasMore: recalledPage !== null, beforeCursor: recalledPage });
     if (!api) {
       setState("blocked");
-      setNotice("Pair this desktop to open its conversation.");
+      setNotice(appCopy.phone.conversations.usePhoneConversation.pairThisDesktopToOpen);
       return;
     }
     const start = async () => {
@@ -772,7 +772,7 @@ export function usePhoneConversation(
                 scheduling.clear();
                 // A Stop sent before the drop may still have landed; the
                 // agent's lane says so once the transcript catches up.
-                abandonAgentStops("The desktop disconnected before answering. If the agent is still working, stop it again.");
+                abandonAgentStops(appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBefore);
               }
             }
           },
@@ -1019,7 +1019,7 @@ export function usePhoneConversation(
               settle(
                 frame.ok
                   ? { ok: true }
-                  : { ok: false, message: frame.message ?? refusalText(frame.code, "The desktop did not take that.") },
+                  : { ok: false, message: frame.message ?? refusalText(frame.code, appCopy.phone.conversations.usePhoneConversation.theDesktopDidNotTake) },
               );
             } else if (frame.type === "commandResult" && chatActionAnswers.current.has(frame.commandId)) {
               const settle = chatActionAnswers.current.get(frame.commandId)!;
@@ -1040,7 +1040,7 @@ export function usePhoneConversation(
               settle(
                 frame.ok
                   ? { ok: true }
-                  : { ok: false, message: frame.message ?? refusalText(frame.code, "The desktop could not pass this on.") },
+                  : { ok: false, message: frame.message ?? refusalText(frame.code, appCopy.phone.conversations.usePhoneConversation.theDesktopCouldNotPass) },
               );
             } else if (frame.type === "commandResult" && stopping.has(frame.commandId)) {
               const { laneId, settle } = stopping.get(frame.commandId)!;
@@ -1057,7 +1057,7 @@ export function usePhoneConversation(
                   ok: false,
                   message: conversationSessionWasLost(frame)
                     ? appCopy.phone.conversations.usePhoneConversation.theChatSServerRestarted
-                    : (frame.message ?? refusalText(frame.code, "The desktop could not stop this agent.")),
+                    : (frame.message ?? refusalText(frame.code, appCopy.phone.conversations.usePhoneConversation.theDesktopCouldNotStop)),
                 });
               }
             } else if (
@@ -1090,7 +1090,7 @@ export function usePhoneConversation(
                 : requestId && conversationSessionWasLost(frame)
                   ? LOST_REQUEST_SENTENCE
                   : (frame.message ??
-                    refusalText(frame.code, "Desktop refused this action."));
+                    refusalText(frame.code, appCopy.phone.conversations.usePhoneConversation.desktopRefusedThisAction));
               if (!frame.ok && requestId)
                 setActionErrors((previous) => ({ ...previous, [requestId]: reason }));
               else if (!frame.ok) setNotice(reason);
@@ -1159,7 +1159,7 @@ export function usePhoneConversation(
       if (!disposed) {
         setState("offline");
         setNotice(
-          error instanceof Error ? error.message : "Conversation unavailable.",
+          error instanceof Error ? error.message : appCopy.phone.conversations.usePhoneConversation.conversationUnavailable,
         );
       }
     });
@@ -1181,12 +1181,12 @@ export function usePhoneConversation(
           api,
         });
       actionRequests.current.clear();
-      abandonThreadChanges(switches, "Conversation closed.");
+      abandonThreadChanges(switches, appCopy.phone.conversations.usePhoneConversation.conversationClosed);
       for (const settle of takingBack.values()) settle({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationClosed });
       takingBack.clear();
       for (const settle of scheduling.values()) settle({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationClosed });
       scheduling.clear();
-      abandonAgentStops("Conversation closed.");
+      abandonAgentStops(appCopy.phone.conversations.usePhoneConversation.conversationClosed);
     };
   }, [
     api,
@@ -1204,8 +1204,9 @@ export function usePhoneConversation(
     held,
   ]);
   const command = useCallback((input: ConversationCommand) => {
-    if (!stream.current) throw new Error("Conversation is not connected yet.");
+    if (!stream.current) throw new Error(appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet);
     if (input.kind === "send")
+      // not-copy: only a caller that sends a message through the wrong method can raise this, and nothing shows it.
       throw new Error("Use the durable send queue for messages.");
     const commandId = stream.current.command(input);
     if (input.kind === "resolveApproval" || input.kind === "answerQuestion" || input.kind === "resolvePlan") {
@@ -1253,8 +1254,8 @@ export function usePhoneConversation(
         { kind: "setModel", modelId },
         {
           patch: { modelId },
-          refused: "The desktop refused the model.",
-          lost: "The desktop disconnected before confirming the model.",
+          refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedTheModel,
+          lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBefore2,
         },
       ),
     [changeThread],
@@ -1266,8 +1267,8 @@ export function usePhoneConversation(
         { kind: "setPermissionPreset", preset },
         {
           patch: { permissionPreset: preset },
-          refused: "The desktop refused the permission change.",
-          lost: "The desktop disconnected before confirming the permission change.",
+          refused: appCopy.phone.conversations.usePhoneConversation.theDesktopRefusedThePermission,
+          lost: appCopy.phone.conversations.usePhoneConversation.theDesktopDisconnectedBefore3,
         },
       ),
     [changeThread],
@@ -1285,7 +1286,7 @@ export function usePhoneConversation(
           stream.current !== sendingStream ||
           owner !== lifecycle.current
         )
-          throw new Error("Conversation is not connected yet.");
+          throw new Error(appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet);
         sendsWriting.current++;
         try {
           return await write(sendingStream);
@@ -1296,7 +1297,7 @@ export function usePhoneConversation(
       const write = async (sendingStream: ConversationStream) => {
         if (pendingRef.current.length >= MAX_PENDING_SENDS)
           throw new Error(
-            "Too many pending messages. Reconnect before sending more.",
+            appCopy.phone.conversations.usePhoneConversation.tooManyPendingMessagesReconnect,
           );
         const commandId = Crypto.randomUUID();
         // When the person pressed Send: kept with the queued entry, and told
@@ -1544,7 +1545,7 @@ export function usePhoneConversation(
       const sendingStream = stream.current;
       const run = async () => {
         if (!sendingStream || stream.current !== sendingStream || owner !== lifecycle.current)
-          throw new Error("Conversation is not connected yet.");
+          throw new Error(appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet);
         const entry = pendingRef.current.find((item) => item.commandId === commandId);
         if (!entry) return;
         const command = { ...entry.command, confirmedStale: true as const };
@@ -1587,7 +1588,7 @@ export function usePhoneConversation(
   // One read of the chat beside its stream, by its own method; refused in
   // the desktop's own words, else in what its code means.
   const request = useCallback(async (input: ChatRead): Promise<unknown> => {
-    if (!stream.current) throw new Error("Conversation is not connected.");
+    if (!stream.current) throw new Error(appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnected);
     try {
       return await stream.current.read(input);
     } catch (error) {
@@ -1595,7 +1596,7 @@ export function usePhoneConversation(
       const { code, message: said } = (error ?? {}) as { code?: unknown; message?: unknown };
       const message = typeof said === "string" ? said.trim() : "";
       throw new Error(
-        message || refusalText(typeof code === "string" ? code : undefined, "The desktop could not answer that. Try again."),
+        message || refusalText(typeof code === "string" ? code : undefined, appCopy.phone.conversations.usePhoneConversation.theDesktopCouldNotAnswer),
       );
     }
   }, []);
@@ -1631,13 +1632,13 @@ export function usePhoneConversation(
           beforeCursor:
             typeof older.beforeCursor === "number" ? older.beforeCursor : null,
         });
-      } else throw new Error("Could not load older messages.");
+      } else throw new Error(appCopy.phone.conversations.usePhoneConversation.couldNotLoadOlderMessages);
     } catch (error) {
       if (owner === lifecycle.current)
         setNotice(
           error instanceof Error
             ? error.message
-            : "Could not load older messages.",
+            : appCopy.phone.conversations.usePhoneConversation.couldNotLoadOlderMessages,
         );
     }
   }, [page.beforeCursor, request, persistLatest, held]);
@@ -1655,7 +1656,8 @@ export function usePhoneConversation(
         if (cut.seq === undefined) continue;
         const result = recordValue(await request({ type: "getEvent", seq: cut.seq, id: cut.id }));
         if (owner !== lifecycle.current) return;
-        if (result.ok !== true || !isWireEvent(result.event)) throw new Error("Could not read it in full.");
+        if (result.ok !== true || !isWireEvent(result.event))
+          throw new Error(appCopy.phone.conversations.usePhoneConversation.couldNotReadItIn);
         const whole = { ...result.event, id: cut.id, seq: cut.seq };
         eventsRef.current = eventsRef.current.map((event) =>
           event.seq === cut.seq && event.id === cut.id ? whole : event,
@@ -1665,7 +1667,7 @@ export function usePhoneConversation(
       void persistLatest(held()).catch(() => {});
     } catch (error) {
       if (owner === lifecycle.current)
-        setNotice(error instanceof Error ? error.message : "Could not read it in full.");
+        setNotice(error instanceof Error ? error.message : appCopy.phone.conversations.usePhoneConversation.couldNotReadItIn);
     }
   }, [request, persistLatest, held]);
   // Background work the desktop lists for the chat, which the transcript

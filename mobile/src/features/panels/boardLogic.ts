@@ -14,8 +14,11 @@ export type BoardMove = { cardId: string; fromLaneId: string; toLaneId: string; 
 const isNode = (child: ComponentChild, type: string): child is ComponentNode =>
   typeof child === "object" && child.type === type;
 
+// not-copy: a component type name that code compares, not words.
+const LANE = "Lane";
+
 export const lanesOf = (board: ComponentNode): ComponentNode[] =>
-  board.children.filter((child): child is ComponentNode => isNode(child, "Lane"));
+  board.children.filter((child): child is ComponentNode => isNode(child, LANE));
 
 export const cardsOf = (lane: ComponentNode): ComponentNode[] =>
   lane.children.filter((child): child is ComponentNode => isNode(child, "BoardCard"));

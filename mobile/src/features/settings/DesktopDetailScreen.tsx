@@ -115,9 +115,9 @@ export function DesktopDetailScreen({
           <Field label={copy.phone.settings.desktopDetailScreen.endpoint} mono value={session.baseUrl} />
           <Field label={copy.phone.settings.desktopDetailScreen.thisPhone} mono value={session.deviceId} />
           <Field label={copy.phone.settings.desktopDetailScreen.lastSeen} value={formatTimestamp(session.lastSeenAt ?? session.pairedAt)} />
-          <Field label={copy.phone.settings.desktopDetailScreen.protocol} value={`BuildDog ${STUDIO_PROTOCOL_VERSION} · ${describeScopes(scopes)}`} />
+          <Field label={copy.phone.settings.desktopDetailScreen.protocol} value={copy.phone.settings.desktopDetailScreen.protocolVersionAndScopes(STUDIO_PROTOCOL_VERSION, describeScopes(scopes))} />
           <Field label={copy.phone.settings.desktopDetailScreen.transport} value={describeTransport(session)} />
-          <Field label={copy.phone.settings.desktopDetailScreen.storage} value="Encrypted on this device" />
+          <Field label={copy.phone.settings.desktopDetailScreen.storage} value={copy.phone.settings.desktopDetailScreen.encryptedOnThisDevice} />
         </Card>
 
         {!isRevoked ? <DesktopBrowserTabs session={session} /> : null}
@@ -155,11 +155,11 @@ function Field({ label, value, mono = false, first = false }: { label: string; v
 function describeScopes(scopes: readonly string[]): string {
   const words: string[] = [];
   // Operate implies read within a family, as the gateway rules it.
-  if (scopes.includes("conversation:operate")) words.push("chats");
-  else if (scopes.includes("conversation:read")) words.push("chats (reading)");
-  if (scopes.includes("workspace:read") || scopes.includes("workspace:operate")) words.push("desktop state");
-  if (scopes.includes("workspace:operate")) words.push("backlog");
-  return words.length > 0 ? words.join(", ") : "no scopes";
+  if (scopes.includes("conversation:operate")) words.push(copy.phone.settings.desktopDetailScreen.chats);
+  else if (scopes.includes("conversation:read")) words.push(copy.phone.settings.desktopDetailScreen.chatsReading);
+  if (scopes.includes("workspace:read") || scopes.includes("workspace:operate")) words.push(copy.phone.settings.desktopDetailScreen.desktopState);
+  if (scopes.includes("workspace:operate")) words.push(copy.phone.settings.desktopDetailScreen.backlog);
+  return words.length > 0 ? words.join(", ") : copy.phone.settings.desktopDetailScreen.noScopes;
 }
 
 const createStyles = ({ colors }: Theme) =>

@@ -54,6 +54,7 @@ import { projectFolders, workspaceFolders } from '../files/known-folders'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { chatEnvironments, environmentCommand, environmentPage } from './environment-chat-calls'
 import type { ConversationEnvironments } from '../../main/automation/conversation-tools'
+import { copy } from '../../shared/copy'
 
 // The Studio MCP gateway over a core: the always-on socket agents reach the
 // app through, and the opt-in tailnet listener, where paired devices speak the
@@ -295,7 +296,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     }
     if (context?.metadata.kind !== 'remote-tailnet')
       return {
-        ...ownerInvoker(launchPermissionCeiling(context, core.resolveAgentPermissionPreset), 'the agent', starter),
+        ...ownerInvoker(
+          launchPermissionCeiling(context, core.resolveAgentPermissionPreset),
+          copy.server.core.studioGateway.theAgent,
+          starter,
+        ),
         ...bound,
       }
     const deviceId = context.metadata.deviceId
@@ -304,7 +309,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     return {
       principal: grant ? studioGrantPrincipal(grant) : studioPrincipal({ owner: false, permissions: [] }),
       permissionCeiling: grant?.ceiling ?? 'manual',
-      label: `the device "${context.metadata.deviceName ?? deviceId ?? 'unknown'}"`,
+      label: copy.server.core.studioGateway.theDevice(context.metadata.deviceName ?? deviceId),
       starter,
       ...bound,
     }
@@ -358,6 +363,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         tool: entry.tool,
         durationMs: 0,
         args: { toolset: entry.toolset, tools: entry.tools },
+        // not-copy: The result recorded in the gateway audit file, which is a log that no window shows.
         result: entry.ok
           ? toolSuccess({ ok: true })
           : toolError(entry.code ?? 'refused', 'The BuildDog RPC request was not carried out.'),
@@ -367,8 +373,8 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     onFirstOffer: (entry) =>
       platform.notifier.notify({
         key: `client-tools:${entry.clientId}:${entry.toolset}`,
-        title: `${entry.clientName} gave agents ${entry.tools === 1 ? 'a tool' : `${entry.tools} tools`}`,
-        body: `Agents can now call its ${entry.title} tools. See them, or revoke the app, in Settings → Local apps.`,
+        title: copy.server.core.studioGateway.gaveAgentsTools(entry.clientName, entry.tools),
+        body: copy.server.core.studioGateway.agentsCanNowCallIts(entry.title),
       }),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Client tools', message })
@@ -563,12 +569,12 @@ function studioChatControl(core: StudioCore, environments: ConversationEnvironme
   const unknownChat = (chatId: string, where: string) => ({
     ok: false as const,
     code: 'unknown_workspace',
-    message: `No chat "${chatId}" on ${where}.`,
+    message: copy.server.core.studioGateway.noChatOn(chatId, where),
   })
   // A chat this core holds.
   const here = (workspaceId: string) => {
     const record = core.workspaceRegistry.getRecord(workspaceId)
-    if (!record) return unknownChat(workspaceId, 'this machine')
+    if (!record) return unknownChat(workspaceId, copy.server.core.studioGateway.thisMachine)
     const chat: FoundChat = {
       route: null,
       workspaceId,
@@ -641,7 +647,7 @@ function studioChatControl(core: StudioCore, environments: ConversationEnvironme
   }
 }
 
-const UNREACHABLE = 'That machine cannot be reached from this computer.'
+const UNREACHABLE = copy.server.core.studioGateway.thatMachineCannotBeReached
 
 /** Who a sub-agent's later tasks come from, as the command's client: Studio itself. */
 const SUBAGENT_TASK_CLIENT_ID = 'studio-subagent-tasks'
@@ -664,9 +670,11 @@ function subagentTaskSender(core: StudioCore) {
       hookAs: { inputKind: 'subagent', from: 'agent', starter },
     })
     const key = host.resolveKey(chat.workspaceId, chat.agentId)
-    if (!key) return { ok: false, message: 'The sub-agent has no folder on this machine any more.' }
+    if (!key) return { ok: false, message: copy.server.core.studioGateway.theSubAgentHasNo }
     const sent = await host.command(key, SUBAGENT_TASK_CLIENT_ID, randomUUID(), { kind: 'send', message })
-    return sent.ok ? { ok: true } : { ok: false, message: sent.message ?? 'The sub-agent did not take the task.' }
+    return sent.ok
+      ? { ok: true }
+      : { ok: false, message: sent.message ?? copy.server.core.studioGateway.theSubAgentDidNot }
   }
 }
 

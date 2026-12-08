@@ -1,7 +1,6 @@
 /**
- * A PNG encoder and decoder on Node built-ins alone, shared by the brand
- * generators (`scripts/generate-icons.js`, `scripts/brand/night-sky.js`,
- * `scripts/brand/dawn-mountains.js`).
+ * A PNG encoder and decoder on Node built-ins alone, used by the icon
+ * generator (`scripts/generate-icons.js`).
  *
  * The brand assets are generated rather than exported from an editor so that
  * every committed binary has a source that reproduces it, and a dependency on
@@ -80,7 +79,7 @@ function adaptiveLine(line, prev, bpp) {
  * Encode 8-bit pixels. `channels` is 3 (RGB) or 4 (RGBA). `filter: 'none'` is
  * what the icon ladder has always written, and is kept so that its bytes do not
  * move; `'adaptive'` picks a filter per row, which is what makes a smooth
- * gradient (the night-sky plate) small.
+ * gradient small.
  */
 function encodePNG(width, height, pixels, { channels = 4, filter = 'none', level = 6 } = {}) {
   const stride = width * channels

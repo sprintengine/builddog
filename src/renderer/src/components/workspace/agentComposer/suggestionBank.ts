@@ -9,9 +9,9 @@
 // Pure and React-free: the draw is a function of a seed, so a test can pin it
 // and a re-render cannot reshuffle what someone is reading.
 
-/** Grouping used to keep one draw from being eight flavours of the same idea. */
 import { copy as appCopy } from '../../../../../shared/copy'
 
+/** Grouping used to keep one draw from being eight flavours of the same idea. */
 export type SuggestionCategory =
   'review' | 'design' | 'performance' | 'security' | 'tests' | 'backlog' | 'docs' | 'deps'
 
@@ -34,6 +34,7 @@ export type SuggestionEntry = {
 // The instruction every survey-shaped card ends with. Written once: a card that
 // quietly starts fixing things is a different (and much larger) action than the
 // one the user pressed.
+// not-copy: this instruction is part of the prompts that the cards send to an agent, not words that a person reads.
 const FILE_DONT_FIX = [
   'Do not fix anything you find. This pass produces a written record, not a change:',
   'file one Backlog item per finding with `backlog.create` (or, without that tool, a markdown',
@@ -48,7 +49,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'review',
     title: appCopy.workspace.agentComposer.suggestionBank.reviewTheCodebase,
     description: appCopy.workspace.agentComposer.suggestionBank.bugsDeadCodeAndDrift,
-    outcome: 'Files backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Review this codebase and report what is wrong with it.',
       'Work outward from the entry points: read the module boundaries, then the code behind them.',
@@ -63,7 +65,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'review',
     title: appCopy.workspace.agentComposer.suggestionBank.reviewTheLastWeekOf,
     description: appCopy.workspace.agentComposer.suggestionBank.whatLandedWhatBrokeWhat,
-    outcome: 'Files backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Review what landed in this repo over the last seven days.',
       'Read the commits and their diffs, then judge the result rather than the intent: what works,',
@@ -77,7 +80,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'design',
     title: appCopy.workspace.agentComposer.suggestionBank.auditTheUIAgainstThe,
     description: appCopy.workspace.agentComposer.suggestionBank.driftInTokensSpacingAnd,
-    outcome: 'Files backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Audit this app's UI against its design system.",
       'Read the design system bundle first (its usage contract, tokens, and component specs), then',
@@ -92,7 +96,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'design',
     title: appCopy.workspace.agentComposer.suggestionBank.checkTheCopyAgainstThe,
     description: appCopy.workspace.agentComposer.suggestionBank.oneSurfaceJudgedAgainstThe,
-    outcome: 'Files backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Check this app's user-visible copy against its documented voice rules.",
       'Find the voice guide in the repo and follow it exactly rather than your own preferences.',
@@ -106,7 +111,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'performance',
     title: appCopy.workspace.agentComposer.suggestionBank.findPerformanceProblems,
     description: appCopy.workspace.agentComposer.suggestionBank.renderIPCAndStartupWith,
-    outcome: 'Files backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Find this application's real performance problems.",
       'Start from what a user waits for: startup, the first paint of each main surface, and any',
@@ -121,7 +127,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'performance',
     title: appCopy.workspace.agentComposer.suggestionBank.findWhatTheAppLoads,
     description: appCopy.workspace.agentComposer.suggestionBank.bundleWeightDeadImportsUnused,
-    outcome: 'Files backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Find what this app pays to load and never uses.',
       'Look for modules pulled into a bundle by a single unused export, dependencies imported for',
@@ -135,7 +142,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'security',
     title: appCopy.workspace.agentComposer.suggestionBank.reviewTheAppForSecurity,
     description: appCopy.workspace.agentComposer.suggestionBank.iPCFileAccessAndCredentials,
-    outcome: 'Files backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Review this application for security weaknesses.',
       'Concentrate on the boundaries: what the renderer can ask the main process to do, what paths',
@@ -150,7 +158,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'tests',
     title: appCopy.workspace.agentComposer.suggestionBank.findTheUntestedPaths,
     description: appCopy.workspace.agentComposer.suggestionBank.whatTheTestsClaimTo,
-    outcome: 'Files backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Find the parts of this codebase the test suite does not actually exercise.',
       'Read what the suite runs, then compare it against the code that carries real risk: error',
@@ -164,7 +173,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'tests',
     title: appCopy.workspace.agentComposer.suggestionBank.huntFlakyTests,
     description: appCopy.workspace.agentComposer.suggestionBank.theOnesThatPassOn,
-    outcome: 'Files backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Hunt for flaky tests in this repo.',
       'Look for the shapes that produce them: real timers, fixed sleeps, shared mutable fixtures,',
@@ -179,7 +189,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'backlog',
     title: appCopy.workspace.agentComposer.suggestionBank.triageTheBacklog,
     description: appCopy.workspace.agentComposer.suggestionBank.mergeDuplicatesAndRankWhat,
-    outcome: 'Updates backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.updatesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Triage this project's backlog.",
       'Read every non-archived item and judge it against the code as it is today: still worth doing,',
@@ -195,7 +206,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'docs',
     title: appCopy.workspace.agentComposer.suggestionBank.checkTheDocsAgainstThe,
     description: appCopy.workspace.agentComposer.suggestionBank.whereTheWrittenRecordAnd,
-    outcome: 'Files backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Check this project's documentation against the code it describes.",
       'Read the docs and knowledge files, then verify their claims: named files that moved, flags',
@@ -209,7 +221,8 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     category: 'deps',
     title: appCopy.workspace.agentComposer.suggestionBank.auditDependencies,
     description: appCopy.workspace.agentComposer.suggestionBank.outdatedUnusedOrDuplicatedPackages,
-    outcome: 'Files backlog items',
+    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
+    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Audit this project's dependencies.",
       'Report what is unused, what is duplicated at conflicting versions, what is badly out of date,',
