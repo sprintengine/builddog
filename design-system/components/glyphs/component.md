@@ -499,7 +499,7 @@ working tree), `FileTypeGlyph` `lock` (the padlock), `glyphs/commit.svg`,
 ### Everyday marks (16-grid — `ui/CommonGlyphs.tsx`)
 
 The marks a surface reaches for that belong to no one family: the ones an
-extension's components panel names through its `icon` props, and the app's own
+extension's surface panel names through its `icon` props, and the app's own
 filter and close. Stroke 1.4 (the filter's three lines keep the 1.5 they were
 drawn at), `currentColor`.
 

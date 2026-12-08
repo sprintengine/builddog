@@ -1,4 +1,4 @@
-// A components panel's DateTimeInput: a moment, typed as a day and a time of
+// A surface panel's DateTimeInput: a moment, typed as a day and a time of
 // day with the controls of the app's own schedule editor (the kit's date field
 // and the schedule's TimeField), never a calendar of the panel's making.
 //

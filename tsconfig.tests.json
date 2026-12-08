@@ -15,6 +15,8 @@
     "packages/studio-protocol/src/**/*.ts",
     "packages/studio-protocol/test/**/*.ts",
     "packages/client-runtime/src/**/*.ts",
+    "packages/surface-reader/src/**/*.ts",
+    "packages/surface-reader/test/**/*.ts",
     "packages/client-runtime/test/**/*.ts",
     "packages/agent-sdk/src/**/*.ts",
     "packages/agent-sdk/test/**/*.ts",

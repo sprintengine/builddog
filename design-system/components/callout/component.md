@@ -1,7 +1,7 @@
 # Callout
 
 A boxed note inside a panel's content: an optional title, the note, and a
-tone. It is what an extension's components panel draws for `Callout`, through
+tone. It is what an extension's surface panel draws for `Callout`, through
 the shipped `Callout` primitive (`src/renderer/src/components/ui/Callout.tsx`).
 
 **Why not the inline notice.** The [inline notice](../inline-notice/component.md)

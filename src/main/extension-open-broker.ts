@@ -2,15 +2,26 @@
 // a workspace, and have it show an extension's panel or open a file in its
 // custom editor there.
 //
-// Main does not know which workspace a window shows, so it asks. Unlike the
-// editor reveal, which names a workspace and so can ask every window at once,
-// this request names none: every window showing a workspace would open it, and
-// the person would find it in each. So the windows are asked ONE AT A TIME,
-// the one the person is in first, then the ones on screen, then the rest, and
-// the first that opens it ends the search.
+// Main does not know which workspace a window shows, so it asks. The windows
+// are asked ONE AT A TIME, the one the person is in first, then the ones on
+// screen, then the rest, and the first that opens it ends the search: asked
+// at once, every window showing a workspace would open it, and the person
+// would find it in each.
+//
+// A request that names a workspace (an agent's own, or the one an extension's
+// `openPanel` named) opens in THAT workspace's pane, never in another one a
+// window happens to show. Each window is asked to open it only if it shows the
+// workspace; a window that holds the workspace but shows another says so
+// (`not_shown`), and when no window shows it, the first that holds it is asked
+// again to put the tab in that workspace's pane, where it waits for the person
+// (`revealed: false`).
 //
 // Nothing here raises, shows or focuses a window: the person sees it when they
-// look (extension-open.ts). A window that does not answer in time is passed
+// look (extension-open.ts). An open is `revealed` only when the focused
+// window on this machine shows the workspace and brought the tab to the
+// front. It is information, not a promise that the person is looking: a
+// window here cannot tell whether the person is at another machine, where a
+// window draws only that machine's extensions. A window that does not answer in time is passed
 // over, the honest reading of silence being that it shows nothing to open in.
 //
 // Electron-free: a target is anything that can be sent a message, recognised
@@ -23,6 +34,8 @@ import type { ExtensionOpenOutcome, ExtensionOpener, ExtensionOpenRequest } from
 import {
   EXTENSION_OPEN_REQUEST_CHANNEL,
   readExtensionOpenAck,
+  type ExtensionOpenPlace,
+  type ExtensionOpenWindowOutcome,
   type ExtensionOpenWindowRequest,
 } from '../shared/extension-open-ipc'
 import { copy } from '../shared/copy'
@@ -47,6 +60,7 @@ export const EXTENSION_OPEN_WAIT_MS = 3_000
 
 export const NO_WINDOW_MESSAGE = copy.main.extensionOpenBroker.noBuildDogWindowIsOpen
 export const NO_WORKSPACE_MESSAGE = copy.main.extensionOpenBroker.noBuildDogWindowOnThis
+export const WORKSPACE_NOT_HELD_MESSAGE = copy.main.extensionOpenBroker.noWindowHoldsThatWorkspace
 
 export type ExtensionOpenBrokerDeps = {
   /** The workspace windows: never an aux window, the splash or a worker window. */
@@ -62,7 +76,7 @@ export type ExtensionOpenBroker = {
   dispose(): void
 }
 
-type Waiter = { from: unknown; settle: (outcome: ExtensionOpenOutcome | null) => void }
+type Waiter = { from: unknown; settle: (outcome: ExtensionOpenWindowOutcome | null) => void }
 
 /** The order windows are asked in: the focused one, then the ones on screen, then the rest, each in list order. */
 function askingOrder(targets: ExtensionOpenTarget[]): ExtensionOpenTarget[] {
@@ -79,12 +93,21 @@ export function createExtensionOpenBroker(deps: ExtensionOpenBrokerDeps): Extens
   const waiters = new Map<string, Waiter>()
   let disposed = false
 
+  /** The outcome, revealed only when `target`, which brought the tab to the front, is the focused window. */
+  function asSeen(target: ExtensionOpenTarget, outcome: ExtensionOpenOutcome & { ok: true }): ExtensionOpenOutcome {
+    return outcome.revealed && !target.isFocused() ? { ...outcome, revealed: false } : outcome
+  }
+
   /** Ask one window; null when it did not answer in time or went away. */
-  function askOne(target: ExtensionOpenTarget, request: ExtensionOpenRequest): Promise<ExtensionOpenOutcome | null> {
+  function askOne(
+    target: ExtensionOpenTarget,
+    request: ExtensionOpenRequest,
+    place?: ExtensionOpenPlace,
+  ): Promise<ExtensionOpenWindowOutcome | null> {
     const requestId = newRequestId()
     return new Promise((resolve) => {
       let timer: ReturnType<typeof setTimeout> | null = null
-      const settle = (outcome: ExtensionOpenOutcome | null): void => {
+      const settle = (outcome: ExtensionOpenWindowOutcome | null): void => {
         if (!waiters.has(requestId)) return
         waiters.delete(requestId)
         if (timer) clearTimeout(timer)
@@ -94,7 +117,7 @@ export function createExtensionOpenBroker(deps: ExtensionOpenBrokerDeps): Extens
       // find someone listening.
       waiters.set(requestId, { from: target.id, settle })
       timer = setTimeout(() => settle(null), waitMs)
-      const ask: ExtensionOpenWindowRequest = { ...request, requestId }
+      const ask: ExtensionOpenWindowRequest = { ...request, requestId, ...(place ? { place } : {}) }
       try {
         target.send(EXTENSION_OPEN_REQUEST_CHANNEL, ask)
       } catch {
@@ -109,20 +132,36 @@ export function createExtensionOpenBroker(deps: ExtensionOpenBrokerDeps): Extens
       if (disposed) return { ok: false, code: 'no_window', message: NO_WINDOW_MESSAGE }
       const ordered = askingOrder(deps.targets().filter((target) => !target.isDestroyed()))
       if (ordered.length === 0) return { ok: false, code: 'no_window', message: NO_WINDOW_MESSAGE }
+      const named = request.workspaceId !== undefined
       let notFound: ExtensionOpenOutcome | null = null
+      // The first window that holds the named workspace without showing it.
+      let holder: ExtensionOpenTarget | null = null
       for (const target of ordered) {
         // A window closed while an earlier one was being asked.
         if (disposed || target.isDestroyed()) continue
-        const outcome = await askOne(target, request)
+        const outcome = await askOne(target, request, named ? 'shown' : undefined)
         if (!outcome) continue
-        if (outcome.ok) return outcome
+        if (outcome.ok) return asSeen(target, outcome)
+        if (outcome.code === 'not_shown') holder ??= target
         // A window that shows a workspace but lacks the panel or editor is
         // the more telling answer, kept in case no other window opens it.
         if (outcome.code === 'not_found') notFound ??= outcome
       }
+      // No window shows it: the tab waits in its pane, in a window that holds it.
+      if (holder && !disposed && !holder.isDestroyed()) {
+        const outcome = await askOne(holder, request, 'held')
+        if (outcome?.ok) return asSeen(holder, outcome)
+        if (outcome && outcome.code === 'not_found') notFound ??= outcome
+      }
       // The app is closing its windows: none is left to show it.
       if (disposed) return { ok: false, code: 'no_window', message: NO_WINDOW_MESSAGE }
-      return notFound ?? { ok: false, code: 'no_workspace', message: NO_WORKSPACE_MESSAGE }
+      return (
+        notFound ?? {
+          ok: false,
+          code: 'no_workspace',
+          message: named ? WORKSPACE_NOT_HELD_MESSAGE : NO_WORKSPACE_MESSAGE,
+        }
+      )
     },
 
     handleAck(from, payload) {

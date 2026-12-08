@@ -15,7 +15,7 @@
     "url": "https://github.com/sprintengine/builddog/issues"
   },
   "engines": {
-    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+    "node": "^22.15.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
     "start": "node scripts/dev.js",
@@ -314,11 +314,14 @@
     "@xterm/headless": "6.1.0-beta.303",
     "docx": "^9.16.2",
     "electron-updater": "^6.8.11",
+    "es-module-lexer": "^3.0.5",
     "ignore": "7.0.17",
     "node-pty": "^1.1.0",
+    "sucrase": "^3.35.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@a2ui/web_core": "0.17.0",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language": "^6.13.1",
@@ -334,6 +337,7 @@
     "@legendapp/list": "3.9.2",
     "@lezer/common": "^1.5.7",
     "@monaco-editor/react": "^4.7.0",
+    "@tailwindcss/node": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/hast": "3.0.5",
     "@types/jsdom": "^30.0.0",
@@ -354,7 +358,6 @@
     "electron": "^45.6.0",
     "electron-builder": "^26.18.0",
     "electron-vite": "6.0.0",
-    "es-module-lexer": "^3.0.5",
     "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.8",
     "flexlayout-react": "^0.11.2",
@@ -376,7 +379,6 @@
     "remark-math": "^6.0.0",
     "remark-parse": "^11.0.0",
     "shiki": "4.6.0",
-    "sucrase": "^3.35.1",
     "tailwindcss": "^4.0.6",
     "typescript": "^7.0.2",
     "unified": "^11.0.5",

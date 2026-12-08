@@ -41,7 +41,13 @@ export type ArrayNode = {
   /** Duplicates by this key are refused; the label names the key. */
   unique?: { key: (item: unknown) => string; label: string }
 }
-export type ObjectNode = { kind: 'object'; fields: Readonly<Record<string, FieldSpec>>; title?: string }
+export type ObjectNode = {
+  kind: 'object'
+  fields: Readonly<Record<string, FieldSpec>>
+  title?: string
+  /** Rules between its fields, for editors: the validator checks them itself. */
+  schemaAllOf?: readonly JsonSchema[]
+}
 /** A key held for a later format: present, it must be an empty array. */
 export type ReservedNode = { kind: 'reserved'; purpose: string }
 /** A JSON Schema for an object (a tool's parameters): JSON data, `type: "object"`, at most `maxBytes` as JSON. */
@@ -325,6 +331,7 @@ export function nodeJsonSchema(node: SchemaNode, field?: FieldSpec): JsonSchema 
         additionalProperties: false,
         properties,
         ...(required.length > 0 ? { required } : {}),
+        ...(node.schemaAllOf ? { allOf: [...node.schemaAllOf] } : {}),
         ...meta,
       }
     }

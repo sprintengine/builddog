@@ -59,7 +59,7 @@ import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { AGENT_IDENTITY_ENV_KEYS, MCP_CHANNEL_TOKEN_ENV, MCP_SECRET_ENV_PREFIX } from '../../shared/studio-env'
 import { inferConversationToolKind } from '../../shared/conversation/toolKind'
 import { ClaudeWorkflows, type WorkflowEventSpec } from './claude-workflows'
-import { VISUALS_INSTRUCTION } from './visuals-guidance'
+import { SURFACES_INSTRUCTION, VISUALS_INSTRUCTION } from './visuals-guidance'
 import {
   CLAUDE_WORKTREE_LEASE_TOOLS,
   isInGitCheckout,
@@ -164,6 +164,7 @@ import type {
   ConversationToolHooks,
   ConversationKnowledgeBaseInput,
 } from './conversation-provider-adapter'
+import { CLAUDE_AGENT_REASONING_EFFORTS } from '../../shared/chat-reasoning-efforts'
 import { copy } from '../../shared/copy'
 
 /** How long Claude Code waits on Studio's PreToolUse hook, in seconds: four times the hooks' whole budget. */
@@ -1156,6 +1157,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const systemAppend = [
       leasesWorktrees ? worktreeLeaseInstruction(CLAUDE_WORKTREE_LEASE_TOOLS) : '',
       VISUALS_INSTRUCTION,
+      studioGateway ? SURFACES_INSTRUCTION : '',
       state.knowledgeBase?.instruction ?? '',
       instructions,
     ]
@@ -1832,7 +1834,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       planMode: true,
       images: true,
       skills: 'native',
-      reasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+      reasoningEfforts: [...CLAUDE_AGENT_REASONING_EFFORTS],
       interrupt: true,
       resume: true,
       subagents: true,

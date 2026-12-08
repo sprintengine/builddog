@@ -1,14 +1,18 @@
-# The surface's `studio`
+# A frame's `studio`: the desktop-only kind
 
-Each panel, door, settings section and custom editor in extension.json names an `entry`: a
-module exporting `mount` (`.ts`, `.tsx`, `.js`, … loaded as written, with the
-files it imports by relative paths; the `rules` topic). BuildDog draws the surface in a sandboxed frame of
-its own, on the desktop app and a desktop window paired with it, loads the
-entry there and calls `mount` with the
-frame's root element and a `studio` object. (Extensions run only on the
-desktop app's own BuildDog: a browser tab is not yet allowed to operate them,
-and a BuildDog in a WSL distribution, on an SSH machine or started on its own
-holds none.)
+This topic is about frames: a panel with `"ui": "html"`, a door, a settings
+section and a custom editor. A frame runs the extension's code in the
+desktop's own window, and only there: a browser tab, a desktop window paired
+with the machine and the phone do not show it. A panel that a paired window
+and a browser tab should draw too is a surface panel, which runs no code in any window (the
+`panels` topic). Choose a frame only for what must own its pixels at the
+desktop, such as a custom editor.
+
+Each frame in extension.json names an `entry`: a module exporting `mount`
+(`.ts`, `.tsx`, `.js`, … loaded as written, with the files it imports by
+relative paths; the `rules` topic). BuildDog draws the surface in a sandboxed
+frame of its own, loads the entry there and calls `mount` with the frame's
+root element and a `studio` object.
 
 ```ts
 import type { ExtensionMount } from '@builddog/extension-sdk'
@@ -41,20 +45,20 @@ you inject yourself as inline `<script>` text or an inline `on*=` handler
 with `addEventListener`. A frame you make runs no script. Everything the
 surface needs from BuildDog it asks for with `studio.host.call`, and BuildDog
 checks every call twice: against the permissions the person approved for the
-extension, and against what the person, device or browser that opened the
-surface may do themselves. A frame sends at most 120 messages in any 10
+extension, and against what whoever opened the surface may do themselves. A frame sends at most 120 messages in any 10
 seconds, each at most 64 KiB.
 
 ## `studio`
 
 | Member | Notes |
 | --- | --- |
-| `surface` | `{ point, id, workspaceId? }`: which contribution this is (`panels`, `doors`, `settingsSections` or `customEditors`, and its id in extension.json), and for a panel or a custom editor, the workspace it was opened in. |
+| `surface` | `{ point, id, workspaceId?, args? }`: which contribution this is (`panels`, `doors`, `settingsSections` or `customEditors`, and its id in extension.json), and for a panel or a custom editor, the workspace it was opened in. A panel that the worker's `studio.openPanel` or an agent's `extension.open` opened has `args`, the JSON that it was opened with. It is frozen. It is absent when the person opened the panel, when the frame was drawn again later, and when the tab was restored after BuildDog started again: each open hands it over once. |
 | `document` | A custom editor's file (below); absent in every other surface. |
 | `host.call(method, params, { signal }?)` | Ask BuildDog to do one thing (the table below). Resolves with the method's result; rejects with an `Error` whose `code` says why (`not_permitted`, `approval_required`, `unknown_method`, `invalid_params`, `rate_limited`, `too_large`, `unavailable`, `timeout`, `cancelled`, `action_failed`, `conflict`, `missing`) and `retryable`. |
 | `host.has(method)` | Whether this BuildDog offers a method. |
 | `methods<Contract>()` | The worker's declared methods (`registerMethods`): `.read(name, params)`, `.operate(name, params)`. Never throws: a refusal, the worker's or BuildDog's, is an answer. |
 | `on('push', fn)` | The worker's events (`MainHost.emit`): `{ topic, payload? }`. Nothing is replayed: read the state again when an event says so. |
+| `on('open', fn)` | A panel that is already open was opened again with a new argument: `{ args }`. `surface.args` is the new argument by then. One tab shows each panel, so a second open reaches the same frame rather than a new one. |
 | `on('theme', fn)`, `theme` | The person's theme changed: `{ colorScheme }`. The CSS variables are already updated. |
 | `on(event, fn)` for a BuildDog event | `workspace.created`, `.removed`, `.changed`, `agent.status.changed` and the window's `editor.typography.changed`: the first listener subscribes (`events.subscribe`), held to the extension's approval and to whoever opened the surface; a refusal goes to the frame's console. The `events` topic has the payloads. |
 | `ready()` | Say the surface has drawn its content. BuildDog measures the time from opening to this call. Call it once, after the first meaningful paint. |
@@ -79,7 +83,7 @@ seconds, each at most 64 KiB.
 | `worker.read`, `worker.operate` | what `methods()` sends | — | `extension:read`, `extension:operate` |
 | `toast` | `{ tone, message, detail? }`, in the window that opened it | — | `extension:read` |
 | `chat.draft` | `{ workspaceId, prompt, name? }`: a chat with the prompt drafted for the person to send | `chat:draft` | `conversation:create` |
-| `tabs.focus` | `{ workspaceId, kind: 'chat' \| 'file', id }` | — | `workspace:read` |
+| `tabs.focus` | `{ workspaceId, kind: 'chat' \| 'file', id, line?, column? }`: a file's tab at a 1-based line and column. Only after the person's press in the surface (`not_permitted` otherwise) | — | `workspace:read` |
 | `doors.open` | `{ id }`: one of the extension's own doors | — | `extension:read` |
 
 `files.*` reach only files inside a workspace's folder: a path is relative to

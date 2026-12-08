@@ -37,7 +37,6 @@ import { createModuleSecretsRegistry } from '../module-host/module-secrets'
 import { createModuleStorageRegistry } from '../module-host/module-storage'
 import { moduleAppStateMirrorFor } from '../module-host/module-app-state-mirror'
 import { declaredSettingsReader, withDeclaredSettings } from './extension-declared-settings'
-import { defaultUserModuleRoot } from './user-module-registry'
 import { invokerCeiling } from '../module-host/extension-invocation'
 import { createCompanionAgentService, createCompanionAgentsModuleRegistry } from '../companion-agent-service'
 import { createModuleTextGenerationRegistry } from '../text-generation/module-text-generation'
@@ -113,6 +112,8 @@ export function createAgentRuntimeModule(
     getModulePermissions: ModulePermissionsResolver
     /** Where module storage and module secrets live, and what the secrets are sealed with. */
     platform: Pick<StudioPlatform, 'paths' | 'secrets'>
+    /** Where this server's installed extensions live, whose declared settings are read from there. */
+    moduleRoot: () => string
     /**
      * The person's text-generation setting (the core's mirror of it), which a
      * module's prompt that names no runtime answers on. Absent, Claude Code.
@@ -198,7 +199,7 @@ export function createAgentRuntimeModule(
       // stored value while it fits, else its default), and a write to one is
       // held to its declaration.
       host.provideService(ModuleAppStateToken, () =>
-        withDeclaredSettings(moduleAppStateMirrorFor(paths.dataDir()), declaredSettingsReader(defaultUserModuleRoot)),
+        withDeclaredSettings(moduleAppStateMirrorFor(paths.dataDir()), declaredSettingsReader(options.moduleRoot)),
       )
       // Companion agents: workspace-bound background agents driven through the
       // shared conversation runtime. The core service is app-internal

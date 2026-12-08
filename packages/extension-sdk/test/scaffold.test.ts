@@ -90,7 +90,7 @@ function sharedNodeModules(root: string): string {
   }
 
   // The SDK as a project installs it, transpiled from source: one file per
-  // source file, so `./signing`, `./testing`, `./components` and the source
+  // source file, so `./signing`, `./testing`, `./surfaces` and the source
   // hooks exist as they do in dist/.
   const sdkPackage = join(nodeModules, '@builddog', 'extension-sdk')
   const sources = walk(join(SDK, 'src')).filter((name) => name.endsWith('.ts'))
@@ -99,6 +99,16 @@ function sharedNodeModules(root: string): string {
     outdir: join(sdkPackage, 'dist'),
     format: 'esm',
     platform: 'node',
+    logLevel: 'silent',
+  })
+  // The surface reader, bundled beside the testing kit's headless viewer as the SDK's build bundles it.
+  buildSync({
+    entryPoints: [join(REPO, 'packages/surface-reader/src/index.ts')],
+    bundle: true,
+    outfile: join(sdkPackage, 'dist', 'surface-reader.js'),
+    format: 'esm',
+    platform: 'neutral',
+    mainFields: ['module', 'main'],
     logLevel: 'silent',
   })
   const sub = (name: string) => ({ default: `./dist/${name}.js` })
@@ -114,8 +124,8 @@ function sharedNodeModules(root: string): string {
         './signing': sub('signing'),
         './source': sub('source-modules'),
         './testing': sub('testing'),
-        './components': sub('components/index'),
-        './components/jsx-runtime': sub('components/jsx-runtime'),
+        './surfaces': sub('surfaces/index'),
+        './surfaces/jsx-runtime': sub('surfaces/jsx-runtime'),
       },
       bin: { 'builddog-extension': './dist/cli.js' },
     }),
@@ -133,8 +143,8 @@ function typecheckAgainstSource(dir: string, env: NodeJS.ProcessEnv): void {
         paths: {
           '@builddog/extension-sdk': [join(SDK, 'src/index.ts')],
           '@builddog/extension-sdk/testing': [join(SDK, 'src/testing.ts')],
-          '@builddog/extension-sdk/components': [join(SDK, 'src/components/index.ts')],
-          '@builddog/extension-sdk/components/jsx-runtime': [join(SDK, 'src/components/jsx-runtime.ts')],
+          '@builddog/extension-sdk/surfaces': [join(SDK, 'src/surfaces/index.ts')],
+          '@builddog/extension-sdk/surfaces/jsx-runtime': [join(SDK, 'src/surfaces/jsx-runtime.ts')],
         },
       },
     }),
@@ -163,15 +173,15 @@ function extensionReader(extensionDir: string): (path: string) => string | null 
 
 /**
  * Each surface's module graph builds as the frame builds it: relative imports
- * only, every one found, and a components panel's JSX for the module Studio
- * provides it.
+ * only, every one found.
  */
 function buildSurfaces(dir: string, manifest: ExtensionManifest): void {
   const read = extensionReader(join(dir, 'extension'))
   for (const point of EXTENSION_SURFACE_POINTS) {
     for (const surface of manifest.contributes[point]) {
-      const components = point === 'panels' && (surface as { ui?: string }).ui === 'components'
-      const graph = buildSurfaceModules(surface.entry, read, components ? { jsx: 'components' } : {})
+      // A surface panel has no module of its own: its worker draws it.
+      if (surface.entry === undefined) continue
+      const graph = buildSurfaceModules(surface.entry, read)
       assert.ok(graph.ok, `${dir}: ${surface.entry}: ${graph.ok ? '' : formatSourceProblem(graph.problem)}`)
       assert.equal(graph.modules.at(-1)?.path, surface.entry)
     }
@@ -197,14 +207,14 @@ function activateWorker(dir: string): void {
 }
 
 /**
- * Each components panel rendered against the fake Studio, once per scenario
- * in its `<entry>.check.ts`, as `check` renders it: nothing thrown, nothing
- * Studio would drop or refuse.
+ * Each surface panel opened in the headless viewer, once per scenario in its
+ * `<id>.check.ts`, as `check` opens it: nothing thrown, nothing BuildDog
+ * would drop or refuse.
  */
-function checkComponentPanels(dir: string, manifest: ExtensionManifest): void {
-  const panels = manifest.contributes.panels
-    .filter((panel) => (panel as { ui?: string }).ui === 'components')
-    .map((panel) => ({ id: panel.id, entry: panel.entry, files: [panel.entry] }))
+function checkSurfacePanels(dir: string, manifest: ExtensionManifest): void {
+  const panels = manifest.contributes.panels.flatMap((panel) =>
+    panel.ui === 'surface' ? [{ id: panel.id, entry: manifest.main ?? '' }] : [],
+  )
   if (panels.length === 0) return
   const extensionDir = join(dir, 'extension')
   const checker = join(work, 'node_modules/@builddog/extension-sdk/dist/check-panel.js')
@@ -215,7 +225,6 @@ function checkComponentPanels(dir: string, manifest: ExtensionManifest): void {
     env,
   )
   const answer = JSON.parse(output.trim().split('\n').at(-1) ?? '') as PanelCheckAnswer
-  assert.equal(answer.worker, undefined, `${dir}: ${answer.worker}`)
   for (const panel of answer.panels) {
     assert.equal(panel.problem, undefined, `${dir}: ${panel.id}: ${panel.problem}`)
     assert.ok(panel.results.length > 0, `${dir}: ${panel.id} rendered`)
@@ -247,7 +256,9 @@ function assertNoBuild(dir: string, label: string, manifest: ExtensionManifest):
   // Every file extension.json names is in extension/, as written.
   const declared = [
     ...(manifest.main ? [manifest.main] : []),
-    ...EXTENSION_SURFACE_POINTS.flatMap((point) => manifest.contributes[point].map((surface) => surface.entry)),
+    ...EXTENSION_SURFACE_POINTS.flatMap((point) =>
+      manifest.contributes[point].flatMap((surface) => (surface.entry === undefined ? [] : [surface.entry])),
+    ),
     ...manifest.contributes.skills.map((skill) => `${skill.path.replace(/\/+$/, '')}/SKILL.md`),
     ...manifest.contributes.mcpServers.flatMap((server) =>
       server.transport === 'stdio'
@@ -287,7 +298,7 @@ beforeAll(() => {
     npm_config_update_notifier: 'false',
   }
   const hooks = pathToFileURL(join(work, 'node_modules/@builddog/extension-sdk/dist/source-hooks.js')).href
-  // What `test` preloads: TypeScript, then JSX (a components panel's for the SDK's own module).
+  // What `test` preloads: TypeScript, then JSX (for the surfaces module, in a file that imports it).
   testHooks = pathToFileURL(join(work, 'node_modules/@builddog/extension-sdk/dist/test-register.js')).href
   activateProbe = join(work, 'activate-probe.mjs')
   writeFileSync(
@@ -337,9 +348,9 @@ test('the templates on offer, what no template or part carries, and the refusals
     .map((entry) => entry.name)
   assert.deepEqual([...templateIds].sort(), [...dirs].sort(), 'every template folder is listed, once')
   assert.deepEqual(templateIds, [
+    'surface-panel',
     'blank',
     'panel',
-    'components',
     'door',
     'editor',
     'chat-companion',
@@ -497,7 +508,7 @@ for (const template of templates) {
     typecheckAgainstSource(dir, env)
     buildSurfaces(dir, manifest)
     if (manifest.main) activateWorker(dir)
-    checkComponentPanels(dir, manifest)
+    checkSurfacePanels(dir, manifest)
     runProjectTests(dir)
     assert.ok(!walk(dir).some((file) => /(^|\/)dist\//.test(file)), `${template.id}: testing wrote a dist/`)
   })

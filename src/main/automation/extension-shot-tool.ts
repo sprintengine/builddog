@@ -1,6 +1,5 @@
 import { isAbsolute } from 'node:path'
 
-import { parseComponentTree } from '../../../packages/extension-sdk/src/components/tree'
 import { isGuestDevice, toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { copy } from '../../shared/copy'
 
@@ -22,10 +21,6 @@ export type ExtensionShotInput = {
   height: number
   workspaceId?: string
   settleMs?: number
-  /** A components panel's tree as the author's CLI rendered it in a scenario: drawn instead of running the panel. */
-  tree?: unknown
-  /** The scenario `tree` was rendered in. */
-  scenario?: string
 }
 
 export type ExtensionShotResult = {
@@ -39,8 +34,6 @@ export type ExtensionShotResult = {
   pendingRequests: number
   /** What it failed with or logged as errors while it was drawn, at its files and lines. */
   errors: string[]
-  /** The scenario drawn, for a shot of one. */
-  scenario?: string
 }
 
 const SURFACE_POINTS = new Set(['panels', 'doors', 'settingsSections'])
@@ -53,10 +46,12 @@ export function createExtensionShotTool(
     name: 'visual.extension_shot',
     // not-copy: a tool's description is read by the agent that calls it, not by a person.
     description:
-      'Save a PNG of one of an extension’s surfaces (a panel, a door or a settings section) as BuildDog draws it: ' +
-      'its own frame document, with its host calls answered by BuildDog now, in a hidden window of this desktop. ' +
+      'Save a PNG of one of an extension’s desktop-only surfaces (a panel with "ui": "html", a door or a settings ' +
+      'section) as BuildDog draws it: its own frame document, with its host calls answered by BuildDog now, in a hidden window of this desktop. ' +
       'Waits for the surface to call `studio.ready()` and its calls to be answered. Read the PNG at `path` to see ' +
-      'what you built; `errors` lists what it threw or logged, at its files and lines.',
+      'what you built; `errors` lists what it threw or logged, at its files and lines. A surface panel ' +
+      '("ui": "surface") has no frame and is not pictured: check it with `builddog-extension check` and the ' +
+      'testing kit’s `openSurface` instead.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -68,13 +63,6 @@ export function createExtensionShotTool(
         width: { type: 'integer', minimum: 200, maximum: 2000 },
         height: { type: 'integer', minimum: 120, maximum: 2000 },
         workspaceId: { type: 'string', description: 'For a panel: the workspace it is opened in.' },
-        tree: {
-          type: 'object',
-          description:
-            'For a components panel: a tree it drew in a scenario, rendered by `builddog-extension shot --scenario` ' +
-            'on this machine. Checked as the window checks one and drawn instead of running the panel.',
-        },
-        scenario: { type: 'string', maxLength: 200, description: 'The scenario `tree` was drawn in.' },
       },
       required: ['moduleId', 'point', 'id', 'out'],
       additionalProperties: false,
@@ -93,20 +81,6 @@ export function createExtensionShotTool(
         return toolError('invalid_arguments', copy.main.automation.extensionShotTool.nameTheExtensionTheSurfaces)
       if (typeof out !== 'string' || !isAbsolute(out) || !out.toLowerCase().endsWith('.png'))
         return toolError('invalid_arguments', copy.main.automation.extensionShotTool.outIsAnAbsolutePath)
-      if (args.scenario !== undefined && (typeof args.scenario !== 'string' || args.scenario.length > 200))
-        return toolError('invalid_arguments', copy.main.automation.extensionShotTool.scenarioIsTheNameOf)
-      if (args.tree !== undefined) {
-        if (point !== 'panels')
-          return toolError('invalid_arguments', copy.main.automation.extensionShotTool.treeIsDrawnForA)
-        // Checked here, as the window checks a tree a panel posts, before anything draws it.
-        const checked = parseComponentTree(args.tree)
-        if (!checked.ok)
-          return toolError(
-            'invalid_arguments',
-            copy.main.automation.extensionShotTool.treeIsNotOneBuildDog(checked.error),
-          )
-      } else if (args.scenario !== undefined)
-        return toolError('invalid_arguments', copy.main.automation.extensionShotTool.scenarioNamesTheScenarioTree)
       const size = (value: unknown, fallback: number, low: number) =>
         typeof value === 'number' && Number.isInteger(value) ? Math.min(2000, Math.max(low, value)) : fallback
       try {
@@ -119,8 +93,6 @@ export function createExtensionShotTool(
           width: size(args.width, DEFAULT_SIZE.width, 200),
           height: size(args.height, DEFAULT_SIZE.height, 120),
           ...(typeof args.workspaceId === 'string' ? { workspaceId: args.workspaceId } : {}),
-          ...(args.tree !== undefined ? { tree: args.tree } : {}),
-          ...(typeof args.scenario === 'string' ? { scenario: args.scenario } : {}),
         })
         return toolSuccess(result)
       } catch (error) {

@@ -3,7 +3,7 @@
 // module host's contribution point (MainHost.registerMcpTools), and the SDK
 // mirror in packages/extension-sdk — src/shared cannot import src/main (TS6307).
 
-import { STUDIO_BUILT_IN_TOOLSETS } from '../../../packages/studio-protocol/src/public'
+import { STUDIO_RESERVED_TOOLSET_NAMES } from '../../../packages/studio-protocol/src/public'
 import { isRecord } from '../records'
 
 /** Re-exported: this module was the entry point importers already had. */
@@ -100,18 +100,22 @@ export function mcpToolWireName(name: string): string {
 /**
  * The core gateway tool a module tool name would collide with, or null. A
  * collision is the same wire name as a core tool, or a name in one of the
- * shell's own families (`browser_*`, `canvas.*`, …).
+ * families that Studio keeps for its own tools (`browser_*`, `backlog.*`, …).
  */
 export function coreMcpToolConflict(name: string, coreToolNames: Iterable<string>): string | null {
   const wire = mcpToolWireName(name)
   for (const core of coreToolNames) {
     if (mcpToolWireName(core) === wire) return core
   }
-  // The desktop shell's own toolsets (the browser, the canvas, the editor, diff
-  // tours, terminals) are reserved whether or not the window has offered them
-  // yet: a module tool in one would shadow a shell tool once it connects.
-  const family = STUDIO_BUILT_IN_TOOLSETS.find((candidate) => wire.startsWith(`${candidate}_`))
-  return family ? `${family}.*` : null
+  // Every family that Studio keeps for its own tools is reserved, whether or
+  // not this server serves it now. The shell's toolsets (the browser, the
+  // canvas, the editor, diff tours, terminals) may not be offered yet, and a
+  // module tool in one would shadow a shell tool once the window connects.
+  // The desktop offers a WSL server the backlog, scheduled agents and the
+  // marketplace index, and a server that served one tool of such a family
+  // itself would refuse the desktop's whole family.
+  const family = wire.split('_')[0]
+  return family && STUDIO_RESERVED_TOOLSET_NAMES.includes(family) ? `${family}.*` : null
 }
 
 // Result shaping every gateway tool needs, core-owned and module-owned alike.

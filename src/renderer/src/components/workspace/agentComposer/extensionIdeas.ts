@@ -22,6 +22,13 @@ export type ExtensionIdea = {
 
 export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   {
+    id: 'surface-panel',
+    surface: copy.workspace.agentComposer.extensionIdeas.panel,
+    title: copy.workspace.agentComposer.extensionIdeas.sharedReleaseChecklist,
+    description: copy.workspace.agentComposer.extensionIdeas.aChecklistEveryWindowSees,
+    prompt: copy.workspace.agentComposer.extensionIdeas.aReleaseChecklistPanel,
+  },
+  {
     id: 'top-bar-item',
     surface: copy.workspace.agentComposer.extensionIdeas.topBar,
     title: copy.workspace.agentComposer.extensionIdeas.pRReviewBadge,
@@ -52,16 +59,9 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   {
     id: 'panel',
     surface: copy.workspace.agentComposer.extensionIdeas.panel,
-    title: copy.workspace.agentComposer.extensionIdeas.projectScratchpad,
-    description: copy.workspace.agentComposer.extensionIdeas.perProjectNotesThatPersist,
-    prompt: copy.workspace.agentComposer.extensionIdeas.aScratchpadPanelForEach,
-  },
-  {
-    id: 'components',
-    surface: copy.workspace.agentComposer.extensionIdeas.panel,
-    title: copy.workspace.agentComposer.extensionIdeas.featureFlagSwitches,
-    description: copy.workspace.agentComposer.extensionIdeas.turnThisProjectsFlagsOnAndOff,
-    prompt: copy.workspace.agentComposer.extensionIdeas.aPanelDrawnWithBuildDogs,
+    title: copy.workspace.agentComposer.extensionIdeas.sketchPad,
+    description: copy.workspace.agentComposer.extensionIdeas.drawDiagramsOnThisDesktop,
+    prompt: copy.workspace.agentComposer.extensionIdeas.aSketchPadPanel,
   },
   {
     id: 'hook-guard',
@@ -114,5 +114,5 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   },
 ]
 
-/** How many show before "Show all": four, each a different surface. */
+/** How many show before "Show all": four, each a different surface, a panel first. */
 export const EXTENSION_IDEAS_FIRST = 4

@@ -18,7 +18,8 @@
         "id": "chats",
         "title": "{{displayName}}",
         "icon": "chat",
-        "entry": "src/companion.ts"
+        "entry": "src/companion.ts",
+        "ui": "html"
       }
     ]
   }

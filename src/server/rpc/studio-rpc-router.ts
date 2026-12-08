@@ -30,7 +30,6 @@ import {
   type ThirdPartyModuleListResult,
   studioScopesGrant,
 } from '../../../packages/studio-protocol/src/public'
-import type { AgentStarter } from '../../shared/agent-state'
 import type { StudioEditorSaveHooks } from './studio-file-system'
 import type { StudioEnvironmentReadiness } from '../../../packages/studio-protocol/src/readiness'
 import type {
@@ -85,7 +84,7 @@ import { createStudioExtensionsHandlers } from './studio-extensions'
 import type { StudioArtifacts } from '../artifacts/artifacts-domain'
 import { createStudioArtifactsHandlers } from './studio-artifacts'
 import { createStudioAccessHandlers, type StudioAccessDomain } from './studio-access'
-import type { ExtensionInvoker } from '../../main/module-host/extension-invocation'
+import { extensionInvokerOfGrant, starterOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
 import { createStudioWebDevicesHandlers, type StudioWebDevicesDomain } from './studio-web-devices'
 import { createStudioWebTabHandlers, type StudioWebTabDomain } from './studio-web-tab'
 import { createStudioTailnetHandlers, type StudioTailnetDomain } from './studio-tailnet'
@@ -103,6 +102,7 @@ import { createStudioFileViewsHandlers } from './studio-file-views'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type { FileViews } from '../file-views/file-views'
+import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import { createStudioCanvasHandlers } from './studio-canvas'
 import {
@@ -315,6 +315,8 @@ export type StudioRpcRouterOptions = {
   phoneReads?: StudioPhoneReads
   /** The chats' records beyond their rest; without them, `chat-lifecycle`'s methods are answered `unavailable`. */
   chatLifecycle?: StudioChatLifecycleDomain
+  /** The surfaces that chats' agents drew; without them, `agentSurfaces.act` is answered `unavailable`. */
+  agentSurfaces?: Pick<AgentSurfaces, 'act' | 'chatOfViewer'>
   /** The files chats' agents showed; without them, `fileViews.*` is answered `unavailable`. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
@@ -445,11 +447,6 @@ export function studioErrorId(): string {
 }
 
 /** The receipt key a client's command id is held under. */
-/** Who a connection is, as an agent it starts keeps it: the person, or that client. */
-export function starterOfGrant(grant: StudioGrant): AgentStarter {
-  return grant.owner ? { kind: 'person' } : { kind: 'client', clientId: grant.clientId }
-}
-
 export function studioRuntimeCommandId(grant: StudioGrant, commandId: string): string {
   return grant.owner ? `owner:${commandId}` : `client:${grant.clientId}:${commandId}`
 }
@@ -679,6 +676,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       toolset?: string
       moduleId?: string
       moduleMethod?: string
+      panelId?: string
       serverId?: string
       localPort?: number
     },
@@ -696,12 +694,40 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       ...(params.toolset ? { toolset: params.toolset } : {}),
       ...(params.moduleId ? { moduleId: params.moduleId } : {}),
       ...(params.moduleMethod ? { moduleMethod: params.moduleMethod } : {}),
+      ...(params.panelId ? { panelId: params.panelId } : {}),
       ...(params.serverId ? { serverId: params.serverId } : {}),
       ...(params.localPort ? { localPort: params.localPort } : {}),
       ok: answer.ok,
       ...(answer.ok ? {} : { code: answer.error.code }),
       durationMs: now() - started,
     })
+  }
+
+  /** What a surface panel's action names, for the audit: the extension, its panel and the workspace, from the viewer. */
+  function surfaceAuditTargets(
+    context: StudioRequestContext,
+    read: unknown,
+  ): { moduleId?: string; panelId?: string; workspaceId?: string } {
+    const viewer = (read as { viewer?: unknown } | null)?.viewer
+    const panel =
+      typeof viewer === 'string' ? (options.modules?.surfaces()?.panelOf(context.connectionId, viewer) ?? null) : null
+    if (!panel) return {}
+    return {
+      moduleId: panel.extensionId,
+      panelId: panel.panelId,
+      ...(panel.workspaceId === null ? {} : { workspaceId: panel.workspaceId }),
+    }
+  }
+
+  /** The chat whose surface a press was on, for its audit. */
+  function agentSurfaceAuditTargets(
+    context: StudioRequestContext,
+    read: unknown,
+  ): { key?: { workspaceId: string; agentId: string } } {
+    const viewer = (read as { viewer?: unknown } | null)?.viewer
+    const chat =
+      typeof viewer === 'string' ? (options.agentSurfaces?.chatOfViewer(context.connectionId, viewer) ?? null) : null
+    return chat ? { key: { workspaceId: chat.workspaceId, agentId: chat.agentId } } : {}
   }
 
   type CommandRefused = Refused<StableCode | 'ceiling_exceeded'>
@@ -901,15 +927,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
    * what its grant carries, and its ceiling for the chats the extension
    * starts for it (extension-invocation.ts).
    */
-  function extensionInvokerOf(grant: StudioGrant, context: StudioRequestContext): ExtensionInvoker {
-    return {
-      principal: studioGrantPrincipal(grant),
-      permissionCeiling: grant.ceiling,
-      label: copy.server.studioRpcRouter.extensionInvoker(context.browser === true, grant.owner, grant.name),
-      starter: starterOfGrant(grant),
-      connectionId: context.connectionId,
-    }
-  }
+  const extensionInvokerOf = extensionInvokerOfGrant
   /**
    * A module method's call, as the hub answers it. A refusal before the module
    * heard the call (not running here, no such method, params it refused) is
@@ -2384,6 +2402,34 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         operateRefusedBefore,
       ),
 
+    // An extension's surface panels: who acts is built from this connection's
+    // grant as each action reaches the worker, and the panel decides what that
+    // one may do.
+    // An action is a mutation, audited under its command id. It is not kept in the answers that a resend is
+    // matched on: a viewer belongs to one connection, so an action sent again on a new connection names a viewer
+    // that is gone and is dropped, and kept panel actions would push out the receipts of chat commands.
+    'surfaces.act': ({ viewer, up }, { context }) => {
+      const surfaces = options.modules?.surfaces() ?? null
+      if (!surfaces) return unserved('surfaces.act')
+      surfaces.act(context.connectionId, viewer, up)
+      return { ok: true, result: {} }
+    },
+    'agentSurfaces.act': ({ viewer, up }, { context }) => {
+      const surfaces = options.agentSurfaces
+      if (!surfaces) return unserved('agentSurfaces.act')
+      surfaces.act(context.connectionId, viewer, up)
+      return { ok: true, result: {} }
+    },
+    'surfaces.reopen': ({ viewer, args }, { grant, context }) => {
+      const surfaces = options.modules?.surfaces() ?? null
+      if (!surfaces) return unserved('surfaces.reopen')
+      surfaces.reopen(context.connectionId, viewer, args, {
+        surface: surfaceInvokerOfGrant(grant),
+        extension: extensionInvokerOfGrant(grant, context),
+      })
+      return { ok: true, result: {} }
+    },
+
     // ── What the Studio keeps beside its chats ───────────────────────────────
 
     ...createStudioChatStoresHandlers({
@@ -2478,8 +2524,13 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     // An extension's surfaces, drawn in frames: the document one is drawn
     // from, built for a connection that may read the extensions, and each host
     // call a frame makes, held by the host's gate to the extension's approval
-    // and to this connection's grant, carried out once per command id.
-    'extension.frame': async (params) => {
+    // and to this connection's grant, carried out once per command id. Only
+    // the desktop's own window draws frames, and its shell pictures them for
+    // an agent, so the document is built for those two and nobody else.
+    'extension.frame': async (params, { context }) => {
+      const desktopWindow = context.ownWindow && context.windowKey !== undefined && context.browser !== true
+      if (!desktopWindow && context.shell !== true)
+        return refuse('extension_unavailable', copy.server.studioRpcRouter.framesDesktopOnly)
       const lifecycle = options.modules?.lifecycle()
       if (!lifecycle) return unserved('extension.frame')
       const built = await lifecycle.frame(params)
@@ -2713,7 +2764,12 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
           grant,
           method,
           started,
-          { ...auditTargets(read), ...(published ? { localPort: published } : {}) },
+          {
+            ...auditTargets(read),
+            ...(published ? { localPort: published } : {}),
+            ...(method === 'surfaces.act' ? surfaceAuditTargets(context, read) : {}),
+            ...(method === 'agentSurfaces.act' ? agentSurfaceAuditTargets(context, read) : {}),
+          },
           answer,
           created,
         )

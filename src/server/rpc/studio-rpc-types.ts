@@ -467,6 +467,8 @@ export type StudioAuditEntry = {
   /** A module method's call: the module and the method it named. Never its params or answer. */
   moduleId?: string
   moduleMethod?: string
+  /** A surface panel's action: the panel that it was for, beside its extension as `moduleId`. Never the action itself. */
+  panelId?: string
   /** A chat's local server the call named, and the loopback port a share published. */
   serverId?: string
   localPort?: number

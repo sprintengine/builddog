@@ -1,3 +1,4 @@
+import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type { FileViews } from '../file-views/file-views'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { StudioEditorSaveHooks } from './studio-file-system'
@@ -45,6 +46,7 @@ import {
   STUDIO_WORKSPACES_CAPABILITY,
   STUDIO_EXTENSION_EDITORS_CAPABILITY,
   STUDIO_EXTENSION_HOST_CAPABILITY,
+  STUDIO_SURFACE_PANELS_CAPABILITY,
   STUDIO_TERMINALS_CAPABILITY,
   STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_AGENT_SETTINGS_CAPABILITY,
@@ -67,6 +69,7 @@ import {
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_FILE_VIEWS_CAPABILITY,
+  STUDIO_AGENT_SURFACES_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_CANVAS_BOARDS_CAPABILITY,
   STUDIO_PROTOCOL_MIN_SUPPORTED,
@@ -242,6 +245,8 @@ export type StudioRpcServerOptions = {
   schedules?: StudioSchedulesDomain
   /** The chats' records beyond their rest. Advertised as `chat-lifecycle` only when given. */
   chatLifecycle?: StudioChatLifecycleDomain
+  /** The surfaces that chats' agents drew. Advertised as `agent-surfaces` only when given. */
+  agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
   /** The files chats' agents showed. Advertised as `file-views` only when given. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
   /** Sync of the agents' instructions with the paired machines. Advertised as `agent-sync` only when given. */
@@ -355,7 +360,9 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_BROWSER_TABS_CAPABILITY || options.browserTabs !== undefined) &&
         ((capability !== STUDIO_WORKSPACES_CAPABILITY && capability !== STUDIO_CHAT_ROWS_CAPABILITY) ||
           options.discovery !== undefined) &&
-        ((capability !== STUDIO_EXTENSION_HOST_CAPABILITY && capability !== STUDIO_EXTENSION_EDITORS_CAPABILITY) ||
+        ((capability !== STUDIO_EXTENSION_HOST_CAPABILITY &&
+          capability !== STUDIO_EXTENSION_EDITORS_CAPABILITY &&
+          capability !== STUDIO_SURFACE_PANELS_CAPABILITY) ||
           options.modules !== undefined) &&
         (capability !== STUDIO_ENVIRONMENT_READINESS_CAPABILITY || options.readiness !== undefined) &&
         (capability !== STUDIO_WINDOW_TICKETS_CAPABILITY || options.environmentAccess !== undefined) &&
@@ -383,6 +390,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_CHAT_REST_SEEN_CAPABILITY ||
           (options.chatLifecycle !== undefined && options.backend.followed?.settle !== undefined)) &&
         (capability !== STUDIO_FILE_VIEWS_CAPABILITY || options.fileViews !== undefined) &&
+        (capability !== STUDIO_AGENT_SURFACES_CAPABILITY || options.agentSurfaces !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_CANVAS_BOARDS_CAPABILITY || options.canvas !== undefined) &&
         (capability !== STUDIO_EXTENSIONS_CAPABILITY || options.extensions !== undefined) &&
@@ -449,6 +457,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.schedules ? { schedules: options.schedules } : {}),
     ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
     ...(options.fileViews ? { fileViews: options.fileViews } : {}),
+    ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
     ...(options.agentSync ? { agentSync: options.agentSync } : {}),
     ...(options.canvas ? { canvas: options.canvas } : {}),
     ...(options.updates ? { updates: options.updates } : {}),
@@ -485,6 +494,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.pullRequestCreation ? { pullRequestCreation: options.pullRequestCreation } : {}),
         ...(options.localServers ? { localServers: options.localServers } : {}),
         ...(options.modules ? { modules: options.modules } : {}),
+        ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
         ...(options.extensionEvents ? { extensionEvents: options.extensionEvents } : {}),
         ...(options.terminals ? { terminals: options.terminals } : {}),
         ...(options.runtimes ? { runtimes: options.runtimes } : {}),
@@ -545,6 +555,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.pullRequestCreation ? { pullRequestCreation: options.pullRequestCreation } : {}),
         ...(options.localServers ? { localServers: options.localServers } : {}),
         ...(options.modules ? { modules: options.modules } : {}),
+        ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
         ...(options.extensionEvents ? { extensionEvents: options.extensionEvents } : {}),
         ...(options.terminals ? { terminals: options.terminals } : {}),
         ...(options.runtimes ? { runtimes: options.runtimes } : {}),

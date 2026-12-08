@@ -15,11 +15,17 @@ import {
   type McpToolResult,
   isGuestDevice,
 } from '../../shared/modules/mcp-tools'
-import { currentInvoker, runAsInvoker, type ExtensionInvoker } from '../module-host/extension-invocation'
+import {
+  currentInvoker,
+  narrowerThanThePerson,
+  runAsInvoker,
+  type ExtensionInvoker,
+} from '../module-host/extension-invocation'
 import { isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
 import type { ModuleMethodCallOutcome, ModuleMethodCallRequest } from '../module-host/main-host'
 import type { ModuleLifecycle } from '../modules/module-lifecycle'
 import { extensionDevEvents, type ExtensionDevEvents } from '../../server/extensions/dev/dev-events'
+import type { SurfacePanelHub } from '../../server/extensions/surfaces/surface-hub'
 import { copy } from '../../shared/copy'
 
 // The extension dev loop, as tools on the Studio's gateway: what
@@ -82,6 +88,8 @@ export type ExtensionDevBackend = {
     payload: unknown,
     invoker: ExtensionInvoker,
   ): { worker: string | null; surfaces: number; surfacesWithheld?: string }
+  /** The viewers of this server's surface panels, which `extension.dev.panel` views a panel through. */
+  surfaces?(): Pick<SurfacePanelHub, 'open' | 'act'>
 }
 
 export type ExtensionDevToolsDeps = {
@@ -171,7 +179,12 @@ function refusedRemote(context: McpConnectionContext | undefined): McpToolResult
  * event's queue); its surfaces, which answer as the person, are not told for a
  * caller narrower than the person (extension-events.ts `emitTo`).
  */
-const RUN_AS_CALLER = new Set(['extension.dev.request', 'extension.dev.hook', 'extension.dev.studioEvent'])
+const RUN_AS_CALLER = new Set([
+  'extension.dev.request',
+  'extension.dev.hook',
+  'extension.dev.studioEvent',
+  'extension.dev.panel',
+])
 /**
  * Answered by the desktop shell over its own connection, which holds no
  * caller: refused to a capped one. A shot runs the surface's calls as the
@@ -187,12 +200,43 @@ const REFUSED_TO_CAPPED: ReadonlyMap<string, (ceiling: string) => string> = new 
 ])
 
 /**
+ * `extension.open` of a panel is not refused to a capped agent. Opening a
+ * panel only shows the extension's own surface, as when the person opens it.
+ * What a caller narrower than the person must not do is feed that surface
+ * data of its choosing, which then runs as the person: so its `args` are
+ * refused, and the panel can still be opened without them. A file in a custom
+ * editor stays refused to a capped agent (`REFUSED_TO_CAPPED`).
+ */
+function heldOpen(
+  tool: McpToolRegistration,
+  callerInvoker: (context: McpConnectionContext | undefined) => ExtensionInvoker,
+): McpToolRegistration {
+  const refusal = REFUSED_TO_CAPPED.get(tool.name)!
+  return {
+    ...tool,
+    handler: (args, context) => {
+      const invoker = callerInvoker(context)
+      const ceiling = invoker.permissionCeiling
+      if (args.editor !== undefined && ceiling !== null && !isMostPermissiveCliPermissionPreset(ceiling))
+        return Promise.resolve(toolError('not_permitted', refusal(ceiling)))
+      const narrower = args.args === undefined ? null : narrowerThanThePerson(invoker)
+      if (narrower)
+        return Promise.resolve(
+          toolError('not_permitted', copy.main.automation.extensionDevTools.panelRunsAsThePerson(narrower)),
+        )
+      return tool.handler(args, context)
+    },
+  }
+}
+
+/**
  * The gateway's tools with the dev loop's held to who calls them: a request
  * or a hook runs as its caller (an agent here is the person under its own
  * launch ceiling), so a chat the worker starts for a `manual` agent runs on
  * `manual`. A shot's surface calls, and an opened panel's or editor's, are
  * answered over the shell's own connection, which cannot carry a ceiling, so
- * a capped agent is refused both.
+ * a capped agent is refused a shot and an editor. It may open a panel, but
+ * not hand it an argument (`heldOpen`).
  */
 export function bindDevToolsToCaller(
   tools: McpToolRegistration[],
@@ -204,6 +248,7 @@ export function bindDevToolsToCaller(
         ...tool,
         handler: (args, context) => runAsInvoker(callerInvoker(context), () => tool.handler(args, context)),
       }
+    if (tool.name === 'extension.open') return heldOpen(tool, callerInvoker)
     const refusal = REFUSED_TO_CAPPED.get(tool.name)
     if (refusal)
       return {
@@ -266,6 +311,9 @@ async function moduleIdOf(lifecycle: ModuleLifecycle, args: Record<string, unkno
   if (found.waiting) return waiting(found)
   return found.moduleId
 }
+
+/** The same, for the dev loop's tools that live beside the surfaces they reach (`extension.dev.panel`). */
+export const devModuleIdOf = moduleIdOf
 
 export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolRegistration[] {
   const events = deps.events ?? extensionDevEvents
@@ -385,7 +433,7 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
     {
       name: 'extension.dev.request',
       description:
-        'Call one of an extension worker’s methods (`studio.registerMethods`) the way its frame’s ' +
+        'Call one of an extension worker’s methods (`studio.registerMethods`) the way a desktop-only frame’s ' +
         '`studio.methods().read/operate` does, starting the worker if it is not running, and answer what it answered.',
       inputSchema: {
         type: 'object',
@@ -476,7 +524,9 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
       name: 'extension.dev.emit',
       description:
         'Send an extension’s open frames a push (`studio.on("push")`), as its worker’s `studio.emit` would: to ' +
-        'test how a panel reacts without making the worker send it.',
+        'test how a desktop-only frame (a panel with "ui": "html", a door, a settings section) reacts without ' +
+        'making the worker send it. A surface panel has no frame and hears nothing here; drive it with ' +
+        '`extension.dev.panel`, or in a test with the testing kit’s `openSurface`.',
       inputSchema: {
         type: 'object',
         properties: { ...target, topic: { type: 'string' }, payload: {} },

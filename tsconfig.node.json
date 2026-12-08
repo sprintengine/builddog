@@ -9,6 +9,7 @@
     "src/preload/**/*",
     "src/shared/**/*",
     "packages/extension-sdk/src/**/*",
+    "packages/surface-reader/src/**/*",
     "packages/conversation-timeline/src/**/*",
     "packages/conversation-protocol/src/**/*",
     "packages/studio-protocol/src/**/*",

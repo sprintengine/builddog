@@ -2,6 +2,52 @@
 
 ## Unreleased
 
+### Added (the surfaces that a chat's agent draws)
+
+- Capability `agent-surfaces`, the push `agentSurfaces.surface` and the method
+  `agentSurfaces.act` (`agent-surfaces.ts`). A chat's agent draws a surface in
+  its chat with BuildDog's MCP tools, and the surface is a record of the chat
+  on the Studio that the chat lives on. A client follows one with
+  `agentSurfaces.surface`, naming the chat's key and the id that the agent
+  gave the surface (`isStudioAgentSurfaceId`). Each push is an envelope or a
+  sentence, as `surfaces.panel` pushes them, or
+  `{ type: 'state', state, ... }`, which says whether the surface takes
+  presses: `open` (with its `mode`, `show` or `ask`, and the newest press that
+  was sent), `answered` with the choice, or `closed`. `agentSurfaces.act` sends
+  one press up for the viewer id of the newest envelope that the client
+  applied. Following one is under `conversation:read`, and a press is under
+  `conversation:operate`, as a send in the chat is.
+
+### Changed (a panel is a surface or a desktop-only frame)
+
+- `ExtensionPanelContributionView`'s `ui` is `html` or `surface`: the
+  components panel kind is gone. A panel with `ui: 'html'` is drawn in a frame
+  in the desktop's own window only.
+- `ExtensionContributions` no longer has `development`, which only a
+  components panel read.
+
+### Added (an extension's surface panels on every client)
+
+- Capability `surface-panels`, the push `surfaces.panel` and the methods
+  `surfaces.act` and `surfaces.reopen` (`surfaces.ts`), all under
+  `extensions:read`. A client follows one panel of one extension with
+  `surfaces.panel`, naming the extension, the panel, the workspace whose pane
+  draws it (or null) and the panel's `args`. Each push is either one envelope
+  for a viewer id that the Studio made, `{ type: 'down', viewer, down }`, or
+  one sentence that says why the panel cannot be drawn now,
+  `{ type: 'unavailable', message }`. A new viewer id starts with the
+  surface's snapshot, and a viewer id is never used twice. `surfaces.act`
+  sends one action up for the viewer id of the newest envelope that the
+  client applied, and an action for a viewer that has ended is dropped
+  without an answer. `surfaces.reopen` hands the panel's view new `args`.
+  What an action may do is the panel's to decide, by the invoker that the
+  Studio builds from the connection's own grant for each action.
+- `STUDIO_SURFACE_LIMITS`: an envelope down is at most 1 MiB of JSON, an
+  action up at most 64 KiB, `args` at most 8 KiB and 32 levels deep, a
+  connection follows at most 32 panels, a panel has at most 64 viewers, and
+  a viewer that falls 32 envelopes or 2 MiB behind starts again from a fresh
+  snapshot. `parseStudioSurfaceUp` and `parseStudioSurfaceDown` read the two
+  envelopes.
 ### Added (the code a failed update exited with)
 
 - `CliInstallResult.exitCode`: the code that an update's command exited with,

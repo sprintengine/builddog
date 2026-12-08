@@ -209,10 +209,11 @@ function clampViewportMinHeight(body) {
 // everything else applies only inside the wrapper.
 function scopeCss(css, scope) {
   const out = []
-  for (const rule of splitRules(stripCssComments(css))) {
+  // A statement such as `@layer theme, base;` has no block: layers then take the order they first appear in.
+  for (const rule of splitRules(stripCssComments(css).replace(/@layer[^;{}]*;/g, ''))) {
     if (rule.prelude === '') continue
     if (rule.prelude.startsWith('@')) {
-      if (/^@(media|supports|container)\b/.test(rule.prelude)) {
+      if (/^@(media|supports|container|layer)\b/.test(rule.prelude)) {
         out.push(`${rule.prelude} {\n${scopeCss(rule.body, scope)}\n}`)
       } else {
         // @keyframes, @font-face, … — selector-free bodies, keep verbatim.
@@ -572,6 +573,20 @@ function main() {
     }
   })
 
+  // The components catalogue that extensions and agents draw surfaces from, written with its examples, as the
+  // window draws them, by a test in the app (surfaces/catalogue.json). A bundle without one has no Catalogue tab.
+  const surfacesPath = join(bundleRoot, 'surfaces', 'catalogue.json')
+  let surfaces = null
+  if (existsSync(surfacesPath)) {
+    try {
+      surfaces = JSON.parse(readFileSync(surfacesPath, 'utf8'))
+    } catch (error) {
+      fail(`surfaces/catalogue.json is not valid JSON: ${error.message}`)
+    }
+    if (!Array.isArray(surfaces.components) || typeof surfaces.css !== 'string')
+      fail('surfaces/catalogue.json: expected { catalogId, components: [...], css }')
+  }
+
   const foundationDocs = (contents.foundations ?? [])
     .filter((path) => path.endsWith('.md'))
     .map((path) => {
@@ -657,6 +672,29 @@ function main() {
       `<div class="catalog-stage ds-embed-pattern-${pattern.stem}">\n${pattern.embed.markup}\n</div>\n` +
       sourceDetails(pattern.path, pattern.source),
   }))
+  const surfaceItems = (surfaces?.components ?? []).map((component) => {
+    assertEmbedName(component.name.toLowerCase(), `surfaces/catalogue.json ${component.name}`)
+    const height = typeof component.height === 'number' ? ` style="height: ${component.height}px"` : ''
+    // The example in each mode, side by side: each stage keeps its mode whichever the page shows.
+    const stage = (mode) =>
+      `<div class="ds-surface-stage" data-mode="${mode}" data-theme="${mode}"${height}>\n${component.markup}\n</div>`
+    const rows = component.props
+      .map(
+        (prop) =>
+          `<tr><td><code>${escapeHtml(prop.name)}${prop.required ? '' : '?'}</code></td><td><code>${escapeHtml(prop.type)}</code></td></tr>`,
+      )
+      .join('\n')
+    return {
+      id: `surface-${component.name.toLowerCase()}`,
+      label: component.name,
+      viewClass: ' catalog-surface',
+      body:
+        `<p class="catalog-surface-since">In the catalogue since version ${escapeHtml(component.since)}.</p>\n` +
+        `<div class="catalog-surface-pair">\n${stage('light')}\n${stage('dark')}\n</div>\n` +
+        (rows === '' ? '' : `<table class="catalog-surface-props"><tbody>\n${rows}\n</tbody></table>\n`) +
+        sourceDetails(`${component.name} as a surface`, JSON.stringify(component.surface, null, 2)),
+    }
+  })
   const groups = [
     {
       id: 'foundations',
@@ -671,6 +709,16 @@ function main() {
       empty:
         'No components yet. Add <code>components/&lt;name&gt;/</code> (component.html, component.css, component.md) and re-run <code>node scripts/build-catalog.mjs</code>.',
     },
+    ...(surfaces
+      ? [
+          {
+            id: 'surfaces',
+            title: 'Catalogue',
+            items: surfaceItems,
+            empty: 'The components catalogue has no components.',
+          },
+        ]
+      : []),
     {
       id: 'patterns',
       title: 'Patterns',
@@ -750,6 +798,8 @@ function main() {
     .map((component) => `/* components/${component.name}/component.css */\n${component.cssSource}`)
     .join('\n')
   const scopedDemoCss = [
+    // The app's stylesheet for the catalogue's examples, held inside their stages.
+    ...(surfaces ? [scopeCss(surfaces.css, '.ds-surface-stage')] : []),
     ...components.map((component) =>
       component.demo.css.trim() === '' ? '' : scopeCss(component.demo.css, `.ds-embed-component-${component.name}`),
     ),
@@ -929,6 +979,30 @@ body { margin: 0; }
 .catalog-doc-card { max-width: 720px; }
 .catalog-doc-card h4 { margin: 16px 0 6px; }
 .catalog-doc-card ul { padding-left: 18px; }
+.catalog-surface-since { margin: 0 0 10px; color: var(--sem-color-text-muted, #666666); }
+.catalog-surface-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+@media (max-width: 900px) { .catalog-surface-pair { grid-template-columns: 1fr; } }
+/* A stage is a panel: the surface the window draws a surface on, in its own mode. */
+.catalog-main .ds-surface-stage {
+  position: relative;
+  height: auto;
+  min-height: 96px;
+  overflow: hidden;
+  border: 1px solid var(--sem-color-border-default, #dddddd);
+  border-radius: var(--sem-radius-overlay, 7px);
+  background: var(--sem-color-bg-surface, #ffffff);
+  color: var(--sem-color-text-primary, #17170f);
+}
+.catalog-surface-props { margin-top: 14px; border-collapse: collapse; }
+.catalog-surface-props td {
+  padding: 4px 16px 4px 0;
+  border-bottom: 1px solid var(--sem-color-border-default, #dddddd);
+  vertical-align: top;
+}
 .catalog-source { margin-top: 10px; }
 .catalog-source summary { cursor: pointer; color: var(--sem-color-text-muted, #666666); }
 .catalog-source pre {

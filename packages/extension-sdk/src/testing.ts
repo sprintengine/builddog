@@ -32,7 +32,8 @@ import { existsSync, rmSync } from 'node:fs'
 import { EXTENSION_COMMAND_ACTIONS } from './extension-manifest.js'
 import { dirname, resolve as resolvePath } from 'node:path'
 
-import { jsonValueProblem } from './json-value.js'
+import { jsonValueProblem, type JsonValue } from './json-value.js'
+import { createPanelOpenBudget, panelOpenArgsProblem, readPanelOpenShape } from './panels.js'
 import { isModuleMethodName, MODULE_METHOD_MAX_CHARS } from './methods.js'
 import type { HostCapability } from './host-api.js'
 import type {
@@ -76,6 +77,9 @@ import type {
   SidecarSpec,
 } from './index.js'
 import type { ModuleChatRuntimeOption } from './conversation.js'
+import type { SurfacePanelServer } from './surfaces/panel.js'
+import { readPanelRegistrations } from './surfaces/registration.js'
+import { endedRefusal, viewerRefusal } from './testing-invocations.js'
 import {
   EXTENSION_HOST_REFUSALS,
   EXTENSION_MAIN_HOST_METHODS,
@@ -139,22 +143,20 @@ export type {
   FakeWorkspaceGitInfo,
   FakeWorkspaces,
 } from './testing-services.js'
-export { MODULE_STORAGE_VALUE_LIMIT_BYTES } from './testing-services.js'
-// A components panel under test: mounted on the real runtime, drawn as Studio draws it.
-export { defineCheck, mountPanel, stored } from './testing-components.js'
+export { FAKE_EFFORT_LEVELS, FAKE_PULL_REQUEST_LIMITS, MODULE_STORAGE_VALUE_LIMIT_BYTES } from './testing-services.js'
+export type { PanelControls, PanelElement, PanelQuery, PanelTarget, PanelTreeNode } from './testing-window.js'
+// A surface panel under test: a headless viewer that runs BuildDog's own surface reader.
+export { defineSurfaceCheck, openSurface } from './testing-surfaces.js'
 export type {
-  CheckScenario,
-  MountPanelOptions,
-  MountedPanel,
-  PanelElement,
-  PanelError,
-  PanelQuery,
-  PanelRefusal,
-  PanelTarget,
-  PanelTreeNode,
-  PersistedSeed,
-  StoredAtomValue,
-} from './testing-components.js'
+  HeadlessSurfaceReader,
+  HeadlessSurfaceReaderModule,
+  OpenSurfaceOptions,
+  OpenedSurface,
+  PanelScenarioResult,
+  SurfaceCheckScenario,
+  SurfacePanelUnderTest,
+  SurfaceRefusal,
+} from './testing-surfaces.js'
 
 // ── Shared pieces ────────────────────────────────────────────────────────────
 
@@ -169,6 +171,8 @@ export const DEFAULT_FAKE_WORKSPACES: readonly ModuleWorkspaceView[] = [
 const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'terminals',
   'events',
+  'open-panel',
+  'surface-panels',
   'conversations',
   'conversation-controls',
   'conversation-streams',
@@ -218,6 +222,7 @@ export type FakeExtensionManifest = {
   permissions?: readonly string[]
   contributes?: {
     doors?: ReadonlyArray<{ id: string }>
+    panels?: ReadonlyArray<{ id: string; ui?: string }>
     mcpTools?: ReadonlyArray<{ name: string; description: string; access: 'read' | 'operate' }>
     hooks?: ReadonlyArray<{ point: string; onError?: 'pass' | 'deny' }>
     events?: ReadonlyArray<{ on: string }>
@@ -412,6 +417,19 @@ export type FakeMainHost = {
     call(name: string, args?: Record<string, unknown>, metadata?: McpConnectionMetadata): Promise<McpToolResult>
     list(): McpToolRegistration[]
   }
+  /** Studio's side of the worker's surface panels (`registerPanels`). */
+  panels: {
+    /** The ids of the panels the worker registered, in order. */
+    registered(): string[]
+    /**
+     * A registered panel as Studio drives it: subscribe a viewer, hand it a
+     * viewer's action. `openSurface` (the testing kit's headless viewer)
+     * subscribes through it. An id the worker did not register throws.
+     */
+    server(id: string): SurfacePanelServer
+    /** Resolves once every registered panel has sent what it changed and handled every action it was given. */
+    settled(): Promise<void>
+  }
   /** Studio's side of the worker's hooks (`registerHooks`). */
   hooks: {
     /**
@@ -444,6 +462,18 @@ export type FakeMainHost = {
   notifications: ModuleNotifyInput[]
   /** Every `runCommand`, by the Studio action it asked the window to run. */
   commandRuns: string[]
+  /**
+   * Every `openPanel` Studio carried out, in order: the panel it resolved to
+   * (the manifest's first when none was named), and what it was asked. Hand
+   * `args` to a fake frame host's `mount` or `open` to test the panel's side.
+   */
+  panelOpens: Array<{ panel: string; workspaceId?: string; args?: JsonValue }>
+  /**
+   * What `openPanel` answers for `revealed`: true, as if a window shows the
+   * workspace. Set it to false to test the answer for no window showing it.
+   * Live.
+   */
+  revealPanels: boolean
   skills: {
     ensured: Array<{ workspaceRoot: string; skillId: string }>
     /**
@@ -468,6 +498,8 @@ export type FakeMainHost = {
   shutdown(): Promise<void>
   /** Hear every `emit` (a fake renderer host subscribes this way). */
   onEmit(listener: (topic: string, payload: unknown) => void): () => void
+  /** Hear every `openPanel` (a fake frame host given this one tells its open panels this way). */
+  onPanelOpen(listener: (opened: { panel: string; workspaceId?: string; args?: JsonValue }) => void): () => void
   /** The module app state now, as `getModuleAppState` reads it. */
   appState(): Record<string, unknown>
   /**
@@ -600,6 +632,7 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     )
   }
   const tools = new Map<string, McpToolRegistration>()
+  const surfacePanels = new Map<string, { server: SurfacePanelServer; settled?: () => Promise<void> }>()
   // Each point's handlers, in the order registered.
   const hookHandlers = new Map<ExtensionHookPoint, Array<(event: unknown) => unknown>>()
   // One registration each, as Studio keeps them: the same function twice is called twice.
@@ -608,6 +641,7 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
   const shutdownBeginHooks: Array<() => unknown> = []
   const shutdownHooks: Array<() => unknown> = []
   const emitListeners = new Set<(topic: string, payload: unknown) => void>()
+  const panelOpenListeners = new Set<(opened: { panel: string; workspaceId?: string; args?: JsonValue }) => void>()
   const builtinSkills = new Set(options.builtinSkills ?? [])
 
   const fake: FakeMainHost = {
@@ -686,9 +720,25 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
       },
       list: () => [...tools.values()],
     },
+    panels: {
+      registered: () => [...surfacePanels.keys()],
+      server(id) {
+        const entry = surfacePanels.get(id)
+        if (!entry)
+          throw new Error(
+            `The worker registered no surface panel "${id}"${surfacePanels.size > 0 ? `; it registered ${[...surfacePanels.keys()].join(', ')}` : ''}.`,
+          )
+        return entry.server
+      },
+      async settled() {
+        for (const entry of surfacePanels.values()) await entry.settled?.()
+      },
+    },
     emitted: [],
     notifications: [],
     commandRuns: [],
+    panelOpens: [],
+    revealPanels: true,
     skills: {
       ensured: [],
       setStatus(workspaceRoot, skillId, status) {
@@ -705,6 +755,12 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     async shutdown() {
       await runAll(shutdownBeginHooks)
       await runAll([...shutdownHooks].reverse())
+    },
+    onPanelOpen(listener) {
+      panelOpenListeners.add(listener)
+      return () => {
+        panelOpenListeners.delete(listener)
+      }
     },
     onEmit(listener) {
       emitListeners.add(listener)
@@ -734,10 +790,16 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     return false
   }
   // A host method, through the gate; throws as the host does.
+  // `openPanel`'s budget, as the host keeps it (PANEL_OPEN_RATE_LIMIT), on the fake's clock.
+  const panelOpenBudget = createPanelOpenBudget(now)
   function use(method: keyof typeof EXTENSION_MAIN_HOST_METHODS): void {
     const requirement = EXTENSION_MAIN_HOST_METHODS[method]
     // Every caller of `use` throws its refusal (an async method's becomes its rejection).
+    const ended = endedRefusal(moduleId)
+    if (ended) throw ended
     if (!covered(method, requirement)) void refuseUndeclared(moduleId, method, { ...requirement, refusal: 'throw' })
+    const notHeld = viewerRefusal(moduleId, method, requirement)
+    if (notHeld) throw notHeld
   }
   // A service as the host hands it to an extension: each method through the
   // gate, and what a method hands back that can be called too (its row under
@@ -750,7 +812,12 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
       (...args: unknown[]) => {
         const what = `${key}.${path}`
         if (!requirement) throw new Error(`"${what}" is not a host method an extension may call.`)
+        // A call that BuildDog refuses for the work that makes it rejects in the worker, whatever the method's own way.
+        const ended = endedRefusal(moduleId)
+        if (ended) return Promise.reject(ended)
         if (!covered(what, requirement)) return refuseUndeclared(moduleId, what, requirement)
+        const notHeld = viewerRefusal(moduleId, what, requirement)
+        if (notHeld) return Promise.reject(notHeld)
         return handBack((fn as (...given: unknown[]) => unknown).apply(self, args), path)
       }
     const rowOf = (path: string): ExtensionHostRequirement | undefined => {
@@ -883,6 +950,27 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
         )
       }
     },
+    registerPanels(batch) {
+      use('registerPanels')
+      // As every host reads them: panels made with definePanel, none registered twice.
+      readPanelRegistrations<SurfacePanelServer>(moduleId, batch, surfacePanels)
+      for (const panel of batch) {
+        // As the host checks it: extension.json declares the panel, and as a surface.
+        const declared = options.manifest?.contributes?.panels
+        if (declared && !declared.some((entry) => entry.id === panel.id && entry.ui === 'surface'))
+          throw new Error(
+            `Panel "${panel.id}" is not declared in extension.json as a surface (contributes.panels, with "ui": "surface").`,
+          )
+      }
+      for (const panel of batch) {
+        // A panel made with definePanel can say when it has sent everything; the headless viewer waits on it.
+        const settled = (panel as { settled?: unknown }).settled
+        surfacePanels.set(panel.id, {
+          server: panel.server,
+          ...(typeof settled === 'function' ? { settled: () => (settled as () => Promise<void>).call(panel) } : {}),
+        })
+      }
+    },
     registerHooks(handlers) {
       use('registerHooks')
       if (handlers === null || typeof handlers !== 'object' || Array.isArray(handlers))
@@ -969,8 +1057,12 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     },
     async getWorkspaceGitInfo(workspaceId) {
       const requirement = EXTENSION_MAIN_HOST_METHODS.getWorkspaceGitInfo
+      const ended = endedRefusal(moduleId)
+      if (ended) throw ended
       if (!covered('getWorkspaceGitInfo', requirement))
         return refuseUndeclared(moduleId, 'getWorkspaceGitInfo', requirement)
+      const notHeld = viewerRefusal(moduleId, 'getWorkspaceGitInfo', requirement)
+      if (notHeld) throw notHeld
       return workspaces.gitInfo(workspaceId)
     },
     async getModuleAppState<T = unknown>(key: string): Promise<T | undefined> {
@@ -1013,6 +1105,40 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
       if (!(EXTENSION_COMMAND_ACTIONS as readonly string[]).includes(action))
         throw new Error(`"${String(action)}" is not one of BuildDog's actions an extension may run.`)
       fake.commandRuns.push(action)
+    },
+    async openPanel(request) {
+      use('openPanel')
+      const refuse = (code: string, message: string): never => {
+        throw Object.assign(new Error(`Extension "${moduleId}" openPanel: ${message}.`), { code })
+      }
+      // In the host's order: the request's shape, then an open spent, then the
+      // argument, and only then the panel, which the windows' side resolves.
+      const shape = readPanelOpenShape(request)
+      if (!shape.ok) return refuse('invalid_params', shape.message)
+      const spent = panelOpenBudget.take()
+      if (!spent.ok)
+        throw Object.assign(new Error(`Extension "${moduleId}" opened its panels too often.`), {
+          code: 'rate_limited',
+          retryAfterMs: spent.retryAfterMs,
+        })
+      const problem = shape.args === undefined ? null : panelOpenArgsProblem(shape.args)
+      if (problem) return refuse('invalid_params', problem)
+      // As the host checks it: one of the panels extension.json lists, its first when none is named.
+      const listed = options.manifest ? (options.manifest.contributes?.panels ?? []).map((panel) => panel.id) : null
+      const panel = shape.request.panel ?? listed?.[0]
+      if (listed && (!panel || !listed.includes(panel)))
+        return refuse(
+          'invalid_params',
+          panel ? `there is no panel "${panel}" in extension.json` : 'extension.json lists no panel',
+        )
+      const opened = {
+        panel: panel ?? '',
+        ...(shape.request.workspaceId ? { workspaceId: shape.request.workspaceId } : {}),
+        ...(shape.args !== undefined ? { args: structuredClone(shape.args as JsonValue) } : {}),
+      }
+      fake.panelOpens.push(opened)
+      for (const listener of [...panelOpenListeners]) listener(structuredClone(opened))
+      return { revealed: fake.revealPanels }
     },
     emit(topic, payload) {
       const valid = validateTopic(moduleId, topic)
@@ -1160,33 +1286,19 @@ export type FakeFrameHost = {
   drafts: Array<{ workspaceId: string; prompt: string; name?: string }>
   /** Doors opened, by id. */
   openedDoors: string[]
-  /** Chats and files brought to the front. */
-  focusedTabs: Array<{ workspaceId: string; kind: 'chat' | 'file'; id: string }>
+  /** Chats and files brought to the front, with the line and column that a file was opened at. */
+  focusedTabs: Array<{ workspaceId: string; kind: 'chat' | 'file'; id: string; line?: number; column?: number }>
   /** Log rows raised with `notify` (Settings ▸ Log). */
   notifications: ModuleNotifyInput[]
   /** Lines written to its log (`log.write`), in order. */
   logs: Array<{ level: 'info' | 'warn' | 'error'; message: string }>
   /** Every surface that called `ready()`, in order. */
   readied: ExtensionSurface[]
-  /** URLs opened with `shell.openExternal`, in order. */
-  openedUrls: string[]
   /**
-   * Grant one gesture: the next `shell.openExternal` within a second is
-   * admitted, as a press on a still Studio control grants one in a
-   * components panel. Without one it is `not_permitted`.
+   * Grant one gesture: the next `tabs.focus` within a second is admitted, as a
+   * click inside the frame is. Without one, it is `not_permitted`.
    */
   grantGesture(): void
-  /** A components panel's persisted atoms as stored: the extension's, and each workspace's. */
-  atoms(): {
-    plugin: Record<string, { version: number; value: unknown }>
-    workspace: Record<string, Record<string, { version: number; value: unknown }>>
-  }
-  /** Seed persisted atoms, as an earlier run (or an older version, to test `migrate`) stored them. */
-  seedAtoms(
-    scope: 'plugin' | 'workspace',
-    values: Record<string, { version: number; value: unknown }>,
-    workspaceId?: string,
-  ): void
   /** The names of the secrets set (their values never reach a surface). */
   secretNames(): string[]
   /** The world the surface reads and writes: the main fake's when given one. */
@@ -1197,6 +1309,18 @@ export type FakeFrameHost = {
   file(workspaceId: string, path: string): string | undefined
   /** Deliver a worker event to `on('push')` listeners. */
   emit(topic: string, payload?: unknown): void
+  /**
+   * Open a panel again with a new argument, as the worker's `openPanel` or an
+   * agent's `extension.open` does while it runs. Each panel studio that
+   * `where` names (its panel id and its workspace, either left out for any)
+   * has it as `surface.args` from now on, and its `on('open')` listeners hear
+   * `{ args }`. To test the first mount, pass `args` in the surface you
+   * `mount` instead. Given a main fake, its `openPanel` reaches the open panel
+   * that it names, in the workspace it names, or else in the fake's first
+   * workspace, which stands for the one the person's window shows. Throws for
+   * an argument `openPanel` would refuse.
+   */
+  open(args: JsonValue, where?: { panel?: string; workspaceId?: string }): void
   /**
    * Deliver one of Studio's events to the `studio.on(event)` listeners whose
    * subscription was admitted (the extension's permissions and the invoker's
@@ -1402,6 +1526,8 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
 
   let colorScheme: 'light' | 'dark' = options.colorScheme ?? 'light'
   const listeners = { theme: new Set<(payload: unknown) => void>(), push: new Set<(payload: unknown) => void>() }
+  // Each panel studio made here, to open again with a new argument (`open`).
+  const panelStudios = new Set<{ id: string; workspaceId?: string; reopen: (args: JsonValue) => void }>()
   const hear = (event: 'theme' | 'push', payload: unknown) => {
     for (const listener of [...listeners[event]]) listener(structuredClone(payload))
   }
@@ -1425,40 +1551,12 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
   const storageRoot = (workspaceId: unknown) =>
     workspaceId === undefined ? {} : { workspaceRoot: workspace(workspaceId).folderPath! }
 
-  type Stored = Record<string, { version: number; value: unknown }>
-  const pluginAtoms: Stored = {}
-  const workspaceAtoms = new Map<string, Stored>()
-  const atomScope = (scope: unknown, workspaceId: unknown): Stored => {
-    if (scope === 'plugin') return pluginAtoms
-    if (scope !== 'workspace' || typeof workspaceId !== 'string')
-      throw frameError('invalid_params', 'A workspace atom is stored for the workspace its panel was opened in.')
-    let stored = workspaceAtoms.get(workspaceId)
-    if (!stored) workspaceAtoms.set(workspaceId, (stored = {}))
-    return stored
-  }
   const secrets = new Map<string, string>(Object.entries(options.secrets ?? {}))
   let gestureUntil = 0
   const clock = options.now ?? Date.now
 
   type Params = Record<string, unknown>
   const serve: Record<ExtensionFrameMethod, (params: Params) => unknown> = {
-    'atoms.read': (p) => ({
-      plugin: structuredClone(pluginAtoms),
-      workspace: typeof p.workspaceId === 'string' ? structuredClone(workspaceAtoms.get(p.workspaceId) ?? {}) : {},
-    }),
-    'atoms.write': (p) => {
-      if (!Array.isArray(p.entries)) throw frameError('invalid_params', '"entries" lists the atoms that changed.')
-      for (const entry of p.entries as Array<Record<string, unknown>>) {
-        if (typeof entry.key !== 'string' || typeof entry.version !== 'number')
-          throw frameError('invalid_params', 'Each atom has a key and a version.')
-        atomScope(entry.scope, p.workspaceId)[entry.key] = {
-          version: entry.version,
-          value: structuredClone(entry.value),
-        }
-      }
-      return { ok: true as const }
-    },
-    'assets.image': () => null,
     'secrets.has': (p) => ({ has: typeof p.key === 'string' && secrets.has(p.key) }),
     'secrets.set': (p) => {
       if (typeof p.key !== 'string' || typeof p.value !== 'string' || !p.value)
@@ -1471,16 +1569,6 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     'secrets.delete': (p) => {
       if (typeof p.key === 'string') secrets.delete(p.key)
       return { ok: true as const }
-    },
-    'shell.openExternal': (p) => {
-      const url = String(p.url ?? '')
-      if (!/^(https?:\/\/|mailto:)/iu.test(url))
-        throw frameError('invalid_params', 'Only an https:, http: or mailto: URL opens.')
-      if (clock() > gestureUntil)
-        throw frameError('not_permitted', 'Opening a URL needs a press on one of BuildDog’s controls first.')
-      gestureUntil = 0
-      fake.openedUrls.push(url)
-      return { opened: true }
     },
     'workspace.list': () => world.workspaces.all(),
     'workspace.get': (p) => world.workspaces.all().find((candidate) => candidate.id === p.workspaceId) ?? null,
@@ -1600,8 +1688,26 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
       return { ok: true }
     },
     'tabs.focus': (p) => {
+      // The press is spent first, as BuildDog's window spends it before it reads the params.
+      if (clock() > gestureUntil)
+        throw frameError('not_permitted', 'Bringing a chat or a file to the front needs a press inside the frame.')
+      gestureUntil = 0
       if (p.kind !== 'chat' && p.kind !== 'file') throw frameError('invalid_params', '"kind" is chat or file.')
-      fake.focusedTabs.push({ workspaceId: String(p.workspaceId), kind: p.kind, id: String(p.id) })
+      const position = (value: unknown) =>
+        value === undefined || (Number.isSafeInteger(value) && (value as number) >= 1)
+      if (!position(p.line) || !position(p.column))
+        throw frameError('invalid_params', '"tabs.focus" takes a line and a column as whole numbers from 1.')
+      if (p.kind === 'chat' && (p.line !== undefined || p.column !== undefined))
+        throw frameError('invalid_params', '"tabs.focus" takes a line and a column only for a file.')
+      if (p.column !== undefined && p.line === undefined)
+        throw frameError('invalid_params', '"tabs.focus" takes a column only beside a line.')
+      fake.focusedTabs.push({
+        workspaceId: String(p.workspaceId),
+        kind: p.kind,
+        id: String(p.id),
+        ...(p.line === undefined ? {} : { line: p.line as number }),
+        ...(p.column === undefined ? {} : { column: p.column as number }),
+      })
       return { focused: true }
     },
     'doors.open': (p) => {
@@ -1675,25 +1781,23 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     notifications: [],
     logs: [],
     readied: [],
-    openedUrls: [],
     grantGesture() {
       gestureUntil = clock() + 1000
-    },
-    atoms: () => ({
-      plugin: structuredClone(pluginAtoms),
-      workspace: Object.fromEntries([...workspaceAtoms].map(([id, stored]) => [id, structuredClone(stored)])),
-    }),
-    seedAtoms(scope, values, workspaceId) {
-      Object.assign(
-        atomScope(scope, workspaceId ?? (scope === 'workspace' ? 'ws-app' : undefined)),
-        structuredClone(values),
-      )
     },
     secretNames: () => [...secrets.keys()].sort(),
     services: { workspaces: world.workspaces, ...world.handles },
     settings: () => world.settings.all(),
     file: (workspaceId, path) => files.get(workspaceId)?.get(path),
     emit: (topic, payload) => hear('push', payload === undefined ? { topic } : { topic, payload }),
+    open(args, where = {}) {
+      const problem = panelOpenArgsProblem(args)
+      if (problem) throw new Error(`A panel cannot be opened with this: ${problem}.`)
+      for (const studio of [...panelStudios]) {
+        if (where.panel !== undefined && studio.id !== where.panel) continue
+        if (where.workspaceId !== undefined && studio.workspaceId !== where.workspaceId) continue
+        studio.reopen(args)
+      }
+    },
     studioEvent(event, payload) {
       if (!admittedEvents.has(event)) return
       for (const listener of [...(studioListeners.get(event) ?? [])]) listener(structuredClone(payload))
@@ -1704,6 +1808,17 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     },
     studio(surface) {
       let readied = false
+      let current: ExtensionSurface = Object.freeze({ ...surface })
+      const openListeners = new Set<(payload: unknown) => void>()
+      if (surface.point === 'panels')
+        panelStudios.add({
+          id: surface.id,
+          ...(surface.workspaceId ? { workspaceId: surface.workspaceId } : {}),
+          reopen: (args) => {
+            current = Object.freeze({ ...current, args: structuredClone(args) })
+            for (const listener of [...openListeners]) listener({ args: structuredClone(args) })
+          },
+        })
       const methods = (): ModuleMethodsClient => {
         const answered = (method: 'worker.read' | 'worker.operate', name: string, params: unknown) =>
           call(method, { method: name, params }).catch((error: { code?: string; message?: string }) => ({
@@ -1718,7 +1833,9 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
       }
       return Object.freeze({
         api: Object.freeze({ version: 1 as const }),
-        surface: Object.freeze({ ...surface }),
+        get surface() {
+          return current
+        },
         ...(surface.point === 'customEditors' ? { document: editor.api() } : {}),
         host: Object.freeze({
           call: (method: string, params: unknown) => call(method, params),
@@ -1742,7 +1859,7 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
             const set = heard
             return { dispose: () => set.delete(entry) }
           }
-          const set = listeners[event as 'theme' | 'push']
+          const set = event === 'open' ? openListeners : listeners[event as 'theme' | 'push']
           if (!set) throw new TypeError(`No frame event "${String(event)}".`)
           const entry = (payload: unknown) => listener(payload as never)
           set.add(entry)
@@ -1763,6 +1880,16 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     },
   }
   main?.onEmit((topic, payload) => fake.emit(topic, payload))
+  // The worker's `openPanel` with an argument, told to the panel it names while it is open.
+  main?.onPanelOpen((opened) => {
+    if (opened.args === undefined) return
+    // One tab shows each panel in each workspace: the one named, or the person's window's (the first).
+    const workspaceId = opened.workspaceId ?? fake.services.workspaces.all()[0]?.id
+    fake.open(opened.args, {
+      ...(opened.panel ? { panel: opened.panel } : {}),
+      ...(workspaceId ? { workspaceId } : {}),
+    })
+  })
   return fake
 }
 

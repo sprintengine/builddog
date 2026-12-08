@@ -107,15 +107,17 @@ const OWNERS_DEVICE_PERMISSIONS: readonly StudioPermission[] = STUDIO_PERMISSION
  * `operate` carries `read` within its family, the implication
  * `tailnetScopeGrantsAccess` draws, spelled out. Only `machine:operate`
  * carries a terminal, the filesystem, settings or this machine's upkeep, and
- * it carries every one of them but `access:manage`.
+ * it carries every one of them but `access:manage`. The extensions beside a
+ * chat go with it: a device that may read the chats sees the extensions and
+ * their panels, and one that may drive them changes them too.
  */
 export const TAILNET_SCOPE_PERMISSIONS: { readonly [S in TailnetScope]: readonly StudioPermission[] } = {
   'workspace:read': ['workspace:read'],
   'workspace:operate': ['workspace:read', 'workspace:operate'],
   'backlog:read': ['backlog:read'],
   'backlog:operate': ['backlog:read', 'backlog:operate'],
-  'conversation:read': ['conversation:read'],
-  'conversation:operate': ['conversation:read', 'conversation:operate'],
+  'conversation:read': ['conversation:read', 'extension:read'],
+  'conversation:operate': ['conversation:read', 'conversation:operate', 'extension:read', 'extension:operate'],
   'machine:operate': OWNERS_DEVICE_PERMISSIONS,
 }
 
@@ -146,20 +148,31 @@ export function tailnetDevicePrincipal(scopes: readonly unknown[]): StudioPrinci
  *   request in full.
  * - The backlog scopes carry their own: the backlogs read, and their items
  *   changed.
+ * - `conversation:read` carries `extensions:read`, and `conversation:operate`
+ *   carries `extensions:operate` as well: the extensions beside a chat go with
+ *   it, so a device sees an extension's panels where it sees the chats, and
+ *   changes them where it drives the chats. An action is still judged by the
+ *   panel, and a host call by the extension's approved permissions.
  *
  * - `machine:operate` carries every Studio scope but `access:manage`, and
  *   makes the grant an owner's (`tailnetDeviceGrant`).
  *
- * No other scope carries a terminal, the filesystem, settings, tools, modules
- * or this machine's upkeep.
+ * No other scope carries a terminal, the filesystem, settings, tools, a change
+ * to which extensions run, or this machine's upkeep.
  */
 export const TAILNET_SCOPE_STUDIO_SCOPES: { readonly [S in TailnetScope]: readonly StudioScope[] } = {
   'workspace:read': ['workspaces:read'],
   'workspace:operate': ['workspaces:read', 'workspaces:operate'],
   'backlog:read': ['backlog:read'],
   'backlog:operate': ['backlog:read', 'backlog:operate'],
-  'conversation:read': ['conversation:read'],
-  'conversation:operate': ['conversation:read', 'conversation:operate', 'conversation:create'],
+  'conversation:read': ['conversation:read', 'extensions:read'],
+  'conversation:operate': [
+    'conversation:read',
+    'conversation:operate',
+    'conversation:create',
+    'extensions:read',
+    'extensions:operate',
+  ],
   'machine:operate': STUDIO_SCOPES.filter((scope) => scope !== 'access:manage'),
 }
 

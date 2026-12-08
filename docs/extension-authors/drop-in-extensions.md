@@ -54,22 +54,24 @@ may do (the `permissions` reference).
   extension asking for a newer one than this app is refused with a message
   saying so — never shown as merely "waiting for approval". extension.json is read from
   BuildDog 0.13.0 (`EXTENSION_MANIFEST_SINCE`).
-- **Surfaces bring their own drawing.** An entry runs in a sandboxed frame of
-  its own with the files it imports by relative paths; a package by name is
-  refused, so a library is copied into the extension or bundled by the author.
-  BuildDog shares no React or UI kit with it. It styles with BuildDog's
-  `--sem-*` CSS custom properties and calls `studio.ready()` once drawn, and
-  BuildDog measures the time from opening to that call.
-- **Or BuildDog draws a panel.** A panel with `"ui": "components"` default-exports
-  a component instead: its module runs hidden and sandboxed and renders a tree
-  of BuildDog's components (`@builddog/extension-sdk/components`, which
-  BuildDog provides), and BuildDog checks the tree and draws it with its own
-  controls, on the desktop window, a paired desktop and the web client. Its
-  state lives in atoms BuildDog can keep for it; its tests mount it with
-  `mountPanel`, and `check` renders it once per scenario of its
-  `<entry>.check.ts`. The template is `components`, the guide topic
-  `components`, and `packages/extension-sdk/examples/components-sample/` a
-  sample to load.
+- **A panel is data that the worker owns.** A panel with `"ui": "surface"`
+  has no entry: the extension's worker describes it with BuildDog's components
+  (`definePanel` from `@builddog/extension-sdk/surfaces`, registered with
+  `studio.registerPanels`), keeps its data, and handles what the person does.
+  Every client draws it with its own controls: the desktop window, a paired
+  window and a browser tab. No code of the extension runs in a client. Its
+  tests open it in headless viewers with `openSurface`, and `check` opens it
+  once per scenario of its `<panel id>.check.ts`. The template is
+  `surface-panel`, and the guide topic `panels`.
+- **A desktop-only surface brings its own drawing.** A panel with
+  `"ui": "html"`, a door and a settings section have an entry, which runs in
+  a sandboxed frame of its own in the desktop's own window only: a browser
+  tab, a paired window and the phone do not show it. It imports its own files
+  by relative paths; a package by name is refused, so a library is copied into
+  the extension or bundled by the author. BuildDog shares no React or UI kit
+  with it. It styles with BuildDog's `--sem-*` CSS custom properties and calls
+  `studio.ready()` once drawn, and BuildDog measures the time from opening to
+  that call.
 - **Commands without an `action` run worker code.** BuildDog calls the worker
   method of the command's name (access `operate`) with an
   `ExtensionCommandContext`: where it ran and what it was picked on. Menu items

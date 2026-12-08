@@ -281,15 +281,20 @@ const surfaceObject = (title: string, entryDoc: string): ObjectNode => ({
     entry: {
       node: pathNode(UI_ENTRY_EXTENSIONS),
       required: true,
-      doc: `${entryDoc} A module (\`.js\`, \`.mjs\`, or \`.ts\`, \`.mts\`, \`.tsx\`, \`.jsx\` loaded as written) whose \`mount(root, studio)\` draws into \`root\` and may return a cleanup function; it imports only its own files, by relative paths.`,
+      doc: `${entryDoc} A module (\`.js\`, \`.mjs\`, or \`.ts\`, \`.mts\`, \`.tsx\`, \`.jsx\` loaded as written) whose \`mount(root, studio)\` draws into \`root\` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in the desktop’s own window only: a browser tab, a paired window and the phone do not show it.`,
       since: V1,
       example: 'dist/notes.js',
     },
   },
 })
 
-/** How a panel is drawn: `html` (its own frame) or `components` (Studio's controls, from the tree its module renders). */
-export const EXTENSION_PANEL_UIS = ['html', 'components'] as const
+/**
+ * How a panel is drawn: `surface` (Studio's controls, from the layout and
+ * data that its worker sends, in the desktop window, a paired window and a
+ * browser tab, and not yet on the phone) or `html` (its own page in a
+ * frame, in the desktop's own window only).
+ */
+export const EXTENSION_PANEL_UIS = ['html', 'surface'] as const
 export type ExtensionPanelUi = (typeof EXTENSION_PANEL_UIS)[number]
 
 const panelObject = (): ObjectNode => {
@@ -300,15 +305,25 @@ const panelObject = (): ObjectNode => {
       ...surface.fields,
       entry: {
         ...surface.fields.entry!,
-        doc: 'What the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths. With `ui` `html` it exports `mount(root, studio)`, which draws into `root` and may return a cleanup function; with `ui` `components` its default export is the panel’s component, and it may import `@builddog/extension-sdk/components`, which BuildDog provides.',
+        required: false,
+        doc: 'For a panel with `ui` `html`: what the panel draws, as a tab in a workspace’s pane of the desktop’s own window. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. A panel with `ui` `surface` has none.',
       },
       ui: {
         node: { kind: 'string', max: 16, enum: EXTENSION_PANEL_UIS },
-        doc: 'How the panel is drawn. `html` (the default): its entry draws its own page in a sandboxed frame. `components`: its entry runs hidden and sandboxed and renders a tree of BuildDog’s components, which BuildDog draws with its own controls, in light and dark, with its keyboard and focus rules.',
+        doc: 'How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window and a browser tab draw a surface panel, and the phone does not yet. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which runs only in the desktop’s own window and is not shown by a browser tab, a paired window or the phone.',
         since: V1,
-        example: 'components',
+        example: 'surface',
       },
     },
+    // A surface panel has no entry; every other panel has one.
+    schemaAllOf: [
+      {
+        if: { properties: { ui: { const: 'surface' } }, required: ['ui'] },
+        // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema's own keyword, never awaited
+        then: { not: { required: ['entry'] } },
+        else: { required: ['entry'] },
+      },
+    ],
   }
 }
 
@@ -1260,7 +1275,7 @@ export const EXTENSION_MANIFEST_FIELDS: ObjectNode = {
     tier: {
       node: { kind: 'string', max: 16, enum: EXTENSION_TIERS },
       required: true,
-      doc: 'The most authority it needs, least first: `content` (syntaxes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (panels, doors, settings sections, custom editors, drawn by its own code), `worker` (`main`, running in the background). Each carries what the ones below it do; a contribution above it fails validation.',
+      doc: 'The most authority it needs, least first: `content` (syntaxes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels, doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels). Each carries what the ones below it do; a contribution above it fails validation.',
       since: V1,
       example: 'ui',
     },
@@ -1347,6 +1362,14 @@ export type ExtensionSurfaceContribution = {
   /** A panel's way of drawing; absent is `html`. Only panels carry it. */
   ui?: ExtensionPanelUi
 }
+/**
+ * A panel: with `ui` `surface`, drawn by the layout and data that the
+ * extension's worker sends, with no entry at all; with `ui` `html`, by its
+ * own `entry`, in the desktop's own window only.
+ */
+export type ExtensionPanelContribution =
+  | (ExtensionSurfaceContribution & { ui?: 'html' })
+  | (Omit<ExtensionSurfaceContribution, 'entry' | 'ui'> & { ui: 'surface'; entry?: undefined })
 /** An event the worker hears. */
 export type ExtensionEventContribution = { on: ExtensionEventName }
 /** A point the worker hooks, and what its failure does. */
@@ -1428,7 +1451,7 @@ export type ExtensionContributions = {
   commands: ExtensionCommandContribution[]
   menus: ExtensionMenuContribution[]
   topBarItems: ExtensionTopBarItemContribution[]
-  panels: ExtensionSurfaceContribution[]
+  panels: ExtensionPanelContribution[]
   doors: ExtensionSurfaceContribution[]
   settingsSections: ExtensionSurfaceContribution[]
   mcpTools: ExtensionMcpToolContribution[]
@@ -1552,6 +1575,22 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
   if (manifest.tier === 'worker' && manifest.main === undefined) {
     issues.push({ path: 'main', message: 'is required by the worker tier.' })
   }
+  // A surface panel is drawn from what its worker sends, so it needs the
+  // worker and has no entry; every other panel draws with its entry.
+  contributes.panels.forEach((panel, index) => {
+    const path = `contributes.panels[${index}]`
+    if (panel.ui === 'surface') {
+      if ((panel as { entry?: string }).entry !== undefined)
+        issues.push({ path: `${path}.entry`, message: 'is not given for a surface panel: its worker draws it.' })
+      if (manifest.main === undefined)
+        issues.push({ path, message: 'a surface panel needs a worker (main), which sends what it draws.' })
+    } else if (panel.entry === undefined)
+      issues.push({
+        path: `${path}.entry`,
+        message:
+          'is required for a panel with "ui": "html", which draws its own page and runs only in the desktop’s own window: a browser tab, a paired window and the phone do not show it. A panel that a paired window and a browser tab draw too has "ui": "surface" and no entry.',
+      })
+  })
   const commandIds = new Set(contributes.commands.map((command) => command.id))
   const doorIds = new Set(contributes.doors.map((door) => door.id))
   contributes.menus.forEach((menu, index) => {

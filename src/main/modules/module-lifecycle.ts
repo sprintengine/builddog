@@ -18,7 +18,6 @@ import { extensionSettingValues, settingValueProblem } from '../../../packages/e
 import { moduleAppStateMirrorFor } from '../module-host/module-app-state-mirror'
 import { readExtensionContent, type ContentAnswer } from './extension-content'
 import { EXTENSION_FRAME_THEMES } from '../../shared/extension-frame-themes.generated'
-import { extensionFrameDocuments } from '../../server/extensions/frames/frame-cache'
 import { buildExtensionFrameDocument, extensionFrameHash } from '../../server/extensions/frames/frame-document'
 import {
   LIVE_ENABLED_MODULE_IDS,
@@ -130,6 +129,12 @@ export type ModuleLifecycleDeps = {
   removing?: (moduleId: string, why: 'uninstalled' | 'killed') => void
   /** Where installed extensions live. */
   moduleRoot: () => string
+  /**
+   * The name of the machine that this server runs on, which the installed list
+   * names (`machine`). Every server gives it (server-modules.ts); without it
+   * the list names none, and a question says "this machine".
+   */
+  machine?: () => string
   view: () => ModuleLifecycleView | null
   /** Apply these overrides to the running kernel; written first. */
   applyEnablement: (overrides: Record<string, boolean>) => Promise<{ ok: true } | { ok: false; message: string }>
@@ -449,6 +454,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       const run = deps.run()
       const overrides = readModuleOverridesSync(deps.dataDir)
       return {
+        machine: deps.machine?.() ?? '',
         // A folder waiting to stand in for an installed one is listed beside
         // it, for the person to review; the installed one is what runs.
         modules: catalogue
@@ -526,7 +532,6 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       const html = buildExtensionFrameDocument({
         surface: { point, id },
         entryPath: contribution?.entry ?? '',
-        ...(point === 'panels' && contribution?.ui === 'components' ? { components: true } : {}),
         ...(entry.ok
           ? { modules: entry.modules, token: entry.token }
           : { modules: [], token: 'se-module-none-', problem: formatSourceProblem(entry.problem!) }),
@@ -534,7 +539,6 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           theme !== undefined && Object.hasOwn(EXTENSION_FRAME_THEMES, theme) ? EXTENSION_FRAME_THEMES[theme]! : null,
       })
       const hash = extensionFrameHash(html)
-      extensionFrameDocuments.put(hash, html)
       // What this document's calls may use at most: what the approval held now.
       pinExtensionFrame(hash, moduleId, standingContext().approvals.get(moduleId)?.access.permissions ?? [])
       return { ok: true, hash, html }

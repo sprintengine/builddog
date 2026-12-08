@@ -6,8 +6,6 @@ import type { StudioRpcService } from '../../main/studio-rpc/studio-rpc-service'
 import type { StudioCore } from '../core/studio-core'
 import type { StudioGateway } from '../core/studio-gateway'
 import { provideServerChat, type ServerChatHandles } from '../desktop/server-chat'
-import { extensionFrameDocuments } from '../extensions/frames/frame-cache'
-import { createExtensionFrameRoute } from '../extensions/frames/frame-route'
 import { writeFileAtomicSync } from '../platform/atomic-file'
 import type { StudioAuthenticator } from '../rpc/studio-rpc-types'
 import type { WebDevicesStatus } from '../../shared/web-client'
@@ -277,8 +275,6 @@ export async function startWebFrontDoor(input: {
       }),
       // `studio-server mcp-token`: a token to the agents' loopback endpoint, made on the machine.
       createMcpHttpRoutes({ mintKey, create: (name) => gateway.createMcpHttpClient(name) }),
-      // An extension's frame document, built for this tab over the Studio protocol (`extension.frame`).
-      createExtensionFrameRoute(extensionFrameDocuments),
     ],
     log: input.log,
   })

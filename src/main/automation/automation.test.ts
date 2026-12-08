@@ -27,20 +27,29 @@ import {
   type StudioWorkspaceReads,
 } from '../../server/workspaces/studio-workspace-reads'
 import { createStudioCliRuntimes } from '../../server/core/studio-cli-runtimes'
-import { createAutomationTools as createDesktopAutomationTools, type AutomationBackends } from './automation-tools'
+import {
+  createAutomationTools as createDesktopAutomationTools,
+  createExtensionReadTools,
+  type AutomationBackends,
+  type ExtensionReadBackends,
+} from './automation-tools'
 import { createWorkspaceTools, type WorkspaceToolsDeps } from '../../server/workspaces/workspace-tools'
 import { createCliRuntimeTools, type CliRuntimeToolsDeps } from '../../server/core/cli-runtime-tools'
 import { isThisMachinesChat } from '../../server/workspaces/studio-workspace-list'
 import { confineToRoots } from '../studio-rpc/studio-file-confinement'
 import { ownChatKey, ownChatView, testChatViewAddressing } from '../../shared/chat-views.test-helper'
 
-/** What the suites here compose: the desktop's automation tools, and every Studio's `workspace.*` and `cli.*`. */
-type TestBackends = AutomationBackends & WorkspaceToolsDeps & CliRuntimeToolsDeps
+/**
+ * What the suites here compose: the desktop's automation tools, and every
+ * Studio's `workspace.*`, `cli.*`, `extension.list` and `extension.status`.
+ */
+type TestBackends = AutomationBackends & ExtensionReadBackends & WorkspaceToolsDeps & CliRuntimeToolsDeps
 
 /** The tools the desktop's gateway lists of these families, over one set of backends. */
 function createAutomationTools(backends: TestBackends) {
   return [
     ...createDesktopAutomationTools(backends),
+    ...createExtensionReadTools(backends),
     ...createWorkspaceTools(backends),
     ...createCliRuntimeTools(backends),
   ]
@@ -139,9 +148,9 @@ test('automation', async () => {
     listPlugins?: AutomationBackends['listPlugins']
     resolveAgentPermissionPreset?: AutomationBackends['resolveAgentPermissionPreset']
     ensureBuiltinSkillInstalled?: AutomationBackends['ensureBuiltinSkillInstalled']
-    getModuleRegistrySnapshot?: AutomationBackends['getModuleRegistrySnapshot']
-    listInstalledThirdPartyModules?: AutomationBackends['listInstalledThirdPartyModules']
-    listModuleContributedTools?: AutomationBackends['listModuleContributedTools']
+    getModuleRegistrySnapshot?: ExtensionReadBackends['getModuleRegistrySnapshot']
+    listInstalledThirdPartyModules?: ExtensionReadBackends['listInstalledThirdPartyModules']
+    listModuleContributedTools?: ExtensionReadBackends['listModuleContributedTools']
     readMarketplaceRegistry?: AutomationBackends['readMarketplaceRegistry']
   }
 
@@ -240,7 +249,7 @@ test('automation', async () => {
       // yet" path rather than a fabricated empty registry.
       getModuleRegistrySnapshot: overrides.getModuleRegistrySnapshot ?? (() => null),
       listInstalledThirdPartyModules:
-        overrides.listInstalledThirdPartyModules ?? (async () => ({ modules: [], rejected: [] })),
+        overrides.listInstalledThirdPartyModules ?? (async () => ({ machine: 'build-box', modules: [], rejected: [] })),
       listModuleContributedTools: overrides.listModuleContributedTools ?? (() => []),
       readMarketplaceRegistry:
         overrides.readMarketplaceRegistry ??
@@ -3419,6 +3428,7 @@ test('automation', async () => {
         // `weather` loaded; `sketchy` is installed on disk but never approved, so
         // the renderer registry has never heard of it.
         listInstalledThirdPartyModules: async () => ({
+          machine: 'build-box',
           modules: [
             installedModuleView('weather', 'approved', { status: 'runs_worker', expectedToLoad: true }),
             installedModuleView('sketchy', 'pending'),
@@ -3724,6 +3734,11 @@ test('automation', async () => {
         (answered.structuredContent as { error: { code: string } }).error.code,
         'module_registry_unavailable',
         `${name} never reports an empty registry as fact`,
+      )
+      assert.match(
+        (answered.structuredContent as { error: { message: string } }).error.message,
+        /has not resolved its extensions yet/u,
+        'the sentence is true on a server with no window too',
       )
     }
   }

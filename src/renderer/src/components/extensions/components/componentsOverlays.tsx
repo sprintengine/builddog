@@ -1,4 +1,4 @@
-// A components panel's overlays: a Dialog, drawn with the app's modal
+// A surface panel's overlays: a Dialog, drawn with the app's modal
 // (design-system/components/modal), and a Drawer, drawn with the app's drawer
 // (design-system/components/drawer), each in its contained variant, bounded by
 // the panel rather than the window.
@@ -32,13 +32,8 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 function useOverlayOpen(node: ComponentNode): { open: boolean; close: (() => void) | undefined } {
   const view = useComponents()
   const onClose = callbackOf(node.props.onClose)
-  const openProp = node.props.open === true
-  // A panel cannot make an overlay that the person cannot leave. With no
-  // onClose the window hides it itself, and keeps it hidden until a render of
-  // the panel's changes `open`.
-  const [hiddenWhile, setHiddenWhile] = useState<boolean | null>(null)
-  if (hiddenWhile !== null && hiddenWhile !== openProp) setHiddenWhile(null)
-  const hidden = hiddenWhile !== null && hiddenWhile === openProp
+  // Both overlays require `onClose` (the catalogue), so a person can always
+  // leave one: a Dialog or a Drawer without it is not drawn at all.
   const host = useHostValue<boolean>({
     value: node.props.open === true,
     defaultValue: undefined,
@@ -47,8 +42,8 @@ function useOverlayOpen(node: ComponentNode): { open: boolean; close: (() => voi
     callback: onClose,
     send: (callback, _open, edit) => view.send(callback, [], edit),
   })
-  const close = view.inert ? undefined : onClose ? () => host.change(false) : () => setHiddenWhile(openProp)
-  return { open: host.value && !hidden, close }
+  const close = view.inert || !onClose ? undefined : () => host.change(false)
+  return { open: host.value, close }
 }
 
 /**

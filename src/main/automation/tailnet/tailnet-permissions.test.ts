@@ -97,7 +97,9 @@ function legacyLocalOnly(toolName: string): boolean {
     // Since agents compact their own chats: a device has no chat of its own.
     toolName === 'conversation.compact' ||
     // Since agents show files in their chats: a device saves them with `fileViews.*`.
-    toolName.startsWith('file.')
+    toolName.startsWith('file.') ||
+    // Since agents draw surfaces in their chats: a device follows and answers them with `agentSurfaces.*`.
+    toolName.startsWith('surface.')
   )
 }
 function legacyRequiredScopeForTool(toolName: string, isMutation: boolean): TailnetScope {
@@ -251,7 +253,13 @@ test('a device stored before permissions loads as it was and is judged by its sc
     const [device] = store.listDevices()
     assert.deepEqual(device.scopes, ['backlog:read', 'conversation:operate'])
     const principal = tailnetDevicePrincipal(device.scopes)
-    assert.deepEqual([...principal.permissions].sort(), ['backlog:read', 'conversation:operate', 'conversation:read'])
+    assert.deepEqual([...principal.permissions].sort(), [
+      'backlog:read',
+      'conversation:operate',
+      'conversation:read',
+      'extension:operate',
+      'extension:read',
+    ])
     assert.equal(authorizeStudioAccess(principal, tailnetToolAccess('workspace.list', false)).ok, false)
     assert.equal(authorizeStudioAccess(principal, tailnetToolAccess('terminal.read', false)).ok, false)
   } finally {

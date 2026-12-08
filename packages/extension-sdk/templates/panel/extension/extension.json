@@ -16,7 +16,8 @@
         "id": "notes",
         "title": "Notes",
         "icon": "notes",
-        "entry": "src/notes.ts"
+        "entry": "src/notes.ts",
+        "ui": "html"
       }
     ]
   }

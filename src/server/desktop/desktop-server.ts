@@ -1,4 +1,5 @@
-import { homedir } from 'node:os'
+import { createPanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
+import { homedir, hostname } from 'node:os'
 import { machineSchedulesOf, withDefinedMachineSchedules } from '../../shared/machine-schedules'
 import type { ConversationPromptHookAs } from '../../shared/conversation-runtime'
 import { EXTENSION_PROMPT_INPUT_KINDS } from '../../../packages/extension-sdk/src/hooks'
@@ -47,11 +48,7 @@ import { createStudioCore, StudioDataDirBusyError, StudioDataDirUnusableError } 
 import { studioBridgeScriptPath } from '../platform/studio-paths'
 import { createStudioGateway, type StudioGateway } from '../core/studio-gateway'
 import { WORKTREE_QUIT_WAIT_MS } from '../core/studio-worktree-pool'
-import { createExtensionTools } from '../../main/automation/extension-tools'
-import { createExtensionInstallTools } from '../../main/automation/extension-install-tools'
-import { createExtensionDevTools } from '../../main/automation/extension-dev-tools'
 import { createPluginTools } from '../../main/automation/plugin-tools'
-import { resolveScaffoldRoots } from '../../main/extension-scaffold'
 import { createStudioRpc } from '../core/studio-rpc'
 import { mirroredStudioUpdates, type StudioUpdateStart } from '../update/studio-updates'
 import type { StudioBrowserTab } from '../../../packages/studio-protocol/src/public'
@@ -73,7 +70,8 @@ import {
   type ServerMirrorRegistry,
   type ServerMirrorState,
 } from './server-methods'
-import { createServerModules } from './server-modules'
+import { createServerModules } from '../extensions/server-modules'
+import { defaultUserModuleRoot } from '../../main/modules/user-module-registry'
 import { serveAgentWorktrees } from './agent-worktree-rpc'
 import { createDesktopWslServers } from '../wsl/desktop-wsl-servers'
 import { relayShellToolsets, sshRelayTarget } from '../wsl/wsl-tool-relay'
@@ -377,16 +375,24 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const artifacts = core.artifacts
   // not-copy: A desktop's server is always built with this, so only a programming mistake raises it.
   if (!artifacts) throw new Error('A desktop’s BuildDog publishes its artifacts.')
+  // `extension.open`'s window half, and an extension's `openPanel`'s: the
+  // windows are the shell's, asked over the control channel (extension-open-bridge.ts).
+  const extensionOpener = shellExtensionOpenOverControl(rpc)
+  // Each extension's budget for its own `openPanel`; `extension.open` keeps budgets of its own.
+  const panelOpenBudgets = createPanelOpenBudgets()
   const modules = createServerModules({
     platform,
     core,
     log,
+    // The desktop's extensions are in the person's BuildDog folder, where its
+    // windows and the extension SDK's tools put them.
+    moduleRoot: defaultUserModuleRoot,
+    machine: () => hostname().trim(),
     // The shell's canvas tools hold to the person's Canvas switch, which a window reports here.
-    registryReported: (snapshot) => rpc.emit(SERVER_EVENTS.mirrorModuleRegistry, snapshot),
+    windows: { registryReported: (snapshot) => rpc.emit(SERVER_EVENTS.mirrorModuleRegistry, snapshot) },
+    extensionOpener,
+    panelOpenBudgets,
   })
-  // `extension.open`'s window half: the windows are the shell's, asked over
-  // the control channel (extension-open-bridge.ts).
-  const extensionOpener = shellExtensionOpenOverControl(rpc)
   gateway = createStudioGateway(core, {
     // A chat's address is routed by the shell's environment registry, asked
     // each time: one registry, read where it is kept (environment-registry.ts).
@@ -447,31 +453,18 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           getScheduledAgents: () => modules.scheduledAgents(),
           ...withDefinedMachineSchedules(machineSchedulesOf(core)),
           ...launchSettingsGatewayDeps(agentLaunchSettings),
-          // The registry the windows report (`extension.reportRegistry`), and
-          // the extensions installed here, as `extension.installed` lists them.
-          getModuleRegistrySnapshot: () => modules.registry.read(),
-          listInstalledThirdPartyModules: async () =>
-            (await modules.hub.lifecycle()?.installed()) ?? { modules: [], rejected: [] },
-          listModuleContributedTools: () =>
-            modules.mcpTools().map((tool) => ({ moduleId: tool.moduleId, toolName: tool.registration.name })),
           readMarketplaceRegistry: (input) => extensions.marketplace.read(input),
         }),
       ),
       // `artifacts.*`: publishing agents' pages from this machine's disk, over
       // the service Settings ▸ Artifacts sets up.
       ...artifacts.tools,
-      // `extension.*` and `plugin.*`: a project made on this machine by the
-      // scaffold a window's New chat door uses, and the plugin sources the
-      // Extensions door lists, both this Studio's own.
-      ...createExtensionTools({
-        scaffold: extensions.scaffold,
-        guideRoot: () => resolveScaffoldRoots().guideRoot,
-      }),
-      // The extension dev loop, over this server's kernel.
-      ...createExtensionDevTools({ backend: () => modules.devBackend() }),
-      // Installing, updating and opening from outside the window; a panel or
-      // an editor is shown by the shell's window, asked over the control channel.
-      ...createExtensionInstallTools({ backend: () => modules.devBackend(), openInWindow: extensionOpener }),
+      // `extension.*`: what every server that hosts extensions offers its
+      // agents (extension-agent-tools.ts). Here a panel or an editor that
+      // `extension.open` names is shown by the shell's window, asked over the
+      // control channel. `plugin.*`: the plugin sources that the Extensions
+      // door lists, this Studio's own.
+      ...modules.agentTools,
       ...createPluginTools({
         listSources: () => core.agents.skills.skills.listSources(),
         getScan: (input) => core.agents.skills.skills.getScan(input),
@@ -482,14 +475,15 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   tailnetFrontDoor = gateway
   // A chat agent in WSL reaches its own server's gateway: the shell's six
   // toolsets are offered there too, and run through this registry, and so
-  // are this server's own tools of the families the WSL server cannot serve
-  // (phase 7).
+  // are this server's own core tools of the families that the WSL server
+  // cannot serve (phase 7). The tools of this desktop's extensions are not:
+  // the WSL server runs its own.
   const wslServers = core.wslServers
   if (wslServers)
     relayShellToolsets({
       onConnected: (listener) => wslServers.onConnected(listener),
       registry: gateway.clientTools,
-      gatewayTools: gateway.ownTools,
+      gateway,
       log: (message) => {
         void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'WSL server', message })
       },

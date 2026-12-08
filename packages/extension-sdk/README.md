@@ -28,7 +28,7 @@ alone. Node 22.15 or newer.
 ## Quick start
 
 ```sh
-npx -p @builddog/extension-sdk builddog-extension init my-extension --template panel
+npx -p @builddog/extension-sdk builddog-extension init my-extension --template surface-panel
 cd my-extension
 npm install
 npm run dev          # load extension/ into BuildDog; it reloads on every save
@@ -42,12 +42,12 @@ scaffolds a project that already loads in BuildDog and passes its own tests. The
 
 | Template | What it starts you with | Tier |
 | --- | --- | --- |
-| `blank` | One small panel: the smallest extension that draws something | `ui` |
-| `panel` | A notes panel, saved in the extension's app state | `ui` |
-| `components` | A checklist panel drawn with BuildDog's own controls (`"ui": "components"`), kept for each workspace, with its tests and `check` scenarios | `ui` |
-| `door` | A full-window door listing the open workspaces | `ui` |
+| `surface-panel` | A small task board that the worker owns and every BuildDog client draws (`"ui": "surface"`): a layout and data, moves that the worker answers, a drawer and a dialog for each viewer, with its tests and `check` scenarios | `worker` |
+| `blank` | One small desktop-only panel (`"ui": "html"`): the smallest extension that draws its own page | `ui` |
+| `panel` | A desktop-only notes panel, saved in the extension's app state | `ui` |
+| `door` | A desktop-only full-window door listing the open workspaces | `ui` |
 | `editor` | A custom editor for `.kv` files: a form of keys and values BuildDog opens, saves and keeps in step with disk | `ui` |
-| `chat-companion` | A worker that starts and follows chats of its own, and a panel to drive it | `worker` |
+| `chat-companion` | A worker that starts and follows chats of its own, and a desktop-only panel to drive it | `worker` |
 | `top-bar-item` | A top bar button opening a focus-timer door | `ui` |
 | `settings-section` | A section in Settings, and a command that opens Settings | `ui` |
 | `backlog-action` | A Backlog item menu command whose worker starts a planning chat per item | `worker` |
@@ -83,14 +83,18 @@ made it. Commit `vendor/` with the project.
 
 ### The extension guide
 
-The working method for an agent building an extension — the project layout,
-which contribution or API to reach for, choosing a tier and permissions, the
-check / side-load loop, signing, and what "waits for approval", "tampered" and "needs
-a newer BuildDog" mean — is a set of topics in the package's `guide/` folder
-(`start`, `surfaces`, `manifest`, `permissions`, `rules`, `api-renderer`,
-`api-main`, `conversations`, `brokers`, `styling`, `troubleshooting`,
-`publishing`), listed by `EXTENSION_GUIDE_TOPICS` in
-`@builddog/extension-sdk/guide`.
+The working method for an agent building an extension is a set of topics in
+the package's `guide/` folder, listed by `EXTENSION_GUIDE_TOPICS` in
+`@builddog/extension-sdk/guide`. It covers the project layout, a panel that the
+worker owns and that the desktop window, a paired window and a browser tab
+draw (`panels`), the catalogue of components
+(`components`), which contribution or API to reach for, choosing a tier and
+permissions, the loop of checking and loading from a folder, signing, and
+what "waits for approval", "tampered" and "needs a newer BuildDog" mean. The
+topics are `start`, `panels`, `components`, `dev-loop`, `surfaces`,
+`manifest`, `permissions`, `rules`, `api-renderer`, `api-main`, `hooks`,
+`events`, `conversations`, `brokers`, `styling`, `troubleshooting`,
+`publishing` and `catalogue`.
 
 An agent BuildDog serves reads them with BuildDog's `extension.guide` tool, and
 `extension.create` makes a new project the way `init` does, answering with the
@@ -268,9 +272,13 @@ const html = await renderToHtml(createElement(Notes, { studio }))
 
 A scaffolded project's tests are TypeScript: `npm test` runs every
 `*.test.ts` with `node --test`, TypeScript loaded as written, as BuildDog loads
-it. `builddog-extension check` validates extension.json, builds each
-surface's modules and checks its `mount` export, and activates the worker
-against the fake main host, saying where anything fails at its file and line.
+it. `builddog-extension check` validates extension.json, activates the worker
+against the fake main host, opens each surface panel in a headless viewer once
+for each scenario of its `<panel id>.check.ts`, and builds each frame's
+modules and checks its `mount` export, saying where anything fails at its file
+and line. `openSurface` from the testing kit opens a surface panel in a
+headless viewer in your own tests: open two to see one viewer's change reach
+the other.
 
 ## What the host provides
 
@@ -461,8 +469,10 @@ const opened = await studio.host.call('chat.draft', {
 `chat.draft` opens a chat in the window that drew the surface, with the prompt
 in its composer as a **draft** the person reads and sends. Declare
 `chat:draft`. A chat the extension drives itself is the worker's (above).
-`tabs.focus` (`{ workspaceId, kind: 'chat' | 'file', id }`) brings a chat or a
-file to the front.
+`tabs.focus` (`{ workspaceId, kind: 'chat' | 'file', id, line?, column? }`)
+brings a chat or a file to the front, and a file's editor to a 1-based line
+and column. It needs the person's press in the frame: their recent
+activation while the frame has the keyboard, and one call a second at most.
 
 A runtime's `id` (`claude-code`, `codex`, `cursor`, `opencode`, `grok`) is the
 one id every API takes for it: a conversation's and a scheduled agent's
@@ -610,6 +620,19 @@ unsubscriber answers it at once.
   10 s, or more than 20 in 10 s, is dropped). A row sent before any window is
   open is kept and filed when one opens. Check `supports('notifications')`.
 - `emit(topic, payload?)` — an event to your surfaces (below).
+- `openPanel({ panel?, workspaceId?, args? })` — show one of your own panels
+  as a tab of a workspace's pane, with an argument that the panel reads. It
+  answers `{ revealed }`, which says whether the panel is in front of the
+  person now. It never brings a window forward or takes the keyboard. It opens
+  only in a window of the machine that your extension runs on, so a person
+  who views the chat from another machine does not see it. Your first panel
+  opens when none is named. An MCP tool passes its `context.metadata.workspaceId`,
+  so the panel opens beside the agent that called it. The argument is JSON of
+  at most 8 KiB. Each extension may open a burst of 4, then one more every
+  10 seconds, and past that the call is refused with `rate_limited` and a
+  `retryAfterMs`. It needs no permission of its own, and whoever set the call
+  off must be able to read your extension's surfaces
+  (`supports('open-panel')`).
 - `ensureSkillInstalled(workspaceRoot, skillId)` / `getSkillStatus(…)` — put
   one of BuildDog's own skills in a workspace, or ask without writing. An
   extension's own skills are `contributes.skills` in its extension.json.
@@ -626,26 +649,32 @@ unsubscriber answers it at once.
   ships, for a worker thread or a data file; only verified files whose bytes
   still match resolve.
 
-MCP tool names are lower-case letters, digits and underscores. A name that
-matches a core gateway tool, falls in one of the shell's families (`browser`,
-`canvas`, `editor`, `tour`, `terminal`) or matches another extension's tool is
-a registration error naming the conflict. The core families (`agent`,
-`backlog`, `cli`, `conversation`, `extension`, `local_server`, `marketplace`,
-`module`, `pull_request`, `schedule`, `tailnet`, `workspace`, `worktree`, and
-`studio`, `sprintengine`, `app`) are reserved for core tools; name yours in a
-family of your own (`decisions_record`). The gateway does not rename or prefix
+MCP tool names are lower-case letters, digits and underscores. A name is a
+registration error, which names the conflict, when it matches a core gateway
+tool or another extension's tool. It is one too when its family, the part
+before its first dot or underscore, is one that BuildDog keeps for its own tools
+on any server: the shell's (`browser`, `canvas`, `editor`, `tour`, `terminal`)
+and the core's (`agent`, `artifacts`, `backlog`, `cli`, `conversation`,
+`extension`, `file`, `marketplace`, `module`, `plugin`, `schedule`,
+`subagent`, `tailnet`, `visual`, `workspace`, `worktree`, `studio`,
+`sprintengine` and `app`). Name yours in a family of your own
+(`decisions_record`). The gateway does not rename or prefix
 extension tools. A tool's handler receives `context.metadata.verified`: true
 when a launch token or the tailnet proved who is calling
 (`supports('mcp-verified-identity')`).
 
 ## A surface's `studio`
 
-A panel, door or settings section runs in a sandboxed frame of its own, on
-every client: no Node, no network, and nothing of BuildDog's window. Its
+A panel with `"ui": "html"`, a door or a settings section runs in a
+sandboxed frame of its own, in the desktop's own window only: no Node, no
+network, and nothing of BuildDog's window. A browser tab, a paired window and
+the phone do not show it. Its
 `mount(root, studio)` is handed the frame's root and an `ExtensionMountContext`:
 
-- **`surface`**: `{ point, id, workspaceId? }`, which contribution this is, and
-  a panel's workspace.
+- **`surface`**: `{ point, id, workspaceId?, args? }`, which contribution this
+  is, a panel's workspace, and the argument that a panel was opened with by
+  `openPanel` or an agent's `extension.open`. A tab that was restored when
+  BuildDog started again has no argument.
 - **`host.call(method, params, { signal }?)`**: ask BuildDog to do one thing.
   BuildDog checks each call against the extension's approved permissions and
   against what the person, device or browser that opened the surface may do;
@@ -661,6 +690,9 @@ every client: no Node, no network, and nothing of BuildDog's window. Its
 - **`methods<Contract>()`**: the worker's declared methods (below).
 - **`on('push' | 'theme', fn)`** and **`theme`**: the worker's events, and the
   person's theme.
+- **`on('open', fn)`**: a panel that is already open was opened again with a
+  new argument, `{ args }`. One tab shows each panel, so the second open
+  reaches the same frame.
 - **`ready()`**: say the surface has drawn its content.
 
 A frame sends at most 120 messages in 10 seconds, each at most 64 KiB. The

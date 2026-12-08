@@ -210,35 +210,36 @@ test('a ui entry is a module BuildDog loads as written: JavaScript, TypeScript o
   refusedAt(base({ icon: 'assets/icon.gif' }), 'icon', /must end in/)
 })
 
-test('a panel draws as html by default or as components; only a panel takes ui, and it needs the ui tier', () => {
+test('a panel draws as html by default or as a surface; only a panel takes ui', () => {
   const ui = (extra: Raw, tier = 'ui') => base({ tier, contributes: { panels: [panel(extra)] } })
   const plain = validateExtensionManifest(ui({}))
   assert.ok(plain.ok)
   assert.equal(plain.manifest.contributes.panels[0]!.ui, undefined)
-  for (const entry of [
-    'src/panel.tsx',
-    'src/panel.ts',
-    'src/panel.jsx',
-    'src/panel.mts',
-    'dist/panel.js',
-    'dist/panel.mjs',
-  ]) {
-    const result = validateExtensionManifest(ui({ ui: 'components', entry }))
-    assert.ok(result.ok, entry)
-    assert.equal(result.manifest.contributes.panels[0]!.ui, 'components')
-  }
   accepted(ui({ ui: 'html' }))
-  accepted({ ...ui({ ui: 'components', entry: 'src/panel.tsx' }, 'worker'), main: 'src/main.ts' })
-  refusedAt(ui({ ui: 'react' }), 'contributes.panels[0].ui', /html, components|one of/)
-  refusedAt(ui({ ui: 'components', entry: 'src/panel.html' }), 'contributes.panels[0].entry', /must end in/)
-  refusedAt(ui({ ui: 'components', entry: 'src/panel.cjs' }), 'contributes.panels[0].entry', /must end in/)
-  refusedAt(ui({ ui: 'components' }, 'declarative'), 'tier', /needs "ui"/)
+  refusedAt(ui({ ui: 'react' }), 'contributes.panels[0].ui', /html, surface|one of/)
   // Doors and settings sections draw their own frames: they take no ui.
   refusedAt(
-    base({ tier: 'ui', contributes: { doors: [panel({ ui: 'components' })] } }),
+    base({ tier: 'ui', contributes: { doors: [panel({ ui: 'surface' })] } }),
     'contributes.doors[0].ui',
     /unknown|not/i,
   )
+})
+
+test('a surface panel is drawn by its worker: it has no entry and needs main', () => {
+  const surface = (extra: Raw = {}) => {
+    const { entry: _entry, ...rest } = panel({ ui: 'surface' })
+    return { ...base({ tier: 'worker', contributes: { panels: [{ ...rest, ...extra }] } }), main: 'src/main.ts' }
+  }
+  const result = validateExtensionManifest(surface())
+  assert.ok(result.ok)
+  assert.equal(result.manifest.contributes.panels[0]!.ui, 'surface')
+  assert.equal(result.manifest.contributes.panels[0]!.entry, undefined)
+  refusedAt(surface({ entry: 'src/panel.ts' }), 'contributes.panels[0].entry', /not given for a surface panel/)
+  const { main: _main, ...workerless } = surface()
+  refusedAt({ ...workerless, tier: 'ui' }, 'contributes.panels[0]', /needs a worker \(main\)/)
+  // Every other panel still needs its entry.
+  const { entry: _gone, ...noEntry } = panel({})
+  refusedAt(base({ tier: 'ui', contributes: { panels: [noEntry] } }), 'contributes.panels[0].entry', /is required/)
 })
 
 test('a point above the tier fails, naming the tier it needs', () => {

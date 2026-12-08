@@ -56,6 +56,12 @@ export type WorkerHarness = {
   workers: ExtensionWorkers
   /** The approvals the workers hold each extension to, by install key; change them to revoke one. */
   approvals: Map<string, { fingerprint: string }>
+  /**
+   * Take an extension's approval away everywhere at once, as the person does:
+   * the workers stop it, and the host's gate refuses its calls from now on,
+   * the stops of what it subscribed to among them.
+   */
+  revoke(key: string): void
   /** The extensions as installed now, as discovery would find them; change them to remove or change one. */
   installed: Map<string, InstalledStanding>
   /** Bell rows rung for an extension. */
@@ -88,6 +94,7 @@ export function startWorkerHarness(
   extensions: TestExtension[],
   options: Partial<Omit<ExtensionWorkersOptions, 'gate' | 'grant' | 'toolNameProblem' | 'notify' | 'approvals'>> = {},
   services: Record<string, unknown> = {},
+  wiring: Pick<Parameters<typeof loadMainModules>[0], 'openExtensionPanel'> = {},
 ): WorkerHarness {
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'extension-workers-')))
   const root = join(scratch, 'extensions')
@@ -164,6 +171,7 @@ export function startWorkerHarness(
     extensionApprovals: plan.approvals,
     ineligible: plan.ineligible,
     launchErrors: plan.launchErrors,
+    ...wiring,
     onKernel: (kernel) => {
       kernelRef = kernel
       kernel.attachWorkers(workers)
@@ -173,6 +181,11 @@ export function startWorkerHarness(
     load,
     workers,
     approvals,
+    revoke: (key) => {
+      approvals.delete(key)
+      delete plan.approvals[key]
+      workers.reconcile()
+    },
     installed,
     bell,
     toolsChanged: () => toolsChanged,

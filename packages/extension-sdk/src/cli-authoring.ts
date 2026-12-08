@@ -34,9 +34,9 @@ import {
 } from './extension-manifest.js'
 import { surfaceHostCallIssues, workerHostCallIssues } from './host-calls.js'
 import { computeModuleFileDigestsSync, isDevelopmentSkippedPath } from './module-files.js'
-import { IMPORTS_COMPONENTS_PATTERN } from './sdk-package.js'
+import { IMPORTS_SURFACES_PATTERN } from './sdk-package.js'
 import { extensionContentFingerprint } from './signing.js'
-import { COMPONENTS_MODULE, buildSurfaceModules, formatSourceProblem } from './source-modules.js'
+import { buildSurfaceModules, formatSourceProblem } from './source-modules.js'
 import { skillFolderIssues } from './skill-folders.js'
 import { ownModuleAliases } from './source-jsx-hooks.js'
 
@@ -58,9 +58,10 @@ export function declaredExtensionFiles(manifest: ExtensionManifest): Array<{ pat
   const files: Array<{ path: string; file: string }> = []
   if (manifest.main) files.push({ path: 'main', file: manifest.main })
   for (const point of EXTENSION_SURFACE_POINTS)
-    manifest.contributes[point].forEach((surface, index) =>
-      files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry }),
-    )
+    manifest.contributes[point].forEach((surface, index) => {
+      // A surface panel has no entry: its worker draws it.
+      if (surface.entry !== undefined) files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry })
+    })
   manifest.contributes.syntaxes.forEach((syntax, index) => {
     files.push({ path: `contributes.syntaxes[${index}].path`, file: syntax.path })
     if (syntax.configuration)
@@ -92,35 +93,28 @@ export type SurfaceCheck = {
   id: string
   entry: string
   ok: boolean
-  /** `components` for a panel Studio draws from the tree it renders. */
-  ui?: 'components'
   modules?: number
-  /** A components panel's own files, relative to the folder: the ones whose JSX compiles for its module. */
-  files?: string[]
   problem?: string
 }
 
-/** A components panel's entry draws by its default export, or by calling `mount(Component)`. */
-const CALLS_MOUNT = /(?<![\w$.])mount\s*\(/u
-
 /**
  * Each surface's module graph as Studio builds it, and whether its entry has
- * what Studio runs: `mount` for a frame that draws itself, a default export
- * (or a `mount(Component)` call) for a components panel.
+ * what Studio runs: `mount` for a frame that draws itself.
  */
 export function checkSurfaces(root: string, manifest: ExtensionManifest): SurfaceCheck[] {
   const read = reader(root)
   const checks: SurfaceCheck[] = []
   for (const point of EXTENSION_SURFACE_POINTS) {
     for (const surface of manifest.contributes[point]) {
-      const components = point === 'panels' && (surface as { ui?: string }).ui === 'components'
-      const graph = buildSurfaceModules(surface.entry, read, components ? { jsx: 'components' } : {})
-      const base = { point, id: surface.id, entry: surface.entry, ...(components ? { ui: 'components' as const } : {}) }
+      // A surface panel has no module to build: `check` runs its worker's layout instead.
+      if (surface.entry === undefined) continue
+      const graph = buildSurfaceModules(surface.entry, read)
+      const base = { point, id: surface.id, entry: surface.entry }
       if (!graph.ok) {
         checks.push({ ...base, ok: false, problem: formatSourceProblem(graph.problem) })
         continue
       }
-      const own = graph.modules.filter((module) => module.path !== COMPONENTS_MODULE)
+      const own = graph.modules
       const entry = own.at(-1)!
       let exported: string[] = []
       try {
@@ -128,24 +122,15 @@ export function checkSurfaces(root: string, manifest: ExtensionManifest): Surfac
       } catch {
         exported = []
       }
-      const runnable = components
-        ? exported.includes('default') || CALLS_MOUNT.test(read(entry.path) ?? '')
-        : exported.includes('mount')
       // The host calls its files write out, against what Studio offers this extension.
       const hostCalls = own.flatMap((module) =>
-        surfaceHostCallIssues(module.path, read(module.path) ?? '', point, manifest, { components }),
+        surfaceHostCallIssues(module.path, read(module.path) ?? '', point, manifest),
       )
       const problems = [
-        ...(runnable
-          ? []
-          : [
-              components
-                ? `${surface.entry} must export its panel component as its default export (or call mount(Panel)).`
-                : `${surface.entry} must export mount(root, studio).`,
-            ]),
+        ...(exported.includes('mount') ? [] : [`${surface.entry} must export mount(root, studio).`]),
         ...hostCalls.map((issue) => formatSourceProblem(issue)),
       ]
-      const counted = { modules: own.length, ...(components ? { files: own.map((module) => module.path) } : {}) }
+      const counted = { modules: own.length }
       checks.push(
         problems.length === 0
           ? { ...base, ok: true, ...counted }
@@ -154,33 +139,6 @@ export function checkSurfaces(root: string, manifest: ExtensionManifest): Surfac
     }
   }
   return checks
-}
-
-/**
- * The files Studio compiles for the components module, absolute: every
- * components panel's module graph, as `check` takes them from its surfaces.
- * `test` compiles these the same way, so a helper that gets its tags from a
- * local barrel, or draws with fragments alone, compiles as in Studio. Empty
- * when the folder has no extension.json Studio could read.
- */
-export function componentsPanelFiles(root: string): string[] {
-  let manifest: { contributes?: { panels?: unknown } } | null
-  try {
-    manifest = JSON.parse(readFileSync(join(root, EXTENSION_MANIFEST_FILENAME), 'utf8')) as typeof manifest
-  } catch {
-    return []
-  }
-  const panels = manifest?.contributes?.panels
-  if (!Array.isArray(panels)) return []
-  const read = reader(root)
-  const files = new Set<string>()
-  for (const panel of panels as Array<{ ui?: unknown; entry?: unknown } | null>) {
-    if (panel?.ui !== 'components' || typeof panel.entry !== 'string') continue
-    const graph = buildSurfaceModules(panel.entry, read, { jsx: 'components' })
-    if (!graph.ok) continue
-    for (const module of graph.modules) if (module.path !== COMPONENTS_MODULE) files.add(resolve(root, module.path))
-  }
-  return [...files]
 }
 
 export type ValidatedExtension = {
@@ -264,6 +222,12 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
         path: `contributes.${surface.point}`,
         message: `${surface.id}: ${surface.problem ?? 'cannot load.'}`,
       })
+  // A panel that draws its own page runs only in the desktop's own window.
+  for (const panel of manifest.contributes.panels)
+    if (panel.ui !== 'surface')
+      warnings.push(
+        `panel "${panel.id}" has "ui": "html": it runs only in the desktop's own window, and a browser tab, a paired window and the phone do not show it. A surface panel ("ui": "surface") is drawn by the desktop window, a paired window and a browser tab, and not yet by the phone.`,
+      )
   if (existsSync(join(root, 'extension.sig')))
     warnings.push('extension.sig is not read in a development folder; sign the folder you pack.')
   if (issues.length > 0)
@@ -366,14 +330,6 @@ function findTests(root: string): string[] {
   return found
 }
 
-function realOf(path: string): string {
-  try {
-    return realpathSync(path)
-  } catch {
-    return path
-  }
-}
-
 /** The project's own Vitest, when it has one installed: its CLI entry. */
 function projectVitest(root: string): string | null {
   try {
@@ -388,16 +344,12 @@ function projectVitest(root: string): string | null {
 /**
  * The Vitest config `test` writes for a project with Vitest: its sources
  * transpiled as Studio transpiles them (types and JSX removed, every line
- * kept; a components panel's files, `componentFiles`, for its module, any
- * other's for the classic `h()`), and the test files `test` found.
+ * kept; a file that imports the surfaces module compiles its JSX for its
+ * builders, any other for the classic `h()`), and the test files `test` found.
  */
-function vitestConfig(componentFiles: string[]): string {
-  // As Vite names them: forward slashes, and the real path as well as the one written.
-  const named = [
-    ...new Set(componentFiles.flatMap((file) => [file, realOf(file)]).map((file) => file.split(sep).join('/'))),
-  ]
+function vitestConfig(): string {
   const sourceModules = JSON.stringify(pathToFileURL(join(HERE, 'source-modules.js')).href)
-  // Exact names only: `…/components` must not catch `…/components/jsx-runtime`.
+  // Exact names only: `…/surfaces` must not catch `…/surfaces/jsx-runtime`.
   const aliases = Object.entries(ownModuleAliases()).map(([name, file]) => ({
     find: `^${name.replace(/[.*+?^${}()|[\]\\/]/gu, '\\$&')}$`,
     replacement: file,
@@ -406,11 +358,9 @@ function vitestConfig(componentFiles: string[]): string {
 import { transpileExtensionSource } from ${sourceModules}
 
 const SOURCE = /\\.(?:ts|tsx|mts|jsx)$/
-// A components panel's files compile their JSX for its module, as Studio compiles them: every
-// file of a components panel's module graph, and any other that imports the module itself.
-const COMPONENT_FILES = new Set(${JSON.stringify(named)})
-const COMPONENTS = new RegExp(${JSON.stringify(IMPORTS_COMPONENTS_PATTERN)})
-// The components module and the testing kit are this SDK's own, so a panel and its test share one runtime.
+// A file that imports the surfaces module compiles its JSX for that module's builders.
+const SURFACES = new RegExp(${JSON.stringify(IMPORTS_SURFACES_PATTERN)})
+// The surfaces module and the testing kit are this SDK's own, so a panel and its test share one copy.
 const OWN = ${JSON.stringify(aliases)}
 export default {
   // Studio's transpiler alone: neither of Vite's (esbuild before Vite 8, Oxc since).
@@ -424,7 +374,7 @@ export default {
       transform(code, id) {
         const file = id.split('?')[0]
         if (!SOURCE.test(file) || file.includes('/node_modules/')) return null
-        const jsx = COMPONENT_FILES.has(file) || COMPONENTS.test(code) ? 'components' : 'html'
+        const jsx = SURFACES.test(code) ? 'surfaces' : 'html'
         return { code: transpileExtensionSource(file, code, jsx), map: null }
       },
     },
@@ -453,14 +403,13 @@ export async function runExtensionTests(
   if (files.length === 0)
     throw new CliError('not_found', `No test files (*.test.ts, .tsx, .mts, .js, .jsx, .mjs) under ${root}.`)
   const vitest = projectVitest(root)
-  const componentFiles = componentsPanelFiles(root)
   let args: string[]
   if (vitest) {
     // `.sprintengine/` is the CLI's own folder in a project, as its shots are.
     const configDir = join(root, '.sprintengine', 'test')
     mkdirSync(configDir, { recursive: true })
     const config = join(configDir, 'vitest.config.mjs')
-    writeFileSync(config, vitestConfig(componentFiles))
+    writeFileSync(config, vitestConfig())
     // Relative to the root, as Vitest matches them against the files it finds there.
     args = [vitest, 'run', '--config', config, '--root', root, ...files.map((file) => relative(root, file))]
   } else {
@@ -472,8 +421,6 @@ export async function runExtensionTests(
       env: {
         ...process.env,
         SPRINTENGINE_EXTENSION_TEST_ROOT: root,
-        // The Node hooks' own copy of the components panels' files (test-register.ts).
-        SPRINTENGINE_EXTENSION_COMPONENT_FILES: JSON.stringify(componentFiles),
       },
       // With --json the answer alone is on stdout; what the runner prints goes to stderr.
       stdio: json ? ['ignore', process.stderr, 'inherit'] : 'inherit',
@@ -528,26 +475,25 @@ export function checkWorker(validated: ValidatedExtension): Promise<WorkerCheck 
   })
 }
 
-/** What `check` says of the components panels: each scenario's drawing, and the issues that fail it. */
+/** What `check` says of the surface panels: each scenario's drawing, and the issues that fail it. */
 export type PanelsCheck = {
   ok: boolean
-  /** The worker could not be mounted for the panels to reach. */
-  worker?: string
   panels: PanelCheck[]
   logs: string[]
 }
 
 /**
- * Render every components panel against the SDK's fake Studio in a child
- * process, once per scenario (`<entry>.check.ts`, else once with an empty
- * Studio): what each drew, what it threw, the renders Studio would refuse,
- * the props it would drop and the calls it would refuse. A throw or a refused
- * render fails the check; dropped props and refused calls are warnings.
+ * Open every surface panel in the headless viewer in a child process, once
+ * per scenario (`<panel id>.check.ts` beside the worker, else once with an
+ * empty Studio), on a worker activated afresh: what each drew and what went
+ * wrong. A layout that the catalogue refuses, a model over its limits and a
+ * message that the reader refuses fail the check.
  */
-export function checkPanels(validated: ValidatedExtension, surfaces: SurfaceCheck[]): Promise<PanelsCheck | null> {
-  const panels = surfaces
-    .filter((surface) => surface.ui === 'components' && surface.ok)
-    .map((surface) => ({ id: surface.id, entry: surface.entry, files: surface.files ?? [surface.entry] }))
+export function checkPanels(validated: ValidatedExtension): Promise<PanelsCheck | null> {
+  // A surface panel is opened in the headless viewer, on the worker that defines it.
+  const panels = validated.manifest.contributes.panels
+    .filter((panel) => panel.ui === 'surface')
+    .map((panel) => ({ id: panel.id, entry: validated.manifest.main ?? '' }))
   if (panels.length === 0) return Promise.resolve(null)
   return new Promise((settle) => {
     const child = spawn(
@@ -570,11 +516,9 @@ export function checkPanels(validated: ValidatedExtension, surfaces: SurfaceChec
       const line = out.trim().split('\n').at(-1) ?? ''
       try {
         const answer = JSON.parse(line) as PanelCheckAnswer
-        const ok =
-          answer.worker === undefined &&
-          answer.panels.every(
-            (panel) => panel.problem === undefined && panel.results.every((result) => result.errors.length === 0),
-          )
+        const ok = answer.panels.every(
+          (panel) => panel.problem === undefined && panel.results.every((result) => result.errors.length === 0),
+        )
         settle({ ok, ...answer })
       } catch {
         const message = (err.trim() || 'The panels did not finish rendering within 30 seconds.')
@@ -591,10 +535,9 @@ export function checkPanels(validated: ValidatedExtension, surfaces: SurfaceChec
   })
 }
 
-/** The lines `check` prints for the components panels. */
+/** The lines `check` prints for the surface panels. */
 export function panelCheckWords(check: PanelsCheck): string[] {
   const lines: string[] = []
-  if (check.worker) lines.push(`worker for the panels: ${check.worker}`)
   for (const panel of check.panels) {
     if (panel.problem) {
       lines.push(`panels ${panel.id}: ${panel.problem}`)

@@ -12,7 +12,6 @@ import { createModuleLifecycle, liveModuleIds, summarizeModules, type ModuleLife
 import { createModuleRegistryMirror } from './registry-mirror'
 import { extensionManifest, HELLO_MOUNT_SOURCE, writeExtensionFolder } from '../../../tests/extension-folder'
 import { EXTENSION_FRAME_THEMES } from '../../shared/extension-frame-themes.generated'
-import { extensionFrameDocuments } from '../../server/extensions/frames/frame-cache'
 import { extensionFrameHash } from '../../server/extensions/frames/frame-document'
 import {
   createExtensionApprovalReader,
@@ -148,6 +147,7 @@ test('a registry a window reports is held to its shape; nothing installed offers
   const lifecycle = createModuleLifecycle({
     dataDir,
     moduleRoot: () => join(dataDir, 'modules'),
+    machine: () => 'build-box',
     view: () => null,
     applyEnablement: async () => ({ ok: true }),
     changed: () => undefined,
@@ -160,7 +160,11 @@ test('a registry a window reports is held to its shape; nothing installed offers
     ok: true,
   })
   assert.equal(registry.read()?.channel, 'production')
-  assert.deepEqual(await lifecycle.installed(), { modules: [], rejected: [] }, 'nothing installed, nothing listed')
+  assert.deepEqual(
+    await lifecycle.installed(),
+    { machine: 'build-box', modules: [], rejected: [] },
+    'nothing installed, nothing listed, and the machine named',
+  )
   assert.deepEqual(await lifecycle.contributions(), { extensions: [], failures: {} })
   const frame = await lifecycle.frame({ moduleId: 'local.deck', point: 'doors', id: 'deck' })
   assert.equal(frame.ok, false)
@@ -201,7 +205,6 @@ test('an approved extension’s surface is drawn from its verified entry, in the
   const frame = await lifecycle.frame({ moduleId: 'local.deck', point: 'doors', id: 'deck', theme: 'nord' })
   assert.ok(frame.ok)
   assert.equal(frame.hash, extensionFrameHash(frame.html))
-  assert.equal(extensionFrameDocuments.get(frame.hash), frame.html)
   // Its calls are held to what the approval held when it was built.
   const discovery = createExtensionDiscovery({ moduleRoot: () => root, dataDir })
   const grant = createExtensionFrameGrant({

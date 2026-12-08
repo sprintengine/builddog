@@ -249,6 +249,7 @@ async function startServer() {
       paths: createNodeStudioPaths({ dataDir, packaged: false }),
       secrets: createSecretCipherStandIn({ value: false }),
     },
+    moduleRoot: () => moduleRoot,
   })
   const load = loadMainModules({
     modules: [agentRuntime, ...thirdParty.modules],

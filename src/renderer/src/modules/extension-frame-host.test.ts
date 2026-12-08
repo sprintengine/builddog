@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
-import { test, vi } from 'vitest'
+import { test } from 'vitest'
+
+import { LINK_OPEN_COOLDOWN_MS } from '../lib/visual/sealedVisualMessages'
 
 import type { StudioExtensionCallAnswer } from '../../../../packages/studio-protocol/src/public'
-import { COMPONENT_FRAME_MAX_TIMERS, EXTENSION_FRAME_RATE_LIMIT } from '../../../shared/extension-frames'
+import { EXTENSION_FRAME_RATE_LIMIT } from '../../../shared/extension-frames'
 import {
   createExtensionFrameHost,
   frameShownToPerson,
-  type ExtensionFrameComponentsChannel,
+  type ExtensionFrameHostOptions,
   type ShownElement,
 } from './extension-frame-host'
 
@@ -19,10 +21,9 @@ const stranger = { name: 'stranger' } as unknown as MessageEventSource
 
 function harness(
   answers: Record<string, StudioExtensionCallAnswer> = {},
-  components?: ExtensionFrameComponentsChannel,
   shown?: () => boolean,
+  extra: Partial<ExtensionFrameHostOptions> = {},
 ) {
-  const opened: string[] = []
   // The tabs that the window was asked to bring forward.
   const focusedTabs: unknown[] = []
   const posted: Array<Record<string, unknown>> = []
@@ -53,13 +54,8 @@ function harness(
         followed.push(entry)
         return () => void (entry.stopped = true)
       },
-      openExternal: async (url) => {
-        opened.push(url)
-        return true
-      },
     },
     locale: () => 'en-GB',
-    ...(components ? { components } : {}),
     ...(shown ? { shown } : {}),
     theme: () => ({ colorScheme: 'dark', tokens: { '--bg-app': '#000' } }),
     onReady: (at) => ready.push(at),
@@ -67,6 +63,7 @@ function harness(
     onFailed: () => undefined,
     onLeaving: () => void left.push(true),
     now: () => clock,
+    ...extra,
   })
   const send = (data: unknown, source: MessageEventSource = frame) =>
     host.receive({ source, data } as unknown as MessageEvent)
@@ -79,7 +76,6 @@ function harness(
     ready,
     left,
     followed,
-    opened,
     focusedTabs,
     send,
     settle,
@@ -102,11 +98,29 @@ test('the frame is answered hello with the theme and its workspace; a stranger i
       payload: {
         theme: { colorScheme: 'dark', tokens: { '--bg-app': '#000' } },
         locale: 'en-GB',
-        client: 'desktop',
         workspaceId: 'ws-1',
       },
     },
   ])
+})
+
+test('a panel opened with an argument has it in hello, and hears a later one as open', () => {
+  let args: unknown = { card: 'c-7' }
+  const { host, posted, send } = harness({}, undefined, { args: () => args as never })
+  // Before hello, a new argument is left for hello to read.
+  args = { card: 'c-8' }
+  assert.equal(host.open({ card: 'c-8' }), false)
+  assert.equal(posted.length, 0)
+  send({ se: 1, kind: 'evt', event: 'ready' })
+  assert.deepEqual((posted[0]?.payload as Record<string, unknown>).args, { card: 'c-8' })
+  assert.equal(host.open({ card: 'c-9' }), true)
+  assert.deepEqual(posted[1], { se: 1, kind: 'evt', event: 'open', payload: { args: { card: 'c-9' } } })
+})
+
+test('a panel opened with no argument is sent hello without one', () => {
+  const { posted, send } = harness({}, undefined, { args: () => undefined })
+  send({ se: 1, kind: 'evt', event: 'ready' })
+  assert.equal('args' in (posted[0]?.payload as Record<string, unknown>), false)
 })
 
 test('a host call goes to the Studio, its result or its refusal back to the frame', async () => {
@@ -141,9 +155,9 @@ test('only a surface that the person can see brings a chat or a file to the fron
   const request = (id: number) => ({ se: 1, kind: 'req', id, method: 'tabs.focus', params: focusParams })
   const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
 
-  // In sight: the window moves.
+  // In sight, and pressed: the window moves.
   let visible = true
-  const seen = harness(answers, undefined, () => visible)
+  const seen = harness(answers, () => visible, { activated: () => true })
   seen.send(request(1))
   await seen.settle()
   assert.deepEqual(seen.focusedTabs, [focusParams])
@@ -152,17 +166,52 @@ test('only a surface that the person can see brings a chat or a file to the fron
   // The same surface out of sight (a hidden tab, a door that closed): it
   // answers false, and the window is never asked.
   visible = false
+  seen.tick(LINK_OPEN_COOLDOWN_MS)
   seen.send(request(2))
   await seen.settle()
   assert.equal(seen.focusedTabs.length, 1)
   assert.deepEqual(seen.posted.at(-1), { se: 1, kind: 'res', id: 2, result: { focused: false } })
 
   // A host that cannot tell whether its surface is seen takes it to be hidden.
-  const unknown = harness(answers)
+  const unknown = harness(answers, undefined, { activated: () => true })
   unknown.send(request(1))
   await unknown.settle()
   assert.deepEqual(unknown.focusedTabs, [])
   assert.deepEqual(unknown.posted.at(-1), { se: 1, kind: 'res', id: 1, result: { focused: false } })
+})
+
+test('a file is brought to the front at a line and a column, which are whole numbers from 1', async () => {
+  const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
+  const seen = harness(answers, () => true, { activated: () => true })
+  // Each one a second after the last, as presses a second apart would be.
+  const focus = (id: number, params: Record<string, unknown>) => {
+    seen.tick(LINK_OPEN_COOLDOWN_MS)
+    seen.send({ se: 1, kind: 'req', id, method: 'tabs.focus', params: { workspaceId: 'ws-1', ...params } })
+  }
+
+  focus(1, { kind: 'file', id: 'src/app.ts', line: 42, column: 7 })
+  focus(2, { kind: 'file', id: 'src/app.ts', line: 3 })
+  await seen.settle()
+  assert.deepEqual(seen.focusedTabs, [
+    { workspaceId: 'ws-1', kind: 'file', id: 'src/app.ts', line: 42, column: 7 },
+    { workspaceId: 'ws-1', kind: 'file', id: 'src/app.ts', line: 3 },
+  ])
+
+  const refused = [
+    { kind: 'file', id: 'src/app.ts', line: 0 },
+    { kind: 'file', id: 'src/app.ts', line: 2.5 },
+    { kind: 'file', id: 'src/app.ts', line: '4' },
+    { kind: 'file', id: 'src/app.ts', line: 4, column: -1 },
+    { kind: 'file', id: 'src/app.ts', column: 4 },
+    { kind: 'chat', id: 'agent-1', line: 4 },
+  ]
+  refused.forEach((params, index) => focus(10 + index, params))
+  await seen.settle()
+  assert.equal(seen.focusedTabs.length, 2, 'a refused position moves nothing')
+  for (const index of refused.keys()) {
+    const answer = seen.posted.find((message) => message.id === 10 + index) as { error?: { code: string } }
+    assert.equal(answer.error?.code, 'invalid_params')
+  }
 })
 
 test('a surface is seen only when its window is on screen and its box is drawn, in a layer that is not hidden or inert', () => {
@@ -310,7 +359,6 @@ test('a custom editor’s edits are answered by the window’s document, never s
       openDoor: () => false,
       focusTab: () => false,
       followStudioEvent: () => () => undefined,
-      openExternal: async () => false,
     },
     theme: () => ({ colorScheme: 'dark', tokens: {} }),
     onReady: () => undefined,
@@ -367,194 +415,45 @@ test('a frame that is not a custom editor has no document to edit', () => {
   assert.equal((posted[0]!.error as { code: string }).code, 'unknown_method')
 })
 
-test('a components panel’s ui events ride a lane of their own, larger than a call’s', () => {
-  const heard: Array<{ event: string; refused?: string }> = []
-  const { send } = harness(
-    {},
-    {
-      receive: (event, _payload, refused) => heard.push({ event, ...(refused ? { refused } : {}) }),
-      takeGesture: () => false,
-    },
-  )
-  // A 200 KiB tree is over a call's 64 KiB, and within the render lane.
-  const tree = { type: 'Text', props: {}, children: ['x'.repeat(200 * 1024)] }
-  send({ se: 1, kind: 'evt', event: 'ui.render', payload: { document: 'd', revision: 1, tree } })
-  const huge = { type: 'Text', props: {}, children: ['x'.repeat(700 * 1024)] }
-  send({ se: 1, kind: 'evt', event: 'ui.render', payload: { document: 'd', revision: 2, tree: huge } })
-  assert.deepEqual(heard, [{ event: 'ui.render' }, { event: 'ui.render', refused: 'too_large' }])
-})
-
-test('shell.openExternal needs a press a components panel granted; a frame drawing itself never has one', async () => {
-  let granted = false
-  const panel = harness({}, { receive: () => undefined, takeGesture: () => granted && !(granted = false) })
-  panel.send({ se: 1, kind: 'req', id: 1, method: 'shell.openExternal', params: { url: 'https://example.com/a' } })
-  await panel.settle()
-  assert.deepEqual(panel.called, [])
-  assert.equal((panel.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
-  granted = true
-  panel.send({ se: 1, kind: 'req', id: 2, method: 'shell.openExternal', params: { url: 'https://example.com/a' } })
-  await panel.settle()
-  assert.deepEqual(panel.called, ['shell.openExternal'])
-  assert.deepEqual(panel.opened, ['https://example.com/a'])
-  assert.deepEqual(panel.posted.at(-1), { se: 1, kind: 'res', id: 2, result: { opened: true } })
-
-  const page = harness()
-  page.send({ se: 1, kind: 'req', id: 1, method: 'shell.openExternal', params: { url: 'https://example.com/a' } })
-  await page.settle()
-  assert.deepEqual(page.called, [])
-  assert.deepEqual(page.opened, [])
-  assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
-})
-
-// A components panel's frame is not drawn, and the browser runs an undrawn
-// frame's own timers about once a second, so the window keeps its timers.
-test('a components panel’s timers are kept by the window, bounded, and stopped with the frame', async () => {
-  vi.useFakeTimers()
-  try {
-    const panel = harness({}, { receive: () => undefined, takeGesture: () => false })
-    panel.send({ se: 1, kind: 'timer', id: 1, ms: 16 })
-    // Not an id the frame's clock gives out, or not a delay: not kept.
-    panel.send({ se: 1, kind: 'timer', id: 2, ms: 16 })
-    panel.send({ se: 1, kind: 'timer', id: 3, ms: -1 })
-    vi.advanceTimersByTime(15)
-    assert.deepEqual(panel.posted, [])
-    vi.advanceTimersByTime(1)
-    assert.deepEqual(panel.posted, [{ se: 1, kind: 'wake', id: 1 }])
-
-    panel.posted.length = 0
-    for (let id = 1; id < 2 * (COMPONENT_FRAME_MAX_TIMERS + 10); id += 2)
-      panel.send({ se: 1, kind: 'timer', id, ms: 5 })
-    vi.advanceTimersByTime(5)
-    assert.equal(panel.posted.length, COMPONENT_FRAME_MAX_TIMERS, 'no more than the bound wait at once')
-
-    panel.send({ se: 1, kind: 'timer', id: 7, ms: 50 })
-    panel.host.dispose()
-    panel.posted.length = 0
-    vi.advanceTimersByTime(100)
-    assert.deepEqual(panel.posted, [])
-
-    // A frame that draws itself keeps its own timers.
-    const page = harness()
-    page.send({ se: 1, kind: 'timer', id: 1, ms: 1 })
-    vi.advanceTimersByTime(5)
-    assert.deepEqual(page.posted, [])
-  } finally {
-    vi.useRealTimers()
-  }
-})
-
-test('a components panel’s timer the frame cleared gives the window’s slot back, once, and never wakes', () => {
-  vi.useFakeTimers()
-  try {
-    const panel = harness({}, { receive: () => undefined, takeGesture: () => false })
-    // 600 long deadlines, each cleared when its call finished.
-    for (let index = 0; index < 600; index++) {
-      const id = 1 + 2 * index
-      panel.send({ se: 1, kind: 'timer', id, ms: 120_000 })
-      panel.send({ se: 1, kind: 'clear', id })
-      // A second clear, or one for an id never kept, frees nothing more.
-      panel.send({ se: 1, kind: 'clear', id })
-    }
-    panel.send({ se: 1, kind: 'clear', id: 999_999 })
-    // Every slot is free again: the full bound of timers is kept, and each wakes.
-    for (let index = 0; index < COMPONENT_FRAME_MAX_TIMERS + 5; index++)
-      panel.send({ se: 1, kind: 'timer', id: 10_001 + 2 * index, ms: 16 })
-    vi.advanceTimersByTime(16)
-    assert.equal(panel.posted.length, COMPONENT_FRAME_MAX_TIMERS)
-    assert.ok(panel.posted.every((message) => message.kind === 'wake'))
-    panel.posted.length = 0
-    vi.advanceTimersByTime(200_000)
-    assert.deepEqual(panel.posted, [], 'a cleared timer never wakes')
-
-    // An interval armed again for its next turn holds one slot, not two.
-    panel.send({ se: 1, kind: 'timer', id: 1, ms: 10 })
-    panel.send({ se: 1, kind: 'timer', id: 1, ms: 10 })
-    vi.advanceTimersByTime(10)
-    assert.deepEqual(panel.posted, [{ se: 1, kind: 'wake', id: 1 }])
-  } finally {
-    vi.useRealTimers()
-  }
-})
-
-test('a components panel’s persisted writes ride a lane of their own, and a refusal for too many names its wait', async () => {
-  const channel: ExtensionFrameComponentsChannel = { receive: () => undefined, takeGesture: () => false }
-  const { send, posted, called, settle } = harness({}, channel)
-  // About 70 KiB: over a call's 64 KiB, within the atoms lane.
-  const entries = [{ scope: 'plugin', key: 'big', version: 1, value: 'x'.repeat(70 * 1024) }]
-  send({ se: 1, kind: 'req', id: 1, method: 'atoms.write', params: { entries } })
-  await settle()
-  assert.deepEqual(called, ['atoms.write'])
-  assert.deepEqual(posted.at(-1), { se: 1, kind: 'res', id: 1, result: { from: 'atoms.write' } })
-  // Any other call that large is still refused.
-  send({ se: 1, kind: 'req', id: 2, method: 'storage.set', params: { key: 'k', value: 'x'.repeat(70 * 1024) } })
-  assert.equal((posted.at(-1)!.error as { code: string }).code, 'too_large')
-  for (let id = 3; id < 3 + 60; id++)
-    send({
-      se: 1,
-      kind: 'req',
-      id,
-      method: 'atoms.write',
-      params: { entries: [{ scope: 'plugin', key: 'n', version: 1, value: id }] },
-    })
-  await settle()
-  // The first write and these 59 fill the lane's ten seconds; the 60th is refused.
-  const refused = posted.find((message) => message.id === 62)!.error as {
-    code: string
-    retryable: boolean
-    retryAfterMs?: number
-  }
-  assert.deepEqual(
-    { code: refused.code, retryable: refused.retryable, retryAfterMs: refused.retryAfterMs },
-    { code: 'rate_limited', retryable: true, retryAfterMs: 1000 },
-  )
-})
-
-test('a closed components panel still passes on its unloading document’s last writes, until it says it is leaving', async () => {
-  const heard: string[] = []
-  const channel: ExtensionFrameComponentsChannel = { receive: (event) => heard.push(event), takeGesture: () => false }
-  const { host, send, called, settle, detach, left } = harness({}, channel)
-  send({ se: 1, kind: 'req', id: 1, method: 'events.subscribe', params: { event: 'workspace.changed' } })
-  await settle()
-  let closed = false
-  void host.close(300).then(() => (closed = true))
-  // The frame is out of the page now; its document unloads and flushes.
-  detach()
-  send({
+test('tabs.focus needs the person’s own activation on the frame, once within the cooldown', async () => {
+  const answers = { 'tabs.focus': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
+  const focus = (id: number) => ({
     se: 1,
     kind: 'req',
-    id: 2,
-    method: 'atoms.write',
-    params: { entries: [{ scope: 'plugin', key: 'a', version: 1, value: 1 }] },
+    id,
+    method: 'tabs.focus',
+    params: { workspaceId: 'ws-1', kind: 'chat', id: 'agent-1' },
   })
-  send({ se: 1, kind: 'evt', event: 'ui.retain', payload: { document: 'd', entries: [] } })
-  // Nothing else is heard while closing: no other call, no timer, no render.
-  send({ se: 1, kind: 'req', id: 3, method: 'toast', params: { message: 'late' } })
-  send({ se: 1, kind: 'evt', event: 'ui.render', payload: { document: 'd', revision: 9, tree: null } })
-  send({ se: 1, kind: 'req', id: 4, method: 'atoms.write', params: {} }, stranger)
-  send({ se: 1, kind: 'evt', event: 'leaving', payload: {} })
-  await settle()
-  assert.equal(closed, true)
-  assert.deepEqual(called, ['events.subscribe', 'atoms.write'])
-  assert.deepEqual(heard, ['ui.retain'])
-  assert.deepEqual(left, [], 'a closed surface is not failed for leaving')
-  // Stopped for good.
-  send({ se: 1, kind: 'req', id: 5, method: 'atoms.write', params: {} })
-  await settle()
-  assert.deepEqual(called, ['events.subscribe', 'atoms.write'])
-})
 
-test('a closed surface whose document never says it is leaving stops after the grace', async () => {
-  vi.useFakeTimers()
-  try {
-    const { host, send, called, detach } = harness({}, { receive: () => undefined, takeGesture: () => false })
-    let closed = false
-    void host.close(300).then(() => (closed = true))
-    detach()
-    await vi.advanceTimersByTimeAsync(301)
-    assert.equal(closed, true)
-    send({ se: 1, kind: 'req', id: 1, method: 'atoms.write', params: {} })
-    assert.deepEqual(called, [])
-  } finally {
-    vi.useRealTimers()
-  }
+  // A frame that draws itself moves the window only while the person's own
+  // activation is on it.
+  let activated = false
+  const page = harness(answers, () => true, { activated: () => activated })
+  page.send(focus(1))
+  await page.settle()
+  assert.deepEqual(page.called, [])
+  assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+  activated = true
+  page.send(focus(2))
+  await page.settle()
+  assert.equal(page.focusedTabs.length, 1)
+  assert.deepEqual(page.posted.at(-1), { se: 1, kind: 'res', id: 2, result: { focused: true } })
+  // The window cannot see the press inside the frame, only the activation,
+  // which lasts a few seconds. So one press is admitted once, and a timer in
+  // the frame that calls again within the cooldown is refused.
+  page.tick(LINK_OPEN_COOLDOWN_MS - 1)
+  page.send(focus(3))
+  await page.settle()
+  assert.equal(page.focusedTabs.length, 1)
+  assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+  page.tick(1)
+  page.send(focus(4))
+  await page.settle()
+  assert.equal(page.focusedTabs.length, 2, 'admitted again once the cooldown has passed')
+
+  // A host that cannot tell takes it that there was no press.
+  const unknown = harness(answers, () => true)
+  unknown.send(focus(1))
+  await unknown.settle()
+  assert.deepEqual(unknown.focusedTabs, [])
 })

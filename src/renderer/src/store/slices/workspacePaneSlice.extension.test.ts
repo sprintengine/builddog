@@ -6,6 +6,7 @@ import { paneCarrier } from './workspacePaneSlice.test-helper'
 import {
   createWorkspacePaneSlice,
   normalizeWorkspacePaneState,
+  paneShowsMenu,
   partializeWorkspacePaneState,
 } from './workspacePaneSlice'
 
@@ -42,6 +43,20 @@ test('opening a panel shows it in the pane, and opening it again focuses the sam
   assert.equal(slice.openPaneTab('ws-ext', { kind: 'extension', extension: { ...NOTES } }), first)
   assert.equal(pane().tabs.length, 3)
   assert.equal(pane().activeTabId, first)
+})
+
+test('a tab opened behind an open, empty pane leaves its menu showing', () => {
+  const { slice, pane } = carrierWith({ open: true, tabs: [], activeTabId: null })
+  assert.equal(paneShowsMenu(pane()), true)
+  const behind = slice.openPaneTab('ws-ext', { kind: 'extension', extension: NOTES, activate: false })
+  assert.ok(behind)
+  assert.equal(pane().open, true)
+  assert.equal(paneShowsMenu(pane()), true, 'the menu, and any control in it that held the keyboard, stays')
+  // A closed pane stays closed, and shows the tab when the person opens it.
+  const closed = carrierWith({ open: false, tabs: [], activeTabId: null })
+  closed.slice.openPaneTab('ws-ext', { kind: 'extension', extension: NOTES, activate: false })
+  assert.equal(closed.pane().open, false)
+  assert.equal(paneShowsMenu(closed.pane()), false)
 })
 
 test('an extension tab is never opened without the panel it draws', () => {

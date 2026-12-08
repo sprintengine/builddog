@@ -8,7 +8,7 @@ import type {
   ConversationMcpServer,
   ConversationPermissionPreset,
 } from '../../shared/conversation-runtime'
-import { VISUALS_INSTRUCTION } from './visuals-guidance'
+import { SURFACES_INSTRUCTION, VISUALS_INSTRUCTION } from './visuals-guidance'
 import { CLAUDE_AGENT_PROVIDER_ID, createClaudeAgentProvider } from './claude-agent-provider'
 import type { MockAdapterTurnInput } from './conversation-provider-adapter'
 
@@ -158,8 +158,10 @@ test('a chat without the gateway, or outside a git checkout, is told nothing of 
     const root = await folder({ git })
     const { adapter, run, systemPrompt, answers } = harness(gateway, root)
     const events = await run('git worktree add ../app-fix')
-    // Only how to show a chart, which every chat is told.
-    expect(systemPrompt().append).toBe(VISUALS_INSTRUCTION)
+    // Only how to show a chart, which every chat is told, and with the gateway how to draw a surface.
+    expect(systemPrompt().append).toBe(
+      gateway ? `${VISUALS_INSTRUCTION}\n\n${SURFACES_INSTRUCTION}` : VISUALS_INSTRUCTION,
+    )
     expect(answers[0]?.hookSpecificOutput?.permissionDecision).toBeUndefined()
     expect(outputStatus(events)).toBe('ok')
     await adapter.disposeAll()

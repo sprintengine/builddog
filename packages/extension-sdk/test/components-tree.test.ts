@@ -1,5 +1,5 @@
-// What Studio checks of a components panel's tree before it draws it: the
-// whole-render limits refuse it (the last good tree stays), a component over
+// What Studio checks of a tree before it draws it (the surface reader builds
+// one from each surface): the whole-render limits refuse it, a component over
 // its own cap is a placeholder, unknown props and components degrade with a
 // warning, and structure is held to the catalogue.
 
@@ -8,7 +8,6 @@ import { test } from 'vitest'
 
 import { COMPONENT_CATALOG, COMPONENT_LIMITS as L, componentPropNames } from '../src/components/catalog.js'
 import { parseComponentTree, type ComponentNode } from '../src/components/tree.js'
-import * as module from '../src/components/index.js'
 
 const node = (type: string, props: Record<string, unknown> = {}, children: unknown[] = [], key?: string) => ({
   type,
@@ -29,15 +28,31 @@ function drawn(tree: unknown) {
   return result as Extract<typeof result, { ok: true }>
 }
 
-test('every catalogue component is exported by the module, named as itself', () => {
-  for (const name of Object.keys(COMPONENT_CATALOG)) {
-    assert.equal((module as Record<string, unknown>)[name], name, name)
-  }
-  assert.equal(module.ui.catalog, 6)
-  assert.ok(module.ui.has('Table', 'onLoadMore'))
-  assert.ok(!module.ui.has('Table', '$edit'))
-  assert.ok(!module.ui.has('Carousel'))
-  assert.deepEqual(componentPropNames('Badge'), ['tone'])
+test('a component’s prop names are the catalogue’s, with the common ones', () => {
+  assert.ok(Object.keys(COMPONENT_CATALOG).includes('Table'))
+  assert.deepEqual(componentPropNames('Badge'), ['tone', 'visible'])
+})
+
+test('a component that is not visible is checked, and then neither it nor what it holds is drawn', () => {
+  const result = drawn(
+    node('Stack', {}, [
+      node('Text', {}, ['shown'], 'a'),
+      node('Card', { visible: false }, [node('Text', {}, ['inside'], 'c')], 'b'),
+      node('Text', { visible: true }, ['also shown'], 'd'),
+      node('Carousel', { visible: false }, [], 'e'),
+    ]),
+  )
+  const stack = result.tree as ComponentNode
+  assert.deepEqual(
+    stack.children.map((child) => (typeof child === 'string' ? child : child.key)),
+    ['a', 'd'],
+  )
+  assert.equal((stack.children[1] as ComponentNode).props.visible, undefined, 'visible is not drawn as a prop')
+  // Hidden is not exempt: its structure is still held to the catalogue.
+  refused(node('Stack', {}, [node('Button', { visible: false }, [node('Text', {}, ['x'])])]), /takes only text/)
+  // A hidden root draws nothing, as a null tree does.
+  assert.equal(drawn(node('Stack', { visible: false })).tree, null)
+  assert.match(drawn(node('Text', { visible: 'no' }, ['x'])).warnings.join('\n'), /ignored invalid visible/)
 })
 
 test('the node, depth, size, text, label, props and Select caps refuse the render', () => {
@@ -282,10 +297,22 @@ test('a Menu holds MenuItems and one button, or with none is the context menu of
   assert.match(result.warnings.join('\n'), /onPress is ignored/)
 })
 
-test('a Dialog holds any component, and a pressable row or card cannot hold one', () => {
-  const dialog = node('Dialog', { title: 'Delete?', open: true, confirmTone: 'danger' }, [node('Text', {}, ['Sure?'])])
-  assert.deepEqual((drawn(dialog).tree as ComponentNode).props, { title: 'Delete?', open: true, confirmTone: 'danger' })
-  assert.equal(drawn(node('Dialog', { open: true })).tree?.type, 'Unsupported')
+test('a Dialog holds any component and needs an onClose, and a pressable row or card cannot hold one', () => {
+  const onClose = { $callback: 'close' }
+  const dialog = node('Dialog', { title: 'Delete?', open: true, onClose, confirmTone: 'danger' }, [
+    node('Text', {}, ['Sure?']),
+  ])
+  assert.deepEqual((drawn(dialog).tree as ComponentNode).props, {
+    title: 'Delete?',
+    open: true,
+    onClose,
+    confirmTone: 'danger',
+  })
+  assert.equal(drawn(node('Dialog', { open: true, onClose })).tree?.type, 'Unsupported')
+  // The person can always close a dialog, so one that the panel cannot hear close is not drawn.
+  const unheard = drawn(node('Dialog', { title: 'Delete?', open: true }))
+  assert.equal(unheard.tree?.type, 'Unsupported')
+  assert.match(unheard.warnings.join('\n'), /onClose/)
   refused(
     node('List', {}, [node('ListItem', { title: 'A', onPress: { $callback: 'p' } }, [dialog])]),
     /cannot hold a Dialog/,

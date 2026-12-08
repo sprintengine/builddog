@@ -6,12 +6,13 @@
 import { copy } from './copy'
 
 /**
- * The template every project starts from. The person describes the extension
- * in their own words, and the extension guide has the agent add the surfaces
- * that needs (its `surfaces` topic), so the start is the smallest project that
- * runs.
+ * The template every project starts from, in New chat's "Build an extension"
+ * and in the `extension.create` tool when the agent names none: a surface
+ * panel, which the worker owns as data and every client that reaches the
+ * server draws. The extension guide has the agent change it toward what the
+ * person described (its `surfaces` topic).
  */
-export const EXTENSION_START_TEMPLATE_ID = 'blank'
+export const EXTENSION_START_TEMPLATE_ID = 'surface-panel'
 
 export type {
   ExtensionScaffoldCreateInput,

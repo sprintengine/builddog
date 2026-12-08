@@ -69,7 +69,7 @@
         "ui",
         "worker"
       ],
-      "description": "The most authority it needs, least first: `content` (syntaxes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (panels, doors, settings sections, custom editors, drawn by its own code), `worker` (`main`, running in the background). Each carries what the ones below it do; a contribution above it fails validation.",
+      "description": "The most authority it needs, least first: `content` (syntaxes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels, doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels). Each carries what the ones below it do; a contribution above it fails validation.",
       "x-since": "0.13.0",
       "examples": [
         "ui"
@@ -488,7 +488,7 @@
                 "minLength": 1,
                 "maxLength": 1024,
                 "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Jj][Ss]|\\.[Mm][Jj][Ss]|\\.[Tt][Ss]|\\.[Mm][Tt][Ss]|\\.[Tt][Ss][Xx]|\\.[Jj][Ss][Xx])$",
-                "description": "What the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths. With `ui` `html` it exports `mount(root, studio)`, which draws into `root` and may return a cleanup function; with `ui` `components` its default export is the panel’s component, and it may import `@builddog/extension-sdk/components`, which BuildDog provides.",
+                "description": "For a panel with `ui` `html`: what the panel draws, as a tab in a workspace’s pane of the desktop’s own window. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. A panel with `ui` `surface` has none.",
                 "x-since": "0.13.0",
                 "examples": [
                   "dist/notes.js"
@@ -499,19 +499,44 @@
                 "maxLength": 16,
                 "enum": [
                   "html",
-                  "components"
+                  "surface"
                 ],
-                "description": "How the panel is drawn. `html` (the default): its entry draws its own page in a sandboxed frame. `components`: its entry runs hidden and sandboxed and renders a tree of BuildDog’s components, which BuildDog draws with its own controls, in light and dark, with its keyboard and focus rules.",
+                "description": "How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window and a browser tab draw a surface panel, and the phone does not yet. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which runs only in the desktop’s own window and is not shown by a browser tab, a paired window or the phone.",
                 "x-since": "0.13.0",
                 "examples": [
-                  "components"
+                  "surface"
                 ]
               }
             },
             "required": [
               "id",
-              "title",
-              "entry"
+              "title"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "ui": {
+                      "const": "surface"
+                    }
+                  },
+                  "required": [
+                    "ui"
+                  ]
+                },
+                "then": {
+                  "not": {
+                    "required": [
+                      "entry"
+                    ]
+                  }
+                },
+                "else": {
+                  "required": [
+                    "entry"
+                  ]
+                }
+              }
             ]
           },
           "description": "Pane tabs, offered by the pane’s + menu.",
@@ -575,7 +600,7 @@
                 "minLength": 1,
                 "maxLength": 1024,
                 "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Jj][Ss]|\\.[Mm][Jj][Ss]|\\.[Tt][Ss]|\\.[Mm][Tt][Ss]|\\.[Tt][Ss][Xx]|\\.[Jj][Ss][Xx])$",
-                "description": "What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths.",
+                "description": "What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in the desktop’s own window only: a browser tab, a paired window and the phone do not show it.",
                 "x-since": "0.13.0",
                 "examples": [
                   "dist/notes.js"
@@ -649,7 +674,7 @@
                 "minLength": 1,
                 "maxLength": 1024,
                 "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Jj][Ss]|\\.[Mm][Jj][Ss]|\\.[Tt][Ss]|\\.[Mm][Tt][Ss]|\\.[Tt][Ss][Xx]|\\.[Jj][Ss][Xx])$",
-                "description": "What the section draws in Settings. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths.",
+                "description": "What the section draws in Settings. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in the desktop’s own window only: a browser tab, a paired window and the phone do not show it.",
                 "x-since": "0.13.0",
                 "examples": [
                   "dist/notes.js"

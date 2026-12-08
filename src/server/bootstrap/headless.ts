@@ -15,6 +15,7 @@ import { createDistributionTerminalHost, type DistributionTerminalHost } from '.
 import { createDistributionMachine } from '../wsl/distribution-machine'
 import { createAgentStateListener, type AgentStateListener } from '../terminals/agent-state-listener'
 import { resolveAgentStateSocketPath } from '../../main/agent-state-service'
+import { executionHostLabel, wslHostId } from '../../shared/execution-host'
 import type { FrontDoorPurpose } from '../wsl/front-door-proof'
 import { SERVER_EXIT, type FrontDoorReady, type ServerBootstrapEnvelope } from './envelope'
 import { runShutdownLegs, type ServerStart } from './serve'
@@ -50,6 +51,8 @@ export function headlessServerOptions(
     listen: envelope.listeners.gateway,
     // A detached server is an SSH machine's: one the desktop reaches over SSH.
     hostKind: envelope.wsl ? 'wsl' : envelope.detached ? 'ssh' : 'local',
+    // A distribution's host name is the Windows computer's; the app calls it "WSL: Ubuntu".
+    ...(envelope.wsl ? { machineName: executionHostLabel(wslHostId(envelope.wsl.distro), 'linux') } : {}),
     updates: headlessUpdates(envelope),
     // Where the desktop holds this server, its people have no terminal here.
     ...(envelope.wsl || envelope.detached ? { signIns: signInsLoaded } : {}),

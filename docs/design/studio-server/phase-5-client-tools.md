@@ -746,10 +746,14 @@ keep owner-level code out. It keeps paired apps out, and it keeps an owner
 script from taking a built-in name by accident.
 
 The shell role may also offer a reserved family that the server does not
-serve itself: the WSL front door forwards `backlog.*` and the module tools
-still wired on the Windows side to a WSL server this way (phase 7 §3.7). A
-name the server registers itself is refused `reserved_name` to every client,
-the shell included, so no offer can shadow a core or module tool.
+serve itself. The WSL front door forwards the Windows side's core tools of
+`backlog.*`, `schedule.*` and `marketplace.*` to a WSL server this way (phase
+7 §3.7). It forwards no module tools, because every server hosts its own
+extensions (`docs/compatibility.md`, "Where extensions run"). A name that the
+server registers itself is refused `reserved_name` to every client, the shell
+included, so no offer can shadow a core or module tool. An extension may not
+name a tool in a reserved family, so its tools cannot make a server refuse
+one of these offers.
 
 ### 7.3 Approval
 

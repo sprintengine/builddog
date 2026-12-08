@@ -1,4 +1,4 @@
-// A components panel's Table: rows in the order the panel gives, drawn only
+// A surface panel's Table: rows in the order the panel gives, drawn only
 // while in view so thousands stay cheap; sorting, selection, row actions and
 // paging reported to the panel as plain data.
 

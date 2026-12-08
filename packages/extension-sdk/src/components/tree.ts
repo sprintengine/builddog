@@ -1,7 +1,7 @@
-// Checking a tree a components panel rendered, before Studio draws it. The
-// tree comes from the extension's own code, so it is untrusted: this returns a
-// fresh copy holding only known fields. Structure and the limits refuse a
-// render (the last good one stays on screen); an unknown prop or value is
+// Checking a tree that the surface reader built from a worker's surface,
+// before Studio draws it. The surface comes from the extension's own code, so
+// it is untrusted: this returns a fresh copy holding only known fields.
+// Structure and the limits refuse a render; an unknown prop or value is
 // dropped with a warning; an unknown component, one missing a required prop,
 // or one whose data is over its own cap is drawn as a placeholder.
 //
@@ -9,6 +9,7 @@
 
 import {
   COMPONENT_CATALOG,
+  COMPONENT_COMMON_PROPS,
   COMPONENT_EDIT_PROP,
   COMPONENT_INLINE,
   COMPONENT_INTERACTIVE,
@@ -17,6 +18,7 @@ import {
   COMPONENT_MENU_TRIGGERS,
   COMPONENT_SLOT_CHILDREN,
   COMPONENT_SLOT_PARENT,
+  componentProblem,
   isComponentIcon,
   isComponentName,
   type ComponentChildPolicy,
@@ -69,6 +71,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null
 }
 
+/** Whether a raw node says `visible: false`. */
+function isHidden(node: unknown): boolean {
+  return isPlainObject(node) && isPlainObject(node.props) && node.props.visible === false
+}
+
 class TreeRefusal extends Error {}
 
 function refuse(path: string, message: string): never {
@@ -86,11 +93,15 @@ function readProps(
   let placeholder = false
   for (const [name, value] of Object.entries(raw)) {
     if (value === undefined) continue
-    if (!Object.hasOwn(specs, name)) {
+    const spec = Object.hasOwn(specs, name)
+      ? specs[name]
+      : Object.hasOwn(COMPONENT_COMMON_PROPS, name)
+        ? COMPONENT_COMMON_PROPS[name]
+        : undefined
+    if (!spec) {
       warn(`${type}: ignored unknown prop "${name.slice(0, 64)}"`)
       continue
     }
-    const spec = specs[name]!
     const parsed = spec.parse(value)
     if (!parsed.ok) {
       // A required prop over its own cap (a Table's 5001st row) draws a placeholder, said as such.
@@ -108,6 +119,12 @@ function readProps(
       warn(`${type}: missing required ${name}; showing a placeholder`)
       return null
     }
+  }
+  // What the props say together: a chart's records against its series, in words the author can act on.
+  const problem = componentProblem(type, props)
+  if (problem) {
+    warn(`${type}: ${problem}; showing a placeholder`)
+    return null
   }
   if (typeof props.icon === 'string' && !isComponentIcon(props.icon))
     warn(`${type}: unknown icon "${props.icon}"; showing a fallback glyph`)
@@ -263,9 +280,11 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
         siblingKeys.add(key)
       }
       const keyField = key === undefined ? {} : { key: key as string }
+      // A hidden component is checked whole, and then neither it nor what it holds is drawn.
+      const into = isHidden(item) ? [] : out
       if (!known) {
         warn(`unknown component ${type as string}; showing a placeholder`)
-        out.push({ type: 'Unsupported', ...keyField, props: { name: type as string }, children: [] })
+        into.push({ type: 'Unsupported', ...keyField, props: { name: type as string }, children: [] })
         bytes += NODE_OVERHEAD_BYTES + (type as string).length
         continue
       }
@@ -289,6 +308,7 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
       const menuProblem = menuStructure(type, parentType, rawChildren)
       if (menuProblem) refuse(path, menuProblem)
       const props = readProps(type, rawProps, warn)
+      if (props) delete props.visible
       // A menu's button opens the menu, so a press handler on it would never run.
       if (menuTrigger && props && props.onPress !== undefined) {
         delete props.onPress
@@ -297,14 +317,14 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
       const repeated = type === 'Board' && props ? repeatedBoardId(rawChildren) : null
       if (repeated) warn(`Board: ${repeated}; showing a placeholder`)
       if (!props || repeated) {
-        out.push({ type: 'Unsupported', ...keyField, props: { name: type }, children: [] })
+        into.push({ type: 'Unsupported', ...keyField, props: { name: type }, children: [] })
         bytes += NODE_OVERHEAD_BYTES + type.length
         continue
       }
       bytes += NODE_OVERHEAD_BYTES + JSON.stringify(props).length
       if (bytes > LIMITS.maxTreeBytes) refuse(path, `the tree is larger than ${LIMITS.maxTreeBytes / 1024} KiB`)
       const children: ComponentChild[] = []
-      out.push({ type, ...keyField, props, children })
+      into.push({ type, ...keyField, props, children })
       const childKeys = new Set<string>()
       // A BoardCard is one target whether or not it is pressed: it moves, and it takes focus to be moved.
       const childInPressable =
@@ -329,9 +349,10 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
     throw error
   }
   const tree = root[0]
-  return typeof tree === 'object'
-    ? { ok: true, tree, nodes: nodes + texts, warnings: [...warnings] }
-    : { ok: false, error: 'tree: expected a component' }
+  if (typeof tree === 'object') return { ok: true, tree, nodes: nodes + texts, warnings: [...warnings] }
+  // A hidden root draws nothing, as a null tree does.
+  if (isHidden(raw)) return { ok: true, tree: null, nodes: nodes + texts, warnings: [...warnings] }
+  return { ok: false, error: 'tree: expected a component' }
 }
 
 /** Every callback id a checked tree binds, for the window to know what a press may name. */

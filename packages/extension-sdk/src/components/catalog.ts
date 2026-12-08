@@ -1,8 +1,8 @@
-// The components catalogue: every component a components panel may draw, the
+// The components catalogue: every component a surface panel may draw, the
 // props each takes, what it may hold, and the limits on one render. Shared by
-// Studio's window (which checks each tree before it draws it), the guest
-// runtime (`ui.has`, `ui.catalog`) and the CLI's `check`, so what an author
-// checks and what Studio draws cannot disagree.
+// the surface reader (which checks each tree before a window draws it), the
+// worker's layout builders and the testing kit, so what an author checks and
+// what Studio draws cannot disagree.
 //
 // Props are semantic only: tones, sizes and gaps, never classes, styles or
 // colours. A prop Studio does not know, or a value it refuses, is dropped with
@@ -10,7 +10,11 @@
 // drawn as a neutral placeholder. Only structure and the limits refuse a
 // render, and then the last good one stays on screen.
 //
-// Plain TypeScript with no dependencies: the guest runtime bundles parts of it.
+// Each prop's parser also carries the JSON Schema of what it accepts, so the
+// same table writes the catalogue's A2UI document (surface-catalog.ts) and the
+// document cannot disagree with the checker.
+//
+// Plain TypeScript with no dependencies: every client's reader imports it.
 
 /** Caps on one render. Generous for a panel, small enough to check on every render. */
 export const COMPONENT_LIMITS = {
@@ -38,7 +42,7 @@ export const COMPONENT_LIMITS = {
 } as const
 
 /** Grows with the catalogue, so a panel can feature-detect with `ui.catalog`. */
-export const COMPONENT_CATALOG_VERSION = 6
+export const COMPONENT_CATALOG_VERSION = 8
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
@@ -113,9 +117,18 @@ export type ComponentCallback = { $callback: string }
 
 // ── Props, checked without a schema library ─────────────────────────────────
 
+/** A JSON Schema fragment, as the catalogue's A2UI document writes it. */
+export type JsonSchema = { readonly [keyword: string]: unknown }
 type Parsed = { ok: true; value: unknown } | { ok: false }
-type Parser = (value: unknown) => Parsed
-export type PropSpec = { required: boolean; parse: Parser }
+/** A prop's check, and the JSON Schema of the values it accepts. */
+export type Parser = ((value: unknown) => Parsed) & { readonly schema: JsonSchema }
+/**
+ * One prop: whether it is required, its check, and whether it is an action
+ * (a callback in a panel's tree, an A2UI `Action` in a surface).
+ */
+export type PropSpec = { required: boolean; parse: Parser; action?: true }
+
+const parser = (schema: JsonSchema, parse: (value: unknown) => Parsed): Parser => Object.assign(parse, { schema })
 
 const ok = (value: unknown): Parsed => ({ ok: true, value })
 const no: Parsed = { ok: false }
@@ -126,70 +139,116 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null
 }
 
-const str =
-  (options: { min?: number; max: number; pattern?: RegExp; check?: (value: string) => boolean }): Parser =>
-  (value) =>
-    typeof value === 'string' &&
-    value.length >= (options.min ?? 0) &&
-    value.length <= options.max &&
-    (!options.pattern || options.pattern.test(value)) &&
-    (!options.check || options.check(value))
-      ? ok(value)
-      : no
+const str = (options: {
+  min?: number
+  max: number
+  pattern?: RegExp
+  check?: (value: string) => boolean
+  /** What `check` asks, in words, since a schema cannot say it. */
+  checkSays?: string
+}): Parser => {
+  // A JSON Schema pattern has no flags, and it is read with Unicode semantics, so a pattern here has only `u`:
+  // with any other flag the document would not say what the checker does.
+  if (options.pattern && options.pattern.flags !== 'u')
+    throw new Error(`The pattern ${options.pattern.source} has flags that a schema cannot carry.`)
+  return parser(
+    {
+      type: 'string',
+      ...(options.min ? { minLength: options.min } : {}),
+      maxLength: options.max,
+      ...(options.pattern ? { pattern: options.pattern.source } : {}),
+      ...(options.checkSays ? { description: options.checkSays } : {}),
+    },
+    (value) =>
+      typeof value === 'string' &&
+      value.length >= (options.min ?? 0) &&
+      value.length <= options.max &&
+      (!options.pattern || options.pattern.test(value)) &&
+      (!options.check || options.check(value))
+        ? ok(value)
+        : no,
+  )
+}
 
-const num =
-  (options: { int?: boolean; min?: number; max?: number; positive?: boolean } = {}): Parser =>
-  (value) =>
-    typeof value === 'number' &&
-    Number.isFinite(value) &&
-    (!options.int || Number.isInteger(value)) &&
-    (options.min === undefined || value >= options.min) &&
-    (options.max === undefined || value <= options.max) &&
-    (!options.positive || value > 0)
-      ? ok(value)
-      : no
+const num = (options: { int?: boolean; min?: number; max?: number; positive?: boolean } = {}): Parser =>
+  parser(
+    {
+      type: options.int ? 'integer' : 'number',
+      ...(options.min === undefined ? {} : { minimum: options.min }),
+      ...(options.max === undefined ? {} : { maximum: options.max }),
+      ...(options.positive ? { exclusiveMinimum: 0 } : {}),
+    },
+    (value) =>
+      typeof value === 'number' &&
+      Number.isFinite(value) &&
+      (!options.int || Number.isInteger(value)) &&
+      (options.min === undefined || value >= options.min) &&
+      (options.max === undefined || value <= options.max) &&
+      (!options.positive || value > 0)
+        ? ok(value)
+        : no,
+  )
 
-const bool: Parser = (value) => (typeof value === 'boolean' ? ok(value) : no)
-const nul: Parser = (value) => (value === null ? ok(null) : no)
+const bool: Parser = parser({ type: 'boolean' }, (value) => (typeof value === 'boolean' ? ok(value) : no))
+const nul: Parser = parser({ type: 'null' }, (value) => (value === null ? ok(null) : no))
 
-const oneOf =
-  (values: readonly (string | number)[]): Parser =>
-  (value) =>
-    (typeof value === 'string' || typeof value === 'number') && values.includes(value) ? ok(value) : no
+const oneOf = (values: readonly (string | number)[]): Parser =>
+  parser({ enum: [...values] }, (value) =>
+    (typeof value === 'string' || typeof value === 'number') && values.includes(value) ? ok(value) : no,
+  )
 
-const anyOf =
-  (...parsers: Parser[]): Parser =>
-  (value) => {
-    for (const parser of parsers) {
-      const parsed = parser(value)
+const anyOf = (...parsers: Parser[]): Parser =>
+  parser({ anyOf: parsers.map((each) => each.schema) }, (value) => {
+    for (const each of parsers) {
+      const parsed = each(value)
       if (parsed.ok) return parsed
     }
     return no
-  }
+  })
 
-const arr =
-  (item: Parser, options: { min?: number; max: number; uniqueBy?: string }): Parser =>
-  (value) => {
-    if (!Array.isArray(value) || value.length < (options.min ?? 0) || value.length > options.max) return no
-    const out: unknown[] = []
-    const seen = new Set<unknown>()
-    for (const each of value) {
-      const parsed = item(each)
-      if (!parsed.ok) return no
-      if (options.uniqueBy !== undefined) {
-        const key = (parsed.value as Record<string, unknown>)[options.uniqueBy]
-        if (seen.has(key)) return no
-        seen.add(key)
+const arr = (item: Parser, options: { min?: number; max: number; uniqueBy?: string }): Parser =>
+  parser(
+    {
+      type: 'array',
+      items: item.schema,
+      ...(options.min ? { minItems: options.min } : {}),
+      // Select's options have no cap of their own: the whole render's cap applies (tree.ts).
+      ...(options.max === Number.MAX_SAFE_INTEGER ? {} : { maxItems: options.max }),
+      ...(options.uniqueBy === undefined ? {} : { description: `Each item's \`${options.uniqueBy}\` is unique.` }),
+    },
+    (value) => {
+      if (!Array.isArray(value) || value.length < (options.min ?? 0) || value.length > options.max) return no
+      const out: unknown[] = []
+      const seen = new Set<unknown>()
+      for (const each of value) {
+        const parsed = item(each)
+        if (!parsed.ok) return no
+        if (options.uniqueBy !== undefined) {
+          const key = (parsed.value as Record<string, unknown>)[options.uniqueBy]
+          if (seen.has(key)) return no
+          seen.add(key)
+        }
+        out.push(parsed.value)
       }
-      out.push(parsed.value)
-    }
-    return ok(out)
+      return ok(out)
+    },
+  )
+
+function objectSchema(fields: Record<string, PropSpec>): JsonSchema {
+  const required = Object.entries(fields)
+    .filter(([, field]) => field.required)
+    .map(([name]) => name)
+  return {
+    type: 'object',
+    properties: Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.parse.schema])),
+    ...(required.length > 0 ? { required } : {}),
+    additionalProperties: false,
   }
+}
 
 /** A strict object: an unknown field, or a field its parser refuses, refuses it whole. */
-const obj =
-  (fields: Record<string, PropSpec>): Parser =>
-  (value) => {
+const obj = (fields: Record<string, PropSpec>): Parser =>
+  parser(objectSchema(fields), (value) => {
     if (!isPlainObject(value)) return no
     const out: Record<string, unknown> = {}
     for (const [name, item] of Object.entries(value)) {
@@ -202,23 +261,25 @@ const obj =
     }
     for (const [name, field] of Object.entries(fields)) if (field.required && !Object.hasOwn(out, name)) return no
     return ok(out)
-  }
+  })
 
-const record =
-  (key: Parser, item: Parser, max: number): Parser =>
-  (value) => {
-    if (!isPlainObject(value)) return no
-    const entries = Object.entries(value)
-    if (entries.length > max) return no
-    const out: Record<string, unknown> = {}
-    for (const [name, each] of entries) {
-      if (!key(name).ok) return no
-      const parsed = item(each)
-      if (!parsed.ok) return no
-      out[name] = parsed.value
-    }
-    return ok(out)
-  }
+const record = (key: Parser, item: Parser, max: number): Parser =>
+  parser(
+    { type: 'object', propertyNames: key.schema, additionalProperties: item.schema, maxProperties: max },
+    (value) => {
+      if (!isPlainObject(value)) return no
+      const entries = Object.entries(value)
+      if (entries.length > max) return no
+      const out: Record<string, unknown> = {}
+      for (const [name, each] of entries) {
+        if (!key(name).ok) return no
+        const parsed = item(each)
+        if (!parsed.ok) return no
+        out[name] = parsed.value
+      }
+      return ok(out)
+    },
+  )
 
 const opt = (parse: Parser): PropSpec => ({ required: false, parse })
 const req = (parse: Parser): PropSpec => ({ required: true, parse })
@@ -228,11 +289,10 @@ const label = str({ max: L.maxLabelLength })
 const requiredLabel = str({ min: 1, max: L.maxLabelLength })
 const text = str({ max: L.maxTextLength })
 const icon = str({ max: 64, pattern: /^[a-z0-9-]{1,64}$/u })
-const callback = opt(
-  obj({
-    $callback: req(str({ min: 1, max: L.maxCallbackIdLength, pattern: COMPONENT_CALLBACK_ID })),
-  }),
-)
+const callback: PropSpec = {
+  ...opt(obj({ $callback: req(str({ min: 1, max: L.maxCallbackIdLength, pattern: COMPONENT_CALLBACK_ID })) })),
+  action: true,
+}
 const flag = opt(bool)
 const gap = opt(oneOf(['none', 'xs', 'sm', 'md', 'lg']))
 const align = opt(oneOf(['start', 'center', 'end', 'stretch']))
@@ -284,36 +344,53 @@ const treeItemFields: Record<string, PropSpec> = {
   icon: opt(icon),
   disabled: flag,
   hasChildren: flag,
-  children: opt((value) => (Array.isArray(value) ? ok(value) : no)),
+  children: opt(
+    parser({ type: 'array', items: { $ref: '#/$defs/TreeItem' } }, (value) => (Array.isArray(value) ? ok(value) : no)),
+  ),
+}
+
+/**
+ * Schemas that the catalogue's props name by reference, for the A2UI
+ * document's `$defs`: a Tree's item holds items of its own.
+ */
+export const COMPONENT_SCHEMA_DEFS: Readonly<Record<string, JsonSchema>> = {
+  TreeItem: objectSchema(treeItemFields),
 }
 
 /** A Tree's items, iteratively: no stack for a deep list; over its caps or keys repeated, refused. */
-const treeItems: Parser = (raw) => {
-  if (!Array.isArray(raw)) return no
-  const root: TreeItemData[] = []
-  const keys = new Set<string>()
-  const pending: { raw: unknown[]; out: TreeItemData[]; depth: number }[] = [{ raw, out: root, depth: 1 }]
-  let count = 0
-  const parseItem = obj(treeItemFields)
-  for (let level = pending.pop(); level; level = pending.pop()) {
-    if (level.depth > L.maxTreeItemDepth) return no
-    for (const entry of level.raw) {
-      if (++count > L.maxTreeItems) return no
-      const parsed = parseItem(entry)
-      if (!parsed.ok) return no
-      const { children, ...fields } = parsed.value as TreeItemData & { children?: unknown[] }
-      if (keys.has(fields.key)) return no
-      keys.add(fields.key)
-      const item: TreeItemData = fields
-      level.out.push(item)
-      if (children) {
-        item.children = []
-        pending.push({ raw: children, out: item.children, depth: level.depth + 1 })
+const treeItems: Parser = parser(
+  {
+    type: 'array',
+    items: { $ref: '#/$defs/TreeItem' },
+    description: `At most ${L.maxTreeItems} items across every level, ${L.maxTreeItemDepth} levels deep, and each key once.`,
+  },
+  (raw) => {
+    if (!Array.isArray(raw)) return no
+    const root: TreeItemData[] = []
+    const keys = new Set<string>()
+    const pending: { raw: unknown[]; out: TreeItemData[]; depth: number }[] = [{ raw, out: root, depth: 1 }]
+    let count = 0
+    const parseItem = obj(treeItemFields)
+    for (let level = pending.pop(); level; level = pending.pop()) {
+      if (level.depth > L.maxTreeItemDepth) return no
+      for (const entry of level.raw) {
+        if (++count > L.maxTreeItems) return no
+        const parsed = parseItem(entry)
+        if (!parsed.ok) return no
+        const { children, ...fields } = parsed.value as TreeItemData & { children?: unknown[] }
+        if (keys.has(fields.key)) return no
+        keys.add(fields.key)
+        const item: TreeItemData = fields
+        level.out.push(item)
+        if (children) {
+          item.children = []
+          pending.push({ raw: children, out: item.children, depth: level.depth + 1 })
+        }
       }
     }
-  }
-  return ok(root)
-}
+    return ok(root)
+  },
+)
 
 // Box lengths: pixels 0–4096 or a whole percent. Nothing else reaches the window's CSS.
 const boxLength = opt(anyOf(num({ min: 0, max: 4096 }), str({ max: 4, pattern: /^(100|[1-9]?[0-9])%$/u })))
@@ -334,12 +411,93 @@ const count = opt(num({ int: true, min: 0, max: 1_000_000 }))
 /** A moment, in milliseconds since 1970 UTC: one meaning in every time zone. Any moment a Date can hold. */
 const instant = num({ int: true, min: -8.64e15, max: 8.64e15 })
 
-type Entry = { props: Record<string, PropSpec>; children: ComponentChildPolicy; since: number }
-const entry = (props: Record<string, PropSpec>, children: ComponentChildPolicy, since = 1): Entry => ({
+/**
+ * What is wrong with a component's props as a whole, in a sentence that an
+ * author can act on, or null. It reads only the props that it is given, so a
+ * layout can ask it about the props that are written as themselves.
+ */
+export type ComponentCheck = (props: Readonly<Record<string, unknown>>) => string | null
+type Entry = { props: Record<string, PropSpec>; children: ComponentChildPolicy; since: number; check?: ComponentCheck }
+const entry = (
+  props: Record<string, PropSpec>,
+  children: ComponentChildPolicy,
+  since = 1,
+  check?: ComponentCheck,
+): Entry => ({
   props,
   children,
   since,
+  ...(check ? { check } : {}),
 })
+
+// ── Catalogue 8: charts ─────────────────────────────────────────────────────
+
+/** How a Chart draws its series. `stacked` piles an area's or a bar's series on each other. */
+export const CHART_KINDS = ['line', 'area', 'bar'] as const
+export type ChartKind = (typeof CHART_KINDS)[number]
+/**
+ * The most series in one Chart: the design system's eight chart colours,
+ * which are never cycled. A ninth series is folded into another or drawn in a
+ * second chart.
+ */
+export const CHART_MAX_SERIES = 8
+/** The states of a step in Steps. */
+export const STEP_STATES = ['pending', 'current', 'done', 'failed', 'blocked', 'skipped'] as const
+export type StepState = (typeof STEP_STATES)[number]
+const MAX_STEPS = 100
+
+/** A field of a chart's record: a short name, as a Table's column key is. */
+const fieldKey = str({ min: 1, max: 64 })
+/** A unit after a number, such as `ms`, `%` or `PRs`. */
+const unit = str({ min: 1, max: 16 })
+
+const chartSeries = obj({ key: req(fieldKey), label: req(requiredLabel) })
+
+/**
+ * A Chart's records: one for each place along its axis. A chart draws at most
+ * as many records as a Table has rows, and its check says so in a sentence
+ * (chartProblem) rather than as an invalid prop.
+ */
+const chartData = arr(record(fieldKey, anyOf(label, num(), nul), L.maxTableColumns), {
+  max: Number.MAX_SAFE_INTEGER,
+})
+
+function quoted(value: unknown): string {
+  return JSON.stringify(value)?.slice(0, 64) ?? String(value)
+}
+
+/** A Sparkline's values against the cap that a chart's records have. */
+function sparklineProblem(props: Readonly<Record<string, unknown>>): string | null {
+  if (!Array.isArray(props.values) || props.values.length <= L.maxTableRows) return null
+  return `it has ${props.values.length} values, and a sparkline draws at most ${L.maxTableRows}: sum them into wider steps, or draw the latest ${L.maxTableRows}`
+}
+
+/** A Chart's data against its `x` and its series, in a sentence for the author. */
+function chartProblem(props: Readonly<Record<string, unknown>>): string | null {
+  const series = Array.isArray(props.series) ? (props.series as Array<{ key: string }>) : null
+  const x = typeof props.x === 'string' ? props.x : null
+  if (series && series.length > CHART_MAX_SERIES)
+    return `it has ${series.length} series, and a chart draws at most ${CHART_MAX_SERIES}: fold the smallest into one, or draw a second chart`
+  if (series && x !== null && series.some((each) => each.key === x))
+    return `the field "${x}" is both its x and a series; x names the field that places each record along the axis`
+  if (!Array.isArray(props.data)) return null
+  const data = props.data as Array<Record<string, unknown>>
+  if (data.length > L.maxTableRows)
+    return `it has ${data.length} records, and a chart draws at most ${L.maxTableRows}: sum them into wider steps, such as weeks for days, or draw the latest ${L.maxTableRows}`
+  for (let index = 0; index < data.length; index++) {
+    const record = data[index]!
+    if (x !== null) {
+      const at = record[x]
+      if (at === undefined || at === null) return `data[${index}] has no "${x}", the field that x names`
+    }
+    for (const each of series ?? []) {
+      const value = record[each.key]
+      if (value !== undefined && value !== null && typeof value !== 'number')
+        return `data[${index}].${each.key} is ${quoted(value)}, and a series value is a number, or null for none`
+    }
+  }
+  return null
+}
 
 export const COMPONENT_CATALOG = {
   Stack: entry({ gap, align }, 'any'),
@@ -434,7 +592,8 @@ export const COMPONENT_CATALOG = {
   Link: entry(
     {
       // The window opens it in the system browser, never in Studio: no `javascript:` or `file:`.
-      href: opt(str({ max: 2048, pattern: /^(https?:\/\/|mailto:)/iu })),
+      // Spelled out in either case, since the catalogue's document carries a pattern without flags.
+      href: opt(str({ max: 2048, pattern: /^(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|[Mm][Aa][Ii][Ll][Tt][Oo]:)/u })),
       onPress: callback,
     },
     'text',
@@ -622,7 +781,15 @@ export const COMPONENT_CATALOG = {
   ),
   Image: entry(
     {
-      src: req(str({ min: 1, max: 512, check: isComponentImagePath })),
+      src: req(
+        str({
+          min: 1,
+          max: 512,
+          check: isComponentImagePath,
+          checkSays:
+            'A PNG, JPEG or WebP file inside the extension, by a relative path, never a URL. A surface panel does not draw the file yet: it shows an empty frame in its place, which a screen reader names by `alt`.',
+        }),
+      ),
       alt: req(label),
       size: opt(oneOf(['xs', 'sm', 'md', 'lg', 'full'])),
       fit: opt(oneOf(['contain', 'cover'])),
@@ -749,7 +916,10 @@ export const COMPONENT_CATALOG = {
   ),
   // A menu of actions. It opens from its one Button or IconButton, or, with
   // none, it is the context menu of the BoardCard or ListItem that holds it.
-  Menu: entry({ label: req(requiredLabel) }, 'menu', 6),
+  // `open` may be the panel's: the window opens and closes the menu at once
+  // and reports each change through `onOpenChange`, numbered. A context menu
+  // opens at the pointer, so it keeps its open state in the window.
+  Menu: entry({ label: req(requiredLabel), open: flag, onOpenChange: callback, ...editAck }, 'menu', 6),
   MenuItem: entry(
     {
       label: req(requiredLabel),
@@ -762,12 +932,13 @@ export const COMPONENT_CATALOG = {
     6,
   ),
   // A dialog over the panel, drawn with the app's modal. `open` is a value the
-  // window owns while the person closes it: a close goes out numbered.
+  // window owns while the person closes it: a close goes out numbered. Its
+  // ways out are always there, so `onClose` is required, as a Drawer's is.
   Dialog: entry(
     {
       title: req(requiredLabel),
       open: flag,
-      onClose: callback,
+      onClose: { ...callback, required: true },
       confirmLabel: opt(label),
       confirmTone: opt(oneOf(['accent', 'danger'])),
       onConfirm: callback,
@@ -780,7 +951,11 @@ export const COMPONENT_CATALOG = {
   // A drawer over the panel, drawn with the app's drawer. Its three ways out
   // (Escape, the scrim, the close button) are always there, so `onClose` is
   // required: one the person could not close would be a trap in the panel.
-  Drawer: entry({ title: req(requiredLabel), open: flag, onClose: req(callback.parse), ...editAck }, 'any', 6),
+  Drawer: entry(
+    { title: req(requiredLabel), open: flag, onClose: { ...callback, required: true }, ...editAck },
+    'any',
+    6,
+  ),
   // A moment, typed as a day and a time of day in the zone of the person's
   // machine, with the controls of the app's own schedule editor. The value is
   // the instant, or null for none.
@@ -800,9 +975,79 @@ export const COMPONENT_CATALOG = {
     'none',
     6,
   ),
+  // ── Catalogue 8 ──
+  // A chart of one to eight series over the records of `data`, drawn by
+  // BuildDog with its axis, legend and readout in the chart colours.
+  Chart: entry(
+    {
+      label: req(requiredLabel),
+      kind: opt(oneOf(CHART_KINDS)),
+      stacked: flag,
+      data: req(chartData),
+      x: req(fieldKey),
+      series: req(arr(chartSeries, { min: 1, max: Number.MAX_SAFE_INTEGER, uniqueBy: 'key' })),
+      unit: opt(unit),
+      height: opt(oneOf(['sm', 'md', 'lg'])),
+    },
+    'none',
+    8,
+    chartProblem,
+  ),
+  // One figure: what it measures, its value, and how it changed.
+  Stat: entry(
+    {
+      label: req(requiredLabel),
+      value: req(anyOf(label, num())),
+      unit: opt(unit),
+      change: opt(anyOf(num(), str({ min: 1, max: 32 }))),
+      tone,
+      caption: opt(label),
+    },
+    'none',
+    8,
+  ),
+  // A small trend with no axis.
+  Sparkline: entry(
+    {
+      label: req(requiredLabel),
+      values: req(arr(anyOf(num(), nul), { max: Number.MAX_SAFE_INTEGER })),
+      area: flag,
+      tone,
+    },
+    'none',
+    8,
+    sparklineProblem,
+  ),
+  // A sequence of steps, each in its state: a run's stages.
+  Steps: entry(
+    {
+      label: req(requiredLabel),
+      steps: req(
+        arr(
+          obj({
+            key: req(itemKey),
+            label: req(requiredLabel),
+            state: req(oneOf(STEP_STATES)),
+            description: opt(label),
+          }),
+          { max: MAX_STEPS, uniqueBy: 'key' },
+        ),
+      ),
+      orientation: opt(oneOf(['vertical', 'horizontal'])),
+    },
+    'none',
+    8,
+  ),
 } as const satisfies Record<string, Entry>
 
 export type ComponentName = keyof typeof COMPONENT_CATALOG
+
+/**
+ * Props that every component takes beside its own. A component with
+ * `visible: false` is checked like any other and then left out of what is
+ * drawn, with everything it holds.
+ */
+export const COMPONENT_COMMON_PROPS: Readonly<Record<string, PropSpec>> = { visible: flag }
 
 export const COMPONENT_NAMES = Object.keys(COMPONENT_CATALOG) as ComponentName[]
 
@@ -810,9 +1055,12 @@ export function isComponentName(name: unknown): name is ComponentName {
   return typeof name === 'string' && Object.hasOwn(COMPONENT_CATALOG, name)
 }
 
-/** Each component's prop names, for `ui.has(component, prop)`. */
+/** Each component's prop names, the common ones included. */
 export function componentPropNames(name: ComponentName): string[] {
-  return Object.keys(COMPONENT_CATALOG[name].props).filter((prop) => prop !== COMPONENT_EDIT_PROP)
+  return [
+    ...Object.keys(COMPONENT_CATALOG[name].props).filter((prop) => prop !== COMPONENT_EDIT_PROP),
+    ...Object.keys(COMPONENT_COMMON_PROPS),
+  ]
 }
 
 export const COMPONENT_INLINE: ReadonlySet<string> = new Set<ComponentName>([
@@ -881,8 +1129,8 @@ export type ComponentBoardMove = { cardId: string; fromLaneId: string; toLaneId:
 
 /**
  * Controls whose value Studio owns while the person edits: the prop holding
- * the value and the callback reporting each edit. The runtime tags their
- * renders with the edits it has handled (`$edit`), so the window can tell an
+ * the value and the callback reporting each edit. The surface reader tags
+ * the tree with the edits that it has (`$edit`), so the window can tell an
  * echo of what the person typed from a deliberate reset.
  */
 export const COMPONENT_VALUE_CONTROLS = {
@@ -907,10 +1155,9 @@ export function componentValueControl(type: string): { value: string; change: st
 }
 
 /**
- * The callback whose events the runtime counts and reports back as `$edit`:
- * a value control's change, an AgentPicker's choice, and a Board's `onMove`. A board draws each move
- * ahead of the panel until a render says that the panel has handled it, so the
- * window lets a move go by its number, never by where the card is drawn.
+ * The callback whose events the surface reader counts and reports back as
+ * `$edit`: a value control's change, an AgentPicker's choice, and a Board's
+ * `onMove`.
  */
 export function componentEditCallback(type: string): string | null {
   if (type === 'Board') return 'onMove'
@@ -919,6 +1166,8 @@ export function componentEditCallback(type: string): string | null {
   if (type === 'AgentPicker') return 'onChange'
   // A Dialog's `open` is its value and its close is the change, with no argument.
   if (type === 'Dialog' || type === 'Drawer') return 'onClose'
+  // A Menu's `open`, when the panel holds it, changes through `onOpenChange`.
+  if (type === 'Menu') return 'onOpenChange'
   return componentValueControl(type)?.change ?? null
 }
 
@@ -930,8 +1179,15 @@ export const COMPONENT_GESTURE_CONTROLS: ReadonlySet<string> = new Set<Component
   'Link',
 ])
 
-/** Parse one prop by its component's spec; `required` is the spec's own word. */
+/** What is wrong with a component's props as a whole, or null: see `ComponentCheck`. */
+export function componentProblem(type: ComponentName, props: Readonly<Record<string, unknown>>): string | null {
+  const entry: Entry = COMPONENT_CATALOG[type]
+  return entry.check ? entry.check(props) : null
+}
+
+/** Parse one prop by its component's spec, or a common prop's; `required` is the spec's own word. */
 export function componentPropSpec(type: ComponentName, prop: string): PropSpec | undefined {
   const props: Record<string, PropSpec> = COMPONENT_CATALOG[type].props
-  return Object.hasOwn(props, prop) ? props[prop] : undefined
+  if (Object.hasOwn(props, prop)) return props[prop]
+  return Object.hasOwn(COMPONENT_COMMON_PROPS, prop) ? COMPONENT_COMMON_PROPS[prop] : undefined
 }

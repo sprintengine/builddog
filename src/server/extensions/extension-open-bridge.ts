@@ -39,7 +39,9 @@ export function serveExtensionOpen(rpc: Pick<ControlRpc, 'handle'>, opener: Exte
   rpc.handle(SHELL_METHODS.extensionOpen, async (params) => {
     if (!isExtensionOpenRequest(params)) {
       // not-copy: The server sends only requests that it has already checked, and it turns any error from the shell into its own no-window answer.
-      throw new Error('An extension is opened with its install key and at most one of a panel or a file.')
+      throw new Error(
+        'An extension is opened with its install key and at most one of a panel or a file, and only a panel takes an argument, of at most 8 KiB.',
+      )
     }
     return opener(pick(params))
   })
@@ -47,12 +49,16 @@ export function serveExtensionOpen(rpc: Pick<ControlRpc, 'handle'>, opener: Exte
 
 /** Only the fields a window acts on, whatever else rode along. */
 function pick(request: ExtensionOpenRequest): ExtensionOpenRequest {
-  const { moduleId, panel, file, editor, title } = request
+  const { moduleId, panel, file, editor, title, workspaceId, args, background, personAsked } = request
   return {
     moduleId,
     ...(panel !== undefined ? { panel } : {}),
     ...(file !== undefined ? { file } : {}),
     ...(editor !== undefined ? { editor } : {}),
     ...(title !== undefined ? { title } : {}),
+    ...(workspaceId !== undefined ? { workspaceId } : {}),
+    ...(args !== undefined ? { args } : {}),
+    ...(background === true ? { background } : {}),
+    ...(personAsked === true ? { personAsked } : {}),
   }
 }

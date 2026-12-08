@@ -1,7 +1,8 @@
 // What a surface's code sees inside its frame.
 //
-// A panel, door, settings section or custom editor runs in a sandboxed frame of its own, on
-// every client: no Node, no network, no reach into the app's window. Its
+// A panel that draws its own page, a door, a settings section or a custom
+// editor runs in a sandboxed frame of its own, in the desktop's own window
+// only: no Node, no network, no reach into the app's window. Its
 // `mount(root, studio)` is handed the `studio` below, and that object is the
 // only way out of the frame: `studio.host.call(method, params)` asks Studio to
 // do one thing on the extension's behalf. Studio checks each call twice, at
@@ -26,6 +27,7 @@ import type {
 } from './index.js'
 import type { ModuleMethodAnswer, ModuleMethodContract, ModuleMethodContracts, ModuleMethodsClient } from './methods.js'
 import type { ExtensionEventPayloads, ExtensionFrameEventName } from './events.js'
+import type { JsonValue } from './json-value.js'
 
 /** A path inside a workspace's folder, relative to it, with `/` between its parts. */
 export type ExtensionFilePath = string
@@ -136,8 +138,17 @@ export type ExtensionFrameMethods = {
     params: { workspaceId: string; prompt: string; name?: string }
     result: { ok: true } | { ok: false; code: string; message: string }
   }
-  /** Bring a chat (by its agent id) or a file (by its path in the workspace) to the front in the window that opened the surface. */
-  'tabs.focus': { params: { workspaceId: string; kind: 'chat' | 'file'; id: string }; result: { focused: boolean } }
+  /**
+   * Bring a chat (by its agent id) or a file (by its path in the workspace) to
+   * the front in the window that opened the surface. A file may name the
+   * 1-based `line` that its editor lands on, and a `column` on that line.
+   */
+  'tabs.focus': {
+    params:
+      | { workspaceId: string; kind: 'chat'; id: string }
+      | { workspaceId: string; kind: 'file'; id: string; line?: number; column?: number }
+    result: { focused: boolean }
+  }
   /** Open one of the extension's doors (`contributes.doors`) in the window that opened the surface. */
   'doors.open': { params: { id: string }; result: { opened: boolean } }
   // ── Its worker ──
@@ -163,40 +174,6 @@ export type ExtensionFrameMethods = {
    * and line; at most 20 lines every 10 seconds are kept.
    */
   'log.write': { params: { level?: 'info' | 'warn' | 'error'; message: string }; result: { ok: true } }
-  // ── A components panel ──
-  /**
-   * Its persisted atoms (`atom(key, initial, { persist: 'plugin' | 'workspace' })`):
-   * the components runtime reads them before the first render. Each is
-   * `{ version, value }` by key.
-   */
-  'atoms.read': {
-    params: { workspaceId?: string }
-    result: {
-      plugin: Record<string, { version: number; value: unknown }>
-      workspace: Record<string, { version: number; value: unknown }>
-    }
-  }
-  /** Store changed persisted atoms; the runtime calls it a moment after they change. */
-  'atoms.write': {
-    params: {
-      workspaceId?: string
-      entries: Array<{ scope: 'plugin' | 'workspace'; key: string; version: number; value: unknown }>
-    }
-    result: { ok: true }
-  }
-  /**
-   * One of its own image files (PNG, JPEG or WebP, at most 8 MiB), base64:
-   * what a components panel's `Image` and Markdown show. Null when it is not
-   * one of its files, or not such an image.
-   */
-  'assets.image': { params: { path: string }; result: { mime: string; data: string } | null }
-  /**
-   * Open an `https:`, `http:` or `mailto:` URL in the system browser of the
-   * window's machine. Only a components panel can: a press on one of
-   * Studio's own controls that stood still for 500 ms grants it once, and the
-   * person is asked before a web address opens. Anything else is `not_permitted`.
-   */
-  'shell.openExternal': { params: { url: string }; result: { opened: boolean } }
   // ── Its secrets ──
   /** Whether a secret is set; its value never comes back. */
   'secrets.has': { params: { key: string }; result: { has: boolean } }
@@ -237,7 +214,18 @@ export type ExtensionSurface = {
   id: string
   /** The workspace a panel or custom editor was opened in; absent for doors and settings sections. */
   workspaceId?: string
+  /**
+   * What a panel was last opened with (the worker's `studio.openPanel`, or an
+   * agent's `extension.open`): read it on mount to show that item. Each open
+   * hands it over once, so it is absent when the panel was opened without
+   * one or by the person, when its frame was drawn again later, and when it
+   * was restored with the workspace. `on('open')` hears a later one.
+   */
+  args?: JsonValue
 }
+
+/** A panel opened again while it runs, with what it was opened with (`studio.on('open')`). */
+export type ExtensionPanelOpened = { args: JsonValue }
 
 // ── Custom editors ──────────────────────────────────────────────────────────
 
@@ -329,6 +317,8 @@ export type ExtensionFramePush = { topic: string; payload?: unknown }
 export type ExtensionFrameEvents = {
   theme: ExtensionFrameTheme
   push: ExtensionFramePush
+  /** A panel only: it was opened again with a new argument; `surface.args` is that argument from now on. */
+  open: ExtensionPanelOpened
 } & { [E in ExtensionFrameEventName]: ExtensionEventPayloads[E] }
 
 /** The `studio` a `mount` is handed, inside the surface's frame. */
@@ -358,8 +348,8 @@ export type ExtensionMountContext = {
   /** The theme now; `on('theme')` hears it change. */
   readonly theme: ExtensionFrameTheme
   /**
-   * Hear the theme change, the worker's events (`push`), or one of Studio's
-   * events (`workspace.created`, `agent.status.changed`, …): the first
+   * Hear the theme change, the worker's events (`push`), a panel being opened
+   * again with a new argument (`open`), or one of Studio's events (`workspace.created`, `agent.status.changed`, …): the first
    * listener for one subscribes (`events.subscribe`), and a refusal is written
    * to the frame's console, and so to its log. Returns the way to stop hearing.
    */

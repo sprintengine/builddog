@@ -1,11 +1,13 @@
 // The surfaces approved extensions declare (panels, doors, settings
 // sections, custom editors), each drawn in a sandboxed frame (ExtensionFrame) from a document
-// the Studio builds.
+// the Studio builds, except a surface panel (`ui: "surface"`), which has no
+// entry and is drawn from what its worker sends (SurfacePanelView.tsx).
 //
 // The surfaces are registered from the extensions' extension.json
 // (extension-contributions.tsx); the pane, the door shell and Settings read
 // them from here.
 
+import type { ExtensionPanelContribution } from '../../../../packages/extension-sdk/src/extension-manifest'
 import type { ExtensionSurfaceContribution, ExtensionSurfacePoint } from '../../../shared/modules/third-party-manifest'
 import type { InternalRendererHost } from './renderer-host'
 
@@ -13,15 +15,20 @@ export type LoadedExtensionSurface = {
   /** The extension's install key. */
   key: string
   point: ExtensionSurfacePoint
-  contribution: ExtensionSurfaceContribution
+  /** What extension.json declares: a surface panel has no `entry`. */
+  contribution: ExtensionSurfaceContribution | ExtensionPanelContribution
   /** The extension's scoped host, for what a frame's admitted client calls do in this window. */
   host: InternalRendererHost
   /** Whether it may be offered now: the extension is switched on and still served. Absent: always. */
   live?: () => boolean
   /** The extension's name and the permissions it holds, as its extension.json says them. */
   extension?: { name: string; permissions: readonly string[] }
-  /** Loaded from a development folder: a components panel hands its keyed state to the next save's run. */
-  development?: boolean
+  /**
+   * A panel that draws its own page, in a window that does not draw frames
+   * (a paired window, a browser tab): it is kept so that a tab which holds it
+   * can say why it is empty, and nothing offers or opens it.
+   */
+  desktopOnly?: true
 }
 
 const surfaces = new Map<string, LoadedExtensionSurface>()
@@ -90,14 +97,17 @@ export function getExtensionSurface(
 /** Every surface of one point, in a stable order: extension, then contribution. */
 export function getExtensionSurfacesOf(point: ExtensionSurfacePoint): LoadedExtensionSurface[] {
   return [...surfaces.values()]
-    .filter((surface) => surface.point === point && (surface.live?.() ?? true))
+    .filter((surface) => surface.point === point && surface.desktopOnly !== true && (surface.live?.() ?? true))
     .sort((a, b) => a.key.localeCompare(b.key) || a.contribution.id.localeCompare(b.contribution.id))
 }
 
 /** The panels of every extension that is on, in a stable order: extension, then panel. */
 export function getExtensionPanels(moduleEnabled?: (moduleId: string) => boolean): LoadedExtensionSurface[] {
   return [...surfaces.values()]
-    .filter((surface) => surface.point === 'panels' && (!moduleEnabled || moduleEnabled(surface.key)))
+    .filter(
+      (surface) =>
+        surface.point === 'panels' && surface.desktopOnly !== true && (!moduleEnabled || moduleEnabled(surface.key)),
+    )
     .sort((a, b) => a.key.localeCompare(b.key) || a.contribution.id.localeCompare(b.contribution.id))
 }
 

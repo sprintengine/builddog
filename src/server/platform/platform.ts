@@ -21,6 +21,13 @@ export type StudioPlatform = {
   secrets: SecretCipher
   notifier: Notifier
   identity: AppIdentity
+  /**
+   * False for a process that hosts no extensions: a server that shares the
+   * desktop app's data directory, where what the extensions contribute to
+   * chats (their MCP servers, skills and providers) is the desktop's. Every
+   * reader of that projection asks this (projection.ts). Absent: it does.
+   */
+  hostsExtensions?: false
 }
 
 let installed: StudioPlatform | null = null
@@ -60,6 +67,8 @@ export type NodeStudioPlatformOptions = NodeStudioPathsOptions & {
   version: string
   /** Defaults to an owner-only key file in `<dataDir>/run/`. */
   secrets?: SecretCipher
+  /** False for a server that hosts no extensions (`StudioPlatform.hostsExtensions`). */
+  hostsExtensions?: boolean
 }
 
 /** The platform a standalone server runs on (and the one tests that need a platform install). */
@@ -69,5 +78,6 @@ export function createNodeStudioPlatform(options: NodeStudioPlatformOptions): No
     secrets: options.secrets ?? createKeyFileSecretCipher({ keyPath: join(options.dataDir, 'run', 'secret-key') }),
     notifier: createLocalNotifier(),
     identity: createStaticAppIdentity({ version: options.version }),
+    ...(options.hostsExtensions === false ? { hostsExtensions: false as const } : {}),
   }
 }

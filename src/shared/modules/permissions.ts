@@ -106,20 +106,25 @@ export function extensionApprovalCopy(
   tier: ExtensionTier,
   permissions: readonly string[] = [],
   agents: ExtensionAgentReach = {},
+  /** The machine that it is installed on, by its name; empty when the machine does not say. */
+  machine = '',
 ): string {
+  // The machine that the extension is installed on is named: a window may be
+  // on another computer than the server that runs its code.
+  const where = machine.trim() || copy.modules.permissions.thisComputer
   // Whatever its tier, what it hands agents is said too: a local MCP server
   // runs with the agent's own access, which is the person's.
   const reach = [
-    ...(agents.localServers ? [copy.modules.permissions.yourAgentsWillRunIts] : []),
+    ...(agents.localServers ? [copy.modules.permissions.yourAgentsWillRunIts(where)] : []),
     ...(agents.providers ? [copy.modules.permissions.chatsCanUseItsModel] : []),
   ]
   if (tier === 'declarative' && reach.length > 0) return reach.join(' ')
-  const base = tierApprovalCopy(tier, permissions)
+  const base = tierApprovalCopy(tier, permissions, where)
   return reach.length > 0 ? `${base} ${reach.join(' ')}` : base
 }
 
-function tierApprovalCopy(tier: ExtensionTier, permissions: readonly string[]): string {
-  if (tier === 'ui' && grantsFullAccess(permissions)) return copy.modules.permissions.itsCodeRunsIsolatedBut
+function tierApprovalCopy(tier: ExtensionTier, permissions: readonly string[], where: string): string {
+  if (tier === 'ui' && grantsFullAccess(permissions)) return copy.modules.permissions.itsCodeRunsIsolatedBut(where)
   switch (tier) {
     case 'content':
       return copy.modules.permissions.itOnlyCarriesContentAnd
@@ -128,7 +133,7 @@ function tierApprovalCopy(tier: ExtensionTier, permissions: readonly string[]): 
     case 'ui':
       return copy.modules.permissions.itsCodeRunsIsolatedAnd
     case 'worker':
-      return copy.modules.permissions.itsCodeRunsOnThis
+      return copy.modules.permissions.itsCodeRunsOnThis(where)
   }
 }
 

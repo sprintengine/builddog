@@ -804,6 +804,18 @@ export const en = {
     },
   },
   extensions: {
+    // packages/surface-reader/src/basic-catalog.ts: what a surface written for the
+    // basic A2UI catalogue shows in place of a component that BuildDog cannot draw.
+    // The host passes these to the translator.
+    basicCatalog: {
+      image: 'An image from an address is not shown here.',
+      video: 'A video is not shown here.',
+      audioPlayer: 'An audio player is not shown here.',
+      modal: 'A dialog that opens from a button is not shown here yet.',
+      dateTimeInput: 'A date and time field written as text is not shown here.',
+      severalChoices: 'A choice of several options at once is not shown here.',
+      unknown: (type: unknown) => `A ${type} is not shown here.`,
+    },
     // src/renderer/src/components/extensions/buildExtensionPaletteProvider.ts
     buildExtensionPaletteProvider: {
       buildYourOwnExtension: 'Build your own extension',
@@ -930,8 +942,9 @@ export const en = {
             : 'Alt and an arrow key move this card: up and down in its lane, left and right to the next lane.',
         moved: (title: unknown, lane: unknown, position: number, total: number) =>
           `${title} moved to ${lane}, ${position} of ${total}`,
-        isAt: (title: unknown, lane: unknown, position: number, total: number) =>
-          `${title} is in ${lane}, ${position} of ${total}`,
+        isNowIn: (title: unknown, lane: unknown, position: number, total: number) =>
+          `${title} is now in ${lane}, ${position} of ${total}`,
+        moveTo: (lane: unknown) => `Move to ${lane}`,
         agent: (harness: unknown, model: unknown) => `${model} in ${harness}`,
         outsideBoard: 'A Lane is drawn outside its Board.',
       },
@@ -945,26 +958,23 @@ export const en = {
         time: (label: unknown) => `${label}, time`,
         clear: (label: unknown) => `Clear ${label}`,
       },
-      // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
-      componentsPanelHost: {
-        hitAnError: (name: unknown) => `${name} hit an error`,
-        couldNotLoad: 'This panel could not load',
-        loadingThePanel: 'Loading the panel',
-        dismiss: 'Dismiss',
-        saveDidNotLoad: 'This save did not load; the last version that did is shown',
-        panelStopped: 'This panel stopped; the last view it drew is shown',
-        reloaded: 'Reloaded',
-      },
-      // src/renderer/src/components/extensions/components/ComponentsShotApp.tsx
-      componentsShotApp: {
-        couldNotLoad: 'This panel could not load',
-      },
-      // src/renderer/src/components/extensions/components/componentsPanelSession.ts
-      componentsPanelSession: {
-        thePanelDrewMoreThan:
-          'The panel drew more than BuildDog draws at once (about 512 KiB); its last good view stays.',
-        thePanelDrewTooOften: 'The panel drew too often; its last good view stays.',
-        buildDogDidNotDrawThe: (error: unknown) => `BuildDog did not draw the panel’s last view: ${error}`,
+      // src/renderer/src/components/extensions/components/componentsCharts.tsx
+      componentsCharts: {
+        arrowKeys: (label: unknown) => `${label}. The arrow keys move through its points.`,
+        noValue: 'No value',
+        total: 'Total',
+        sparkline: (label: unknown, count: number, first: unknown, last: unknown, low: unknown, high: unknown) =>
+          count === 0
+            ? `${label}: no values yet`
+            : `${label}: ${count} ${count === 1 ? 'value' : 'values'}, from ${first} to ${last}, lowest ${low}, highest ${high}`,
+        stepState: {
+          pending: 'Not started',
+          current: 'In progress',
+          done: 'Done',
+          failed: 'Failed',
+          blocked: 'Blocked',
+          skipped: 'Skipped',
+        },
       },
     },
     // src/renderer/src/components/extensions/ExtensionSettingsForm.tsx
@@ -981,15 +991,27 @@ export const en = {
       notAvailableHere: 'This extension is not available here',
       unavailableBody:
         'It is off, not approved yet, or not installed on the copy of BuildDog this window is connected to.',
+      desktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
       thisWindowCouldNotHold: 'This window could not hold the frame.',
       theExtensionCouldNotDraw: 'The extension could not draw this.',
       itTriedToLoadAnother: 'It tried to load another page in its place, so BuildDog closed it.',
     },
-    // src/renderer/src/components/extensions/extensionOpener.ts
+    // src/renderer/src/components/extensions/surfaces: a surface panel, drawn from what its extension's worker sends.
+    surfacePanel: {
+      actionTooLarge: 'That was too much to send to the panel at once.',
+      tooLarge: 'The panel sent more than this window draws at once.',
+      ended: 'This panel is no longer served here.',
+      loading: 'Opening the panel',
+      noStudio: 'This window does not reach the machine that this panel belongs to.',
+      unreadable: 'The panel sent something that this window could not read.',
+      chatNotHere: 'That chat is not open in this window, so it cannot be brought to the front.',
+      tryAgain: 'Try again',
+    },
+    // src/renderer/src/components/extensions/extensionOpener.ts: the question before a panel opens a web address.
     extensionOpener: {
-      wantsToOpen: (name: unknown, host: unknown) => `${name} wants to open ${host}`,
+      wantsToOpen: (name: string, host: string) => `${name} wants to open ${host}`,
       open: 'Open',
-      alwaysAllow: (host: unknown) => `Always allow ${host}`,
+      alwaysAllow: (host: string) => `Always allow ${host}`,
       cancel: 'Cancel',
     },
   },
@@ -1543,6 +1565,7 @@ export const en = {
           `No conversation "${agentId}" in workspace "${workspaceId}" was started by this module.`,
         workspaceIdIsRequired: '"workspaceId" is required.',
         mustBeAStringWhen: (key: unknown) => `"${key}" must be a string when provided.`,
+        effortMustNameALevel: '"effort" must name one of the CLI\'s effort levels, such as "high".',
         skillsMustBeAList: '"skills" must be a list of skill ids.',
         attachmentsMustBeAList: '"attachments" must be a list of images.',
         permissionPresetMustBeNoneManual: '"permissionPreset" must be "none", "manual", "auto" or "bypass".',
@@ -1812,6 +1835,19 @@ export const en = {
           `BuildDog ran its own "${action}": "${method}" did not run: ${message ?? 'it refused'}.`,
         ranItsOwnAfterFailure: (action: string, method: string, message: string) =>
           `BuildDog ran its own "${action}": "${method}" failed: ${message}.`,
+      },
+      // src/main/modules/extension-panel-open.ts
+      extensionPanelOpen: {
+        notInstalled: (moduleId: string) => `${moduleId} is not installed here.`,
+        killed: (moduleId: string) => `BuildDog’s kill list switched ${moduleId} off.`,
+        waitsForApproval: (moduleId: string) => `${moduleId} waits for the person to approve it in BuildDog’s window.`,
+        switchedOff: (moduleId: string) => `${moduleId} is switched off.`,
+        noPanelNamed: (moduleId: string, panelId: string) => `${moduleId} has no panel "${panelId}".`,
+        noPanel: (moduleId: string) => `${moduleId} has no panel to show.`,
+        notLoaded: 'This BuildDog’s extensions have not loaded yet; try again in a moment.',
+        notInManifestNamed: (moduleId: string, panelId: string) =>
+          `Extension "${moduleId}" has no panel "${panelId}" in its extension.json.`,
+        notInManifest: (moduleId: string) => `Extension "${moduleId}" has no panel in its extension.json to open.`,
       },
       // src/main/modules/extension-surface-entries.ts
       extensionSurfaceEntries: {
@@ -4086,6 +4122,8 @@ export const en = {
         thePayloadsFailedIsTrue: 'The payload’s failed is true or false.',
         thePayloadsIsAString: (key: unknown) => `The payload’s ${key} is a string or null.`,
         thePayloadsReceivedAtIsA: 'The payload’s receivedAt is a number.',
+        panelRunsAsThePerson: (narrower: string) =>
+          `${narrower.charAt(0).toUpperCase()}${narrower.slice(1)}. A panel runs as the person, so this caller cannot hand it an argument: open it without "args".`,
         developmentFoldersArePathsOn:
           'Development folders are paths on the machine BuildDog runs on; a paired device cannot use them.',
         aPictureRunsTheSurfaces: (ceiling: unknown) =>
@@ -4420,15 +4458,16 @@ export const en = {
         moduleIdIsTheExtensionsInstall: '"moduleId" is the extension’s install key.',
         nameAPanelOrA: 'Name a panel or a file to edit, not both.',
         editorIsTheFileAs: '"editor" is the file, as an absolute path on this machine.',
-        isNotInstalledHere: (moduleId: unknown) => `${moduleId} is not installed here.`,
-        buildDogsKillListSwitchedOff: (moduleId: unknown) => `BuildDog’s kill list switched ${moduleId} off.`,
-        waitsForThePersonTo: (moduleId: unknown) =>
-          `${moduleId} waits for the person to approve it in BuildDog’s window.`,
-        isSwitchedOff: (moduleId: unknown) => `${moduleId} is switched off.`,
         hasNoCustomEditorFor: (moduleId: unknown, name: unknown) => `${moduleId} has no custom editor for ${name}.`,
-        hasNoPanel: (moduleId: unknown, panelId: unknown) => `${moduleId} has no panel "${panelId}".`,
-        hasNoPanelToShow: (moduleId: unknown) => `${moduleId} has no panel to show.`,
         noBuildDogWindowIsOpen: 'No BuildDog window is open on this machine.',
+        argsOnlyForPanels: '"args" is handed to a panel; a custom editor takes none.',
+        boundWorkspace: 'This connection is bound to its own workspace; drop `workspaceId`.',
+        openedTooOften: (moduleId: string, seconds: number) =>
+          `${moduleId}'s panels were opened too often. Try again in ${seconds} s.`,
+        openWaiting:
+          'The panel is open in this workspace’s pane on the machine that this agent runs on, but it is not in front of the person now. A window on another machine cannot show it.',
+        openNowhere:
+          'Nothing was opened, because no BuildDog window on the machine that this agent runs on can show this workspace now. A panel cannot be shown in a window on another machine.',
       },
       // src/main/automation/extension-shot-tool.ts
       extensionShotTool: {
@@ -4457,7 +4496,7 @@ export const en = {
           'The folder already held an extension, so nothing was written: carry on with it as it is.',
         workInReadIDEAMd: (folder: unknown) => `Work in ${folder}: read IDEA.md, then follow the guide below.`,
         changeTheProjectTowardThe:
-          'Change the project toward the brief. Each save prints reloaded, a check and a PNG of the panel to read; fix every log line at file:line. Run npm run check before you finish.',
+          'Change the project toward the brief. Each save prints reloaded and a check, which opens each surface panel in the headless viewer once for each scenario in its .check.ts; fix every log line at file:line. To see and use a surface panel as it runs, call extension.dev.panel. Run npm test and npm run check before you finish.',
         readStartFirstExtensionCreate:
           'Read `start` first. extension.create makes a new project. The same topics ship in an extension project as node_modules/@builddog/extension-sdk/guide/<topic>.md.',
         isNotATopicThe: (topic: unknown, topics: unknown) => `"${topic}" is not a topic; the topics are ${topics}.`,
@@ -6717,6 +6756,8 @@ export const en = {
       noBuildDogWindowIsOpen: 'No BuildDog window is open on this machine: open BuildDog and try again.',
       noBuildDogWindowOnThis:
         'No BuildDog window on this machine is showing a workspace: open a workspace in BuildDog and try again.',
+      noWindowHoldsThatWorkspace:
+        'No BuildDog window on this machine holds that workspace, so there is no pane to open it in.',
     },
     // src/main/git-file-actions.ts
     gitFileActions: {
@@ -6832,31 +6873,47 @@ export const en = {
       typeIntoYourTerminalsAnd:
         'Type into your terminals and run commands: open terminals in your workspaces, type into the ones it opened and the ones in a workspace you have open, and close the ones it opened',
       readWhatYourTerminalsShow: 'Read what your terminals show, which can include what commands print',
-      yourAgentsWillRunIts:
-        'Your agents will run its local MCP servers on this machine, with full access to your account: read each command, its arguments and its environment below. An update that changes them, or the files they run, asks again.',
+      yourAgentsWillRunIts: (where: string) =>
+        `Your agents will run its local MCP servers on ${where}, with full access to your account: read each command, its arguments and its environment below. An update that changes them, or the files they run, asks again.`,
       chatsCanUseItsModel:
         'Chats can use its model providers; a key you enter for one is sent only to the address shown below.',
-      itsCodeRunsIsolatedBut:
-        'Its code runs isolated, but it asks to change the files in your workspaces, and a project’s files can run code: approving it gives it full access to your account on this machine.',
+      itsCodeRunsIsolatedBut: (where: string) =>
+        `Its code runs isolated, but it asks to change the files in your workspaces, and a project’s files can run code: approving it gives it full access to your account on ${where}.`,
+      thisComputer: 'this computer',
       itOnlyCarriesContentAnd: 'It only carries content, and runs nothing.',
       itAddsCommandsMenuItems:
         'It adds commands, menu items and buttons to BuildDog that run BuildDog’s own actions. It runs no code of its own.',
       itsCodeRunsIsolatedAnd:
         'Its code runs isolated and can do only what you allow below: it has no network of its own, and everything else goes through BuildDog, which checks every call.',
-      itsCodeRunsOnThis:
-        'Its code runs on this machine with full access: your files, your programs, your network and your accounts. BuildDog checks the calls it makes into BuildDog against what you allow below; its own code is not limited.',
+      itsCodeRunsOnThis: (where: string) =>
+        `Its code runs on ${where} with full access: your files, your programs, your network and your accounts. BuildDog checks the calls it makes into BuildDog against what you allow below; its own code is not limited.`,
       unrecognizedPermission: (permission: unknown) => `Unrecognized permission: ${permission}`,
+    },
+    // src/main/module-host/main-host.ts
+    mainHost: {
+      openPanelRefused: (moduleId: unknown, why: unknown) => `Extension "${moduleId}" openPanel: ${why}.`,
+      openedPanelsTooOften: (moduleId: unknown, seconds: unknown) =>
+        `Extension "${moduleId}" opened its panels too often. It may open one again in ${seconds} s.`,
+      panelsInOwnProcess: (moduleId: unknown) =>
+        `Module "${moduleId}" registered surface panels in BuildDog's own process: only an extension's worker owns them.`,
+      openPanelOtherWorkspace: (moduleId: unknown) =>
+        `Extension "${moduleId}" named a workspace other than the one its caller is bound to. Leave out "workspaceId" and the panel opens in the caller's own workspace.`,
+    },
+    // src/main/modules/extension-surface-entries.ts
+    extensionSurfaceEntries: {
+      drawnByWorker: (point: unknown, id: unknown, key: unknown) =>
+        `The ${point} "${id}" of "${key}" is drawn by its worker, not in a frame.`,
     },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {
-      openingNeedsAPress: 'Opening a URL needs a press on one of BuildDog’s controls, in a components panel.',
       documentTooLarge: 'A document is at most 1 MiB of text or 768 KiB of bytes.',
-      persistedWriteTooLarge: (kib: unknown) => `A persisted write is at most ${kib} KiB.`,
       messageTooLarge: 'A message from a frame is at most 64 KiB.',
       tooManyMessages: 'This frame sent too many messages; try again shortly.',
       onlyCustomEditor: 'Only a custom editor has a document.',
-      shellOpenExternalOpensAnHttps:
-        '"shell.openExternal" opens an https:, http: or mailto: URL of at most 2048 characters.',
+      focusPositionNotWhole: '"tabs.focus" takes a line and a column as whole numbers from 1.',
+      focusPositionForChat: '"tabs.focus" takes a line and a column only for a file.',
+      focusColumnWithoutLine: '"tabs.focus" takes a column only beside a line.',
+      focusNeedsAPress: 'Bringing a chat or a file to the front needs a press inside the frame.',
       eventsSubscribeTakesAnEvent: '"events.subscribe" takes an event.',
       tabsFocusTakesAWorkspaceId: '"tabs.focus" takes a workspaceId, a kind (chat or file) and an id.',
       isNotCarriedOutIn: (method: unknown) => `"${method}" is not carried out in a window.`,
@@ -7075,6 +7132,8 @@ export const en = {
     // src/renderer/src/modules/extension-open-plan.ts
     extensionOpenPlan: {
       thisBuildDogWindowIsNot: 'This BuildDog window is not showing a workspace.',
+      doesNotHoldThatWorkspace: 'This BuildDog window does not hold that workspace.',
+      holdsThatWorkspaceButShowsAnother: 'This BuildDog window holds that workspace but shows another.',
       theCustomEditorOfIs: (editor: unknown, moduleId: unknown) =>
         `The custom editor "${editor}" of ${moduleId} is not loaded in this BuildDog window, or does not open this file.`,
       noCustomEditorOfIs: (moduleId: unknown) =>
@@ -7933,6 +7992,23 @@ export const en = {
           runsOnThisComputer: 'Runs on this computer',
           connectsOverTheInternet: 'Connects over the internet',
         },
+      },
+      // src/renderer/src/components/panels/agentChat/agentSurface/AgentSurfaceCard.tsx: a surface that the agent drew.
+      agentSurface: {
+        chose: (label: string) => `You chose “${label}”.`,
+        choseOn: (name: string, label: string) => `${name} chose “${label}”.`,
+        sent: (label: string) => `Sent “${label}” to the agent.`,
+        sentWaiting: (label: string) => `Sent “${label}”. The agent sees it when it finishes.`,
+        closed: 'The agent closed this.',
+        loading: 'Opening the surface',
+        actionTooLarge: 'That was too much to send to the agent at once.',
+        tooLarge: 'The surface is larger than this window draws at once.',
+        ended: 'This surface is no longer served here.',
+        unreadable: 'The surface held something that this window could not read.',
+        chatNotHere: 'A surface in a chat does not open another chat.',
+        tryAgain: 'Try again',
+        needsNewerStudio:
+          'The copy of BuildDog that this chat runs on is older than this window and cannot draw surfaces in a chat. Update it to see them here.',
       },
       // src/renderer/src/components/panels/agentChat/fileView/FileViewCard.tsx
       fileView: {
@@ -12129,7 +12205,7 @@ export const en = {
       runsInPlaceOf: (command: unknown, builtIn: unknown) => `${command} runs in place of ${builtIn}`,
       letItTakeOver: 'Let it take over BuildDog’s actions',
       hooks: 'Hooks',
-      hooksThisComputerOnly: 'Applies to chats on this computer only, not to chats in WSL or on SSH machines',
+      hooksInstalledMachineOnly: 'Applies only to chats on the machine that it is installed on',
       forAgents: 'For your agents and chats',
       access: 'Access',
       needsCare: 'Needs care',
@@ -12496,6 +12572,8 @@ export const en = {
     // src/renderer/src/components/settings/DevFolderApprovalHost.tsx
     devFolderApprovalHost: {
       couldNotApprove: (name: unknown) => `Couldn’t approve ${name}. Review it in Settings > Extensions.`,
+      couldNotApproveOn: (name: unknown, machine: unknown) =>
+        `Couldn’t approve ${name} on ${machine}. Pick ${machine} in Settings > Extensions to review it.`,
     },
     // src/renderer/src/components/settings/useExtensionCatalogues.ts
     useExtensionCatalogues: {
@@ -12503,6 +12581,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/ModulesSettingsTab.tsx
     modulesSettingsTab: {
+      machineExtensionsRunOn: 'The machine whose extensions this page shows',
       install: 'Install',
       fromAFolder: 'From a folder',
       asADevelopmentFolder: 'As a development folder',
@@ -13006,7 +13085,10 @@ export const en = {
       editorOpens: (editor: unknown, files: unknown) => `${editor}: ${files}`,
       hooks: 'Hooks into what your agents and BuildDog do',
       hooksFailClosed: 'If it fails or is slow, it refuses rather than lets the action through',
-      hooksThisComputerOnly: 'Applies to chats on this computer only, not to chats in WSL or on SSH machines',
+      hooksThisMachineOnly: (machine: string) =>
+        machine
+          ? `Applies only to chats on ${machine}`
+          : 'Applies only to chats on this computer, not to chats on your other machines',
       takesOver: 'Takes over',
       runsInPlaceOf: (command: unknown, builtIn: unknown) => `${command} runs in place of ${builtIn}`,
       takesOverFallsBack: 'If it fails or is slow, BuildDog runs its own',
@@ -13077,6 +13159,12 @@ export const en = {
       symbolicLinksWereLeftOut2: (links: unknown) => `Symbolic links were left out: ${links}.`,
       buildDogInstalledTheClaudeCode: (leftOut: unknown) =>
         `BuildDog installed the Claude Code plugin’s skills and MCP servers. Left out: ${leftOut}.`,
+      folderOn: (machine: unknown) => `Install an extension from a folder on ${machine}`,
+      developmentFolderOn: (machine: unknown) => `Load a development folder on ${machine}`,
+      folderPath: 'The folder’s full path',
+      folderPathPlaceholder: '/home/dev/my-extension',
+      install: 'Install',
+      load: 'Load',
     },
     // src/renderer/src/components/settings/versionControlProviders.ts
     versionControlProviders: {
@@ -14581,6 +14669,10 @@ export const en = {
     filesDouble: {
       nothingIsThere: 'Nothing is there.',
     },
+    // src/renderer/src/studio/machineExtensions.ts
+    machineExtensions: {
+      runsNoExtensions: (machine: unknown) => `BuildDog on ${machine} does not run extensions.`,
+    },
     // src/renderer/src/studio/moduleMethods.ts
     moduleMethods: {
       thisStudioDoesNotServe: 'This copy of BuildDog does not serve extension methods.',
@@ -14833,6 +14925,58 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/agent-surfaces: the surfaces that a chat's agent draws in its chat. Its tools answer the agent;
+    // the rest is what a window, a paired machine or a browser tab is told, and the message that a press sends.
+    agentSurfaces: {
+      notAnAgent:
+        'The surface tools draw in the calling agent’s own chat, and this call came from no agent of this app.',
+      badId:
+        '"surfaceId" is your own name for the surface: a letter or a digit, then letters, digits, dots, dashes or underscores, 64 at most.',
+      idTaken: (id: string) =>
+        `This chat already has a surface "${id}". Change it with surface.update, or give a new surface another id.`,
+      noSuchSurface: (id: string) =>
+        `This chat has no surface "${id}". Show it first with surface.show or surface.ask.`,
+      componentsList:
+        '"components" is the surface’s flat list of components, each { id, component, ...props }, with one whose id is "root".',
+      dataObject: '"data" is the surface’s data model, an object.',
+      patchesList:
+        '"patches" is a list of { path, value }: a JSON Pointer into the data model, and the value to write there, or no value to remove what is there.',
+      patchProblem: (index: number, problem: string) => `patches[${index}]: ${problem}`,
+      notPointer: (path: string) => `"${path}" is not a JSON Pointer: it starts with "/".`,
+      theDataModel: 'The data model',
+      catalogueHas: (names: string) => `The catalogue has: ${names}.`,
+      componentTakes: (name: string, props: string) => `${name} takes: ${props}.`,
+      dataAndPatches: 'Give "data" to replace the whole data model, or "patches" to change parts of it, but not both.',
+      nothingToUpdate: 'Give "components", "data" or "patches" to change the surface.',
+      noRoot: 'The surface has no component whose id is "root", so nothing would be drawn. Add one.',
+      notDrawn: (error: string) => `BuildDog would not draw this surface: ${error}`,
+      dataTooLarge: (limit: string) =>
+        `The data model is larger than a surface may hold, which is ${limit}. Keep lists short, and say how many were left out.`,
+      notAsking: (id: string) =>
+        `The surface "${id}" was shown, not asked with, so nobody's answer is waited on. Each press on it reaches you as your next message.`,
+      unknownComponent: (name: string) => `The catalogue has no component "${name}".`,
+      readerMissing: (error: string) => `BuildDog’s surface reader could not be loaded here: ${error}`,
+      shown:
+        'The surface is drawn in your chat for the person. Each press on it reaches you as your next message, once your turn ends.',
+      answeredNow: 'The person answered.',
+      noAnswerYet:
+        'Nobody has answered yet. Call surface.ask again with only surfaceId to wait longer. If you end your turn instead, the answer reaches you as your next message.',
+      closedUnanswered: 'The surface was closed before anyone answered it.',
+      updated: 'The surface is changed for everyone who sees it.',
+      closedNow: 'The surface is closed. It stays in the chat, readable, and takes no more presses.',
+      checked: 'BuildDog would draw this surface as the outline shows.',
+      localOnly: (toolName: string) =>
+        `"${toolName}" draws in the calling agent's own chat, and a paired device is not an agent. A paired device follows and answers the surfaces of this machine's chats through this machine's BuildDog (\`agentSurfaces.*\`) instead.`,
+      gone: 'This surface is not kept on this machine any more.',
+      tooManyHere: (limit: number) => `This window already follows ${limit} surfaces, the most it follows at once.`,
+      mayOnlyLook: (name: string | null) => `${name ?? 'This window'} may look at this chat but not answer in it.`,
+      alreadyAnswered: 'This question was answered already.',
+      closed: 'The agent closed this surface, so it takes no more presses.',
+      unreadablePress: 'BuildDog could not read this press.',
+      notSent: (reason: string) => `This press did not reach the agent. ${reason}`,
+      pressed: (label: string, id: string) => `Pressed “${label}” on the surface “${id}”.`,
+      answered: (label: string, id: string) => `Answered the surface “${id}” with “${label}”.`,
+    },
     // src/server/rpc/studio-rpc-connection.ts: why a connection is sent away to come back.
     studioConnection: {
       grantChanged: 'This app’s grant changed in BuildDog’s Settings.',
@@ -14902,6 +15046,11 @@ export const en = {
         endYourTurnNowBuildDog: 'End your turn now. BuildDog wakes this chat when the pull request needs you.',
         onlyAnAgentBuildDogStarted: 'Only an agent BuildDog started can stop a watch: a watch is its chat’s.',
       },
+    },
+    // src/main/conversation-launch-service.ts: why a chat was not started at the effort that its caller asked for.
+    conversationLaunch: {
+      noEffortLevels: (cli: string, effort: string) =>
+        `"${cli}" has no effort levels, so it cannot run at "${effort}".`,
     },
     // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.
     agentSync: {
@@ -14975,6 +15124,7 @@ export const en = {
     },
     // src/server/rpc/studio-rpc-router.ts
     studioRpcRouter: {
+      framesDesktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
       chatRunsLooserThanApp: (ceiling: string) =>
         `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
       extensionInvoker: (browser: boolean, owner: boolean, name: string) =>
@@ -15212,6 +15362,77 @@ export const en = {
       theChatWasNotStopped: 'The chat was not stopped.',
     },
     extensions: {
+      // src/server/extensions/server-modules.ts: why a server with no window of its own refuses a module registry.
+      // src/server/studio-server.ts: why a server that shares the desktop's data directory runs no extensions.
+      // src/server/extensions/workers/worker-manager.ts: why a worker is refused on a Node without the module hooks.
+      nodeTooOld: (version: string) =>
+        `Extensions need Node 22.15 or later, and this BuildDog server runs on Node ${version}. Start the server with a newer Node.`,
+      sharedDataDir:
+        'This server shares the desktop app’s data directory, so it runs no extensions: the ones kept there are the desktop’s, and they run in the desktop app.',
+      noWindowToReport:
+        'This BuildDog server has no window of its own, so it keeps no registry that a window reports. The extensions that it runs are listed in Settings, Extensions.',
+      // src/server/extensions/server-modules.ts: why `extension.list` reports a module off, on a server with no window.
+      switchedOffHere: (id: string) => `Extension "${id}" is switched off on this BuildDog.`,
+      // src/main/automation/automation-tools.ts: why `extension.list` and `extension.status` cannot answer yet,
+      // on any server: a window has not reported its registry, or the server has not loaded its extensions.
+      registryNotResolved: 'This BuildDog has not resolved its extensions yet. Try again in a moment.',
+      // src/server/extensions/surfaces/surface-check-tools.ts: what `extension.dev.panel` answers an agent.
+      surfaceCheckTools: {
+        folderPathForGuests:
+          'Development folders are paths on the machine BuildDog runs on; a paired device names one by its "moduleId".',
+        stepsTooMany: (most: number) => `"steps" is a list of at most ${most} steps.`,
+        stepIsObject: (where: string) => `${where} is an object.`,
+        stepAction: (where: string, actions: string) => `${where}.action is one of ${actions}.`,
+        stepTarget: (where: string) => `${where}.target names a component by type, role, text, label or testId.`,
+        stepText: (where: string) => `${where}.text is at most 2,000 characters.`,
+        stepValue: (where: string) => `${where}.value is a string.`,
+        stepLane: (where: string) => `${where}.toLaneId is a lane's id.`,
+        stepIndex: (where: string) => `${where}.index is a place in the lane, counting from 0.`,
+        stepNeedsText: (where: string) => `${where}: "type" needs "text".`,
+        stepNeedsValue: (where: string, action: string) => `${where}: "${action}" needs "value".`,
+        stepNeedsIndex: (where: string) => `${where}: "move" needs "index".`,
+        outlineStops: (components: number, characters: string) =>
+          `… the outline stops at ${components} components or ${characters} characters; the rest is left out.`,
+        notLoaded: 'This BuildDog’s extensions have not loaded yet; try again in a moment.',
+        workspaceIdShape: '"workspaceId" is a workspace’s id, or null for none.',
+        boundWorkspace: 'This connection is bound to its own workspace; drop `workspaceId`.',
+        noSurfacePanelNamed: (moduleId: string, panelId: string) =>
+          `${moduleId} has no surface panel "${panelId}" ("ui": "surface" in its extension.json).`,
+        noSurfacePanel: (moduleId: string) =>
+          `${moduleId} has no surface panel ("ui": "surface" in its extension.json).`,
+        unknownClient: 'BuildDog cannot tell which client this connection is, so it opens no panel.',
+        readerNotLoaded: (error: string) => `BuildDog’s surface reader could not be loaded here: ${error}`,
+        wouldNotDraw: (error: string) => `BuildDog would not draw this panel: ${error}`,
+        sentNothing: (moduleId: string, panelId: string, seconds: number) =>
+          `${moduleId}'s panel "${panelId}" sent nothing within ${seconds} s. Read extension.dev.events for its worker's log.`,
+        stoppedAnswering: (moduleId: string, panelId: string) => `${moduleId}'s panel "${panelId}" stopped answering.`,
+        neverQuiet: (seconds: number) =>
+          `The panel never went quiet: it kept sending changes for ${seconds} s after it was drawn, so this is one moment of it, and each step waited only until the panel answered it.`,
+      },
+      // src/server/extensions/workers/worker-manager.ts and src/server/extensions/surfaces/surface-hub.ts:
+      // why a surface panel was refused, or why a client cannot draw it now.
+      surfaces: {
+        notServed: (extensionId: string) =>
+          `This BuildDog does not serve surface panels, so extension "${extensionId}" cannot register them.`,
+        undeclared: (extensionId: string, panelId: string) =>
+          `Panel "${panelId}" of extension "${extensionId}" is not declared in its extension.json with "ui": "surface".`,
+        registeredTwice: (extensionId: string, panelId: string) =>
+          `Extension "${extensionId}" registers panel "${panelId}" twice.`,
+        notRegistered: (displayName: string) => `${displayName} did not start this panel when it started.`,
+        notInstalled: 'This panel’s extension is not running on this machine.',
+        notDeclared: (extensionId: string, panelId: string) =>
+          `Extension "${extensionId}" has no surface panel "${panelId}" on this machine.`,
+        desktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
+        tooManyHere: (limit: number) =>
+          `This window already shows ${limit} extension panels, the most it draws at once.`,
+        tooManyViewers: (limit: number) =>
+          `${limit} windows and devices already show this panel, the most it serves at once.`,
+        tooLarge: 'The panel sent more than BuildDog carries at once, so it stopped here.',
+        unreadable: 'The panel sent something that BuildDog could not read, so it stopped here.',
+        restartingTooOften: 'The panel kept starting again, so it stopped here.',
+        catchingUp: 'This window fell behind the panel, so the panel waits for it to catch up.',
+        noWorkspace: (workspaceId: string) => `There is no workspace "${workspaceId}" on this machine.`,
+      },
       // src/server/extensions/extension-open-bridge.ts
       extensionOpenBridge: {
         noWindowIsOpen: 'No BuildDog window is open on this machine: open BuildDog and try again.',
@@ -15930,7 +16151,7 @@ export const en = {
         `The data directory ${dataDir} cannot be used: ${reason}`,
       theWebListenerDidNot: (reason: unknown) => `The web listener did not start: ${reason}`,
       cannotBeFoundFrom: (missing: readonly string[], directory: string) =>
-        `${missing.join(' and ')} cannot be found from ${directory}. The server loads its dependencies from the node_modules beside the checkout or app it was built in; run it from there (or point NODE_PATH at one).`,
+        `${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : (missing[0] ?? '')} cannot be found from ${directory}. The server loads its dependencies from the node_modules beside the checkout or app it was built in; run it from there (or point NODE_PATH at one).`,
       isTheDesktopAppsDataDirectory: (dataDir: string) =>
         `${dataDir} is the desktop app's data directory, whose secrets its keychain sealed and a server cannot open. Give the server a directory of its own, or pass --share-desktop-data-dir to run here with saved keys switched off.`,
       thisDataDirectorysSecretsAre:
@@ -16654,7 +16875,7 @@ export const en = {
         --app-root <dir>           The checkout or install the server runs from (default: beside the bundle)
         --resources-dir <dir>      An installed build's resources directory
         --packaged                 This is an installed build, not a source checkout
-        --share-desktop-data-dir   Run against the desktop app's data directory, with saved keys off
+        --share-desktop-data-dir   Run against the desktop app's data directory, with saved keys and extensions off
         --stdio                    Driven by a parent over stdin: stop on {"t":"shutdown"} or when stdin closes
         --bootstrap stdio          Read a bootstrap envelope on stdin and speak control frames on stdout
         --web                      Serve the web client on a loopback port (off by default)
@@ -17994,10 +18215,14 @@ export const en = {
         openPRsAndCIStatus: 'Open PRs and CI status across projects.',
         breakItDown: 'Break it down',
         splitABacklogItemInto: 'Split a Backlog item into smaller ones.',
-        projectScratchpad: 'Project scratchpad',
-        perProjectNotesThatPersist: 'Per-project notes that persist.',
-        featureFlagSwitches: 'Feature flag switches',
-        turnThisProjectsFlagsOnAndOff: 'Turn this project’s flags on and off.',
+        sketchPad: 'Sketch pad',
+        drawDiagramsOnThisDesktop: 'Draw quick diagrams in this desktop’s window.',
+        aReleaseChecklistPanel:
+          'A release checklist as a surface panel, so that my desktop window, a paired window and a browser tab all see the same ticks, with a drawer for the notes of each step.',
+        aSketchPadPanel:
+          'A desktop-only panel that draws its own page: a sketch pad where I draw quick diagrams with the mouse and save each one in the project.',
+        sharedReleaseChecklist: 'Shared release checklist',
+        aChecklistEveryWindowSees: 'A checklist that every window and browser tab sees.',
         explainThisFile: 'Explain this file',
         aChatThatWalksThrough: 'A chat that walks through any file.',
         envFileForm: 'Env file editor',

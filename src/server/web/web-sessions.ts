@@ -76,13 +76,15 @@ type PairingCode = { hash: string; expiresAtMs: number; route: WebRoute; owner: 
 export type WebTicketSubject = { kind: 'session'; sessionId: string } | { kind: 'embed'; embedId: string }
 type Ticket = { hash: string; expiresAtMs: number; subject: WebTicketSubject }
 
-// What an owner's browser holds. It does not load an extension's window code,
-// so it does not operate extensions. One that paired on this machine is the
-// owner sitting at it, and holds `access:manage`, so a server with no desktop
-// window can still manage its browsers and devices from a local tab. One that
-// paired over the tailnet does not: handing out access stays on the machine
-// itself, as it does for a paired machine (`machine:operate`).
-const LOOPBACK_BROWSER_SCOPES: StudioScope[] = STUDIO_SCOPES.filter((scope) => scope !== 'extensions:operate')
+// What an owner's browser holds: every scope, as any client of the owner does.
+// It draws extensions' surface panels and changes them, each change held to
+// the extension's approved permissions at the host. One that paired on this
+// machine is the owner sitting at it, and holds `access:manage`, so a server
+// with no desktop window can still manage its browsers and devices from a
+// local tab. One that paired over the tailnet does not: handing out access
+// stays on the machine itself, as it does for a paired machine
+// (`machine:operate`).
+const LOOPBACK_BROWSER_SCOPES: StudioScope[] = [...STUDIO_SCOPES]
 const TAILNET_BROWSER_SCOPES: StudioScope[] = LOOPBACK_BROWSER_SCOPES.filter((scope) => scope !== 'access:manage')
 
 /** What an owner's browser holds, from how it paired. */

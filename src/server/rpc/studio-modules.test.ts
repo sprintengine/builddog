@@ -726,7 +726,7 @@ test('the installed list names a folder Studio could not read by its place only 
     devFolders: async () => [],
     devLoad: async () => ({ ok: false, code: 'unavailable', message: 'no' }),
     devUnload: async () => ({ ok: false, code: 'not_found', message: 'no' }),
-    installed: async () => ({ modules: [], rejected }),
+    installed: async () => ({ machine: 'build-box', modules: [], rejected }),
     contributions: async () => ({ extensions: [], failures: {} }),
     frame: async () => ({ ok: false, message: 'none' }),
     content: async () => ({ ok: false, message: 'none' }),
@@ -738,11 +738,17 @@ test('the installed list names a folder Studio could not read by its place only 
     catalogue: NO_CATALOGUE,
   })
   const owner = await caller(hub)
-  assert.deepEqual(answerOf(await owner.request('extension.installed', {})), { modules: [], rejected })
+  assert.deepEqual(answerOf(await owner.request('extension.installed', {})), {
+    machine: 'build-box',
+    modules: [],
+    rejected,
+  })
   const paired = await caller(hub, (started) => pairFakeClient(started.auth, 'tablet', ['extensions:read']))
   const seen = answerOf(await paired.request('extension.installed', {}))
   assert.ok(!JSON.stringify(seen).includes('Users'), JSON.stringify(seen))
+  // The machine is named to every client: a question about one of its extensions names it.
   assert.deepEqual(seen, {
+    machine: 'build-box',
     modules: [],
     rejected: [
       { path: 'local.broken', issues: [{ path: 'id', message: 'missing' }] },
@@ -767,7 +773,7 @@ test('a change to what runs is an owner’s: a paired client holding extensions:
     devFolders: async () => [],
     devLoad: async () => ({ ok: false, code: 'unavailable', message: 'no' }),
     devUnload: async () => ({ ok: false, code: 'not_found', message: 'no' }),
-    installed: async () => ({ modules: [], rejected: [] }),
+    installed: async () => ({ machine: 'build-box', modules: [], rejected: [] }),
     contributions: async () => ({ extensions: [], failures: {} }),
     frame: async () => ({ ok: false, message: 'none' }),
     content: async () => ({ ok: false, message: 'none' }),
@@ -803,7 +809,7 @@ test('the window’s module report is an owner’s: a paired client holding exte
     devFolders: async () => [],
     devLoad: async () => ({ ok: false, code: 'unavailable', message: 'no' }),
     devUnload: async () => ({ ok: false, code: 'not_found', message: 'no' }),
-    installed: async () => ({ modules: [], rejected: [] }),
+    installed: async () => ({ machine: 'build-box', modules: [], rejected: [] }),
     contributions: async () => ({ extensions: [], failures: {} }),
     frame: async () => ({ ok: false, message: 'none' }),
     content: async () => ({ ok: false, message: 'none' }),

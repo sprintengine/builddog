@@ -948,6 +948,38 @@ test('a line over the client cap is refused under its id, and the connection sta
   assert.equal((await request(c, 'after', 'server.info')).ok, true)
 })
 
+test('a frame document is built only for the desktop’s own window and its shell', async () => {
+  let built = 0
+  const router = createStudioRpcRouter({
+    backend: createFakeBackend(),
+    info: () => ({}) as never,
+    modules: {
+      lifecycle: () => ({
+        frame: async () => ((built += 1), { ok: true, hash: 'a'.repeat(64), html: '<!doctype html>' }),
+      }),
+    } as never,
+  })
+  cleanups.push(() => router.close())
+  const frame = (context: object) =>
+    router.handle(
+      studioWindowGrant(),
+      'extension.frame',
+      { moduleId: 'local.deck', point: 'doors', id: 'deck' } as never,
+      context as never,
+    ) as Promise<{ ok: boolean; error?: { code: string; message: string } }>
+  assert.equal((await frame({ connectionId: 'w', slot: 1, ownWindow: true, windowKey: 'main' })).ok, true)
+  assert.equal((await frame({ connectionId: 's', slot: 2, ownWindow: false, shell: true })).ok, true)
+  // An owner's browser tab is Studio's own view, but it draws no frame, and neither does a paired window.
+  const tab = await frame({ connectionId: 't', slot: 3, ownWindow: true, browser: true })
+  const paired = await frame({ connectionId: 'p', slot: 4, ownWindow: false, knownFoldersOnly: true })
+  for (const refused of [tab, paired]) {
+    assert.equal(refused.ok, false)
+    assert.equal(refused.error?.code, 'extension_unavailable')
+    assert.equal(refused.error?.message, 'This panel draws its own page, which only BuildDog’s desktop window shows.')
+  }
+  assert.equal(built, 2)
+})
+
 test('a create in a folder: any folder for the owner, only one Studio knows for a connection held to them', async () => {
   const backend = createFakeBackend()
   const router = createStudioRpcRouter({

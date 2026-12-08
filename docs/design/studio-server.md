@@ -1536,6 +1536,9 @@ rpcSocket, secrets}}` or `{"fatal":{code, message}}`; everything for a
     browser tools are toolsets a client offers (phase 5, as replanned on
     2026-10-02). Its gateway serves `conversation.create` and
     module-free tools only.
+    _Superseded on 2026-12-07 for the module host: every server composes it
+    and hosts the extensions installed on it, kept in its own data directory
+    (`studio-server.ts`, `extensions/server-modules.ts`)._
   - _Not done:_ the bootstrap envelope on stdin (phase 6 decides between it
     and `utilityProcess` with `postMessage`), and the `studio-run`
     pointer. The pointer stays the shell's: it is shared with terminals, and
@@ -1567,7 +1570,8 @@ rpcSocket, secrets}}` or `{"fatal":{code, message}}`; everything for a
     `node_modules`, ESM-only ones through Node's `require(esm)` (22.12+, and
     Electron's 24.21.0).
   - _The gateway and the module host._ The gateway is composed (its socket,
-    discovery files, audit, tailnet lane); the module host is not (above).
+    discovery files, audit, tailnet lane); the module host is not (above,
+    and superseded there).
   - _Worker threads._ The core starts none.
   - _Electron-only packages._ `scripts/build-server.mjs` refuses `electron`,
     `electron-updater` and `node-pty` anywhere in the graph, naming the
@@ -1609,7 +1613,8 @@ rpcSocket, secrets}}` or `{"fatal":{code, message}}`; everything for a
     directory (65), or with `--share-desktop-data-dir` runs with a cipher that
     is unavailable by design: every store treats a secret as session-only,
     never opens what is on disk, never seals over it and never deletes it
-    on a clear. The core also
+    on a clear. Such a server hosts no extensions either, since what an
+    extension keeps there is the desktop's (`docs/compatibility.md`). The core also
     refuses to start a server whose cipher could seal into a desktop's
     directory, so the guard holds for an embedder that skips the entry.
   - _Startup and shutdown order._ Platform, then the core (lock, record,

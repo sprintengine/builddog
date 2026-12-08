@@ -11,13 +11,13 @@ a private data structure, and changing one is not a local edit.**
 
 ## What is versioned
 
-| Wire                                                                                      | Version                                 | Window                                           | Declared in                                        |
-| ----------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------ | -------------------------------------------------- |
-| Tailnet transport — a paired phone or BuildDog reaching this one                          | `TAILNET_TRANSPORT_VERSION` (integer)   | current only (3)                                 | `src/main/automation/tailnet/tailnet-routes.ts`    |
-| MCP                                                                                       | dated strings, newest first             | every entry in the list                          | `src/shared/mcp/protocol.ts`                       |
-| Extension manifest — an installed extension's `extension.json`                            | `engines.studio` (`>=x.y.z`)            | every manifest up to `BUILDDOG_EXTENSION_VERSION`  | `packages/extension-sdk/src/extension-manifest.ts` |
-| BuildDog protocol — a client on BuildDog's owner socket (`@builddog/studio-protocol`) | `STUDIO_PROTOCOL_VERSION` (integer)     | `STUDIO_PROTOCOL_MIN_SUPPORTED` .. current       | `packages/studio-protocol/src/handshake.ts`        |
-| Embed `postMessage` — a page framing an embedded conversation (`se.embed`)                | `EMBED_PROTOCOL_VERSION` (integer, `v`) | current only (one version of slack when 2 ships) | `src/renderer/src/web/embed/embedProtocol.ts`      |
+| Wire                                                                                  | Version                                 | Window                                            | Declared in                                        |
+| ------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------- | -------------------------------------------------- |
+| Tailnet transport — a paired phone or BuildDog reaching this one                      | `TAILNET_TRANSPORT_VERSION` (integer)   | current only (3)                                  | `src/main/automation/tailnet/tailnet-routes.ts`    |
+| MCP                                                                                   | dated strings, newest first             | every entry in the list                           | `src/shared/mcp/protocol.ts`                       |
+| Extension manifest — an installed extension's `extension.json`                        | `engines.studio` (`>=x.y.z`)            | every manifest up to `BUILDDOG_EXTENSION_VERSION` | `packages/extension-sdk/src/extension-manifest.ts` |
+| BuildDog protocol — a client on BuildDog's owner socket (`@builddog/studio-protocol`) | `STUDIO_PROTOCOL_VERSION` (integer)     | `STUDIO_PROTOCOL_MIN_SUPPORTED` .. current        | `packages/studio-protocol/src/handshake.ts`        |
+| Embed `postMessage` — a page framing an embedded conversation (`se.embed`)            | `EMBED_PROTOCOL_VERSION` (integer, `v`) | current only (one version of slack when 2 ships)  | `src/renderer/src/web/embed/embedProtocol.ts`      |
 
 One more version number is near these and is **not** a wire window: the
 backlog item schema version is a file format, and is not negotiated with a peer.
@@ -243,6 +243,14 @@ the chat's key and the path the agent showed. It is additive: a BuildDog built
 before it does not list the capability, and a client says to update it
 rather than open the view; a client built before it draws the call as a step.
 
+The surfaces that a chat's agent draws in its chat (`surface.show` and
+`surface.ask`) are records of the chat on its BuildDog, followed with
+`agentSurfaces.surface` and pressed with `agentSurfaces.act` (capability
+`agent-surfaces`, 2026-12-08; following is `conversation:read`, and a press
+is `conversation:operate`, as a send in the chat is). It is
+additive: a client draws the call as a step where the chat's BuildDog does not
+list the capability, and a client built before it draws the call as a step.
+
 The programs a BuildDog's agents started on its machine and left running (a dev
 server, a headless browser, a script's helper) are read with `processes.list`
 and stopped with `processes.stop` (capability `processes`, 2026-11-24; an
@@ -367,13 +375,13 @@ nothing keeps the in-window mount). The frame's document is built by the
 BuildDog (`extension.frame`, under the new capability `extension-frames`): its
 policy (no network, `sandbox allow-scripts`), the theme's tokens and BuildDog's
 kit, a bootstrap that builds `studio`, and the extension's verified entry
-with the modules it imports, transpiled as written. A
-browser loads it from the BuildDog's `/ext-frame/<hash>`, inside the BuildDog's
-wrapper document `/ext-frame-host/<hash>` on the same origin, whose policy
-(`frame-src` naming that one document, no script) keeps the frame from being
-navigated anywhere else; a desktop window,
-local or paired, stages it with its shell and loads it from
-`studio-ext://frame/<hash>`. The frame speaks an envelope
+with the modules it imports, transpiled as written. Only the desktop's own
+window draws it: the window stages it with its shell and loads it from
+`studio-ext://frame/<hash>`. The BuildDog builds the document only for that
+window and for the desktop's shell, and refuses `extension.frame` to every
+other connection, a browser tab and a paired window included. A browser tab
+once loaded the document from `/ext-frame/<hash>` inside a wrapper document at
+`/ext-frame-host/<hash>`; both routes are gone. The frame speaks an envelope
 (`{ se: 1, kind, … }`, `src/shared/extension-frames.ts`) to the window, which
 holds it to the frame's budget (64 KiB a message, 120 messages in 10 s) and
 passes each host call to the BuildDog as `extension.call`, checked there as the
@@ -547,7 +555,11 @@ window which drew the surface holds, through their own transport, so a chat
 on a paired machine that the window shows is found as a local one is. It
 brings that chat forward in that window alone, only once the chat or file
 tab is found, and only while the person can see the surface that asked.
-Anything else answers `{ focused: false }`. None of this has a wire capability: a window and its
+Anything else answers `{ focused: false }`. Before any of that, the window
+refuses a call that no press of the person's set off (`not_permitted`): a
+frame needs the person's activation while it holds the keyboard, and is admitted once and
+then not again for a second (`LINK_OPEN_COOLDOWN_MS`), as a sealed visual's
+link is. None of this has a wire capability: a window and its
 BuildDog are one build. The host capabilities `pull-requests`,
 `usage-limits` and `shape-tokens` answer `studio.supports`.
 
@@ -581,22 +593,69 @@ servers once, at launch, and keeps a withdrawn one until it is started again.
 
 ### Where extensions run, and what is not built yet (declared)
 
-Extensions run only on the desktop app's own BuildDog, in its process or its
-server process. A BuildDog in a WSL distribution or on an SSH machine, and one
-started on its own (`studio-server serve`, the web listener), holds no
-extension host: no workers, hooks, frames, extension MCP tools or projection
-run there (running the host there is not built). So a hook does not guard a chat such a BuildDog runs,
-whatever its `onError` says; the install review and the extension's row say
-a hook applies to chats on this computer only. A desktop window paired with
-the desktop draws that desktop's extensions. A browser tab is not granted
-`extensions:operate`, and no BuildDog with a web listener holds extensions, so
-a web tab draws no extension surfaces.
+An extension belongs to a server, as a chat does. Every BuildDog server holds
+an extension host of its own: the desktop app's, one started on its own
+(`studio-server serve`), a WSL distribution's and an SSH machine's
+(`src/server/extensions/server-modules.ts`, composed by
+`src/server/desktop/desktop-server.ts` and `src/server/studio-server.ts`). An
+extension is installed on one server and approved there by that server's
+owner, over the owner-only lifecycle methods, and its worker, its storage and
+the tools that it hands agents run on that machine. A hook guards the chats
+of the server that it is installed on, and no other. The approval review names
+the machine (`extension.installed` says its name as `machine`), and an
+extension's row says that a hook applies to chats on the machine that it is
+installed on only. A server in a WSL distribution names its machine by the
+distribution ("WSL: Ubuntu"), since the host name that it sees is usually the
+Windows computer's. Any other server names its machine by its host name.
+
+The desktop app keeps its extensions in the person's BuildDog folder. Any
+other server keeps them in its data directory (`installed-extensions`), so a
+server started on the same computer as the desktop does not list the
+desktop's. A server started with `--share-desktop-data-dir` hosts no
+extensions at all, and says so when it starts: every approval, switch,
+setting and storage folder that an extension keeps there is the desktop's.
+Its chats and launches are handed none of the MCP servers, skills and
+providers that the directory keeps projected for the desktop's chats.
+A server with no window of its own refuses
+`extension.reportRegistry`. Every server that hosts extensions offers its own
+agents the app's tools for them (`src/server/extensions/extension-agent-tools.ts`):
+`extension.list` and `extension.status`, `extension.create` and
+`extension.guide`, the dev loop (`extension.dev.*`, with `extension.dev.panel`,
+which draws a surface panel headlessly on that server), `extension.install`
+and `extension.update`. Each acts on that server's own extensions, its own
+development folders and its own disk, and none of them approves anything: an
+install or a development folder that runs code waits for the person, who
+approves it over the owner-only lifecycle methods, as on the desktop. On a
+server with no window of its own, `extension.list` reads the modules that its
+kernel resolved, since no window reports a registry there, and
+`extension.status` reports what each one's extension.json contributes, under
+the ids that a window registers it with.
+`extension.open` is offered only by the desktop's server, which has a window
+to show a panel in (see below). The desktop relays none of its extensions to
+the agents in its WSL distributions: not the tools that its extensions add,
+and not its own `extension.*` tools, which describe and make the extensions
+that run on Windows (`src/server/wsl/wsl-tool-relay.ts`). A distribution's
+agents get the tools of the extensions installed in that distribution, and
+the `extension.*` tools, from its own server. A desktop window paired with the desktop draws that
+desktop's extensions. A browser tab, an owner's included, holds every scope
+of its grant, and is refused only the terminals
+(`src/server/rpc/studio-browser-reach.ts`). It lists, installs, approves,
+switches, updates and removes the extensions on its server, and draws their
+surface panels (`ui: "surface"`) through the surface reader and acts on them,
+as a window does.
 
 Not built in this platform, and not offered by the SDK:
 
+- opening a panel on a screen from a server with no window of its own:
+  `extension.open` is offered only by the desktop's server, and an
+  extension's own `openPanel` opens nothing on a standalone, WSL or SSH
+  server. `visual.extension_shot`, which draws a frame in a hidden window, is
+  the desktop shell's; an agent anywhere sees a surface panel with
+  `extension.dev.panel`;
+- the CLI's dev loop (`npm run dev`) finding a server other than the
+  desktop's by itself: it needs `--data-dir` or `SPRINTENGINE_USER_DATA_DIR`
+  naming that server's data directory;
 - the components runtime (host-drawn controls an extension declares);
-- `install`, `update` and `open` of a published extension from the CLI or an
-  agent: they are the person's, in Settings;
 - a command that `replaces` a built-in action: commands bind to the fixed
   list of BuildDog actions;
 - signed official lists: the official catalogue, its kill list, owner records
@@ -1482,8 +1541,8 @@ and `extension.call` (a frame's host call, once per command id, naming the
 frame document it came from as `frame`), under
 `extensions:read`, each call held to the extension's approval, the approval
 its document was built under (`frame_outdated` when that is less), and the
-connection's own grant. A browser draws the frame inside
-`/ext-frame-host/<hash>`. Offered with `extension-host`. A client draws no
+connection's own grant. Only the desktop's own window and its shell are
+given a document. Offered with `extension-host`. A client draws no
 extension surface without it.
 `extension-host` (2026-11-18) is the `modules` capability renamed, with
 everything it offered: modules are called extensions everywhere a person or a

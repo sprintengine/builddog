@@ -1,29 +1,26 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'vitest'
 
-import type { StudioExtensionCallAnswer } from '../../../../../packages/studio-protocol/src/public'
+import { registerExtensionSurface, retireExtensionSurfaces } from '../../modules/extension-surfaces'
+import { createRendererHost } from '../../modules/renderer-host'
 import type { ChoiceDialogOptions, DialogChoice } from '../ui/ConfirmDialog'
 import { createExtensionOpener, forgetAllowedHosts } from './extensionOpener'
 
-// Every open a components panel makes is admitted by its Studio, asked of the
-// person for a web address, admitted again just before it happens, and
-// withdrawn when the run ends.
+// A web address that a surface panel opens is asked of the person first, and
+// "Always allow" keeps the answer for that extension and host until the
+// extension is taken out of the window. Closing the panel withdraws the
+// question.
 
 const KEY = 'local.links'
 afterEach(() => forgetAllowedHosts(KEY))
 
-function scene(admit: () => StudioExtensionCallAnswer = () => ({ ok: true, result: null })) {
+function scene(extensionKey = KEY) {
   const run = new AbortController()
-  const calls: string[] = []
   const opened: string[] = []
   const asked: Array<{ options: ChoiceDialogOptions; answer: (choice: DialogChoice) => void }> = []
-  const opener = createExtensionOpener({
-    extensionKey: KEY,
+  const open = createExtensionOpener({
+    extensionKey,
     extensionName: 'Links',
-    call: async (method, params) => {
-      calls.push(`${method} ${(params as { url: string }).url}`)
-      return admit()
-    },
     dialog: () => ({
       choose: (options) =>
         new Promise<DialogChoice>((resolve) => {
@@ -38,73 +35,87 @@ function scene(admit: () => StudioExtensionCallAnswer = () => ({ ok: true, resul
     signal: run.signal,
   })
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
-  return { run, calls, opened, asked, opener, settle }
+  return { run, opened, asked, open, settle }
 }
 
-test('a Link is admitted by the Studio, asked, admitted again, and opened', async () => {
-  const { calls, opened, asked, opener, settle } = scene()
-  const done = opener.openLink('https://example.com/a')
+test('a web address is asked of the person, named by the extension and its host, and opens once agreed', async () => {
+  const { opened, asked, open, settle } = scene()
+  const done = open('https://example.com/a')
   await settle()
-  assert.deepEqual(calls, ['shell.openExternal https://example.com/a'])
   assert.equal(asked.length, 1)
+  assert.equal(asked[0]!.options.title, 'Links wants to open example.com')
+  assert.equal(asked[0]!.options.alternateLabel, 'Always allow example.com')
+  assert.deepEqual(opened, [], 'nothing opens before the person answers')
   asked[0]!.answer('confirm')
   assert.equal(await done, true)
-  assert.deepEqual(calls, ['shell.openExternal https://example.com/a', 'shell.openExternal https://example.com/a'])
   assert.deepEqual(opened, ['https://example.com/a'])
 })
 
-test('approval revoked on the Studio alone: the Link is refused, asked of no one, and nothing opens', async () => {
-  const { opened, asked, opener } = scene(() => ({ ok: false, code: 'approval_required', message: 'Not approved.' }))
-  assert.equal(await opener.openLink('https://example.com/a'), false)
-  assert.equal(await opener.openLink('mailto:dev@example.com'), false)
-  assert.equal(asked.length, 0)
-  assert.deepEqual(opened, [])
-})
-
-test('the prompt open, the panel closed, then confirmed: the prompt is withdrawn and nothing opens', async () => {
-  const { run, calls, opened, asked, opener, settle } = scene()
-  const done = opener.openExternal('https://example.com/a')
+test('a cancelled question opens nothing, and the next link asks again', async () => {
+  const { opened, asked, open, settle } = scene()
+  const first = open('https://example.com/a')
   await settle()
-  const signal = asked[0]!.options.signal!
-  run.abort()
-  assert.equal(signal.aborted, true, 'the dialog is told the question is withdrawn')
-  asked[0]!.answer('confirm')
-  assert.equal(await done, false)
-  assert.deepEqual(calls, [], 'nothing is even asked of the Studio once the run ended')
-  assert.deepEqual(opened, [])
-})
-
-test('approval lost while the prompt is open: confirmed, the open is refused', async () => {
-  let approved = true
-  const { opened, asked, opener, settle } = scene(() =>
-    approved ? { ok: true, result: null } : { ok: false, code: 'approval_required', message: 'Not approved.' },
-  )
-  const done = opener.openExternal('https://example.com/a')
-  await settle()
-  approved = false
-  asked[0]!.answer('alternate')
-  assert.equal(await done, false)
-  assert.deepEqual(opened, [])
-  // Refused, so "Always allow" was not kept either.
-  approved = true
-  const again = opener.openExternal('https://example.com/b')
+  asked[0]!.answer('cancel')
+  assert.equal(await first, false)
+  void open('https://example.com/a')
   await settle()
   assert.equal(asked.length, 2)
-  asked[1]!.answer('cancel')
-  assert.equal(await again, false)
+  assert.deepEqual(opened, [])
 })
 
-test('"Always allow" skips the question for that host until the extension is taken out', async () => {
-  const { opened, asked, opener, settle } = scene()
-  const first = opener.openExternal('https://example.com/a')
+test('"Always allow" skips the question for that extension and host, and only for them', async () => {
+  const { opened, asked, open, settle } = scene()
+  const first = open('https://example.com/a')
   await settle()
   asked[0]!.answer('alternate')
   assert.equal(await first, true)
-  assert.equal(await opener.openExternal('https://example.com/b'), true)
+  assert.equal(await open('https://example.com/b'), true)
   assert.equal(asked.length, 1)
   assert.deepEqual(opened, ['https://example.com/a', 'https://example.com/b'])
-  forgetAllowedHosts(KEY)
-  void opener.openExternal('https://example.com/c')
+  void open('https://example.org/c')
+  await settle()
+  assert.equal(asked.length, 2, 'another host asks')
+  const other = scene('local.other')
+  void other.open('https://example.com/a')
+  await settle()
+  assert.equal(other.asked.length, 1, 'another extension asks')
+})
+
+test('the extension taken out of the window forgets what was allowed', async () => {
+  const { asked, open, settle } = scene()
+  const first = open('https://example.com/a')
+  await settle()
+  asked[0]!.answer('alternate')
+  await first
+  registerExtensionSurface({
+    key: KEY,
+    point: 'panels',
+    contribution: { id: 'links', title: 'Links', ui: 'surface' },
+    host: createRendererHost().hostFor(KEY),
+  })
+  retireExtensionSurfaces(KEY)
+  void open('https://example.com/b')
   await settle()
   assert.equal(asked.length, 2)
+})
+
+test('the panel closed while the question is open: the question is withdrawn and nothing opens', async () => {
+  const { run, opened, asked, open, settle } = scene()
+  const done = open('https://example.com/a')
+  await settle()
+  const signal = asked[0]!.options.signal!
+  run.abort()
+  assert.equal(signal.aborted, true, 'the dialog is told that the question is withdrawn')
+  asked[0]!.answer('confirm')
+  assert.equal(await done, false)
+  assert.deepEqual(opened, [])
+})
+
+test('a mail address opens without a question, and an address that is not on the web opens nothing', async () => {
+  const { opened, asked, open } = scene()
+  assert.equal(await open('mailto:dev@example.com'), true)
+  assert.equal(await open('file:///Users/dev/secret'), false)
+  assert.equal(await open('not a url'), false)
+  assert.equal(asked.length, 0)
+  assert.deepEqual(opened, ['mailto:dev@example.com'])
 })

@@ -21,7 +21,7 @@ import { createArtifactsTools } from '../../artifacts/artifacts-tools'
 import { readBacklogItem } from '../../backlog-service'
 import type { ConversationLaunchRequest } from '../../conversation-launch-service'
 import { createWorktreePoolTools } from '../../worktree-pool/worktree-pool-tools'
-import { createAutomationTools, type AutomationBackends } from '../automation-tools'
+import { createAutomationTools, createExtensionReadTools, type AutomationBackends } from '../automation-tools'
 import { createWorkspaceTools, type WorkspaceToolsDeps } from '../../../server/workspaces/workspace-tools'
 import { createCliRuntimeTools } from '../../../server/core/cli-runtime-tools'
 import { createBrowserTools } from '../browser-tools'
@@ -211,6 +211,7 @@ function builtInTools(): McpToolRegistration[] {
   const unused = new Proxy({}, { get: () => () => undefined }) as never
   const factories: Array<(deps: never) => McpToolRegistration[]> = [
     createAutomationTools,
+    createExtensionReadTools,
     createWorkspaceTools,
     createCliRuntimeTools,
     createEditorTools,

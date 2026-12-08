@@ -294,6 +294,8 @@ export const EXTENSION_MAIN_HOST_METHODS: Readonly<Record<string, ExtensionHostR
   listChatRuntimes: need('providers:read', 'providers:read', 'reject'),
   registerMethods: need(null, null, 'throw'),
   registerMcpTools: need('tools:contribute', null, 'throw'),
+  // A registration made while it starts; whoever views a panel is held to what they hold at each action.
+  registerPanels: need(null, null, 'throw'),
   registerHooks: need(null, null, 'throw'),
   // Its handlers are its own; Studio holds each event to its permission
   // before it delivers it (worker-manager.ts), so registering one needs nothing.
@@ -317,6 +319,10 @@ export const EXTENSION_MAIN_HOST_METHODS: Readonly<Record<string, ExtensionHostR
   // the person's window could do anyway, so it asks what operating a
   // workspace asks of both.
   runCommand: need('workspace:operate', 'workspace:operate', 'reject'),
+  // One of its own panels, as a tab of a workspace's pane: what anyone who may
+  // open the extension's surfaces could do, so it asks that of whoever set it
+  // off, and no permission of the extension (it is rate limited instead).
+  openPanel: need(null, 'extension:read', 'reject'),
 }
 
 /** What a frame's host call needs, and where it is carried out once admitted. */
@@ -376,6 +382,9 @@ export const EXTENSION_FRAME_METHODS: Readonly<Record<ExtensionFrameMethod, Exte
   toast: inFrame(null, 'extension:read', 'client'),
   'chat.draft': inFrame('chat:draft', 'conversation:create', 'client'),
   'doors.open': inFrame(null, 'extension:read', 'client'),
+  // Bringing a chat or a file to the front moves the person, so the window
+  // carries it out only after their press inside the frame while it holds the
+  // keyboard.
   'tabs.focus': inFrame(null, 'workspace:read', 'client'),
   // Studio's events: each event's own permission is checked beside this row
   // (extension-frame-calls.ts), as the extension and as whoever opened the
@@ -383,23 +392,11 @@ export const EXTENSION_FRAME_METHODS: Readonly<Record<ExtensionFrameMethod, Exte
   'events.subscribe': inFrame(null, 'extension:read', 'client'),
   // Its own log: nothing beyond the extension, read by whoever may open it.
   'log.write': inFrame(null, 'extension:read'),
-  // A components panel's persisted atoms: the extension's own panel state,
-  // kept in its data folder. Reading draws the panel; writing changes what
-  // the next run shows, so it is an operation, as `storage.set` is.
-  'atoms.read': inFrame(null, 'extension:read'),
-  'atoms.write': inFrame(null, 'extension:operate'),
-  // One of its own image files, for a components panel's Image and Markdown.
-  'assets.image': inFrame(null, 'extension:read'),
   // Its own brokered secrets, as its worker's: the value goes in and never
   // comes back; only whether one is set does.
   'secrets.has': inFrame('secrets:own', 'extension:operate'),
   'secrets.set': inFrame('secrets:own', 'extension:operate'),
   'secrets.delete': inFrame('secrets:own', 'extension:operate'),
-  // Open a URL in the system browser of the machine the window is on. The
-  // window carries it out only after a press on one of Studio's own controls
-  // that had stood still (a components panel's gesture), and asks the person
-  // first for a web address; a frame that draws itself has no such press.
-  'shell.openExternal': inFrame(null, 'extension:read', 'client'),
 }
 
 /** The frame method `name` names, or undefined. */

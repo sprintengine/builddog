@@ -21,8 +21,7 @@ export function contentSecurityPolicy(input: CspInput): string {
   const url = new URL(input.origin)
   const socket = `${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}`
   // A preview is on the same host and a port of its own (spec 3.6), framed by
-  // the preview pane; nothing else is framed but sandboxed `blob:` documents and
-  // extensions' frames, which this origin serves (`/ext-frame/<hash>`).
+  // the preview pane; nothing else is framed but sandboxed `blob:` documents.
   const previews = `${url.protocol}//${url.hostname}:*`
   const ancestors = input.frameAncestors && input.frameAncestors.length > 0 ? input.frameAncestors.join(' ') : "'none'"
   return [

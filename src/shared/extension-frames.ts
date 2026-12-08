@@ -1,14 +1,12 @@
-// What every client and the server agree on about an extension's frame: the
-// policy its document runs under, where a desktop window loads it from, the
+// What the desktop window and the server agree on about an extension's frame:
+// the policy its document runs under, where the window loads it from, the
 // envelope its bridge speaks over postMessage, and the budgets that bound
 // what a frame may send.
 //
 // A panel, door or settings section is one self-contained document the Studio
-// server builds (server/extensions/frames). A browser loads it from the
-// server's own path (`/ext-frame/<hash>`, the web client's `frame-src 'self'`
-// admits it); a desktop window, local or paired, stages it with its shell,
-// which serves it from `studio-ext://frame/<hash>` (main/extension-frames).
-// Either way the frame is sandboxed (`allow-scripts` only, an opaque origin)
+// server builds (server/extensions/frames). Only the desktop's own window
+// draws it: the window stages it with its shell, which serves it from
+// `studio-ext://frame/<hash>` (main/extension-frames). The frame is sandboxed (`allow-scripts` only, an opaque origin)
 // and its policy below answers with the document, so it reaches no network,
 // no storage of the app's and nothing of the window that drew it but the
 // messages it posts.
@@ -49,18 +47,6 @@ export function desktopExtensionFrameUrl(hash: string): string {
   return `${EXTENSION_FRAME_SCHEME}://frame/${hash}`
 }
 
-/** A frame document's path on the Studio server's web listener. */
-export const EXTENSION_FRAME_PATH_PREFIX = '/ext-frame/'
-
-/**
- * The wrapper document a browser tab frames an extension's document in, on
- * the Studio's own origin: its policy's `frame-src` names that one document,
- * so the frame inside cannot be navigated anywhere else, whoever starts it.
- * The page's own `frame-src` cannot do that: it admits the preview pane's
- * ports.
- */
-export const EXTENSION_FRAME_HOST_PATH_PREFIX = '/ext-frame-host/'
-
 /** A frame document's hash: sha256 of its bytes, hex. */
 export const EXTENSION_FRAME_HASH_PATTERN = /^[0-9a-f]{64}$/u
 
@@ -68,18 +54,13 @@ export const EXTENSION_FRAME_HASH_PATTERN = /^[0-9a-f]{64}$/u
 export const EXTENSION_FRAME_PROTOCOL = 1
 
 /** The events a frame and its host send each other beside calls. */
-/**
- * The most timers a components panel's frame has the window keep at once. Its
- * frame is not drawn, so the browser would run the frame's own timers about
- * once a second; the window keeps them instead (frame-bootstrap.ts).
- */
-export const COMPONENT_FRAME_MAX_TIMERS = 512
-
 export const EXTENSION_FRAME_EVENTS = {
   /** frame → host: the bootstrap listens. */
   ready: 'ready',
-  /** host → frame: the theme, before the extension's code is shown. */
+  /** From the host to the frame: the theme, before the extension's code is shown, and a panel's argument (`args`) when it was opened with one. */
   hello: 'hello',
+  /** From the host to a panel: it was opened again, while it runs, with a new argument (`{ args }`). */
+  open: 'open',
   /** host → frame: the theme changed. */
   theme: 'theme',
   /** host → frame: a worker event (`MainHost.emit`). */
@@ -94,8 +75,6 @@ export const EXTENSION_FRAME_EVENTS = {
   failed: 'failed',
   /** frame → host: the frame's document is unloading (`pagehide`); the host drops the bridge. */
   leaving: 'leaving',
-  /** host → frame: the surface closed; a components panel sends its last writes, then `leaving`. */
-  leave: 'leave',
   /** host → custom editor: the file's document, at a new version. */
   document: 'document',
   /** host → custom editor: a save is coming; hand over what you hold back (`id`). */
@@ -151,14 +130,9 @@ const encoder = new TextEncoder()
  * once it is past `stopAfter`. Anything that is not plain data (a function, a
  * class instance, a cycle past the walk's limits) counts as too large.
  */
-export function extensionFrameMessageBytes(
-  data: unknown,
-  stopAfter = EXTENSION_FRAME_MESSAGE_MAX_BYTES,
-  /** How deep and how many objects the walk follows; a components panel's tree is deeper and larger than a call. */
-  walk: { maxDepth?: number; maxObjects?: number } = {},
-): number {
-  const maxDepth = walk.maxDepth ?? 100
-  const maxObjects = walk.maxObjects ?? 10_000
+export function extensionFrameMessageBytes(data: unknown, stopAfter = EXTENSION_FRAME_MESSAGE_MAX_BYTES): number {
+  const maxDepth = 100
+  const maxObjects = 10_000
   const seen = new WeakSet<object>()
   let total = 0
   let nodes = 0

@@ -1,0 +1,24 @@
+{
+  "$schema": "../node_modules/@builddog/extension-sdk/extension.schema.json",
+  "manifestVersion": 1,
+  "id": "{{id}}",
+  "version": "0.1.0",
+  "engines": {
+    "studio": ">={{studioVersion}}"
+  },
+  "tier": "worker",
+  "name": "{{displayName}}",
+  "description": "{{displayName}}, an extension for BuildDog.",
+  "permissions": ["storage:own"],
+  "main": "src/main.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "tasks",
+        "title": "Tasks",
+        "icon": "check",
+        "ui": "surface"
+      }
+    ]
+  }
+}

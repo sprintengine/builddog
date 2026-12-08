@@ -6,6 +6,9 @@
 // what was emitted, silently. This walks the value and names the first part
 // that would not arrive as sent.
 
+/** A value JSON carries as it is: plain objects, arrays, strings, finite numbers, booleans and null. */
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
+
 /**
  * Null when `value` is a JSON value through and through (plain objects,
  * arrays, strings, finite numbers, booleans and null; an object member that is
@@ -13,10 +16,11 @@
  * where: `payload.at is a Date, not a plain object`.
  */
 export function jsonValueProblem(value: unknown, path = 'payload'): string | null {
-  return problemAt(value, path, [])
+  return problemAt(value, path, new Set())
 }
 
-function problemAt(value: unknown, path: string, ancestors: object[]): string | null {
+/** `ancestors` holds the objects on the way down to `value`: each is added on the way in and taken out on the way back. */
+function problemAt(value: unknown, path: string, ancestors: Set<object>): string | null {
   if (value === null) return null
   switch (typeof value) {
     case 'string':
@@ -36,8 +40,16 @@ function problemAt(value: unknown, path: string, ancestors: object[]): string | 
   }
   const object = value as object
   // A value seen twice down different branches is fine; one that contains itself is not.
-  if (ancestors.includes(object)) return `${path} refers back to itself`
-  const inner = [...ancestors, object]
+  if (ancestors.has(object)) return `${path} refers back to itself`
+  ancestors.add(object)
+  try {
+    return membersProblem(object, path, ancestors)
+  } finally {
+    ancestors.delete(object)
+  }
+}
+
+function membersProblem(object: object, path: string, inner: Set<object>): string | null {
   if (Array.isArray(object)) {
     for (let index = 0; index < object.length; index += 1) {
       const problem = problemAt(object[index], `${path}[${index}]`, inner)

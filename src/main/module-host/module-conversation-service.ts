@@ -553,10 +553,13 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
     if (typeof input.workspaceId !== 'string' || !input.workspaceId.trim()) {
       return failure('invalid_input', copy.main.moduleHost.moduleConversationService.workspaceIdIsRequired)
     }
-    for (const key of ['cli', 'model', 'prompt', 'name'] as const) {
+    for (const key of ['cli', 'model', 'effort', 'prompt', 'name'] as const) {
       if (input[key] !== undefined && typeof input[key] !== 'string') {
         return failure('invalid_input', copy.main.moduleHost.moduleConversationService.mustBeAStringWhen(key))
       }
+    }
+    if (input.effort !== undefined && !input.effort.trim()) {
+      return failure('invalid_input', copy.main.moduleHost.moduleConversationService.effortMustNameALevel)
     }
     if (input.skills !== undefined && !isStringList(input.skills)) {
       return failure('invalid_input', copy.main.moduleHost.moduleConversationService.skillsMustBeAList)
@@ -603,6 +606,9 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       workspaceId: input.workspaceId.trim(),
       ...(input.cli ? { cli: input.cli } : {}),
       ...(input.model ? { cliModel: input.model } : {}),
+      // Checked against the CLI's levels by the launch, as a window's New
+      // chat is, and refused rather than dropped for a CLI that has none.
+      ...(input.effort ? { reasoningEffort: input.effort.trim(), refuseIgnoredEffort: true } : {}),
       ...(input.prompt ? { prompt: input.prompt } : {}),
       ...(input.name ? { name: input.name } : {}),
       ...(input.skills?.length ? { skills: input.skills } : {}),
@@ -625,7 +631,13 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
         : {}),
     })
     if (!launched.ok) {
-      const code = launched.code === 'workspace_create_failed' ? 'conversation_start_failed' : launched.code
+      // An effort the CLI does not take is a mistake in the call, said in the launch's words.
+      const code =
+        launched.code === 'workspace_create_failed'
+          ? 'conversation_start_failed'
+          : launched.code === 'unsupported_effort'
+            ? 'invalid_input'
+            : launched.code
       return failure(code as ModuleConversationErrorCode, launched.message)
     }
     const live = liveSession(launched)
@@ -840,12 +852,20 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
         if (!owned) return notOwned(ref)
         const sessionId = await sessionFor(ref, owned)
         if (typeof sessionId !== 'string') return sessionId
+        // At the effort that the chat's record keeps, as a window's chat view
+        // sends each turn: the one that create was given, or the one that the
+        // person picked since. A level that the provider does not run is left
+        // out, and the turn runs at the provider's default.
+        const effort = owned.agent.conversationReasoningEffort
+        const turnEffort =
+          effort && liveSession(ref)?.capabilities?.reasoningEfforts?.includes(effort) ? effort : undefined
         // Answered when the turn ends, as a send is everywhere else.
         return deps.runtime
           .sendTurn({
             sessionId,
             commandId: runtimeCommandId(moduleId, input.commandId),
             message: input.message,
+            ...(turnEffort ? { reasoningEffort: turnEffort } : {}),
             // Checked by the extensions' prompt hooks in the runtime, as the
             // extension's caller; a refusal names the extension.
             hookAs: { inputKind: 'send', from: 'extension' },

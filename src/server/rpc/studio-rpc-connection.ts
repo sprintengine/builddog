@@ -72,6 +72,8 @@ import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { copy } from '../../shared/copy'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import { agentSurfaceInvokerOfGrant, extensionInvokerOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
+import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type {
   StudioAuditEntry,
   StudioAuthenticator,
@@ -191,6 +193,8 @@ export type StudioRpcConnectionOptions = {
   localServers?: StudioLocalServers
   /** What this Studio's modules say: the `extension.events` and `extension.notifications` streams. */
   modules?: StudioModules
+  /** The surfaces that chats' agents drew: the `agentSurfaces.surface` stream. */
+  agentSurfaces?: Pick<AgentSurfaces, 'open'>
   /** Studio's events, as extensions' surfaces hear them: the `extension.studioEvents` stream. */
   extensionEvents?: ExtensionEvents
   /** The terminals on this machine: the `terminal.*` streams. */
@@ -1346,6 +1350,111 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     )
   }
 
+  /**
+   * One surface panel of an extension, drawn while subscribed (surface-hub.ts).
+   * Who views it is read from the grant as it stands each time the panel
+   * subscribes a viewer for it, and each push is held to the grant too. What
+   * waits behind a slow reader is the hub's to judge: past its bound, or past
+   * half of what the connection holds, it drops that and has the panel send a
+   * fresh snapshot.
+   */
+  function subscribeSurfacePanel(id: string, params: StudioTopicParams<'surfaces.panel'>): void {
+    const surfaces = options.modules?.surfaces() ?? null
+    if (!surfaces) {
+      subscriptionFailed(
+        id,
+        'unavailable',
+        copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe2('surfaces.panel'),
+      )
+      return
+    }
+    const subscription: Subscription = { id, topic: 'surfaces.panel', key: null, replay: null, handle: null }
+    subscriptions.set(id, subscription)
+    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
+    const opened = surfaces.open({
+      connectionId: options.connectionId,
+      params,
+      invokers: () => {
+        const grant = current() ? liveGrant() : null
+        return grant
+          ? { surface: surfaceInvokerOfGrant(grant), extension: extensionInvokerOfGrant(grant, context) }
+          : null
+      },
+      push: (payload) => {
+        if (current() && stillGranted('surfaces.panel')) push('surfaces.panel', id, payload)
+      },
+      // This subscription's own, and the connection's for every topic: past the connection's bounds the
+      // client would resync everything that it follows, so the hub swaps a panel's viewer well before them.
+      backlog: () => {
+        let frames = 0
+        for (const entry of pending) if (entry.kind === 'live' && entry.sub === id) frames += 1
+        return {
+          frames,
+          bytes: queuedBytes(id),
+          connection: { frames: liveFrames, bytes: liveBytes, maxFrames: MAX_LIVE_FRAMES, maxBytes: MAX_LIVE_BYTES },
+        }
+      },
+      dropBacklog: () => {
+        for (const entry of [...pending]) if (entry.kind === 'live' && entry.sub === id) removeLive(entry)
+      },
+    })
+    if (!opened.ok) {
+      subscriptions.delete(id)
+      subscriptionFailed(id, opened.code, opened.message)
+      return
+    }
+    if (current()) subscription.handle = { dispose: opened.close }
+    else opened.close()
+  }
+
+  /**
+   * One surface that a chat's agent drew (agent-surfaces.ts), drawn while
+   * subscribed. Who presses is read from the grant as it stands at each press,
+   * and each push is held to the grant too.
+   */
+  function subscribeAgentSurface(id: string, params: StudioTopicParams<'agentSurfaces.surface'>): void {
+    const surfaces = options.agentSurfaces
+    if (!surfaces) {
+      subscriptionFailed(
+        id,
+        'unavailable',
+        copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe2('agentSurfaces.surface'),
+      )
+      return
+    }
+    const known = backend.resolveKey(params.key.workspaceId, params.key.agentId)
+    if (!known) {
+      subscriptionFailed(
+        id,
+        'not_found',
+        copy.server.rpc.studioRpcConnection.noConversationInWorkspaceHere(params.key.agentId, params.key.workspaceId),
+      )
+      return
+    }
+    const subscription: Subscription = { id, topic: 'agentSurfaces.surface', key: null, replay: null, handle: null }
+    subscriptions.set(id, subscription)
+    const current = () => state !== 'closed' && subscriptions.get(id) === subscription
+    const opened = surfaces.open({
+      connectionId: options.connectionId,
+      chat: { workspaceId: known.workspaceId, agentId: known.agentId },
+      surfaceId: params.surfaceId,
+      invoker: () => {
+        const grant = current() ? liveGrant() : null
+        return grant ? agentSurfaceInvokerOfGrant(grant) : null
+      },
+      push: (payload) => {
+        if (current() && stillGranted('agentSurfaces.surface')) push('agentSurfaces.surface', id, payload)
+      },
+    })
+    if (!opened.ok) {
+      subscriptions.delete(id)
+      subscriptionFailed(id, opened.code, opened.message)
+      return
+    }
+    if (current()) subscription.handle = { dispose: opened.close }
+    else opened.close()
+  }
+
   /** Whether the grant as it stands still reaches a topic; a revoked or narrowed one ends what it no longer reaches. */
   function stillGranted(topic: StudioTopic): boolean {
     const grant = liveGrant()
@@ -1759,6 +1868,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'schedules.changed': (id) => subscribeFeed(id, 'schedules.changed', options.schedules?.onChanged ?? null),
     'canvas.board': subscribeCanvasBoard,
     'canvas.openRequests': subscribeCanvasOpenRequests,
+    'surfaces.panel': subscribeSurfacePanel,
+    'agentSurfaces.surface': subscribeAgentSurface,
   }
 
   // ── Reading ───────────────────────────────────────────────────────────────

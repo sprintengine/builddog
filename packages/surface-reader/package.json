@@ -1,0 +1,19 @@
+{
+  "name": "@builddog/surface-reader",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What every BuildDog client runs to draw an extension's panel: it holds an A2UI 1.0 surface and its data model, and gives the tree that the client's own controls draw. No Node, DOM or React; runs in React Native, a browser and Node.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sprintengine/builddog.git",
+    "directory": "packages/surface-reader"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@a2ui/web_core": "0.17.0"
+  }
+}

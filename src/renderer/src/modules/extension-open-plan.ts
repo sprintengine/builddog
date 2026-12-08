@@ -3,8 +3,19 @@
 // server checked that the extension is installed and names what it asks for,
 // but whether this window has it registered, and shows a workspace to open it
 // in, only the window knows.
+//
+// An ask that names a workspace opens in that workspace's pane and no other:
+// at once when the window shows it (`shown`), and when main asks again
+// (`held`), in the pane of a workspace the window holds but does not show.
+//
+// A panel's tab comes to the front of its pane unless the person is busy
+// there (typing in the workspace, or with the keyboard in its pane), or the
+// extension's own work asked (`background`). Then it opens behind the tab in
+// front, the pane stays open or closed as it was, and it is not revealed.
 
-import type { ExtensionOpenOutcome, ExtensionOpenRequest } from '../../../shared/extension-open'
+import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
+import type { ExtensionOpenRequest } from '../../../shared/extension-open'
+import type { ExtensionOpenPlace, ExtensionOpenWindowOutcome } from '../../../shared/extension-open-ipc'
 import { copy } from '../../../shared/copy'
 
 /** A panel this window has registered, as the plan needs it. */
@@ -13,22 +24,61 @@ export type PlannedPanel = { id: string; title: string }
 export type ExtensionOpenContext = {
   /** The workspace this window shows, or null. */
   activeWorkspaceId: string | null
+  /** Whether this window holds a workspace (among its chats), shown or not. Absent, only the one it shows. */
+  holds?: (workspaceId: string) => boolean
   /** The live panels of one extension in this window, in their order. */
   panelsOf: (moduleId: string) => readonly PlannedPanel[]
   /** The custom editor view ids (`<key>/<editor id>`) that open `file` here, best match first. */
   editorViewsFor: (file: string) => readonly string[]
+  /** Whether the person is typing in the workspace, or has the keyboard in its pane. Absent, never. */
+  busyIn?: (workspaceId: string) => boolean
 }
 
 export type ExtensionOpenPlan =
-  | { kind: 'refuse'; outcome: Extract<ExtensionOpenOutcome, { ok: false }> }
-  | { kind: 'panel'; workspaceId: string; moduleId: string; panel: string; title: string }
-  | { kind: 'file'; workspaceId: string; file: string; name: string; viewId: string }
+  | { kind: 'refuse'; outcome: Extract<ExtensionOpenWindowOutcome, { ok: false }> }
+  | {
+      kind: 'panel'
+      workspaceId: string
+      moduleId: string
+      panel: string
+      title: string
+      /** Whether the window shows the workspace and the tab comes to the front, where the person can see it. */
+      revealed: boolean
+      /** Whether the tab comes to the front of its pane (and the pane opens), or waits behind the one in front. */
+      activate: boolean
+      args?: JsonValue
+    }
+  | { kind: 'file'; workspaceId: string; file: string; name: string; viewId: string; revealed: boolean }
 
-export function planExtensionOpen(request: ExtensionOpenRequest, context: ExtensionOpenContext): ExtensionOpenPlan {
-  const workspaceId = context.activeWorkspaceId
-  if (!workspaceId) {
-    return refuse('no_workspace', copy.modules.extensionOpenPlan.thisBuildDogWindowIsNot)
-  }
+/**
+ * What a window offers `extension.open`, from what it holds: the workspace it
+ * shows, when that is a workspace recorded on this machine, and the recorded
+ * workspaces it holds that its rail lists. Another machine's chat, held by its
+ * address, is no workspace here: a panel cannot open in it, since this window
+ * draws only this machine's extensions. A workspace hidden from the rail (the
+ * one that hosts scheduled runs) is held only while the window shows it, so a
+ * panel never waits where the person cannot go. A workspace that Settings, a
+ * door or New chat covers is not shown, only held: an open waits in its pane.
+ */
+export function extensionOpenScope(window: {
+  activeId: string | null
+  recordIds: ReadonlySet<string>
+  railIds: ReadonlySet<string>
+  covered?: boolean
+}): { activeWorkspaceId: string | null; heldWorkspaceIds: ReadonlySet<string> } {
+  const active = window.activeId !== null && window.recordIds.has(window.activeId) ? window.activeId : null
+  const held = new Set([...window.railIds].filter((id) => window.recordIds.has(id)))
+  if (active !== null) held.add(active)
+  return { activeWorkspaceId: window.covered ? null : active, heldWorkspaceIds: held }
+}
+
+export function planExtensionOpen(
+  request: ExtensionOpenRequest & { place?: ExtensionOpenPlace },
+  context: ExtensionOpenContext,
+): ExtensionOpenPlan {
+  const where = placeOf(request, context)
+  if ('refuse' in where) return where.refuse
+  const { workspaceId, revealed } = where
   const { moduleId } = request
 
   if (request.file !== undefined) {
@@ -47,7 +97,7 @@ export function planExtensionOpen(request: ExtensionOpenRequest, context: Extens
           : copy.modules.extensionOpenPlan.noCustomEditorOfIs(moduleId),
       )
     }
-    return { kind: 'file', workspaceId, file: request.file, name: baseName(request.file), viewId }
+    return { kind: 'file', workspaceId, file: request.file, name: baseName(request.file), viewId, revealed }
   }
 
   const panels = context.panelsOf(moduleId)
@@ -61,10 +111,41 @@ export function planExtensionOpen(request: ExtensionOpenRequest, context: Extens
         : copy.modules.extensionOpenPlan.hasNoPanelLoadedIn(moduleId),
     )
   }
-  return { kind: 'panel', workspaceId, moduleId, panel: panel.id, title: request.title ?? panel.title }
+  // The person's own press is never their being busy: they asked for it.
+  const busy = request.personAsked !== true && (context.busyIn?.(workspaceId) ?? false)
+  const behind = request.background === true || busy
+  return {
+    kind: 'panel',
+    workspaceId,
+    moduleId,
+    panel: panel.id,
+    title: request.title ?? panel.title,
+    revealed: revealed && !behind,
+    activate: !behind,
+    ...(request.args !== undefined ? { args: request.args } : {}),
+  }
 }
 
-function refuse(code: 'no_workspace' | 'not_found', message: string): ExtensionOpenPlan {
+/** The workspace this window opens it in, and whether it shows it; or why this window does not. */
+function placeOf(
+  request: ExtensionOpenRequest & { place?: ExtensionOpenPlace },
+  context: ExtensionOpenContext,
+): { workspaceId: string; revealed: boolean } | { refuse: ExtensionOpenPlan } {
+  const shown = context.activeWorkspaceId
+  const named = request.workspaceId
+  if (named === undefined) {
+    return shown
+      ? { workspaceId: shown, revealed: true }
+      : { refuse: refuse('no_workspace', copy.modules.extensionOpenPlan.thisBuildDogWindowIsNot) }
+  }
+  if (shown === named && request.place !== 'held') return { workspaceId: named, revealed: true }
+  const holds = context.holds?.(named) ?? shown === named
+  if (!holds) return { refuse: refuse('no_workspace', copy.modules.extensionOpenPlan.doesNotHoldThatWorkspace) }
+  if (request.place === 'held') return { workspaceId: named, revealed: shown === named }
+  return { refuse: refuse('not_shown', copy.modules.extensionOpenPlan.holdsThatWorkspaceButShowsAnother) }
+}
+
+function refuse(code: 'no_workspace' | 'not_found' | 'not_shown', message: string): ExtensionOpenPlan {
   return { kind: 'refuse', outcome: { ok: false, code, message } }
 }
 

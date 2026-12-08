@@ -43,17 +43,17 @@
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     },
-    "./components": {
-      "types": "./dist/components/index.d.ts",
-      "default": "./dist/components/index.js"
+    "./surfaces": {
+      "types": "./dist/surfaces/index.d.ts",
+      "default": "./dist/surfaces/index.js"
     },
-    "./components/jsx-runtime": {
-      "types": "./dist/components/jsx-runtime.d.ts",
-      "default": "./dist/components/jsx-runtime.js"
+    "./surfaces/jsx-runtime": {
+      "types": "./dist/surfaces/jsx-runtime.d.ts",
+      "default": "./dist/surfaces/jsx-runtime.js"
     },
-    "./components/jsx-dev-runtime": {
-      "types": "./dist/components/jsx-runtime.d.ts",
-      "default": "./dist/components/jsx-runtime.js"
+    "./surfaces/jsx-dev-runtime": {
+      "types": "./dist/surfaces/jsx-dev-runtime.d.ts",
+      "default": "./dist/surfaces/jsx-dev-runtime.js"
     },
     "./catalogue": {
       "types": "./dist/catalogue.d.ts",
@@ -64,7 +64,8 @@
       "default": "./dist/release-entry.js"
     },
     "./extension.schema.json": "./extension.schema.json",
-    "./catalogue.schema.json": "./catalogue.schema.json"
+    "./catalogue.schema.json": "./catalogue.schema.json",
+    "./components.catalog.json": "./components.catalog.json"
   },
   "bin": {
     "builddog-extension": "./dist/cli.js",
@@ -76,12 +77,13 @@
     "templates",
     "extension.schema.json",
     "catalogue.schema.json",
+    "components.catalog.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json && node scripts/bundle-surface-reader.mjs",
     "prepack": "npm run build"
   },
   "dependencies": {

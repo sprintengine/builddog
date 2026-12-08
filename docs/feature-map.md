@@ -151,6 +151,14 @@ card in `mobile/src/features/conversations/ShownStepCards.tsx`. Wire: `fileViews
 `src/renderer/src/components/panels/agentChat/fileView/FileViewCard.test.tsx`,
 `mobile/src/features/conversations/shownSteps.regression.test.js`.
 
+**Surfaces that a chat's agent draws** (`surface.show`, `surface.ask` and the rest): tools, the record
+of each surface and the check in `src/server/agent-surfaces/`; the card in
+`src/renderer/src/components/panels/agentChat/agentSurface/AgentSurfaceCard.tsx`, drawn from
+`src/renderer/src/components/panels/agentChat/transcriptCards.tsx`. Wire: `agentSurfaces.*` (capability
+`agent-surfaces`, `packages/studio-protocol/src/agent-surfaces.ts`). Doc: `docs/design/extension-surfaces.md`
+(section 16). Tests: `src/server/agent-surfaces/agent-surfaces.test.ts`,
+`src/renderer/src/components/panels/agentChat/agentSurface/AgentSurfaceCard.test.tsx`.
+
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
 and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another
@@ -414,6 +422,15 @@ Wire: `schedules.*`. Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`
 `packages/extension-sdk/` (CLI, templates, guide). Wire: `extension.*` (`packages/studio-protocol/src/modules.ts`,
 capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibility.md` ("The extension host API").
 
+**Where extensions run** (every server hosts its own): the kernel and the workers on a server,
+`src/server/extensions/server-modules.ts`, composed by `src/server/desktop/desktop-server.ts` and
+`src/server/studio-server.ts` (a standalone, WSL or SSH server, which keeps them in its data directory's
+`installed-extensions`). The app's own `extension.*` agent tools, which every such server offers its agents over its
+own extensions and disk: `src/server/extensions/extension-agent-tools.ts` (`extension.open` only where the server has
+a window). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
+`extension.installed`, which names the machine. Tests: `src/server/studio-server.extensions.test.ts`, and
+`src/main/environments/ssh/ssh-extensions.docker.test.ts` for an SSH machine in a container.
+
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator
 `packages/extension-sdk/src/extension-manifest.ts` (the field table, tiers in `manifest-schema.ts`), the
 shipped `packages/extension-sdk/extension.schema.json`, the guide's `packages/extension-sdk/guide/manifest.md`;
@@ -428,8 +445,10 @@ its folder and access), the review `src/renderer/src/components/settings/Approva
 `docs/extension-authors/permissions.md`. Tests: `src/main/module-host/main-host.gate.test.ts`,
 `src/main/modules/extension-approvals.test.ts`.
 
-**Extension frames** (a panel, door, settings section or custom editor drawn in a sandboxed frame, on every client): the
-document in `src/server/extensions/frames/` (`frame-document.ts`, `frame-bootstrap.ts`, the web listener's
+**Extension frames** (a panel with `"ui": "html"`, a door, a settings section or a custom editor, drawn in a sandboxed
+frame in the desktop's own window only; a browser tab, a paired window and the phone do not draw one, and
+`drawsExtensionFrames` in `src/renderer/src/studio/extensions.ts` says so): the
+document in `src/server/extensions/frames/` (`frame-document.ts`, `frame-bootstrap.ts`, and the web listener's
 `frame-route.ts`), the desktop shell's `src/main/extension-frames/extension-frame-shell.ts`, the window's bridge
 `src/renderer/src/modules/extension-frame-host.ts` and mount
 `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx`; a frame's host calls in
@@ -438,43 +457,66 @@ Wire: `extension.frame`, `extension.call`, `extension.contributions` (capability
 `src/server/extensions/frames/frame-document.test.ts`, `src/renderer/src/modules/extension-frame-host.test.ts`,
 `src/main/module-host/extension-frame-calls.test.ts`.
 
-**Components panels** (a panel with `"ui": "components"`: its module renders a tree of BuildDog's components, which the
-window checks and draws with its own controls, on every client but the phone): the module a panel imports,
-`packages/extension-sdk/src/components/` (atoms, `setup`, the host facades, the catalogue and its limits in
-`catalog.ts`, the tree check in `tree.ts`, the guest's `ui.*` messages in `messages.ts`); bundled for the frame by
-`scripts/build-components-runtime.mjs` into `src/server/extensions/frames/components-runtime.generated.ts` and booted
-by `src/server/extensions/frames/frame-bootstrap.ts`; drawn by the window's
-`src/renderer/src/components/extensions/components/` (`ComponentsPanelHost.tsx`, the run in
-`componentsPanelSession.ts`, the edit protocol in `componentValue.ts`, the stationary rule in `componentGestures.ts`,
-catalogue 6's menus and card context menus in `componentsMenu.tsx`, its Dialog and Drawer in
-`componentsOverlays.tsx` (drawn in a layer that `ComponentsPanelHost.tsx` puts over the panel's frame, with the
-contained variants of `src/renderer/src/components/ui/Modal.tsx` and `src/renderer/src/components/ui/Drawer.tsx`),
-its DateTimeInput in `componentsDateTime.tsx` (the schedule editor's date field and
-`src/renderer/src/components/workspace/agentComposer/schedule/TimeField.tsx`), its AgentPicker in
+**The window's controls for a surface panel** (the catalogue's components, drawn with the app's own controls from
+the tree that the surface reader makes): `src/renderer/src/components/extensions/components/` (`ComponentsView.tsx`,
+the edit protocol in `componentValue.ts`, the stationary rule for presses in `componentGestures.ts`, the menus and
+card context menus in `componentsMenu.tsx`, the Dialog and Drawer in `componentsOverlays.tsx` (drawn in a layer that
+`src/renderer/src/components/extensions/surfaces/SurfacePanelView.tsx` puts over the panel, with the contained
+variants of `src/renderer/src/components/ui/Modal.tsx` and `src/renderer/src/components/ui/Drawer.tsx`), the
+DateTimeInput in `componentsDateTime.tsx` (the schedule editor's date field and
+`src/renderer/src/components/workspace/agentComposer/schedule/TimeField.tsx`), the AgentPicker in
 `componentsAgentPicker.tsx` (the app's `src/renderer/src/components/ui/CliModelPicker.tsx`, listing the chat runtimes
-that `useLaunchableCliOptions` gives the composer),
-a board's drag and keyboard moves in `componentsBoard.tsx`, drawn with the shared
-`src/renderer/src/components/ui/BoardLane.tsx` and `src/renderer/src/components/ui/TaskCard.tsx`, which the
-workflow board in `src/renderer/src/components/panels/agentChat/workflowBoard.tsx` draws with too);
-persisted atoms kept by `src/main/module-host/extension-panel-atoms.ts` behind the frame methods `atoms.read`,
-`atoms.write` (`src/main/module-host/extension-frame-calls.ts`). The testing kit
-`packages/extension-sdk/src/testing-components.ts` (`mountPanel`, `defineCheck`), `check`'s child
-`packages/extension-sdk/src/check-panel.ts`, and a shot drawn by `src/main/extension-frames/extension-shot.ts`
-(the window's side of the run in `components-shot-exchange.ts`, the tree drawn by
-`src/renderer/src/components/extensions/components/ComponentsShotApp.tsx`). Wire:
-`extension.frame`, `extension.call` (capability `extension-frames`). Guide
-`packages/extension-sdk/guide/components.md`; template `packages/extension-sdk/templates/components/`; sample
-`packages/extension-sdk/examples/components-sample/`. Tests: `packages/extension-sdk/test/components-runtime.test.ts`,
-`packages/extension-sdk/test/components-tree.test.ts`, `packages/extension-sdk/test/components-testing.test.ts`,
-`packages/extension-sdk/test/components-sample.test.ts`, `src/server/extensions/frames/components-frame.test.ts`,
-`src/main/module-host/extension-panel-atoms.test.ts`,
-`src/renderer/src/components/extensions/components/componentsPanelSession.test.ts`,
+that `useLaunchableCliOptions` gives the composer), the Chart, Stat, Sparkline and Steps in `componentsCharts.tsx`
+(drawn in SVG in the chart colours, with the usage chart's scale from
+`src/renderer/src/components/usage/usageDashboardModel.ts`), and a board's drag and keyboard moves in `componentsBoard.tsx`,
+drawn with the shared `src/renderer/src/components/ui/BoardLane.tsx` and `src/renderer/src/components/ui/TaskCard.tsx`,
+which the workflow board in `src/renderer/src/components/panels/agentChat/workflowBoard.tsx` draws with too). The
+catalogue and its limits in `packages/extension-sdk/src/components/catalog.ts`, and the tree check in `tree.ts`.
+Guide `packages/extension-sdk/guide/components.md`. The design system's Catalogue tab draws each component's example
+(`packages/extension-sdk/src/components/examples.ts`) with these controls, through
+`src/renderer/src/components/extensions/components/catalogueExamples.test.tsx`, into
+`design-system/surfaces/catalogue.json`, which `design-system/scripts/build-catalog.mjs` builds into the catalog. Tests:
+`packages/extension-sdk/test/components-tree.test.ts`,
 `src/renderer/src/components/extensions/components/componentGestures.test.ts`,
 `src/renderer/src/components/extensions/components/componentsBoard.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsMenu.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsOverlays.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsDateTime.test.tsx`,
-`src/renderer/src/components/extensions/components/componentsAgentPicker.test.tsx`.
+`src/renderer/src/components/extensions/components/componentsAgentPicker.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsCharts.test.tsx`,
+`packages/extension-sdk/test/surface-charts.test.ts`.
+
+**Extension surfaces** (a panel as data: an A2UI 1.0 surface that the extension's worker owns, which every client
+draws with its own controls; being built): the design contract
+`docs/design/extension-surfaces.md`, which says what is built and what is not. The catalogue's data form in
+`packages/extension-sdk/src/components/surface-catalog.ts` (the catalogue id, the client functions, and the A2UI
+document it writes into `packages/extension-sdk/components.catalog.json`), the shapes in
+`packages/extension-sdk/src/components/types.ts`, and `visible` in the tree check `tree.ts`. The reader that every
+client runs, `packages/surface-reader/src/` (`reader.ts`, the one module that imports the A2UI package, @a2ui/web_core; the message
+checks and limits in `messages.ts`; the catalogue's functions in `functions.ts`; the basic catalogue mapped onto ours
+in `basic-catalog.ts`). The envelope between a worker and a viewer, with the revision and the action numbers, in
+`packages/extension-sdk/src/surfaces/envelope.ts`; the reader's numbered edits and the local behaviour of the
+interactive components (a board's move drawn ahead, overlays opened and closed in the viewer's own data) in
+`reader.ts`. A fake worker that drives a reader with no server: `packages/surface-reader/test/fakeWorker.ts`.
+Tests: `packages/extension-sdk/test/surface-catalog.test.ts`,
+`packages/surface-reader/test/reader.test.ts`, `packages/surface-reader/test/edits.test.ts`,
+`packages/surface-reader/test/local-behaviour.test.ts`, `packages/surface-reader/test/basic-catalog.test.ts` (the
+specification's examples in `packages/surface-reader/test/fixtures/basic-1.0/`),
+`src/renderer/src/components/extensions/components/surfaceReaderView.test.tsx`.
+The wire from the worker to every client: the `surfaces.*` protocol and its limits in
+`packages/studio-protocol/src/surfaces.ts`; the worker's side in `src/server/extensions/workers/worker-entry.ts`,
+`worker-protocol.ts` and `worker-manager.ts`; the viewers of every panel on a server in
+`src/server/extensions/surfaces/surface-hub.ts`; who acts, built from the connection's grant, in
+`src/server/rpc/extension-invokers.ts`; the client that every window and browser tab draws a panel through in
+`src/renderer/src/components/extensions/surfaces/` (`surfacePanelSession.ts`, `SurfacePanelView.tsx`,
+`SurfacePanelPane.tsx`), and the panels that a pane's add-tab menu lists, from the machine that its chat belongs
+to, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
+`src/server/extensions/surfaces/surface-hub.test.ts`,
+`src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`,
+`src/renderer/src/components/extensions/surfaces/machinePanelRows.test.ts`,
+`src/renderer/src/components/extensions/surfaces/SurfacePanelPane.test.tsx`,
+`src/renderer/src/components/workspace/pane/WorkspacePaneBody.remoteExtension.test.tsx`, and the end-to-end test in
+`src/server/studio-server.extensions.test.ts`.
 
 **Custom editors** (an extension's editor for files of a type, in the file's tab, with a document session): the
 contribution in `packages/extension-sdk/src/extension-manifest.ts` and which editor takes a file in
@@ -509,8 +551,10 @@ chat"). Tests: `src/main/module-host/module-usage-limits.test.ts`,
 
 **Opening a chat from a surface** (the frame method `tabs.focus` with kind `chat`, which brings the workspace to the
 front): `src/renderer/src/modules/workspace-tabs.ts`, wired in `src/renderer/src/modules/index.ts`. Doc:
-`packages/extension-sdk/guide/conversations.md` ("Opening a chat for the person"). Tests:
-`src/renderer/src/modules/live-runtime.test.ts`.
+`packages/extension-sdk/guide/conversations.md` ("Opening a chat for the person"). The press that it needs, and a
+file's line and column, are checked in `src/renderer/src/modules/extension-frame-host.ts`. Tests:
+`src/renderer/src/modules/live-runtime.test.ts`, `src/renderer/src/modules/workspace-tabs.test.ts`,
+`src/renderer/src/modules/extension-frame-host.test.ts`.
 
 **What extensions hand agents** (an extension's skills, MCP servers and model providers, `contributes.skills`,
 `.mcpServers`, `.providers`): the points and their shared rules in `packages/extension-sdk/src/extension-manifest.ts`
@@ -538,7 +582,7 @@ Tests: `src/server/extensions/agent-contributions/projection.test.ts`, `packages
 the events, their permissions and payloads in `packages/extension-sdk/src/events.ts` (the manifest field in
 `packages/extension-sdk/src/extension-manifest.ts`); read off BuildDog's workspaces, terminals and agents by
 `src/server/extensions/events/studio-events.ts` and carried by `src/server/extensions/events/extension-events.ts`
-(wired in `src/server/core/studio-core.ts`, bound to the workers in `src/server/desktop/server-modules.ts` and
+(wired in `src/server/core/studio-core.ts`, bound to the workers in `src/server/extensions/server-modules.ts` and
 `src/main/app-main.ts`); delivered to a worker by `src/server/extensions/workers/worker-manager.ts` (`deliverEvent`)
 and `worker-entry.ts`; to a surface through the frame method `events.subscribe`
 (`src/main/module-host/extension-frame-calls.ts`), the window's `src/renderer/src/modules/extension-frame-host.ts`
@@ -593,8 +637,23 @@ process (`src/server/extensions/extension-open-bridge.ts`), and in the window by
 `src/renderer/src/modules/extension-open-plan.test.ts`, `packages/extension-sdk/test/cli-install.test.ts`,
 `packages/extension-sdk/test/install-source.test.ts`, `src/main/automation/extension-install-tools.test.ts`,
 `src/server/extensions/catalogue/extension-catalogue.test.ts`.
-Agents' tools: `src/main/automation/extension-dev-tools.ts` (`extension.dev.*`, held to their caller by
-`bindDevToolsToCaller`, bound in `src/server/core/studio-gateway.ts`) and
+A worker opening one of its own panels with an argument (`studio.openPanel`): the request, its 8 KiB bound and the
+budget of opens for each extension in `packages/extension-sdk/src/panels.ts`, checked and stamped with the
+extension's id in `src/main/module-host/main-host.ts`, and the extension and its panel checked by
+`src/main/modules/extension-panel-open.ts` before the broker above asks the windows. A named workspace is shown in
+the window that shows it, or else held as a tab behind in a window that holds it. The window keeps each tab's
+argument in memory only (`src/renderer/src/modules/extension-panel-args.ts`), sends it in a frame's `hello` and
+as an `open` event (`src/renderer/src/modules/extension-frame-host.ts`,
+`src/server/extensions/frames/frame-bootstrap.ts`), and a surface panel's viewer has it in its view model. Tests:
+`packages/extension-sdk/test/panels.test.ts`, `src/main/module-host/main-host.open-panel.test.ts`,
+`src/main/modules/extension-panel-open.test.ts`, `src/renderer/src/modules/extension-panel-args.test.ts`,
+`src/server/extensions/frames/frame-open-args.test.ts`.
+Agents' tools, composed for every server by `src/server/extensions/extension-agent-tools.ts`:
+`src/main/automation/extension-dev-tools.ts` (`extension.dev.*`, held to their caller by
+`bindDevToolsToCaller`, bound in `src/server/core/studio-gateway.ts`),
+`src/server/extensions/surfaces/surface-check-tools.ts` (`extension.dev.panel`, a surface panel drawn headlessly on
+the server), `extension.list` and `extension.status` (`createExtensionReadTools` in
+`src/main/automation/automation-tools.ts`), and the desktop shell's
 `src/main/automation/extension-shot-tool.ts` (`visual.extension_shot`), drawn by
 `src/main/extension-frames/extension-shot.ts`. Wire: `extension.devFolders`, `extension.devLoad`,
 `extension.devUnload` (an owner's), a contribution's `revision`, an installed view's `development`

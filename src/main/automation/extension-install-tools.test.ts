@@ -1,3 +1,8 @@
+import {
+  createPanelOpenBudgets,
+  PANEL_OPEN_RATE_LIMIT,
+  type PanelOpenBudgets,
+} from '../../../packages/extension-sdk/src/panels'
 import assert from 'node:assert/strict'
 
 import { test } from 'vitest'
@@ -48,6 +53,7 @@ function tools(
     module?: Record<string, unknown>
     enabled?: boolean
     open?: (request: ExtensionOpenRequest) => Promise<ExtensionOpenOutcome>
+    panelOpenBudgets?: PanelOpenBudgets
   } = {},
 ) {
   const seen: Seen = {
@@ -89,7 +95,7 @@ function tools(
     options.open ??
     (async (request: ExtensionOpenRequest): Promise<ExtensionOpenOutcome> => {
       seen.opened.push(request)
-      return { ok: true, workspaceId: 'ws-1' }
+      return { ok: true, workspaceId: request.workspaceId ?? 'ws-1', revealed: true }
     })
   const registrations = createExtensionInstallTools({
     backend: () => ({ lifecycle: () => lifecycle }),
@@ -98,6 +104,7 @@ function tools(
       seen.opened.push(request)
       return open(request)
     },
+    ...(options.panelOpenBudgets ? { panelOpenBudgets: options.panelOpenBudgets } : {}),
   })
   return { seen, tool: (name: string) => registrations.find((tool) => tool.name === name)! }
 }
@@ -275,4 +282,88 @@ test('open refuses with no window, no workspace, and what does not run', async (
     codeOf(await killed.tool('extension.open').handler({ moduleId: 'acme.notes' }, local)),
     'extension_unavailable',
   )
+})
+
+const structured = (result: McpToolResult) => result.structuredContent as Record<string, unknown>
+
+test('an agent’s open lands in its own workspace, with the argument handed to the panel', async () => {
+  const { seen, tool } = tools()
+  const open = tool('extension.open')
+  const result = await open.handler({ moduleId: 'acme.notes', panel: 'side', args: { note: 'n-4' } }, agent)
+  assert.notEqual(result.isError, true)
+  assert.deepEqual(seen.opened, [
+    { moduleId: 'acme.notes', panel: 'side', title: 'Side', workspaceId: 'w', args: { note: 'n-4' } },
+  ])
+  assert.equal(structured(result).workspaceId, 'w')
+  assert.equal(structured(result).revealed, true)
+  // A connection bound to a workspace opens in no other.
+  assert.equal(codeOf(await open.handler({ moduleId: 'acme.notes', workspaceId: 'w-2' }, agent)), 'forbidden')
+  assert.notEqual((await open.handler({ moduleId: 'acme.notes', workspaceId: 'w' }, agent)).isError, true)
+  // One bound to none names the workspace itself; with none, it opens where a window is, as before.
+  await open.handler({ moduleId: 'acme.notes', workspaceId: 'w-3' }, local)
+  assert.equal(seen.opened.at(-1)?.workspaceId, 'w-3')
+  await open.handler({ moduleId: 'acme.notes' }, local)
+  assert.equal(seen.opened.at(-1)?.workspaceId, undefined)
+})
+
+test('an argument that is too large, not JSON, or meant for an editor is refused before a window is asked', async () => {
+  const { seen, tool } = tools()
+  const open = tool('extension.open')
+  assert.equal(
+    codeOf(await open.handler({ moduleId: 'acme.notes', args: 'x'.repeat(9000) }, agent)),
+    'invalid_arguments',
+  )
+  assert.equal(
+    codeOf(await open.handler({ moduleId: 'acme.notes', editor: '/Users/dev/plan.board', args: 1 }, agent)),
+    'invalid_arguments',
+  )
+  assert.deepEqual(seen.opened, [])
+})
+
+test('no window showing the agent’s workspace is not a failure: it was not revealed, or it waits in a pane', async () => {
+  const nowhere = tools({ open: async () => ({ ok: false, code: 'no_workspace', message: 'not held' }) })
+  const notShown = await nowhere.tool('extension.open').handler({ moduleId: 'acme.notes' }, agent)
+  assert.notEqual(notShown.isError, true)
+  assert.equal(structured(notShown).revealed, false)
+  assert.match(String(structured(notShown).note), /cannot be shown in a window on another machine/u)
+  assert.match(String(structured(notShown).note), /Nothing was opened/u)
+  // A workspace that is hidden from the rail is not shown either, so the note does not say that no window holds it.
+  assert.match(String(structured(notShown).note), /can show this workspace now/u)
+
+  const waiting = tools({ open: async (request) => ({ ok: true, workspaceId: request.workspaceId!, revealed: false }) })
+  const held = await waiting.tool('extension.open').handler({ moduleId: 'acme.notes' }, agent)
+  assert.equal(structured(held).revealed, false)
+  assert.match(String(structured(held).note), /not in front of the person now/u)
+  assert.match(String(structured(held).note), /another machine cannot show it/u)
+
+  // A window that shows the workspace but lacks the panel is still an error.
+  const missing = tools({ open: async () => ({ ok: false, code: 'not_found', message: 'not loaded here' }) })
+  assert.equal(codeOf(await missing.tool('extension.open').handler({ moduleId: 'acme.notes' }, agent)), 'not_found')
+})
+
+test('extension.open keeps a budget for each caller and extension, apart from the extension’s own, spent before its argument is looked into', async () => {
+  let clock = 0
+  const budgets = createPanelOpenBudgets(() => clock)
+  const { tool, seen } = tools({ panelOpenBudgets: budgets })
+  const open = tool('extension.open')
+  // An argument too large is refused, and still costs an open.
+  assert.equal(
+    codeOf(await open.handler({ moduleId: 'acme.notes', args: 'x'.repeat(9000) }, agent)),
+    'invalid_arguments',
+  )
+  for (let index = 1; index < PANEL_OPEN_RATE_LIMIT.burst; index += 1)
+    assert.notEqual((await open.handler({ moduleId: 'acme.notes' }, agent)).isError, true)
+  assert.equal(codeOf(await open.handler({ moduleId: 'acme.notes' }, agent)), 'rate_limited')
+  // Another agent has a budget of its own, and the extension's own openPanel keeps all of its.
+  const other: McpConnectionContext = { metadata: { ...agent.metadata, agentId: 'b' } }
+  assert.notEqual((await open.handler({ moduleId: 'acme.notes' }, other)).isError, true)
+  assert.equal(budgets.take('acme.notes').ok, true)
+  // A file in its custom editor is not a panel, and spends nothing.
+  assert.notEqual(
+    (await open.handler({ moduleId: 'acme.notes', editor: '/Users/dev/plan.board' }, agent)).isError,
+    true,
+  )
+  clock += PANEL_OPEN_RATE_LIMIT.refillMs
+  assert.notEqual((await open.handler({ moduleId: 'acme.notes' }, agent)).isError, true)
+  assert.equal(seen.opened.filter((request) => request.panel).length, PANEL_OPEN_RATE_LIMIT.burst + 1)
 })

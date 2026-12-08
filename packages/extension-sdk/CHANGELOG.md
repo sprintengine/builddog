@@ -2,6 +2,58 @@
 
 ## 4.0.0-beta.1
 
+### Surface panels
+
+- A panel with `"ui": "surface"` has no `entry`: the worker defines it with
+  `definePanel` from the new entry `@builddog/extension-sdk/surfaces`, with a
+  typed builder for each component of the catalogue (or JSX for them,
+  `jsxImportSource: "@builddog/extension-sdk/surfaces"`), and hands it to
+  `studio.registerPanels`. Its data is a shared model for each workspace and a
+  view for each viewer; a press is a named action that the worker handles
+  and answers, applied or refused with a sentence. The worker may write a
+  viewer's view at any time (`panel.view`, `panel.views`).
+- `definePanel` takes `viewActions`: the handlers of actions that change only
+  the viewer's own view, which a viewer that may only look can run too.
+  Their model can be read and not written, and while one runs for such a
+  viewer, every write to that workspace's shared model is refused.
+- A panel's `openChat` brings the chat forward in the window where the person
+  pressed, also when another machine runs the extension. When that window does
+  not hold the chat, the panel says so in a sentence.
+- The catalogue's functions gain `equals` and `includes`, which compare
+  values on the client and change nothing.
+- `openSurface` in `@builddog/extension-sdk/testing` opens one in a headless
+  viewer that runs BuildDog's own surface reader, bundled in the package. The
+  test window that `mountPanel` drew in is shared, as `PanelControls`.
+  A viewer's action runs as its `invoker`, with the work that it sets going,
+  and a call into BuildDog from that work after the action has answered is
+  refused with `invocation_ended`, as BuildDog refuses it.
+- `check` opens each surface panel once per scenario in `<panel id>.check.ts`
+  beside the worker (`defineSurfaceCheck`).
+- A new template, `surface-panel`, which `extension.create` starts from when
+  no template is named.
+
+### Panels are surfaces; a frame is desktop-only
+
+- The components panel kind (`"ui": "components"`) is gone, with the
+  `@builddog/extension-sdk/components` entry and its JSX runtime, the frame
+  methods `atoms.read`, `atoms.write`, `assets.image` and
+  `shell.openExternal`, `mountPanel`, `defineCheck` and `shot --scenario` in
+  the testing kit and the CLI, and the `components` template. A panel that
+  every client draws is a surface panel. The catalogue's types stay, as the
+  `Surface*` types of `@builddog/extension-sdk/surfaces`.
+- A panel with `"ui": "html"`, a door, a settings section and a custom editor
+  draw in a frame in the desktop's own window only: a browser tab, a paired
+  window and the phone do not show them. `validate` says so for each panel
+  with `"ui": "html"`, and the `blank` and `panel` templates declare it.
+- `shot` pictures a frame only; it refuses a surface panel, which has no frame
+  to picture, and `dev watch --shot` takes no picture of an extension that has
+  no frame.
+- `test` compiles a test's JSX for the surfaces builders when the file
+  imports `@builddog/extension-sdk/surfaces`, and for the classic `h()`
+  otherwise.
+- The guide teaches the surface panel first (the new `panels` topic), and the
+  `components` topic is now the catalogue that a surface panel draws with.
+
 ### Breaking: a new name
 
 - The package is `@builddog/extension-sdk`. It was `@sprintengine/extension-sdk`
@@ -11,16 +63,13 @@
   them is now `@builddog/extension-sdk`.
 - BuildDog keeps loading an extension that imports the old name. A worker
   whose extension does not carry the SDK gets the app's copy under both names,
-  with their subpaths. A components panel may import
-  `@sprintengine/extension-sdk/components` or
-  `@builddog/extension-sdk/components`, and both are the one module that
-  BuildDog provides. `test` and `check` resolve the components module and
+  with their subpaths. `test` and `check` resolve `/surfaces` and
   `/testing` to the SDK's own files under both names. In `check`, and in
   `test` when it runs without the project's own Vitest, code that imports a
   name that its project does not have installed gets the CLI's own copy of
   the SDK, under either name, as a worker in BuildDog does. The `/source`
   subpath is the exception, as it is in BuildDog. Under the project's own
-  Vitest, only `/components` and `/testing` are mapped under both names, so
+  Vitest, only `/surfaces` and `/testing` are mapped under both names, so
   any other import of the SDK resolves from the project's node_modules.
 - The CLI is `builddog-extension`. The package also installs
   `sprintengine-extension`, the same file, which is deprecated and will be
@@ -185,8 +234,7 @@
   `open` and `onClose`, through the edit protocol, so a close that a render
   has not handled leaves it closed. Confirming does not close it. A panel
   cannot make a dialog that the person cannot leave: the close button and
-  Escape are always there, and with no `onClose` BuildDog hides the dialog
-  until a render of the panel's changes `open`.
+  Escape are always there, so `onClose` is required, as a Drawer's is.
 - `Drawer` draws BuildDog's drawer over the panel, bounded by it. Its title
   wraps, its children scroll, and `onClose` is required, because Escape, the
   scrim and the close button always close it. It is controlled like a Dialog.
@@ -205,6 +253,145 @@
   A closed menu's items and a closed overlay's body are not drawn, so `find`
   does not reach them.
 - The components sample has a fifth panel, a planner, that uses all of them.
+
+### The catalogue's data form (catalogue 7)
+
+`ui.catalog` is now 7.
+
+- Every component takes `visible`. A component with `visible={false}` is
+  checked like any other, and then neither it nor what it holds is drawn.
+- The catalogue is published as an A2UI 1.0 catalogue document,
+  `@builddog/extension-sdk/components.catalog.json`, with the id
+  `builddog/catalog/7`. It is written from the same table that checks a tree.
+  In it, a component's text is `text`, its children are ids or one template,
+  its callbacks are A2UI actions, and any prop may be bound to the data model.
+  A Lane's and a BoardCard's `id` is `laneId` and `cardId` there, because
+  A2UI keeps `id` for the component itself.
+- The data form adds three functions that run only on the client and send
+  nothing, `set(path, value)`, `toggle(path)` and `clear(path)`, and a
+  required `key` on every template: a path, relative to the item, whose
+  value identifies the item. A function that changes something (`set`,
+  `toggle`, `clear`, `openUrl`) may be called only inside an action. `and`
+  and `or` take at most 64 values, a `formatDate` pattern is at most 64
+  characters, and a `regex` pattern is written out and kept to a subset that
+  cannot run away: literals, escapes, character classes, anchors and
+  quantifiers on one of these, with no groups and no `|`.
+- The types gain `CommonProps` and the shapes of the data form
+  (`SurfaceComponent`, `SurfaceTemplate`, `SurfaceAction` and the rest). The
+  worker's side of the data form is not built yet.
+- A Dialog's and a Drawer's `open` is the viewer's own data in the data
+  form: it is required, bound to a path under `/view`, and their `onClose` is
+  optional there. A Menu takes `open` and `onOpenChange`; in the data form its
+  `open` is bound under `/view` too.
+- The data form adds `openChat(id)` and `openFile(path, line?, column?)`,
+  which bring a chat or a file of the surface's workspace to the front, and
+  which only a press can run, as `openUrl`.
+- The types gain the envelope between a worker and a viewer, `SurfaceDown`,
+  `SurfaceUp` and `SurfaceMessage`. It carries the revision of the shared
+  model and the viewer's action numbers beside the A2UI messages, and a
+  viewer applies one envelope's messages all together or not at all.
+
+### Charts, stats, sparklines and steps (catalogue 8)
+
+The catalogue's id is now `builddog/catalog/8`, and a surface written for
+`builddog/catalog/7` is refused with a sentence.
+
+- `Chart` draws one to eight series over a list of records, as lines, areas or
+  bars, stacked or not. BuildDog draws the axis, the legend and a readout under
+  the pointer or the arrow keys, in the design system's chart colours. Each
+  line ends in a marker of its own shape, and a screen reader reads a table of
+  the same records.
+- `Stat` is one figure with what it measures, its unit and how it changed.
+  `Sparkline` is a small trend with no axis. `Steps` draws a run's stages, each
+  in its state.
+- Records that do not fit a chart's series draw it as a placeholder with a
+  warning that names the record. `definePanel` refuses such records when the
+  layout writes them as themselves.
+- `check` says what each of them draws in a scenario's summary.
+
+### Opening your own panel with an argument
+
+- The worker's `studio.openPanel({ panel?, workspaceId?, args? })` shows one
+  of the extension's own panels as a tab of a workspace's pane, and answers
+  `{ revealed }`. An MCP tool passes its `context.metadata.workspaceId`, so
+  the panel opens beside the agent that called it. It never brings a window
+  forward or takes the keyboard. Check `supports('open-panel')`.
+- `args` is JSON of at most 8 KiB (`PANEL_OPEN_ARGS_MAX_BYTES`). Each
+  extension opens a burst of 4 panels, then one more every 10 seconds
+  (`PANEL_OPEN_RATE_LIMIT`), and past that the call is refused with
+  `rate_limited` and a `retryAfterMs`. It needs no new permission.
+- A frame panel reads the argument as `studio.surface.args`, and a
+  components panel reads it as `ctx.args`, an atom. Both hear a later one
+  with `on('open')`, because one tab shows each panel. Each open hands the
+  argument over once, so a panel that is drawn again later, or a restored
+  tab, has none.
+- BuildDog's `extension.open` tool takes `args` and `workspaceId` too, and
+  opens in the calling agent's own workspace when it names none.
+- The testing kit gains `panelOpens`, `revealPanels` and `onPanelOpen` on the
+  fake main host, `open(args, { panel?, workspaceId? })` on the fake frame host, an `args`
+  option for `mountPanel`, and `open(args)` on the mounted panel.
+
+### Follow-ups to the panels and services
+
+- The conversation service's `create` takes `effort`, one of the levels that
+  the chat's CLI offers and its chat runs. An effort that the CLI does not
+  offer, one that it runs only in a terminal (Codex's `max` and `ultra`), or
+  any effort for a CLI that offers no levels, answers `invalid_input` and
+  starts nothing. An `AgentPicker` offers only the levels that a chat runs,
+  so its choice can be handed to `create` as it is. Every `send` to the chat
+  runs at the effort that the chat keeps: the one that `create` was given, or
+  the one that the person picked since. The testing kit's fake checks it
+  against `FAKE_EFFORT_LEVELS`, the levels that a chat of Claude Code and of
+  Codex runs, and `services.conversations.setEffortLevels(cli, levels)`
+  changes a CLI's levels.
+- `tabs.focus` takes `line` and `column` for `kind: 'file'`, both counted from
+  1, and the file's editor puts the caret there, so a finding opens at its
+  line rather than at the top of its file. The caret moves only if the file's
+  editor shows within a few seconds, so a Markdown preview that is switched to
+  its source later keeps the person's caret. Each is refused with
+  `invalid_params` unless it is a whole number from 1, and so is a column
+  without a line, or either one for a chat. The fake frame host checks them
+  the same way and records them in `focusedTabs`.
+- `tabs.focus` needs the person's press, as `shell.openExternal` does, because
+  it moves them to another chat or file. A components panel spends the gesture
+  that a press on a still control grants, and a frame that draws itself needs
+  the person's own activation while it holds the keyboard. The window cannot
+  see a press inside such a frame, so it admits one call there and then none
+  for a second. A timer that fires within a few seconds of a press can still
+  get one call a second through, and a call at any other time is refused with
+  `not_permitted`. The `chat-companion` template no longer brings its new chat
+  forward once the worker has started it, by which time the press may be gone:
+  the chat joins the list, the person presses its row to open it, and a
+  refusal is shown. The fake frame host spends a gesture for it too, so a test
+  presses first or calls `grantGesture()`.
+- `Dialog.onClose` is required, as `Drawer.onClose` is. A dialog always has
+  its close button and Escape, so one without `onClose` is not drawn, and the
+  tree check says so. BuildDog no longer hides such a dialog by itself until
+  `open` changes. Give every Dialog an `onClose` that sets `open` to false.
+- When a worker ends, BuildDog stops everything that it subscribed to, without
+  asking the gate again. Before, the stops went through the gate, which
+  refuses them once the extension's approval is gone or narrowed, so a revoked
+  worker's usage-limit listener stayed for the rest of the run. Nothing
+  changes for an extension.
+- The testing kit's fake pull request service keeps BuildDog's read budget on
+  the fake clock: thirty reads of GitHub in ten minutes and five waiting at
+  once, with `limit_reached` past them. A `get` reuses what was read for a
+  minute (an open pull request on no watch is read again after that), and
+  answers an older reading rather than a refusal where it has one. A watch of
+  a pull request that was not read yet spends a read, which waits in the same
+  queue. Every watch on that pull request hears the read, and the read is
+  given back when every watch on it stops first, or when five reads already
+  wait and the watch's own poll reads it instead. A watch of a pull request
+  that BuildDog read earlier starts from that reading, and then hears the one
+  that its poll makes if the pull request moved. As in BuildDog, only an open
+  pull request is polled, so one held as closed or merged keeps that reading.
+  A pull request whose first read failed is not asked for again for ten minutes. A test that changed an
+  unwatched pull request with `set` and read it back at once now moves the
+  fake clock on a minute first. `pullRequests.asked` lists the reads, and
+  `FAKE_PULL_REQUEST_LIMITS` holds the numbers.
+- The fake `usageLimits.onChanged` tells a listener only when what the limits
+  say moved, as BuildDog does, and not when a reading changed only in when it
+  was observed.
 
 ### The extension catalogue
 

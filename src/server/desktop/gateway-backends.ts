@@ -41,9 +41,6 @@ export type GatewayBackendDeps = Pick<
   | 'getScheduledAgents'
   | 'machineSchedules'
   | 'defaultChatCli'
-  | 'getModuleRegistrySnapshot'
-  | 'listInstalledThirdPartyModules'
-  | 'listModuleContributedTools'
   | 'readMarketplaceRegistry'
 > & {
   /** Where an agent-at-launch worktree is cut; this process's own pool when left out. */

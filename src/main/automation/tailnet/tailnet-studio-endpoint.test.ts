@@ -232,7 +232,7 @@ async function until(check: () => boolean, what: string): Promise<void> {
   assert.fail(`timed out waiting for ${what}`)
 }
 
-test('a device is never an owner, and its scopes carry only the chat, workspace and backlog reach it was paired with', () => {
+test('a device is never an owner, and its scopes carry only the chat, workspace and backlog reach it was paired with, the extensions beside the chats included', () => {
   const base = { id: 'd1', name: 'android-phone', createdAt: '', lastSeenAt: null, origin: { kind: 'code', by: null } }
   const full = tailnetDeviceGrant({
     ...base,
@@ -245,11 +245,13 @@ test('a device is never an owner, and its scopes carry only the chat, workspace 
     'conversation:create',
     'conversation:operate',
     'conversation:read',
+    'extensions:operate',
+    'extensions:read',
     'workspaces:operate',
     'workspaces:read',
   ])
   const reading = tailnetDeviceGrant({ ...base, scopes: ['conversation:read', 'workspace:read'] } as never)
-  assert.deepEqual([...reading.scopes].sort(), ['conversation:read', 'workspaces:read'])
+  assert.deepEqual([...reading.scopes].sort(), ['conversation:read', 'extensions:read', 'workspaces:read'])
   // A retired terminal scope a stored device still names carries nothing.
   assert.deepEqual(tailnetDeviceGrant({ ...base, scopes: ['terminal:control'] } as never).scopes, [])
 })

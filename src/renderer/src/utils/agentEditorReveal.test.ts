@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import type * as Monaco from 'monaco-editor'
 
 import { revealShownFor } from '../hooks/useAgentEditorReveal'
@@ -8,7 +8,9 @@ import {
   OWNER_TYPING_WINDOW_MS,
   queueEditorLanding,
   registerMountedEditor,
+  peekEditorLanding,
   revealEditorRange,
+  SURFACE_LANDING_LIFETIME_MS,
   takeEditorLanding,
   trackWindowKeystrokes,
 } from './agentEditorReveal'
@@ -91,6 +93,36 @@ test('a landing waits for its file and is taken once', () => {
   assert.equal(takeEditorLanding('ws-land', '/Users/dev/b.ts'), null)
   assert.deepEqual(takeEditorLanding('ws-land', '/Users/dev/a.ts')?.range, { startLine: 3 })
   assert.equal(takeEditorLanding('ws-land', '/Users/dev/a.ts'), null)
+})
+
+test('a landing with a lifetime is dropped once no editor took it in time', () => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-01T10:00:00Z') })
+  try {
+    const landing = (line: number) => ({
+      range: { startLine: line },
+      takeFocus: true,
+      highlight: false,
+      until: Date.now() + SURFACE_LANDING_LIFETIME_MS,
+    })
+    // Taken in time: the editor of a tab that was selected at once.
+    queueEditorLanding('ws-life', '/Users/dev/a.ts', landing(4))
+    vi.advanceTimersByTime(SURFACE_LANDING_LIFETIME_MS)
+    assert.deepEqual(takeEditorLanding('ws-life', '/Users/dev/a.ts')?.range, { startLine: 4 })
+
+    // A Markdown preview shows no editor: switched to the source later, it
+    // finds nothing waiting, and the caret stays where the person left it.
+    queueEditorLanding('ws-life', '/Users/dev/README.md', landing(9))
+    vi.advanceTimersByTime(SURFACE_LANDING_LIFETIME_MS + 1)
+    assert.equal(peekEditorLanding('ws-life', '/Users/dev/README.md'), null)
+    assert.equal(takeEditorLanding('ws-life', '/Users/dev/README.md'), null)
+
+    // A landing with no lifetime, an agent's reveal, still waits for its file.
+    queueEditorLanding('ws-life', '/Users/dev/b.ts', { range: { startLine: 2 }, takeFocus: false, highlight: true })
+    vi.advanceTimersByTime(60 * 60_000)
+    assert.deepEqual(takeEditorLanding('ws-life', '/Users/dev/b.ts')?.range, { startLine: 2 })
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('an agent reveal scrolls to the range without moving the caret or the keyboard', () => {

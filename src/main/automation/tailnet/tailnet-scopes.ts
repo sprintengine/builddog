@@ -207,6 +207,9 @@ export function localOnlyGatewayToolReason(toolName: string, ownersDevice = fals
   if (toolName.startsWith('file.')) {
     return copy.main.automation.tailnet.tailnetScopes.showsFilesInTheCalling(toolName)
   }
+  if (toolName.startsWith('surface.')) {
+    return copy.server.agentSurfaces.localOnly(toolName)
+  }
   if (toolName === 'conversation.compact') {
     return copy.main.automation.tailnet.tailnetScopes.compactsTheCallingAgentsOwn(toolName)
   }

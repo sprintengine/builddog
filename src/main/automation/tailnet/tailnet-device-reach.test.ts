@@ -230,6 +230,26 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // holds writes them here.
   'agentSync.versions': WORKSPACE,
   'agentSync.read': WORKSPACE,
+
+  // The extensions beside the chats: seen where the chats are seen, and
+  // changed where the chats are driven. A surface panel judges each action by
+  // the device's permissions, and a host call is held to the extension's
+  // approved permissions and the device's own. What runs is changed by the
+  // owner alone, and an extension's settings need settings:write.
+  'extension.read': CHAT_READ,
+  'extension.operate': CHAT_OPERATE,
+  'extension.list': CHAT_READ,
+  'extension.installed': CHAT_READ,
+  'extension.catalogues': CHAT_READ,
+  'extension.catalogueEntry': CHAT_READ,
+  'extension.catalogueImage': CHAT_READ,
+  'extension.contributions': CHAT_READ,
+  'extension.frame': CHAT_READ,
+  'extension.call': CHAT_READ,
+  'extension.content': CHAT_READ,
+  'surfaces.act': CHAT_READ,
+  'surfaces.reopen': CHAT_READ,
+  'agentSurfaces.act': CHAT_OPERATE,
 }
 
 const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
@@ -250,6 +270,14 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'backlog.changed': BACKLOG_READ,
   'canvas.board': WORKSPACE,
   'canvas.openRequests': WORKSPACE,
+  'extension.events': CHAT_READ,
+  'extension.studioEvents': CHAT_READ,
+  'extension.notifications': CHAT_READ,
+  'extension.changed': CHAT_READ,
+  'extension.settingsChanged': CHAT_READ,
+  'extension.commandRuns': CHAT_READ,
+  'surfaces.panel': CHAT_READ,
+  'agentSurfaces.surface': CHAT_READ,
 }
 
 /**
@@ -423,28 +451,8 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
         ['tools.offer', 'tools.withdraw', 'tools.focus'],
       ],
       [
-        'modules, extensions’ frames and the host calls they make, what content extensions add and the settings extensions declare (extensions:read, extensions:operate, settings:write for the settings; each frame call, and each Studio event a frame hears, is held to the device’s own permissions too); a worker’s ask to run one of Studio’s actions reaches only the connection whose call set it off (extensions:read)',
-        [
-          'extension.read',
-          'extension.operate',
-          'extension.events',
-          'extension.studioEvents',
-          'extension.notifications',
-          'extension.list',
-          'extension.installed',
-          'extension.catalogues',
-          'extension.catalogueEntry',
-          'extension.catalogueImage',
-          'extension.contributions',
-          'extension.frame',
-          'extension.call',
-          'extension.content',
-          'extension.settings',
-          'extension.setSetting',
-          'extension.settingsChanged',
-          'extension.changed',
-          'extension.commandRuns',
-        ],
+        'the settings that extensions declare (settings:write, which no device holds)',
+        ['extension.settings', 'extension.setSetting'],
       ],
       [
         'what could be installed and what can run: the marketplace, its update states, the hosted feeds and the CLI catalogue (providers:read), which no device holds; Studio’s plugin in a workspace (files:read)',

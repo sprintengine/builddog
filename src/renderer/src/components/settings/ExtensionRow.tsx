@@ -82,6 +82,10 @@ export type ExtensionDetailsProps = {
   facts: Array<{ term: string; description: React.ReactNode }>
   /** The footer: approve, files, uninstall. */
   actions: React.ReactNode
+  /** Another machine's extension: its declared settings, which this window registers no Settings section for. */
+  settings?: React.ReactNode
+  /** Whether it runs on the window's own Studio, whose window keeps the switch of each action that it takes over. */
+  local?: boolean
 }
 
 function DetailsHeading({ children }: { children: React.ReactNode }): JSX.Element {
@@ -129,6 +133,8 @@ export function ExtensionDetails({
   standard,
   facts,
   actions,
+  settings,
+  local = true,
 }: ExtensionDetailsProps): JSX.Element {
   const { manifest } = module
   const agentLines = agentContributionLines(module.extension, module.ignoredSkillKeys)
@@ -168,7 +174,8 @@ export function ExtensionDetails({
             </ul>
           </section>
         ) : null}
-        <ExtensionTakeover module={module} />
+        {local ? <ExtensionTakeover module={module} /> : null}
+        {settings}
         {hookLines.length > 0 ? (
           <section aria-label={copy.settings.extensionRow.hooks}>
             <DetailsHeading>{copy.settings.extensionRow.hooks}</DetailsHeading>
@@ -176,9 +183,9 @@ export function ExtensionDetails({
               {hookLines.map((line) => (
                 <li key={line}>{line}</li>
               ))}
-              {/* Extensions run on this computer's Studio alone: a chat a WSL
-                  distribution or an SSH machine runs meets none of its hooks. */}
-              <li>{copy.settings.extensionRow.hooksThisComputerOnly}</li>
+              {/* An extension runs on the server that it is installed on, and
+                  a chat on another machine meets none of its hooks. */}
+              <li>{copy.settings.extensionRow.hooksInstalledMachineOnly}</li>
             </ul>
           </section>
         ) : null}

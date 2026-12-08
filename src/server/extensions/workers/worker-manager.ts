@@ -1,3 +1,5 @@
+import * as nodeModule from 'node:module'
+
 import { EXTENSION_HOST_SERVICES } from '../../../../packages/extension-sdk/src/services'
 import type {
   ExtensionHookContribution,
@@ -24,7 +26,7 @@ import { moduleFileDigestIssuesSync } from '../../../main/modules/module-signatu
 import { devFolderStillResolves } from '../../../main/modules/extension-dev-folders'
 import { createWorkerLog, type WorkerLog } from './worker-log'
 import { extensionDevEvents } from '../dev/dev-events'
-import { startWorkerProcess, WorkerCallError, type WorkerProcess } from './worker-process'
+import { startWorkerProcess, WorkerCallError, type WorkerCall, type WorkerProcess } from './worker-process'
 import {
   WORKER_CALL_TIMEOUT_MS,
   WORKER_IDLE_REAP_MS,
@@ -38,6 +40,7 @@ import {
   type WorkerServiceShape,
 } from './worker-protocol'
 import { createWorkerSession, type WorkerSession } from './worker-session'
+import { copy } from '../../../shared/copy'
 import { WorkerSlotPool, type WorkerSlot } from './worker-slots'
 import { copy as appCopy } from '../../../shared/copy'
 
@@ -79,6 +82,8 @@ export type WorkerExtensionSpec = {
   declaredHooks?: readonly ExtensionHookContribution[]
   /** The events extension.json lists (`contributes.events`); absent, none. */
   declaredEvents?: readonly ExtensionEventName[]
+  /** The panels extension.json declares with `"ui": "surface"`, which its worker owns; absent, none. */
+  declaredSurfacePanels?: readonly string[]
   /**
    * A development folder, at `order` among them: its files are the author's
    * working copy, read as they are when its worker starts (a save restarts it,
@@ -129,14 +134,6 @@ export type ExtensionWorkersOptions = {
    * opened that outlives its worker (its terminals). Not for a reload.
    */
   released?: (moduleId: string) => void
-  /**
-   * Its worker ended: stopped for any reason (idle, switched off, no longer
-   * approved, changed, or for a reload), or its process exited. What the
-   * host holds only for the worker's listeners, its pull request watches,
-   * is let go here. The worker's own unsubscribers go through the gate, which
-   * refuses them once its approval is gone.
-   */
-  ended?: (moduleId: string) => void
   /** A worker's state changed: tell the windows. */
   stateChanged?: (moduleId: string) => void
   /**
@@ -157,9 +154,42 @@ export type ExtensionWorkersOptions = {
   maxRestarts?: number
   /** For tests: what runs the entry. */
   execPath?: string
+  /**
+   * The clients' viewers of its surface panels (surface-hub.ts): what a
+   * worker sends them, and when a worker starts and stops. Absent, a worker
+   * is told that this Studio serves no surface panels.
+   */
+  surfaces?: WorkerSurfaceEvents
   /** Studio's SDK package, for workers that import it without carrying it (resolveExtensionSdkRoot). */
   sdkRoot?: string | null
 }
+
+/** What the viewers of an extension's surface panels hear from its workers (surface-hub.ts). */
+export type WorkerSurfaceEvents = {
+  /** One envelope that the running worker sent a viewer, as its JSON text, unread. */
+  down(extensionId: string, viewerId: string, json: string): void
+  /** The panel ended a viewer. */
+  closed(extensionId: string, viewerId: string): void
+  /** Its worker runs, and its panels are registered: viewers that wait subscribe. */
+  running(extensionId: string): void
+  /** Its worker stopped, and why: every viewer of it is gone. */
+  stopped(extensionId: string, message: string | null): void
+  /** Whether a client views one of its panels: an on-demand worker is not reaped while one does. */
+  viewing(extensionId: string): boolean
+}
+
+/** A call into a worker for one of its surface panels. */
+export type WorkerSurfaceCall = Extract<
+  WorkerCall,
+  { kind: 'surface-subscribe' | 'surface-reopen' | 'surface-receive' }
+>
+
+/**
+ * How long a call for a surface panel may take: past the panel's own deadline
+ * for one action's handler (30 seconds, panel.ts), so the panel's refusal is
+ * what the viewer hears.
+ */
+export const WORKER_SURFACE_CALL_TIMEOUT_MS = 35_000
 
 type Entry = {
   spec: WorkerExtensionSpec
@@ -181,6 +211,8 @@ type Entry = {
   methods: Map<string, ModuleMethodAccess>
   tools: Set<string>
   hooks: Set<string>
+  /** The surface panels that its running process registered. */
+  panels: Set<string>
   handlers: Map<string, McpToolRegistration['handler']>
   /** The events on their way to it, one after another, so it hears them in the order they happened. */
   events: Promise<void>
@@ -429,6 +461,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
       methods: new Map(),
       tools: new Set(),
       hooks: new Set(),
+      panels: new Set(),
       handlers: new Map(),
       events: Promise.resolve(),
       eventsQueued: 0,
@@ -438,7 +471,9 @@ export class ExtensionWorkers implements KernelWorkerPort {
     // Switching it off unloads it, and stops its worker without a restart.
     host.onShutdown(() => this.detach(spec.extensionId))
     if (spec.declaredTools.length > 0) this.options.toolsChanged?.()
-    if (resident(spec)) void this.ensure(spec.extensionId).catch(() => undefined)
+    // A client that views one of its panels waits for it: loaded again after a change, it starts for them.
+    if (resident(spec) || this.options.surfaces?.viewing(spec.extensionId))
+      void this.ensure(spec.extensionId).catch(() => undefined)
   }
 
   /** Extensions about to be loaded again after a change (extension-reload.ts): their detach says so. */
@@ -531,6 +566,8 @@ export class ExtensionWorkers implements KernelWorkerPort {
           (entry) =>
             !resident(entry.spec) &&
             entry.state === 'running' &&
+            // A panel that a client shows keeps its worker running.
+            !(this.options.surfaces?.viewing(entry.spec.extensionId) ?? false) &&
             entry.process !== null &&
             entry.process.inFlight() === 0 &&
             (entry.session?.live() ?? 0) === 0 &&
@@ -649,10 +686,17 @@ export class ExtensionWorkers implements KernelWorkerPort {
             changed.map((issue) => `${issue.path}: ${issue.message}`).join('; '),
           ),
         )
+      // A worker runs on this server's own Node unless told otherwise. One
+      // without the module hooks can neither load an extension's TypeScript
+      // nor lend it the SDK, so the worker is refused here, in words, rather
+      // than failing later at an import that names nothing.
+      if (!this.options.execPath && !nodeHasModuleHooks())
+        throw new Error(copy.server.extensions.nodeTooOld(process.versions.node))
       this.setState(entry, entry.restarts > 0 ? 'restarting' : 'starting')
       entry.methods = new Map()
       entry.tools = new Set()
       entry.hooks = new Set()
+      entry.panels = new Set()
       let proc: WorkerProcess | null = null
       const created = createWorkerSession({
         extensionId: spec.extensionId,
@@ -662,6 +706,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
         registerMethods: (batch) => this.registerMethods(entry, batch),
         registerMcpTools: (tools) => this.registerMcpTools(entry, tools),
         registerHooks: (points) => this.registerHooks(entry, points),
+        registerPanels: (ids) => this.registerPanels(entry, ids),
         call: (call, timeoutMs) =>
           proc
             ? proc.call(call, timeoutMs ?? this.options.callTimeoutMs ?? WORKER_CALL_TIMEOUT_MS)
@@ -676,6 +721,14 @@ export class ExtensionWorkers implements KernelWorkerPort {
         log: (stream, line) => entry.log(`[${stream}] ${line}`),
         onHostCall: (message) => created.hostCall(message),
         onStarted: () => created.activationStarted(),
+        // Only the process that runs now speaks to the viewers.
+        onSurface: (message) => {
+          if (entry.process === null || entry.session !== created) return
+          const surfaces = this.options.surfaces
+          if (!surfaces || typeof message.viewer !== 'string') return
+          if (message.t === 'surface-close') surfaces.closed(spec.extensionId, message.viewer)
+          else if (typeof message.json === 'string') surfaces.down(spec.extensionId, message.viewer, message.json)
+        },
         // A listener it registers while it activates hears its first delivery then.
         onSpawn: (spawned) => {
           proc = spawned
@@ -694,6 +747,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
       started.onExit((exit) => this.exited(entry, started, exit))
       entry.log(`[studio] worker started (pid ${proc.pid ?? 'unknown'})`)
       this.setState(entry, 'running')
+      this.options.surfaces?.running(spec.extensionId)
       // One that lists events hears their standing state first, whatever started it.
       if (this.currentOf && entry.spec.declaredEvents?.length) this.queueEvent(entry, null)
     } catch (error) {
@@ -708,7 +762,12 @@ export class ExtensionWorkers implements KernelWorkerPort {
   private initFor(entry: Entry) {
     const { spec, host } = entry
     const supports: Record<string, boolean> = {}
-    for (const capability of [...HOST_CAPABILITIES, 'notifications']) supports[capability] = host.supports(capability)
+    // `notifications` and `open-panel` depend on what this Studio wired (a
+    // client delivery, a window opener), so they are asked of the host too.
+    for (const capability of [...HOST_CAPABILITIES, 'notifications', 'open-panel'])
+      supports[capability] = host.supports(capability)
+    // Its panels reach the clients only where a hub carries them.
+    supports['surface-panels'] = this.options.surfaces !== undefined
     let dataDir: { ok: true; path: string } | { ok: false; error: WorkerError }
     try {
       dataDir = { ok: true, path: host.getModuleDataDir() }
@@ -787,6 +846,49 @@ export class ExtensionWorkers implements KernelWorkerPort {
       batch.add(point)
     }
     for (const point of batch) entry.hooks.add(point)
+  }
+
+  private registerPanels(entry: Entry, ids: unknown): void {
+    const extensionId = entry.spec.extensionId
+    if (!this.options.surfaces) throw new Error(copy.server.extensions.surfaces.notServed(extensionId))
+    const batch = new Set<string>()
+    for (const id of Array.isArray(ids) ? (ids as unknown[]) : [ids]) {
+      if (typeof id !== 'string' || !(entry.spec.declaredSurfacePanels ?? []).includes(id))
+        throw new Error(copy.server.extensions.surfaces.undeclared(extensionId, String(id)))
+      if (entry.panels.has(id) || batch.has(id))
+        throw new Error(copy.server.extensions.surfaces.registeredTwice(extensionId, id))
+      batch.add(id)
+    }
+    for (const id of batch) entry.panels.add(id)
+  }
+
+  // ── Surface panels ─────────────────────────────────────────────────────────
+
+  /** Whether an extension is loaded here, and whether it declares `panelId` as a surface panel. */
+  surfaceStanding(moduleId: string, panelId: string): 'absent' | 'undeclared' | 'declared' {
+    const entry = this.entries.get(moduleId)
+    if (!entry) return 'absent'
+    return (entry.spec.declaredSurfacePanels ?? []).includes(panelId) ? 'declared' : 'undeclared'
+  }
+
+  /**
+   * One call for a surface panel, run as `invoker`. A subscribe starts the
+   * worker when it does not run; anything else goes to the running one, and
+   * fails with `worker_stopped` when none runs.
+   */
+  async surfaceCall(moduleId: string, call: WorkerSurfaceCall, invoker: ExtensionInvoker): Promise<void> {
+    const entry = call.kind === 'surface-subscribe' ? await this.ensure(moduleId) : this.entries.get(moduleId)
+    const session = entry?.session
+    if (!entry || !session)
+      throw new WorkerCallError({ message: entry?.message ?? stoppedMeanwhile(moduleId), code: 'worker_stopped' })
+    if (!entry.panels.has(call.panel))
+      throw new Error(copy.server.extensions.surfaces.notRegistered(entry.spec.displayName))
+    await session.run(call, invoker, WORKER_SURFACE_CALL_TIMEOUT_MS)
+  }
+
+  /** A viewer of one of its panels went: its running worker lets it go. */
+  surfaceLeave(moduleId: string, panel: string, viewer: string): void {
+    this.entries.get(moduleId)?.process?.leaveSurface(panel, viewer)
   }
 
   // ── Hooks ──────────────────────────────────────────────────────────────────
@@ -964,7 +1066,9 @@ export class ExtensionWorkers implements KernelWorkerPort {
     )
     if (entry.session !== session) return
     await this.stop(entry, 'idle', words.eventHandlerRanPast(event, seconds))
-    if (resident(entry.spec) && !this.closed) void this.ensure(entry.spec.extensionId).catch(() => undefined)
+    const viewed = this.options.surfaces?.viewing(entry.spec.extensionId) ?? false
+    if ((resident(entry.spec) || viewed) && !this.closed)
+      void this.ensure(entry.spec.extensionId).catch(() => undefined)
   }
 
   /** Queue `event` for one extension's worker, or (no event) only the standing state it hears when it starts. */
@@ -1067,9 +1171,9 @@ export class ExtensionWorkers implements KernelWorkerPort {
     entry.session = null
     entry.slot?.release()
     entry.slot = null
-    this.options.ended?.(entry.spec.extensionId)
     if (exit.requested) return
     const next = this.recordFailure(entry, words.itExitedUnexpectedly(exit.signal, exit.code))
+    this.options.surfaces?.stopped(entry.spec.extensionId, entry.message ?? null)
     if (next !== null) void this.begin(entry, next).catch(() => undefined)
   }
 
@@ -1086,6 +1190,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     entry.session = null
     entry.slot = null
     this.setState(entry, state, message)
+    if (proc) this.options.surfaces?.stopped(entry.spec.extensionId, message ?? null)
     const stopping = (async () => {
       if (proc && session) {
         const shutdown = session.begin(ownerInvoker(null, words.buildDogStoppingIt))
@@ -1094,7 +1199,6 @@ export class ExtensionWorkers implements KernelWorkerPort {
       }
       session?.close()
       slot?.release()
-      if (session) this.options.ended?.(entry.spec.extensionId)
     })()
     entry.stopping = stopping
     try {
@@ -1136,4 +1240,15 @@ export function createExtensionWorkers(
       next.attachWorkers(workers)
     },
   }
+}
+
+/**
+ * Whether this Node has the module hooks that a worker loads an extension's
+ * TypeScript and the lent SDK with (from 22.15). The worker entry's loader
+ * says the same (source-hooks.ts `canLoadTypeScript`), which nothing else may
+ * import.
+ */
+function nodeHasModuleHooks(): boolean {
+  const { registerHooks, stripTypeScriptTypes } = nodeModule as Partial<typeof nodeModule>
+  return typeof registerHooks === 'function' && typeof stripTypeScriptTypes === 'function'
 }

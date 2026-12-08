@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { EXTENSION_MANIFEST_SINCE } from '../../../../packages/extension-sdk/src/extension-manifest'
 import { releaseEntryForHead } from '../../../../packages/extension-sdk/src/release-entry'
@@ -1560,5 +1560,26 @@ describe('installing and updating from outside the window', () => {
     expect(await env.lifecycle.catalogue.updateNow('acme.notes')).toMatchObject([
       { key: 'acme.notes', status: 'refused', code: 'approval_required' },
     ])
+  })
+})
+
+describe('the kill list and automatic updates', () => {
+  test('start only once an extension from a catalogue or a git URL is here, and not again for a second', async () => {
+    const env = setup()
+    const periodic = vi.spyOn(env.lifecycle.catalogue.killList, 'startPeriodic').mockReturnValue(() => undefined)
+    const stop = env.lifecycle.catalogue.start()
+    // A server with nothing from a catalogue fetches nothing on a timer.
+    expect(periodic).not.toHaveBeenCalled()
+    const repo = env.repository('acme', 'notes', notesFiles())
+    expect(await env.lifecycle.catalogue.installFrom({ git: repo.url })).toMatchObject({ ok: true })
+    expect(periodic).toHaveBeenCalledTimes(1)
+    env.commit(repo.folder, repo.dir, { 'skills/notes/SKILL.md': `${SKILL}\nNew bytes.\n` })
+    expect(await env.lifecycle.catalogue.installFrom({ git: repo.url })).toMatchObject({ ok: true })
+    expect(periodic).toHaveBeenCalledTimes(1)
+    stop()
+
+    // Started again where one is already installed, they start at once.
+    env.lifecycle.catalogue.start()()
+    expect(periodic).toHaveBeenCalledTimes(2)
   })
 })

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { errorMessage } from '../../../../shared/errors'
 import type { ModuleManifestIssue, ThirdPartyModuleView } from '../../../../shared/modules/manifest'
@@ -12,6 +12,8 @@ import type { StudioExtensionInstallSource } from '../../../../../packages/studi
 import { addThirdPartyModuleFromFolder } from './addThirdPartyModuleFromFolder'
 import { forgetExtensionReplacementSwitch } from '../../modules/extension-replacements'
 import { extensionsApi, windowHasStudio } from '../../studio/extensions'
+import { windowStudioIsAnotherMachine } from '../../studio/windowStudioClient'
+import type { MachineExtensions } from '../../studio/machineExtensions'
 import { copy } from '../../../../shared/copy'
 
 // Settings → Extensions, the third-party half. It lists what is installed,
@@ -21,12 +23,27 @@ import { copy } from '../../../../shared/copy'
 // this window's disk (a folder install, a development folder) stays with a
 // window on the Studio's own machine. The page and its rows only render what
 // this hands them.
+//
+// Given another machine (machineExtensions.ts), the same is done there, over
+// the window's connection to it, as far as that connection's grant allows. A
+// folder on that machine is typed, since this computer's picker shows only
+// this computer's folders. Nothing of it touches this window's own copy of
+// the switches or the window halves that it loads.
 
 /** How an install from a catalogue or a git URL ended; a marketplace's refusal names its plugin folders. */
 export type InstallOutcome = { ok: true } | { ok: false; message: string; folders?: string[] }
 
-export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled: boolean) => void) {
+export function useThirdPartyExtensions(
+  onSetEnabled: (moduleId: string, enabled: boolean) => void,
+  far: MachineExtensions | null = null,
+) {
   const [modules, setModules] = useState<ThirdPartyModuleView[]>([])
+  // The machine that they are installed on, which a question that asks to
+  // approve one names. Empty for the window's own server, which the question
+  // calls this computer, as the app never names the machine that it runs on
+  // (machine-identity.ts). A tab on another machine's server takes the name
+  // that the server gives itself.
+  const [machine, setMachine] = useState('')
   const [rejected, setRejected] = useState<Array<{ path: string; issues: ModuleManifestIssue[] }>>([])
   const [loaded, setLoaded] = useState(false)
   const [installing, setInstalling] = useState(false)
@@ -39,51 +56,121 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
   const [justInstalled, setJustInstalled] = useState<string | null>(null)
   const clearJustInstalled = useCallback(() => setJustInstalled(null), [])
   const forgetModules = useWorkspaceStore((state) => state.forgetModules)
-  const { confirm: confirmDialog } = useConfirmDialog()
-  const [lifecycle] = useState(() => windowModuleLifecycle())
+  const { confirm: confirmDialog, prompt: promptDialog } = useConfirmDialog()
+  const [ownLifecycle] = useState(() => windowModuleLifecycle())
   // Installing from a catalogue or a git URL, approving, switching and
   // uninstalling name nothing on this window's disk, so any window whose
   // Studio lets its owner do it may (a browser tab too).
-  const [catalogueLifecycle] = useState(() => windowCatalogueLifecycle())
+  const [ownCatalogueLifecycle] = useState(() => windowCatalogueLifecycle())
   // The window's switches, where they reach its Studio, keep the window's
   // copy in step with it; a browser tab has none.
-  const [switches] = useState(() => windowModuleSwitches(studioModuleSwitchStore))
+  const [ownSwitches] = useState(() => windowModuleSwitches(studioModuleSwitchStore))
+  // Another machine's: whether each extension is switched on there, and
+  // whether this window's grant there lets it change what runs.
+  const [farSwitches, setFarSwitches] = useState<Record<string, boolean>>({})
+  const [farManages, setFarManages] = useState(false)
+  const lifecycle = far ? (farManages ? far.lifecycle : null) : ownLifecycle
+  const catalogueLifecycle = far ? (farManages ? far.lifecycle : null) : ownCatalogueLifecycle
+  const switches = far ? null : ownSwitches
+
+  // What another machine listed is not this one's: start again when the machine changes.
+  const shown = useRef(far)
+  shown.current = far
+  useEffect(() => {
+    setModules([])
+    setRejected([])
+    setFarSwitches({})
+    setFarManages(false)
+    setLoaded(false)
+    setMessage(null)
+  }, [far])
 
   const load = useCallback(async () => {
+    if (far) {
+      try {
+        const [result, on, manages] = await Promise.all([far.installed(), far.switches(), far.manages()])
+        // An answer from a machine that the page has left is dropped.
+        if (shown.current !== far) return
+        setMachine(far.target.name)
+        setModules(result.modules)
+        setRejected(result.rejected)
+        setFarSwitches(on)
+        setFarManages(manages)
+      } catch (error) {
+        if (shown.current === far)
+          setMessage({
+            tone: 'error',
+            text: errorMessage(error, copy.settings.useThirdPartyExtensions.couldntListInstalledExtensions),
+          })
+      } finally {
+        if (shown.current === far) setLoaded(true)
+      }
+      return
+    }
     if (!windowHasStudio()) {
       setLoaded(true)
       return
     }
     try {
       const result = await extensionsApi.listThirdPartyModules()
+      // This computer's list is dropped when the page has moved to another machine meanwhile.
+      if (shown.current !== far) return
+      setMachine(windowStudioIsAnotherMachine() ? result.machine : '')
       setModules(result.modules)
       setRejected(result.rejected)
     } catch (error) {
-      setMessage({
-        tone: 'error',
-        text: errorMessage(error, copy.settings.useThirdPartyExtensions.couldntListInstalledExtensions),
-      })
+      if (shown.current === far)
+        setMessage({
+          tone: 'error',
+          text: errorMessage(error, copy.settings.useThirdPartyExtensions.couldntListInstalledExtensions),
+        })
     } finally {
-      setLoaded(true)
+      if (shown.current === far) setLoaded(true)
     }
-  }, [])
+  }, [far])
 
   useEffect(() => {
     void load()
   }, [load])
   // A renderer batch that landed after the first list (an approval, a slow
   // boot) changes what the rows say about running.
-  useEffect(() => onThirdPartyRendererModulesLoaded(() => void load()), [load])
+  useEffect(() => (far ? undefined : onThirdPartyRendererModulesLoaded(() => void load())), [far, load])
   // What is installed changed under the window: an install elsewhere, or a
   // module copied into the drop-in folder while Studio runs.
-  useEffect(() => (windowHasStudio() ? extensionsApi.onThirdPartyModulesChanged(() => void load()) : undefined), [load])
+  useEffect(() => {
+    if (far) return far.onChanged(() => void load())
+    return windowHasStudio() ? extensionsApi.onThirdPartyModulesChanged(() => void load()) : undefined
+  }, [far, load])
+  // The window's own half of what was installed, removed or switched: another machine's has none here.
+  const refreshOwnWindow = useCallback(async () => {
+    if (!far) await refreshThirdPartyRendererModules()
+  }, [far])
 
   const installFromFolder = useCallback(
     async (as: 'install' | 'development' = 'install') => {
       setInstalling(true)
       setMessage(null)
       try {
-        const result = await addThirdPartyModuleFromFolder(window.api, lifecycle, as)
+        // A folder on another machine is typed: this computer's picker shows this computer's folders.
+        const picker = far
+          ? {
+              openDir: () =>
+                promptDialog({
+                  title:
+                    as === 'development'
+                      ? copy.settings.useThirdPartyExtensions.developmentFolderOn(far.target.name)
+                      : copy.settings.useThirdPartyExtensions.folderOn(far.target.name),
+                  inputLabel: copy.settings.useThirdPartyExtensions.folderPath,
+                  placeholder: copy.settings.useThirdPartyExtensions.folderPathPlaceholder,
+                  required: true,
+                  confirmLabel:
+                    as === 'development'
+                      ? copy.settings.useThirdPartyExtensions.load
+                      : copy.settings.useThirdPartyExtensions.install,
+                }).then((typed) => typed?.trim() || null),
+            }
+          : window.api
+        const result = await addThirdPartyModuleFromFolder(picker, lifecycle, as)
         if (result.status === 'failed') setMessage({ tone: 'error', text: result.message })
         if (result.status === 'installed') {
           // Links were left out of the copy: say which, so nothing is missing
@@ -108,7 +195,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         setInstalling(false)
       }
     },
-    [lifecycle, load],
+    [far, lifecycle, load, promptDialog],
   )
 
   // An install the catalogue made (from an entry, a git URL, or an update):
@@ -136,13 +223,13 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
           : []),
       ]
       if (notes.length > 0) setMessage({ tone: 'warn', text: notes.join(' ') })
-      await refreshThirdPartyRendererModules()
+      await refreshOwnWindow()
       await load()
       if (result.approval.state === 'pending') setAwaitingReview(result.moduleId)
       else setJustInstalled(result.moduleId)
       return { ok: true }
     },
-    [load],
+    [load, refreshOwnWindow],
   )
 
   const installFrom = useCallback(
@@ -186,6 +273,8 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
   // A browser tab switching only its own copy would leave the Studio's as it was.
   const setEnabled = useCallback(
     async (moduleId: string, enabled: boolean): Promise<boolean> => {
+      // Another machine's switch is never this window's: without the owner's grant there, nothing changes.
+      if (far && !catalogueLifecycle) return false
       if (switches || !catalogueLifecycle) {
         onSetEnabled(moduleId, enabled)
         return true
@@ -196,12 +285,13 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         await load()
         return false
       }
-      onSetEnabled(moduleId, enabled)
-      await refreshThirdPartyRendererModules()
+      // Another machine's switch is that machine's alone: this window's copy is for its own.
+      if (!far) onSetEnabled(moduleId, enabled)
+      await refreshOwnWindow()
       await load()
       return true
     },
-    [catalogueLifecycle, load, onSetEnabled, switches],
+    [catalogueLifecycle, far, load, onSetEnabled, refreshOwnWindow, switches],
   )
 
   // Approve and turn on, in one step: the review is the consent, and an
@@ -227,7 +317,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
           return false
         }
         if (!(await setEnabled(id, true))) return false
-        await refreshThirdPartyRendererModules()
+        await refreshOwnWindow()
         await load()
         return true
       } catch (error) {
@@ -237,7 +327,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         setPendingId(null)
       }
     },
-    [catalogueLifecycle, load, setEnabled],
+    [catalogueLifecycle, load, refreshOwnWindow, setEnabled],
   )
 
   const uninstall = useCallback(
@@ -263,7 +353,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
               tone: 'error',
               text: result.message || copy.settings.useThirdPartyExtensions.couldntRemove(name),
             })
-          await refreshThirdPartyRendererModules()
+          await refreshOwnWindow()
           await load()
         } finally {
           setPendingId(null)
@@ -285,14 +375,14 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
       setMessage(null)
       try {
         const result = await catalogueLifecycle.uninstall(module.manifest.id)
-        if (result.ok) {
+        if (result.ok && !far) {
           // What it added leaves before its switch is forgotten, so the
           // default (on) never brings an uninstalled extension back.
           await refreshThirdPartyRendererModules()
           forgetModules(result.removedModuleIds)
           // Its takeover switch, kept in this window's storage, goes with it.
           for (const key of result.removedModuleIds) forgetExtensionReplacementSwitch(key)
-        } else {
+        } else if (!result.ok) {
           setMessage({
             tone: 'error',
             text: result.message || copy.settings.useThirdPartyExtensions.couldNotUninstall(name),
@@ -305,7 +395,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         setPendingId(null)
       }
     },
-    [catalogueLifecycle, confirmDialog, lifecycle, load, forgetModules],
+    [catalogueLifecycle, confirmDialog, far, lifecycle, load, forgetModules, refreshOwnWindow],
   )
 
   const reveal = useCallback(async (module: ThirdPartyModuleView) => {
@@ -315,7 +405,17 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
       setMessage({ tone: 'error', text: result.message ?? copy.settings.useThirdPartyExtensions.couldntOpenItsFolder })
   }, [])
 
+  // Its files are on another machine's disk, which this window cannot show.
+  const revealable = !far && typeof window.api.revealThirdPartyModule === 'function'
+
   return {
+    machine,
+    /** Another machine's switches, by id; null for the window's own Studio, whose switches are the window's copy. */
+    farSwitches: far ? farSwitches : null,
+    /** Another machine's declared settings; null for the window's own, which registers them as Settings sections. */
+    farSettings: far ? far.settings : null,
+    /** Whether this window's grant lets it change what runs there: install, approve, switch and remove. */
+    manages: catalogueLifecycle !== null,
     modules,
     rejected,
     loaded,
@@ -334,7 +434,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
     uninstall: catalogueLifecycle ? uninstall : null,
     installFrom: catalogueLifecycle ? installFrom : null,
     update: catalogueLifecycle ? update : null,
-    reveal: typeof window.api.revealThirdPartyModule === 'function' ? reveal : null,
+    reveal: revealable ? reveal : null,
     reload: load,
   }
 }

@@ -11,11 +11,13 @@
 // example, run-glyph providers receive a minimal input view rather than the
 // shell's internal workspace shape). Every narrowing is listed in README.md.
 
+import type { SurfacePanelServer } from './surfaces/panel.js'
 import type { ModuleChatRuntimeOption } from './conversation.js'
 import type { HostCapability } from './host-api.js'
 import type { ExtensionHookHandlers } from './hooks.js'
 import type { ExtensionWorkerEvents } from './events.js'
 import type { ExtensionCommandAction, ExtensionReplaceableAction } from './extension-manifest.js'
+import type { ExtensionPanelOpenRequest, ExtensionPanelOpenResult } from './panels.js'
 
 // ── Manifest ─────────────────────────────────────────────────────────────────
 
@@ -170,6 +172,10 @@ export type {
 } from './methods.js'
 import type { ModuleMethodContracts, ModuleMethodRegistrations } from './methods.js'
 export { MODULE_METHOD_MAX_CHARS, isModuleMethodName } from './methods.js'
+
+// A panel's surface between its worker and one viewer: the A2UI message, with
+// the revision and the edit numbers beside it (docs/design/extension-surfaces.md).
+export type { SurfaceDown, SurfaceMessage, SurfaceUp } from './surfaces/envelope.js'
 
 export type StartupHook = () => void | Promise<void>
 export type ShutdownBeginHook = () => void | Promise<void>
@@ -427,6 +433,15 @@ export type MainHost = {
    */
   registerMcpTools(tools: McpToolRegistration[]): void
   /**
+   * Serve the panels that your extension.json declares with `ui: "surface"`,
+   * each defined with `definePanel` from `@builddog/extension-sdk/surfaces`.
+   * Studio subscribes every client that shows one of them and may read your
+   * extensions to it, and hands it their actions. A panel your manifest does
+   * not declare as a surface, or one registered twice, throws. Register them
+   * in `activate`. Check `host.supports('surface-panels')`.
+   */
+  registerPanels(panels: ReadonlyArray<{ readonly id: string; readonly server: SurfacePanelServer }>): void
+  /**
    * Serve the hooks your extension.json lists (`contributes.hooks`): a
    * handler per point, handed the event and answering nothing to let the
    * action go on, `{ change: { … } }` to change the fields the point allows,
@@ -554,6 +569,21 @@ export type MainHost = {
    * `no_window` for work no window set off (a background worker's, an event's).
    */
   runCommand(action: ExtensionCommandAction | ExtensionReplaceableAction): Promise<void>
+  /**
+   * Show one of your own panels (your first when `panel` is left out) as a
+   * tab of a workspace's pane, handing it `args`: what an MCP tool calls to
+   * show the person what its agent made. Pass the agent's workspace
+   * (`McpConnectionMetadata.workspaceId`) and it opens in that workspace's
+   * pane, in the window showing it. It never brings the window forward or
+   * takes the keyboard; a panel already open comes to the front of its pane
+   * and hears the new `args` as an `open` event. Answers whether the panel
+   * is on screen now (`revealed`). Rejects with `invalid_params` for a panel
+   * your extension.json does not list or `args` past
+   * `PANEL_OPEN_ARGS_MAX_BYTES`, and `rate_limited` past
+   * `PANEL_OPEN_RATE_LIMIT` (the error's `retryAfterMs` says when). Needs no
+   * permission. Check `host.supports('open-panel')`.
+   */
+  openPanel(request?: ExtensionPanelOpenRequest): Promise<ExtensionPanelOpenResult>
   /**
    * Push an event to your extension's surfaces — the subscribe verb your
    * declared methods do not have. The receiving end is
@@ -1273,6 +1303,7 @@ export type {
   ExtensionMountCleanup,
   ExtensionMountContext,
   ExtensionMountStudio,
+  ExtensionPanelOpened,
   ExtensionSurface,
   ExtensionUiEntry,
 } from './frame.js'
@@ -1745,6 +1776,19 @@ export {
   type ExtensionFrameEventName,
   type ExtensionWorkerEvents,
 } from './events.js'
+
+// Opening one of your own panels from the worker, with an argument (`openPanel`).
+// Only the shapes and the limits: Studio checks a request itself.
+export {
+  PANEL_OPEN_ARGS_MAX_BYTES,
+  PANEL_OPEN_ARGS_MAX_DEPTH,
+  PANEL_OPEN_RATE_LIMIT,
+  type ExtensionPanelOpenRequest,
+  type ExtensionPanelOpenResult,
+} from './panels.js'
+export type { JsonValue } from './json-value.js'
+
+export type { SurfaceInvoker, SurfacePanelServer, SurfaceViewer } from './surfaces/panel.js'
 
 // The person's terminals, for a worker (`terminals:send`, `terminals:read`).
 export {

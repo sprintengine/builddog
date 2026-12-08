@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } 
 
 import { copy } from '../../../../shared/copy'
 import { THEME_TOKENS } from '../../../../../packages/extension-sdk/src/index'
-import { desktopExtensionFrameUrl, EXTENSION_FRAME_HOST_PATH_PREFIX } from '../../../../shared/extension-frames'
+import { desktopExtensionFrameUrl } from '../../../../shared/extension-frames'
 import { extensionSurfaceId } from '../../../../shared/modules/extension-ids'
 import type { ExtensionSurfacePoint } from '../../../../shared/modules/third-party-manifest'
 import { sanitizeEntryMessage } from '../../../../shared/modules/entry-messages'
@@ -17,31 +17,22 @@ import type { ExtensionEditorPort } from '../../modules/extension-editor-control
 import {
   extensionSurfacesVersion,
   getExtensionSurface,
-  onExtensionRetired,
   recordReadiness,
   subscribeExtensionSurfaces,
 } from '../../modules/extension-surfaces'
 import { extensionsApi } from '../../studio/extensions'
+import { onPanelOpenArgs, takePanelOpenArgs } from '../../modules/extension-panel-args'
 import { followEditorTypography } from '../../modules/extension-editor-typography'
 import { holdExtensionFrameFocusGuard } from '../../modules/extension-frame-focus'
 import { EmptyState } from '../ui/EmptyState'
-import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
-import { ComponentsPanelHost } from './components/ComponentsPanelHost'
-import { createExtensionOpener, forgetAllowedHosts } from './extensionOpener'
-import {
-  createComponentsPanelSession,
-  forgetRetainedPanel,
-  retainedPanel,
-  type ComponentsPanelSession,
-} from './components/componentsPanelSession'
+import { SurfacePanelPane } from './surfaces/SurfacePanelPane'
 
 // One extension surface (a pane tab, a door, a settings section, a custom editor), drawn in a
 // sandboxed frame of its own: `allow-scripts` and nothing else, so its code
 // runs in an opaque origin with no reach into this window. Its document comes
-// from the window's Studio (`extension.frame`); a desktop window stages it
-// with its shell (`studio-ext://frame/<hash>`), a browser tab loads it inside
-// Studio's wrapper document (`ext-frame-host/<hash>`), whose policy admits
-// that one document and nothing else, so the frame cannot navigate anywhere. The frame's host calls go
+// from the window's Studio (`extension.frame`), and the window stages it with
+// its shell (`studio-ext://frame/<hash>`). Only the desktop's own window draws
+// frames (extensionsApi.drawsExtensionFrames). The frame's host calls go
 // through the bridge (extension-frame-host.ts) to that Studio, which checks
 // each as the extension and as this window's connection.
 
@@ -64,65 +55,63 @@ type ExtensionSurfaceMountProps = {
   id: string
   /** The workspace a panel or custom editor was opened in. */
   workspaceId?: string
+  /**
+   * The pane tab a panel is drawn in: what it was opened with is kept for
+   * that tab (extension-panel-args.ts) until the panel takes it, in `hello`
+   * when its frame starts or as `open` while it runs, once for each open.
+   */
+  paneTabId?: string
   /** A custom editor's document session. */
   editor?: ExtensionEditorLink
   className?: string
   /** Drawn under the frame's title for assistive tech: a custom editor names its file. */
   title?: string
+  /** The pane's chat is on another machine: a panel this window does not run is asked of that machine. */
+  remotePane?: boolean
 }
 
 const DRAW_FAILED = copy.extensions.extensionSurfaceMount.theExtensionCouldNotDraw
 const LEFT_ITS_DOCUMENT = copy.extensions.extensionSurfaceMount.itTriedToLoadAnother
 
 const now = () => performance.timeOrigin + performance.now()
-// How long a closed components panel's bridge still hears its document's last writes.
-const COMPONENTS_CLOSE_GRACE_MS = 300
 
 /**
- * Where a components panel's frame lives: not drawn, so not in the panel's
- * layout, and kept out of React's tree so it outlives the panel by the close
- * grace: asked to leave, it hands over its last persisted writes first.
+ * A surface panel (`ui: "surface"`) is drawn from what its worker sends,
+ * through the surface reader, and never in a frame. So is a panel in a pane
+ * whose chat is on another machine when this window's Studio does not run its
+ * extension: that machine's Studio says whether it serves the panel.
  */
-function componentFramesHolder(): HTMLElement {
-  let holder = document.getElementById('se-component-frames')
-  if (!holder) {
-    holder = document.createElement('div')
-    holder.id = 'se-component-frames'
-    holder.hidden = true
-    document.body.append(holder)
-  }
-  return holder
+export function ExtensionSurfaceMount(props: ExtensionSurfaceMountProps): ReactElement {
+  useSyncExternalStore(subscribeExtensionSurfaces, extensionSurfacesVersion, extensionSurfacesVersion)
+  const loaded = getExtensionSurface(props.extensionKey, props.point, props.id)
+  // A panel that draws its own page, in a window that does not draw frames.
+  if (loaded?.desktopOnly) return <EmptyState title={copy.extensions.extensionSurfaceMount.desktopOnly} />
+  const surface =
+    props.point === 'panels' &&
+    props.workspaceId !== undefined &&
+    (loaded?.contribution.ui === 'surface' || (loaded === undefined && props.remotePane === true))
+  if (surface)
+    return (
+      <div className={['relative h-full min-h-0 w-full', props.className ?? ''].join(' ')}>
+        <SurfacePanelPane
+          extensionKey={props.extensionKey}
+          panelId={props.id}
+          workspaceId={props.workspaceId!}
+          {...(props.paneTabId ? { paneTabId: props.paneTabId } : {})}
+          {...(loaded ? { host: loaded.host } : {})}
+          {...(loaded?.extension ? { extensionName: loaded.extension.name } : {})}
+        />
+      </div>
+    )
+  return <FrameSurfaceMount {...props} />
 }
 
-onExtensionRetired(forgetAllowedHosts)
-const MAX_IMAGE_SIDE = 4096
-
-/** One of the extension's own images as a `data:` URL, or null when it is not one Studio shows. */
-async function readOwnImage(extensionKey: string, frame: string, src: string): Promise<string | null> {
-  const answer = await extensionsApi.extensionCall({
-    moduleId: extensionKey,
-    frame,
-    method: 'assets.image',
-    params: { path: src },
-  })
-  const image = answer.ok ? (answer.result as { mime?: unknown; data?: unknown } | null) : null
-  if (!image || typeof image.mime !== 'string' || typeof image.data !== 'string') return null
-  const url = `data:${image.mime};base64,${image.data}`
-  // At most 4096 pixels a side, as Studio decodes it.
-  return new Promise((resolve) => {
-    const probe = new Image()
-    probe.onload = () =>
-      resolve(probe.naturalWidth <= MAX_IMAGE_SIDE && probe.naturalHeight <= MAX_IMAGE_SIDE ? url : null)
-    probe.onerror = () => resolve(null)
-    probe.src = url
-  })
-}
-
-export function ExtensionSurfaceMount({
+function FrameSurfaceMount({
   extensionKey,
   point,
   id,
   workspaceId,
+  paneTabId,
   editor,
   className,
   title,
@@ -133,10 +122,7 @@ export function ExtensionSurfaceMount({
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   // What the frame's `load` does: set by the effect for the frame it opened.
   const onFrameLoad = useRef<() => void>(() => undefined)
-  // `wrapped`: a browser tab's frame sits in Studio's wrapper document
-  // (`/ext-frame-host/<hash>`), whose policy lets the frame load its own
-  // document and nothing else. The extension's window is the wrapper's child.
-  const [src, setSrc] = useState<{ url: string; wrapped: boolean } | null>(null)
+  const [src, setSrc] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   // Bumped to draw the surface again: its document was built before the
   // extension's access grew (`frame_outdated`).
@@ -145,56 +131,22 @@ export function ExtensionSurfaceMount({
   // or lost its approval is gone, and its frame with it.
   useSyncExternalStore(subscribeExtensionSurfaces, extensionSurfacesVersion, extensionSurfacesVersion)
   const loaded = getExtensionSurface(extensionKey, point, id)
-  // A components panel: its frame runs hidden, and the window draws its tree.
-  const components = point === 'panels' && loaded?.contribution.ui === 'components'
-  const [session, setSession] = useState<ComponentsPanelSession | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const dialogs = useOptionalConfirmDialog()
-  const dialogsRef = useRef(dialogs)
-  dialogsRef.current = dialogs
-  const frameHashRef = useRef('')
-  const openLinkRef = useRef<(href: string) => void>(() => undefined)
-  const retainKey = `${extensionKey}/${point}/${id}/${workspaceId ?? ''}`
-  const retainKeyRef = useRef(retainKey)
-  retainKeyRef.current = retainKey
-  // The tab closed: what a development folder's saves carry over goes with it.
-  useEffect(() => () => forgetRetainedPanel(retainKeyRef.current), [])
   // A frame takes keyboard focus only on the person's gesture toward it.
   useEffect(() => holdExtensionFrameFocusGuard(), [])
 
   useEffect(() => {
-    // Its extension went (killed, no longer approved, uninstalled): nothing of
-    // its run carries over, so an approval later starts the panel from nothing.
-    if (!loaded) {
-      forgetRetainedPanel(retainKeyRef.current)
-      return
-    }
+    // Its extension went (killed, no longer approved, uninstalled).
+    if (!loaded) return
     const openedAt = now()
     let closed = false
     let readyAt: number | null = null
     let paintAt: number | null = null
     setSrc(null)
     setFailure(null)
-    const extensionName = loaded.extension?.name ?? extensionKey
-    // The run ends (closed, killed, switched off, no longer approved,
-    // uninstalled): a question it left open is withdrawn, unanswered.
-    const runEnded = new AbortController()
-    let componentsSession: ComponentsPanelSession | null = null
-    if (components) {
-      componentsSession = createComponentsPanelSession({
-        send: (event, payload) => bridge.sendComponents(event, payload),
-        retained: retainedPanel(retainKeyRef.current),
-        development: loaded.development === true,
-        visible: true,
-        warn: (message) => console.warn(`[extensions] ${extensionKey} panel ${id}: ${message}`),
-      })
-      setSession(componentsSession)
-    } else setSession(null)
     const fail = (error: unknown) => {
       if (closed) return
       const message = sanitizeEntryMessage(error instanceof Error ? error.message : String(error), DRAW_FAILED)
-      // A components panel keeps its last tree, inert, with the error over it.
-      if (componentsSession) return componentsSession.failed(message)
       setFailure(message)
       // A custom editor stops waiting on a frame that failed: leaving it, or
       // saving, never hangs on a flush nobody will answer.
@@ -216,21 +168,8 @@ export function ExtensionSurfaceMount({
       loads += 1
       if (loads >= 2) left()
     }
-    let wrapped = false
-    onFrameLoad.current = () => {
-      if (!wrapped) return documentLoaded()
-      // The wrapper's own load waits for the frame inside it, which has loaded once.
-      const inner = frameRef.current?.contentDocument?.querySelector('iframe')
-      if (!inner) return left()
-      documentLoaded()
-      inner.addEventListener('load', documentLoaded)
-    }
-    // A components panel's frame, made in the holder once its document is staged.
-    let componentFrame: HTMLIFrameElement | null = null
-    const surfaceWindow = (): Window | null => {
-      const outer = (componentFrame ?? frameRef.current)?.contentWindow ?? null
-      return wrapped ? ((outer?.frames[0] as Window | undefined) ?? null) : outer
-    }
+    onFrameLoad.current = documentLoaded
+    const surfaceWindow = (): Window | null => frameRef.current?.contentWindow ?? null
     let frameHash = ''
     const call = async (method: string, params: unknown): Promise<StudioExtensionCallAnswer> => {
       const answer = await extensionsApi.extensionCall({ moduleId: extensionKey, frame: frameHash, method, params })
@@ -242,27 +181,20 @@ export function ExtensionSurfaceMount({
       }
       return { ok: false, code: 'unavailable', message: answer.message }
     }
-    const opener = createExtensionOpener({
-      extensionKey,
-      extensionName,
-      call,
-      dialog: () => dialogsRef.current,
-      openWeb: async (url) => (await host.openExternal(url)).ok,
-      openMail: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
-      signal: runEnded.signal,
-    })
-    openLinkRef.current = (href) => void opener.openLink(href)
     const link = editorRef.current
     const bridge = createExtensionFrameHost({
       source: surfaceWindow,
       post: (message) => surfaceWindow()?.postMessage(message, '*'),
       ...(workspaceId ? { workspaceId } : {}),
+      ...(point === 'panels' && paneTabId ? { args: () => takePanelOpenArgs(paneTabId) } : {}),
       ...(link ? { document: link.document, onFrameReady: () => link.frameReady() } : {}),
-      ...(componentsSession ? { components: componentsSession } : {}),
-      clientKind: window.api?.stageExtensionFrame ? 'desktop' : 'web',
-      // The surface as the person sees it: its own box, which a components
-      // panel draws into while its frame runs hidden.
+      // The surface as the person sees it: its own box.
       shown: () => frameShownToPerson(containerRef.current),
+      // The person's activation, while the keyboard is in its frame.
+      activated: () =>
+        navigator.userActivation?.isActive === true &&
+        frameRef.current !== null &&
+        document.activeElement === frameRef.current,
       call,
       client: {
         toast: (params) => {
@@ -291,7 +223,6 @@ export function ExtensionSurfaceMount({
                   if (moduleId === null || moduleId === extensionKey) deliver({})
                 })
               : extensionsApi.onStudioEvents(extensionKey, event, deliver),
-        openExternal: (url) => opener.openExternal(url),
       },
       theme: () => readWindowFrameTheme(THEME_TOKENS),
       onReady: (at) => {
@@ -320,12 +251,13 @@ export function ExtensionSurfaceMount({
       attributeFilter: ['data-theme', 'data-mode', 'class'],
     })
     const stopEvents = extensionsApi.onExtensionEvents(extensionKey, (event) => bridge.push(event.topic, event.payload))
+    // Opened again while it runs, by the worker or an agent: the panel hears what with.
+    const stopOpens = point === 'panels' && paneTabId ? onPanelOpenArgs(paneTabId, (args) => bridge.open(args)) : null
     const theme = document.documentElement.getAttribute('data-theme') ?? undefined
     void extensionsApi
       .extensionFrame({ moduleId: extensionKey, point, id, ...(theme ? { theme } : {}) })
       .then(async (document) => {
         frameHash = document.hash
-        frameHashRef.current = document.hash
         if (!closed)
           link?.open({
             call,
@@ -333,68 +265,23 @@ export function ExtensionSurfaceMount({
             requestFlush: (flush) => bridge.requestFlush(flush),
           })
         const stage = window.api?.stageExtensionFrame
-        if (stage) {
-          if (!(await stage(document.hash, document.html)))
-            throw new Error(copy.extensions.extensionSurfaceMount.thisWindowCouldNotHold)
-          return { url: desktopExtensionFrameUrl(document.hash), wrapped: false }
-        }
-        // Relative to the page, as the tab reaches its Studio (web/webLocation.ts).
-        wrapped = true
-        return {
-          url: new URL(`.${EXTENSION_FRAME_HOST_PATH_PREFIX}${document.hash}`, window.location.href).toString(),
-          wrapped: true,
-        }
+        if (!stage || !(await stage(document.hash, document.html)))
+          throw new Error(copy.extensions.extensionSurfaceMount.thisWindowCouldNotHold)
+        return desktopExtensionFrameUrl(document.hash)
       })
       .then((next) => {
-        if (closed) return
-        if (!componentsSession) return setSrc(next)
-        // A components panel's frame: made here, in the holder, not drawn.
-        const frame = document.createElement('iframe')
-        if (!next.wrapped) frame.setAttribute('sandbox', 'allow-scripts')
-        frame.title = title ?? loaded.contribution.title
-        frame.dataset.extension = extensionKey
-        frame.dataset.extensionSurface = `${point}/${id}`
-        frame.setAttribute('aria-hidden', 'true')
-        frame.tabIndex = -1
-        frame.className = 'hidden'
-        frame.addEventListener('load', () => onFrameLoad.current())
-        frame.src = next.url
-        componentFrame = frame
-        frameRef.current = frame
-        componentFramesHolder().append(frame)
+        if (!closed) setSrc(next)
       }, fail)
-    // Whether the person can see the panel, for its `ctx.visible`.
-    const seen =
-      componentsSession && containerRef.current && typeof IntersectionObserver === 'function'
-        ? new IntersectionObserver((entries) => {
-            const entry = entries[entries.length - 1]
-            if (entry) componentsSession?.setVisible(entry.isIntersecting)
-          })
-        : null
-    if (seen && containerRef.current) seen.observe(containerRef.current)
     return () => {
       closed = true
-      runEnded.abort()
-      seen?.disconnect()
       link?.close()
       themes.disconnect()
-      // A components panel's unloading document sends its last persisted
-      // writes before it says it is leaving: hear them a moment more.
-      if (componentsSession) {
-        const frame = componentFrame
-        if (frameRef.current === frame) frameRef.current = null
-        // Asked to leave, the frame sends its last persisted writes, heard for the grace; then it goes.
-        void bridge.close(COMPONENTS_CLOSE_GRACE_MS).then(() => {
-          window.removeEventListener('message', receive)
-          frame?.remove()
-        })
-      } else {
-        bridge.dispose()
-        window.removeEventListener('message', receive)
-      }
+      bridge.dispose()
+      window.removeEventListener('message', receive)
       stopEvents()
+      stopOpens?.()
     }
-  }, [loaded, extensionKey, point, id, workspaceId, generation, components])
+  }, [loaded, extensionKey, point, id, workspaceId, paneTabId, generation])
 
   if (!loaded) {
     return (
@@ -407,24 +294,13 @@ export function ExtensionSurfaceMount({
   return (
     <div ref={containerRef} className={['relative h-full min-h-0 w-full', className ?? ''].join(' ')}>
       {failure ? <EmptyState title={DRAW_FAILED} body={failure} /> : null}
-      {components && session && !failure ? (
-        <ComponentsPanelHost
-          session={session}
-          extensionName={loaded.extension?.name ?? extensionKey}
-          openLink={(href) => openLinkRef.current(href)}
-          readImage={(source) => readOwnImage(extensionKey, frameHashRef.current, source)}
-          locale={navigator.language}
-        />
-      ) : null}
-      {src && !failure && !components ? (
+      {src && !failure ? (
         <iframe
-          key={src.url}
+          key={src}
           ref={frameRef}
-          src={src.url}
+          src={src}
           onLoad={() => onFrameLoad.current()}
-          // The wrapper is Studio's own document, which runs no script (its
-          // policy); the extension's frame inside it carries the sandbox.
-          {...(src.wrapped ? {} : { sandbox: 'allow-scripts' })}
+          sandbox="allow-scripts"
           title={title ?? loaded.contribution.title}
           data-extension={extensionKey}
           data-extension-surface={`${point}/${id}`}

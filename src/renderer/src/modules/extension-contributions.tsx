@@ -254,7 +254,6 @@ function registerContributions(
   drawsFrames: boolean,
   drawsEditors: boolean,
   installedAt: number | undefined,
-  development = false,
 ): void {
   const { contributes } = extension
   const live = () => !retired.has(key) && isEnabled(key)
@@ -265,7 +264,16 @@ function registerContributions(
     ? { ...contributes, customEditors: drawsEditors ? contributes.customEditors : [] }
     : { ...contributes, panels: [], doors: [], settingsSections: [], customEditors: [] }
   for (const point of EXTENSION_SURFACE_POINTS) {
-    for (const contribution of surfaces[point]) {
+    // A surface panel is drawn from what its worker sends, never in a frame,
+    // so it is offered wherever the window is, and drawn by SurfacePanelView.
+    const listed: ReadonlyArray<(typeof contributes)[typeof point][number]> =
+      point === 'panels'
+        ? [
+            ...surfaces.panels.filter((panel) => panel.ui !== 'surface'),
+            ...contributes.panels.filter((panel) => panel.ui === 'surface'),
+          ]
+        : surfaces[point]
+    for (const contribution of listed) {
       registerExtensionSurface({
         key,
         point,
@@ -273,10 +281,14 @@ function registerContributions(
         host,
         live,
         extension: { name: extension.name, permissions: extension.permissions },
-        ...(development ? { development: true } : {}),
       })
     }
   }
+  // A panel that draws its own page stays known where frames are not drawn,
+  // so that a tab which holds one says why it is empty; nothing offers it.
+  if (!drawsFrames)
+    for (const contribution of contributes.panels.filter((panel) => panel.ui !== 'surface'))
+      registerExtensionSurface({ key, point: 'panels', contribution, host, live, desktopOnly: true })
   for (const door of surfaces.doors) {
     host.registerGlobalSurface({
       id: extensionSurfaceId(key, door.id),
@@ -520,7 +532,6 @@ export function loadExtensionContributions(
         drawsFrames,
         drawsEditors,
         entry.installedAt,
-        entry.development === true,
       )
       loadStates.set(entry.id, { status: 'loaded' })
       loadedSignatures.set(entry.id, servedSignature(entry))

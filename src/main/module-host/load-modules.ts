@@ -170,12 +170,14 @@ export function loadMainModules(options: {
   frameFileExclusions?: () => readonly string[]
   /** A custom text editor's save meets the save hooks: see `MainKernelOptions.frameEditorSaveHooks`. */
   frameEditorSaveHooks?: MainKernelOptions['frameEditorSaveHooks']
-  /** A components panel's images: see `MainKernelOptions.frameOwnImage`. */
-  frameOwnImage?: MainKernelOptions['frameOwnImage']
   /** What frame calls are held to: see `MainKernelOptions.resolveFrameGrant`. */
   resolveFrameGrant?: (moduleId: string, frame: string) => { grant: readonly string[]; outdated: boolean } | null
   /** Handed the kernel as soon as it exists, before any module registers (the workers bind to it). */
   onKernel?: (kernel: MainKernel) => void
+  /** Shows one of an extension's panels in a window: see `MainKernelOptions.openExtensionPanel`. */
+  openExtensionPanel?: MainKernelOptions['openExtensionPanel']
+  /** Each extension's budget for its own panel opens: see `MainKernelOptions.panelOpenBudgets`. */
+  panelOpenBudgets?: MainKernelOptions['panelOpenBudgets']
 }): LoadMainModulesResult {
   const { overrides = {}, provideServices, ineligible, launchErrors = [] } = options
   // Changed in place by `replaceModules`.
@@ -204,8 +206,9 @@ export function loadMainModules(options: {
     resolveDeclaredMcpTools: (moduleId) => options.moduleMcpTools?.[moduleId],
     ...(options.frameFileExclusions ? { frameFileExclusions: options.frameFileExclusions } : {}),
     ...(options.frameEditorSaveHooks ? { frameEditorSaveHooks: options.frameEditorSaveHooks } : {}),
-    ...(options.frameOwnImage ? { frameOwnImage: options.frameOwnImage } : {}),
     ...(options.resolveFrameGrant ? { resolveFrameGrant: options.resolveFrameGrant } : {}),
+    ...(options.openExtensionPanel ? { openExtensionPanel: options.openExtensionPanel } : {}),
+    ...(options.panelOpenBudgets ? { panelOpenBudgets: options.panelOpenBudgets } : {}),
     resolveExtensionGrant: (moduleId) => {
       // Without the loader's record (tests), an extension holds what its manifest asks.
       if (!options.extensionApprovals) return byId.get(moduleId)?.manifest.permissions ?? []

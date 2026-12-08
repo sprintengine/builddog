@@ -85,7 +85,7 @@ export type ExtensionsApi = {
   listStudioModules(): Promise<StudioModuleSummary[]>
   /** What the approved extensions add to this window, as their extension.json declares it. */
   listExtensionContributions(): Promise<ExtensionContributionsResult>
-  /** Whether the Studio draws extension surfaces in frames (`extension-frames`). */
+  /** Whether this window draws extension surfaces in frames: the desktop's own window, on a Studio with `extension-frames`. */
   drawsExtensionFrames(): Promise<boolean>
   /** Whether the window's Studio opens files in its extensions' custom editors (`extension-editors`). */
   opensExtensionEditors(): Promise<boolean>
@@ -195,7 +195,14 @@ export const extensionsApi: ExtensionsApi = {
     if (!client.supports(STUDIO_EXTENSION_HOST_CAPABILITY)) return { extensions: [], failures: {} }
     return client.request('extension.contributions', {})
   },
-  drawsExtensionFrames: async () => (await windowStudioClient()).supports(STUDIO_EXTENSION_FRAMES_CAPABILITY),
+  // A frame that draws itself (`"ui": "html"`) is desktop-only: only the
+  // desktop's own window, which stages a frame's document in its own shell,
+  // draws one. A browser tab and a window whose Studio is on another machine
+  // list surface panels only.
+  drawsExtensionFrames: async () =>
+    typeof window.api?.stageExtensionFrame === 'function' &&
+    !windowStudioIsAnotherMachine() &&
+    (await windowStudioClient()).supports(STUDIO_EXTENSION_FRAMES_CAPABILITY),
   opensExtensionEditors: async () => (await windowStudioClient()).supports(STUDIO_EXTENSION_EDITORS_CAPABILITY),
   canWriteFiles: async () => studioGrantAllows((await windowStudioClient()).grant, 'files.writeText'),
   extensionFrame: (request) => call(STUDIO_EXTENSION_FRAMES_CAPABILITY, 'extension.frame', request),

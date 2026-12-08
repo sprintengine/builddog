@@ -5,7 +5,7 @@ import { studioPrincipal } from '../../../../packages/studio-protocol/src/permis
 import { EXTENSION_HOST_REFUSALS } from '../../../../packages/extension-sdk/src/services'
 import type { CliPermissionPreset } from '../../../shared/cli-permission-preset'
 import { isLooserCliPermissionPreset } from '../../../shared/cli-permission-preset'
-import type { MainHost } from '../../../main/module-host/main-host'
+import { serviceStopOf, type MainHost } from '../../../main/module-host/main-host'
 import type { AgentStarter } from '../../../shared/agent-state'
 import { ownerInvoker, runAsInvoker, type ExtensionInvoker } from '../../../main/module-host/extension-invocation'
 import {
@@ -74,6 +74,8 @@ export type WorkerSessionDeps = {
   registerMcpTools: (tools: unknown) => void
   /** The points the worker registers hooks for. */
   registerHooks: (points: unknown) => void
+  /** The ids of the surface panels that the worker serves. */
+  registerPanels: (ids: unknown) => void
   /** Send the worker a call as `invocation`, answered within `timeoutMs` (the supervisor's limit when absent). */
   call: (call: WorkerCall & { invocation: string }, timeoutMs?: number) => Promise<unknown>
 }
@@ -101,8 +103,14 @@ const refusal = (code: string, message: string): WorkerError => ({ name: 'Extens
 
 function toWorkerError(error: unknown): WorkerError {
   if (error instanceof Error) {
-    const code = (error as { code?: unknown }).code
-    return { message: error.message, name: error.name, ...(typeof code === 'string' ? { code } : {}) }
+    const { code, retryAfterMs } = error as { code?: unknown; retryAfterMs?: unknown }
+    return {
+      message: error.message,
+      name: error.name,
+      ...(typeof code === 'string' ? { code } : {}),
+      // A refusal for rate says when to try again (`openPanel`'s `rate_limited`).
+      ...(typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs) ? { retryAfterMs } : {}),
+    }
   }
   return { message: String(error) }
 }
@@ -142,8 +150,10 @@ export function heldToAll(own: ExtensionInvoker, others: readonly ExtensionInvok
     permissionCeiling: ceiling,
     label: words.alsoServingNow(labels),
     starter: sharedStarter([own, ...narrower]),
-    // Narrowed or not, its window is still the one whose call this is.
+    // Narrowed or not, its window is still the one whose call this is, and its workspace the one it is bound to.
     ...(own.connectionId ? { connectionId: own.connectionId } : {}),
+    ...(own.workspaceId ? { workspaceId: own.workspaceId } : {}),
+    ...(own.fromToolCall ? { fromToolCall: true as const } : {}),
     ...(own.replacementCall ? { replacementCall: own.replacementCall } : {}),
   }
 }
@@ -167,6 +177,21 @@ function isCapability(value: unknown): value is object {
   return Object.keys(value).some((name) => typeof Reflect.get(value, name) === 'function')
 }
 
+/**
+ * Stop one of a worker's subscriptions as its worker ends. The worker holds
+ * the gated stop, which the gate refuses once the extension's approval is
+ * gone or narrowed, and a refused stop would leave its listener for the rest
+ * of the run. So the service's own stop is called, without the gate: ending
+ * what the worker started needs no permission.
+ */
+function stopNow(stop: () => unknown): void {
+  try {
+    void Promise.resolve((serviceStopOf(stop) ?? stop)()).catch(() => undefined)
+  } catch {
+    // A stop that throws has nothing more that the host can do for it.
+  }
+}
+
 export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
   const { extensionId, host } = deps
   const invocations = new Map<string, ExtensionInvoker>()
@@ -175,6 +200,12 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
   const listeners = new Map<number, (...args: unknown[]) => unknown>()
   // What the worker subscribed to, stopped when its process ends.
   const subscriptions = new Set<() => unknown>()
+  // A stop that a call hands back: kept, to be stopped when the worker ends,
+  // or stopped at once when the worker ended while the call was under way.
+  const subscribed = (stop: () => unknown): void => {
+    if (open) subscriptions.add(stop)
+    else stopNow(stop)
+  }
   let nextHandle = 0
   let open = true
   // The extension's own work: its activation, as the person who approved it.
@@ -316,18 +347,20 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
       switch (method) {
         case 'registerMethods':
         case 'registerMcpTools':
-        case 'registerHooks': {
+        case 'registerHooks':
+        case 'registerPanels': {
           const decision = deps.gate(method)
           if (!decision.ok)
             throw Object.assign(new Error(decision.message), { name: 'ExtensionHostRefusal', code: decision.code })
           if (method === 'registerMethods') deps.registerMethods(args[0])
           else if (method === 'registerMcpTools') deps.registerMcpTools(args[0])
+          else if (method === 'registerPanels') deps.registerPanels(args[0])
           else deps.registerHooks(args[0])
           return undefined
         }
         case 'watchModuleAppState': {
           const stop = host.watchModuleAppState(args[0] as (values: Readonly<Record<string, unknown>>) => void)
-          subscriptions.add(stop)
+          subscribed(stop)
           return stop
         }
         default:
@@ -348,7 +381,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
           },
         )
       const result = await (member as (...given: unknown[]) => unknown)(...args)
-      if (typeof result === 'function') subscriptions.add(result as () => unknown)
+      if (typeof result === 'function') subscribed(result as () => unknown)
       return result
     }
     if (target && typeof target === 'object' && 'handle' in target) {
@@ -367,7 +400,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
       const result = await (fn as (...given: unknown[]) => unknown)(...args)
       // A stop function, called: it has done its work.
       if (target.member === null) subscriptions.delete(kept as () => unknown)
-      if (typeof result === 'function') subscriptions.add(result as () => unknown)
+      if (typeof result === 'function') subscribed(result as () => unknown)
       return result
     }
     // not-copy: Only a worker that bypasses its entry's own encoding of host calls can send this, and the answer goes back to that worker's code, which shows it to nobody.
@@ -403,13 +436,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
       if (!open) return
       open = false
       for (const id of [...invocations.keys()]) end(id)
-      for (const stop of subscriptions) {
-        try {
-          void Promise.resolve(stop()).catch(() => undefined)
-        } catch {
-          // Its stop refused (the extension is no longer approved): the host drops it when the load ends.
-        }
-      }
+      for (const stop of subscriptions) stopNow(stop)
       subscriptions.clear()
       handles.clear()
       listeners.clear()

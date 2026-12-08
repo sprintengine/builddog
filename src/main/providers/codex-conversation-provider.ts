@@ -67,10 +67,11 @@ import type {
 } from './codex-protocol'
 import { studioGatewayForChat, withStudioGateway, type StudioMcpServerResolver } from './studio-gateway-entry'
 import { GATEWAY_WORKTREE_LEASE_TOOLS, isInGitCheckout, worktreeLeaseInstruction } from './worktree-lease-guidance'
-import { VISUALS_INSTRUCTION } from './visuals-guidance'
+import { SURFACES_INSTRUCTION, VISUALS_INSTRUCTION } from './visuals-guidance'
 import { studioPlatform } from '../../server/platform/platform'
 import { usageLimitsStore } from '../usage-limits/store'
 import { codexBillingOf, codexRateLimitUpdates, isCodexUsageLimitError } from '../usage-limits/sources'
+import { CODEX_CHAT_REASONING_EFFORTS } from '../../shared/chat-reasoning-efforts'
 import { copy } from '../../shared/copy'
 
 export const CODEX_CONVERSATION_PROVIDER_ID = 'codex-agent'
@@ -1467,6 +1468,7 @@ export function createCodexConversationProvider(
             transport,
             state.input.workspaceRoot,
             leasesWorktrees,
+            Boolean(gateway),
             state.input.knowledgeBase?.instruction,
           )),
         }
@@ -1590,7 +1592,7 @@ export function createCodexConversationProvider(
       askMode: true,
       images: true,
       skills: 'context',
-      reasoningEfforts: ['low', 'medium', 'high', 'xhigh'],
+      reasoningEfforts: [...CODEX_CHAT_REASONING_EFFORTS],
       interrupt: true,
       resume: true,
       subagents: false,
@@ -2054,6 +2056,8 @@ async function codexDeveloperInstructions(
   transport: Pick<CodexRpcTransport, 'request'>,
   cwd: string | undefined,
   leasesWorktrees: boolean,
+  // Whether the agent has BuildDog's tools, and so draws surfaces in its chat.
+  drawsSurfaces: boolean,
   // The project's knowledge base, in one line. Its folder needs no grant:
   // Codex's sandbox reads outside the workspace by default.
   knowledgeLine?: string,
@@ -2061,6 +2065,7 @@ async function codexDeveloperInstructions(
   const line = [
     leasesWorktrees ? worktreeLeaseInstruction(GATEWAY_WORKTREE_LEASE_TOOLS) : '',
     VISUALS_INSTRUCTION,
+    drawsSurfaces ? SURFACES_INSTRUCTION : '',
     knowledgeLine ?? '',
   ]
     .filter(Boolean)

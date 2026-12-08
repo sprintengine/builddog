@@ -41,6 +41,15 @@ test('a headless server says where it runs: in a WSL distribution, detached on a
   assert.equal(kind({ detached: { idleMs: null, origin: 'bootstrap', startedBy: 'Studio on dev-macbook-air' } }), 'ssh')
 })
 
+test('a WSL server names its machine by its distribution, and any other server by its host name', () => {
+  const headless = envelope({ role: 'headless', secrets: { kind: 'key-file' } }) as ServerBootstrapEnvelope
+  const machine = (overrides: Partial<ServerBootstrapEnvelope>) =>
+    headlessServerOptions({ ...headless, ...overrides }, () => undefined).machineName
+  assert.equal(machine({ wsl: { distro: 'Ubuntu-24.04', profile: '0123456789ab' } }), 'WSL: Ubuntu-24.04')
+  assert.equal(machine({ detached: { idleMs: null, origin: 'bootstrap', startedBy: 'x' } }), undefined)
+  assert.equal(machine({}), undefined)
+})
+
 test('a headless server says how it is updated: by the desktop that installed it, or by hand', () => {
   const headless = envelope({ role: 'headless', secrets: { kind: 'key-file' } }) as ServerBootstrapEnvelope
   const updates = (overrides: Partial<ServerBootstrapEnvelope>) =>

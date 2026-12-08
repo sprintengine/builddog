@@ -118,7 +118,9 @@ whoever set the call off must hold, in the BuildDog protocol's permission names.
 | `terminals:read` | Read what your terminals show, which can include what commands print | `getTerminalService` `read`, `list` (worker tier only) | the person alone, from any of their clients |
 
 Its own methods (`registerMethods`), events (`emit`) and files
-(`getAssetPath`) need no permission.
+(`getAssetPath`) need no permission. Neither does opening its own panels
+(`openPanel`), but whoever set that call off must be able to read the
+extension's surfaces, and each extension is held to a budget of opens.
 
 ## Policy beyond the gate
 

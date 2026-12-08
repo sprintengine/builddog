@@ -71,6 +71,9 @@ import { createWorkspaceRegistryService } from '../main/workspace-registry-servi
 import { createInMemoryWorkspaceRegistryStore } from '../main/workspace-registry-store'
 import { createWorkspaceSyncService } from '../main/workspace-sync-service'
 import { createFileViews, type FileViews } from '../server/file-views/file-views'
+import { createAgentSurfaces, type AgentSurfaces } from '../server/agent-surfaces/agent-surfaces'
+import { createAgentSurfaceTools } from '../server/agent-surfaces/agent-surface-tools'
+import type { StudioAgentSurfacePush } from '../../packages/studio-protocol/src/public'
 import { testChatViewAddressing } from '../shared/chat-views.test-helper'
 
 // ── Seam: a local app, the SDK, the Studio RPC and a real chat ──────────────
@@ -91,6 +94,9 @@ let userData: string
 let service: StudioRpcService
 let runtime: ConversationRuntime
 let fileViews: FileViews
+let agentSurfaces: AgentSurfaces
+/** What a press on a chat's surface held for its agent, as the person's next message. */
+const surfaceMessages: string[] = []
 let workspaceAgent: (workspaceId: string, agentId: string) => AgentState | undefined
 /** The mode each turn ran in, by its message, as the provider was handed it. */
 const turnModes = new Map<string, string>()
@@ -174,8 +180,16 @@ beforeAll(async () => {
     sync.getSnapshot().state.workspaces.find((each) => each.id === workspaceId)?.agents[agentId]
   const audit = createGatewayAuditStore({ resolveUserDataDir: () => userData })
   fileViews = createFileViews({ database: testDatabaseAt(userData), folderOf: () => folder })
+  agentSurfaces = createAgentSurfaces({
+    database: testDatabaseAt(userData),
+    deliver: (_chat, text) => {
+      surfaceMessages.push(text)
+      return { ok: true }
+    },
+  })
   service = createStudioRpcService({
     fileViews,
+    agentSurfaces,
     // The platform's pieces, as a standalone server would install them.
     paths: { dataDir: () => userData },
     identity: createStaticAppIdentity({ version: '0.0.0-seam' }),
@@ -459,6 +473,11 @@ test('every method the server serves has its call in the SDK, under the same sco
     // A module's declared methods, called by name: a window's renderer halves.
     'extension.read': 'request',
     'extension.operate': 'request',
+    // A surface panel's actions and reopenings, under the viewer that the panel's push named.
+    'surfaces.act': 'request',
+    'surfaces.reopen': 'request',
+    // A press on a surface that a chat's agent drew, under the viewer that the surface's push named.
+    'agentSurfaces.act': 'request',
     // What runs on the Studio: listed, and changed from Settings, by name.
     'extension.list': 'request',
     'extension.setEnabled': 'request',
@@ -766,6 +785,82 @@ test('a paired app reads and saves a file a chat’s agent showed, never over a 
       reader.request('fileViews.write', { key, path, text: 'x', ifMatch: read.hash, commandId: 'save-3' }),
       (error: StudioError) => error.code === 'scope_required',
     )
+  } finally {
+    driver.close()
+    reader.close()
+  }
+})
+
+test('a paired app follows a surface that a chat’s agent drew, answers its ask, and a reader only sees it', async () => {
+  const chat = { workspaceId: 'ws-a', agentId: 'agent-1' }
+  const tools = new Map(createAgentSurfaceTools({ surfaces: agentSurfaces }).map((tool) => [tool.name, tool]))
+  const agent = { metadata: { kind: 'studio-agent' as const, ...chat } }
+  const components = [
+    { id: 'root', component: 'Stack', children: ['question', 'yes'] },
+    { id: 'question', component: 'Text', text: 'Ship it?' },
+    { id: 'yes', component: 'Button', text: 'Ship', onPress: { event: { name: 'ship', context: { when: 'now' } } } },
+  ]
+  const driver = await pairedClient(['conversation:read', 'conversation:operate'], 'auto')
+  const reader = await pairedClient(['conversation:read'], 'auto')
+  const follow = (client: StudioClient) => {
+    const pushed: StudioAgentSurfacePush[] = []
+    const stop = client.subscribe(
+      'agentSurfaces.surface',
+      { key: chat, surfaceId: 'ship' },
+      { onPayload: (payload) => pushed.push(payload), onEnd: () => undefined },
+    )
+    return { pushed, stop }
+  }
+  const waitFor = async (ready: () => boolean) => {
+    for (let tries = 0; !ready(); tries += 1) {
+      assert.ok(tries < 300, 'waited too long')
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+  }
+  const stateOf = (pushed: StudioAgentSurfacePush[]) => pushed.filter((payload) => payload.type === 'state').at(-1)
+  try {
+    assert.equal(driver.supports('agent-surfaces'), true)
+    // Both follow the surface as soon as the call is in the chat, before the Studio has it.
+    const driving = follow(driver)
+    const reading = follow(reader)
+    const asking = tools.get('surface.ask')!.handler({ surfaceId: 'ship', components, waitSeconds: 30 }, agent)
+    await waitFor(() => stateOf(driving.pushed) !== undefined && stateOf(reading.pushed) !== undefined)
+    const viewer = driving.pushed.find((payload) => payload.type === 'down')
+    assert.ok(viewer?.type === 'down')
+    const press = (edit: number) => ({
+      surface: 'ship',
+      edit,
+      revision: 1,
+      message: {
+        version: '1.0',
+        action: { name: 'ship', surfaceId: 'ship', sourceComponentId: 'yes', timestamp: '', context: { when: 'now' } },
+      },
+    })
+    // A reader may not press: the Studio refuses it for its grant, before the surface hears of it.
+    await assert.rejects(
+      reader.request('agentSurfaces.act', { viewer: viewer.viewer, up: press(1), commandId: 'press-0' }),
+      (error: StudioError) => error.code === 'scope_required',
+    )
+    await driver.request('agentSurfaces.act', { viewer: viewer.viewer, up: press(1), commandId: 'press-1' })
+    const answered = (await asking).structuredContent as Record<string, unknown>
+    assert.equal(answered.answered, true)
+    assert.equal(answered.action, 'ship')
+    assert.deepEqual(answered.context, { when: 'now' })
+    assert.deepEqual(surfaceMessages, [], 'the waiting call took the answer')
+    // Every client that follows the surface sees the choice, the reader's included.
+    await waitFor(() => stateOf(reading.pushed)?.type === 'state' && stateOf(reading.pushed)!.state === 'answered')
+    // Followed afresh, as after a reconnect: the same surface, still answered.
+    driving.stop()
+    const again = follow(driver)
+    await waitFor(() => stateOf(again.pushed) !== undefined)
+    assert.ok(again.pushed.some((payload) => payload.type === 'down' && payload.down.messages?.length))
+    assert.deepEqual(stateOf(again.pushed), {
+      type: 'state',
+      state: 'answered',
+      choice: { label: 'Ship', by: 'seam-app', at: (stateOf(again.pushed) as { choice: { at: number } }).choice.at },
+    })
+    again.stop()
+    reading.stop()
   } finally {
     driver.close()
     reader.close()

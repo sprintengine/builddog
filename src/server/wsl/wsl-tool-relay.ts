@@ -7,18 +7,13 @@ import {
   type OfferedToolset,
   type ToolDefinition,
 } from '../../../packages/client-runtime/src/public'
-import {
-  STUDIO_RESERVED_TOOLSET_NAMES,
-  STUDIO_TOOL_NAME_PATTERN,
-  STUDIO_TOOLSET_NAME_PATTERN,
-} from '../../../packages/studio-protocol/src/public'
+import { STUDIO_TOOL_NAME_PATTERN, STUDIO_TOOLSET_NAME_PATTERN } from '../../../packages/studio-protocol/src/public'
 import { connectionContextOf, gatewayToolTimeoutMs } from '../../main/automation/offer-gateway-tools'
 import { isStudioGatewayMutation } from '../../main/automation/studio-gateway-tools'
 import { backoffDelayMs } from '../../shared/exponentialBackoff'
 import { wslToWindowsPath } from '../../shared/host-paths'
 import { toolError, type McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
-import { EXTENSION_READ_TOOLS } from '../../shared/extension-read-tools'
 import { lineTransport, readTicket } from './studio-door'
 import type { WslServerConnection } from './wsl-environment-manager'
 import { copy } from '../../shared/copy'
@@ -28,7 +23,7 @@ import { copy } from '../../shared/copy'
 // (its chats, its workspaces, a project's checkout and extensions, the CLIs it
 // runs: all of the machine it runs on) but has no browser, canvas, editor,
 // tour, terminals or agent launches, and none of what the Windows side keeps:
-// the backlog, scheduled agents, its extensions. So the front door is a client of each
+// the backlog and scheduled agents. So the front door is a client of each
 // WSL server too, with the shell role, and offers it those as toolsets: the
 // ones the desktop's shell offers the Windows-side server, each call run
 // through that side's registry, which hands it to the shell; and the
@@ -38,8 +33,13 @@ import { copy } from '../../shared/copy'
 // Windows does, but for the families the WSL server serves itself about its
 // own machine (`conversation`, `subagent`, `file`, `workspace`, `cli` and the
 // rest of the core's), and `tailnet`, which is served on the Windows side's
-// owner-only socket and nowhere else (`tailnet-tools.ts`); of `extension`,
-// only the two that read what runs here.
+// owner-only socket and nowhere else (`tailnet-tools.ts`).
+//
+// Extensions do not cross. An extension belongs to the server that it is
+// installed on: the WSL server runs its own, and offers their tools to its own agents.
+// The tools that this desktop's extensions add, and the desktop's `extension`
+// tools, which describe and make the extensions that run on Windows, stay on
+// Windows. Only the core's own tools are relayed, never a module's.
 //
 // In process the shell offers only the browser and the canvas, and the
 // editor, tours, terminals and agent launches are the Windows gateway's own
@@ -50,8 +50,7 @@ import { copy } from '../../shared/copy'
 // offered on, one it withdraws is withdrawn. A tool named with a second dot
 // (`family.part.name`) crosses with its later dots as underscores, since a
 // protocol tool name has none; an agent that rewrites dots reads the same
-// name either way. A module's tool (`review_list_pending`) crosses in a
-// toolset named for the part before its first underscore.
+// name either way.
 //
 // Tool inputs cross as the agent wrote them, except the file paths the
 // editor's tools take: those are read on Windows, so an absolute Linux path
@@ -69,19 +68,13 @@ export const RELAYED_TOOLSETS = ['browser', 'canvas', 'editor', 'tour', 'termina
  * a WSL server cannot serve: the backlog, whose `backlog.work` hands an item
  * to an agent in one of this desktop's terminals (phase 7, 3.7); scheduled
  * agents, made by this desktop's Scheduled agents module and handed to the
- * machine whose folder they run in; the extensions this desktop runs, which
- * its windows report; and the marketplace its Extensions door reads. Of
- * `extension` only the reads cross (`EXTENSION_READ_TOOLS`): the rest of that
- * family makes extension projects on this computer's disk, for an agent
- * working here. Not `workspace` or `cli`: every Studio serves those from its
- * own core, about its own machine (studio-gateway.ts).
+ * machine whose folder they run in; and the marketplace index that its
+ * Extensions door reads. Not `extension`: those tools describe and make the
+ * extensions that run on Windows, and the WSL server runs its own. Not
+ * `workspace` or `cli`: every Studio serves those from its own core, about
+ * its own machine (studio-gateway.ts).
  */
-export const WINDOWS_SIDE_TOOLSETS = ['backlog', 'schedule', 'extension', 'marketplace'] as const
-
-/** Whether one of this side's tools crosses to a WSL server at all, beside its family being taken. */
-function crosses(toolset: string, toolName: string): boolean {
-  return toolset !== 'extension' || EXTENSION_READ_TOOLS.has(toolName)
-}
+export const WINDOWS_SIDE_TOOLSETS = ['backlog', 'schedule', 'marketplace'] as const
 
 export type WslToolRelay = { close(): void }
 
@@ -100,8 +93,6 @@ export type RelayTarget = {
   alive: RelayLiveness
   open(purpose: 'studio'): Promise<Duplex>
   toolsets: readonly string[]
-  /** Whether the tools modules add on the Windows side are offered too (phase 5, 7.2). */
-  moduleTools?: boolean
   /** A call's arguments as the desktop reads them; throws `RelayPathError` for a path it cannot open. */
   args(toolset: string, args: Record<string, unknown>): Record<string, unknown>
 }
@@ -154,7 +145,6 @@ export function wslRelayTarget(connection: WslServerConnection): RelayTarget {
     alive: ownerLiveness(connection.owner),
     open: (purpose) => connection.open(purpose),
     toolsets: [...RELAYED_TOOLSETS, ...WINDOWS_SIDE_TOOLSETS],
-    moduleTools: true,
     args: (toolset, args) => relayedToolArgs(toolset, args, connection),
   }
 }
@@ -204,13 +194,11 @@ export function relayedToolArgs(
 
 /**
  * The toolset and tool name one of Studio's own tools crosses under: its
- * family and the rest, the rest's dots as underscores, or the part of a
- * module's tool before its first underscore and the rest. Null for a name the
- * protocol cannot carry.
+ * family and the rest, with the rest's dots as underscores. Null for a name
+ * that the protocol cannot carry.
  */
 export function relayedToolName(name: string): { toolset: string; tool: string } | null {
-  const dot = name.indexOf('.')
-  const split = dot === -1 ? name.indexOf('_') : dot
+  const split = name.indexOf('.')
   if (split === -1) return null
   const toolset = name.slice(0, split)
   const tool = name.slice(split + 1).replace(/\./gu, '_')
@@ -231,10 +219,12 @@ export function relayShellToolsets(input: {
   onConnected(listener: (connection: WslServerConnection | RelayTarget) => void): void
   registry: ClientToolRegistry
   /**
-   * The Windows-side server's own tools, core and module. A family a target
-   * takes that no client offers here is offered from these.
+   * The Windows-side server's own gateway. A family that a target takes, and
+   * that no client offers here, is offered from its core tools. The tools that
+   * its extensions add are never offered: they run on Windows, for the agents
+   * there.
    */
-  gatewayTools?: () => McpToolRegistration[]
+  gateway?: { ownTools(): McpToolRegistration[]; coreToolNames(): ReadonlySet<string> }
   log?: (message: string) => void
   /** Stands in for the SDK's `connect` in tests. */
   connectClient?: typeof connect
@@ -268,7 +258,6 @@ export function relayShellToolsets(input: {
     const sets = new Map<string, RelayedToolset>()
     for (const definition of visible) {
       if (!definition.builtIn || !target.toolsets.includes(definition.toolset)) continue
-      if (!crosses(definition.toolset, `${definition.toolset}.${definition.tool.name}`)) continue
       const entry = sets.get(definition.toolset) ?? {
         title: definition.title,
         ...(definition.description ? { description: definition.description } : {}),
@@ -286,17 +275,14 @@ export function relayShellToolsets(input: {
       sets.set(definition.toolset, entry)
     }
     const offeredByClients = new Set(sets.keys())
-    for (const registration of input.gatewayTools?.() ?? []) {
+    const core = input.gateway?.coreToolNames() ?? new Set<string>()
+    for (const registration of input.gateway?.ownTools() ?? []) {
+      if (!core.has(registration.name)) continue
       const named = relayedToolName(registration.name)
-      if (!named || offeredByClients.has(named.toolset) || !crosses(named.toolset, registration.name)) continue
-      const taken =
-        target.toolsets.includes(named.toolset) ||
-        (target.moduleTools === true && !STUDIO_RESERVED_TOOLSET_NAMES.includes(named.toolset))
-      if (!taken) continue
+      if (!named || offeredByClients.has(named.toolset) || !target.toolsets.includes(named.toolset)) continue
       const entry = sets.get(named.toolset) ?? { title: named.toolset, tools: [] }
-      // Two of this side's names can cross as one (`backlog.list` and a
-      // module's `backlog_list`): the first registered keeps it, as the core's
-      // do on Windows, rather than the whole toolset being refused for it.
+      // Two of the core's names can cross as one (`a.b_c` and `a.b.c`): the
+      // first registered keeps it, rather than the whole toolset being refused.
       if (entry.tools.some((tool) => tool.name === named.tool)) continue
       entry.tools.push({
         name: named.tool,
@@ -380,8 +366,7 @@ export function relayShellToolsets(input: {
           name,
           title: set.title,
           ...(set.description ? { description: set.description } : {}),
-          // A module's family is no reserved name on the WSL server, so the
-          // offer names its reach: every agent there, as on Windows.
+          // Every agent on the server reaches it, as every agent does on Windows.
           reach: 'all',
           tools: set.tools.map(({ run, ...tool }) => ({ ...tool, handler: relayTo(connection, name, run) })),
         })

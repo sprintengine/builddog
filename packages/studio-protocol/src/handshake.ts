@@ -189,6 +189,24 @@ export const STUDIO_EXTENSION_FRAMES_CAPABILITY = 'extension-frames' as const
 export const STUDIO_EXTENSION_EDITORS_CAPABILITY = 'extension-editors' as const
 
 /**
+ * This Studio serves its extensions' surface panels to every client
+ * (`surfaces.ts`): the `surfaces.panel` stream and `surfaces.act` and
+ * `surfaces.reopen`. A surface panel is data that the extension's worker owns,
+ * which a client draws with its own controls. Offered where the Studio runs
+ * extensions in workers.
+ */
+export const STUDIO_SURFACE_PANELS_CAPABILITY = 'surface-panels' as const
+
+/**
+ * This Studio keeps the surfaces that its chats' agents draw in their chats
+ * (`agent-surfaces.ts`): the `agentSurfaces.surface` stream and
+ * `agentSurfaces.act`. A surface is data that the chat's record holds, which
+ * a client draws with its own controls. Offered by a Studio whose core keeps
+ * them.
+ */
+export const STUDIO_AGENT_SURFACES_CAPABILITY = 'agent-surfaces' as const
+
+/**
  * The agent CLIs on the Studio's machine: `cliRuntimes.*` (detect, install,
  * update) and `cliVersions.*` (whether each is behind its published version),
  * with their streams. Offered where the Studio holds the CLIs' detection.
@@ -610,6 +628,8 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_EXTENSION_FRAMES_CAPABILITY,
   STUDIO_FILE_VIEWS_CAPABILITY,
   STUDIO_EXTENSION_EDITORS_CAPABILITY,
+  STUDIO_SURFACE_PANELS_CAPABILITY,
+  STUDIO_AGENT_SURFACES_CAPABILITY,
   STUDIO_PROCESSES_CAPABILITY,
   STUDIO_BROWSER_TABS_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_CAPABILITY,

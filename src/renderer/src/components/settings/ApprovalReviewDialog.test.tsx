@@ -9,7 +9,8 @@ import { ApprovalReviewDialog } from './ApprovalReviewDialog'
 
 // The approval says first what the extension's code can do, for its tier and
 // what it asks for: a ui extension's runs isolated, unless it asks to change
-// project files, which is full access; a worker's has full access.
+// project files, which is full access; a worker's has full access. It names
+// the machine that the extension is installed on, where that code runs.
 
 let root: Root | null = null
 afterEach(() => {
@@ -27,7 +28,7 @@ function view(tier: 'ui' | 'worker', permissions: string[], customEditors: unkno
   } as unknown as ThirdPartyModuleView
 }
 
-function shown(module: ThirdPartyModuleView): string {
+function shown(module: ThirdPartyModuleView, machine = 'build-box'): string {
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -35,6 +36,7 @@ function shown(module: ThirdPartyModuleView): string {
     root!.render(
       <ApprovalReviewDialog
         module={module}
+        machine={machine}
         icon={null}
         meta="local · v1"
         care={[]}
@@ -55,11 +57,11 @@ test('a ui extension is approved as isolated, and runs code of its own', () => {
 })
 
 test('a ui extension that may change project files is approved as full access', () => {
-  expect(shown(view('ui', ['workspace-files:write']))).toContain('full access to your account on this machine')
+  expect(shown(view('ui', ['workspace-files:write']))).toContain('full access to your account on build-box')
 })
 
 test('a worker is approved as full access', () => {
-  expect(shown(view('worker', []))).toContain('on this machine with full access')
+  expect(shown(view('worker', []))).toContain('runs on build-box with full access')
 })
 
 test('an extension with a custom editor says which files it opens in it', () => {
@@ -109,7 +111,7 @@ test('a local MCP server is approved with its whole command line and environment
     launch: { hasMainEntry: false },
   } as unknown as ThirdPartyModuleView
   const text = shown(module)
-  expect(text).toContain('Your agents will run its local MCP servers on this machine, with full access')
+  expect(text).toContain('Your agents will run its local MCP servers on build-box, with full access')
   expect(text).not.toContain('runs no code of its own')
   expect(text).toContain('Runs node ${extensionPath}/dist/server.js --root "a b"')
   expect(text).toContain('${extensionPath} is the extension’s own folder')
@@ -119,12 +121,23 @@ test('a local MCP server is approved with its whole command line and environment
   expect(text).toContain('Your key for it is sent to https://api.example.com only')
 })
 
-test('hooks are approved as applying to chats on this computer only', () => {
+test('hooks are approved as applying to chats on the machine that it is installed on only', () => {
   const module = view('worker', [])
   ;(module.extension.contributes as Record<string, unknown>).hooks = [{ point: 'agent.tool.before', onError: 'deny' }]
   const text = shown(module)
   expect(text).toContain('Hooks into what your agents and BuildDog do')
-  expect(text).toContain('Applies to chats on this computer only, not to chats in WSL or on SSH machines')
+  expect(text).toContain('Applies only to chats on build-box')
+  // On the window's own server, the machine is this computer.
+  expect(shown(module, '')).toContain('Applies only to chats on this computer, not to chats on your other machines')
+})
+
+test('the machine is named in the body, which the extension cannot shape, and not after its name in the title', () => {
+  const text = shown(view('worker', []))
+  expect(text).toContain('Approve Deck?')
+  expect(text).not.toContain('Approve Deck on')
+  expect(text).toContain('runs on build-box with full access')
+  // The window's own server is this computer, which the app never names.
+  expect(shown(view('worker', []), '')).toContain('Its code runs on this computer with full access')
 })
 
 test('a command that takes over one of Studio’s actions is named beside the action it replaces', () => {

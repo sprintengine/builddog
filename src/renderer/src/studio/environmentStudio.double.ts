@@ -56,6 +56,8 @@ export type PairedStudiosDouble = {
   conversationCapabilities: Set<string>
   /** What the pairing may do there. */
   scopes: StudioScope[]
+  /** Whether the connection is its owner's, as an SSH machine's for the desktop that set it up is. */
+  owner: boolean
   /** Refuse a machine's connection, as a ticket refused or a machine away does; null connects. */
   refuse: (connectionId: string) => StudioError | null
   /** The changes asked, reads left out, each without its command id. */
@@ -134,6 +136,8 @@ const ALL_SCOPES: StudioScope[] = [
   'conversation:read',
   'conversation:operate',
   'conversation:create',
+  'extensions:read',
+  'extensions:operate',
 ]
 
 /** A read a chat's follow makes, answered as its method's result or refused as `ConversationResult`. */
@@ -153,6 +157,7 @@ export function fakePairedStudios(
     capabilities?: readonly string[]
     conversationCapabilities?: readonly string[]
     scopes?: StudioScope[]
+    owner?: boolean
   } = {},
 ): PairedStudiosDouble {
   const followers = new Map<string, Set<{ params: unknown; listener: (payload: unknown) => void }>>()
@@ -189,6 +194,7 @@ export function fakePairedStudios(
     capabilities: new Set(options.capabilities ?? PAIRED_STUDIO_CAPABILITIES),
     conversationCapabilities: new Set(options.conversationCapabilities ?? []),
     scopes: options.scopes ?? ALL_SCOPES,
+    owner: options.owner ?? false,
     refuse: () => null,
     served: new Map(),
     writes: () =>
@@ -225,14 +231,19 @@ export function fakePairedStudios(
         grant: {
           clientId: 'tailnet:double',
           name: 'dev-macbook-air',
-          owner: false,
+          owner: double.owner,
           scopes: double.scopes,
           ceiling: 'bypass',
         },
       })
       let said: { as: string; welcome: ReturnType<typeof sayWelcome> } | null = null
       const welcome = (): ReturnType<typeof sayWelcome> => {
-        const as = JSON.stringify([[...capabilities()], [...double.conversationCapabilities], double.scopes])
+        const as = JSON.stringify([
+          [...capabilities()],
+          [...double.conversationCapabilities],
+          double.scopes,
+          double.owner,
+        ])
         if (said?.as !== as) said = { as, welcome: sayWelcome() }
         return said.welcome
       }

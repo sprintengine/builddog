@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { ExtensionHookHandlers } from '../../../packages/extension-sdk/src/hooks'
 import type { ExtensionWorkerEvents } from '../../../packages/extension-sdk/src/events'
+import type { SurfacePanelServer } from '../../../packages/extension-sdk/src/surfaces/panel'
 import { readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, relative } from 'node:path'
 
@@ -40,6 +41,15 @@ import { resolveContainedPath } from '../modules/entry-containment'
 import { watchReplacementCall, withReplacementCall } from '../modules/extension-replacement-log'
 import { extensionCommandRuns } from '../../server/extensions/events/command-runs'
 import { EXTENSION_COMMAND_ACTIONS } from '../../../packages/extension-sdk/src/extension-manifest'
+import {
+  createPanelOpenBudgets,
+  panelOpenArgsProblem,
+  readPanelOpenShape,
+  type ExtensionPanelOpenRequest,
+  type ExtensionPanelOpenResult,
+  type PanelOpenBudgets,
+} from '../../../packages/extension-sdk/src/panels'
+import type { JsonValue } from '../../../packages/extension-sdk/src/json-value'
 import type { StudioExtensionCallAnswer } from '../../../packages/studio-protocol/src/public'
 import {
   createExtensionFrameCalls,
@@ -52,7 +62,13 @@ import {
   extensionHostService,
   type ExtensionHostRequirement,
 } from '../../../packages/extension-sdk/src/services'
-import { boundToRegistrant, currentInvoker, runAsInvoker, type ExtensionInvoker } from './extension-invocation'
+import {
+  boundToRegistrant,
+  currentInvoker,
+  narrowerThanThePerson,
+  runAsInvoker,
+  type ExtensionInvoker,
+} from './extension-invocation'
 import {
   ExtensionHostRefusal,
   gateExtensionHostCall,
@@ -60,6 +76,11 @@ import {
   type ExtensionHostDecision,
 } from './extension-host-gate'
 import { copy } from '../../shared/copy'
+
+/** An `openPanel` refused as `invalid_params`, naming the extension and why. */
+function invalidPanelOpen(moduleId: string, why: string): Error {
+  return Object.assign(new Error(copy.modules.mainHost.openPanelRefused(moduleId, why)), { code: 'invalid_params' })
+}
 
 /** One of Studio's actions an extension may name: a command's `action`, or one it `replaces` (a subset). */
 function isStudioAction(action: unknown): action is string {
@@ -283,6 +304,14 @@ export type MainHost = {
    * the handlers back out.
    */
   registerHooks(handlers: ExtensionHookHandlers): () => void
+  /**
+   * Serve an extension's surface panels. Only an extension's worker owns
+   * panels: its process registers them with its server (worker-entry.ts),
+   * whose surface hub carries them to every client that shows one
+   * (server/extensions/surfaces/surface-hub.ts). A part of Studio's own in
+   * this process has none, and is refused.
+   */
+  registerPanels(panels: ReadonlyArray<{ readonly id: string; readonly server: SurfacePanelServer }>): void
   /** Studio's events: an extension's worker hears them (worker-entry.ts); a module in Studio's own process cannot. */
   readonly events: ExtensionWorkerEvents
   /**
@@ -370,6 +399,13 @@ export type MainHost = {
    * work no window set off.
    */
   runCommand(action: string): Promise<void>
+  /**
+   * Show one of this module's own panels as a tab of a workspace's pane, with
+   * an argument it reads (`openExtensionPanel` in the kernel's options). The
+   * module's id is stamped here, so a module opens only its own panels; it is
+   * rate limited per module (`PANEL_OPEN_RATE_LIMIT`).
+   */
+  openPanel(request?: ExtensionPanelOpenRequest): Promise<ExtensionPanelOpenResult>
   /**
    * Push an event to this module's renderer half — the subscribe verb the
    * request/response bridge does not have. The source module id is stamped
@@ -572,8 +608,6 @@ export type MainKernelOptions = {
   frameFileExclusions?: () => readonly string[]
   /** A person's save in a custom text editor meets the extensions' save hooks here (`ExtensionFrameCallDeps.editorSaveHooks`). */
   frameEditorSaveHooks?: ExtensionFrameCallDeps['editorSaveHooks']
-  /** One of an extension's own images, for a components panel (`ExtensionFrameCallDeps.ownImage`). */
-  frameOwnImage?: ExtensionFrameCallDeps['ownImage']
   /**
    * What an extension's frame calls are held to (extension-frame-grant.ts):
    * its approval's permissions as they stand now, pinned to those its
@@ -581,7 +615,35 @@ export type MainKernelOptions = {
    * extension. Absent (tests), the extensions the kernel was started with.
    */
   resolveFrameGrant?: (moduleId: string, frame: string) => { grant: readonly string[]; outdated: boolean } | null
+  /**
+   * Show one of a module's panels in a window (`MainHost.openPanel`): the
+   * module and its request, already checked for shape, size and rate here.
+   * Absent (a host with no windows, tests), `openPanel` answers that nothing
+   * was revealed and `supports('open-panel')` answers false.
+   */
+  openExtensionPanel?: (request: ExtensionPanelOpenOrder) => Promise<ExtensionPanelOpenAnswer>
+  /**
+   * Each extension's budget for its own panel opens, when the host keeps it
+   * outside the kernel, so it outlives a reload. Absent, the kernel keeps its own.
+   */
+  panelOpenBudgets?: PanelOpenBudgets
 }
+
+/** One `openPanel`, with the module that asked stamped on it. */
+export type ExtensionPanelOpenOrder = {
+  moduleId: string
+  panel?: string
+  workspaceId?: string
+  args?: JsonValue
+  /** Open it behind, never in front: neither an agent's tool call nor a window's call set it off. */
+  background?: true
+  /** A call from the person's own window set it off, so their being busy there does not hold it behind. */
+  personAsked?: true
+}
+
+/** What showing a panel came to: whether it is on screen, or why it was refused. */
+export type ExtensionPanelOpenAnswer =
+  { ok: true; revealed: boolean; panel: string } | { ok: false; code: string; message: string }
 
 // Flood bounds: a module may emit at most this many notifications per window;
 // an emission identical to the module's previous one inside the window is
@@ -621,6 +683,24 @@ type ServiceEntry = {
 
 /** One load of a module: the host it was handed, and whether switching it off has retired that host. */
 type ModuleLoad = { generation: number; retired: () => boolean }
+
+// The service's own stop behind each guarded one that a service handed back.
+// A function that a service answers is its stop (`watch.()`, `onChanged.()`),
+// and the guarded one passes the gate, which refuses it once the extension's
+// approval is gone or narrowed. The host stops what a worker subscribed to
+// when the worker ends, whatever its approval says by then, so it calls the
+// service's own stop instead (worker-session.ts). Nothing an extension runs
+// can reach this map: its code runs in a process of its own.
+const serviceStops = new WeakMap<object, () => unknown>()
+
+/**
+ * The service's own stop behind `stop`, a function that a guarded service
+ * handed back, with no gate in front of it; null for anything else. For the
+ * host's own cleanup alone, never to answer an extension.
+ */
+export function serviceStopOf(stop: unknown): (() => unknown) | null {
+  return typeof stop === 'function' ? (serviceStops.get(stop) ?? null) : null
+}
 
 // The key the storage service is provided under (service-tokens.ts'
 // ModuleStorageToken, and the SDK's private token behind getModuleStorage).
@@ -666,6 +746,9 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   const floodStateByModule = new Map<string, ModuleNotificationFloodState>()
   let started = false
   let workers: KernelWorkerPort | null = null
+  // Each module's budget for its own panel opens (PANEL_OPEN_RATE_LIMIT), kept across its reloads.
+  // The app's `extension.open` keeps budgets of its own, so no agent can use this one up.
+  const panelOpenBudgets = options.panelOpenBudgets ?? createPanelOpenBudgets(now)
 
   function registerMethods(moduleId: string, batch: ModuleMethodRegistrations): void {
     if (batch === null || typeof batch !== 'object' || Array.isArray(batch)) {
@@ -729,7 +812,6 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     appState: () => services.get(MODULE_APP_STATE_SERVICE_KEY)?.value as ModuleAppStateMirror | undefined,
     fileExclusions: () => options.frameFileExclusions?.() ?? [],
     ...(options.frameEditorSaveHooks ? { editorSaveHooks: options.frameEditorSaveHooks } : {}),
-    ...(options.frameOwnImage ? { ownImage: options.frameOwnImage } : {}),
   })
 
   // A call that runs in place of a Studio action is watched, so the
@@ -1090,8 +1172,11 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     // What a call at `place` hands back: a capability is guarded, data is passed through.
     function guardResult(result: unknown, place: Place): unknown {
       if (result instanceof Promise) return result.then((settled) => guardResult(settled, place))
-      if (typeof result === 'function')
-        return guardMember(result, undefined, { ...place, path: `${place.path}.()` }, false)
+      if (typeof result === 'function') {
+        const guarded = guardMember(result, undefined, { ...place, path: `${place.path}.()` }, false) as object
+        serviceStops.set(guarded, result as () => unknown)
+        return guarded
+      }
       if (isCapability(result)) return guardMember(result, undefined, place, false)
       return result
     }
@@ -1240,6 +1325,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       registerMethods: (batch) => (refuseRetired(), enforce('registerMethods'), live.registerMethods(batch)),
       registerMcpTools: (tools) => (refuseRetired(), enforce('registerMcpTools'), live.registerMcpTools(tools)),
       registerHooks: (handlers) => (refuseRetired(), enforce('registerHooks'), live.registerHooks(handlers)),
+      registerPanels: (panels) => (refuseRetired(), enforce('registerPanels'), live.registerPanels(panels)),
       events: live.events,
       watchModuleAppState: (cb) => (
         refuseRetired(),
@@ -1260,6 +1346,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         live.notify(input)
       },
       runCommand: async (action) => (refuseRetired(), enforce('runCommand'), live.runCommand(action)),
+      openPanel: async (request) => (refuseRetired(), enforce('openPanel'), live.openPanel(request)),
       emit: (topic, payload) => {
         if (retired()) return
         enforce('emit')
@@ -1275,6 +1362,8 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       supports: (capability) => {
         // A log row needs a client to reach: true only where delivery is wired.
         if (capability === 'notifications') return options.deliverModuleNotification !== undefined
+        // A panel needs a window to open in: true only where one is wired.
+        if (capability === 'open-panel') return options.openExtensionPanel !== undefined
         return hostSupports(capability)
       },
       async listChatRuntimes() {
@@ -1287,6 +1376,9 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       },
       registerHooks() {
         throw new Error(copy.main.moduleHost.mainHost.moduleRegisteredHooksInBuildDogs(moduleId))
+      },
+      registerPanels() {
+        throw new Error(copy.modules.mainHost.panelsInOwnProcess(moduleId))
       },
       events: {
         on() {
@@ -1468,6 +1560,53 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
           throw Object.assign(new Error(copy.main.moduleHost.mainHost.extensionAskedToRunFor(moduleId, action)), {
             code: 'no_window',
           })
+      },
+      async openPanel(request) {
+        // The module's own id is stamped on it: the request never names whose panel it opens.
+        const shape = readPanelOpenShape(request)
+        if (!shape.ok) throw invalidPanelOpen(moduleId, shape.message)
+        const invoker = currentInvoker()
+        // A client that is not the owner does not open the person's panels, nor hand them
+        // data: nothing happens. The owner's own clients may, whatever kind of client each
+        // is, and so may an agent on this machine, on any preset, since the extension's own
+        // tool built the argument.
+        if (!invoker.principal.owner) {
+          // This also happens to an agent's call when the worker is serving a client that is
+          // not the owner at the same time. The answer looks the same as a panel held behind, so the
+          // log says why nothing opened.
+          console.warn(
+            `[modules] ${moduleId} openPanel opened nothing: ${narrowerThanThePerson(invoker) ?? invoker.label}, and a panel runs as the person.`,
+          )
+          return { revealed: false }
+        }
+        // An agent's tool call opens the panel in the agent's own workspace, and in no other.
+        const bound = invoker.workspaceId
+        if (bound && shape.request.workspaceId && shape.request.workspaceId !== bound)
+          throw Object.assign(new Error(copy.modules.mainHost.openPanelOtherWorkspace(moduleId)), { code: 'forbidden' })
+        // Spent before the argument is looked into, so a flood of large ones costs little.
+        const spent = panelOpenBudgets.take(moduleId)
+        if (!spent.ok)
+          throw Object.assign(
+            new Error(copy.modules.mainHost.openedPanelsTooOften(moduleId, Math.ceil(spent.retryAfterMs / 1000))),
+            { code: 'rate_limited', retryAfterMs: spent.retryAfterMs },
+          )
+        const problem = shape.args === undefined ? null : panelOpenArgsProblem(shape.args)
+        if (problem) throw invalidPanelOpen(moduleId, problem)
+        // Only an agent's tool call, or a call from one of the person's windows,
+        // may bring the panel to the front; the extension's own work opens it behind.
+        const foreground = invoker.fromToolCall === true || invoker.connectionId !== undefined
+        const order: ExtensionPanelOpenOrder = {
+          moduleId,
+          ...shape.request,
+          ...(bound ? { workspaceId: bound } : {}),
+          ...(shape.args !== undefined ? { args: shape.args as JsonValue } : {}),
+          ...(foreground ? {} : { background: true as const }),
+          ...(invoker.connectionId !== undefined && !invoker.fromToolCall ? { personAsked: true as const } : {}),
+        }
+        if (!options.openExtensionPanel) return { revealed: false }
+        const answer = await options.openExtensionPanel(order)
+        if (!answer.ok) throw Object.assign(new Error(answer.message), { code: answer.code })
+        return { revealed: answer.revealed }
       },
     }
   }

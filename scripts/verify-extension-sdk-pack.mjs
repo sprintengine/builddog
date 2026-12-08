@@ -62,7 +62,9 @@ const installedDir = join(fixtureDir, 'node_modules', '@builddog', 'extension-sd
 const installedManifest = JSON.parse(readFileSync(join(installedDir, 'package.json'), 'utf8'))
 const SCHEMA_SUBPATH = './extension.schema.json'
 const CATALOGUE_SCHEMA_SUBPATH = './catalogue.schema.json'
-const SCHEMAS = [SCHEMA_SUBPATH, CATALOGUE_SCHEMA_SUBPATH]
+// The components catalogue's A2UI document: a plain JSON file, as the schemas are.
+const COMPONENTS_CATALOG_SUBPATH = './components.catalog.json'
+const SCHEMAS = [SCHEMA_SUBPATH, CATALOGUE_SCHEMA_SUBPATH, COMPONENTS_CATALOG_SUBPATH]
 for (const subpath of [
   '.',
   './signing',
@@ -70,8 +72,8 @@ for (const subpath of [
   './scaffold',
   './guide',
   './testing',
-  './components',
-  './components/jsx-runtime',
+  './surfaces',
+  './surfaces/jsx-runtime',
   './catalogue',
   './release-entry',
   ...SCHEMAS,
@@ -82,7 +84,7 @@ for (const subpath of [
 }
 // An extension bundles its own UI: the host-bridged kit and its testing
 // stand-ins are gone, and must not come back by accident.
-for (const subpath of ['./ui', './surface', './testing/kit', './testing/register']) {
+for (const subpath of ['./ui', './surface', './testing/kit', './testing/register', './components']) {
   if (installedManifest.exports?.[subpath]) {
     throw new Error(`packed @builddog/extension-sdk still exports "${subpath}", which the SDK no longer has.`)
   }
@@ -265,5 +267,42 @@ try {
 console.log(
   "the fixture loads from source on the tarball's own code: its surfaces' graphs build, the worker serves what it declares, the probe draws and is ready",
 )
+
+// 6. A surface panel defined with the tarball's builders opens in the testing
+//    kit's headless viewer, which runs the reader bundled in the tarball. The
+//    A2UI package that the reader wraps is inside that bundle, never one of
+//    the author's dependencies.
+for (const file of ['surface-reader.js', 'surface-reader.licenses.txt']) {
+  if (!existsSync(join(installedDir, 'dist', file)))
+    throw new Error(`packed @builddog/extension-sdk does not ship dist/${file}, which the headless viewer runs.`)
+}
+if (existsSync(join(fixtureDir, 'node_modules', '@a2ui')))
+  throw new Error("installing the SDK installed @a2ui: the surface reader's dependencies belong inside its bundle.")
+const surfaceProbe = join(fixtureDir, 'surface-probe.mjs')
+writeFileSync(
+  surfaceProbe,
+  `${[
+    "import assert from 'node:assert/strict'",
+    "import { action, bind, Button, definePanel, Stack, Text } from '@builddog/extension-sdk/surfaces'",
+    "import { openSurface } from '@builddog/extension-sdk/testing'",
+    'const panel = definePanel({',
+    "  id: 'counter',",
+    "  layout: Stack({ children: [Text({ text: bind('/count') }), Button({ text: 'Add', onPress: action('add') })] }),",
+    '  load: () => ({ count: 0 }),',
+    "  actions: { add: ({ model }) => model.write('/count', model.read('/count') + 1) },",
+    '})',
+    'const view = await openSurface(panel)',
+    "await view.press({ role: 'button', text: 'Add' })",
+    "assert.equal(view.find({ type: 'Text' }).text, '1')",
+    'assert.deepEqual(view.errors, [])',
+    'await view.close()',
+  ].join('\n')}\n`,
+)
+try {
+  run('node surface-probe.mjs', fixtureDir)
+} finally {
+  rmSync(surfaceProbe, { force: true })
+}
+console.log("a surface panel opens in the headless viewer on the tarball's bundled reader")
 
 console.log('extension-sdk pack verification passed')

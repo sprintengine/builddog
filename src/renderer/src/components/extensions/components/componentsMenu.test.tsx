@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// A components panel's Menu: the app's menu opened from the panel's button, or
+// A surface panel's Menu: the app's menu opened from the panel's button, or
 // a card's context menu reached through the card, with focus handed back once.
 
 import { act } from 'react'

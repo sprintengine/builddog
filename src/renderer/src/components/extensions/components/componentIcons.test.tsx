@@ -1,4 +1,4 @@
-// The icon names a components panel may use: each in the catalogue's list has
+// The icon names a surface panel may use: each in the catalogue's list has
 // a glyph of its own, and only a name outside it draws the neutral mark.
 
 import { renderToStaticMarkup } from 'react-dom/server'

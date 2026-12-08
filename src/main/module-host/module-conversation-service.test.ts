@@ -37,6 +37,8 @@ import {
 
 // The real launch service over an in-memory workspace registry and a fake
 // runtime, so ownership is stamped exactly as the app stamps it.
+const PROVIDER_EFFORTS = ['low', 'medium', 'high']
+
 function harness(
   permissions: Record<string, string[]>,
   options: {
@@ -84,6 +86,8 @@ function harness(
         status: 'ready',
         createdAt: sessionSeq,
         updatedAt: sessionSeq,
+        // The levels that the chat provider runs, a narrower list than the CLI declares.
+        capabilities: { reasoningEfforts: PROVIDER_EFFORTS } as ConversationSessionSummary['capabilities'],
         ...(input.permissionPreset ? { permissionPreset: input.permissionPreset } : {}),
         ...(input.permissionMode ? { permissionMode: input.permissionMode } : {}),
       }
@@ -184,6 +188,10 @@ function harness(
       return { ok: true, path: input.destinationPath, branch: input.branchName, baseRef: 'main' }
     },
     newWorktreeSuffix: () => 'AB12',
+    // Claude Code declares four levels here, and its chat provider runs three
+    // of them. Cursor declares none.
+    reasoningLevels: (cli) => (cli === 'claude-code' ? ['low', 'medium', 'high', 'max'] : []),
+    providerEfforts: () => PROVIDER_EFFORTS,
     startSession: (input) => runtime.startSession(input),
     send: async () => ({ ok: true }) as never,
     newAgentSuffix: () => `s${++suffix}`,
@@ -303,6 +311,79 @@ test('create refuses input it cannot use, and passes the launch’s own refusals
   assert.equal(!unknown.ok && unknown.code, 'unknown_workspace')
   const notChat = await service.create({ workspaceId: 'ws-1', cli: 'not-a-chat-cli' })
   assert.equal(!notChat.ok && notChat.code, 'cli_not_conversational')
+})
+
+test('create starts a chat at one of its CLI’s effort levels, and refuses any other effort', async () => {
+  const { registry, workspaces } = harness({ reviews: OPERATE })
+  const service = registry.forModule('reviews')
+
+  const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', effort: 'high' })
+  assert.equal(created.ok, true)
+  if (!created.ok) return
+  const agent = workspaces[0]!.agents[created.conversation.agentId] as AgentState
+  assert.equal(agent.conversationReasoningEffort, 'high')
+
+  const before = Object.keys(workspaces[0]!.agents).length
+  const unknown = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', effort: 'ultra' })
+  assert.deepEqual(unknown, {
+    ok: false,
+    code: 'invalid_input',
+    message: '"claude-code" has no effort level "ultra". Its levels are low, medium, high.',
+  })
+  // A CLI that offers no levels refuses an effort rather than starting without it.
+  const none = await service.create({ workspaceId: 'ws-1', cli: 'cursor', effort: 'high' })
+  assert.deepEqual(none, {
+    ok: false,
+    code: 'invalid_input',
+    message: '"cursor" has no effort levels, so it cannot run at "high".',
+  })
+  const blank = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', effort: ' ' })
+  assert.equal(!blank.ok && blank.code, 'invalid_input')
+  const notText = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', effort: 3 as never })
+  assert.equal(!notText.ok && notText.code, 'invalid_input')
+  // A level that the CLI declares and its chat provider does not run is
+  // refused too, rather than started and dropped.
+  const notRun = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', effort: 'max' })
+  assert.deepEqual(notRun, {
+    ok: false,
+    code: 'invalid_input',
+    message: '"claude-code" has no effort level "max". Its levels are low, medium, high.',
+  })
+  assert.equal(Object.keys(workspaces[0]!.agents).length, before, 'a refused effort starts nothing')
+})
+
+test('every send runs at the effort that the chat keeps, including the person’s later pick', async () => {
+  const { registry, workspaces, calls } = harness({ reviews: OPERATE })
+  const service = registry.forModule('reviews')
+  const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code', effort: 'high' })
+  assert.equal(created.ok, true)
+  if (!created.ok) return
+  const ref = { workspaceId: created.conversation.workspaceId, agentId: created.conversation.agentId }
+
+  assert.equal((await service.send(ref, { message: 'first' })).ok, true)
+  assert.equal(calls.sends.at(-1)?.reasoningEffort, 'high', 'the first turn runs at the effort that create was given')
+  assert.equal((await service.send(ref, { message: 'second' })).ok, true)
+  assert.equal(calls.sends.at(-1)?.reasoningEffort, 'high')
+
+  // The person picks another level in the chat's own control.
+  const agent = workspaces[0]!.agents[ref.agentId] as AgentState
+  workspaces[0]!.agents[ref.agentId] = { ...agent, conversationReasoningEffort: 'low' }
+  await service.send(ref, { message: 'third' })
+  assert.equal(calls.sends.at(-1)?.reasoningEffort, 'low')
+
+  // A level that the provider does not run is left out, as a window's send leaves it out.
+  workspaces[0]!.agents[ref.agentId] = { ...agent, conversationReasoningEffort: 'max' }
+  await service.send(ref, { message: 'fourth' })
+  assert.equal('reasoningEffort' in calls.sends.at(-1)!, false)
+
+  // A chat created with no effort sends none.
+  const plain = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
+  if (!plain.ok) return assert.fail(plain.message)
+  await service.send(
+    { workspaceId: plain.conversation.workspaceId, agentId: plain.conversation.agentId },
+    { message: 'hi' },
+  )
+  assert.equal('reasoningEffort' in calls.sends.at(-1)!, false)
 })
 
 test('a module reaches only its own chats: another module’s and the person’s are not_owned', async () => {
