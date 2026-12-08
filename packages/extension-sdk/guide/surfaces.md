@@ -15,18 +15,22 @@ Pick the smallest surface and the lowest tier that do the job.
 | An item in a file's menu in the Files tree | `menus[]` `where: "file"` | as above | file-action |
 | An action on one of your own log rows | `menus[]` `where: "notification"` | as above | — |
 | A button in the top bar | `topBarItems[]` with a `command` or a `door` | `declarative` | top-bar-item |
-| A tab in a workspace's pane | `panels[]` with an `entry` | `ui` | panel, blank |
-| A tab in a workspace's pane drawn with BuildDog's own controls (lists, forms, tables, trees) | `panels[]` with `"ui": "components"` and an `entry` whose default export is a component (the `components` topic) | `ui` | components |
-| A tab in a workspace's pane that the worker owns and every BuildDog client draws, with no code of the extension in the window | `panels[]` with `"ui": "surface"` and no `entry`; the worker defines it with `definePanel` and hands it to `registerPanels` (the `components` topic) | `worker` | surface-panel |
-| A page of its own, with a row on the Extensions page | `doors[]` with an `entry` | `ui` | door |
-| Options in Settings | `settingsSections[]` with an `entry` | `ui` | settings-section |
-| An editor for files of a type (a form, a diagram, a binary format) | `customEditors[]` with an `entry` and its `extensions` or `filenames`; `workspace-files:read`, `:write` to save | `ui` | editor |
+| A tab in a workspace's pane: lists, forms, tables, trees, boards, drawers and dialogs, drawn on every client | `panels[]` with `"ui": "surface"` and no `entry`; the worker defines it with `definePanel` and hands it to `registerPanels` (the `panels` topic) | `worker` | surface-panel |
+| A tab that draws its own page, in the desktop's own window only | `panels[]` with `"ui": "html"` and an `entry` (the end of the `panels` topic) | `ui` | panel, blank |
+| A page of its own, with a row on the Extensions page, in the desktop's own window only | `doors[]` with an `entry` | `ui` | door |
+| Options in Settings beyond what declared `settings` draw, in the desktop's own window only | `settingsSections[]` with an `entry` | `ui` | settings-section |
+| An editor for files of a type (a form, a diagram, a binary format), in the desktop's own window only | `customEditors[]` with an `entry` and its `extensions` or `filenames`; `workspace-files:read`, and `workspace-files:write` to save | `ui` | editor |
 | Tools agents call | `mcpTools[]`, served by the worker; `tools:contribute` | `worker` | mcp-tools |
 | Checks on what agents and BuildDog do (tool calls, prompts, launches, saves) | `hooks[]`, served by the worker (`registerHooks`) | `worker` | hook-guard |
 | A skill every agent on the machine can use | `skills[]`, a folder holding a `SKILL.md` | `declarative` | agent-kit |
 | An MCP server of your own (a local command, or a hosted URL) for every agent | `mcpServers[]` | `declarative` | agent-kit |
 | A model provider for chats (an OpenAI-compatible endpoint) | `providers[]` | `declarative` | — |
 | Work with no window open, Node, or a service only the worker has | `main` | `worker` | chat-companion |
+
+A panel is a surface panel unless it must own its pixels at the desktop. A
+frame (an html panel, a door, a settings section, a custom editor) runs the
+extension's code in the desktop's own window, and a browser tab, a paired
+window and the phone do not show it.
 
 A command's context tells the worker how it ran (`where`), the workspace, and
 what the menu was opened on: `backlogItemIds` or `filePaths`
@@ -36,40 +40,43 @@ door. A cluster of controls belongs in a door.
 
 ## What the code reaches
 
-| The idea needs… | API (`studio` in a surface, or the worker's) | Permission |
+The worker reaches BuildDog's services; a surface panel reaches them through
+its worker, in an action's handler. A frame of the desktop-only kind asks with
+`studio.host.call`.
+
+| The idea needs… | API | Permission |
 | --- | --- | --- |
 | Tell the person something went wrong | worker: `studio.notify({ severity, title, target })` (Settings ▸ Log, and a toast for an `error`; `target` opens your door) | — |
-| Say "done" | surface: `studio.toast({ tone, message })` (transient) | — |
-| Open one of your doors | surface: `studio.openGlobalSurface(id)` | — |
-| Reading or changing Backlog items | surface: `listBacklogItems`, `createBacklogItem`, `updateBacklogStatus`, …; worker: `getBacklogService(studio)` | `backlog:read` / `backlog:operate` |
-| Token usage and cost across agent sessions | worker: `getUsageService(studio)`; surface: `queryUsage` | `usage:read` |
+| Answer a press in a panel | panel: return from the handler, or `edit.refuse(sentence)`, which the viewer shows | — |
+| Show the person one of your panels, with an argument | worker: `studio.openPanel({ panel, workspaceId, args })` | — |
+| Open a chat or a file from a panel | panel: `call('openChat', { id })`, `call('openFile', { path, line })` on a press | — |
+| Open a link from a panel | panel: `call('openUrl', { url })` on a press, or a `Link` with an `href` | — |
+| Reading or changing Backlog items | worker: `getBacklogService(studio)` | `backlog:read`, `backlog:operate` |
+| Token usage and cost across agent sessions | worker: `getUsageService(studio)` | `usage:read` |
 | A pull request's state, checks and merge, without asking GitHub yourself | worker: `getPullRequestService(studio)` | `pull-requests:read` |
 | Reading the person's own chats (standups, prompt coaching) | worker: `getActivityService(studio)` | `conversation:read` (broad) |
 | An agent doing work in a chat | worker: `getConversationService(studio)` | `conversation:own` (or `:read`) |
-| Hand the person a prepared chat | surface: `studio.host.call('chat.draft', { workspaceId, prompt, name })` | `chat:draft` |
-| Open a chat (a task's agent, a chat the person started) | surface: `studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id: agentId })`, which brings a chat that the window holds to the front, on any machine, after the person's press in the surface, and answers `focused: false` from a surface the person cannot see | — |
 | Ask a model one question (summary, digest, JSON), no chat | worker: `getTextGenerationService(studio).generate` | `agents:generate` |
 | A background agent returning validated JSON | worker: `getCompanionAgentsService(studio)`, `runStructured({ tools: 'none' })` | `agents:companion` |
 | An agent that runs on a schedule | worker: `getScheduledAgentsService(studio)` (`tag`, `onRun` to trace runs) | `schedules:own` |
 | Calling an API with a key | worker: `getSecretsService(studio).fetchWithSecret` | `secrets:own` |
-| Calling GitHub as the person | worker: `getGitHubService(studio).request` / `.graphql` (read-only) / `.download` (logs) | `github:api` |
-| The workspaces, and a workspace's branch and GitHub remote | surface: `workspace.list`, `workspace.get`; worker: `WorkspaceContextToken`, `getWorkspaceGitInfo(workspaceId)` | `workspace:read` |
-| Saving data | surface: `storage.*` (per workspace with `workspaceId`); worker: `getModuleStorage(studio)` (`list({ prefix })`, `getMany`, `watch`), `studio.getModuleDataDir()` past 1 MB | `storage:own` |
-| Settings values | surface: `settings.get`, `settings.set`; worker: `getModuleAppState`, `watchModuleAppState` | `settings:own` |
-| Files in a workspace's folder | surface: `files.read`, `files.stat`, `files.search`, `files.write` | `workspace-files:read`, `workspace-files:write` |
-| The file a custom editor is open on | custom editor: `studio.document` (`session()`, or `get`, `onDidChange`, `applyEdit`) | `workspace-files:read` (`:write` to save) |
-| A surface asking the worker | worker `studio.registerMethods<Contract>({ … })`, surface `studio.methods<Contract>().read` / `.operate`; worker → surface `studio.emit` / `studio.on('push', …)` | — |
-| Files inside the extension (WASM, data) | surface: put them in a module it imports (images and fonts as `data:` URLs); worker: `studio.getAssetPath('src/data.json')` | — |
+| Calling GitHub as the person | worker: `getGitHubService(studio).request`, `.graphql` (read-only) and `.download` (logs) | `github:api` |
+| The workspaces, and a workspace's branch and GitHub remote | worker: `WorkspaceContextToken`, `getWorkspaceGitInfo(workspaceId)` | `workspace:read` |
+| Saving data | worker: `getModuleStorage(studio)` (`list({ prefix })`, `getMany`, `watch`), `studio.getModuleDataDir()` past 1 MB | `storage:own` |
+| Settings values | worker: `getModuleAppState`, `watchModuleAppState` | `settings:own` |
+| Files inside the extension (WASM, data) | worker: `studio.getAssetPath('src/data.json')` | — |
+| A frame asking the worker | worker `studio.registerMethods<Contract>({ … })`, frame `studio.methods<Contract>().read` and `.operate`; the worker pushes with `studio.emit`, and the frame hears it with `studio.on('push', …)` | — |
+| What a frame asks BuildDog for itself (files, a drafted chat, a toast) | frame: the host methods of the `api-renderer` topic | as that topic's table says |
 
-The details are in the `api-renderer`, `api-main`, `conversations`, `brokers`
-and `styling` topics.
+The details are in the `panels`, `api-main`, `conversations`, `brokers` and
+`api-renderer` topics.
 
 ## Agents are chats
 
 BuildDog drives agents as chats. An extension starts, prompts, watches and stops
 its **own** chats through `getConversationService(studio)` in the worker, or
-opens one for the person with `chat.draft` from a surface (a draft: the
-person reads and sends it). It never drives the person's own chats
+opens one for the person with `chat.draft` from a frame (a draft: the person
+reads and sends it). It never drives the person's own chats
 or another extension's; reading the person's chats is the separate, read-only
 `getActivityService(studio)` behind the broad `conversation:read` (the
 `api-main` topic). A question with one answer (a summary, a digest, a
@@ -82,7 +89,8 @@ out to an agent CLI from the worker to get around it. See the
 
 ## Ask the host first
 
-Before relying on a capability, ask: in the worker, `studio.supports('conversations')`,
-`'secrets'`, `'github'`, `'storage'`, `'mcp-tools'`, `'pull-requests'`, …; in a
-surface, `studio.host.has(method)` (`'chat.draft'`, `'tabs.focus'`, …). A host
-without it answers `false`; degrade with a message instead of throwing.
+Before relying on a capability, ask: in the worker, `studio.supports('surface-panels')`,
+`'conversations'`, `'secrets'`, `'github'`, `'storage'`, `'mcp-tools'`,
+`'pull-requests'`, …; in a frame, `studio.host.has(method)` (`'chat.draft'`,
+`'tabs.focus'`, …). A host without it answers `false`; degrade with a message
+instead of throwing.

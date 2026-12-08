@@ -34,7 +34,10 @@ presets, `setPermissionPreset`, `setModel` and approval `decision`s;
 
 ## Opening a chat for the person
 
-A surface opens a chat that its window holds with
+A surface panel opens a chat with `call('openChat', { id })` on a press, where
+`id` is the chat's `agentId`; the chat must be one of the panel's workspace,
+and the viewer brings it to the front (the `components` topic). A frame opens
+a chat that its window holds with
 `studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id })`, where
 `id` is the chat's `agentId` (the one `create` answered, or one a board kept).
 `workspaceId` is the chat as the window names it: the `workspaceId` that the
@@ -42,10 +45,9 @@ surface was opened in, or one that `create` answered. The window brings that
 chat to the front and selects the agent's tab. It works the same way for a
 chat on another paired machine that the window holds.
 
-The call needs the person's press, because it moves them. In a components
-panel, make it from the handler of a press on one of BuildDog's controls (the
-gesture rule in the `components` topic), and each press is good for one call.
-In a frame that draws itself, make it from the person's own click or key press
+Either needs the person's press, because it moves them. In a surface panel
+only a press on a Button, an IconButton, a ListItem, a Link or a MenuItem runs
+it. In a frame, make it from the person's own click or key press
 inside the frame, while it holds the keyboard. BuildDog cannot see that press,
 only that the person activated the window in the last few seconds and the
 frame has the keyboard. So it admits one call, and then none for a second

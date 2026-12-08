@@ -35,16 +35,23 @@ kept of them.
 
 | Symptom | Cause |
 | --- | --- |
-| A panel is not offered | It is offered by a workspace pane's + menu; check `contributes.panels` and the tier (`ui` or above) |
-| A surface shows an error at a file and line | Its code did not load: a syntax error, or an import that is refused. Fix it there and save |
-| A surface stays blank | `mount` threw or drew outside `root`; read the `[frame]` lines and the PNG `npm run dev` wrote |
+| A panel is not offered | It is offered by a workspace pane's + menu; check `contributes.panels` and the tier (`worker` for a surface panel, `ui` or above for an html one) |
+| A surface panel is offered but says it cannot be drawn | The worker did not register it: `registerPanels` was not called, or was called before `studio.supports('surface-panels')` said yes, or `activate` threw first. Read the `[worker]` lines |
+| `definePanel` throws a `SurfaceLayoutError` | The layout has something the catalogue refuses; the message names the component and its id (the `components` topic) |
+| An action says "This panel cannot do that." | The panel has no handler of that action's name in `actions` |
+| An action says "The extension could not do this." | Its handler threw: read the `[worker]` lines for where |
+| A write throws "has not loaded yet" | Await `panel.model(workspaceId).ready()` before writing outside a handler |
+| What a person typed is wiped | The worker writes the path that the control is bound to; keep drafts under `/view` at a path that the worker never writes, and `remove` it after the action |
+| A browser tab or a paired window does not show a panel, a door or a settings section | It is a frame, which only the desktop's own window draws. Make the panel a surface panel |
+| A frame shows an error at a file and line | Its code did not load: a syntax error, or an import that is refused. Fix it there and save |
+| A frame stays blank | `mount` threw or drew outside `root`; read the `[frame]` lines and the PNG `npm run dev` wrote |
 | A save does not show | Was it under a dotted folder, `node_modules` or a symbolic link? Those are never read. Otherwise `dev load` reads the folder again now |
-| BuildDog says a surface is slow to open | It never calls `studio.ready()`, or calls it late |
+| BuildDog says a frame is slow to open | It never calls `studio.ready()`, or calls it late |
 | Unstyled markup | Utility classes you wrote compile to nothing (the `styling` topic) |
-| `cannot import "react"` (or any package by name) | A surface imports only its own files by relative paths. Copy the package's ESM files into the extension, or bundle it and import the bundle |
+| `cannot import "react"` (or any package by name) | A frame imports only its own files by relative paths. Copy the package's ESM files into the extension, or bundle it and import the bundle |
 | `imports a module named at run time` | `import(variable)` cannot load; import a relative path written out |
-| `… which imports it back: cycles cannot load` | Two of a surface's files import each other; move what they share into a third |
-| `is larger than 1 MiB` | A transpiled file is at most 1 MiB; split it. A surface loads at most 500 modules |
+| `… which imports it back: cycles cannot load` | Two of a frame's files import each other; move what they share into a third |
+| `is larger than 1 MiB` | A transpiled file is at most 1 MiB; split it. A frame loads at most 500 modules |
 | `h is not defined` | JSX calls `h()` and `Fragment`: import them from a file of your own |
 | The worker fails on an `enum`, a `namespace` or a parameter property ("not supported in strip-only mode") | Node strips types only, and those need code; use a union, an object or a plain field instead |
 | Cannot find module '…' from the worker | Only Node's own modules, the extension's own files and `@builddog/extension-sdk` are there once packed: copy or bundle anything else into the extension |
@@ -60,8 +67,8 @@ kept of them.
 | `chat.draft` → `not_permitted` | Declare `chat:draft` |
 | `chat.draft` → `workspace_folder_missing` | Chats need a workspace with a folder |
 | `chat.draft` → `unavailable` | This window cannot open chats; try the main window |
-| A `host.call` → `not_permitted` naming a permission the extension holds | Whoever opened the surface (a paired device, a browser) does not hold it themselves |
-| A surface's `fetch` or image URL fails | A surface has no network: ship the data in the extension, inline images as `data:` URLs |
+| An action is refused with "… may look at this panel but not change it." | The viewer is a device paired only to read; it holds no `extension:operate` |
+| A frame's `fetch` or image URL fails | A frame has no network: ship the data in the extension, inline images as `data:` URLs |
 | Conversation service → `not_owned` | The chat was not created by this extension |
 | `studio.supports('…')` is false | This BuildDog (or its providing module) does not offer it; degrade with a message |
 | Secrets → `origin_not_allowed` | The URL's origin was not in `allowedOrigins` when the secret was set; set it again with the origin |
@@ -78,12 +85,14 @@ kept of them.
 | `validate`: a worker's main is … | `main` is `.js`, `.cjs`, `.mjs`, `.ts`, `.mts` or `.cts` |
 | `validate`: key material in the project | Move the key to `~/.builddog/keys/` and rotate it if it was ever committed |
 | `validate` warns about `extension.sig` | A development folder's signature is not read; sign the folder you pack |
-| `check`: a surface "must export mount" | Export `mount(root, studio)` from the entry, by that name |
+| `check`: a surface panel "registered no surface panel" | Define it with `definePanel` and hand it to `studio.registerPanels` in `activate` |
+| `check`: a panel's scenario draws a closed overlay as a placeholder | A required prop of the closed Drawer or Dialog finds no value: give it a literal `title`, or start the view with one |
+| `check`: a frame "must export mount" | Export `mount(root, studio)` from the entry, by that name |
 | `check`: the worker did not activate | The error is at its file and line; `activate` must finish within the check's 15 seconds |
 | `check`: a method, tool or hook is missing from what the worker registered | Register a command's method with `registerMethods` (access `operate`, the command's id), a declared tool with `registerMcpTools`, a hook with `registerHooks` |
 | `npx --no-install builddog-extension` stops with "npx canceled due to missing packages" | The project's SDK is older than the BuildDog name and has only the old command: run `npx --no-install sprintengine-extension`, or move the project to `@builddog/extension-sdk` (the `start` topic). Keep `--no-install`: without it, npx fetches a package of that name from the registry and runs it |
 | `test`: `not_found` | No `*.test.ts` (or `.mts`, `.js`, `.mjs`) outside `node_modules`, `dist` and dotted folders |
-| `shot`: `shot_failed` | It needs the desktop app running; a surface that never calls `ready()` is pictured after eight seconds with `settled: false` |
+| `shot`: `shot_failed` | It needs the desktop app running, and a frame to picture: a surface panel has none. A frame that never calls `ready()` is pictured after eight seconds with `settled: false` |
 
 ## Reading BuildDog's side
 

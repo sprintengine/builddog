@@ -37,7 +37,7 @@ file.
       { "id": "notes.show-backlog", "title": "Show the Backlog", "action": "panel.backlog.toggle" }
     ],
     "menus": [{ "where": "backlog.item", "command": "notes.clear" }],
-    "panels": [{ "id": "notes", "title": "Notes", "icon": "notes", "entry": "src/notes.ts" }]
+    "panels": [{ "id": "notes", "title": "Notes", "icon": "notes", "ui": "surface" }]
   }
 }
 ```
@@ -54,8 +54,8 @@ ones below it do; a field or a contribution above the tier fails validation.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `content`     | Its name and images, and content BuildDog draws itself: syntaxes, keybindings, status bar items and settings. Nothing that runs, so it installs without an approval prompt.             |
 | `declarative` | Commands that run BuildDog's own commands (`action`), menu items and top bar items for them, and the skills, MCP servers and model providers it hands agents and chats. No permissions. |
-| `ui`          | Panels, doors and settings sections drawn by its own code, and permissions.                                                                                                           |
-| `worker`      | `main`: code that runs in the background, serves commands without an `action`, methods and MCP tools.                                                                                 |
+| `ui`          | Frames drawn by its own code in the desktop's own window (html panels, doors, settings sections, custom editors), and permissions.                                                    |
+| `worker`      | `main`: code that runs in the background, serves surface panels, commands without an `action`, methods and MCP tools.                                                                 |
 
 Pick the lowest tier that does the job. The install review says what the tier
 means, and a lower tier asks less of the person. `requiredExtensionTier(manifest)`
@@ -73,12 +73,19 @@ answers the least tier a manifest needs.
   title is the item's label; the context says what it was picked on.
 - **`topBarItems`** are buttons in the top bar. Each runs a contributed
   `command` or opens a contributed `door`, never both.
-- **`panels`**, **`doors`**, **`settingsSections`** and **`customEditors`** are drawn by the
-  extension. Each names an `entry`: a module exporting `mount(root, studio)`,
-  loaded as written with the files it imports by relative paths (the `rules`
-  topic). A panel is a tab in a workspace's pane, offered by the
-  pane's + menu. A door is a full-window surface with a row on the Extensions
-  page. A settings section sits in Settings.
+- **`panels`** are tabs in a workspace's pane, offered by the pane's + menu. A
+  panel with `"ui": "surface"` has no `entry`: the worker (`main`) defines it
+  with `definePanel` and hands it to `studio.registerPanels`, and every client
+  draws it with BuildDog's own controls (the `panels` topic). A panel with
+  `"ui": "html"`, the default for a panel that names an `entry`, draws its own
+  page in a frame, which only the desktop's own window shows.
+- **`doors`**, **`settingsSections`** and **`customEditors`** are frames, as
+  an html panel is: each names an `entry`, a module exporting
+  `mount(root, studio)`, loaded as written with the files it imports by
+  relative paths (the `rules` topic), and only the desktop's own window draws
+  it. A door is a full-window surface with a row on the Extensions page. A
+  settings section sits in Settings; declared `settings` (below) need no
+  code at all.
 - **`customEditors`** open the person's files of a type in the extension's
   own editor, drawn in a frame in the file's tab like a panel. An editor names
   the file-name suffixes (`extensions`, with the dot) and exact file names
@@ -303,18 +310,18 @@ markers.
 | `contributes.panels[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.panels[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.panels[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
-| `contributes.panels[].entry` | string |  | 0.13.0 |  | What the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths. With `ui` `html` it exports `mount(root, studio)`, which draws into `root` and may return a cleanup function; with `ui` `components` its default export is the panel’s component, and it may import `@builddog/extension-sdk/components`, which BuildDog provides. Required, except for a panel with `ui` `surface`, which has none. |
-| `contributes.panels[].ui` | `html` \| `components` \| `surface` |  | 0.13.0 |  | How the panel is drawn. `html` (the default): its entry draws its own page in a sandboxed frame. `components`: its entry runs hidden and sandboxed and renders a tree of BuildDog’s components, which BuildDog draws with its own controls, in light and dark, with its keyboard and focus rules. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls on every client. A surface panel has no `entry`. |
+| `contributes.panels[].entry` | string |  | 0.13.0 |  | For a panel with `ui` `html`: what the panel draws, as a tab in a workspace’s pane of the desktop’s own window. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. A panel with `ui` `surface` has none. |
+| `contributes.panels[].ui` | `html` \| `surface` |  | 0.13.0 |  | How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls on every client: the desktop’s window, a paired window, a browser tab. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which runs only in the desktop’s own window and is not shown by a browser tab, a paired window or the phone. |
 | `contributes.doors` | object[] (at most 8) |  | 0.13.0 | ui | Full-window surfaces, opened from the Extensions page. |
 | `contributes.doors[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.doors[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.doors[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
-| `contributes.doors[].entry` | string | yes | 0.13.0 |  | What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. |
+| `contributes.doors[].entry` | string | yes | 0.13.0 |  | What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in the desktop’s own window only: a browser tab, a paired window and the phone do not show it. |
 | `contributes.settingsSections` | object[] (at most 4) |  | 0.13.0 | ui | Sections in Settings. |
 | `contributes.settingsSections[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.settingsSections[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.settingsSections[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
-| `contributes.settingsSections[].entry` | string | yes | 0.13.0 |  | What the section draws in Settings. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. |
+| `contributes.settingsSections[].entry` | string | yes | 0.13.0 |  | What the section draws in Settings. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in the desktop’s own window only: a browser tab, a paired window and the phone do not show it. |
 | `contributes.syntaxes` | object[] (at most 16) |  | 0.13.0 | content | Syntax highlighting for a language, in chat code blocks and the editor. |
 | `contributes.syntaxes[].id` | string | yes | 0.13.0 |  | Language id, unique among this extension’s syntaxes. A chat code block whose fence names it (```gleam), or one of its extensions without the dot, is highlighted with it. |
 | `contributes.syntaxes[].title` | string | yes | 0.13.0 |  | The language’s name. |

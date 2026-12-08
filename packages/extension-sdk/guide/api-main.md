@@ -160,19 +160,19 @@ does not run it a second time.
 | --- | --- |
 | `moduleId`, `supports(capability)` | Your install key (`local.<id>` for a folder install and a development folder); ask `supports` before using a capability. |
 | `listChatRuntimes()` | `Promise<[{ id, label, available, models, lastSelected }]>`: the agent runtimes a chat can run on, with missing ones `available: false`. `id` is the runtime id every `cli` takes. May probe (cached a minute). `supports('chat-runtimes')`. `providers:read`. |
-| `registerMethods<Contract>(methods)` | Methods the surfaces call with `studio.methods<Contract>()`, and the methods your commands run: each `{ access: 'read' \| 'operate', params, handler }`. `params` validates what was sent (`{ ok: true, params }` or `{ ok: false, message }`, answered `invalid_params`); the handler gets `(params, { clientId, commandId? })` and answers `{ ok: true, result }` (JSON) or `{ ok: false, code, message }`. Names: a lower-case letter, then letters, digits, dots, dashes. Needs no permission. |
-| `emit(topic, payload?)` | Push a signal to every open surface (`studio.on('push', cb)`). No replay. |
+| `registerMethods<Contract>(methods)` | Methods that frames call with `studio.methods<Contract>()`, and the methods your commands run: each `{ access: 'read' \| 'operate', params, handler }`. `params` validates what was sent (`{ ok: true, params }` or `{ ok: false, message }`, answered `invalid_params`); the handler gets `(params, { clientId, commandId? })` and answers `{ ok: true, result }` (JSON) or `{ ok: false, code, message }`. Names: a lower-case letter, then letters, digits, dots, dashes. Needs no permission. |
+| `emit(topic, payload?)` | Push a signal to every open frame (`studio.on('push', cb)`). No replay. A surface panel needs none: change its model, and every viewer sees it. |
 | `openPanel({ panel?, workspaceId?, args? })` | Show one of your own panels, with an argument that it reads, in a workspace's pane. Answers `{ revealed }`. Below, under Opening your panel. `supports('open-panel')`. |
 | `events.on(event, handler)` | Hear one of the BuildDog events extension.json lists (`contributes.events`): `{ dispose() }`. A worker that is not running is started to hear one. Each needs its permission; the `events` topic has the table. `supports('events')`. |
 | `registerMcpTools(tools)` | Serve the MCP tools extension.json declares (`contributes.mcpTools`). A tool not declared there is refused; the declaration's `description` and `access` are what agents see. Needs `tools:contribute`. |
-| `registerPanels(panels)` | Hand BuildDog the surface panels that the worker owns, made with `definePanel` from `@builddog/extension-sdk/surfaces`. Each must be declared in extension.json with `"ui": "surface"`. Check `studio.supports('surface-panels')` first: a BuildDog without it throws. See the section below and the `components` topic. |
+| `registerPanels(panels)` | Hand BuildDog the surface panels that the worker owns, made with `definePanel` from `@builddog/extension-sdk/surfaces`. Each must be declared in extension.json with `"ui": "surface"`. Check `studio.supports('surface-panels')` first: a BuildDog without it throws. See the section below and the `panels` topic. |
 | `ensureSkillInstalled(root, id)` / `getSkillStatus(root, id)` | Put one of BuildDog's own skills in a workspace, or check without writing (below). `workspace:operate` / `workspace:read`. |
 | `getModuleAppState(key)` / `watchModuleAppState(cb)` | Your extension's app state (what its surfaces and its settings section write), read-only, with no window open. `settings:own`. |
 | `getWorkspaceGitInfo(workspaceId)` | `{ ok, branch, remotes: [{ name, url, github? }] }`, read by git from the workspace's folder. Checked: `workspace:read`. |
 | `getModuleDataDir()` | A private directory under user data for data past the 1 MB value limit; removed at uninstall. `storage:own`. |
 | `getAssetPath(relative)` | Absolute path of a file your extension ships (a worker thread, WASM, a data table); verified files only. |
 | `runCommand(action)`                                             | One of BuildDog's actions (a command `action` or `replaces` names), run in the window whose call set this code off: always BuildDog's own, never a replacement. Refused `no_window` for work no window set off. `workspace:operate`.                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `notify({ severity, title, body?, target? })` | A row in Settings ▸ Log of every open window, under the extension's name, and an `error` also shows a toast. The log is for what went wrong: only `warning` and `error` reach it, and an `info` notify files nothing (say routine news with `toast` from a surface). `target: { surfaceId }` (one of your own doors) gives the row an Open that lands there. Dropped: an identical repeat within 10 s, or more than 20 rows in 10 s — fold a burst into one row. Rows sent before a window opens are kept (last 50). A `notification` menu item in extension.json adds a command to your rows. `supports('notifications')` is false where no window can show it. `notifications:show`. |
+| `notify({ severity, title, body?, target? })` | A row in Settings ▸ Log of every open window, under the extension's name, and an `error` also shows a toast. The log is for what went wrong: only `warning` and `error` reach it, and an `info` notify files nothing (say routine news in the panel itself, or with `toast` from a frame). `target: { surfaceId }` (one of your own doors) gives the row an Open that lands there. Dropped: an identical repeat within 10 s, or more than 20 rows in 10 s — fold a burst into one row. Rows sent before a window opens are kept (last 50). A `notification` menu item in extension.json adds a command to your rows. `supports('notifications')` is false where no window can show it. `notifications:show`. |
 | `onStartup(hook)` / `onShutdownBegin(hook)` / `onShutdown(hook)` | Start watchers on startup; stop loops at shutdown begin; release everything at shutdown. |
 | `requireService(token)` / `getService(token)` | Host services by token (below). `requireService` throws when absent. |
 | `registerSidecar(spec)` | A declaration only; the host does not spawn an extension's sidecars. |
@@ -273,8 +273,9 @@ studio.registerMcpTools([
 ## Surface panels
 
 A surface panel is a panel that the worker owns as data and every BuildDog
-client draws with its own controls (the `components` topic has the whole
-story). The worker defines it and registers it once:
+client draws with its own controls (the `panels` topic has the whole story,
+and the `components` topic the controls). The worker defines it and registers
+it once:
 
 ```ts
 import { action, bind, definePanel, Text, Button, Stack } from '@builddog/extension-sdk/surfaces'
@@ -373,8 +374,8 @@ handler: async (args, context) => {
   such as a timer or one of BuildDog's events, always opens the tab behind and
   answers `revealed: false`.
 - One tab shows each panel. Opening a panel that is already open hands the
-  open panel the new argument (`on('open')` in a frame and in a components
-  panel), and does not open a second tab.
+  open panel the new argument (a surface panel's view starts again from it,
+  and a frame hears `on('open')`), and does not open a second tab.
 - `args` is JSON of at most 8 KiB (`PANEL_OPEN_ARGS_MAX_BYTES`), nested at
   most 32 levels deep (`PANEL_OPEN_ARGS_MAX_DEPTH`): pass an id and let the
   panel read the rest. A larger one, a deeper one, or one that is not JSON,
@@ -382,8 +383,8 @@ handler: async (args, context) => {
   panel that is drawn again later, for example after a save in a development
   folder, and a tab that is restored when BuildDog starts again, open with
   none. An open without an argument hands over nothing.
-- The panel reads the argument as `studio.surface.args` in a frame and as
-  `ctx.args` in a components panel. Treat it as a request from an agent or
+- A surface panel reads the argument as `opening.args` in its `view(opening)`,
+  and a frame as `studio.surface.args`. Treat it as a request from an agent or
   from your own worker: show what it names, and never act on it, by writing,
   sending or deleting anything, without the person.
 - Each extension opens a burst of 4 panels, then one more every 10 seconds

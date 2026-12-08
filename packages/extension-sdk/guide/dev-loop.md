@@ -96,27 +96,25 @@ run them only on code you trust.
   `.mjs`) under the folder, leaving out `node_modules`, `dist` and dotted
   folders. With the project's own Vitest when it has one installed (with a
   config `test` writes to `.sprintengine/test/`), else with `node --test`;
-  either way TypeScript and JSX (classic `h()` and `Fragment`, or for
-  the components module in every file a components panel's entry
-  imports, as `check` and BuildDog compile them) load as BuildDog loads
-  them, and `@builddog/extension-sdk/components` and `/testing` are
-  the SDK's own copies, so a panel and the test that mounts it share one
-  runtime. Answers
-  `runner` (`vitest` or `node:test`), `code`, `files`.
-  A project's `npm test`.
+  either way TypeScript and JSX load as BuildDog loads a frame's (JSX in the
+  classic form, `h()` and `Fragment`), and `@builddog/extension-sdk/testing`
+  is the SDK's own copy. Answers
+  `runner` (`vitest` or `node:test`), `code`, `files`. A project's `npm test`.
 - **`check [dir]`**: `validate`, then the worker activated against the SDK's
-  fake host in a child process (at most 15 seconds), then each surface's
-  module graph built as BuildDog builds it and its entry checked for `mount`
-  (a components panel's for its default export), then each components panel
-  rendered against the fake BuildDog, once per scenario of its
-  `<entry>.check.ts` (the `components` topic). Answers `key`, `ok`, `worker`
-  (`{ ok, methods, tools, hooks, logs }` or `{ ok: false, error }`, the error
-  at `file:line:col`; `null` without a worker), `surfaces` (`[{ point, id,
-  entry, ok, modules }]`, or `problem` at `file:line:col`) and, with a
-  components panel, `panels` (`{ ok, panels: [{ id, entry, results: [{ name,
-  summary, errors, warnings, refusals, tree }] }] }`): an error fails the
-  check, a warning does not. A project's `npm run check` runs `typecheck`, `test`
-  and then this.
+  fake host in a child process (at most 15 seconds), then each surface panel
+  opened in the testing kit's headless viewer on a worker activated afresh,
+  once for each scenario of its `<panel id>.check.ts` beside the worker, or
+  once against an empty BuildDog (the `panels` topic). A frame of the
+  desktop-only kind has its module graph built as BuildDog builds it, and its
+  entry checked for `mount`. Answers `key`, `ok`, `worker` (`{ ok, methods,
+  tools, hooks, logs }` or `{ ok: false, error }`, the error at
+  `file:line:col`; `null` without a worker), `surfaces` (`[{ point, id, entry,
+  ok, modules }]` for the frames, or `problem` at `file:line:col`) and, with a
+  surface panel, `panels` (`{ ok, panels: [{ id, entry, results: [{ name,
+  summary, errors, warnings, refusals, tree }] }] }`). A layout that the
+  catalogue refuses, a model over its limits or a message that the reader
+  refuses is an error and fails the check; a warning does not. A project's
+  `npm run check` runs `typecheck`, `test` and then this.
 
 ## Reaching BuildDog
 
@@ -174,7 +172,7 @@ JSON object per line, each with a `type`:
 | `loaded` | Once, at the start | `key`, `path` (its real path, used from then on), `added` |
 | `waiting` | It waits for the person's approval in BuildDog | `key`, `path`, `growth?` |
 | `approved` | The person approved it; the watch goes on | `key`, `path` |
-| `reloaded` | BuildDog read it again after a save: the worker restarted, its surfaces redraw on every client | `key`, `message` |
+| `reloaded` | BuildDog read it again after a save: the worker restarted, each viewer of its surface panels was sent a fresh copy, and its frames redraw | `key`, `message` |
 | `check` | With `--check`, at the start and after each reload | `key`, `ok`, `offline` (`{ ok, worker, surfaces }` as `check` answers, or `error` and `issues`), `live` (`{ ok, status, message? }`: how BuildDog runs it now) |
 | `shot` | With `--shot`, at the start and after each reload | `key`, `path`, `width`, `height`, `theme`, `settled`, `pendingRequests`, `errors` |
 | `shot_failed` | The picture could not be taken | `key`, `message` |
@@ -189,10 +187,11 @@ Every event from BuildDog also carries `seq` (rising) and `at`.
 - `--check` runs `check` on this machine after each reload, and reads how
   BuildDog runs it now: `ok` only when both pass, the live state being
   `runs_worker` or `runs_without_worker`.
-- `--shot <out-dir>` writes a PNG of the first panel, door or settings section
-  (`--shot-panel <id>` names a panel) to `<out-dir>/<key>-<id>.png` after each
-  reload. Read the PNG: it is the surface as BuildDog draws it, with its host
-  calls answered by BuildDog.
+- `--shot <out-dir>` writes a PNG of the first frame of the desktop-only kind
+  (an html panel, a door or a settings section; `--shot-panel <id>` names a
+  panel) to `<out-dir>/<key>-<id>.png` after each reload. Read the PNG: it is
+  the frame as BuildDog draws it, with its host calls answered by BuildDog. A
+  surface panel has no frame to picture: read what `--check` prints for it.
 - A `log` line is where an error is: `src/greet.ts:4:7 activate failed` from
   a worker, `src/panel.ts:28:17 …` from a frame. Frames report their
   `console.error`, `console.warn`, uncaught errors and unhandled rejections,
@@ -313,9 +312,11 @@ credentials, the ones `git` already uses here.
 
 ## `shot <dir|key> [--panel <id> | --door <id> | --settings <id>]`
 
-A PNG of one surface as BuildDog draws it: its real frame document, in a hidden
-window of the desktop app, with its host calls answered by BuildDog. Without a
-surface named, the first panel, door or settings section. `--theme light|dark`
+A PNG of one frame of the desktop-only kind as BuildDog draws it: its real
+frame document, in a hidden window of the desktop app, with its host calls
+answered by BuildDog. Without a surface named, the first panel, door or
+settings section. A surface panel has no frame, so it is not pictured: its
+`check` and its tests show what it draws. `--theme light|dark`
 (default `dark`), `--width` and `--height` in pixels (default 420 × 640;
 200–2000 wide, 120–2000 high), `--out <file.png>` (default
 `<dir>/.sprintengine/shots/<key>-<id>.png`). It waits for `studio.ready()` and
@@ -325,38 +326,21 @@ loading), `pendingRequests` and `errors` (what it threw or logged, at
 `file:line:col`). A BuildDog without its desktop window (a server on its own)
 fails `shot_failed`.
 
-### `shot <dir> --scenario <name> [--panel <id>]`
-
-A components panel in one of its `.check.ts` scenarios (see `check`): the
-panel is rendered on this machine as `check` renders it, against the SDK's
-fake BuildDog with the worker mounted beside it, and BuildDog draws the tree it
-drew, checked as the window checks one, in the same hidden window. The live
-panel is never loaded, so the scenario's data reaches neither it nor the
-worker in BuildDog. It takes the folder, not a key; without `--panel`, the
-first components panel. The default file is
-`<dir>/.sprintengine/shots/<key>-<id>.<scenario>.png`; the other options are
-`shot`'s. Answers what `shot` does plus `scenario`; `errors` adds what the
-panel threw in the scenario. A scenario the panel lacks is
-`invalid_argument`, naming the ones it has; one that drew nothing is
-`extension_check_failed`. A control's value is the one its props give, and
-nothing is pressed.
-
 ## The same from BuildDog's tools
 
 An agent with BuildDog's MCP tools can skip the CLI: `extension.dev.load`
 (`path`, the folder's absolute path), `extension.dev.unload`,
 `extension.dev.list`, `extension.dev.events` (`after`, `moduleId`, `limit`),
 `extension.dev.request`, `extension.dev.hook`, `extension.dev.emit`, `extension.dev.studioEvent` and
-`visual.extension_shot` (`moduleId`, `point`, `id`, `out`; `tree` and
-`scenario` for a scenario's tree). They answer the
+`visual.extension_shot` (`moduleId`, `point`, `id`, `out`). They answer the
 same results; a failure is the tool's error with the same codes. A paired
 device cannot use them: a development folder is a path on this machine.
 `extension.install` (`source`), `extension.update` (`moduleId`, or `all:
 true`) and `extension.open` (`moduleId`, `panel` or `editor`) are `install`,
 `update` and `open`, with the same rules. `extension.open` also takes
 `workspaceId`, which defaults to the calling agent's own workspace, and
-`args`, the JSON of at most 8 KiB that a panel reads as `surface.args` or
-`ctx.args`. It answers `revealed`, which is false when the tab opened in a
+`args`, the JSON of at most 8 KiB that a surface panel's `view(opening)`
+reads as `opening.args`, and a frame as `studio.surface.args`. It answers `revealed`, which is false when the tab opened in a
 window that holds the workspace but shows another one. An install answers its
 `approval`, `pending` until the person approves it in BuildDog's window, and
 an agent, whatever its preset, never approves one.

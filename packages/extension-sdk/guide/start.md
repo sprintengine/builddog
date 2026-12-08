@@ -5,20 +5,29 @@ what the extension is and what it adds, and its source beside it. There is no
 build step: BuildDog reads the TypeScript and JavaScript as you wrote them.
 It adds to BuildDog by declaring, not by registering at runtime: commands, menu
 items, top bar items, panels, doors, settings sections and MCP tools are all
-listed in extension.json, and BuildDog draws the ones the extension's code does
-not.
+listed in extension.json, and BuildDog draws what the extension does not.
 
-Code comes in two kinds, and each is optional:
+An extension belongs to the BuildDog server that it is installed on, as a chat
+does. Its code is of two kinds:
 
-- **A surface entry** for each panel, door, settings section or custom
-  editor: a module (`.ts`, `.tsx`, `.js`, …) exporting `mount(root, studio)`.
-  BuildDog loads it, and the files it imports by relative paths, into a
-  sandboxed frame of its own, on every client, and hands it the frame's root
-  to draw in.
 - **The worker**, `main`: a module (`.ts`, `.js`, …) exporting
-  `activate(studio)`. It runs in a Node process of its own, started when
-  something needs it (or kept running, with `background: true`), and serves
-  the extension's commands, methods, hooks and MCP tools.
+  `activate(studio)`. It runs in a Node process of its own on that server,
+  started when something needs it (or kept running, with `background: true`),
+  and serves the extension's panels, commands, methods, hooks and MCP tools.
+- **A panel**, as data. The worker defines it with `definePanel` from
+  `@builddog/extension-sdk/surfaces` (`"ui": "surface"` in extension.json): a
+  layout of BuildDog's components, a shared model for each workspace, and a
+  view for each viewer. Every client that reaches the server (the desktop
+  window, a paired desktop's window, a browser tab) draws it with BuildDog's
+  own controls, and no code of the extension runs in any of them. The
+  `panels` topic teaches it from end to end.
+
+One kind of code does run in a window, and only in the desktop's own: a
+frame (`"ui": "html"` on a panel, and every door, settings section and custom
+editor), a module exporting `mount(root, studio)` that draws its own page in a
+sandboxed frame. A browser tab, a paired window and the phone do not show it.
+Use it only for what must own its pixels at the desktop, such as a custom
+editor (the end of the `panels` topic).
 
 The contract is `@builddog/extension-sdk` and nothing else; an extension
 never imports BuildDog's source. The SDK's type declarations
@@ -45,16 +54,16 @@ extension that imports either name.
 this:
 
 ```
-extension/extension.json  the manifest; extension/ is the folder BuildDog loads and you pack
-extension/src/<name>.ts   a surface: exports mount(root, studio)
-extension/src/main.ts     the worker: exports activate(studio) (templates that have one)
-test/manifest.ts          extension.json, validated, for your tests
-test/*.test.ts            the project's own tests, against the SDK's fake hosts
-scripts/check-toolchain.mjs  is this machine ready
-IDEA.md                   what the person wants — read it first
+extension/extension.json      the manifest; extension/ is the folder BuildDog loads and you pack
+extension/src/main.ts         the worker: exports activate(studio), and defines the panels
+extension/src/<panel>.check.ts  the states that `check` opens a panel in
+test/manifest.ts              extension.json, validated, for your tests
+test/*.test.ts                the project's own tests, against the SDK's fake hosts
+scripts/check-toolchain.mjs   is this machine ready
+IDEA.md                       what the person wants: read it first
 ```
 
-Every `entry` and `main` in extension.json names a source file under
+`main` and every `entry` in extension.json name a source file under
 `extension/src/`. Nothing writes extension.json but you.
 
 ## First steps in a project
@@ -70,14 +79,16 @@ Every `entry` and `main` in extension.json names a source file under
    wrote it (IDEA.md quotes it): that request is the brief.
 4. Pick the smallest surface and the lowest tier that do the job (the
    `surfaces` topic) and change the template toward it. Delete what the idea
-   does not need. A part the template lacks is one command:
-   `npx --no-install builddog-extension add main|mcp|settings|door` adds its files and
-   test, merges its contributions and permissions into extension.json, raises
-   `tier` when it needs to, and wires it in. For a panel, choose
-   `"ui": "components"` (the `components` topic): BuildDog draws it with its
-   own controls, in light and dark, and there is no HTML, CSS or theme to get
-   right. Draw a page of your own only for what those controls cannot draw,
-   such as a canvas, a chart or a custom widget.
+   does not need. For a panel, write a surface panel: read the `panels` topic,
+   and the `components` topic for the controls. BuildDog draws it with its own
+   controls on every client, in light and dark, and there is no HTML, CSS or
+   theme to get right. A project made from the `blank` template has no worker
+   yet: `npx --no-install builddog-extension add main` adds one, and then
+   change the panel in extension.json to `"ui": "surface"` with no `entry`.
+   A part that the template lacks is one command,
+   `npx --no-install builddog-extension add <part>` (`main`, `mcp`,
+   `settings` or `door`): it adds its files and test, merges its contributions and permissions into
+   extension.json, raises `tier` when it needs to, and wires it in.
 5. Start the loop below and keep it running while you work.
 
 ## The loop
@@ -101,16 +112,20 @@ JSON object per line. The `dev-loop` topic is the full reference.
    and never edit BuildDog's approval or extension files to get around an
    approval.
 2. **Edit and save.** Each save prints `reloaded`: the worker restarted on the
-   new code and every open surface redrew, on every client. There is nothing
-   to build, copy or reinstall.
-3. **Read what came back.** After each reload `--check` prints a `check`
-   (extension.json valid, the worker activated against the SDK's fake host,
-   each surface's imports resolved) and `--shot` writes a PNG of the first
-   surface as BuildDog draws it, to `extension/.sprintengine/shots/`. Open the
-   PNG and look at it. Lines the worker prints arrive as `[worker]`, and the
-   frames' `console.error`, `console.warn` and uncaught errors as `[frame]`,
-   each at the file and line: `[frame] src/panel.ts:28:17 Cannot read
-   properties of undefined`. Fix it at that place and save again.
+   new code, and every open viewer of its panels, in every window and browser
+   tab, was sent the new layout and a fresh copy of the model. There is
+   nothing to build, copy or reinstall.
+3. **Read what came back.** After each reload `--check` prints a `check`:
+   extension.json is valid, the worker activated against the SDK's fake host,
+   and each surface panel opened in the headless viewer, once for each of its
+   check scenarios, with a summary of what it drew. Lines that the worker
+   prints arrive as `[worker]`, at the file and line: `[worker]
+   src/main.ts:28:17 Cannot read properties of undefined`. Fix it at that
+   place and save again. `--shot` writes a PNG of a frame of the desktop-only
+   kind to `extension/.sprintengine/shots/`; a surface panel has no frame,
+   and its check and your tests are how you see it. A frame's
+   `console.error`, `console.warn` and uncaught errors arrive as `[frame]`
+   lines.
 4. **When it asks for more.** A save that adds a permission, a hook, an MCP
    tool or anything else the approval did not cover prints `approval` with
    what grew, and the extension waits until the person approves again. Asking
@@ -120,8 +135,10 @@ JSON object per line. The `dev-loop` topic is the full reference.
 
 `extension.status` (a BuildDog tool) says whether BuildDog sees the extension,
 whether it is approved, and why it is not running when it is not. Say what the
-person should click and what they should see: the PNG shows you a surface, but
-only they can try it in BuildDog's window.
+person should click and what they should see: the panel is offered by a
+workspace pane's + menu, and `extension.open` (or
+`npx --no-install builddog-extension open local.<id> --panel <id>`) opens it. Only they can try
+it in BuildDog's window.
 
 Without `npm run dev`: `npx --no-install builddog-extension dev load extension` once
 does the same registration, and the folder stays loaded (and reloads on save)
@@ -137,20 +154,18 @@ lists each code and what to do about it.
 
 ## How the source loads
 
-- A surface imports only its own files, by relative paths: `./list` finds
-  `list.tsx`, `list.ts`, … or `list/index.*`, and `./list.js` finds
-  `list.ts`. A package by name (`react`, or a value from the SDK) is refused,
-  with the file and line: copy the package's ESM files into the extension, or
-  bundle it yourself and import the bundle. `import type` from the SDK is
-  fine; types are removed. A components panel also imports
-  `@builddog/extension-sdk/components`, which BuildDog provides, and no
-  other package.
-- JSX is the classic form: `<b>x</b>` calls `h('b', null, 'x')` and `<>` is
-  `Fragment`. Import both from a file of your own; nothing supplies them.
 - The worker runs in Node with its types stripped (Node's own transpiler): no
-  `enum`, no `namespace`, no parameter properties, no JSX. Relative imports may leave out the
-  extension. `@builddog/extension-sdk` resolves from the extension's own
-  `node_modules` if it has one, else from the SDK of the BuildDog running it.
+  `enum`, no `namespace`, no parameter properties, and no JSX, so a panel's
+  layout is written with the builders. Relative imports may leave out the
+  extension. `@builddog/extension-sdk` and its subpaths resolve from the
+  extension's own `node_modules` if it has one, else from the SDK of the
+  BuildDog running it.
+- A frame of the desktop-only kind imports only its own files, by relative
+  paths: `./list` finds `list.tsx`, `list.ts`, … or `list/index.*`, and
+  `./list.js` finds `list.ts`. A package by name is refused, with the file and
+  line. `import type` from the SDK is fine; types are removed. Its JSX is the
+  classic form: `<b>x</b>` calls `h('b', null, 'x')`, and `<>` is `Fragment`,
+  which you import from a file of your own.
 - Nothing type-checks at load: `npm run typecheck` (part of `npm run check`)
   is the only type check.
 
@@ -161,35 +176,38 @@ the permissions every call needs (from the same table BuildDog's gate reads),
 storage's key and size limits, chat ownership, and the MCP tools extension.json
 declares. Write tests in `test/*.test.ts` with `node:test`; `npm test`
 (`builddog-extension test`) runs them with `node --test`, loading
-TypeScript the way BuildDog loads the extension:
+TypeScript the way BuildDog loads the extension.
+
+A panel is tested in a headless viewer, `openSurface`, that runs BuildDog's own
+surface reader as every client does, and acts on the panel as the person would
+(the `panels` topic has the whole kit):
 
 ```ts
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createFakeFrameHost, createFakeMainHost } from '@builddog/extension-sdk/testing'
+import { createFakeMainHost, openSurface } from '@builddog/extension-sdk/testing'
 import { manifest } from './manifest'
 import { activate } from '../extension/src/main'
-import { loadNotes } from '../extension/src/notes'
 
-test('the worker and the panel', async () => {
-  const main = createFakeMainHost({ manifest })                           // moduleId is local.<id>
+test('the worker and its panel', async () => {
+  const main = createFakeMainHost({ manifest })                 // moduleId is local.<id>
   await activate(main.host)
-  await main.methods.operate('plan-in-chat', { where: 'palette', workspaceId: 'ws-app' }) // a command run
-  main.services.conversations.emitEvent(ref, { type: 'turn_completed' }) // what the agent would do
-  assert.deepEqual(main.undeclared, [])                                   // nothing used undeclared
-
-  const frame = createFakeFrameHost({ manifest, main }) // a surface in its frame
-  const studio = frame.studio({ point: 'panels', id: 'notes', workspaceId: 'ws-app' })
-  assert.equal(await loadNotes(studio), '')
-  await studio.host.call('files.read', { workspaceId: 'ws-app', path: 'a.md' }) // rejects: not declared
+  const one = await openSurface(main, { panelId: 'reading' })   // two viewers, side by side
+  const two = await openSurface(main, { panelId: 'reading' })
+  await one.type({ label: 'Title' }, 'Notes')
+  await one.type({ label: 'Address' }, 'https://example.com/notes')
+  await one.press({ role: 'button', text: 'Add' })
+  await two.settled()
+  assert.ok(two.find({ label: 'Notes' }))
+  assert.deepEqual(main.undeclared, [])                         // nothing used undeclared
 })
 ```
 
 Every service and host method has a fake you can arrange and read back:
 `main.services.backlog.seed(...)`, `usage.record(...)`,
-`activity.addChat(...)`, `storage.changeExternally(...)` (a `git pull` the
-watch hears), `github.respond(...)` / `respondGraphql(...)` /
-`respondDownload(...)`, `workspaces.close(id)` / `setGitInfo(id, ...)`,
+`activity.addChat(...)`, `storage.peek(key)` and `storage.changeExternally(...)`
+(a `git pull` the watch hears), `github.respond(...)`, `respondGraphql(...)`
+and `respondDownload(...)`, `workspaces.close(id)` and `setGitInfo(id, ...)`,
 `main.setAppState(key, value)` (a Settings change the worker hears),
 `main.skills.setStatus(...)`, `textGeneration.respond(...)`,
 `conversations.restore(...)` (a saved chat appearing after launch),
@@ -200,40 +218,34 @@ watch hears), `github.respond(...)` / `respondGraphql(...)` /
 request fake answers `limit_reached` past thirty reads of GitHub in ten minutes
 of the fake clock, or five waiting at once, and reuses a reading for a minute,
 so a worker that polls is refused in its tests as it would be in BuildDog
-(`FAKE_PULL_REQUEST_LIMITS`, and `pullRequests.asked` lists each read). On a
-surface's side: `frame.toasts`,
-`frame.drafts`, `frame.openedDoors`, `frame.focusedTabs`, `frame.readied`
-(the surfaces that called `ready()`), `frame.logs` (its `log.write` lines),
-`frame.settings()`, `frame.file(...)`, `frame.emit(topic, payload)` (a worker
-event), `frame.setColorScheme(...)`, and `frame.mount(entry, surface, root)`
-runs a `mount` into a root you give it. Pass `invoker: [...]` to call as a
-paired device or browser that holds only those permissions. Pass
-`capabilities: [...]` to test a worker's host without one.
+(`FAKE_PULL_REQUEST_LIMITS`, and `pullRequests.asked` lists each read). Pass
+`capabilities: [...]` to test a worker's host without one. A frame of the
+desktop-only kind has a fake of its own, `createFakeFrameHost` (the
+`api-renderer` topic).
 
-A test has no DOM. Keep what a surface asks BuildDog for, and how it reads the
-answer, in functions a test can call, and look at the drawing in the PNGs
-`npm run dev` writes. `npm run check` also activates the worker against the
-fake host and lists the methods, MCP tools and hooks it registered: every
-command without an `action` needs an `operate` method of its name, and every
-declared MCP tool must be among them.
+`npm run check` also activates the worker against the fake host and lists the
+methods, MCP tools and hooks it registered: every command without an `action`
+needs an `operate` method of its name, and every declared MCP tool must be
+among them.
 
 ## The other topics
 
 | Topic | Read it when |
 | --- | --- |
+| `panels` | A panel that the worker owns and every client draws: the manifest, `definePanel`, the model and each viewer's view, actions and refusals, boards, limits, testing with `openSurface` and check scenarios, and the desktop-only `"ui": "html"` |
+| `components` | The catalogue of components that a panel is made of, with an example of each family |
 | `dev-loop` | The `builddog-extension` commands: every flag, the `--json` answers, events, error and exit codes |
 | `surfaces` | Choosing what the extension adds to BuildDog, its tier, and which API does it |
-| `components` | A panel drawn with BuildDog's own controls (`"ui": "components"`): atoms, testing with `mountPanel`, check scenarios, the catalogue |
 | `manifest` | Writing `extension/extension.json` |
 | `permissions` | Choosing permissions; what each one allows; how an approval holds |
-| `rules` | Before writing a surface or a worker: the mistakes that cost earlier extensions time |
-| `api-renderer` | The `studio` a surface's `mount` is handed |
+| `rules` | Before writing a panel or a worker: the mistakes that cost earlier extensions time |
+| `api-renderer` | The desktop-only kind: the `studio` that a frame's `mount` is handed |
 | `api-main` | The worker's `activate(studio)`: methods, commands, MCP tools, services, storage |
 | `hooks` | Checking, changing or refusing agents' tool calls, prompts, launches and saves, and hearing what they did |
-| `events` | Hearing BuildDog's events (workspaces made, removed or changed, agents' status) in a worker or a surface, and reaching the person's terminals from a worker |
+| `events` | Hearing BuildDog's events (workspaces made, removed or changed, agents' status) in a worker or a frame, and reaching the person's terminals from a worker |
 | `conversations` | Starting, prompting and reading the extension's own chats; one-shot text generation |
 | `brokers` | API keys and GitHub through the host |
-| `styling` | Drawing a surface: plain DOM or JSX, the theme's properties, your own CSS |
+| `styling` | The desktop-only kind: drawing a frame with plain DOM or JSX, the theme's properties, your own CSS |
 | `troubleshooting` | BuildDog does not list, approve or run the extension |
 | `publishing` | Signing with extension.sig, packing, handing it to others |
 | `catalogue` | Listing it in a catalogue: release entries, updates, the kill list, install links |
@@ -242,9 +254,10 @@ declared MCP tool must be among them.
 
 - `npm run check` passes with no warnings you have not explained. When a test
   fails, fix the code, not the test.
-- The last `npm run dev` reload printed a passing `check`, no `[frame]` or
-  `[worker]` errors, and a PNG that shows what the person asked for; you told
-  them exactly what to click and what they should see.
+- The last `npm run dev` reload printed a passing `check`, with each panel's
+  scenarios drawn as you meant them and no `[worker]` errors, and you told the
+  person exactly what to click and what they should see.
 - `tier` and `permissions` in extension.json are the minimum the extension
   needs; `IDEA.md` says what it does now.
-- Your own `test/*.test.ts` pin the logic worth pinning.
+- Your own `test/*.test.ts` pin the logic worth pinning: for a panel, what two
+  viewers see after each action, and each refusal's sentence.

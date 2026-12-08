@@ -1,0 +1,662 @@
+# Panels: drawn by every client, owned by the worker
+
+A panel is a tab in a workspace's pane. Make it a **surface panel**: the
+extension's worker owns it as data, and every BuildDog client that reaches the
+machine draws it with BuildDog's own controls. That is the desktop window, a
+desktop window paired with the machine, and a browser tab. No code of the
+extension runs in any of them.
+
+- The worker writes the panel's **layout** once, from the components of
+  BuildDog's catalogue (the `components` topic).
+- It keeps the panel's **shared model** for each workspace: the data that every
+  viewer of the panel in that workspace sees.
+- Each viewer has a **view** of its own, under `/view`: which drawer is open,
+  what it has typed, which row it chose.
+- A press, a tick or a move is a named **action**. It reaches a handler in the
+  worker, which answers it: applied, or refused with a sentence that the viewer
+  shows.
+
+A panel that draws its own page in a frame (`"ui": "html"`) is the
+desktop-only exception, at the end of this topic.
+
+## The manifest
+
+A surface panel has `"ui": "surface"` and no `entry`. The worker that defines
+it is `main`, so the tier is `worker`:
+
+```json
+{
+  "$schema": "../node_modules/@builddog/extension-sdk/extension.schema.json",
+  "manifestVersion": 1,
+  "id": "reading",
+  "version": "0.1.0",
+  "engines": { "studio": ">=0.13.0" },
+  "tier": "worker",
+  "name": "Reading list",
+  "description": "Links to read, shared by everyone who opens the panel.",
+  "permissions": ["storage:own"],
+  "main": "src/main.ts",
+  "contributes": {
+    "panels": [{ "id": "reading", "title": "Reading", "icon": "notes", "ui": "surface" }]
+  }
+}
+```
+
+`engines.studio` must cover the fields that you use; `npm run validate` says
+which version it needs. `storage:own` is only for keeping the list between
+runs, with `getModuleStorage`.
+
+## The whole worker
+
+This is a complete extension: a reading list that every viewer of a workspace
+shares. Each viewer types a title and an address of its own, adds the entry,
+ticks it as read, opens its link, or removes it.
+
+```ts
+import {
+  action,
+  bind,
+  Button,
+  call,
+  Checkbox,
+  definePanel,
+  each,
+  EmptyState,
+  IconButton,
+  Input,
+  Link,
+  Row,
+  Stack,
+  Text,
+} from '@builddog/extension-sdk/surfaces'
+import { getModuleStorage, type MainHost } from '@builddog/extension-sdk'
+
+type Entry = { id: string; title: string; url: string; read: boolean }
+type Reading = { entries: Entry[]; count: number; unread: number }
+
+const ADDRESS = '^https?://\\S+$'
+
+const layout = Stack({
+  gap: 'md',
+  children: [
+    Text({
+      muted: true,
+      text: call('pluralize', {
+        value: bind('/unread'),
+        zero: 'Nothing left to read',
+        one: 'One left to read',
+        other: call('formatString', { value: '${/unread} left to read' }),
+      }),
+    }),
+    EmptyState({
+      title: 'Nothing on the list yet',
+      icon: 'notes',
+      visible: call('equals', { a: bind('/count'), b: 0 }),
+    }),
+    Stack({
+      gap: 'xs',
+      children: each(
+        '/entries',
+        'id',
+        Row({
+          gap: 'sm',
+          align: 'center',
+          children: [
+            Checkbox({
+              label: bind('title'),
+              checked: bind('read'),
+              onChange: action('entry.read', { context: { id: bind('id') } }),
+            }),
+            Link({ text: 'Open', href: bind('url') }),
+            IconButton({
+              icon: 'delete',
+              label: 'Remove',
+              onPress: action('entry.remove', { context: { id: bind('id') } }),
+            }),
+          ],
+        }),
+      ),
+    }),
+    Row({
+      gap: 'sm',
+      children: [
+        Input({ label: 'Title', value: bind('/view/title') }),
+        Input({
+          label: 'Address',
+          placeholder: 'https://',
+          value: bind('/view/url'),
+          checks: [
+            {
+              condition: call('regex', { value: bind('/view/url'), pattern: ADDRESS }),
+              message: 'An address starts with https:// or http://.',
+            },
+          ],
+        }),
+        Button({
+          text: 'Add',
+          checks: [{ condition: call('required', { value: bind('/view/title') }), message: 'Give it a title.' }],
+          onPress: action('entry.add', { context: { title: bind('/view/title'), url: bind('/view/url') } }),
+        }),
+      ],
+    }),
+  ],
+})
+
+/** The counts that the layout shows, worked out again after each change. */
+function counted(entries: Entry[]): Reading {
+  return { entries, count: entries.length, unread: entries.filter((entry) => !entry.read).length }
+}
+
+export function activate(studio: MainHost): void {
+  const storage = getModuleStorage(studio)
+  const keyOf = (workspaceId: string | null) => `reading.${workspaceId ?? 'none'}`
+  let made = 0
+
+  const reading = definePanel<Reading>({
+    id: 'reading',
+    layout,
+    // Read when the first viewer of a workspace opens the panel.
+    async load(workspaceId) {
+      const stored = await storage.get({ key: keyOf(workspaceId) })
+      return stored.ok && stored.found ? counted((stored.value as Reading).entries) : counted([])
+    },
+    actions: {
+      'entry.add': async ({ context, model, view, workspaceId, edit }) => {
+        const title = String(context.title ?? '').trim()
+        const url = String(context.url ?? '').trim()
+        if (!title) return edit.refuse('Give it a title.')
+        if (!new RegExp(ADDRESS, 'u').test(url)) return edit.refuse('An address starts with https:// or http://.')
+        if (model.read().entries.some((entry) => entry.url === url))
+          return edit.refuse('That address is on the list already.')
+        const id = `e${Date.now().toString(36)}${(made += 1)}`
+        model.replace(counted([...model.read().entries, { id, title, url, read: false }]))
+        // Empty this viewer's boxes for the next entry. The worker never held what was typed.
+        view.remove('/view/title')
+        view.remove('/view/url')
+        await storage.set({ key: keyOf(workspaceId), value: model.read() })
+      },
+      'entry.read': async ({ context, model, workspaceId }) => {
+        const read = context.$event === true
+        model.replace(
+          counted(model.read().entries.map((entry) => (entry.id === context.id ? { ...entry, read } : entry))),
+        )
+        await storage.set({ key: keyOf(workspaceId), value: model.read() })
+      },
+      'entry.remove': async ({ context, model, workspaceId }) => {
+        model.replace(counted(model.read().entries.filter((entry) => entry.id !== context.id)))
+        await storage.set({ key: keyOf(workspaceId), value: model.read() })
+      },
+    },
+  })
+
+  // A BuildDog that cannot serve a surface panel throws here, so the worker asks first.
+  if (studio.supports('surface-panels')) studio.registerPanels([reading])
+}
+```
+
+What each piece does:
+
+- **The builders** (`Stack`, `Checkbox`, `Input` and the rest) come from
+  `@builddog/extension-sdk/surfaces`, one for each component of the catalogue,
+  typed from it. A prop takes a value as itself (`'Add'`), read from the data
+  (`bind('/view/title')`), or worked out in the viewer (`call('equals', …)`).
+- **`bind(path)`** reads the data at a JSON Pointer. A path with a leading `/`
+  starts at the root. A path without one is relative to the item of the list
+  that the component is drawn in: `bind('title')` is this entry's title.
+- **`each(path, key, item)`** draws `item` once for each entry of the list at
+  `path`. `key` is a path, relative to the item, whose value (a text or a
+  number) names it. It is required: an item keeps its own state when the list
+  is reordered, and two items with the same key, or one with none, are left
+  out with a warning.
+- **`action(name, { context })`** is a press for the worker. The context is
+  worked out against the data where it was pressed, so `{ id: bind('id') }`
+  sends the id of the row that was pressed. What a control reports itself (the
+  tick of a Checkbox, a board's move, a table's sort) arrives as
+  `context.$event`.
+- **`checks`** on a Button, an IconButton or a MenuItem disable it while a check
+  fails, and the first failing message is its tooltip. On an Input, a Textarea
+  or a DateTimeInput a failing check marks it as invalid. A check is only for
+  the person's sake: the handler checks again, since the worker trusts nothing
+  that a client sends.
+- **`definePanel`** checks the layout against the catalogue when it runs, and
+  throws a `SurfaceLayoutError` that names the component when something is
+  wrong: a prop that it does not take, a child that it cannot hold, an action
+  with no handler, a relative path outside a list.
+- **`studio.registerPanels([panel])`** hands BuildDog the panels. Each must be
+  declared in extension.json with `"ui": "surface"`. Ask
+  `studio.supports('surface-panels')` first.
+
+The worker loads as written, with its types stripped, and BuildDog does not
+compile JSX in it, so write the layout with the builders. The same builders
+work as JSX (with `jsxImportSource` set to `@builddog/extension-sdk/surfaces`)
+only in a worker that you bundle yourself.
+
+Write the model's type with `type`, not `interface`: `definePanel<M>` needs a
+type that is JSON through and through, and an interface does not say so.
+
+## The shared model
+
+The shared model belongs to one panel in one workspace. Every viewer of the
+panel in that workspace sees it.
+
+- **`load(workspaceId)`** reads it when the first viewer of the workspace opens
+  the panel. Without a `load`, a model starts as `{}`. A panel opened in no
+  workspace has the workspace `null`.
+- **In a handler**, `model` is that workspace's model, already loaded:
+  `read()` or `read(path)`, `write(path, value)`, `remove(path)`,
+  `replace(model)` and `update((draft) => { … })`.
+- **Anywhere else** in the worker (a timer, one of BuildDog's events, an MCP
+  tool), take it with `panel.model(workspaceId)` and await `ready()` before
+  you write. A panel with a `load` refuses a write until the model has
+  loaded, since the load would overwrite it.
+- **What goes out.** Changes go to every viewer of the workspace at most once
+  every 50 milliseconds, as the smallest updates: an object key by key, a list
+  of the same length item by item, and a list whose length changed whole. So
+  keep lists short, and make many changes in one `update` or `replace`.
+- **What a model may hold.** JSON only, with no `null` (a `null` would remove
+  the key on its way to a viewer, so `write(path, null)` throws: use
+  `remove(path)`), and never the key `view`, which is each viewer's own.
+- A model stays in the worker's memory for as long as the worker runs.
+  `panel.forget(workspaceId)` drops the model of a workspace that nobody
+  views, such as one that was removed. Keep what must outlive the worker in
+  storage, as the example does.
+
+## Each viewer's view
+
+Each viewer has its own data under `/view`. Two people on one board see the
+same cards and keep their own drawers, drafts and selections.
+
+- **The viewer writes its own view** with a two-way binding or with `set`,
+  `toggle` and `clear`. When a value control's value prop is bound (an
+  Input's `value`, a Checkbox's `checked`, a Select's `value`), what the
+  person types or picks is written at once into that viewer's copy of the
+  data, and nothing is sent. The worker reads the value from the context of
+  the next action that names it, as `entry.add` reads `/view/title`.
+- **The worker writes a viewer's view** with the `view` that a handler is
+  handed (it keeps working after the handler returns), with
+  `panel.view(viewerId)` for one viewer (`panel.viewers()` lists them), or with
+  `panel.views(workspaceId)` for every viewer of a workspace. Each takes
+  `write('/view/…', value)` and `remove('/view/…')`.
+- **`view(opening)`** in the definition makes a viewer's view when it opens
+  the panel. `opening` holds `workspaceId`, `invoker` and `args`, the JSON
+  that `studio.openPanel` or an agent's `extension.open` handed the panel.
+  Without it, a view starts as `{}`. Opening a panel that a viewer already
+  shows with new `args` makes its view again.
+- **Keep drafts in paths that the worker does not write.** A write of the
+  worker's replaces what the viewer had at that path, what the person typed
+  included. The viewer keeps its own value at every other path, through every
+  update and a dropped connection. To empty a box after an action, remove its
+  path (`view.remove('/view/title')`): a value control whose path holds
+  nothing shows its `defaultValue`, or else nothing.
+- A view is at most 32 KiB. Keep ids in it, not copies of the model.
+
+### A control bound to shared data
+
+A value control may be bound to the shared model too, as the Checkbox is
+bound to its entry's `read`. Ticking it writes the viewer's copy at once and
+runs the action, whose `context.$event` is the new value. The worker writes
+the value into the shared model, and every viewer sees it.
+
+The viewer's own write stays until the worker writes that path. So when the
+handler refuses such an action, or applies it without changing the value, the
+viewer goes on showing what the person chose. Refuse a change of a bound value
+only when its item is gone, and then remove the item. When a change can be
+refused for other reasons, leave the value unbound, show it with words or a
+Badge, and change it with a Button or a MenuItem.
+
+## Actions and refusals
+
+Every action is numbered, and the worker answers every one. A handler is
+handed:
+
+| Field | What it is |
+| --- | --- |
+| `name` | The action's name |
+| `context` | Its context, worked out against the viewer's data where it was pressed. What a control reports is `$event` |
+| `source` | The id of the component that sent it |
+| `revision` | The revision of the shared model that the viewer had drawn |
+| `workspaceId` | The workspace of the viewer, or null |
+| `viewer` | `{ id, invoker }`: the viewer, its client (`owner` for the person's own windows) and what the client was granted |
+| `model` | The shared model of that workspace |
+| `view` | The viewer's own data |
+| `edit` | The answer: `apply()`, or `refuse(sentence)` |
+
+Returning from the handler applies the action, and so does `edit.apply()`.
+`edit.refuse('A sentence for the person.')` refuses it: the viewer shows the
+sentence where the panel is, and a change that it drew ahead of the worker
+(a card that it moved) goes back.
+
+BuildDog refuses an action by itself, with a sentence, before or around your
+handler:
+
+| When | The sentence |
+| --- | --- |
+| The viewer may only look: a device paired to read the chats, without `extension:operate` | "Phone may look at this panel but not change it." (with the device's name) |
+| The panel has no handler for the action | "This panel cannot do that." |
+| The handler throws, or its promise rejects | "The extension could not do this." |
+| The handler takes longer than 30 seconds | "The extension took too long to do this." |
+| The action could not be read | "BuildDog could not read this change." |
+
+A viewer's actions are handled one after another, in the order that they were
+made. Past 30 seconds the viewer's next action is handled, and an `apply` or a
+`refuse` that comes later does nothing. Hand slow work to a promise that the
+handler does not await, and write its result to the model when it is done.
+
+A handler runs as the viewer who acted: what it calls is checked against what
+that client holds, as well as against the extension's approval.
+
+### What runs in the viewer, without an action
+
+These run in the viewer and send nothing. They change something, so they are
+allowed only as what a press does (`onPress`, `onSelect`, a change prop), never
+in a prop that is drawn:
+
+| Call | What it does |
+| --- | --- |
+| `set('/view/tab', 'done')` | Writes a value into the viewer's own data |
+| `toggle('/view/drawer')` | Flips a boolean there; a missing one becomes true |
+| `clear('/view/selected')` | Removes a value there |
+| `call('openUrl', { url })` | Opens an `https:`, `http:` or `mailto:` address in the person's browser |
+| `call('openChat', { id })` | Brings a chat of the panel's workspace to the front, by its agent id |
+| `call('openFile', { path, line, column })` | Brings a file of the panel's workspace to the front, at a line and a column |
+
+`openUrl`, `openChat` and `openFile` need the person's press on a Button, an
+IconButton, a ListItem, a Link or a MenuItem. An edit, a close, a move or a
+selection never opens anything. A Link with an `href` and no `onPress` opens
+its address when it is pressed.
+
+## Drawers, dialogs and the chosen item
+
+A Dialog's and a Drawer's `open` is bound to a path under `/view`, and so is a
+Menu's when it has one. The component writes that path itself as the person
+opens and closes it, so its `onClose` (a Menu's `onOpenChange`) is an action
+for the worker or is left out, and never `set` or another call. An overlay
+with a bound `open` is never drawn for each item of a list, where every item
+would share the path. So keep one drawer outside the list, and the chosen
+item under `/view`:
+
+```ts
+const chosen = call('equals', { a: bind('id'), b: bind('/view/selected') })
+
+const layout = Stack({
+  children: [
+    List({
+      label: 'Entries',
+      children: each(
+        '/entries',
+        'id',
+        ListItem({
+          title: bind('title'),
+          current: chosen,
+          onPress: action('entry.open', { context: { id: bind('id') } }),
+        }),
+      ),
+    }),
+    // One drawer. It reads the shared model, so a change that someone else makes shows in it at once.
+    Drawer({
+      title: 'Entry',
+      open: bind('/view/drawer'),
+      children: each('/entries', 'id', Text({ text: bind('url'), visible: chosen })),
+    }),
+  ],
+})
+```
+
+The handler of `entry.open` writes `/view/selected` and then `/view/drawer`
+as `true`. A closed overlay is still checked, so a required prop of it must
+still find a value: give a closed drawer a literal `title`, or start the view
+with one. `check` and the headless viewer say so in a sentence when they see a
+closed overlay drawn as a placeholder.
+
+## Moves on a board
+
+A `Board` holds `Lane`s, and a `Lane` holds `BoardCard`s. Draw both from the
+data with `each`, keyed by your own ids. A Lane names your lane with `laneId`
+and a BoardCard names your card with `cardId`, since `id` is the component's
+own:
+
+```ts
+Board({
+  label: 'Tasks',
+  onMove: action('task.move'),
+  children: each(
+    '/lanes',
+    'key',
+    Lane({
+      laneId: bind('key'),
+      title: bind('title'),
+      emptyText: 'Nothing here',
+      children: each('cards', 'key', BoardCard({ cardId: bind('key'), title: bind('title'), draggable: true })),
+    }),
+  ),
+})
+```
+
+The person drags a card, or moves it with Option and an arrow key (Alt off
+macOS), or picks "Move to" in its context menu. The viewer draws the move at
+once and keeps it drawn until the worker answers, and a late update of the
+model cannot undo it. The worker hears one action, with the move as
+`context.$event`: `{ cardId, fromLaneId, toLaneId, index, beforeCardId }`.
+
+Place the card in front of the card whose key is `beforeCardId`, or at the
+end of the lane when it is null. Do not place it by `index`, which is where it
+was drawn and differs from its place in the data when cards are hidden. Find
+the card by its key in whichever lane holds it, not in `fromLaneId`, which is
+where the person saw it:
+
+```ts
+'task.move': ({ context, model, edit }) => {
+  const move = context.$event as { cardId: string; toLaneId: string; beforeCardId: string | null }
+  const lanes = model.read().lanes
+  if (!lanes.some((lane) => lane.key === move.toLaneId) || !lanes.some((lane) => lane.cards.some((card) => card.key === move.cardId)))
+    return edit.refuse('That task or its lane is gone.')
+  model.update((draft) => {
+    const from = draft.lanes.find((lane) => lane.cards.some((card) => card.key === move.cardId))!
+    const [card] = from.cards.splice(from.cards.findIndex((each) => each.key === move.cardId), 1)
+    const to = draft.lanes.find((lane) => lane.key === move.toLaneId)!.cards
+    const before = to.findIndex((each) => each.key === move.beforeCardId)
+    to.splice(before < 0 ? to.length : before, 0, card!)
+  })
+}
+```
+
+A refused move goes back to where it was. A lane whose list you cap (the
+newest hundred, say) states its real count by binding `count`, and a move
+adds to and takes from the two lanes' counts while it is drawn ahead. The
+`surface-panel` template is a whole board: lanes, a drawer for the chosen
+card, a dialog that confirms a delete, and a context menu on each card.
+
+## Limits, and what happens at them
+
+| Limit | What happens past it |
+| --- | --- |
+| A shared model of 448 KiB measured, 40,000 objects and lists, 100 deep | The write throws, and in a handler the action is refused |
+| A view of 32 KiB | The write throws, and a write for several viewers writes none |
+| A layout of 5,000 components, 64 deep | `definePanel` and `setLayout` throw |
+| A path of 1,024 characters and 32 segments | The layout throws, or the viewer refuses the message |
+| An action's context, sent up: 64 KiB of JSON | The viewer refuses to send it. Send ids, never documents |
+| `args` of an open: 8 KiB of JSON, 32 deep | `openPanel` is refused with `invalid_params` |
+| 64 viewers of one panel, over every window and workspace | The next viewer is told in a sentence that it cannot open the panel now |
+| A handler's 30 seconds | The action is refused, as above |
+| 500,000 steps of work to draw the panel or run an action in a viewer | The view is refused with a sentence, and the last one stays |
+| A `regex` pattern: 256 characters, no groups and no `\|`, tested against 2,000 characters | The layout throws |
+| A list that grows without bound | Nothing stops it but the model's size: cap it yourself, and give the lane or the list its real count |
+
+The worker sends changes at most once every 50 milliseconds for each panel and
+workspace, and takes care of how many messages a change needs. When the worker
+stops, each viewer is told in a sentence. When it starts again, each viewer
+subscribes again and is sent a fresh copy of the model, and it keeps what the
+person typed under `/view`.
+
+## Testing with the headless viewer
+
+`openSurface` from `@builddog/extension-sdk/testing` opens the panel in a
+headless viewer. It runs BuildDog's own surface reader, as every client does,
+and acts on the panel as the person would. Activate the worker against the
+fake main host, then open as many viewers as you like:
+
+```ts
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { createFakeMainHost, openSurface } from '@builddog/extension-sdk/testing'
+
+import { activate } from '../extension/src/main'
+import { manifest } from './manifest'
+
+test('an entry added in one viewer shows in the other, and is kept', async () => {
+  const fake = createFakeMainHost({ manifest })
+  activate(fake.host)
+  const one = await openSurface(fake, { panelId: 'reading' })
+  const two = await openSurface(fake, { panelId: 'reading' })
+  await one.type({ label: 'Title' }, 'Notes on surfaces')
+  await one.type({ label: 'Address' }, 'https://example.com/surfaces')
+  await one.press({ role: 'button', text: 'Add' })
+  await two.settled()
+  assert.ok(two.find({ type: 'Checkbox', label: 'Notes on surfaces' }))
+  assert.equal(one.valueOf({ label: 'Title' }), '', 'the box is empty for the next entry')
+  assert.equal(two.read('/view/title'), undefined, 'the other viewer typed nothing')
+
+  await two.toggle({ label: 'Notes on surfaces' })
+  await one.settled()
+  assert.equal(one.read('/unread'), 0)
+  const stored = fake.services.storage.peek('reading.ws-app') as { entries: unknown[] }
+  assert.equal(stored.entries.length, 1)
+  for (const view of [one, two]) assert.deepEqual(view.errors, [])
+  await one.close()
+  await two.close()
+})
+
+test('a second entry with the same address is refused in words', async () => {
+  const fake = createFakeMainHost({ manifest })
+  activate(fake.host)
+  const view = await openSurface(fake, { panelId: 'reading' })
+  for (const title of ['First', 'Second']) {
+    await view.type({ label: 'Title' }, title)
+    await view.type({ label: 'Address' }, 'https://example.com/a')
+    await view.press({ role: 'button', text: 'Add' })
+  }
+  assert.deepEqual(
+    view.refusals.map((each) => each.sentence),
+    ['That address is on the list already.'],
+  )
+  await view.close()
+})
+
+test('a device that may only look is refused', async () => {
+  const fake = createFakeMainHost({ manifest })
+  activate(fake.host)
+  const phone = await openSurface(fake, {
+    panelId: 'reading',
+    invoker: { clientId: 'phone-1', deviceName: 'Phone', grants: ['extension:read'] },
+  })
+  await phone.type({ label: 'Title' }, 'Mine')
+  await phone.type({ label: 'Address' }, 'https://example.com/b')
+  await phone.press({ role: 'button', text: 'Add' })
+  assert.deepEqual(
+    phone.refusals.map((each) => each.sentence),
+    ['Phone may look at this panel but not change it.'],
+  )
+  await phone.close()
+})
+```
+
+`test/manifest.ts`, which every template has, reads extension.json and
+validates it for the fake host. What the viewer offers:
+
+- **To act:** `press`, `type` (with `{ replace, submit }`), `submit`,
+  `toggle`, `select`, `slide`, `setDateTime`, `pick` (an AgentPicker), `move`
+  (a card, with `{ toLaneId, index }`), `choose` (an item of a menu, by its
+  label), `dismiss` and `confirm` (an overlay), `sort`, `selectRows`,
+  `activateRow`, `loadMore`, `expand`, `collapse`, `selectItem` and
+  `activateItem`.
+- **To read:** `find` and `findAll` (by `type`, `role`, `text` or `label`),
+  `valueOf`, `rowsOf`, `expandedOf`, `tree()`, and `read(path)`, the viewer's
+  copy of the data with its `/view`.
+- **What happened:** `refusals` (each `{ edit, sentence }`), `errors` (what the
+  reader refused, which a test expects to be empty), `warnings`, `openedUrls`,
+  `openedChats`, `openedFiles`, `pendingEdits`, `received`, `sent` and
+  `revision`.
+- **Timing:** `settled()`, `hold()` and `release()` (a slow connection: a move
+  is drawn while what the worker sent is held, and a refused move goes back
+  on `release`), `open(args)` (opened again) and `close()`.
+
+Every action waits until the worker has answered it, so a test reads the
+result at once. Another viewer needs `settled()` before it reads what came
+down. A press that a test makes counts as the person's, so `openUrl`,
+`openChat` and `openFile` run and are recorded. `openSurface` also takes the
+panel itself (what `definePanel` answers) instead of the fake host, and
+`workspaceId`, `args`, `invoker`, `locale` and `timeZone`.
+
+### Check scenarios
+
+`npm run check` opens each surface panel in the headless viewer, on a worker
+activated afresh, and prints what it drew: a layout that the catalogue refuses,
+a model over its limits or a message that the reader refuses fails the check.
+To open it in more than one state, put a scenarios file beside the worker,
+named for the panel (`src/reading.check.ts` for the panel `reading` when the
+worker is `src/main.ts`):
+
+```ts
+import { defineSurfaceCheck } from '@builddog/extension-sdk/testing'
+
+export default defineSurfaceCheck({
+  empty: {},
+  'with two entries': {
+    storage: {
+      global: {
+        'reading.ws-app': {
+          entries: [
+            { id: 'a', title: 'First', url: 'https://example.com/a', read: false },
+            { id: 'b', title: 'Second', url: 'https://example.com/b', read: true },
+          ],
+          count: 2,
+          unread: 1,
+        },
+      },
+    },
+  },
+})
+```
+
+A scenario takes what the fake host takes (`workspaces`, `storage`,
+`appState`, `chatRuntimes`) and what the viewer takes (`workspaceId`, `args`,
+`invoker`, `locale`, `timeZone`). The fake host's workspace is `ws-app`.
+
+## Writing it with BuildDog running
+
+`npm run dev` registers `extension/` as a development folder and keeps
+running (the `start` and `dev-loop` topics). After the person approves it
+once, each save restarts the worker on the new code, and every open viewer of
+the panel, in every window and browser tab, is sent a fresh copy of the model
+and the new layout. What the person typed under `/view` stays. Lines that the
+worker prints arrive as `[worker]` lines, at their file and line.
+
+To see the panel, open it from the + menu of a workspace's pane, or run
+`npx --no-install builddog-extension open local.reading --panel reading` (a
+development folder's key is `local.<id>`). With
+`--check`, `npm run dev` runs `check` after each save and prints what each
+scenario drew. A shot (`--shot`, `shot`) pictures only a frame of the
+desktop-only kind, so for a surface panel read what `check` prints and what
+your tests say, and ask the person to look at the panel in their window.
+
+## The desktop-only kind: `"ui": "html"`
+
+A panel with `"ui": "html"` (the default when a panel has an `entry` and no
+`ui`) draws its own page in a sandboxed frame, with code of the extension that
+runs in the window. Doors, settings sections and custom editors are drawn the
+same way. This kind is drawn only in the desktop's own window. A browser tab,
+a desktop window paired with the machine, and the phone do not show it.
+
+Choose it only when the panel must own its pixels and only the person at the
+desktop needs it:
+
+- a custom editor for a file type, which BuildDog opens in the file's tab;
+- a drawing that no component of the catalogue can make, such as a canvas or
+  a chart of your own;
+- a tool that is about this desktop alone.
+
+Anything that a browser tab, a paired window or another person should see is
+a surface panel. The frame's API is in the `api-renderer` topic, and drawing
+in it is in the `styling` topic. The `panel` template is a frame panel, and
+`surface-panel` is the one to start from for everything else.
