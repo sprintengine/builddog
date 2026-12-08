@@ -796,7 +796,10 @@ already run commands on the machine. A pairing that gains or loses it is sent
 grant is never an owner's. No default grants it: an approval or an
 offer that names no scopes, the one-click Grant in Settings and an OAuth
 sign-in that asks for none each grant every family but this one. It is given
-at a Standard pairing or by picking it by name. An older BuildDog drops the name from the pairing
+at a Standard pairing or by picking it by name, and a machine that is
+already paired is given it, or has it taken back, on its own line in the
+scopes that Settings shows for the machine. The one-click Grant keeps it on
+a machine that holds it. An older BuildDog drops the name from the pairing
 and serves the device on its other scopes. One device may hold at most 32
 sockets at once, these and its tool streams at `/tailnet/v1/stream` counted together
 (`MAX_SOCKETS_PER_DEVICE` in `tailnet-gateway-server.ts`): a paired desktop

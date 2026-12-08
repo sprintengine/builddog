@@ -3822,6 +3822,9 @@ export const en = {
       grantedScopes: 'Granted scopes',
       notGranted: 'Not granted',
       grant: 'Grant',
+      grantScope: (scope: unknown) => `Grant ${scope}`,
+      takeBack: 'Take back',
+      takeBackScope: (scope: unknown) => `Take back ${scope}`,
       whatYouCanDoThere: 'What you can do there',
     },
     // src/renderer/src/components/remote/OutboundPairRequestCard.tsx
