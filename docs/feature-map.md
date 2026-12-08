@@ -502,7 +502,9 @@ The wire from the worker to every client: the `surfaces.*` protocol and its limi
 to, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
 `src/server/extensions/surfaces/surface-hub.test.ts`,
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`,
-`src/renderer/src/components/extensions/surfaces/machinePanelRows.test.ts`, and the end-to-end test in
+`src/renderer/src/components/extensions/surfaces/machinePanelRows.test.ts`,
+`src/renderer/src/components/extensions/surfaces/SurfacePanelPane.test.tsx`,
+`src/renderer/src/components/workspace/pane/WorkspacePaneBody.remoteExtension.test.tsx`, and the end-to-end test in
 `src/server/studio-server.extensions.test.ts`.
 
 **Custom editors** (an extension's editor for files of a type, in the file's tab, with a document session): the

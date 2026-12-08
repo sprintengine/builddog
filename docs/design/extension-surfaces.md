@@ -760,8 +760,13 @@ grant with the press that it was granted to, shows a refusal where the panel
 is with no label, and says in one sentence when the panel cannot be drawn.
 `SurfacePanelPane.tsx` picks the Studio: the pane's chat's machine, through
 the client that the window holds to it, or the window's own Studio for its
-own chats. A browser tab's chats are its server's. The add-tab menu of a pane
-lists the panels of that same machine (`machinePanelRows.ts`).
+own chats. A browser tab's chats are its server's. The pane tab keeps the
+args that it was last opened with, so a session that the pane makes again
+while the tab shows subscribes with them. The add-tab menu of a pane lists
+the panels of that same machine (`machinePanelRows.ts`). A panel of an
+extension that only that machine runs is offered and drawn whatever this
+window has switched on, since that machine's subscription says whether the
+panel is served.
 
 ## 10. Authority, and limits
 
