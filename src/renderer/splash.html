@@ -20,7 +20,8 @@
       orange gradient of the homepage's hero, with the brand kit's black hound
       in the middle. A nightly build opens on the website's cream with its
       faint diagonal lines, with the nightly's lavender hound and a "Nightly"
-      word under the wordmark. Both grounds are CSS gradients, so they paint
+      word under the wordmark. The wordmark is the brand's own BUILDDOG, from
+      the kit's outlines. Both grounds are CSS gradients, so they paint
       with the first frame and stay crisp at any pixel density. Main says which
       build this is in the URL (`?channel=nightly`, splash-window.ts
       splashQuery), and the script below reads it before <body> is parsed, so
@@ -65,7 +66,6 @@
         --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
         --space-sm: 8px; /* --sem-space-sm */
         --space-xl: 16px; /* --sem-space-xl */
-        --font-size-body: 13px; /* --sem-font-size-body */
       }
 
       * {
@@ -126,26 +126,18 @@
         background-image: url('../../resources/brand/hound-nightly.svg');
       }
 
-      /* The wordmark's face, and nothing else's (design-system/foundations/
-         principles.md, Type). It ships beside this document, so the plate
-         never waits on the network for it. */
-      @font-face {
-        font-family: 'Young Serif';
-        font-style: normal;
-        font-weight: 400;
-        font-display: block;
-        src: url('./src/assets/fonts/young-serif/young-serif-latin-400-normal.woff2') format('woff2');
-      }
-
-      /* The wordmark, set the way the phone's wordmark sets it: "BuildDog" in
-         Young Serif at its one weight, in a single ink. Larger here than the
-         sidebar's 14px because this is the brand moment rather than chrome. */
+      /* The brand's wordmark: the kit's outlines of BUILDDOG, heavy and
+         leaning forward 12 degrees, the same as the website's. It is drawn
+         as a mask over the ink, so it is the same ink as the status line and
+         the progress line on both grounds. Like the hounds, the build inlines
+         it, so it loads nothing. The width keeps it a caption under the
+         hound rather than a rival to it. */
       .wordmark {
-        font-family: 'Young Serif', Georgia, serif;
-        font-size: 22px;
-        font-weight: 400;
-        line-height: 1;
-        color: var(--ink);
+        width: 128px;
+        aspect-ratio: 5718.72 / 728;
+        background: var(--ink);
+        -webkit-mask: url('../../resources/brand/kit/wordmark-12deg.svg') center / contain no-repeat;
+        mask: url('../../resources/brand/kit/wordmark-12deg.svg') center / contain no-repeat;
       }
 
       /* The wordmark and, on a nightly, the channel word under it, both
@@ -161,15 +153,19 @@
         display: none;
       }
 
-      /* "Nightly" in the interface face, not the wordmark's (that face is the
-         name's alone): semibold, a step down in size and in the softer ink, so
-         it qualifies the name rather than competing with it. */
+      /* "Nightly" follows the wordmark's lettering: heavy, in capitals and
+         leaning forward 12 degrees. The face that the wordmark was drawn in
+         is not in the repository, so it is set in the interface face at its
+         heaviest weight, smaller than the wordmark and in the same ink. */
       :root[data-channel='nightly'] .channel {
         display: block;
-        font-size: var(--font-size-body);
-        font-weight: 600;
-        letter-spacing: -0.011em;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
         line-height: 1;
+        text-transform: uppercase;
+        color: var(--ink);
+        transform: skewX(-12deg);
       }
 
       .status {
@@ -204,7 +200,7 @@
     <div class="body">
       <div class="mark" aria-hidden="true"></div>
       <div class="lockup">
-        <div class="wordmark">BuildDog</div>
+        <div class="wordmark" role="img" aria-label="BuildDog"></div>
         <div class="channel">Nightly</div>
       </div>
       <!-- The static default covers the few frames before the first progress

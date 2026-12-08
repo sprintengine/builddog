@@ -86,11 +86,12 @@ stable. The renderer never parses the version to decide.
 
 - **At launch, the splash plate.** The website's cream with its faint
   diagonal lines, the nightly icon's lavender hound in the middle, and the word
-  "Nightly" under the wordmark, in the interface face (the wordmark's face is
-  the name's alone), semibold, a step down and in the website's softer ink.
-  A stable build opens on the orange gradient of the website's hero, with the
-  brand kit's black hound. The splash is the one surface that shows the mark
-  outside the icon, because it *is* the launch of the icon's application;
+  "NIGHTLY" under the brand kit's BUILDDOG wordmark. The word follows the
+  wordmark's lettering, heavy, in capitals and leaning forward 12 degrees, set
+  in the interface face because the wordmark's own face is not in the
+  repository. A stable build opens on the orange gradient of the website's
+  hero, with the brand kit's black hound. The splash is the one surface that
+  shows the mark outside the icon, because it *is* the launch of the icon's application;
   product UI still never does. Both grounds are copied from the website's CSS
   (`website/public`), and a test checks that they still match it.
 - **In the window, the brand mark's night tile** (owner ruling 2026-10-30).
