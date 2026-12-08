@@ -9,7 +9,11 @@
 //
 // A drift test, as the SDK's generated files are: run with
 // UPDATE_EXTENSION_REFERENCE=1 to write design-system/surfaces/catalogue.json
-// again, then `node design-system/scripts/build-catalog.mjs`.
+// again, then `node design-system/scripts/build-catalog.mjs`. The check holds
+// the file to what the catalogue owns: its components, their props and the
+// markup of their examples. The stylesheet in the file is left out, so that a
+// change to the app's styles anywhere else does not fail it. The stylesheet is
+// compiled afresh whenever the file is written again.
 
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -212,16 +216,18 @@ test('every component of the catalogue has an example, drawn whole by the window
       ...(COMPONENT_EXAMPLES[name].height ? { height: COMPONENT_EXAMPLES[name].height } : {}),
     })
   }
-  const css = await stylesheetFor(components.map((each) => each.markup).join('\n'))
-  const expected = `${JSON.stringify({ catalogId: COMPONENT_CATALOG_ID, components, css }, null, 2)}\n`
   if (UPDATE) {
-    writeFileSync(OUT, expected)
+    const css = await stylesheetFor(components.map((each) => each.markup).join('\n'))
+    writeFileSync(OUT, `${JSON.stringify({ catalogId: COMPONENT_CATALOG_ID, components, css }, null, 2)}\n`)
     const built = spawnSync(process.execPath, [join(BUNDLE, 'scripts/build-catalog.mjs'), BUNDLE], { encoding: 'utf8' })
     expect(built.status, built.stderr).toBe(0)
   }
-  expect(readFileSync(OUT, 'utf8') === expected, `design-system/surfaces/catalogue.json is out of date. ${HOW}`).toBe(
-    true,
-  )
+  const written = JSON.parse(readFileSync(OUT, 'utf8')) as { catalogId: unknown; components: unknown }
+  expect(
+    JSON.stringify({ catalogId: written.catalogId, components: written.components }) ===
+      JSON.stringify({ catalogId: COMPONENT_CATALOG_ID, components }),
+    `design-system/surfaces/catalogue.json is out of date. ${HOW}`,
+  ).toBe(true)
   // The page that the design system serves is built from the file: build a copy and hold the page to it.
   const copy = mkdtempSync(join(tmpdir(), 'catalogue-tab-'))
   try {
