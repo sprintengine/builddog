@@ -148,6 +148,8 @@ function counted(entries: Entry[]): Reading {
 }
 
 export function activate(studio: MainHost): void {
+  // A BuildDog that cannot serve a surface panel throws at registerPanels, so the worker asks first.
+  if (!studio.supports('surface-panels')) return
   const storage = getModuleStorage(studio)
   const keyOf = (workspaceId: string | null) => `reading.${workspaceId ?? 'none'}`
   let made = 0
@@ -191,8 +193,7 @@ export function activate(studio: MainHost): void {
     },
   })
 
-  // A BuildDog that cannot serve a surface panel throws here, so the worker asks first.
-  if (studio.supports('surface-panels')) studio.registerPanels([reading])
+  studio.registerPanels([reading])
 }
 ```
 
@@ -230,7 +231,10 @@ What each piece does:
   with no handler, a relative path outside a list.
 - **`studio.registerPanels([panel])`** hands BuildDog the panels. Each must be
   declared in extension.json with `"ui": "surface"`. Ask
-  `studio.supports('surface-panels')` first.
+  `studio.supports('surface-panels')` first, before anything else in
+  `activate`. A BuildDog with surface-panels always has storage, so a panel's
+  worker need not ask. Ask `supports('storage')` only in a worker that must
+  also run where storage is missing.
 
 The worker loads as written, with its types stripped, and BuildDog does not
 compile JSX in it, so write the layout with the builders. The same builders

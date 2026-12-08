@@ -141,6 +141,9 @@ function find(model: TasksModel, key: unknown): { cards: Task[]; index: number }
 }
 
 export function activate(studio: MainHost): void {
+  // A BuildDog that cannot serve a surface panel yet would throw at registerPanels, so the worker asks
+  // first. One that can always has storage, so the worker need not ask about that.
+  if (!studio.supports('surface-panels')) return
   const storage = getModuleStorage(studio)
   const keyOf = (workspaceId: string | null) => `tasks.${workspaceId ?? 'none'}`
   let made = 0
@@ -199,6 +202,5 @@ export function activate(studio: MainHost): void {
     },
   })
 
-  // A BuildDog that cannot serve a surface panel yet throws here, so the worker asks first.
-  if (studio.supports('surface-panels')) studio.registerPanels([tasks])
+  studio.registerPanels([tasks])
 }

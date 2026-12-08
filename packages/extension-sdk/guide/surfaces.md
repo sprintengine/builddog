@@ -93,4 +93,6 @@ Before relying on a capability, ask: in the worker, `studio.supports('surface-pa
 `'conversations'`, `'secrets'`, `'github'`, `'storage'`, `'mcp-tools'`,
 `'pull-requests'`, …; in a frame, `studio.host.has(method)` (`'chat.draft'`,
 `'tabs.focus'`, …). A host without it answers `false`; degrade with a message
-instead of throwing.
+instead of throwing. A BuildDog with surface-panels always has storage, so a
+panel's worker need not ask. Ask `supports('storage')` only in a worker that
+must also run where storage is missing.
