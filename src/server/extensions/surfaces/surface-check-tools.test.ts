@@ -16,7 +16,7 @@ import type { ModuleLifecycle } from '../../../main/modules/module-lifecycle'
 import { tailnetDeviceStudioScopes } from '../../../shared/tailnet'
 import type { McpConnectionContext, McpToolResult } from '../../../shared/modules/mcp-tools'
 import { createSurfacePanelHub, type SurfaceWorkerPort } from './surface-hub'
-import { boundedLists, createExtensionDevPanelTool, outlinePanel } from './surface-check-tools'
+import { boundedLists, createExtensionDevPanelTool, loadOnce, outlinePanel } from './surface-check-tools'
 
 const MODULE_ID = 'local.notes'
 
@@ -257,4 +257,17 @@ test('a panel that sends nothing is unavailable', async () => {
   const answer = await call({ moduleId: MODULE_ID })
   assert.equal(answer.isError, true)
   assert.equal(answer.data.error.code, 'panel_unavailable')
+})
+
+test('the surface reader is loaded once, and a load that failed is tried again on the next call', async () => {
+  let loads = 0
+  const load = loadOnce(async () => {
+    loads += 1
+    if (loads === 1) throw new Error('the disk was busy')
+    return 'the reader'
+  })
+  await assert.rejects(load(), /the disk was busy/u)
+  assert.equal(await load(), 'the reader')
+  assert.equal(await load(), 'the reader')
+  assert.equal(loads, 2, 'a load that worked is kept')
 })

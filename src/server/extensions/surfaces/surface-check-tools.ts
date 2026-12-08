@@ -72,11 +72,22 @@ const MAX_ENTRY = 500
 const STEP_ACTIONS = ['press', 'type', 'toggle', 'select', 'choose', 'move', 'submit', 'dismiss', 'confirm'] as const
 type StepAction = (typeof STEP_ACTIONS)[number]
 
+/**
+ * `load`, run once and its answer kept. A load that failed is not kept: the
+ * next call tries again, rather than every later call failing as the first did.
+ */
+export function loadOnce<T>(load: () => Promise<T>): () => Promise<T> {
+  let loading: Promise<T> | null = null
+  return () =>
+    (loading ??= load().catch((error: unknown) => {
+      loading = null
+      throw error
+    }))
+}
+
 /** What the tool reaches of the reader: loaded on the first call, so a server that never checks a panel never loads it. */
 type ReaderModule = typeof import('../../../../packages/surface-reader/src/index')
-let readerModule: Promise<ReaderModule> | null = null
-const loadReader = (): Promise<ReaderModule> =>
-  (readerModule ??= import('../../../../packages/surface-reader/src/index'))
+const loadReader = loadOnce((): Promise<ReaderModule> => import('../../../../packages/surface-reader/src/index'))
 
 /**
  * A paired device names a development folder by its extension's key, never
