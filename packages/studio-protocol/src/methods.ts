@@ -179,6 +179,12 @@ import {
   type StudioExtensionsTopicMap,
 } from './extensions.js'
 import {
+  STUDIO_SURFACES_METHODS,
+  STUDIO_SURFACES_TOPICS,
+  type StudioSurfacesMethodMap,
+  type StudioSurfacesTopicMap,
+} from './surfaces.js'
+import {
   STUDIO_ARTIFACTS_METHODS,
   STUDIO_ARTIFACTS_TOPICS,
   type StudioArtifactsMethodMap,
@@ -359,6 +365,7 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioChatLifecycleMethodMap &
   StudioCanvasMethodMap &
   StudioExtensionsMethodMap &
+  StudioSurfacesMethodMap &
   StudioArtifactsMethodMap &
   StudioAccessMethodMap &
   StudioWebDevicesMethodMap &
@@ -903,6 +910,7 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_CHAT_LIFECYCLE_METHODS,
   ...STUDIO_CANVAS_METHODS,
   ...STUDIO_EXTENSIONS_METHODS,
+  ...STUDIO_SURFACES_METHODS,
   ...STUDIO_ARTIFACTS_METHODS,
   ...STUDIO_ACCESS_METHODS,
   ...STUDIO_WEB_DEVICES_METHODS,
@@ -973,6 +981,7 @@ export type StudioTopicMap = {
   StudioWorkspaceSyncTopicMap &
   StudioCanvasTopicMap &
   StudioExtensionsTopicMap &
+  StudioSurfacesTopicMap &
   StudioArtifactsTopicMap &
   StudioAccessTopicMap &
   StudioWebDevicesTopicMap &
@@ -1027,6 +1036,7 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_WORKSPACE_SYNC_TOPICS,
   ...STUDIO_CANVAS_TOPICS,
   ...STUDIO_EXTENSIONS_TOPICS,
+  ...STUDIO_SURFACES_TOPICS,
   ...STUDIO_ARTIFACTS_TOPICS,
   ...STUDIO_ACCESS_TOPICS,
   ...STUDIO_WEB_DEVICES_TOPICS,

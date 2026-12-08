@@ -42,7 +42,19 @@ export type PaneKindDefinition = {
 }
 
 /** An installed extension's panel, as the "+" menu offers it. */
-export type ExtensionPanelRow = { key: string; panel: string; title: string; Glyph: SurfaceIconComponent }
+export type ExtensionPanelRow = {
+  key: string
+  panel: string
+  title: string
+  Glyph: SurfaceIconComponent
+  /**
+   * The panel is another machine's, the machine that the pane's chat belongs
+   * to. Whether this window runs its extension says nothing about it, so it
+   * is offered whatever this window has switched on, and that machine says
+   * whether it serves the panel when the tab subscribes.
+   */
+  elsewhere?: true
+}
 
 export function TerminalGlyph({ className }: { className?: string }) {
   return (
@@ -248,7 +260,7 @@ export function composePaneKinds(
   // An extension's panels come last, with no letter: the shell's keys and the
   // app's own modules' keep theirs.
   for (const row of extensionPanels) {
-    if (!moduleEnabled(row.key)) continue
+    if (!row.elsewhere && !moduleEnabled(row.key)) continue
     kinds.push({
       kind: `extension:${row.key}:${row.panel}`,
       label: row.title,

@@ -134,6 +134,8 @@ const ALL_SCOPES: StudioScope[] = [
   'conversation:read',
   'conversation:operate',
   'conversation:create',
+  'extensions:read',
+  'extensions:operate',
 ]
 
 /** A read a chat's follow makes, answered as its method's result or refused as `ConversationResult`. */

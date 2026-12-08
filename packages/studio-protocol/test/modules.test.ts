@@ -230,7 +230,7 @@ test('a catalogue install names the whole release the page showed, and nothing l
 
 test('an extension’s declared settings are read and changed as Studio’s settings are, by settings:write', () => {
   const grant = (scopes: string[]) => ({ owner: false, scopes })
-  // A browser tab on this machine: every scope but operating extensions.
+  // A grant that holds every scope but operating extensions.
   const browser = grant(STUDIO_SCOPES.filter((scope) => scope !== 'extensions:operate'))
   assert.equal(studioGrantAllows(browser, 'extension.setSetting'), true)
   assert.equal(studioGrantAllows(browser, 'extension.settings'), true)

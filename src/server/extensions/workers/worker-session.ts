@@ -71,6 +71,8 @@ export type WorkerSessionDeps = {
   registerMcpTools: (tools: unknown) => void
   /** The points the worker registers hooks for. */
   registerHooks: (points: unknown) => void
+  /** The ids of the surface panels that the worker serves. */
+  registerPanels: (ids: unknown) => void
   /** Send the worker a call as `invocation`, answered within `timeoutMs` (the supervisor's limit when absent). */
   call: (call: WorkerCall & { invocation: string }, timeoutMs?: number) => Promise<unknown>
 }
@@ -351,12 +353,14 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
       switch (method) {
         case 'registerMethods':
         case 'registerMcpTools':
-        case 'registerHooks': {
+        case 'registerHooks':
+        case 'registerPanels': {
           const decision = deps.gate(method)
           if (!decision.ok)
             throw Object.assign(new Error(decision.message), { name: 'ExtensionHostRefusal', code: decision.code })
           if (method === 'registerMethods') deps.registerMethods(args[0])
           else if (method === 'registerMcpTools') deps.registerMcpTools(args[0])
+          else if (method === 'registerPanels') deps.registerPanels(args[0])
           else deps.registerHooks(args[0])
           return undefined
         }

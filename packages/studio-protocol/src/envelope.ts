@@ -709,6 +709,11 @@ export function createStudioChunkAssembler(): { push(chunk: StudioChunkFrame): S
 
 // The UTF-8 length of a string, without a Buffer: this package runs in a
 // browser as well as in Node.
+/** The size of `value` in UTF-8 bytes, counted without encoding it. */
+export function studioUtf8Bytes(value: string): number {
+  return utf8Length(value)
+}
+
 function utf8Length(value: string): number {
   let bytes = 0
   for (let index = 0; index < value.length; index++) {

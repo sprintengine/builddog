@@ -616,11 +616,12 @@ not its `extension.list` and `extension.status`, which describe the
 extensions that run on Windows (`src/server/wsl/wsl-tool-relay.ts`). A
 distribution's agents get the tools of the extensions installed in that
 distribution, from its own server. A desktop window paired with the desktop draws that
-desktop's extensions. A browser tab is not granted `extensions:operate`, so a
-web tab draws no extension surfaces. A browser tab, an owner's included, may
-list the extensions on its server, and is refused every method that changes
-which run there: install, approve, switch, update, uninstall and the
-development folders (`src/server/rpc/studio-browser-reach.ts`).
+desktop's extensions. A browser tab, an owner's included, holds every scope
+of its grant, and is refused only the terminals
+(`src/server/rpc/studio-browser-reach.ts`). It lists, installs, approves,
+switches, updates and removes the extensions on its server, and draws their
+surface panels (`ui: "surface"`) through the surface reader and acts on them,
+as a window does.
 
 Not built in this platform, and not offered by the SDK:
 

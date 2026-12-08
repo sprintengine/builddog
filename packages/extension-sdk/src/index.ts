@@ -427,8 +427,8 @@ export type MainHost = {
   /**
    * Serve the panels that your extension.json declares with `ui: "surface"`,
    * each defined with `definePanel` from `@builddog/extension-sdk/surfaces`.
-   * Studio subscribes every window, paired device and browser tab that shows
-   * one of them to it, and hands it their actions. A panel your manifest does
+   * Studio subscribes every client that shows one of them and may read your
+   * extensions to it, and hands it their actions. A panel your manifest does
    * not declare as a surface, or one registered twice, throws. Register them
    * in `activate`. Check `host.supports('surface-panels')`.
    */

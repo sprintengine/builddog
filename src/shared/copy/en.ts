@@ -780,6 +780,16 @@ export const en = {
       unavailableBody:
         'It is off, not approved yet, or not installed on the copy of BuildDog this window is connected to.',
     },
+    // src/renderer/src/components/extensions/surfaces: a surface panel, drawn from what its extension's worker sends.
+    surfacePanel: {
+      actionTooLarge: 'That was too much to send to the panel at once.',
+      tooLarge: 'The panel sent more than this window draws at once.',
+      ended: 'This panel is no longer served here.',
+      loading: 'Opening the panel',
+      noStudio: 'This window does not reach the machine that this panel belongs to.',
+      unreadable: 'The panel sent something that this window could not read.',
+      tryAgain: 'Try again',
+    },
     // src/renderer/src/components/extensions/extensionOpener.ts
     extensionOpener: {
       wantsToOpen: (name: unknown, host: unknown) => `${name} wants to open ${host}`,
@@ -5459,6 +5469,34 @@ export const en = {
         'This server shares the desktop app’s data directory, so it runs no extensions: the ones kept there are the desktop’s, and they run in the desktop app.',
       noWindowToReport:
         'This BuildDog server has no window of its own, so it keeps no registry that a window reports. The extensions that it runs are listed in Settings, Extensions.',
+      // src/server/extensions/workers/worker-manager.ts and src/server/extensions/surfaces/surface-hub.ts:
+      // why a surface panel was refused, or why a client cannot draw it now.
+      surfaces: {
+        notServed: (extensionId: string) =>
+          `This BuildDog does not serve surface panels, so extension "${extensionId}" cannot register them.`,
+        undeclared: (extensionId: string, panelId: string) =>
+          `Panel "${panelId}" of extension "${extensionId}" is not declared in its extension.json with "ui": "surface".`,
+        registeredTwice: (extensionId: string, panelId: string) =>
+          `Extension "${extensionId}" registers panel "${panelId}" twice.`,
+        notRegistered: (displayName: string) => `${displayName} did not start this panel when it started.`,
+        notInstalled: 'This panel’s extension is not running on this machine.',
+        notDeclared: (extensionId: string, panelId: string) =>
+          `Extension "${extensionId}" has no surface panel "${panelId}" on this machine.`,
+        tooManyHere: (limit: number) =>
+          `This window already shows ${limit} extension panels, the most it draws at once.`,
+        tooManyViewers: (limit: number) =>
+          `${limit} windows and devices already show this panel, the most it serves at once.`,
+        tooLarge: 'The panel sent more than BuildDog carries at once, so it stopped here.',
+        unreadable: 'The panel sent something that BuildDog could not read, so it stopped here.',
+        restartingTooOften: 'The panel kept starting again, so it stopped here.',
+        catchingUp: 'This window fell behind the panel, so the panel waits for it to catch up.',
+        noWorkspace: (workspaceId: string) => `There is no workspace "${workspaceId}" on this machine.`,
+      },
+      // src/server/rpc/extension-invokers.ts: who a client is, as an extension's host and its panels name it.
+      invokers: {
+        yourBrowser: 'your browser',
+        aBrowser: (name: string) => `the browser "${name}"`,
+      },
     },
   },
   studioServer: {
@@ -6179,6 +6217,8 @@ export const en = {
         perProjectNotesThatPersist: 'Per-project notes that persist.',
         featureFlagSwitches: 'Feature flag switches',
         turnThisProjectsFlagsOnAndOff: 'Turn this project’s flags on and off.',
+        sharedReleaseChecklist: 'Shared release checklist',
+        aChecklistEveryWindowSees: 'A checklist that every window and browser tab sees.',
         explainThisFile: 'Explain this file',
         aChatThatWalksThrough: 'A chat that walks through any file.',
         envFileForm: 'Env file editor',

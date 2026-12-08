@@ -78,6 +78,7 @@ import type {
 } from './index.js'
 import type { ModuleChatRuntimeOption } from './conversation.js'
 import type { SurfacePanelServer } from './surfaces/panel.js'
+import { readPanelRegistrations } from './surfaces/registration.js'
 import {
   EXTENSION_HOST_REFUSALS,
   EXTENSION_MAIN_HOST_METHODS,
@@ -955,21 +956,9 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     },
     registerPanels(batch) {
       use('registerPanels')
-      if (!Array.isArray(batch)) throw new Error(`Extension "${moduleId}" registers its panels as a list.`)
-      const ids = new Set<string>()
+      // As every host reads them: panels made with definePanel, none registered twice.
+      readPanelRegistrations<SurfacePanelServer>(moduleId, batch, surfacePanels)
       for (const panel of batch) {
-        const server = (panel as { server?: Partial<SurfacePanelServer> } | null)?.server
-        if (
-          !server ||
-          typeof server.subscribe !== 'function' ||
-          typeof server.receive !== 'function' ||
-          typeof server.unsubscribe !== 'function' ||
-          typeof server.reopen !== 'function'
-        )
-          throw new Error(`Extension "${moduleId}" registers panels made with definePanel.`)
-        if (surfacePanels.has(panel.id) || ids.has(panel.id))
-          throw new Error(`Panel "${panel.id}" is already registered by module "${moduleId}".`)
-        ids.add(panel.id)
         // As the host checks it: extension.json declares the panel, and as a surface.
         const declared = options.manifest?.contributes?.panels
         if (declared && !declared.some((entry) => entry.id === panel.id && entry.ui === 'surface'))

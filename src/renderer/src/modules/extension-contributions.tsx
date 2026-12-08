@@ -265,10 +265,16 @@ function registerContributions(
     ? { ...contributes, customEditors: drawsEditors ? contributes.customEditors : [] }
     : { ...contributes, panels: [], doors: [], settingsSections: [], customEditors: [] }
   for (const point of EXTENSION_SURFACE_POINTS) {
-    for (const contribution of surfaces[point]) {
-      // A surface panel is drawn from what its worker sends, not in a frame;
-      // its tab is not drawn here.
-      if (contribution.entry === undefined) continue
+    // A surface panel is drawn from what its worker sends, never in a frame,
+    // so it is offered wherever the window is, and drawn by SurfacePanelView.
+    const listed: ReadonlyArray<(typeof contributes)[typeof point][number]> =
+      point === 'panels'
+        ? [
+            ...surfaces.panels.filter((panel) => panel.ui !== 'surface'),
+            ...contributes.panels.filter((panel) => panel.ui === 'surface'),
+          ]
+        : surfaces[point]
+    for (const contribution of listed) {
       registerExtensionSurface({
         key,
         point,

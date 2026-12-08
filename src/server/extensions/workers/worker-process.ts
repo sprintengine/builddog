@@ -13,6 +13,8 @@ import {
   type WorkerHostAnswerMessage,
   type WorkerHostCallMessage,
   type WorkerInitMessage,
+  type WorkerSurfaceCloseMessage,
+  type WorkerSurfaceDownMessage,
   type WorkerToServerMessage,
 } from './worker-protocol'
 
@@ -50,7 +52,13 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 
 /** A call the server makes into a worker, but for the invocation it runs as. */
 export type WorkerCall = DistributiveOmit<
-  Extract<WorkerCallMessage, { kind: 'method' | 'tool' | 'callback' | 'hook' | 'event' }>,
+  Extract<
+    WorkerCallMessage,
+    {
+      kind:
+        'method' | 'tool' | 'callback' | 'hook' | 'event' | 'surface-subscribe' | 'surface-reopen' | 'surface-receive'
+    }
+  >,
   't' | 'id' | 'invocation'
 >
 
@@ -65,6 +73,12 @@ export type WorkerProcessOptions = {
   onHostCall: (message: WorkerHostCallMessage) => Promise<Omit<WorkerHostAnswerMessage, 't' | 'id'>>
   /** Its startup hooks have run. */
   onStarted?: () => void
+  /**
+   * What it says to a viewer of one of its surface panels: an envelope, as
+   * the JSON text it sent, or that the panel ended the viewer. Nothing in
+   * either is trusted: the worker may send anything.
+   */
+  onSurface?: (message: WorkerSurfaceDownMessage | WorkerSurfaceCloseMessage) => void
   /**
    * The process as soon as it is forked, before it is ready: what Studio
    * calls back while it activates (a listener's first delivery) goes through it.
@@ -90,6 +104,8 @@ export type WorkerProcess = {
    */
   stop(invocation: string, reason?: string, graceMs?: number): Promise<void>
   kill(): void
+  /** A viewer of one of its surface panels went (`surface-leave`). */
+  leaveSurface(panel: string, viewer: string): void
   /** Called once when it exits, with whether it was asked to. */
   onExit(listener: (exit: { code: number | null; signal: NodeJS.Signals | null; requested: boolean }) => void): void
   exited(): boolean
@@ -245,6 +261,14 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
     kill() {
       if (!exited) child.kill('SIGKILL')
     },
+    leaveSurface(panel, viewer) {
+      if (exited || requested) return
+      try {
+        sendToChild({ t: 'surface-leave', panel, viewer })
+      } catch {
+        // A worker that cannot be told keeps the viewer until it stops, and sends it nothing that reaches anyone.
+      }
+    },
     onExit(listener) {
       if (exited) listener({ ...exitInfo, requested })
       else exitListeners.push(listener)
@@ -291,6 +315,10 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
           return
         case 'started':
           options.onStarted?.()
+          return
+        case 'surface-down':
+        case 'surface-close':
+          options.onSurface?.(message)
           return
         case 'fatal':
           fail(new Error(`${tag}'s worker failed to start: ${message.error.message}`))

@@ -459,6 +459,9 @@ test('every method the server serves has its call in the SDK, under the same sco
     // A module's declared methods, called by name: a window's renderer halves.
     'extension.read': 'request',
     'extension.operate': 'request',
+    // A surface panel's actions and reopenings, under the viewer that the panel's push named.
+    'surfaces.act': 'request',
+    'surfaces.reopen': 'request',
     // What runs on the Studio: listed, and changed from Settings, by name.
     'extension.list': 'request',
     'extension.setEnabled': 'request',

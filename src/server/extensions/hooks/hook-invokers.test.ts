@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { StudioGrant } from '../../../../packages/studio-protocol/src/envelope'
-import { starterOfGrant } from '../../rpc/studio-rpc-router'
+import { starterOfGrant } from '../../rpc/extension-invokers'
 import { createConversationLaunchService } from '../../../main/conversation-launch-service'
 import { clampToInvoker, runAsInvoker } from '../../../main/module-host/extension-invocation'
 import { emptyAgentLaunchSettings } from '../../../shared/launch-settings'

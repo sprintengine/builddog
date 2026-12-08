@@ -20,6 +20,7 @@ import { useAgentPresentTabIds } from './agentPresence'
 import { createPairedDiffSource } from '../../auxWindows/diffViewerSource'
 import { copy as appCopy } from '../../../../../shared/copy'
 import { ExtensionSurfaceMount } from '../../extensions/ExtensionSurfaceMount'
+import { usePaneChat } from '../../panels/agentChat/paneChat'
 import { usePaneFolder } from '../../panels/agentChat/paneFolder'
 import { useRemoteChat } from '../../panels/agentChat/remoteChatRegistry'
 import { defaultDiffSource } from './defaultDiffSource'
@@ -82,6 +83,31 @@ export function hiddenBrowserLayerStyle(recording: boolean): React.CSSProperties
 
 // The explicit, labelled unavailable state (never a silently blank surface) —
 // the same copy WorkspaceLayout shows for a disabled or stale FlexLayout tab.
+/** An extension's panel in a pane: one whose chat is on another machine asks that machine for a panel this window lacks. */
+function PaneExtensionPanel({
+  extensionKey,
+  panel,
+  workspaceId,
+  paneTabId,
+}: {
+  extensionKey: string
+  panel: string
+  workspaceId: string
+  paneTabId: string
+}) {
+  const chat = usePaneChat(workspaceId)
+  return (
+    <ExtensionSurfaceMount
+      extensionKey={extensionKey}
+      point="panels"
+      id={panel}
+      workspaceId={workspaceId}
+      paneTabId={paneTabId}
+      remotePane={chat.environment !== null}
+    />
+  )
+}
+
 function PaneUnavailable() {
   return (
     <div
@@ -356,6 +382,7 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
   const recorded = useWorkspaceStore((s) => s.workspaces.some((w) => w.id === workspaceId))
   const paneFolder = usePaneFolder(workspaceId)
   const listedChat = useRemoteChat(workspaceId, null)
+  const paneChat = usePaneChat(workspaceId)
   switch (tab.kind) {
     case 'files':
       return selectModuleEnabled(moduleOverrides, 'dev-tools') ? (
@@ -409,11 +436,13 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
     case 'library':
       return <LibraryTab workspaceId={workspaceId} active={active} />
     case 'extension':
-      return tab.extension && selectModuleEnabled(moduleOverrides, tab.extension.key) ? (
-        <ExtensionSurfaceMount
+      // A pane whose chat is on another machine draws that machine's panels, which this window may not run at
+      // all: the other machine's subscription says whether the panel is served, so the local switch is not asked.
+      return tab.extension &&
+        (paneChat.environment !== null || selectModuleEnabled(moduleOverrides, tab.extension.key)) ? (
+        <PaneExtensionPanel
           extensionKey={tab.extension.key}
-          point="panels"
-          id={tab.extension.panel}
+          panel={tab.extension.panel}
           workspaceId={workspaceId}
           paneTabId={tab.id}
         />

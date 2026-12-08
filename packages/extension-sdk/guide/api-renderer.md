@@ -7,7 +7,7 @@ its own, on the desktop app and a desktop window paired with it, loads the
 entry there and calls `mount` with the
 frame's root element and a `studio` object. (An extension runs on the
 BuildDog server that it is installed on, which may be another machine's than
-the desktop's. A browser tab is not yet allowed to operate extensions.)
+the desktop's.)
 
 ```ts
 import type { ExtensionMount } from '@builddog/extension-sdk'

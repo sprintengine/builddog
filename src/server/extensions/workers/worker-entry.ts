@@ -25,6 +25,7 @@ import { createRequire } from 'node:module'
 import { isAbsolute, relative, resolve } from 'node:path'
 
 import { installTypeScriptHooks, placeInFolder } from '../../../../packages/extension-sdk/src/source-hooks'
+import { readPanelRegistrations, unregisteredPanel } from '../../../../packages/extension-sdk/src/surfaces/registration'
 
 import type {
   ServerToWorkerMessage,
@@ -42,6 +43,8 @@ type Fn = (...args: unknown[]) => unknown
 type Hook = () => unknown
 type MethodRegistration = { access: unknown; params: Fn; handler: Fn }
 type ToolRegistration = { name: string; description?: unknown; inputSchema?: unknown; mutates?: unknown; handler: Fn }
+/** `SurfacePanelServer` of the SDK, as the worker calls it. */
+type PanelServer = { id: string; subscribe: Fn; reopen: Fn; receive: Fn; unsubscribe: Fn }
 
 const invocation = new AsyncLocalStorage<string>()
 const pendingHost = new Map<number, { resolve: (value: unknown) => void; reject: (error: unknown) => void }>()
@@ -54,6 +57,11 @@ const hooks = new Map<string, Fn[]>()
 // one registration each, so the same function registered twice is called
 // twice, and each `dispose()` takes back its own.
 const eventHandlers = new Map<string, Array<{ handler: Fn }>>()
+// The surface panels it registered, by id, and the viewers of them that are
+// open in this process. A viewer that the panel closed or the server let go
+// is sent nothing more.
+const panels = new Map<string, PanelServer>()
+const openViewers = new Set<string>()
 const startupHooks: Hook[] = []
 const shutdownBeginHooks: Hook[] = []
 const shutdownHooks: Hook[] = []
@@ -319,6 +327,18 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
       registrations.push(accepted)
       accepted.catch((error: unknown) => report('studio.registerMcpTools was refused', error))
     },
+    // Its surface panels (`definePanel`): Studio subscribes every client that
+    // shows one, and carries each envelope down and each action up.
+    registerPanels: (list: unknown) => {
+      // Studio refuses a panel that extension.json does not declare as a surface, and refuses every panel when
+      // it serves none (worker-manager.ts); the worker checks here what only it can see, the panels' servers.
+      const batch = readPanelRegistrations<PanelServer>(start.extensionId, list, panels)
+      const accepted = hostCall({ host: 'registerPanels' }, [[...batch.keys()]]).then(() => {
+        for (const [id, server] of batch) panels.set(id, server)
+      })
+      registrations.push(accepted)
+      accepted.catch((error: unknown) => report('studio.registerPanels was refused', error))
+    },
     // Several handlers may serve one point; they run in the order they were
     // registered. What it answers takes them back out.
     registerHooks: (handlers: unknown) => {
@@ -428,7 +448,8 @@ async function runHooks(hooks: readonly Hook[], label: string): Promise<void> {
 // The names a worker imports the SDK by: its own, and the one it had before
 // BuildDog, which extensions written then still import. Both reach the copy
 // the app lends. The SDK lists the same two (sdk-package.ts), but this entry
-// bundles nothing but Node's own modules and the loader, so it names them here.
+// bundles nothing but Node's own modules, the loader and the SDK's reader of panel
+// registrations, so it names them here.
 const LENT_SDK_PACKAGES = ['@builddog/extension-sdk', '@sprintengine/extension-sdk'] as const
 
 async function activate(start: WorkerInitMessage): Promise<void> {
@@ -500,12 +521,48 @@ async function serve(call: WorkerCallMessage): Promise<unknown> {
       // Its answer goes back: a validator's verdict is what Studio waits for.
       return await callback(...call.args)
     }
+    case 'surface-subscribe': {
+      const panel = panelFor(call.panel)
+      const { id } = call.viewer
+      // The server never uses a viewer id twice; if one came again, the panel lets the old viewer go first.
+      if (openViewers.delete(id)) panel.unsubscribe(id)
+      openViewers.add(id)
+      const viewer = {
+        ...call.viewer,
+        // An envelope goes as JSON text, which the server measures before it reads it.
+        send: (down: unknown) => {
+          if (openViewers.has(id)) send({ t: 'surface-down', viewer: id, json: JSON.stringify(down) })
+        },
+        close: () => {
+          if (openViewers.delete(id)) send({ t: 'surface-close', viewer: id })
+        },
+      }
+      try {
+        await panel.subscribe(viewer)
+      } catch (error) {
+        openViewers.delete(id)
+        throw error
+      }
+      return undefined
+    }
+    case 'surface-reopen':
+      if (openViewers.has(call.viewer)) await panelFor(call.panel).reopen(call.viewer, call.args)
+      return undefined
+    case 'surface-receive':
+      if (openViewers.has(call.viewer)) await panelFor(call.panel).receive(call.viewer, call.up, call.invoker)
+      return undefined
     case 'shutdown':
       await runHooks(shutdownBeginHooks, 'shutdown-begin')
       await runHooks([...shutdownHooks].reverse(), 'shutdown')
       setImmediate(() => process.exit(0))
       return undefined
   }
+}
+
+function panelFor(id: string): PanelServer {
+  const panel = panels.get(id)
+  if (!panel) throw new Error(unregisteredPanel(id))
+  return panel
 }
 
 function answer(call: WorkerCallMessage): void {
@@ -543,6 +600,14 @@ process.on('message', (raw: unknown) => {
       return
     case 'call':
       answer(message)
+      return
+    case 'surface-leave':
+      openViewers.delete(message.viewer)
+      try {
+        panels.get(message.panel)?.unsubscribe(message.viewer)
+      } catch (error) {
+        report(`panel ${message.panel} failed to let a viewer go`, error)
+      }
       return
     case 'host-answer': {
       const pending = pendingHost.get(message.id)

@@ -255,10 +255,13 @@ test('a chat started with pictures takes its first message with them, staged the
 
 test('a grant’s Studio scopes read back as the pairing’s scopes that carry them', () => {
   assert.deepEqual(tailnetScopesOfGrant(['workspaces:read']), ['workspace:read'])
-  assert.deepEqual(tailnetScopesOfGrant(['workspaces:read', 'workspaces:operate', 'conversation:read']), [
-    'workspace:read',
-    'workspace:operate',
+  assert.deepEqual(
+    tailnetScopesOfGrant(['workspaces:read', 'workspaces:operate', 'conversation:read', 'extensions:read']),
+    ['workspace:read', 'workspace:operate', 'conversation:read'],
+  )
+  // A chat scope carries the extensions beside the chats: a grant without them is not that scope.
+  assert.deepEqual(tailnetScopesOfGrant(['conversation:read']), [])
+  assert.deepEqual(tailnetScopesOfGrant(['conversation:read', 'conversation:operate', 'extensions:read']), [
     'conversation:read',
   ])
-  assert.deepEqual(tailnetScopesOfGrant(['conversation:read', 'conversation:operate']), ['conversation:read'])
 })

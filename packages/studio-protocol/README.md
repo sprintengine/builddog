@@ -141,10 +141,18 @@ The `welcome`'s `grant` is what the connection may do:
   `filesystem:read` for a file read, `extension:operate` for a write to the
   extension's own state, …), so an extension never lets a client do what it
   could not do itself. Not an owner's only; a pairing holds it when it was
-  given it.
+  given it. Under `surface-panels` it follows an extension's surface panel
+  (the push topic `surfaces.panel`, whose payloads are the envelopes of one
+  viewer at a time, or the sentence that says why the panel cannot be drawn)
+  and sends its actions and reopens (`surfaces.act`, `surfaces.reopen`), each
+  naming the viewer id of the newest envelope. The panel judges who acts from
+  the connection's grant: an action needs `extension:operate` unless it comes
+  from an owner's window, so a client without it may look but not change.
+  `STUDIO_SURFACE_LIMITS` holds the sizes and counts.
 - `extensions:operate` — call the methods modules declare `operate`
-  (`extension.operate`, once per `commandId`); carries `extensions:read`. A
-  browser session never holds it.
+  (`extension.operate`, once per `commandId`), and change an extension's
+  surface panel; carries `extensions:read`. A browser session holds it, as
+  does a paired device that may operate chats.
 - No scope changes what runs: `extension.setEnabled`, `extension.install`,
   `extension.approve` and `extension.uninstall` are an owner's
   (`STUDIO_MODULES_OWNER`), because each installs, approves, starts or stops an

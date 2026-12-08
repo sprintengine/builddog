@@ -19,6 +19,8 @@ import {
 } from '../../ui'
 import { composePaneKinds, type PaneLaunchKind } from './paneKinds'
 import { extensionPanelRows } from '../../extensions/extensionPanelRows'
+import { useMachineSurfacePanelRows } from '../../extensions/surfaces/machinePanelRows'
+import { usePaneChat } from '../../panels/agentChat/paneChat'
 import { WORKSPACE_PANE_DATA_ATTRIBUTE } from './paneFocus'
 import { paneTabItem } from './paneTabItem'
 import { useAgentPresentTabIds } from './agentPresence'
@@ -229,15 +231,18 @@ export default function WorkspacePane({ workspaceId, active }: WorkspacePaneProp
   // Kinds whose module is on: the shell's own, then the rows modules
   // contributed on their modal surfaces. A disabled module's kind is absent,
   // not greyed — for a contributed row exactly as for a built-in one.
+  // A chat on another machine has that machine's panels beside it: its surface panels, which draw here.
+  const paneChat = usePaneChat(workspaceId)
+  const machinePanels = useMachineSurfacePanelRows(paneChat.environment)
   const kinds = useMemo(
     () =>
       composePaneKinds(
         getRendererHost().getModalSurfaceLaunchers(),
         (moduleId) => selectModuleEnabled(moduleOverrides, moduleId),
-        extensionPanelRows(),
+        machinePanels ?? extensionPanelRows(),
       ),
     // moduleRegistryGeneration: a late third-party load re-derives the list.
-    [moduleOverrides, moduleRegistryGeneration],
+    [moduleOverrides, moduleRegistryGeneration, machinePanels],
   )
 
   // The Backlog is not offered from the panel (owner ruling 2026-11-07): it opens
