@@ -82,15 +82,17 @@ export function tailnetScopeGrantsAccess(granted: ReadonlySet<TailnetScope>, req
  * it always was. They are translated here, at the request, and nowhere else.
  * `operate` carries `read` within its family, the implication
  * `tailnetScopeGrantsAccess` draws, spelled out; no scope carries a terminal,
- * the filesystem, settings, or this machine's upkeep.
+ * the filesystem, settings, or this machine's upkeep. The extensions beside a
+ * chat go with it: a device that may read the chats sees the extensions and
+ * their panels, and one that may drive them changes them too.
  */
 export const TAILNET_SCOPE_PERMISSIONS: { readonly [S in TailnetScope]: readonly StudioPermission[] } = {
   'workspace:read': ['workspace:read'],
   'workspace:operate': ['workspace:read', 'workspace:operate'],
   'backlog:read': ['backlog:read'],
   'backlog:operate': ['backlog:read', 'backlog:operate'],
-  'conversation:read': ['conversation:read'],
-  'conversation:operate': ['conversation:read', 'conversation:operate'],
+  'conversation:read': ['conversation:read', 'extension:read'],
+  'conversation:operate': ['conversation:read', 'conversation:operate', 'extension:read', 'extension:operate'],
 }
 
 /**
@@ -120,17 +122,29 @@ export function tailnetDevicePrincipal(scopes: readonly unknown[]): StudioPrinci
  *   request in full.
  * - The backlog scopes carry their own: the backlogs read, and their items
  *   changed.
+ * - `conversation:read` carries `extensions:read`, and `conversation:operate`
+ *   carries `extensions:operate` as well: the extensions beside a chat go with
+ *   it, so a device sees an extension's panels where it sees the chats, and
+ *   changes them where it drives the chats. An action is still judged by the
+ *   panel, and a host call by the extension's approved permissions.
  *
- * No scope carries a terminal, the filesystem, settings, tools, modules or
- * this machine's upkeep, and the grant is never an owner's.
+ * No scope carries a terminal, the filesystem, settings, tools, a change to
+ * which extensions run, or this machine's upkeep, and the grant is never an
+ * owner's.
  */
 export const TAILNET_SCOPE_STUDIO_SCOPES: { readonly [S in TailnetScope]: readonly StudioScope[] } = {
   'workspace:read': ['workspaces:read'],
   'workspace:operate': ['workspaces:read', 'workspaces:operate'],
   'backlog:read': ['backlog:read'],
   'backlog:operate': ['backlog:read', 'backlog:operate'],
-  'conversation:read': ['conversation:read'],
-  'conversation:operate': ['conversation:read', 'conversation:operate', 'conversation:create'],
+  'conversation:read': ['conversation:read', 'extensions:read'],
+  'conversation:operate': [
+    'conversation:read',
+    'conversation:operate',
+    'conversation:create',
+    'extensions:read',
+    'extensions:operate',
+  ],
 }
 
 /** A paired device's Studio scopes, deduplicated in the protocol's own order. */
