@@ -808,7 +808,7 @@ export function createTerminalFileLinkProvider({
         try {
           const info = await inspectPath(reference.resolvedPath)
           if (!info.exists) {
-            onOpenError?.(`File does not exist: ${reference.resolvedPath}`, anchor)
+            onOpenError?.(copy.utils.terminalFileLinks.fileDoesNotExist(reference.resolvedPath), anchor)
             return
           }
           await onActivate(

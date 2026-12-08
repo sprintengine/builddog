@@ -144,7 +144,12 @@ export function PluginDetailPanel({
     <Modal open onClose={onClose} labelledBy={titleId} size="wide" layout="panel">
       <ModalHeader
         title={plugin.name}
-        subtitle={[trust.label, plugin.publisher.name, `Version ${plugin.latest}`, plugin.category]
+        subtitle={[
+          trust.label,
+          plugin.publisher.name,
+          appCopy.settings.browseStorefront.version(plugin.latest),
+          plugin.category,
+        ]
           .filter(Boolean)
           .join(' · ')}
         titleId={titleId}

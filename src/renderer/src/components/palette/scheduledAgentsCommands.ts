@@ -38,6 +38,7 @@ export function scheduledAgentPaletteCommands(
           id: 'scheduled-agents.resume-all',
           label: copy.palette.scheduledAgentsCommands.resumeScheduledAgents,
           description: scheduledAgentsPauseWords(pause, now),
+          // not-copy: these are search words that the palette matches a typed query against, and nothing shows them.
           keywords: `${KEYWORDS} unpause resume all`,
           run: actions.resumeAll,
         },
@@ -51,6 +52,7 @@ export function scheduledAgentPaletteCommands(
         ),
         searchLabel: copy.palette.scheduledAgentsCommands.pauseAllScheduledAgents2,
         description: choice.hint ? copy.palette.scheduledAgentsCommands.until(choice.hint) : undefined,
+        // not-copy: these are search words that the palette matches a typed query against, and nothing shows them.
         keywords: `${KEYWORDS} pause all`,
         run: () => actions.pauseAll(choice),
       }))

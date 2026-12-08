@@ -1926,6 +1926,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           // replayed conversation waits for the next message rather than
           // pushing the command off it and into prose.
           const command = leadingCommandFor(input.message, { cli: profile.cli, cwd: state.input.workspaceRoot })
+          // not-copy: This replays the conversation so far to the agent as part of its input.
           const prior =
             state.replayHistory && !command
               ? [

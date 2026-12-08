@@ -198,6 +198,7 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
           // The run is done: its record goes.
           onFirstSendDone: () => {
             void store.endRun(commandId).catch((error: unknown) => {
+              // not-copy: This warning goes only to the server log, so no person reads it.
               warn(`A finished run could not be let go of: ${String(error)}`)
             })
           },
@@ -247,6 +248,7 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
         },
         warn,
       }).catch((error: unknown) => {
+        // not-copy: This warning goes only to the server log, so no person reads it.
         warn(`Runs cut off by the last stop could not be settled: ${String(error)}`)
       })
     })())

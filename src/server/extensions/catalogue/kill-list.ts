@@ -77,6 +77,7 @@ export function createKillListService(deps: {
             },
             (error: unknown) => {
               failures += 1
+              // not-copy: The kill list warning goes only to the server log, so no person reads it.
               deps.warn?.(`The kill list could not be refreshed; the kept copy holds: ${String(error)}`)
               schedule(Math.min(RETRY_MS * 2 ** (failures - 1), RETRY_CAP_MS))
             },

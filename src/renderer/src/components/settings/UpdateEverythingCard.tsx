@@ -24,8 +24,9 @@ const STATE_WORDS: Record<CliUpdateAllItem['state'], string> = {
 }
 
 function itemLine(item: CliUpdateAllItem): string {
-  if (item.state === 'updated') return `Updated to ${item.to ?? item.latest ?? 'the latest version'}`
-  if (item.state === 'failed') return item.error ? `Did not update: ${item.error}` : STATE_WORDS.failed
+  if (item.state === 'updated') return copy.settings.updateEverythingCard.updatedTo(item.to ?? item.latest)
+  if (item.state === 'failed')
+    return item.error ? copy.settings.updateEverythingCard.didNotUpdate2(item.error) : STATE_WORDS.failed
   if (item.state === 'queued' || item.state === 'updating')
     return `${STATE_WORDS[item.state]} ${item.from ?? '?'} → ${item.latest ?? 'latest'}`
   return `${STATE_WORDS[item.state]} (${item.from ?? 'unknown'})`

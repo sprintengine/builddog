@@ -77,6 +77,7 @@ async function mintTicket(target: DesktopTarget, fetchImpl: typeof fetch): Promi
   try {
     response = await fetchImpl(`${target.baseUrl}${TICKET_PATH}`, {
       method: "POST",
+      // not-copy: an HTTP authorization header that the desktop parses, which no person reads.
       headers: { authorization: `Bearer ${target.deviceToken}`, "content-type": "application/json" },
       body: "{}",
       signal: controller.signal,

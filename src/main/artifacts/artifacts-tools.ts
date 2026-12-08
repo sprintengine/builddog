@@ -134,6 +134,7 @@ function answer(result: { ok: boolean; code?: string; message?: string } & Recor
   return toolSuccess(rest)
 }
 
+// not-copy: this ends the tools' descriptions, which an agent reads as part of a tool definition, not a person.
 const NOT_SET_UP_NOTE = `Refused with "not_configured" until a host is set up, on ${ARTIFACTS_SETTINGS_PAGE} or with artifacts.setup.`
 
 const SOURCE_PROPERTIES = {

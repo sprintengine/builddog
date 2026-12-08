@@ -38,7 +38,7 @@ export type PullRequestHost = {
   link(url: string, title: string): Promise<{ ok: true } | { ok: false; message: string }>
 }
 
-const draftFailed = (message: string) => `The draft could not be written: ${message}`
+const draftFailed = (message: string) => copy.panels.agentChat.pullRequestHost.theDraftCouldNotBe(message)
 
 /** What a host asks of a Studio: its calls, and whether it serves one. */
 type PullRequestStudio = Pick<StudioClient, 'request' | 'supports'>

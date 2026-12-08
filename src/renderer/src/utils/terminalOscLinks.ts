@@ -236,7 +236,7 @@ export function createTerminalOscLinkHandler({
         try {
           const info = await inspectPath(target.path)
           if (!info.exists) {
-            onOpenError?.(`File does not exist: ${target.path}`, anchor)
+            onOpenError?.(copy.utils.terminalOscLinks.fileDoesNotExist(target.path), anchor)
             return
           }
           await onActivateFile({ resolvedPath: target.path, isDirectory: info.isDirectory }, anchor)

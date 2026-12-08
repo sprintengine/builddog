@@ -60,6 +60,7 @@ export async function recoverScheduledRuns(deps: ScheduledRunRecoveryDeps): Prom
       if (!chat) await settleChatless(deps, commandId, record)
       else sends.push((await finish(deps, commandId, record, chat, describe)).answered)
     } catch (error) {
+      // not-copy: This warning goes only to the server log, so no person reads it.
       deps.warn(`A scheduled run cut off by the last stop could not be settled: ${describe(error)}`)
     }
   }
@@ -106,10 +107,13 @@ async function finish(
         deps.outcomes.firstSendFailed(
           record.scheduledAgentId,
           chat.workspaceId,
-          `The first message of a run cut off by BuildDog stopping could not be sent: ${sent.message}`,
+          copy.main.scheduledAgents.runRecovery.theFirstMessageOfA(sent.message),
         )
       await deps.store.endRun(commandId)
     })
-    .catch((error: unknown) => deps.warn(`A scheduled run could not be finished: ${describe(error)}`))
+    .catch((error: unknown) => {
+      // not-copy: This warning goes only to the server log, so no person reads it.
+      deps.warn(`A scheduled run could not be finished: ${describe(error)}`)
+    })
   return { answered }
 }

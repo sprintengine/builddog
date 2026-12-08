@@ -96,7 +96,7 @@ export function createSkillDiscoveryClient(options: SkillDiscoveryOptions = {}):
           rateLimit: null,
           degraded: condition(
             'query_too_short',
-            `Type at least ${MIN_SKILL_SEARCH_QUERY_LENGTH} characters to search skills.`,
+            copy.main.skills.discover.typeAtLeastCharactersTo(MIN_SKILL_SEARCH_QUERY_LENGTH),
           ),
         }
       }
@@ -232,6 +232,7 @@ async function fetchSearch(
     try {
       response = await fetcher(url.toString(), {
         method: 'GET',
+        // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
         headers: { accept, ...(token ? { authorization: `Bearer ${token}` } : {}) },
         signal: controller.signal,
       })

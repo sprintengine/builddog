@@ -303,7 +303,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
       settings.provider === 'github-pages'
         ? settings.github.repositoryUrl
         : settings.cloudflare.repositoryUrl ||
-          `Cloudflare Pages project ${settings.cloudflare.projectName || 'studio-artifacts'}`
+          copy.main.artifacts.artifactsService.cloudflarePagesProject(settings.cloudflare.projectName)
     await finishSiteTree(root, await deps.siteTemplate(), { repository, siteUrl: active.siteUrl() })
   }
 

@@ -308,7 +308,7 @@ export function updateProblemMessage(problem: UpdateProblem): { title: string; d
 }
 
 /** The one-line reason given before sending the person to Android's setting. */
-export const INSTALL_PERMISSION_MESSAGE = `To install updates, turn on "Allow from this source" for ${APP_NAME}.`;
+export const INSTALL_PERMISSION_MESSAGE = appCopy.phone.updates.apkUpdateLogic.toInstallUpdatesTurnOn(APP_NAME);
 
 /**
  * Why a build signed with another key cannot take the update, and what to do.
@@ -316,12 +316,12 @@ export const INSTALL_PERMISSION_MESSAGE = `To install updates, turn on "Allow fr
  * what to check it against: the release page lists each asset's SHA-256.
  */
 export function reinstallMessage(manifest: Pick<UpdateManifest, "commit" | "sha256">): string {
-  return (
-    `This copy of ${APP_NAME} was signed with a different key from the published build, so Android won't ` +
-    `install over it. Uninstall ${APP_NAME} once, then install the update from the browser. You'll need ` +
-    `to pair with your desktop again.\n\nThe app can't check a download you install yourself: get it only ` +
-    `from the ${UPDATE_TAG} release on github.com/${UPDATE_REPOSITORY}, and check it is commit ` +
-    `${manifest.commit.slice(0, 7)} with a SHA-256 starting ${manifest.sha256.slice(0, 12)}.`
+  return appCopy.phone.updates.apkUpdateLogic.thisCopyWasSignedWithADifferentKey(
+    APP_NAME,
+    UPDATE_TAG,
+    UPDATE_REPOSITORY,
+    manifest.commit.slice(0, 7),
+    manifest.sha256.slice(0, 12),
   );
 }
 

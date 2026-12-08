@@ -98,7 +98,11 @@ export function claudeReceiptRoots(
         const projectPath = typeof install.projectPath === 'string' ? hostPath(install.projectPath) : null
         if (!projectPath || !projectFolders.some((folder) => samePath(folder, projectPath, api))) continue
       }
-      roots.push({ path: api.join(hostPath(install.installPath), 'skills'), scope, origin: `Plugin: ${name}` })
+      roots.push({
+        path: api.join(hostPath(install.installPath), 'skills'),
+        scope,
+        origin: copy.main.installedSkillsService.pluginOrigin(name),
+      })
     }
   }
   return roots
@@ -264,7 +268,7 @@ export function createInstalledSkillsService(options: Options) {
                     add(
                       resolve(installed, path),
                       'global',
-                      `Plugin: ${id}${settings.enabled === false ? ' (disabled)' : ''}`,
+                      copy.main.installedSkillsService.pluginOrigin(id, settings.enabled === false),
                       true,
                     )
                 } catch (error) {

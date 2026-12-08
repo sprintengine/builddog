@@ -185,6 +185,7 @@ const GIT_LOG: GitOptions = { short: 'pusczwbWRaiEFPgmctrD', valued: 'nSGLUMCBl'
 const GIT_DIFF: GitOptions = {
   short: 'pusczwbWRa',
   valued: 'UMCBSGl',
+  // not-copy: These are git diff option names that the rule matches against a command line.
   long: `${GIT_DIFF_LONG} cached staged ours theirs base`,
 }
 const GIT_STASH_PUSH: GitOptions = {

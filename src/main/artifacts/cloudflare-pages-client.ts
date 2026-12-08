@@ -145,6 +145,7 @@ export async function listCloudflareAccounts(input: {
   try {
     response = await fetchImpl(`${input.apiBase ?? CLOUDFLARE_API_BASE}/accounts?per_page=50`, {
       method: 'GET',
+      // not-copy: an HTTP header and its scheme name, which the server's code reads.
       headers: { Authorization: `Bearer ${input.token}` },
     })
   } catch (error) {
@@ -197,6 +198,7 @@ export function createCloudflarePagesClient(input: {
     const bearer = options.bearer ?? (await input.token())
     if (!bearer)
       return { ok: false, status: 0, message: copy.main.artifacts.cloudflarePagesClient.noCloudflareAPITokenIs }
+    // not-copy: an HTTP header and its scheme name, which the server's code reads.
     const headers: Record<string, string> = { Authorization: `Bearer ${bearer}` }
     let body: string | FormData | undefined
     if (options.json !== undefined) {

@@ -58,9 +58,11 @@ export function nextNewChatName(namesInFolder: Iterable<string>): string {
   // not-copy: the minted name must keep the stem that isDefaultWorkspaceName compares, or the first prompt would never rename the chat
   if (!taken.has('chat')) return 'Chat'
   for (let index = 2; index < 1000; index += 1) {
+    // not-copy: the minted name must keep the stem that isDefaultWorkspaceName compares, or the first prompt would never rename the chat
     const name = `Chat ${index}`
     if (!taken.has(name.toLowerCase())) return name
   }
+  // not-copy: the minted name must keep the stem that isDefaultWorkspaceName compares, or the first prompt would never rename the chat
   return `Chat ${Date.now()}`
 }
 

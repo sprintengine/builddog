@@ -185,6 +185,7 @@ async function reconcile(input: ReconcileInput): Promise<ReconcileResult> {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       failed.push({ key: candidate.key, message })
+      // not-copy: A projection warning goes only to the server log, so no person reads this.
       input.warn?.(`Extension "${candidate.key}": what it hands agents was not projected: ${message}`)
     }
   }

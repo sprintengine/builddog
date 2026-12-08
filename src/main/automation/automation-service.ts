@@ -205,7 +205,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       // stale UI to disable every Studio agent's MCP contract.
       writeAutomationSettings(options.resolveUserDataDir(), { enabled: true })
     } catch (error) {
-      lastError = `Could not persist the automation setting: ${message(error)}`
+      lastError = copy.main.automation.automationService.couldNotPersistTheAutomation(message(error))
       // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('Automation setting write failed', lastError)
     }
@@ -327,7 +327,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       // socket while status incorrectly reports stopped.
       await next.stop().catch(() => {})
       removeServerInfo(userDataDir)
-      lastError = `Automation server failed to start: ${message(error)}`
+      lastError = copy.main.automation.automationService.automationServerFailedToStart(message(error))
       // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('Automation server start failed', lastError)
     }
@@ -377,7 +377,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       }
       httpError = null
     } catch (error) {
-      httpError = `The HTTP endpoint did not start: ${message(error)}`
+      httpError = copy.main.automation.automationService.theHTTPEndpointDidNot2(message(error))
       // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn('BuildDog MCP over HTTP', httpError)
     }
@@ -422,7 +422,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       try {
         await current.stop()
       } catch (error) {
-        lastError = `Automation server failed to stop cleanly: ${message(error)}`
+        lastError = copy.main.automation.automationService.automationServerFailedToStop(message(error))
         // not-copy: this warning goes only to the diagnostics log file, which no window shows.
         warn('Automation server stop failed', lastError)
       }

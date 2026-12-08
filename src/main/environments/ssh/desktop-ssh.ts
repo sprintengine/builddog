@@ -61,7 +61,7 @@ export function createDesktopSsh(deps: {
     resourcesDir: app.isPackaged ? process.resourcesPath : null,
     appRoot: app.getAppPath(),
     isDefaultProfile: app.isPackaged && !readStudioEnv('SPRINTENGINE_USER_DATA_DIR')?.trim(),
-    startedBy: `BuildDog on ${hostname()}`,
+    startedBy: copy.main.environments.ssh.desktopSsh.buildDogOn(hostname()),
     fetch: (url, init) => net.fetch(url, init),
     broadcast: (channel, payload) => broadcastToAllWindows(channel, payload),
     onForget: (saved, options) =>

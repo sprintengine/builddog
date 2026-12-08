@@ -651,6 +651,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
           code: 'kill_list_unavailable',
           message: appCopy.server.extensions.catalogue.extensionCatalogue.buildDogCouldNotReadIts(why),
         }
+      // not-copy: The catalogue warning goes only to the server log, so no person reads it.
       deps.warn?.(`The kill list could not be read; the install was checked against the kept copy: ${why}`)
       return { ok: true, list: kept }
     }
@@ -875,7 +876,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
   const originWords = (origin: ExtensionInstallRecord['origin']) =>
     origin.kind === 'catalogue'
       ? catalogueName(origin.catalogue)
-      : `the git URL ${origin.source.url}${origin.source.path ? ` (folder ${origin.source.path})` : ''}`
+      : appCopy.server.extensions.catalogue.extensionCatalogue.theGitUrl(origin.source.url, origin.source.path)
 
   /**
    * Why an install from `next` may not replace what is installed under the
@@ -1323,6 +1324,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     const exact = { version: release.version, commit: release.commit, contentHash: release.contentHash }
     if (record.ownerId !== undefined && currentOwnerId(entry) === undefined) {
       const reason = appCopy.server.extensions.catalogue.extensionCatalogue.buildDogCannotReadWhoOwns2
+      // not-copy: The catalogue warning goes only to the server log, so no person reads it.
       deps.warn?.(`Update of ${module.key} skipped: ${reason}`)
       return row({ to, status: 'refused', code: 'owner_unknown', reason })
     }
@@ -1366,6 +1368,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       checked: { ...exact, source: record.origin.source, ownerId: currentOwnerId(entry) ?? null },
     })
     if (!prepared.ok) {
+      // not-copy: The catalogue warning goes only to the server log, so no person reads it.
       deps.warn?.(`Update of ${module.key} skipped: ${prepared.message}`)
       return row({ to, status: 'refused', reason: prepared.message, ...(prepared.code ? { code: prepared.code } : {}) })
     }
@@ -1397,6 +1400,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     // Nobody reviewed this one: it keeps the source and the owner the person installed.
     const answer = await installPrepared(checkedOut, module.key, record.origin, record.ownerId ?? currentOwnerId(entry))
     if (!answer.ok) {
+      // not-copy: The catalogue warning goes only to the server log, so no person reads it.
       deps.warn?.(`Update of ${module.key} failed: ${answer.message}`)
       return row({ to, status: 'refused', reason: answer.message, ...(answer.code ? { code: answer.code } : {}) })
     }
@@ -1549,6 +1553,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
         try {
           await updateOne(module, startedAt)
         } catch (error) {
+          // not-copy: The catalogue warning goes only to the server log, so no person reads it.
           deps.warn?.(`Update of ${module.key} skipped: ${(error as Error).message}`)
         }
       }
@@ -1876,6 +1881,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     start() {
       const stopKillList = killList.startPeriodic()
       const run = () =>
+        // not-copy: The catalogue warning goes only to the server log, so no person reads it.
         void runUpdates().catch((error: unknown) => deps.warn?.(`Automatic updates failed: ${String(error)}`))
       const first = setTimeout(run, 60_000)
       first.unref?.()

@@ -149,7 +149,7 @@ export function createModuleTextGenerationRegistry(deps: ModuleTextGenerationDep
       return `This module asked for more than ${MAX_CALLS_PER_WINDOW} answers in a minute; try again shortly.`
     }
     if (lane.running >= MAX_RUNNING && lane.waiting.length >= MAX_WAITING) {
-      return `This module already has ${MAX_RUNNING + MAX_WAITING} prompts running or waiting; try again when one has answered.`
+      return copy.main.textGeneration.moduleTextGeneration.thisModuleAlreadyHasPrompts(MAX_RUNNING + MAX_WAITING)
     }
     lane.calls.push(at)
     if (lane.running >= MAX_RUNNING) await new Promise<void>((resolve) => lane.waiting.push(resolve))

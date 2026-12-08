@@ -178,6 +178,7 @@ export function usageLimitResumeMessage(input: { stopped: boolean; subagents: re
   const named = namedSubagents(input.subagents)
   if (!named) return USAGE_LIMIT_RESUME_MESSAGE
   if (input.stopped) return `${USAGE_LIMIT_RESUME_MESSAGE}\n\n${named}`
+  // not-copy: This is the turn that resumes a chat, which its agent reads as its input.
   return `${STUDIO_NOTICE_PREFIX} Your usage limit has reset.\n\n${named}`
 }
 
@@ -837,6 +838,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
       return drop('its parent gave it another task since')
     // Resumed as often as one stop is: what stopped it each time needs the person.
+    // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
     if ((entry.attempts ?? 0) >= MAX_RESUME_ATTEMPTS) return drop(`it was resumed ${MAX_RESUME_ATTEMPTS} times already`)
     // This chat's own sessions: another chat in its workspace being written to
     // is not this one's next step.

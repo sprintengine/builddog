@@ -344,7 +344,7 @@ function invalidCreateInput(input: unknown): string | null {
   const value = input as Record<string, unknown> | null
   if (!value || typeof value !== 'object') return copy.main.moduleHost.moduleBacklog.theNewItemIsRequired
   if (typeof value.title !== 'string' || !value.title.trim()) return copy.main.moduleHost.moduleBacklog.aTitleIsRequired
-  if (value.title.length > MAX_TITLE) return `A title is at most ${MAX_TITLE} characters.`
+  if (value.title.length > MAX_TITLE) return copy.main.moduleHost.moduleBacklog.aTitleIsAtMost(MAX_TITLE)
   if (value.body !== undefined && typeof value.body !== 'string')
     return copy.main.moduleHost.moduleBacklog.bodyMustBeAString
   if (typeof value.body === 'string' && value.body.length > MAX_BODY)

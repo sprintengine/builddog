@@ -44,6 +44,7 @@ export type NewProjectDeps = {
 function githubHeaders(token: string): Record<string, string> {
   return {
     Accept: 'application/vnd.github+json',
+    // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
     Authorization: `Bearer ${token}`,
     'User-Agent': 'sprintengine-new-project',
     'X-GitHub-Api-Version': '2022-11-28',
@@ -223,20 +224,17 @@ export async function createNewProject(input: NewProjectInput, deps: NewProjectD
   } catch (error) {
     created = { ok: false, message: error instanceof Error ? error.message : copy.main.newProject.couldNotReachGitHub }
   }
-  if (!created.ok) return done(`The project is made locally. ${created.message}`)
+  if (!created.ok) return done(copy.main.newProject.theProjectIsMadeLocally(created.message))
 
   const repository = created.repository
   const remote = await deps.git(['remote', 'add', 'origin', repository.cloneUrl], target)
   if (remote.code !== 0) {
-    return done(
-      `${repository.fullName} is on GitHub, but adding it as origin failed: ${tail(remote.stderr)}`,
-      repository,
-    )
+    return done(copy.main.newProject.isOnGitHubButAdding(repository.fullName, tail(remote.stderr)), repository)
   }
   const signIn = tokenCredentialGit('github.com', token)
   const push = await deps.git([...signIn.args, 'push', '-u', 'origin', DEFAULT_BRANCH], target, signIn.env)
   if (push.code !== 0) {
-    return done(`${repository.fullName} is on GitHub, but the first push failed: ${tail(push.stderr)}`, repository)
+    return done(copy.main.newProject.isOnGitHubButThe(repository.fullName, tail(push.stderr)), repository)
   }
   return done(null, repository)
 }

@@ -260,6 +260,7 @@ export function createPreviewProxy(options: PreviewProxyOptions): PreviewProxy {
     secrets.push(hashSecret(secret))
     response.writeHead(302, {
       Location: '/',
+      // not-copy: A Set-Cookie header value, which the browser reads and no person does.
       'Set-Cookie': `${name}=${secret}; Path=/; HttpOnly; SameSite=Strict${options.secure ? '; Secure' : ''}`,
       'Referrer-Policy': 'no-referrer',
       'Cache-Control': 'no-store',

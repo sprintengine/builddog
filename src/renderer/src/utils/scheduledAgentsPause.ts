@@ -69,12 +69,14 @@ export function scheduledAgentsPauseWords(pause: ScheduledAgentsPause, now: numb
 
 /** A paused schedule's status line: "Paused since 3:12 PM", "Paused since Mon 21 Sep". */
 export function pausedSinceWords(pausedAt: number, now: number): string {
-  if (sameDay(pausedAt, now)) return `Paused since ${formatTimeOfDay(pausedAt)}`
-  return `Paused since ${new Date(pausedAt).toLocaleDateString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  })}`
+  if (sameDay(pausedAt, now)) return copy.utils.scheduledAgentsPause.pausedSince(formatTimeOfDay(pausedAt))
+  return copy.utils.scheduledAgentsPause.pausedSince(
+    new Date(pausedAt).toLocaleDateString(undefined, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    }),
+  )
 }
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))

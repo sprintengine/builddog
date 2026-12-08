@@ -274,6 +274,7 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
   ) {
     const headers: Record<string, string> = {
       Accept: extra.accept ?? DEFAULT_ACCEPT,
+      // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
       Authorization: `Bearer ${token}`,
       // not-copy: this is the client name that GitHub reads in the User-Agent header.
       'User-Agent': 'SprintEngine-Studio',

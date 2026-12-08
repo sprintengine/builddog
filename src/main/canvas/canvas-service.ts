@@ -1377,7 +1377,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     )
     const note =
       found.length >= LIST_MAX_SCANNED
-        ? `These are the most recent of more than ${LIST_MAX_SCANNED} boards.`
+        ? copy.main.canvas.canvasService.theseAreTheMostRecent(LIST_MAX_SCANNED)
         : (catalogue.listNote ?? null)
     return canvasOk({ boards, note })
   }
@@ -1895,7 +1895,9 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
       touch(entry)
       recordHumanAction(
         entry,
-        `${merged.filter((element) => element.isDeleted !== true).length} element(s) on the board`,
+        copy.main.canvas.canvasService.elementSOnTheBoard(
+          merged.filter((element) => element.isDeleted !== true).length,
+        ),
       )
       // The sender already has what it sent; echoing it back would fight the
       // person's own cursor. Every OTHER window hears about it.

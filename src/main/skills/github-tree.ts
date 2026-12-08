@@ -383,6 +383,7 @@ async function fetchBytes(
     try {
       response = await fetcher(parsed.toString(), {
         method: 'GET',
+        // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
         headers: { ...headers, ...(token ? { authorization: `Bearer ${token}` } : {}) },
         signal: controller.signal,
       })

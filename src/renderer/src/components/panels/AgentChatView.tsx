@@ -4437,7 +4437,9 @@ function ConversationChatBodyAt({
   const composerPermissionWarn = composerPermissions
     ? (presetRefusals?.[permissionPreset] ??
       (permissionPreset === 'bypass'
-        ? `Permissions: ${agentPermissionChipLabel(permissionOptions, permissionPreset, permissionMode)}`
+        ? appCopy.panels.agentChatView.permissions(
+            agentPermissionChipLabel(permissionOptions, permissionPreset, permissionMode),
+          )
         : null))
     : null
   const stripFacts = useConversationStripFacts({
@@ -4640,7 +4642,7 @@ function ConversationChatBodyAt({
   const stopWatchingPullRequest = useCallback(
     (url: string) => {
       void unwatch?.({ key: chatKey, url }).then((stopped) => {
-        if (!stopped.ok) setActionError(`Could not stop watching the pull request: ${stopped.message}`)
+        if (!stopped.ok) setActionError(appCopy.panels.agentChatView.couldNotStopWatchingThe(stopped.message))
       })
     },
     [unwatch, chatKey],

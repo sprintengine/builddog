@@ -225,7 +225,7 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
   );
 }
 
-const defaultDeviceName = `BuildDog ${Platform.OS === "ios" ? "iPhone" : Platform.OS === "android" ? "Android" : "Mobile"}`;
+const defaultDeviceName = appCopy.phone.pairing.pairingScreen.defaultDeviceName(Platform.OS);
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({

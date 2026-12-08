@@ -82,68 +82,7 @@ declare const __STUDIO_SERVER_BUILD__: { version: string; commit: string | null;
 // chats' children are told to stop and the registry is flushed in that time.
 const SHUTDOWN_BUDGET_MS = 10_000
 
-const USAGE = `Usage: studio-server [serve] [options]
-
-  --data-dir <dir>           Where the server keeps its data (default: the XDG data directory,
-                             or SPRINTENGINE_USER_DATA_DIR)
-  --logs-dir <dir>           Where it writes diagnostics (default: logs/ in a data directory given
-                             by flag or SPRINTENGINE_USER_DATA_DIR, else the XDG state directory)
-  --app-root <dir>           The checkout or install the server runs from (default: beside the bundle)
-  --resources-dir <dir>      An installed build's resources directory
-  --packaged                 This is an installed build, not a source checkout
-  --share-desktop-data-dir   Run against the desktop app's data directory, with saved keys off
-  --stdio                    Driven by a parent over stdin: stop on {"t":"shutdown"} or when stdin closes
-  --bootstrap stdio          Read a bootstrap envelope on stdin and speak control frames on stdout
-  --web                      Serve the web client on a loopback port (off by default)
-  --web-port <n>             The web listener's port (default 4791; 0 picks one)
-  --public-origin <url>      An HTTPS origin a proxy serves the web client on, such as the
-                             tailscale serve name (repeatable). Never plain HTTP off loopback.
-  --tailscale-serve          Publish the web client on this machine's tailnet name over HTTPS
-                             with tailscale serve; the listener stays on loopback
-  --tailscale-serve-port <n> The HTTPS port serve publishes it on (default 443)
-  --web-root <dir>           Where the web bundle is (default: out/web beside this bundle)
-  --version                  Print the version and exit
-
-Usage: studio-server pair [--data-dir <dir>] [--origin <url>]
-
-  Print a one-time link that pairs a browser with the server running on the data
-  directory. The link works once, within five minutes. It asks the server's web
-  listener, so the server must run with --web.
-
-Usage: studio-server mcp-token --name <client> [--data-dir <dir>]
-
-  Make a token for an MCP client on this machine to reach the agents of the
-  server running on the data directory over its loopback HTTP endpoint, and
-  print the client's configuration with the token in it. It asks the server's
-  web listener, so the server must run with --web. The token is shown this
-  once; revoke it in Settings > MCPs, from a desktop window or a web tab.
-
-Usage: studio-server embed --workspace <id> --agent <id> [--frame-origin <url>]... [--ttl-hours <n>]
-       studio-server embed --list
-       studio-server embed --revoke <embed id>
-
-  Print a link that shows one conversation, read-only, in another page's iframe;
-  list the embeds the server holds; or revoke one, which closes it at once.
-
-Usage: studio-server triage [--agent claude|codex] [--logs-dir <dir>] [--print]
-
-  Gather BuildDog's diagnostics log, its version and this computer's OS, with the
-  home folder and secrets taken out, and start Claude Code (or Codex) in this
-  terminal with a prompt to work out what is wrong with the install. --print
-  prints the prompt instead. Nothing is sent anywhere but to that agent.
-
-Usage: studio-server start --detach --data-dir <dir> [options]
-
-  Start a server that outlives this command (an SSH machine's managed server),
-  or report the one already running on that data directory.
-
-  --idle-ms <n>              Stop after this long with no client and no work: no chat working, no
-                             schedule, pull request watch or message to send (default 5 minutes)
-  --keep-running             Never stop for being idle
-  --started-by-b64 <label>   Who started it, base64url, for Settings ("BuildDog on dev-macbook-air")
-  --replace                  Drain and stop a running server first (an upgrade)
-  --channel <latest|nightly> The release channel of the client that starts it
-`
+const USAGE = copy.server.main.usage
 
 /** How long a managed server on an SSH machine waits with no client and no work (phase 8 spec, 6.4). */
 const DEFAULT_DETACHED_IDLE_MS = 5 * 60_000
@@ -365,6 +304,7 @@ async function mintEmbed(command: Extract<Command, { kind: 'embed' }>): Promise<
   try {
     const response = await fetch(`${run.url}/embed/mint`, {
       method: 'POST',
+      // not-copy: An HTTP Authorization header, which the server reads and no person does.
       headers: { Authorization: `Bearer ${run.mintKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         workspaceId: command.workspaceId,
@@ -405,6 +345,7 @@ async function manageEmbeds(
   try {
     const response = await fetch(`${run.url}/embed/${listing ? 'list' : 'revoke'}`, {
       method: 'POST',
+      // not-copy: An HTTP Authorization header, which the server reads and no person does.
       headers: { Authorization: `Bearer ${run.mintKey}`, 'Content-Type': 'application/json' },
       body: listing ? '{}' : JSON.stringify({ embedId: command.embedId }),
     })
@@ -455,6 +396,7 @@ async function mintMcpToken(dataDir: string, name: string): Promise<number> {
   try {
     const response = await fetch(`${run.url}/mcp-http/mint`, {
       method: 'POST',
+      // not-copy: An HTTP Authorization header, which the server reads and no person does.
       headers: { Authorization: `Bearer ${run.mintKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ name }),
     })
@@ -499,6 +441,7 @@ async function pairBrowser(dataDir: string, origin: string | null): Promise<numb
   try {
     const response = await fetch(`${run.url}/pair/mint`, {
       method: 'POST',
+      // not-copy: An HTTP Authorization header, which the server reads and no person does.
       headers: { Authorization: `Bearer ${run.mintKey}` },
     })
     const body = (await response.json()) as { ok?: boolean; url?: string; expiresAt?: string; message?: string }

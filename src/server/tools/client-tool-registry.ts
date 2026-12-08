@@ -227,7 +227,9 @@ function mutatesOf(builtIn: boolean, tool: StudioToolSpec): boolean {
   return builtIn ? tool.mutates === true : tool.mutates !== false
 }
 
-const OFFER_RATE_MESSAGE = `Toolsets may be offered or withdrawn ${STUDIO_TOOL_LIMITS.offersPerMinute} times a minute.`
+const OFFER_RATE_MESSAGE = copy.server.tools.clientToolRegistry.toolsetsMayBeOfferedOr(
+  STUDIO_TOOL_LIMITS.offersPerMinute,
+)
 
 function failure(code: string, message: string, extra?: Record<string, unknown>): StudioToolResult {
   const result = toolError(code, message) as StudioToolResult

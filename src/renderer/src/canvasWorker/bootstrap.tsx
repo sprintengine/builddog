@@ -54,6 +54,7 @@ export async function bootstrapCanvasWorker(host: HTMLElement): Promise<Bootstra
   try {
     mountEditor(host)
   } catch (error) {
+    // not-copy: the worker's report errors only reach the console and the app's log.
     report.errors.push(`The hidden editor did not mount: ${message(error)}`)
   }
   await waitForFonts(report)

@@ -1040,7 +1040,11 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     } catch (error) {
       options.log?.(`tailnet tool dispatch threw: ${message(error)}`)
       if (isNotification) return null
-      return jsonRpcErrorResponse(id, JSONRPC_INTERNAL_ERROR, `Internal error: ${message(error)}`)
+      return jsonRpcErrorResponse(
+        id,
+        JSONRPC_INTERNAL_ERROR,
+        appCopy.main.automation.tailnet.tailnetGatewayServer.internalError(message(error)),
+      )
     }
   }
 
@@ -1914,7 +1918,7 @@ export function encodeDeviceAnswer(answer: Record<string, unknown>): string {
     jsonRpcErrorResponse(
       jsonRpcIdOf(answer),
       JSONRPC_INTERNAL_ERROR,
-      `The answer is over the ${MAX_DEVICE_ANSWER_BYTES / (1024 * 1024)} MB a device is sent. Ask for less.`,
+      appCopy.main.automation.tailnet.tailnetGatewayServer.theAnswerIsOverThe(MAX_DEVICE_ANSWER_BYTES / (1024 * 1024)),
     ),
   )
 }
@@ -1958,6 +1962,7 @@ function rejectUpgrade(socket: Duplex, status: number, code: string, message?: s
     const typed = body
       ? `Content-Type: application/json; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(body)}\r\n`
       : ''
+    // not-copy: an HTTP status line and headers, which the client's code parses. The sentence for a person is in the body.
     socket.write(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nX-Tailnet-Error: ${code}\r\n${typed}\r\n${body}`)
   }
   socket.destroy()

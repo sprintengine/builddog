@@ -2084,7 +2084,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
           assigned: written.ok,
           ...(written.ok
             ? {}
-            : { warning: `Agent launched but the working-agent link was not recorded: ${written.message}` }),
+            : { warning: copy.main.automation.automationTools.agentLaunchedButTheWorking(written.message) }),
           ...(launched.worktreePath ? { worktreePath: launched.worktreePath } : {}),
         },
       })

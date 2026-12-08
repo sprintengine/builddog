@@ -182,7 +182,7 @@ export class ContainerMachines {
         ? copy.main.environments.container.containerMachines.itDidNotFinishIn
         : copy.main.environments.container.containerMachines.itSaidNothing)
     this.log(`The logins were not readied in ${name} on ${this.deps.hostLabel(host)}: ${why}`)
-    return `The logins could not be readied in the container: ${why}`
+    return copy.main.environments.container.containerMachines.theLoginsCouldNotBe(why)
   }
 
   /** Build the image on a host when it is not there yet, saying so on the container's row. */
@@ -200,7 +200,9 @@ export class ContainerMachines {
       buildImageScript(image.tag, image.dockerfile, docker.context ?? null),
       this.timing.buildMs,
     )
-    return built.code === 0 ? null : `BuildDog's container image did not build on ${where}: ${lastLine(built)}`
+    return built.code === 0
+      ? null
+      : copy.main.environments.container.containerMachines.buildDogsContainerImageDidNot(where, lastLine(built))
   }
 
   /** Start Colima where it is installed and stopped, with its own saved settings. */

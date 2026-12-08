@@ -312,6 +312,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
       if (!mountedRef.current || currentContextRef.current !== contextKey) return
       // The path identifies the selected copy even when names collide across
       // scopes. Plain prompt input works for both native and prompt-shim CLIs.
+      // not-copy: a prompt typed into the agent's terminal as its input, which the agent reads rather than a person.
       await writeTerminal(
         target.sessionId,
         bracketedPaste(`Use the skill at ${JSON.stringify(`${skill.path}/SKILL.md`)}. `),

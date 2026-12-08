@@ -199,7 +199,7 @@ const inFlight = new Map<string, Promise<ProbeOutcome>>()
 function describeError(error: unknown, displayName: string): string {
   if (error instanceof CliModelProbeError) return error.message
   const detail = error instanceof Error ? error.message : String(error)
-  return `${displayName} models could not be listed: ${detail}`
+  return copy.main.modelDiscovery.service.modelsCouldNotBeListed(displayName, detail)
 }
 
 function runProbe(probe: CliModelProbe, context: Parameters<CliModelProbe['run']>[0]): Promise<ProbeOutcome> {

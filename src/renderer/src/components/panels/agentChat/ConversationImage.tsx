@@ -110,7 +110,7 @@ export function ConversationImage({
     } catch {
       /* The full URL is a readable fallback. */
     }
-    const label = `${alt ? `[Image: ${alt}]` : '[Image]'} · load from ${host}`
+    const label = copy.panels.agentChat.conversationImage.imageLoadFrom(alt, host)
     return inLink ? (
       <span className="text-[color:var(--text-muted)]">{label}</span>
     ) : (

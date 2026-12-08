@@ -141,7 +141,9 @@ export function AgentCardContent({ tool, running }: { tool: TranscriptToolEntry;
   const description = useSubagentTypeDescription(tool.subagentType)
   const task = laneTask(tool)
   const outcome = laneOutcomeWords(tool)
-  const now = tool.agent?.progressSummary ?? (tool.agent?.lastToolName ? `Using ${tool.agent.lastToolName}` : undefined)
+  const now =
+    tool.agent?.progressSummary ??
+    (tool.agent?.lastToolName ? copy.panels.agentChat.subagentStatus.using(tool.agent.lastToolName) : undefined)
   const steps = tool.agent?.usage?.toolUses ?? flattenToolEntries(tool.children ?? []).length
   const tokens = tool.agent?.usage?.totalTokens
   // What it was asked to run on leads, when the call set it: the lane's own
@@ -207,7 +209,9 @@ export function LaneStatus({ lane }: { lane: TranscriptToolEntry }): JSX.Element
 export function AgentLaneSummary({ lane }: { lane: TranscriptToolEntry }): JSX.Element {
   const running = lane.status === 'running'
   const task = laneTask(lane)
-  const now = lane.agent?.progressSummary ?? (lane.agent?.lastToolName ? `Using ${lane.agent.lastToolName}` : '')
+  const now =
+    lane.agent?.progressSummary ??
+    (lane.agent?.lastToolName ? copy.panels.agentChat.subagentStatus.using(lane.agent.lastToolName) : '')
   const detail = running ? now : lane.agent?.error || subagentResultPreview(lane.output)
   // What the agent has spent so far, live while it works, under its status so
   // agents can be compared down the list, after the model and effort the call

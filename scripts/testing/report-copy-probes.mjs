@@ -228,6 +228,20 @@ probe('a sentence joined with + is one piece of text', () => {
   assert.deepEqual(words(file, 'const total = count + 1'), [])
 })
 
+probe('a template is judged by its words, not by the code inside its values', () => {
+  const file = 'src/renderer/src/Probe.ts'
+  assert.deepEqual(words(file, 'notify(`Could not open ${label}: ${error.message}`)'), [
+    'Could not open ${label}: ${error.message}',
+  ])
+  assert.deepEqual(words(file, 'const shown = `File not found: ${path || name}`'), ['File not found: ${path || name}'])
+  assert.deepEqual(words(file, 'notify(`Weekly · ${family}`)'), ['Weekly · ${family}'])
+  assert.deepEqual(words(file, "notify('Could not open ' + label + ': ' + (error.message || 'no reason'))"), [
+    "'Could not open ' + label + ': ' + (error.message || 'no reason')",
+  ])
+  assert.deepEqual(words(file, 'const where = `${root}/node_modules/.bin`'), [], 'a path')
+  assert.deepEqual(words(file, 'run(`rm -rf ${dir} && echo done`)'), [], 'a shell line')
+})
+
 probe('code, commands, accelerators, headers and identifiers do not read as words', () => {
   for (const text of [
     'CmdOrCtrl+Shift+G',

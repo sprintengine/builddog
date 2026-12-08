@@ -233,7 +233,11 @@ function messageOf(
       if (meta.messagesOnly) return null
       // A command the CLI ran by itself (`/context`): what it was, not what it printed.
       const entry = row.entry
-      const text = entry.note ? entry.output.trim() : entry.command ? `Ran /${entry.command}` : ''
+      const text = entry.note
+        ? entry.output.trim()
+        : entry.command
+          ? copy.main.chatExport.chatExportDocument.ran(entry.command)
+          : ''
       if (!text) return null
       return {
         kind: 'assistant',
@@ -396,7 +400,7 @@ function decisionParts(row: ConversationDecisionRow): ExportPart[] {
     return [...(blocks.length ? [{ kind: 'prose' as const, blocks }] : []), { kind: 'note', text: verdict }]
   }
   const verdict = entry.autoApproved
-    ? `Auto-approved: ${entry.ruleLabel ?? 'matching permission rule'}`
+    ? copy.main.chatExport.chatExportDocument.autoApproved(entry.ruleLabel)
     : entry.status === 'pending'
       ? ''
       : DECISION_VERB[entry.status]

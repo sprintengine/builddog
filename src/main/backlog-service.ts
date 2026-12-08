@@ -1378,7 +1378,7 @@ async function backlogItemFileRefusal(workspaceRoot: string, relativePath: strin
     if (!target) return copy.main.backlogService.backlogItemPathEscapedThe
     const info = await lstat(target).catch(() => null)
     if (!info?.isFile()) return copy.main.backlogService.backlogItemDoesNotExist(normalized)
-    if (info.nlink > 1) return `Backlog item ${normalized}: ${CONFINED_FILE_LINKED}`
+    if (info.nlink > 1) return copy.main.backlogService.backlogItem2(normalized, CONFINED_FILE_LINKED)
     return null
   } catch (error) {
     return errorMessage(error)

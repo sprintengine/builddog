@@ -493,6 +493,7 @@ export class SprintEngineAccountClient {
       headers.set('content-type', 'application/json')
     }
     if ((options.bearer ?? true) && this.accessToken) {
+      // not-copy: an HTTP header and its scheme name, which the server's code reads.
       headers.set('authorization', `Bearer ${this.accessToken}`)
       if (this.selectedOrganizationId) {
         headers.set(ORGANIZATION_HEADER, this.selectedOrganizationId)

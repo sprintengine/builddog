@@ -33,6 +33,7 @@ export async function listGitHubRepos(
 
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
+    // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
     Authorization: `Bearer ${token}`,
     'User-Agent': 'sprintengine-workspace-clone',
     'X-GitHub-Api-Version': '2022-11-28',

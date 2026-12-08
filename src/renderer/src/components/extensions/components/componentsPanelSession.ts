@@ -153,7 +153,7 @@ export function createComponentsPanelSession(options: {
     const checked = parseComponentTree(fieldOf(payload, 'tree'))
     if (!checked.ok) {
       ack(false)
-      change({ refused: `BuildDog did not draw the panel’s last view: ${checked.error}` })
+      change({ refused: copy.extensions.components.componentsPanelSession.buildDogDidNotDrawThe(checked.error) })
       return
     }
     const warnings = [...state.warnings]

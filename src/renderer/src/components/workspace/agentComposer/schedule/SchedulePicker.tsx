@@ -81,7 +81,7 @@ export function readPickedSchedule(
   if (schedule.once <= now)
     return { ok: false, message: copy.workspace.agentComposer.schedule.schedulePicker.thatTimeHasPassed }
   const when = sendTimeWords(schedule.once, now)
-  return { ok: true, words: `Once, ${when}`, next: [when] }
+  return { ok: true, words: copy.workspace.agentComposer.schedule.schedulePicker.once2(when), next: [when] }
 }
 
 /**

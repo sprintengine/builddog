@@ -648,9 +648,9 @@ function TerminalViewOnThisComputer({
     })
     let reportedTerminalFailure = false
     let terminalLaunchDetails = [
-      `Session: ${sessionId}`,
+      appCopy.panels.terminalView.session(sessionId),
       `CLI: ${initialContext.cli}${initialContext.agent?.cliModel ? ` · ${initialContext.agent.cliModel}` : ''}`,
-      `Workspace path: ${folderReadyPath ?? initialContext.savedFolderPath ?? 'default app path'}`,
+      appCopy.panels.terminalView.workspacePath(folderReadyPath ?? initialContext.savedFolderPath),
     ].join('\n')
     // Flow control: tell main what this pane has parsed, so a burst the pane
     // cannot keep up with pauses the pty instead of queueing ahead of the
@@ -1208,11 +1208,13 @@ function TerminalViewOnThisComputer({
       // checkout. Read through a thunk, so this lands on links already drawn.
       launchExecutionRoot = executionRoot.cwd ?? launchExecutionRoot
       terminalLaunchDetails = [
-        `Session: ${sessionId}`,
+        appCopy.panels.terminalView.session(sessionId),
         `CLI: ${launchCli}${launchAgent.cliModel ? ` · ${launchAgent.cliModel}` : ''}`,
-        launchContext.cliPermissionPreset ? `CLI permissions: ${launchContext.cliPermissionPreset}` : null,
-        `Workspace path: ${folderReadyPath ?? launchContext.savedFolderPath ?? 'default app path'}`,
-        executionRoot.worktreePath ? `Worktree path: ${executionRoot.worktreePath}` : null,
+        launchContext.cliPermissionPreset
+          ? appCopy.panels.terminalView.cLIPermissions(launchContext.cliPermissionPreset)
+          : null,
+        appCopy.panels.terminalView.workspacePath(folderReadyPath ?? launchContext.savedFolderPath),
+        executionRoot.worktreePath ? appCopy.panels.terminalView.worktreePath(executionRoot.worktreePath) : null,
       ]
         .filter(Boolean)
         .join('\n')

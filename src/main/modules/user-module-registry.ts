@@ -561,7 +561,11 @@ export async function installModuleFolder(
     }
     if (standing.killed) {
       await rm(staging, { recursive: true, force: true })
-      const message = `BuildDog’s kill list removed ${key} ${extension.version}: ${standing.killed.reason}`
+      const message = copy.main.modules.userModuleRegistry.buildDogsKillListRemoved(
+        key,
+        extension.version,
+        standing.killed.reason,
+      )
       return { ok: false, rejected: { path: manifestPath, issues: [{ path: '', message }] }, message }
     }
     if (standing.contentDigest === undefined) {

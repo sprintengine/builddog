@@ -853,7 +853,7 @@ export function NewChatScreen({
               // A tag shares the row: the mark alone, the tag keeping its words.
               compact: scheduled !== null || presetMeta !== null,
               accessibilityLabel: [
-                `Agent and model, ${provider && selection.model !== null ? `${provider.label} ${modelText}` : modelText}`,
+                appCopy.phone.conversations.newChatScreen.agentAndModel2(provider && selection.model !== null ? `${provider.label} ${modelText}` : modelText),
                 windowLabel ? `${windowLabel} context` : null,
                 pickedEffort && provider ? appCopy.phone.conversations.newChatScreen.effort(effortLabel(provider.levels, pickedEffort)) : null,
               ]

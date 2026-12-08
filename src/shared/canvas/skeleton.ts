@@ -367,7 +367,12 @@ export function validateSkeleton(input: unknown, options: ValidateSkeletonOption
   }
   if (!options.partial) {
     if (typeof (input as CanvasSkeleton).type !== 'string') {
-      errors.push(canvasError('invalid_edit', `${label}.type is required, one of ${CANVAS_SKELETON_TYPES.join(', ')}.`))
+      errors.push(
+        canvasError(
+          'invalid_edit',
+          copy.shared.canvas.skeleton.typeIsRequiredOneOf(label, CANVAS_SKELETON_TYPES.join(', ')),
+        ),
+      )
     }
     for (const axis of ['x', 'y'] as const) {
       if (typeof (input as Record<string, unknown>)[axis] !== 'number') {
@@ -501,7 +506,7 @@ export function validateEditRequest(input: unknown, existingIds: Iterable<string
         errors.push(
           canvasError(
             'invalid_edit',
-            `An edit may create at most ${CANVAS_MAX_CREATES_PER_EDIT} elements; this one creates ${request.create.length}. Build the board section by section.`,
+            copy.shared.canvas.skeleton.anEditMayCreateAt(CANVAS_MAX_CREATES_PER_EDIT, request.create.length),
           ),
         )
       }

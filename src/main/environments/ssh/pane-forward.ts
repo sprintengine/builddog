@@ -179,6 +179,7 @@ export class SshPaneForward {
   private readonly expected: Buffer
 
   constructor(private readonly deps: PaneForwardDeps) {
+    // not-copy: an HTTP authorization value that code compares with the request's header.
     this.expected = Buffer.from(`Basic ${Buffer.from(`${this.username}:${this.password}`).toString('base64')}`)
   }
 

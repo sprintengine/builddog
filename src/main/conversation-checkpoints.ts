@@ -346,6 +346,7 @@ export class ConversationCheckpoints {
     point: string,
     head: string | null = null,
   ): Promise<string> {
+    // not-copy: the message of a hidden checkpoint commit, which no branch or window shows.
     const message = ['-m', `Conversation checkpoint ${turnSeq} ${point}`]
     if (head) message.push('-m', `${HEAD_TRAILER} ${head}`)
     return (await this.git(root, ['commit-tree', tree, ...message], IDENTITY)).trim()

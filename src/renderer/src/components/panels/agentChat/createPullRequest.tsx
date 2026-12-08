@@ -468,7 +468,7 @@ function CreatePullRequestDialog({
       })
       .catch((error: unknown) => {
         pending = false
-        if (alive) setDraftError(`The draft could not be written: ${failed(error).message}`)
+        if (alive) setDraftError(appCopy.panels.agentChat.createPullRequest.theDraftCouldNotBe(failed(error).message))
       })
       .finally(() => {
         if (alive) setDrafting(false)

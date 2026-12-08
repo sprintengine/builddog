@@ -1926,6 +1926,7 @@ export function buildNativeAgentLaunchPowerShellScript(
   // argv[0] is the binary; the remainder are the arguments PowerShell needs
   // to base64-encode for round-trip safety through nested quoting layers.
   const args = argv.slice(1)
+  // not-copy: This is a PowerShell script that the terminal runs, not words for a person.
   return [
     `$ErrorActionPreference = 'Continue'`,
     `Set-Location -LiteralPath ${powerShellSingleQuoted(cwd)}`,

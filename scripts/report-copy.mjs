@@ -279,7 +279,7 @@ function literals(node, source) {
       // Formatting alone (`${a} · ${b}`) is not words; its branches may be.
       if (!/[A-Za-z]{2}/.test(node.quasis.map((q) => q.value.cooked ?? q.value.raw).join(' ')))
         return node.expressions.flatMap(inner)
-      return [{ text: templateText(node, source), start: node.start }]
+      return [{ text: templateText(node, source), start: node.start, words: wordsOf(node) }]
     case 'JSXExpressionContainer':
     case 'ParenthesizedExpression':
     case 'TSAsExpression':
@@ -291,12 +291,24 @@ function literals(node, source) {
       return [...inner(node.left), ...inner(node.right)]
     case 'BinaryExpression':
       if (node.operator === '+' && (hasString(node.left) || hasString(node.right)))
-        return [{ text: source.slice(node.start, node.end), start: node.start }]
+        return [{ text: source.slice(node.start, node.end), start: node.start, words: wordsOf(node) }]
       return []
     default:
       return []
   }
 }
+
+// The text that a template or a string joined with `+` reads as, with each
+// value replaced by a placeholder: what `sentenceLike` judges, so that the
+// code inside a value (`${a || b}`, a closing `}`) does not make it code.
+function wordsOf(node) {
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value
+  if (node?.type === 'TemplateLiteral')
+    return node.quasis.map((q) => q.value.cooked ?? q.value.raw).join(VALUE_PLACEHOLDER)
+  if (node?.type === 'BinaryExpression' && node.operator === '+') return wordsOf(node.left) + wordsOf(node.right)
+  return VALUE_PLACEHOLDER
+}
+const VALUE_PLACEHOLDER = '0'
 
 function hasString(node) {
   if (node?.type === 'Literal') return typeof node.value === 'string'
@@ -496,7 +508,7 @@ export function scanSourceMarked(path, source) {
   const add = (kind, hit, plain = false, sentence = false) => {
     const text = hit.text.replace(/\s+/g, ' ').trim()
     if (seen.has(hit.start) || !looksLikeCopy(text, plain)) return
-    if (sentence && !sentenceLike(text)) return
+    if (sentence && !sentenceLike(hit.words ?? text)) return
     seen.add(hit.start)
     const entry = { file, line: lineOf(source, hit.start), kind, text }
     const range = covered.find((r) => hit.start >= r.start && hit.start < r.stop)

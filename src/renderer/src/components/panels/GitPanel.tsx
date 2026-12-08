@@ -240,7 +240,7 @@ function terminalIdPart(value: string): string {
 function formatScopeOptionLabel(scope: GitScopeOption): string {
   const suffix = scope.missing ? ' missing' : scope.prunable ? ' prunable' : scope.locked ? ' locked' : ''
   return scope.kind === 'main'
-    ? `Main checkout - ${basename(scope.path)}${suffix}`
+    ? appCopy.panels.gitPanel.mainCheckout2(basename(scope.path), suffix)
     : `${branchOrHeadLabel(scope.branch, scope.head)} - ${basename(scope.path)}${suffix}`
 }
 
@@ -1396,7 +1396,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       setMessage({ tone: 'neutral', text: appCopy.panels.gitPanel.hasNothingToStage(group.title) })
       return
     }
-    await handleCommitFiles(group.allRows, `Staging ${group.title}`)
+    await handleCommitFiles(group.allRows, appCopy.panels.gitPanel.staging(group.title))
   }
 
   // Copies every row the menu named, one per line — not just the row under the
@@ -2175,13 +2175,19 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     }
 
     await writeTerminal(`terminal-${terminalId}`, command)
-    focusOrAddTerminalTab(workspaceId, terminalId, `Diff ${branchOrHeadLabel(activeScope.branch, activeScope.head)}`)
+    focusOrAddTerminalTab(
+      workspaceId,
+      terminalId,
+      appCopy.panels.gitPanel.diff(branchOrHeadLabel(activeScope.branch, activeScope.head)),
+    )
     setMessage({ tone: 'neutral', text: appCopy.panels.gitPanel.openedReviewDiff(range, reviewDiffTarget.reason) })
   }
 
   const handleResolveConflict = (entry: GitStatusEntry) => {
     if (!repoRoot) return
-    const label = `Resolve ${entry.relativePath.split('/').filter(Boolean).pop() ?? entry.relativePath}`
+    const label = appCopy.panels.gitPanel.resolve(
+      entry.relativePath.split('/').filter(Boolean).pop() ?? entry.relativePath,
+    )
     const opened = focusOrAddGitConflictTab(workspaceId, repoRoot, entry.path, label)
     if (!opened) {
       setMessage({ tone: 'error', text: appCopy.panels.gitPanel.unableToOpenConflictResolver })

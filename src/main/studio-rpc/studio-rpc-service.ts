@@ -586,7 +586,9 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       await hub().start()
       lastError = null
     } catch (error) {
-      lastError = `The local app socket did not start: ${error instanceof Error ? error.message : String(error)}`
+      lastError = copy.main.studioRpc.studioRpcService.theLocalAppSocketDid(
+        error instanceof Error ? error.message : String(error),
+      )
       options.log?.(lastError)
     }
     announce()

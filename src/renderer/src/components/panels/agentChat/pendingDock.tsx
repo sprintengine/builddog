@@ -779,7 +779,7 @@ export function ConversationQuestionCard({
     }
   }
 
-  const eyebrow = `Question${question.header ? ` · ${question.header}` : ''} · ${stepIndex + 1} of ${questions.length}`
+  const eyebrow = copy.panels.agentChat.pendingDock.questionOf(question.header, stepIndex + 1, questions.length)
   return (
     <DockShell
       tone="warn"

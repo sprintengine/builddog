@@ -49,6 +49,7 @@ export function buildBrowserElementBlock(picked: BrowserPickedElement, screensho
     `<html>${withoutBlockTags(picked.outerHtml)}</html>`,
     styles ? `<styles>${styles}</styles>` : null,
     '</browser_element>',
+    // not-copy: a line of the picked element's block that is sent to the agent as its input.
     screenshotPath ? `Screenshot: ${screenshotPath}` : null,
   ].filter((line): line is string => line !== null)
   return lines.join('\n')

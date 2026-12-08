@@ -48,7 +48,10 @@ export function writeChatExportMarkdown(document: ChatExportDocument, assetFolde
       if (message.blocks.length) sections.push(blocks(message.blocks))
       const pictures = message.images.map((image) => picture(image, files, assetFolder))
       if (pictures.length) sections.push(pictures.join('\n\n'))
-      if (message.files.length) sections.push(`Attached files: ${message.files.map((path) => code(path)).join(', ')}`)
+      if (message.files.length)
+        sections.push(
+          copy.main.chatExport.chatExportMarkdown.attachedFiles(message.files.map((path) => code(path)).join(', ')),
+        )
     } else {
       for (const part of message.parts) sections.push(partOf(part))
     }
@@ -67,7 +70,10 @@ export function writeExportMessageMarkdown(message: ExportMessage): string {
     if (message.blocks.length) sections.push(blocks(message.blocks))
     const pictures = message.images.map((image) => picture(image, [], null))
     if (pictures.length) sections.push(pictures.join('\n\n'))
-    if (message.files.length) sections.push(`Attached files: ${message.files.map((path) => code(path)).join(', ')}`)
+    if (message.files.length)
+      sections.push(
+        copy.main.chatExport.chatExportMarkdown.attachedFiles(message.files.map((path) => code(path)).join(', ')),
+      )
   } else {
     for (const part of message.parts) sections.push(partOf(part))
   }

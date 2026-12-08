@@ -41,6 +41,7 @@ function seedFolder(root: string, readme: string, errors: string[]): void {
   try {
     mkdirSync(root, { recursive: true })
   } catch (err) {
+    // not-copy: These errors go only to a console warning at startup, which no window shows.
     errors.push(`Could not create "${root}": ${formatError(err)}`)
     return
   }
@@ -49,6 +50,7 @@ function seedFolder(root: string, readme: string, errors: string[]): void {
   try {
     writeFileSync(readmePath, readme, 'utf8')
   } catch (err) {
+    // not-copy: These errors go only to a console warning at startup, which no window shows.
     errors.push(`Could not write "${readmePath}": ${formatError(err)}`)
   }
 }

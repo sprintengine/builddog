@@ -87,7 +87,7 @@ export function isClaudeUsageWindowId(id: string): boolean {
 export function claudeUsageWindowLabel(id: string, model?: string | null): string {
   if (id === CLAUDE_OVERAGE_INCLUDED_WINDOW) {
     const family = claudeModelFamily(model)
-    if (family) return `Weekly · ${family}`
+    if (family) return copy.shared.usageLimits.weeklyFamily(family)
   }
   return CLAUDE_WINDOWS[id]?.label ?? id
 }

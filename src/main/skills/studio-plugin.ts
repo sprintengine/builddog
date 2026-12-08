@@ -706,6 +706,7 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
           ...ledgerBase,
         })
       } catch (error) {
+        // not-copy: The only caller writes these warnings to the diagnostics log file, which no window shows.
         warnings.push(`The agent-state hook could not be registered: ${describe(error)}`)
       }
     }
@@ -794,6 +795,7 @@ export async function pruneStudioPluginSkillCopies(
   // and nothing outside that block is touched.
   const excludeFile = await forgetWorktreeExcludeEntries(root, RETIRED_AREA_SKILL_EXCLUDE_ENTRIES).catch(
     (error: unknown) => {
+      // not-copy: The only caller writes these warnings to the diagnostics log file, which no window shows.
       warnings.push(`The git exclude lines for the retired skills could not be removed: ${describe(error)}`)
       return null
     },

@@ -257,5 +257,5 @@ function invalidLimit(limit: unknown): string | null {
   if (limit === undefined) return null
   return typeof limit === 'number' && Number.isInteger(limit) && limit > 0 && limit <= MAX_LIMIT
     ? null
-    : `"limit" must be a whole number from 1 to ${MAX_LIMIT}.`
+    : copy.main.moduleHost.moduleActivity.limitMustBeAWhole(MAX_LIMIT)
 }

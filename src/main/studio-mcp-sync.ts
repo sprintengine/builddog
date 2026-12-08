@@ -43,6 +43,7 @@ export function mcpServersForWsl(servers: Record<string, McpServerConfig>): {
       continue
     }
     if (WINDOWS_ONLY_COMMAND.test(server.command.trim())) {
+      // not-copy: The only caller writes these warnings to the diagnostics log file, which no window shows.
       warnings.push(
         `MCP server "${server.name || id}" runs a Windows program (${server.command}). A CLI in WSL can only start it ` +
           'through WSL interop; if the server does not start there, install a Linux build of it in the distribution.',

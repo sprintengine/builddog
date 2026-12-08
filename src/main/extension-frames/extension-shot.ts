@@ -374,10 +374,11 @@ async function shootComponentsView(
     }
     // The view mounts behind a lazily loaded chunk: wait for its hand-over, then for it to draw.
     const draw = contents.executeJavaScript(
+      // not-copy: This is a script that runs in the hidden window, and its one sentence comes from the catalogue.
       `(async function () {
   var until = Date.now() + ${VIEW_DRAW_MS}
   while (!window.__seComponentsShot) {
-    if (Date.now() > until) throw new Error('The components view did not start.')
+    if (Date.now() > until) throw new Error(${JSON.stringify(copy.main.extensionFrames.extensionShot.theComponentsViewDidNotStart)})
     await new Promise(function (resolve) { setTimeout(resolve, 20) })
   }
   await window.__seComponentsShot(${JSON.stringify(shot)})

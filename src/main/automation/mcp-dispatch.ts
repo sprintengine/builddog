@@ -495,7 +495,10 @@ export function declaredProtocolVersion(
 }
 
 export function unsupportedProtocolVersionMessage(value: unknown): string {
-  return `Unsupported MCP protocol version ${quoteDeclared(value)}. This server supports: ${SUPPORTED_MCP_PROTOCOL_VERSIONS.join(', ')}.`
+  return copy.main.automation.mcpDispatch.unsupportedMCPProtocolVersionThis(
+    quoteDeclared(value),
+    SUPPORTED_MCP_PROTOCOL_VERSIONS.join(', '),
+  )
 }
 
 /**

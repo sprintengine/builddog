@@ -26,9 +26,7 @@ const MAX_LOCAL_ENTRIES = 20_000
 
 class LocalSourceTooLargeError extends Error {
   constructor(root: string) {
-    super(
-      `${root} holds more than ${MAX_LOCAL_ENTRIES.toLocaleString('en-US')} files. Pick the folder that holds the skills rather than the tree that contains it.`,
-    )
+    super(copy.main.skills.localSource.holdsMoreThanFiles(root, MAX_LOCAL_ENTRIES))
     this.name = 'LocalSourceTooLargeError'
   }
 }

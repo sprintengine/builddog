@@ -117,8 +117,10 @@ export function writingStyleRule(
   // not-copy: the rule is a line of the prompt that a model is given
   if (mode === 'custom') return `- Write the ${wording.line} as the person's style guide below asks.`
   if (mode === 'conventional') {
+    // not-copy: the rule is a line of the prompt that a model is given
     return `- The ${wording.line} must be a Conventional Commit, \`type(scope): description\`, with a type from ${TYPE_LIST}, an optional scope, a description in the imperative, and no trailing full stop.`
   }
+  // not-copy: the rule is a line of the prompt that a model is given
   return historyFollows
     ? `- This repository uses Conventional Commits: the ${wording.line} must be one, \`type(scope): description\`, with a type from ${TYPE_LIST}, and no trailing full stop.`
     : // not-copy: the rule is a line of the prompt that a model is given

@@ -277,7 +277,14 @@ export function createMcpSocketServer(options: McpSocketServerOptions): McpSocke
     } catch (error) {
       options.log?.(`automation tool dispatch threw: ${message(error)}`)
       if (!isNotification) {
-        respond(socket, jsonRpcErrorResponse(id, JSONRPC_INTERNAL_ERROR, `Internal error: ${message(error)}`))
+        respond(
+          socket,
+          jsonRpcErrorResponse(
+            id,
+            JSONRPC_INTERNAL_ERROR,
+            copy.main.automation.mcpSocketServer.internalError(message(error)),
+          ),
+        )
       }
     }
   }
@@ -304,7 +311,10 @@ function respond(socket: Socket, payload: Record<string, unknown>): void {
   // line becomes an explicit tool error rather than a frame a bridge or a
   // tailnet peer refuses and drops the connection over.
   if (Buffer.byteLength(line, 'utf8') > MAX_LINE_BYTES && 'id' in payload) {
-    const message = `The result was too large to send (${Buffer.byteLength(line, 'utf8')} bytes; the limit is ${MAX_LINE_BYTES}). Ask for less.`
+    const message = copy.main.automation.mcpSocketServer.theResultWasTooLarge(
+      Buffer.byteLength(line, 'utf8'),
+      MAX_LINE_BYTES,
+    )
     const structured = { error: { code: 'result_too_large', message } }
     line = JSON.stringify({
       jsonrpc: '2.0',

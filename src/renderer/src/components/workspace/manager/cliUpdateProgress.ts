@@ -4,6 +4,7 @@
 // where it stopped.
 
 import { ansiPlainText } from '../../../../../shared/conversation/ansi'
+import { copy } from '../../../../../shared/copy'
 
 /** A toast line, not a log: anything longer is cut, and the full log is in Settings. */
 export const CLI_UPDATE_PROGRESS_MAX_CHARS = 120
@@ -83,5 +84,5 @@ export function createCliOutputLatestLineReader(
 export function withLastOutputLine(description: string, lastLine: string): string {
   if (!lastLine || lastLine.startsWith('$ ') || description.includes(lastLine.replace(/…$/, ''))) return description
   const sentence = /[.!?…:]$/.test(description) ? description : `${description}.`
-  return `${sentence} Last output: ${lastLine}`
+  return copy.workspace.manager.cliUpdateProgress.lastOutput(sentence, lastLine)
 }

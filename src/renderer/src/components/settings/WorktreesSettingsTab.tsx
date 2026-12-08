@@ -977,8 +977,10 @@ function ProjectCard({
   const [open, setOpen] = useState(true)
   const count = project.poolRows.length + project.otherRows.length
   const facts = [
-    project.defaultRef ? `Forks from ${project.defaultRef}` : null,
-    project.lastFetchAt ? `Fetched ${formatRelativeMsAgo(project.lastFetchAt, now)}` : null,
+    project.defaultRef ? appCopy.settings.worktreesSettingsTab.forksFrom(project.defaultRef) : null,
+    project.lastFetchAt
+      ? appCopy.settings.worktreesSettingsTab.fetched(formatRelativeMsAgo(project.lastFetchAt, now))
+      : null,
   ].filter(Boolean)
   const rowProps = { now, expanded, selected, busy, onToggleExpanded, onToggleSelected, installs, actions }
   // Two lines, so neither has to squeeze: the name, its count and the folder

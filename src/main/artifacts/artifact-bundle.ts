@@ -418,7 +418,7 @@ export async function collectArtifactBundle(
           rewrite(file, raw, relativeLink(file, inFolder) + raw.slice(raw.split(/[?#]/, 1)[0].length))
         } else {
           warnings.add(
-            `${raw} (in ${posix(relative(dirname(entry), file)) || file}) is root-relative and will not load from the published site.`,
+            copy.main.artifacts.artifactBundle.inIsRootRelativeAnd(raw, posix(relative(dirname(entry), file)) || file),
           )
           continue
         }
@@ -434,7 +434,9 @@ export async function collectArtifactBundle(
         }
       }
       if (!resolved) {
-        warnings.add(`${raw} (in ${posix(relative(dirname(entry), file)) || file}) is not on disk; it is left out.`)
+        warnings.add(
+          copy.main.artifacts.artifactBundle.inIsNotOnDisk(raw, posix(relative(dirname(entry), file)) || file),
+        )
         continue
       }
       if (!included.has(resolved)) {

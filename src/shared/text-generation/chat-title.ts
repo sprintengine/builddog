@@ -78,6 +78,7 @@ Editorial rules:
 export function buildChatTitlePrompt(message: string): string {
   // A quoted passage is read as words, never as the token it rides in.
   const body = limitSection(quotesToPlainText(message).trim(), MAX_CHAT_TITLE_INPUT_CHARS)
+  // not-copy: this is the prompt that a model is given to write a chat title
   return `${CHAT_TITLE_INSTRUCTIONS}\n\nUser message:\n${body}`
 }
 

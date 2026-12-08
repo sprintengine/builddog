@@ -458,7 +458,12 @@ export function spaceFor(probe: Probe, unpackedBytes: number, label: string): st
   if (probe.freeKb === null) return null
   const needKb = Math.ceil((unpackedBytes * 1.2) / 1024)
   if (probe.freeKb >= needKb) return null
-  return `Not enough space on ${label}: BuildDog needs ${Math.ceil(needKb / 1024)} MB and ${probe.baseExisting || probe.base} has ${Math.floor(probe.freeKb / 1024)} MB free.`
+  return copy.main.environments.ssh.sshConnectScript.notEnoughSpaceOnBuildDog(
+    label,
+    Math.ceil(needKb / 1024),
+    probe.baseExisting || probe.base,
+    Math.floor(probe.freeKb / 1024),
+  )
 }
 
 // ── What to do about a running server (spec 5.6, Locating) ────────────────

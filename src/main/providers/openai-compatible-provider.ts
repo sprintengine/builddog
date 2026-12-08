@@ -256,6 +256,7 @@ const ATTRIBUTION_HEADERS: Record<string, string> = {
 
 function buildHeaders(apiKey: string | null): Record<string, string> {
   return {
+    // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
     ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
     'Content-Type': 'application/json',
     ...ATTRIBUTION_HEADERS,
@@ -288,6 +289,7 @@ export async function listOpenAiCompatibleModels(input: {
   const headers: Record<string, string> = { Accept: 'application/json', ...ATTRIBUTION_HEADERS }
   if (provider.manifest.auth) {
     const secret = await input.resolveSecret(input.providerId)
+    // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
     if (secret.ok) headers.Authorization = `Bearer ${secret.value}`
   }
 

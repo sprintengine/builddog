@@ -69,7 +69,7 @@ export function describePagesFailure(
   if (answer.status === 404) {
     return copy.main.artifacts.githubPages.hasNoRepositoryThatThis(host, label(repository))
   }
-  return `GitHub answered${answer.status ? ` HTTP ${answer.status}` : ''} about Pages for ${label(repository)}: ${text || 'no reason given'}.`
+  return copy.main.artifacts.githubPages.gitHubAnsweredAboutPages(answer.status, label(repository), text)
 }
 
 function siteOf(json: unknown): PagesSite | null {

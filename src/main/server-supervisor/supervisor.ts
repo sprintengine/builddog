@@ -224,7 +224,10 @@ export function createServerSupervisor(deps: SupervisorDeps): ServerSupervisor {
       next = deps.fork()
     } catch (error) {
       log(`fork failed: ${error instanceof Error ? error.message : String(error)}`)
-      handleExit({ code: null, signal: null }, `The server could not be started: ${errorMessage(error)}`)
+      handleExit(
+        { code: null, signal: null },
+        copy.main.serverSupervisor.supervisor.theServerCouldNotBe(errorMessage(error)),
+      )
       return
     }
     child = next

@@ -780,7 +780,7 @@ export function ConversationScreen({
             .filter((id) => !previous.some((upload) => upload.id === id))
             .map((id, index) => {
               const name = sentFileName(id);
-              return name ? { id, name, file: true as const } : { id, name: `Image ${previous.length + index + 1}` };
+              return name ? { id, name, file: true as const } : { id, name: appCopy.phone.conversations.conversationScreen.image(previous.length + index + 1) };
             }),
         ]);
       })
@@ -1307,7 +1307,7 @@ export function ConversationScreen({
             key: "branch",
             label: appCopy.phone.conversations.conversationScreen.branch,
             meta: branch,
-            ...(worktree ? { sub: `In worktree ${worktree}` } : {}),
+            ...(worktree ? { sub: appCopy.phone.conversations.conversationScreen.inWorktree(worktree) } : {}),
             ...(openChanges ? { onPress: openChanges } : {}),
           },
         ]

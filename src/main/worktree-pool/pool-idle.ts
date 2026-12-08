@@ -351,6 +351,7 @@ export async function giveBack(
   const leaseBranch = slot.lease?.branch ?? keeper.branch
   const outcome = await returnSlot(ctx, pool, slot, false, keeper)
   if (outcome !== 'returned') return outcome
+  // not-copy: This goes only into the worktree pool's log line, which no window shows.
   const moved = leaseBranch !== keeper.branch ? `; it comes back on ${keeper.branch}, not ${leaseBranch}` : ''
   ctx.log(
     `${slot.path}: given back while its ${keeper.agentId ? 'agent' : 'chat'} still exists (${options.why})${moved}`,

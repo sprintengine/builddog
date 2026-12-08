@@ -686,7 +686,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       // A port already taken is not a "not yet": nothing about the interface
       // will change it, so the beat stops rather than re-announcing forever.
       stopWatchingForInterface()
-      lastError = `Tailnet remote control failed to start: ${message(error)}`
+      lastError = copy.main.automation.tailnet.tailnetService.tailnetRemoteControlFailedTo(message(error))
       options.log?.(lastError)
       emit({ kind: 'listener', running: false, error: lastError })
     }
@@ -778,7 +778,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
     try {
       await current.stop()
     } catch (error) {
-      lastError = `Tailnet remote control failed to stop cleanly: ${message(error)}`
+      lastError = copy.main.automation.tailnet.tailnetService.tailnetRemoteControlFailedTo2(message(error))
       options.log?.(lastError)
     }
     // The gateway's close path announced every socket teardown; whatever is
@@ -809,7 +809,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
         writeTailnetSettings(options.resolveUserDataDir(), settings)
         lastError = null
       } catch (error) {
-        lastError = `Could not persist the tailnet remote setting: ${message(error)}`
+        lastError = copy.main.automation.tailnet.tailnetService.couldNotPersistTheTailnet(message(error))
         options.log?.(lastError)
       }
       let announced: boolean
@@ -942,7 +942,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       try {
         writeTailnetSettings(options.resolveUserDataDir(), settings)
       } catch (error) {
-        lastError = `Could not persist the HTTPS setting: ${message(error)}`
+        lastError = copy.main.automation.tailnet.tailnetService.couldNotPersistTheHTTPS(message(error))
         options.log?.(lastError)
       }
       https = { ...https, enabled: settings.https === true }

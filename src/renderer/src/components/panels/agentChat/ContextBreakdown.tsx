@@ -430,9 +430,11 @@ export function ContextBreakdownView({ breakdown }: { breakdown: ConversationCon
 
 /** "Claude Code's estimate · 3:12 PM", and that it is the last reading where the agent is not running now. */
 export function contextReadingNote(breakdown: ConversationContextBreakdown, stale: boolean, agentName: string): string {
-  const source = breakdown.estimated ? `${agentName}’s estimate` : `Counted by ${agentName}`
+  const source = breakdown.estimated
+    ? `${agentName}’s estimate`
+    : copy.panels.agentChat.contextBreakdown.countedBy(agentName)
   const at = formatTimeOfDay(new Date(breakdown.measuredAt))
-  return stale ? `${source} · last read at ${at}` : `${source} · ${at}`
+  return stale ? copy.panels.agentChat.contextBreakdown.lastReadAt(source, at) : `${source} · ${at}`
 }
 
 /** The panel the ring opens: the window's totals, and the breakdown where the agent gives one. */

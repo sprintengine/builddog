@@ -148,7 +148,7 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   // row as its count.
   const reach = usePaneReach(workspaceId, agentId)
   const farMachine = reach.machine ? shortMachineName(reach.machine) : null
-  const onFarMachine = farMachine ? `On ${farMachine}` : null
+  const onFarMachine = farMachine ? copy.workspace.pane.panel.chatPanel.on(farMachine) : null
   const pairedChanges = usePairedChanges(workspaceId, agentId)
   const changesOpen = reach.files || (pairedChanges !== null && gitEnabled)
 

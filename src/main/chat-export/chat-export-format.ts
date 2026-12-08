@@ -79,7 +79,10 @@ export function exportHeaderLines(document: ChatExportDocument): ExportHeaderLin
 
 /** The line that says where the document came from. */
 export function exportedFromLine(document: ChatExportDocument): string {
-  return `Exported from ${document.generator} on ${formatExportTime(document.exportedAt, document)}`
+  return copy.main.chatExport.chatExportFormat.exportedFromOn(
+    document.generator,
+    formatExportTime(document.exportedAt, document),
+  )
 }
 
 /** A message's heading: who said it, and when. */

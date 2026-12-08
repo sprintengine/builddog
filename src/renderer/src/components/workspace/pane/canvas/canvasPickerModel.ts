@@ -281,7 +281,7 @@ export function canvasBoardRowLabel(input: {
   /** The board's project, on a row of every board. */
   project?: string | null
 }): string {
-  const parts = [`Open board ${input.name}`, `in ${input.folder}`]
+  const parts = [copy.workspace.pane.canvas.canvasPickerModel.openBoard(input.name), `in ${input.folder}`]
   if (input.project !== undefined) parts.push(`project ${canvasBoardProjectLabel(input.project)}`)
   if (input.changed) parts.push(input.changed)
   if (input.open) parts.push(copy.workspace.pane.canvas.canvasPickerModel.alreadyOpenInAnotherTab)

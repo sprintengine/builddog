@@ -98,7 +98,7 @@ export function scheduledAgentTitle(prompt: string, name?: string): string {
 export function scheduledAgentScheduleWords(
   schedule: Pick<ScheduledAgentSchedule, 'cron'> & Partial<Pick<ScheduledAgentSchedule, 'timezone' | 'once'>>,
 ): string | null {
-  if (schedule.once !== undefined) return `Once, ${onceWords(schedule.once, schedule.timezone)}`
+  if (schedule.once !== undefined) return copy.shared.scheduledAgents.once(onceWords(schedule.once, schedule.timezone))
   const parsed = parseCronSchedule(schedule.cron)
   return parsed.ok ? describeCronSchedule(parsed.schedule) : null
 }

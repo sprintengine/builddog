@@ -838,7 +838,7 @@ const ChatRow = memo(function ChatRow({
           desktop,
           machine ? `on ${machine.label}` : null,
           pr ? pr.spokenInRow : null,
-          asleep ? `snoozed, wakes ${time}` : working ? null : time,
+          asleep ? appCopy.phone.conversations.conversationsScreen.snoozedWakes(time) : working ? null : time,
         ]
           .filter(Boolean)
           .join(", ")}

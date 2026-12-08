@@ -2059,7 +2059,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   /** A line over the cap, refused under the id at its start: a client puts ids ahead of a long message. */
   function refuseOversized(prefix: string): void {
     const field = (name: string) => new RegExp(`"${name}"\\s*:\\s*"([^"\\\\]{1,200})"`).exec(prefix)?.[1]
-    const message = `A frame may be at most ${STUDIO_MAX_CLIENT_FRAME_BYTES} bytes.`
+    const message = copy.server.studioConnection.aFrameMayBeAt(STUDIO_MAX_CLIENT_FRAME_BYTES)
     const id = field('id')
     const type = field('t')
     if (state !== 'hello' && id && type === 'req') refuseRequest(id, { code: 'too_large', message })

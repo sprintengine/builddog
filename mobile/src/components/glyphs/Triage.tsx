@@ -80,7 +80,7 @@ export function CriticalityBars({ level, size = iconSize.xs }: CriticalityBarsPr
   // High and critical earn the stronger ink; low and normal stay quiet.
   const urgent = level === "high" || level === "critical";
   const color = urgent ? colors.textDefault : colors.textSubtle;
-  const label = `Priority ${CRITICALITY_LABEL[level]}`;
+  const label = copy.phone.components.glyphs.triage.priority(CRITICALITY_LABEL[level]);
 
   if (level === "critical") {
     return (

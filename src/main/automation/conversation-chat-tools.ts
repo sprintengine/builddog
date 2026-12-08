@@ -606,5 +606,6 @@ function headedMessage(chats: ConversationChatControl, context: McpConnectionCon
     title ? `"${title}"` : 'another chat',
     `(workspaceId ${metadata.workspaceId ?? 'unknown'}, agentId ${metadata.agentId})`,
   ].join(' ')
+  // not-copy: this heads the message that the receiving agent takes as its input, so it is part of a prompt.
   return `[Sent by the agent in ${from} through BuildDog, not by the person.]\n\n${message}`
 }

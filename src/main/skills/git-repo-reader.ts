@@ -702,6 +702,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
         GIT_CONFIG_KEY_0: 'credential.helper',
         GIT_CONFIG_VALUE_0: '',
         GIT_CONFIG_KEY_1: `http.https://${repoHost}/.extraHeader`,
+        // not-copy: This is a git configuration value that git sends to the host as an HTTP header.
         GIT_CONFIG_VALUE_1: `Authorization: Basic ${basic}`,
       }
     }
@@ -714,6 +715,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
       GIT_CONFIG_KEY_0: 'credential.helper',
       GIT_CONFIG_VALUE_0: '',
       GIT_CONFIG_KEY_1: `http.https://${host}/.extraHeader`,
+      // not-copy: This is a git configuration value that git sends to the host as an HTTP header.
       GIT_CONFIG_VALUE_1: `Authorization: Bearer ${token}`,
     }
   }
@@ -818,7 +820,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
       prepared.add(dir)
       return { dir, recreated: false }
     }
-    const what = `Preparing a clone of ${repo}`
+    const what = copy.main.skills.gitRepoReader.preparingACloneOf(repo)
     await mkdir(dirname(dir), { recursive: true })
     // `init --bare` + the `remote.origin.*` keys is byte-for-byte the config
     // `git clone --bare --filter=blob:none` writes, and it is the config alone
@@ -900,7 +902,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
         parsed,
         ['fetch', '--filter=blob:none', '--no-tags', '--quiet', 'origin', sha],
         dir,
-        `Fetching ${repo} at ${sha.slice(0, 7)}`,
+        copy.main.skills.gitRepoReader.fetchingAt(repo, sha.slice(0, 7)),
       )
     } catch (error) {
       // A fetch that failed BECAUSE the host cannot serve us this way says so on
@@ -962,7 +964,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
         parsed,
         ['ls-remote', url, ...patterns],
         options.cacheDir,
-        `Reading the current commit of ${repo}`,
+        copy.main.skills.gitRepoReader.readingTheCurrentCommitOf(repo),
       )
       const found = new Map<string, string>()
       for (const line of stdout.toString('utf8').split('\n')) {
@@ -1012,7 +1014,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
       const { stdout } = await runLocal(
         ['ls-tree', '-r', '-t', '-z', commit],
         dir,
-        `Listing ${repo} at ${commit.slice(0, 7)}`,
+        copy.main.skills.gitRepoReader.listingAt(repo, commit.slice(0, 7)),
       )
       const entries = parseListing(repo, stdout)
       rememberTree(key, entries)
@@ -1031,7 +1033,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
       }
       const dir = await withRepoLock(cloneDir(parsed), () => ensureCommit(repo, parsed, commit))
       const target = `${commit}:${path}`
-      const what = `Reading ${path} from ${repo}`
+      const what = copy.main.skills.gitRepoReader.readingFrom(path, repo)
       // One `--batch-check` answers all three questions at once: is the path
       // there, is it a file, and how big is it. `cat-file -s` answered only the
       // last, which is why a request for a DIRECTORY used to come back as the

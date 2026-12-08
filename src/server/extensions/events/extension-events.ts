@@ -171,7 +171,7 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
         }
       return gateExtensionHostCall({
         extensionId: moduleId,
-        method: `the event ${event}`,
+        method: copy.server.extensions.events.extensionEvents.theEvent(event),
         requirement: { extension: spec.permission, invoker: spec.invoker, refusal: 'answer' },
         grant,
         invoker,

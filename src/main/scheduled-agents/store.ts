@@ -160,6 +160,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
       parsed = parseStoreFile(JSON.parse(raw), now(), options.warn)
     } catch (error) {
       parsed = null
+      // not-copy: This warning goes only to the server log, so no person reads it.
       options.warn?.(`Scheduled agents could not be read: ${describe(error)}`)
     }
     if (parsed) {
@@ -372,6 +373,7 @@ function parseStoreFile(
     }
     const read = readStoredScheduledAgent(entry, now)
     if (!read.ok) {
+      // not-copy: This warning goes only to the server log, so no person reads it.
       warn?.(`Scheduled agent "${entry.id}" was skipped: ${read.message}`)
       heldBack.push(entry)
       continue

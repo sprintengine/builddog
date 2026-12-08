@@ -308,6 +308,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
         ...(deps.warn ? { warn: deps.warn } : {}),
       })
     } catch (error) {
+      // not-copy: This warning goes only to the server log, so no person reads it.
       deps.warn?.(`What extensions hand agents could not be projected: ${failed(error).message}`)
     }
   }

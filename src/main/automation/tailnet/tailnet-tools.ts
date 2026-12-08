@@ -328,7 +328,10 @@ function readScopes(value: unknown): string[] | string {
   if (!Array.isArray(value)) return copy.main.automation.tailnet.tailnetTools.scopesMustBeAnArray
   const unknown = value.filter((entry) => !isTailnetScope(entry))
   if (unknown.length > 0) {
-    return `Unknown scope(s): ${unknown.map((entry) => JSON.stringify(entry)).join(', ')}. Valid scopes are: ${TAILNET_SCOPES.join(', ')}.`
+    return copy.main.automation.tailnet.tailnetTools.unknownScopeSValidScopes(
+      unknown.map((entry) => JSON.stringify(entry)).join(', '),
+      TAILNET_SCOPES.join(', '),
+    )
   }
   if (value.length === 0) return copy.main.automation.tailnet.tailnetTools.scopesCannotBeEmptyOmit
   return value as string[]

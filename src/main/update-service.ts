@@ -274,6 +274,7 @@ function summarizeUpdateCause(cause: unknown, depth: number): string {
   const name = typeof error.name === 'string' && error.name ? error.name : 'Error'
   const code = typeof error.code === 'string' && /^[A-Z][A-Z0-9_]{0,127}$/.test(error.code) ? ` [${error.code}]` : ''
   const message = typeof error.message === 'string' ? `: ${redactUpdateMessage(error.message)}` : ''
+  // not-copy: This summary of an updater error goes only into the diagnostics log entry, which no window shows.
   const nested = error.cause === undefined ? '' : `; caused by ${summarizeUpdateCause(error.cause, depth + 1)}`
   return `${name}${code}${message}${nested}`
 }
@@ -840,6 +841,7 @@ export class SprintEngineUpdateService {
     try {
       await this.prepareForInstall?.((leg) => {
         this.progressWindow?.update(updateInstallProgress({ stage: 'saving', done: leg.done, total: leg.total }))
+        // not-copy: This line goes only into the update log, which no window shows.
         this.logStep(
           leg.failed ? 'warning' : 'info',
           `Shutdown: ${leg.name}`,

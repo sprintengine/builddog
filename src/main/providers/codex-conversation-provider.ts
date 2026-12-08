@@ -748,7 +748,7 @@ export function createCodexConversationProvider(
     state.pending.set(requestId, { rpcId, kind: 'elicitation', accept })
     emit(state, 'approval_requested', {
       requestId,
-      action: `Use ${app}`,
+      action: copy.main.providers.codexConversationProvider.use(app),
       kind: 'tool',
       toolKind: 'mcp',
       input: { server, message: params.message },
@@ -1105,7 +1105,10 @@ export function createCodexConversationProvider(
       case 'error':
         if (state.turn && isCodexUsageLimitError(params.error)) state.turn.usageLimit = true
         if (params.willRetry === true)
-          note(state, `Codex hit an error and is retrying: ${text(record(params.error).message)}`)
+          note(
+            state,
+            copy.main.providers.codexConversationProvider.codexHitAnErrorAnd(text(record(params.error).message)),
+          )
         return
       case 'warning':
       case 'guardianWarning':
@@ -1149,7 +1152,7 @@ export function createCodexConversationProvider(
           })
         if (params.status !== 'failed' || !name || state.failedServers.has(name)) return
         state.failedServers.add(name)
-        note(state, `Codex's MCP server “${name}” did not start${error ? `: ${error}` : '.'}`)
+        note(state, copy.main.providers.codexConversationProvider.codexsMCPServerDidNot(name, error))
         return
       }
     }
@@ -1936,6 +1939,7 @@ export function createCodexConversationProvider(
 // only context the new thread gets.
 function withReplayedHistory(state: Session, message: string): string {
   if (!state.replayHistory) return message
+  // not-copy: This replays the conversation so far to the agent as part of its input.
   const prior = [
     ...(state.input.fallbackHistory ?? []).map((entry) => `${entry.role}: ${entry.content}`),
     // A turn Codex started by itself, toward its goal, had no message.
@@ -1943,6 +1947,7 @@ function withReplayedHistory(state: Session, message: string): string {
       turn.user ? `User: ${turn.user}\nAssistant: ${turn.assistant}` : `Assistant: ${turn.assistant}`,
     ),
   ].join('\n\n')
+  // not-copy: This replays the conversation so far to the agent as part of its input.
   return prior ? `Previous conversation:\n${prior}\n\nUser: ${message}` : message
 }
 

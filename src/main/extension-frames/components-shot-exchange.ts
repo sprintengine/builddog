@@ -86,10 +86,10 @@ export function createComponentsShotExchange() {
         const posted = field(payload, 'tree')
         const checked = parseComponentTree(posted)
         if (!checked.ok) {
-          note(`BuildDog did not draw the panel’s view: ${checked.error}`)
+          note(copy.main.extensionFrames.componentsShotExchange.buildDogDidNotDrawThe2(checked.error))
           return [{ event: M.ack, payload: { document, revision, accepted: false } }]
         }
-        for (const warning of checked.warnings) note(`Warning: ${warning}`)
+        for (const warning of checked.warnings) note(copy.main.extensionFrames.componentsShotExchange.warning(warning))
         drawn = true
         tree = checked.tree
         raw = posted

@@ -268,7 +268,9 @@ export function parseSessionIdInput(
 // A window built before the preset rename can still send `default`,
 // `auto_workspace` or `bypass_all`; parseCliPermissionPreset reads each as the
 // preset it meant rather than refusing it.
-const PERMISSION_PRESET_ERROR = `permissionPreset must be ${CONVERSATION_PERMISSION_PRESETS.join(' or ')}.`
+const PERMISSION_PRESET_ERROR = copy.server.conversationIpcInputs.permissionPresetMustBe(
+  CONVERSATION_PERMISSION_PRESETS,
+)
 
 export function parseSetPermissionInput(
   input: unknown,

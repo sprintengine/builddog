@@ -863,7 +863,7 @@ export class SshEnvironment {
     return connect({
       transport: async () => {
         const stream = await endpoint.open({ kind: 'owner', purpose: 'studio' }).catch((error: Error) => {
-          const words = `The BuildDog server on ${label} did not let this app in: ${error.message}`
+          const words = copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnDid3(label, error.message)
           refused =
             error.message === FRONT_DOOR_TIMED_OUT ? new NoAnswerError('failed', words) : new StepError('failed', words)
           throw refused

@@ -44,7 +44,7 @@ export function readPickedSchedule(schedule: PickedSchedule, timezone: string, n
   if (schedule.once === null) return readSchedule(schedule.cron, timezone, now);
   if (schedule.once <= now) return { ok: false, message: copy.phone.scheduled.schedulePick.thatTimeHasPassed };
   const when = sendTimeWords(schedule.once, now);
-  return { ok: true, words: `Once, ${when}`, next: [when] };
+  return { ok: true, words: copy.phone.scheduled.schedulePick.once(when), next: [when] };
 }
 
 /**

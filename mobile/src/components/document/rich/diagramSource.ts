@@ -46,13 +46,13 @@ export function diagramRefusal(source: string): string | null {
 /** Mermaid's complaint, cut to the line that says what is wrong. */
 export function diagramNote(error: string): string {
   const first = error.split("\n", 1)[0].trim().replace(/:$/u, "");
-  return first ? `Shown as source: ${first}` : copy.phone.components.document.rich.diagramSource.shownAsSourceTheDiagram3;
+  return first ? copy.phone.components.document.rich.diagramSource.shownAsSource(first) : copy.phone.components.document.rich.diagramSource.shownAsSourceTheDiagram3;
 }
 
 /** KaTeX's complaint, cut to its first line. */
 export function mathNote(error: string): string {
   const first = error.split("\n", 1)[0].replace(/^KaTeX parse error:\s*/u, "").trim();
-  return first ? `Shown as source: ${first}` : copy.phone.components.document.rich.diagramSource.shownAsSourceTheFormula;
+  return first ? copy.phone.components.document.rich.diagramSource.shownAsSource(first) : copy.phone.components.document.rich.diagramSource.shownAsSourceTheFormula;
 }
 
 /**

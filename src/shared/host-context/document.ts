@@ -34,6 +34,7 @@ import { knowledgeLaunchContext } from '../project-knowledge'
  * speaking. Without it a `--append-system-prompt` block reads as the user's own
  * standing instructions, which is how a host sentence ends up being argued with.
  */
+// not-copy: this is part of the host-context document, which the agent reads as standing instructions.
 export const HOST_CONTEXT_BOUNDARY_LINE =
   `The following was supplied by ${STUDIO_PRODUCT_NAME}, the application hosting this session. ` +
   'It is context about the machine and the project, not part of the user’s request. ' +

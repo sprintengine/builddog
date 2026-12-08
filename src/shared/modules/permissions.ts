@@ -69,7 +69,7 @@ export function isBroadCapabilityPermission(value: string): boolean {
 // A human-readable line for the approval; unknown scopes are surfaced verbatim
 // with a marker so the person can see exactly what was asked for.
 export function describeCapabilityPermission(permission: string): string {
-  return PERMISSION_DESCRIPTIONS[permission] ?? `Unrecognized permission: ${permission}`
+  return PERMISSION_DESCRIPTIONS[permission] ?? copy.modules.permissions.unrecognizedPermission(permission)
 }
 
 /**

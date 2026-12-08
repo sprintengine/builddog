@@ -110,6 +110,7 @@ export function requestTailnetJson(input: {
           // No Origin, ever: the listener refuses any request carrying one, since
           // an Origin means a browser sent it (tailnet-gateway-server.ts).
           ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': payload.length } : {}),
+          // not-copy: an HTTP header and its scheme name, which the server's code reads.
           ...(input.token ? { Authorization: `Bearer ${input.token}` } : {}),
         },
       },

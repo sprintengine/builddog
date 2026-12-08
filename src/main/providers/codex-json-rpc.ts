@@ -185,7 +185,7 @@ export function createCodexRpcTransport(options: CodexRpcOptions): CodexRpcTrans
   // A start that failed says why in the exit: the last line Codex wrote, or
   // the unterminated one it was writing.
   child.on('close', (code) => {
-    const status = `Codex process exited${code === null ? '' : ` (${code})`}`
+    const status = copy.main.providers.codexJsonRpc.codexProcessExited(code)
     const said = !started ? (startupLine ?? (stderrLine ? codexStartupStderrLine(stderrLine) : null)) : null
     finish(new Error(said ? `${status}: ${said}${/[.!?]$/u.test(said) ? '' : '.'}` : `${status}.`))
   })

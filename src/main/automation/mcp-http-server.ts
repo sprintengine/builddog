@@ -182,7 +182,7 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
         jsonRpcErrorResponse(
           id,
           JSONRPC_INVALID_REQUEST,
-          `${CONNECT_METHOD} is for BuildDog's own agents, on its socket.`,
+          copy.main.automation.mcpHttpServer.isForBuildDogsOwnAgents(CONNECT_METHOD),
         ),
       )
     const declared = declaredProtocolVersion(params, headerOf(request, 'mcp-protocol-version'))
@@ -209,7 +209,11 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
       return writeJson(
         response,
         200,
-        jsonRpcErrorResponse(id, JSONRPC_INTERNAL_ERROR, `Internal error: ${errorText(error)}`),
+        jsonRpcErrorResponse(
+          id,
+          JSONRPC_INTERNAL_ERROR,
+          copy.main.automation.mcpHttpServer.internalError(errorText(error)),
+        ),
       )
     }
   }

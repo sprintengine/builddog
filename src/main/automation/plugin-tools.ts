@@ -135,7 +135,9 @@ export function createPluginTools(deps: PluginToolsDeps): McpToolRegistration[] 
         ok: true,
         total: found.length,
         plugins: found.slice(0, MAX_RESULTS),
-        ...(found.length > MAX_RESULTS ? { note: `Showing ${MAX_RESULTS}; narrow the query to see the rest.` } : {}),
+        ...(found.length > MAX_RESULTS
+          ? { note: copy.main.automation.pluginTools.showingNarrowTheQueryTo(MAX_RESULTS) }
+          : {}),
         ...(unreadable.length > 0 ? { unreadableSources: unreadable } : {}),
       })
     },

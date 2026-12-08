@@ -439,7 +439,10 @@ class DocxWriter {
   image(image: ExportImage): Paragraph {
     const info = image.data ? readExportImageInfo(image.data) : null
     if (!image.data || !info)
-      return new Paragraph({ style: 'ExportMeta', children: [new TextRun(`Attached image not shown: ${image.name}`)] })
+      return new Paragraph({
+        style: 'ExportMeta',
+        children: [new TextRun(copy.main.chatExport.chatExportDocx.attachedImageNotShown(image.name))],
+      })
     return new Paragraph({
       children: [
         new ImageRun({

@@ -135,7 +135,7 @@ export function pullRequestMark(
     others,
     spokenInRow: `pull request #${primary.number} ${PULL_REQUEST_STATE_WORDS[primary.state]}`,
     accessibilityLabel: [
-      `Pull request #${primary.number}, ${PULL_REQUEST_STATE_WORDS[primary.state]}${title ? `: ${title}` : ""}.`,
+      copy.phone.conversations.chatMarks.pullRequest(primary.number, PULL_REQUEST_STATE_WORDS[primary.state], title),
       others > 0 ? copy.phone.conversations.chatMarks.moreOnThisChat(others) : null,
       copy.phone.conversations.chatMarks.opensItInTheBrowser,
     ]

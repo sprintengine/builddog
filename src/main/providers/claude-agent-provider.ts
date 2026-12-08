@@ -2048,6 +2048,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // command, once: a command is the CLI's to run, and read after the
       // pointer it would be prose. It waits for the next message instead.
       const seed = state.handoff?.owed && !opensWithCommand ? handoffSeedText(state) : null
+      // not-copy: This is the message that the agent reads as its input.
       const message =
         input.skills?.length && skillsLoaded && !opensWithCommand
           ? `Use the attached skills: ${input.skills.map(attachedSkillName).join(', ')}.\n\n${input.message}`
@@ -2702,6 +2703,7 @@ async function readWorkspaceInstructions(workspaceRoot: string): Promise<string>
       try {
         if ((await file.stat()).size > INSTRUCTION_BYTES) continue
         const text = (await readBoundedConversationFile(file, INSTRUCTION_BYTES)).toString('utf8').trim()
+        // not-copy: These project instructions are sent to the agent as part of its input.
         if (text) sections.push(`Contents of ${join(workspaceRoot, name)} (project instructions):\n\n${text}`)
       } finally {
         await file.close()

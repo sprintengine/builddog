@@ -158,7 +158,7 @@ export type CompanionAgentService = {
 export class CompanionValidationError extends Error {
   readonly errors: string[]
   constructor(errors: string[]) {
-    super(`Companion structured output failed validation: ${errors.join('; ')}`)
+    super(copy.main.companionAgentService.companionStructuredOutputFailed(errors.join('; ')))
     this.name = 'CompanionValidationError'
     this.errors = errors
   }

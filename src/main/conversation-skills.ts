@@ -148,6 +148,7 @@ export function createConversationSkillsResolver(
         const body = skillWithoutPermissionKeys(await readFile(source, 'utf8'))
         totalBytes += Buffer.byteLength(body)
         if (totalBytes > 64 * 1024) throw new Error(copy.main.conversationSkills.skillExceedsThe64KB(skill.id))
+        // not-copy: this is added to the agent's copy of the message, which it takes as its input, so it is part of a prompt.
         sections.push(`Attached skill: ${skill.id}\nSource directory: ${dirname(source)}\n${body}`)
       }
       ids.push(skill.id)

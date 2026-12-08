@@ -1065,6 +1065,7 @@ export function composeLaunchNotice(notices: readonly LaunchNotice[]): string {
   if (notices.length === 1) {
     const [notice] = notices
     const what = noticeSentence(notice)
+    // not-copy: this builds the launch notice, which is typed into the launching agent's session as its input, as a prompt is.
     return [`${STUDIO_NOTICE_PREFIX} ${noticeSubject(notice)}, which you launched, ${what}`, nextStep(notice)]
       .filter(Boolean)
       .join(' ')
@@ -1072,6 +1073,7 @@ export function composeLaunchNotice(notices: readonly LaunchNotice[]): string {
   const lines = notices.map((notice) =>
     `- ${noticeSubject(notice)} ${noticeSentence(notice)} ${nextStep(notice) ?? ''}`.trimEnd(),
   )
+  // not-copy: this builds the launch notice, which is typed into the launching agent's session as its input, as a prompt is.
   return [`${STUDIO_NOTICE_PREFIX} ${notices.length} agents you launched have news:`, ...lines].join('\n')
 }
 

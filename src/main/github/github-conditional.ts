@@ -47,6 +47,7 @@ export async function ghApiConditional(
   const key = `${host}\0${path}`
   const cached = cache.get(key)
   const args = ['api', '-i', '--hostname', host]
+  // not-copy: This is an HTTP request header that gh sends to GitHub.
   if (cached) args.push('-H', `If-None-Match: ${cached.etag}`)
   args.push(path)
   const outcome = await runGh(args, {}, deps)

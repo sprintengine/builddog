@@ -195,7 +195,7 @@ export function signInOverSsh(
   const login = LOGIN_COMMANDS[cli]
   if (!login)
     return `${cli} signs in with an API key: set it for the chat, or sign it in on ${saved.label} as its own documentation says.`
-  return `Sign ${cli} in once on ${saved.label} over your own SSH session: ssh -t ${destination} ${login}`
+  return copy.main.environments.ssh.sshEnvironments.signInOnceOnOver(cli, saved.label, destination, login)
 }
 
 export class SshEnvironments {

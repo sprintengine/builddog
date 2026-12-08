@@ -2075,6 +2075,7 @@ export class ConversationRuntime {
         const path = this.attachmentStore.pathFor(image.ref)
         if (!path) return []
         const name = image.name?.trim() || `image ${index + 1}`
+        // not-copy: this is added to the agent's copy of the message, which it takes as its input, so it is part of a prompt.
         return [`Attached image ${JSON.stringify(name)} (shown above), saved at: ${path}`]
       })
       .join('\n')
@@ -5785,6 +5786,7 @@ function isSessionBusy(session: RuntimeSession): boolean {
 // as the next turn once this one is over.
 // What the chat's model is asked, in words shown to work on the real SDK.
 function subagentRelayMessage(taskId: string, words: string): string {
+  // not-copy: this is the instruction that the chat's model takes as its input, so it is a prompt.
   return `${STUDIO_NOTICE_PREFIX} The person wrote to one of your subagents. Pass it on now with the SendMessage tool, to: '${taskId}', summary: 'a message from the person', and the message below word for word. Do nothing else, and answer only with one short line saying it went or why it could not.\n\nMessage:\n${words}`
 }
 

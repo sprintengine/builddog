@@ -1290,7 +1290,7 @@ async function updateHostCli(
       cli,
       before,
       plan.command,
-      `${STUDIO_PRODUCT_NAME} could not find ${tool} on your PATH to run the update.`,
+      copy.main.cliRuntimeInstall.couldNotFindOnYour(STUDIO_PRODUCT_NAME, tool),
     )
   }
   const runEnv = { ...env, ...plan.env }

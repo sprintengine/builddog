@@ -399,7 +399,7 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
     const spec = EXTENSION_EVENT_SPECS[event]
     const decision = gateExtensionHostCall({
       extensionId: request.moduleId,
-      method: `the event ${event}`,
+      method: copy.main.moduleHost.extensionFrameCalls.theEvent(event),
       requirement: { extension: spec.permission, invoker: spec.invoker, refusal: 'answer' },
       grant,
       invoker: request.invoker,

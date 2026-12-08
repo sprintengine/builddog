@@ -545,7 +545,10 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
           const notes = [
             ...(unshown > 0
               ? [
-                  `These are the ${CANVAS_LIST_MAX_BOARDS} most recently changed of ${listed.value.boards.length} boards on this machine.`,
+                  copy.main.automation.canvasTools.theseAreTheMostRecently(
+                    CANVAS_LIST_MAX_BOARDS,
+                    listed.value.boards.length,
+                  ),
                 ]
               : []),
             ...(listed.value.note ? [listed.value.note] : []),
@@ -586,7 +589,7 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
           boards,
           ...(capped
             ? {
-                note: `These are the ${CANVAS_LIST_MAX_BOARDS} most recently changed boards in this workspace; there may be more. Name a board directly with \`board\` if you do not see it.`,
+                note: copy.main.automation.canvasTools.theseAreTheMostRecently2(CANVAS_LIST_MAX_BOARDS),
               }
             : {}),
         })
