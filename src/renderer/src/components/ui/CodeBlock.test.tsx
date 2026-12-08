@@ -3,6 +3,7 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { loadCodeLanguage, normalizeCodeLanguage } from '../../lib/highlight/codeHighlight'
 import { revealMatch } from '../../utils/revealMatch'
 import { CodeBlock, COLLAPSE_AFTER_LINES, type CodeBlockProps } from './CodeBlock'
 
@@ -122,6 +123,8 @@ test('a long settled block folds, keeps every line in the DOM, and opens on requ
 })
 
 test('a find that lands on a folded line opens the block', async () => {
+  // The grammar is loaded first, so the block is drawn highlighted, a token to a span.
+  await loadCodeLanguage(normalizeCodeLanguage('ts')!)
   await mount({ code: lines(40), language: 'ts' })
   // The deepest last node of the source: text on the last, folded-away line.
   let lastLine: Node = block().querySelector('pre')!
