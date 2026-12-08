@@ -50,7 +50,8 @@ export function createVisualTools(deps: VisualPreviewDeps): McpToolRegistration[
       },
       handler: async (args) => {
         const raw = args.source
-        if (typeof raw !== 'string' || !raw.trim()) return failure('invalid_arguments', 'Pass the visual as `source`.')
+        if (typeof raw !== 'string' || !raw.trim())
+          return failure('invalid_arguments', copy.main.automation.visualTools.passTheVisualAsSource)
         const width = typeof args.width === 'number' ? args.width : undefined
         const outcome = await previewVisual(deps, {
           source: visualSourceOf(raw),

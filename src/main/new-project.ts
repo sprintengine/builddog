@@ -52,7 +52,7 @@ function githubHeaders(token: string): Record<string, string> {
 
 function tail(stderr: string): string {
   const lines = stderr.trim().split(/\r?\n/u).filter(Boolean)
-  return lines.slice(-3).join(' ') || 'git gave no reason.'
+  return lines.slice(-3).join(' ') || copy.main.newProject.gitGaveNoReason
 }
 
 /** The signed-in account and the organisations it belongs to, for the owner field. */
@@ -195,17 +195,16 @@ export async function createNewProject(input: NewProjectInput, deps: NewProjectD
   })
 
   const init = await deps.git(['-c', `init.defaultBranch=${DEFAULT_BRANCH}`, 'init'], target)
-  if (init.code !== 0) return done(`The folder is made, but git init failed: ${tail(init.stderr)}`)
+  if (init.code !== 0) return done(copy.main.newProject.theFolderIsMadeBut(tail(init.stderr)))
   // Named outright too: an older git ignores init.defaultBranch.
   await deps.git(['symbolic-ref', 'HEAD', `refs/heads/${DEFAULT_BRANCH}`], target)
   const add = await deps.git(['add', 'README.md'], target)
   const commit =
-    add.code === 0 ? await deps.git(['commit', '-m', 'Initial commit'], target) : { code: add.code, stderr: add.stderr }
+    add.code === 0
+      ? await deps.git(['commit', '-m', copy.main.newProject.initialCommit], target)
+      : { code: add.code, stderr: add.stderr }
   if (commit.code !== 0) {
-    return done(
-      `The repository is made, but git could not commit to it: ${tail(commit.stderr)}` +
-        (input.publish ? ' Nothing was published to GitHub.' : ''),
-    )
+    return done(copy.main.newProject.theRepositoryIsMadeBut(tail(commit.stderr), Boolean(input.publish)))
   }
 
   const publish = input.publish
@@ -213,10 +212,10 @@ export async function createNewProject(input: NewProjectInput, deps: NewProjectD
   // Only an explicit, confirmed request reaches GitHub. The form asks the
   // person to confirm before it sends one; a request without the mark is
   // refused here as well, so nothing else can publish by accident.
-  if (publish.confirmed !== true) return done('Not published: the GitHub repository was not confirmed.')
+  if (publish.confirmed !== true) return done(copy.main.newProject.notPublishedTheGitHubRepository)
 
   const token = (await deps.resolveToken())?.trim()
-  if (!token) return done('Not published: add a GitHub token in Settings → Version control, then publish it.')
+  if (!token) return done(copy.main.newProject.notPublishedAddAGitHub)
 
   let created: Awaited<ReturnType<typeof createGitHubRepository>>
   try {

@@ -130,6 +130,16 @@ export function requestBodyLength(head: Pick<RequestHead, 'headers'>): number | 
 
 const RESPONSE_CONNECTION_HEADERS = new Set(['connection', 'proxy-connection', 'keep-alive'])
 
+// not-copy: These are HTTP's own reason phrases, which go in a response's status line.
+const REASON = {
+  badRequest: 'Bad Request',
+  proxyAuthenticationRequired: 'Proxy Authentication Required',
+  notImplemented: 'Not Implemented',
+  badGateway: 'Bad Gateway',
+  serviceUnavailable: 'Service Unavailable',
+  gatewayTimeout: 'Gateway Timeout',
+} as const
+
 /**
  * The first response head in `buffer`, rewritten so Chromium does not keep
  * the connection: its own `Connection` headers dropped, `close` said both
@@ -155,6 +165,7 @@ export function closingResponseHead(
     if (!keep && RESPONSE_CONNECTION_HEADERS.has(name)) continue
     out.push(line)
   }
+  // not-copy: These are HTTP headers.
   if (!keep) out.push('Connection: close', 'Proxy-Connection: close')
   return { status: code, head: Buffer.from(`${out.join('\r\n')}\r\n\r\n`, 'latin1'), rest: buffer.subarray(end + 4) }
 }
@@ -244,6 +255,7 @@ export class SshPaneForward {
 
   private answer(socket: Socket, status: number, text: string, body = '', extra: string[] = []): void {
     if (socket.destroyed) return
+    // not-copy: The status line and the headers are HTTP protocol; the body is passed in.
     socket.end(
       [
         `HTTP/1.1 ${status} ${text}`,
@@ -260,9 +272,9 @@ export class SshPaneForward {
   private refuse(socket: Socket, error: unknown): void {
     const code = (error as { code?: unknown } | null)?.code
     const message = error instanceof Error ? error.message : String(error)
-    if (code === 'timeout') this.answer(socket, 504, 'Gateway Timeout', message)
-    else if (code === 'limit' || code === 'reconnecting') this.answer(socket, 503, 'Service Unavailable', message)
-    else this.answer(socket, 502, 'Bad Gateway', message)
+    if (code === 'timeout') this.answer(socket, 504, REASON.gatewayTimeout, message)
+    else if (code === 'limit' || code === 'reconnecting') this.answer(socket, 503, REASON.serviceUnavailable, message)
+    else this.answer(socket, 502, REASON.badGateway, message)
   }
 
   private accept(socket: Socket): void {
@@ -279,7 +291,7 @@ export class SshPaneForward {
       socket.pause()
       socket.setTimeout(0)
       if (head === 'bad') {
-        this.answer(socket, 400, 'Bad Request', 'That is not an HTTP request.')
+        this.answer(socket, 400, REASON.badRequest, copy.main.environments.ssh.paneForward.thatIsNotAnHTTP)
         return
       }
       void this.serve(socket, head)
@@ -289,7 +301,8 @@ export class SshPaneForward {
 
   private async serve(socket: Socket, head: RequestHead): Promise<void> {
     if (!this.authorized(head)) {
-      this.answer(socket, 407, 'Proxy Authentication Required', '', [
+      this.answer(socket, 407, REASON.proxyAuthenticationRequired, '', [
+        // not-copy: This is the HTTP challenge header.
         `Proxy-Authenticate: Basic realm="${this.realm()}"`,
       ])
       return
@@ -297,7 +310,7 @@ export class SshPaneForward {
     if (head.method === 'CONNECT') {
       const target = parseAuthority(head.target)
       if (!target) {
-        this.answer(socket, 400, 'Bad Request', 'Not a host and port.')
+        this.answer(socket, 400, REASON.badRequest, copy.main.environments.ssh.paneForward.notAHostAndPort)
         return
       }
       let upstream: Duplex
@@ -311,6 +324,7 @@ export class SshPaneForward {
         upstream.destroy()
         return
       }
+      // not-copy: This is HTTP's status line for an opened tunnel.
       socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
       if (head.rest.length > 0) upstream.write(head.rest)
       this.pipeBoth(socket, upstream)
@@ -329,18 +343,18 @@ export class SshPaneForward {
     const upgrade = head.headers.some(([name, value]) => name.toLowerCase() === 'upgrade' && value.length > 0)
     const bodyLength = requestBodyLength(head)
     if (bodyLength === null) {
-      this.answer(socket, 501, 'Not Implemented', 'A plain request with a body of unknown length is not passed on.')
+      this.answer(socket, 501, REASON.notImplemented, copy.main.environments.ssh.paneForward.aPlainRequestWithA)
       return
     }
     let url: URL
     try {
       url = new URL(head.target)
     } catch {
-      this.answer(socket, 400, 'Bad Request', 'A proxied request names its whole URL.')
+      this.answer(socket, 400, REASON.badRequest, copy.main.environments.ssh.paneForward.aProxiedRequestNamesIts)
       return
     }
     if (url.protocol !== 'http:' && url.protocol !== 'ws:') {
-      this.answer(socket, 400, 'Bad Request', 'Only http:// goes as a plain request; https:// is tunnelled.')
+      this.answer(socket, 400, REASON.badRequest, copy.main.environments.ssh.paneForward.onlyHttpGoesAsA)
       return
     }
     let upstream: Duplex
@@ -359,6 +373,7 @@ export class SshPaneForward {
       if (HOP_BY_HOP.has(name.toLowerCase())) continue
       lines.push(`${name}: ${value}`)
     }
+    // not-copy: These are HTTP headers.
     lines.push(upgrade ? 'Connection: Upgrade' : 'Connection: close')
     upstream.write(`${lines.join('\r\n')}\r\n\r\n`)
     this.passOnce(socket, upstream, head.rest, bodyLength, upgrade)

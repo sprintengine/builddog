@@ -310,8 +310,8 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
   function liveNote(active: ArtifactsHost, notLive: string | undefined): string {
     if (notLive) return notLive
     return active.kind === 'github-pages'
-      ? 'Pushed to main; GitHub Pages usually shows it within a minute or two.'
-      : 'Uploaded to Cloudflare Pages.'
+      ? copy.main.artifacts.artifactsService.pushedToMainGitHubPages
+      : copy.main.artifacts.artifactsService.uploadedToCloudflarePages
   }
 
   return {
@@ -434,7 +434,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
         const sourced = staged?.ok ? await sourceOf(resolve(input.path as string), input) : null
         const changed = await active.change(async (root) => {
           const record = await readArtifactRecord(root, input.slug)
-          if (!record) return { failure: `There is no artifact "${input.slug}". artifacts.list names them.` }
+          if (!record) return { failure: copy.main.artifacts.artifactsService.thereIsNoArtifactArtifacts(input.slug) }
           const at = now().toISOString()
           let next: ArtifactRecord = {
             ...record,
@@ -448,7 +448,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
             next = await writeVersion(root, next, staged, sourced.source, at)
             what.push(`v${next.version}`)
           } else if (input.thumbnail) {
-            return { failure: 'A new thumbnail comes with a new version: pass "path" as well.' }
+            return { failure: copy.main.artifacts.artifactsService.aNewThumbnailComesWith }
           }
           if (input.title !== undefined && input.title !== record.title) what.push('title')
           if (input.description !== undefined && input.description !== record.description) what.push('description')
@@ -508,11 +508,11 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
         }
       const changed = await active.change(async (root) => {
         const record = await readArtifactRecord(root, slug)
-        if (!record) return { failure: `There is no artifact "${slug}". artifacts.list names them.` }
+        if (!record) return { failure: copy.main.artifacts.artifactsService.thereIsNoArtifactArtifacts(slug) }
         // Removed from the tree; the folder is only ever the slug's own.
         const folder = join(root, ARTIFACTS_DIR, slug)
         if (!folder.startsWith(`${join(root, ARTIFACTS_DIR)}${sep}`))
-          return { failure: `"${slug}" is not an artifact slug.` }
+          return { failure: copy.main.artifacts.artifactsService.isNotAnArtifactSlug(slug) }
         await rm(folder, { recursive: true, force: true })
         await finishTree(root, active)
         return { message: copy.main.artifacts.artifactsService.remove(slug, record.title), value: record }
@@ -530,7 +530,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
         commit: changed.commit,
         live: !changed.notLive,
         note: changed.commit
-          ? `Removed from the site; it stays in the repository’s history (${changed.commit.slice(0, 12)} and before).`
+          ? copy.main.artifacts.artifactsService.removedFromTheSiteIt(changed.commit.slice(0, 12))
           : liveNote(active, changed.notLive),
       }
     },
@@ -568,9 +568,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
         total: matching.length,
         artifacts: matching.slice(0, limit).map((record) => viewOf(active.siteUrl(), record)),
         siteUrl: active.siteUrl(),
-        ...(read.stale
-          ? { note: `Could not reach ${active.label}; this is the list as this machine last saw it.` }
-          : {}),
+        ...(read.stale ? { note: copy.main.artifacts.artifactsService.couldNotReachThisIs(active.label) } : {}),
       }
     },
 
@@ -603,9 +601,7 @@ export function createArtifactsService(deps: ArtifactsServiceDeps) {
             pageUrl: siteUrlFor(active.siteUrl(), `${ARTIFACTS_DIR}/${record.slug}/${entry.entry}`),
           })),
         },
-        ...(read.stale
-          ? { note: `Could not reach ${active.label}; this is the record as this machine last saw it.` }
-          : {}),
+        ...(read.stale ? { note: copy.main.artifacts.artifactsService.couldNotReachThisIs2(active.label) } : {}),
       }
     },
   }

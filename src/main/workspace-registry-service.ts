@@ -401,9 +401,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
         return {
           ok: false,
           reason: 'stale_edit',
-          message:
-            `A newer edit to "${field}" on workspace "${workspaceId}" is already applied; ` +
-            'this window is behind and converges on the current value.',
+          message: copy.main.workspaceRegistryService.aNewerEditToFieldIsApplied(field, workspaceId),
         }
       }
     }
@@ -414,9 +412,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
         return {
           ok: false,
           reason: 'stale_edit',
-          message:
-            `A newer edit to agent "${command.payload.agentId}" in workspace "${workspaceId}" is already ` +
-            'applied; this window is behind and converges on the current value.',
+          message: copy.main.workspaceRegistryService.aNewerEditToAgentIsApplied(command.payload.agentId, workspaceId),
         }
       }
     }

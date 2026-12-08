@@ -275,6 +275,7 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
     const headers: Record<string, string> = {
       Accept: extra.accept ?? DEFAULT_ACCEPT,
       Authorization: `Bearer ${token}`,
+      // not-copy: this is the client name that GitHub reads in the User-Agent header.
       'User-Agent': 'SprintEngine-Studio',
       'X-GitHub-Api-Version': '2022-11-28',
     }
@@ -306,7 +307,7 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
     // Belt and braces: whatever the template checks missed, the request
     // still goes to api.github.com and to exactly the path that was built.
     if (url.origin !== GITHUB_API_ORIGIN || url.pathname !== built.path) {
-      return failure('invalid_route', 'The route does not name a GitHub REST path.')
+      return failure('invalid_route', copy.main.moduleHost.moduleGithub.theRouteDoesNotName)
     }
     return { ok: true, url: url.toString() }
   }
@@ -314,7 +315,7 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
   function mediaType(accept: unknown): { ok: true; accept?: string } | Failure {
     if (accept === undefined) return { ok: true }
     if (typeof accept !== 'string' || !MEDIA_TYPES.has(accept as ModuleGitHubMediaType)) {
-      return failure('invalid_route', `"${String(accept)}" is not one of the GitHub media types a request may ask for.`)
+      return failure('invalid_route', copy.main.moduleHost.moduleGithub.isNotOneOfThe(String(accept)))
     }
     return { ok: true, accept }
   }
@@ -334,7 +335,9 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
           : null
       return failure(
         'http_error',
-        detail ? `GitHub answered ${status}: ${detail}` : `GitHub answered ${status}.`,
+        detail
+          ? copy.main.moduleHost.moduleGithub.gitHubAnswered(status, detail)
+          : copy.main.moduleHost.moduleGithub.gitHubAnswered2(status),
         status,
         headers,
       )
@@ -346,36 +349,33 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
     return {
       async request(request: ModuleGitHubRequest): Promise<ModuleGitHubResponse> {
         if (typeof request !== 'object' || request === null) {
-          return failure('invalid_route', 'request needs a route.')
+          return failure('invalid_route', copy.main.moduleHost.moduleGithub.requestNeedsARoute)
         }
         const method = (request.method ?? 'GET').toUpperCase()
         if (!METHODS.has(method))
-          return failure('invalid_route', `Method "${request.method}" is not one GitHub's REST API takes.`)
+          return failure('invalid_route', copy.main.moduleHost.moduleGithub.methodIsNotOneGitHubs(request.method))
         const target = routeUrl(request.route, request.params)
         if (!target.ok) return target
         const media = mediaType(request.accept)
         if (!media.ok) return media
         if (request.ifNoneMatch !== undefined) {
           if (typeof request.ifNoneMatch !== 'string' || !ETAG_PATTERN.test(request.ifNoneMatch)) {
-            return failure(
-              'invalid_route',
-              "ifNoneMatch takes an etag exactly as an earlier answer's headers.etag carried it.",
-            )
+            return failure('invalid_route', copy.main.moduleHost.moduleGithub.ifNoneMatchTakesAnEtagExactly)
           }
         }
 
         let body: string | undefined
         if (request.body !== undefined) {
-          if (method === 'GET') return failure('invalid_route', 'A GET request carries no body; use params.')
+          if (method === 'GET') return failure('invalid_route', copy.main.moduleHost.moduleGithub.aGETRequestCarriesNo)
           try {
             body = JSON.stringify(request.body)
           } catch {
-            return failure('invalid_route', 'The request body could not be sent as JSON.')
+            return failure('invalid_route', copy.main.moduleHost.moduleGithub.theRequestBodyCouldNot)
           }
         }
 
         const token = await readToken()
-        if (!token) return failure('not_signed_in', 'Sign in to GitHub in Settings to let extensions use it.')
+        if (!token) return failure('not_signed_in', copy.main.moduleHost.moduleGithub.signInToGitHubIn)
 
         const outcome = await send(token, method, target.url, body, {
           ...(media.accept ? { accept: media.accept } : {}),
@@ -387,31 +387,29 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
 
       async graphql(query: string, variables?: Record<string, unknown>): Promise<ModuleGitHubResponse> {
         if (typeof query !== 'string' || query.trim() === '') {
-          return failure('invalid_query', 'graphql needs a query document.')
+          return failure('invalid_query', copy.main.moduleHost.moduleGithub.graphqlNeedsAQueryDocument)
         }
         const keywords = graphqlTopLevelKeywords(query)
-        if (keywords === null) return failure('invalid_query', 'The document selects nothing.')
+        if (keywords === null)
+          return failure('invalid_query', copy.main.moduleHost.moduleGithub.theDocumentSelectsNothing)
         const writes = keywords.filter((keyword) => keyword === 'mutation' || keyword === 'subscription')
         if (writes.length > 0) {
-          return failure(
-            'invalid_query',
-            `graphql is read-only; a ${writes[0]} is refused. Use request() for a write, on an explicit action of the person's.`,
-          )
+          return failure('invalid_query', copy.main.moduleHost.moduleGithub.graphqlIsReadOnlyA(writes[0]))
         }
         if (
           variables !== undefined &&
           (typeof variables !== 'object' || variables === null || Array.isArray(variables))
         ) {
-          return failure('invalid_query', 'variables must be an object.')
+          return failure('invalid_query', copy.main.moduleHost.moduleGithub.variablesMustBeAnObject)
         }
         let body: string
         try {
           body = JSON.stringify(variables === undefined ? { query } : { query, variables })
         } catch {
-          return failure('invalid_query', 'The variables could not be sent as JSON.')
+          return failure('invalid_query', copy.main.moduleHost.moduleGithub.theVariablesCouldNotBe)
         }
         const token = await readToken()
-        if (!token) return failure('not_signed_in', 'Sign in to GitHub in Settings to let extensions use it.')
+        if (!token) return failure('not_signed_in', copy.main.moduleHost.moduleGithub.signInToGitHubIn)
         const outcome = await send(token, 'POST', `${GITHUB_API_ORIGIN}/graphql`, body)
         if (!outcome.ok) return failure('network_error', outcome.message)
         return answer(outcome.response, token)
@@ -419,7 +417,7 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
 
       async download(request: ModuleGitHubDownloadRequest): Promise<ModuleGitHubDownloadResponse> {
         if (typeof request !== 'object' || request === null) {
-          return failure('invalid_route', 'download needs a route.')
+          return failure('invalid_route', copy.main.moduleHost.moduleGithub.downloadNeedsARoute)
         }
         const target = routeUrl(request.route, request.params)
         if (!target.ok) return target
@@ -427,11 +425,11 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
         if (!media.ok) return media
         const encoding = request.encoding === 'base64' ? 'base64' : 'utf8'
         if (request.encoding !== undefined && request.encoding !== 'utf8' && request.encoding !== 'base64') {
-          return failure('invalid_route', 'encoding is "utf8" or "base64".')
+          return failure('invalid_route', copy.main.moduleHost.moduleGithub.encodingIsUtf8OrBase64)
         }
 
         const token = await readToken()
-        if (!token) return failure('not_signed_in', 'Sign in to GitHub in Settings to let extensions use it.')
+        if (!token) return failure('not_signed_in', copy.main.moduleHost.moduleGithub.signInToGitHubIn)
 
         const first = await send(token, 'GET', target.url, undefined, {
           ...(media.accept ? { accept: media.accept } : {}),
@@ -453,14 +451,16 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
         }
         if (status < 300 || status >= 400) {
           const settled = answer({ ...first.response, body: encoding === 'utf8' ? first.response.body : '' }, token)
-          return settled.ok ? failure('http_error', `GitHub answered ${status}.`, status, headers) : settled
+          return settled.ok
+            ? failure('http_error', copy.main.moduleHost.moduleGithub.gitHubAnswered2(status), status, headers)
+            : settled
         }
 
         const location = first.response.headers['location'] ?? ''
         if (!isGitHubStorageUrl(location)) {
           return failure(
             'redirect_not_allowed',
-            'GitHub redirected the download somewhere other than its own storage, so the host did not follow it.',
+            copy.main.moduleHost.moduleGithub.gitHubRedirectedTheDownloadSomewhere,
             status,
           )
         }
@@ -469,6 +469,7 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
         const second = await brokerRequest(
           fetchImpl,
           location,
+          // not-copy: this is the client name that GitHub reads in the User-Agent header.
           { method: 'GET', headers: { 'User-Agent': 'SprintEngine-Studio' } },
           {
             timeoutMs: GITHUB_DOWNLOAD_TIMEOUT_MS,
@@ -481,7 +482,7 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
         if (second.response.status < 200 || second.response.status >= 300) {
           return failure(
             'http_error',
-            `GitHub's storage answered ${second.response.status}.`,
+            copy.main.moduleHost.moduleGithub.gitHubsStorageAnswered(second.response.status),
             second.response.status,
             headers,
           )

@@ -56,7 +56,7 @@ export async function returnSlot(
   // cannot go ahead changes nothing, not even the record, and the next sweep
   // asks again. Given up before the limits below, which may evict this very
   // slot under a hold of their own.
-  const pathHold = await holdIdle(ctx, slot.path, 'the pool is returning this worktree')
+  const pathHold = await holdIdle(ctx, slot.path, copy.main.worktreePool.poolReturn.thePoolIsReturningThis)
   if (!('release' in pathHold)) {
     // Only another of the pool's own steps has it (a sweep and a release at
     // once): that one decides, as for a slot marked busy. Anything else, a
@@ -189,15 +189,22 @@ async function returnHolding(
     const lock = await lockReasonOf(ctx, pool, slot.path)
     if (lock === undefined) return await putBack()
     if (lock !== null && !isOurLock(lock)) {
-      return await holdUnlessParking('error', `locked by someone else (${lock || 'no reason given'})`, { branch })
+      return await holdUnlessParking('error', copy.main.worktreePool.poolReturn.lockedBySomeoneElse(lock), { branch })
     }
     const gitDir = await readSlotGitDir(ctx.git, slot.path)
-    if (!gitDir) return await holdUnlessParking('error', 'the slot is no longer a git worktree', { branch })
+    if (!gitDir)
+      return await holdUnlessParking('error', copy.main.worktreePool.poolReturn.theSlotIsNoLonger, { branch })
     const operation = await operationInProgress(gitDir)
-    if (operation) return await holdUnlessParking('operation', `a ${operation} is in progress`, { branch })
+    if (operation)
+      return await holdUnlessParking('operation', copy.main.worktreePool.poolReturn.aIsInProgress(operation), {
+        branch,
+      })
     if ((await clearStaleIndexLock(gitDir, true, ctx.now())) === 'busy') return await putBack()
     const status = await readSlotStatus(ctx.git, slot.path)
-    if (!status.ok) return await holdUnlessParking('error', `status failed: ${status.message}`, { branch })
+    if (!status.ok)
+      return await holdUnlessParking('error', copy.main.worktreePool.poolReturn.statusFailed(status.message), {
+        branch,
+      })
     // The MCP config every agent launch writes into its worktree is the
     // app's, not the agent's work, and is removed below; nothing else counts
     // as clean.
@@ -231,9 +238,16 @@ async function returnHolding(
         const rescue = `${branch ?? worktreeBranchName(ctx.branchPrefix(), slot.id)}-rescued-${oid.slice(0, 7)}`
         const created = await ctx.git(slot.path, ['branch', rescue, oid])
         if (!created.ok) {
-          await hold(ctx, pool, slot, 'error', `could not keep detached commits: ${tail(created.message)}`, {
-            branch,
-          })
+          await hold(
+            ctx,
+            pool,
+            slot,
+            'error',
+            copy.main.worktreePool.poolReturn.couldNotKeepDetachedCommits(tail(created.message)),
+            {
+              branch,
+            },
+          )
           return 'held'
         }
         await ctx.recordBranch(pool.record.repoRoot, rescue)
@@ -243,7 +257,9 @@ async function returnHolding(
     if (status.status.branch !== null) {
       const detached = await ctx.git(slot.path, ['switch', '--quiet', '--detach'])
       if (!detached.ok) {
-        await hold(ctx, pool, slot, 'error', `could not detach: ${tail(detached.message)}`, { branch })
+        await hold(ctx, pool, slot, 'error', copy.main.worktreePool.poolReturn.couldNotDetach(tail(detached.message)), {
+          branch,
+        })
         return 'held'
       }
     }
@@ -361,7 +377,7 @@ export async function returnUnused(
   )
   if (!input.dryRun) await forgetGoneKeepers(ctx, pool, protectedSpellings, input)
   const { idleReturnMinutes } = await ctx.getSettings()
-  const givenBackHow = `clean, pushed and unused for ${idleReturnMinutes} minutes; its branch is kept for it`
+  const givenBackHow = copy.main.worktreePool.poolReturn.cleanPushedAndUnusedFor(idleReturnMinutes)
   // Read once, at the first slot in use that needs them.
   let facts: IdleFacts | null = null
   const entries: WorktreePoolSweepEntry[] = []
@@ -404,6 +420,7 @@ export async function returnUnused(
         entries.push({ ...base, verdict: 'returned', detail: givenBackHow })
         continue
       }
+      // not-copy: This reason goes only into the pool's log lines about the return, which no window shows.
       const outcome = await giveBack(ctx, pool, slot, verdict.keeper, { why: 'unused for the idle period' })
       const after = ctx.slotById(pool, slot.id)
       entries.push(

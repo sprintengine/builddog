@@ -131,7 +131,7 @@ function uploadStager(
 
     async function place(upload: StudioStagedUpload) {
       if (upload.purpose === 'attachment') {
-        if (!fileUploads) return refused('This BuildDog takes pictures only on a send.')
+        if (!fileUploads) return refused(copy.main.studioRpc.studioConversationBackend.thisBuildDogTakesPicturesOnly)
         const spot = fileUploads.place(clientId, upload.name ?? 'file')
         await writeFile(spot.path, upload.bytes)
         return {
@@ -150,10 +150,15 @@ function uploadStager(
         }
       }
       if (!ATTACHABLE_IMAGE_TYPES.includes(upload.mediaType as (typeof ATTACHABLE_IMAGE_TYPES)[number]))
-        return refused('Only PNG, JPEG, WebP and GIF images can be attached.')
+        return refused(copy.main.studioRpc.studioConversationBackend.onlyPNGJPEGWebPAnd)
       if (upload.bytes.length > MAX_ATTACHMENT_BYTES)
-        return refused(`A picture may be at most ${Math.floor(MAX_ATTACHMENT_BYTES / (1024 * 1024))}MB.`)
-      if (thread!.capabilities?.images !== true) return refused('This conversation cannot accept images.')
+        return refused(
+          copy.main.studioRpc.studioConversationBackend.aPictureMayBeAt(
+            Math.floor(MAX_ATTACHMENT_BYTES / (1024 * 1024)),
+          ),
+        )
+      if (thread!.capabilities?.images !== true)
+        return refused(copy.main.studioRpc.studioConversationBackend.thisConversationCannotAcceptImages)
       const path = join(await pictureFolder(), randomUUID())
       await writeFile(path, upload.bytes)
       return {

@@ -45,7 +45,7 @@ export async function evictSlot(
   // Held for the whole removal, taken before the slot is marked: a turn or
   // terminal starting in the slot waits for it, then finds the slot gone and
   // has its chat's worktree brought back (chat-folder-guard.ts).
-  const pathHold = await holdIdle(ctx, slot.path, 'the pool is removing this worktree')
+  const pathHold = await holdIdle(ctx, slot.path, copy.main.worktreePool.poolEviction.thePoolIsRemovingThis)
   if (!('release' in pathHold)) {
     // A removal resumed after a restart waits as an idle slot for the next.
     if (slot.state === 'evicting' && !pool.busy.has(slot.id)) await putBack()
@@ -73,10 +73,10 @@ export async function evictSlot(
           pool,
           slot,
           status.ok && status.status.changedPaths > 0 ? 'dirty' : 'unexpected-head',
-          'found while evicting',
+          copy.main.worktreePool.poolEviction.foundWhileEvicting,
           status.ok ? { changedPaths: status.status.changedPaths, branch: status.status.branch } : {},
         )
-        return 'It changed since it came back to the pool, and is held there now.'
+        return copy.main.worktreePool.poolEviction.itChangedSinceItCame
       }
       // Commits made on the idle slot's detached HEAD (a person in a
       // terminal there) are on no branch, and removing the worktree takes
@@ -84,8 +84,8 @@ export async function evictSlot(
       // it is the pool's to drop; anywhere else, unreachable, is held.
       const oid = status.status.oid
       if (oid && oid !== slot.baseSha && !(await commitIsReachable(ctx.git, slot.path, oid))) {
-        await hold(ctx, pool, slot, 'unexpected-head', 'found while evicting: commits no branch has')
-        return 'It holds commits no branch has, and is held in the pool now.'
+        await hold(ctx, pool, slot, 'unexpected-head', copy.main.worktreePool.poolEviction.foundWhileEvictingCommitsNo)
+        return copy.main.worktreePool.poolEviction.itHoldsCommitsNoBranch
       }
       // Tracked files hidden from `status` (`--assume-unchanged`,
       // `--skip-worktree`): neither the read above nor git's own check at
@@ -97,10 +97,12 @@ export async function evictSlot(
           pool,
           slot,
           'dirty',
-          hidden.ok ? `edits hidden from git status: ${hidden.paths.slice(0, 5).join(', ')}` : hidden.message,
+          hidden.ok
+            ? copy.main.worktreePool.poolEviction.editsHiddenFromGitStatus(hidden.paths.slice(0, 5).join(', '))
+            : hidden.message,
           { changedPaths: hidden.ok ? hidden.paths.length : null },
         )
-        return 'It has edits git status does not show, and is held in the pool now.'
+        return copy.main.worktreePool.poolEviction.itHasEditsGitStatus
       }
       // Removing deletes the ignored files too. In a slot they are the
       // pool's, not anyone's work: a lease hands an idle slot's ignored files
@@ -117,17 +119,17 @@ export async function evictSlot(
         knownWorkspaceIds: ctx.deps.knownWorkspaceIds ?? null,
       })
       if (!ignored.ok) {
-        await putBack('could not check its ignored files')
+        await putBack(copy.main.worktreePool.poolEviction.couldNotCheckItsIgnored)
         ctx.log(`${slot.path}: kept (could not check its ignored files: ${ignored.message})`)
-        return 'Could not check its ignored files, so it is kept.'
+        return copy.main.worktreePool.poolEviction.couldNotCheckItsIgnoredSoKept
       }
       const chats = ignored.paths.filter(isChatTranscriptPath).length
       if (chats > 0) {
-        const reason = `holds the history of ${chats === 1 ? 'a chat' : `${chats} chats`} not settled`
+        const reason = copy.main.worktreePool.poolEviction.holdsTheHistoryOfChats(chats)
         await putBack(reason)
         if (keptKey !== null) pool.keptVerdicts.set(slot.id, keptKey)
         ctx.log(`${slot.path}: kept (${reason})`)
-        return 'It holds the history of a chat that is not settled. Settle or delete the chat to let it go.'
+        return copy.main.worktreePool.poolEviction.itHoldsTheHistoryOf
       }
       if (ignored.paths.length > 0) {
         const more = ignored.paths.length > 5 ? ` and ${ignored.paths.length - 5} more` : ''
@@ -152,16 +154,29 @@ export async function evictSlot(
       })
       if (removal.outcome === 'kept') {
         const unreadable = removal.why.kind === 'unreadable'
-        await hold(ctx, pool, slot, unreadable ? 'error' : 'dirty', `found while evicting: ${removal.why.detail}`, {
-          changedPaths: removal.why.paths ?? null,
-        })
+        await hold(
+          ctx,
+          pool,
+          slot,
+          unreadable ? 'error' : 'dirty',
+          copy.main.worktreePool.poolEviction.foundWhileEvicting2(removal.why.detail),
+          {
+            changedPaths: removal.why.paths ?? null,
+          },
+        )
         return unreadable
-          ? `Its submodules could not be checked, so it is held in the pool now: ${removal.why.detail}`
-          : `Its submodules hold work that exists nowhere else (${removal.why.detail}), and it is held in the pool now.`
+          ? copy.main.worktreePool.poolEviction.itsSubmodulesCouldNotBeChecked(removal.why.detail)
+          : copy.main.worktreePool.poolEviction.itsSubmodulesHoldWorkThat(removal.why.detail)
       }
       if (removal.outcome === 'failed') {
-        await hold(ctx, pool, slot, 'error', `could not remove: ${tail(removal.result.message)}`)
-        return `Git could not remove it: ${tail(removal.result.message) ?? 'unknown error'}`
+        await hold(
+          ctx,
+          pool,
+          slot,
+          'error',
+          copy.main.worktreePool.poolEviction.couldNotRemove(tail(removal.result.message)),
+        )
+        return copy.main.worktreePool.poolEviction.gitCouldNotRemoveIt(tail(removal.result.message))
       }
     } else {
       await forgetRegistration(ctx, pool, slot.path)
@@ -182,8 +197,8 @@ export async function evictSlot(
 }
 
 /** Why a step that changes a slot backs off: a live terminal or chat is in it. */
-const SOMETHING_IN_IT = 'Something is running or starting in it.'
-const NOT_READY = 'Only a worktree that is ready to reuse can be removed.'
+const SOMETHING_IN_IT = copy.main.worktreePool.poolEviction.somethingIsRunningInIt
+const NOT_READY = copy.main.worktreePool.poolEviction.onlyAReadyWorktreeCanBeRemoved
 
 /**
  * How long a slot may sit ready and unused before it goes, kept number or
@@ -226,6 +241,7 @@ export async function evictOverLimit(ctx: PoolContext, pool: PoolRuntime): Promi
     // change would otherwise re-read each such slot's ignored files.
     const key = keptKey(slot, chats)
     if (pool.keptVerdicts.get(slot.id) === key) continue
+    // not-copy: This reason goes only into the pool's log line about the eviction, which no window shows.
     await evictSlot(ctx, pool, slot, over ? 'over the idle limit' : 'unused for a day', key)
   }
 }
@@ -321,6 +337,7 @@ export async function enforceDiskLimit(ctx: PoolContext): Promise<void> {
     const bytes = slot.size?.bytes ?? 0
     const key = keptKey(slot, chats)
     if (pool.keptVerdicts.get(slot.id) === key) continue
+    // not-copy: This reason goes only into the pool's log line about the eviction, which no window shows.
     if ((await evictSlot(ctx, pool, slot, 'over the disk limit', key)) === true) total -= bytes
   }
 }
@@ -340,7 +357,7 @@ export async function clearIgnored(
     message: copy.main.worktreePool.poolEviction.onlyAWorktreeThatIs,
   }
   if (pool.busy.has(slot.id) || slot.state !== 'idle') return notReady
-  const pathHold = await holdIdle(ctx, slot.path, 'the pool is clearing this worktree’s ignored files')
+  const pathHold = await holdIdle(ctx, slot.path, copy.main.worktreePool.poolEviction.thePoolIsClearingThis)
   if (!('release' in pathHold)) {
     return {
       ok: false,

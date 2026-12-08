@@ -55,6 +55,7 @@ export function createTerminalDiagnostics({ enabled, logMainPerfEvent }: Termina
     stats.bytes += byteCount
 
     if (cause !== 'timer' || now - stats.lastLogAt >= TERMINAL_BATCH_DIAGNOSTIC_INTERVAL_MS) {
+      // not-copy: the category of a performance log line, which no window shows.
       logMainPerfEvent('Terminal', 'output-batches', {
         sessionId: session.sessionId,
         kind: session.kind,
@@ -103,6 +104,7 @@ export function createTerminalDiagnostics({ enabled, logMainPerfEvent }: Termina
       elapsedMs >= TERMINAL_SLOW_INPUT_WRITE_MS ||
       !ok
     ) {
+      // not-copy: the category of a performance log line, which no window shows.
       logMainPerfEvent('Terminal', 'input-writes', {
         sessionId: session.sessionId,
         kind: session.kind,
@@ -133,6 +135,7 @@ export function createTerminalDiagnostics({ enabled, logMainPerfEvent }: Termina
   ): void {
     if (!session || !enabled) return
 
+    // not-copy: the category of a performance log line, which no window shows.
     logMainPerfEvent('Terminal', 'activity-transition', {
       sessionId: session.sessionId,
       kind: session.kind,

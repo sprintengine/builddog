@@ -445,7 +445,7 @@ export function createTailnetDeviceStore(options: {
     },
 
     mintDevice(input): { device: TailnetDevice; deviceToken: string } {
-      const name = input.name.trim().slice(0, 120) || 'Unnamed machine'
+      const name = input.name.trim().slice(0, 120) || copy.main.automation.tailnet.tailnetDevices.unnamedMachine
       return mintDevice(name, input.scopes, input.origin, input.peer ?? null)
     },
 
@@ -900,7 +900,7 @@ function readRequestedScopes(value: unknown): TailnetScope[] {
 /** An OAuth sign-in's display fields, bounded: every one of them is the client's own claim. */
 function readOAuthView(value: TailnetOAuthRequestView): TailnetOAuthRequestView {
   return {
-    clientName: displayText(value.clientName, 100) || 'MCP client',
+    clientName: displayText(value.clientName, 100) || copy.main.automation.tailnet.tailnetDevices.mCPClient,
     redirectHost: displayText(value.redirectHost, 253),
     redirectKind: value.redirectKind === 'https' ? 'https' : 'loopback',
     ...(value.viaServe ? { viaServe: true as const } : {}),
@@ -917,10 +917,8 @@ export function displayText(value: unknown, max: number): string {
     .slice(0, max)
 }
 
-const PEER_MISMATCH_MESSAGE =
-  'This device token was issued to a different machine on the tailnet, so it is not accepted from this one. Pair this machine in Settings → Remote.'
-const PEER_UNVERIFIED_MESSAGE =
-  'This machine could not confirm through Tailscale which machine is calling, so the paired device token is not accepted. Check that Tailscale is running on both machines and try again.'
+const PEER_MISMATCH_MESSAGE = copy.main.automation.tailnet.tailnetDevices.thisDeviceTokenWasIssued
+const PEER_UNVERIFIED_MESSAGE = copy.main.automation.tailnet.tailnetDevices.thisMachineCouldNotConfirm
 
 /** A binding for what whois said, or null when it named no stable node. */
 function bindingFor(peer: TailnetPeerIdentity | null, at: Date): TailnetNodeBinding | null {

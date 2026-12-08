@@ -173,6 +173,7 @@ export function createTerminalSnapshotSidecarStore(options: {
       }
       return parsed as TerminalSnapshotSidecar
     } catch (error) {
+      // not-copy: this only goes to the diagnostics log file, which no window shows.
       warn('Terminal snapshot sidecar parse failed', error)
       return null
     }
@@ -201,6 +202,7 @@ export function createTerminalSnapshotSidecarStore(options: {
           raw = await readFile(sidecarPath(sessionId), 'utf8')
         } catch (error) {
           const code = (error as NodeJS.ErrnoException | undefined)?.code
+          // not-copy: this only goes to the diagnostics log file, which no window shows.
           if (code !== 'ENOENT') warn('Terminal snapshot sidecar read failed', error)
           raw = null
         }
@@ -237,6 +239,7 @@ export function createTerminalSnapshotSidecarStore(options: {
             if (pending.get(sessionId) === sidecar) pending.delete(sessionId)
           }
         },
+        // not-copy: this only goes to the diagnostics log file, which no window shows.
         'Terminal snapshot sidecar write failed',
       )
     },
@@ -249,9 +252,11 @@ export function createTerminalSnapshotSidecarStore(options: {
       try {
         rmSync(sidecarPath(sessionId), { force: true })
       } catch (error) {
+        // not-copy: this only goes to the diagnostics log file, which no window shows.
         warn('Terminal snapshot sidecar remove failed', error)
       }
       if (chains.has(sessionId)) {
+        // not-copy: this only goes to the diagnostics log file, which no window shows.
         chain(sessionId, () => rm(sidecarPath(sessionId), { force: true }), 'Terminal snapshot sidecar remove failed')
       }
     },
@@ -264,6 +269,7 @@ export function createTerminalSnapshotSidecarStore(options: {
         entries = readdirSync(sidecarDir())
       } catch (error) {
         const code = (error as NodeJS.ErrnoException | undefined)?.code
+        // not-copy: this only goes to the diagnostics log file, which no window shows.
         if (code !== 'ENOENT') warn('Terminal snapshot sidecar sweep failed', error)
         return []
       }

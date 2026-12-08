@@ -60,9 +60,9 @@ export type StudioChatBackendDeps = {
   exportSource?: StudioChatBackend['exportSource']
 }
 
-const unavailable = (what: string): { ok: false; message: string } => ({
+const unavailable = (message: string): { ok: false; message: string } => ({
   ok: false,
-  message: copy.main.studioRpc.studioChatBackend.isUnavailableHere(what),
+  message,
 })
 
 const failed = (error: unknown): { ok: false; message: string } => ({
@@ -281,7 +281,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseSessionIdInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.suspendSession?.(parsed.input)) ?? unavailable('Suspending a chat')
+        return (
+          (await handlers.suspendSession?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.suspendingAChatIsUnavailable)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -290,7 +293,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseMcpServerActionInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.mcpServerAction?.(parsed.input)) ?? unavailable('Acting on a chat’s MCP servers')
+        return (
+          (await handlers.mcpServerAction?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.actingOnAChatsMCPServers)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -299,7 +305,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseStopSubagentInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.stopSubagent?.(parsed.input)) ?? unavailable('Stopping an agent a chat spawned')
+        return (
+          (await handlers.stopSubagent?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.stoppingAnAgentAChat)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -308,7 +317,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseMessageSubagentInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.messageSubagent?.(parsed.input)) ?? unavailable('Messaging an agent a chat spawned')
+        return (
+          (await handlers.messageSubagent?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.messagingAnAgentAChat)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -317,7 +329,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseSideQuestionInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.askSideQuestion?.(parsed.input)) ?? unavailable('Asking a side question')
+        return (
+          (await handlers.askSideQuestion?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.askingASideQuestionIs)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -326,7 +341,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseCancelSideQuestionInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.cancelSideQuestion?.(parsed.input)) ?? unavailable('Asking a side question')
+        return (
+          (await handlers.cancelSideQuestion?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.askingASideQuestionIs)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -370,7 +388,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       : {}),
     async threads(input) {
       try {
-        return (await handlers.listThreads?.(input)) ?? unavailable('Conversation history')
+        return (
+          (await handlers.listThreads?.(input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.conversationHistoryIsUnavailable)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -383,7 +404,8 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       historySearches.set(key, controller)
       try {
         return (
-          (await handlers.searchThreads?.(input, { signal: controller.signal })) ?? unavailable('Conversation search')
+          (await handlers.searchThreads?.(input, { signal: controller.signal })) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.conversationSearchIsUnavailable)
         )
       } catch (error) {
         return failed(error)
@@ -403,14 +425,20 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
     },
     async approvalRules() {
       try {
-        return (await handlers.listApprovalRules?.()) ?? unavailable('Permission rules')
+        return (
+          (await handlers.listApprovalRules?.()) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.permissionRulesIsUnavailable)
+        )
       } catch (error) {
         return failed(error)
       }
     },
     async revokeApprovalRule(ruleId) {
       try {
-        return (await handlers.revokeApprovalRule?.(ruleId)) ?? unavailable('Permission rules')
+        return (
+          (await handlers.revokeApprovalRule?.(ruleId)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.permissionRulesIsUnavailable)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -423,7 +451,7 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
           (await handlers.resolveSignIn?.({
             providerId: parsed.input.providerId,
             ...(input.cliRuntimes ? { cliRuntimes: input.cliRuntimes as ConversationCliRuntimeOverrides } : {}),
-          })) ?? unavailable('Signing a provider in')
+          })) ?? unavailable(copy.main.studioRpc.studioChatBackend.signingAProviderInIs)
         )
       } catch (error) {
         return failed(error)

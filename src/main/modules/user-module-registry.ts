@@ -274,13 +274,13 @@ export function readDevelopmentFolder(
     rejection: { path: manifestPath, issues: [{ path: '', message }] },
   })
   const inside = insideRefusedRoot(folder, [root, ...(ctx.dataDir ? [ctx.dataDir] : [])])
-  if (inside) return refuse(`${folder} is inside ${inside}, which BuildDog keeps for itself; remove it.`)
+  if (inside) return refuse(copy.main.modules.userModuleRegistry.isInsideWhichBuildDogKeeps(folder, inside))
   const still = devFolderStillResolves(folder)
   if (!still.ok)
     return refuse(
       still.now
-        ? `${folder} now leads to ${still.now}. Register the folder again (dev load) to load it from there.`
-        : `${folder} is gone. Remove it, or register it again once it is back.`,
+        ? copy.main.modules.userModuleRegistry.nowLeadsToRegisterThe(folder, still.now)
+        : copy.main.modules.userModuleRegistry.isGoneRemoveItOr(folder),
     )
   const loaded = loadDevelopmentManifest(folder)
   if (!loaded.ok) return loaded
@@ -456,7 +456,7 @@ export async function installModuleFolder(
     // A linked manifest is read through the link and then left out of the
     // copy, so it is refused rather than half installed.
     if ((await lstat(manifestPath)).isSymbolicLink()) {
-      const message = 'extension.json is a symbolic link; an extension ships regular files only.'
+      const message = copy.main.modules.userModuleRegistry.extensionJsonIsASymbolic2
       return { ok: false, rejected: { path: manifestPath, issues: [{ path: '', message }] }, message }
     }
     source = await readFile(manifestPath, 'utf8')
@@ -490,7 +490,7 @@ export async function installModuleFolder(
     }
   }
   if (isReservedExtensionId(extension.id) && !options.official) {
-    const message = `"${extension.id}" is an id only BuildDog’s own catalogue installs; choose another id.`
+    const message = copy.main.modules.userModuleRegistry.isAnIdOnlyBuildDogs2(extension.id)
     return { ok: false, rejected: { path: manifestPath, issues: [{ path: 'id', message }] }, message }
   }
 
@@ -570,9 +570,7 @@ export async function installModuleFolder(
       return {
         ok: false,
         rejected: { path: manifestPath, issues },
-        message:
-          `Extension "${extension.id}" has files an extension cannot ship. Install the folder ` +
-          '`builddog-extension pack` writes, which leaves out node_modules, .git and key files.',
+        message: copy.main.modules.userModuleRegistry.extensionHasFilesAnExtension(extension.id),
       }
     }
     await rm(destination, { recursive: true, force: true })

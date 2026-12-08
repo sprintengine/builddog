@@ -460,6 +460,7 @@ export async function prepareLaunchIntegration(
     // extension says. The manifest refuses them, so one here came through its
     // install path; it is left out rather than written where it is expanded.
     if (!extensionServerNamesVariable(server)) return true
+    // not-copy: This warning only reaches the diagnostics log.
     deps.warn?.(`MCP server "${server.id}" names a variable of this machine, so ${input.cli} starts without it.`)
     return false
   })
@@ -527,6 +528,7 @@ export async function prepareLaunchIntegration(
     await removeOpencodeGatewayFromWorkspace(input.workspaceRoot).catch(() => false)
   }
   for (const id of integration.skippedServers) {
+    // not-copy: This warning only reaches the diagnostics log.
     deps.warn?.(`MCP server "${id}" cannot be handed to ${input.cli} at launch, so this session starts without it.`)
   }
   return { ok: true, integration }

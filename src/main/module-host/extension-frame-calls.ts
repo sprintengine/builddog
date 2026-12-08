@@ -126,13 +126,14 @@ const invalid = (message: string) => new CallRefusal('invalid_params', message)
 function record(params: unknown): Record<string, unknown> {
   if (params === undefined) return {}
   if (params === null || typeof params !== 'object' || Array.isArray(params))
-    throw invalid('A host call takes its params as an object.')
+    throw invalid(copy.main.moduleHost.extensionFrameCalls.aHostCallTakesIts)
   return params as Record<string, unknown>
 }
 
 function text(params: Record<string, unknown>, name: string, max = 4096): string {
   const value = params[name]
-  if (typeof value !== 'string' || value.length === 0 || value.length > max) throw invalid(`"${name}" is a string.`)
+  if (typeof value !== 'string' || value.length === 0 || value.length > max)
+    throw invalid(copy.main.moduleHost.extensionFrameCalls.isAString(name))
   return value
 }
 
@@ -140,10 +141,10 @@ function text(params: Record<string, unknown>, name: string, max = 4096): string
 function saveOf(value: unknown): { languageId: string | null } | undefined {
   if (value === undefined) return undefined
   if (value === null || typeof value !== 'object' || Array.isArray(value))
-    throw invalid('"save" is { languageId? }, for a person’s save of text.')
+    throw invalid(copy.main.moduleHost.extensionFrameCalls.saveIsLanguageIdForA)
   const languageId = (value as { languageId?: unknown }).languageId
   if (languageId !== undefined && (typeof languageId !== 'string' || languageId.length > 100))
-    throw invalid('"save.languageId" is a language’s id.')
+    throw invalid(copy.main.moduleHost.extensionFrameCalls.saveLanguageIdIsALanguages)
   return { languageId: languageId ?? null }
 }
 
@@ -152,22 +153,25 @@ type Registry = Record<string, (...args: unknown[]) => Promise<unknown>>
 export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
   function registry(key: string): Registry {
     const found = deps.service(key) as Registry | undefined
-    if (!found) throw new CallRefusal('unavailable', 'This BuildDog does not provide that to extensions.')
+    if (!found)
+      throw new CallRefusal('unavailable', copy.main.moduleHost.extensionFrameCalls.thisBuildDogDoesNotProvide)
     return found
   }
   function workspaces(): WorkspaceContextService {
     return registry('core.workspace-context') as unknown as WorkspaceContextService
   }
   async function workspace(workspaceId: unknown): Promise<ModuleWorkspaceView & { folderPath: string }> {
-    if (typeof workspaceId !== 'string' || workspaceId.length === 0) throw invalid('"workspaceId" is a workspace’s id.')
+    if (typeof workspaceId !== 'string' || workspaceId.length === 0)
+      throw invalid(copy.main.moduleHost.extensionFrameCalls.workspaceIdIsAWorkspacesId)
     const found = await workspaces().get(workspaceId)
-    if (!found?.folderPath) throw new CallRefusal('action_failed', 'That workspace is not open here, or has no folder.')
+    if (!found?.folderPath)
+      throw new CallRefusal('action_failed', copy.main.moduleHost.extensionFrameCalls.thatWorkspaceIsNotOpen)
     return found as ModuleWorkspaceView & { folderPath: string }
   }
   function dataDir(moduleId: string): string {
     const storage = registry('core.module-storage') as unknown as { dataDir?: (moduleId: string) => string }
     if (typeof storage.dataDir !== 'function')
-      throw new CallRefusal('unavailable', 'This BuildDog keeps no data folder for extensions.')
+      throw new CallRefusal('unavailable', copy.main.moduleHost.extensionFrameCalls.thisBuildDogKeepsNoData)
     return storage.dataDir(moduleId)
   }
   async function storageInput(params: Record<string, unknown>, more: Record<string, unknown>) {
@@ -181,7 +185,8 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
   }
   function settings() {
     const store = deps.appState()
-    if (!store) throw new CallRefusal('unavailable', 'This BuildDog keeps no Settings values for extensions.')
+    if (!store)
+      throw new CallRefusal('unavailable', copy.main.moduleHost.extensionFrameCalls.thisBuildDogKeepsNoSettings)
     return store
   }
   async function worker(
@@ -240,7 +245,8 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
       if (value !== null && value !== undefined) {
         const problem = moduleEventPayloadProblem(value, 'value')
         if (problem) throw invalid(problem)
-        if (JSON.stringify(value).length > MAX_SETTING_VALUE_BYTES) throw invalid('A Settings value is at most 64 KiB.')
+        if (JSON.stringify(value).length > MAX_SETTING_VALUE_BYTES)
+          throw invalid(copy.main.moduleHost.extensionFrameCalls.aSettingsValueIsAt)
       }
       try {
         settings().setValue(request.moduleId, key, value === null ? undefined : value)

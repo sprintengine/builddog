@@ -194,10 +194,7 @@ export function refuseScheduledAgentRun(
 function escalation(requested: CliPermissionPreset, ceiling: CliPermissionPreset): LaunchPermissionRefusal {
   return {
     code: 'permission_escalation',
-    message:
-      `This agent runs on the "${ceiling}" permission preset, so it may only launch agents at that level or ` +
-      `stricter; "${requested}" would give the new agent permissions its launcher does not have. Omit ` +
-      `"permissionPreset" or pass "${ceiling}".`,
+    message: copy.main.automation.launchPermissionCap.thisAgentRunsOnThePermissionPreset(ceiling, requested),
   }
 }
 

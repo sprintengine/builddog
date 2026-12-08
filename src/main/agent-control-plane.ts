@@ -1047,15 +1047,15 @@ function matchesTarget(session: ControlPlaneSession, target: ParsedTarget): bool
 function describeTarget(target: ParsedTarget): string {
   switch (target.kind) {
     case 'sessionId':
-      return `session ${target.value}`
+      return copy.main.agentControlPlane.targetSession(target.value)
     case 'agentId':
-      return target.workspaceId ? `agent ${target.value} in workspace ${target.workspaceId}` : `agent ${target.value}`
+      return copy.main.agentControlPlane.targetAgent(target.value, target.workspaceId)
     case 'agentName':
-      return `agent "${target.value}"`
+      return copy.main.agentControlPlane.targetAgentNamed(target.value)
     case 'cwd':
-      return `cwd containing "${target.value}"`
+      return copy.main.agentControlPlane.targetCwdContaining(target.value)
     case 'cli':
-      return `cli containing "${target.value}"`
+      return copy.main.agentControlPlane.targetCliContaining(target.value)
   }
 }
 

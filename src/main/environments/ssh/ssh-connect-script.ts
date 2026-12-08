@@ -42,6 +42,7 @@ export const PROBE_PROTO = 1
 const MARK = '@@SPRINTENGINE_'
 
 /** The pinned runtimes a remote can fetch for itself, by `uname -s`-`uname -m`. */
+// not-copy: The keys are what `uname -s` and `uname -m` print, which the script matches.
 const FETCH_TARGETS: Array<[string, RemoteNodeTarget]> = [
   ['Linux-x86_64', 'linux-x64'],
   ['Linux-amd64', 'linux-x64'],
@@ -75,6 +76,7 @@ function targetLines(): string[] {
 }
 
 function fetchLines(): string[] {
+  // not-copy: This is part of the shell script that the machine runs, and its fail reasons are parsed back by the app.
   return [
     '[ -n "$url" ] || fail "fetch-target $(uname -s)-$(uname -m)"',
     'if command -v curl >/dev/null 2>&1; then curl -fsSL "$url" -o "$stage/node.tgz" || fail "fetch $url"',
@@ -93,6 +95,7 @@ function fetchLines(): string[] {
 }
 
 export function buildConnectScript(input: ConnectScriptInput): string {
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   const dataName = plainToken(input.dataName, 'The data directory name')
   // not-copy: The data directory name is one that BuildDog chose, so only a programming mistake reaches this.
   if (!/^data(-[A-Za-z0-9._-]+)?$/u.test(dataName)) throw new Error(`Not a data directory name: ${dataName}`)
@@ -117,6 +120,7 @@ export function buildConnectScript(input: ConnectScriptInput): string {
   const indent = (lines: readonly string[]) => lines.map((line) => `    ${line}`)
   // Never run a program from a tree another user could have put there.
   const ownedCheck = `    { owned "$base" && owned "$app"; } || { printf '%sFAIL base-owner %s\\n' "$P" "$base"; exit 7; }`
+  // not-copy: This is the shell script that the machine runs, and its probe lines are parsed back by the app.
   return compoundScript([
     'set -u',
     `P='${MARK}'`,
@@ -425,15 +429,9 @@ export function assessProbe(
         }
     }
     if (probe.killUserProcesses === 'yes')
-      notes.push(
-        `${label} ends every process of yours when you log out (KillUserProcesses=yes), so its BuildDog server and any running agent stop when the connection does. An administrator can keep them running with: loginctl enable-linger ${probe.user || '<you>'}`,
-      )
-    if (probe.fstype === 'nfs')
-      notes.push(`${label}'s home is on NFS: one BuildDog server serves it, whichever machine shares it.`)
-  } else
-    notes.push(
-      `On macOS, a CLI that keeps its sign-in in the keychain can't read it over SSH; use its token or API-key sign-in on ${label}.`,
-    )
+      notes.push(copy.main.environments.ssh.sshConnectScript.endsEveryProcessOfYours(label, probe.user))
+    if (probe.fstype === 'nfs') notes.push(copy.main.environments.ssh.sshConnectScript.sHomeIsOnNFS(label))
+  } else notes.push(copy.main.environments.ssh.sshConnectScript.onMacOSACLIThat(label))
   if (!probe.writable)
     return {
       supported: false,
@@ -533,13 +531,13 @@ export function recordWindow(record: Record<string, unknown> | null): StudioProt
 
 /** What the row says about an update that did not start, and what runs now. */
 function failedUpdateWords(failed: FailedUpdateRecord, label: string, running: string | null): string {
-  const outcome =
-    running === null
-      ? `and ${failed.from} did not start again either`
-      : running === failed.from
-        ? `so ${failed.from} runs again`
-        : `and ${running} runs now`
-  return `Updating the BuildDog server on ${label} to ${failed.to} failed, ${outcome}: ${failed.reason}`
+  return copy.main.environments.ssh.sshConnectScript.updatingTheServerFailed(
+    label,
+    failed.to,
+    failed.from,
+    running,
+    failed.reason,
+  )
 }
 
 /**

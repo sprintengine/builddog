@@ -121,6 +121,7 @@ export function createPendingFirstMessages(options: {
       // Said below.
     }
     // Left in place rather than deleted: it is the owner's to look at.
+    // not-copy: This warning only reaches the diagnostics log.
     options.warn?.(`The first message kept for the launch ${commandId} does not read, so it is not sent.`)
     return null
   }

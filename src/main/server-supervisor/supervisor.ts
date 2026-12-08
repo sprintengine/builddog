@@ -243,7 +243,7 @@ export function createServerSupervisor(deps: SupervisorDeps): ServerSupervisor {
       if (child !== next) return
       child = null
       childAlive = false
-      rpc.close('The BuildDog server stopped.')
+      rpc.close(copy.main.serverSupervisor.supervisor.theBuildDogServerStopped)
       const decide = onChildExit
       onChildExit = null
       if (decide) decide(exit)

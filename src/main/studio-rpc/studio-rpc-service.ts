@@ -471,7 +471,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       },
       result: entry.ok
         ? toolSuccess({ ok: true })
-        : toolError(entry.code ?? 'refused', 'The BuildDog RPC request was not carried out.'),
+        : toolError(entry.code ?? 'refused', copy.main.studioRpc.studioRpcService.theBuildDogRPCRequestWas),
     })
   }
 

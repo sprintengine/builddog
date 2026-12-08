@@ -17,7 +17,7 @@ import { copy } from '../../shared/copy'
 
 const SCHEDULED_AGENTS_MANIFEST: CapabilityManifest = {
   id: 'scheduled-agents',
-  displayName: 'Scheduled agents',
+  displayName: copy.main.modules.scheduledAgentsSwitch.scheduledAgents,
   version: 1,
   publisher: 'sprintengine',
   category: 'orchestration',

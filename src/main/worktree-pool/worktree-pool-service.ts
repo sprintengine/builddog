@@ -509,6 +509,7 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
       pool.instance = 'unknown'
       pool.recovered = null
     }
+    // not-copy: The holder is named only in the pool's log line, which no window shows.
     const result = await acquireInstanceLock(pool.containerPath, instanceId, deps.lockDeps).catch(() => ({
       ok: false as const,
       holder: 'unreadable lock',
@@ -632,6 +633,7 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
     const slot = slotById(pool, input.slotId)
     if (!slot) return { ok: false, message: copy.main.worktreePool.worktreePoolService.noSuchWorktreeInThe }
     if (input.kind === 'evict') {
+      // not-copy: This reason goes only into the pool's log line about the eviction, which no window shows.
       const evicted = await evictSlot(ctx, pool, slot, 'by request')
       return evicted === true
         ? { ok: true, message: copy.main.worktreePool.worktreePoolService.removed }

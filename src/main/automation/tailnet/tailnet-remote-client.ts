@@ -404,11 +404,10 @@ export async function readRemoteIdentity(input: {
   }
 }
 
-const UNAUTHORIZED_MESSAGE =
-  'That machine no longer accepts this pairing. It was revoked there, or its app data was reset. Pair again to reconnect.'
+const UNAUTHORIZED_MESSAGE = copy.main.automation.tailnet.tailnetRemoteClient.thatMachineNoLongerAccepts
 
 function describeUnreachable(endpoint: TailnetEndpoint, error: unknown): string {
-  return `${formatTailnetEndpoint(endpoint)} did not answer: ${message(error)}.`
+  return copy.main.automation.tailnet.tailnetRemoteClient.didNotAnswer(formatTailnetEndpoint(endpoint), message(error))
 }
 
 function readScopes(value: unknown): TailnetScope[] {

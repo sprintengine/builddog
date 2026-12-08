@@ -66,7 +66,7 @@ import { copy } from '../shared/copy'
  */
 const ATTACHED_MARKER_SOURCE = 'sprintengine-attach'
 
-const NO_TARGET_MESSAGE = 'No agent CLI on this machine reads workspace skills.'
+const NO_TARGET_MESSAGE = copy.main.agentSkillInstaller.noAgentCLIOnThis
 
 export type AgentSkillInstaller = {
   /** Write the skill into every installed, skill-capable harness directory. */

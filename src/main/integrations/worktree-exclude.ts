@@ -38,8 +38,11 @@ type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
 
 /** The file name, inside the worktree's private git directory. */
 export const WORKTREE_EXCLUDE_FILE = 'sprintengine-exclude'
+// not-copy: The marker line is found again by code that reads the exclude file.
 export const WORKTREE_EXCLUDE_START = '# >>> sprintengine worktree excludes'
+// not-copy: The marker line is found again by code that reads the exclude file.
 export const WORKTREE_EXCLUDE_END = '# <<< sprintengine worktree excludes'
+// not-copy: The prefix is found again by code that reads the exclude file.
 const INHERITED_PREFIX = '# inherited from: '
 
 /**
@@ -74,6 +77,7 @@ export function renderWorktreeExcludeFile(
   entries: readonly string[],
   inherited: { path: string; text: string } | null,
 ): string {
+  // not-copy: These are comment lines in a git exclude file inside the worktree's private git directory, which git reads and no window shows.
   const lines = [
     WORKTREE_EXCLUDE_START,
     '# Written by BuildDog for this worktree only (its config.worktree names this',

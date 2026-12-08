@@ -77,9 +77,10 @@ const PRODUCT_KEY = 'sprintengine' as const
 // There is no `entitlements:read`: the app is open source with nothing behind
 // a paywall (owner ruling 2026-09-27), so it never reads what an account is
 // entitled to, and a sign-in does not ask for permission to.
+// not-copy: these are OAuth scopes that the account service parses.
 const MULTIAUTH_DESKTOP_SCOPE = 'openid profile relay:desktop'
 const AUTH_PREFLIGHT_TIMEOUT_MS = 3000
-const ACCOUNT_SERVICE_LABEL = 'The SprintEngine account service'
+const ACCOUNT_SERVICE_LABEL = copy.main.authService.theSprintEngineAccountService
 
 type PendingDesktopLogin = {
   state: string

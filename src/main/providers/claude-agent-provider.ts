@@ -1298,7 +1298,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
                       hookSpecificOutput: {
                         hookEventName: 'PreToolUse' as const,
                         permissionDecision: 'deny' as const,
-                        permissionDecisionReason: 'Ask mode permits read-only tools only.',
+                        permissionDecisionReason: copy.main.providers.claudeAgentProvider.askModePermitsReadOnly,
                       },
                     }
                   }
@@ -1334,7 +1334,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
                       hookSpecificOutput: {
                         hookEventName: 'PreToolUse' as const,
                         permissionDecision: 'ask' as const,
-                        permissionDecisionReason: 'Manual mode asks before every action that changes something.',
+                        permissionDecisionReason: copy.main.providers.claudeAgentProvider.manualModeAsksBeforeEvery,
                         ...updatedInput,
                       },
                     }
@@ -1645,7 +1645,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         // Not written: the child is replaced below, and stages them afresh.
       }
     }
-    if (backgroundWorkRunning(state)) waiting.push('the project’s changed commands')
+    if (backgroundWorkRunning(state)) waiting.push(copy.main.providers.claudeAgentProvider.theProjectsChangedCommands)
     else disposeChild(state)
   }
 
@@ -1786,7 +1786,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         if (state.mode === 'plan') state.mode = 'default'
       } catch (error) {
         decision.approved = false
-        planTransitionError = error instanceof Error ? error.message : 'Could not leave plan mode.'
+        planTransitionError =
+          error instanceof Error ? error.message : copy.main.providers.claudeAgentProvider.couldNotLeavePlanMode
       }
     }
     turn.queue.push(
@@ -1820,6 +1821,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
 
   const adapter: ClaudeAgentProviderAdapter = {
     id: CLAUDE_AGENT_PROVIDER_ID,
+    // not-copy: the name of a product, which stays as the product spells it.
     displayName: 'Claude Code',
     capabilities: {
       permissionModes: [...conversationPermissionModes('claude-code')],
@@ -1932,7 +1934,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     async *sendTurn(input: MockAdapterTurnInput): AsyncIterable<ConversationEvent> {
       const state = sessions.get(input.sessionId)
       if (!state) {
-        yield turnFailure(input, 'invalid_session', 'Conversation session is not registered with the Claude provider.')
+        yield turnFailure(
+          input,
+          'invalid_session',
+          copy.main.providers.claudeAgentProvider.conversationSessionIsNotRegistered,
+        )
         return
       }
       yield eventFor(state, 'turn_started', { turnId: input.turnId })
@@ -1948,7 +1954,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           if (!state.query || (await applyEffortLive(state, input.reasoningEffort))) {
             state.reasoningEffort = input.reasoningEffort
           } else if (backgroundWorkRunning(state)) {
-            waiting.push('the new effort')
+            waiting.push(copy.main.providers.claudeAgentProvider.theNewEffort)
           } else {
             disposeChild(state)
             state.reasoningEffort = input.reasoningEffort
@@ -1959,7 +1965,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           // Back to default from plan or ask: the child stays in the stricter
           // mode meanwhile. Into plan or ask it never waits, since the turn
           // would run with less care than the person asked for.
-          else if (nextMode === 'default' && backgroundWorkRunning(state)) waiting.push('default mode')
+          else if (nextMode === 'default' && backgroundWorkRunning(state))
+            waiting.push(copy.main.providers.claudeAgentProvider.defaultMode)
           else {
             disposeChild(state)
             state.mode = nextMode
@@ -1967,7 +1974,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         }
         const skillIds = [...new Set(input.skills ?? [])].sort()
         if (JSON.stringify(skillIds) !== JSON.stringify(state.skillIds ?? [])) {
-          if (backgroundWorkRunning(state)) waiting.push('the attached skills')
+          if (backgroundWorkRunning(state)) waiting.push(copy.main.providers.claudeAgentProvider.theAttachedSkills)
           else {
             disposeChild(state)
             state.skillIds = skillIds
@@ -2173,7 +2180,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       else delete state.permissionMode
       state.lastActivityAt = now()
       if (state.mode === 'ask' || state.mode === 'plan')
-        return { ok: true, notice: 'The permission preset applies when you return to the default mode.' }
+        return { ok: true, notice: copy.main.providers.claudeAgentProvider.thePermissionPresetAppliesWhen }
       if (!state.query || childHonorsPreset(state)) return { ok: true }
       const next = state.permissionPreset
       const nextMode = ownSdkMode(state)
@@ -2216,7 +2223,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         // now should ask about — and only that is worth a sentence.
         if ((next === 'manual' && !nextMode) || (before && isLooserCliPermissionPreset(next, before)))
           return { ok: true }
-        return { ok: true, notice: 'The stricter permissions apply from your next message.' }
+        return { ok: true, notice: copy.main.providers.claudeAgentProvider.theStricterPermissionsApplyFrom }
       }
       if (state.query !== query) return { ok: true }
       // Moved again while the child answered: which mode it ended on is not
@@ -2295,9 +2302,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         return { ok: false, message: copy.main.providers.claudeAgentProvider.conversationSessionIsNotRegistered }
       state.modelId = input.nextModelId
       state.lastActivityAt = now()
-      const notice = state.turn
-        ? 'The new model starts with your next message — this reply finishes on the model it started with.'
-        : undefined
+      const notice = state.turn ? copy.main.providers.claudeAgentProvider.theNewModelStartsWith : undefined
       if (!state.query) return { ok: true, ...(notice ? { notice } : {}) }
       try {
         await state.query.setModel(input.nextModelId === CONVERSATION_DEFAULT_MODEL_ID ? undefined : input.nextModelId)
@@ -2753,8 +2758,7 @@ function toolDisplays(meta: unknown): Map<string, { displayTitle?: string; serve
 // "The new effort and the attached skills will apply …": what a turn left
 // waiting for the chat's background work, as the notice that says so.
 function waitingNotice(waiting: string[]): string {
-  const list = waiting.length > 1 ? `${waiting.slice(0, -1).join(', ')} and ${waiting.at(-1)}` : waiting[0]!
-  return `${list[0]!.toUpperCase()}${list.slice(1)} will apply to your messages once the background work in this chat finishes.`
+  return copy.main.providers.claudeAgentProvider.willApplyOnceBackgroundWorkFinishes(waiting)
 }
 
 // The SDK's `askSideQuestion`, which its typings do not declare yet: the
@@ -2767,18 +2771,17 @@ type SideQuestionQuery = Query & {
   ): Promise<{ response: string | null; synthetic?: boolean } | null>
 }
 
-const SIDE_QUESTION_UNSUPPORTED = 'This version of Claude Code cannot answer side questions. Update it to ask one.'
+const SIDE_QUESTION_UNSUPPORTED = copy.main.providers.claudeAgentProvider.thisVersionOfClaudeCode
 
-const CONTEXT_BREAKDOWN_NOT_RUNNING =
-  'Claude Code is not running for this chat now. Send a message to view context usage.'
-const CONTEXT_BREAKDOWN_UNSUPPORTED =
-  'This version of Claude Code does not report context usage. Update it to see the breakdown.'
+const CONTEXT_BREAKDOWN_NOT_RUNNING = copy.main.providers.claudeAgentProvider.claudeCodeIsNotRunning2
+const CONTEXT_BREAKDOWN_UNSUPPORTED = copy.main.providers.claudeAgentProvider.thisVersionOfClaudeCode2
 
 // A reading walks every tool, skill and memory file the child has loaded, and
 // a child busy with a turn answers it between other work, so it is given
 // longer than a stop or a mode switch.
 const CONTEXT_READING_TIMEOUT_MS = 15_000
 
+// not-copy: a symbol's description, which only code compares.
 const TIMED_OUT = Symbol('timed out')
 
 /** `promise`'s answer, or `TIMED_OUT` when it has none within `ms`; a rejection is thrown. */
@@ -3368,7 +3371,7 @@ export function mapSdkMessage(
           eventFor(state, 'command_output', {
             turnId,
             adapterNote: true,
-            output: 'Claude Code’s settings turn off bypass permissions here, so actions will ask for approval.',
+            output: copy.main.providers.claudeAgentProvider.claudeCodesSettingsTurnOff,
           }),
         )
       }
@@ -3476,7 +3479,8 @@ export function mapSdkMessage(
         const fallback = typeof message.fallback_model === 'string' ? message.fallback_model : ''
         if (fallback && message.scope !== 'local') state.contextModel = fallback
         const said = typeof message.content === 'string' ? message.content.trim() : ''
-        const output = said || (fallback ? `The model declined to answer, so ${fallback} answered instead.` : '')
+        const output =
+          said || (fallback ? copy.main.providers.claudeAgentProvider.theModelDeclinedToAnswer(fallback) : '')
         if (output && !state.refusalFallbackNoted) {
           state.refusalFallbackNoted = true
           events.push(eventFor(state, 'command_output', { turnId, adapterNote: true, output }))
@@ -3966,7 +3970,7 @@ export function mapSdkMessage(
             reason: typeof message.subtype === 'string' && message.subtype !== 'success' ? message.subtype : 'provider',
             message: missingForkPoint
               ? copy.main.providers.claudeAgentProvider.claudeCodeCouldNotGo
-              : [reported || 'Claude Code reported an error for this turn.', refusalExplanation]
+              : [reported || copy.main.providers.claudeAgentProvider.claudeCodeReportedAnError, refusalExplanation]
                   .filter(Boolean)
                   .join('\n\n'),
             ...(failure ? { failure } : {}),
@@ -4002,7 +4006,7 @@ export function mapSdkMessage(
           turnId,
           command: 'clear',
           adapterNote: true,
-          output: 'Claude Code started a new conversation. The messages above are no longer in its context.',
+          output: copy.main.providers.claudeAgentProvider.claudeCodeStartedANew,
         }),
       )
       break
@@ -4300,6 +4304,7 @@ const WORKFLOW_POLL_MS = 1_000
 
 // Names the CLI exposes for spawning a subagent; installed versions differ, so
 // both are recognized and either one is the header of a lane.
+// not-copy: the names of the CLI's tools, which code compares with the tool that a step names.
 const SUBAGENT_TOOL_NAMES = new Set(['Task', 'Agent'])
 
 function subagentLaneFields(
@@ -4326,6 +4331,7 @@ function handoffAgentPath(state: Pick<SessionState, 'handoff'>): string {
  * ruling 2026-10-21) and nothing is added to it.
  */
 function handoffSeedText(state: Pick<SessionState, 'handoff'>): string {
+  // not-copy: this opens the first message that the agent receives as its input, so it is a prompt and not words that the app shows.
   return `You're picking up a conversation from an earlier session, which was handed off to save cost. The text of that conversation (messages only, no tool calls) is at \`${handoffAgentPath(state)}\`. Read it to see where things stood.`
 }
 
@@ -4366,6 +4372,7 @@ function absoluteReadRule(agentPath: string, suffix: string): string | null {
   const path = agentPath.replace(/\\/gu, '/').replace(/\/+$/u, '')
   if (!path || /[*?[\]{}()!]/u.test(path)) return null
   const posix = /^[A-Za-z]:\//u.test(path) ? `/${path[0]!.toLowerCase()}${path.slice(2)}` : path
+  // not-copy: a permission rule that the CLI parses, not words that a person reads.
   return `Read(/${posix.startsWith('/') ? posix : `/${posix}`}${suffix})`
 }
 
@@ -4467,7 +4474,10 @@ export function describeSpawnFailure(
   folder?: string | null,
   machine: { platform: string; home: string } = { platform: process.platform, home: homedir() },
 ): string {
-  const base = error instanceof Error && error.message ? error.message : 'Claude Code exited unexpectedly.'
+  const base =
+    error instanceof Error && error.message
+      ? error.message
+      : copy.main.providers.claudeAgentProvider.claudeCodeExitedUnexpectedly
   const tail = cliStderrSummary(stderrTail)
   // A project in Desktop, Documents, Downloads or iCloud Drive that macOS has
   // not let the app into: the CLI dies with EPERM, and the fix is a setting.

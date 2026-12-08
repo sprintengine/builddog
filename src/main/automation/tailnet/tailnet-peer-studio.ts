@@ -28,7 +28,7 @@ export type PeerStudioTarget = { id: string; endpoint: TailnetEndpoint; deviceTo
 
 /** Words for a machine whose Studio is from before the protocol. */
 export function peerStudioOutdated(machineName: string): string {
-  return `Update BuildDog on ${machineName} to use this from here.`
+  return copy.main.automation.tailnet.tailnetPeerStudio.updateBuildDogOnToUse(machineName)
 }
 
 /**
@@ -218,7 +218,7 @@ export function peerRefusal(target: { machineName: string }, error: unknown): Pe
   const message =
     isStudioVersionFailure(failure.kind) || (error instanceof Error && error.message)
       ? failure.message
-      : `${target.machineName} could not answer.`
+      : copy.main.automation.tailnet.tailnetPeerStudio.couldNotAnswer(target.machineName)
   switch (failure.kind) {
     case 'server-outdated':
       return {

@@ -233,6 +233,7 @@ const DEFAULT_MODEL_ID = 'sonnet'
 const COMPANION_PERMISSION_PRESET: CliPermissionPreset = 'manual'
 // Said before a `tools: 'none'` run's prompt, so the agent does not spend the
 // turn on tool calls that are each going to be denied.
+// not-copy: a part of the prompt that the companion agent reads as its input.
 const NO_TOOLS_NOTE =
   'You have no tools for this task: do not call any tool, and do not try to read or change files. Answer from what this message gives you.'
 // A start answers within a handful of events; the cap only bounds a runtime
@@ -330,7 +331,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
             ? event.payload.message
             : typeof event.payload?.reason === 'string'
               ? String(event.payload.reason)
-              : 'Companion turn failed.'
+              : copy.main.companionAgentService.companionTurnFailed
         settleCollector(collector, { ok: false, message })
       }
     }
@@ -547,9 +548,9 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
         // Interrupted or replaced while it validated: neither its answer nor a retry is wanted.
         stillMine()
         if (result.ok) return result.value
-        lastErrors = result.errors.length > 0 ? result.errors : ['Validation failed.']
+        lastErrors = result.errors.length > 0 ? result.errors : [copy.main.companionAgentService.validationFailed]
       } else {
-        lastErrors = ['No JSON object was found in the response.']
+        lastErrors = [copy.main.companionAgentService.noJSONObjectWasFound]
       }
       if (attempt >= maxRetries) throw new CompanionValidationError(lastErrors)
       message = buildRetryPrompt(lastErrors)
@@ -756,6 +757,7 @@ function createDeferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
 
 function buildRetryPrompt(errors: string[]): string {
   const list = errors.map((error) => `- ${error}`).join('\n')
+  // not-copy: the prompt that asks the companion agent to answer again.
   return [
     'Your previous response could not be accepted:',
     list,

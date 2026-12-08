@@ -316,7 +316,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
   async function installMcp(
     action: Extract<CardAction, { verb: 'install.mcp' }>,
   ): Promise<Omit<CardActionOutcome, 'index' | 'verb'>> {
-    if (!workspaceRoot) return { status: 'failed', message: noWorkspace('an MCP server') }
+    if (!workspaceRoot) return { status: 'failed', message: noWorkspace('mcp') }
     // The settings row and the sync are two different facts, and conflating
     // them was a bug: the row lives in the app's settings (one list, all
     // projects) while the sync writes `{{workspaceRoot}}/.mcp.json` (one
@@ -355,7 +355,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
   async function installSkill(
     action: Extract<CardAction, { verb: 'install.skill' }>,
   ): Promise<Omit<CardActionOutcome, 'index' | 'verb'>> {
-    if (!workspaceRoot) return { status: 'failed', message: noWorkspace('a skill') }
+    if (!workspaceRoot) return { status: 'failed', message: noWorkspace('skill') }
     // The source has to be one the app already holds: `getScan` answers from
     // the source store, so an id nobody added resolves to nothing and the
     // install is never attempted.
@@ -380,7 +380,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
   async function installPlugin(
     action: Extract<CardAction, { verb: 'install.plugin' }>,
   ): Promise<Omit<CardActionOutcome, 'index' | 'verb'>> {
-    if (!workspaceRoot) return { status: 'failed', message: noWorkspace('a plugin') }
+    if (!workspaceRoot) return { status: 'failed', message: noWorkspace('plugin') }
     const receipts = await deps.listInstalledPlugins({ workspaceRoot })
     if (receipts.ok && receipts.plugins.some((row) => row.sourceId === action.source && row.pluginId === action.id)) {
       return { status: 'already', message: appCopy.main.cards.runCard.isAlreadyInstalled3(action.id) }
@@ -552,8 +552,8 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
   }
 }
 
-function noWorkspace(what: string): string {
-  return `Open a project first — ${what} installs into a project, not into the app.`
+function noWorkspace(what: 'mcp' | 'skill' | 'plugin'): string {
+  return appCopy.main.cards.runCard.openAProjectFirst(what)
 }
 
 /**

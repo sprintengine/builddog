@@ -107,5 +107,6 @@ export { errorMessage as messageOf } from '../../shared/errors'
 /** Why a step that answers `{ ok, message }` failed, or null when it did not. */
 export function failureOf(result: unknown): string | null {
   if (typeof result !== 'object' || result === null || !('ok' in result) || result.ok !== false) return null
+  // not-copy: Every caller of failureOf writes the reason only to the pool's log, which no window shows.
   return 'message' in result && typeof result.message === 'string' ? result.message : 'no reason given'
 }

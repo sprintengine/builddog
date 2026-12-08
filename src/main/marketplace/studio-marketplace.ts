@@ -92,7 +92,7 @@ const marketplaceLog: MarketplaceInstallLog = (event, detail) => {
   }).catch(() => undefined)
 }
 
-const APPROVAL_SPENT = 'Your approval for this extension expired or was already used. Review it again to install.'
+const APPROVAL_SPENT = copy.main.marketplace.studioMarketplace.yourApprovalForThisExtension
 
 export function createStudioMarketplace(deps: StudioMarketplaceDeps): StudioMarketplace {
   // Built when first needed: a Studio nobody installs on pays for neither.
@@ -203,7 +203,7 @@ export function createStudioMarketplace(deps: StudioMarketplaceDeps): StudioMark
     async verify(id) {
       try {
         const trimmed = id.trim()
-        if (!trimmed) return invalidVerifyResult('An extension id is required.')
+        if (!trimmed) return invalidVerifyResult(copy.main.marketplace.studioMarketplace.anExtensionIdIsRequired)
         const entry = await registryEntry(trimmed)
         if ('message' in entry) return invalidVerifyResult(entry.message)
         const result = await pipeline().verifier.verify(entry)

@@ -25,6 +25,7 @@ const AUTHORED_CONTENT_DIRECTORIES = ['foundations', 'components', 'patterns', '
 
 // v1 naming-grammar prose is part of the schema contract and identical for
 // every authored bundle (the reference example carries the same text).
+// not-copy: The naming grammar is part of the bundle schema's contract and is written the same into every manifest, so it is data, not words that the app shows.
 const V1_NAMING_GRAMMAR: Record<string, string> = {
   tokens:
     "<tier>.<group...>.<name> — tier is 'ref' or 'sem'; every segment is lowercase kebab-case; nesting follows DTCG groups; aliases reference the full dotted path as {tier.group.name}",
@@ -44,7 +45,7 @@ export function kebabCaseBundleName(value: string): string {
 
 function manifestSummary(raw: string): string {
   const collapsed = raw.replace(/\s+/g, ' ').trim()
-  if (!collapsed) return 'Design system authored in BuildDog.'
+  if (!collapsed) return copy.main.designSystem.bundleScaffold.designSystemAuthoredInBuildDog
   return collapsed.length > 160 ? `${collapsed.slice(0, 159).trimEnd()}…` : collapsed
 }
 

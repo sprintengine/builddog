@@ -99,6 +99,7 @@ function shellDescriptorForScript(
   if (target === 'win32') {
     return {
       file: windowsPowerShellPath(),
+      // not-copy: PowerShell's command-line arguments.
       args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
     }
   }
@@ -501,6 +502,7 @@ export function buildBatchProbeDescriptor(input: {
       '-NoProfile',
       '-NonInteractive',
       '-ExecutionPolicy',
+      // not-copy: a PowerShell argument.
       'Bypass',
       '-EncodedCommand',
       Buffer.from(script, 'utf16le').toString('base64'),
@@ -952,7 +954,8 @@ export async function cliInstallMethods(
         id: method.id,
         label: method.label,
         available,
-        unavailableReason: available || !method.requires ? null : `Requires "${method.requires}" on PATH`,
+        unavailableReason:
+          available || !method.requires ? null : copy.main.cliRuntimeInstall.requiresOnPATH(method.requires),
         recommended: method.recommended ?? false,
         commandPreview: method.shell,
         platform: target,
@@ -1016,7 +1019,7 @@ export async function installCli(
       installEnv,
     )
     if (outcome.code !== 0) {
-      runError = `Install command exited with code ${outcome.code}.`
+      runError = copy.main.cliRuntimeInstall.installCommandExitedWithCode(outcome.code)
     }
   } catch (error) {
     runError = error instanceof Error ? error.message : String(error)
@@ -1054,7 +1057,7 @@ export function updateFailure(code: number, log: string): string {
     .filter((line) => line && !line.startsWith('$ '))
     .slice(-3)
     .join(' ')
-  return said ? `Update command exited with code ${code}: ${said}` : `Update command exited with code ${code}.`
+  return copy.main.cliRuntimeInstall.updateCommandExitedWithCode(code, said)
 }
 
 // Builds the descriptor that runs the CLI's own updater: the resolved binary
@@ -1201,7 +1204,7 @@ export function settleUpdate(
   if (moved !== null && moved > 0) return { ...settled, outcome: 'updated' }
   if (moved === null && result.version?.trim() !== before.version?.trim()) return { ...settled, outcome: 'updated' }
   // It ran, said nothing went wrong, and the version is the one it started at.
-  const at = result.version ?? before.version ?? 'the same version'
+  const at = result.version ?? before.version
   return {
     ...settled,
     ok: false,
@@ -1298,7 +1301,7 @@ async function updateHostCli(
         cli,
         before,
         plan.fallbackCommand ?? null,
-        `This ${manifest.displayName} (${before.version ?? 'an older version'}) cannot update itself. Run its installer again to update it.`,
+        copy.main.cliRuntimeInstall.cannotUpdateItself(manifest.displayName, before.version),
       )
     }
   }
@@ -1394,6 +1397,7 @@ async function updateCliThroughShell(
   // ~/.grok/bin, and Homebrew's stays where it was.
   const resolvedBefore = detectedBefore.resolvedPath
   const realBefore = resolvedBefore && fs ? fs.realPath(resolvedBefore) : null
+  // not-copy: the name of a package manager, which the sentence takes as a name.
   const manager =
     foreignPackageManager(resolvedBefore, realBefore) ??
     (installedByHomebrew(resolvedBefore, realBefore) ? 'Homebrew' : null)

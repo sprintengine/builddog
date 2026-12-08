@@ -1,6 +1,7 @@
 import type { TerminalSession } from './terminal-session'
 import type { TerminalViewer } from '../server/terminals/terminal-viewer'
 import type { TerminalOutputEvent } from '../../packages/studio-protocol/src/public'
+import { copy } from '../shared/copy'
 
 type TerminalOutputCause = 'timer' | 'exit' | 'dispose' | 'visibility'
 
@@ -52,7 +53,7 @@ const TERMINAL_RECENT_INPUT_WINDOW_MS = 250
 const TERMINAL_INTERACTIVE_DATA_LIMIT = 4096
 const TERMINAL_PENDING_DATA_LIMIT = 256 * 1024
 
-const TERMINAL_THROTTLE_NOTICE = '\r\n[Terminal output throttled to keep the UI responsive]\r\n'
+const TERMINAL_THROTTLE_NOTICE = `\r\n${copy.main.terminalOutputBuffer.terminalOutputThrottled}\r\n`
 
 type PendingBatch = {
   // The session the newest chunk was queued for. A resume can respawn under

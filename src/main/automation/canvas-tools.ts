@@ -181,16 +181,16 @@ function lintLines(report: CanvasLintReport): string[] {
   // A truncated scan counted what it saw and stopped; saying "at least" is the
   // difference between a board that is nearly clean and one nobody finished
   // reading.
-  const lines = [`Lint: ${report.score}/100, ${report.truncated ? 'at least ' : ''}${total} issue(s).`]
+  const lines = [copy.main.automation.canvasTools.lintScore(report.score, report.truncated, total)]
   for (const issue of report.issues) lines.push(`- ${issue.severity} ${issue.type}: ${issue.detail}`)
-  if (report.omitted > 0) lines.push(`- ... and ${report.truncated ? 'at least ' : ''}${report.omitted} more issue(s).`)
+  if (report.omitted > 0) lines.push(copy.main.automation.canvasTools.andMoreIssues(report.truncated, report.omitted))
   for (const note of report.notes ?? []) lines.push(`- ${note}`)
   return lines
 }
 
 /** A board from another project, as a tool's answer offers it. */
 function elsewhereLine(board: CanvasMachineBoard): string {
-  return `${board.id} (${board.project ?? 'a deleted project'})`
+  return `${board.id} (${board.project ?? copy.main.automation.canvasTools.aDeletedProject})`
 }
 
 const SHARED_PROPERTIES = {
@@ -368,12 +368,12 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
     const bound = context?.metadata.workspaceId
     const explicit = str(args, 'workspaceId')
     if (bound && explicit && explicit !== bound) {
-      return failure('forbidden', 'This connection is bound to its own workspace; drop `workspaceId`.')
+      return failure('forbidden', copy.main.automation.canvasTools.thisConnectionIsBoundTo)
     }
     const workspaceId = bound ?? explicit
-    if (!workspaceId) return failure('no_workspace', 'This connection is not bound to a workspace; pass `workspaceId`.')
+    if (!workspaceId) return failure('no_workspace', copy.main.automation.canvasTools.thisConnectionIsNotBound)
     if (!deps.hasWorkspace(workspaceId)) {
-      return failure('unknown_workspace', `Workspace "${workspaceId}" is not known to the running app.`)
+      return failure('unknown_workspace', copy.main.automation.canvasTools.workspaceIsNotKnownTo(workspaceId))
     }
     return workspaceId
   }
@@ -416,10 +416,13 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
     const elsewhere = await boardsElsewhere(workspaceId, name)
     if (elsewhere.length === 0) return null
     const shown = elsewhere.slice(0, ELSEWHERE_BOARDS).map(elsewhereLine).join('; ')
-    const more = elsewhere.length > ELSEWHERE_BOARDS ? ` and ${elsewhere.length - ELSEWHERE_BOARDS} more` : ''
     return failure(
       'foreign_board',
-      `This project has no board "${name}". Nothing was created, because another project has one: ${shown}${more}. To work on that board, name it by its id. To start a new board here, use another name.`,
+      copy.main.automation.canvasTools.thisProjectHasNoBoard(
+        name,
+        shown,
+        Math.max(0, elsewhere.length - ELSEWHERE_BOARDS),
+      ),
     )
   }
 
@@ -488,10 +491,7 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
     if (read.error.code === 'not_found' && !ref.store) {
       const elsewhere = await refusedForeignName(ref.workspaceId, ref.path)
       if (elsewhere) return elsewhere
-      return failure(
-        'not_found',
-        `There is no board at ${ref.path} yet. canvas.open creates it and shows it to the person, or canvas.edit creates it with your first shapes.`,
-      )
+      return failure('not_found', copy.main.automation.canvasTools.thereIsNoBoardAt(ref.path))
     }
     return canvasFailure(read.error)
   }
@@ -533,7 +533,7 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
       handler: async (args, context) => {
         const scope = str(args, 'scope')
         if (scope !== null && scope !== 'workspace' && scope !== 'machine') {
-          return failure('invalid', '`scope` must be "workspace" or "machine".')
+          return failure('invalid', copy.main.automation.canvasTools.scopeMustBeWorkspaceOr)
         }
         if (scope === 'machine') {
           const asker = workspaceOfIdCall(args, context)
@@ -615,7 +615,7 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
           ...(opened.value.revealed
             ? {}
             : {
-                note: 'No window is showing this workspace, so the tab could not be revealed. The board is on disk and every other canvas tool works on it.',
+                note: copy.main.automation.canvasTools.noWindowIsShowingThis,
               }),
         })
       },
@@ -659,8 +659,7 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
           const skeletons = toSkeleton(state.elements)
           if (jsonBytes(skeletons) > MAX_SKELETON_JSON_BYTES) {
             rendered = 'outline'
-            skeletonNote =
-              'This board is too large to return in full. Read it in pieces with canvas.find, narrowed by a `bbox` region or by `type`.'
+            skeletonNote = copy.main.automation.canvasTools.thisBoardIsTooLarge
           } else {
             elements = skeletons
           }
@@ -675,12 +674,23 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
 
         const sections = [describeScene(state.elements, rendered), '', ...lintLines(lint)]
         if (changes.length > 0)
-          sections.push('', 'Changed since you last looked:', ...changes.map((line) => `- ${line}`))
+          sections.push(
+            '',
+            copy.main.automation.canvasTools.changedSinceYouLastLooked,
+            ...changes.map((line) => `- ${line}`),
+          )
         if (actions.length > 0) {
-          sections.push('', 'Recent actions')
+          sections.push('', copy.main.automation.canvasTools.recentActions)
           for (const entry of actions) {
-            const who = entry.actor === 'human' ? 'the person' : (entry.agentName ?? 'an agent')
-            sections.push(`- ${entry.action} by ${who}: ${entry.summary} (${entry.status})`)
+            sections.push(
+              copy.main.automation.canvasTools.recentActionBy(
+                entry.action,
+                entry.actor === 'human',
+                entry.agentName,
+                entry.summary,
+                entry.status,
+              ),
+            )
           }
         }
         if (skeletonNote) sections.push('', skeletonNote)
@@ -737,16 +747,13 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
           const box = args.bbox
           const numbers = ['x', 'y', 'width', 'height'].map((key) => box[key])
           if (!numbers.every((value) => typeof value === 'number' && Number.isFinite(value))) {
-            return failure('invalid', '`bbox` must be an object with finite x, y, width and height.')
+            return failure('invalid', copy.main.automation.canvasTools.bboxMustBeAnObject)
           }
           const [x, y, width, height] = numbers as number[]
           query.bbox = { x, y, width, height }
         }
         if (Object.keys(query).length === 0) {
-          return failure(
-            'invalid',
-            'Give at least one of `query`, `type`, `bbox` or `ids` — this tool does not list a whole board. canvas.describe does that.',
-          )
+          return failure('invalid', copy.main.automation.canvasTools.giveAtLeastOneOf)
         }
 
         const resolved = await resolveBoard(args, context)
@@ -763,8 +770,8 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
             ? {
                 omitted,
                 note: budgeted
-                  ? `${omitted} further match(es) did not fit in one answer. Narrow the search with a \`bbox\` region, a \`type\`, or a more specific \`query\`.`
-                  : `${omitted} further match(es) were not returned. Narrow the search with a bbox or a type.`,
+                  ? copy.main.automation.canvasTools.furtherMatchEsDidNot(omitted)
+                  : copy.main.automation.canvasTools.furtherMatchEsWereNot(omitted),
               }
             : {}),
         })
@@ -803,7 +810,7 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
         // skeletons against the board it is about to apply them to, and a second
         // opinion here would drift from it.
         if (args.delete === undefined && args.update === undefined && args.create === undefined) {
-          return failure('invalid_edit', 'An edit must name at least one of `delete`, `update` or `create`.')
+          return failure('invalid_edit', copy.main.automation.canvasTools.anEditMustNameAt)
         }
         const resolved = await resolveBoard(args, context, { creates: true })
         if ('content' in resolved) return resolved
@@ -872,9 +879,9 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
         const op = str(args, 'op') as CanvasLayoutRequest['op'] | null
         const elementIds = idList(args, 'elementIds')
         if (!op || !LAYOUT_OPS.includes(op)) {
-          return failure('invalid', `\`op\` must be one of ${LAYOUT_OPS.join(', ')}.`)
+          return failure('invalid', copy.main.automation.canvasTools.opMustBeOneOf(LAYOUT_OPS.join(', ')))
         }
-        if (!elementIds) return failure('invalid', '`elementIds` must be an array of element ids.')
+        if (!elementIds) return failure('invalid', copy.main.automation.canvasTools.elementIdsMustBeAnArray)
         const resolved = await resolveBoard(args, context, { creates: true })
         if ('content' in resolved) return resolved
         const request: CanvasLayoutRequest = { op, elementIds }
@@ -932,7 +939,7 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
         const scene = args.scene
         const hasScene = scene !== undefined && scene !== null
         if (Boolean(mermaid) === hasScene) {
-          return failure('invalid', 'Give exactly one of `mermaid` or `scene`.')
+          return failure('invalid', copy.main.automation.canvasTools.giveExactlyOneOfMermaid)
         }
         const mode = str(args, 'mode') === 'replace' ? 'replace' : 'merge'
         const resolved = await resolveBoard(args, context, { creates: true })
@@ -1038,10 +1045,7 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
     handler: async (args, context) =>
       deps.isCanvasEnabled()
         ? tool.handler(args, context)
-        : failure(
-            'canvas_module_disabled',
-            'The Canvas extension is disabled. Enable it in Settings → Extensions to use canvas tools.',
-          ),
+        : failure('canvas_module_disabled', copy.main.automation.canvasTools.theCanvasExtensionIsDisabled),
   }))
 }
 

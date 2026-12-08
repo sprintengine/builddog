@@ -880,6 +880,6 @@ function readCarried(raw: unknown): ScheduledMessageCarried | undefined {
 /** A refusal in a few words, one line, as the tray shows it. */
 function failureWords(message: string | undefined): string {
   const flat = (message ?? '').replace(/\s+/gu, ' ').trim().replace(/\.$/u, '')
-  if (!flat) return 'the chat refused it'
+  if (!flat) return copy.main.scheduledMessages.scheduledMessages.theChatRefusedIt
   return flat.length > MAX_FAILURE_LENGTH ? `${flat.slice(0, MAX_FAILURE_LENGTH - 1).trimEnd()}…` : flat
 }

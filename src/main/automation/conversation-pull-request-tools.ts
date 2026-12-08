@@ -160,7 +160,7 @@ const PIN_PROPERTY = {
 function idArg(args: Record<string, unknown>, key: string): string | McpToolResult {
   const value = args[key]
   if (typeof value !== 'string' || !value || value.length > ID_MAX)
-    return toolError('invalid_arguments', `"${key}" must be a non-empty string.`)
+    return toolError('invalid_arguments', copy.main.automation.conversationPullRequestTools.mustBeANonEmpty(key))
   return value
 }
 
@@ -188,8 +188,8 @@ function refuseAnotherChat(context: McpConnectionContext | undefined, key: ChatK
   return toolError(
     'forbidden',
     own
-      ? "An agent works on its own chat's pull request only, and this names another chat."
-      : 'Only an agent BuildDog started works on a pull request here, and only on its own chat.',
+      ? copy.main.automation.conversationPullRequestTools.anAgentWorksOnIts
+      : copy.main.automation.conversationPullRequestTools.onlyAnAgentBuildDogStarted,
   )
 }
 
@@ -197,7 +197,7 @@ function refuseAnotherChat(context: McpConnectionContext | undefined, key: ChatK
 function pinArg(args: Record<string, unknown>): { pin: PullRequestCheckoutPin | undefined } | McpToolResult {
   if (args.pin === undefined) return { pin: undefined }
   const pin = readPullRequestCheckoutPin(args.pin)
-  if (!pin) return toolError('invalid_arguments', '"pin" is the branch and commit the state answered.')
+  if (!pin) return toolError('invalid_arguments', copy.main.automation.conversationPullRequestTools.pinIsTheBranchAnd)
   return { pin }
 }
 
@@ -372,7 +372,7 @@ export function createConversationPullRequestTools(deps: ConversationPullRequest
         args.draftId !== undefined &&
         (typeof args.draftId !== 'string' || !args.draftId || args.draftId.length > ID_MAX)
       )
-        return toolError('invalid_arguments', '"draftId" must be a non-empty string when provided.')
+        return toolError('invalid_arguments', copy.main.automation.conversationPullRequestTools.draftIdMustBeANon)
       const draftId = typeof args.draftId === 'string' ? args.draftId : null
       const result = await pullRequests.draft(key, callerOf(context), draftId)
       if (isChatPullRequestRefusal(result)) return refusal(result)
@@ -445,7 +445,7 @@ export function createConversationPullRequestTools(deps: ConversationPullRequest
       const key = chatArg(args, context)
       if (isResult(key)) return key
       if (typeof args.title !== 'string' || !args.title.trim() || typeof args.body !== 'string')
-        return toolError('invalid_arguments', '"title" and "body" are the pull request\'s text.')
+        return toolError('invalid_arguments', copy.main.automation.conversationPullRequestTools.titleAndBodyAreThe)
       const pinned = pinArg(args)
       if (isResult(pinned)) return pinned
       const outcome = await pullRequests.create(key, { title: args.title, body: args.body }, pinned.pin)

@@ -22,7 +22,12 @@
 // (`title`, `label`, `text`, `message`, `reason`, `error`, …), JSX text, a
 // string inside a JSX expression, a string or object handed to a function
 // that shows text (a toast, a dialog, a setter for a shown error), an error's
-// message (`new …Error(…, '…')`, the `errorMessage(e, '…')` fallback). Not
+// message (`new …Error(…, '…')`, the `errorMessage(e, '…')` fallback), and
+// the argument of a helper that refuses or fails (`refuse(…)`, `notFound(…)`).
+// Where a string's place does not say that it is shown (a returned value, a
+// constant, a list's item, a map's value, any other call's argument), it
+// counts when it reads as a sentence or a capitalised word rather than code.
+// A string joined with `+` counts as one piece of text. Not
 // counted: what goes only to a log (`console.*`, `logger.*`, `deps.log(…)`,
 // diagnostics), ids and class lists, test files, the published packages under
 // `packages/` (which cannot import the catalog), and the definitions of the
@@ -119,9 +124,6 @@ const READS_TEXT =
 // Names of values that hold code, a query, a pattern or a prompt rather than words.
 const NOT_SENTENCE_NAMES =
   /(prompt|command|cmd|sql|query|script|pattern|selector|url|href|path|cwd|args|style|css|className|font|mime|contentType|accept|regex|html|markdown|instructions)$/i
-// The sources that the sentence shapes apply to, an area at a time while the
-// words they find move into the catalog.
-const SENTENCE_ROOTS = ['src/renderer/src', 'src/shared', 'mobile/src', 'mobile/App.tsx', 'src/server']
 
 // An agent tool's definition: its description is read by an agent.
 const TOOL_DEFINITION_FILE = /(-tools|mcp-dispatch)\.tsx?$/
@@ -259,11 +261,11 @@ function templateText(node, source) {
 }
 
 // The literal strings a value can evaluate to: both arms of a conditional,
-// either side of `??` / `||`, and the value itself. With `joined`, a string
-// built with `+` is one piece of text, as it reads.
-function literals(node, source, joined = false) {
+// either side of `??` / `||`, and the value itself. A string built with `+` is
+// one piece of text, as it reads.
+function literals(node, source) {
   if (!node) return []
-  const inner = (child) => literals(child, source, joined)
+  const inner = (child) => literals(child, source)
   switch (node.type) {
     case 'Literal':
       return typeof node.value === 'string' ? [{ text: node.value, start: node.start }] : []
@@ -282,7 +284,7 @@ function literals(node, source, joined = false) {
     case 'LogicalExpression':
       return [...inner(node.left), ...inner(node.right)]
     case 'BinaryExpression':
-      if (joined && node.operator === '+' && (hasString(node.left) || hasString(node.right)))
+      if (node.operator === '+' && (hasString(node.left) || hasString(node.right)))
         return [{ text: source.slice(node.start, node.end), start: node.start }]
       return []
     default:
@@ -431,7 +433,6 @@ export function scanSourceMarked(path, source) {
   const covered = notCopyRanges(program, comments ?? [])
   const found = []
   const marked = []
-  const sentences = SENTENCE_ROOTS.some((root) => file.startsWith(root))
   const seen = new Set()
   const add = (kind, hit, plain = false, sentence = false) => {
     const text = hit.text.replace(/\s+/g, ' ').trim()
@@ -443,7 +444,7 @@ export function scanSourceMarked(path, source) {
     if (range) marked.push({ ...entry, reason: range.reason })
     else found.push(entry)
   }
-  const lit = (node) => literals(node, source, sentences)
+  const lit = (node) => literals(node, source)
   visit(program, (node, parent) => {
     if (isLogCall(node)) return false
     if (node.type === 'Property' && !node.computed && TOOL_SCHEMA_KEYS.has(propertyName(node.key))) return false
@@ -465,7 +466,7 @@ export function scanSourceMarked(path, source) {
     } else if (node.type === 'NewExpression' && (calleeName(node.callee) ?? '').endsWith('Error')) {
       for (const argument of node.arguments) for (const hit of lit(argument)) add('error', hit)
     }
-    if (sentences) sentenceShapes(node, lit, add)
+    sentenceShapes(node, lit, add)
     if (node.type === 'JSXAttribute' && node.name?.type === 'JSXIdentifier' && isCopyKey(node.name.name)) {
       for (const hit of lit(node.value)) add(node.name.name, hit, PLAIN_WORDS.has(node.name.name))
     } else if (node.type === 'JSXText') {

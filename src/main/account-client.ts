@@ -273,7 +273,7 @@ export class SprintEngineAccountClient {
       for (const provider of refreshProviderOrder(marker?.provider ?? null, override)) {
         const identity = await this.identityForResume(provider, override, marker)
         if (!identity) {
-          failures[provider] = 'no stored identity'
+          failures[provider] = copy.main.accountClient.noStoredIdentity
           continue
         }
 
@@ -475,7 +475,7 @@ export class SprintEngineAccountClient {
     })
 
     if (!response.ok) {
-      throw new Error(readTokenErrorMessage(payload, `Clerk token request failed (${response.status}).`))
+      throw new Error(readTokenErrorMessage(payload, copy.main.accountClient.clerkTokenRequestFailed(response.status)))
     }
 
     return payload
@@ -505,7 +505,7 @@ export class SprintEngineAccountClient {
     })
 
     if (!response.ok) {
-      throw new Error(readTokenErrorMessage(payload, 'Account service request failed.'))
+      throw new Error(readTokenErrorMessage(payload, copy.main.accountClient.accountServiceRequestFailed))
     }
 
     return payload as T

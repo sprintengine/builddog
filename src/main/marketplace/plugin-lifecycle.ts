@@ -440,9 +440,7 @@ async function installClaudeCodePluginEntry(
     })
     const notices =
       download.metadataOnlySkills.length > 0
-        ? [
-            `${download.metadataOnlySkills.length} skill${download.metadataOnlySkills.length === 1 ? '' : 's'} in this plugin (${download.metadataOnlySkills.join(', ')}) ${download.metadataOnlySkills.length === 1 ? 'ships' : 'ship'} without bundled content and ${download.metadataOnlySkills.length === 1 ? 'was' : 'were'} not installed.`,
-          ]
+        ? [copy.main.marketplace.pluginLifecycle.skillsShipWithoutBundledContent(download.metadataOnlySkills)]
         : []
     return {
       ok: true,
@@ -599,7 +597,7 @@ function knownSkillHarnesses(harnesses: readonly string[]): SkillHarness[] {
 }
 
 function rollbackMessage(name: string, offered: number, installed: number): string {
-  return `${name} version ${offered} is older than the installed version ${installed}, so it was not installed.`
+  return copy.main.marketplace.pluginLifecycle.versionIsOlderThanThe(name, offered, installed)
 }
 
 function pinMismatchResult(

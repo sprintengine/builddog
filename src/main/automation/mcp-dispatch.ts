@@ -123,7 +123,7 @@ const runningCalls = new WeakMap<McpConnectionContext, Map<string, AbortControll
 // another request on the same connection. Bounded; the oldest go first.
 const earlyCancels = new WeakMap<McpConnectionContext, Set<string>>()
 const MAX_EARLY_CANCELS = 64
-const LAUNCH_ENDED_MESSAGE = 'The launch this connection belonged to has ended; its token proves nothing now.'
+const LAUNCH_ENDED_MESSAGE = copy.main.automation.mcpDispatch.theLaunchThisConnectionBelonged
 const callKey = (id: JsonRpcId) => (typeof id === 'number' ? `n:${id}` : `s:${String(id)}`)
 
 export function createMcpDispatcher(options: {
@@ -388,9 +388,7 @@ function applyDeclaredConnectionMetadata(
   ) {
     return {
       ok: false,
-      message:
-        `This connection is agent "${established.agentId}" and cannot re-declare itself as another agent, ` +
-        'another workspace, or no agent at all.',
+      message: copy.main.automation.mcpDispatch.thisConnectionIsAgentAndCannot(established.agentId),
     }
   }
   if (established.kind !== 'remote-tailnet') return { ok: true, metadata: declared }

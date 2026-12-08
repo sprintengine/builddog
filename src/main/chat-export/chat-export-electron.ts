@@ -31,8 +31,8 @@ export const TEST_SAVE_DIR_ENV = 'SPRINTENGINE_TEST_SAVE_DIR'
 
 const FILTERS: Readonly<Record<ChatExportFileFormat, SaveDialogOptions['filters']>> = {
   pdf: [{ name: 'PDF', extensions: [CHAT_EXPORT_EXTENSIONS.pdf] }],
-  docx: [{ name: 'Word document', extensions: [CHAT_EXPORT_EXTENSIONS.docx] }],
-  markdown: [{ name: 'Markdown', extensions: [CHAT_EXPORT_EXTENSIONS.markdown] }],
+  docx: [{ name: copy.main.chatExport.chatExportElectron.wordDocument, extensions: [CHAT_EXPORT_EXTENSIONS.docx] }],
+  markdown: [{ name: copy.main.chatExport.chatExportElectron.markdown, extensions: [CHAT_EXPORT_EXTENSIONS.markdown] }],
 }
 
 export function createElectronChatExportDeps(options: {

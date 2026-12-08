@@ -222,13 +222,13 @@ export type DevUnloadAnswer =
   | { ok: false; code: 'not_found' | 'unavailable'; message: string; loaded?: string[] }
 
 const INELIGIBLE_WORDS: Record<ModuleResolutionErrorCode, string> = {
-  duplicate_id: 'Another module has the same id.',
-  missing_dependency: 'A module it needs is not installed.',
-  disabled_dependency: 'A module it needs is switched off.',
-  conflict: 'It conflicts with a module that is switched on.',
-  dependency_cycle: 'Its dependencies depend on it.',
-  unapproved: 'It waits for your approval.',
-  invalid_signature: 'Its signature or its files do not match, so it will not run.',
+  duplicate_id: copy.main.modules.moduleLifecycle.anotherModuleHasTheSame,
+  missing_dependency: copy.main.modules.moduleLifecycle.aModuleItNeedsIs,
+  disabled_dependency: copy.main.modules.moduleLifecycle.aModuleItNeedsIs2,
+  conflict: copy.main.modules.moduleLifecycle.itConflictsWithAModule,
+  dependency_cycle: copy.main.modules.moduleLifecycle.itsDependenciesDependOnIt,
+  unapproved: copy.main.modules.moduleLifecycle.itWaitsForYourApproval,
+  invalid_signature: copy.main.modules.moduleLifecycle.itsSignatureOrItsFiles,
 }
 
 /** Every module a kernel holds, as `extension.list` answers it. */

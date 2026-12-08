@@ -513,7 +513,7 @@ export function createCodexConversationProvider(
     if (!transport) return
     state.transport = null
     state.spawnedAt = null
-    stopLanes(state, 'The agent stopped when Codex restarted with the new permissions.')
+    stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex)
     transport.close()
   }
   // The extensions' servers ride the app-server's command line, which a
@@ -533,7 +533,7 @@ export function createCodexConversationProvider(
     state.transport = null
     state.spawnedAt = null
     state.extensionServers = undefined
-    stopLanes(state, 'The agent stopped when Codex restarted without an extension’s MCP server.')
+    stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenCodex2)
     transport.close()
   }
   // Ends the turn on this side and closes the app-server, whose thread the
@@ -543,7 +543,7 @@ export function createCodexConversationProvider(
     const transport = state.transport
     state.transport = null
     state.spawnedAt = null
-    if (transport) stopLanes(state, 'The agent stopped when its Codex process ended.')
+    if (transport) stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
     finish(state, undefined, true)
     transport?.close()
   }
@@ -618,22 +618,33 @@ export function createCodexConversationProvider(
           origin: 'user',
         })) as ThreadGoalClearResponse
         noteGoal(state, null)
-        return done(answer?.cleared ? 'Goal cleared. Codex no longer works toward it.' : 'There was no goal to clear.')
+        return done(
+          answer?.cleared
+            ? copy.main.providers.codexConversationProvider.goalClearedCodexNoLonger
+            : copy.main.providers.codexConversationProvider.thereWasNoGoalTo,
+        )
       }
       let params: ThreadGoalSetParams
       if (goal.action === 'set') params = { threadId, origin: 'user', objective: goal.objective, status: 'active' }
       else {
         const current = ((await transport.request('thread/goal/get', { threadId })) as ThreadGoalGetResponse)?.goal
         noteGoal(state, current ?? null)
-        if (!current) return done('There is no goal in this chat. Send /goal and what Codex should achieve to set one.')
+        if (!current) return done(copy.main.providers.codexConversationProvider.thereIsNoGoalIn)
         if (goal.action === 'show')
-          return done(`Goal: ${current.objective} (${CODEX_GOAL_STATUS_WORDS[current.status] ?? current.status})`)
+          return done(
+            copy.main.providers.codexConversationProvider.goal(
+              current.objective,
+              CODEX_GOAL_STATUS_WORDS[current.status] ?? current.status,
+            ),
+          )
         if (goal.action === 'pause' && current.status !== 'active')
           return done(
-            `The goal is not running (${CODEX_GOAL_STATUS_WORDS[current.status] ?? current.status}), so there is nothing to pause.`,
+            copy.main.providers.codexConversationProvider.theGoalIsNotRunning(
+              CODEX_GOAL_STATUS_WORDS[current.status] ?? current.status,
+            ),
           )
         if (goal.action === 'resume' && current.status === 'active')
-          return done('Codex is already working toward the goal.')
+          return done(copy.main.providers.codexConversationProvider.codexIsAlreadyWorkingToward)
         params = { threadId, origin: 'user', status: goal.action === 'pause' ? 'paused' : 'active' }
       }
       const answer = (await transport.request('thread/goal/set', params)) as ThreadGoalSetResponse
@@ -642,8 +653,8 @@ export function createCodexConversationProvider(
       if (answer?.goal?.status !== 'active')
         return done(
           goal.action === 'pause'
-            ? 'Goal paused. Send /goal resume to carry on.'
-            : 'Codex has the goal but is not working toward it yet.',
+            ? copy.main.providers.codexConversationProvider.goalPausedSendGoalResume
+            : copy.main.providers.codexConversationProvider.codexHasTheGoalBut,
         )
       if (turn.cancelled) {
         await interrupt(state)
@@ -653,16 +664,20 @@ export function createCodexConversationProvider(
       // Codex's turn toward the goal, unless it started before Codex answered.
       if (turn.nativeId) return
       const timer = setTimeout(() => {
-        if (state.turn === turn && !turn.nativeId) done('Codex has the goal and starts on it as soon as it is free.')
+        if (state.turn === turn && !turn.nativeId)
+          done(copy.main.providers.codexConversationProvider.codexHasTheGoalAnd)
       }, CODEX_GOAL_TURN_WAIT_MS)
       timer.unref?.()
     } catch (error) {
       if (state.turn !== turn) return
       if (isUnknownMethodError(error)) {
         state.goal = undefined
-        return finish(state, 'This version of Codex has no goals. Update Codex to use /goal.', false, true)
+        return finish(state, copy.main.providers.codexConversationProvider.thisVersionOfCodexHas, false, true)
       }
-      finish(state, error instanceof Error ? error.message : 'Codex could not change its goal.')
+      finish(
+        state,
+        error instanceof Error ? error.message : copy.main.providers.codexConversationProvider.codexCouldNotChangeIts,
+      )
     }
   }
   // The thread's goal as Codex says it. The chat is told when it changes, and
@@ -724,7 +739,12 @@ export function createCodexConversationProvider(
     const requestId = `${turn.id}:${String(rpcId)}`
     const meta = record(params._meta)
     const server = text(params.serverName)
-    const app = text(meta.app_name) || text(meta.appName) || text(meta.connector_name) || server || 'MCP server'
+    const app =
+      text(meta.app_name) ||
+      text(meta.appName) ||
+      text(meta.connector_name) ||
+      server ||
+      copy.main.providers.codexConversationProvider.mCPServer
     state.pending.set(requestId, { rpcId, kind: 'elicitation', accept })
     emit(state, 'approval_requested', {
       requestId,
@@ -744,6 +764,7 @@ export function createCodexConversationProvider(
     const foreign = typeof params.threadId === 'string' && state.threadId !== null && params.threadId !== state.threadId
     const child = foreign ? state.children.get(params.threadId as string) : undefined
     if (foreign && !child) {
+      // not-copy: this answers the Codex app-server's own request over its protocol, and no person reads it.
       if (message.id !== undefined) state.transport?.reject(message.id, 'This thread is not owned by this session.')
       return
     }
@@ -751,6 +772,7 @@ export function createCodexConversationProvider(
     if (message.id !== undefined) {
       const rpcId = message.id
       if (!turn) {
+        // not-copy: this answers the Codex app-server's own request over its protocol, and no person reads it.
         state.transport?.reject(rpcId, 'No active conversation turn.')
         return
       }
@@ -762,6 +784,7 @@ export function createCodexConversationProvider(
       const isPatch = message.method === 'item/fileChange/requestApproval'
       const isQuestion = message.method === 'item/tool/requestUserInput'
       if (!isCommand && !isPatch && !isQuestion) {
+        // not-copy: this answers the Codex app-server's own request over its protocol, and no person reads it.
         state.transport?.reject(rpcId, 'This client does not support this request.')
         return
       }
@@ -773,6 +796,7 @@ export function createCodexConversationProvider(
         if (state.turn !== turn || !state.pending.has(requestId)) return
         const mapped = isCommand
           ? {
+              // not-copy: the name of a tool, which the chat's rows compare as they do the CLIs' own tool names.
               name: 'Bash',
               kind: 'command',
               input: { command: params.command ?? item.command, cwd: params.cwd ?? item.cwd },
@@ -780,6 +804,7 @@ export function createCodexConversationProvider(
           : codexTool(item as ThreadItem)
         emit(state, 'approval_requested', {
           requestId,
+          // not-copy: the names of tools, which the chat's rows compare as they do the CLIs' own tool names.
           action: isQuestion ? 'AskUserQuestion' : (mapped?.name ?? 'Edit'),
           kind: isQuestion ? 'question' : 'tool',
           input: mapped?.input ?? { reason: params.reason },
@@ -973,7 +998,9 @@ export function createCodexConversationProvider(
           windowId: null,
         })
       const failure =
-        native.status === 'failed' ? text(record(native.error).message) || 'Codex turn failed.' : undefined
+        native.status === 'failed'
+          ? text(record(native.error).message) || copy.main.providers.codexConversationProvider.codexTurnFailed
+          : undefined
       const kind =
         native.status === 'failed'
           ? codexTurnFailure(native.error, turn.usageLimit === true && state.usageBilling !== 'api')
@@ -1094,9 +1121,11 @@ export function createCodexConversationProvider(
       case 'model/rerouted':
         note(
           state,
-          `Codex answered this turn with ${text(params.toModel)} instead of ${text(params.fromModel)}${
-            params.reason === 'highRiskCyberActivity' ? ', as the request looked like high-risk security work' : ''
-          }.`,
+          copy.main.providers.codexConversationProvider.codexAnsweredThisTurnWith(
+            text(params.toModel),
+            text(params.fromModel),
+            params.reason === 'highRiskCyberActivity',
+          ),
         )
         return
       // A server that failed to start fails every thread that uses it: said
@@ -1129,8 +1158,8 @@ export function createCodexConversationProvider(
     note(
       state,
       /code-mode host/i.test(reason)
-        ? `Codex could not run its tools: ${reason}. Its code-mode host did not answer, so commands, edits and image generation all fail until Codex is updated or reinstalled.`
-        : `Codex could not run a tool: ${reason}.`,
+        ? copy.main.providers.codexConversationProvider.codexCouldNotRunIts(reason)
+        : copy.main.providers.codexConversationProvider.codexCouldNotRunA(reason),
     )
   }
   // A subagent is a thread of its own. Its lane opens under the step that
@@ -1142,7 +1171,9 @@ export function createCodexConversationProvider(
     emit(state, 'tool_started', {
       toolUseId,
       toolCallId: toolUseId,
+      // not-copy: the name of the CLI's tool for agents, which the chat's rows compare.
       name: 'Agent',
+      // not-copy: the name of the CLI's tool for agents, which the chat's rows compare.
       tool: 'Agent',
       kind: 'subagent',
       subagentLane: true,
@@ -1178,7 +1209,8 @@ export function createCodexConversationProvider(
     const child = state.children.get(threadId)
     if (!child) return
     if (item.kind === 'completed') settleLane(state, child, 'completed')
-    else if (item.kind === 'interrupted') settleLane(state, child, 'stopped', 'The agent was interrupted.')
+    else if (item.kind === 'interrupted')
+      settleLane(state, child, 'stopped', copy.main.providers.codexConversationProvider.theAgentWasInterrupted)
   }
   // The calls a thread makes to its agents. `wait` and the like are how Codex
   // coordinates them, not steps of the work, so they draw no rows: what they
@@ -1191,7 +1223,7 @@ export function createCodexConversationProvider(
           state,
           threadId,
           receivers.length > 1 ? `${text(item.id)}:${threadId}` : text(item.id),
-          summarize(text(item.prompt)) || 'Codex agent',
+          summarize(text(item.prompt)) || copy.main.providers.codexConversationProvider.codexAgent,
         )
     for (const [threadId, value] of Object.entries(record(item.agentsStates))) {
       const child = state.children.get(threadId)
@@ -1200,8 +1232,10 @@ export function createCodexConversationProvider(
       const message = text(agent.message)
       if (message) child.lastText = message
       if (agent.status === 'completed') settleLane(state, child, 'completed')
-      else if (agent.status === 'errored') settleLane(state, child, 'failed', message || 'The agent failed.')
-      else if (agent.status === 'notFound') settleLane(state, child, 'failed', 'Codex no longer knows this agent.')
+      else if (agent.status === 'errored')
+        settleLane(state, child, 'failed', message || copy.main.providers.codexConversationProvider.theAgentFailed)
+      else if (agent.status === 'notFound')
+        settleLane(state, child, 'failed', copy.main.providers.codexConversationProvider.codexNoLongerKnowsThis)
       else if (agent.status === 'interrupted' || agent.status === 'shutdown') settleLane(state, child, 'stopped')
     }
   }
@@ -1218,8 +1252,14 @@ export function createCodexConversationProvider(
     if (method === 'turn/completed') {
       const turn = record(params.turn)
       if (turn.status === 'failed')
-        settleLane(state, child, 'failed', text(record(turn.error).message) || 'The agent failed.')
-      else if (turn.status === 'interrupted') settleLane(state, child, 'stopped', 'The agent was interrupted.')
+        settleLane(
+          state,
+          child,
+          'failed',
+          text(record(turn.error).message) || copy.main.providers.codexConversationProvider.theAgentFailed,
+        )
+      else if (turn.status === 'interrupted')
+        settleLane(state, child, 'stopped', copy.main.providers.codexConversationProvider.theAgentWasInterrupted)
       else settleLane(state, child, 'completed')
       return
     }
@@ -1394,7 +1434,7 @@ export function createCodexConversationProvider(
           if (state.transport !== transport) return
           state.transport = null
           state.spawnedAt = null
-          stopLanes(state, 'The agent stopped when its Codex process ended.')
+          stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts)
           finish(state, error.message)
           state.input.onChildExited?.()
         },
@@ -1494,13 +1534,11 @@ export function createCodexConversationProvider(
           providerSessionId: id,
           ...(resumeLost
             ? {
-                notice:
-                  'The previous Codex thread could not be resumed, so this conversation continues in a new thread. The earlier messages were passed to it as context.',
+                notice: copy.main.providers.codexConversationProvider.thePreviousCodexThreadCould,
               }
             : forkLost
               ? {
-                  notice:
-                    'Codex could not branch the thread this chat was forked from at that point, so it continues in a new thread. The earlier messages were passed to it as context.',
+                  notice: copy.main.providers.codexConversationProvider.codexCouldNotBranchThe,
                 }
               : {}),
         })
@@ -1535,6 +1573,7 @@ export function createCodexConversationProvider(
   }
   return {
     id: CODEX_CONVERSATION_PROVIDER_ID,
+    // not-copy: the name of a product, which stays as the product spells it.
     displayName: 'Codex',
     sessions: 'stateful',
     acceptsMcpServers: true,
@@ -1623,25 +1662,26 @@ export function createCodexConversationProvider(
       emit(state, 'turn_started')
       const abort = () => {
         void interrupt(state).catch((error: unknown) =>
-          finish(state, error instanceof Error ? error.message : 'Could not interrupt Codex.'),
+          finish(
+            state,
+            error instanceof Error
+              ? error.message
+              : copy.main.providers.codexConversationProvider.couldNotInterruptCodex,
+          ),
         )
       }
       input.signal?.addEventListener('abort', abort, { once: true })
       void (async () => {
         try {
           if (compact === 'refuse')
-            return finish(
-              state,
-              'Send /compact on its own: Codex compacts the conversation without instructions or images.',
-              false,
-              true,
-            )
+            return finish(state, copy.main.providers.codexConversationProvider.sendCompactOnItsOwn, false, true)
           if (goal?.action === 'refuse') return finish(state, goal.message, false, true)
           // A thread that has not had a turn yet has nothing to summarise; a
           // fork's has the turns it was forked with.
           if (compact && !state.threadId && !state.forkFrom && !state.history.length)
-            return finish(state, 'There is no conversation to compact yet.', false, true)
+            return finish(state, copy.main.providers.codexConversationProvider.thereIsNoConversationTo, false, true)
           // Capture before starting the autonomous turn, not after an edit notification.
+          // not-copy: the name of a tool, which the hook compares as it does the CLIs' own tool names.
           await state.input.onBeforeTool?.('Edit')
           if (state.resetPolicy) restartForPolicy(state)
           followExtensionServers(state)
@@ -1709,7 +1749,10 @@ export function createCodexConversationProvider(
           }
           if (state.turn?.cancelled || input.signal?.aborted) await interrupt(state)
         } catch (error) {
-          const failure = error instanceof Error ? error.message : 'Codex could not start this turn.'
+          const failure =
+            error instanceof Error
+              ? error.message
+              : copy.main.providers.codexConversationProvider.codexCouldNotStartThis
           if (!isCodexConfigLoadFailure(failure)) return finish(state, failure, false, false, agentFailureOf(error))
           const explained = await explainFailure(state, failure)
           if (state.turn === turn) finish(state, explained.message, false, false, explained.kind)
@@ -1770,7 +1813,7 @@ export function createCodexConversationProvider(
       const state = sessions.get(input.sessionId)
       if (!state) return []
       state.closed = true
-      stopLanes(state, 'The agent stopped when its conversation ended.')
+      stopLanes(state, copy.main.providers.codexConversationProvider.theAgentStoppedWhenIts2)
       finish(state, undefined, true)
       state.transport?.close()
       sessions.delete(input.sessionId)
@@ -1793,7 +1836,8 @@ export function createCodexConversationProvider(
       state.input = { ...state.input, permissionPreset: input.permissionPreset, permissionMode: input.permissionMode }
       if (input.permissionPreset === 'none' && previous !== 'none') state.resetPolicy = true
       else if (input.permissionPreset !== 'none') state.resetPolicy = false
-      if (state.turn) return { ok: true, notice: 'Codex takes the new permissions from your next message.' }
+      if (state.turn)
+        return { ok: true, notice: copy.main.providers.codexConversationProvider.codexTakesTheNewPermissions }
       if (state.resetPolicy) restartForPolicy(state)
       return { ok: true }
     },
@@ -1842,7 +1886,7 @@ export function createCodexConversationProvider(
       return state.turn
         ? {
             ok: true,
-            notice: 'The new model starts with your next message — this reply finishes on the model it started with.',
+            notice: copy.main.providers.codexConversationProvider.theNewModelStartsWith,
           }
         : { ok: true }
     },
@@ -2063,10 +2107,10 @@ const CODEX_GOAL_STATUS_WORDS: Readonly<Record<string, string>> = Object.fromEnt
 
 // What the turn says when Codex moves the goal on by itself.
 const CODEX_GOAL_STATUS_NOTES: Readonly<Partial<Record<ConversationGoalStatus, string>>> = {
-  complete: 'Codex met the goal and stopped working toward it.',
-  blocked: 'Codex is blocked on the goal and stopped working toward it. Send /goal resume to try again.',
-  usageLimited: "Codex paused the goal at the plan's usage limit.",
-  budgetLimited: "Codex stopped at the goal's token budget.",
+  complete: copy.main.providers.codexConversationProvider.codexMetTheGoalAnd,
+  blocked: copy.main.providers.codexConversationProvider.codexIsBlockedOnThe,
+  usageLimited: copy.main.providers.codexConversationProvider.codexPausedTheGoalAt,
+  budgetLimited: copy.main.providers.codexConversationProvider.codexStoppedAtTheGoals,
 }
 
 /** Codex's answer to `thread/resume` for a thread that was archived ("session … is archived"). */
@@ -2097,7 +2141,7 @@ function codexElicitationAccept(params: RecordValue): RecordValue | null {
 
 // A subagent's name from its path in the agent tree (`/root/reviewer`).
 function agentName(path: string): string {
-  return path.split('/').filter(Boolean).at(-1) ?? 'Codex agent'
+  return path.split('/').filter(Boolean).at(-1) ?? copy.main.providers.codexConversationProvider.codexAgent
 }
 
 // The first line of a spawn prompt, short enough for a lane's title.

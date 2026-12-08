@@ -45,6 +45,7 @@ const CLI_SKILL_INVOCATION: Readonly<Record<string, SkillInvocation>> = {
   grok: { dirs: ['.grok'], render: slashInvocation },
   opencode: {
     dirs: ['.opencode', '.claude', '.agents'],
+    // not-copy: The request to use a skill is sent to the agent as part of its prompt.
     render: (ids) =>
       ids.length === 1
         ? `Use the ${ids[0]} skill.`

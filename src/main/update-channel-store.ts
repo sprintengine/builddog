@@ -118,6 +118,7 @@ export function createUpdateChannelStore(deps: UpdateChannelStoreDeps) {
       if (!isUpdateTrack(channel)) throw new Error(`Unknown update channel: ${String(channel)}`)
       const current = read()
       if (current.channel === channel) return
+      // not-copy: This label names the setting only in the diagnostics log entry that a failed write leaves, which no window shows.
       write({ ...current, channel }, 'Update channel')
     },
 
@@ -133,6 +134,7 @@ export function createUpdateChannelStore(deps: UpdateChannelStoreDeps) {
     setAutoDownload(enabled: boolean): void {
       const current = read()
       if (current.autoDownload === enabled) return
+      // not-copy: This label names the setting only in the diagnostics log entry that a failed write leaves, which no window shows.
       write({ ...current, autoDownload: enabled }, 'Update download preference')
     },
   }

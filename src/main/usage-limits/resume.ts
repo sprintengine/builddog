@@ -15,6 +15,7 @@ import type {
 import { USAGE_LIMIT_PROVIDERS, type UsageLimitHit, type UsageLimitProvider } from '../../shared/usage-limits'
 import { STUDIO_NOTICE_PREFIX } from '../../shared/studio-notice'
 import type { UsageRateLimitAnswer } from './store'
+import { copy } from '../../shared/copy'
 
 // A chat a usage limit stopped picks up again when the limit resets.
 //
@@ -342,7 +343,9 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       changed()
     }
     const record = deps.chat(entry)
+    // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
     if (!record) return drop('the chat was deleted')
+    // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
     if (record.settled) return drop('the chat was put to rest')
     // This chat's own sessions: another chat in its workspace being written to
     // is not this one's next step.
@@ -350,6 +353,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       .listSessions()
       .filter((session) => session.workspaceId === entry.workspaceId && session.agentId === entry.agentId)
     const lastSent = Math.max(0, ...sessions.map((session) => session.lastUserMessageAt ?? 0))
+    // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
     if (lastSent > entry.hitAt) return drop('the person has written to it since')
     // Still held back by a window that resets later: wait for that one.
     const limit = deps.rateLimit(entry.provider, at)
@@ -363,6 +367,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     const live = sessions.filter((session) => session.status !== 'stopped' && session.status !== 'failed')
     if (live.some((session) => BUSY_PHASES.has(conversationSummaryPhase(session)))) {
       entry.dueSince ??= at
+      // not-copy: This reason goes only into the log line that a dropped resume writes, which no window shows.
       if (at - entry.dueSince > BUSY_GIVE_UP_MS) return drop('the chat stayed busy')
       entry.fireAt = at + BUSY_RETRY_MS
       return changed()
@@ -577,7 +582,7 @@ function readPending(raw: unknown): PendingResume[] {
 /** A refusal in a few words, one line, as the notice shows it. */
 function failureWords(message: string | undefined): string {
   const flat = (message ?? '').replace(/\s+/gu, ' ').trim().replace(/\.$/u, '')
-  if (!flat) return 'the chat refused it'
+  if (!flat) return copy.main.usageLimits.resume.theChatRefusedIt
   return flat.length > MAX_FAILURE_LENGTH ? `${flat.slice(0, MAX_FAILURE_LENGTH - 1).trimEnd()}…` : flat
 }
 

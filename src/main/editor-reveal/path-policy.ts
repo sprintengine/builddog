@@ -142,6 +142,7 @@ const SENSITIVE_UNDER_HOME = new RegExp(
   'i',
 )
 const SENSITIVE_FILE_UNDER_HOME = new RegExp(`${HOME_ANCHOR}(?:\\.netrc|_netrc|\\.git-credentials)$`, 'i')
+// not-copy: The table holds folder paths that are compared against the path being opened.
 const HOME_RELATIVE_SENSITIVE = [
   '.ssh',
   '.aws',

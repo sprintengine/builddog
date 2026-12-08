@@ -192,7 +192,7 @@ class ServerNotAnsweringError extends StepError {
 }
 
 export function serverNotAnsweringWords(label: string): string {
-  return `The BuildDog server on ${label} is running but not answering. Stop it there, or restart ${label}.`
+  return copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnIs2(label)
 }
 
 /** Any failure as a step's: what the bootstrap threw, or a loss's reason, in words. */
@@ -759,7 +759,7 @@ export class SshEnvironment {
       const [, code = '', ...words] = fail.split(' ')
       const message =
         code === 'base-owner'
-          ? `${words.join(' ')} on ${label} belongs to another user, so BuildDog will not run programs from it. Choose an install directory of your own.`
+          ? copy.main.environments.ssh.sshEnvironment.onBelongsToAnotherUser(words.join(' '), label)
           : words.join(' ')
       // An update that did not start fell back to the previous server (or
       // could not): the row says so and offers Retry, as the next probe would.
@@ -840,13 +840,11 @@ export class SshEnvironment {
     }
     endpoint.onClosed(lose)
     void owner.closed.then(
-      () => lose(`The BuildDog server on ${label} closed its connection.`),
+      () => lose(copy.main.environments.ssh.sshEnvironment.theBuildDogServerOnClosed(label)),
       (error: unknown) =>
-        lose(
-          `The BuildDog server on ${label} went away${error instanceof Error && error.message ? ` (${error.message})` : ''}.`,
-        ),
+        lose(copy.main.environments.ssh.sshEnvironment.wentAway(label, error instanceof Error ? error.message : '')),
     )
-    void session.closed().then(() => endpoint.close('The SSH session ended.'))
+    void session.closed().then(() => endpoint.close(copy.main.environments.ssh.sshEnvironment.theSSHSessionEnded))
     // Up from here, not a turn of the event loop later: given up on meanwhile,
     // the supervisor closes it now.
     attempt.connected(live)
@@ -938,7 +936,7 @@ export class SshEnvironment {
     this.heldByPerson = true
     // A bootstrap in flight is given up on, and kills its own ssh; what it
     // would have brought is closed.
-    this.supervisor.stop('Disconnected.')
+    this.supervisor.stop(copy.main.environments.ssh.sshEnvironment.disconnected)
   }
 
   /** The person said yes to updating an older external server in place: connect once with the upgrade. */
@@ -1033,19 +1031,21 @@ export class SshEnvironment {
 /** What a failed install printed, as a sentence. */
 export function installFailureWords(reason: string, label: string): string {
   if (/Disk quota exceeded|No space left on device/u.test(reason))
-    return `Not enough space on ${label} to install BuildDog (${/quota/u.test(reason) ? 'your disk quota is full' : 'the disk is full'}).`
+    return copy.main.environments.ssh.sshEnvironment.notEnoughSpaceToInstall(label, /quota/u.test(reason))
   if (reason.startsWith('node-run'))
-    return `The Node.js this app installed can't run on ${label} (${reason.slice('node-run'.length).trim() || 'no reason given'}). Its home may be mounted noexec, or its glibc too old.`
+    return copy.main.environments.ssh.sshEnvironment.nodeCannotRun(label, reason.slice('node-run'.length).trim())
   if (reason.startsWith('server-run') || reason.startsWith('server-version'))
-    return `The BuildDog server this app installed didn't start on ${label}: ${reason}.`
+    return copy.main.environments.ssh.sshEnvironment.theBuildDogServerThisApp(label, reason)
   if (reason.startsWith('digest '))
-    return `The Node.js ${label} downloaded did not match its checksum (${reason.slice(7)}). Something between ${label} and nodejs.org changed it.`
-  if (reason.startsWith('fetch-tool'))
-    return `${label} has neither curl nor wget to download Node.js. Turn the remote download off for it.`
+    return copy.main.environments.ssh.sshEnvironment.theNodeJsDownloadedDid(label, reason.slice(7))
+  if (reason.startsWith('fetch-tool')) return copy.main.environments.ssh.sshEnvironment.hasNeitherCurlNorWget(label)
   if (reason.startsWith('fetch'))
-    return `${label} couldn't download Node.js (${reason.slice(6)}). Check its network, or turn the remote download off.`
-  if (reason === 'lock timeout') return `Another install on ${label} has not finished after two minutes.`
+    return copy.main.environments.ssh.sshEnvironment.couldntDownloadNodeJsCheck(label, reason.slice(6))
+  if (reason === 'lock timeout') return copy.main.environments.ssh.sshEnvironment.anotherInstallOnHasNot(label)
   if (reason.startsWith('base-owner'))
-    return `${reason.slice('base-owner'.length).trim()} on ${label} belongs to another user, so BuildDog will not install there. Choose an install directory of your own.`
-  return `Installing BuildDog on ${label} failed: ${reason || 'no reason given'}.`
+    return copy.main.environments.ssh.sshEnvironment.belongsToAnotherUserInstall(
+      reason.slice('base-owner'.length).trim(),
+      label,
+    )
+  return copy.main.environments.ssh.sshEnvironment.installingFailed(label, reason)
 }

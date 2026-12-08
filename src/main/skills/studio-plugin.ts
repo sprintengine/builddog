@@ -682,6 +682,7 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
     const registration =
       raw === null ? null : parsePluginHookRegistration(substituteStudioPluginTokens(raw, options.tokens))
     if (registration === null) {
+      // not-copy: the only caller writes these warnings to the diagnostics log file, which no window shows.
       warnings.push(
         'The plugin declares no hook command this app can register, so agent state was left to the CLI installer.',
       )

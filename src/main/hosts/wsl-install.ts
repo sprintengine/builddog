@@ -77,7 +77,9 @@ export const NEEDS_INSTALL_EXIT = 3
  * the smaller Node archive) and exits 3.
  */
 export function buildLaunchScript(input: WslLaunchScriptInput): string {
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   const version = token(input.appVersion, 'The app version')
+  // not-copy: This label only goes into an error that a programming mistake raises (see hexToken).
   const nodeDigests = input.nodeDigests.map((digest) => hex(digest, 'A Node digest')).join('|')
   return [
     'set -u',
@@ -88,6 +90,7 @@ export function buildLaunchScript(input: WslLaunchScriptInput): string {
     'ok=0',
     `[ -x "$rt/bin/node" ] && case "$(cat "$rt/.ready" 2>/dev/null)" in ${nodeDigests}) ok=1 ;; esac`,
     '[ "$ok" = 1 ] || need="$need node"',
+    // not-copy: This label only goes into an error that a programming mistake raises (see hexToken).
     `{ [ -f "$app/server.cjs" ] && [ "$(cat "$app/.ready" 2>/dev/null)" = '${hex(input.appDigest, 'The app digest')}' ]; } || need="$need app"`,
     'if [ -n "$need" ]; then',
     '  xz=0; command -v xz >/dev/null 2>&1 && xz=1',
@@ -125,11 +128,13 @@ export function parseNeedReport(stdout: string): NeedReport | null {
 
 /** Where a staging directory sits, relative to the Linux home (so `--cd ~` reaches it). */
 export function stageRel(stageId: string): string {
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   return `${WSL_DATA_REL}/.stage/${token(stageId, 'The stage id')}`
 }
 
 /** Makes a fresh, private staging directory, and sweeps ones a crash left behind. */
 export function buildStageScript(stageId: string): string {
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   const id = token(stageId, 'The stage id')
   return [
     'set -eu',
@@ -160,6 +165,7 @@ export function tarArgs(kind: 'node' | 'app', stageId: string, pkg?: WslNodePack
     '-C',
     dest,
     '--strip-components=1',
+    // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
     `${token(pkg.dirName, 'The Node directory')}/bin/node`,
   ]
 }
@@ -176,7 +182,9 @@ export type CommitInput =
  * what was installed before untouched.
  */
 export function buildCommitScript(input: CommitInput): string {
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   const id = token(input.stageId, 'The stage id')
+  // not-copy: This label only goes into an error that a programming mistake raises (see hexToken).
   const digest = hex(input.digest, 'The digest')
   const final = input.kind === 'node' ? `$base/${NODE_RUNTIME_REL}` : `$base/${serverTreeName(input.appVersion)}`
   // Each kind prunes only its own trees. `data*/` matches none of these, so a

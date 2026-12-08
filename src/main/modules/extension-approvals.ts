@@ -240,14 +240,16 @@ export function devFolderApprovalFingerprint(access: ExtensionAccess, folder: st
 export function accessGrowth(approved: ExtensionAccess, next: ExtensionAccess): string[] {
   const growth: string[] = next.permissions
     .filter((permission) => !approved.permissions.includes(permission))
-    .map((permission) => `the "${permission}" permission`)
-  if (tierRank(next.tier) > tierRank(approved.tier)) growth.push(`the "${next.tier}" tier`)
-  if (next.worker && !approved.worker) growth.push('a worker')
-  if (next.background && !approved.background) growth.push('a worker that runs in the background')
+    .map((permission) => copy.main.modules.extensionApprovals.thePermission(permission))
+  if (tierRank(next.tier) > tierRank(approved.tier))
+    growth.push(copy.main.modules.extensionApprovals.theTier(next.tier))
+  if (next.worker && !approved.worker) growth.push(copy.main.modules.extensionApprovals.aWorker)
+  if (next.background && !approved.background) growth.push(copy.main.modules.extensionApprovals.aWorkerThatRunsIn)
   for (const [name, access] of Object.entries(next.tools)) {
     const before = Object.hasOwn(approved.tools, name) ? approved.tools[name] : undefined
-    if (before === undefined) growth.push(`the MCP tool "${name}"`)
-    else if (access === 'operate' && before === 'read') growth.push(`the MCP tool "${name}" changing things`)
+    if (before === undefined) growth.push(copy.main.modules.extensionApprovals.theMCPTool(name))
+    else if (access === 'operate' && before === 'read')
+      growth.push(copy.main.modules.extensionApprovals.theMCPToolChangingThings(name))
   }
   for (const action of next.actions)
     if (!approved.actions.includes(action)) {
@@ -255,8 +257,8 @@ export function accessGrowth(approved: ExtensionAccess, next: ExtensionAccess): 
       const target = rest.join('=')
       growth.push(
         target.startsWith(REPLACES)
-          ? `the command "${command}" running in place of BuildDog's "${target.slice(REPLACES.length)}"`
-          : `the command "${command}" running "${target}"`,
+          ? copy.main.modules.extensionApprovals.theCommandRunningInPlace(command, target.slice(REPLACES.length))
+          : copy.main.modules.extensionApprovals.theCommandRunning(command, target),
       )
     }
   const editorOf = (entry: string) => {
@@ -271,32 +273,33 @@ export function accessGrowth(approved: ExtensionAccess, next: ExtensionAccess): 
     if (added.length > 0)
       growth.push(
         before
-          ? `the editor "${id}" opening ${added.join(', ')} files too`
-          : `the editor "${id}" opening ${added.join(', ')} files`,
+          ? copy.main.modules.extensionApprovals.theEditorOpeningFilesToo(id, added.join(', '))
+          : copy.main.modules.extensionApprovals.theEditorOpeningFiles(id, added.join(', ')),
       )
     if (before && before.priority === 'option' && priority === 'default')
-      growth.push(`the editor "${id}" opening its files by default`)
+      growth.push(copy.main.modules.extensionApprovals.theEditorOpeningItsFiles(id))
   }
   for (const point of next.hooks)
     if (!approved.hooks.includes(point)) {
       const [line] = isExtensionHookPoint(point) ? extensionHookApprovalLines([point]) : []
-      growth.push(line ? `a hook: ${line.charAt(0).toLowerCase()}${line.slice(1)}` : `the hook "${point}"`)
+      growth.push(
+        line ? copy.main.modules.extensionApprovals.aHook(line) : copy.main.modules.extensionApprovals.theHook(point),
+      )
     }
   const entries = (list: readonly string[]) =>
     new Map(list.map((entry) => [entry.slice(0, entry.indexOf('=')), entry.slice(entry.indexOf('=') + 1)]))
   const approvedServers = entries(approved.localServers)
   for (const [id, digest] of entries(next.localServers)) {
     const before = approvedServers.get(id)
-    if (before === undefined) growth.push(`the local MCP server "${id}"`)
-    else if (before !== digest)
-      growth.push(`the local MCP server "${id}", with a changed command, environment or files`)
+    if (before === undefined) growth.push(copy.main.modules.extensionApprovals.theLocalMCPServer(id))
+    else if (before !== digest) growth.push(copy.main.modules.extensionApprovals.theLocalMCPServerWith(id))
   }
   const approvedProviders = entries(approved.providers)
   for (const [id, origin] of entries(next.providers)) {
     const before = approvedProviders.get(id)
-    if (before === undefined) growth.push(`the model provider "${id}", sending its key to ${origin}`)
+    if (before === undefined) growth.push(copy.main.modules.extensionApprovals.theModelProviderSending(id, origin))
     else if (before !== origin)
-      growth.push(`the model provider "${id}" sending its key to ${origin} instead of ${before}`)
+      growth.push(copy.main.modules.extensionApprovals.theModelProviderSendingInstead(id, origin, before))
   }
   return growth
 }

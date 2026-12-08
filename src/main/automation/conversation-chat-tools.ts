@@ -184,7 +184,7 @@ export function chatRefOf(
 ): { ok: true; ref: ChatRef; agentId: string | null } | { ok: false; code: string; message: string } {
   const invalid = (message: string) => ({ ok: false as const, code: 'invalid_arguments', message })
   if (args.chat !== undefined && args.workspaceId !== undefined)
-    return invalid('Name the chat by "chat" or by "workspaceId", not both.')
+    return invalid(copy.server.conversationChatTools.nameTheChatByChat)
   if (args.chat !== undefined) {
     const chat = typeof args.chat === 'string' ? args.chat.trim() : ''
     const link = parseChatLink(chat)
@@ -192,12 +192,10 @@ export function chatRefOf(
       return { ok: true, ref: { environmentId: link.environmentId, chatId: link.chatId }, agentId: link.agentId }
     const address = parseChatAddress(chat)
     if (address) return { ok: true, ref: address, agentId: null }
-    return invalid(
-      '"chat" must be a chat\'s address (<environmentId>:<chatId>) or its link (sprintengine://chat/<environmentId>/<chatId>).',
-    )
+    return invalid(copy.server.conversationChatTools.chatMustBeAChats)
   }
   const workspaceId = typeof args.workspaceId === 'string' ? args.workspaceId.trim() : ''
-  if (!ID.test(workspaceId)) return invalid('"chat" or "workspaceId" is required.')
+  if (!ID.test(workspaceId)) return invalid(copy.server.conversationChatTools.chatOrWorkspaceIdIsRequired)
   return { ok: true, ref: { environmentId: null, chatId: workspaceId }, agentId: null }
 }
 
@@ -312,7 +310,7 @@ function boundedInteger(value: unknown, fallback: number, min: number, max: numb
 }
 
 export function createConversationChatTools(deps: ConversationChatToolsDeps): McpToolRegistration[] {
-  const unavailable = () => toolError('unavailable', 'This process has no chats to reach.')
+  const unavailable = () => toolError('unavailable', copy.server.conversationChatTools.thisProcessHasNoChats)
   return [
     {
       name: 'conversation.send',
@@ -339,14 +337,14 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         const chats = deps.chats
         if (!chats) return unavailable()
         if (typeof args.message !== 'string' || !args.message.trim() || args.message.length > CHAT_SEND_MAX_CHARS)
-          return toolError('invalid_arguments', `"message" must be 1 to ${CHAT_SEND_MAX_CHARS} characters.`)
+          return toolError('invalid_arguments', copy.server.conversationChatTools.messageMustBe1To(CHAT_SEND_MAX_CHARS))
         if (args.mode !== undefined && args.mode !== 'queue' && args.mode !== 'steer')
-          return toolError('invalid_arguments', '"mode" must be "queue" or "steer".')
+          return toolError('invalid_arguments', copy.server.conversationChatTools.modeMustBeQueueOr)
         const resolved = await resolveTarget(chats, args)
         if (!resolved.ok) return toolError(resolved.code, resolved.message)
         const { target } = resolved
         if (isCallersOwnChat(context, target))
-          return toolError('own_chat', 'This is your own chat; a message to it would wait on the turn sending it.')
+          return toolError('own_chat', copy.server.conversationChatTools.thisIsYourOwnChat)
         // Held there, where the chat is, as the message goes: read here first,
         // a preset raised in between would pass.
         const ceiling = launchPermissionCeiling(context, deps.resolveAgentPermissionPreset)
@@ -395,7 +393,10 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
             copy.server.conversationChatTools.agentMayNotDriveLooserChat(ceiling, result.message ?? ''),
           )
         if (!result.ok)
-          return toolError(result.code ?? 'refused', result.message ?? 'The chat did not take the message.')
+          return toolError(
+            result.code ?? 'refused',
+            result.message ?? copy.server.conversationChatTools.theChatDidNotTake,
+          )
         // A steer whose CLI could not take it mid-turn is held, and the host says so.
         if (steer && result.notice) queued = true
         return toolSuccess({
@@ -446,10 +447,15 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         const turns = boundedInteger(args.turns, CHAT_READ_DEFAULT_TURNS, 1, CHAT_READ_MAX_TURNS)
         const maxChars = boundedInteger(args.maxChars, CHAT_READ_DEFAULT_CHARS, 500, CHAT_READ_MAX_CHARS)
         const before = boundedInteger(args.before, -1, 0, Number.MAX_SAFE_INTEGER)
-        if (turns === null) return toolError('invalid_arguments', `"turns" must be 1 to ${CHAT_READ_MAX_TURNS}.`)
+        if (turns === null)
+          return toolError('invalid_arguments', copy.server.conversationChatTools.turnsMustBe1To(CHAT_READ_MAX_TURNS))
         if (maxChars === null)
-          return toolError('invalid_arguments', `"maxChars" must be 500 to ${CHAT_READ_MAX_CHARS}.`)
-        if (before === null) return toolError('invalid_arguments', '"before" must be a cursor from an earlier read.')
+          return toolError(
+            'invalid_arguments',
+            copy.server.conversationChatTools.maxCharsMustBe500To(CHAT_READ_MAX_CHARS),
+          )
+        if (before === null)
+          return toolError('invalid_arguments', copy.server.conversationChatTools.beforeMustBeACursor)
         const resolved = await resolveTarget(chats, args)
         if (!resolved.ok) return toolError(resolved.code, resolved.message)
         const { target } = resolved
@@ -508,19 +514,25 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
                 args.until.every((item) => WAIT_CONDITIONS.includes(item as WaitCondition))
               ? (args.until as WaitCondition[])
               : null
-        if (!until) return toolError('invalid_arguments', `"until" must list some of ${WAIT_CONDITIONS.join(', ')}.`)
+        if (!until)
+          return toolError(
+            'invalid_arguments',
+            copy.server.conversationChatTools.untilMustListSomeOf(WAIT_CONDITIONS.join(', ')),
+          )
         const timeoutMs = boundedInteger(args.timeoutMs, CHAT_WAIT_DEFAULT_MS, 0, CHAT_WAIT_MAX_MS)
-        if (timeoutMs === null) return toolError('invalid_arguments', `"timeoutMs" must be 0 to ${CHAT_WAIT_MAX_MS}.`)
+        if (timeoutMs === null)
+          return toolError('invalid_arguments', copy.server.conversationChatTools.timeoutMsMustBe0To(CHAT_WAIT_MAX_MS))
         const now = chats.now ?? Date.now
         const sleep = chats.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
         const started = now()
         const since = boundedInteger(args.since, started, 0, Number.MAX_SAFE_INTEGER)
-        if (since === null) return toolError('invalid_arguments', '"since" must be epoch milliseconds.')
+        if (since === null)
+          return toolError('invalid_arguments', copy.server.conversationChatTools.sinceMustBeEpochMilliseconds)
         const resolved = await resolveTarget(chats, args)
         if (!resolved.ok) return toolError(resolved.code, resolved.message)
         const { target } = resolved
         if (isCallersOwnChat(context, target))
-          return toolError('own_chat', 'This is your own chat; it cannot finish while you wait on it.')
+          return toolError('own_chat', copy.server.conversationChatTools.thisIsYourOwnChat2)
         for (;;) {
           const summary = await chats.session(target)
           const state = chatStateOf(summary)
@@ -558,7 +570,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         if (!resolved.ok) return toolError(resolved.code, resolved.message)
         const { target } = resolved
         if (isCallersOwnChat(context, target))
-          return toolError('own_chat', 'This is your own chat; end your turn instead.')
+          return toolError('own_chat', copy.server.conversationChatTools.thisIsYourOwnChat3)
         const state = chatStateOf(await chats.session(target))
         if (!state.working && !state.needsInput)
           return toolSuccess({
@@ -569,7 +581,11 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
             state,
           })
         const result = await chats.command(target, clientIdOf(context), randomUUID(), { kind: 'interrupt' })
-        if (!result.ok) return toolError(result.code ?? 'refused', result.message ?? 'The chat was not stopped.')
+        if (!result.ok)
+          return toolError(
+            result.code ?? 'refused',
+            result.message ?? copy.server.conversationChatTools.theChatWasNotStopped,
+          )
         return toolSuccess({ ok: true, workspaceId: target.workspaceId, agentId: target.agentId, interrupted: true })
       },
     },
@@ -585,6 +601,7 @@ function headedMessage(chats: ConversationChatControl, context: McpConnectionCon
   const metadata = context?.metadata
   if (metadata?.kind !== 'studio-agent' || !metadata.agentId) return message
   const title = metadata.workspaceId ? chats.chatTitle(metadata.workspaceId) : undefined
+  // not-copy: this heads the message that the receiving agent takes as its input, so it is part of a prompt.
   const from = [
     title ? `"${title}"` : 'another chat',
     `(workspaceId ${metadata.workspaceId ?? 'unknown'}, agentId ${metadata.agentId})`,

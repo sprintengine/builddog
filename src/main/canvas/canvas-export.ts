@@ -19,16 +19,16 @@ const EXPORT_MAX_SVG_CHARS = 64 * 1024 * 1024
 /** The images an export carries, judged before anything is written. */
 export function checkCanvasExport(directory: string, images: CanvasExportImages): CanvasResult<void> {
   if (typeof directory !== 'string' || !nodePath.isAbsolute(directory)) {
-    return canvasFail('invalid_path', 'An export needs an absolute folder to write into.')
+    return canvasFail('invalid_path', copy.main.canvas.canvasExport.anExportNeedsAnAbsolute)
   }
   if (images.png !== undefined && (typeof images.png !== 'string' || images.png.length > EXPORT_MAX_PNG_BASE64)) {
-    return canvasFail('too_large', 'The PNG image is not one this board could have produced.')
+    return canvasFail('too_large', copy.main.canvas.canvasExport.thePNGImageIsNot)
   }
   if (
     images.svg !== undefined &&
     (typeof images.svg !== 'string' || images.svg.length > EXPORT_MAX_SVG_CHARS || !/<svg[\s>]/i.test(images.svg))
   ) {
-    return canvasFail('invalid_scene', 'The SVG image is not an SVG document.')
+    return canvasFail('invalid_scene', copy.main.canvas.canvasExport.theSVGImageIsNot)
   }
   return canvasOk(undefined)
 }
@@ -61,7 +61,7 @@ export async function writeCanvasExport(
   try {
     await fs.mkdir(directory)
   } catch (error) {
-    return canvasFail('forbidden', `The folder ${directory} could not be created: ${errorMessage(error)}`)
+    return canvasFail('forbidden', copy.main.canvas.canvasExport.theFolderCouldNotBe(directory, errorMessage(error)))
   }
   const written: string[] = []
   for (const output of outputs) {
@@ -77,7 +77,7 @@ export async function writeCanvasExport(
       await fs.rename(temp, output.file)
     } catch (error) {
       await fs.unlink(temp).catch(() => {})
-      return canvasFail('forbidden', `${output.file} could not be written: ${errorMessage(error)}`)
+      return canvasFail('forbidden', copy.main.canvas.canvasExport.couldNotBeWritten(output.file, errorMessage(error)))
     }
     written.push(output.file)
   }

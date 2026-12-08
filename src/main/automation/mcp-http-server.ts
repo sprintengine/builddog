@@ -106,6 +106,7 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
     const client = bearerOf(request)
     const authenticated = client ? options.authenticate(client) : null
     if (!authenticated) {
+      // not-copy: an HTTP header and its scheme name, which the client's code reads.
       response.setHeader('WWW-Authenticate', 'Bearer')
       return writeJson(response, 401, {
         error: { code: 'unauthorized', message: copy.main.automation.mcpHttpServer.aBearerTokenFromBuildDog },
@@ -119,6 +120,7 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
       return
     }
     if (request.method !== 'POST') {
+      // not-copy: an HTTP header and the methods it lists, which the client's code reads.
       response.setHeader('Allow', 'POST, DELETE')
       return writeJson(response, 405, {
         error: {
@@ -137,13 +139,17 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
       return writeJson(
         response,
         400,
-        jsonRpcErrorResponse(null, JSONRPC_INVALID_REQUEST, 'Batched JSON-RPC is not taken; send one message.'),
+        jsonRpcErrorResponse(null, JSONRPC_INVALID_REQUEST, copy.main.automation.mcpHttpServer.batchedJSONRPCIsNot),
       )
     if (!isRecord(body) || body.jsonrpc !== '2.0' || typeof body.method !== 'string')
       return writeJson(
         response,
         400,
-        jsonRpcErrorResponse(jsonRpcIdOf(body), JSONRPC_INVALID_REQUEST, 'Request is not a JSON-RPC 2.0 message.'),
+        jsonRpcErrorResponse(
+          jsonRpcIdOf(body),
+          JSONRPC_INVALID_REQUEST,
+          copy.main.automation.mcpHttpServer.requestIsNotAJSON,
+        ),
       )
     const id = jsonRpcIdOf(body)
     const isNotification = id === null && !('id' in body)
@@ -322,7 +328,11 @@ async function readJsonBody(request: IncomingMessage, response: ServerResponse):
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'))
   } catch {
-    writeJson(response, 400, jsonRpcErrorResponse(null, -32700, 'Request is not valid JSON.'))
+    writeJson(
+      response,
+      400,
+      jsonRpcErrorResponse(null, -32700, copy.main.automation.mcpHttpServer.requestIsNotValidJSON),
+    )
     return undefined
   }
 }

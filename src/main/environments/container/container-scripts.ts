@@ -103,7 +103,7 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
     const via = context === 'colima' || context?.startsWith('colima-') ? ' (Colima)' : ''
     return {
       state: 'ready',
-      words: `Docker${version ? ` ${version}` : ''} is running on ${where}${via}.`,
+      words: copy.main.environments.container.containerScripts.dockerIsRunningOn(version, where, via),
       imageReady,
       canStart: null,
       context,
@@ -112,7 +112,7 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
   if (state === 'stopped')
     return {
       state: 'stopped',
-      words: `Colima is installed on ${where}, but it is stopped.`,
+      words: copy.main.environments.container.containerScripts.colimaIsInstalledOnBut(where),
       imageReady: false,
       canStart: 'colima',
     }
@@ -121,8 +121,8 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
       state: 'not-running',
       words:
         parts[1] === 'colima-up'
-          ? `Colima is running on ${where}, but Docker does not answer.`
-          : `Docker is installed on ${where}, but it is not running.`,
+          ? copy.main.environments.container.containerScripts.colimaIsRunningOnBut(where)
+          : copy.main.environments.container.containerScripts.dockerIsInstalledOnBut(where),
       imageReady: false,
       canStart: null,
     }
@@ -131,14 +131,14 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
       state: 'missing',
       words:
         parts[1] === 'colima'
-          ? `Colima is on ${where}, but Docker's command is not.`
-          : `Docker was not found on ${where}.`,
+          ? copy.main.environments.container.containerScripts.colimaIsOnButDockers(where)
+          : copy.main.environments.container.containerScripts.dockerWasNotFoundOn(where),
       imageReady: false,
       canStart: null,
     }
   return {
     state: 'unreachable',
-    words: `BuildDog could not ask ${where} about Docker.`,
+    words: copy.main.environments.container.containerScripts.buildDogCouldNotAskAbout(where),
     imageReady: false,
     canStart: null,
   }
@@ -146,6 +146,7 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
 
 /** Start Colima with its own saved settings; nothing about its size is changed. */
 export function startColimaScript(): string {
+  // not-copy: This is the shell command that starts Colima.
   return 'colima start'
 }
 

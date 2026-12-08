@@ -113,6 +113,7 @@ const SLOT_MARKER = 'sprintengine-pool-slot'
 
 export async function writeSlotMarker(run: SlotGitRunner, slotPath: string): Promise<void> {
   const gitDir = await readSlotGitDir(run, slotPath)
+  // not-copy: This is the text of a marker file inside the slot's git folder; code checks only that the file exists, and no window shows it.
   if (gitDir) await writeFile(join(gitDir, SLOT_MARKER), 'This worktree is a pool slot of BuildDog.\n')
 }
 
@@ -483,7 +484,7 @@ export async function resolveAgentForkBase(run: SlotGitRunner, repoRoot: string)
  * branch under another one is not what they asked for.
  */
 export function branchBlockedMessage(blocker: string): string {
-  return `A branch named “${blocker}” in this repository blocks BuildDog’s ${blocker}/… branches. Rename it (git branch -m ${blocker} <new-name>), or choose another branch prefix in Settings ▸ Worktrees, to start chats in a worktree.`
+  return copy.main.worktreePool.slotGit.aBranchNamedInThis(blocker)
 }
 
 /**
@@ -519,7 +520,7 @@ export async function branchShadowing(run: SlotGitRunner, repoRoot: string, bran
   const remotes = await run(repoRoot, ['remote'])
   const remote = remotes.ok ? remoteShadowedBy(branch, remotes.stdout.split(/\r?\n/).filter(Boolean)) : null
   if (!remote) return null
-  return `A branch “${branch}” would hide the branches of this repository’s remote “${remote}”, and git would read BuildDog’s branch in their place. Choose another branch prefix in Settings ▸ Worktrees, or another worktree name.`
+  return copy.main.worktreePool.slotGit.aBranchWouldHideThe(branch, remote)
 }
 
 /**

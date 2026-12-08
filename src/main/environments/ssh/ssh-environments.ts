@@ -161,6 +161,7 @@ export function redactDiagnostics(text: string, user: string | null): string {
 }
 
 /** Each CLI's own login, as a person types it in a terminal on the machine. */
+// not-copy: The table holds the commands that a person types to sign each CLI in, which are commands rather than words.
 const LOGIN_COMMANDS: Readonly<Record<string, string>> = {
   'claude-code': 'claude auth login',
   codex: 'codex login --device-auth',
@@ -181,10 +182,13 @@ export function signInOverSsh(
 ): string {
   if (saved.container) {
     const login = LOGIN_COMMANDS[cli]
-    const where = saved.container.host.kind === 'local' ? 'in a terminal here' : 'on the machine it runs on'
     return login
-      ? `Sign ${cli} in once inside the container, ${where}: ${dockerCommand(saved.container.context)} exec -it ${saved.container.name} ${login}`
-      : `${cli} signs in with an API key: set it for the chat, or sign it in inside the container as its own documentation says.`
+      ? copy.main.environments.ssh.sshEnvironments.signInOnceInsideThe(
+          cli,
+          saved.container.host.kind === 'local',
+          `${dockerCommand(saved.container.context)} exec -it ${saved.container.name} ${login}`,
+        )
+      : copy.main.environments.ssh.sshEnvironments.signsInWithAnAPIKey(cli)
   }
   const parsed = parseDestination(saved.destination)
   const destination = parsed.ok ? parsed.destination.argv : saved.destination
@@ -508,11 +512,9 @@ export class SshEnvironments {
     if (!resolved.ok) return resolved
     const notes: string[] = []
     if (resolved.resolved.strictHostKeyChecking === 'no' || resolved.resolved.strictHostKeyChecking === 'false')
-      notes.push(
-        'Your SSH config turns host key checking off for this machine (StrictHostKeyChecking no). That is its choice; BuildDog does not change it.',
-      )
+      notes.push(copy.main.environments.ssh.sshEnvironments.yourSSHConfigTurnsHost)
     if (resolved.resolved.forwardAgent === 'yes')
-      notes.push("Your SSH config forwards your agent here; BuildDog's sessions never do.")
+      notes.push(copy.main.environments.ssh.sshEnvironments.yourSSHConfigForwardsYour)
     return {
       ok: true,
       destination: parsed.destination.display,
@@ -902,8 +904,8 @@ export class SshEnvironments {
       if (saved.container.host.kind === 'ssh') await this.askpass().catch(() => undefined)
       const where =
         saved.container.host.kind === 'local'
-          ? 'this computer'
-          : (this.get(saved.container.host.machine)?.label ?? 'its machine')
+          ? copy.main.environments.ssh.sshEnvironments.thisComputer
+          : (this.get(saved.container.host.machine)?.label ?? copy.main.environments.ssh.sshEnvironments.itsMachine)
       const removed = await runOnHost(
         this.hostRunner(saved.container.host),
         removeContainerScript(saved.container.name, saved.container.context ?? null),
@@ -952,24 +954,49 @@ export class SshEnvironments {
     const view = this.machines.get(id)?.summary()
     const probe = view?.diagnostics.probe ?? null
     const lines = [
-      `Machine: ${saved.label} (${saved.destination})`,
+      copy.main.environments.ssh.sshEnvironments.machine(saved.label, saved.destination),
       `ssh: ${this.ssh()}`,
       saved.resolved
-        ? `Resolved: ${saved.resolved.user}@${saved.resolved.hostname}:${saved.resolved.port}${saved.resolved.proxyJump ? ` via ${saved.resolved.proxyJump}` : ''}`
-        : 'Resolved: not yet',
-      `State: ${view?.stateText ?? 'Not connected'}`,
-      view?.server ? `Server: ${view.server.version} (${view.server.origin})` : 'Server: none reached',
+        ? copy.main.environments.ssh.sshEnvironments.diagnosticsResolved(
+            saved.resolved.user,
+            saved.resolved.hostname,
+            saved.resolved.port,
+            saved.resolved.proxyJump,
+          )
+        : copy.main.environments.ssh.sshEnvironments.resolvedNotYet,
+      copy.main.environments.ssh.sshEnvironments.diagnosticsState(
+        view?.stateText ?? copy.main.environments.ssh.sshEnvironments.notConnected,
+      ),
+      view?.server
+        ? copy.main.environments.ssh.sshEnvironments.server(view.server.version, view.server.origin)
+        : copy.main.environments.ssh.sshEnvironments.serverNoneReached,
       probe
-        ? `Machine: ${probe.os} ${probe.machine}, ${probe.libc}; install directory ${probe.base} (${probe.exec ? 'can run programs' : 'noexec'}, ${probe.freeKb ?? '?'} KB free${probe.fstype ? `, ${probe.fstype}` : ''})`
-        : 'Machine: not probed yet',
+        ? copy.main.environments.ssh.sshEnvironments.diagnosticsMachineProbe(
+            probe.os,
+            probe.machine,
+            probe.libc,
+            probe.base,
+            probe.exec,
+            probe.freeKb,
+            probe.fstype,
+          )
+        : copy.main.environments.ssh.sshEnvironments.machineNotProbedYet,
       ...(view?.notes ?? []),
       ...(view?.diagnostics.steps.length
-        ? [`Last bootstrap: ${view.diagnostics.steps.map((step) => `${step.step} ${step.ms} ms`).join(', ')}`]
+        ? [
+            copy.main.environments.ssh.sshEnvironments.lastBootstrap(
+              view.diagnostics.steps
+                .map((step) => copy.main.environments.ssh.sshEnvironments.bootstrapStep(step.step, step.ms))
+                .join(', '),
+            ),
+          ]
         : []),
       ...(view?.diagnostics.noise.trim()
-        ? ['Printed before BuildDog’s first line:', view.diagnostics.noise.trim()]
+        ? [copy.main.environments.ssh.sshEnvironments.printedBeforeBuildDogsFirstLine, view.diagnostics.noise.trim()]
         : []),
-      ...(view?.diagnostics.stderr.trim() ? ['ssh said:', view.diagnostics.stderr.trim()] : []),
+      ...(view?.diagnostics.stderr.trim()
+        ? [copy.main.environments.ssh.sshEnvironments.sshSaid, view.diagnostics.stderr.trim()]
+        : []),
     ]
     return { ok: true, text: redactDiagnostics(lines.join('\n'), probe?.user || null) }
   }

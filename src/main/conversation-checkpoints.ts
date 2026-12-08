@@ -16,7 +16,7 @@ import type {
 import { errorMessage } from '../shared/errors'
 import { copy } from '../shared/copy'
 
-const CHECKPOINT_FAILED = 'Checkpoint operation failed.'
+const CHECKPOINT_FAILED = copy.main.conversationCheckpoints.checkpointOperationFailed
 
 export type ConversationCheckpointResult = { ok: true; ref: string } | { ok: false; message: string; skipped?: boolean }
 
@@ -31,6 +31,7 @@ const LSTAT_BATCH = 64
 const SIDECARS = ['.sprintengine', '.multi-code']
 // The line a checkpoint's message records HEAD on, so a turn can tell its own
 // work from what a pull or rebase brought in (see `authoredPaths`).
+// not-copy: The trailer goes into a checkpoint commit's message and is read back with a regular expression, so no person reads it.
 const HEAD_TRAILER = 'Head:'
 // The most nested repositories with no commit a snapshot looks for and leaves out.
 const MAX_UNBORN_REPOSITORIES = 64
@@ -461,14 +462,14 @@ export class ConversationCheckpoints {
     const paths = (await this.git(root, [...LONG_PATHS_CONFIG, 'ls-files', '--others', '--exclude-standard', '-z']))
       .split('\0')
       .filter((path) => path && !isSidecar(path))
-    if (paths.length > this.limits.files) return 'Checkpoints skipped: too many untracked files.'
+    if (paths.length > this.limits.files) return copy.main.conversationCheckpoints.checkpointsSkippedTooManyUntracked
     let bytes = 0
     for (let start = 0; start < paths.length; start += LSTAT_BATCH) {
       const sizes = await Promise.all(
         paths.slice(start, start + LSTAT_BATCH).map(async (path) => (await lstatIn(root, path))?.size ?? 0),
       )
       bytes += sizes.reduce((sum, size) => sum + size, 0)
-      if (bytes > this.limits.bytes) return 'Checkpoints skipped: untracked files exceed the size limit.'
+      if (bytes > this.limits.bytes) return copy.main.conversationCheckpoints.checkpointsSkippedUntrackedFiles
     }
     return null
   }
@@ -711,7 +712,7 @@ export class ConversationCheckpoints {
   ): Promise<string> {
     const result = await runGitCommand(cwd, args, env, { ...(stdin !== undefined ? { stdin } : {}), ...options })
     if (!result.ok) {
-      const message = result.message || result.stderr || 'Checkpoint git operation failed.'
+      const message = result.message || result.stderr || copy.main.conversationCheckpoints.checkpointGitOperationFailed
       throw result.timedOut ? new CheckpointGitTimeout(message) : new Error(message)
     }
     return result.stdout

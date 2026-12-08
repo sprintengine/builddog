@@ -155,7 +155,7 @@ export function createCliRuntimes(
               if (done.error) item.error = done.error
             } else if (!done.ok) {
               item.state = 'failed'
-              item.error = done.error ?? 'The update did not finish.'
+              item.error = done.error ?? copy.main.cliRuntimes.theUpdateDidNotFinish
             } else {
               item.state =
                 done.version && done.version.trim() === (target.currentVersion ?? '').trim() ? 'unchanged' : 'updated'

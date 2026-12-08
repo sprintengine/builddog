@@ -95,12 +95,14 @@ const AGENT_STATES = ['working', 'blocked', 'done']
 
 /** What is wrong with a made-up workspace, or null: the shape the workspace events carry. */
 function workspaceProblem(value: unknown, at: string): string | null {
-  if (!isRecord(value)) return `${at} is an object.`
-  if (typeof value.workspaceId !== 'string') return `${at}.workspaceId is a string.`
-  if (typeof value.name !== 'string') return `${at}.name is a string.`
-  if (!WORKSPACE_KINDS.includes(value.kind as string)) return `${at}.kind is 'worktree' or 'folder'.`
+  if (!isRecord(value)) return copy.main.automation.extensionDevTools.isAnObject(at)
+  if (typeof value.workspaceId !== 'string') return copy.main.automation.extensionDevTools.workspaceIdIsAString(at)
+  if (typeof value.name !== 'string') return copy.main.automation.extensionDevTools.nameIsAString(at)
+  if (!WORKSPACE_KINDS.includes(value.kind as string))
+    return copy.main.automation.extensionDevTools.kindIsWorktreeOrFolder(at)
   for (const key of ['folderPath', 'branch'])
-    if (value[key] !== null && typeof value[key] !== 'string') return `${at}.${key} is a string or null.`
+    if (value[key] !== null && typeof value[key] !== 'string')
+      return copy.main.automation.extensionDevTools.isAStringOrNull(at, key)
   return null
 }
 
@@ -113,11 +115,11 @@ export function studioEventPayloadProblem(event: ExtensionEventName, payload: un
   switch (event) {
     case 'workspace.created':
     case 'workspace.removed':
-      return workspaceProblem(payload, 'The payload')
+      return workspaceProblem(payload, copy.main.automation.extensionDevTools.thePayload)
     case 'workspace.changed': {
-      if (!isRecord(payload)) return 'The payload is { workspace }.'
+      if (!isRecord(payload)) return copy.main.automation.extensionDevTools.thePayloadIsWorkspace
       const workspace = payload.workspace
-      const problem = workspaceProblem(workspace, 'The payload’s workspace')
+      const problem = workspaceProblem(workspace, copy.main.automation.extensionDevTools.thePayloadsWorkspace)
       if (problem) return problem
       const terminals = (workspace as Record<string, unknown>).terminals
       if (
@@ -129,19 +131,21 @@ export function studioEventPayloadProblem(event: ExtensionEventName, payload: un
             (terminal.title === null || typeof terminal.title === 'string'),
         )
       )
-        return 'The payload’s workspace.terminals is a list of { id, title }.'
+        return copy.main.automation.extensionDevTools.thePayloadsWorkspaceTerminalsIs
       return null
     }
     case 'agent.status.changed': {
-      if (!isRecord(payload)) return 'The payload is an object.'
-      if (typeof payload.agentId !== 'string') return 'The payload’s agentId is a string.'
-      if (payload.where !== 'chat' && payload.where !== 'terminal') return 'The payload’s where is chat or terminal.'
-      if (!AGENT_STATES.includes(payload.state as string)) return 'The payload’s state is working, blocked or done.'
-      if (typeof payload.failed !== 'boolean') return 'The payload’s failed is true or false.'
+      if (!isRecord(payload)) return copy.main.automation.extensionDevTools.thePayloadIsAnObject
+      if (typeof payload.agentId !== 'string') return copy.main.automation.extensionDevTools.thePayloadsAgentIdIsA
+      if (payload.where !== 'chat' && payload.where !== 'terminal')
+        return copy.main.automation.extensionDevTools.thePayloadsWhereIsChat
+      if (!AGENT_STATES.includes(payload.state as string))
+        return copy.main.automation.extensionDevTools.thePayloadsStateIsWorking
+      if (typeof payload.failed !== 'boolean') return copy.main.automation.extensionDevTools.thePayloadsFailedIsTrue
       for (const key of ['workspaceId', 'terminalId', 'title'])
         if (payload[key] !== null && typeof payload[key] !== 'string')
-          return `The payload’s ${key} is a string or null.`
-      if (typeof payload.receivedAt !== 'number') return 'The payload’s receivedAt is a number.'
+          return copy.main.automation.extensionDevTools.thePayloadsIsAString(key)
+      if (typeof payload.receivedAt !== 'number') return copy.main.automation.extensionDevTools.thePayloadsReceivedAtIsA
       return null
     }
   }
@@ -156,10 +160,7 @@ function devError(code: string, message: string, data?: Record<string, unknown>)
 
 function refusedRemote(context: McpConnectionContext | undefined): McpToolResult | null {
   return context?.metadata.kind === 'remote-tailnet'
-    ? toolError(
-        'not_permitted',
-        'Development folders are paths on the machine BuildDog runs on; a paired device cannot use them.',
-      )
+    ? toolError('not_permitted', copy.main.automation.extensionDevTools.developmentFoldersArePathsOn)
     : null
 }
 
@@ -179,14 +180,9 @@ const RUN_AS_CALLER = new Set(['extension.dev.request', 'extension.dev.hook', 'e
 const REFUSED_TO_CAPPED: ReadonlyMap<string, (ceiling: string) => string> = new Map([
   [
     'visual.extension_shot',
-    (ceiling: string) =>
-      `A picture runs the surface's calls as the person, and this agent runs on ${ceiling}: ask the person to take it (builddog-extension shot).`,
+    (ceiling: string) => copy.main.automation.extensionDevTools.aPictureRunsTheSurfaces(ceiling),
   ],
-  [
-    'extension.open',
-    (ceiling: string) =>
-      `An opened panel or editor runs its calls as the person, in their window, and this agent runs on ${ceiling}: ask the person to open it.`,
-  ],
+  ['extension.open', (ceiling: string) => copy.main.automation.extensionDevTools.anOpenedPanelOrEditor(ceiling)],
 ])
 
 /**
@@ -229,7 +225,7 @@ function stringArg(args: Record<string, unknown>, key: string, max = 4096): stri
 
 function lifecycleOf(deps: ExtensionDevToolsDeps): ModuleLifecycle | McpToolResult {
   const lifecycle = deps.backend()?.lifecycle()
-  return lifecycle ?? toolError('unavailable', 'This BuildDog’s extensions have not loaded yet; try again in a moment.')
+  return lifecycle ?? toolError('unavailable', copy.main.automation.extensionDevTools.thisBuildDogsExtensionsHaveNot)
 }
 
 const isResult = (value: unknown): value is McpToolResult =>
@@ -249,26 +245,23 @@ async function moduleIdOf(lifecycle: ModuleLifecycle, args: Record<string, unkno
   const moduleId = stringArg(args, 'moduleId', 200)
   const path = moduleId ? null : stringArg(args, 'path')
   if (!moduleId && !path)
-    return toolError('invalid_arguments', 'Name the extension: "moduleId", or the development folder "path".')
+    return toolError('invalid_arguments', copy.main.automation.extensionDevTools.nameTheExtensionModuleIdOr)
   const folders = await lifecycle.devFolders()
   const waiting = (folder: { waiting?: boolean; moduleId?: string }) =>
-    toolError(
-      'approval_required',
-      `${folder.moduleId} waits for the person to approve it in place of the installed extension with its key, in BuildDog's window.`,
-    )
+    toolError('approval_required', copy.main.automation.extensionDevTools.waitsForThePersonTo(folder.moduleId))
   if (moduleId) {
     const named = folders.find((folder) => folder.moduleId === moduleId)
     if (named?.waiting) return waiting(named)
     if (named) return moduleId
-    return toolError(
-      'not_found',
-      `${moduleId} is not a development folder's extension here. The dev tools drive development folders only; installed extensions are refused.`,
-    )
+    return toolError('not_found', copy.main.automation.extensionDevTools.isNotADevelopmentFolders(moduleId))
   }
   const found = folders.find((folder) => isInFolder(path!, folder.path))
-  if (!found) return toolError('not_found', `${path} is not a development folder registered here.`)
+  if (!found) return toolError('not_found', copy.main.automation.extensionDevTools.isNotADevelopmentFolder(path))
   if (!found.moduleId)
-    return toolError('extension_invalid', found.error ?? `${path} holds no extension BuildDog loads.`)
+    return toolError(
+      'extension_invalid',
+      found.error ?? copy.main.automation.extensionDevTools.holdsNoExtensionBuildDogLoads(path),
+    )
   if (found.waiting) return waiting(found)
   return found.moduleId
 }
@@ -306,11 +299,11 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
         if (remote) return remote
         const path = stringArg(args, 'path')
         if (!path || !isAbsolute(path))
-          return toolError('invalid_arguments', '"path" is the folder, as an absolute path on this machine.')
+          return toolError('invalid_arguments', copy.main.automation.extensionDevTools.pathIsTheFolderAs)
         if (args.approve !== undefined)
           return toolError(
             'invalid_arguments',
-            "Nothing over this connection approves an extension: the person approves it in BuildDog's window.",
+            copy.main.automation.extensionDevTools.nothingOverThisConnectionApproves,
           )
         const lifecycle = lifecycleOf(deps)
         if (isResult(lifecycle)) return lifecycle
@@ -332,7 +325,8 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
         if (isResult(lifecycle)) return lifecycle
         const moduleId = stringArg(args, 'moduleId', 200)
         const path = stringArg(args, 'path')
-        if (!moduleId && !path) return toolError('invalid_arguments', 'Name the folder ("path") or its "moduleId".')
+        if (!moduleId && !path)
+          return toolError('invalid_arguments', copy.main.automation.extensionDevTools.nameTheFolderPathOr)
         const answer = await lifecycle.devUnload(moduleId ? { moduleId } : { path: path! })
         if (!answer.ok)
           return devError(answer.code, answer.message, answer.loaded ? { loaded: answer.loaded } : undefined)
@@ -410,11 +404,13 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
         const backend = deps.backend()
         const lifecycle = lifecycleOf(deps)
         if (isResult(lifecycle) || !backend)
-          return isResult(lifecycle) ? lifecycle : toolError('unavailable', 'Not loaded yet.')
+          return isResult(lifecycle)
+            ? lifecycle
+            : toolError('unavailable', copy.main.automation.extensionDevTools.notLoadedYet)
         const moduleId = await moduleIdOf(lifecycle, args)
         if (typeof moduleId !== 'string') return moduleId
         const method = stringArg(args, 'method', 100)
-        if (!method) return toolError('invalid_arguments', '"method" is the name the worker registered.')
+        if (!method) return toolError('invalid_arguments', copy.main.automation.extensionDevTools.methodIsTheNameThe)
         const access = args.access === 'read' ? 'read' : 'operate'
         const outcome = await backend.callModuleMethod({
           moduleId,
@@ -447,12 +443,17 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
         const backend = deps.backend()
         const lifecycle = lifecycleOf(deps)
         if (isResult(lifecycle) || !backend)
-          return isResult(lifecycle) ? lifecycle : toolError('unavailable', 'Not loaded yet.')
+          return isResult(lifecycle)
+            ? lifecycle
+            : toolError('unavailable', copy.main.automation.extensionDevTools.notLoadedYet)
         const moduleId = await moduleIdOf(lifecycle, args)
         if (typeof moduleId !== 'string') return moduleId
         const point = stringArg(args, 'point', 100)
         if (!point || !isExtensionHookPoint(point))
-          return toolError('invalid_arguments', `"${String(args.point)}" is not a hook point.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.extensionDevTools.isNotAHookPoint(String(args.point)),
+          )
         try {
           const answer = await Promise.race([
             backend.runHook(moduleId, point, args.event, currentInvoker()),
@@ -488,11 +489,13 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
         const backend = deps.backend()
         const lifecycle = lifecycleOf(deps)
         if (isResult(lifecycle) || !backend)
-          return isResult(lifecycle) ? lifecycle : toolError('unavailable', 'Not loaded yet.')
+          return isResult(lifecycle)
+            ? lifecycle
+            : toolError('unavailable', copy.main.automation.extensionDevTools.notLoadedYet)
         const moduleId = await moduleIdOf(lifecycle, args)
         if (typeof moduleId !== 'string') return moduleId
         const topic = stringArg(args, 'topic', 200)
-        if (!topic) return toolError('invalid_arguments', '"topic" is the push’s name.')
+        if (!topic) return toolError('invalid_arguments', copy.main.automation.extensionDevTools.topicIsThePushsName)
         backend.emit(moduleId, topic, args.payload)
         return toolSuccess({ moduleId, topic, delivered: true })
       },
@@ -519,11 +522,16 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
         const backend = deps.backend()
         const lifecycle = lifecycleOf(deps)
         if (isResult(lifecycle) || !backend?.studioEvent)
-          return isResult(lifecycle) ? lifecycle : toolError('unavailable', 'Not loaded yet.')
+          return isResult(lifecycle)
+            ? lifecycle
+            : toolError('unavailable', copy.main.automation.extensionDevTools.notLoadedYet)
         const moduleId = await moduleIdOf(lifecycle, args)
         if (typeof moduleId !== 'string') return moduleId
         if (!isExtensionEventName(args.event))
-          return toolError('invalid_arguments', `"event" is one of BuildDog's events: ${EXTENSION_EVENTS.join(', ')}.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.extensionDevTools.eventIsOneOfBuildDogs(EXTENSION_EVENTS.join(', ')),
+          )
         const problem = studioEventPayloadProblem(args.event, args.payload)
         if (problem) return toolError('invalid_arguments', problem)
         // Who fired it (bindDevToolsToCaller): its worker's handlers run as them.

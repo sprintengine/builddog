@@ -12,8 +12,6 @@ import { copy } from '../../shared/copy'
 
 // ── Held-slot actions ────────────────────────────────────────────────────
 
-const ACTING = { commit: 'committing', stash: 'stashing', discard: 'discarding', keep: 'keeping' } as const
-
 export async function heldAction(
   ctx: PoolContext,
   pool: PoolRuntime,
@@ -24,7 +22,11 @@ export async function heldAction(
   if (slot.state !== 'held') return { ok: false, message: copy.main.worktreePool.poolHeldActions.thatWorktreeIsNotHeld }
   // Held until the action is done; the return after it takes its own.
   if (pool.busy.has(slot.id)) return { ok: false, message: copy.main.worktreePool.poolHeldActions.thatWorktreeIsBusy }
-  const pathHold = await holdIdle(ctx, slot.path, `the pool is ${ACTING[action]} the work in this worktree`)
+  const pathHold = await holdIdle(
+    ctx,
+    slot.path,
+    copy.main.worktreePool.poolHeldActions.thePoolIsActingOnTheWork(action),
+  )
   if (!('release' in pathHold)) {
     return {
       ok: false,
@@ -92,7 +94,7 @@ export async function heldAction(
           'commit',
           '--quiet',
           '-m',
-          message?.trim() || 'Work left in a pooled worktree',
+          message?.trim() || copy.main.worktreePool.poolHeldActions.workLeftInAPooled,
         ])
         if (!committed.ok)
           return (outcome = {

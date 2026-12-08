@@ -66,7 +66,7 @@ export type ManagedSkillManifest = {
 export const BUILTIN_SKILLS: BuiltinSkill[] = [
   {
     id: 'backlog',
-    name: 'Backlog',
+    name: copy.main.builtinSkills.backlog,
     version: '1.3.0',
     description: copy.main.builtinSkills.takeWorkSurveyOrTriage,
     targetPolicy: ALL_NATIVE_TARGET_POLICY,

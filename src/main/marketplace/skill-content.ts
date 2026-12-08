@@ -59,7 +59,7 @@ export async function verifyBundledSkillFolder(
     try {
       names = (await readdir(dir)).sort()
     } catch {
-      return `Bundled folder ${relPrefix || '.'} is unreadable.`
+      return copy.main.marketplace.skillContent.bundledFolderIsUnreadable(relPrefix)
     }
     for (const name of names) {
       const rel = relPrefix === '' ? name : `${relPrefix}/${name}`
@@ -67,22 +67,22 @@ export async function verifyBundledSkillFolder(
       try {
         stats = await lstat(join(dir, name))
       } catch {
-        return `Bundled entry ${rel} is unreadable.`
+        return copy.main.marketplace.skillContent.bundledEntryIsUnreadable(rel)
       }
       if (stats.isDirectory()) {
         const problem = await walk(join(dir, name), rel)
         if (problem !== undefined) return problem
         continue
       }
-      if (!stats.isFile()) return `Bundled entry ${rel} is not a regular file.`
+      if (!stats.isFile()) return copy.main.marketplace.skillContent.bundledEntryIsNotA(rel)
       // A grown file (or one over the sane cap) can never match its recorded
       // size/digest — reject on the stat, before any readFile buffers it.
       const recorded = sizeByPath.get(rel)
       if (recorded !== undefined && stats.size !== recorded) {
-        return `Bundled file ${rel} size ${stats.size} does not match the recorded ${recorded} bytes.`
+        return copy.main.marketplace.skillContent.bundledFileSizeDoesNot(rel, stats.size, recorded)
       }
       if (stats.size > MAX_BUNDLED_FILE_BYTES) {
-        return `Bundled file ${rel} is ${stats.size} bytes, over the ${MAX_BUNDLED_FILE_BYTES}-byte cap.`
+        return copy.main.marketplace.skillContent.bundledFileIsOverTheCap(rel, stats.size, MAX_BUNDLED_FILE_BYTES)
       }
       found.push(rel)
     }

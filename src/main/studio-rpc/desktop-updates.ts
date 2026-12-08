@@ -23,12 +23,10 @@ export type DesktopUpdater = {
 }
 
 /** What a build that does not update itself says: one run from a source checkout. */
-export const DEV_BUILD_UPDATE_WORDS =
-  'This BuildDog is a development build, which does not update itself. Update its checkout and build it again.'
+export const DEV_BUILD_UPDATE_WORDS = copy.main.studioRpc.desktopUpdates.thisBuildDogIsADevelopment
 
 /** What an installation that needs an administrator says: the elevation is asked for at that PC. */
-export const ADMIN_UPDATE_WORDS =
-  'This BuildDog needs an administrator to install updates, which Windows asks for at that PC. Update it there, from Settings.'
+export const ADMIN_UPDATE_WORDS = copy.main.studioRpc.desktopUpdates.thisBuildDogNeedsAnAdministrator
 
 /**
  * How long a client's `update.start` waits for the check before saying so: the
@@ -117,13 +115,16 @@ export function desktopUpdateFailureOf(state: AppUpdateState, at: number): Deskt
   if (state.status === 'error')
     return {
       ...(state.updateVersion ? { version: state.updateVersion } : {}),
-      message: cut(state.errorMessage ?? 'The update did not finish.'),
+      message: cut(state.errorMessage ?? copy.main.studioRpc.desktopUpdates.theUpdateDidNotFinish),
       at,
     }
   if (state.installOutcome?.kind === 'failed')
     return {
       version: state.installOutcome.version,
-      message: cut(state.installOutcome.message ?? `The update to ${state.installOutcome.version} did not install.`),
+      message: cut(
+        state.installOutcome.message ??
+          copy.main.studioRpc.desktopUpdates.theUpdateToDidNot(state.installOutcome.version),
+      ),
       at,
     }
   return null

@@ -233,6 +233,7 @@ function foreignManagerPlan(manager: string, npm: string | null, name: string): 
     case 'mise':
       // mise names a tool by its backend (`npm:@openai/codex`, `aqua:…`), which
       // its path does not say. Its upgrade of everything outdated is exact.
+      // not-copy: a shell command that the person runs as it is.
       return manual('mise', 'mise upgrade')
     default:
       return manual('unknown', null)

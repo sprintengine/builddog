@@ -32,8 +32,8 @@ import { copy } from '../../shared/copy'
 // are ever read for a frame, and the extension's folder is never exposed to a
 // client.
 
-const READ_FAILURE_MESSAGE = 'A surface’s entry could not be read.'
-const CHANGED_MESSAGE = 'A surface’s entry changed after the extension was verified, so it was not drawn.'
+const READ_FAILURE_MESSAGE = copy.main.modules.extensionSurfaceEntries.aSurfacesEntryCouldNot
+const CHANGED_MESSAGE = copy.main.modules.extensionSurfaceEntries.aSurfacesEntryChangedAfter
 
 type EntryResolution = { path: string; absolute: string; expectedSha256: string }
 

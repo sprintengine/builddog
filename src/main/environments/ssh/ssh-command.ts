@@ -52,14 +52,15 @@ export type DestinationCheck = { ok: true; destination: SshDestination } | { ok:
  */
 export function parseDestination(input: string): DestinationCheck {
   const text = input.trim()
-  const refuse = (why: string): DestinationCheck => ({ ok: false, message: `"${text}" ${why}` })
+  const refuse = (message: string): DestinationCheck => ({ ok: false, message })
   if (!text) return { ok: false, message: copy.main.environments.ssh.sshCommand.typeAnSSHHostOr }
-  if (text.length > 300) return refuse('is too long to be a host.')
-  if (text.startsWith('-')) return refuse('starts with "-", which ssh would read as an option.')
-  if (CONTROL.test(text)) return refuse('has control characters in it.')
+  if (text.length > 300) return refuse(copy.main.environments.ssh.sshCommand.isTooLongToBeAHost(text))
+  if (text.startsWith('-')) return refuse(copy.main.environments.ssh.sshCommand.startsWithWhichSshWould(text))
+  if (CONTROL.test(text)) return refuse(copy.main.environments.ssh.sshCommand.hasControlCharactersInIt(text))
   if (text.includes('%')) {
     // Only an IPv6 zone may carry one, and only inside brackets.
-    if (!/^(?:[^@\s]+@)?\[[^\]]+%[A-Za-z0-9_.-]+\](?::\d+)?$/u.test(text)) return refuse('has a "%" in it.')
+    if (!/^(?:[^@\s]+@)?\[[^\]]+%[A-Za-z0-9_.-]+\](?::\d+)?$/u.test(text))
+      return refuse(copy.main.environments.ssh.sshCommand.hasAPercentInIt(text))
   }
   let user: string | null = null
   let rest = text
@@ -67,32 +68,36 @@ export function parseDestination(input: string): DestinationCheck {
   if (at !== -1) {
     user = rest.slice(0, at)
     rest = rest.slice(at + 1)
-    if (!USER.test(user)) return refuse('has a user name ssh would not take.')
+    if (!USER.test(user)) return refuse(copy.main.environments.ssh.sshCommand.hasAUserNameSshWould(text))
   }
   let host = rest
   let port: number | null = null
   const bracketed = /^\[([^\]]+)\](?::(\d+))?$/u.exec(rest)
   if (bracketed) {
     host = bracketed[1]!
-    if (!IPV6.test(host)) return refuse('has an address in brackets that is not IPv6.')
+    if (!IPV6.test(host)) return refuse(copy.main.environments.ssh.sshCommand.hasAnAddressInBrackets(text))
     if (bracketed[2]) port = Number(bracketed[2])
   } else {
     const colon = rest.lastIndexOf(':')
     if (colon !== -1 && rest.indexOf(':') === colon) {
       host = rest.slice(0, colon)
       const portText = rest.slice(colon + 1)
-      if (!/^\d{1,5}$/u.test(portText)) return refuse('has a port that is not a number.')
+      if (!/^\d{1,5}$/u.test(portText)) return refuse(copy.main.environments.ssh.sshCommand.hasAPortThatIsNot(text))
       port = Number(portText)
     } else if (colon !== -1) {
       // A bare IPv6 address: no port can be told apart from it.
-      if (!IPV6.test(rest)) return refuse('is not a host ssh can reach.')
+      if (!IPV6.test(rest)) return refuse(copy.main.environments.ssh.sshCommand.isNotAHostSshCan(text))
       host = rest
     }
-    if (!host.includes(':') && FORBIDDEN.test(host)) return refuse('has characters a host name cannot have.')
-    if (!host.includes(':') && !HOST.test(host)) return refuse('is not a host name.')
+    if (!host.includes(':') && FORBIDDEN.test(host))
+      return refuse(copy.main.environments.ssh.sshCommand.hasCharactersAHostName(text))
+    if (!host.includes(':') && !HOST.test(host))
+      return refuse(copy.main.environments.ssh.sshCommand.isNotAHostName(text))
   }
-  if (port !== null && (port < 1 || port > 65_535)) return refuse('has a port outside 1–65535.')
-  if (host.startsWith('-') || host.startsWith('.')) return refuse('is not a host name.')
+  if (port !== null && (port < 1 || port > 65_535))
+    return refuse(copy.main.environments.ssh.sshCommand.hasAPortOutside(text))
+  if (host.startsWith('-') || host.startsWith('.'))
+    return refuse(copy.main.environments.ssh.sshCommand.isNotAHostName(text))
   const hostPart = host.includes(':') ? `[${host}]` : host
   // ssh takes a port only as `-p` or in a URI; the URI keeps it one argv word after `--`.
   const argv = port !== null ? `ssh://${user ? `${user}@` : ''}${hostPart}:${port}` : `${user ? `${user}@` : ''}${host}`
@@ -100,6 +105,7 @@ export function parseDestination(input: string): DestinationCheck {
 }
 
 /** The fixed options every Studio session runs with, before the destination. */
+// not-copy: These are ssh's own command-line options.
 export const SSH_FIXED_OPTIONS = [
   '-T',
   '-o',
@@ -132,6 +138,7 @@ export function buildSshArgs(
   return [
     ...(options.configFile ? ['-F', options.configFile] : []),
     ...SSH_FIXED_OPTIONS,
+    // not-copy: This is one of ssh's own command-line options.
     ...(options.batch ? ['-o', 'BatchMode=yes'] : []),
     '--',
     destination.argv,
@@ -187,6 +194,7 @@ export function findSshBinary(
   if (options.override) return options.override
   if (platform === 'win32') {
     const root = (options.env ?? process.env).SystemRoot ?? 'C:\\Windows'
+    // not-copy: These are the names of Windows folders, which make a path.
     const system = join(root, 'System32', 'OpenSSH', 'ssh.exe')
     return exists(system) ? system : 'ssh.exe'
   }
@@ -315,7 +323,10 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
   const last = text.trim().split('\n').filter(Boolean).at(-1) ?? ''
   if (/REMOTE HOST IDENTIFICATION HAS CHANGED/u.test(text)) {
     const line = /Offending \S+ key in (\S+):(\d+)/u.exec(text)
-    const knownHosts = line && SAFE_PATH.test(line[1]!) ? `${line[1]} line ${line[2]}` : 'your known_hosts file'
+    const knownHosts =
+      line && SAFE_PATH.test(line[1]!)
+        ? `${line[1]} line ${line[2]}`
+        : copy.main.environments.ssh.sshCommand.yourKnownHostsFile
     // Only a plain host name goes into the command to copy: the banner a
     // remote prints shares this stream, and could otherwise put a second
     // command after it.
@@ -323,10 +334,7 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
     const host = named && SAFE_HOST.test(named) ? named : null
     return {
       code: 'host-key-changed',
-      message:
-        `${label}'s host key has changed since you last connected, so BuildDog did not connect: someone may be ` +
-        `intercepting the connection, or the machine was reinstalled. Check with whoever runs it. If the new key is ` +
-        `right, remove the old one (${knownHosts}) with: ssh-keygen -R ${host ?? '<its host name>'}`,
+      message: copy.main.environments.ssh.sshCommand.hostKeyHasChanged(label, knownHosts, host),
       detail: knownHosts,
     }
   }

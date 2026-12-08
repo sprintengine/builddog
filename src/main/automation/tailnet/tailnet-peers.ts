@@ -65,8 +65,7 @@ export function createTailnetPeerScanner(
       if (raw === null) {
         return {
           tailscaleAvailable: false,
-          unavailableReason:
-            'Tailscale did not answer on this machine. Install Tailscale and sign in, then scan again.',
+          unavailableReason: copy.main.automation.tailnet.tailnetPeers.tailscaleDidNotAnswerOn,
           probedPort: port,
           peers: [],
         }
@@ -82,7 +81,7 @@ export function createTailnetPeerScanner(
           tailscaleAvailable: false,
           // Installed but not up is a different problem from not installed, and
           // the fix is different too, so it gets its own sentence.
-          unavailableReason: 'Tailscale is installed but not connected. Start it and sign in, then scan again.',
+          unavailableReason: copy.main.automation.tailnet.tailnetPeers.tailscaleIsInstalledButNot,
           probedPort: port,
           peers: [],
         }

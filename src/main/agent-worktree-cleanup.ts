@@ -316,12 +316,13 @@ export async function cleanupAgentWorktrees(
    * again under the hold, the last thing before it goes.
    */
   const holdForRemoval = async (path: string): Promise<WorktreeHold | null> => {
-    const hold = await holdIfIdle(leases, path, 'the cleanup is removing this worktree', deps.livePaths)
+    const hold = await holdIfIdle(leases, path, copy.main.agentWorktreeCleanup.theCleanupIsRemovingThis, deps.livePaths)
     return 'release' in hold ? hold : null
   }
   const entries: AgentWorktreeCleanupEntry[] = []
   const record = (entry: AgentWorktreeCleanupEntry): void => {
     entries.push(entry)
+    // not-copy: these facts go only into the cleanup's log line.
     const facts = [
       entry.uniqueCommits !== undefined ? `${entry.uniqueCommits} commit(s) not on ${defaultRef}` : null,
       entry.changedPaths !== undefined ? `${entry.changedPaths} changed path(s)` : null,
@@ -496,6 +497,7 @@ export async function cleanupAgentWorktrees(
       record({ ...base, verdict: 'ignored-files', changedPaths: ignored.paths.length, detail: listed(ignored.paths) })
       continue
     }
+    // not-copy: this detail of a removed worktree reaches only the log, and the Worktree manager says a removal in its own words.
     const how = mergedByContent
       ? 'changes already on the default branch (squash-merged)'
       : uniqueCommits > 0

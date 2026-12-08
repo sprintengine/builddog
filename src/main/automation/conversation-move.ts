@@ -114,17 +114,14 @@ export function createConversationMove(deps: ConversationMoveDeps) {
   function refusal(record: WorkspaceRegistryRecord): ConversationMoveFailure | null {
     const notMovable = (message: string): ConversationMoveFailure => ({ ok: false, code: 'not_movable', message })
     if (record.hostId && record.hostId !== LOCAL_HOST_ID)
-      return notMovable("This chat's terminals run in a WSL distribution, in its folder there, where they stay.")
-    if (isMachinePath(record.folderPath))
-      return notMovable('This chat is in a folder on an SSH machine, where it stays.')
+      return notMovable(copy.main.automation.conversationMove.thisChatsTerminalsRunIn)
+    if (isMachinePath(record.folderPath)) return notMovable(copy.main.automation.conversationMove.thisChatIsInA)
     if (record.worktree)
       return notMovable(
         'This chat works in a worktree of its project, which the worktree pool keeps for it. Start a chat in the new project instead.',
       )
     if (Object.values(record.agents ?? {}).some((agent) => agent?.execution?.mode === 'worktree'))
-      return notMovable(
-        'An agent in this chat works in a worktree of its own, which stays where it is. Start a chat in the new project instead.',
-      )
+      return notMovable(copy.main.automation.conversationMove.anAgentInThisChat2)
     return null
   }
 
@@ -267,6 +264,7 @@ export function createConversationMove(deps: ConversationMoveDeps) {
           if (pending.get(event.workspaceId) !== waiting) return
           pending.delete(event.workspaceId)
           const record = deps.getRecord(event.workspaceId)
+          // not-copy: the reason goes only to the diagnostics log, which no window shows.
           const why = !record
             ? 'the chat is gone'
             : deps.messageWaiting?.(event.workspaceId)

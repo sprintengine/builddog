@@ -412,15 +412,11 @@ function classify(
   const text = failed.stderr || failed.message
   const message = other.ssh
     ? /host key verification failed/i.test(text)
-      ? `This machine has not been told to trust ${other.host}'s ssh host key. Run \`git ls-remote ${other.remote}\` ` +
-        `in a terminal once and accept it, then try again.`
-      : `${other.host} refused this machine's ssh key. Make sure \`git ls-remote ${other.remote}\` works in a ` +
-        `terminal — the key loaded in your ssh agent — then try again.`
+      ? copy.main.skills.gitRepoReader.thisMachineHasNotBeen(other.host, other.remote)
+      : copy.main.skills.gitRepoReader.refusedThisMachinesSshKey(other.host, other.remote)
     : other.tokenSent
-      ? `${other.host} refused the GitHub CLI's sign-in for it. It may lack the repo scope or single sign-on ` +
-        `authorization for this organization; \`gh auth refresh --hostname ${other.host} --scopes repo\` renews it.`
-      : `${other.host} asked for a sign-in. Make sure \`git ls-remote ${other.remote}\` works in a terminal ` +
-        `(on a GitHub host, \`gh auth login --hostname ${other.host}\` is enough), then try again.`
+      ? copy.main.skills.gitRepoReader.refusedTheGitHubCLIs(other.host)
+      : copy.main.skills.gitRepoReader.askedForASignIn(other.host, other.remote)
   return new GitRepoReadError('unreadable', message, failed.stderr)
 }
 

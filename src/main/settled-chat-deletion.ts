@@ -244,9 +244,9 @@ export function createSettledChatDeletion(deps: SettledChatDeletionDeps) {
       chat,
       worktrees: [],
     })
-    if (!chat) return refusal('It is no longer on record.')
-    if (!isSettledWorkspace(chat)) return refusal('Only a settled chat can be deleted. Settle it first.')
-    if (isWorking(workspaceId)) return refusal('An agent in it is working.')
+    if (!chat) return refusal(copy.main.settledChatDeletion.itIsNoLongerOn)
+    if (!isSettledWorkspace(chat)) return refusal(copy.main.settledChatDeletion.onlyASettledChatCan)
+    if (isWorking(workspaceId)) return refusal(copy.main.settledChatDeletion.anAgentInItIs)
     const others = chats.filter((candidate) => candidate.id !== workspaceId)
     const worktrees = await worktreePlan(chat, others)
     return {
@@ -340,14 +340,14 @@ export type SettledChatDeletion = ReturnType<typeof createSettledChatDeletion>
 function keptDetail(worktree: SettledChatWorktreePlan): string {
   switch (worktree.keptBecause) {
     case 'changes':
-      return 'It has uncommitted changes.'
+      return copy.main.settledChatDeletion.itHasUncommittedChanges
     case 'shared':
-      return 'Another chat works in it.'
+      return copy.main.settledChatDeletion.anotherChatWorksInIt
     case 'not-made-here':
-      return 'BuildDog did not make it.'
+      return copy.main.settledChatDeletion.buildDogDidNotMakeIt
     case 'other-machine':
-      return 'It is on another machine.'
+      return copy.main.settledChatDeletion.itIsOnAnotherMachine
     default:
-      return 'Its status could not be read.'
+      return copy.main.settledChatDeletion.itsStatusCouldNotBe
   }
 }

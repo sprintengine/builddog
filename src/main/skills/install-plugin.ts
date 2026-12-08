@@ -421,9 +421,7 @@ function missingRuntimeWarnings(servers: readonly McpServerConfig[], exists: (co
     const command = server.command?.trim() ?? ''
     if (server.transport !== 'stdio' || command === '') continue
     if (exists(command)) continue
-    warnings.push(
-      `${server.name} runs \`${command}\`, which is not on this machine's PATH, so it will not start until that is installed.`,
-    )
+    warnings.push(copy.main.skills.installPlugin.runsWhichIsNotOn(server.name, command))
   }
   return warnings
 }
@@ -437,9 +435,9 @@ async function sweepPluginDirectory(workspaceRoot: string, pluginId: string, dir
 /** Where a plugin's bytes come from, for a sentence about not being able to read them. */
 function describeOrigin(plugin: ScannedPlugin): string {
   const origin = plugin.origin
-  if (origin.kind === 'linked') return origin.repo || origin.url || 'its repository'
-  if (origin.kind === 'registry') return 'the BuildDog marketplace, which ships no plugin directory'
-  return 'its source'
+  if (origin.kind === 'linked') return origin.repo || origin.url || copy.main.skills.installPlugin.itsRepository
+  if (origin.kind === 'registry') return copy.main.skills.installPlugin.theBuildDogMarketplaceWhichShips
+  return copy.main.skills.installPlugin.itsSource
 }
 
 export type PluginUninstallOptions = {

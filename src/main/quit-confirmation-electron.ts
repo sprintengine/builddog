@@ -26,7 +26,7 @@ export async function askToQuitWhileWorking(input: {
     type: 'warning',
     message: copy.main.quitConfirmationElectron.quit(STUDIO_PRODUCT_NAME),
     detail: quitConfirmationDetail(input.stopping),
-    buttons: ['Quit', 'Cancel'],
+    buttons: [copy.main.quitConfirmationElectron.quit2, copy.main.quitConfirmationElectron.cancel],
     // Return and Escape both cancel: a key pressed out of habit, or a second
     // Cmd+Q's Return, must not stop agents mid-turn. Quitting takes a click.
     defaultId: CANCEL_BUTTON,

@@ -51,7 +51,9 @@ import { fitImage, readExportImageInfo } from './chat-export-image'
 // one face per style, not a stack, so each style names the face from the
 // token's stack that every Office install has.
 
+// not-copy: font names, which Word looks up and never shows as words.
 const UI_FACE = 'Arial'
+// not-copy: a font name, which Word looks up and never shows as words.
 const MONO_FACE = 'Consolas'
 
 /** Twips: the page and its margins, by the paper the locale prints on. */
@@ -102,7 +104,7 @@ export async function writeChatExportDocx(
           new Paragraph({
             style: 'ExportMeta',
             children: [
-              new TextRun('Attached files: '),
+              new TextRun(copy.main.chatExport.chatExportDocx.attachedFilesLabel),
               ...message.files.flatMap((path, index) => [
                 ...(index ? [new TextRun(', ')] : []),
                 new TextRun({ text: path, font: MONO_FACE }),
@@ -181,7 +183,8 @@ function styles(colors: Palette) {
     paragraphStyles: [
       {
         id: 'ExportCode',
-        name: 'Code',
+        name: copy.main.chatExport.chatExportDocx.code,
+        // not-copy: the id of Word's built-in style, which Word looks up.
         basedOn: 'Normal',
         run: { font: MONO_FACE, size: 18, color: colors.strong },
         paragraph: {
@@ -192,27 +195,30 @@ function styles(colors: Palette) {
       },
       {
         id: 'ExportCodeLabel',
-        name: 'Code Label',
+        name: copy.main.chatExport.chatExportDocx.codeLabel,
         basedOn: 'ExportCode',
         run: { font: MONO_FACE, size: 16, color: colors.muted },
         paragraph: { spacing: { before: 120, after: 0 }, keepNext: true },
       },
       {
         id: 'ExportMeta',
-        name: 'Export Meta',
+        name: copy.main.chatExport.chatExportDocx.exportMeta,
+        // not-copy: the id of Word's built-in style, which Word looks up.
         basedOn: 'Normal',
         run: { size: 18, color: colors.muted },
       },
       {
         id: 'ExportStep',
-        name: 'Step',
+        name: copy.main.chatExport.chatExportDocx.step,
+        // not-copy: the id of Word's built-in style, which Word looks up.
         basedOn: 'Normal',
         run: { size: 19, italics: true, color: colors.muted },
         paragraph: { spacing: { after: 60 } },
       },
       {
         id: 'ExportQuote',
-        name: 'Quote Block',
+        name: copy.main.chatExport.chatExportDocx.quoteBlock,
+        // not-copy: the id of Word's built-in style, which Word looks up.
         basedOn: 'Normal',
         run: { color: colors.muted },
         paragraph: {
@@ -499,4 +505,10 @@ class DocxWriter {
 const BULLETS = ['•', '◦', '▪']
 /** Twips a list level steps in. */
 const LIST_INDENT = 360
-const ALERT_LABELS = { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' }
+const ALERT_LABELS = {
+  note: copy.main.chatExport.chatExportDocx.note,
+  tip: copy.main.chatExport.chatExportDocx.tip,
+  important: copy.main.chatExport.chatExportDocx.important,
+  warning: copy.main.chatExport.chatExportDocx.warning,
+  caution: copy.main.chatExport.chatExportDocx.caution,
+}

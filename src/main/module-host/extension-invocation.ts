@@ -36,6 +36,7 @@ import {
 import type { AgentStarter } from '../../shared/agent-state'
 import { isMostPermissiveCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { clampPresetToCeiling } from '../../shared/permission-ceiling'
+import { copy } from '../../shared/copy'
 
 export type ExtensionInvoker = {
   /** What the invoker holds, and whether it is the person at this machine. */
@@ -126,11 +127,11 @@ export function boundToRegistrant<A extends unknown[], R>(listener: (...args: A)
  * short of the loosest preset, and not a browser tab.
  */
 export function narrowerThanThePerson(invoker: ExtensionInvoker): string | null {
-  if (!invoker.principal.owner) return `${invoker.label} is not the person at this machine`
-  if (invoker.noTerminals) return `${invoker.label} is a browser tab, which does not reach the terminals`
+  if (!invoker.principal.owner) return copy.main.moduleHost.extensionInvocation.isNotThePersonAt(invoker.label)
+  if (invoker.noTerminals) return copy.main.moduleHost.extensionInvocation.isABrowserTabWhich(invoker.label)
   const ceiling = invoker.permissionCeiling
   if (ceiling !== null && !isMostPermissiveCliPermissionPreset(ceiling))
-    return `${invoker.label} runs on ${ceiling}, and asks before it runs a command`
+    return copy.main.moduleHost.extensionInvocation.runsOnAndAsksBefore(invoker.label, ceiling)
   return null
 }
 

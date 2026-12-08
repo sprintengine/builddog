@@ -26,6 +26,7 @@ const LETTER_REGIONS = new Set([
 
 /** The paper a document is laid out on, by the region the app's locale names. */
 export function paperSizeForRegion(region: string | null | undefined): 'A4' | 'Letter' {
+  // not-copy: a paper size that code compares, as the return type spells out.
   return region && LETTER_REGIONS.has(region.toUpperCase()) ? 'Letter' : 'A4'
 }
 

@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync, existsSync } from 'fs'
 import { join } from 'path'
 
 import { defaultUserModuleRoot } from './modules/user-module-registry'
+import { copy } from '../shared/copy'
 
 // The extensions folder. On a packaged install nothing tells a user where
 // installed extensions are kept, and the folder only exists once something has
@@ -12,47 +13,7 @@ import { defaultUserModuleRoot } from './modules/user-module-registry'
 
 const EXTENSION_README_FILENAME = 'README.md'
 
-export const MODULE_FOLDER_README = `# BuildDog extensions
-
-BuildDog keeps the extensions it installed here, one folder each, named by
-its install key: the publisher BuildDog derived from where it came from
-(\`local\` for a folder you installed), then its id.
-
-## Layout
-
-\`\`\`
-~/.builddog/extensions/
-  local.<extension-id>/
-    extension.json  # required — its id must match the folder's
-    extension.sig   # optional signature, written by builddog-extension sign
-    dist/main.cjs   # the worker (\`main\`), for a worker-tier extension
-    dist/panel.js   # the \`entry\` of a panel, door or settings section
-\`\`\`
-
-## Getting started
-
-Author extensions against the published SDK:
-
-\`\`\`
-npm install --save-dev @builddog/extension-sdk
-\`\`\`
-
-An \`extension.json\` declares what the extension adds (panels, doors,
-settings sections, commands, menus, top bar items, agent tools, and the
-skills, MCP servers and model providers it hands agents and chats) and the
-most authority it needs. A surface's \`entry\` exports \`mount(root, studio)\`; the
-worker exports \`activate(studio)\`. Validate, pack and sign with the bundled
-CLI:
-
-\`\`\`
-npx --no-install builddog-extension pack ./my-extension
-npx --no-install builddog-extension sign ./my-extension --key ./signing.pem
-\`\`\`
-
-Install an extension folder from **Settings → Extensions**, which copies it
-here; there you review the access each one requests and grant trust before
-its code runs.
-`
+export const MODULE_FOLDER_README = copy.main.extensionFolders.extensionsFolderReadme
 
 export type EnsureExtensionFoldersOptions = {
   moduleRoot?: string

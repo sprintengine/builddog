@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { PassThrough } from 'node:stream'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
+import { copy } from '../../../shared/copy'
 
 // Where a container runs, and how Studio runs a command there
 // (docs/design/container-chats.md). A container can run on any machine Studio
@@ -167,7 +168,11 @@ export function runOnHost(
     })
     child.once('close', (code) => {
       if (timer) clearTimeout(timer)
-      resolve({ code: timedOut ? null : code, stdout, stderr: timedOut ? `${stderr}\nTimed out.` : stderr })
+      resolve({
+        code: timedOut ? null : code,
+        stdout,
+        stderr: timedOut ? copy.main.environments.container.dockerHost.timedOut(stderr) : stderr,
+      })
     })
     if (options.input !== undefined) child.stdin.end(options.input)
     else child.stdin.end()

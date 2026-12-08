@@ -183,6 +183,7 @@ export function createAgentChangelistFeed(options: AgentChangelistFeedOptions): 
     try {
       resolved = await resolveRepoRoot(directory)
     } catch (error) {
+      // not-copy: this warning goes only to the log, which no window shows.
       warn('could not resolve a repository root', error)
       return null
     }
@@ -206,6 +207,7 @@ export function createAgentChangelistFeed(options: AgentChangelistFeedOptions): 
     try {
       options.broadcast(repoRoot)
     } catch (error) {
+      // not-copy: this warning goes only to the log, which no window shows.
       warn('a changelists broadcast failed', error)
     }
   }
@@ -242,6 +244,7 @@ export function createAgentChangelistFeed(options: AgentChangelistFeedOptions): 
         await store.recordAgentEdits(options.userDataDir, queue.repoRoot, owner, batch)
         wrote = true
       } catch (error) {
+        // not-copy: this warning goes only to the log, which no window shows.
         warn('could not record an agent edit', error)
       }
     }
@@ -281,6 +284,7 @@ export function createAgentChangelistFeed(options: AgentChangelistFeedOptions): 
           // agent that just launched is the one that will make it.
           await store.ensureOwnedChangelist(options.userDataDir, repoRoot, owner, { activate: true })
         } catch (error) {
+          // not-copy: this warning goes only to the log, which no window shows.
           warn('could not create an agent changelist', error)
           return
         }
@@ -327,6 +331,7 @@ export function createAgentChangelistFeed(options: AgentChangelistFeedOptions): 
           try {
             await store.markOwnerExited(options.userDataDir, repoRoot, owner)
           } catch (error) {
+            // not-copy: this warning goes only to the log, which no window shows.
             warn('could not mark an agent changelist exited', error)
             continue
           }

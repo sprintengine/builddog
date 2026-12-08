@@ -148,7 +148,7 @@ function mainEntryLaunchView(
       status: 'launch_error',
       hasMainEntry,
       expectedToLoad: false,
-      message: sanitizeEntryMessage(loadError, 'The extension’s worker failed during startup.'),
+      message: sanitizeEntryMessage(loadError, copy.main.modules.thirdPartyModuleView.theExtensionsWorkerFailedDuring),
     }
   }
   const worker = run.worker(id)
@@ -157,7 +157,7 @@ function mainEntryLaunchView(
       status: 'launch_error',
       hasMainEntry,
       expectedToLoad: false,
-      message: sanitizeEntryMessage(worker.message ?? '', 'Its worker stopped.'),
+      message: sanitizeEntryMessage(worker.message ?? '', copy.main.modules.thirdPartyModuleView.itsWorkerStopped),
     }
   }
 

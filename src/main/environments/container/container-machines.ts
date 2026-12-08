@@ -176,7 +176,11 @@ export class ContainerMachines {
   private async prepareLogins(host: ContainerHost, name: string, context: string | null): Promise<string | null> {
     const prepared = await this.run(host, prepareLoginsScript(name, context), this.timing.runMs)
     if (prepared.code === 0) return null
-    const why = lastLine(prepared) || (prepared.code === null ? 'it did not finish in time.' : 'it said nothing.')
+    const why =
+      lastLine(prepared) ||
+      (prepared.code === null
+        ? copy.main.environments.container.containerMachines.itDidNotFinishIn
+        : copy.main.environments.container.containerMachines.itSaidNothing)
     this.log(`The logins were not readied in ${name} on ${this.deps.hostLabel(host)}: ${why}`)
     return `The logins could not be readied in the container: ${why}`
   }
@@ -190,7 +194,7 @@ export class ContainerMachines {
   ): Promise<string | null> {
     if (docker.imageReady) return null
     const where = this.deps.hostLabel(host)
-    step(`Building BuildDog's container image on ${where} (the first time takes a few minutes)…`)
+    step(copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(where))
     const built = await this.run(
       host,
       buildImageScript(image.tag, image.dockerfile, docker.context ?? null),
@@ -269,7 +273,7 @@ export class ContainerMachines {
         recorded = false
         return { ok: false, message: unbuilt }
       }
-      step(`Starting the container on ${where}…`)
+      step(copy.main.environments.container.containerMachines.startingTheContainerOn(where))
       const started = await this.run(
         request.host,
         runContainerScript({ name, image: image.tag, machineId: id, context, loginsVolume: this.deps.loginsVolume }),
@@ -299,7 +303,7 @@ export class ContainerMachines {
         recorded = false
         return { ok: false, message: unprepared }
       }
-      step(`Installing BuildDog's server in the container…`)
+      step(copy.main.environments.container.containerMachines.installingBuildDogsServerInThe)
       const connected = await this.deps.machines.connect(id)
       if (!connected.ok) {
         await this.deps.machines.forget(id)
@@ -309,7 +313,7 @@ export class ContainerMachines {
       this.deps.machines.updateContainer(id, { provisioning: false })
       let folder: string | null = null
       if (address) {
-        step(`Cloning ${request.clone!.trim()}…`)
+        step(copy.main.environments.container.containerMachines.cloning(request.clone!.trim()))
         const cloned = await this.clone(id, address)
         // The container is made either way: a clone that failed is said, and can be tried again.
         if (!cloned.ok) return { ok: true, id, folder: null, cloneFailed: cloned.message }
@@ -348,7 +352,7 @@ export class ContainerMachines {
     try {
       const unbuilt = await this.ensureImage(container.host, image, { ...docker, context }, step)
       if (unbuilt) return { ok: false, message: unbuilt }
-      step(`Making ${saved.label} again on the new image…`)
+      step(copy.main.environments.container.containerMachines.makingAgainOnTheNew(saved.label))
       this.deps.machines.disconnect(id)
       const replaced = await this.run(
         container.host,
@@ -385,7 +389,7 @@ export class ContainerMachines {
         }
       // Only now is it on the new image: a failure above leaves Rebuild offered.
       this.deps.machines.updateContainer(id, { image: image.tag, agents: image.agents.map((agent) => agent.cli) })
-      step(`Starting BuildDog's server in the container…`)
+      step(copy.main.environments.container.containerMachines.startingBuildDogsServerInThe)
       return await this.deps.machines.connect(id)
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) }

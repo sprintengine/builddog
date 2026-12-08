@@ -206,8 +206,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
   /** Why the checkout is no longer what the person confirmed, or null when it still is (or nothing was pinned). */
   function movedFrom(pin: PullRequestCheckoutPin | undefined, branch: string | null, headSha: string | null) {
     if (!pin || (branch === pin.branch && headSha === pin.headSha)) return null
-    const now = branch ? `${branch} at ${headSha?.slice(0, 7) ?? 'no commit'}` : 'not on a branch'
-    return `The checkout moved after the pull request was confirmed (it is now ${now}), so nothing was pushed or opened. Press Create PR again to propose what is there now.`
+    return copy.main.pullRequestCreate.theCheckoutMovedAfterThe(branch, headSha?.slice(0, 7))
   }
 
   /**
@@ -539,17 +538,17 @@ export type PullRequestCreator = ReturnType<typeof createPullRequestCreator>
 function readinessMessage(readiness: Extract<CreatePullRequestReadiness, { ready: false }>): string {
   switch (readiness.reason) {
     case 'detached':
-      return 'Check out a branch first: HEAD is detached.'
+      return copy.main.pullRequestCreate.checkOutABranchFirst
     case 'default-branch':
-      return "This is the repository's default branch. Work on a branch of its own to open a pull request."
+      return copy.main.pullRequestCreate.thisIsTheRepositorysDefault
     case 'nothing-to-propose':
-      return 'The branch has no commits that are not already on the default branch.'
+      return copy.main.pullRequestCreate.theBranchHasNoCommits
     case 'open-pull-request':
-      return 'This branch already has an open pull request.'
+      return copy.main.pullRequestCreate.thisBranchAlreadyHasAn
     case 'no-remote':
-      return 'This checkout has no remote named origin to open a pull request on.'
+      return copy.main.pullRequestCreate.thisCheckoutHasNoRemote
     case 'unsupported-forge':
-      return 'Pull requests on this forge cannot be opened from here yet.'
+      return copy.main.pullRequestCreate.pullRequestsOnThisForge
   }
 }
 
@@ -559,7 +558,7 @@ function forgePlace(remote: ForgeRemote): string {
   try {
     return new URL(remote.webUrl).host
   } catch {
-    return 'The forge'
+    return copy.main.pullRequestCreate.theForge
   }
 }
 

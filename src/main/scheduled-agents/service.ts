@@ -108,10 +108,9 @@ export function scheduleOfAnotherMachine(
   platform: string = process.platform,
 ): string | null {
   const machine = parseMachinePath(draft.folderPath)
-  if (machine) return `Its folder is on ${machine.id}: make the schedule there, on that machine's own BuildDog.`
+  if (machine) return copy.main.scheduledAgents.service.itsFolderIsOnMake(machine.id)
   const wsl = wslRouteOfMachine(draft, platform)
-  if (wsl)
-    return `It runs in ${wsl.slice('wsl:'.length)}: make the schedule there, on that distribution's own BuildDog.`
+  if (wsl) return copy.main.scheduledAgents.service.itRunsInMakeThe(wsl.slice('wsl:'.length))
   return null
 }
 

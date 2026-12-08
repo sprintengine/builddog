@@ -2,6 +2,7 @@ import type { McpConnectionContext, McpToolRegistration, McpToolResult } from '.
 import { parseTourCreate, parseTourUpdate } from '../../shared/tours/tour-input'
 import type { Tour } from '../../shared/tours/tour-types'
 import type { TourCaller, TourService } from '../tours/tour-service'
+import { copy } from '../../shared/copy'
 
 // The `tour.*` gateway tools: an agent walking the owner through its own
 // changes, inside the Diff viewer (src/main/tours/tour-service.ts).
@@ -97,12 +98,12 @@ export function createTourTools(deps: TourToolsDeps): McpToolRegistration[] {
     const bound = context?.metadata.workspaceId
     const explicit = typeof args.workspaceId === 'string' && args.workspaceId.trim() ? args.workspaceId.trim() : null
     if (bound && explicit && explicit !== bound) {
-      return failure('forbidden', 'This connection is bound to its own workspace; drop `workspaceId`.')
+      return failure('forbidden', copy.main.automation.tourTools.thisConnectionIsBoundTo)
     }
     const workspaceId = bound ?? explicit
-    if (!workspaceId) return failure('no_workspace', 'This connection is not bound to a workspace; pass `workspaceId`.')
+    if (!workspaceId) return failure('no_workspace', copy.main.automation.tourTools.thisConnectionIsNotBound)
     if (!deps.hasWorkspace(workspaceId)) {
-      return failure('unknown_workspace', `Workspace "${workspaceId}" is not known to the running app.`)
+      return failure('unknown_workspace', copy.main.automation.tourTools.workspaceIsNotKnownTo(workspaceId))
     }
     const metadata = context?.metadata
     return {
@@ -150,20 +151,20 @@ export function createTourTools(deps: TourToolsDeps): McpToolRegistration[] {
         if ('content' in who) return who
         const parsed = parseTourCreate(withoutWorkspace(args))
         if (!parsed.ok && !parsed.partial) {
-          return failure('invalid_tour', 'The tour was not created. Fix every problem below:', parsed.errors)
+          return failure('invalid_tour', copy.main.automation.tourTools.theTourWasNotCreated, parsed.errors)
         }
         const created = parsed.ok
           ? await deps.service.create(parsed.value, who)
           : await deps.service.create(parsed.partial!, who, parsed.errors)
         if (!created.ok)
-          return failure(created.code, 'The tour was not created. Fix every problem below:', created.errors)
+          return failure(created.code, copy.main.automation.tourTools.theTourWasNotCreated, created.errors)
         return success({
           ...tourView(created.tour),
           revealed: created.revealed,
           ...(created.revealed
             ? {}
             : {
-                note: 'No window is showing this workspace right now; the tour is saved and appears in the Diff viewer’s tour list.',
+                note: copy.main.automation.tourTools.noWindowIsShowingThis,
               }),
         })
       },
@@ -201,10 +202,10 @@ export function createTourTools(deps: TourToolsDeps): McpToolRegistration[] {
         if ('content' in who) return who
         const parsed = parseTourUpdate(withoutWorkspace(args))
         if (!parsed.ok)
-          return failure('invalid_update', 'The tour was not changed. Fix every problem below:', parsed.errors)
+          return failure('invalid_update', copy.main.automation.tourTools.theTourWasNotChanged, parsed.errors)
         const updated = await deps.service.update(parsed.value, who)
         if (!updated.ok)
-          return failure(updated.code, 'The tour was not changed. Fix every problem below:', updated.errors)
+          return failure(updated.code, copy.main.automation.tourTools.theTourWasNotChanged, updated.errors)
         return success(tourView(updated.tour))
       },
     },

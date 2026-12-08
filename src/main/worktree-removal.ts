@@ -28,6 +28,7 @@ import { toFilesystemPath } from './git-utils'
 type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
 
 /** Git's refusal (its messages are pinned to English, git-run.ts). */
+// not-copy: Code matches this text against git's own refusal, so it must stay exactly as git words it.
 export const SUBMODULE_REFUSAL = 'working trees containing submodules cannot be moved or removed'
 
 type EntryKind = { isSymbolicLink(): boolean; isDirectory(): boolean }
@@ -84,6 +85,7 @@ export async function removeLinkedWorktree(
     ))
   if (!windows) return runGit(repoRoot, ['worktree', 'remove', ...(force ? ['--force'] : []), worktreePath])
 
+  // not-copy: This stands in for git's own refusal on Windows, worded as git words it (git's messages are pinned to English), so it reads the same as git's output on the other platforms.
   const notAWorktree = refusal(`'${worktreePath}' is not a working tree`)
   // A worktree folder that is itself a link is not deleted through.
   const root = await lstat(toFilesystemPath(worktreePath)).catch(() => null)
@@ -114,6 +116,7 @@ export async function removeLinkedWorktree(
     (error: NodeJS.ErrnoException) => (error.code === 'ENOENT' ? null : ''),
   )
   if (lock !== null) {
+    // not-copy: This stands in for git's own refusal on Windows, worded as git words it (git's messages are pinned to English), so it reads the same as git's output on the other platforms.
     return refusal(
       lock
         ? `cannot remove a locked working tree, lock reason: ${lock}\nuse 'remove -f -f' to override or unlock first`
@@ -151,6 +154,7 @@ export async function removeLinkedWorktree(
     ])
     if (!status.ok) return status
     if (status.stdout !== '') {
+      // not-copy: This stands in for git's own refusal on Windows, worded as git words it (git's messages are pinned to English), so it reads the same as git's output on the other platforms.
       return refusal(`'${worktreePath}' contains modified or untracked files, use --force to delete it`)
     }
   }
@@ -163,6 +167,7 @@ export async function removeLinkedWorktree(
     // A file held open stops the delete partway. Putting `.git` back, when
     // that works, leaves a worktree git still knows, which a retry can finish.
     await writeFile(toFilesystemPath(gitFile), gitFileText).catch(() => {})
+    // not-copy: This stands in for git's own refusal on Windows, worded as git words it (git's messages are pinned to English), so it reads the same as git's output on the other platforms.
     return refusal(`failed to delete '${worktreePath}': ${errorMessage(error)}`)
   }
   // The folder is gone, so git only drops its record of the worktree.

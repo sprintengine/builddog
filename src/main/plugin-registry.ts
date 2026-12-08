@@ -265,8 +265,8 @@ function classifyBundledProviderAdapter(
       entry: adapter.entry,
       trustError:
         digest === null
-          ? 'Executable provider adapter entry is unavailable.'
-          : 'Executable provider adapter entry hash does not match its manifest.',
+          ? copy.main.pluginRegistry.executableProviderAdapterEntryIs
+          : copy.main.pluginRegistry.executableProviderAdapterEntryHash,
     }
   }
   return { kind: 'trusted-executable', execution: 'executable', trust: 'trusted', entry: adapter.entry }

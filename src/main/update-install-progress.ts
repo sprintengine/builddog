@@ -10,6 +10,7 @@
  * guessing at time.
  */
 import type { SplashProgress } from '../shared/electron-api'
+import { copy } from '../shared/copy'
 
 export type UpdateInstallStage =
   | { stage: 'preparing' }
@@ -25,20 +26,25 @@ const STARTING_INSTALLER = 0.92
 export function updateInstallProgress(stage: UpdateInstallStage): SplashProgress {
   switch (stage.stage) {
     case 'preparing':
-      return { status: 'Getting ready to update…', progress: 0.02 }
+      return { status: copy.main.updateInstallProgress.gettingReadyToUpdate, progress: 0.02 }
     case 'saving': {
       const total = Math.max(1, stage.total)
       const done = Math.min(Math.max(0, stage.done), total)
-      return { status: 'Saving your work…', progress: SAVING_FROM + (SAVING_TO - SAVING_FROM) * (done / total) }
+      return {
+        status: copy.main.updateInstallProgress.savingYourWork,
+        progress: SAVING_FROM + (SAVING_TO - SAVING_FROM) * (done / total),
+      }
     }
     case 'starting-installer':
-      return { status: 'Starting the installer…', progress: STARTING_INSTALLER }
+      return { status: copy.main.updateInstallProgress.startingTheInstaller, progress: STARTING_INSTALLER }
     case 'handing-over': {
-      const name = stage.version ? `BuildDog ${stage.version}` : 'the update'
       // On Windows the installer's own progress window follows this one; on
       // macOS the bundle is swapped in place and the app reopens by itself.
       return {
-        status: stage.platform === 'win32' ? `Installing ${name}…` : `Restarting into ${name}…`,
+        status:
+          stage.platform === 'win32'
+            ? copy.main.updateInstallProgress.installing(stage.version)
+            : copy.main.updateInstallProgress.restartingInto(stage.version),
         progress: 1,
       }
     }

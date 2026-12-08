@@ -124,14 +124,11 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
     }
   }
   function unavailable(): Failure {
-    return failure('storage_unavailable', 'This system cannot encrypt secrets, so none can be stored.')
+    return failure('storage_unavailable', copy.main.moduleHost.moduleSecrets.thisSystemCannotEncryptSecrets)
   }
   function invalidName(name: unknown): Failure | null {
     if (typeof name === 'string' && SECRET_NAME_PATTERN.test(name)) return null
-    return failure(
-      'invalid_name',
-      'A secret name is 1-64 letters, digits, ".", "_" or "-", starting with a letter or digit.',
-    )
+    return failure('invalid_name', copy.main.moduleHost.moduleSecrets.aSecretNameIs1)
   }
 
   async function readRecord(moduleId: string): Promise<StoredRecord> {
@@ -207,7 +204,7 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
         if (!Array.isArray(requested) || requested.length === 0 || requested.length > MAX_ALLOWED_ORIGINS) {
           return failure(
             'origin_not_allowed',
-            `Secret "${name}" needs 1-${MAX_ALLOWED_ORIGINS} allowed origins, each an https origin such as "https://api.example.com".`,
+            copy.main.moduleHost.moduleSecrets.secretNeeds1AllowedOrigins(name, MAX_ALLOWED_ORIGINS),
           )
         }
         const allowedOrigins: string[] = []
@@ -216,7 +213,7 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
           if (!origin) {
             return failure(
               'origin_not_allowed',
-              `${JSON.stringify(String(candidate)).slice(0, 200)} is not an https origin; name each origin as "https://host[:port]" with no path.`,
+              copy.main.moduleHost.moduleSecrets.isNotAnHttpsOrigin(JSON.stringify(String(candidate)).slice(0, 200)),
             )
           }
           if (!allowedOrigins.includes(origin)) allowedOrigins.push(origin)
@@ -229,7 +226,7 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
             await writeRecord(moduleId, record)
           })
         } catch {
-          return failure('storage_unavailable', `Secret "${name}" could not be stored.`)
+          return failure('storage_unavailable', copy.main.moduleHost.moduleSecrets.secretCouldNotBeStored(name))
         }
         return { ok: true }
       },
@@ -250,7 +247,7 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
             await writeRecord(moduleId, record)
           })
         } catch {
-          return failure('storage_unavailable', `Secret "${name}" could not be removed.`)
+          return failure('storage_unavailable', copy.main.moduleHost.moduleSecrets.secretCouldNotBeRemoved(name))
         }
         return { ok: true }
       },
@@ -264,13 +261,13 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
         try {
           target = new URL(url)
         } catch {
-          return failure('origin_not_allowed', 'The request URL is not an absolute URL.')
+          return failure('origin_not_allowed', copy.main.moduleHost.moduleSecrets.theRequestURLIsNot)
         }
         if (target.protocol !== 'https:') {
-          return failure('origin_not_allowed', 'A secret is only ever sent over https.')
+          return failure('origin_not_allowed', copy.main.moduleHost.moduleSecrets.aSecretIsOnlyEver)
         }
         if (target.username || target.password) {
-          return failure('origin_not_allowed', 'The request URL may not carry credentials of its own.')
+          return failure('origin_not_allowed', copy.main.moduleHost.moduleSecrets.theRequestURLMayNot)
         }
 
         if (!encryptionAvailable()) return unavailable()
@@ -278,11 +275,15 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
         // Own names only: `constructor` or `toString` would otherwise read
         // the object's inherited function as a stored secret.
         const stored = Object.hasOwn(record.secrets, name) ? record.secrets[name] : undefined
-        if (!stored) return failure('not_set', `Secret "${name}" is not set.`)
+        if (!stored) return failure('not_set', copy.main.moduleHost.moduleSecrets.secretIsNotSet(name))
         if (!stored.allowedOrigins.includes(target.origin)) {
           return failure(
             'origin_not_allowed',
-            `Secret "${name}" may not be sent to ${target.origin}; it was stored for ${stored.allowedOrigins.join(', ')}.`,
+            copy.main.moduleHost.moduleSecrets.secretMayNotBeSent(
+              name,
+              target.origin,
+              stored.allowedOrigins.join(', '),
+            ),
           )
         }
 

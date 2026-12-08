@@ -353,7 +353,7 @@ export async function fetchSkillRepoFile(
 async function fetchJson<T>(url: string, options: SkillGithubOptions): Promise<T> {
   const body = await fetchBytes(url, { accept: 'application/vnd.github+json' }, options, {
     maxBytes: DEFAULT_SKILL_MAX_LISTING_BYTES,
-    describeOverflow: (limit) => `This repository's file listing is larger than ${limit} bytes.`,
+    describeOverflow: (limit) => copy.main.skills.githubTree.thisRepositorysFileListingIs(limit),
   })
   try {
     return JSON.parse(body.toString('utf8')) as T
@@ -374,7 +374,7 @@ async function fetchBytes(
   const fetcher = options.fetcher ?? defaultFetch
   const maxBytes = limit?.maxBytes ?? options.maxFileBytes ?? DEFAULT_SKILL_MAX_FILE_BYTES
   const describeOverflow =
-    limit?.describeOverflow ?? ((bytes: number) => `A file in this repository is larger than ${bytes} bytes.`)
+    limit?.describeOverflow ?? ((bytes: number) => copy.main.skills.githubTree.aFileInThisRepository(bytes))
   const token = options.token?.trim()
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_SKILL_FETCH_TIMEOUT_MS)
@@ -402,18 +402,15 @@ async function fetchBytes(
 }
 
 function githubErrorMessage(response: Response, hint: SkillRateLimitHint): string {
-  if (response.status === 404) return 'That repository could not be found, or it is not public.'
-  if (hint.exhausted) {
-    const until = hint.resetAt ? ` It resets at ${hint.resetAt}.` : ''
-    return `GitHub rate-limited this request. Adding a GitHub token in Settings raises the limit.${until}`
-  }
+  if (response.status === 404) return copy.main.skills.githubTree.thatRepositoryCouldNotBe
+  if (hint.exhausted) return copy.main.skills.githubTree.gitHubRateLimitedThisRequest(hint.resetAt)
   // A 403 whose headers do NOT say the limit is spent: the repository itself is
   // refused — private, blocked, or behind an org's SSO. Calling that a rate
   // limit told people to wait an hour for something that never changes.
   if (response.status === 403) {
-    return 'GitHub refused this request. The repository may be private, blocked, or behind single sign-on.'
+    return copy.main.skills.githubTree.gitHubRefusedThisRequestThe
   }
-  return `GitHub replied with HTTP ${response.status}.`
+  return copy.main.skills.githubTree.gitHubRepliedWithHTTP(response.status)
 }
 
 /**

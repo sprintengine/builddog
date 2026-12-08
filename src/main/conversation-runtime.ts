@@ -879,7 +879,9 @@ export class ConversationRuntime {
   getNativeProviderModels(providerId: string) {
     const adapter = this.getAdapterForProviderId(providerId)
     return adapter?.sessions === 'stateful'
-      ? adapter.listModels().map((id) => ({ id, displayName: id === 'default' ? 'CLI default' : id }))
+      ? adapter
+          .listModels()
+          .map((id) => ({ id, displayName: id === 'default' ? copy.main.conversationRuntime.cLIDefault : id }))
       : undefined
   }
 
@@ -902,7 +904,7 @@ export class ConversationRuntime {
       const folderHold = await this.holdChatFolder(
         chatWaitKey('start', path),
         input.workspaceRoot,
-        'a chat is starting in it',
+        copy.main.conversationRuntime.aChatIsStartingIn,
       )
       if ('busy' in folderHold) return { ok: false, message: folderHold.busy }
       try {
@@ -1322,7 +1324,7 @@ export class ConversationRuntime {
       activeInvoker() ??
         (hookAs.starter ? this.starterInvoker?.(hookAs.starter) : undefined) ??
         this.chatInvoker?.(chat) ??
-        nobodyInvoker('the chat'),
+        nobodyInvoker(copy.main.conversationRuntime.theChat),
     )
     if (outcome.kind === 'deny')
       return { ok: false, code: 'refused_by_extension', message: extensionHookRefusal(outcome) }
@@ -1388,7 +1390,11 @@ export class ConversationRuntime {
     // busy session's turn already keeps its folder live.
     const held = isSessionBusy(session)
       ? null
-      : await this.holdChatFolder(session.sessionId, session.workspaceRoot, 'a turn is starting in it')
+      : await this.holdChatFolder(
+          session.sessionId,
+          session.workspaceRoot,
+          copy.main.conversationRuntime.aTurnIsStartingIn,
+        )
     if (held && 'busy' in held) return folderBusy(held)
     const folder = { hold: held }
     try {
@@ -1419,7 +1425,7 @@ export class ConversationRuntime {
       const held = await this.worktreeLeases.acquireShared(workspaceRoot, { reason, signal: stop.signal })
       if ('busy' in held || !stop.signal.aborted) return held
       held.release()
-      return { busy: 'Stopped before the worktree was free.', abandoned: true }
+      return { busy: copy.main.conversationRuntime.stoppedBeforeTheWorktreeWas, abandoned: true }
     } finally {
       waits.delete(stop)
       if (waits.size === 0 && this.folderWaits.get(waitKey) === waits) this.folderWaits.delete(waitKey)
@@ -1547,7 +1553,11 @@ export class ConversationRuntime {
     // its turn as any send to a resting session does, under the folder's hold
     // and after the folder check (`sendTurn`).
     if (!isSessionBusy(session) && !folder.hold) {
-      const held = await this.holdChatFolder(session.sessionId, session.workspaceRoot, 'a turn is starting in it')
+      const held = await this.holdChatFolder(
+        session.sessionId,
+        session.workspaceRoot,
+        copy.main.conversationRuntime.aTurnIsStartingIn,
+      )
       if ('busy' in held) return folderBusy(held)
       folder.hold = held
       const prepared = await this.prepareChatFolder({
@@ -2088,7 +2098,7 @@ export class ConversationRuntime {
     session.status = 'failed'
     session.phase = 'failed'
     session.updatedAt = this.now()
-    const message = error instanceof Error ? error.message : 'Conversation turn failed.'
+    const message = error instanceof Error ? error.message : copy.main.conversationRuntime.conversationTurnFailed
     const event = this.eventForSession(session, 'turn_failed', {
       turnId,
       reason: 'runtime',
@@ -3151,7 +3161,7 @@ export class ConversationRuntime {
         permission: input.permissionPreset ?? null,
         prompt: input.openingPrompt?.trim() || null,
       },
-      activeInvoker() ?? this.chatInvoker?.(chat) ?? nobodyInvoker('the chat'),
+      activeInvoker() ?? this.chatInvoker?.(chat) ?? nobodyInvoker(copy.main.conversationRuntime.theChat),
     )
     return outcome.kind === 'deny' ? extensionHookRefusal(outcome) : null
   }
@@ -3166,7 +3176,8 @@ export class ConversationRuntime {
     if (!hooks) return undefined
     const chat = () => ({ agent: session.providerId, workspaceId: session.workspaceId, agentId: session.agentId })
     const invoker = () =>
-      this.chatInvoker?.({ workspaceId: session.workspaceId, agentId: session.agentId }) ?? nobodyInvoker('the chat')
+      this.chatInvoker?.({ workspaceId: session.workspaceId, agentId: session.agentId }) ??
+      nobodyInvoker(copy.main.conversationRuntime.theChat)
     return {
       before: (call) => {
         if (!hooks.wants('agent.tool.before')) return null
@@ -3450,6 +3461,7 @@ export class ConversationRuntime {
       const backgroundTasks = readBackgroundTasks(event.payload)
       if (backgroundTasks) session.backgroundTasks = backgroundTasks.length > 0 ? backgroundTasks : undefined
     }
+    // not-copy: The note is sent to the agent as a system message before its next turn, so it is a prompt.
     if (event.type === 'session_updated' && typeof event.payload?.revertedAfterSeq === 'number')
       session.revertedNote = `Files were ${event.payload.undo ? 'restored from the undo checkpoint' : `reverted to before conversation turn ${event.payload.revertedAfterSeq}`}. Inspect the current files before continuing; later transcript messages describe the previous file state.`
     // The files its tool calls touch, a background agent's included: the Files
@@ -3469,7 +3481,7 @@ export class ConversationRuntime {
         ...(typeof event.payload?.serverName === 'string' ? { serverName: event.payload.serverName } : {}),
       }).title
     // Summarising the conversation is the step, until the summary lands.
-    else if (event.type === 'context_compacting') session.currentToolTitle = 'Compacting'
+    else if (event.type === 'context_compacting') session.currentToolTitle = copy.main.conversationRuntime.compacting
     // Streamed output (`partial`) arrives while the tool is still running.
     else if (
       event.type === 'context_compacted' ||
@@ -4793,7 +4805,7 @@ export class ConversationRuntime {
       const held = await this.holdChatFolder(
         chatWaitKey('revert', path),
         input.key.workspaceRoot,
-        'its chat is reverting files in it',
+        copy.main.conversationRuntime.itsChatIsRevertingFiles,
       )
       if ('busy' in held) return { ok: false, message: held.busy }
       folderHold = held
@@ -5726,18 +5738,18 @@ function subagentRelayMessage(taskId: string, words: string): string {
 }
 
 function steerRefusal(session: RuntimeSession, adapter: ConversationProviderAdapter): string | null {
-  if (session.capabilities?.steer !== true || !adapter.steer)
-    return 'This agent cannot take a message while it is working.'
+  if (session.capabilities?.steer !== true || !adapter.steer) return copy.main.conversationRuntime.thisAgentCannotTakeA
   // No turn running: the one the message was aimed at ended on its way here
   // (a handover that waited behind the turn's last events, or Stop).
-  if (!session.activeTurnId) return 'The agent has just finished; the message goes as the next turn.'
-  if (session.pendingApprovalRequestIds.size > 0) return 'Conversation turn is awaiting approval.'
+  if (!session.activeTurnId) return copy.main.conversationRuntime.theAgentHasJustFinished
+  if (session.pendingApprovalRequestIds.size > 0)
+    return copy.main.conversationRuntime.conversationTurnIsAwaitingApproval
   const running = session.providerTurn
   if (!running || running.turnId !== session.activeTurnId)
     return session.turnLockRequestId
-      ? 'The agent has not started on the last message yet.'
-      : 'The agent is carrying on by itself; the message goes when it stops.'
-  if (running.finished) return 'The agent has just finished; the message goes as the next turn.'
+      ? copy.main.conversationRuntime.theAgentHasNotStarted
+      : copy.main.conversationRuntime.theAgentIsCarryingOn
+  if (running.finished) return copy.main.conversationRuntime.theAgentHasJustFinished
   return null
 }
 
@@ -5793,16 +5805,13 @@ const HANDOFFS_FOLDER = 'handoffs'
  * the person, an agent, a shell or a monitor, a side question.
  */
 function handoffRefusal(session: RuntimeSession): string | null {
-  if (session.status === 'starting') return 'The chat is still starting. Try again in a moment.'
-  if (session.pendingApprovalRequestIds.size > 0)
-    return 'Answer what the agent is waiting on before handing the chat off.'
+  if (session.status === 'starting') return copy.main.conversationRuntime.theChatIsStillStarting
+  if (session.pendingApprovalRequestIds.size > 0) return copy.main.conversationRuntime.answerWhatTheAgentIs
   if (session.activeTurnId !== null || session.pendingRequestId !== null)
-    return 'Stop the running turn before handing the chat off.'
-  if (session.runningSubagents.size > 0)
-    return 'An agent this chat started is still working. Hand the chat off once it has finished, or stop it first.'
-  if (session.backgroundTasks?.length)
-    return 'A shell or monitor this chat started is still running. Hand the chat off once it has finished, or stop it first.'
-  if (session.sideQuestionsOpen) return 'A side question about this chat is still open.'
+    return copy.main.conversationRuntime.stopTheRunningTurnBefore4
+  if (session.runningSubagents.size > 0) return copy.main.conversationRuntime.anAgentThisChatStarted
+  if (session.backgroundTasks?.length) return copy.main.conversationRuntime.aShellOrMonitorThis
+  if (session.sideQuestionsOpen) return copy.main.conversationRuntime.aSideQuestionAboutThis
   return null
 }
 

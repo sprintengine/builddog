@@ -39,6 +39,7 @@ import {
   type ScheduledAgentLastRun,
   type ScheduledAgentsPause,
 } from '../../shared/scheduled-agents'
+import { copy } from '../../shared/copy'
 import { isRecord } from '../../shared/records'
 
 const FILE_VERSION = 1
@@ -148,7 +149,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
     } catch (error) {
       // A read that failed (the database busy or not yet there) is tried
       // again by the next load or change; until one reads, nothing is saved.
-      unreadable = `Scheduled agents could not be read, so no change is saved until they can be: ${describe(error)}`
+      unreadable = copy.main.scheduledAgents.store.scheduledAgentsCouldNotBeRead(describe(error))
       options.warn?.(unreadable)
       ready = null
       return
@@ -169,7 +170,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
       return
     }
     // Written by a version this build does not know: never written over.
-    unreadable = 'Scheduled agents were written by a version of BuildDog this one does not read, so no change is saved.'
+    unreadable = copy.main.scheduledAgents.store.scheduledAgentsWereWrittenBy
     options.warn?.(unreadable)
   }
 
@@ -389,6 +390,7 @@ function parseRuns(input: unknown, warn?: (message: string) => void): Record<str
   for (const [commandId, entry] of Object.entries(input)) {
     const run = parseRun(entry)
     if (run && commandId) runs[commandId] = run
+    // not-copy: this only goes to the warning that the store logs, which no window shows.
     else warn?.(`A scheduled run on its way ("${commandId}") could not be read and was dropped.`)
   }
   return runs

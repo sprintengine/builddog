@@ -211,6 +211,7 @@ export function elevatedLaunchScript(options: {
 }): string {
   const handle =
     options.parentWindowHandle && /^\d+$/.test(options.parentWindowHandle) ? options.parentWindowHandle : '0'
+  // not-copy: This is a PowerShell script that the app runs, not words that a person reads.
   return [
     "$ErrorActionPreference = 'Stop'",
     '$psi = New-Object System.Diagnostics.ProcessStartInfo',
@@ -238,6 +239,7 @@ export function encodePowerShellCommand(script: string): string {
 }
 
 export function powerShellArgs(script: string): string[] {
+  // not-copy: These are PowerShell's command-line arguments, not words that a person reads.
   return [
     '-NoProfile',
     '-NonInteractive',

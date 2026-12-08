@@ -1528,9 +1528,5 @@ function describeFetchError(error: unknown): string {
 type InstalledPluginRecordShape = import('../../shared/electron-api').InstalledPluginRecord
 
 function describeSourceBlurb(name: string, skills: number, plugins: number, servers: number): string {
-  const parts: string[] = []
-  if (plugins > 0) parts.push(`${plugins} ${plugins === 1 ? 'plugin' : 'plugins'}`)
-  if (servers > 0) parts.push(`${servers} MCP ${servers === 1 ? 'server' : 'servers'}`)
-  if (skills > 0) parts.push(`${skills} ${skills === 1 ? 'skill' : 'skills'}`)
-  return parts.length > 0 ? `${parts.join(', ')} from ${name}.` : `Nothing installable found in ${name}.`
+  return copy.main.skills.index.sourceBlurb(name, skills, plugins, servers)
 }

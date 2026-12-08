@@ -132,6 +132,7 @@ export function frameScript(url: string, background: string | null): string {
 
 /** Sets the frame to the height the chat would give it, and waits for that to paint. */
 export function sizeScript(height: number): string {
+  // not-copy: This is a script that runs inside the preview page, not words that a person reads.
   return `new Promise(function (resolve) {
   var frame = window.__visualPreviewFrame;
   if (frame) frame.style.height = '${Math.round(height)}px';
@@ -168,7 +169,7 @@ function encode(capture: VisualCapture): Pick<VisualPreview, 'image' | 'imageNot
   if (png.length <= PNG_BUDGET) return { image: { data: png.toString('base64'), mimeType: 'image/png' } }
   const jpeg = capture.jpeg(JPEG_QUALITY)
   if (jpeg.length <= JPEG_BUDGET) return { image: { data: jpeg.toString('base64'), mimeType: 'image/jpeg' } }
-  return { image: null, imageNote: 'The picture was too large to return; try a narrower width.' }
+  return { image: null, imageNote: copy.main.visual.visualPreview.thePictureWasTooLarge }
 }
 
 function timeout(ms: number): { promise: Promise<never>; cancel(): void } {
@@ -224,7 +225,9 @@ export async function previewVisual(
         loaded: state.loaded,
         console,
         consoleOmitted: omitted,
-        ...(capture ? encode(capture) : { image: null, imageNote: 'The window gave no picture.' }),
+        ...(capture
+          ? encode(capture)
+          : { image: null, imageNote: copy.main.visual.visualPreview.theWindowGaveNoPicture }),
       },
     }
   }

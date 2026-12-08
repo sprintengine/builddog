@@ -97,6 +97,7 @@ export function createProtocolCanvasFs(
 ): ProtocolCanvasFs {
   const locate = (path: string) => {
     const location = protocolCanvasLocation(path)
+    // not-copy: the detail of an error in the form that Node's file system raises, which callers recognise by its code.
     if (!location) throw enoent(path, 'outside every root this BuildDog serves')
     return location
   }

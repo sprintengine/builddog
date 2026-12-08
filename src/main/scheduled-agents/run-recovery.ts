@@ -21,10 +21,10 @@
 import type { ScheduledAgentLastRun } from '../../shared/scheduled-agents'
 import type { ScheduledRunOutcomes } from './run-outcomes'
 import type { ScheduledAgentsStore, ScheduledRunRecord } from './store'
+import { copy } from '../../shared/copy'
 
 /** What a repeating schedule's run says when the process stopped before its chat was made. */
-export const RUN_CUT_OFF =
-  'BuildDog stopped before this run could start its chat. Nothing was sent; the schedule runs again at its next time.'
+export const RUN_CUT_OFF = copy.main.scheduledAgents.runRecovery.buildDogStoppedBeforeThisRun
 
 export type ScheduledRunChat = { workspaceId: string; agentId: string }
 

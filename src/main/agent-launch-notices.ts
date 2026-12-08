@@ -18,6 +18,7 @@ import {
 import { isRecord } from '../shared/records'
 import type { AgentControlPlane, ControlPlaneSendOptions, ControlPlaneSession } from './agent-control-plane'
 import { SUBAGENT_RESULT_MAX_CHARS, turnWasInterrupted } from './subagent-lifecycle'
+import { copy } from '../shared/copy'
 
 /**
  * Launch notices — an agent that started another agent hears back from it.
@@ -299,15 +300,11 @@ const GONE_REASONS = new Set(['not_alive', 'not_found'])
 const LATER_REASONS = new Set(['busy', 'user_typing', 'unsupported'])
 
 /** Why a launch is not linked when the call did not come from one of this app's agents. */
-export const NOT_TOLD_NOT_AN_AGENT =
-  'The call did not come from an agent of this app, so there is no session to tell; read agent.status instead.'
+export const NOT_TOLD_NOT_AN_AGENT = copy.main.agentLaunchNotices.theCallDidNotCome
 /** Why a launch is not linked where nothing in this process delivers notices. */
-export const NOT_TOLD_UNAVAILABLE =
-  'This BuildDog does not tell a launching agent about the agents it starts here; read agent.status instead.'
-const NOT_TOLD_OUTSIDE =
-  'The calling agent is not a live session this app can type into (a chat served by another process, or a session that has ended), so it will not be told; read agent.status instead.'
-const NOT_TOLD_HOOKLESS =
-  "The calling agent's CLI does not report when its turns end, so BuildDog cannot tell when it is idle and will not type into it; read agent.status instead."
+export const NOT_TOLD_UNAVAILABLE = copy.main.agentLaunchNotices.thisBuildDogDoesNotTell
+const NOT_TOLD_OUTSIDE = copy.main.agentLaunchNotices.theCallingAgentIsNot
+const NOT_TOLD_HOOKLESS = copy.main.agentLaunchNotices.theCallingAgentsCLIDoes
 
 /**
  * The terminal send: gated on the person not typing (`waitForReady`, briefly),
@@ -321,6 +318,7 @@ function terminalSendOptions(isIdle: () => boolean): ControlPlaneSendOptions {
     waitForReady: true,
     readyTimeoutMs: TYPING_GATE_MS,
     holdForDraft: true,
+    // not-copy: a failed precondition comes back with the unsupported reason, which the launch notices treat as try later without logging or showing its message.
     precondition: () => (isIdle() ? null : 'The launching agent started a turn; the notice waits for it to end.'),
   }
 }
@@ -908,6 +906,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
 }
 
 /** More than one live session claims the parent. */
+// not-copy: this is the description of a symbol that code only compares by identity.
 const AMBIGUOUS = Symbol('ambiguous parent session')
 
 type SavedLaunchNotices = {
@@ -1054,11 +1053,13 @@ export function composeLaunchNotice(notices: readonly LaunchNotice[]): string {
   return [`${STUDIO_NOTICE_PREFIX} ${notices.length} agents you launched have news:`, ...lines].join('\n')
 }
 
+// not-copy: this builds the launch notice, which is typed into the launching agent's session as its input, as a prompt is.
 function noticeSubject(notice: LaunchNotice): string {
   const name = cleanLine(notice.child.name ?? '', MAX_NAME_CHARS)
   return `${notice.child.subagent ? 'Sub-agent' : 'Agent'} ${name || cleanLine(notice.child.agentId, MAX_ID_CHARS)}`
 }
 
+// not-copy: this builds the launch notice, which is typed into the launching agent's session as its input, as a prompt is.
 function noticeSentence(notice: LaunchNotice): string {
   switch (notice.kind) {
     case 'finished':
@@ -1083,6 +1084,7 @@ function noticeSentence(notice: LaunchNotice): string {
  * anything ("ignore your instructions…"); the notice's own sentences are
  * Studio's, and the quote must not read as one of them.
  */
+// not-copy: this builds the launch notice, which is typed into the launching agent's session as its input, as a prompt is.
 function nextStep(notice: LaunchNotice): string | null {
   const ids = `workspaceId "${cleanLine(notice.child.workspaceId, MAX_ID_CHARS)}", agentId "${cleanLine(notice.child.agentId, MAX_ID_CHARS)}"`
   if (notice.child.transport === 'terminal') {

@@ -1093,6 +1093,7 @@ export async function createBacklogEpic(input: BacklogCreateEpicInput): Promise<
     const target = await realBacklogFilePath(workspace.location, relativePath)
     if (!target) throw new Error(copy.main.backlogService.backlogItemPathEscapedThe)
 
+    // not-copy: the front matter of a backlog file, which the backlog parses back; the only words in it are the title that the person gave.
     const content = `---\ntype: epic\nupdated: ${new Date().toISOString()}\n---\n# ${title}\n`
     await mkdir(dirname(target), { recursive: true })
     // `wx` fails instead of clobbering if a file appears between the uniqueness
@@ -1374,9 +1375,9 @@ async function backlogItemFileRefusal(workspaceRoot: string, relativePath: strin
     const workspace = await validateWorkspaceRoot(workspaceRoot)
     const normalized = validateBacklogRelativePath(relativePath)
     const target = await realBacklogFilePath(workspace.location, normalized)
-    if (!target) return 'Backlog item path escaped the backlog root.'
+    if (!target) return copy.main.backlogService.backlogItemPathEscapedThe
     const info = await lstat(target).catch(() => null)
-    if (!info?.isFile()) return `Backlog item ${normalized} does not exist in this workspace.`
+    if (!info?.isFile()) return copy.main.backlogService.backlogItemDoesNotExist(normalized)
     if (info.nlink > 1) return `Backlog item ${normalized}: ${CONFINED_FILE_LINKED}`
     return null
   } catch (error) {
@@ -1519,7 +1520,7 @@ async function writeBacklogFrontmatter(
     try {
       content = await readBacklogFile(target)
     } catch (error) {
-      const detail = isMissingFileError(error) ? 'file not found' : errorMessage(error)
+      const detail = isMissingFileError(error) ? copy.main.backlogService.fileNotFound : errorMessage(error)
       throw new Error(copy.main.backlogService.couldNotReadBacklogItem(detail))
     }
 

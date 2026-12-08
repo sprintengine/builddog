@@ -425,9 +425,9 @@ type AuxWindowKind = 'diff' | 'file' | 'pane'
 // which file it is showing (the page owns the title once it sets one); a pane
 // window names itself after its tab, or its workspace.
 const AUX_WINDOW_TITLES: Record<AuxWindowKind, string> = {
-  diff: 'Diff',
-  file: 'Editor',
-  pane: 'Pane',
+  diff: copy.main.windowFactory.diff,
+  file: copy.main.windowFactory.editor,
+  pane: copy.main.windowFactory.pane,
 }
 
 // The renderer shell's own `<title>`. One index.html serves every window, so

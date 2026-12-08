@@ -72,6 +72,7 @@ export type ConversationImportService = {
 }
 
 const SOURCE_CLI: Record<ConversationImportSource, string> = { 'claude-code': 'claude-code', codex: 'codex' }
+// not-copy: The table holds the product names of the command-line agents that the sessions come from.
 const SOURCE_NAME: Record<ConversationImportSource, string> = { 'claude-code': 'Claude Code', codex: 'Codex' }
 
 export function createConversationImportService(deps: ConversationImportServiceDeps): ConversationImportService {
@@ -334,5 +335,9 @@ function titleOf(title: string | null, firstPrompt: string | null): string {
   const given = title?.trim()
   if (given) return given.slice(0, 120)
   const derived = firstPrompt ? deriveWorkspaceTitle(firstPrompt) : null
-  return derived ?? (firstPrompt?.trim().split('\n')[0]?.slice(0, 80) || 'Imported chat')
+  return (
+    derived ??
+    (firstPrompt?.trim().split('\n')[0]?.slice(0, 80) ||
+      copy.main.conversationImport.conversationImportService.importedChat)
+  )
 }

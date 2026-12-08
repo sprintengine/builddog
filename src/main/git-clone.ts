@@ -141,7 +141,7 @@ export function parseCloneProgressLine(line: string): Omit<CloneProgress, 'clone
 /** git's transfer detail once the transfer has gone quiet: the amount stays, the speed becomes `Stalled`. */
 export function stalledCloneDetail(detail: string | null): string {
   const amount = detail?.includes('|') ? detail.split('|')[0].trim() : ''
-  return amount ? `${amount} | Stalled` : 'Stalled'
+  return amount ? `${amount} | Stalled` : copy.main.gitClone.stalled
 }
 
 /**

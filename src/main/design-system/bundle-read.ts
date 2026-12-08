@@ -268,20 +268,20 @@ async function readTextOrNull(bundleDir: string, path: string): Promise<string |
  */
 export async function readDesignSystemBundle(bundleDir: string): Promise<DesignSystemBundleReadResult> {
   if (typeof bundleDir !== 'string' || bundleDir.trim().length === 0) {
-    return failure('missing', String(bundleDir ?? ''), 'No bundle directory provided.')
+    return failure('missing', String(bundleDir ?? ''), copy.main.designSystem.bundleRead.noBundleDirectoryProvided)
   }
 
   try {
     const stats = await stat(bundleDir)
     if (!stats.isDirectory()) {
-      return failure('missing', bundleDir, `Not a directory: ${bundleDir}`)
+      return failure('missing', bundleDir, copy.main.designSystem.bundleRead.notADirectory(bundleDir))
     }
   } catch (error) {
     const code = codeOf(error)
     if (code === 'ENOENT' || code === 'ENOTDIR') {
-      return failure('missing', bundleDir, `That folder is no longer there: ${bundleDir}`)
+      return failure('missing', bundleDir, copy.main.designSystem.bundleRead.thatFolderIsNoLonger(bundleDir))
     }
-    return failure('unreadable', bundleDir, `Could not open ${bundleDir}: ${describe(error)}`)
+    return failure('unreadable', bundleDir, copy.main.designSystem.bundleRead.couldNotOpen(bundleDir, describe(error)))
   }
 
   let manifestContents: string
@@ -297,13 +297,13 @@ export async function readDesignSystemBundle(bundleDir: string): Promise<DesignS
       return failure(
         'no-manifest',
         bundleDir,
-        `That folder has no ${DESIGN_SYSTEM_MANIFEST_FILENAME}, so it is not a design system.`,
+        copy.main.designSystem.bundleRead.thatFolderHasNoSo(DESIGN_SYSTEM_MANIFEST_FILENAME),
       )
     }
     return failure(
       'unreadable',
       bundleDir,
-      `Could not read ${DESIGN_SYSTEM_MANIFEST_FILENAME} in ${bundleDir}: ${describe(error)}`,
+      copy.main.designSystem.bundleRead.couldNotReadIn(DESIGN_SYSTEM_MANIFEST_FILENAME, bundleDir, describe(error)),
     )
   }
 

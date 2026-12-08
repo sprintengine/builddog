@@ -346,7 +346,7 @@ async function explainBranchConflict(
   const worktrees = await listGitWorktrees(repoRoot, { resolvedRoot: true })
   const holder = worktrees.ok ? worktrees.data.worktrees.find((worktree) => worktree.branch === branch) : undefined
   if (!holder) return null
-  return `Branch "${branch}" is already checked out at ${holder.path}. Choose a different branch name or remove that worktree first.`
+  return copy.main.git.branchIsAlreadyCheckedOut(branch, holder.path)
 }
 
 /**

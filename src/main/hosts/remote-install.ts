@@ -58,6 +58,7 @@ export function hexToken(value: string, what: string): string {
 
 /** The server tree's directory under the data root, for one app version. */
 export function serverTreeName(appVersion: string): string {
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   return `server-${plainToken(appVersion, 'The app version')}`
 }
 
@@ -200,6 +201,7 @@ export function checkLines(
       `out="$("${stage}/bin/node" --version 2>&1)" || fail "node-run $out"`,
       `[ "$out" = '${WSL_NODE_VERSION}' ] || fail "node-version $out"`,
     ]
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   const version = plainToken(input.appVersion ?? '', 'The app version')
   return [
     `{ [ -f "${stage}/server.cjs" ] && [ -f "${stage}/bridge.mjs" ]; } || fail "payload incomplete"`,
@@ -279,12 +281,15 @@ export type StreamInstallInput = {
  * `server-<appVersion>/…` when the server is.
  */
 export function streamInstallLines(input: StreamInstallInput & { beforeUnpack?: readonly string[] }): string[] {
+  // not-copy: This label only goes into an error that a programming mistake raises (see plainToken).
   const id = plainToken(input.stageId, 'The stage id')
   const server = serverTreeName(input.appVersion)
+  // not-copy: These labels only go into an error that a programming mistake raises (see plainToken and hexToken).
   const nodeDigest =
     typeof input.nodeDigest === 'string'
       ? `'${hexToken(input.nodeDigest, 'The Node digest')}'`
       : `"$${plainToken(input.nodeDigest.shellVar, 'The digest variable')}"`
+  // not-copy: This label only goes into an error that a programming mistake raises (see hexToken).
   const serverDigest = hexToken(input.serverDigest, 'The server digest')
   return [
     `id='${id}'`,

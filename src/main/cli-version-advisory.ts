@@ -136,6 +136,7 @@ export function installedByWinGet(...paths: Array<string | null | undefined>): b
   return paths.some((path) => !!path && WINGET_PATH.test(path))
 }
 
+// not-copy: the names of package managers, which code compares and which sentences take as names.
 const FOREIGN_PACKAGE_MANAGERS: ReadonlyArray<readonly [name: string, segment: RegExp]> = [
   ['Volta', /[\\/]\.?volta[\\/]/i],
   ['pnpm', /[\\/]\.?pnpm[\\/]/i],

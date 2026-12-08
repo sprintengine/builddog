@@ -1027,16 +1027,16 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             ...(request.promptHookAs ? { hookAs: { ...request.promptHookAs, starter: startedBy } } : {}),
           })
           const settled = await settle(sent)
-          if (!sent.ok)
-            failed(
-              `The first message of chat "${agentId}" was refused: ${sent.message}${settled ? '' : ' It is sent again when BuildDog next starts.'}`,
-            )
+          if (!sent.ok) failed(copy.main.conversationLaunchService.firstMessageRefused(agentId, sent.message, settled))
           else request.onFirstSent?.()
         })
         .catch(async (error: unknown) => {
           await settle(null)
           failed(
-            `The first message of chat "${agentId}" failed: ${error instanceof Error ? error.message : String(error)}`,
+            copy.main.conversationLaunchService.theFirstMessageOfChat(
+              agentId,
+              error instanceof Error ? error.message : String(error),
+            ),
           )
         })
     }

@@ -74,6 +74,7 @@ export function createMainCheckoutCatchUp(deps: MainCheckoutCatchUpDeps): MainCh
   // Two chats started together in one checkout share the one catch-up.
   const inFlight = new Map<string, Promise<MainCheckoutCatchUpOutcome>>()
 
+  // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
   return async ({ workspaceId, workspaceRoot }) => {
     const chat = deps.chat(workspaceId)
     const folder = chat?.folderPath
@@ -107,6 +108,7 @@ export function createMainCheckoutCatchUp(deps: MainCheckoutCatchUpDeps): MainCh
     return outcome
   }
 
+  // not-copy: the reasons for skipping a catch-up go only to the log, because the worktree pool ignores the outcome.
   async function catchUp(folder: string): Promise<MainCheckoutCatchUpOutcome> {
     const skip = (why: string): MainCheckoutCatchUpOutcome => ({ kind: 'skipped', why })
     const located = await git(folder, [

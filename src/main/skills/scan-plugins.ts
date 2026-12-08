@@ -48,6 +48,7 @@ import { parseSkillRepoRef, skillRepoName } from './github-tree'
 import { scanSkillTree, type SkillTreeEntry } from './scan'
 import { isRecord } from '../../shared/records'
 import { mapWithLimit } from '../../shared/concurrency'
+import { copy } from '../../shared/copy'
 
 export const CLAUDE_PLUGIN_MANIFEST_PATH = '.claude-plugin/plugin.json'
 export const CLAUDE_MARKETPLACE_MANIFEST_PATH = '.claude-plugin/marketplace.json'
@@ -573,10 +574,10 @@ function hostRefusal(
 ): string | null {
   if (origin.repo !== '') return null
   const host = hostnameOf(origin.url)
-  if (host === '') return 'Names no repository this app can read.'
+  if (host === '') return copy.main.skills.scanPlugins.namesNoRepositoryThisApp
   return isMarketplaceSourceHostAllowed(host, extraHosts)
-    ? `Hosted on ${host}; plugin repositories are read from github.com and the marketplace's own host only.`
-    : `Hosted on ${host}, which is not on this app's allowlist.`
+    ? copy.main.skills.scanPlugins.hostedOnPluginRepositoriesAre(host)
+    : copy.main.skills.scanPlugins.hostedOnWhichIsNot(host)
 }
 
 function hostnameOf(value: string): string {

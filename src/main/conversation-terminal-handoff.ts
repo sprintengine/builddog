@@ -73,7 +73,7 @@ export type ConversationTerminalHandoffDeps = {
   chatStart?: (workspaceId: string, agentId: string) => ConversationStartSessionInput | null
 }
 
-const CANNOT_RESUME = 'A terminal cannot resume this kind of chat yet.'
+const CANNOT_RESUME = copy.main.conversationTerminalHandoff.aTerminalCannotResumeThis
 
 export function createConversationTerminalHandoff(deps: ConversationTerminalHandoffDeps) {
   // The session a chat asked for by its identity is handed over through. After
@@ -250,15 +250,5 @@ export type TerminalHandoffStopped = { turn: boolean; agents: number }
  * starts none of it again.
  */
 export function handoffNotice(stopped: TerminalHandoffStopped): string {
-  const after = 'A message sent here picks it up from wherever the terminal leaves it.'
-  const agents = stopped.agents === 1 ? 'the agent it started' : `the ${stopped.agents} agents it started`
-  const what =
-    stopped.turn && stopped.agents > 0
-      ? `The agent was stopped, with ${agents}, so this conversation could continue in a terminal.`
-      : stopped.agents > 0
-        ? `${stopped.agents === 1 ? 'The agent this chat started was' : `The ${stopped.agents} agents this chat started were`} stopped, so this conversation could continue in a terminal.`
-        : stopped.turn
-          ? 'The agent was stopped, so this conversation could continue in a terminal.'
-          : 'This conversation continues in a terminal.'
-  return `${what} ${after}`
+  return copy.main.conversationTerminalHandoff.handoffNotice(stopped.turn, stopped.agents)
 }

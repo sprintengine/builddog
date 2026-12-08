@@ -362,9 +362,10 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       return {
         ok: false,
         code: 'pairing_not_saved',
-        message:
-          `Paired with ${formatTailnetEndpoint(parsed.endpoint)}, but the credential could not be saved here ` +
-          `(${message(error)}). Revoke this device on that machine and pair again.`,
+        message: copy.server.tailnetMesh.pairedWithButTheCredential(
+          formatTailnetEndpoint(parsed.endpoint),
+          message(error),
+        ),
       }
     }
   }
@@ -482,9 +483,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         // the device exists over there now, and nothing here can name it. The
         // reverse device stays, though — the other machine now holds its token
         // and will list it, so it must be revocable by name here.
-        const detail =
-          `${request.view.machineName} approved the request, but the credential could not be saved here ` +
-          `(${message(error)}). Revoke this device on that machine and ask again.`
+        const detail = copy.server.tailnetMesh.approvedTheRequestButThe(request.view.machineName, message(error))
         endRequest(request, true, { ok: false, code: 'pairing_not_saved', message: detail })
         announceRequest(request, 'failed', { detail })
         return

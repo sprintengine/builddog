@@ -146,12 +146,12 @@ export type ChatExportSource = {
 }
 
 /** What the person is called in an export, as the chat calls them. */
-export const EXPORT_USER_AUTHOR = 'You'
+export const EXPORT_USER_AUTHOR = copy.main.chatExport.chatExportDocument.you
 
 export function buildChatExportDocument(source: ChatExportSource, meta: ChatExportMeta): ChatExportDocument {
   const projection = projectConversation(source.events)
   const rows = deriveConversationTimelineRows(projection.entries, false)
-  const assistantName = meta.engine ?? 'Agent'
+  const assistantName = meta.engine ?? copy.main.chatExport.chatExportDocument.agent
   const messages: ExportMessage[] = []
   for (const row of rows) {
     const message = messageOf(row, source, meta, assistantName)
@@ -199,7 +199,7 @@ function messageOf(
         const stored = source.attachments.get(attachment.ref)
         return {
           id: attachment.id,
-          name: attachment.name?.trim() || 'Attached image',
+          name: attachment.name?.trim() || copy.main.chatExport.chatExportDocument.attachedImage,
           mediaType: stored?.mediaType ?? attachment.mediaType,
           ...(stored ? { data: stored.data } : {}),
         }
@@ -352,18 +352,19 @@ function describedTask(lane: TranscriptToolEntry): string {
 }
 
 function laneOutcome(lane: TranscriptToolEntry): string {
-  if (lane.status === 'running') return 'Working'
-  if (lane.agent?.state === 'unknown') return 'Ran in the background'
-  if (lane.outputStatus === 'declined') return 'Declined'
+  if (lane.status === 'running') return copy.main.chatExport.chatExportDocument.working
+  if (lane.agent?.state === 'unknown') return copy.main.chatExport.chatExportDocument.ranInTheBackground
+  if (lane.outputStatus === 'declined') return copy.main.chatExport.chatExportDocument.declined
   const ms =
     lane.startedAt !== undefined && lane.completedAt !== undefined
       ? Math.max(0, lane.completedAt - lane.startedAt)
       : lane.agent?.usage?.durationMs || undefined
   const took = ms !== undefined ? formatStepDuration(ms) : undefined
-  if (lane.agent?.state === 'failed' || lane.outputStatus === 'error') return took ? `Failed after ${took}` : 'Failed'
+  if (lane.agent?.state === 'failed' || lane.outputStatus === 'error')
+    return copy.main.chatExport.chatExportDocument.failedAfter(took)
   if (lane.agent?.state === 'stopped' || lane.outputStatus === 'stopped')
-    return took ? `Stopped after ${took}` : 'Stopped'
-  return took ? `Done in ${took}` : 'Done'
+    return copy.main.chatExport.chatExportDocument.stoppedAfter(took)
+  return copy.main.chatExport.chatExportDocument.doneIn(took)
 }
 
 // A decision as the chat's record of it says it: the outcome of a batch of
@@ -387,10 +388,10 @@ function decisionParts(row: ConversationDecisionRow): ExportPart[] {
   if (entry.requestKind === 'plan') {
     const verdict =
       entry.status === 'approved'
-        ? 'Plan approved'
+        ? copy.main.chatExport.chatExportDocument.planApproved
         : entry.status === 'denied'
-          ? 'Sent back for more planning'
-          : 'Cancelled with the turn'
+          ? copy.main.chatExport.chatExportDocument.sentBackForMorePlanning
+          : copy.main.chatExport.chatExportDocument.cancelledWithTheTurn
     const blocks = entry.plan?.trim() ? parseExportMarkdown(entry.plan) : []
     return [...(blocks.length ? [{ kind: 'prose' as const, blocks }] : []), { kind: 'note', text: verdict }]
   }

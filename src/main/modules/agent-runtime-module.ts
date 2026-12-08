@@ -76,7 +76,7 @@ export type ModulePermissionsResolver = (moduleId: string) => readonly string[] 
 // polish, not required to formalize the core.)
 export const AGENT_RUNTIME_MANIFEST: CapabilityManifest = {
   id: 'agent-runtime',
-  displayName: 'Agent Runtime',
+  displayName: copy.main.modules.agentRuntimeModule.agentRuntime,
   version: 1,
   publisher: 'sprintengine',
   category: 'core',

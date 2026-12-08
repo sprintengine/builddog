@@ -277,6 +277,7 @@ function defaultRunPowerShell(script: string, options: { timeoutMs: number }): P
   return runSpawnDescriptor(
     {
       file: windowsPowerShellPath(),
+      // not-copy: arguments that PowerShell reads, not words that a person reads.
       args: [
         '-NoProfile',
         '-NonInteractive',
@@ -305,6 +306,7 @@ function outcomeText(outcome: RunOutcome): string | null {
  * reports. The performance-counter classes would give it directly but can take
  * seconds to answer; two reads of `TotalProcessorTime` do not.
  */
+// not-copy: a PowerShell script that the shell runs, not words that a person reads.
 export const WINDOWS_SUBTREE_PROBE_SCRIPT = [
   `$ErrorActionPreference = 'Stop'`,
   `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`,

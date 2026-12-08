@@ -93,7 +93,7 @@ const MAX_RETIRED_REFRESH_HASHES = 64
  */
 export const OAUTH_REFRESH_GRACE_MS = 60 * 1000
 const CLIENT_ID_PREFIX = 'mcc_'
-const DEFAULT_CLIENT_NAME = 'MCP client'
+const DEFAULT_CLIENT_NAME = copy.main.automation.tailnet.tailnetOauth.mCPClient
 
 /** A client, as its signed client id describes it. */
 export type OAuthClient = {
@@ -310,6 +310,7 @@ export function createTailnetOAuthStore(options: {
     for (const [id, entry] of pending) if (entry.expiresAtMs <= at) pending.delete(id)
     for (const [hash, code] of codes) if (code.expiresAtMs <= at) codes.delete(hash)
     const lapsed = grants.filter((grant) => grant.expiresAtMs <= at)
+    // not-copy: the reason goes only to the diagnostics log, which no window shows.
     for (const grant of lapsed) revokeGrant(grant.deviceId, 'its 30 days are up')
     // An approved sign-in whose code was never redeemed: a device with nothing to serve it.
     const awaitingCode = new Set([...codes.values()].filter((code) => !code.spent).map((code) => code.deviceId))
@@ -386,23 +387,25 @@ export function createTailnetOAuthStore(options: {
     redeemCode(input) {
       sweep()
       const record = codes.get(hashSecret(input.code))
-      if (!record) return invalidGrant('That authorization code is not valid, or has expired.')
+      if (!record) return invalidGrant(copy.main.automation.tailnet.tailnetOauth.thatAuthorizationCodeIsNot)
       if (record.spent) {
         // Presented before: whoever holds it now is not, or not only, the
         // client it was issued to (RFC 6749 4.1.2). Whatever it minted goes.
         codes.delete(hashSecret(input.code))
         if (grants.some((grant) => grant.deviceId === record.deviceId))
+          // not-copy: the reason goes only to the diagnostics log, which no window shows.
           revokeGrant(record.deviceId, 'its authorization code was presented twice')
-        return invalidGrant('That authorization code was already used. Sign in again.')
+        return invalidGrant(copy.main.automation.tailnet.tailnetOauth.thatAuthorizationCodeWasAlready)
       }
       // Spent on presentation, whether or not what follows succeeds: a code
       // that could be tried again could be guessed at.
       record.spent = true
-      if (record.expiresAtMs <= now()) return invalidGrant('That authorization code has expired. Sign in again.')
+      if (record.expiresAtMs <= now())
+        return invalidGrant(copy.main.automation.tailnet.tailnetOauth.thatAuthorizationCodeHasExpired)
       if (input.clientId !== record.clientId)
-        return invalidGrant('That authorization code was issued to a different client.')
+        return invalidGrant(copy.main.automation.tailnet.tailnetOauth.thatAuthorizationCodeWasIssued)
       if (input.redirectUri !== record.redirectUri)
-        return invalidGrant('redirect_uri does not match the one the code was issued for.')
+        return invalidGrant(copy.main.automation.tailnet.tailnetOauth.redirectUriDoesNotMatch)
       if (input.resource !== null && input.resource !== record.resource)
         return {
           ok: false,
@@ -410,9 +413,9 @@ export function createTailnetOAuthStore(options: {
           description: copy.main.automation.tailnet.tailnetOauth.resourceDoesNotMatchThe,
         }
       if (!pkceMatches(input.codeVerifier, record.codeChallenge))
-        return invalidGrant('code_verifier does not match the code_challenge.')
+        return invalidGrant(copy.main.automation.tailnet.tailnetOauth.codeVerifierDoesNotMatch)
       if (!options.devices.listDevices().some((device) => device.id === record.deviceId))
-        return invalidGrant('The approval behind that code has been revoked.')
+        return invalidGrant(copy.main.automation.tailnet.tailnetOauth.theApprovalBehindThatCode)
       const at = now()
       const grant: StoredGrant = {
         deviceId: record.deviceId,
@@ -466,15 +469,17 @@ export function createTailnetOAuthStore(options: {
         if (replayed) {
           // Rotated away already: two parties hold this grant's refresh token.
           // Which one is the client cannot be told, so neither keeps it.
+          // not-copy: the reason goes only to the diagnostics log, which no window shows.
           revokeGrant(replayed.deviceId, 'a refresh token was presented after it had been replaced')
           return {
-            ...invalidGrant('That refresh token was already used, so this sign-in has been revoked. Sign in again.'),
+            ...invalidGrant(copy.main.automation.tailnet.tailnetOauth.thatRefreshTokenWasAlready),
             deviceId: replayed.deviceId,
           }
         }
-        return invalidGrant('That refresh token is not valid, or the sign-in has ended. Sign in again.')
+        return invalidGrant(copy.main.automation.tailnet.tailnetOauth.thatRefreshTokenIsNot)
       }
-      if (input.clientId !== grant.clientId) return invalidGrant('That refresh token was issued to a different client.')
+      if (input.clientId !== grant.clientId)
+        return invalidGrant(copy.main.automation.tailnet.tailnetOauth.thatRefreshTokenWasIssued)
       if (input.resource !== null && input.resource !== grant.resource)
         return {
           ok: false,
@@ -513,6 +518,7 @@ export function createTailnetOAuthStore(options: {
           grant.retiredRefreshHashes.some((hash) => secretsMatch(presented, hash)),
       )
       if (byRefresh) {
+        // not-copy: the reason goes only to the diagnostics log, which no window shows.
         revokeGrant(byRefresh.deviceId, 'the client revoked its refresh token')
         return
       }
@@ -570,7 +576,7 @@ export const PKCE_S256_CHALLENGE_SHAPE = /^[A-Za-z0-9\-_]{43}$/u
 export function readRegistration(
   value: unknown,
 ): { ok: true; clientName: string; redirectUris: string[] } | OAuthError {
-  if (!isRecord(value)) return invalidClientMetadata('The registration must be a JSON object.')
+  if (!isRecord(value)) return invalidClientMetadata(copy.main.automation.tailnet.tailnetOauth.theRegistrationMustBeA)
   const uris = value.redirect_uris
   if (!Array.isArray(uris) || uris.length === 0)
     return {
@@ -601,10 +607,10 @@ export function readRegistration(
     (!Array.isArray(grantTypes) ||
       !grantTypes.every((type) => type === 'authorization_code' || type === 'refresh_token'))
   )
-    return invalidClientMetadata('Only the authorization_code and refresh_token grants are offered.')
+    return invalidClientMetadata(copy.main.automation.tailnet.tailnetOauth.onlyTheAuthorizationCodeAnd)
   const responseTypes = value.response_types
   if (responseTypes !== undefined && (!Array.isArray(responseTypes) || !responseTypes.every((type) => type === 'code')))
-    return invalidClientMetadata('Only the code response type is offered.')
+    return invalidClientMetadata(copy.main.automation.tailnet.tailnetOauth.onlyTheCodeResponseType)
   const name = displayText(value.client_name, 100)
   return { ok: true, clientName: name || DEFAULT_CLIENT_NAME, redirectUris }
 }

@@ -2,6 +2,7 @@ import type { GitCommandResult, GitStatusEntry, GitStatusSnapshot } from './git'
 import { getGitStatus } from './git-status'
 import { getRelativeGitPath, runGitCommand, toAbsolutePath, toPathspec, toPosixPath } from './git-utils'
 import { isAbsolute } from 'path'
+import { copy } from '../shared/copy'
 
 // Everything after `--` is a pathspec, so every renderer-supplied path goes
 // through `toPathspec`: a file really called `src/[id].tsx` is a character
@@ -107,5 +108,5 @@ export async function revertGitPaths(repoRoot: string, paths: string[]): Promise
     results.push(await runGitCommand(repoRoot, ['clean', '-f', '--', ...entryPathspecs(repoRoot, cleanEntries)]))
   }
 
-  return combineCommandResults(results, 'No file changes to revert.')
+  return combineCommandResults(results, copy.main.gitFileActions.noFileChangesToRevert)
 }

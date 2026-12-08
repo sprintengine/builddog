@@ -182,6 +182,7 @@ export async function pullGitBranchWithStash(repoRoot: string): Promise<GitComma
   }
 
   const popResult = await runGitCommand(repoRoot, ['stash', 'pop'])
+  // not-copy: The label is the git command that ran.
   appendGitCommandOutput(outputs, 'stash pop', popResult)
   if (!popResult.ok) {
     return {

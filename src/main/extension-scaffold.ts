@@ -125,6 +125,7 @@ function defaultDeps(): ExtensionScaffoldDeps {
  * extensions are copied into.
  */
 export function defaultExtensionsHome(): string {
+  // not-copy: These are the names of folders on disk, which make a path.
   return join(homedir(), 'Documents', 'SprintEngine', 'Extensions')
 }
 

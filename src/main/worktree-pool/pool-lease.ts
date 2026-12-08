@@ -68,9 +68,9 @@ export const FETCH_FAILURE_BACKOFF_MS = 5 * 60_000
  */
 function unsupportedHost(repoRoot: string, named: string | null | undefined): string | null {
   if (isWslHostId(normalizeExecutionHostId(named)) || isWslHostId(hostIdForFolder(repoRoot))) {
-    return 'Worktrees on a WSL machine are made by that machine’s git; it has no pool.'
+    return copy.main.worktreePool.poolLease.worktreesOnAWSLMachine
   }
-  if (isNetworkSharePath(repoRoot)) return 'Repositories on a network share do not have a worktree pool.'
+  if (isNetworkSharePath(repoRoot)) return copy.main.worktreePool.poolLease.repositoriesOnANetworkShare
   return null
 }
 
@@ -98,12 +98,12 @@ function ensureBase(ctx: PoolContext, pool: PoolRuntime, local: { ref: string; s
     const stale = !record.lastFetchAt || ctx.now() - record.lastFetchAt >= ctx.fetchFreshMs
     const backingOff = pool.fetchFailedAt !== null && ctx.now() - pool.fetchFailedAt < ctx.fetchBackoffMs
     if (ref.includes('/') && stale && backingOff) {
-      note = `${ref} was not fetched (the last fetch failed); forked from where it last stood`
+      note = copy.main.worktreePool.poolLease.wasNotFetchedTheLast(ref)
     } else if (ref.includes('/') && stale) {
       const fetched = await fetchBase(ctx.git, record.repoRoot, ref)
       if (!fetched.ok) {
         ctx.log(`${record.repoRoot}: fetch of ${ref} failed (${tail(fetched.message)}); using the ref as it is`)
-        note = `${ref} could not be fetched (${tail(fetched.message) ?? 'no reason given'}); forked from where it last stood`
+        note = copy.main.worktreePool.poolLease.couldNotBeFetchedForked(ref, tail(fetched.message))
       }
       pool.fetchFailedAt = fetched.ok ? null : ctx.now()
       await ctx.withPool(pool, async () => {
@@ -118,10 +118,12 @@ function ensureBase(ctx: PoolContext, pool: PoolRuntime, local: { ref: string; s
       })
     }
     const sha = await revParseCommit(ctx.git, record.repoRoot, ref)
-    return sha ? { ref, sha, note } : { ...local, note: note ?? `${ref} could not be read after the fetch` }
+    return sha
+      ? { ref, sha, note }
+      : { ...local, note: note ?? copy.main.worktreePool.poolLease.couldNotBeReadAfter(ref) }
   })().catch((error: unknown): LeaseBase => ({
     ...local,
-    note: `${local.ref} could not be fetched (${messageOf(error)}); forked from where it last stood`,
+    note: copy.main.worktreePool.poolLease.couldNotBeFetchedForked(local.ref, messageOf(error)),
   }))
   pool.fetch = run
   void run.then(() => {
@@ -155,7 +157,7 @@ async function localBase(ctx: PoolContext, pool: PoolRuntime): Promise<{ ref: st
 async function resetSlot(ctx: PoolContext, pool: PoolRuntime, slot: SlotRecord, target: string): Promise<boolean> {
   const gitDir = await readSlotGitDir(ctx.git, slot.path)
   if (!gitDir) {
-    await hold(ctx, pool, slot, 'error', 'the slot is no longer a git worktree')
+    await hold(ctx, pool, slot, 'error', copy.main.worktreePool.poolLease.theSlotIsNoLonger)
     return false
   }
   // A reset op still on the slot is a previous run's, cut short (recovery
@@ -169,22 +171,22 @@ async function resetSlot(ctx: PoolContext, pool: PoolRuntime, slot: SlotRecord, 
     resumingOwnReset,
   )
   if (lockVerdict === 'busy') {
-    await hold(ctx, pool, slot, 'error', 'git is busy in this worktree (index.lock)')
+    await hold(ctx, pool, slot, 'error', copy.main.worktreePool.poolLease.gitIsBusyInThis)
     return false
   }
   const operation = await operationInProgress(gitDir)
   if (operation) {
-    await hold(ctx, pool, slot, 'operation', `a ${operation} is in progress`)
+    await hold(ctx, pool, slot, 'operation', copy.main.worktreePool.poolLease.aIsInProgress(operation))
     return false
   }
   const status = await readSlotStatus(ctx.git, slot.path)
   if (!status.ok) {
-    await hold(ctx, pool, slot, 'error', `status failed: ${status.message}`)
+    await hold(ctx, pool, slot, 'error', copy.main.worktreePool.poolLease.statusFailed(status.message))
     return false
   }
   const { oid, branch, changedPaths, trackedPaths, untracked } = status.status
   if (branch !== null) {
-    await hold(ctx, pool, slot, 'unexpected-head', `an idle slot is on ${branch}`, { branch })
+    await hold(ctx, pool, slot, 'unexpected-head', copy.main.worktreePool.poolLease.anIdleSlotIsOn(branch), { branch })
     return false
   }
   // A reset the previous run of the app started and did not finish leaves
@@ -206,11 +208,11 @@ async function resetSlot(ctx: PoolContext, pool: PoolRuntime, slot: SlotRecord, 
     resuming = untracked === 0 && between !== null && trackedPaths.every((path) => between.has(path))
   }
   if (changedPaths > 0 && !resuming) {
-    await hold(ctx, pool, slot, 'dirty', 'changes appeared in an idle slot', { changedPaths })
+    await hold(ctx, pool, slot, 'dirty', copy.main.worktreePool.poolLease.changesAppearedInAnIdle, { changedPaths })
     return false
   }
   if (!resuming && slot.baseSha && oid !== slot.baseSha) {
-    await hold(ctx, pool, slot, 'unexpected-head', 'an idle slot moved off the commit it was left at')
+    await hold(ctx, pool, slot, 'unexpected-head', copy.main.worktreePool.poolLease.anIdleSlotMovedOff)
     return false
   }
   // Tracked files hidden from `status` (`--assume-unchanged`,
@@ -222,7 +224,9 @@ async function resetSlot(ctx: PoolContext, pool: PoolRuntime, slot: SlotRecord, 
       pool,
       slot,
       'dirty',
-      hidden.ok ? `edits hidden from git status: ${hidden.paths.slice(0, 5).join(', ')}` : hidden.message,
+      hidden.ok
+        ? copy.main.worktreePool.poolLease.editsHiddenFromGitStatus(hidden.paths.slice(0, 5).join(', '))
+        : hidden.message,
       { changedPaths: hidden.ok ? hidden.paths.length : null },
     )
     return false
@@ -240,8 +244,8 @@ async function resetSlot(ctx: PoolContext, pool: PoolRuntime, slot: SlotRecord, 
         slot,
         'dirty',
         inTheWay === null
-          ? 'could not check for ignored files the reset would overwrite'
-          : `ignored files the reset would overwrite: ${inTheWay.slice(0, 5).join(', ')}`,
+          ? copy.main.worktreePool.poolLease.couldNotCheckForIgnored
+          : copy.main.worktreePool.poolLease.ignoredFilesTheResetWould(inTheWay.slice(0, 5).join(', ')),
         { changedPaths: inTheWay?.length ?? null },
       )
       return false
@@ -253,7 +257,7 @@ async function resetSlot(ctx: PoolContext, pool: PoolRuntime, slot: SlotRecord, 
   // delete it as if it were the old tree's leftovers.
   const ignoredBefore = await ignoredPaths(ctx.git, slot.path)
   if (ignoredBefore === null) {
-    await hold(ctx, pool, slot, 'error', 'could not list its ignored files before the reset')
+    await hold(ctx, pool, slot, 'error', copy.main.worktreePool.poolLease.couldNotListItsIgnored)
     return false
   }
   await ctx.withPool(pool, async () => {
@@ -265,13 +269,20 @@ async function resetSlot(ctx: PoolContext, pool: PoolRuntime, slot: SlotRecord, 
       'update-ref',
       '--no-deref',
       '-m',
+      // not-copy: This is the reflog entry that git keeps for the reset, not words that a window shows.
       'worktree pool: reset',
       'HEAD',
       target,
       oid ?? '',
     ])
     if (!moved.ok) {
-      await hold(ctx, pool, slot, 'unexpected-head', `HEAD moved during the reset: ${tail(moved.message)}`)
+      await hold(
+        ctx,
+        pool,
+        slot,
+        'unexpected-head',
+        copy.main.worktreePool.poolLease.headMovedDuringTheReset(tail(moved.message)),
+      )
       return false
     }
   }
@@ -283,7 +294,7 @@ async function resetSlot(ctx: PoolContext, pool: PoolRuntime, slot: SlotRecord, 
     'HEAD',
   ])
   if (!reset.ok) {
-    await hold(ctx, pool, slot, 'error', `reset failed: ${tail(reset.message)}`)
+    await hold(ctx, pool, slot, 'error', copy.main.worktreePool.poolLease.resetFailed(tail(reset.message)))
     return false
   }
   const removable = await cleanWouldRemove(ctx.git, slot.path)
@@ -295,15 +306,15 @@ async function resetSlot(ctx: PoolContext, pool: PoolRuntime, slot: SlotRecord, 
       slot,
       'dirty',
       wasIgnored === null
-        ? 'could not check what cleaning up after the reset would remove'
-        : `files the new base no longer ignores, which cleaning up would delete: ${wasIgnored.slice(0, 5).join(', ')}`,
+        ? copy.main.worktreePool.poolLease.couldNotCheckWhatCleaning
+        : copy.main.worktreePool.poolLease.filesTheNewBaseNo(wasIgnored.slice(0, 5).join(', ')),
       { changedPaths: wasIgnored?.length ?? null },
     )
     return false
   }
   const cleaned = await ctx.git(slot.path, ['clean', '-fd', '--quiet'])
   if (!cleaned.ok) {
-    await hold(ctx, pool, slot, 'error', `clean failed: ${tail(cleaned.message)}`)
+    await hold(ctx, pool, slot, 'error', copy.main.worktreePool.poolLease.cleanFailed(tail(cleaned.message)))
     return false
   }
   return true
@@ -563,7 +574,7 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
       if (!created) {
         // No start waits for it: once the lease has it, the slot is someone
         // else's, and a chat whose folder it was could only be refused then.
-        const taken = await holdIdle(ctx, slot.path, 'the pool is preparing this worktree for a new lease', {
+        const taken = await holdIdle(ctx, slot.path, copy.main.worktreePool.poolLease.thePoolIsPreparingThis, {
           refuseWaiters: true,
         })
         pathHold = 'release' in taken ? taken : null
@@ -936,7 +947,7 @@ export async function reclaim(
         pool,
         slot,
         !status.ok || !gitDir ? 'error' : operation ? 'operation' : status.status.branch ? 'unexpected-head' : 'dirty',
-        'found while giving it back to its chat',
+        copy.main.worktreePool.poolLease.foundWhileGivingItBack,
         status.ok ? { changedPaths: status.status.changedPaths, branch: status.status.branch } : {},
       )
       return {
@@ -949,7 +960,7 @@ export async function reclaim(
     // the slot's eventual removal takes with it. Held, as eviction holds them.
     const from = status.status.oid
     if (from && slot.baseSha && from !== slot.baseSha && !(await commitIsReachable(ctx.git, slot.path, from))) {
-      await hold(ctx, pool, slot, 'unexpected-head', 'found while giving it back to its chat: commits no branch has')
+      await hold(ctx, pool, slot, 'unexpected-head', copy.main.worktreePool.poolLease.foundWhileGivingItBack2)
       return {
         ok: false,
         message: copy.main.worktreePool.poolLease.theWorktreeThisChatUsedChanged,

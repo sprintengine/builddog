@@ -119,6 +119,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
     const removal = Promise.all(
       writes.map(([path, { kind, createdFile }]) =>
         removeAgentStateRegistrationAt(path, kind, { deleteIfEmpty: createdFile }).catch((error) => {
+          // not-copy: this warning goes only to the diagnostics log file, which no window shows.
           warn('Agent-state hook not removed at quit', `${path}: ${message(error)}`)
           return 'skipped' as const
         }),
@@ -190,6 +191,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
     if (pathStyle === 'wsl' && !integration) {
       // The launch waits for the distribution's Studio server before it gets
       // here; without it there is no socket there to point a hook at.
+      // not-copy: this warning goes only to the diagnostics log file, which no window shows.
       warn(
         'Agent-state hook not installed',
         `The BuildDog server in WSL was not running when ${cli} launched, so its hook could not be written. It is tried again on the next launch.`,
@@ -221,6 +223,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
           ? options.resolveReporterTemplatePath(spec.registration.template)
           : options.resolveReporterScriptPath()
       if (!sourceScriptPath) {
+        // not-copy: this warning goes only to the diagnostics log file, which no window shows.
         warn('Agent-state reporter missing', 'Reporter script not found in this build; agent state cannot be reported.')
         return
       }
@@ -244,6 +247,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
           })
         }
       } else {
+        // not-copy: this warning goes only to the diagnostics log file, which no window shows.
         warn('Agent-state hook install failed', result.message)
       }
     })
@@ -253,6 +257,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
       chainKey,
       next.catch(() => {}),
     )
+    // not-copy: this warning goes only to the diagnostics log file, which no window shows.
     await next.catch((error) => warn('Agent-state hook install threw', message(error)))
   }
 
@@ -292,6 +297,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
       chainKey,
       next.catch(() => {}),
     )
+    // not-copy: this warning goes only to the diagnostics log file, which no window shows.
     await next.catch((error) => warn('Agent-state workspace tidy threw', message(error)))
   }
 

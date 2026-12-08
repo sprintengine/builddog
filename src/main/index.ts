@@ -45,6 +45,7 @@ guardIpcSenders(
   (channel, event) => {
     // The document, not its query or fragment, which may carry a page's data.
     const url = event.senderFrame?.url
+    // not-copy: This only reaches the console warning below.
     const from = url ? url.split(/[?#]/u, 1)[0] : 'a frame that is gone'
     const key = `${channel}\0${from}`
     if (refusedIpc.has(key)) return

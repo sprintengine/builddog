@@ -368,6 +368,7 @@ export function parseClerkTokenResponse(payload: unknown, previousRefreshToken: 
     throw new TokenResponseError(copy.main.desktopIdentity.clerkTokenResponseHasAn(tokenType))
   }
 
+  // not-copy: The token type is the OAuth protocol's own value.
   return { accessToken, refreshToken, tokenType: 'Bearer', expiresIn }
 }
 
@@ -389,6 +390,7 @@ export function parseMultiauthTokenResponse(payload: unknown): TokenSet {
     throw new TokenResponseError(copy.main.desktopIdentity.accountServiceTokenResponseHas3)
   }
 
+  // not-copy: The token type is the OAuth protocol's own value.
   return { accessToken, refreshToken, tokenType: 'Bearer', expiresIn }
 }
 

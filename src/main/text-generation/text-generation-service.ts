@@ -111,7 +111,7 @@ export async function generateChatTitle(
       prompt: buildChatTitlePrompt(request.prompt),
       schema: CHAT_TITLE_OUTPUT_SCHEMA,
       read: (answer) => sanitizeGeneratedChatTitle(readChatTitleOutput(answer)),
-      nothing: 'title',
+      nothing: copy.main.textGeneration.textGenerationService.returnedNoUsableTitle,
     },
     deps,
   )
@@ -131,7 +131,7 @@ export async function generatePullRequestText(
       prompt: buildPullRequestTextPrompt(request.input),
       schema: PULL_REQUEST_TEXT_OUTPUT_SCHEMA,
       read: readPullRequestTextOutput,
-      nothing: 'pull request text',
+      nothing: copy.main.textGeneration.textGenerationService.returnedNoUsablePullRequestText,
     },
     deps,
   )
@@ -157,7 +157,9 @@ export async function generateCommitMessage(
       prompt: buildCommitMessagePrompt(request.input),
       schema: COMMIT_MESSAGE_OUTPUT_SCHEMA,
       read: (answer) => readCommitMessageOutput(answer, { conventional }),
-      nothing: conventional ? 'Conventional Commits message' : 'commit message',
+      nothing: conventional
+        ? copy.main.textGeneration.textGenerationService.returnedNoUsableConventionalCommitsMessage
+        : copy.main.textGeneration.textGenerationService.returnedNoUsableCommitMessage,
     },
     deps,
   )
@@ -299,8 +301,8 @@ async function runStructuredJob<T>(
     prompt: string
     schema: object
     read: (answer: unknown) => T | null
-    /** What a failed read says was missing: "returned no usable <nothing>". */
-    nothing: string
+    /** What a failed read says was missing: "<cli> returned no usable <thing>." */
+    nothing: (cli: string) => string
   },
   deps: TextGenerationServiceDeps,
 ): Promise<{ ok: true; value: T; ms: number } | Extract<TextGenerationResult, { ok: false }>> {
@@ -376,8 +378,8 @@ async function runStructuredJob<T>(
     if (value === null) {
       const reason = engine.cli === 'codex' ? null : readClaudeErrorResult(outcome.stdout)
       const message = reason
-        ? `${engine.cli} answered with an error: ${lastLine(reason)}`
-        : `${engine.cli} returned no usable ${job.nothing}.`
+        ? copy.main.textGeneration.textGenerationService.answeredWithAnError(engine.cli, lastLine(reason))
+        : job.nothing(engine.cli)
       return { ok: false, code: 'guardrail', message }
     }
     return { ok: true, value, ms: now() - startedAt }

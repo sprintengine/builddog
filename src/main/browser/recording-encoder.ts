@@ -122,7 +122,9 @@ export function createHostRecordingEncoder(deps: {
     if (recording.ended) return
     settle(recording)
     for (const [hostId, entry] of armed) if (entry.recordingId === recording.recordingId) armed.delete(hostId)
-    recording.answerStart?.(fail('capture_failed', outcome.error ?? 'The recording ended before it started.'))
+    recording.answerStart?.(
+      fail('capture_failed', outcome.error ?? copy.main.browser.recordingEncoder.theRecordingEndedBeforeIt),
+    )
     recording.answerStart = null
     listener?.ended(recording.recordingId, outcome)
   }
@@ -157,11 +159,12 @@ export function createHostRecordingEncoder(deps: {
     const gone = (why: string) => {
       for (const recording of [...running.values()]) if (recording.host === host) end(recording, { error: why })
     }
-    host.once('destroyed', () => gone('The window hosting the tab closed.'))
-    host.on('render-process-gone', () => gone('The window hosting the tab stopped responding and was reloaded.'))
+    host.once('destroyed', () => gone(copy.main.browser.recordingEncoder.theWindowHostingTheTab))
+    host.on('render-process-gone', () => gone(copy.main.browser.recordingEncoder.theWindowHostingTheTab2))
     // A reload of the window's page drops its recorders with it.
     host.on('did-start-navigation', (details: { isMainFrame?: boolean; isSameDocument?: boolean }) => {
-      if (details?.isMainFrame && !details.isSameDocument) gone('The window hosting the tab reloaded.')
+      if (details?.isMainFrame && !details.isSameDocument)
+        gone(copy.main.browser.recordingEncoder.theWindowHostingTheTab3)
     })
   }
 
@@ -186,7 +189,12 @@ export function createHostRecordingEncoder(deps: {
     for (const [hostId, entry] of armed) if (entry.recordingId === recording.recordingId) armed.delete(hostId)
     if (payload.ok !== true) {
       settle(recording)
-      answer(fail('capture_failed', String(payload.message || 'The tab could not be captured.').slice(0, 500)))
+      answer(
+        fail(
+          'capture_failed',
+          String(payload.message || copy.main.browser.recordingEncoder.theTabCouldNotBe).slice(0, 500),
+        ),
+      )
       return
     }
     const dimension = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : 0)
@@ -222,7 +230,7 @@ export function createHostRecordingEncoder(deps: {
       const guest = deps.tabs.webContentsOf(input.tabId)
       const host = deps.tabs.hostOf(input.tabId)
       if (!guest || guest.isDestroyed() || !host || host.isDestroyed()) {
-        return fail('no_tab', 'The browser tab is not open in a window.')
+        return fail('no_tab', copy.main.browser.recordingEncoder.theBrowserTabIsNot)
       }
       installHandler(host.session)
       watchHost(host)
@@ -248,7 +256,7 @@ export function createHostRecordingEncoder(deps: {
       await previous
       try {
         if (recording.ended || host.isDestroyed())
-          return fail('capture_failed', 'The recording was stopped as it began.')
+          return fail('capture_failed', copy.main.browser.recordingEncoder.theRecordingWasStoppedAs)
         armed.set(host.id, { recordingId: recording.recordingId, guest, expiresAt: now() + ARM_TTL_MS })
         return await new Promise<RecordingEncoderStarted | RecordingFailure>((resolve) => {
           recording.answerStart = resolve
@@ -275,7 +283,7 @@ export function createHostRecordingEncoder(deps: {
         return
       }
       // A start still waiting is answered now; the window stops whatever began.
-      recording.answerStart?.(fail('capture_failed', 'The recording was stopped as it began.'))
+      recording.answerStart?.(fail('capture_failed', copy.main.browser.recordingEncoder.theRecordingWasStoppedAs))
       recording.answerStart = null
       recording.host.send(BROWSER_RECORDING_STOP_CHANNEL, { recordingId })
     },

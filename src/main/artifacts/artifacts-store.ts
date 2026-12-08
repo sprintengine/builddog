@@ -102,28 +102,22 @@ function lastLines(result: GitCommandResult): string {
 export function describeGitFailure(label: string, what: string, result: GitCommandResult): string {
   const text = `${result.stderr}\n${result.message ?? ''}`
   if (/tell me who you are|unable to auto-detect email/i.test(text)) {
-    return (
-      `git has no name and email to commit to ${label} with. Set them once with ` +
-      '`git config --global user.name "…"` and `git config --global user.email "…"`.'
-    )
+    return copy.main.artifacts.artifactsStore.gitHasNoNameAndEmail(label)
   }
   if (/Permission denied \(publickey|Host key verification failed/i.test(text)) {
-    return `${label} refused this machine’s SSH key. Load it with \`ssh-add\` and check it has write access, or use the https address.`
+    return copy.main.artifacts.artifactsStore.refusedThisMachinesSSHKey(label)
   }
   if (
     /Authentication failed|could not read Username|could not read Password|terminal prompts disabled|\b40[13]\b|Permission to .* denied|Repository not found|not found|does not appear to be a git repository/i.test(
       text,
     )
   ) {
-    return (
-      `${label} refused to ${what}: it does not exist, or this machine is not signed in with access to it. ` +
-      'Sign in to the host with `gh auth login --hostname <host>` (or add a token in Settings ▸ Version control for github.com), with an account that can push to it.'
-    )
+    return copy.main.artifacts.artifactsStore.refusedToItDoesNotExist(label, what)
   }
   if (/Could not resolve host|unable to access|Failed to connect|timed out|Connection refused/i.test(text)) {
-    return `Could not reach ${label} to ${what}. Check the network and try again.`
+    return copy.main.artifacts.artifactsStore.couldNotReachToCheck(label, what)
   }
-  return `git could not ${what} ${label}: ${lastLines(result) || 'it failed without saying why.'}`
+  return copy.main.artifacts.artifactsStore.gitCouldNot(what, label, lastLines(result))
 }
 
 function isRefusedPush(result: GitCommandResult): boolean {
@@ -216,12 +210,15 @@ export function createGitStore(input: {
   /** The clone at the remote's main, clean; on an empty remote, an empty main with no commits. */
   const sync = async (): Promise<void> => {
     await ensureClone()
-    await must(signedIn(dir, ['fetch', '--no-tags', '--prune', '--quiet', 'origin']), 'fetch from')
+    await must(
+      signedIn(dir, ['fetch', '--no-tags', '--prune', '--quiet', 'origin']),
+      copy.main.artifacts.artifactsStore.fetchFrom,
+    )
     const remoteMain = await deps.git(dir, ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main'])
     if (remoteMain.ok && remoteMain.stdout.trim()) {
       await must(
         deps.git(dir, ['checkout', '--quiet', '--force', '-B', 'main', 'refs/remotes/origin/main']),
-        'check out',
+        copy.main.artifacts.artifactsStore.checkOut,
       )
       await must(deps.git(dir, ['reset', '--quiet', '--hard', 'refs/remotes/origin/main']), 'reset')
     } else {
@@ -278,7 +275,7 @@ export function createGitStore(input: {
             if (!status.stdout.trim()) return await kept(made.value, await headCommit())
             await must(
               deps.git(dir, ['commit', '--quiet', '--no-verify', '-m', made.message], undefined, { timeoutMs: 60_000 }),
-              'commit to',
+              copy.main.artifacts.artifactsStore.commitTo,
             )
             // No pre-push hook: the person's own (a global hooksPath) would
             // run with the sign-in in its environment.
@@ -293,7 +290,7 @@ export function createGitStore(input: {
               throw new StoreError(
                 isRefusedPush(pushed)
                   ? copy.main.artifacts.artifactsStore.keptMovingWhileThisWas(label, PUSH_ATTEMPTS)
-                  : describeGitFailure(label, 'take the push', pushed),
+                  : describeGitFailure(label, copy.main.artifacts.artifactsStore.takeThePush, pushed),
               )
             }
             await new Promise((resolve) => setTimeout(resolve, delay(attempt)))
@@ -316,7 +313,7 @@ export function createGitStore(input: {
         checks.push({
           label: copy.main.artifacts.artifactsStore.repository,
           status: 'fail',
-          detail: describeGitFailure(label, 'be read', listed),
+          detail: describeGitFailure(label, copy.main.artifacts.artifactsStore.beRead, listed),
         })
         return checks
       }
@@ -335,7 +332,7 @@ export function createGitStore(input: {
       // push, and nothing is sent or created.
       const probe = await mkdtemp(join(tmpdir(), 'artifacts-push-check-'))
       try {
-        await must(deps.git(probe, ['init', '--quiet']), 'prepare a check for')
+        await must(deps.git(probe, ['init', '--quiet']), copy.main.artifacts.artifactsStore.prepareACheckFor)
         await must(
           deps.git(probe, [
             '-c',
@@ -348,9 +345,10 @@ export function createGitStore(input: {
             '--no-verify',
             '--no-gpg-sign',
             '-m',
+            // not-copy: this is the message of a probe commit in a throwaway repository, which is only pushed with --dry-run.
             'push check',
           ]),
-          'prepare a check for',
+          copy.main.artifacts.artifactsStore.prepareACheckFor,
         )
         const pushed = await signedIn(probe, ['push', '--dry-run', '--quiet', '--', remote, `HEAD:${PUSH_CHECK_REF}`], {
           kind: 'network',
@@ -365,7 +363,7 @@ export function createGitStore(input: {
             : {
                 label: copy.main.artifacts.artifactsStore.push,
                 status: 'fail',
-                detail: describeGitFailure(label, 'take a push', pushed),
+                detail: describeGitFailure(label, copy.main.artifacts.artifactsStore.takeAPush, pushed),
               },
         )
       } catch (error) {

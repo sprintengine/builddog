@@ -80,7 +80,7 @@ const realTimers: Timers = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 }
 
-const NO_CHECKOUT = 'This chat has no checkout on this computer to read.'
+const NO_CHECKOUT = copy.main.conversationCheckoutChanges.thisChatHasNoCheckout
 
 /** The repository's top folder, which every path a step lists is relative to; null where the folder is not one. */
 async function toplevelOf(folder: string): Promise<string | null> {

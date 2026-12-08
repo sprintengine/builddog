@@ -552,6 +552,7 @@ export async function acquireInstanceLock(
       if ((await takeOverLock(lockPath, text, info?.mtimeMs ?? null, body)) === 'taken') return { ok: true }
       continue
     }
+    // not-copy: The holder is named only in the pool's log line, which no window shows.
     return { ok: false, holder: `${holder.host ?? 'unknown host'} (pid ${holder.pid ?? '?'})` }
   }
   return { ok: false, holder: 'unknown' }

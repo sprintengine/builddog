@@ -622,9 +622,6 @@ type ServiceEntry = {
 /** One load of a module: the host it was handed, and whether switching it off has retired that host. */
 type ModuleLoad = { generation: number; retired: () => boolean }
 
-const switchedOff = (moduleId: string, what: string): string =>
-  `Extension "${moduleId}" was switched off; the host it was given ${what}.`
-
 // The key the storage service is provided under (service-tokens.ts'
 // ModuleStorageToken, and the SDK's private token behind getModuleStorage).
 // Spelled out here because service-tokens.ts imports this file.
@@ -1063,7 +1060,8 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       return cache
     }
     const live = () => {
-      if (load.retired()) throw new Error(switchedOff(moduleId, `no longer reaches service "${key}"`))
+      if (load.retired())
+        throw new Error(copy.main.moduleHost.mainHost.switchedOffNoLongerReachesService(moduleId, key))
     }
     const child = (place: Place, member: string): Place => ({
       path: place.path ? `${place.path}.${member}` : member,
@@ -1158,7 +1156,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     if (expected === undefined) {
       throw new Error(copy.main.moduleHost.mainHost.isNotAmongModuleS(relativePath, moduleId))
     }
-    const candidate = resolveContainedPath(root, relativePath, 'asset path')
+    const candidate = resolveContainedPath(root, relativePath, copy.main.moduleHost.mainHost.assetPath)
     const realRoot = realpathSync(root)
     const real = realpathSync(candidate)
     const within = relative(realRoot, real)
@@ -1185,10 +1183,10 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     const retired = (): boolean => (loadGenerations.get(moduleId) ?? 0) !== generation
     const live = scopedHostFor(moduleId, { generation, retired })
     const refuseRetired = (): void => {
-      if (retired()) throw new Error(switchedOff(moduleId, 'no longer takes registrations'))
+      if (retired()) throw new Error(copy.main.moduleHost.mainHost.switchedOffNoLongerTakesRegistrations(moduleId))
     }
     const refuseUse = (): void => {
-      if (retired()) throw new Error(switchedOff(moduleId, "no longer reaches the host's services"))
+      if (retired()) throw new Error(copy.main.moduleHost.mainHost.switchedOffNoLongerReachesServices(moduleId))
     }
     // The host's gate for one of its own methods (EXTENSION_MAIN_HOST_METHODS).
     const enforce = (name: keyof typeof EXTENSION_MAIN_HOST_METHODS): void => {
@@ -1217,7 +1215,11 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       },
       async getWorkspaceGitInfo(workspaceId) {
         if (retired())
-          return { ok: false, code: 'unavailable', message: switchedOff(moduleId, "no longer reads a workspace's git") }
+          return {
+            ok: false,
+            code: 'unavailable',
+            message: copy.main.moduleHost.mainHost.switchedOffNoLongerReadsGit(moduleId),
+          }
         const decision = gate(moduleId, 'getWorkspaceGitInfo', EXTENSION_MAIN_HOST_METHODS.getWorkspaceGitInfo)
         if (!decision.ok) return { ok: false, code: decision.code, message: decision.message }
         return live.getWorkspaceGitInfo(workspaceId)
@@ -1317,24 +1319,21 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
           const wire = mcpToolWireName(tool.name)
           const core = coreMcpToolConflict(tool.name, coreNames)
           if (core) {
-            throw new Error(
-              `MCP tool "${tool.name}" from module "${moduleId}" collides with the core gateway tool "${core}"; ` +
-                'core tool names and families are reserved, so give the tool a name of your own.',
-            )
+            throw new Error(copy.main.moduleHost.mainHost.mCPToolFromModuleCollides(tool.name, moduleId, core))
           }
           const existing = allModuleTools().find((entry) => mcpToolWireName(entry.registration.name) === wire)
           if (existing) {
             throw new Error(
-              `MCP tool "${tool.name}" is already registered by module "${existing.moduleId}"` +
-                (existing.registration.name === tool.name ? '.' : ` (as "${existing.registration.name}").`),
+              copy.main.moduleHost.mainHost.mCPToolIsAlreadyRegisteredAs(
+                tool.name,
+                existing.moduleId,
+                existing.registration.name,
+              ),
             )
           }
           const twin = batch.get(wire)
           if (twin !== undefined) {
-            throw new Error(
-              `MCP tool "${tool.name}" is registered twice by module "${moduleId}"` +
-                (twin === tool.name ? '.' : ` (also as "${twin}").`),
-            )
+            throw new Error(copy.main.moduleHost.mainHost.mCPToolIsRegisteredTwice(tool.name, moduleId, twin))
           }
           batch.set(wire, tool.name)
         }
@@ -1487,10 +1486,12 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   }
 
   async function unregisterModule(moduleId: string): Promise<void> {
+    // not-copy: the label goes only into the console warning that a failed hook logs.
     await runHooks(
       shutdownBeginHooks.filter((entry) => entry.moduleId === moduleId),
       `shutdown-begin for module "${moduleId}"`,
     )
+    // not-copy: the label goes only into the console warning that a failed hook logs.
     await runHooks(
       [...shutdownHooks].reverse().filter((entry) => entry.moduleId === moduleId),
       `shutdown for module "${moduleId}"`,
@@ -1532,13 +1533,11 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     for (const name of names) {
       const wire = mcpToolWireName(name)
       const core = coreMcpToolConflict(name, coreNames)
-      if (core)
-        return `MCP tool "${name}" from extension "${moduleId}" collides with the core gateway tool "${core}"; core tool names and families are reserved, so give the tool a name of your own.`
+      if (core) return copy.main.moduleHost.mainHost.mCPToolFromExtensionCollides(name, moduleId, core)
       const existing = others.find((tool) => mcpToolWireName(tool.registration.name) === wire)
-      if (existing) return `MCP tool "${name}" is already registered by module "${existing.moduleId}".`
+      if (existing) return copy.main.moduleHost.mainHost.mCPToolIsAlreadyRegistered(name, existing.moduleId)
       const twin = seen.get(wire)
-      if (twin !== undefined)
-        return `MCP tool "${name}" is declared twice by extension "${moduleId}" (also as "${twin}").`
+      if (twin !== undefined) return copy.main.moduleHost.mainHost.mCPToolIsDeclaredTwice(name, moduleId, twin)
       seen.set(wire, name)
     }
     return null
@@ -1588,6 +1587,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       await runHooks(startupHooks, 'startup')
     },
     async runStartupForModule(moduleId: string): Promise<void> {
+      // not-copy: the label goes only into the console warning that a failed hook logs.
       await runHooks(
         startupHooks.filter((entry) => entry.moduleId === moduleId),
         `startup for module "${moduleId}"`,

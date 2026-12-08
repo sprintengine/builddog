@@ -100,6 +100,7 @@ type EditorLauncherSpec = {
   notTheEditor?(candidate: string, probe: LauncherProbe): boolean
 }
 
+// not-copy: The table holds command names, app bundle names and bundle ids that the search for each editor matches.
 const EDITOR_LAUNCHERS: Record<Exclude<FolderOpenTargetId, 'finder'>, EditorLauncherSpec> = {
   vscode: {
     cliNames: ['code'],
@@ -223,6 +224,7 @@ const EDITOR_LAUNCHERS: Record<Exclude<FolderOpenTargetId, 'finder'>, EditorLaun
   },
 }
 
+// not-copy: The table holds the product names of the editors, which are names rather than words.
 const TARGET_NAMES: Record<FolderOpenTargetId, string> = {
   vscode: 'VS Code',
   'vscode-insiders': 'VS Code Insiders',
@@ -362,6 +364,7 @@ export function pickInstalledBundle(candidates: readonly string[], home: string)
   if (bundles.length === 0) return null
   const rank = (bundle: string): number => {
     if (bundle.startsWith('/Applications/')) return 0
+    // not-copy: This is the name of a folder on disk, which makes a path.
     if (home && bundle.startsWith(posixPath.join(home, 'Applications') + '/')) return 1
     return 2
   }
@@ -530,16 +533,20 @@ function wellKnownCliDirs(probe: LauncherProbe): string[] {
   const { platform, env } = probe
   if (platform === 'darwin') {
     const home = env.HOME ?? ''
+    // not-copy: This is a folder on disk.
     return home ? [posixPath.join(home, 'Library/Application Support/JetBrains/Toolbox/scripts')] : []
   }
   if (platform === 'win32') {
     const dirs: string[] = []
     const local = env.LOCALAPPDATA
     if (local) {
+      // not-copy: These are the names of folders on disk, which make a path.
       dirs.push(windowsPath.join(local, 'JetBrains', 'Toolbox', 'scripts'))
+      // not-copy: These are the names of folders on disk, which make a path.
       dirs.push(windowsPath.join(local, 'Programs', 'Microsoft VS Code', 'bin'))
     }
     const programFiles = env.ProgramFiles
+    // not-copy: These are the names of folders on disk, which make a path.
     if (programFiles) dirs.push(windowsPath.join(programFiles, 'Microsoft VS Code', 'bin'))
     return dirs
   }
@@ -588,6 +595,7 @@ function findMacApp(appNames: string[], probe: LauncherProbe): string | null {
   const home = probe.env.HOME ?? ''
   // JetBrains Toolbox keeps its installs in a folder of their own under the
   // user's Applications, so that folder is one of the places an IDE lives.
+  // not-copy: These are folders on disk.
   const searchDirs = home
     ? ['/Applications', posixPath.join(home, 'Applications'), posixPath.join(home, 'Applications/JetBrains Toolbox')]
     : ['/Applications']

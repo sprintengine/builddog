@@ -49,7 +49,7 @@ async function verifyMarketplacePlugin(
 
   // Claude Code plugins are the one kind of row the marketplace installs.
   if (!isClaudeCodePluginEntry(registryEntry.entry)) {
-    const message = `${registryEntry.entry.name} is not a Claude Code plugin, so there is nothing to install.`
+    const message = copy.main.marketplace.pluginVerify.isNotAClaudeCode(registryEntry.entry.name)
     return {
       classification: 'invalid',
       permissions: [],

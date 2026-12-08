@@ -26,6 +26,7 @@ import { createPosixLocalHost } from './posix-local-host'
 import { createWindowsHost } from './windows-host'
 import { createWslHost, type WslDistributionLink, type WslMachineAccess } from './wsl-host'
 import { knownWslListing, listWslDistros, type WslListing } from './wsl-distro'
+import { copy } from '../../shared/copy'
 
 export type HostRegistryDeps = {
   platform?: NodeJS.Platform
@@ -61,7 +62,7 @@ export type HostRegistry = {
   dispose(): Promise<void>
 }
 
-const WSL_NOT_INSTALLED = 'WSL is not installed on this PC, or it did not answer. Install it with `wsl --install`.'
+const WSL_NOT_INSTALLED = copy.main.hosts.hostRegistry.wSLIsNotInstalledOn
 
 export function createHostRegistry(deps: HostRegistryDeps): HostRegistry {
   // Read on every call rather than once: tests stand in for Windows by

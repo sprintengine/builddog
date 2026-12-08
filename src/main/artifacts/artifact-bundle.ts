@@ -442,8 +442,8 @@ export async function collectArtifactBundle(
         if (kind !== 'file' || isHiddenFrom(dirname(entry), resolved)) {
           warnings.add(
             kind === 'link'
-              ? `${raw} (in ${posix(relative(dirname(entry), file))}) is a symbolic link; links are not followed, so it is left out.`
-              : `${raw} (in ${posix(relative(dirname(entry), file))}) is a hidden file; it is left out.`,
+              ? copy.main.artifacts.artifactBundle.inIsASymbolicLink(raw, posix(relative(dirname(entry), file)))
+              : copy.main.artifacts.artifactBundle.inIsAHiddenFile(raw, posix(relative(dirname(entry), file))),
           )
           continue
         }
@@ -460,9 +460,7 @@ export async function collectArtifactBundle(
     }
   }
   if (remoteHosts.size > 0) {
-    warnings.add(
-      `It loads from the network (${[...remoteHosts].sort().join(', ')}); those files are not published with it.`,
-    )
+    warnings.add(copy.main.artifacts.artifactBundle.itLoadsFromTheNetwork([...remoteHosts].sort().join(', ')))
   }
 
   const all = [...included]

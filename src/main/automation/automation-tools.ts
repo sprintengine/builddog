@@ -112,9 +112,7 @@ const CONFIRM_POLL_INTERVAL_MS = 150
 /** The launches that waited on a dependency install, kept for `agent.status` to report. */
 const DEFERRED_LAUNCHES_KEPT = 128
 /** Why a launch answered before its agent started says nothing yet about telling the caller. */
-const DEFERRED_NOTIFY_REASON =
-  'The agent starts when its worktree finishes installing dependencies, and the caller is linked to it then if ' +
-  'it can be; agent.status says whether it was. Until it starts, read agent.status.'
+const DEFERRED_NOTIFY_REASON = copy.main.automation.automationTools.agentStartsCallerLinkedThen
 
 // All agents spawn on Auto unless someone chooses another preset (owner
 // request 2026-10-01; Bypass before then), and that holds on this surface too
@@ -128,6 +126,7 @@ const DEFERRED_NOTIFY_REASON =
 const LAUNCH_PERMISSION_PRESETS = ['none', 'manual', 'auto', 'bypass'] as const satisfies readonly CliPermissionPreset[]
 
 // Said on every launching tool, so an agent learns the rule before it is refused by it.
+// not-copy: this sentence goes into the descriptions of the launching tools, which only an agent reads.
 const CALLER_PRESET_CAP_SENTENCE =
   "Called by an agent of this app, the launch runs no looser than that agent's own preset: a looser one " +
   'is refused with "permission_escalation", and an omitted one takes the stricter of the two.'
@@ -393,8 +392,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     return (await confineToRoots(folder, roots)).ok
   }
 
-  const DEVICE_FOLDER_REFUSED =
-    'A paired device names only folders inside the projects this machine has open. Open that project on this machine first.'
+  const DEVICE_FOLDER_REFUSED = copy.main.automation.automationTools.aPairedDeviceNamesOnly
 
   // Backlog and Automations services speak absolute workspace roots; tools
   // speak workspace ids. Resolution goes through main's registry, so a tool can
@@ -404,11 +402,12 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   // from.
   function resolveWorkspaceRoot(workspaceId: string, context?: McpConnectionContext): { root: string } | McpToolResult {
     const workspace = findWorkspace(workspaceId, context)
-    if (!workspace) return failure('unknown_workspace', `Workspace "${workspaceId}" is not known to the running app.`)
+    if (!workspace)
+      return failure('unknown_workspace', copy.main.automation.automationTools.workspaceIsNotKnownTo(workspaceId))
     if (!workspace.folderPath) {
       return failure(
         'workspace_without_folder',
-        `Workspace "${workspaceId}" has no usable folder path in this app session; open it in the app first.`,
+        copy.main.automation.automationTools.workspaceHasNoUsableFolder(workspaceId),
       )
     }
     return { root: workspace.folderPath }
@@ -427,7 +426,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   ): Promise<{ root: string } | McpToolResult> {
     if (args.projectRoot !== undefined) {
       if (typeof args.projectRoot !== 'string' || !isAbsolute(args.projectRoot)) {
-        return failure('invalid_arguments', '"projectRoot" must be an absolute path to the project folder.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.projectRootMustBeAnAbsolute)
       }
       if (isPairedDevice(context) && !(await deviceMayName(args.projectRoot)))
         return failure('folder_refused', DEVICE_FOLDER_REFUSED)
@@ -435,10 +434,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     }
     const workspace = connectionWorkspace(context)
     if (workspace?.folderPath) return { root: workspace.folderPath }
-    return failure(
-      'project_root_required',
-      'This connection has no resolvable workspace to default from; pass "projectRoot" (the absolute path to the project folder).',
-    )
+    return failure('project_root_required', copy.main.automation.automationTools.thisConnectionHasNoResolvable)
   }
 
   // A launch prompt the CLI would parse as an option (`launchPromptReadsAsOption`)
@@ -503,19 +499,13 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
           .getWorkspaceSyncSnapshot()
           .state.workspaces.find((candidate) => candidate.folderPath === resolved.root) ?? null
       if (!workspace?.folderPath) {
-        return failure(
-          'workspace_not_open',
-          `No open workspace uses the folder "${resolved.root}"; this tool needs that project open in the app.`,
-        )
+        return failure('workspace_not_open', copy.main.automation.automationTools.noOpenWorkspaceUsesThe(resolved.root))
       }
       return { workspace, root: workspace.folderPath }
     }
     const workspace = connectionWorkspace(context)
     if (workspace?.folderPath) return { workspace, root: workspace.folderPath }
-    return failure(
-      'project_root_required',
-      'This connection has no resolvable workspace to default from; pass "projectRoot" (the absolute path to the project folder).',
-    )
+    return failure('project_root_required', copy.main.automation.automationTools.thisConnectionHasNoResolvable)
   }
 
   function agentTerminalSession(
@@ -536,14 +526,17 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   function validatePermissionPreset(args: Record<string, unknown>): CliPermissionPreset | undefined | McpToolResult {
     if (args.permissionPreset === undefined) return undefined
     if (typeof args.permissionPreset !== 'string') {
-      return failure('invalid_arguments', '"permissionPreset" must be a string when provided.')
+      return failure('invalid_arguments', copy.main.automation.automationTools.permissionPresetMustBeAString)
     }
     // Parsed, not compared: an external caller written before the preset
     // rename still sends `bypass_all`, `default` or `auto_workspace`. Each
     // keeps meaning what its caller meant rather than failing on a spelling.
     const requested = parseCliPermissionPreset(args.permissionPreset)
     if (!requested) {
-      return failure('invalid_arguments', `"permissionPreset" must be one of: ${LAUNCH_PERMISSION_PRESETS.join(', ')}.`)
+      return failure(
+        'invalid_arguments',
+        copy.main.automation.automationTools.permissionPresetMustBeOneOf(LAUNCH_PERMISSION_PRESETS.join(', ')),
+      )
     }
     return requested
   }
@@ -572,9 +565,9 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   ): { permissionPreset?: CliPermissionPreset; permissionMode?: string } | McpToolResult {
     if (args.permissionMode === undefined) return {}
     const cli = optionalString(args.cli)
-    if (!cli) return failure('invalid_arguments', '"permissionMode" is one CLI\'s own mode: name the "cli" with it.')
+    if (!cli) return failure('invalid_arguments', copy.main.automation.automationTools.permissionModeIsOneCLIsOwn)
     const plugin = backends.listPlugins().find((candidate) => candidate.manifest.id === cli)
-    if (!plugin) return failure('unknown_cli', `No agent CLI "${cli}" is registered in this app.`)
+    if (!plugin) return failure('unknown_cli', copy.main.automation.automationTools.noAgentCLIIsRegistered(cli))
     const preset = validatePermissionPreset(args)
     if (preset !== undefined && typeof preset !== 'string') return preset
     const resolved = resolveNamedPermissionMode(
@@ -612,15 +605,15 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     let worktreeBaseRef: string | undefined
     if (args.worktree !== undefined) {
       if (typeof args.worktree !== 'object' || args.worktree === null || Array.isArray(args.worktree)) {
-        return failure('invalid_arguments', '"worktree" must be an object with an optional "name".')
+        return failure('invalid_arguments', copy.main.automation.automationTools.worktreeMustBeAnObject)
       }
       const rawName = (args.worktree as { name?: unknown }).name
       if (rawName !== undefined && typeof rawName !== 'string') {
-        return failure('invalid_arguments', '"worktree.name" must be a string when provided.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.worktreeNameMustBeA)
       }
       const rawBaseRef = (args.worktree as { baseRef?: unknown }).baseRef
       if (rawBaseRef !== undefined && typeof rawBaseRef !== 'string') {
-        return failure('invalid_arguments', '"worktree.baseRef" must be a string when provided.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.worktreeBaseRefMustBeA)
       }
       worktreeRequested = true
       worktreeName = optionalString(rawName)
@@ -677,7 +670,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       if ('error' in created) {
         return failure(
           'worktree_unavailable',
-          `Could not create an isolated worktree for the launch (${created.error}). The folder must be a git repository.`,
+          copy.main.automation.automationTools.couldNotCreateAnIsolated(created.error),
         )
       }
       worktree = { path: created.worktreePath, branch: created.branch }
@@ -691,7 +684,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
         // Not deferred: the agent starts after the install, as a window's does,
         // and not at all once the app is quitting.
         if ((await installing.settled) === null) {
-          return failure('app_quitting', 'The app quit before the agent started.')
+          return failure('app_quitting', copy.main.automation.automationTools.theAppQuitBeforeThe)
         }
       }
     }
@@ -739,7 +732,11 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     if (!live) {
       return failure(
         'launch_confirmation_timeout',
-        `Agent "${agentId}" was launched in workspace "${plan.workspaceId}" but no live terminal session registered within ${LAUNCH_CONFIRM_TIMEOUT_MS}ms; treat the launch as unverified. Read agent.status for the current state.`,
+        copy.main.automation.automationTools.agentWasLaunchedInWorkspace(
+          agentId,
+          plan.workspaceId,
+          LAUNCH_CONFIRM_TIMEOUT_MS,
+        ),
       )
     }
     // The workspace record is only the shape callers project; main has held it
@@ -748,7 +745,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     // would report a launch timeout for something that is not a launch problem.
     const workspace = findWorkspace(plan.workspaceId)
     if (!workspace) {
-      return failure('unknown_workspace', `Workspace "${plan.workspaceId}" is not known to the running app.`)
+      return failure('unknown_workspace', copy.main.automation.automationTools.workspaceIsNotKnownTo(plan.workspaceId))
     }
     // `live` is the session the launch actually minted, carried out so a caller
     // that needs the session id (terminal.create answers with it) reads the
@@ -775,7 +772,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   ): DeferredLaunch | McpToolResult {
     const workspace = findWorkspace(plan.workspaceId)
     if (!workspace) {
-      return failure('unknown_workspace', `Workspace "${plan.workspaceId}" is not known to the running app.`)
+      return failure('unknown_workspace', copy.main.automation.automationTools.workspaceIsNotKnownTo(plan.workspaceId))
     }
     const agentId = `agent-${plan.cli}-${newAgentIdSuffix()}`
     const record: DeferredLaunchRecord = {
@@ -973,7 +970,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       const dashed = refuseOptionLikePrompt(args.prompt)
       if (dashed) return dashed
       if (args.notifyParent !== undefined && typeof args.notifyParent !== 'boolean') {
-        return failure('invalid_arguments', '"notifyParent" must be a boolean when provided.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.notifyParentMustBeABoolean)
       }
 
       const namedMode = resolveLaunchPermissionMode(args)
@@ -986,11 +983,11 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
 
       const host = args.host === undefined ? undefined : normalizeExecutionHostId(args.host)
       if (host === null) {
-        return failure('invalid_arguments', '"host" must be "local" or "wsl:<distribution>".')
+        return failure('invalid_arguments', copy.main.automation.automationTools.hostMustBeLocalOr)
       }
 
       if (!findWorkspace(workspaceId)) {
-        return failure('unknown_workspace', `Workspace "${workspaceId}" is not known to the running app.`)
+        return failure('unknown_workspace', copy.main.automation.automationTools.workspaceIsNotKnownTo(workspaceId))
       }
 
       const link = (started: ConfirmedLaunch): LaunchLinkResult | null =>
@@ -1031,7 +1028,8 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
           worktreePath: launched.record.worktree.path,
           worktreeBranch: launched.record.worktree.branch,
           notifyParent: false,
-          notifyParentReason: args.notifyParent === false ? 'Not asked for.' : DEFERRED_NOTIFY_REASON,
+          notifyParentReason:
+            args.notifyParent === false ? copy.main.automation.automationTools.notAskedFor : DEFERRED_NOTIFY_REASON,
         })
       }
       const linked = link(launched)
@@ -1070,14 +1068,15 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       const agentId = requireString(args, 'agentId')
       if (typeof agentId !== 'string') return agentId
       const workspace = findWorkspace(workspaceId, context)
-      if (!workspace) return failure('unknown_workspace', `Workspace "${workspaceId}" is not known to the running app.`)
+      if (!workspace)
+        return failure('unknown_workspace', copy.main.automation.automationTools.workspaceIsNotKnownTo(workspaceId))
       // An agent is reportable if the bus knows it OR a terminal session exists
       // for it (sessions can register before the launch-state event lands),
       // or it is waiting on its worktree's dependency install to start.
       const deferred = deferredLaunches.get(deferredKey(workspaceId, agentId))
       if (!workspace.agents[agentId] && !agentTerminalSession(workspaceId, agentId)) {
         if (deferred) return success({ agent: deferredAgentProjection(deferred) })
-        return failure('unknown_agent', `Agent "${agentId}" is not known in workspace "${workspaceId}".`)
+        return failure('unknown_agent', copy.main.automation.automationTools.agentIsNotKnownIn(agentId, workspaceId))
       }
       // Started after an install: how the install ended stays on the answer,
       // so a caller learns that the agent runs without its dependencies.
@@ -1119,7 +1118,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       if (invalid) return invalid
       const kind = optionalString(args.kind)
       if (kind !== undefined && kind !== 'agent' && kind !== 'terminal') {
-        return failure('invalid_kind', 'The "kind" filter accepts "agent" or "terminal".')
+        return failure('invalid_kind', copy.main.automation.automationTools.theKindFilterAcceptsAgent)
       }
       const workspaceId = optionalString(args.workspaceId)
       // The name lookup reads the sync snapshot ONCE for the whole answer. It
@@ -1234,31 +1233,23 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       // did not hand out as no cursor, so only its type is checked here.
       const since = args.since
       if (since !== undefined && (typeof since !== 'string' || since.length === 0)) {
-        return failure('invalid_arguments', '"since" must be a cursor an earlier terminal.read answered with.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.sinceMustBeACursor)
       }
       if (!backends.readTerminalOutputTail) {
-        return failure('unavailable', 'This machine does not serve terminal output.')
+        return failure('unavailable', copy.main.automation.automationTools.thisMachineDoesNotServe)
       }
       const session = backends.listTerminalSessions().find((candidate) => candidate.sessionId === sessionId)
       if (!session) {
-        return failure(
-          'unknown_terminal',
-          `No terminal session "${sessionId}" is open in this app; a closed terminal's output is not kept. ` +
-            'Call terminal.list for the sessions it holds.',
-        )
+        return failure('unknown_terminal', copy.main.automation.automationTools.noTerminalSessionIsOpen(sessionId))
       }
       const caller = launchCallerOf(context)
       if (!caller) {
-        return failure(
-          'terminal_not_yours',
-          'Terminal output is read only by an agent of this app, from the terminals it or its chat started.',
-        )
+        return failure('terminal_not_yours', copy.main.automation.automationTools.terminalOutputIsReadOnly)
       }
       if (!terminalStartedByCaller(session, caller)) {
         return failure(
           'terminal_not_yours',
-          `Terminal "${sessionId}" was not started by this agent or its chat, so its output is not read here. ` +
-            'Ask the person to paste what it printed.',
+          copy.main.automation.automationTools.terminalNotStartedByThisAgent(sessionId),
         )
       }
       const read = backends.readTerminalOutputTail(sessionId, {
@@ -1267,7 +1258,10 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       })
       // Listed a moment ago and gone now: closed between the two reads.
       if (!read) {
-        return failure('unknown_terminal', `Terminal session "${sessionId}" closed before its output could be read.`)
+        return failure(
+          'unknown_terminal',
+          copy.main.automation.automationTools.terminalSessionClosedBeforeIts(sessionId),
+        )
       }
       const plain = terminalPlainText(read.text, {
         maxLines: lines ?? TERMINAL_READ_DEFAULT_LINES,
@@ -1305,33 +1299,32 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     const workspaceId = optionalString(args.workspaceId)?.trim()
     const workspaceName = optionalString(args.workspaceName)?.trim()
     if (workspaceId && workspaceName) {
-      return failure('invalid_arguments', 'Name the workspace once: pass "workspaceId" or "workspaceName", not both.')
+      return failure('invalid_arguments', copy.main.automation.automationTools.nameTheWorkspaceOncePass)
     }
     if (workspaceId) {
       const workspace = findWorkspace(workspaceId)
       return workspace
         ? { workspace }
-        : failure('unknown_workspace', `Workspace "${workspaceId}" is not known to the running app.`)
+        : failure('unknown_workspace', copy.main.automation.automationTools.workspaceIsNotKnownTo(workspaceId))
     }
     if (!workspaceName) {
-      return failure(
-        'invalid_arguments',
-        'Name the workspace to open the terminal in: pass "workspaceId" or "workspaceName".',
-      )
+      return failure('invalid_arguments', copy.main.automation.automationTools.nameTheWorkspaceToOpen)
     }
     const wanted = workspaceName.toLowerCase()
     const matches = backends
       .getWorkspaceSyncSnapshot()
       .state.workspaces.filter((candidate) => candidate.name.trim().toLowerCase() === wanted)
     if (matches.length === 0) {
-      return failure('unknown_workspace', `No workspace named "${workspaceName}" is open in the running app.`)
+      return failure('unknown_workspace', copy.main.automation.automationTools.noWorkspaceNamedIsOpen(workspaceName))
     }
     if (matches.length > 1) {
       return failure(
         'ambiguous_workspace_name',
-        `${matches.length} workspaces are named "${workspaceName}". Name one by id instead: ${matches
-          .map((candidate) => candidate.id)
-          .join(', ')}.`,
+        copy.main.automation.automationTools.workspacesAreNamedNameOne(
+          matches.length,
+          workspaceName,
+          matches.map((candidate) => candidate.id).join(', '),
+        ),
       )
     }
     return { workspace: matches[0] }
@@ -1518,11 +1511,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   > {
     const snapshot = backends.getModuleRegistrySnapshot()
     if (!snapshot) {
-      return failure(
-        'module_registry_unavailable',
-        'The running app has not reported its module registry yet (no window has finished starting). ' +
-          'Retry once the app window is up.',
-      )
+      return failure('module_registry_unavailable', copy.main.automation.automationTools.moduleRegistryNotReportedYet)
     }
     let installed: ThirdPartyModuleListResult | null = null
     let thirdPartyUnavailable: string | undefined
@@ -1532,7 +1521,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       // The bundled half of the answer is still exact; say what is missing
       // rather than pretending no third-party module is installed.
       thirdPartyUnavailable =
-        error instanceof Error ? error.message : 'The installed extension folder could not be read.'
+        error instanceof Error ? error.message : copy.main.automation.automationTools.theInstalledExtensionFolderCould
     }
     const installedById = new Map((installed?.modules ?? []).map((module) => [module.manifest.id, module] as const))
     const records: ModuleRecord[] = snapshot.modules.map((entry) => {
@@ -1578,10 +1567,10 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     },
     handler: async (args) => {
       if (args.source !== undefined && args.source !== 'bundled' && args.source !== 'third-party') {
-        return failure('invalid_arguments', '"source" must be "bundled" or "third-party" when provided.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.sourceMustBeBundledOr)
       }
       if (args.enabled !== undefined && typeof args.enabled !== 'boolean') {
-        return failure('invalid_arguments', '"enabled" must be a boolean when provided.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.enabledMustBeABoolean)
       }
       const collected = await collectModuleRecords()
       if ('content' in collected) return collected
@@ -1622,11 +1611,11 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
           return failure(
             'module_not_in_build',
             isDevOnlyModule(id) && collected.snapshot.channel === 'production'
-              ? `Extension "${id}" ships only in development builds; this build does not contain it, so it is absent rather than disabled.`
-              : `Extension "${id}" is a known module id but is not part of this ${collected.snapshot.channel} build.`,
+              ? copy.main.automation.automationTools.extensionShipsOnlyInDevelopment(id)
+              : copy.main.automation.automationTools.extensionIsAKnownModule(id, collected.snapshot.channel),
           )
         }
-        return failure('unknown_module', `Extension "${id}" is not installed in the running app.`)
+        return failure('unknown_module', copy.main.automation.automationTools.extensionIsNotInstalledIn(id))
       }
       const contributedTools = backends
         .listModuleContributedTools()
@@ -1679,16 +1668,22 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
         args.provides !== undefined &&
         !MARKETPLACE_PROVIDES_KINDS.includes(args.provides as MarketplaceProvidesKind)
       ) {
-        return failure('invalid_arguments', `"provides" must be one of: ${MARKETPLACE_PROVIDES_KINDS.join(', ')}.`)
+        return failure(
+          'invalid_arguments',
+          copy.main.automation.automationTools.providesMustBeOneOf(MARKETPLACE_PROVIDES_KINDS.join(', ')),
+        )
       }
       if (args.forceRefresh !== undefined && typeof args.forceRefresh !== 'boolean') {
-        return failure('invalid_arguments', '"forceRefresh" must be a boolean when provided.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.forceRefreshMustBeABoolean)
       }
       const read = await backends.readMarketplaceRegistry(
         args.forceRefresh === true ? { forceRefresh: true } : undefined,
       )
       if (!read.ok) {
-        return failure('marketplace_unavailable', `${read.message} (registry ${read.registryUrl}, state ${read.state})`)
+        return failure(
+          'marketplace_unavailable',
+          copy.main.automation.automationTools.registryState(read.message, read.registryUrl, read.state),
+        )
       }
       const provides = optionalString(args.provides) as MarketplaceProvidesKind | undefined
       const query = optionalString(args.query)?.trim().toLowerCase()
@@ -1757,19 +1752,20 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       if (typeof path !== 'string') return path
       const fields = ['status', 'type', 'difficulty', 'criticality', 'risk', 'epic'] as const
       if (!fields.some((field) => field in args) && !('dependenciesPlanned' in args)) {
-        return failure('invalid_arguments', 'Supply at least one field to update.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.supplyAtLeastOneField)
       }
       for (const field of fields) {
         if (field in args && args[field] !== null && typeof args[field] !== 'string') {
-          return failure('invalid_arguments', `"${field}" must be a string${field === 'status' ? '' : ' or null'}.`)
+          return failure('invalid_arguments', copy.main.automation.automationTools.mustBeAStringOrNull(field))
         }
       }
       // The one boolean field: an assertion of intent, so it is true or false —
       // never a string "true", which would read as an accidental write.
       if ('dependenciesPlanned' in args && typeof args.dependenciesPlanned !== 'boolean') {
-        return failure('invalid_arguments', '"dependenciesPlanned" must be true or false.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.dependenciesPlannedMustBeTrueOr)
       }
-      if (args.status === null) return failure('invalid_arguments', 'Status cannot be cleared, only changed.')
+      if (args.status === null)
+        return failure('invalid_arguments', copy.main.automation.automationTools.statusCannotBeClearedOnly)
       const resolved = await resolveBacklogRoot(args, context)
       if (!('root' in resolved)) return resolved
 
@@ -1844,7 +1840,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       const issue = requireString(args, 'issue')
       if (typeof issue !== 'string') return issue
       if (issue !== 'embedded_nul' && issue !== 'duplicate_id') {
-        return failure('invalid_arguments', '"issue" must be one of: embedded_nul, duplicate_id.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.issueMustBeOneOf)
       }
       const resolved = await resolveBacklogRoot(args, context)
       if (!('root' in resolved)) return resolved
@@ -1888,7 +1884,8 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       if (!('workspace' in resolved)) return resolved
       const { workspace } = resolved
       const agent = workspace.agents[agentId]
-      if (!agent) return failure('unknown_agent', `Agent "${agentId}" is not known in workspace "${workspace.id}".`)
+      if (!agent)
+        return failure('unknown_agent', copy.main.automation.automationTools.agentIsNotKnownIn2(agentId, workspace.id))
 
       const link = buildAgentBacklogLink({ workspaceId: workspace.id, agentId, agentName: agent.name || agentId })
       const written = await backends.backlogWrite.addOrUpdateLink({
@@ -1913,6 +1910,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     if (template) {
       return renderSkillInvocationTemplate(template, {
         skillId: BACKLOG_SKILL_ID,
+        // not-copy: the skill's name goes into the skill invocation that is sent to the agent as its prompt.
         skillName: 'Backlog',
         path: relativePath,
       })
@@ -1999,7 +1997,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
         const reason = read.item.status === 'completed' ? 'completed' : 'archived'
         return failure(
           'backlog_item_not_workable',
-          `Backlog item ${read.item.relativePath} is ${reason} and cannot be handed to an agent.`,
+          copy.main.automation.automationTools.backlogItemIsAndCannot(read.item.relativePath, reason),
         )
       }
 
@@ -2069,9 +2067,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
             invocation,
             skillEnsured,
             assigned: false,
-            warning:
-              'The agent starts when its worktree finishes installing dependencies, and the item is assigned to it ' +
-              'then. Read agent.status for where it is.',
+            warning: copy.main.automation.automationTools.agentStartsItemAssignedThen,
             ...deferredLaunchFields(launched.record),
           },
         })
@@ -2098,10 +2094,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   function scheduledAgentsOrFailure(): ScheduledAgentsService | McpToolResult {
     const service = backends.getScheduledAgents()
     if (!service) {
-      return failure(
-        'scheduled_agents_unavailable',
-        'Scheduled agents are switched off or not loaded in this app session; turn them on in Settings → Extensions.',
-      )
+      return failure('scheduled_agents_unavailable', copy.main.automation.automationTools.scheduledAgentsAreSwitchedOff)
     }
     return service
   }
@@ -2120,11 +2113,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   function refuseScheduledRunCaller(context: McpConnectionContext | undefined, action: string): McpToolResult | null {
     if (context?.metadata.kind !== 'studio-agent') return null
     if (!connectionWorkspace(context)?.scheduledAgentId) return null
-    return failure(
-      'scheduled_run_refused',
-      `This chat was started by a scheduled agent, and a scheduled run may not ${action} one. ` +
-        'Ask the person to change schedules from the app.',
-    )
+    return failure('scheduled_run_refused', copy.main.automation.automationTools.scheduledRunMayNot(action))
   }
 
   // What a caller reads about a scheduled agent: the record, its schedule in
@@ -2190,14 +2179,14 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
         ok: false,
         refused: failure(
           'invalid_arguments',
-          `"permissionPreset" must be one of: ${LAUNCH_PERMISSION_PRESETS.join(', ')}.`,
+          copy.main.automation.automationTools.permissionPresetMustBeOneOf(LAUNCH_PERMISSION_PRESETS.join(', ')),
         ),
       }
     const once = typeof args.once === 'string' && args.once.trim() ? Date.parse(args.once) : undefined
     if (once !== undefined && !Number.isFinite(once))
       return {
         ok: false,
-        refused: failure('invalid_arguments', '"once" must be an ISO 8601 instant, such as 2026-10-07T15:30:00Z.'),
+        refused: failure('invalid_arguments', copy.main.automation.automationTools.onceMustBeAnISO),
       }
     const strings = (value: unknown) =>
       Array.isArray(value)
@@ -2314,7 +2303,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       const request = scheduleRequestOfArgs(args)
       if (!request.ok) return request.refused
       if (typeof args.prompt !== 'string' || typeof args.cron !== 'string')
-        return failure('invalid_arguments', '"prompt" and "cron" are strings.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.promptAndCronAreStrings)
       // A one-time schedule from an agent's "remind me at three": the
       // instant, which the service holds to the future.
       const draft = scheduleDraftOf(
@@ -2389,8 +2378,8 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
         return failure(
           'unknown_scheduled_agent',
           there
-            ? `Scheduled agent "${id}" runs on ${there.machine}: change it in its editor in the Scheduled section, or delete it and make it again.`
-            : `No scheduled agent "${id}".`,
+            ? copy.main.automation.automationTools.scheduledAgentRunsOnChange(id, there.machine)
+            : copy.main.automation.automationTools.noScheduledAgent(id),
         )
       }
       const request = scheduleRequestOfArgs(args)
@@ -2464,7 +2453,8 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       const agent = service.get(id)
       if (!agent)
         return (
-          (await onMachine(id, 'run', context)) ?? failure('unknown_scheduled_agent', `No scheduled agent "${id}".`)
+          (await onMachine(id, 'run', context)) ??
+          failure('unknown_scheduled_agent', copy.main.automation.automationTools.noScheduledAgent(id))
         )
       const refusal = refuseScheduledAgentRun(
         agent.permissionPreset,
@@ -2498,7 +2488,8 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       if (!('pause' in service)) return service
       if (!service.get(id))
         return (
-          (await onMachine(id, 'pause', context)) ?? failure('unknown_scheduled_agent', `No scheduled agent "${id}".`)
+          (await onMachine(id, 'pause', context)) ??
+          failure('unknown_scheduled_agent', copy.main.automation.automationTools.noScheduledAgent(id))
         )
       const paused = await service.pause(id)
       if (!paused.ok) return failure('scheduled_agent_invalid', paused.message)
@@ -2529,7 +2520,8 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       const agent = service.get(id)
       if (!agent)
         return (
-          (await onMachine(id, 'resume', context)) ?? failure('unknown_scheduled_agent', `No scheduled agent "${id}".`)
+          (await onMachine(id, 'resume', context)) ??
+          failure('unknown_scheduled_agent', copy.main.automation.automationTools.noScheduledAgent(id))
         )
       // Resumed, it starts runs on its own preset with nobody watching, as
       // schedule.run would start one now: held to the same ceiling.
@@ -2812,7 +2804,7 @@ function failure(code: string, message: string): McpToolResult {
 function requireString(args: Record<string, unknown>, key: string): string | McpToolResult {
   const value = args[key]
   if (typeof value !== 'string' || value.trim().length === 0) {
-    return failure('invalid_arguments', `"${key}" must be a non-empty string.`)
+    return failure('invalid_arguments', copy.main.automation.automationTools.mustBeANonEmpty(key))
   }
   return value.trim()
 }
@@ -2831,7 +2823,7 @@ function optionalBoundedInteger(
   const value = args[key]
   if (value === undefined) return undefined
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) {
-    return failure('invalid_arguments', `"${key}" must be a whole number from ${min} to ${max} when provided.`)
+    return failure('invalid_arguments', copy.main.automation.automationTools.mustBeAWholeNumber(key, min, max))
   }
   return value
 }
@@ -2839,7 +2831,7 @@ function optionalBoundedInteger(
 function firstInvalidOptionalString(args: Record<string, unknown>, keys: string[]): McpToolResult | null {
   for (const key of keys) {
     if (args[key] !== undefined && typeof args[key] !== 'string') {
-      return failure('invalid_arguments', `"${key}" must be a string when provided.`)
+      return failure('invalid_arguments', copy.main.automation.automationTools.mustBeAStringWhen(key))
     }
   }
   return null

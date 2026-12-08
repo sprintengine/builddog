@@ -314,8 +314,7 @@ export const MAX_STREAM_UNSENT_BYTES = 8 * 1024 * 1024
  */
 export const MAX_DEVICE_ANSWER_BYTES = 8 * 1024 * 1024
 
-const DEVICE_BUSY_MESSAGE =
-  'This device has too many requests waiting or running. Try again when some have been answered.'
+const DEVICE_BUSY_MESSAGE = appCopy.main.automation.tailnet.tailnetGatewayServer.thisDeviceHasTooMany
 
 /** How long a closed tool stream waits for its client to close too before it is destroyed. */
 const STREAM_CLOSE_GRACE_MS = 1_000
@@ -475,13 +474,18 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     for (const stream of [...streams]) {
       // Send the close frame, then destroy rather than waiting for the peer's
       // reply: a client that never answers must not be able to hang shutdown.
-      closeStream(stream, WEBSOCKET_CLOSE_GOING_AWAY, 'Server stopping.')
+      closeStream(
+        stream,
+        WEBSOCKET_CLOSE_GOING_AWAY,
+        appCopy.main.automation.tailnet.tailnetGatewayServer.serverStopping,
+      )
       stream.socket.destroy()
     }
     streams.clear()
     // The listener is going, not the Studio: a device's client comes back
     // when the listener does, and resumes by its cursors.
-    for (const studio of [...studioSockets]) studio.peer.close(WEBSOCKET_CLOSE_GOING_AWAY, 'Server stopping.')
+    for (const studio of [...studioSockets])
+      studio.peer.close(WEBSOCKET_CLOSE_GOING_AWAY, appCopy.main.automation.tailnet.tailnetGatewayServer.serverStopping)
     studioSockets.clear()
     await Promise.all(
       [current, behindServe].map((listener) =>
@@ -627,6 +631,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     // Streamable HTTP has a server without them answer with 405. Before the
     // auth gate: nothing is served by either, so there is nothing to protect.
     if (path === TAILNET_MCP_PATH && method !== 'POST') {
+      // not-copy: an HTTP header and the method it lists, which the client's code reads.
       response.setHeader('Allow', 'POST')
       writeJson(response, 405, {
         error: {
@@ -774,7 +779,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
           jsonRpcErrorResponse(
             null,
             JSONRPC_INVALID_REQUEST,
-            'Batched JSON-RPC is not taken; send one message per POST.',
+            appCopy.main.automation.tailnet.tailnetGatewayServer.batchedJSONRPCIsNot,
           ),
         )
         return
@@ -824,7 +829,11 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
           writeJson(
             response,
             404,
-            jsonRpcErrorResponse(jsonRpcIdOf(body), JSONRPC_SESSION_NOT_FOUND, 'Session not found. Initialize again.'),
+            jsonRpcErrorResponse(
+              jsonRpcIdOf(body),
+              JSONRPC_SESSION_NOT_FOUND,
+              appCopy.main.automation.tailnet.tailnetGatewayServer.sessionNotFoundInitializeAgain,
+            ),
           )
           return
         }
@@ -995,7 +1004,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       return jsonRpcErrorResponse(
         jsonRpcIdOf(parsed),
         JSONRPC_INVALID_REQUEST,
-        'Request is not a JSON-RPC 2.0 message.',
+        appCopy.main.automation.tailnet.tailnetGatewayServer.requestIsNotAJSON,
       )
     }
     const id = jsonRpcIdOf(parsed)
@@ -1046,10 +1055,13 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         if (decision.reason === 'local_only') return toolError('tailnet_local_only', decision.message)
         // A tool's access names no owner and is always found, so the rest is a missing permission.
         if (decision.reason !== 'permission_required')
-          return toolError('tailnet_scope_required', `"${toolName}" is not served to this device.`)
+          return toolError(
+            'tailnet_scope_required',
+            appCopy.main.automation.tailnet.tailnetGatewayServer.isNotServedToThis(toolName),
+          )
         return toolError(
           'tailnet_scope_required',
-          `This device is not granted "${decision.permission}", which "${toolName}" requires. Re-pair the device with that scope in Settings.`,
+          appCopy.main.automation.tailnet.tailnetGatewayServer.thisDeviceIsNotGranted(decision.permission, toolName),
         )
       },
     }
@@ -1294,7 +1306,11 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         if (frame.kind !== 'text') continue
         const text = frame.text
         if (session.queued >= MAX_STREAM_QUEUED_MESSAGES) {
-          closeStream(session, WEBSOCKET_CLOSE_POLICY, 'Too many requests are waiting for an answer.')
+          closeStream(
+            session,
+            WEBSOCKET_CLOSE_POLICY,
+            appCopy.main.automation.tailnet.tailnetGatewayServer.tooManyRequestsAreWaiting,
+          )
           return
         }
         // Counted against the device until it has really ended, not only until its stream has.
@@ -1394,14 +1410,25 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     // is a fast path, not the guarantee.
     const device = options.devices.listDevices().find((candidate) => candidate.id === session.deviceId)
     if (!device) {
-      closeStream(session, WEBSOCKET_CLOSE_REVOKED, 'This device has been revoked.')
+      closeStream(
+        session,
+        WEBSOCKET_CLOSE_REVOKED,
+        appCopy.main.automation.tailnet.tailnetGatewayServer.thisDeviceHasBeenRevoked,
+      )
       return
     }
     let parsed: unknown
     try {
       parsed = JSON.parse(text)
     } catch {
-      sendStream(session, jsonRpcErrorResponse(null, JSONRPC_PARSE_ERROR, 'Request is not valid JSON.'))
+      sendStream(
+        session,
+        jsonRpcErrorResponse(
+          null,
+          JSONRPC_PARSE_ERROR,
+          appCopy.main.automation.tailnet.tailnetGatewayServer.requestIsNotValidJSON,
+        ),
+      )
       return
     }
     try {
@@ -1413,7 +1440,14 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       // notification has no id to answer.
       const id = (parsed as { id?: unknown } | null)?.id
       if (typeof id === 'string' || typeof id === 'number') {
-        sendStream(session, jsonRpcErrorResponse(id, JSONRPC_INTERNAL_ERROR, 'The request failed.'))
+        sendStream(
+          session,
+          jsonRpcErrorResponse(
+            id,
+            JSONRPC_INTERNAL_ERROR,
+            appCopy.main.automation.tailnet.tailnetGatewayServer.theRequestFailed,
+          ),
+        )
       }
       throw error
     }
@@ -1478,13 +1512,22 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         .filter((entry) => entry.deviceId === deviceId)
         .map((entry) => ({
           opened: entry.opened,
-          close: () => entry.peer.close(WEBSOCKET_CLOSE_GOING_AWAY, 'This device opened a newer connection.'),
+          close: () =>
+            entry.peer.close(
+              WEBSOCKET_CLOSE_GOING_AWAY,
+              appCopy.main.automation.tailnet.tailnetGatewayServer.thisDeviceOpenedANewer,
+            ),
         })),
       ...[...streams]
         .filter((entry) => entry.deviceId === deviceId)
         .map((entry) => ({
           opened: entry.opened,
-          close: () => closeStream(entry, WEBSOCKET_CLOSE_GOING_AWAY, 'This device opened a newer connection.'),
+          close: () =>
+            closeStream(
+              entry,
+              WEBSOCKET_CLOSE_GOING_AWAY,
+              appCopy.main.automation.tailnet.tailnetGatewayServer.thisDeviceOpenedANewer,
+            ),
         })),
     ].sort((a, b) => a.opened - b.opened)
     for (const stale of held.slice(0, Math.max(0, held.length - MAX_SOCKETS_PER_DEVICE + 1))) stale.close()
@@ -1497,13 +1540,25 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
 
   function closeStreamsFor(deviceId: string): void {
     for (const stream of [...streams]) {
-      if (stream.deviceId === deviceId) closeStream(stream, WEBSOCKET_CLOSE_REVOKED, 'This device has been revoked.')
+      if (stream.deviceId === deviceId)
+        closeStream(
+          stream,
+          WEBSOCKET_CLOSE_REVOKED,
+          appCopy.main.automation.tailnet.tailnetGatewayServer.thisDeviceHasBeenRevoked,
+        )
     }
     // The Studio connection hears the revoke from its authenticator and says
     // `bye` first; a socket still open a moment later is closed here.
     for (const studio of [...studioSockets]) {
       if (studio.deviceId !== deviceId) continue
-      const timer = setTimeout(() => studio.peer.close(WEBSOCKET_CLOSE_REVOKED, 'This device has been revoked.'), 500)
+      const timer = setTimeout(
+        () =>
+          studio.peer.close(
+            WEBSOCKET_CLOSE_REVOKED,
+            appCopy.main.automation.tailnet.tailnetGatewayServer.thisDeviceHasBeenRevoked,
+          ),
+        500,
+      )
       timer.unref?.()
     }
     for (const [ticket, entry] of tickets) if (entry.deviceId === deviceId) tickets.delete(ticket)
@@ -1522,6 +1577,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
    */
   function acceptUpgrade(socket: Duplex, key: string): void {
     enableTcpKeepAlive(socket)
+    // not-copy: the HTTP status line and headers of a WebSocket upgrade, which the client's code parses.
     socket.write(
       [
         'HTTP/1.1 101 Switching Protocols',
@@ -1693,20 +1749,13 @@ const JSONRPC_HEADER_MISMATCH = -32020
 /** The SDKs' "session not found" for a session id the server does not hold. */
 const JSONRPC_SESSION_NOT_FOUND = -32001
 
-const UNAUTHORIZED_MESSAGE =
-  'A paired device token or an OAuth access token is required. An MCP client that signs in with OAuth finds how ' +
-  'from resource_metadata in WWW-Authenticate, and the person at this BuildDog approves it there. Anything else pairs ' +
-  'in Settings → Remote.'
+const UNAUTHORIZED_MESSAGE = appCopy.main.automation.tailnet.tailnetGatewayServer.aPairedDeviceTokenOr
 
 /**
  * Said to a client that sent a pairing code (or the whole pairing link) where
  * a token goes: the code is redeemed once for a device token, never presented.
  */
-const PAIRING_CODE_AS_BEARER_MESSAGE =
-  'That is a pairing code, not a token. Redeem it once: POST /tailnet/v1/pair with {"pairingToken": "<the code>", ' +
-  '"deviceName": "<a name>"} answers with a deviceToken, which is what goes after "Bearer". An MCP client that signs in ' +
-  "with OAuth needs no code at all: give it this endpoint's URL, and approve it in BuildDog when it asks. Do not paste " +
-  'a pairing code anywhere else; anyone holding it can pair once.'
+const PAIRING_CODE_AS_BEARER_MESSAGE = appCopy.main.automation.tailnet.tailnetGatewayServer.thatIsAPairingCode
 
 function looksLikePairingSecret(token: string): boolean {
   return token.startsWith('mcpair_') || token.startsWith('sprintengine-tailnet:') || token.includes('pairingToken=')
@@ -1719,6 +1768,7 @@ function looksLikePairingSecret(token: string): boolean {
  * so a client with one knows to refresh or sign in again (RFC 6750 3.1).
  */
 function challengeFor(origin: string | null, refusal?: { presented: boolean; message?: string }): string {
+  // not-copy: the scheme and realm of an HTTP challenge, which the client's code parses.
   const parts = ['Bearer realm="sprintengine-studio-tailnet"']
   if (origin) parts.push(`resource_metadata="${origin}/.well-known/oauth-protected-resource${TAILNET_MCP_PATH}"`)
   if (refusal?.presented) {
@@ -1819,18 +1869,20 @@ function headerMismatch(request: IncomingMessage, body: unknown): string | null 
   if (!isRecord(body)) return null
   const params = isRecord(body.params) ? body.params : {}
   const method = headerOf(request, 'mcp-method')
-  if (method !== null && method !== body.method) return `Header mismatch: Mcp-Method does not match the body's method.`
+  if (method !== null && method !== body.method)
+    return appCopy.main.automation.tailnet.tailnetGatewayServer.headerMismatchMcpMethodDoes
   const name = headerOf(request, 'mcp-name')
   if (name !== null) {
     const decoded = decodeHeaderValue(name)
     const expected = typeof params.name === 'string' ? params.name : typeof params.uri === 'string' ? params.uri : null
-    if (decoded === null || decoded !== expected) return `Header mismatch: Mcp-Name does not match the body.`
+    if (decoded === null || decoded !== expected)
+      return appCopy.main.automation.tailnet.tailnetGatewayServer.headerMismatchMcpNameDoes
   }
   const version = headerOf(request, 'mcp-protocol-version')?.trim()
   const meta = isRecord(params._meta) ? params._meta : null
   const declared = meta?.['io.modelcontextprotocol/protocolVersion']
   if (version && typeof declared === 'string' && declared !== version)
-    return 'Header mismatch: MCP-Protocol-Version does not match the version the body declares.'
+    return appCopy.main.automation.tailnet.tailnetGatewayServer.headerMismatchMCPProtocolVersion
   return null
 }
 
@@ -1880,6 +1932,7 @@ function writeJsonText(response: ServerResponse, status: number, body: string): 
 }
 
 function rejectUpgrade(socket: Duplex, status: number, code: string, message?: string): void {
+  // not-copy: the standard reason phrase of an HTTP status line, which the client's code parses.
   const reason =
     status === 401
       ? 'Unauthorized'
@@ -1895,6 +1948,7 @@ function rejectUpgrade(socket: Duplex, status: number, code: string, message?: s
   if (!socket.destroyed) {
     // A sentence for a person goes as the body, as on the HTTP routes.
     const body = message ? JSON.stringify({ error: { code, message } }) : ''
+    // not-copy: HTTP headers, which the client's code parses.
     const typed = body
       ? `Content-Type: application/json; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(body)}\r\n`
       : ''

@@ -243,7 +243,7 @@ export function loadMainModules(options: {
     kernel.emitNotification(loadError.id, {
       severity: 'error',
       title: copy.main.moduleHost.loadModules.extensionFailedToLoad(loadError.id),
-      body: sanitizeNotificationText(loadError.message, 'Module startup failed.'),
+      body: sanitizeNotificationText(loadError.message, copy.main.moduleHost.loadModules.moduleStartupFailed),
     })
   }
 

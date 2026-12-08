@@ -87,8 +87,7 @@ export const TAILNET_RETIRED_PATHS: ReadonlySet<string> = new Set(
 )
 
 /** What a build from before version 3 is told when it asks for a route that went. */
-export const TAILNET_CLIENT_UPDATE_MESSAGE =
-  'This BuildDog serves paired apps on the BuildDog protocol now. Update the app on this device to reach it.'
+export const TAILNET_CLIENT_UPDATE_MESSAGE = copy.main.automation.tailnet.tailnetRoutes.thisBuildDogServesPairedApps
 
 /** A handshake refused for speaking a wire this build does not. */
 export type TailnetTransportRefusal = {

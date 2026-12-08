@@ -1511,7 +1511,16 @@ export function reapStaleTerminals(
     // probe. A session that became eligible during the probe await (e.g. its
     // lock was released) was never probed; defer it to the next sweep.
     .filter((session) => !probedSessionIds || probedSessionIds.has(session.sessionId))
-    .filter((session) => !recordGuardHoldSkip(session.sessionId, guardHolds, now, 'stale backstop'))
+    .filter(
+      (session) =>
+        !recordGuardHoldSkip(
+          session.sessionId,
+          guardHolds,
+          now,
+          // not-copy: the name of the sweep only goes to a performance log line, which no window shows.
+          'stale backstop',
+        ),
+    )
     .map((session) => session.sessionId)
 
   for (const sessionId of staleSessionIds) {
@@ -1746,7 +1755,16 @@ export function runIdleAgentReapSweep(
   // on the next 3-minute sweep.
   const actionableSessionIds = decision.reapableSessionIds
     .filter((sessionId) => !probedSessionIds || probedSessionIds.has(sessionId))
-    .filter((sessionId) => !recordGuardHoldSkip(sessionId, guardHolds, now, 'idle sweep'))
+    .filter(
+      (sessionId) =>
+        !recordGuardHoldSkip(
+          sessionId,
+          guardHolds,
+          now,
+          // not-copy: the name of the sweep only goes to a performance log line, which no window shows.
+          'idle sweep',
+        ),
+    )
 
   for (const sessionId of actionableSessionIds) {
     const session = terminals.get(sessionId)

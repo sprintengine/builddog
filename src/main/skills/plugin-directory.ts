@@ -282,7 +282,7 @@ export async function uninstallPluginDirectory(options: {
     return {
       ok: true,
       removedPaths: [],
-      warnings: [`${destination} now holds ${standing.pluginId}, so it was left alone.`],
+      warnings: [copy.main.skills.pluginDirectory.nowHoldsSoItWas(destination, standing.pluginId)],
     }
   }
   try {

@@ -163,11 +163,11 @@ export async function syncLiveCopy(
       if (!bytes) {
         const answer = await get(file.path)
         if ('error' in answer || !answer.ok) {
-          return `${file.path} could not be read from ${base}${'error' in answer ? ` (${answer.error})` : ` (HTTP ${answer.status})`}.`
+          return copy.main.artifacts.cloudflareLiveCopy.fileCouldNotBeReadFrom(file.path, base, answer)
         }
         bytes = await answer.bytes()
         if (sha256(bytes) !== file.sha256)
-          return `${file.path} from ${base} is not the file the site lists; it changed while it was read. Try again.`
+          return copy.main.artifacts.cloudflareLiveCopy.fromIsNotTheFile(file.path, base)
       }
       await mkdir(dirname(target), { recursive: true })
       await writeFile(target, bytes)

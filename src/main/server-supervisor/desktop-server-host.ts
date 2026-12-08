@@ -135,10 +135,12 @@ export function createDesktopServerHost(options: {
   const mirror = createServerStateMirror({ rpc: supervisor.rpc, log: say })
   // Every ready (the first and each restart's) starts the mirror over.
   supervisor.onReady(() => {
+    // not-copy: this only goes to the server host's log, which no window shows.
     void mirror.load().catch((error: unknown) => say(`mirror did not load: ${String(error)}`))
     sendWindowHints()
   })
   supervisor.onState((state) => {
+    // not-copy: this only goes to the server host's log, which no window shows.
     say(state.kind === 'ready' ? `server ready (pid ${state.ready.pid})` : `server ${state.kind}`)
     if (state.kind === 'failed') {
       void writeDiagnosticLog({

@@ -29,7 +29,7 @@ type Issue = { path: string; message: string }
 
 function firstProblem(path: string, issues: readonly Issue[]): string {
   const first = issues[0]
-  return `${path}${first?.path ? ` (${first.path})` : ''}: ${first?.message ?? 'is not valid.'}`
+  return copy.main.modules.extensionContent.firstProblem(path, first?.path, first?.message)
 }
 
 /** A file the extension ships, read once and held to its verified digest. */

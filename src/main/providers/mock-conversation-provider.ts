@@ -25,6 +25,7 @@ export function createMockConversationProvider(
 ): ConversationProviderAdapter {
   return {
     id: 'mock-provider',
+    // not-copy: the mock provider is a test double, and only tests read what it says.
     displayName: 'Mock provider',
     capabilities: { ...MOCK_CONVERSATION_CAPABILITIES, ...capabilities },
     listModels: () => ['mock-model'],
@@ -47,8 +48,11 @@ export function createMockConversationProvider(
             turnId: input.turnId,
             toolUseId,
             toolCallId: toolUseId,
+            // not-copy: the name of the CLI's tool for agents, which the chat's rows compare.
             name: 'Agent',
+            // not-copy: the name of the CLI's tool for agents, which the chat's rows compare.
             tool: 'Agent',
+            // not-copy: the name of the CLI's tool for agents, which code compares.
             kind: inferConversationToolKind('Agent'),
             // not-copy: the mock provider is a test double, and only tests read what it says.
             input: { description: 'Mock sub-agent', prompt: 'Look around', run_in_background: true },
@@ -59,6 +63,7 @@ export function createMockConversationProvider(
             turnId: input.turnId,
             toolUseId,
             toolCallId: toolUseId,
+            // not-copy: the mock provider is a test double, and only tests read what it says.
             output: 'Started in the background.',
             isError: false,
             status: 'ok',
@@ -78,6 +83,7 @@ export function createMockConversationProvider(
       if (input.message === '/tools') {
         return [
           event(input, 'turn_started', { turnId: input.turnId }),
+          // not-copy: the names of the CLI's tools, which the chat's rows compare.
           ...[
             'Bash',
             'Edit',

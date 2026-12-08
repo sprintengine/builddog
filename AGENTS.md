@@ -132,8 +132,10 @@ its count in `scripts/report-copy-baseline.json`, exactly:
 Agent tool definitions (a tool's `description` in a `*-tools.ts` or
 `mcp-dispatch` file, and any `inputSchema`) are exempt: an agent reads them,
 not a person. So are log lines, tests and the published packages. The gate
-catches the usual shapes; a sentence kept in a local variable before it is
-shown slips past it, and review catches that.
+also counts a sentence that a function returns, a constant holds, a list or a
+map carries, or a call takes, and a sentence joined with `+`. In those places
+it counts only text that reads as words, so code and commands pass. Prompts
+that an agent reads as its input are not copy either; mark them.
 
 Text that sits where words usually do but that no person reads, such as an
 error that only a broken caller can raise or a value that a protocol compares,

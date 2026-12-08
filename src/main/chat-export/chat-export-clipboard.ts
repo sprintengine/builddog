@@ -139,6 +139,7 @@ class ClipboardHtml {
       }
       case 'code': {
         const caption = node.language ? `<p style="${s.caption}">${escapeHtml(node.language)}</p>` : ''
+        // not-copy: HTML markup around the code and its caption, with no words of its own.
         return `${caption}<pre style="${s.pre}"><code>${escapeHtml(node.text)}</code></pre>`
       }
       case 'math':
@@ -208,4 +209,10 @@ class ClipboardHtml {
   }
 }
 
-const ALERT_LABELS = { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' }
+const ALERT_LABELS = {
+  note: copy.main.chatExport.chatExportClipboard.note,
+  tip: copy.main.chatExport.chatExportClipboard.tip,
+  important: copy.main.chatExport.chatExportClipboard.important,
+  warning: copy.main.chatExport.chatExportClipboard.warning,
+  caution: copy.main.chatExport.chatExportClipboard.caution,
+}

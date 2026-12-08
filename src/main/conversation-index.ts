@@ -410,6 +410,6 @@ function foldEvent(fold: ThreadFold, event: ConversationEvent): void {
 }
 /** A generated-title service can replace this ladder rung without changing index ownership. */
 export function firstMessageTitle(value: string): string {
-  return value.trim().replace(/\s+/gu, ' ').slice(0, 60) || 'New conversation'
+  return value.trim().replace(/\s+/gu, ' ').slice(0, 60) || copy.main.conversationIndex.newConversation
 }
 const sorted = (threads: ConversationThread[]) => [...threads].sort((a, b) => b.updatedAt - a.updatedAt)

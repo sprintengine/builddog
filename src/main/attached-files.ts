@@ -251,9 +251,9 @@ export type AttachedFilesDeps = {
 
 // Where a refused file can still be found, in the platform's own words.
 function fileManagerName(platform: NodeJS.Platform): string {
-  if (platform === 'darwin') return 'Finder'
-  if (platform === 'win32') return 'File Explorer'
-  return 'your file manager'
+  if (platform === 'darwin') return copy.main.attachedFiles.finder
+  if (platform === 'win32') return copy.main.attachedFiles.fileExplorer
+  return copy.main.attachedFiles.yourFileManager
 }
 
 function fileName(path: string): string {

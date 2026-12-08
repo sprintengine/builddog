@@ -182,6 +182,7 @@ function opencodeRules(rules: Record<string, string>): Record<string, string> {
 }
 
 /** Profiles are protocol observations, not guesses based on a CLI's terminal features. */
+// not-copy: the table holds product names and command lines, and its sentences are already read from the catalogue.
 export const ACP_PROFILES: AcpProfile[] = [
   {
     id: 'cursor-agent',
@@ -389,7 +390,7 @@ function sameAcpLaunch(
 function presetRefusal(profile: AcpProfile, preset: ConversationPermissionPreset): string | null {
   if (supportedPresets(profile).includes(preset)) return null
   const reason = preset === 'none' ? undefined : profile.unsupported?.[preset]
-  return `${reason ?? `${profile.displayName} cannot be held to this permission preset.`} Choose another permission preset.`
+  return copy.server.acpConversationProvider.chooseAnotherPermissionPreset(reason, profile.displayName)
 }
 
 /** A prompt that would switch the CLI's own permission mode past the chosen preset. */
@@ -402,7 +403,7 @@ function permissionCommandRefusal(
   const command = message.trim().split(/\s/, 1)[0]?.toLowerCase() ?? ''
   const needs = profile.permissionCommands?.[command]
   if (!needs || !isLooserCliPermissionPreset(needs, preset)) return undefined
-  return `${command} would change ${profile.displayName}'s permissions from inside the conversation. Use the permission picker in the chat box instead.`
+  return copy.server.acpConversationProvider.wouldChangeSPermissionsFrom(command, profile.displayName)
 }
 
 const baseCapabilities = (profile: AcpProfile): ConversationCapabilities => ({
@@ -1187,6 +1188,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     emit(state, 'approval_requested', {
       requestId,
       kind: 'tool',
+      // not-copy: this is a tool's name, which approval rules store and the tool-kind matcher compares.
       action: params.toolCall.name ?? params.toolCall.title ?? params.toolCall.kind ?? 'Tool',
       input: acpApprovalInput(params.toolCall.rawInput, params.toolCall.locations),
       toolKind: acpToolKind(params.toolCall.kind),
@@ -1342,6 +1344,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           toolCallId: value.toolCallId,
           kind: lane.subagentLane ? 'subagent' : todo ? 'todo' : acpToolKind(tool.kind as ToolKind | undefined),
           ...lane,
+          // not-copy: this is a tool's name, which approval rules store and the tool-kind matcher compares.
           name: tool.name ?? tool.title ?? tool.kind ?? 'Tool',
           input: diff
             ? {
@@ -1428,6 +1431,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         toolUseId,
         toolCallId: toolUseId,
         kind: 'todo',
+        // not-copy: this is a tool's name, which approval rules store and the tool-kind matcher compares.
         name: 'Plan',
         input: { todos: value.entries.map((entry) => ({ content: entry.content, status: entry.status })) },
       })
@@ -1525,7 +1529,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         state.connection = undefined
         cancelPermissions(state)
         if (state.queue) {
-          emit(state, 'turn_failed', { message: withStderrTail(`${profile.displayName} process exited.`, stderrTail) })
+          emit(state, 'turn_failed', {
+            message: withStderrTail(copy.server.acpConversationProvider.processExited(profile.displayName), stderrTail),
+          })
           state.queue.end()
         }
         state.input.onChildExited?.()
@@ -1625,13 +1631,16 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
               toolCall: {
                 toolCallId: `write_${++requestSequence}`,
                 kind: 'edit',
+                // not-copy: this is a tool's name, which approval rules store and the tool-kind matcher compares.
                 name: 'Write',
                 rawInput: { path, ...preview },
               },
+              // not-copy: the provider asks itself, so the approval card never shows this option's name.
               options: [{ optionId: 'once', name: 'Allow once', kind: 'allow_once' }],
             })
             if (decision.outcome.outcome !== 'selected')
               throw new Error(copy.server.acpConversationProvider.fileWriteWasNotApproved)
+            // not-copy: this is a tool's name, which approval rules store and the tool-kind matcher compares.
             await state.input.onBeforeTool?.('Write')
             await confinedAcpPath(state.input.workspaceRoot!, params.path, true)
             const file = await openExisting('write')
@@ -1728,7 +1737,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             if (!isMissingSessionError(error)) throw error
             session = await fresh()
             state.replayHistory = true
-            state.resumeNotice = `${profile.displayName} could not reopen its previous session, so this conversation continues in a new one. The earlier messages were passed to it as context.`
+            state.resumeNotice = copy.server.acpConversationProvider.couldNotReopenItsPrevious(profile.displayName)
           }
         } else session = await fresh()
         // An agent with no channel for standing instructions is told where
@@ -1910,6 +1919,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             state.appliedModelId = state.input.modelId
           }
           await applySessionMode(state, input.mode)
+          // not-copy: the checkpoint hook reads this as a tool's name, and the tool-kind matcher compares it.
           await state.input.onBeforeTool?.('ACP agent turn')
           emit(state, 'turn_started', { providerSessionId: state.nativeId })
           // A slash command runs only from the start of the prompt, so the
@@ -2095,7 +2105,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       return state.turn
         ? {
             ok: true,
-            notice: 'The new model starts with your next message — this reply finishes on the model it started with.',
+            notice: copy.server.acpConversationProvider.theNewModelStartsWith,
           }
         : { ok: true }
     },
@@ -2125,12 +2135,15 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           await applySessionMode(state, turn.mode)
           return { ok: true }
         } catch {
-          return { ok: true, notice: `${profile.displayName} takes the new permissions from your next message.` }
+          return {
+            ok: true,
+            notice: copy.server.acpConversationProvider.takesTheNewPermissionsFrom(profile.displayName),
+          }
         }
       }
       if (state.turn && (state.child || state.starting)) {
         state.relaunch = true
-        return { ok: true, notice: `${profile.displayName} takes the new permissions from your next message.` }
+        return { ok: true, notice: copy.server.acpConversationProvider.takesTheNewPermissionsFrom(profile.displayName) }
       }
       dispose(state)
       return { ok: true }
@@ -2352,6 +2365,7 @@ export function acpMcpServers(
     }
     const headers = Object.entries(server.headers ?? {}).map(([name, value]) => ({ name, value }))
     const token = server.envVarNames?.[0] ? process.env[server.envVarNames[0]] : undefined
+    // not-copy: this is the name of an HTTP header, which the MCP server reads.
     if (token && !headers.some((header) => header.name.toLowerCase() === 'authorization'))
       headers.push({ name: 'Authorization', value: `Bearer ${token}` })
     return { type: server.transport, name: server.id, url: server.url ?? '', headers }

@@ -51,6 +51,7 @@ export type CloudflareDeployResult =
  * It keeps the name the app had before it was called BuildDog: a machine still on an older build reads
  * the same project, and would take a deployment under the new name for someone else's site.
  */
+// not-copy: code finds the app's own deployments by matching this prefix, so its words must not change.
 export const STUDIO_DEPLOYMENT_PREFIX = 'SprintEngine Studio artifacts'
 
 export type CloudflarePagesClient = {
@@ -125,9 +126,9 @@ function cloudflareError(status: number, envelope: Envelope, what: string): stri
     .filter(Boolean)
     .join('; ')
   if (status === 401 || status === 403) {
-    return `Cloudflare refused the API token to ${what}${said ? `: ${said}` : ''}. Check it is current and has Cloudflare Pages Edit permission on this account.`
+    return copy.main.artifacts.cloudflarePagesClient.cloudflareRefusedTheAPIToken(what, said)
   }
-  return `Cloudflare could not ${what} (HTTP ${status}${said ? `: ${said}` : ''}).`
+  return copy.main.artifacts.cloudflarePagesClient.cloudflareCouldNotHTTP(what, status, said)
 }
 
 /**
@@ -156,7 +157,14 @@ export async function listCloudflareAccounts(input: {
   }
   const envelope = envelopeOf(await response.json().catch(() => ({})))
   if (!response.ok || envelope.success === false) {
-    return { ok: false, message: cloudflareError(response.status, envelope, 'list the accounts it can use') }
+    return {
+      ok: false,
+      message: cloudflareError(
+        response.status,
+        envelope,
+        copy.main.artifacts.cloudflarePagesClient.listTheAccountsItCan,
+      ),
+    }
   }
   const accounts = (Array.isArray(envelope.result) ? envelope.result : [])
     .map((entry) => envelopeOf(entry) as Record<string, unknown>)
@@ -234,7 +242,7 @@ export function createCloudflarePagesClient(input: {
     const answered = await call(
       'GET',
       `accounts/${account}/pages/projects/${projectPath}`,
-      `find the Pages project "${input.projectName}"`,
+      copy.main.artifacts.cloudflarePagesClient.findThePagesProject(input.projectName),
     )
     if (!answered.ok) {
       if (answered.status === 404) {
@@ -254,7 +262,7 @@ export function createCloudflarePagesClient(input: {
       const answered = await call(
         'POST',
         `accounts/${account}/pages/projects`,
-        `make the Pages project "${input.projectName}"`,
+        copy.main.artifacts.cloudflarePagesClient.makeThePagesProject(input.projectName),
         {
           json: { name: input.projectName, production_branch: 'main' },
         },
@@ -266,7 +274,7 @@ export function createCloudflarePagesClient(input: {
       const answered = await call(
         'GET',
         `accounts/${account}/pages/projects/${projectPath}/deployments?per_page=1`,
-        `read the project "${input.projectName}"'s deployments`,
+        copy.main.artifacts.cloudflarePagesClient.readTheProjectSDeployments(input.projectName),
       )
       if (!answered.ok) return { ok: false, message: answered.message }
       const list = Array.isArray(answered.result) ? answered.result : []
@@ -283,7 +291,7 @@ export function createCloudflarePagesClient(input: {
     },
 
     async verifyToken() {
-      const user = await call('GET', 'user/tokens/verify', 'check the API token')
+      const user = await call('GET', 'user/tokens/verify', copy.main.artifacts.cloudflarePagesClient.checkTheAPIToken)
       if (user.ok) {
         const status = (envelopeOf(user.result) as Record<string, unknown>).status
         return status === 'active'
@@ -291,7 +299,11 @@ export function createCloudflarePagesClient(input: {
           : { ok: false, message: copy.main.artifacts.cloudflarePagesClient.theApiTokenIs(status) }
       }
       // An account-owned token is checked against its account instead.
-      const owned = await call('GET', `accounts/${account}/tokens/verify`, 'check the API token')
+      const owned = await call(
+        'GET',
+        `accounts/${account}/tokens/verify`,
+        copy.main.artifacts.cloudflarePagesClient.checkTheAPIToken,
+      )
       if (owned.ok) {
         const status = (envelopeOf(owned.result) as Record<string, unknown>).status
         return status === 'active'
@@ -330,7 +342,7 @@ export function createCloudflarePagesClient(input: {
       const tokenAnswer = await call(
         'GET',
         `accounts/${account}/pages/projects/${projectPath}/upload-token`,
-        'start an upload',
+        copy.main.artifacts.cloudflarePagesClient.startAnUpload,
       )
       if (!tokenAnswer.ok) return { ok: false, message: tokenAnswer.message }
       const jwt = (envelopeOf(tokenAnswer.result) as Record<string, unknown>).jwt
@@ -346,10 +358,15 @@ export function createCloudflarePagesClient(input: {
       }
       const hashes = [...byHash.keys()]
 
-      const missingAnswer = await call('POST', 'pages/assets/check-missing', 'compare the site with what Pages has', {
-        bearer: jwt,
-        json: { hashes },
-      })
+      const missingAnswer = await call(
+        'POST',
+        'pages/assets/check-missing',
+        copy.main.artifacts.cloudflarePagesClient.compareTheSiteWithWhat,
+        {
+          bearer: jwt,
+          json: { hashes },
+        },
+      )
       if (!missingAnswer.ok) return { ok: false, message: missingAnswer.message }
       const missing = Array.isArray(missingAnswer.result)
         ? missingAnswer.result.filter((hash): hash is string => typeof hash === 'string' && byHash.has(hash))
@@ -362,7 +379,12 @@ export function createCloudflarePagesClient(input: {
       let bucketBytes = 0
       const flush = async (): Promise<string | null> => {
         if (!bucket.length) return null
-        const sent = await call('POST', 'pages/assets/upload', 'upload the files', { bearer: jwt, json: bucket })
+        const sent = await call(
+          'POST',
+          'pages/assets/upload',
+          copy.main.artifacts.cloudflarePagesClient.uploadTheFiles,
+          { bearer: jwt, json: bucket },
+        )
         bucket = []
         bucketBytes = 0
         return sent.ok ? null : sent.message
@@ -381,10 +403,15 @@ export function createCloudflarePagesClient(input: {
       const failed = await flush()
       if (failed) return { ok: false, message: failed }
 
-      const kept = await call('POST', 'pages/assets/upsert-hashes', 'keep the uploaded files', {
-        bearer: jwt,
-        json: { hashes },
-      })
+      const kept = await call(
+        'POST',
+        'pages/assets/upsert-hashes',
+        copy.main.artifacts.cloudflarePagesClient.keepTheUploadedFiles,
+        {
+          bearer: jwt,
+          json: { hashes },
+        },
+      )
       if (!kept.ok) return { ok: false, message: kept.message }
 
       const form = new FormData()
@@ -396,7 +423,7 @@ export function createCloudflarePagesClient(input: {
       const deployed = await call(
         'POST',
         `accounts/${account}/pages/projects/${projectPath}/deployments`,
-        'create the deployment',
+        copy.main.artifacts.cloudflarePagesClient.createTheDeployment,
         {
           form,
         },
