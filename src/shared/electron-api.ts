@@ -1,5 +1,6 @@
 import type { ClientCapability } from './client-capabilities'
 import type { AttachedFileBytes, AttachedFilePreview } from './attached-files'
+import type { AppMenuBarId } from './app-menu-bar'
 import type { ChatLink } from './deep-link'
 import type { ExtensionInstallLink } from './extension-install-link'
 import type { AgentNotificationMode } from './agent-notifications'
@@ -601,7 +602,8 @@ export type ElectronApi = {
   openProjectIconFile: (options?: { defaultPath?: string }) => Promise<string | null>
   /** This computer's open dialog for any one file; null when it was cancelled. */
   openFileDialog?: (options?: { defaultPath?: string }) => Promise<string | null>
-  showMenubarMenu: (label: string, position?: { x?: number; y?: number }) => Promise<boolean>
+  /** Opens a top-level menu of the application menu, found by its id. */
+  showMenubarMenu: (menuId: AppMenuBarId, position?: { x?: number; y?: number }) => Promise<boolean>
   clipboardReadText: () => Promise<string>
   clipboardWriteText: (text: string) => Promise<void>
   /**

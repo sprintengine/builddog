@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
 import { BrowserWindow, Menu, app, dialog, type IpcMain, type OpenDialogOptions } from 'electron'
+import { isAppMenuBarId } from '../../shared/app-menu-bar'
 import { copy } from '../../shared/copy'
 
 export const TEST_OPEN_DIR_ENV = 'SPRINTENGINE_TEST_OPEN_DIR'
@@ -78,12 +79,13 @@ export function registerMenuDialogIpc(ipcMain: IpcMain): void {
     return result.filePaths[0] ?? null
   })
 
-  ipcMain.handle('app:show-menubar-menu', async (event, menuLabel: string, position?: { x?: number; y?: number }) => {
+  // A top-level menu is found by its id, never by its words.
+  ipcMain.handle('app:show-menubar-menu', async (event, menuId: unknown, position?: { x?: number; y?: number }) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     const appMenu = Menu.getApplicationMenu()
-    if (!win || !appMenu) return false
+    if (!win || !appMenu || !isAppMenuBarId(menuId)) return false
 
-    const topLevelItem = appMenu.items.find((item) => item.label === menuLabel)
+    const topLevelItem = appMenu.items.find((item) => item.id === menuId)
     if (!topLevelItem?.submenu) return false
 
     topLevelItem.submenu.popup({

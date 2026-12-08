@@ -357,6 +357,7 @@ import { hostsApi } from '../../studio/hosts'
 import { worktreesApi } from '../../studio/worktrees'
 import { extensionsApi } from '../../studio/extensions'
 import { workspaceSyncApi } from '../../studio/workspaceSync'
+import { APP_MENU_BAR_IDS, type AppMenuBarId } from '../../../../shared/app-menu-bar'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // The pre-creation New Chat panel — agent + engine chooser that creates nothing
@@ -480,10 +481,8 @@ function newChatFolderLabel(path: string): string {
 // workspace card in place of workspace content, like the New chat door.
 // Lazy so the control center + schema-driven editor stay out of the boot chunk.
 
-// not-copy: main finds the native menu to open by matching each of these against the application menu's own top-level labels, so they work as keys.
-const MENU_BAR_ITEMS = ['File', 'Edit', 'View', 'Window', 'Help'] as const
 // A shell with no app menu (a browser tab) draws no menu button at all.
-const NO_MENUBAR_ITEMS: readonly (typeof MENU_BAR_ITEMS)[number][] = []
+const NO_MENUBAR_ITEMS: readonly AppMenuBarId[] = []
 
 const PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
 const NO_CONVERSATION_SESSIONS: readonly ConversationSessionEntry[] = []
@@ -4739,12 +4738,9 @@ export default function WorkspaceManager() {
     onStopGroup: stopSessionGroup,
   }
 
-  const handleShowMenubarMenu = async (
-    event: React.MouseEvent<HTMLButtonElement>,
-    label: (typeof MENU_BAR_ITEMS)[number],
-  ) => {
+  const handleShowMenubarMenu = async (event: React.MouseEvent<HTMLButtonElement>, menuId: AppMenuBarId) => {
     const rect = event.currentTarget.getBoundingClientRect()
-    await window.api.showMenubarMenu(label, {
+    await window.api.showMenubarMenu(menuId, {
       x: rect.left,
       y: rect.bottom + 4,
     })
@@ -4824,8 +4820,7 @@ export default function WorkspaceManager() {
     setNewChatPanelState((prev) => (prev ? { ...prev, remoteProject } : prev))
   })
   const sidebarShowMenu = useStableCallback(
-    (event: React.MouseEvent<HTMLButtonElement>, label: (typeof MENU_BAR_ITEMS)[number]) =>
-      void handleShowMenubarMenu(event, label),
+    (event: React.MouseEvent<HTMLButtonElement>, menuId: AppMenuBarId) => void handleShowMenubarMenu(event, menuId),
   )
   const sidebarSelectWorkspace = useStableCallback((id: WorkspaceId) => {
     // Park explicitly: selecting the very workspace New chat sits over
@@ -4944,7 +4939,7 @@ export default function WorkspaceManager() {
   const nativeMacChrome = window.api.platform === 'darwin' && clientSupports('window-controls')
   const captionButtons = window.api.platform !== 'darwin' && clientSupports('window-controls')
   const menubarItems =
-    window.api.platform !== 'darwin' && clientSupports('app-menu') ? MENU_BAR_ITEMS : NO_MENUBAR_ITEMS
+    window.api.platform !== 'darwin' && clientSupports('app-menu') ? APP_MENU_BAR_IDS : NO_MENUBAR_ITEMS
   const sidebarRevealFolder = useStableCallback(handleRevealFolder)
   const sidebarOpenRemoteSession = useStableCallback(openRemoteSession)
   const openNewChatFromLayer = useStableCallback(() => openNewChatPanel())
@@ -5505,7 +5500,7 @@ export default function WorkspaceManager() {
               onOpenSearch={() => runCommand('commandPalette.open')}
               onNewChat={() => openNewChatPanel()}
               menuItems={menubarItems}
-              onShowMenu={(event, label) => void handleShowMenubarMenu(event, label)}
+              onShowMenu={(event, menuId) => void handleShowMenubarMenu(event, menuId)}
               globalSurfaceActive={activeGlobalSurfaceEntry !== null || newChatPanelOpen}
               surfaceBarSlotRef={setSurfaceBarEl}
               accountSlot={

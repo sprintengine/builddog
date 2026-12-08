@@ -2,6 +2,7 @@ import { BrowserWindow, Menu, type IpcMain } from 'electron'
 import type { AppMenuAcceleratorUpdate, AppMenuAcceleratorUpdateResult } from '../shared/electron-api'
 import { readStudioEnv } from '../shared/studio-env'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
+import { appMenuBarLabel, type AppMenuBarId } from '../shared/app-menu-bar'
 import { copy } from '../shared/copy'
 
 const MENU_ACCELERATOR_COMMAND_IDS = new Set([
@@ -123,7 +124,8 @@ export function registerAppMenuIpc(ipcMain: IpcMain): void {
 export function createAppMenu(platform: NodeJS.Platform = process.platform): Menu {
   return Menu.buildFromTemplate([
     {
-      label: copy.main.appMenu.file,
+      id: 'file' satisfies AppMenuBarId,
+      label: appMenuBarLabel('file'),
       submenu: [
         {
           label: copy.main.appMenu.settings,
@@ -153,7 +155,8 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
       ],
     },
     {
-      label: copy.main.appMenu.edit,
+      id: 'edit' satisfies AppMenuBarId,
+      label: appMenuBarLabel('edit'),
       submenu: [
         { role: 'undo' },
         { role: 'redo' },
@@ -165,7 +168,8 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
       ],
     },
     {
-      label: copy.main.appMenu.view,
+      id: 'view' satisfies AppMenuBarId,
+      label: appMenuBarLabel('view'),
       submenu: [
         {
           label: copy.main.appMenu.toggleFileExplorer,
@@ -267,11 +271,13 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
       ],
     },
     {
-      label: copy.main.appMenu.window,
+      id: 'window' satisfies AppMenuBarId,
+      label: appMenuBarLabel('window'),
       submenu: [{ role: 'minimize' }, { role: 'zoom' }],
     },
     {
-      label: copy.main.appMenu.help,
+      id: 'help' satisfies AppMenuBarId,
+      label: appMenuBarLabel('help'),
       submenu: [
         {
           label: copy.main.appMenu.checkForUpdates,

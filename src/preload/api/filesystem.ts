@@ -10,6 +10,7 @@ import type {
   ProcessMetricsSnapshot,
 } from '../../shared/electron-api'
 import type { AttachedFileBytes, AttachedFilePreview } from '../../shared/attached-files'
+import type { AppMenuBarId } from '../../shared/app-menu-bar'
 
 export const filesystemApi = {
   getPathForFile: (file: unknown): string => {
@@ -58,8 +59,8 @@ export const filesystemApi = {
   openProjectIconFile: (options?: { defaultPath?: string }) =>
     ipcRenderer.invoke('fs:dialog:open-project-icon', options),
   openFileDialog: (options?: { defaultPath?: string }) => ipcRenderer.invoke('fs:dialog:open-file', options),
-  showMenubarMenu: (label: string, position?: { x?: number; y?: number }) =>
-    ipcRenderer.invoke('app:show-menubar-menu', label, position),
+  showMenubarMenu: (menuId: AppMenuBarId, position?: { x?: number; y?: number }) =>
+    ipcRenderer.invoke('app:show-menubar-menu', menuId, position),
 } satisfies Pick<
   ElectronApi,
   | 'getPathForFile'

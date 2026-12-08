@@ -28,6 +28,7 @@ import React from 'react'
 import { IconButton, MenuItem, Popover, Tooltip } from '../ui'
 import { MENU_LIST_CLASS } from '../ui/menuClasses'
 import { APP_RAIL_WIDTH, trafficLightOverhang } from './AppRail'
+import { appMenuBarLabel, type AppMenuBarId } from '../../../../shared/app-menu-bar'
 import { copy } from '../../../../shared/copy'
 
 // The row's icon buttons are the kit's `IconButton` at its default `sm` step —
@@ -41,7 +42,7 @@ import { copy } from '../../../../shared/copy'
 // literal first so the conformance guard could see it; the kit carries all of
 // that now, so the constants are gone.
 
-type SidebarChromeProps<MenuItem extends string> = {
+type SidebarChromeProps = {
   isMac: boolean
   isFullScreen: boolean
   onToggleSidebar: () => void
@@ -52,8 +53,8 @@ type SidebarChromeProps<MenuItem extends string> = {
   // (the inline File/Edit/… label bar is dropped here — the ~sidebar-width strip
   // has no room for it). macOS passes an empty list; those menus are the native
   // system menu bar.
-  menuItems: readonly MenuItem[]
-  onShowMenu: (event: React.MouseEvent<HTMLButtonElement>, label: MenuItem) => void
+  menuItems: readonly AppMenuBarId[]
+  onShowMenu: (event: React.MouseEvent<HTMLButtonElement>, menuId: AppMenuBarId) => void
   // Collapsed, and shown at the window's edge over the workspace
   // (sidebarHoverReveal.tsx). The toggle then docks it rather than collapsing
   // something already collapsed, and says so.
@@ -139,12 +140,12 @@ function NavHistoryButton({ direction, onClick }: { direction: 'back' | 'forward
 // The win/linux app menu, always a single hamburger here (no inline label bar).
 // Exported so the collapsed-sidebar launcher (WorkspaceBand) can host the same
 // menu when the sidebar is hidden and this strip is gone.
-export function AppMenuButton<MenuItem extends string>({
+export function AppMenuButton({
   menuItems,
   onShowMenu,
 }: {
-  menuItems: readonly MenuItem[]
-  onShowMenu: (event: React.MouseEvent<HTMLButtonElement>, label: MenuItem) => void
+  menuItems: readonly AppMenuBarId[]
+  onShowMenu: (event: React.MouseEvent<HTMLButtonElement>, menuId: AppMenuBarId) => void
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false)
   return (
@@ -183,25 +184,25 @@ export function AppMenuButton<MenuItem extends string>({
         </Tooltip>
       )}
     >
-      {menuItems.map((label) => (
+      {menuItems.map((menuId) => (
         // The kit's menu row. Its `onClick` now receives the event, which is the
         // one thing that kept this a raw button element: the win/linux app menu
         // positions the native popup from the clicked row's rect.
         <MenuItem
-          key={label}
+          key={menuId}
           onClick={(event) => {
             setMenuOpen(false)
-            onShowMenu(event, label)
+            onShowMenu(event, menuId)
           }}
         >
-          {label}
+          {appMenuBarLabel(menuId)}
         </MenuItem>
       ))}
     </Popover>
   )
 }
 
-export function SidebarChrome<MenuItem extends string>({
+export function SidebarChrome({
   isMac,
   isFullScreen,
   onToggleSidebar,
@@ -212,7 +213,7 @@ export function SidebarChrome<MenuItem extends string>({
   onShowMenu,
   revealed = false,
   railWidth = APP_RAIL_WIDTH,
-}: SidebarChromeProps<MenuItem>) {
+}: SidebarChromeProps) {
   // Only rendered while the sidebar is expanded (the whole sidebar is hidden when
   // collapsed — the collapsed launcher lives in WorkspaceBand instead), or while
   // a collapsed one is shown at the window's edge.
