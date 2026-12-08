@@ -30,7 +30,8 @@ export function KbdChord({ keys, chord, platform, separator, ariaLabel, classNam
   // another stroke, so it renders as two adjacent keys with no "then" between.
   const tapChord = chord ? isModifierTapChord(chord) : false
   const label =
-    ariaLabel ?? displayStrokes.map((stroke) => stroke.join(' ')).join(tapChord ? ' ' : ` ${copy.ui.kbdChord.thenWord} `)
+    ariaLabel ??
+    displayStrokes.map((stroke) => stroke.join(' ')).join(tapChord ? ' ' : ` ${copy.ui.kbdChord.thenWord} `)
   // Mac glyphs sit together ("⌘ K", no plus), as the menu bar draws them.
   const sep = separator ?? (platform === 'darwin' ? null : '+')
   return (
