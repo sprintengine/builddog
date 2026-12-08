@@ -749,7 +749,9 @@ account menu's Usage row, with the week's bars and today's cost, in
 
 **App rail** (Home, Extensions, and at its foot the update glyph, Settings and the account):
 `src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
-`SidebarAccountBar.tsx` at its foot; the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`; the
+`SidebarAccountBar.tsx` at its foot; the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
+to update waits for the agents that are working, ten minutes at most, and a press while it waits is Update now
+(`src/main/update-service.ts`, counted by `whatQuitStops` in `src/main/app-services.ts`). The
 signed-out account face in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu
 (`AccountControl` in `SidebarAccountBar.tsx`): Usage opens its page, and Remote, Sessions and Processes slide to
 their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/workspace/topbar/RemotePopover.tsx`, `SessionsPopover.tsx` and

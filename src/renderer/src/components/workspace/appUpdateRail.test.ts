@@ -105,11 +105,31 @@ test('a downloaded release asks to restart, including after a refused restart', 
 test('the restart is asked first, and says Windows will ask when it will', () => {
   assert.deepEqual(appUpdateInstallConfirmation({ updateVersion: '0.7.0', installRequiresAdmin: false }), {
     title: 'Update to 0.7.0?',
-    body: 'BuildDog restarts on the new version, interrupting working agents.',
+    body: 'BuildDog restarts on the new version once the agents that are working finish, waiting ten minutes at most.',
     confirmLabel: 'Restart to update',
   })
   assert.match(
     appUpdateInstallConfirmation({ updateVersion: null, installRequiresAdmin: true }).body,
     /Windows will ask for administrator permission\.$/,
+  )
+})
+
+test('while the install waits for working agents, it says how many and a press is Update now', () => {
+  const waiting = view({
+    status: 'waiting',
+    downloaded: true,
+    updateVersion: '0.7.0',
+    agentWait: { agents: 2, until: Date.now() + 60_000 },
+  })
+  assert.deepEqual(waiting, {
+    phase: 'waiting',
+    action: 'updateNow',
+    lit: true,
+    percent: null,
+    label: '2 agents are working. The update waits for them to finish.',
+  })
+  assert.equal(
+    view({ status: 'waiting', downloaded: true, updateVersion: '0.7.0', agentWait: { agents: 1, until: 0 } })?.label,
+    '1 agent is working. The update waits for them to finish.',
   )
 })

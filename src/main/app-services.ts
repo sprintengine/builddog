@@ -1420,6 +1420,9 @@ export function createAppServices(
       watches: names(answer.watches),
     }
   }
+  // Restart to update waits for the agents that are working, counted as a
+  // quit counts them (update-service.ts).
+  updateService.setWorkingAgents(async () => (await whatQuitStops()).agents)
   const quitConfirmation = createQuitConfirmation({
     isEnabled: () => quitConfirmationStore.isEnabled(),
     stopAsking: () => quitConfirmationStore.set(false),

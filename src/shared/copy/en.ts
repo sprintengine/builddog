@@ -38,11 +38,17 @@ export const en = {
     downloading: (percent: number) => `Downloading update… ${percent}%`,
     ready: (version: string | null) => (version ? `Restart to update to ${version}` : 'Restart to update'),
     installing: 'Installing update…',
+    // The update waits for the agents that are working (update-service.ts).
+    waiting: (agents: number) =>
+      `${agents === 1 ? '1 agent is' : `${agents} agents are`} working. The update waits for them to finish.`,
+    updateNowTitle: 'Update now?',
+    updateNowBody: 'The agents that are working stop now, and their chats carry on after the restart.',
+    updateNow: 'Update now',
     confirmTitle: (version: string | null) => (version ? `Update to ${version}?` : 'Install the update?'),
     confirmBody: (requiresAdmin: boolean) =>
       requiresAdmin
-        ? 'BuildDog restarts on the new version, interrupting working agents. Windows will ask for administrator permission.'
-        : 'BuildDog restarts on the new version, interrupting working agents.',
+        ? 'BuildDog restarts on the new version once the agents that are working finish, waiting ten minutes at most. Windows will ask for administrator permission.'
+        : 'BuildDog restarts on the new version once the agents that are working finish, waiting ten minutes at most.',
     confirmLabel: 'Restart to update',
     checkFailedToast: 'Couldn’t check for updates',
     updateFailedToast: 'Update failed',
@@ -6906,6 +6912,9 @@ export const en = {
         windowsAsksForAdminPermission: 'Windows asks for admin permission, then the app restarts.',
         studioWillRestartInA: 'Restarting in a moment…',
         updateNotInstalled: 'Update not installed',
+        agentsWorking: (agents: number) => (agents === 1 ? '1 agent is working' : `${agents} agents are working`),
+        waitsUntil: (clock: unknown) => `The update waits for them to finish, until ${clock} at the latest.`,
+        updateNow: 'Update now',
       },
       // src/renderer/src/components/workspace/manager/cliUpdateToast.ts
       cliUpdateToast: {
