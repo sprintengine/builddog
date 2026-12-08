@@ -460,7 +460,8 @@ test('RemotePopover', async () => {
       // one row per scope, each naming exactly what it grants.
       assert.match(markup, /View conversations/)
       assert.match(markup, /Operate conversations/)
-      assert.doesNotMatch(markup, /terminals/, 'no terminal rows: the pairing grants none')
+      // The owner's own machine: its row says it reaches the terminals.
+      assert.match(markup, /Operate this machine/)
       assert.match(markup, /Allow/)
       assert.match(markup, /Decline/)
       assert.doesNotMatch(markup, /Review/, 'no pointer elsewhere — the card acts, right here')
