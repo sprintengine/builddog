@@ -1179,3 +1179,18 @@ test('a resume is sent only once the mark that it is under way is written', asyn
   await settle()
   assert.equal(h.sent.length, 1)
 })
+
+test('a sub-agent of a CLI that failed early in a long turn is not named when the limit stops the turn later', async () => {
+  const h = await started()
+  h.addChat(PARENT)
+  h.emit(userMessage(PARENT, T0 - 2 * HOUR))
+  h.emit(laneEvent(PARENT, T0 - 2 * HOUR, 'tool-a', 'running', 'Try the old approach'))
+  // It failed for its own reasons an hour and a half before the limit.
+  h.emit(laneEvent(PARENT, T0 - 90 * MINUTE, 'tool-a', 'failed', 'Try the old approach'))
+  h.emit(laneEvent(PARENT, T0 - 10 * MINUTE, 'tool-b', 'running', 'Run the tests'))
+  h.emit(laneEvent(PARENT, T0 - 20_000, 'tool-b', 'failed', 'Run the tests'))
+  h.hit(PARENT)
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  assert.equal(h.sent[0]!.message, usageLimitResumeMessage({ stopped: true, subagents: ['Run the tests'] }))
+})

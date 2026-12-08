@@ -144,6 +144,13 @@ const MAX_FAILURE_LENGTH = 300
 const MAX_NAMED_SUBAGENTS = 12
 /** A sub-agent's name as a resume says it, at most this long. */
 const MAX_SUBAGENT_NAME_LENGTH = 120
+/**
+ * A sub-agent of a CLI that failed this long before the limit stopped its
+ * parent's turn counts as stopped by that limit. The sub-agents that a limit
+ * stops fail together, within seconds of the parent; one that failed earlier
+ * in a long turn failed for some other reason.
+ */
+const LANE_BEFORE_HIT_MS = 60_000
 /** The lanes of one chat that are remembered, the newest kept. */
 const MAX_LANES_PER_CHAT = 64
 
@@ -479,10 +486,17 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     const key = chatKey(chat)
     const record = deps.chat(chat)
     // The sub-agents of its CLI that failed in the turn that the limit has
-    // just stopped, and any that an earlier notice for this chat named.
+    // just stopped, close before it, and any that an earlier notice for this
+    // chat named (those that failed while the readings said it was limited).
     const turn = turns.get(key)
     const failedInTurn = [...(lanes.get(key)?.values() ?? [])]
-      .filter((lane) => lane.status === 'failed' && turn !== undefined && lane.at >= turn.startedAt)
+      .filter(
+        (lane) =>
+          lane.status === 'failed' &&
+          turn !== undefined &&
+          lane.at >= turn.startedAt &&
+          lane.at >= hit.at - LANE_BEFORE_HIT_MS,
+      )
       .map((lane) => lane.name)
     const before = pending.get(key)
     const cliSubagents = unique([...(before?.cliSubagents ?? []), ...failedInTurn])
