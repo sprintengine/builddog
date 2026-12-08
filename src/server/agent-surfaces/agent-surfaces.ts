@@ -85,6 +85,8 @@ type SurfaceRecord = {
   data: JsonObject
   revision: number
   choice?: AgentSurfaceChoice
+  /** The answer held for the agent as its next message, while no call waited: taken back when a call takes it. */
+  held?: { id: string; text: string }
   sent?: StudioAgentSurfacePress
   createdAt: number
   updatedAt: number
@@ -132,7 +134,9 @@ export type AgentSurfacesDeps = {
    * its turn ends, at once when none runs. `source` names the press, so the
    * same press is held once.
    */
-  deliver(chat: AgentSurfaceChat, text: string, source: string): { ok: true } | { ok: false; reason: string }
+  deliver(chat: AgentSurfaceChat, text: string, source: string): { ok: true; id?: string } | { ok: false; reason: string }
+  /** Take back a held message, unless it went already or holds more than `text`. */
+  withdraw?(id: string, text: string): void
   /** Whether the chat's agent is in a turn now. */
   turnRunning?(chat: AgentSurfaceChat): boolean
   now?: () => number
@@ -445,12 +449,10 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
     if (record.mode === 'ask') {
       // A call waits on the answer: it takes it. Otherwise the answer goes to the agent as its next message.
       if (entry.waiters.size === 0) {
-        const delivered = deps.deliver(
-          record.chat,
-          pressMessage(said.answered(choice.label, record.surfaceId), record, choice, userMessage),
-          held,
-        )
+        const text = pressMessage(said.answered(choice.label, record.surfaceId), record, choice, userMessage)
+        const delivered = deps.deliver(record.chat, text, held)
         if (!delivered.ok) return answer(said.notSent(delivered.reason))
+        if (delivered.id) record.held = { id: delivered.id, text }
       }
       record.state = 'answered'
       record.choice = choice
@@ -562,7 +564,15 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       await entry.turn
       const record = entry.record
       if (record.mode !== 'ask') return { ok: false, code: 'not_asking', message: said.notAsking(surfaceId) }
-      if (record.state === 'answered' && record.choice) return { kind: 'answered', choice: record.choice }
+      if (record.state === 'answered' && record.choice) {
+        // A call takes the answer now, so the copy held for the agent's next message would say it twice.
+        if (record.held) {
+          deps.withdraw?.(record.held.id, record.held.text)
+          delete record.held
+          await inTurn(entry, () => save(entry))
+        }
+        return { kind: 'answered', choice: record.choice }
+      }
       if (record.state === 'closed') return { kind: 'closed' }
       return new Promise<AgentSurfaceWaited>((resolve) => {
         const done = (outcome: AgentSurfaceWaited) => {

@@ -31,13 +31,15 @@ const COMPONENTS = [
 
 function fixture(dataDir = mkdtempSync(join(tmpdir(), 'agent-surfaces-'))) {
   const delivered: Array<{ text: string; source: string }> = []
+  const withdrawn: Array<{ id: string; text: string }> = []
   let running = false
   const surfaces = createAgentSurfaces({
     database: testDatabaseAt(dataDir),
     deliver: (_chat, text, source) => {
       delivered.push({ text, source })
-      return { ok: true }
+      return { ok: true, id: `held-${delivered.length}` }
     },
+    withdraw: (id, text) => withdrawn.push({ id, text }),
     turnRunning: () => running,
   })
   const tools = new Map(createAgentSurfaceTools({ surfaces }).map((tool) => [tool.name, tool]))
@@ -49,7 +51,7 @@ function fixture(dataDir = mkdtempSync(join(tmpdir(), 'agent-surfaces-'))) {
     >
     return { ...answer, ...(answer.error as Record<string, unknown> | undefined) }
   }
-  return { dataDir, surfaces, delivered, call, setRunning: (value: boolean) => (running = value) }
+  return { dataDir, surfaces, delivered, withdrawn, call, setRunning: (value: boolean) => (running = value) }
 }
 
 /** A client that follows a surface, with what it was pushed and a way to press. */
@@ -265,4 +267,21 @@ test('surface.check describes components and says what would refuse a surface, a
     { metadata: { kind: 'external-local' } },
   )
   assert.equal(notAgent.code, 'not_an_agent')
+})
+
+test('an answer held for the agent is taken back when it asks again and takes it, so it hears the answer once', async () => {
+  const f = fixture()
+  const waited = await f.call('surface.ask', { surfaceId: 'once', components: COMPONENTS, waitSeconds: 1 })
+  assert.equal(waited.answered, false)
+  const client = follow(f, 'once')
+  await until(() => client.state())
+  client.press('go', 'deploy', { env: 'prod' })
+  await f.surfaces.settled()
+  assert.equal(f.delivered.length, 1, 'with no call waiting, the answer is held as the next message')
+  const again = await f.call('surface.ask', { surfaceId: 'once' })
+  assert.equal(again.action, 'deploy')
+  assert.deepEqual(f.withdrawn, [{ id: 'held-1', text: f.delivered[0]!.text }])
+  // Taken back once: asking a third time takes back nothing more.
+  await f.call('surface.ask', { surfaceId: 'once' })
+  assert.equal(f.withdrawn.length, 1)
 })

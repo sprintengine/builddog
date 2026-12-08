@@ -1694,7 +1694,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     database,
     deliver: (chat, text, source) => {
       const held = scheduledMessages.hold(chat, text, source)
-      return held.ok ? { ok: true } : { ok: false, reason: held.reason }
+      return held.ok ? { ok: true, id: held.id } : { ok: false, reason: held.reason }
+    },
+    withdraw: (id, text) => {
+      // Only a message that still waits and holds this answer alone: one joined with other words keeps them.
+      const waiting = scheduledMessages.state().messages.find((message) => message.id === id)
+      if (waiting?.queued && waiting.text === text.trim()) scheduledMessages.update({ kind: 'delete', id })
     },
     turnRunning: ({ workspaceId, agentId }) => {
       const listed = conversations.listSessions({ workspaceId, agentId })
