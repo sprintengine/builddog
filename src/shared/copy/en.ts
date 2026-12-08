@@ -11886,7 +11886,7 @@ export const en = {
     },
     // src/renderer/src/components/ui/KbdChord.tsx
     kbdChord: {
-      then: 'then',
+      thenWord: 'then',
     },
     // src/renderer/src/components/ui/FileTypeGlyph.tsx
     fileTypeGlyph: {

@@ -30,7 +30,7 @@ export function KbdChord({ keys, chord, platform, separator, ariaLabel, classNam
   // another stroke, so it renders as two adjacent keys with no "then" between.
   const tapChord = chord ? isModifierTapChord(chord) : false
   const label =
-    ariaLabel ?? displayStrokes.map((stroke) => stroke.join(' ')).join(tapChord ? ' ' : ` ${copy.ui.kbdChord.then} `)
+    ariaLabel ?? displayStrokes.map((stroke) => stroke.join(' ')).join(tapChord ? ' ' : ` ${copy.ui.kbdChord.thenWord} `)
   // Mac glyphs sit together ("⌘ K", no plus), as the menu bar draws them.
   const sep = separator ?? (platform === 'darwin' ? null : '+')
   return (
@@ -39,7 +39,7 @@ export function KbdChord({ keys, chord, platform, separator, ariaLabel, classNam
         <React.Fragment key={`stroke-${strokeIndex}`}>
           {strokeIndex > 0 && !tapChord ? (
             <span aria-hidden="true" className="px-0.5 font-mono text-micro text-[color:var(--text-disabled)]">
-              {copy.ui.kbdChord.then}
+              {copy.ui.kbdChord.thenWord}
             </span>
           ) : null}
           {stroke.map((key, index) => (
