@@ -401,11 +401,11 @@ handler: async (args, context) => {
   person at this machine. An agent on this machine may open your panel with
   an argument on any permission preset, because your own tool built that
   argument.
-- The panel opens only in a window of the machine that your extension runs
-  on. A window on another machine draws only its own machine's extensions, so
-  a person who views a chat from a paired machine cannot see a panel that your
-  extension opens for that chat. A browser tab that BuildDog serves does not
-  hear an open request either.
+- `openPanel` and `extension.open` reach only the windows of the machine that
+  your extension runs on. A paired window and a browser tab do not hear the
+  request, so they do not open the tab for you. A person in a paired window
+  can still open your surface panel from the plus menu of a pane that belongs
+  to this machine, and that window then draws it.
 - `revealed: true` means that the focused window on this machine shows the
   workspace and brought the panel's tab to the front. Otherwise the answer is
   `revealed: false`. It is information about the window, not a promise that
