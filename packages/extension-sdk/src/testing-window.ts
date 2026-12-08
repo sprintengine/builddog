@@ -174,6 +174,10 @@ const ROLES: Record<string, string> = {
   Dialog: 'dialog',
   Drawer: 'dialog',
   DateTimeInput: 'group',
+  Chart: 'figure',
+  Stat: 'group',
+  Sparkline: 'img',
+  Steps: 'list',
 }
 
 const DEFAULT_PROP: Record<string, string> = {

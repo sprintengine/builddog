@@ -750,6 +750,24 @@ export const en = {
         time: (label: unknown) => `${label}, time`,
         clear: (label: unknown) => `Clear ${label}`,
       },
+      // src/renderer/src/components/extensions/components/componentsCharts.tsx
+      componentsCharts: {
+        arrowKeys: (label: unknown) => `${label}. The arrow keys move through its points.`,
+        noValue: 'No value',
+        total: 'Total',
+        sparkline: (label: unknown, count: number, first: unknown, last: unknown, low: unknown, high: unknown) =>
+          count === 0
+            ? `${label}: no values yet`
+            : `${label}: ${count} ${count === 1 ? 'value' : 'values'}, from ${first} to ${last}, lowest ${low}, highest ${high}`,
+        stepState: {
+          pending: 'Not started',
+          current: 'In progress',
+          done: 'Done',
+          failed: 'Failed',
+          blocked: 'Blocked',
+          skipped: 'Skipped',
+        },
+      },
     },
     // src/renderer/src/components/extensions/ExtensionSettingsForm.tsx
     extensionSettingsForm: {

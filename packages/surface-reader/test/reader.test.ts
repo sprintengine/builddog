@@ -9,7 +9,7 @@ import { test } from 'vitest'
 import type { ComponentChild, ComponentNode } from '../../extension-sdk/src/components/tree.js'
 import { createSurfaceReader, type SurfaceActionMessage, type SurfaceReader } from '../src/index.js'
 
-const CATALOG = 'builddog/catalog/7'
+const CATALOG = 'builddog/catalog/8'
 const create = (dataModel: Record<string, unknown> = {}, components: unknown[] = []) => ({
   version: '1.0',
   createSurface: {
@@ -398,7 +398,7 @@ test('only protocol 1.0 and this catalogue are read; anything else is refused wi
   assert.deepEqual(other, {
     ok: false,
     error:
-      'This surface is written for "builddog/catalog/6", and BuildDog draws the catalogue builddog/catalog/7 only.',
+      'This surface is written for "builddog/catalog/6", and BuildDog draws the catalogue builddog/catalog/8 only.',
   })
   assert.equal(reader.surfaceId, null)
   assert.deepEqual(reader.view(), { ok: true, tree: null, nodes: 0, warnings: [] })

@@ -31,6 +31,7 @@ import {
   COMPONENT_CATALOG,
   COMPONENT_COMMON_PROPS,
   COMPONENT_LIMITS,
+  componentProblem,
   isComponentName,
   type ComponentName,
   type JsonSchema,
@@ -600,6 +601,14 @@ export function compileLayout(root: SurfaceNode): SurfaceLayout {
     }
     for (const [prop, propForm] of form.props)
       if (propForm.required && given[prop] === undefined) fail(place, `a ${name} needs ${prop}.`)
+    // What the props written as themselves say together; a bound prop is checked as each viewer draws it.
+    const literal = Object.fromEntries(
+      Object.entries(given).filter(
+        ([prop, value]) => form.props.has(prop) && value !== undefined && !isBinding(value) && !isCall(value),
+      ),
+    )
+    const problem = componentProblem(name, literal)
+    if (problem) fail(place, `${problem}.`)
     if (Object.hasOwn(SURFACE_VIEW_STATE, name)) checkOverlay(place, name as keyof typeof SURFACE_VIEW_STATE, given)
 
     const flat: Flat = { text: [], children: [] }

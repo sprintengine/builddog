@@ -65,7 +65,7 @@ There is one catalogue, the components catalogue in
 `packages/extension-sdk/src/components/catalog.ts`. Its data form is written
 from the same table by `packages/extension-sdk/src/components/surface-catalog.ts`.
 
-- **Its id is `builddog/catalog/7`** (`COMPONENT_CATALOG_ID`). A2UI matches a
+- **Its id is `builddog/catalog/8`** (`COMPONENT_CATALOG_ID`). A2UI matches a
   catalogue by its id alone, so the id carries the version
   (`COMPONENT_CATALOG_VERSION`). A new version of the catalogue is a new id.
   There is one id at any time and no negotiation: a client that is asked to
@@ -225,7 +225,7 @@ What it does:
   refused with a sentence. The A2UI package itself would accept 0.8 and 0.9,
   so the reader checks first.
 - **It draws one catalogue.** A `createSurface` that names any catalogue but
-  `builddog/catalog/7` is refused with a sentence.
+  `builddog/catalog/8` is refused with a sentence.
 - **One reader holds one surface.** A message for another surface is refused.
   A `createSurface` for the surface it holds starts it over, which is what a
   viewer that subscribes again receives. The replacement is built apart and

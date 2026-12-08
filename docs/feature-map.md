@@ -450,7 +450,9 @@ variants of `src/renderer/src/components/ui/Modal.tsx` and `src/renderer/src/com
 DateTimeInput in `componentsDateTime.tsx` (the schedule editor's date field and
 `src/renderer/src/components/workspace/agentComposer/schedule/TimeField.tsx`), the AgentPicker in
 `componentsAgentPicker.tsx` (the app's `src/renderer/src/components/ui/CliModelPicker.tsx`, listing the chat runtimes
-that `useLaunchableCliOptions` gives the composer), and a board's drag and keyboard moves in `componentsBoard.tsx`,
+that `useLaunchableCliOptions` gives the composer), the Chart, Stat, Sparkline and Steps in `componentsCharts.tsx`
+(drawn in SVG in the chart colours, with the usage chart's scale from
+`src/renderer/src/components/usage/usageDashboardModel.ts`), and a board's drag and keyboard moves in `componentsBoard.tsx`,
 drawn with the shared `src/renderer/src/components/ui/BoardLane.tsx` and `src/renderer/src/components/ui/TaskCard.tsx`,
 which the workflow board in `src/renderer/src/components/panels/agentChat/workflowBoard.tsx` draws with too). The
 catalogue and its limits in `packages/extension-sdk/src/components/catalog.ts`, and the tree check in `tree.ts`.
@@ -461,7 +463,9 @@ Guide `packages/extension-sdk/guide/components.md`. Tests:
 `src/renderer/src/components/extensions/components/componentsMenu.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsOverlays.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsDateTime.test.tsx`,
-`src/renderer/src/components/extensions/components/componentsAgentPicker.test.tsx`.
+`src/renderer/src/components/extensions/components/componentsAgentPicker.test.tsx`,
+`src/renderer/src/components/extensions/components/componentsCharts.test.tsx`,
+`packages/extension-sdk/test/surface-charts.test.ts`.
 
 **Extension surfaces** (a panel as data: an A2UI 1.0 surface that the extension's worker owns, which every client
 draws with its own controls; being built): the design contract

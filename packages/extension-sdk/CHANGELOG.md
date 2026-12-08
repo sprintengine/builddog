@@ -281,6 +281,24 @@
   model and the viewer's action numbers beside the A2UI messages, and a
   viewer applies one envelope's messages all together or not at all.
 
+### Charts, stats, sparklines and steps (catalogue 8)
+
+The catalogue's id is now `builddog/catalog/8`, and a surface written for
+`builddog/catalog/7` is refused with a sentence.
+
+- `Chart` draws one to eight series over a list of records, as lines, areas or
+  bars, stacked or not. BuildDog draws the axis, the legend and a readout under
+  the pointer or the arrow keys, in the design system's chart colours. Each
+  line ends in a marker of its own shape, and a screen reader reads a table of
+  the same records.
+- `Stat` is one figure with what it measures, its unit and how it changed.
+  `Sparkline` is a small trend with no axis. `Steps` draws a run's stages, each
+  in its state.
+- Records that do not fit a chart's series draw it as a placeholder with a
+  warning that names the record. `definePanel` refuses such records when the
+  layout writes them as themselves.
+- `check` says what each of them draws in a scenario's summary.
+
 ### Opening your own panel with an argument
 
 - The worker's `studio.openPanel({ panel?, workspaceId?, args? })` shows one

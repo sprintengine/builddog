@@ -31,7 +31,7 @@ test('a surface is drawn with the window’s controls, and its edits and presses
       version: '1.0',
       createSurface: {
         surfaceId: 'tasks',
-        catalogId: 'builddog/catalog/7',
+        catalogId: 'builddog/catalog/8',
         dataModel: { draft: '', tasks: [{ id: 'a', title: 'Alpha' }] },
         components: [
           { id: 'root', component: 'Stack', gap: 'sm', children: ['list', 'title', 'add'] },
@@ -257,7 +257,7 @@ test('an item of a menu that the panel holds keeps its gesture, though closing t
       version: '1.0',
       createSurface: {
         surfaceId: 'links',
-        catalogId: 'builddog/catalog/7',
+        catalogId: 'builddog/catalog/8',
         dataModel: { view: {} },
         components: [
           {
