@@ -7,6 +7,7 @@ import type { Duplex } from 'node:stream'
 
 import { ensurePrivateDirectory, probeStudioSocket } from '../rpc/studio-rpc-listener'
 import { admitFrontDoor, type FrontDoorPurpose } from './front-door-proof'
+import { copy } from '../../shared/copy'
 
 // Where a Studio server inside a WSL distribution lets the Windows side in
 // (phase 7 spec, 3.4 and 4.3). Two doors, both behind the mutual proof
@@ -42,6 +43,7 @@ const MAX_POSIX_SOCKET_PATH = 90
  */
 export function assertFrontDoorBindAddress(host: string): void {
   if (host !== FRONT_DOOR_LOOPBACK_HOST) {
+    // not-copy: An assertion: the listener only ever binds the loopback host, so only a programming mistake raises this.
     throw new Error(
       `The BuildDog server's front door listens on ${FRONT_DOOR_LOOPBACK_HOST} only; it refused to bind ${JSON.stringify(host)}.`,
     )
@@ -186,9 +188,10 @@ export async function startFrontDoorListeners(options: FrontDoorListenerOptions)
   try {
     ensurePrivateDirectory(dirname(socketPath))
     const found = await probeStudioSocket(socketPath)
-    if (found === 'live') throw new Error(`Another server is already listening on ${socketPath}.`)
+    if (found === 'live') throw new Error(copy.server.wsl.frontDoorListener.anotherServerIsAlreadyListening(socketPath))
     if (found === 'stale') {
-      if (!lstatSync(socketPath).isSocket()) throw new Error(`${socketPath} is in the way and is not a socket.`)
+      if (!lstatSync(socketPath).isSocket())
+        throw new Error(copy.server.wsl.frontDoorListener.isInTheWayAnd(socketPath))
       unlinkSync(socketPath)
     }
     const server = createServer(accept('bridge'))

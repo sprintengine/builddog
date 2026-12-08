@@ -28,6 +28,7 @@ import { parseClaudeCodeMcpServers } from './mcp-config-readers/claude-code'
 import { parseCodexMcpServers } from './mcp-config-readers/codex'
 import type { RawMcpServer } from './mcp-config-readers/reader'
 import { errorMessage } from '../shared/errors'
+import { copy } from '../shared/copy'
 
 type BuiltinSkillInstaller = {
   list(): Promise<BuiltinSkill[]>
@@ -89,7 +90,7 @@ async function adoptAgentConfig(
 ): Promise<AgentConfigAdoptResult> {
   const workspaceRoot = typeof input?.workspaceRoot === 'string' ? input.workspaceRoot.trim() : ''
   if (!workspaceRoot || !isDirectory(workspaceRoot)) {
-    return { ok: false, message: 'Workspace root does not exist.' }
+    return { ok: false, message: copy.main.agentConfigImport.workspaceRootDoesNotExist }
   }
 
   const discovery = await discoverExistingAgentConfig(undefined, options)
@@ -101,16 +102,16 @@ async function adoptAgentConfig(
 
   for (const key of selectedMcpKeys) {
     if (!mcpByKey.has(key)) {
-      return { ok: false, message: `Selected MCP server was not found: ${key}`, warnings }
+      return { ok: false, message: copy.main.agentConfigImport.selectedMCPServerWasNot(key), warnings }
     }
   }
   for (const key of selectedSkillKeys) {
     const skill = skillByKey.get(key)
-    if (!skill) return { ok: false, message: `Selected skill was not found: ${key}`, warnings }
+    if (!skill) return { ok: false, message: copy.main.agentConfigImport.selectedSkillWasNotFound(key), warnings }
     if (!skill.entry.adoptable) {
       return {
         ok: false,
-        message: `Cannot adopt custom skill "${skill.skillId}" through the built-in skill sync path.`,
+        message: copy.main.agentConfigImport.cannotAdoptCustomSkillThrough(skill.skillId),
         warnings,
       }
     }
@@ -166,9 +167,7 @@ function buildAdoptedMcpSettings(servers: DiscoveredMcpServer[], warnings: strin
     }
     existing.clients = normalizeMcpClients([...existing.clients, ...discovered.server.clients])
     if (!sameMcpServerTarget(existing, discovered.server)) {
-      warnings.push(
-        `Duplicate MCP server "${existing.id}" was found in multiple agent configs; using the first config and merging clients.`,
-      )
+      warnings.push(copy.main.agentConfigImport.duplicateMcpServerInMultipleConfigs(existing.id))
     }
   }
   return {
@@ -262,9 +261,7 @@ function dedupeMcpServers(servers: DiscoveredMcpServer[], warnings: string[]): D
   const byKey = new Map<string, DiscoveredMcpServer>()
   for (const server of servers) {
     if (byKey.has(server.entry.key)) {
-      warnings.push(
-        `Duplicate MCP server "${server.entry.id}" was found in ${server.entry.source}; using the first detected config.`,
-      )
+      warnings.push(copy.main.agentConfigImport.duplicateMcpServerInSource(server.entry.id, server.entry.source))
       continue
     }
     byKey.set(server.entry.key, server)
@@ -281,7 +278,7 @@ function readMcpConfigPath(
   if (!existsSync(configPath)) return []
   const sourceLabel = homeRelativeLabel(home, configPath)
   if (!isFile(configPath)) {
-    warnings.push(`${sourceLabel} exists but is not a file; skipping MCP import from it.`)
+    warnings.push(copy.main.agentConfigImport.existsButIsNotAFile(sourceLabel))
     return []
   }
 
@@ -293,7 +290,11 @@ function readMcpConfigPath(
       .filter((server): server is DiscoveredMcpServer => Boolean(server))
   } catch (error) {
     warnings.push(
-      `${sourceLabel} could not be read as ${source.source} MCP config: ${errorMessage(error, 'Unknown error.')}`,
+      copy.main.agentConfigImport.couldNotBeReadAsMcpConfig(
+        sourceLabel,
+        source.source,
+        errorMessage(error, copy.main.agentConfigImport.unknownError),
+      ),
     )
     return []
   }
@@ -346,7 +347,7 @@ function readSkillDirectory(
   if (!existsSync(source.skillsDir)) return []
   const sourceLabel = homeRelativeLabel(home, source.skillsDir)
   if (!isDirectory(source.skillsDir)) {
-    warnings.push(`${sourceLabel} exists but is not a directory; skipping skill import from it.`)
+    warnings.push(copy.main.agentConfigImport.existsButIsNotADirectory(sourceLabel))
     return []
   }
 
@@ -370,7 +371,12 @@ function readSkillDirectory(
         }
       })
   } catch (error) {
-    warnings.push(`${sourceLabel} could not be listed: ${errorMessage(error, 'Unknown error.')}`)
+    warnings.push(
+      copy.main.agentConfigImport.couldNotBeListed(
+        sourceLabel,
+        errorMessage(error, copy.main.agentConfigImport.unknownError),
+      ),
+    )
     return []
   }
 }

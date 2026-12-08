@@ -14,6 +14,7 @@
 
 import type { MergedCliModelOption } from './cli-model-catalog'
 import type { PluginModelOption } from './plugin-manifest'
+import { copy } from './copy'
 
 const WINDOW_SUFFIX = /^(.+)\[([^\]]+)\]$/
 
@@ -33,7 +34,7 @@ export function parseModelWindow(id: string): { baseId: string; window?: string 
 // which the catalog never names; "Standard" is what it is called against the
 // extended sibling that does carry a name.
 function windowVariantLabel(window: string | undefined): string {
-  return window ? window.toUpperCase() : 'Standard'
+  return window ? window.toUpperCase() : copy.shared.cliModelFamilies.standard
 }
 
 type ModelWindowVariant = {

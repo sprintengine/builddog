@@ -75,6 +75,7 @@ export function gatewayToolDefinitions(toolset: string, registrations: McpToolRe
   const prefix = `${toolset}.`
   return registrations.map((registration) => {
     if (!registration.name.startsWith(prefix))
+      // not-copy: only a programming mistake, a registration handed to the wrong toolset in the code, raises this.
       throw new Error(`"${registration.name}" is not a ${toolset} tool and cannot be offered in that toolset.`)
     return {
       name: registration.name.slice(prefix.length),

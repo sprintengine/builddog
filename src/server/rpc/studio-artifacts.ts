@@ -5,6 +5,7 @@ import type {
   StudioHandlerOf,
 } from '../../../packages/studio-protocol/src/public'
 import type { StudioArtifacts } from '../artifacts/artifacts-domain'
+import { copy } from '../../shared/copy'
 
 // The router's answers to the artifacts family (`artifacts.*`): each method's
 // domain call, once the router has held the grant to the method's scope and
@@ -40,7 +41,7 @@ export type StudioArtifactsHandlerOptions = {
 
 const unserved = (method: Method): Refused => ({
   ok: false,
-  error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` },
+  error: { code: 'unavailable', message: copy.server.rpc.studioArtifacts.thisBuildDogDoesNotServe(method) },
 })
 
 function ok<T>(result: T): { ok: true; result: T } {

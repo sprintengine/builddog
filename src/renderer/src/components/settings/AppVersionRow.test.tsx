@@ -152,3 +152,17 @@ test('the steps as data', () => {
   expect(formatUpdateStatus(state({ status: 'error', errorMessage: 'offline' }))).toBe('offline')
   expect(formatUpdateStatus(state({ packaged: false }))).toBe('unpackaged build')
 })
+
+test('waiting: says how many agents are working, and Update now ends the wait while the first press is pending', async () => {
+  const waiting = state({
+    status: 'waiting',
+    downloaded: true,
+    updateVersion: '0.7.0',
+    agentWait: { agents: 2, until: Date.now() + 60_000 },
+  })
+  expect(appVersionRowAction(waiting)).toBe('updateNow')
+  await render(waiting, true)
+  expect(host.textContent).toContain('2 agents are working. The update waits for them to finish.')
+  await act(async () => buttonNamed('Update now')!.click())
+  expect(calls).toEqual(['restart'])
+})

@@ -97,11 +97,19 @@ test('those at work or waiting come first, each group as it started', () => {
 
 test('the way back up names the main chat by what it goes by, and a parent agent by its name', () => {
   const open = vi.fn()
-  render(<ChatPanelParentLink parent={{ name: 'Calendar', relation: 'Main chat', cli: 'claude-code', open }} />)
+  render(
+    <ChatPanelParentLink
+      parent={{ name: 'Calendar', kind: 'main', relation: 'Main chat', cli: 'claude-code', open }}
+    />,
+  )
   expect(host.textContent).toBe('Main chatCalendar')
   act(() => host.querySelector<HTMLElement>('button')!.click())
   expect(open).toHaveBeenCalledOnce()
   act(() => root?.unmount())
-  render(<ChatPanelParentLink parent={{ name: 'Find it', relation: 'Parent agent', cli: 'claude-code', open }} />)
+  render(
+    <ChatPanelParentLink
+      parent={{ name: 'Find it', kind: 'agent', relation: 'Parent agent', cli: 'claude-code', open }}
+    />,
+  )
   expect(host.textContent).toBe('Find itParent agent')
 })

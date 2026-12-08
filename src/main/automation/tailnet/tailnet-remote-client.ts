@@ -15,6 +15,7 @@ import {
 } from './tailnet-routes'
 import { asRecord } from '../../../shared/records'
 import { isEnvironmentId } from '../../../../packages/studio-protocol/src/environment'
+import { copy } from '../../../shared/copy'
 
 // The outbound client for tailnet remote control: the half that DIALS
 // another machine's listener. Everything else under `tailnet/` answers calls;
@@ -109,6 +110,7 @@ export function requestTailnetJson(input: {
           // No Origin, ever: the listener refuses any request carrying one, since
           // an Origin means a browser sent it (tailnet-gateway-server.ts).
           ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': payload.length } : {}),
+          // not-copy: an HTTP header and its scheme name, which the server's code reads.
           ...(input.token ? { Authorization: `Bearer ${input.token}` } : {}),
         },
       },
@@ -119,7 +121,7 @@ export function requestTailnetJson(input: {
           bytes += chunk.length
           if (bytes > MAX_RESPONSE_BYTES) {
             response.destroy()
-            reject(new Error('the answer was larger than this transport carries'))
+            reject(new Error(copy.main.automation.tailnet.tailnetRemoteClient.theAnswerWasLargerThan))
             return
           }
           chunks.push(chunk)
@@ -139,7 +141,9 @@ export function requestTailnetJson(input: {
     )
     call.on('error', reject)
     call.setTimeout(timeoutMs, () => {
-      call.destroy(new Error(`no answer within ${Math.round(timeoutMs / 1000)}s`))
+      call.destroy(
+        new Error(copy.main.automation.tailnet.tailnetRemoteClient.noAnswerWithinS(Math.round(timeoutMs / 1000))),
+      )
     })
     if (payload) call.write(payload)
     call.end()
@@ -164,7 +168,10 @@ export async function pairWithMachine(input: {
     return {
       ok: false,
       code: 'unreachable',
-      message: `Could not reach ${formatTailnetEndpoint(input.endpoint)}: ${message(error)}.`,
+      message: copy.main.automation.tailnet.tailnetRemoteClient.couldNotReach(
+        formatTailnetEndpoint(input.endpoint),
+        message(error),
+      ),
     }
   }
   const record = asRecord(answer.body)
@@ -175,7 +182,10 @@ export async function pairWithMachine(input: {
       code: typeof error?.code === 'string' ? error.code : `http_${answer.status}`,
       // The other machine's own words. A pairing refusal is the one moment a
       // person needs the exact reason — expired, already spent, wrong code.
-      message: typeof error?.message === 'string' ? error.message : `Pairing was refused (HTTP ${answer.status}).`,
+      message:
+        typeof error?.message === 'string'
+          ? error.message
+          : copy.main.automation.tailnet.tailnetRemoteClient.pairingWasRefusedHTTP(answer.status),
     }
   }
   return {
@@ -224,7 +234,10 @@ export async function requestPairingFromMachine(input: {
     return {
       ok: false,
       code: 'unreachable',
-      message: `Could not reach ${formatTailnetEndpoint(input.endpoint)}: ${message(error)}.`,
+      message: copy.main.automation.tailnet.tailnetRemoteClient.couldNotReach(
+        formatTailnetEndpoint(input.endpoint),
+        message(error),
+      ),
     }
   }
   const record = asRecord(answer.body)
@@ -235,7 +248,10 @@ export async function requestPairingFromMachine(input: {
       code: typeof error?.code === 'string' ? error.code : `http_${answer.status}`,
       // The other machine's own words again — "there is already a request
       // waiting there" is the one thing a person needs to hear verbatim.
-      message: typeof error?.message === 'string' ? error.message : `The request was refused (HTTP ${answer.status}).`,
+      message:
+        typeof error?.message === 'string'
+          ? error.message
+          : copy.main.automation.tailnet.tailnetRemoteClient.theRequestWasRefusedHTTP(answer.status),
     }
   }
   return {
@@ -281,13 +297,20 @@ export async function collectPairingFromMachine(input: {
     return {
       ok: false,
       code: 'unreachable',
-      message: `Could not reach ${formatTailnetEndpoint(input.endpoint)}: ${message(error)}.`,
+      message: copy.main.automation.tailnet.tailnetRemoteClient.couldNotReach(
+        formatTailnetEndpoint(input.endpoint),
+        message(error),
+      ),
     }
   }
   const record = asRecord(answer.body)
   const status = typeof record?.status === 'string' ? record.status : ''
   if (answer.status !== 200 || !status) {
-    return { ok: false, code: `http_${answer.status}`, message: `The machine answered oddly (HTTP ${answer.status}).` }
+    return {
+      ok: false,
+      code: `http_${answer.status}`,
+      message: copy.main.automation.tailnet.tailnetRemoteClient.theMachineAnsweredOddlyHTTP(answer.status),
+    }
   }
   if (status === 'approved') {
     return {
@@ -362,7 +385,11 @@ export async function readRemoteIdentity(input: {
   if (answer.status === 401) return { ok: false, code: 'unauthorized', message: UNAUTHORIZED_MESSAGE }
   const record = asRecord(answer.body)
   if (answer.status !== 200 || !record) {
-    return { ok: false, code: `http_${answer.status}`, message: `That machine answered HTTP ${answer.status}.` }
+    return {
+      ok: false,
+      code: `http_${answer.status}`,
+      message: copy.main.automation.tailnet.tailnetRemoteClient.thatMachineAnsweredHTTP(answer.status),
+    }
   }
   const refusal = checkTailnetTransportVersion(record.transportVersion)
   if (refusal) return { ok: false, code: refusal.code, message: refusal.message }
@@ -378,11 +405,10 @@ export async function readRemoteIdentity(input: {
   }
 }
 
-const UNAUTHORIZED_MESSAGE =
-  'That machine no longer accepts this pairing. It was revoked there, or its app data was reset. Pair again to reconnect.'
+const UNAUTHORIZED_MESSAGE = copy.main.automation.tailnet.tailnetRemoteClient.thatMachineNoLongerAccepts
 
 function describeUnreachable(endpoint: TailnetEndpoint, error: unknown): string {
-  return `${formatTailnetEndpoint(endpoint)} did not answer: ${message(error)}.`
+  return copy.main.automation.tailnet.tailnetRemoteClient.didNotAnswer(formatTailnetEndpoint(endpoint), message(error))
 }
 
 function readScopes(value: unknown): TailnetScope[] {

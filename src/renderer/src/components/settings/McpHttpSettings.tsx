@@ -56,7 +56,7 @@ export function McpHttpSettings() {
       setCopied(made.client.name)
       setName(null)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'The token could not be made.')
+      setError(failure instanceof Error ? failure.message : copy.settings.mcpHttpSettings.theTokenCouldNotBe)
     }
   }
 
@@ -80,13 +80,19 @@ export function McpHttpSettings() {
           label={copy.settings.mcpHttpSettings.mCPOverHTTP}
           help={status.url ? <span className="break-all font-mono text-meta">{status.url}</span> : undefined}
         >
-          <span className="text-body text-[color:var(--text-muted)]">{status.running ? 'On' : 'Off'}</span>
+          <span className="text-body text-[color:var(--text-muted)]">
+            {status.running ? copy.settings.mcpHttpSettings.on : copy.settings.mcpHttpSettings.off}
+          </span>
         </SettingsRow>
         {status.clients.map((client) => (
           <SettingsRow
             key={client.id}
             label={client.name}
-            help={client.lastUsedAt ? `Last used ${formatRelativeMsAgo(client.lastUsedAt, now)}` : 'Not used yet'}
+            help={
+              client.lastUsedAt
+                ? copy.settings.mcpHttpSettings.lastUsed(formatRelativeMsAgo(client.lastUsedAt, now))
+                : copy.settings.mcpHttpSettings.notUsedYet
+            }
           >
             <GhostButton tone="danger" onClick={() => void revoke(client.id, client.name)}>
               {copy.settings.mcpHttpSettings.revoke2}
@@ -101,7 +107,7 @@ export function McpHttpSettings() {
                   id={nameId}
                   value={name}
                   maxLength={MCP_HTTP_CLIENT_NAME_MAX}
-                  placeholder="editor"
+                  placeholder={copy.settings.mcpHttpSettings.editor}
                   onChange={(event) => setName(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && name.trim()) void create()
@@ -137,7 +143,7 @@ export function McpHttpSettings() {
       ) : null}
       {copied ? (
         <p role="status" className="text-meta text-[color:var(--text-muted)]">
-          {`Copied the URL and a token for ${copied}. Paste it into that client's MCP settings; the token is not shown again.`}
+          {copy.settings.mcpHttpSettings.copiedTheURLAndA(copied)}
         </p>
       ) : null}
       {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}

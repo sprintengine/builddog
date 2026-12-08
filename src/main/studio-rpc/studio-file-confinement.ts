@@ -1,5 +1,6 @@
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
+import { copy } from '../../shared/copy'
 
 // Which files the Studio RPC's chat surface may stat or read: those inside the
 // folders a chat can be about (a workspace's folder, a chat's own folder) and
@@ -17,8 +18,8 @@ import path from 'node:path'
 // plain one can miss. A trailing separator is how a transcript names a
 // folder, and is read as that folder.
 
-export const OUTSIDE_CHAT_FOLDERS = 'That file is outside the folders this chat can read.'
-const NOT_PLAIN = 'That path is not written plainly; name the file by its own path.'
+export const OUTSIDE_CHAT_FOLDERS = copy.main.studioRpc.studioFileConfinement.thatFileIsOutsideThe
+const NOT_PLAIN = copy.main.studioRpc.studioFileConfinement.thatPathIsNotWritten
 
 export type ConfinedPath = { ok: true; path: string } | { ok: false; message: string }
 

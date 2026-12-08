@@ -84,16 +84,16 @@ follows. A nightly switched to stable in Settings is still a nightly until the
 stable release installs over it; a stable build following nightly is still
 stable. The renderer never parses the version to decide.
 
-- **At launch, the splash plate.** A night sky that comes in from the left and
-  right edges toward the centre (`motion.duration.deliberate`, standing down
-  under reduced motion), the application icon's dog on a raised tile built
-  from the shell's own vocabulary — `radius.shell-lg`, `color.border-strong`,
-  `shadow.modal` — and the word "Nightly" under the wordmark, in the
-  interface face (the wordmark's face is the name's alone), semibold, a step
-  down and in `text.muted`. The splash
-  is the one surface that shows the mark outside the icon, because it *is* the
-  launch of the icon's application; product UI still never does. The plate is
-  generated (`scripts/brand/night-sky.js`) rather than painted.
+- **At launch, the splash plate.** The website's cream with its faint
+  diagonal lines, the nightly icon's lavender hound in the middle, and the word
+  "NIGHTLY" under the brand kit's BUILDDOG wordmark. The word follows the
+  wordmark's lettering, heavy, in capitals and leaning forward 12 degrees, set
+  in the interface face because the wordmark's own face is not in the
+  repository. A stable build opens on the orange gradient of the website's
+  hero, with the brand kit's black hound. The splash is the one surface that
+  shows the mark outside the icon, because it *is* the launch of the icon's application;
+  product UI still never does. Both grounds are copied from the website's CSS
+  (`website/public`), and a test checks that they still match it.
 - **In the window, the brand mark's night tile** (owner ruling 2026-10-30).
   The application icon's dog, the signed-out face of the account button at
   the foot of the app rail (`brand/BrandMark.tsx`, ruled 2026-12-04), sits on
@@ -104,14 +104,13 @@ stable. The renderer never parses the version to decide.
   version beside the same mark, and Settings says which channel the build
   follows.
 
-No new token was needed. The night sky's palette belongs to the plate's
-generator, as every backdrop's palette belongs to its plate, and the rail
-tile's few fixed colours are sampled from the nightly icon
+No new token was needed. The splash's colours belong to the website, and the
+rail tile's few fixed colours are sampled from the nightly icon
 (`.brand-night-tile`, assets/index.css); nothing else in the product paints a
 night-sky colour as a surface.
 
 A stable build draws none of this: no night tile, the herbarium plate, and a
-splash URL with no query at all.
+splash URL with no query at all, which opens on the orange.
 
 ## Accessibility
 

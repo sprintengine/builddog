@@ -2,6 +2,7 @@ import type { SkillScanOutcome, SkillScanInput, SkillSourcesResult } from '../..
 import { toolError, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
 import { scanPlugins, type ScannedPlugin, type SkillSource } from '../../shared/skills'
 import { STUDIO_PLUGIN_ID } from '../../shared/studio-plugin'
+import { copy } from '../../shared/copy'
 
 // How an agent puts a plugin in front of the person: `plugin.search` finds one
 // in the sources the Extensions door lists, and `plugin.offer` draws it in the
@@ -109,7 +110,7 @@ export function createPluginTools(deps: PluginToolsDeps): McpToolRegistration[] 
     handler: async (args) => {
       const { query } = args
       if (query !== undefined && typeof query !== 'string') {
-        return toolError('invalid_arguments', '"query" is text when given.')
+        return toolError('invalid_arguments', copy.main.automation.pluginTools.queryIsTextWhenGiven)
       }
       const listed = await deps.listSources()
       if (!listed.ok) return toolError('sources_unavailable', listed.message)
@@ -134,7 +135,9 @@ export function createPluginTools(deps: PluginToolsDeps): McpToolRegistration[] 
         ok: true,
         total: found.length,
         plugins: found.slice(0, MAX_RESULTS),
-        ...(found.length > MAX_RESULTS ? { note: `Showing ${MAX_RESULTS}; narrow the query to see the rest.` } : {}),
+        ...(found.length > MAX_RESULTS
+          ? { note: copy.main.automation.pluginTools.showingNarrowTheQueryTo(MAX_RESULTS) }
+          : {}),
         ...(unreadable.length > 0 ? { unreadableSources: unreadable } : {}),
       })
     },
@@ -162,7 +165,7 @@ export function createPluginTools(deps: PluginToolsDeps): McpToolRegistration[] 
     handler: async (args) => {
       const { sourceId, pluginId } = args
       if (typeof sourceId !== 'string' || !sourceId.trim() || typeof pluginId !== 'string' || !pluginId.trim()) {
-        return toolError('invalid_arguments', '"sourceId" and "pluginId" are the ids plugin.search answered.')
+        return toolError('invalid_arguments', copy.main.automation.pluginTools.sourceIdAndPluginIdAreThe)
       }
       const scan = await deps.getScan({ sourceId })
       if (!scan.ok) return toolError('unknown_source', scan.message)
@@ -170,13 +173,13 @@ export function createPluginTools(deps: PluginToolsDeps): McpToolRegistration[] 
       if (!plugin) {
         return toolError(
           'unknown_plugin',
-          `${scan.source.name} has no plugin "${pluginId}". Find it with plugin.search.`,
+          copy.main.automation.pluginTools.hasNoPluginFindIt(scan.source.name, pluginId),
         )
       }
       return json({
         ok: true,
         ...summary(scan.source, plugin),
-        shown: 'The card is in the chat. The person installs it from there, or not.',
+        shown: copy.main.automation.pluginTools.theCardIsInThe,
       })
     },
   }

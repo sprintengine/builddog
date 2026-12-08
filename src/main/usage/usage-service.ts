@@ -29,6 +29,7 @@ import {
   type UsageScanRoots,
   type UsageStudioDir,
 } from './usage-scan'
+import { copy } from '../../shared/copy'
 
 // Token usage of every agent session on this machine, for modules
 // (SDK `getUsageService`, permission `usage:read`, checked by the host's gate) and for the app's own
@@ -251,7 +252,7 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   async function query(_moduleId: string, input: UsageQuery): Promise<UsageQueryResult> {
     const invalid = invalidQuery(input)
     if (invalid) return { ok: false, code: 'invalid_input', message: invalid }
-    if (disposed) return { ok: false, code: 'unavailable', message: 'The app is shutting down.' }
+    if (disposed) return { ok: false, code: 'unavailable', message: copy.main.usage.usageService.theAppIsShuttingDown }
     await ready()
     return {
       ok: true,
@@ -303,7 +304,7 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   async function report(request: UsageReportRequest): Promise<UsageReportResult> {
     const invalid = invalidWindow(request)
     if (invalid) return { ok: false, message: invalid }
-    if (disposed) return { ok: false, message: 'The app is shutting down.' }
+    if (disposed) return { ok: false, message: copy.main.usage.usageService.theAppIsShuttingDown }
     const { rows, pricing: prices } = await localRows(request)
     const { from, to } = request
     return {
@@ -419,7 +420,7 @@ export function invalidWindow(request: { from?: unknown; to?: unknown } | null |
   const from = request?.from
   const to = request?.to
   if (typeof from !== 'number' || typeof to !== 'number' || !Number.isFinite(from) || !(to > from)) {
-    return 'A usage report needs a window: "from" before "to", in epoch ms.'
+    return copy.main.usage.usageService.aUsageReportNeedsA
   }
   return null
 }
@@ -461,14 +462,15 @@ export function studioDirs(workspaces: readonly UsageServiceWorkspace[]): UsageS
 }
 
 function invalidQuery(input: UsageQuery): string | null {
-  if (!input || typeof input !== 'object') return 'A query is required.'
-  if (typeof input.from !== 'number' || !Number.isFinite(input.from)) return '"from" must be a time in epoch ms.'
-  if (typeof input.to !== 'number' || !Number.isFinite(input.to)) return '"to" must be a time in epoch ms.'
-  if (input.to <= input.from) return '"to" must be after "from".'
+  if (!input || typeof input !== 'object') return copy.main.usage.usageService.aQueryIsRequired
+  if (typeof input.from !== 'number' || !Number.isFinite(input.from))
+    return copy.main.usage.usageService.fromMustBeATime
+  if (typeof input.to !== 'number' || !Number.isFinite(input.to)) return copy.main.usage.usageService.toMustBeATime
+  if (input.to <= input.from) return copy.main.usage.usageService.toMustBeAfterFrom
   if (input.groupBy !== undefined) {
-    if (!Array.isArray(input.groupBy)) return '"groupBy" must be a list.'
+    if (!Array.isArray(input.groupBy)) return copy.main.usage.usageService.groupByMustBeAList
     const unknown = input.groupBy.find((dimension) => !GROUP_BY.has(dimension))
-    if (unknown !== undefined) return `"${String(unknown)}" is not a usage dimension.`
+    if (unknown !== undefined) return copy.main.usage.usageService.isNotAUsageDimension(String(unknown))
   }
   return null
 }
@@ -506,7 +508,9 @@ function runInWorker(
       },
     )
     worker.on('error', (error) => finish(() => reject(error)))
-    worker.on('exit', (code) => finish(() => reject(new Error(`The usage scan worker stopped (exit code ${code}).`))))
+    worker.on('exit', (code) =>
+      finish(() => reject(new Error(copy.main.usage.usageService.theUsageScanWorkerStopped(code)))),
+    )
     worker.postMessage({ type: 'scan', roots, previous })
   })
 }

@@ -16,6 +16,7 @@ import { innermostSharedGroup, layoutMoves } from './layoutMath'
 import type { LayoutBox } from './layoutMath'
 import { SceneDraft } from './versioning'
 import type { Stamp } from './versioning'
+import { copy } from '../../../shared/copy'
 
 export type ApplyLayoutOutcome = {
   elements: CanvasElement[]
@@ -49,6 +50,7 @@ export function applyLayout(bridge: CanvasEditorBridge, request: CanvasWorkerReq
     case 'unlock':
       return fromDraft(draft, setLocked(draft, subjects, false, stamp))
     default:
+      // not-copy: The canvas tools check the operation against the same list before they ask the worker, so only a broken caller reaches this.
       throw new CanvasWorkerError('invalid_edit', `Unknown layout operation "${String(layout.op)}".`)
   }
 }
@@ -63,12 +65,12 @@ function resolve(draft: SceneDraft, ids: string[]): CanvasElement[] {
   for (const id of ids ?? []) {
     const element = draft.get(id)
     if (!element || element.isDeleted === true) {
-      throw new CanvasWorkerError('unknown_element', `${id} is not on this board.`)
+      throw new CanvasWorkerError('unknown_element', copy.canvasWorker.layout.isNotOnThisBoard(id))
     }
     out.push(element)
   }
   if (out.length === 0) {
-    throw new CanvasWorkerError('invalid_edit', 'A layout operation needs at least one element to work on.')
+    throw new CanvasWorkerError('invalid_edit', copy.canvasWorker.layout.aLayoutOperationNeedsAt)
   }
   return out
 }
@@ -133,7 +135,7 @@ function ungroup(draft: SceneDraft, subjects: CanvasElement[], stamp: Stamp): Ca
   )
   const groupId = innermostSharedGroup(lists)
   if (!groupId) {
-    throw new CanvasWorkerError('invalid_edit', 'Those elements are not in a group together.')
+    throw new CanvasWorkerError('invalid_edit', copy.canvasWorker.layout.thoseElementsAreNotIn)
   }
   // Everything in the group leaves it, not only what the caller named: a group
   // half of whose members still carry the id is a group that still exists.

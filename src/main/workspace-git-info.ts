@@ -8,6 +8,7 @@ import { parseRemoteFetchUrls, stripRemoteCredentials } from '../shared/reposito
 import { getGitRepoRoot } from './git'
 import { runGit } from './git-utils'
 import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
+import { copy } from '../shared/copy'
 
 // A workspace's branch and remotes, for capability modules
 // (`MainHost.getWorkspaceGitInfo` / `RendererHost.getWorkspaceGitInfo`).
@@ -55,14 +56,14 @@ export async function readFolderGitInfo(
   readers: Partial<WorkspaceGitInfoReaders> = {},
 ): Promise<ModuleWorkspaceGitInfoResult> {
   const read = { ...defaultReaders, ...readers }
-  if (!folderPath) return { ok: false, code: 'no_folder', message: 'The workspace has no folder.' }
+  if (!folderPath) return { ok: false, code: 'no_folder', message: copy.main.workspaceGitInfo.theWorkspaceHasNoFolder }
   if (isMachinePath(folderPath)) {
-    return { ok: false, code: 'unavailable', message: "The workspace's folder is on another machine." }
+    return { ok: false, code: 'unavailable', message: copy.main.workspaceGitInfo.theWorkspacesFolderIsOn }
   }
   try {
     const repoRoot = await read.readRepoRoot(folderPath)
     if (!repoRoot) {
-      return { ok: false, code: 'not_a_repository', message: "The workspace's folder is not in a git repository." }
+      return { ok: false, code: 'not_a_repository', message: copy.main.workspaceGitInfo.theWorkspacesFolderIsNot }
     }
     const [branch, remoteText, sshConfig] = await Promise.all([
       read.readBranch(repoRoot),
@@ -80,7 +81,9 @@ export async function readFolderGitInfo(
     return {
       ok: false,
       code: 'git_failed',
-      message: `git could not read the workspace: ${error instanceof Error ? error.message.slice(0, 300) : 'unknown error'}`,
+      message: copy.main.workspaceGitInfo.gitCouldNotReadTheWorkspace(
+        error instanceof Error ? error.message.slice(0, 300) : null,
+      ),
     }
   }
 }

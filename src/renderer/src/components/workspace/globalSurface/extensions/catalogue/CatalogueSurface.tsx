@@ -224,15 +224,20 @@ export function CatalogueSurface<T>({
     ),
   }
 
-  const activeTabLabel = tabs.find((tab) => tab.id === activeTabId)?.label ?? 'this tab'
+  const activeTabLabel =
+    tabs.find((tab) => tab.id === activeTabId)?.label ??
+    copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.thisTab
   // What the pager is a pager OF: the tab, or — with a query on a search that
   // reads every source — the whole door.
   const pagedLabel =
     acrossSources && searching
-      ? `${title} across all sources`
+      ? copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.acrossAllSources(title)
       : openedSection
-        ? `${openedSection.label} in ${activeTabLabel}`
-        : `${title} in ${activeTabLabel}`
+        ? copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.labelInTab(
+            openedSection.label,
+            activeTabLabel,
+          )
+        : copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.labelInTab(title, activeTabLabel)
 
   const renderRows = (section: CatalogueSection<T>, start: number, end: number, columns: 1 | 2) =>
     renderRow && rowKey ? (

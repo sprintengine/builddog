@@ -68,7 +68,8 @@ export type SurfacePanelSessionOptions = {
   panel: StudioSurfacePanelRef
   /** The window's own handlers, which the reader calls only from a granted press. */
   openUrl(url: string): void
-  openChat(id: string): void
+  /** Brings a chat of this window to the front, and answers whether it could: when it could not, the panel says so. */
+  openChat(id: string): boolean
   openFile(file: SurfaceFileTarget): void
   locale?: string
   timeZone?: string
@@ -112,11 +113,21 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
       // reaches its server over plain HTTP is not a secure context and has no `randomUUID`.
       const commandId = randomId()
       void options.client.request('surfaces.act', { viewer: to, up, commandId }).catch((error: unknown) => {
+        // not-copy: A warning for the window's diagnostics log, which no person reads in the panel.
         options.warn?.(`an action was not sent: ${error instanceof Error ? error.message : String(error)}`)
       })
     },
     openUrl: (url) => options.openUrl(url),
-    openChat: (id) => options.openChat(id),
+    openChat: (id) => {
+      let shown = false
+      try {
+        shown = options.openChat(id)
+      } catch {
+        shown = false
+      }
+      // A press that opens nothing would look broken, so the panel says why.
+      if (!shown && !closed) change({ refused: copy.extensions.surfacePanel.chatNotHere })
+    },
     openFile: (file) => options.openFile(file),
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
@@ -141,6 +152,7 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
     }
     const down = parseStudioSurfaceDown(payload.down)
     if (!down || typeof payload.viewer !== 'string') {
+      // not-copy: A warning for the window's diagnostics log, which no person reads in the panel.
       options.warn?.('an envelope was not one, so it was dropped')
       return
     }
@@ -148,12 +160,14 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
     const fresh = payload.viewer !== viewer
     if (fresh && !down.messages?.some((message) => 'createSurface' in message)) {
       viewer = null
+      // not-copy: A warning for the window's diagnostics log, which no person reads in the panel.
       options.warn?.('an envelope under a new viewer was not a snapshot, so it was refused')
       change({ unavailable: copy.extensions.surfacePanel.unreadable })
       return
     }
     const received = reader.receive(down)
     if (!received.ok) {
+      // not-copy: A warning for the window's diagnostics log, which no person reads in the panel.
       options.warn?.(`an envelope was refused: ${received.error}`)
       if (fresh) {
         viewer = null

@@ -19,6 +19,7 @@ import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { parseExportMarkdown } from './chat-export-markdown-parse'
 import { quotesToReadableMarkdown } from '../../shared/chat-quotes'
+import { copy } from '../../shared/copy'
 
 // A chat as an export reads it: the one model the Markdown, Word and PDF
 // writers all write from, so the three never disagree about what the chat
@@ -145,12 +146,12 @@ export type ChatExportSource = {
 }
 
 /** What the person is called in an export, as the chat calls them. */
-export const EXPORT_USER_AUTHOR = 'You'
+export const EXPORT_USER_AUTHOR = copy.main.chatExport.chatExportDocument.you
 
 export function buildChatExportDocument(source: ChatExportSource, meta: ChatExportMeta): ChatExportDocument {
   const projection = projectConversation(source.events)
   const rows = deriveConversationTimelineRows(projection.entries, false)
-  const assistantName = meta.engine ?? 'Agent'
+  const assistantName = meta.engine ?? copy.main.chatExport.chatExportDocument.agent
   const messages: ExportMessage[] = []
   for (const row of rows) {
     const message = messageOf(row, source, meta, assistantName)
@@ -164,7 +165,7 @@ export function buildChatExportDocument(source: ChatExportSource, meta: ChatExpo
     undefined,
   )
   return {
-    title: meta.title.trim() || 'Chat',
+    title: meta.title.trim() || copy.main.chatExport.chatExportDocument.chat,
     project: meta.project,
     engine: meta.engine,
     model: modelId && modelId !== 'default' ? modelId : null,
@@ -198,7 +199,7 @@ function messageOf(
         const stored = source.attachments.get(attachment.ref)
         return {
           id: attachment.id,
-          name: attachment.name?.trim() || 'Attached image',
+          name: attachment.name?.trim() || copy.main.chatExport.chatExportDocument.attachedImage,
           mediaType: stored?.mediaType ?? attachment.mediaType,
           ...(stored ? { data: stored.data } : {}),
         }
@@ -232,7 +233,11 @@ function messageOf(
       if (meta.messagesOnly) return null
       // A command the CLI ran by itself (`/context`): what it was, not what it printed.
       const entry = row.entry
-      const text = entry.note ? entry.output.trim() : entry.command ? `Ran /${entry.command}` : ''
+      const text = entry.note
+        ? entry.output.trim()
+        : entry.command
+          ? copy.main.chatExport.chatExportDocument.ran(entry.command)
+          : ''
       if (!text) return null
       return {
         kind: 'assistant',
@@ -286,9 +291,12 @@ function assistantParts(
     parts.push({
       kind: 'note',
       tone: 'error',
-      text: reason ? `The turn failed: ${firstLine(reason)}` : 'The turn failed',
+      text: reason
+        ? copy.main.chatExport.chatExportDocument.theTurnFailed(firstLine(reason))
+        : copy.main.chatExport.chatExportDocument.theTurnFailed2,
     })
-  } else if (entry.status === 'interrupted') parts.push({ kind: 'note', text: 'Interrupted' })
+  } else if (entry.status === 'interrupted')
+    parts.push({ kind: 'note', text: copy.main.chatExport.chatExportDocument.interrupted })
   return parts
 }
 
@@ -348,18 +356,19 @@ function describedTask(lane: TranscriptToolEntry): string {
 }
 
 function laneOutcome(lane: TranscriptToolEntry): string {
-  if (lane.status === 'running') return 'Working'
-  if (lane.agent?.state === 'unknown') return 'Ran in the background'
-  if (lane.outputStatus === 'declined') return 'Declined'
+  if (lane.status === 'running') return copy.main.chatExport.chatExportDocument.working
+  if (lane.agent?.state === 'unknown') return copy.main.chatExport.chatExportDocument.ranInTheBackground
+  if (lane.outputStatus === 'declined') return copy.main.chatExport.chatExportDocument.declined
   const ms =
     lane.startedAt !== undefined && lane.completedAt !== undefined
       ? Math.max(0, lane.completedAt - lane.startedAt)
       : lane.agent?.usage?.durationMs || undefined
   const took = ms !== undefined ? formatStepDuration(ms) : undefined
-  if (lane.agent?.state === 'failed' || lane.outputStatus === 'error') return took ? `Failed after ${took}` : 'Failed'
+  if (lane.agent?.state === 'failed' || lane.outputStatus === 'error')
+    return copy.main.chatExport.chatExportDocument.failedAfter(took)
   if (lane.agent?.state === 'stopped' || lane.outputStatus === 'stopped')
-    return took ? `Stopped after ${took}` : 'Stopped'
-  return took ? `Done in ${took}` : 'Done'
+    return copy.main.chatExport.chatExportDocument.stoppedAfter(took)
+  return copy.main.chatExport.chatExportDocument.doneIn(took)
 }
 
 // A decision as the chat's record of it says it: the outcome of a batch of
@@ -376,22 +385,22 @@ function decisionParts(row: ConversationDecisionRow): ExportPart[] {
         text:
           entry.status === 'approved' && answer
             ? `${question.question} — ${answer}`
-            : `${question.question} — dismissed without answering`,
+            : copy.main.chatExport.chatExportDocument.dismissedWithoutAnswering(question.question),
       }
     })
   }
   if (entry.requestKind === 'plan') {
     const verdict =
       entry.status === 'approved'
-        ? 'Plan approved'
+        ? copy.main.chatExport.chatExportDocument.planApproved
         : entry.status === 'denied'
-          ? 'Sent back for more planning'
-          : 'Cancelled with the turn'
+          ? copy.main.chatExport.chatExportDocument.sentBackForMorePlanning
+          : copy.main.chatExport.chatExportDocument.cancelledWithTheTurn
     const blocks = entry.plan?.trim() ? parseExportMarkdown(entry.plan) : []
     return [...(blocks.length ? [{ kind: 'prose' as const, blocks }] : []), { kind: 'note', text: verdict }]
   }
   const verdict = entry.autoApproved
-    ? `Auto-approved: ${entry.ruleLabel ?? 'matching permission rule'}`
+    ? copy.main.chatExport.chatExportDocument.autoApproved(entry.ruleLabel)
     : entry.status === 'pending'
       ? ''
       : DECISION_VERB[entry.status]

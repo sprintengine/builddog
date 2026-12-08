@@ -7,6 +7,7 @@ import {
 import { EXTENSION_HOST_REFUSALS } from '../../../../packages/extension-sdk/src/services'
 import { gateExtensionHostCall, type ExtensionHostDecision } from '../../../main/module-host/extension-host-gate'
 import { narrowerThanThePerson, type ExtensionInvoker } from '../../../main/module-host/extension-invocation'
+import { copy } from '../../../shared/copy'
 
 // Studio's events, as its extensions hear them (the events themselves, and
 // what each needs, are packages/extension-sdk/src/events.ts).
@@ -138,13 +139,13 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
     emitTo(moduleId, event, payload, invoker) {
       const worker = sink?.deliverEventTo
         ? sink.deliverEventTo(moduleId, event, payload, invoker)
-        : 'this BuildDog has no workers to tell'
+        : copy.server.extensions.events.extensionEvents.thisBuildDogHasNoWorkers
       const withheld = invoker ? narrowerThanThePerson(invoker) : null
       if (withheld)
         return {
           worker,
           surfaces: 0,
-          surfacesWithheld: `its surfaces answer as the person, and ${withheld}`,
+          surfacesWithheld: copy.server.extensions.events.extensionEvents.itsSurfacesAnswerAsThePerson(withheld),
         }
       let surfaces = 0
       for (const listener of [...listeners.get(event)!])
@@ -166,11 +167,11 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
         return {
           ok: false,
           code: EXTENSION_HOST_REFUSALS.approvalRequired,
-          message: `Extension "${moduleId}" is not running on this BuildDog: its extensions have not loaded.`,
+          message: copy.server.extensions.events.extensionEvents.extensionIsNotRunningOn(moduleId),
         }
       return gateExtensionHostCall({
         extensionId: moduleId,
-        method: `the event ${event}`,
+        method: copy.server.extensions.events.extensionEvents.theEvent(event),
         requirement: { extension: spec.permission, invoker: spec.invoker, refusal: 'answer' },
         grant,
         invoker,

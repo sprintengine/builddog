@@ -15,6 +15,7 @@ import {
   type SkillDiscoveryCondition,
   type SkillRateLimit,
 } from '../../../../../../../shared/skills'
+import { copy } from '../../../../../../../shared/copy'
 
 /** Quiet window before a typed query is sent. Ten searches a minute is the budget. */
 export const SKILL_SEARCH_DEBOUNCE_MS = 700
@@ -81,8 +82,8 @@ export function createSkillSearchScheduler(options: SkillSearchSchedulerOptions)
  */
 export function describeSearchBudget(rateLimit: SkillRateLimit | null): string | null {
   if (!rateLimit || rateLimit.remaining > 2) return null
-  if (rateLimit.remaining <= 0) return 'No searches left in this minute.'
-  return `${rateLimit.remaining} search${rateLimit.remaining === 1 ? '' : 'es'} left this minute.`
+  if (rateLimit.remaining <= 0) return copy.workspace.globalSurface.extensions.skills.discoverModel.noSearchesLeftInThis
+  return copy.workspace.globalSurface.extensions.skills.discoverModel.searchesLeftThisMinute(rateLimit.remaining)
 }
 
 /**
@@ -100,10 +101,11 @@ export function discoverNoticeTone(condition: SkillDiscoveryCondition): 'error' 
  * a rate limit, a missing token, or an abandoned search must never borrow it.
  */
 export function skillSearchEmptyLine(query: string): string {
-  return `No SKILL.md on GitHub matches “${query.trim()}”.`
+  return copy.workspace.globalSurface.extensions.skills.discoverModel.noSKILLMdOnGitHub(query.trim())
 }
 
-export const POPULAR_REPOS_EMPTY_LINE = 'GitHub returned no repositories tagged as skill collections.'
+export const POPULAR_REPOS_EMPTY_LINE =
+  copy.workspace.globalSurface.extensions.skills.discoverModel.gitHubReturnedNoRepositoriesTagged
 
 /**
  * Star counts sit in a dense row, so the long ones fold: 52,341 → 52k. Never a

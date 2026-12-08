@@ -1,6 +1,7 @@
 import type { StudioCanvasBoard } from "../../../packages/studio-protocol/src/public";
 import { desktopStudio, studioFailure, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
 import type { ApiErrorCode } from "./types";
+import { copy } from "../../../src/shared/copy";
 
 // A paired desktop's Canvas boards, from the phone: the desktop's `canvas.list`
 // and `canvas.picture` on its Studio protocol (desktopStudio.ts), answered by
@@ -128,7 +129,7 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
     work,
     new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new Error("The desktop did not answer in time.")), ms);
+      timer = setTimeout(() => reject(new Error(copy.phone.api.canvasBoards.theDesktopDidNotAnswer)), ms);
     }),
   ]).finally(() => clearTimeout(timer));
 }

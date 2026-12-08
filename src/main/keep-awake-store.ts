@@ -11,6 +11,7 @@
  * while a machine kept up a little longer costs them nothing they would notice.
  */
 import { createBooleanFileSetting, type BooleanFileSetting, type BooleanFileSettingDeps } from './boolean-file-setting'
+import { copy } from '../shared/copy'
 
 export type KeepAwakeStore = BooleanFileSetting
 
@@ -22,9 +23,8 @@ export function createKeepAwakeStore(deps: BooleanFileSettingDeps): KeepAwakeSto
       key: 'keepAwakeWhileAgentsWork',
       fallback: true,
       notPersisted: {
-        title: 'Keep-awake setting not persisted',
-        message:
-          'The "Keep the computer awake while agents work" setting could not be written to disk; it applies for this session but will not survive a restart.',
+        title: copy.main.keepAwakeStore.keepAwakeSettingNotPersisted,
+        message: copy.main.keepAwakeStore.theKeepTheComputerAwake,
       },
     },
     deps,

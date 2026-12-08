@@ -202,13 +202,13 @@ const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
 // What the header says about the link while it is not live. Live says nothing:
 // the chat's own content is the evidence.
 const CONNECTION_WORDS: Record<ConversationConnectionState, string> = {
-  connecting: "Connecting…",
-  synchronizing: "Catching up…",
+  connecting: appCopy.phone.conversations.conversationScreen.connecting,
+  synchronizing: appCopy.phone.conversations.conversationScreen.catchingUp,
   live: "",
-  offline: "Offline",
-  unavailable: "Unavailable",
-  blocked: "No access",
-  revoked: "Revoked",
+  offline: appCopy.phone.conversations.conversationScreen.offline,
+  unavailable: appCopy.phone.conversations.conversationScreen.unavailable,
+  blocked: appCopy.phone.conversations.conversationScreen.noAccess,
+  revoked: appCopy.phone.conversations.conversationScreen.revoked,
 };
 
 export function ConversationScreen({
@@ -670,7 +670,7 @@ export function ConversationScreen({
       return true;
     } catch (error) {
       chat.setNotice(
-        error instanceof Error ? error.message : "Could not send the action.",
+        error instanceof Error ? error.message : appCopy.phone.conversations.conversationScreen.couldNotSendTheAction,
       );
       return false;
     }
@@ -711,7 +711,7 @@ export function ConversationScreen({
         // whether or not this phone is awake then. Words alone, as the
         // desktop's Schedule takes them.
         if (sendAt <= Date.now()) {
-          chat.setNotice("That time has passed. Pick one ahead.");
+          chat.setNotice(appCopy.phone.conversations.conversationScreen.thatTimeHasPassedPick);
           return;
         }
         const result = await chat.scheduleMessage(messageForDesktop(message.trim(), chat.quoteTokens), sendAt);
@@ -753,7 +753,7 @@ export function ConversationScreen({
         chat.setNotice(
           error instanceof Error
             ? error.message
-            : "Could not queue the message.",
+            : appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage,
         );
     } finally {
       sendHeld.current = false;
@@ -780,7 +780,7 @@ export function ConversationScreen({
             .filter((id) => !previous.some((upload) => upload.id === id))
             .map((id, index) => {
               const name = sentFileName(id);
-              return name ? { id, name, file: true as const } : { id, name: `Image ${previous.length + index + 1}` };
+              return name ? { id, name, file: true as const } : { id, name: appCopy.phone.conversations.conversationScreen.image(previous.length + index + 1) };
             }),
         ]);
       })
@@ -851,7 +851,7 @@ export function ConversationScreen({
   const uploadFile = async (): Promise<{ id: string; name: string; file: true } | null> => {
     const picked = await pickChatFile();
     if (!picked) return null;
-    if (!chat.api) throw new Error("Desktop unavailable.");
+    if (!chat.api) throw new Error(appCopy.phone.conversations.conversationScreen.desktopUnavailable);
     const id = await chat.api.uploadFile({
       uri: picked.uri,
       name: picked.name,
@@ -862,7 +862,7 @@ export function ConversationScreen({
     return { id, name: picked.name, file: true };
   };
   const uploadImage = async (image: PickedImage): Promise<{ id: string; name: string }> => {
-    if (!chat.api) throw new Error("Desktop unavailable.");
+    if (!chat.api) throw new Error(appCopy.phone.conversations.conversationScreen.desktopUnavailable);
     const id = await chat.api.uploadImage({
       uri: image.uri,
       name: image.name,
@@ -897,7 +897,7 @@ export function ConversationScreen({
     } catch (error) {
       if (mounted.current)
         chat.setNotice(
-          error instanceof Error ? error.message : source === "file" ? "File upload failed." : "Image upload failed.",
+          error instanceof Error ? error.message : source === "file" ? appCopy.phone.conversations.conversationScreen.fileUploadFailed : appCopy.phone.conversations.conversationScreen.imageUploadFailed,
         );
     } finally {
       if (mounted.current) setUploading(false);
@@ -1002,8 +1002,8 @@ export function ConversationScreen({
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
   const chatTitle = parent
-    ? chat.listedTitle || thread.title || "Subagent"
-    : chat.listedTitle || listedThread.chatTitle || workspaceTitle || thread.title || "Conversation";
+    ? chat.listedTitle || thread.title || appCopy.phone.conversations.conversationScreen.subagent
+    : chat.listedTitle || listedThread.chatTitle || workspaceTitle || thread.title || appCopy.phone.conversations.conversationScreen.conversation;
   // What the agent touched: the chat page's rows, the subagents it started
   // with Studio among them.
   const subagents = useMemo(() => subagentCounts(chat.lanes, chat.subagents), [chat.lanes, chat.subagents]);
@@ -1073,9 +1073,10 @@ export function ConversationScreen({
   });
   const followUp = followUpAction({ turnBusy: chat.turnBusy, steerable, behavior: followUpBehavior, alternate: false });
   const followUpLabel = followUpSendLabel({ action: followUp, steerable, behavior: followUpBehavior });
+  // not-copy: Claude is the name of the agent, which stays the same in every language.
   const agentName = /claude/i.test(activeThread.models?.cli ?? activeThread.providerId ?? "")
     ? "Claude"
-    : "The agent";
+    : appCopy.phone.conversations.conversationScreen.theAgent;
   const chatCli = activeThread.models?.cli ?? cliForChatProvider(activeThread.providerId);
   // The model sheet, New's picker: the model, and the access in its sheet (the
   // desktop's engine picker keeps it there). An open chat reaches it from the
@@ -1093,7 +1094,7 @@ export function ConversationScreen({
           label: activeThread.models?.cliLabel || chatCli || appCopy.phone.conversations.conversationScreen.chat,
           modelName: shortModelLabel(activeThread),
         });
-  const pickerLabel = changing === "model" ? "Switching…" : (model?.label ?? shortModelLabel(activeThread));
+  const pickerLabel = changing === "model" ? appCopy.phone.conversations.conversationScreen.switching : (model?.label ?? shortModelLabel(activeThread));
   // Offered where the model or the access is the desktop's to say; it opens
   // where either can change.
   const modelSheetOffered = !!(model || preset);
@@ -1306,7 +1307,7 @@ export function ConversationScreen({
             key: "branch",
             label: appCopy.phone.conversations.conversationScreen.branch,
             meta: branch,
-            ...(worktree ? { sub: `In worktree ${worktree}` } : {}),
+            ...(worktree ? { sub: appCopy.phone.conversations.conversationScreen.inWorktree(worktree) } : {}),
             ...(openChanges ? { onPress: openChanges } : {}),
           },
         ]
@@ -1333,7 +1334,7 @@ export function ConversationScreen({
             key: "model",
             label: appCopy.phone.conversations.conversationScreen.model,
             meta: pickerLabel,
-            ...(model && !model.editable ? { sub: "Set when the chat started" } : {}),
+            ...(model && !model.editable ? { sub: appCopy.phone.conversations.conversationScreen.setWhenTheChatStarted } : {}),
             ...(openModelSheet ? { onPress: openModelSheet } : {}),
           },
         ]
@@ -1367,6 +1368,7 @@ export function ConversationScreen({
   const usageViews = chat.usageLimits
     .filter((plan) => plan.windows.length)
     .map((plan) => ({
+      // not-copy: Claude and Codex are the names of the providers, which stay the same in every language.
       plan: [plan.provider === "claude" ? "Claude" : plan.provider === "codex" ? "Codex" : plan.provider, plan.plan]
         .filter(Boolean)
         .join(" · "),
@@ -1540,7 +1542,12 @@ export function ConversationScreen({
                 hitSlop={space.sm}
                 onPress={onOpenParent}
               >
-                <Text numberOfLines={1} style={styles.floatStatus}>{appCopy.phone.conversations.conversationScreen.subagentOf2}<Text style={styles.link}>{parent.name}</Text>
+                <Text numberOfLines={1} style={styles.floatStatus}>
+                  {appCopy.phone.conversations.conversationScreen.subagentOf2(
+                    <Text key="parent" style={styles.link}>
+                      {parent.name}
+                    </Text>,
+                  )}
                 </Text>
               </Pressable>
             ) : null}
@@ -1642,8 +1649,8 @@ export function ConversationScreen({
           ListEmptyComponent={
             <Text style={styles.meta}>
               {chat.state === "live"
-                ? "Send a message to continue this conversation."
-                : "Loading conversation…"}
+                ? appCopy.phone.conversations.conversationScreen.sendAMessageToContinue
+                : appCopy.phone.conversations.conversationScreen.loadingConversation}
             </Text>
           }
           renderItem={renderRow}
@@ -1669,7 +1676,7 @@ export function ConversationScreen({
                       ) : null}
                       {item.text || !item.uploads?.length ? (
                         <QuotedWords
-                          text={item.text || "Image attachment"}
+                          text={item.text || appCopy.phone.conversations.conversationScreen.imageAttachment}
                           style={styles.userText}
                           onOpenQuote={openSentQuote}
                         />
@@ -1679,7 +1686,7 @@ export function ConversationScreen({
                         style={styles.meta}
                       >
                         {item.failed !== undefined
-                          ? `Not sent: ${item.failed}`
+                          ? appCopy.phone.conversations.conversationScreen.notSent(item.failed)
                           : pendingLine(item, Date.now())}
                       </Text>
                       {item.failed !== undefined ? (
@@ -1850,10 +1857,10 @@ export function ConversationScreen({
           <>
             <Text accessibilityRole="alert" style={styles.meta}>
               {chat.state === "revoked"
-                ? "This desktop revoked this phone. Pair again to continue."
+                ? appCopy.phone.conversations.conversationScreen.thisDesktopRevokedThisPhone
                 : chat.notice === PEER_MISMATCH_SENTENCE
                   ? chat.notice
-                  : "This phone no longer has access to this conversation. Pair again with conversation access to read it."}
+                  : appCopy.phone.conversations.conversationScreen.thisPhoneNoLongerHas}
             </Text>
             {onPairAgain ? (
               <PrimaryButton label={appCopy.phone.conversations.conversationScreen.pairAgain} onPress={onPairAgain} />
@@ -1862,7 +1869,7 @@ export function ConversationScreen({
         ) : chat.state === "unavailable" ? (
           <>
             <Text accessibilityRole="alert" style={styles.meta}>
-              {chat.notice || "The desktop could not open this conversation."}
+              {chat.notice || appCopy.phone.conversations.conversationScreen.theDesktopCouldNotOpen}
             </Text>
             <PrimaryButton label={appCopy.phone.conversations.conversationScreen.tryAgain} onPress={chat.retry} />
           </>
@@ -2055,7 +2062,7 @@ export function ConversationScreen({
         ) : parent ? (
           // No box where a message would not go: the way to the parent instead.
           <View style={styles.blockedBar}>
-            <Text style={styles.blockedText}>{appCopy.phone.conversations.conversationScreen.toReachThisSubagentSpeak}{parent.name}.</Text>
+            <Text style={styles.blockedText}>{appCopy.phone.conversations.conversationScreen.toReachThisSubagentSpeak(parent.name)}</Text>
             <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.thisPairingMayFollowThe}</Text>
             {onOpenParent ? (
               <PrimaryButton label={appCopy.phone.conversations.conversationScreen.goTo(parent.main ? appCopy.phone.conversations.conversationScreen.theMainChat : appCopy.phone.conversations.conversationScreen.theParentAgent)} onPress={onOpenParent} />
@@ -2179,8 +2186,8 @@ export function ConversationScreen({
                 if (!row) {
                   chat.setNotice(
                     chat.page.hasMore
-                      ? "That reply is in an earlier part of the chat. Scroll up to load it, then try again."
-                      : "That reply is no longer in this chat.",
+                      ? appCopy.phone.conversations.conversationScreen.thatReplyIsInAn
+                      : appCopy.phone.conversations.conversationScreen.thatReplyIsNoLonger,
                   );
                   return;
                 }
@@ -2231,7 +2238,7 @@ export function ConversationScreen({
             ? [
                 {
                   label: appCopy.phone.conversations.conversationScreen.markUnread,
-                  sub: `Shows its latest reply as new again, here and on ${session?.desktopName ?? "the desktop"}.`,
+                  sub: appCopy.phone.conversations.conversationScreen.markUnreadSub(session?.desktopName),
                   onPress: markUnread,
                 },
               ]
@@ -2240,7 +2247,7 @@ export function ConversationScreen({
             ? [
                 {
                   label: appCopy.phone.conversations.conversationScreen.settle,
-                  sub: `Moves it to Settled on ${session?.desktopName ?? "the desktop"}, and off the list.`,
+                  sub: appCopy.phone.conversations.conversationScreen.settleSub(session?.desktopName),
                   onPress: settle,
                 },
               ]
@@ -2349,7 +2356,7 @@ const ConversationItem = memo(function ConversationItem({
   const { live, onNotice } = source;
   // Held, so the reply's Markdown is not parsed again for a new handler.
   const onLinkBlocked = useCallback(
-    () => onNotice("This link cannot be opened from a conversation."),
+    () => onNotice(appCopy.phone.conversations.conversationScreen.thisLinkCannotBeOpened),
     [onNotice],
   );
   if (row.kind === "message") {
@@ -2377,7 +2384,7 @@ const ConversationItem = memo(function ConversationItem({
           <AttachedFileCards files={row.files} />
         </View>
       ) : (
-        bubble(row.text || (images.length ? "" : "Image attachment"))
+        bubble(row.text || (images.length ? "" : appCopy.phone.conversations.conversationScreen.imageAttachment))
       );
     }
     if (row.failure)
@@ -2532,7 +2539,7 @@ const ConversationItem = memo(function ConversationItem({
       onPress={() => onOpenChanges(turnSeq)}
       style={({ pressed }) => [styles.changes, pressed ? styles.changesPressed : null, live ? null : styles.changesDisabled]}
     >
-      <Text style={styles.changesText}>{changed ?? "View changed files"}</Text>
+      <Text style={styles.changesText}>{changed ?? appCopy.phone.conversations.conversationScreen.viewChangedFiles}</Text>
       <ChevronIcon direction="right" size={iconSize.xs} tone="textSubtle" />
     </Pressable>
   );
@@ -2693,9 +2700,9 @@ const JumpToLatest = memo(function JumpToLatest({
 });
 
 const PLAN_STATUS: Record<"approved" | "denied" | "cancelled", string> = {
-  approved: "Approved",
-  denied: "Denied",
-  cancelled: "Not answered",
+  approved: appCopy.phone.conversations.conversationScreen.approved,
+  denied: appCopy.phone.conversations.conversationScreen.denied,
+  cancelled: appCopy.phone.conversations.conversationScreen.notAnswered,
 };
 /**
  * A plan's place in the conversation: its title and opening lines, fading
@@ -2717,7 +2724,7 @@ function PlanCard({
       <View style={styles.planHead}>
         <Text style={styles.badge}>{appCopy.phone.conversations.conversationScreen.pLAN}</Text>
         <Text numberOfLines={2} style={styles.planTitle}>
-          {planTitle(row.plan) ?? "Proposed plan"}
+          {planTitle(row.plan) ?? appCopy.phone.conversations.conversationScreen.proposedPlan}
         </Text>
       </View>
       {body ? (
@@ -2799,7 +2806,8 @@ function PendingCard({
       <View style={styles.planDock}>
         <Text accessibilityRole="header" style={styles.planDockTitle}>{appCopy.phone.conversations.conversationScreen.reviewThePlan}</Text>
         <Text style={styles.noticeText}>
-          {agentName}{appCopy.phone.conversations.conversationScreen.willStartOnItOnce}</Text>
+          {appCopy.phone.conversations.conversationScreen.willStartOnItOnce(agentName)}
+        </Text>
         {p.originAgentId ? (
           <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.requestedByASubagent}</Text>
         ) : null}
@@ -2824,7 +2832,7 @@ function PendingCard({
   return (
     <ScrollView ref={scroll} style={styles.pending} keyboardShouldPersistTaps="handled">
       <Text accessibilityRole="header" style={styles.text}>
-        {p.requestKind === "question" ? "Your input is needed" : "Permission needed"}
+        {p.requestKind === "question" ? appCopy.phone.conversations.conversationScreen.yourInputIsNeeded : appCopy.phone.conversations.conversationScreen.permissionNeeded}
       </Text>
       {/* A question's summary is one of its questions, which the part below
           already says; above a later part it named the first part instead. */}
@@ -3314,7 +3322,7 @@ function WorkingElapsed({ since, style }: { since: number; style: object }) {
 
 /** The model as the header names it beside the CLI's logo: "Opus 5.5", or "Default model". */
 function shortModelLabel(thread: ConversationThread): string {
-  if (!thread.modelId || thread.modelId === DEFAULT_MODEL_ID) return "Default model";
+  if (!thread.modelId || thread.modelId === DEFAULT_MODEL_ID) return appCopy.phone.conversations.conversationScreen.defaultModel;
   return modelLabel(thread);
 }
 
@@ -3334,7 +3342,7 @@ function placeFacts(input: {
     // that lists its host; the paired one is then how it is reached.
     input.runsOn ? { label: appCopy.phone.conversations.conversationScreen.runsOn, value: input.runsOn } : null,
     input.machine
-      ? { label: input.runsOn ? appCopy.phone.conversations.conversationScreen.reachedThrough : appCopy.phone.conversations.conversationScreen.machine, value: `${input.machine} · paired over Tailscale` }
+      ? { label: input.runsOn ? appCopy.phone.conversations.conversationScreen.reachedThrough : appCopy.phone.conversations.conversationScreen.machine, value: appCopy.phone.conversations.conversationScreen.pairedOverTailscale(input.machine) }
       : null,
     host ? { label: appCopy.phone.conversations.conversationScreen.address, value: host } : null,
     input.agent ? { label: appCopy.phone.conversations.conversationScreen.agent, value: input.agent } : null,

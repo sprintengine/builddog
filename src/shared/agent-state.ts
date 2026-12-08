@@ -112,7 +112,16 @@ export type AgentState = {
    * Absent while it runs. A follow-up a person sends it later changes nothing
    * here; `subagent.resume` clears it, and the round it starts writes its own.
    */
-  subagentEnd?: { at: number; status: 'completed' | 'failed' | 'stopped'; error?: string }
+  subagentEnd?: {
+    at: number
+    status: 'completed' | 'failed' | 'stopped'
+    error?: string
+    /**
+     * When Studio resumes it, for one that a usage limit stopped and whose
+     * resume is scheduled (studio-core.ts keeps this in step with the resume).
+     */
+    resumeAt?: number
+  }
   /**
    * The task its parent gave it last, when that was not its first: each
    * `subagent.resume` is a round of the same session (round 2 is the first

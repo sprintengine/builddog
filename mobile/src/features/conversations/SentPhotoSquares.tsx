@@ -113,7 +113,7 @@ function NamedPhoto({ label }: { label: string }) {
   const styles = useThemedStyles(createStyles);
   const toast = useToast();
   const type = attachedFileType(label);
-  const showName = () => toast.show(`${label} is on the desktop.`);
+  const showName = () => toast.show(appCopy.phone.conversations.sentPhotoSquares.isOnTheDesktop(label));
   return (
     <Pressable
       accessibilityActions={[{ name: "longpress", label: appCopy.phone.conversations.sentPhotoSquares.showItsName }]}

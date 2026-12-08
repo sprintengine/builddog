@@ -8,6 +8,7 @@
 //   available    download arrow, lit      press → download (the consent)
 //   downloading  ring filling with %      —
 //   ready        restart arrow, lit       press → confirm, then restart into it
+//   waiting      restart arrow, lit       press → confirm Update now, then restart
 //   installing   spinning                 —
 //   failed       download arrow, amber    press → download again
 //
@@ -23,9 +24,10 @@
 import { copy } from '../../../../shared/copy'
 import type { AppUpdateState } from '../../../../shared/electron-api'
 
-export type AppUpdateRailPhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'installing' | 'failed'
+export type AppUpdateRailPhase =
+  'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'waiting' | 'installing' | 'failed'
 
-export type AppUpdateRailAction = 'check' | 'download' | 'install' | 'none'
+export type AppUpdateRailAction = 'check' | 'download' | 'install' | 'updateNow' | 'none'
 
 export type AppUpdateRailView = {
   phase: AppUpdateRailPhase
@@ -49,6 +51,17 @@ export function appUpdateRailView(state: AppUpdateState | null): AppUpdateRailVi
   if (!state || !state.packaged) return null
   const version = state.updateVersion
 
+  // Restart to update was pressed while agents work: the install waits for
+  // them, and a press is Update now.
+  if (state.status === 'waiting') {
+    return {
+      phase: 'waiting',
+      action: 'updateNow',
+      lit: true,
+      percent: null,
+      label: t.waiting(state.agentWait?.agents ?? 1),
+    }
+  }
   if (state.status === 'installing') {
     return { phase: 'installing', action: 'none', lit: true, percent: null, label: t.installing }
   }

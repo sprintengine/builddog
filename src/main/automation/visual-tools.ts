@@ -1,3 +1,4 @@
+import { copy } from '../../shared/copy'
 import type { McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
 import { MAX_VISUAL_SOURCE } from '../../shared/visual-document'
 import {
@@ -49,7 +50,8 @@ export function createVisualTools(deps: VisualPreviewDeps): McpToolRegistration[
       },
       handler: async (args) => {
         const raw = args.source
-        if (typeof raw !== 'string' || !raw.trim()) return failure('invalid_arguments', 'Pass the visual as `source`.')
+        if (typeof raw !== 'string' || !raw.trim())
+          return failure('invalid_arguments', copy.main.automation.visualTools.passTheVisualAsSource)
         const width = typeof args.width === 'number' ? args.width : undefined
         const outcome = await previewVisual(deps, {
           source: visualSourceOf(raw),
@@ -61,7 +63,13 @@ export function createVisualTools(deps: VisualPreviewDeps): McpToolRegistration[
         const structured = {
           ...report,
           ...(image ? { mimeType: image.mimeType } : {}),
-          caption: `${report.title}: ${report.width}x${report.frameHeight}${report.clipped ? ' (clipped)' : ''}, ${errors} console error(s).`,
+          caption: copy.main.automation.visualTools.visualCaption(
+            report.title,
+            report.width,
+            report.frameHeight,
+            report.clipped,
+            errors,
+          ),
         }
         // The picture rides in the content block only: the result is
         // serialised twice on the wire, and base64 twice is a lot.

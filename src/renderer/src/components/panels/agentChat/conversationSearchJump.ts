@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ConversationTimelineRow } from './conversationTimeline'
 import { clearConversationJump, usePendingConversationJump } from '../../../utils/conversationHistoryNavigation'
+import { copy } from '../../../../../shared/copy'
 
 export function conversationJumpIndex(rows: readonly ConversationTimelineRow[], seq: number): number {
   const exact = rows.findIndex((row) => row.kind === 'user' && row.entry.seq === seq)
@@ -46,14 +47,14 @@ export function useConversationSearchJump(input: {
       void input
         .loadEarlier()
         .catch(() => {
-          latest.current.reportError('Could not load the matching turn. Try the search again.')
+          latest.current.reportError(copy.panels.agentChat.conversationSearchJump.couldNotLoadTheMatching)
           clearConversationJump(input.workspaceId, input.agentId)
         })
         .finally(() => {
           setFetching(false)
         })
     } else {
-      input.reportError('The matching turn is no longer available in this conversation.')
+      input.reportError(copy.panels.agentChat.conversationSearchJump.theMatchingTurnIsNo)
       clearConversationJump(input.workspaceId, input.agentId)
     }
     return undefined

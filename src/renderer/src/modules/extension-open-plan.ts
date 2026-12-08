@@ -16,6 +16,7 @@
 import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
 import type { ExtensionOpenRequest } from '../../../shared/extension-open'
 import type { ExtensionOpenPlace, ExtensionOpenWindowOutcome } from '../../../shared/extension-open-ipc'
+import { copy } from '../../../shared/copy'
 
 /** A panel this window has registered, as the plan needs it. */
 export type PlannedPanel = { id: string; title: string }
@@ -92,8 +93,8 @@ export function planExtensionOpen(
       return refuse(
         'not_found',
         request.editor
-          ? `The custom editor "${request.editor}" of ${moduleId} is not loaded in this BuildDog window, or does not open this file.`
-          : `No custom editor of ${moduleId} is loaded in this BuildDog window for this file.`,
+          ? copy.modules.extensionOpenPlan.theCustomEditorOfIs(request.editor, moduleId)
+          : copy.modules.extensionOpenPlan.noCustomEditorOfIs(moduleId),
       )
     }
     return { kind: 'file', workspaceId, file: request.file, name: baseName(request.file), viewId, revealed }
@@ -106,8 +107,8 @@ export function planExtensionOpen(
     return refuse(
       'not_found',
       request.panel
-        ? `The panel "${request.panel}" of ${moduleId} is not loaded in this BuildDog window.`
-        : `${moduleId} has no panel loaded in this BuildDog window.`,
+        ? copy.modules.extensionOpenPlan.thePanelOfIsNot(request.panel, moduleId)
+        : copy.modules.extensionOpenPlan.hasNoPanelLoadedIn(moduleId),
     )
   }
   // The person's own press is never their being busy: they asked for it.
@@ -135,13 +136,13 @@ function placeOf(
   if (named === undefined) {
     return shown
       ? { workspaceId: shown, revealed: true }
-      : { refuse: refuse('no_workspace', 'This BuildDog window is not showing a workspace.') }
+      : { refuse: refuse('no_workspace', copy.modules.extensionOpenPlan.thisBuildDogWindowIsNot) }
   }
   if (shown === named && request.place !== 'held') return { workspaceId: named, revealed: true }
   const holds = context.holds?.(named) ?? shown === named
-  if (!holds) return { refuse: refuse('no_workspace', 'This BuildDog window does not hold that workspace.') }
+  if (!holds) return { refuse: refuse('no_workspace', copy.modules.extensionOpenPlan.doesNotHoldThatWorkspace) }
   if (request.place === 'held') return { workspaceId: named, revealed: shown === named }
-  return { refuse: refuse('not_shown', 'This BuildDog window holds that workspace but shows another.') }
+  return { refuse: refuse('not_shown', copy.modules.extensionOpenPlan.holdsThatWorkspaceButShowsAnother) }
 }
 
 function refuse(code: 'no_workspace' | 'not_found' | 'not_shown', message: string): ExtensionOpenPlan {

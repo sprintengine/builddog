@@ -38,6 +38,7 @@ import { posix, resolve as resolveNative, isAbsolute as isAbsoluteNative } from 
 
 import { comparablePath, isWindowsPath, toWslPath, wslToWindowsPath } from '../../shared/host-paths'
 import type { EditorRevealReason } from '../../shared/editor-reveal'
+import { copy } from '../../shared/copy'
 
 /** The file-system reads the policy needs, injected so the tiers are testable. */
 export type PathPolicyFs = {
@@ -71,12 +72,12 @@ export function resolveAgentPath(
   if (context.wsl) {
     if (isWindowsPath(input)) return { ok: true, value: { path: input, displayPath: input } }
     if (input === '~' || input.startsWith('~/')) {
-      return { ok: false, message: `"${input}": give the absolute Linux path; the WSL home is not known here.` }
+      return { ok: false, message: copy.main.editorReveal.pathPolicy.giveTheAbsoluteLinuxPath(input) }
     }
     let linux = input.replace(/\\/g, '/')
     if (!linux.startsWith('/')) {
       if (!context.cwd)
-        return { ok: false, message: `"${input}" is relative and this connection has no working directory.` }
+        return { ok: false, message: copy.main.editorReveal.pathPolicy.isRelativeAndThisConnection(input) }
       linux = posix.join(toWslPath(context.cwd), linux)
     }
     linux = posix.normalize(linux)
@@ -84,7 +85,7 @@ export function resolveAgentPath(
     if (host === linux && !linux.startsWith('/mnt/')) {
       // Without the distribution there is no Windows spelling for a path
       // inside it, and opening `/home/…` on Windows opens nothing.
-      return { ok: false, message: `"${input}": the WSL distribution this agent runs in is not known.` }
+      return { ok: false, message: copy.main.editorReveal.pathPolicy.theWSLDistributionThisAgent(input) }
     }
     return { ok: true, value: { path: host, displayPath: linux } }
   }
@@ -95,7 +96,7 @@ export function resolveAgentPath(
   }
   if (!isAbsoluteNative(path)) {
     if (!context.cwd)
-      return { ok: false, message: `"${input}" is relative and this connection has no working directory.` }
+      return { ok: false, message: copy.main.editorReveal.pathPolicy.isRelativeAndThisConnection(input) }
     path = resolveNative(context.cwd, path)
   } else {
     path = resolveNative(path)
@@ -141,6 +142,7 @@ const SENSITIVE_UNDER_HOME = new RegExp(
   'i',
 )
 const SENSITIVE_FILE_UNDER_HOME = new RegExp(`${HOME_ANCHOR}(?:\\.netrc|_netrc|\\.git-credentials)$`, 'i')
+// not-copy-block: The table holds folder paths that are compared against the path being opened.
 const HOME_RELATIVE_SENSITIVE = [
   '.ssh',
   '.aws',
@@ -216,7 +218,7 @@ async function wroteThisFile(
 const REMOTE_HARD_LINK_REFUSAL: PathClassification = {
   status: 'refused',
   reason: 'outside_workspace',
-  message: 'A paired device cannot show a file with a second name elsewhere on this disk (a hard link).',
+  message: copy.main.editorReveal.pathPolicy.aPairedDeviceCannotShow,
 }
 
 /** Whether a paired device is kept from a file for its second name (a hard link), whatever folder names it. */
@@ -226,32 +228,37 @@ export function hasSecondName(stat: { nlink?: number }): boolean {
 
 export async function classifyAgentPath(path: string, trust: PathTrust, fs: PathPolicyFs): Promise<PathClassification> {
   if (isSensitivePath(path, trust)) {
-    return { status: 'refused', reason: 'sensitive_path', message: 'Credential stores and app data are never shown.' }
+    return {
+      status: 'refused',
+      reason: 'sensitive_path',
+      message: copy.main.editorReveal.pathPolicy.credentialStoresAndAppData,
+    }
   }
   let realPath: string
   try {
     realPath = await fs.realpath(path)
   } catch {
-    return { status: 'refused', reason: 'not_found', message: 'No file at that path.' }
+    return { status: 'refused', reason: 'not_found', message: copy.main.editorReveal.pathPolicy.noFileAtThatPath }
   }
   if (isSensitivePath(realPath, trust)) {
     return {
       status: 'refused',
       reason: 'sensitive_path',
-      message: 'That path leads to a credential store or app data, which are never shown.',
+      message: copy.main.editorReveal.pathPolicy.thatPathLeadsToA,
     }
   }
   let size: number
   try {
     const stat = await fs.stat(realPath)
-    if (!stat.isFile()) return { status: 'refused', reason: 'not_found', message: 'That path is a folder, not a file.' }
+    if (!stat.isFile())
+      return { status: 'refused', reason: 'not_found', message: copy.main.editorReveal.pathPolicy.thatPathIsAFolder }
     if (trust.remote && hasSecondName(stat)) return REMOTE_HARD_LINK_REFUSAL
     size = stat.size
   } catch {
-    return { status: 'refused', reason: 'not_found', message: 'No file at that path.' }
+    return { status: 'refused', reason: 'not_found', message: copy.main.editorReveal.pathPolicy.noFileAtThatPath }
   }
   if (size > EDITOR_REVEAL_MAX_BYTES) {
-    return { status: 'refused', reason: 'too_large', message: 'The file is larger than the editor opens (5 MB).' }
+    return { status: 'refused', reason: 'too_large', message: copy.main.editorReveal.pathPolicy.theFileIsLargerThan }
   }
 
   const insideTrusted = trust.trustedRoots.some((root) => isInsideComparable(root, realPath))
@@ -261,7 +268,7 @@ export async function classifyAgentPath(path: string, trust: PathTrust, fs: Path
       return {
         status: 'refused',
         reason: 'outside_workspace',
-        message: 'A paired device can only show files inside the workspace.',
+        message: copy.main.editorReveal.pathPolicy.aPairedDeviceCanOnly,
       }
     }
     return { status: 'awaiting_owner', realPath, reason: 'outside_workspace' }
@@ -271,10 +278,10 @@ export async function classifyAgentPath(path: string, trust: PathTrust, fs: Path
   try {
     content = await fs.readFile(realPath)
   } catch {
-    return { status: 'refused', reason: 'not_found', message: 'The file could not be read.' }
+    return { status: 'refused', reason: 'not_found', message: copy.main.editorReveal.pathPolicy.theFileCouldNotBe }
   }
   if (looksBinary(content)) {
-    return { status: 'refused', reason: 'binary', message: 'The file is binary; the editor shows text.' }
+    return { status: 'refused', reason: 'binary', message: copy.main.editorReveal.pathPolicy.theFileIsBinaryThe }
   }
   return {
     status: 'opened',

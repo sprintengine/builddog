@@ -4,6 +4,7 @@ import {
   type StudioCatalogueView,
 } from '../../../../packages/studio-protocol/src/public'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // What Settings → Extensions → Browse reads of the window's Studio: its
 // catalogues, one extension's page, and a catalogue image's bytes. Reading
@@ -13,7 +14,7 @@ import { windowStudioClient } from './windowStudioClient'
 async function client() {
   const connected = await windowStudioClient()
   if (!connected.supports(STUDIO_EXTENSION_HOST_CAPABILITY))
-    throw new Error('This copy of BuildDog does not run extensions.')
+    throw new Error(copy.studio.extensionCatalogue.thisCopyOfBuildDogDoes)
   return connected
 }
 

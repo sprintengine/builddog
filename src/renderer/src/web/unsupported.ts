@@ -7,12 +7,14 @@
 // a walk through the chat route in a browser should leave it empty of anything
 // the chat needs.
 
+import { copy } from '../../../shared/copy'
+
 export const UNSUPPORTED_ON_THIS_CLIENT = 'UnsupportedOnThisClient'
 
 export class UnsupportedOnThisClient extends Error {
   readonly channel: string
   constructor(channel: string) {
-    super(`${channel} is not available in a browser.`)
+    super(copy.web.unsupported.isNotAvailableInA(channel))
     this.name = UNSUPPORTED_ON_THIS_CLIENT
     this.channel = channel
   }

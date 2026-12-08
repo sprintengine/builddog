@@ -7,6 +7,7 @@ import { createAgentSkillInstaller } from './agent-skill-installer'
 import { builtinSkillSourceRoot, findBuiltinSkill } from './builtin-skills'
 import { skillWithoutPermissionKeys } from './claude-project-commands'
 import { isOwnSkillEntry, skillDirStaysInRoot } from './skills/skill-dir-containment'
+import { copy } from '../shared/copy'
 
 /**
  * `invocation` is the CLI's own way of running the skills by name, to open the
@@ -44,6 +45,7 @@ const CLI_SKILL_INVOCATION: Readonly<Record<string, SkillInvocation>> = {
   grok: { dirs: ['.grok'], render: slashInvocation },
   opencode: {
     dirs: ['.opencode', '.claude', '.agents'],
+    // not-copy: The request to use a skill is sent to the agent as part of its prompt.
     render: (ids) =>
       ids.length === 1
         ? `Use the ${ids[0]} skill.`
@@ -62,7 +64,7 @@ export function createConversationSkillsResolver(
   const installer = options.installer ?? createAgentSkillInstaller()
   return async ({ workspaceRoot, skills, mode, cli, invoked }) => {
     if (skills.length === 0) return { ids: [] }
-    if (mode === 'none') throw new Error('This conversation provider does not support attached skills.')
+    if (mode === 'none') throw new Error(copy.main.conversationSkills.thisConversationProviderDoesNot)
     const invocation = mode === 'context' && cli ? CLI_SKILL_INVOCATION[cli] : undefined
     if (invocation) {
       const ids: string[] = []
@@ -73,13 +75,13 @@ export function createConversationSkillsResolver(
       }
       for (const skill of skills) {
         if (!/^[\w.-]+(?::[\w.-]+)?$/.test(skill.id) || skill.id === '.' || skill.id === '..')
-          throw new Error('Attached skill identity is invalid.')
+          throw new Error(copy.main.conversationSkills.attachedSkillIdentityIsInvalid)
         if (ids.includes(skill.id)) continue
         if (!(await readable(skill.id))) {
           const attached = await installer.attach({ workspaceRoot, skillId: skill.id })
-          if (!attached.ok) throw new Error(`Could not attach ${skill.id}: ${attached.message}`)
+          if (!attached.ok) throw new Error(copy.main.conversationSkills.couldNotAttach(skill.id, attached.message))
           if (!(await readable(skill.id)))
-            throw new Error(`Skill ${skill.id} could not be installed where ${cli} reads skills.`)
+            throw new Error(copy.main.conversationSkills.skillCouldNotBeInstalled(skill.id, cli))
         }
         ids.push(skill.id)
       }
@@ -93,20 +95,20 @@ export function createConversationSkillsResolver(
     let totalBytes = 0
     for (const skill of skills) {
       if (!/^[\w.-]+(?::[\w.-]+)?$/.test(skill.id) || skill.id === '.' || skill.id === '..')
-        throw new Error('Attached skill identity is invalid.')
+        throw new Error(copy.main.conversationSkills.attachedSkillIdentityIsInvalid)
       if (ids.includes(skill.id)) continue
       const known = listed.skills.find((entry) => entry.id === skill.id)
       if (mode === 'native') {
         const installed = join(workspaceRoot, '.claude', 'skills', skill.id, 'SKILL.md')
         if (!(await isFile(installed))) {
           const attached = await installer.attach({ workspaceRoot, skillId: skill.id })
-          if (!attached.ok) throw new Error(`Could not attach ${skill.id}: ${attached.message}`)
+          if (!attached.ok) throw new Error(copy.main.conversationSkills.couldNotAttach(skill.id, attached.message))
           if (!(await isFile(installed)))
-            throw new Error(`Skill ${skill.id} could not be installed for this conversation.`)
+            throw new Error(copy.main.conversationSkills.skillCouldNotBeInstalled2(skill.id))
         }
       } else {
         if (!known || known.installState === 'available')
-          throw new Error(`Skill ${skill.id} must be installed before its instructions can be attached.`)
+          throw new Error(copy.main.conversationSkills.skillMustBeInstalledBefore(skill.id))
         const installedPaths: string[] = []
         for (const harness of SKILL_PACK_HARNESSES) {
           const candidate = join(workspaceRoot, SKILL_HARNESS_DIR[harness], 'skills', skill.id, 'SKILL.md')
@@ -129,22 +131,24 @@ export function createConversationSkillsResolver(
         // project folder of the same name holds.
         const shipped = await shippedSkillEntry(skill.id)
         if (shipped) source = shipped
-        if (!source || !(await isFile(source))) throw new Error(`Skill ${skill.id} is not available in this workspace.`)
+        if (!source || !(await isFile(source)))
+          throw new Error(copy.main.conversationSkills.skillIsNotAvailableIn(skill.id))
         if (!shipped) {
           // The SKILL.md must be the project's own file, in a folder really
           // inside the project: a link would put another file's text here.
           if (!(await isOwnSkillEntry(source)) || !(await skillDirStaysInRoot(workspaceRoot, dirname(source))))
-            throw new Error(`Skill ${skill.id} is reached through a link, so its instructions were not attached.`)
+            throw new Error(copy.main.conversationSkills.skillIsReachedThroughA(skill.id))
           source = await realpath(source)
           if (!installedPaths.includes(source))
-            throw new Error(`Skill ${skill.id} source is not an installed workspace skill.`)
+            throw new Error(copy.main.conversationSkills.skillSourceIsNotAn(skill.id))
         }
         const size = (await stat(source)).size
-        if (size > 24 * 1024) throw new Error(`Skill ${skill.id} exceeds the 24 KB instructions limit.`)
+        if (size > 24 * 1024) throw new Error(copy.main.conversationSkills.skillExceedsThe24KB(skill.id))
         // Only the frontmatter keys a project command keeps travel with it.
         const body = skillWithoutPermissionKeys(await readFile(source, 'utf8'))
         totalBytes += Buffer.byteLength(body)
-        if (totalBytes > 64 * 1024) throw new Error(`Skill ${skill.id} exceeds the 64 KB total instructions budget.`)
+        if (totalBytes > 64 * 1024) throw new Error(copy.main.conversationSkills.skillExceedsThe64KB(skill.id))
+        // not-copy: this is added to the agent's copy of the message, which it takes as its input, so it is part of a prompt.
         sections.push(`Attached skill: ${skill.id}\nSource directory: ${dirname(source)}\n${body}`)
       }
       ids.push(skill.id)

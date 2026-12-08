@@ -26,6 +26,7 @@ export async function sweepDataFolder(deps: {
     deps.log(`First-message pictures could not be swept: ${String(error)}`)
     return 0
   })
+  // not-copy: Part of a line that goes only to the server's log.
   if (pictures > 0) removed.push(`${pictures} first-message picture folder(s)`)
 
   const snapshots = join(deps.dataDir, TERMINAL_SNAPSHOT_SIDECAR_DIR_NAME)
@@ -40,6 +41,7 @@ export async function sweepDataFolder(deps: {
       () => undefined,
     )
   }
+  // not-copy: Part of a line that goes only to the server's log.
   if (temps > 0) removed.push(`${temps} half-written terminal snapshot(s)`)
 
   if (removed.length > 0) deps.log(`Removed what nothing points at any more: ${removed.join(', ')}.`)

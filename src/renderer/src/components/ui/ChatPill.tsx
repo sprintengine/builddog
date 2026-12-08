@@ -47,6 +47,7 @@ function attentionStyle(attention: ChatPillAttention, open: boolean): React.CSSP
     ['--pill-tone' as string]: tone,
     ['--pill-wash' as string]: `color-mix(in srgb, ${tone} ${open ? 26 : 11}%, ${PILL_GROUND})`,
     ['--pill-wash-hover' as string]: `color-mix(in srgb, ${tone} ${open ? 26 : 19}%, ${PILL_GROUND})`,
+    // not-copy: a CSS colour value, which the browser reads and no person does.
     borderColor: `color-mix(in srgb, ${tone} ${open ? 62 : 34}%, transparent)`,
   }
 }

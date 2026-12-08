@@ -6,6 +6,7 @@ import type { Workspace } from '../../../../shared/workspace'
 import { PANEL_COMMAND_EVENT } from '../../utils/panelCommands'
 import { followedCheckoutOf } from './followedCheckout'
 import { folderOpenTargetLabel } from './openInEditorTargets'
+import { copy } from '../../../../shared/copy'
 
 // The card that says the workspace folder could not be revealed. It exists
 // only after a reveal has failed, which is never at first paint, so the card
@@ -50,11 +51,16 @@ export function WorkspaceFolderReveal({
       const label = folderOpenTargetLabel('finder', window.api.platform === 'darwin')
       try {
         const result = await window.api.openFolderInTarget({ target: 'finder', path: openPath })
-        if (!result.ok) setFailure(`Could not open ${label}: ${result.message}`)
+        if (!result.ok) setFailure(copy.workspace.workspaceFolderReveal.couldNotOpen(label, result.message))
       } catch (error) {
         // The channel itself failed, which is not one of the typed outcomes;
         // it still has to reach the person who pressed the keys.
-        setFailure(`Could not open ${label}: ${error instanceof Error ? error.message : String(error)}`)
+        setFailure(
+          copy.workspace.workspaceFolderReveal.couldNotOpen(
+            label,
+            error instanceof Error ? error.message : String(error),
+          ),
+        )
       }
     }
     const onPanelCommand = (event: Event) => {

@@ -48,6 +48,7 @@ export function createElectronThumbnailer(): ArtifactThumbnailer {
       contents.setAudioMuted(true)
       await Promise.race([
         window.loadURL(pageUrl),
+        // not-copy: the catch below drops this error and returns no thumbnail, so no person reads it.
         new Promise((_resolve, reject) => setTimeout(() => reject(new Error('timed out')), LOAD_TIMEOUT_MS)),
       ])
       await contents

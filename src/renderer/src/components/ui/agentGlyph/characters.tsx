@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { copy } from '../../../../../shared/copy'
 
 // The characters an agent can appear as, drawn on the 16px glyph grid in
 // currentColor line work. Each is split so one drawing serves every state:
@@ -110,7 +111,7 @@ const bow = (
 
 export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
   robot: {
-    name: 'Robot',
+    name: copy.ui.agentGlyph.characters.robot,
     body: (
       <>
         <rect {...BODY} x="3" y="5.4" width="10" height="7.8" rx="2.4" />
@@ -130,7 +131,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     eyes: [6.2, 9.8, 9.2],
   },
   blob: {
-    name: 'Bubble',
+    name: copy.ui.agentGlyph.characters.bubble,
     body: (
       <path {...BODY} d="M8 3.2c3.1 0 5.1 2.6 5.1 5.9 0 2.6-1.6 4.1-5.1 4.1s-5.1-1.5-5.1-4.1C2.9 5.8 4.9 3.2 8 3.2z" />
     ),
@@ -145,7 +146,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     doneExtra: <path {...LINE} d="M7.2 10.4q.8.6 1.6 0" />,
   },
   balloon: {
-    name: 'Balloon',
+    name: copy.ui.agentGlyph.characters.balloon,
     body: (
       <>
         <path {...BODY} d="M8 1.8c2.7 0 4.6 2.1 4.6 4.9 0 2.9-2.2 5.2-4.6 5.2S3.4 9.6 3.4 6.7C3.4 3.9 5.3 1.8 8 1.8z" />
@@ -163,7 +164,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     doneExtra: <path {...LINE} d="M7.2 8.6q.8.6 1.6 0" />,
   },
   bear: {
-    name: 'Bear',
+    name: copy.ui.agentGlyph.characters.bear,
     body: (
       <>
         <circle {...BODY} cx="8" cy="8.8" r="5" />
@@ -176,7 +177,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     eyes: [6.1, 9.9, 8.5],
   },
   gent: {
-    name: 'Gent',
+    name: copy.ui.agentGlyph.characters.gent,
     body: (
       <>
         <path {...BODY} d={HAT_HEAD} />
@@ -197,7 +198,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     crossSize: 0.6,
   },
   mushroom: {
-    name: 'Mushroom',
+    name: copy.ui.agentGlyph.characters.mushroom,
     body: (
       <>
         <path {...BODY} d="M1.8 8.2C1.8 4.6 4.6 2 8 2s6.2 2.6 6.2 6.2z" />
@@ -212,14 +213,14 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     crossSize: 0.55,
   },
   ghost: {
-    name: 'Ghost',
+    name: copy.ui.agentGlyph.characters.ghost,
     body: <path {...BODY} d="M3.2 13.6V7.4a4.8 4.8 0 0 1 9.6 0v6.2l-1.6-1.2-1.6 1.2L8 12.4l-1.6 1.2-1.6-1.2z" />,
     working: ovalEyes(6.4, 9.6, 7.6, 0.85, 1.1),
     rest: null,
     eyes: [6.4, 9.6, 7.6],
   },
   pumpkin: {
-    name: 'Pumpkin',
+    name: copy.ui.agentGlyph.characters.pumpkin,
     body: (
       <>
         <path {...BODY} d="M8 5.4C5.7 4.4 1.8 5.3 1.8 9.4c0 3.4 3 4.6 6.2 4.6s6.2-1.2 6.2-4.6c0-4.1-3.9-5-6.2-4z" />
@@ -237,7 +238,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     doneExtra: <path {...LINE} d="M6.2 11.4q1.8 1.1 3.6 0" />,
   },
   cat: {
-    name: 'Black cat',
+    name: copy.ui.agentGlyph.characters.blackCat,
     body: <path {...BODY} d="M3.2 7.6L3.4 2.6l3.2 2.5q1.4-.3 2.8 0l3.2-2.5.2 5q.9 6.4-4.8 6.4T3.2 7.6z" />,
     working: (
       <>
@@ -250,7 +251,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     doneExtra: <path {...LINE} d="M7.4 11.3L8 11.8l.6-.5" />,
   },
   witch: {
-    name: 'Witch',
+    name: copy.ui.agentGlyph.characters.witch,
     body: <path {...BODY} d="M4 7.4q-.5 6.6 4 6.6t4-6.6" />,
     working: (
       <>
@@ -263,7 +264,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     crossSize: 0.6,
   },
   skull: {
-    name: 'Skull',
+    name: copy.ui.agentGlyph.characters.skull,
     body: (
       <>
         <path
@@ -278,7 +279,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     eyes: [5.9, 10.1, 7.6],
   },
   elf: {
-    name: 'Elf',
+    name: copy.ui.agentGlyph.characters.elf,
     body: (
       <>
         <path {...BODY} d="M3.6 7.4c-.4 4 1.7 6.6 4.4 6.6s4.8-2.6 4.4-6.6z" />
@@ -296,7 +297,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     crossSize: 0.6,
   },
   santa: {
-    name: 'Santa',
+    name: copy.ui.agentGlyph.characters.santa,
     body: (
       <>
         <path {...BODY} d="M3.4 7.2q-.4 3.8 1.2 5.6.9 1 1.9.5 1.5 1.3 3 0 1 .5 1.9-.5 1.6-1.8 1.2-5.6" />
@@ -317,7 +318,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     crossSize: 0.55,
   },
   reindeer: {
-    name: 'Reindeer',
+    name: copy.ui.agentGlyph.characters.reindeer,
     body: (
       <path
         {...BODY}
@@ -341,7 +342,7 @@ export const AGENT_CHARACTERS: Record<AgentCharacterId, AgentCharacter> = {
     crossSize: 0.6,
   },
   present: {
-    name: 'Present',
+    name: copy.ui.agentGlyph.characters.present,
     body: <rect {...BODY} x="2.8" y="6.6" width="10.4" height="7.4" rx="1.6" />,
     working: (
       <>

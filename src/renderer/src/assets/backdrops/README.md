@@ -60,21 +60,6 @@ The workspace plates are on disk at standard and 4K resolution. The chat plates
 were removed on 2026-09-27 (see above); the table keeps their column so one can
 be regenerated to the same palette if it is ever wanted again.
 
-## The nightly splash plate
-
-`splash-night-sky.png` is not a theme plate and is not in the registry: it is
-the launch splash's plate for a nightly build (`src/renderer/splash.html`),
-960 × 640 for the 480 × 320 window at 2×. It follows the same composition rule —
-a quiet centre that settles to the dark `--bg-app`, the art at the edges — with
-a deep navy sky, one diagonal band of denser stars, and no figure other than the
-mark placed in front of it. It is generated, not painted: rerun
-`node scripts/brand/night-sky.js` to reproduce it byte for byte, and change its
-seed or palette there rather than editing the PNG. Being a PNG rather than a
-JPEG, it is outside the registry test's `.jpg` sets by construction.
-
-## The launch plates
-
-`splash-dawn-mountains.png` (stable) and `splash-night-sky.png` (nightly) are
-the two plates the launch splash (`src/renderer/splash.html`) paints. Both are
-generated, not painted: `node scripts/brand/dawn-mountains.js` and
-`node scripts/brand/night-sky.js` rewrite them byte for byte.
+The launch splash (`src/renderer/splash.html`) has no plate here. It is drawn
+in CSS from the website's own grounds, the hero's orange and the cream with
+its lines.

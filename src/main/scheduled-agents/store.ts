@@ -39,6 +39,7 @@ import {
   type ScheduledAgentLastRun,
   type ScheduledAgentsPause,
 } from '../../shared/scheduled-agents'
+import { copy } from '../../shared/copy'
 import { isRecord } from '../../shared/records'
 
 const FILE_VERSION = 1
@@ -148,7 +149,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
     } catch (error) {
       // A read that failed (the database busy or not yet there) is tried
       // again by the next load or change; until one reads, nothing is saved.
-      unreadable = `Scheduled agents could not be read, so no change is saved until they can be: ${describe(error)}`
+      unreadable = copy.main.scheduledAgents.store.scheduledAgentsCouldNotBeRead(describe(error))
       options.warn?.(unreadable)
       ready = null
       return
@@ -159,6 +160,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
       parsed = parseStoreFile(JSON.parse(raw), now(), options.warn)
     } catch (error) {
       parsed = null
+      // not-copy: This warning goes only to the server log, so no person reads it.
       options.warn?.(`Scheduled agents could not be read: ${describe(error)}`)
     }
     if (parsed) {
@@ -169,7 +171,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
       return
     }
     // Written by a version this build does not know: never written over.
-    unreadable = 'Scheduled agents were written by a version of BuildDog this one does not read, so no change is saved.'
+    unreadable = copy.main.scheduledAgents.store.scheduledAgentsWereWrittenBy
     options.warn?.(unreadable)
   }
 
@@ -331,6 +333,7 @@ function readStoredScheduledAgent(
   now: number,
 ): { ok: true; agent: ScheduledAgent } | { ok: false; message: string } {
   if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id)
+    // not-copy: this reason only goes into the warning that the store logs when it skips an entry.
     return { ok: false, message: 'A scheduled agent names its id.' }
   const validated = validateScheduledAgentDraft(entry, now, { stored: true })
   if (!validated.ok) return { ok: false, message: validated.message }
@@ -370,6 +373,7 @@ function parseStoreFile(
     }
     const read = readStoredScheduledAgent(entry, now)
     if (!read.ok) {
+      // not-copy: This warning goes only to the server log, so no person reads it.
       warn?.(`Scheduled agent "${entry.id}" was skipped: ${read.message}`)
       heldBack.push(entry)
       continue
@@ -388,6 +392,7 @@ function parseRuns(input: unknown, warn?: (message: string) => void): Record<str
   for (const [commandId, entry] of Object.entries(input)) {
     const run = parseRun(entry)
     if (run && commandId) runs[commandId] = run
+    // not-copy: this only goes to the warning that the store logs, which no window shows.
     else warn?.(`A scheduled run on its way ("${commandId}") could not be read and was dropped.`)
   }
   return runs

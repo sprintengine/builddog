@@ -25,6 +25,7 @@ export function stdioChannel(input: Readable, output: Writable): ServerControlCh
       message = JSON.parse(line)
     } catch {
       // A line that is not JSON is not a frame. Said where a person reads it.
+      // not-copy: A line on stderr, which is the server's log, so no person reads it as copy.
       process.stderr.write('[studio-server] ignored a control line that is not JSON\n')
       return
     }
@@ -87,6 +88,7 @@ export function keepStderrInLogsDir(logsDir: string, stderr: Writable = process.
   try {
     mkdirSync(logsDir, { recursive: true, mode: 0o700 })
   } catch (error) {
+    // not-copy: A line on stderr, which is the server's log, so no person reads it as copy.
     stderr.write(
       `[studio-server] keeps no log: ${logsDir} could not be made (${error instanceof Error ? error.message : String(error)})\n`,
     )

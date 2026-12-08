@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { isRecord } from '../../shared/records'
+import { copy } from '../../shared/copy'
 
 // The artifacts repository's layout, which is also its website: GitHub Pages
 // serves the main branch as it is, with no build step, so every file a reader
@@ -164,37 +165,9 @@ function isAppWrittenReadme(readme: string): boolean {
 }
 
 export function renderArtifactsReadme(settings: { repository: string; siteUrl: string }): string {
-  return [
-    '# Artifacts',
-    '',
-    `Pages, mockups and prototypes published by agents in BuildDog, to open from any device.`,
-    '',
-    `**Open the gallery: ${settings.siteUrl}**`,
-    '',
-    'Each artifact has a stable address, `a/<slug>/`, which opens its latest version with a',
-    'header for picking an earlier one. Every version stays where it was published.',
-    '',
-    '## Layout',
-    '',
-    '| Path | What it is |',
-    '| --- | --- |',
-    '| `index.html` | The gallery: search, tags, projects, grid or list. |',
-    '| `artifacts.json` | Every artifact, newest first. The gallery reads it. |',
-    '| `a/<slug>/meta.json` | One artifact: title, tags, source commit, every version. |',
-    '| `a/<slug>/v<n>/` | One version: the page and the files it references, as laid out on disk. |',
-    '| `a/<slug>/thumbnail.png` | A picture of the latest version. |',
-    '| `assets/` | The gallery’s stylesheet and scripts. |',
-    '| `site-files.json` | Every file of the site with its SHA-256, for rebuilding a copy elsewhere. |',
-    '',
-    'The site is static and served from `main` as it is: there is no build step.',
-    'BuildDog writes this repository with git, one commit per change, so the history',
-    'is the record of what was published, changed or removed, and when.',
-    '',
-    `Source: \`${settings.repository}\``,
-    '',
-    README_MARKER,
-    '',
-  ].join('\n')
+  return [copy.main.artifacts.artifactSite.readme(settings.siteUrl, settings.repository), '', README_MARKER, ''].join(
+    '\n',
+  )
 }
 
 /**

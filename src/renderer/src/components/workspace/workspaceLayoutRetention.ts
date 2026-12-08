@@ -3,10 +3,19 @@
 //
 // Memory tradeoff is deliberate: idle layouts stay mounted (hidden) for the
 // idle window, and up to the busy cap of busy layouts stay mounted regardless
-// of age. The idle cap stays at 4 until memory measurements on realistic
-// terminal-heavy workspaces show a higher cap is acceptable.
+// of age. The idle cap for a layout that holds a terminal stays at 4 until
+// memory measurements on realistic terminal-heavy workspaces show that a
+// higher cap is acceptable.
 export const WORKSPACE_LAYOUT_IDLE_UNLOAD_MS = 60 * 60_000
 export const WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT = 4
+// How many idle layouts stay mounted in all, counting the ones that hold a
+// terminal. A chat with no terminal in it is cheap to keep and slow to build:
+// measured on a profile of long chats, a mounted idle chat held about 4 MB of
+// heap and a thousand DOM nodes, and coming back to it took about 55 ms, where
+// building its view again took 110 to 340 ms before the first paint and up to
+// 1.4 s to settle. With only four kept, flicking through more than five chats
+// rebuilt a view on most clicks.
+export const WORKSPACE_LAYOUT_RETAINED_IDLE_CHAT_LIMIT = 12
 export const WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT = 10
 
 // How many hidden (retained-but-inactive) layouts stay "warm" — i.e. fully
@@ -50,8 +59,13 @@ export type WorkspaceLayoutRetentionInput = {
   lastFocusedAtByWorkspaceId: Record<string, number>
   now: number
   idleUnloadMs: number
+  /** How many idle layouts that hold a terminal stay mounted. */
   inactiveLimit: number
   busyLimit: number
+  /** The layouts that hold a terminal: a terminal agent, or a shell. All of them when absent. */
+  terminalWorkspaceIds?: ReadonlySet<string>
+  /** How many idle layouts stay mounted in all; `inactiveLimit` when absent. */
+  idleChatLimit?: number
 }
 
 type Candidate = {
@@ -139,7 +153,19 @@ export function computeRetainedWorkspaceLayoutIds(
     .filter((candidate) => !candidate.busy && !retainedBusyIds.has(candidate.workspaceId))
     .filter((candidate) => input.now - candidate.lastFocusedAt < input.idleUnloadMs)
     .sort(sortByRecentFocus)
-  const retainedInactive = inactiveCandidates.slice(0, Math.max(0, input.inactiveLimit))
+  // Newest first: a layout that holds a terminal counts against both caps, a
+  // chat without one against the overall cap only.
+  const idleLimit = Math.max(0, input.idleChatLimit ?? input.inactiveLimit)
+  const terminalLimit = Math.max(0, input.inactiveLimit)
+  const retainedInactive: Candidate[] = []
+  let retainedTerminals = 0
+  for (const candidate of inactiveCandidates) {
+    if (retainedInactive.length >= idleLimit) break
+    const holdsTerminal = input.terminalWorkspaceIds?.has(candidate.workspaceId) ?? true
+    if (holdsTerminal && retainedTerminals >= terminalLimit) continue
+    if (holdsTerminal) retainedTerminals += 1
+    retainedInactive.push(candidate)
+  }
   const retainedInactiveIds = new Set(retainedInactive.map((candidate) => candidate.workspaceId))
 
   for (const candidate of retainedInactive) {
@@ -151,7 +177,8 @@ export function computeRetainedWorkspaceLayoutIds(
       lastFocusedAt: candidate.lastFocusedAt,
     })
   }
-  for (const candidate of inactiveCandidates.slice(Math.max(0, input.inactiveLimit))) {
+  for (const candidate of inactiveCandidates) {
+    if (retainedInactiveIds.has(candidate.workspaceId)) continue
     evicted.push({
       workspaceId: candidate.workspaceId,
       reason: 'inactive-limit',
@@ -253,4 +280,21 @@ export function layerRetentionInputs(input: {
   for (const id of input.workingLayerIds) if (visible.has(id)) busyWorkspaceIds.add(id)
   for (const id of input.startingIds) busyWorkspaceIds.add(id)
   return { visibleWorkspaceIds, busyWorkspaceIds }
+}
+
+/**
+ * The layers that hold a terminal, which the idle cap counts apart from chats:
+ * a terminal agent's layer, and any layer a terminal session runs or ran in
+ * (a shell beside a chat). A record whose agents are not known yet is taken to
+ * hold one, so a layout is never kept as a chat on a guess. A layer that no
+ * record stands for is another machine's chat, and holds none.
+ */
+export function layersHoldingTerminals(input: {
+  records: readonly { id: string; agentRuntimeKinds: readonly string[] }[]
+  terminalSessionLayerIds: Iterable<string>
+}): Set<string> {
+  const holding = new Set<string>(input.terminalSessionLayerIds)
+  for (const record of input.records)
+    if (record.agentRuntimeKinds.length === 0 || record.agentRuntimeKinds.includes('terminal')) holding.add(record.id)
+  return holding
 }

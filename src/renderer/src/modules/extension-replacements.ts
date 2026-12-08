@@ -227,7 +227,9 @@ async function runReplacement(replacement: ExtensionReplacement, runBuiltIn: () 
     runBuiltIn()
   }
   timer = setTimeout(
-    () => builtIn(`had not answered within ${REPLACEMENT_TIME_LIMIT_MS / 1000} s`),
+    () =>
+      // not-copy: the reason only reaches the window's console line about the replacement, which is a log.
+      builtIn(`had not answered within ${REPLACEMENT_TIME_LIMIT_MS / 1000} s`),
     REPLACEMENT_TIME_LIMIT_MS,
   )
   // The token rides the call; Studio takes it off before the extension sees the context.

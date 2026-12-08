@@ -84,6 +84,7 @@ export function serveArtifactsShell(
   rpc.handle(SHELL_METHODS.artifactThumbnail, async (params) => {
     const { file, width, height } = (params ?? {}) as Record<string, unknown>
     if (typeof file !== 'string' || !isAbsolute(file) || !side(width) || !side(height)) {
+      // not-copy: Only a server that breaks the control channel's protocol sends this ask, so no person reads it.
       throw new Error('A page picture is asked for with an absolute file and its width and height.')
     }
     const png = await shell.thumbnailer({ file, width, height })
@@ -92,6 +93,7 @@ export function serveArtifactsShell(
   rpc.handle(SHELL_METHODS.artifactsSetupConsent, async (params) => {
     const { id, question } = (params ?? {}) as Record<string, unknown>
     const asked = consentQuestion(question)
+    // not-copy: Only a server that breaks the control channel's protocol sends this ask, so no person reads it.
     if (typeof id !== 'string' || !id || !asked) throw new Error('A set-up question is asked with its id and words.')
     const controller = new AbortController()
     asking.get(id)?.abort()

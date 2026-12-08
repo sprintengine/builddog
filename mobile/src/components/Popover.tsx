@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useThemedStyles } from "../theme/ThemeProvider";
 import { cardShadow, radius, space, type Theme } from "../theme/tokens";
+import { copy } from "../../../src/shared/copy";
 
 /**
  * A panel hanging under the control that opened it — the chat header's
@@ -25,7 +26,7 @@ export function Popover({
   align = "right",
   /** Distance from the top of the safe area to the panel — roughly the anchor's bottom edge. */
   top = 52,
-  closeLabel = "Close menu",
+  closeLabel = copy.phone.components.popover.closeMenu,
   width,
 }: {
   visible: boolean;

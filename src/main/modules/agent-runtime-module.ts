@@ -50,6 +50,7 @@ import { CLOSED_WORKSPACE_HISTORY_FILE, createClosedWorkspaceHistory } from './c
 import { readFolderGitInfo } from '../workspace-git-info'
 import { toModuleWorkspaceView, type ModuleWorkspaceView } from '../../shared/modules/workspace-view'
 import { join } from 'node:path'
+import { copy } from '../../shared/copy'
 
 // Resolves a module id to the capability permissions it declared in its
 // manifest (disclosure list). The companion registry uses it to gate `attach`
@@ -74,11 +75,11 @@ export type ModulePermissionsResolver = (moduleId: string) => readonly string[] 
 // polish, not required to formalize the core.)
 export const AGENT_RUNTIME_MANIFEST: CapabilityManifest = {
   id: 'agent-runtime',
-  displayName: 'Agent Runtime',
+  displayName: copy.main.modules.agentRuntimeModule.agentRuntime,
   version: 1,
   publisher: 'sprintengine',
   category: 'core',
-  summary: 'Terminals, agent launch, and the session runtime that every other capability builds on. Always on.',
+  summary: copy.main.modules.agentRuntimeModule.terminalsAgentLaunchAndThe,
   defaultEnabled: true,
   core: true,
 }
@@ -179,7 +180,11 @@ export function createAgentRuntimeModule(
             .getSnapshot()
             .state.workspaces.find((entry) => entry.id === workspaceId)
           if (!workspace) {
-            return { ok: false, code: 'unknown_workspace', message: `No open workspace "${workspaceId}".` } as const
+            return {
+              ok: false,
+              code: 'unknown_workspace',
+              message: copy.main.modules.agentRuntimeModule.noOpenWorkspace(workspaceId),
+            } as const
           }
           return readFolderGitInfo(workspace.folderPath ?? null)
         },

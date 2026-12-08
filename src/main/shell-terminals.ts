@@ -3,6 +3,7 @@ import { SERVER_EVENTS, SERVER_METHODS } from '../server/desktop/server-methods'
 import type { AgentLaunchRequest, AgentLaunchResult } from '../shared/agent-launch'
 import type { TerminalSessionSnapshot } from '../shared/electron-api'
 import type { ConversationPromptHookAs } from '../shared/conversation-runtime'
+import { copy } from '../shared/copy'
 
 // What the desktop's shell reads of the terminals and asks of them, which are
 // the Studio server's (src/server/core/studio-agent-terminals.ts): its tours
@@ -37,7 +38,7 @@ export function remoteShellTerminals(rpc: Pick<ControlRpc, 'on' | 'call'>): Shel
     if (Array.isArray(payload)) sessions = payload as TerminalSessionSnapshot[]
   })
   const unanswered = (error: unknown): string =>
-    `The BuildDog server did not answer: ${error instanceof Error ? error.message : String(error)}`
+    copy.main.shellTerminals.theBuildDogServerDidNot(error instanceof Error ? error.message : String(error))
   return {
     list: () => sessions,
     write: (sessionId, data) => {

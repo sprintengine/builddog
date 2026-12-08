@@ -63,7 +63,7 @@ export function RemoteMcpSection({
           enabled={https?.enabled ?? false}
           onChange={onSetHttps}
           disabled={busy || !status?.running || https?.state === 'starting'}
-          requirement={status?.running ? undefined : 'Needs remote control on'}
+          requirement={status?.running ? undefined : copy.settings.remoteMcpSection.needsRemoteControlOn}
         />
         {/* A registration is a signed client id, held by the client and not
             here, so the only way to take them back is to stop honouring all
@@ -113,7 +113,11 @@ function McpClientRow({
   const seen = relativeSeen(device.lastSeenAt, now)
   const ends = signInEnds(device.signInEndsAt ?? null, now)
   const supporting: React.ReactNode[] = [
-    <span key="from">{device.lastPeerNode ? `On ${device.lastPeerNode}` : 'Not used yet'}</span>,
+    <span key="from">
+      {device.lastPeerNode
+        ? copy.settings.remoteMcpSection.on(device.lastPeerNode)
+        : copy.settings.remoteMcpSection.notUsedYet}
+    </span>,
     <Popover
       key="scopes"
       open={open}
@@ -124,7 +128,7 @@ function McpClientRow({
       className="align-baseline"
       renderTrigger={({ ref, togglePopover, triggerProps }) => (
         <LinkButton ref={ref} {...triggerProps} ink="quiet" onClick={togglePopover}>
-          {device.scopes.length === 1 ? '1 scope' : `${device.scopes.length} scopes`}
+          {copy.settings.remoteMcpSection.scopes(device.scopes.length)}
         </LinkButton>
       )}
     >

@@ -11,6 +11,7 @@ import { environmentOfRoute } from '../../../../../shared/environments'
 import { chatTargetOfRecord, type ChatView } from '../../../../../shared/chat-views'
 import { hostIdForFolder, LOCAL_HOST_ID, wslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
 import { useRemoteChat } from './remoteChatRegistry'
+import { copy } from '../../../../../shared/copy'
 
 // The chat a pane shows, by where it lives: the environment whose Studio holds
 // it and its id there. Every chat pane (this computer's, an SSH machine's, a
@@ -168,7 +169,7 @@ export function paneChatOfPairedTab(
     chat: {
       environment: pairedTarget({
         id: config.connectionId,
-        machineName: config.machineName ?? 'Remote machine',
+        machineName: config.machineName ?? copy.panels.agentChat.paneChat.remoteMachine,
       }),
       chatId: config.remoteWorkspaceId,
       listed: config.title ? { title: config.title } : {},

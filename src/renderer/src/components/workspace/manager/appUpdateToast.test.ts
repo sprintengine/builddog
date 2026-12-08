@@ -268,3 +268,25 @@ test('dismissing the downloaded toast, or Later on a refusal, says "not now" to 
   assert.equal(toast(), undefined)
   assert.deepEqual(useNotificationStore.getState().dismissedUpdates, ['app@0.7.0:ready'])
 })
+
+test('while the install waits for working agents, the toast says how many and offers Update now', async () => {
+  const drive = createAppUpdateToastDriver()
+  drive(state({ status: 'downloaded', downloaded: true, updateVersion: '0.7.0' }))
+  drive(
+    state({
+      status: 'waiting',
+      downloaded: true,
+      updateVersion: '0.7.0',
+      agentWait: { agents: 2, until: Date.now() + 10 * 60_000 },
+    }),
+  )
+  assert.equal(toast()?.title, '2 agents are working')
+  assert.match(String(toast()?.description), /^The update waits for them to finish, until .+ at the latest\.$/)
+  const updateNow = toast()?.actions?.find((action) => action.id === 'update-now')
+  assert.equal(updateNow?.label, 'Update now')
+  updateNow?.run()
+  assert.equal(installs, 1)
+  // The wait ends and the install goes ahead.
+  drive(state({ status: 'installing', downloaded: true, updateVersion: '0.7.0' }))
+  assert.equal(toast()?.title, 'Installing update')
+})

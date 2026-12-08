@@ -141,7 +141,7 @@ function reach(value: Record<string, unknown>): StudioParsed<{ id: string; reach
 // ── The table ───────────────────────────────────────────────────────────────
 
 const owner = (reason: string, mutation: boolean) =>
-  ({ scope: 'settings:write', mutation, capability: STUDIO_ACCESS_CAPABILITY, owner: reason }) as const
+  ({ scope: 'access:manage', mutation, capability: STUDIO_ACCESS_CAPABILITY, owner: reason }) as const
 const ownWindow = (reason: string, mutation: boolean) => ({ ...owner(reason, mutation), window: reason }) as const
 
 export const STUDIO_ACCESS_METHODS: StudioMethodTable<StudioAccessMethodMap> = {
@@ -163,7 +163,7 @@ export const STUDIO_ACCESS_METHODS: StudioMethodTable<StudioAccessMethodMap> = {
 
 export const STUDIO_ACCESS_TOPICS: StudioTopicTable<StudioAccessTopicMap> = {
   'localApps.changed': {
-    scope: 'settings:write',
+    scope: 'access:manage',
     capability: STUDIO_ACCESS_CAPABILITY,
     push: true,
     owner: STUDIO_LOCAL_APPS_WINDOW,

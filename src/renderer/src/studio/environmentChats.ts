@@ -296,7 +296,9 @@ export function createEnvironmentChatSource(
   // it in) is a refusal its caller hears, never an exception thrown from a
   // retry's timer.
   const client = (): Promise<StudioClient> =>
-    closed ? Promise.reject(new Error('Closed.')) : Promise.resolve().then(() => take().client)
+    closed
+      ? Promise.reject(new Error(copy.studio.environmentChats.closed))
+      : Promise.resolve().then(() => take().client)
   const watchOpen = (listener: () => void): (() => void) => {
     openListeners.add(listener)
     return () => openListeners.delete(listener)
@@ -375,7 +377,7 @@ export function createEnvironmentChatSource(
         client().then(work),
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(
-            () => reject(new StudioError('unavailable', `${target.name} did not answer in time.`)),
+            () => reject(new StudioError('unavailable', copy.studio.environmentChats.didNotAnswerInTime(target.name))),
             ROWS_ASK_TIMEOUT_MS,
           )
         }),
@@ -720,7 +722,7 @@ function restsUntilRunning(entry: Pick<EnvironmentEntry, 'routes' | 'connection'
 /** The window's own Studio, as it is followed before the environment list has named it. */
 export const WINDOW_STUDIO_TARGET: FollowedEnvironment = Object.freeze({
   route: WINDOW_STUDIO_ROUTE,
-  name: 'This computer',
+  name: copy.studio.environmentChats.thisComputer,
 })
 
 /**

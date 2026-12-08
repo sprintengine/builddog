@@ -22,6 +22,7 @@ import {
 } from '../../../packages/studio-protocol/src/public'
 import { toolError, type McpConnectionMetadata } from '../../shared/modules/mcp-tools'
 import type { ClientToolsetStore, ConversationRef } from './client-toolset-store'
+import { copy } from '../../shared/copy'
 
 // The server's half of client tools: who offers what, who may see it, which
 // client a call goes to, and what happens to a call when its client goes
@@ -217,10 +218,6 @@ const MAX_PENDING_CANCELS = 256
 const MAX_DEPARTED = 1024
 const SHELL_KIND_ORDER: Record<StudioClientKind, number> = { desktop: 0, web: 1, headless: 2, app: 3 }
 
-function noun(toolset: string, title: string): string {
-  return toolset === 'browser' ? 'the browser' : toolset === 'canvas' ? 'the canvas' : title
-}
-
 /**
  * Whether a call to a tool may change something. A shell's own tool says so
  * when it does; an app's is taken to unless it says it does not, so a
@@ -230,7 +227,9 @@ function mutatesOf(builtIn: boolean, tool: StudioToolSpec): boolean {
   return builtIn ? tool.mutates === true : tool.mutates !== false
 }
 
-const OFFER_RATE_MESSAGE = `Toolsets may be offered or withdrawn ${STUDIO_TOOL_LIMITS.offersPerMinute} times a minute.`
+const OFFER_RATE_MESSAGE = copy.server.tools.clientToolRegistry.toolsetsMayBeOfferedOr(
+  STUDIO_TOOL_LIMITS.offersPerMinute,
+)
 
 function failure(code: string, message: string, extra?: Record<string, unknown>): StudioToolResult {
   const result = toolError(code, message) as StudioToolResult
@@ -319,7 +318,8 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   /** Whether an app toolset reaches this caller. Built-ins reach every caller, as today. */
   function reaches(toolset: string, caller: ClientToolCaller): boolean {
     if (isStudioBuiltInToolset(toolset) || reserved(toolset)) return true
-    if (caller.metadata.kind === 'remote-tailnet') return false
+    // A paired device reaches an app's tools only when it is the owner's own.
+    if (caller.metadata.kind === 'remote-tailnet' && caller.metadata.ownersDevice !== true) return false
     const binding = options.store.binding(toolset)
     if (!binding) return false
     const reach = reachFor(binding.clientId, toolset)
@@ -476,7 +476,10 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     instance.pendingCancels = []
     for (const call of [...calls.values()])
       if (call.instance === instance)
-        settleElsewhere(call, `${instance.clientName} disconnected while running ${call.wireName}.`)
+        settleElsewhere(
+          call,
+          copy.server.tools.clientToolRegistry.disconnectedWhileRunning(instance.clientName, call.wireName),
+        )
     changed()
   }
 
@@ -490,7 +493,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       reroute(call)
       return
     }
-    finish(call, failure('client_disconnected', `${why} It may or may not have finished; check before retrying.`))
+    finish(call, failure('client_disconnected', copy.server.tools.clientToolRegistry.itMayOrMayNot(why)))
   }
 
   /** A process came back and did not offer again what it offered before: those toolsets go. */
@@ -505,7 +508,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     }
     for (const call of [...calls.values()])
       if (call.instance === instance && gone.includes(call.toolset) && call.state !== 'sent')
-        settleElsewhere(call, `${instance.clientName} came back without ${call.wireName}.`)
+        settleElsewhere(call, copy.server.tools.clientToolRegistry.cameBackWithout(instance.clientName, call.wireName))
     changed()
   }
 
@@ -552,7 +555,12 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     requestedReach?: StudioToolReach,
   ): ClientToolOfferOutcome {
     const instance = connectionOf(connectionId)
-    if (!instance) return { ok: false, code: 'unavailable', message: 'This connection cannot offer tools.' }
+    if (!instance)
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: copy.server.tools.clientToolRegistry.thisConnectionCannotOfferTools,
+      }
     const audit = (ok: boolean, code?: string) =>
       instance.audited &&
       options.audit?.({
@@ -570,33 +578,40 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     }
     const name = toolset.name
     // A name Studio serves itself is no one's to shadow, its own shell's included.
-    if (servedHere(name)) return refuse('reserved_name', `BuildDog serves "${name}" tools itself.`)
+    if (servedHere(name))
+      return refuse('reserved_name', copy.server.tools.clientToolRegistry.buildDogServesToolsItself(name))
     const clash = flattenedClash(toolset)
-    if (clash) return refuse('reserved_name', `BuildDog serves a tool agents may see as "${clash}" itself.`)
+    if (clash) return refuse('reserved_name', copy.server.tools.clientToolRegistry.buildDogServesAToolAgents(clash))
     const builtIn = reserved(name)
     if (builtIn && !mayOfferReserved(instance.shell, name))
-      return refuse('reserved_name', `"${name}" is reserved for BuildDog's own tools.`)
+      return refuse('reserved_name', copy.server.tools.clientToolRegistry.isReservedForBuildDogsOwn(name))
     const retryAfterMs = rateLimited(instance)
     if (retryAfterMs !== null) return refuse('busy', OFFER_RATE_MESSAGE, retryAfterMs)
     // The bound is on a client's own toolsets. The reserved names the shell
     // offers are a fixed list, and the WSL front door offers a server more of
     // them than the bound holds: the shell's six and the Windows side's own.
     if (!builtIn && !instance.offers.has(name) && appToolsetCount(instance) >= STUDIO_TOOL_LIMITS.toolsetsPerConnection)
-      return refuse('too_large', `A client may offer at most ${STUDIO_TOOL_LIMITS.toolsetsPerConnection} toolsets.`)
+      return refuse(
+        'too_large',
+        copy.server.tools.clientToolRegistry.aClientMayOfferAt(STUDIO_TOOL_LIMITS.toolsetsPerConnection),
+      )
     if (!builtIn && appToolCount(name) + toolset.tools.length > STUDIO_TOOL_LIMITS.appToolsPerServer)
-      return refuse('busy', `Apps may give agents at most ${STUDIO_TOOL_LIMITS.appToolsPerServer} tools in all.`)
+      return refuse(
+        'busy',
+        copy.server.tools.clientToolRegistry.appsMayGiveAgentsAt(STUDIO_TOOL_LIMITS.appToolsPerServer),
+      )
     const title = toolset.title ?? (builtIn ? name : instance.clientName.slice(0, STUDIO_TOOL_LIMITS.titleChars))
     let firstOffer = false
     if (!builtIn) {
       const binding = options.store.binding(name)
       if (binding && binding.clientId !== instance.clientId)
-        return refuse('name_taken', `Another app already gives agents "${name}" tools.`)
+        return refuse('name_taken', copy.server.tools.clientToolRegistry.anotherAppAlreadyGivesAgents(name))
       firstOffer = binding === null && !instance.owner
       try {
         options.store.bind(name, instance.clientId, title)
       } catch (error) {
         options.log?.(`A toolset name could not be bound: ${error instanceof Error ? error.message : String(error)}`)
-        return refuse('unavailable', 'BuildDog could not record that toolset.')
+        return refuse('unavailable', copy.server.tools.clientToolRegistry.buildDogCouldNotRecordThat2)
       }
     }
     const reach: StudioToolReach = builtIn
@@ -640,7 +655,11 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       for (const call of [...calls.values()])
         if (call.instance === instance && call.toolset === name && call.state !== 'sent') {
           if (offered.tools.has(call.tool)) send(call)
-          else settleElsewhere(call, `${instance.clientName} no longer offers ${call.wireName}.`)
+          else
+            settleElsewhere(
+              call,
+              copy.server.tools.clientToolRegistry.noLongerOffers(instance.clientName, call.wireName),
+            )
         }
     changed()
     return {
@@ -658,9 +677,19 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     | { ok: true; withdrawn: boolean }
     | { ok: false; code: 'unavailable' | 'not_offered' | 'busy'; message: string; retryAfterMs?: number } {
     const instance = connectionOf(connectionId)
-    if (!instance) return { ok: false, code: 'unavailable', message: 'This connection cannot offer tools.' }
+    if (!instance)
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: copy.server.tools.clientToolRegistry.thisConnectionCannotOfferTools,
+      }
     const held = instance.offers.get(toolset)
-    if (!held) return { ok: false, code: 'not_offered', message: `This connection does not offer "${toolset}".` }
+    if (!held)
+      return {
+        ok: false,
+        code: 'not_offered',
+        message: copy.server.tools.clientToolRegistry.thisConnectionDoesNotOffer(toolset),
+      }
     const retryAfterMs = rateLimited(instance)
     if (retryAfterMs !== null) return { ok: false, code: 'busy', message: OFFER_RATE_MESSAGE, retryAfterMs }
     instance.offers.delete(toolset)
@@ -670,7 +699,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     // offer is not left to its deadline.
     for (const call of [...calls.values()])
       if (call.instance === instance && call.toolset === toolset && call.state !== 'sent')
-        settleElsewhere(call, `${instance.clientName} no longer offers ${call.wireName}.`)
+        settleElsewhere(call, copy.server.tools.clientToolRegistry.noLongerOffers(instance.clientName, call.wireName))
     if (instance.audited)
       options.audit?.({
         clientId: instance.clientId,
@@ -808,7 +837,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     const offered = best.offers.get(toolset)!
     const notice =
       movedFrom !== undefined
-        ? `${noun(toolset, offered.title).replace(/^./, (first) => first.toUpperCase())} is now in ${best.clientName}. ${toolset === 'browser' ? 'Tab ids from before no longer apply.' : 'What it handed out before may no longer apply.'}`
+        ? copy.server.tools.clientToolRegistry.isNowIn(toolset, offered.title, best.clientName)
         : undefined
     return { instance: best, ...(notice ? { notice } : {}), key, affinity: { instanceKey: best.key } }
   }
@@ -835,15 +864,15 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     const gone = lastGone.get(toolset)
     if (definition && offering(toolset).length > 0)
       // Offered, but not this tool any more.
-      return failure('tool_withdrawn', `${title} no longer offers ${wireName}.`)
+      return failure('tool_withdrawn', copy.server.tools.clientToolRegistry.noLongerOffers2(title, wireName))
     if (gone === 'withdrawn' && !isStudioBuiltInToolset(toolset))
-      return failure('tool_withdrawn', `${title} no longer offers ${wireName}.`)
+      return failure('tool_withdrawn', copy.server.tools.clientToolRegistry.noLongerOffers2(title, wireName))
     if (isStudioBuiltInToolset(toolset))
       return failure(
         'client_unavailable',
-        `Open BuildDog on a desktop and connect it to this machine to use ${noun(toolset, title)}.`,
+        copy.server.tools.clientToolRegistry.openBuildDogOnADesktopToUse(toolset, title),
       )
-    return failure('client_unavailable', `${title} is not running. Start it to use ${wireName}.`)
+    return failure('client_unavailable', copy.server.tools.clientToolRegistry.isNotRunningStartIt(title, wireName))
   }
 
   function takeToken(clientId: string): boolean {
@@ -862,7 +891,9 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
 
   function busy(name: string): ClientToolCallOutcome {
     return {
-      result: failure('busy', `${name} is busy; retry shortly.`, { retryAfterMs: BUSY_RETRY_MS }),
+      result: failure('busy', copy.server.tools.clientToolRegistry.isBusyRetryShortly(name), {
+        retryAfterMs: BUSY_RETRY_MS,
+      }),
     }
   }
 
@@ -979,14 +1010,14 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   }): Promise<ClientToolCallOutcome> {
     const { caller, toolset, tool } = input
     const wireName = studioToolWireName(toolset, tool)
-    if (closed) return Promise.resolve({ result: failure('client_unavailable', 'BuildDog is shutting down.') })
+    if (closed)
+      return Promise.resolve({
+        result: failure('client_unavailable', copy.server.tools.clientToolRegistry.buildDogIsShuttingDown),
+      })
     if (!reaches(toolset, caller)) {
       const title = titleOf(toolset)
       return Promise.resolve({
-        result: failure(
-          'client_unavailable',
-          `${title} has not been opened to this conversation, so ${wireName} cannot be used here.`,
-        ),
+        result: failure('client_unavailable', copy.server.tools.clientToolRegistry.hasNotBeenOpenedTo(title, wireName)),
       })
     }
     const routed = route(caller, toolset, tool)
@@ -1026,7 +1057,11 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
             'timeout',
             failure(
               'timeout',
-              `${current.instance.clientName} did not answer ${wireName} within ${Math.round(timeoutMs / 1000)} s.`,
+              copy.server.tools.clientToolRegistry.didNotAnswerWithinS(
+                current.instance.clientName,
+                wireName,
+                Math.round(timeoutMs / 1000),
+              ),
             ),
           )
         }, timeoutMs + STUDIO_TOOL_LIMITS.timeoutSlackMs),
@@ -1038,7 +1073,8 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       if (input.signal) {
         const abort = () => {
           const current = calls.get(id)
-          if (current) cancel(current, 'interrupted', failure('cancelled', 'Cancelled.'))
+          if (current)
+            cancel(current, 'interrupted', failure('cancelled', copy.server.tools.clientToolRegistry.cancelled))
         }
         if (input.signal.aborted) {
           abort()
@@ -1065,7 +1101,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       return
     }
     if (studioUtf8Length(JSON.stringify(frame)) > STUDIO_MAX_TOOL_RESULT_BYTES) {
-      finish(call, failure('too_large', `${call.wireName}'s answer was too large to return.`))
+      finish(call, failure('too_large', copy.server.tools.clientToolRegistry.sAnswerWasTooLarge(call.wireName)))
       return
     }
     finish(call, frame.result)
@@ -1081,7 +1117,10 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     if (!call || !instance || call.instance !== instance) return
     finish(
       call,
-      failure('invalid_result', `${instance.clientName} answered ${call.wireName} in a shape BuildDog cannot read.`),
+      failure(
+        'invalid_result',
+        copy.server.tools.clientToolRegistry.answeredInAShapeBuildDog(instance.clientName, call.wireName),
+      ),
     )
   }
 
@@ -1105,7 +1144,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
         entry.caller.conversation?.workspaceId === conversation.workspaceId &&
         entry.caller.conversation.agentId === conversation.agentId
       ) {
-        cancel(entry, 'interrupted', failure('cancelled', 'Cancelled.'))
+        cancel(entry, 'interrupted', failure('cancelled', copy.server.tools.clientToolRegistry.cancelled))
         count++
       }
     return count
@@ -1115,7 +1154,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   function gatewayConnectionClosed(gatewayConnectionId: string): void {
     for (const entry of [...calls.values()])
       if (entry.caller.gatewayConnectionId === gatewayConnectionId)
-        cancel(entry, 'agent_gone', failure('cancelled', 'Cancelled.'))
+        cancel(entry, 'agent_gone', failure('cancelled', copy.server.tools.clientToolRegistry.cancelled))
     const prefix = `g\u0000${gatewayConnectionId}\u0000`
     for (const key of [...affinities.keys()]) if (key.startsWith(prefix)) affinities.delete(key)
   }
@@ -1136,12 +1175,20 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   ): { ok: true; grants: string[] } | { ok: false; code: 'not_offered' | 'unavailable'; message: string } {
     const binding = options.store.binding(toolset)
     if (!binding || isStudioBuiltInToolset(toolset))
-      return { ok: false, code: 'not_offered', message: `No app gives agents "${toolset}" tools.` }
+      return {
+        ok: false,
+        code: 'not_offered',
+        message: copy.server.tools.clientToolRegistry.noAppGivesAgentsTools(toolset),
+      }
     try {
       options.store.setGranted(toolset, conversation, granted)
     } catch (error) {
       options.log?.(`A toolset grant could not be saved: ${error instanceof Error ? error.message : String(error)}`)
-      return { ok: false, code: 'unavailable', message: 'BuildDog could not record that.' }
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: copy.server.tools.clientToolRegistry.buildDogCouldNotRecordThat,
+      }
     }
     changed()
     return { ok: true, grants: options.store.grantsOf(conversation) }
@@ -1161,7 +1208,13 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       if (instance.connection) byConnection.delete(instance.connection.connectionId)
       for (const entry of [...calls.values()])
         if (entry.instance === instance)
-          finish(entry, failure('client_unavailable', `${instance.clientName} is no longer paired with BuildDog.`))
+          finish(
+            entry,
+            failure(
+              'client_unavailable',
+              copy.server.tools.clientToolRegistry.isNoLongerPairedWith(instance.clientName),
+            ),
+          )
     }
     for (const key of [...departed.keys()]) if (key.startsWith(`${clientId}\u0000`)) departed.delete(key)
     let names: string[] = []
@@ -1201,7 +1254,11 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     if (closed) return
     closed = true
     for (const entry of [...calls.values()])
-      cancel(entry, 'shutting_down', failure('client_unavailable', 'BuildDog is shutting down.'))
+      cancel(
+        entry,
+        'shutting_down',
+        failure('client_unavailable', copy.server.tools.clientToolRegistry.buildDogIsShuttingDown),
+      )
     for (const instance of instances.values()) {
       if (instance.graceTimer) clearTimeout(instance.graceTimer)
       if (instance.staleTimer) clearTimeout(instance.staleTimer)

@@ -68,6 +68,7 @@ import { scanHomeIntegrations } from '../integrations/integration-scan'
 import { buildLauncherMcpServer, ensureStudioLauncher, launcherRefForHome } from '../integrations/launcher'
 import { noteDistributionHomeDirName, studioHomeDirName } from '../studio-home'
 import { integrationLedger, recordIntegrationWrite } from '../integrations/ledger'
+import { copy } from '../../shared/copy'
 
 /**
  * A git argument as Linux git reads it: a native absolute path (a worktree to
@@ -122,13 +123,13 @@ export function nativeGitOutput(args: readonly string[], stdout: string, distro:
 
 /** The state a distribution's `wsl --list` row reports, as a host state. */
 export function wslHostState(distro: WslDistro | undefined): { state: ExecutionHostState; reason?: string } {
-  if (!distro) return { state: 'unavailable', reason: 'This distribution is not installed.' }
+  if (!distro) return { state: 'unavailable', reason: copy.main.hosts.wslHost.thisDistributionIsNotInstalled }
   const state = distro.state.toLowerCase()
   if (state === 'running') return { state: 'ready' }
   // A stopped distribution is still usable: the first process started in it
   // boots it, which takes a second or two.
   if (state === 'stopped') return { state: 'stopped' }
-  return { state: 'starting', reason: `WSL reports it as ${distro.state}.` }
+  return { state: 'starting', reason: copy.main.hosts.wslHost.wSLReportsItAs(distro.state) }
 }
 
 /**
@@ -232,6 +233,7 @@ const SNAPSHOT_TIMEOUT_MS = 20_000
 function withDeadline<T>(work: Promise<T> | undefined, ms: number): Promise<T | undefined> {
   if (!work) return Promise.resolve(undefined)
   return new Promise((resolve, reject) => {
+    // not-copy: The only caller catches this rejection and drops it without showing it.
     const timer = setTimeout(() => reject(new Error('no answer in time')), ms)
     timer.unref?.()
     work.then(
@@ -297,7 +299,7 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
 
   async function readHome(): Promise<HostHome> {
     if (!deps.machine) {
-      throw new WslSetupError(`This process cannot reach the BuildDog server in ${distro}.`, {
+      throw new WslSetupError(copy.main.hosts.wslHost.thisProcessCannotReachThe(distro), {
         fatal: true,
         code: 'start',
       })
@@ -407,27 +409,21 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
   // its data directory) is what the launch's agent reaches Studio's tools on.
   async function distributionServer(): Promise<PreparedServer> {
     if (!deps.distribution) {
-      throw new WslSetupError(
-        `WSL terminals start where BuildDog's server runs; this process cannot start one in ${distro}.`,
-        {
-          fatal: true,
-          code: 'start',
-        },
-      )
+      throw new WslSetupError(copy.main.hosts.wslHost.wSLTerminalsStartWhereBuildDogs(distro), {
+        fatal: true,
+        code: 'start',
+      })
     }
     const { agentStateSocket, dataDir, sessionDir, pidDir, nodePath, resourcesDir } =
       await deps.distribution.connect(distro)
     if (!agentStateSocket) {
-      throw new WslSetupError(
-        `The BuildDog server in ${distro} could not open the socket its terminal agents report to, so a terminal agent there would not show what it is doing.`,
-        { fatal: false, code: 'start' },
-      )
+      throw new WslSetupError(copy.main.hosts.wslHost.theBuildDogServerInCould(distro), { fatal: false, code: 'start' })
     }
     if (!sessionDir || !pidDir) {
-      throw new WslSetupError(
-        `The BuildDog server in ${distro} could not make the private directory a terminal's startup script is written to, so nothing can be started there.`,
-        { fatal: false, code: 'start' },
-      )
+      throw new WslSetupError(copy.main.hosts.wslHost.theBuildDogServerInCould2(distro), {
+        fatal: false,
+        code: 'start',
+      })
     }
     return { agentStateSocket, dataDir, sessionDir, pidDir, nodePath, resourcesDir }
   }
@@ -540,10 +536,10 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
       if (files.length === 0) return
       const server = preparedServer()
       const host = await terminalHost(true)
-      if (!server || !host) throw new Error(`The BuildDog server in ${distro} is not ready for a terminal.`)
+      if (!server || !host) throw new Error(copy.main.hosts.wslHost.theBuildDogServerInIs(distro))
       const write = files.map((file) => {
         const path = sessionRelative(server.sessionDir, file.path)
-        if (!path) throw new Error(`${file.path} is not inside the launch directory in ${distro}.`)
+        if (!path) throw new Error(copy.main.hosts.wslHost.isNotInsideTheLaunch(file.path, distro))
         return { path, b64: Buffer.from(file.content, 'utf8').toString('base64') }
       })
       await host.launchFiles({ write })
@@ -580,7 +576,7 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
               // Asynchronous by construction (the server answers later), so
               // the caller's error listener is already attached.
               if (watchers.listenerCount('error') > 0) {
-                watchers.emit('error', new Error(`${nativePath} cannot be watched inside ${distro}.`))
+                watchers.emit('error', new Error(copy.main.hosts.wslHost.cannotBeWatchedInside(nativePath, distro)))
               }
             })
             watchers.close = () => handle.close()
@@ -648,7 +644,7 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
       const probes = requests.map(({ cli, runtime }) => cliProbeRequest(cli, { ...runtime, hostId: id }))
       const asked = probes.flatMap((probe) => ('error' in probe ? [] : [probe]))
       let answers: StudioCliProbeAnswer[] = []
-      let failure: string | null = deps.machine ? null : `This process cannot reach the BuildDog server in ${distro}.`
+      let failure: string | null = deps.machine ? null : copy.main.hosts.wslHost.thisProcessCannotReachThe(distro)
       if (asked.length > 0 && deps.machine) {
         try {
           answers = await deps.machine.detectClis(
@@ -665,13 +661,13 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
         if ('error' in probe) return detectResultFromProbe(probe, { error: probe.error }, id)
         const answer = failure
           ? { error: failure }
-          : (answers[next] ?? { error: `The BuildDog server in ${distro} gave no answer.` })
+          : (answers[next] ?? { error: copy.main.hosts.wslHost.theBuildDogServerInGave(distro) })
         next += 1
         return detectResultFromProbe(probe, answer, id)
       })
     },
     async runCommand(argv, options): Promise<RunOutcome> {
-      if (!deps.machine) return failedRun(new Error(`This process cannot run a program in ${distro}.`))
+      if (!deps.machine) return failedRun(new Error(copy.main.hosts.wslHost.thisProcessCannotRunA(distro)))
       try {
         return await deps.machine.run(distro, {
           argv: [...argv],
@@ -683,9 +679,9 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
       }
     },
     async runGit(cwd, args, options) {
-      if (!deps.machine) return failedRun(new Error(`This process cannot run git in ${distro}.`))
+      if (!deps.machine) return failedRun(new Error(copy.main.hosts.wslHost.thisProcessCannotRunGit(distro)))
       if (options.stdin !== undefined && Buffer.byteLength(options.stdin, 'utf8') > MAX_ENVIRONMENT_GIT_STDIN_BYTES) {
-        return failedRun(new Error(`What git was to read is too large to send into ${distro}.`))
+        return failedRun(new Error(copy.main.hosts.wslHost.whatGitWasToRead(distro)))
       }
       try {
         // The distribution's Studio ends git at its deadline; the access waits

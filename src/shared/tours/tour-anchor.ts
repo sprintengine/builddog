@@ -26,6 +26,7 @@ import type {
   TourStepInput,
   TourStepLiveStatus,
 } from './tour-types'
+import { copy } from '../copy'
 
 /** The ceiling on a step's stored excerpt. */
 export const TOUR_EXCERPT_MAX_LINES = 80
@@ -111,15 +112,11 @@ export function excerptFor(file: TourFileSnapshot, side: TourSide, start: number
   return out
 }
 
-function describeLineRange(start: number, end: number): string {
-  return start === end ? `line ${start}` : `lines ${start}–${end}`
-}
-
 /** A short, bounded list of candidates for an error message. */
 function listSome(values: readonly string[], max = 12): string {
-  if (values.length === 0) return '(none)'
+  if (values.length === 0) return copy.shared.tours.tourAnchor.noneListed
   const shown = values.slice(0, max).join(', ')
-  return values.length > max ? `${shown}, and ${values.length - max} more` : shown
+  return values.length > max ? copy.shared.tours.tourAnchor.andMore(shown, values.length - max) : shown
 }
 
 export type ResolveStepsResult = { ok: true; steps: TourStep[] } | { ok: false; errors: string[] }
@@ -141,14 +138,14 @@ export function resolveTourSteps(inputs: TourStepInput[], files: TourFileSnapsho
   inputs.forEach((input) => {
     // By id, not position: the shape pass may already have dropped an earlier
     // malformed step, so a number here could name the wrong one.
-    const label = `Step "${input.id}"`
+    const label = copy.shared.tours.tourAnchor.step(input.id)
     const file = byPath.get(input.path)
     if (!file) {
       const renamedFrom = files.find((candidate) => candidate.oldPath === input.path)
       errors.push(
         renamedFrom
-          ? `${label}: ${input.path} was renamed to ${renamedFrom.path}; use path "${renamedFrom.path}" with oldPath "${input.path}".`
-          : `${label}: ${input.path} is not in this tour's changes. Changed files: ${listSome(changedPaths)}.`,
+          ? copy.shared.tours.tourAnchor.wasRenamedTo(label, input.path, renamedFrom.path)
+          : copy.shared.tours.tourAnchor.isNotInThisToursChanges(label, input.path, listSome(changedPaths)),
       )
       return
     }
@@ -170,14 +167,13 @@ function resolveOne(
 ): { step: TourStep } | { error: string } {
   const side = input.side
   if (side === 'new' && file.status === 'deleted') {
-    return { error: `${label}: ${file.path} was deleted, so it has no new side. Use side "old".` }
+    return { error: copy.shared.tours.tourAnchor.wasDeletedSoItHas(label, file.path) }
   }
   if (side === 'old' && file.status === 'new') {
-    return { error: `${label}: ${file.path} is a new file, so it has no old side. Use side "new".` }
+    return { error: copy.shared.tours.tourAnchor.isANewFileSo(label, file.path) }
   }
   if (file.unreadable && !input.fileOnly) {
-    const why = file.unreadable === 'binary' ? 'is binary' : 'is too large to show as text'
-    return { error: `${label}: ${file.path} ${why}; only a file-level step (fileOnly: true) can point at it.` }
+    return { error: copy.shared.tours.tourAnchor.cannotPointIntoFile(label, file.path, file.unreadable === 'binary') }
   }
 
   const lines = splitLines(sideText(file, side))
@@ -189,11 +185,11 @@ function resolveOne(
   } else if (input.lines) {
     const [a, b] = input.lines
     if (a < 1 || b < a) {
-      return { error: `${label}: lines must be [start, end] with 1 ≤ start ≤ end; got [${a}, ${b}].` }
+      return { error: copy.shared.tours.tourAnchor.linesMustBeStartEnd(label, a, b) }
     }
     if (b > lines.length) {
       return {
-        error: `${label}: ${file.path} has ${lines.length} lines on the ${side} side, so ${describeLineRange(a, b)} is past its end. Prefer a match or hunk anchor over counted lines.`,
+        error: copy.shared.tours.tourAnchor.linesPastItsEnd(label, file.path, lines.length, side, a, b),
       }
     }
     start = a
@@ -202,14 +198,14 @@ function resolveOne(
     const hunk = file.hunks[input.hunk - 1]
     if (!hunk) {
       return {
-        error: `${label}: ${file.path} has ${file.hunks.length} ${file.hunks.length === 1 ? 'hunk' : 'hunks'}; hunk ${input.hunk} does not exist (hunks are numbered from 1).`,
+        error: copy.shared.tours.tourAnchor.hunkDoesNotExist(label, file.path, file.hunks.length, input.hunk),
       }
     }
     const span = hunkSpan(hunk, side)
     if (!span) {
       const other: TourSide = side === 'new' ? 'old' : 'new'
       return {
-        error: `${label}: hunk ${input.hunk} of ${file.path} only ${side === 'new' ? 'removes' : 'adds'} lines, so it has nothing on the ${side} side. Use side "${other}".`,
+        error: copy.shared.tours.tourAnchor.hunkHasNothingOnSide(label, input.hunk, file.path, side, other),
       }
     }
     start = span[0]
@@ -217,11 +213,18 @@ function resolveOne(
   } else if (input.match !== undefined) {
     const found = findMatch(lines, input.match)
     if (found.length === 0) {
-      return { error: `${label}: "${clip(input.match)}" does not appear on the ${side} side of ${file.path}.` }
+      return { error: copy.shared.tours.tourAnchor.doesNotAppearOnThe(label, clip(input.match), side, file.path) }
     }
     if (found.length > 1) {
       return {
-        error: `${label}: "${clip(input.match)}" appears ${found.length} times on the ${side} side of ${file.path} (lines ${listSome(found.map(String), 6)}); make it unique, or use lines.`,
+        error: copy.shared.tours.tourAnchor.appearsTimesOnTheSide(
+          label,
+          clip(input.match),
+          found.length,
+          side,
+          file.path,
+          listSome(found.map(String), 6),
+        ),
       }
     }
     const matchLines = input.match.replace(/\r/g, '').split('\n').length
@@ -230,7 +233,7 @@ function resolveOne(
     end = found[0] + span - 1
     if (end > lines.length) {
       return {
-        error: `${label}: lineCount ${span} from line ${start} runs past the end of ${file.path} (${lines.length} lines).`,
+        error: copy.shared.tours.tourAnchor.lineCountFromLineRunsPast(label, span, start, file.path, lines.length),
       }
     }
   }

@@ -32,6 +32,7 @@ import {
   type AgentPermissionResolver,
   type AgentStarterResolver,
 } from './launch-permission-cap'
+import { copy } from '../../shared/copy'
 
 /**
  * Sub-agents: a chat starts another chat that belongs to it, on any CLI that
@@ -163,7 +164,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
   // before any of its chats is on the record.
   const starting = new Map<string, number>()
 
-  const unavailable = () => toolError('unavailable', 'This process has no chats to reach.')
+  const unavailable = () => toolError('unavailable', copy.main.automation.subagentTools.thisProcessHasNoChats)
 
   function parentOf(
     chats: SubagentChatControl,
@@ -174,10 +175,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
     if (!parent || agent?.runtimeKind !== 'conversation') {
       return {
         ok: false,
-        refused: toolError(
-          'not_a_chat',
-          'Only a chat in this app can start a sub-agent. A terminal agent or an outside client uses conversation.create.',
-        ),
+        refused: toolError('not_a_chat', copy.main.automation.subagentTools.onlyAChatInThis),
       }
     }
     return { ok: true, parent, agent }
@@ -256,21 +254,27 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
     args: Record<string, unknown>,
   ): { ok: true; workspaceId: string; agentId: string } | { ok: false; refused: McpToolResult } {
     if (typeof args.subagentId !== 'string' || !SUBAGENT_ID.test(args.subagentId)) {
-      return { ok: false, refused: toolError('invalid_arguments', '"subagentId" is required.') }
+      return {
+        ok: false,
+        refused: toolError('invalid_arguments', copy.main.automation.subagentTools.subagentIdIsRequired),
+      }
     }
     const parent = parentOf(chats, context)
     if (!parent.ok) return parent
     const { workspaceId, agentId: parentId } = parent.parent
     const child = chats.agentsOf(workspaceId)?.[args.subagentId]
     if (!child?.subagentOf) {
-      return { ok: false, refused: toolError('unknown_subagent', `No sub-agent "${args.subagentId}" in this chat.`) }
+      return {
+        ok: false,
+        refused: toolError('unknown_subagent', copy.main.automation.subagentTools.noSubAgentInThis(args.subagentId)),
+      }
     }
     if (child.subagentOf.agentId !== parentId) {
       return {
         ok: false,
         refused: toolError(
           'not_your_subagent',
-          `Sub-agent "${args.subagentId}" belongs to another agent of this chat.`,
+          copy.main.automation.subagentTools.subAgentBelongsToAnother(args.subagentId),
         ),
       }
     }
@@ -358,38 +362,50 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         const chats = deps.chats
         if (!chats) return unavailable()
         if (typeof args.task !== 'string' || !args.task.trim() || args.task.length > SUBAGENT_TASK_MAX_CHARS) {
-          return toolError('invalid_arguments', `"task" must be 1 to ${SUBAGENT_TASK_MAX_CHARS} characters.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.subagentTools.taskMustBe1To(SUBAGENT_TASK_MAX_CHARS),
+          )
         }
         if (launchPromptReadsAsOption(args.task)) {
           return toolError('prompt_reads_as_option', LAUNCH_PROMPT_READS_AS_OPTION_MESSAGE)
         }
         for (const key of ['cli', 'cliModel', 'effort', 'name'] as const) {
           if (args[key] !== undefined && typeof args[key] !== 'string') {
-            return toolError('invalid_arguments', `"${key}" must be a string when provided.`)
+            return toolError('invalid_arguments', copy.main.automation.subagentTools.mustBeAStringWhen(key))
           }
         }
         for (const key of ['readOnly', 'wait'] as const) {
           if (args[key] !== undefined && typeof args[key] !== 'boolean') {
-            return toolError('invalid_arguments', `"${key}" must be a boolean when provided.`)
+            return toolError('invalid_arguments', copy.main.automation.subagentTools.mustBeABooleanWhen(key))
           }
         }
         const role = args.role ?? 'general'
         if (!(SUBAGENT_ROLES as readonly unknown[]).includes(role)) {
-          return toolError('invalid_arguments', `"role" must be one of: ${SUBAGENT_ROLES.join(', ')}.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.subagentTools.roleMustBeOneOf(SUBAGENT_ROLES.join(', ')),
+          )
         }
         const name = typeof args.name === 'string' ? args.name.trim() : ''
         if (name.length > SUBAGENT_NAME_MAX_CHARS) {
-          return toolError('invalid_arguments', `"name" must be at most ${SUBAGENT_NAME_MAX_CHARS} characters.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.subagentTools.nameMustBeAtMost(SUBAGENT_NAME_MAX_CHARS),
+          )
         }
         const timeoutMs = resolveTimeout(args)
         if (timeoutMs === null)
-          return toolError('invalid_arguments', `"timeoutMs" must be 0 to ${SUBAGENT_WAIT_MAX_MS}.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.subagentTools.timeoutMsMustBe0To(SUBAGENT_WAIT_MAX_MS),
+          )
 
         const owner = parentOf(chats, context)
         if (!owner.ok) return owner.refused
         const { parent, agent: parentAgent } = owner
         if (parentAgent.subagentOf) {
-          return toolError('nested_subagent', 'A sub-agent cannot start a sub-agent of its own.')
+          return toolError('nested_subagent', copy.main.automation.subagentTools.aSubAgentCannotStart)
         }
 
         const cli =
@@ -397,13 +413,10 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
             ? args.cli.trim()
             : cliForConversationProvider(parentAgent.conversation?.providerId)
         if (!cli || !deps.isKnownCli(cli)) {
-          return toolError('unknown_cli', `No agent CLI "${cli ?? ''}" here. cli.runtime.list gives the ids it holds.`)
+          return toolError('unknown_cli', copy.main.automation.subagentTools.noAgentCLIHereCli(cli ?? ''))
         }
         if (!conversationProviderForCli(cli)) {
-          return toolError(
-            'cli_not_conversational',
-            `Agent CLI "${cli}" has no chat runtime, so it cannot be a sub-agent.`,
-          )
+          return toolError('cli_not_conversational', copy.main.automation.subagentTools.agentCLIHasNoChat(cli))
         }
 
         const readOnly = args.readOnly === true
@@ -411,7 +424,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         if (readOnly && !readOnlyRun) {
           return toolError(
             'read_only_unsupported',
-            `Agent CLI "${cli}" has no confirmed read-only mode, so it was not started. Read-only runs on: ${Object.keys(READ_ONLY_BY_CLI).join(', ')}.`,
+            copy.main.automation.subagentTools.agentCLIHasNoConfirmed(cli, Object.keys(READ_ONLY_BY_CLI).join(', ')),
           )
         }
         let permissionPreset: CliPermissionPreset | undefined = readOnlyRun?.preset
@@ -421,7 +434,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           if (requested === null) {
             return toolError(
               'invalid_arguments',
-              `"permissionPreset" must be one of: ${PERMISSION_PRESETS.join(', ')}.`,
+              copy.main.automation.subagentTools.permissionPresetMustBeOneOf(PERMISSION_PRESETS.join(', ')),
             )
           }
           const ceiling = launchPermissionCeiling(context, deps.resolveAgentPermissionPreset)
@@ -440,10 +453,11 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         if (running >= SUBAGENT_MAX_RUNNING) {
           return toolError(
             'too_many_subagents',
-            `${running} sub-agents of this chat are running, and ${SUBAGENT_MAX_RUNNING} is the most at once. Wait for one to end, or cancel one.`,
+            copy.main.automation.subagentTools.subAgentsOfThisChat(running, SUBAGENT_MAX_RUNNING),
           )
         }
 
+        // not-copy: the sub-agent's first turn, which its agent reads as its input.
         const prompt =
           role === 'general' ? args.task : `Act as the ${String(role)} sub-agent for this task.\n\n${args.task}`
         const parentWorktree =
@@ -483,7 +497,10 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
             },
           } satisfies ConversationLaunchRequest)
         } catch (error) {
-          return toolError('launch_failed', error instanceof Error ? error.message : 'The sub-agent could not start.')
+          return toolError(
+            'launch_failed',
+            error instanceof Error ? error.message : copy.main.automation.subagentTools.theSubAgentCouldNot,
+          )
         } finally {
           const left = (starting.get(startKey) ?? 1) - 1
           if (left > 0) starting.set(startKey, left)
@@ -519,8 +536,8 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         return toolSuccess(
           await answer(chats, parent.workspaceId, launched.agentId, {
             next: linked.linked
-              ? 'Its result reaches you as a notice when it ends; end your turn or call subagent.status with wait.'
-              : 'Call subagent.status with wait for its result: no notice will reach this chat.',
+              ? copy.main.automation.subagentTools.itsResultReachesYouAs
+              : copy.main.automation.subagentTools.callSubagentStatusWithWait,
           }),
         )
       },
@@ -546,11 +563,14 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         const chats = deps.chats
         if (!chats) return unavailable()
         if (args.wait !== undefined && typeof args.wait !== 'boolean') {
-          return toolError('invalid_arguments', '"wait" must be a boolean when provided.')
+          return toolError('invalid_arguments', copy.main.automation.subagentTools.waitMustBeABoolean)
         }
         const timeoutMs = resolveTimeout(args)
         if (timeoutMs === null)
-          return toolError('invalid_arguments', `"timeoutMs" must be 0 to ${SUBAGENT_WAIT_MAX_MS}.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.subagentTools.timeoutMsMustBe0To(SUBAGENT_WAIT_MAX_MS),
+          )
         const child = namedChild(chats, context, args)
         if (!child.ok) return child.refused
         return toolSuccess(
@@ -600,14 +620,20 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         const sendTask = deps.sendTask
         if (!chats || !lifecycle || !sendTask) return unavailable()
         if (typeof args.task !== 'string' || !args.task.trim() || args.task.length > SUBAGENT_TASK_MAX_CHARS) {
-          return toolError('invalid_arguments', `"task" must be 1 to ${SUBAGENT_TASK_MAX_CHARS} characters.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.subagentTools.taskMustBe1To(SUBAGENT_TASK_MAX_CHARS),
+          )
         }
         if (args.wait !== undefined && typeof args.wait !== 'boolean') {
-          return toolError('invalid_arguments', '"wait" must be a boolean when provided.')
+          return toolError('invalid_arguments', copy.main.automation.subagentTools.waitMustBeABoolean)
         }
         const timeoutMs = resolveTimeout(args)
         if (timeoutMs === null)
-          return toolError('invalid_arguments', `"timeoutMs" must be 0 to ${SUBAGENT_WAIT_MAX_MS}.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.subagentTools.timeoutMsMustBe0To(SUBAGENT_WAIT_MAX_MS),
+          )
         const child = namedChild(chats, context, args)
         if (!child.ok) return child.refused
         const { workspaceId, agentId } = child
@@ -621,18 +647,20 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           return toolError(
             'subagent_busy',
             live === 'needs_input'
-              ? `Sub-agent "${agentId}" is waiting on the person to answer it. Resume it once it has ended.`
-              : `Sub-agent "${agentId}" is still working. Wait for it with subagent.status, or cancel it first.`,
+              ? copy.main.automation.subagentTools.subAgentIsWaitingOn(agentId)
+              : copy.main.automation.subagentTools.subAgentIsStillWorking(agentId),
           )
         }
         const providerId = agent.conversation?.providerId ?? summary?.providerId
         const resumes =
           summary?.capabilities?.resume ?? (providerId ? deps.providerResumes?.(providerId) : undefined) ?? false
         if (!resumes) {
-          const cli = cliForConversationProvider(providerId) ?? agent.cli ?? 'its CLI'
           return toolError(
             'resume_unsupported',
-            `Sub-agent "${agentId}" runs on ${cli}, whose chats cannot pick up the same session again. Start a new sub-agent for this task.`,
+            copy.main.automation.subagentTools.runsOnWhoseChatsCannot(
+              agentId,
+              cliForConversationProvider(providerId) ?? agent.cli,
+            ),
           )
         }
         const parentId = agent.subagentOf.agentId
@@ -644,14 +672,14 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         if (running >= SUBAGENT_MAX_RUNNING) {
           return toolError(
             'too_many_subagents',
-            `${running} sub-agents of this chat are running, and ${SUBAGENT_MAX_RUNNING} is the most at once. Wait for one to end, or cancel one.`,
+            copy.main.automation.subagentTools.subAgentsOfThisChat(running, SUBAGENT_MAX_RUNNING),
           )
         }
 
         // Nothing is awaited between the checks above and this write, so a
         // second resume of the same sub-agent reads it as starting, and busy.
         const round = lifecycle.beginRound(chat, taskLine(args.task))
-        if (!round) return toolError('subagent_busy', `Sub-agent "${agentId}" is not one that has ended.`)
+        if (!round) return toolError('subagent_busy', copy.main.automation.subagentTools.subAgentIsNotOne(agentId))
         // The parent hears this round's end as it heard the first's. Linked
         // again under the session it has now; a resume moves it to a new one,
         // which the link finds by the chat.
@@ -681,15 +709,18 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
             if (!sent.ok) lifecycle.fail(chat, sent.message)
           },
           (error: unknown) =>
-            lifecycle.fail(chat, error instanceof Error ? error.message : 'The task did not reach the sub-agent.'),
+            lifecycle.fail(
+              chat,
+              error instanceof Error ? error.message : copy.main.automation.subagentTools.theTaskDidNotReach,
+            ),
         )
 
         if (args.wait === true) return toolSuccess(await waited(chats, workspaceId, agentId, timeoutMs))
         return toolSuccess(
           await answer(chats, workspaceId, agentId, {
             next: linked.linked
-              ? 'Its result reaches you as a notice when this round ends; end your turn or call subagent.status with wait.'
-              : 'Call subagent.status with wait for its result: no notice will reach this chat.',
+              ? copy.main.automation.subagentTools.itsResultReachesYouAs2
+              : copy.main.automation.subagentTools.callSubagentStatusWithWait,
           }),
         )
       },
@@ -715,7 +746,10 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           args.reason !== undefined &&
           (typeof args.reason !== 'string' || args.reason.length > SUBAGENT_REASON_MAX_CHARS)
         ) {
-          return toolError('invalid_arguments', `"reason" must be at most ${SUBAGENT_REASON_MAX_CHARS} characters.`)
+          return toolError(
+            'invalid_arguments',
+            copy.main.automation.subagentTools.reasonMustBeAtMost(SUBAGENT_REASON_MAX_CHARS),
+          )
         }
         const child = namedChild(chats, context, args)
         if (!child.ok) return child.refused

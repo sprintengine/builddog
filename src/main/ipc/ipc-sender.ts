@@ -1,4 +1,5 @@
 import { BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { copy } from '../../shared/copy'
 
 // Who is asking. An IPC handler that changes what runs on this machine —
 // installing an extension, writing an MCP server into an agent CLI's config —
@@ -91,7 +92,7 @@ export function isAppWindowSender(event: SenderEvent | null | undefined): boolea
 
 export class ForeignIpcSenderError extends Error {
   constructor() {
-    super('This request did not come from a BuildDog window.')
+    super(copy.main.ipc.ipcSender.thisRequestDidNotCome)
   }
 }
 

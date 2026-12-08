@@ -2,6 +2,7 @@ import { secretsMatch } from '../../main/automation/tailnet/secret-hash'
 import type { McpHttpCreateResult } from '../../../packages/studio-protocol/src/public'
 import { readBody, sendJson } from './web-http'
 import type { WebExtraRoute } from './web-listener'
+import { copy } from '../../shared/copy'
 
 // A token to the agents' loopback MCP endpoint, made on the machine:
 //
@@ -25,7 +26,7 @@ export function createMcpHttpRoutes(options: {
     if (url.pathname !== '/mcp-http/mint' || request.method !== 'POST') return false
     const presented = /^Bearer (.+)$/u.exec(request.headers.authorization ?? '')?.[1] ?? ''
     if (request.headers.origin !== undefined || !secretsMatch(presented, options.mintKey)) {
-      sendJson(response, 403, { ok: false, message: 'Not allowed.' })
+      sendJson(response, 403, { ok: false, message: copy.server.web.mcpHttpRoutes.notAllowed })
       return true
     }
     let name: unknown
@@ -35,7 +36,7 @@ export function createMcpHttpRoutes(options: {
       name = undefined
     }
     if (typeof name !== 'string' || name.trim() === '') {
-      sendJson(response, 400, { ok: false, message: 'Name the client the token is for.' })
+      sendJson(response, 400, { ok: false, message: copy.server.web.mcpHttpRoutes.nameTheClientTheToken })
       return true
     }
     const made = await options.create(name.trim())

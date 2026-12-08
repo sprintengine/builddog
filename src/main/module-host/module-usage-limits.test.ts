@@ -58,6 +58,7 @@ test('a model window names the family it meters where the source does, and holds
     {
       id: 'seven_day_overage_included',
       label: 'Weekly · Fable',
+      model: 'fable',
       scope: 'model',
       usedPercent: 20,
       resetsAt: NOW + HOUR,

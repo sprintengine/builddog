@@ -66,6 +66,7 @@ export type ConnectorEntry = {
 // because those words are common to any plugin directory rather than special to
 // that file. Payments is tested first so a "payments data" style label reads as
 // Payments rather than Data.
+// not-copy-block: a facet name is a key that code compares, and the section heading reads its title from the catalogue.
 const FACET_RULES: ReadonlyArray<{ facet: NamedFacet; test: RegExp }> = [
   { facet: 'Payments', test: /pay|billing|invoic|commerce|checkout|stripe/i },
   {
@@ -123,8 +124,10 @@ export function connectorEntryAsComposerConnector(entry: ConnectorEntry): AgentC
 
 export function connectorFacet(category: string): NamedFacet {
   const value = category.trim()
+  // not-copy: a facet name is a key that code compares, and the section heading reads its title from the catalogue.
   if (!value) return 'Other'
   for (const rule of FACET_RULES) if (rule.test.test(value)) return rule.facet
+  // not-copy: a facet name is a key that code compares, and the section heading reads its title from the catalogue.
   return 'Other'
 }
 
@@ -154,6 +157,7 @@ export function registryEntriesForKinds(
   return plugins
     .filter((plugin) => plugin.provides.some((kind) => kinds.includes(kind)))
     .map((plugin) => {
+      // not-copy: a plugin with no category is filed under the Other facet, which code compares, and nothing shows the category itself.
       const category = plugin.category.trim() || 'Other'
       return {
         key: `registry:${plugin.id}`,
@@ -190,7 +194,15 @@ export type ConnectorSection = {
   entries: ConnectorEntry[]
 }
 
+// not-copy: a facet name is a key that code compares, and the section heading reads its title from the catalogue.
 const SECTION_ORDER: readonly NamedFacet[] = ['Infrastructure', 'Payments', 'Productivity', 'Data', 'Other']
+
+const FACET_TITLE: Record<Exclude<NamedFacet, 'Other'>, string> = {
+  Infrastructure: copy.panels.connectorsPanel.connectorsFacets.infrastructure,
+  Payments: copy.panels.connectorsPanel.connectorsFacets.payments,
+  Productivity: copy.panels.connectorsPanel.connectorsFacets.productivity,
+  Data: copy.panels.connectorsPanel.connectorsFacets.data,
+}
 
 // Group the (already searched) entries into category sections, in the declared
 // order, with the unmapped bucket last under "More" — so a category the rules
@@ -198,7 +210,7 @@ const SECTION_ORDER: readonly NamedFacet[] = ['Infrastructure', 'Payments', 'Pro
 export function sectionConnectors(entries: ConnectorEntry[]): ConnectorSection[] {
   if (entries.length === 0) return []
   return SECTION_ORDER.map((bucket) => ({
-    title: bucket === 'Other' ? copy.panels.connectorsPanel.connectorsFacets.more : bucket,
+    title: bucket === 'Other' ? copy.panels.connectorsPanel.connectorsFacets.more : FACET_TITLE[bucket],
     entries: entries.filter((entry) => entry.facet === bucket),
   })).filter((section) => section.entries.length > 0)
 }

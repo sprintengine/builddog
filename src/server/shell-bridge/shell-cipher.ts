@@ -40,10 +40,12 @@ export function createShellSecretCipher(bridge: ShellBridge, options: { availabl
   return {
     available: () => available,
     seal() {
+      // not-copy: Only a programming mistake calls the synchronous seal on this cipher.
       throw new Error('The desktop keychain seals asynchronously; use sealSecret.')
     },
     open(sealed) {
       const known = opened.get(sealed.toString('base64'))
+      // not-copy: Only a programming mistake opens a secret here that was not opened ahead of time.
       if (known === undefined) throw new Error('This secret was not opened ahead of time; use openSecret.')
       return known
     },

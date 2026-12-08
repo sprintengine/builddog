@@ -3,9 +3,9 @@
 // and on the last part Submit. Every answer goes back together, in one
 // `answerQuestion`, keyed by each part's whole question text.
 
-/** One part's answer: its picks in the order picked, then the typed words. */
 import { copy } from "../../../../src/shared/copy";
 
+/** One part's answer: its picks in the order picked, then the typed words. */
 export function questionAnswer(picks: readonly string[] | undefined, freeText: string | undefined): string {
   const typed = freeText?.trim();
   return [...(picks ?? []), ...(typed ? [typed] : [])].join(", ");

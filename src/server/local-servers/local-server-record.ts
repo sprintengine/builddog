@@ -256,6 +256,7 @@ export function createLocalServerRecord(options: LocalServerRecordOptions): Loca
 
   function link(key: LocalServerConversationKey, input: LocalServerLinkInput): LocalServerLinkResult {
     const address = readLocalServerUrl(input.url)
+    // not-copy: The only caller checks the URL first and refuses a bad one in its own words, so only a programming mistake can raise this.
     if (!address) throw new Error('A local server link needs an http or https URL with a host.')
     const identity = identityOf(address)
     const existing = [...entries.values()].find((entry) => identityOf(entry) === identity)

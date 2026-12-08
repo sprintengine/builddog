@@ -32,13 +32,17 @@ import type { GitCommandResult } from '../git'
 import { runGitCommand } from '../git-utils'
 import { runGitWorktreeListPorcelain } from '../git-worktree-list'
 import { hostIdForPath, recordIntegrationWrite } from './ledger'
+import { copy } from '../../shared/copy'
 
 type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
 
 /** The file name, inside the worktree's private git directory. */
 export const WORKTREE_EXCLUDE_FILE = 'sprintengine-exclude'
+// not-copy: The marker line is found again by code that reads the exclude file.
 export const WORKTREE_EXCLUDE_START = '# >>> sprintengine worktree excludes'
+// not-copy: The marker line is found again by code that reads the exclude file.
 export const WORKTREE_EXCLUDE_END = '# <<< sprintengine worktree excludes'
+// not-copy: The prefix is found again by code that reads the exclude file.
 const INHERITED_PREFIX = '# inherited from: '
 
 /**
@@ -73,6 +77,7 @@ export function renderWorktreeExcludeFile(
   entries: readonly string[],
   inherited: { path: string; text: string } | null,
 ): string {
+  // not-copy: These are comment lines in a git exclude file inside the worktree's private git directory, which git reads and no window shows.
   const lines = [
     WORKTREE_EXCLUDE_START,
     '# Written by BuildDog for this worktree only (its config.worktree names this',
@@ -135,7 +140,7 @@ export async function excludeFromWorktree(
 ): Promise<WorktreeExcludeResult> {
   const gitDirRaw = await gitOut(runGit, worktreePath, ['rev-parse', '--absolute-git-dir'])
   const commonRaw = await gitOut(runGit, worktreePath, ['rev-parse', '--git-common-dir'])
-  if (!gitDirRaw || !commonRaw) throw new Error('git could not resolve the worktree’s git directories.')
+  if (!gitDirRaw || !commonRaw) throw new Error(copy.main.integrations.worktreeExclude.gitCouldNotResolveThe)
   const gitDir = resolve(gitDirRaw)
   const commonDir = resolve(absoluteFrom(worktreePath, commonRaw))
   const sharedExclude = join(commonDir, 'info', 'exclude')
@@ -167,7 +172,7 @@ export async function excludeFromWorktree(
   const enabled = (await gitOut(runGit, worktreePath, ['config', '--get', 'extensions.worktreeConfig'])) === 'true'
   if (!enabled) {
     const set = await runGit(worktreePath, ['config', 'extensions.worktreeConfig', 'true'])
-    if (!set.ok) throw new Error(set.message ?? 'git could not turn on per-worktree configuration.')
+    if (!set.ok) throw new Error(set.message ?? copy.main.integrations.worktreeExclude.gitCouldNotTurnOn)
   }
 
   // The excludes file the worktree would read without us: remembered from our
@@ -189,7 +194,7 @@ export async function excludeFromWorktree(
     ),
   )
   const setFile = await runGit(worktreePath, ['config', '--worktree', 'core.excludesFile', file.split('\\').join('/')])
-  if (!setFile.ok) throw new Error(setFile.message ?? 'git could not set the worktree’s excludes file.')
+  if (!setFile.ok) throw new Error(setFile.message ?? copy.main.integrations.worktreeExclude.gitCouldNotSetThe)
 
   recordIntegrationWrite({
     kind: 'git-exclude',

@@ -20,6 +20,7 @@ import {
   type SkillSource,
 } from '../../shared/skills'
 import { errorMessage } from '../../shared/errors'
+import { copy } from '../../shared/copy'
 
 const FILE_NAME = 'skill-sources.json'
 
@@ -49,7 +50,7 @@ const ALWAYS_PRESENT_SKILL_SOURCES: readonly SkillSource[] = [
     name: STUDIO_SKILL_SOURCE_NAME,
     repo: STUDIO_SKILL_SOURCE_REPO,
     monogram: 'SS',
-    blurb: 'The plugin and the skills BuildDog ships.',
+    blurb: copy.main.skills.sourceStore.thePluginAndTheSkills,
     commitSha: '',
     scannedAt: '',
   },
@@ -59,7 +60,7 @@ const ALWAYS_PRESENT_SKILL_SOURCES: readonly SkillSource[] = [
     name: OFFICIAL_PLUGINS_SKILL_SOURCE_NAME,
     repo: OFFICIAL_PLUGINS_SKILL_SOURCE_REPO,
     monogram: 'AN',
-    blurb: 'Claude Code’s official plugin marketplace.',
+    blurb: copy.main.skills.sourceStore.claudeCodesOfficialPluginMarketplace,
     commitSha: '',
     scannedAt: '',
   },
@@ -437,8 +438,10 @@ function sourceDropReason(value: unknown): string | null {
 
 /** Enough of an unusable record to find it in the file by hand. */
 function describeSourceId(value: unknown): string {
+  // not-copy: this only goes to the log entry about a dropped source, which no window shows.
   if (!value || typeof value !== 'object') return '(not an object)'
   const id = (value as Record<string, unknown>).id
+  // not-copy: this only goes to the log entry about a dropped source, which no window shows.
   return typeof id === 'string' && id.length > 0 ? id : '(no id)'
 }
 

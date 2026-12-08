@@ -5,10 +5,11 @@
 
 import { createFileMcpConfigReader, type McpConfigReader, type RawMcpServer } from './reader'
 import { asRecord, stringArray, stringRecord, stringValue } from './values'
+import { copy } from '../../shared/copy'
 
 export function parseOpencodeMcpServers(raw: string): RawMcpServer[] {
   const root = asRecord(JSON.parse(raw) as unknown)
-  if (!root) throw new Error('Expected a JSON object at the root of the MCP config.')
+  if (!root) throw new Error(copy.main.mcpConfigReaders.opencode.expectedAJSONObjectAt)
   const mcp = asRecord(root.mcp)
   if (!mcp) return []
 

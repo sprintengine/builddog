@@ -1,6 +1,7 @@
 import React from 'react'
 import { createPortal } from 'react-dom'
 import { SettingRow, Switch } from '../ui'
+import { copy } from '../../../../shared/copy'
 
 export { SettingCard } from '../ui'
 
@@ -196,7 +197,7 @@ function metaToneClass(tone?: MetaTone): string {
 }
 
 export function formatNullableDate(value: string | null | undefined): string {
-  return value ? formatDate(value) : 'None'
+  return value ? formatDate(value) : copy.settings.settingsAtoms.none
 }
 
 export function formatDate(value: string): string {

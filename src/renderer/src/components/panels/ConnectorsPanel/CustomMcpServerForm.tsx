@@ -45,15 +45,15 @@ export function CustomMcpServerForm({ activeWorkspaceRoot }: { activeWorkspaceRo
       .replace(/[^a-z0-9_-]/g, '-')
     const name = customMcpName.trim() || id
     if (!id || !name) {
-      setMcpMessage('Custom MCP needs an id and name.')
+      setMcpMessage(appCopy.panels.connectorsPanel.customMcpServerForm.customMCPNeedsAnId)
       return
     }
     if (customMcpTransport === 'stdio' && !customMcpCommand.trim()) {
-      setMcpMessage('Stdio MCP needs a command.')
+      setMcpMessage(appCopy.panels.connectorsPanel.customMcpServerForm.stdioMCPNeedsACommand)
       return
     }
     if (customMcpTransport === 'http' && !customMcpUrl.trim()) {
-      setMcpMessage('HTTP MCP needs a URL.')
+      setMcpMessage(appCopy.panels.connectorsPanel.customMcpServerForm.hTTPMCPNeedsAURL)
       return
     }
     upsertMcpServer({
@@ -103,7 +103,7 @@ export function CustomMcpServerForm({ activeWorkspaceRoot }: { activeWorkspaceRo
               <Input
                 value={customMcpId}
                 onChange={(event) => setCustomMcpId(event.target.value)}
-                placeholder="server-id"
+                placeholder={appCopy.panels.connectorsPanel.customMcpServerForm.serverIdPlaceholder}
                 size="md"
                 className="font-mono"
               />
@@ -145,7 +145,7 @@ export function CustomMcpServerForm({ activeWorkspaceRoot }: { activeWorkspaceRo
                 <Input
                   value={customMcpUrl}
                   onChange={(event) => setCustomMcpUrl(event.target.value)}
-                  placeholder="https://example.com/mcp"
+                  placeholder={appCopy.panels.connectorsPanel.customMcpServerForm.httpsExampleComMcp}
                   size="md"
                   className="font-mono"
                 />
@@ -200,8 +200,8 @@ export function CustomMcpServerForm({ activeWorkspaceRoot }: { activeWorkspaceRo
       <ManageLine>
         {mcpMessage ||
           (activeWorkspaceRoot
-            ? 'Terminals that are already running keep their old MCP settings until you restart them.'
-            : 'Open a workspace folder to sync MCPs to terminal agents.')}
+            ? appCopy.panels.connectorsPanel.customMcpServerForm.terminalsThatAreAlreadyRunning
+            : appCopy.panels.connectorsPanel.customMcpServerForm.openAWorkspaceFolderTo)}
       </ManageLine>
     </section>
   )

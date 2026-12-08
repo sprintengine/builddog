@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 
 import type { ContainerImagePlan } from '../../../shared/containers'
+import { copy } from '../../../shared/copy'
 import { LOGINS_ROOT } from './container-logins'
 
 // Studio's image for a container (docs/design/container-chats.md): written
@@ -46,6 +47,7 @@ type AgentRecipe = { cli: string; name: string; binary: string } & (
   { npm: string; version: string } | { script: string; dir: string; linkFrom: string }
 )
 
+// not-copy-block: The table holds the product names of the agent command-line tools that the image installs.
 const AGENTS: readonly AgentRecipe[] = [
   { cli: 'claude-code', name: 'Claude Code', npm: '@anthropic-ai/claude-code', version: '2.1.325', binary: 'claude' },
   { cli: 'codex', name: 'Codex', npm: '@openai/codex', version: '0.169.0', binary: 'codex' },
@@ -116,9 +118,7 @@ export function imageForSetUp(
     else without.add(entry.displayName)
   }
   if (unknown.length > 0)
-    throw new Error(
-      `BuildDog could not tell whether ${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} set up on this computer, so it cannot work out a container's image. Try again in a moment.`,
-    )
+    throw new Error(copy.main.environments.container.containerImage.couldNotTellWhetherSetUp(unknown))
   return imageFor([...clis], [...without])
 }
 
@@ -134,8 +134,9 @@ export function imageFor(clis: readonly string[], without: readonly string[] = [
   const installed = AGENTS.filter((agent) => wanted.has(agent.cli))
   const refused: ContainerImage['refused'] = [...new Set(without)].sort().map((name) => ({
     cli: name,
-    why: `${name} has no Linux build BuildDog can install, so a container cannot run it.`,
+    why: copy.main.environments.container.containerImage.hasNoLinuxBuildBuildDog(name),
   }))
+  // not-copy-block: The Dockerfile is read by Docker and its digest names the image, so its lines are not words that the app shows.
   const dockerfile = lines(
     "# Studio's image for a container: written by Studio (container-image.ts), not edited.",
     `FROM ${BASE_IMAGE}`,
@@ -179,7 +180,7 @@ export function imageFor(clis: readonly string[], without: readonly string[] = [
     agents: installed.map((agent) => ({
       cli: agent.cli,
       name: agent.name,
-      version: 'npm' in agent ? agent.version : 'the newest when the image was built',
+      version: 'npm' in agent ? agent.version : copy.main.environments.container.containerImage.theNewestWhenTheImage,
     })),
     refused,
   }

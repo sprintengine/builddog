@@ -1,6 +1,7 @@
 import { constants } from 'node:fs'
 import { lstat, open, realpath, type FileHandle } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { copy } from '../shared/copy'
 
 /** Preserve the selected root's spelling (for example a platform directory alias)
  * without resolving any untrusted descendant symlinks away before inspection. */
@@ -11,7 +12,7 @@ export async function resolveConversationPath(workspaceRoot: string, requestedPa
     !!suffix && suffix !== '..' && !suffix.startsWith(`..${sep}`) && !isAbsolute(suffix)
   let suffix = relative(lexicalRoot, resolve(lexicalRoot, requestedPath))
   if (!inside(suffix) && isAbsolute(requestedPath)) suffix = relative(root, requestedPath)
-  if (!inside(suffix)) throw new Error('File path is outside the conversation workspace.')
+  if (!inside(suffix)) throw new Error(copy.main.conversationFileAccess.filePathIsOutsideThe)
   return { root, target: resolve(root, suffix), suffix }
 }
 
@@ -32,21 +33,23 @@ export async function openConfinedExistingFile(
     let path = root
     const parents: Array<{ dev: number; ino: number }> = []
     const rootInfo = await lstat(root)
-    if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new Error('Workspace directory changed.')
+    if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory())
+      throw new Error(copy.main.conversationFileAccess.workspaceDirectoryChanged)
     parents.push({ dev: rootInfo.dev, ino: rootInfo.ino })
     const parts = suffix.split(sep)
     for (let index = 0; index < parts.length; index++) {
       path = resolve(path, parts[index])
       const info = await lstat(path)
-      if (info.isSymbolicLink()) throw new Error('Symbolic links are not available through conversation file access.')
+      if (info.isSymbolicLink()) throw new Error(copy.main.conversationFileAccess.symbolicLinksAreNotAvailable)
       if (index === parts.length - 1) {
         if (!info.isFile() || info.nlink !== 1)
-          throw new Error('Only existing regular files are available through conversation file access.')
+          throw new Error(copy.main.conversationFileAccess.onlyExistingRegularFilesAre)
         return { info, parents }
       }
-      if (!info.isDirectory()) throw new Error('File parent is not a directory.')
+      if (!info.isDirectory()) throw new Error(copy.main.conversationFileAccess.fileParentIsNotA)
       parents.push({ dev: info.dev, ino: info.ino })
     }
+    // not-copy: the loop above always returns or throws first, so only a programming mistake reaches this line.
     throw new Error('File path is invalid.')
   }
   const before = await inspect()
@@ -70,7 +73,7 @@ export async function openConfinedExistingFile(
       JSON.stringify(before.parents) !== JSON.stringify(after.parents) ||
       (await realpath(target)) !== target
     )
-      throw new Error('File path changed while opening it. Retry after filesystem changes have stopped.')
+      throw new Error(copy.main.conversationFileAccess.filePathChangedWhileOpening)
     return file
   } catch (error) {
     await file.close()
@@ -91,7 +94,8 @@ export async function openConfinedExistingFile(
  */
 export async function readBoundedConversationFile(file: FileHandle, limit: number): Promise<Buffer> {
   const before = await file.stat()
-  if (!before.isFile() || before.size > limit) throw new Error('File exceeds the conversation read limit.')
+  if (!before.isFile() || before.size > limit)
+    throw new Error(copy.main.conversationFileAccess.fileExceedsTheConversationRead)
   const buffer = Buffer.alloc(before.size)
   let offset = 0
   while (offset < buffer.length) {
@@ -105,6 +109,6 @@ export async function readBoundedConversationFile(file: FileHandle, limit: numbe
     after.size < before.size ||
     (after.size === before.size && after.mtimeMs !== before.mtimeMs)
   )
-    throw new Error('File changed while reading it. Retry after filesystem changes have stopped.')
+    throw new Error(copy.main.conversationFileAccess.fileChangedWhileReadingIt)
   return buffer
 }

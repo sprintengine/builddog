@@ -92,6 +92,7 @@ export function createModelManifestClient(options: ModelManifestClientOptions): 
         headers: { accept: 'application/json' },
         signal: controller.signal,
       })
+      // not-copy: The catch below drops this error and only schedules the next ask, so no person reads it.
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       const parsed = parseCliModelManifest(await response.text())
       if (!parsed.ok) throw new Error(parsed.message)
@@ -138,6 +139,7 @@ export function enableModelManifestRefresh(): void {
 export function sharedModelManifest(): ModelManifestClient {
   shared ??= createModelManifestClient({
     fetcher: (target, init) =>
+      // not-copy: The manifest client catches this rejection and drops it, so no person reads it.
       fetchEnabled ? globalThis.fetch(target, init) : Promise.reject(new Error('Manifest refresh is off.')),
     cachePath: () => {
       try {

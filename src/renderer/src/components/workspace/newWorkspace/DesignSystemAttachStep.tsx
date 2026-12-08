@@ -27,13 +27,14 @@ type LibraryState =
 // prose is agent-visible instruction data, so attaching an arbitrary folder
 // hands it authorship of agent context. Library releases were authored on this
 // machine and do not carry the warning. Exported for the render-contract test.
-export const FOLDER_ATTACH_TRUST_COPY = 'Agents here will use its files. Only attach sources you trust.'
+export const FOLDER_ATTACH_TRUST_COPY = appCopy.workspace.newWorkspace.designSystemAttachStep.agentsHereWillUseIts
 
 // Bonus path after a successful attach when the wizard also committed a
 // knowledge root: a pointer note next to the graph, composed from the shared
 // launch-line contract so the two can never drift. The bundle stays the
 // source of truth; callers treat a write failure as non-fatal.
 export function buildDesignSystemKnowledgeNote(name: string, version: string): string {
+  // not-copy: a note in the knowledge root that agents read as context next to the attached prompt line.
   return [
     '# Design system',
     '',
@@ -133,9 +134,11 @@ export function DesignSystemAttachStep({ workspaceRoot, selection, onSelect }: D
   if (existingBundle) {
     return (
       <p className="text-meta leading-5 text-[color:var(--text-muted)]">
-        {appCopy.workspace.newWorkspace.designSystemAttachStep.thisFolderAlreadyHasA}
-        <span className="font-mono text-[color:var(--text-default)]">design-system/</span>{' '}
-        {appCopy.workspace.newWorkspace.designSystemAttachStep.directoryAttachingLeavesItAs}
+        {appCopy.workspace.newWorkspace.designSystemAttachStep.thisFolderAlreadyHasADirectory(
+          <span key="folder" className="font-mono text-[color:var(--text-default)]">
+            design-system/
+          </span>,
+        )}
       </p>
     )
   }
@@ -162,8 +165,7 @@ export function DesignSystemAttachStep({ workspaceRoot, selection, onSelect }: D
         ) : null}
         {library.kind === 'unavailable' ? (
           <p className="px-1 text-meta leading-5 text-[color:var(--tone-error)]">
-            {appCopy.workspace.newWorkspace.designSystemAttachStep.theDesignSystemLibraryCould}
-            {library.message}
+            {appCopy.workspace.newWorkspace.designSystemAttachStep.theDesignSystemLibraryCould(library.message)}
           </p>
         ) : null}
         {library.kind === 'ready' && library.entries.length === 0 ? (
@@ -201,10 +203,9 @@ export function DesignSystemAttachStep({ workspaceRoot, selection, onSelect }: D
       </div>
       {library.kind === 'ready' && library.rejectedCount > 0 ? (
         <p className="text-micro leading-4 text-[color:var(--text-subtle)]">
-          {library.rejectedCount} release{library.rejectedCount === 1 ? '' : 's'}
-          {appCopy.workspace.newWorkspace.designSystemAttachStep.inTheLibraryCouldNot}{' '}
-          {library.rejectedCount === 1 ? 'is' : 'are'}
-          {appCopy.workspace.newWorkspace.designSystemAttachStep.notListed}
+          {appCopy.workspace.newWorkspace.designSystemAttachStep.releasesInTheLibraryCouldNotBeRead(
+            library.rejectedCount,
+          )}
         </p>
       ) : null}
       {folderSelection ? (

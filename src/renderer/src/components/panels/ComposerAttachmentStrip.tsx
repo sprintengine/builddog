@@ -39,7 +39,7 @@ export function attachmentCountLabel(count: number): string {
 }
 
 function attachmentImageLabel(attachment: ConversationImageAttachment): string {
-  return attachment.name ?? 'Attached image'
+  return attachment.name ?? copy.panels.composerAttachmentStrip.attachedImage2
 }
 
 // Hands the image to the operating system's own viewer. A thumbnail this small

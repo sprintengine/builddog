@@ -26,6 +26,7 @@ import {
 } from '../conversation-ipc-inputs'
 import type { ConversationService } from '../conversation-service'
 import { confineToRoots } from './studio-file-confinement'
+import { copy } from '../../shared/copy'
 
 // The Studio RPC's chat surface in main: the conversation service behind the
 // input checks every client meets (conversation-ipc-inputs.ts, named for the
@@ -59,9 +60,9 @@ export type StudioChatBackendDeps = {
   exportSource?: StudioChatBackend['exportSource']
 }
 
-const unavailable = (what: string): { ok: false; message: string } => ({
+const unavailable = (message: string): { ok: false; message: string } => ({
   ok: false,
-  message: `${what} is unavailable here.`,
+  message,
 })
 
 const failed = (error: unknown): { ok: false; message: string } => ({
@@ -147,7 +148,8 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
     async setModel(input) {
       const parsed = checked(input, parseSetModelInput)
       if (!parsed.ok) return parsed
-      if (!handlers.setModel) return { ok: false, message: 'Changing models mid-conversation is unavailable.' }
+      if (!handlers.setModel)
+        return { ok: false, message: copy.main.studioRpc.studioChatBackend.changingModelsMidConversationIs }
       try {
         return await handlers.setModel(parsed.input)
       } catch (error) {
@@ -165,7 +167,12 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
     // failing, not the request: a client reads every outcome in one place.
     async revert(input) {
       try {
-        return (await handlers.revertToTurn?.(input)) ?? { ok: false, message: 'Checkpoints are unavailable.' }
+        return (
+          (await handlers.revertToTurn?.(input)) ?? {
+            ok: false,
+            message: copy.main.studioRpc.studioChatBackend.checkpointsAreUnavailable,
+          }
+        )
       } catch (error) {
         return failed(error)
       }
@@ -173,7 +180,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
     async rewind(input) {
       try {
         return (
-          (await handlers.rewindToTurn?.(input)) ?? { ok: false, message: 'Editing an earlier message is unavailable.' }
+          (await handlers.rewindToTurn?.(input)) ?? {
+            ok: false,
+            message: copy.main.studioRpc.studioChatBackend.editingAnEarlierMessageIs,
+          }
         )
       } catch (error) {
         return failed(error)
@@ -182,7 +192,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
     async handoff(input) {
       try {
         return (
-          (await handlers.handoffConversation?.(input)) ?? { ok: false, message: 'Handing a chat off is unavailable.' }
+          (await handlers.handoffConversation?.(input)) ?? {
+            ok: false,
+            message: copy.main.studioRpc.studioChatBackend.handingAChatOffIs,
+          }
         )
       } catch (error) {
         return failed(error)
@@ -190,21 +203,31 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
     },
     async attachment(ref) {
       try {
-        return (await handlers.readAttachment?.(ref)) ?? { ok: false, message: 'Attachments are unavailable.' }
+        return (
+          (await handlers.readAttachment?.(ref)) ?? {
+            ok: false,
+            message: copy.main.studioRpc.studioChatBackend.attachmentsAreUnavailable,
+          }
+        )
       } catch (error) {
         return failed(error)
       }
     },
     async planDocument(input) {
       try {
-        return (await handlers.planDocument?.(input)) ?? { ok: false, message: 'Plans are unavailable.' }
+        return (
+          (await handlers.planDocument?.(input)) ?? {
+            ok: false,
+            message: copy.main.studioRpc.studioChatBackend.plansAreUnavailable,
+          }
+        )
       } catch (error) {
         return failed(error)
       }
     },
     async commands(raw) {
       const input = readConversationCommandsRequest(raw)
-      if (!input) throw new Error('A command list is asked for with a chat CLI and an absolute folder.')
+      if (!input) throw new Error(copy.main.studioRpc.studioChatBackend.aCommandListIsAsked)
       return deps.commands(input)
     },
     onCommandsChanged: (listener) => onCommandsChanged(listener),
@@ -258,7 +281,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseSessionIdInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.suspendSession?.(parsed.input)) ?? unavailable('Suspending a chat')
+        return (
+          (await handlers.suspendSession?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.suspendingAChatIsUnavailable)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -267,7 +293,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseMcpServerActionInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.mcpServerAction?.(parsed.input)) ?? unavailable('Acting on a chat’s MCP servers')
+        return (
+          (await handlers.mcpServerAction?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.actingOnAChatsMCPServers)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -276,7 +305,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseStopSubagentInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.stopSubagent?.(parsed.input)) ?? unavailable('Stopping an agent a chat spawned')
+        return (
+          (await handlers.stopSubagent?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.stoppingAnAgentAChat)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -285,7 +317,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseMessageSubagentInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.messageSubagent?.(parsed.input)) ?? unavailable('Messaging an agent a chat spawned')
+        return (
+          (await handlers.messageSubagent?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.messagingAnAgentAChat)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -294,7 +329,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseSideQuestionInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.askSideQuestion?.(parsed.input)) ?? unavailable('Asking a side question')
+        return (
+          (await handlers.askSideQuestion?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.askingASideQuestionIs)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -303,7 +341,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       const parsed = parseCancelSideQuestionInput(input)
       if (!parsed.ok) return parsed
       try {
-        return (await handlers.cancelSideQuestion?.(parsed.input)) ?? unavailable('Asking a side question')
+        return (
+          (await handlers.cancelSideQuestion?.(parsed.input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.askingASideQuestionIs)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -316,7 +357,7 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
           (await handlers.readContextBreakdown?.({ sessionId: parsed.input.sessionId })) ?? {
             ok: false,
             reason: 'unsupported',
-            message: 'Reading what fills a chat’s context window is unavailable.',
+            message: copy.main.studioRpc.studioChatBackend.readingWhatFillsAChats,
           }
         )
       } catch (error) {
@@ -347,7 +388,10 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       : {}),
     async threads(input) {
       try {
-        return (await handlers.listThreads?.(input)) ?? unavailable('Conversation history')
+        return (
+          (await handlers.listThreads?.(input)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.conversationHistoryIsUnavailable)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -360,7 +404,8 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       historySearches.set(key, controller)
       try {
         return (
-          (await handlers.searchThreads?.(input, { signal: controller.signal })) ?? unavailable('Conversation search')
+          (await handlers.searchThreads?.(input, { signal: controller.signal })) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.conversationSearchIsUnavailable)
         )
       } catch (error) {
         return failed(error)
@@ -380,14 +425,20 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
     },
     async approvalRules() {
       try {
-        return (await handlers.listApprovalRules?.()) ?? unavailable('Permission rules')
+        return (
+          (await handlers.listApprovalRules?.()) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.permissionRulesIsUnavailable)
+        )
       } catch (error) {
         return failed(error)
       }
     },
     async revokeApprovalRule(ruleId) {
       try {
-        return (await handlers.revokeApprovalRule?.(ruleId)) ?? unavailable('Permission rules')
+        return (
+          (await handlers.revokeApprovalRule?.(ruleId)) ??
+          unavailable(copy.main.studioRpc.studioChatBackend.permissionRulesIsUnavailable)
+        )
       } catch (error) {
         return failed(error)
       }
@@ -400,7 +451,7 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
           (await handlers.resolveSignIn?.({
             providerId: parsed.input.providerId,
             ...(input.cliRuntimes ? { cliRuntimes: input.cliRuntimes as ConversationCliRuntimeOverrides } : {}),
-          })) ?? unavailable('Signing a provider in')
+          })) ?? unavailable(copy.main.studioRpc.studioChatBackend.signingAProviderInIs)
         )
       } catch (error) {
         return failed(error)

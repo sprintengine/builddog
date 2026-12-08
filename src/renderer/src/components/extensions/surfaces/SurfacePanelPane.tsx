@@ -4,6 +4,7 @@ import type { StudioClient } from '../../../../../../packages/client-runtime/src
 import { STUDIO_SURFACE_PANELS_CAPABILITY } from '../../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../../shared/copy'
 import { onPanelOpenArgs, takePanelOpenArgs } from '../../../modules/extension-panel-args'
+import { focusWindowTab } from '../../../modules/window-tab-focus'
 import type { InternalRendererHost } from '../../../modules/renderer-host'
 import { holdEnvironmentStudio } from '../../../studio/environmentStudio'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
@@ -34,7 +35,7 @@ export function SurfacePanelPane({
   /** The window's layer that the pane belongs to. */
   workspaceId: string
   paneTabId?: string
-  /** The extension's host in this window, when this window's Studio runs it: where a press opens a link, a chat or a file. */
+  /** The extension's host in this window, when this window's Studio runs it: where a press opens a link or a file. */
   host?: InternalRendererHost
   /** The extension's name, as the question before opening a link gives it; absent, its key. */
   extensionName?: string
@@ -97,7 +98,8 @@ export function SurfacePanelPane({
             ...(args === undefined ? {} : { args }),
           },
           openUrl,
-          openChat: (id) => void host?.focusTab({ workspaceId, kind: 'chat', id }),
+          // The chat comes to the front in this window, whichever machine runs the extension.
+          openChat: (id) => focusWindowTab({ workspaceId, kind: 'chat', id }),
           openFile: (file) =>
             void host?.focusTab({
               workspaceId,

@@ -942,6 +942,7 @@ export function ChatsProvider({
 export function useChats(): ChatsValue {
   const value = useContext(ChatsContext);
   if (!value) {
+    // not-copy: only a programming mistake raises this, a screen that is mounted outside the provider.
     throw new Error("useChats must be called inside a ChatsProvider.");
   }
   return value;

@@ -30,6 +30,7 @@ import {
   type MachineMarkSetting,
   type MachineMarkSettings,
 } from '../../packages/studio-protocol/src/public'
+import { copy } from './copy'
 
 // The kinds and colours a machine is drawn in, and a person's overrides
 // (keyed by machine id, `machineIdOf`), as the Studio protocol carries them in
@@ -39,26 +40,26 @@ export type { MachineColour, MachineKind, MachineMarkSetting, MachineMarkSetting
 
 /** What each kind is called in a picker. */
 export const MACHINE_KIND_LABELS: Record<MachineKind, string> = {
-  laptop: 'Laptop',
-  desktop: 'Desktop',
-  mini: 'Mini',
-  tower: 'Tower',
-  server: 'Server',
-  cloud: 'Cloud VM',
-  container: 'Container',
-  board: 'Board',
+  laptop: copy.shared.machineIdentity.laptop,
+  desktop: copy.shared.machineIdentity.desktop,
+  mini: copy.shared.machineIdentity.mini,
+  tower: copy.shared.machineIdentity.tower,
+  server: copy.shared.machineIdentity.server,
+  cloud: copy.shared.machineIdentity.cloudVM,
+  container: copy.shared.machineIdentity.container,
+  board: copy.shared.machineIdentity.board,
   wsl: 'WSL',
 }
 
 export const MACHINE_COLOUR_LABELS: Record<MachineColour, string> = {
-  blue: 'Blue',
-  teal: 'Teal',
-  cyan: 'Cyan',
-  orange: 'Orange',
-  yellow: 'Yellow',
-  violet: 'Violet',
-  red: 'Red',
-  neutral: 'Neutral',
+  blue: copy.shared.machineIdentity.blue,
+  teal: copy.shared.machineIdentity.teal,
+  cyan: copy.shared.machineIdentity.cyan,
+  orange: copy.shared.machineIdentity.orange,
+  yellow: copy.shared.machineIdentity.yellow,
+  violet: copy.shared.machineIdentity.violet,
+  red: copy.shared.machineIdentity.red,
+  neutral: copy.shared.machineIdentity.neutral,
 }
 
 /** How many of the colours a default may land on: the hues, not the neutral. */

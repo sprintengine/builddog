@@ -13,8 +13,9 @@ import type { InstalledPluginRecord } from '../../../../../../../shared/electron
 import type { ScanResult, SkillRepoTransport, SkillSource } from '../../../../../../../shared/skills'
 import type { SkillScanLoad, SkillSourcesLoad } from './skillsSurfaceModel'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
+import { copy } from '../../../../../../../shared/copy'
 
-const MISSING_API_MESSAGE = 'Skills need an app restart before they are available.'
+const MISSING_API_MESSAGE = copy.workspace.globalSurface.extensions.skills.useSkillSources.skillsNeedAnAppRestart
 
 type InstalledSkillsRead =
   { status: 'loading' } | { status: 'unavailable' } | { status: 'error'; message: string } | { status: 'ready' }

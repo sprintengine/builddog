@@ -1,6 +1,7 @@
 import { RangeSetBuilder, StateField, type EditorState, type Extension, type Text } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
 import { collectQuotes, mayHoldQuotes, QUOTE_SCHEME, type ChatQuoteToken } from '../../../../../shared/chat-quotes'
+import { copy } from '../../../../../shared/copy'
 
 /**
  * A quote's token in the composer's draft drawn as its chip: the token
@@ -51,7 +52,7 @@ class QuoteChipWidget extends WidgetType {
     element.dataset.quoteNumber = String(this.quote.n)
     const hosts = this.hosts()
     if (hosts) hosts.mount(element, this.quote)
-    else element.textContent = `Quote ${this.quote.n}`
+    else element.textContent = copy.panels.agentChat.composerQuoteChips.quote(this.quote.n)
   }
 
   destroy(element: HTMLElement): void {

@@ -1,4 +1,5 @@
 import { AGENT_OWNED_COMMANDS } from './useConversationCommands'
+import { copy } from '../../../../../shared/copy'
 
 // What a message typed as a command asks of Studio before anything is sent.
 //
@@ -56,24 +57,24 @@ export function composerAppCommand(
     const effort = chat.efforts.find((entry) => entry.toLowerCase() === argument.toLowerCase())
     return effort
       ? { kind: 'effort', effort }
-      : { kind: 'refuse', notice: `Effort is one of ${chat.efforts.join(', ')}.` }
+      : { kind: 'refuse', notice: copy.panels.agentChat.composerAppCommands.effortIsOneOf(chat.efforts.join(', ')) }
   }
   // Claude Code's /btw asks a side question in a terminal, and a headless child
   // answers it as a turn saying it is not available: one that costs a turn and
   // stays in the chat. Where the chat answers side questions, Studio asks it.
   if (name === 'btw' && chat.sideQuestion) {
     if (chat.attachments > 0)
-      return { kind: 'refuse', notice: 'A side question takes words only. Remove the attachments to ask it.' }
+      return { kind: 'refuse', notice: copy.panels.agentChat.composerAppCommands.aSideQuestionTakesWords }
     return argument ? { kind: 'sideQuestion', question: argument } : { kind: 'sideQuestion' }
   }
   if (CLEARS_CONVERSATION.has(name))
     return {
       kind: 'refuse',
-      notice: `/${name} isn’t sent: this chat would keep showing messages the agent no longer has. Start a new chat for a fresh conversation.`,
+      notice: copy.panels.agentChat.composerAppCommands.isntSentThisChatWould(name),
     }
   // Codex compacts natively and takes nothing with it; instructions after
   // `/compact` would be dropped without a word.
   if (chat.cli === 'codex' && name === 'compact' && (argument || chat.attachments > 0))
-    return { kind: 'refuse', notice: 'Codex’s /compact takes no instructions or images. Send /compact on its own.' }
+    return { kind: 'refuse', notice: copy.panels.agentChat.composerAppCommands.codexsCompactTakesNoInstructions }
   return null
 }

@@ -80,7 +80,9 @@ function LoadEarlier({ family }: { family: SubagentFamily }) {
       onClick={family.loadEarlier}
       className="mt-1"
     >
-      {family.loadingEarlier ? 'Loading earlier turns…' : 'Load earlier turns to see older subagents'}
+      {family.loadingEarlier
+        ? copy.workspace.pane.panel.chatPanelSubagents.loadingEarlierTurns
+        : copy.workspace.pane.panel.chatPanelSubagents.loadEarlierTurnsToSee}
     </GhostButton>
   )
 }
@@ -103,8 +105,8 @@ export function ChatPanelSubagents({ family }: { family: SubagentFamily }) {
 
 /** The way up from the agent in view: to the main chat, under the name it goes by, or to the agent that spawned it. */
 export function ChatPanelParentLink({ parent }: { parent: SubagentFamilyParent }) {
-  const main = parent.relation === 'Main chat'
-  const title = main ? 'Main chat' : parent.name
+  const main = parent.kind === 'main'
+  const title = main ? copy.workspace.pane.panel.chatPanelSubagents.mainChat : parent.name
   return (
     <div className="mt-1.5" data-panel-parent="">
       <PanelGroup>

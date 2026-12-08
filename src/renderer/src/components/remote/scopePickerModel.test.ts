@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 
 import { TAILNET_SCOPES, type TailnetScope } from '../../../../shared/tailnet'
 import {
+  GRANT_SCOPES,
   READ_ONLY_SCOPES,
   SCOPE_ROWS,
+  grantWidens,
   STANDARD_SCOPES,
   conversationGapNote,
   missingScopes,
@@ -56,18 +58,36 @@ test('scopePickerModel', async () => {
     assert.equal(row('conversation:read').title, 'View conversations')
     assert.match(row('conversation:read').description, /chat transcripts/u)
     assert.equal(row('conversation:operate').title, 'Operate conversations')
-    assert.equal(SCOPE_ROWS.length, 6)
+    // The owner's own device: it leads with what is given, and says the pairing controls are not.
+    assert.equal(row('machine:operate').title, 'Operate this machine')
+    assert.match(row('machine:operate').description, /^Run commands and change files on this machine/u)
+    assert.match(row('machine:operate').description, /pairing controls are not offered/u)
+    assert.equal(SCOPE_ROWS.length, 7)
   })
 
   check('read only is every :read', () => {
     assert.deepEqual([...READ_ONLY_SCOPES], ['workspace:read', 'backlog:read', 'conversation:read'])
   })
 
-  check('standard is every scope, conversation:operate included', () => {
+  check('standard is every scope, conversation:operate and machine:operate included', () => {
     // Owner ruling 2026-09-10: a default that quietly withheld a scope is what
-    // hid remote chats.
+    // hid remote chats. A machine paired the standard way is the owner's own.
     assert.deepEqual([...STANDARD_SCOPES], [...TAILNET_SCOPES])
     assert.ok(STANDARD_SCOPES.includes('conversation:operate'))
+    assert.ok(STANDARD_SCOPES.includes('machine:operate'))
+    assert.ok(!READ_ONLY_SCOPES.includes('machine:operate'))
+  })
+
+  check('the one-click Grant widens to every family, never to the owner’s own machine', () => {
+    assert.ok(!GRANT_SCOPES.includes('machine:operate'))
+    assert.deepEqual(
+      [...GRANT_SCOPES],
+      TAILNET_SCOPES.filter((scope) => scope !== 'machine:operate'),
+    )
+    assert.equal(grantWidens(READ_ONLY_SCOPES), true)
+    // Only machine:operate missing: Grant has nothing to give.
+    assert.equal(grantWidens(GRANT_SCOPES), false)
+    assert.equal(grantWidens(STANDARD_SCOPES), false)
   })
 
   check('presetFor names a set, whatever order it arrived in', () => {
@@ -96,7 +116,12 @@ test('scopePickerModel', async () => {
   })
 
   check('missingScopes is the complement, in vocabulary order', () => {
-    assert.deepEqual(missingScopes(READ_ONLY_SCOPES), ['workspace:operate', 'backlog:operate', 'conversation:operate'])
+    assert.deepEqual(missingScopes(READ_ONLY_SCOPES), [
+      'workspace:operate',
+      'backlog:operate',
+      'conversation:operate',
+      'machine:operate',
+    ])
     assert.deepEqual(missingScopes(STANDARD_SCOPES), [])
   })
 

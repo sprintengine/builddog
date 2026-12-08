@@ -88,6 +88,7 @@ import {
 import { listOpenAiCompatibleModels } from './providers/openai-compatible-provider'
 import { getSharedCredentialStore } from './secret-store'
 import { cliForConversationProvider } from '../shared/conversation-harness'
+import { copy } from '../shared/copy'
 
 /**
  * Every operation a chat offers a client: what the Studio protocol's chat
@@ -307,7 +308,7 @@ export function createConversationService(
             // picker can say WHY it is unavailable (spawn defaults skip it).
             listed.push({
               ...provider,
-              unavailable: `The ${provider.displayName} CLI wasn’t found from the app. Launch BuildDog from a terminal, or set a command override in Settings → CLI runtimes.`,
+              unavailable: copy.main.conversationService.theCLIWasntFoundFrom(provider.displayName),
             })
             continue
           }
@@ -330,7 +331,7 @@ export function createConversationService(
         return {
           ok: true,
           models: [
-            { id: 'default', displayName: 'CLI default' },
+            { id: 'default', displayName: copy.main.conversationService.cLIDefault },
             ...(own ?? []).map((model) => ({ id: model.id, displayName: model.label ?? model.id })),
           ],
         }

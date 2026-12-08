@@ -1,5 +1,6 @@
 import type { TranscriptToolEntry } from './conversationProjection'
 import { laneAgentState } from './subagentStatus'
+import { copy } from '../../../../../shared/copy'
 
 // Whether a person can write to an agent a chat's CLI spawned. The box is drawn
 // only where a message really arrives, and everywhere else there is no box at
@@ -35,40 +36,41 @@ export type LaneDeliveryFacts = {
 }
 
 export function laneDelivery(lane: TranscriptToolEntry, facts: LaneDeliveryFacts): SubagentDelivery {
-  if (!facts.operate) return { kind: 'bar', why: 'This pairing lets you read this chat but not send to it.' }
+  if (!facts.operate) return { kind: 'bar', why: copy.panels.agentChat.subagentDelivery.thisPairingLetsYouRead }
   if (!facts.transportRelays)
     return {
       kind: 'bar',
       why: facts.machineName
-        ? `${facts.machineName} needs updating before a message can reach a subagent from here.`
-        : 'This window cannot pass a message to a subagent.',
+        ? copy.panels.agentChat.subagentDelivery.needsUpdatingBeforeAMessage(facts.machineName)
+        : copy.panels.agentChat.subagentDelivery.thisWindowCannotPassA,
     }
   if (facts.providerRelays === undefined)
-    return { kind: 'bar', why: 'The main chat is at rest, and has not said whether it can pass a message on.' }
+    return { kind: 'bar', why: copy.panels.agentChat.subagentDelivery.theMainChatIsAt }
   if (!facts.providerRelays)
-    return { kind: 'bar', why: `${facts.harnessName} has no way to pass a message to a subagent.` }
+    return { kind: 'bar', why: copy.panels.agentChat.subagentDelivery.hasNoWayToPass(facts.harnessName) }
   if (lane.agent?.canContinue === false)
-    return { kind: 'bar', why: `${facts.harnessName} says it cannot be continued.` }
+    return { kind: 'bar', why: copy.panels.agentChat.subagentDelivery.saysItCannotBeContinued(facts.harnessName) }
   // Reported only once it starts, and a call waiting on the person has not.
   if (!lane.agent?.taskId)
     return {
       kind: 'bar',
       why:
         lane.status === 'running'
-          ? 'It has not started yet, so a message has nowhere to go.'
-          : `${facts.harnessName} gave no way to reach this one.`,
+          ? copy.panels.agentChat.subagentDelivery.itHasNotStartedYet
+          : copy.panels.agentChat.subagentDelivery.gaveNoWayToReach(facts.harnessName),
     }
-  if (lane.outputStatus === 'declined') return { kind: 'bar', why: 'It was declined before it ran.' }
+  if (lane.outputStatus === 'declined')
+    return { kind: 'bar', why: copy.panels.agentChat.subagentDelivery.itWasDeclinedBeforeIt }
   switch (laneAgentState(lane)) {
     case 'working':
     case 'done':
       return { kind: 'box' }
     case 'stopped':
-      return { kind: 'bar', why: 'It was stopped, and a stopped agent cannot be continued.' }
+      return { kind: 'bar', why: copy.panels.agentChat.subagentDelivery.itWasStoppedAndA }
     case 'failed':
-      return { kind: 'bar', why: 'It failed, and nothing says it can be continued.' }
+      return { kind: 'bar', why: copy.panels.agentChat.subagentDelivery.itFailedAndNothingSays }
     case 'unknown':
-      return { kind: 'bar', why: 'How it ended was never recorded, so nothing says it can be continued.' }
+      return { kind: 'bar', why: copy.panels.agentChat.subagentDelivery.howItEndedWasNever }
   }
 }
 
@@ -80,7 +82,9 @@ function refusalOf(output: string | undefined): string | null {
   try {
     const answer = JSON.parse(output) as { success?: unknown; message?: unknown }
     if (answer.success !== false) return null
-    return typeof answer.message === 'string' ? answer.message : 'The agent could not be reached.'
+    return typeof answer.message === 'string'
+      ? answer.message
+      : copy.panels.agentChat.subagentDelivery.theAgentCouldNotBe
   } catch {
     return null
   }

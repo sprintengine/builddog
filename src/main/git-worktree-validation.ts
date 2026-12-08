@@ -2,6 +2,7 @@ import { isAbsolute, resolve } from 'path'
 import { isWslDriveMountPath } from '../shared/host-paths'
 import type { GitCommandResult, GitWorktreeOperationResult } from './git'
 import { normalizeComparablePath, runGit, runGitCommand, toFilesystemPath, toPosixPath } from './git-utils'
+import { copy } from '../shared/copy'
 
 export async function resolveRepoRoot(repoRoot: string): Promise<GitWorktreeOperationResult<string>> {
   const normalizedRoot = toPosixPath(repoRoot)
@@ -11,7 +12,7 @@ export async function resolveRepoRoot(repoRoot: string): Promise<GitWorktreeOper
   const actualRoot = await getGitRepoRoot(resolvedRoot)
 
   if (!actualRoot) {
-    return { ok: false, message: 'Choose a folder inside a Git repository before managing worktrees.' }
+    return { ok: false, message: copy.main.gitWorktreeValidation.chooseAFolderInsideA }
   }
 
   return { ok: true, data: actualRoot, message: null }
@@ -34,7 +35,7 @@ export function resolveWorktreeDestination(
   if (comparableDestination !== comparableContainer && !comparableDestination.startsWith(`${comparableContainer}/`)) {
     return {
       ok: false,
-      message: 'Worktree destination must be inside the configured worktree container.',
+      message: copy.main.gitWorktreeValidation.worktreeDestinationMustBeInside,
     }
   }
 
@@ -55,18 +56,18 @@ export async function validateBranchName(
   const trimmedBranch = branchName.trim()
 
   if (!trimmedBranch) {
-    return { ok: false, message: 'Enter a branch name for the worktree.' }
+    return { ok: false, message: copy.main.gitWorktreeValidation.enterABranchNameFor }
   }
 
   if (trimmedBranch.startsWith('-')) {
-    return { ok: false, message: 'Branch names cannot start with a dash.' }
+    return { ok: false, message: copy.main.gitWorktreeValidation.branchNamesCannotStartWith }
   }
 
   const result = await runGitCommand(repoRoot, ['check-ref-format', '--branch', trimmedBranch])
   if (!result.ok) {
     return {
       ok: false,
-      message: `Branch name "${trimmedBranch}" is not valid for Git.`,
+      message: copy.main.gitWorktreeValidation.branchNameIsNotValid(trimmedBranch),
       stdout: result.stdout,
       stderr: result.stderr,
     }
@@ -79,18 +80,18 @@ export async function validateBaseRef(repoRoot: string, baseRef: string): Promis
   const trimmedBaseRef = baseRef.trim()
 
   if (!trimmedBaseRef) {
-    return { ok: false, message: 'Choose a base ref for the worktree.' }
+    return { ok: false, message: copy.main.gitWorktreeValidation.chooseABaseRefFor }
   }
 
   if (trimmedBaseRef.startsWith('-')) {
-    return { ok: false, message: 'Base refs cannot start with a dash.' }
+    return { ok: false, message: copy.main.gitWorktreeValidation.baseRefsCannotStartWith }
   }
 
   const result = await runGitCommand(repoRoot, ['rev-parse', '--verify', '--quiet', `${trimmedBaseRef}^{commit}`])
   if (!result.ok) {
     return {
       ok: false,
-      message: `Base ref "${trimmedBaseRef}" does not resolve to a commit.`,
+      message: copy.main.gitWorktreeValidation.baseRefDoesNotResolve(trimmedBaseRef),
       stdout: result.stdout,
       stderr: result.stderr,
     }
@@ -110,7 +111,7 @@ export function toWorktreeResult<T>(
 
   return {
     ok: false,
-    message: result.message ?? 'Git worktree command failed.',
+    message: result.message ?? copy.main.gitWorktreeValidation.gitWorktreeCommandFailed,
     stdout: result.stdout,
     stderr: result.stderr,
   }

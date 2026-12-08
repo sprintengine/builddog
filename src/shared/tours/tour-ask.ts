@@ -6,6 +6,7 @@
 // bracketed line the agent can parse or simply read.
 
 import type { LiveTourStep, Tour } from './tour-types'
+import { copy } from '../copy'
 
 type StepPlace = Pick<LiveTourStep, 'id' | 'title' | 'anchor' | 'startLine' | 'endLine'>
 
@@ -13,7 +14,7 @@ export function tourStepLocation(step: Pick<LiveTourStep, 'anchor' | 'startLine'
   const { anchor } = step
   const start = step.startLine ?? anchor.startLine
   const end = step.endLine ?? anchor.endLine
-  if (start === null || end === null) return `${anchor.path} (whole file, ${anchor.side})`
+  if (start === null || end === null) return copy.shared.tours.tourAsk.wholeFile(anchor.path, anchor.side)
   const range = start === end ? `L${start}` : `L${start}–${end}`
   return `${anchor.path} ${range} (${anchor.side})`
 }
@@ -32,7 +33,9 @@ export function tourAskText(input: {
 /** For an agent that did not write the tour: enough to find it again with `tour_status`. */
 export function tourAskSeed(input: { tour: Pick<Tour, 'id' | 'title'>; step: StepPlace; question: string }): string {
   return [
+    // not-copy: the seed is the prompt that a new chat's agent is given
     `About the diff tour "${input.tour.title}" (tourId ${input.tour.id}), step "${input.step.id}" — ${input.step.title}, at ${tourStepLocation(input.step)}.`,
+    // not-copy: the seed is the prompt that a new chat's agent is given
     'Read the tour with the tour_status tool and the code at that location, then answer:',
     '',
     input.question.trim(),

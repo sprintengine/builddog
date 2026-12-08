@@ -23,104 +23,94 @@ export type ExtensionIdea = {
 export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   {
     id: 'surface-panel',
-    surface: 'Panel',
+    surface: copy.workspace.agentComposer.extensionIdeas.panel,
     title: copy.workspace.agentComposer.extensionIdeas.sharedReleaseChecklist,
     description: copy.workspace.agentComposer.extensionIdeas.aChecklistEveryWindowSees,
-    prompt:
-      'A release checklist as a surface panel, so that my desktop window, a paired window and a browser tab all see the same ticks, with a drawer for the notes of each step.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.aReleaseChecklistPanel,
   },
   {
     id: 'top-bar-item',
-    surface: 'Top bar',
+    surface: copy.workspace.agentComposer.extensionIdeas.topBar,
     title: copy.workspace.agentComposer.extensionIdeas.pRReviewBadge,
     description: copy.workspace.agentComposer.extensionIdeas.aCountOfThePRs,
-    prompt:
-      'A top-bar badge counting the pull requests waiting on my review; clicking it lists them and opens one in the browser.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.aTopBarBadgeCounting,
   },
   {
     id: 'mcp-tools',
-    surface: 'MCP tools',
+    surface: copy.workspace.agentComposer.extensionIdeas.mCPTools,
     title: copy.workspace.agentComposer.extensionIdeas.toolsForMyIssueTracker,
     description: copy.workspace.agentComposer.extensionIdeas.letAnyAgentSearchAnd,
-    prompt: "MCP tools any agent can call to search my team's issue tracker and add a comment to an issue.",
+    prompt: copy.workspace.agentComposer.extensionIdeas.mCPToolsAnyAgentCan,
   },
   {
     id: 'door',
-    surface: 'Page in Extensions',
+    surface: copy.workspace.agentComposer.extensionIdeas.pageInExtensions,
     title: copy.workspace.agentComposer.extensionIdeas.releaseDashboard,
     description: copy.workspace.agentComposer.extensionIdeas.openPRsAndCIStatus,
-    prompt:
-      'A full page, opened from the Extensions page, that shows open pull requests and CI status for every project I have open.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.aFullPageOpenedFrom,
   },
   {
     id: 'backlog-action',
-    surface: 'Backlog action',
+    surface: copy.workspace.agentComposer.extensionIdeas.backlogAction,
     title: copy.workspace.agentComposer.extensionIdeas.breakItDown,
     description: copy.workspace.agentComposer.extensionIdeas.splitABacklogItemInto,
-    prompt:
-      'A Backlog item action that starts a chat to split the item into smaller items, each one a day of work or less.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.aBacklogItemActionThat,
   },
   {
     id: 'panel',
-    surface: 'Panel',
+    surface: copy.workspace.agentComposer.extensionIdeas.panel,
     title: copy.workspace.agentComposer.extensionIdeas.sketchPad,
     description: copy.workspace.agentComposer.extensionIdeas.drawDiagramsOnThisDesktop,
-    prompt:
-      'A desktop-only panel that draws its own page: a sketch pad where I draw quick diagrams with the mouse and save each one in the project.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.aSketchPadPanel,
   },
   {
     id: 'hook-guard',
-    surface: 'Agent hooks',
+    surface: copy.workspace.agentComposer.extensionIdeas.agentHooks,
     title: copy.workspace.agentComposer.extensionIdeas.guardForAgentCommands,
     description: copy.workspace.agentComposer.extensionIdeas.refuseRiskyCommandsBefore,
-    prompt:
-      'A guard that refuses any agent’s shell command that force-pushes or deletes outside the project, and tells the agent why.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.aGuardThatRefusesAny,
   },
   {
     id: 'editor',
-    surface: 'Editor',
+    surface: copy.workspace.agentComposer.extensionIdeas.editor,
     title: copy.workspace.agentComposer.extensionIdeas.envFileForm,
     description: copy.workspace.agentComposer.extensionIdeas.editEnvFilesAsAForm,
-    prompt:
-      'An editor that opens .env files as a form of names and values, marks the ones left empty, and keeps the comments as they are.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.anEditorThatOpensEnv,
   },
   {
     id: 'file-action',
-    surface: 'Files action',
+    surface: copy.workspace.agentComposer.extensionIdeas.filesAction,
     title: copy.workspace.agentComposer.extensionIdeas.explainThisFile,
     description: copy.workspace.agentComposer.extensionIdeas.aChatThatWalksThrough,
-    prompt:
-      'A Files action that opens a chat explaining the selected file: what it does, who calls it and what to watch out for.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.aFilesActionThatOpens,
   },
   {
     id: 'chat-companion',
-    surface: 'Chats',
+    surface: copy.workspace.agentComposer.extensionIdeas.chats,
     title: copy.workspace.agentComposer.extensionIdeas.secondOpinionReviewer,
     description: copy.workspace.agentComposer.extensionIdeas.reviewsWhatAnotherChatChanged,
-    prompt: 'When a chat finishes, start a second chat that reviews the changes it made and reports anything risky.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.whenAChatFinishesStart,
   },
   {
     id: 'settings-section',
-    surface: 'Settings',
+    surface: copy.workspace.agentComposer.extensionIdeas.settings,
     title: copy.workspace.agentComposer.extensionIdeas.commitConventions,
     description: copy.workspace.agentComposer.extensionIdeas.aSettingsSectionForYour,
-    prompt:
-      'A Settings section where I set our commit-message rules, and a command that checks the staged message against them.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.aSettingsSectionWhereI,
   },
   {
     id: 'blank',
-    surface: 'Command',
+    surface: copy.workspace.agentComposer.extensionIdeas.command,
     title: copy.workspace.agentComposer.extensionIdeas.copyBranchLink,
     description: copy.workspace.agentComposer.extensionIdeas.aPaletteCommandThatCopies,
-    prompt: 'A command in the palette that copies a link to the current branch on GitHub.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.aCommandInThePalette,
   },
   {
     id: 'agent-kit',
-    surface: 'Skills and MCP',
+    surface: copy.workspace.agentComposer.extensionIdeas.skillsAndMCP,
     title: copy.workspace.agentComposer.extensionIdeas.releaseNotesKit,
     description: copy.workspace.agentComposer.extensionIdeas.aSkillAndAServerForReleaseNotes,
-    prompt:
-      'A skill that writes release notes from merged pull requests, with a local MCP server that lists the changes since the last tag.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.aSkillThatWritesRelease,
   },
 ]
 

@@ -16,6 +16,7 @@ import type {
 
 import { validateManifestStructure } from './plugin-manifest-validate'
 import { declaredPermissionModes, declaredPermissionPresets, pluginHostedVia } from './plugin-render'
+import { copy } from '../shared/copy'
 
 // The agent CLIs and the conversation providers Studio knows. The CLIs and
 // Studio's own providers ship with the app (`resources/plugins/<id>/plugin.json`);
@@ -160,7 +161,10 @@ function bundledEntry(entry: string, pluginRoot: string, read: () => string): Bu
   try {
     raw = read()
   } catch (err) {
-    return { manifestPath, issues: [{ path: '', message: `Could not read plugin.json: ${formatError(err)}` }] }
+    return {
+      manifestPath,
+      issues: [{ path: '', message: copy.main.pluginRegistry.couldNotReadPluginJson(formatError(err)) }],
+    }
   }
   const result = validateManifestSource(raw)
   if (!result.ok) return { manifestPath, issues: result.issues }
@@ -170,7 +174,7 @@ function bundledEntry(entry: string, pluginRoot: string, read: () => string): Bu
       issues: [
         {
           path: 'id',
-          message: `Plugin id "${result.manifest.id}" does not match its containing directory "${entry}".`,
+          message: copy.main.pluginRegistry.pluginIdDoesNotMatch(result.manifest.id, entry),
         },
       ],
     }
@@ -228,7 +232,7 @@ export function validateManifestSource(source: string): PluginManifestValidation
   } catch (err) {
     return {
       ok: false,
-      issues: [{ path: '', message: `plugin.json is not valid JSON: ${formatError(err)}` }],
+      issues: [{ path: '', message: copy.main.pluginRegistry.pluginJsonIsNotValid(formatError(err)) }],
     }
   }
   return validateManifestStructure(parsed)
@@ -261,8 +265,8 @@ function classifyBundledProviderAdapter(
       entry: adapter.entry,
       trustError:
         digest === null
-          ? 'Executable provider adapter entry is unavailable.'
-          : 'Executable provider adapter entry hash does not match its manifest.',
+          ? copy.main.pluginRegistry.executableProviderAdapterEntryIs
+          : copy.main.pluginRegistry.executableProviderAdapterEntryHash,
     }
   }
   return { kind: 'trusted-executable', execution: 'executable', trust: 'trusted', entry: adapter.entry }

@@ -1,7 +1,7 @@
 /**
  * Main-owned mirror of the model-written chat titles setting.
  *
- * Same one-way push contract as background mode and the usage-data choice: the
+ * Same one-way push contract as background mode: the
  * renderer owns the preference (`appSettings.textGeneration`) and pushes it on
  * change and when a window mounts; main persists a copy under its data
  * directory and reads it synchronously. Main titles a chat itself
@@ -82,6 +82,7 @@ export function createTextGenerationSettingsStore(deps: TextGenerationSettingsSt
         }
         // In memory it still applies, so the choice takes effect now; it just
         // will not survive a restart, which is what the warning says.
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         deps.logDiagnostic?.({
           level: 'warning',
           title: 'Chat title setting not saved',

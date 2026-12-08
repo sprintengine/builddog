@@ -27,34 +27,31 @@ export type CapabilityPermission = string
 
 // Plain, sentence-case descriptions for the approval: what the person allows.
 const PERMISSION_DESCRIPTIONS: Record<string, string> = {
-  'workspace:read': 'See your workspaces, their folders, branches and remotes',
-  'workspace:operate': 'Make workspaces and put BuildDog’s skills in them',
-  'conversation:read': 'Read every chat on this machine, including what you and the agents wrote (broad)',
-  'backlog:read': 'Read Backlog items',
-  'backlog:operate': 'Create Backlog items and change their status, triage, links and metadata',
-  'providers:read': 'See which agents a chat can run on',
-  'limits:read': 'See your plans’ limits and when they reset',
-  'usage:read': 'See token usage and cost of every agent session on this machine',
-  'pull-requests:read':
-    'See the state, title and checks of any GitHub pull request that your GitHub sign-in on this machine can see, including private repositories, and have BuildDog keep reading the ones it names',
-  'workspace-files:read': 'Read the files in your workspaces’ folders',
-  'workspace-files:write':
-    'Change and create files in your workspaces’ folders, which can run code as you (full access)',
-  'storage:own': 'Save its own data',
-  'settings:own': 'Read the values of its own Settings section',
-  'secrets:own': 'Store API keys and send them to the sites it names (the key is never shown back to the extension)',
-  'notifications:show': 'Show notifications in the log',
-  'conversation:own': 'Start chats of its own with your agents, send them messages, read them and stop them',
-  'conversation:bypass': 'Let the agents in its chats edit files and run commands without asking you first',
-  'chat:draft': 'Open a chat with a message drafted for you to read and send',
-  'schedules:own': 'Schedule agents of its own that start a chat on a timer',
-  'agents:generate': 'Send prompts to your AI models in the background, without opening a chat',
-  'agents:companion': 'Run its own background agents inside a workspace',
-  'github:api': 'Use your GitHub sign-in to call the GitHub API (the token is never shown to the extension)',
-  'tools:contribute': 'Add tools that agents in your workspaces can call',
-  'terminals:send':
-    'Type into your terminals and run commands: open terminals in your workspaces, type into the ones it opened and the ones in a workspace you have open, and close the ones it opened',
-  'terminals:read': 'Read what your terminals show, which can include what commands print',
+  'workspace:read': copy.modules.permissions.seeYourWorkspacesTheirFolders,
+  'workspace:operate': copy.modules.permissions.makeWorkspacesAndPutBuildDogs,
+  'conversation:read': copy.modules.permissions.readEveryChatOnThis,
+  'backlog:read': copy.modules.permissions.readBacklogItems,
+  'backlog:operate': copy.modules.permissions.createBacklogItemsAndChange,
+  'providers:read': copy.modules.permissions.seeWhichAgentsAChat,
+  'limits:read': copy.modules.permissions.seeYourPlansLimitsAnd,
+  'usage:read': copy.modules.permissions.seeTokenUsageAndCost,
+  'pull-requests:read': copy.modules.permissions.seeTheStateTitleAnd,
+  'workspace-files:read': copy.modules.permissions.readTheFilesInYour,
+  'workspace-files:write': copy.modules.permissions.changeAndCreateFilesIn,
+  'storage:own': copy.modules.permissions.saveItsOwnData,
+  'settings:own': copy.modules.permissions.readTheValuesOfIts,
+  'secrets:own': copy.modules.permissions.storeAPIKeysAndSend,
+  'notifications:show': copy.modules.permissions.showNotificationsInTheLog,
+  'conversation:own': copy.modules.permissions.startChatsOfItsOwn,
+  'conversation:bypass': copy.modules.permissions.letTheAgentsInIts,
+  'chat:draft': copy.modules.permissions.openAChatWithA,
+  'schedules:own': copy.modules.permissions.scheduleAgentsOfItsOwn,
+  'agents:generate': copy.modules.permissions.sendPromptsToYourAI,
+  'agents:companion': copy.modules.permissions.runItsOwnBackgroundAgents,
+  'github:api': copy.modules.permissions.useYourGitHubSignIn,
+  'tools:contribute': copy.modules.permissions.addToolsThatAgentsIn,
+  'terminals:send': copy.modules.permissions.typeIntoYourTerminalsAnd,
+  'terminals:read': copy.modules.permissions.readWhatYourTerminalsShow,
 }
 
 /** Whether a scope is one this version knows. */
@@ -72,7 +69,7 @@ export function isBroadCapabilityPermission(value: string): boolean {
 // A human-readable line for the approval; unknown scopes are surfaced verbatim
 // with a marker so the person can see exactly what was asked for.
 export function describeCapabilityPermission(permission: string): string {
-  return PERMISSION_DESCRIPTIONS[permission] ?? `Unrecognized permission: ${permission}`
+  return PERMISSION_DESCRIPTIONS[permission] ?? copy.modules.permissions.unrecognizedPermission(permission)
 }
 
 /**
@@ -114,18 +111,12 @@ export function extensionApprovalCopy(
 ): string {
   // The machine that the extension is installed on is named: a window may be
   // on another computer than the server that runs its code.
-  const where = machine.trim() || 'this computer'
+  const where = machine.trim() || copy.modules.permissions.thisComputer
   // Whatever its tier, what it hands agents is said too: a local MCP server
   // runs with the agent's own access, which is the person's.
   const reach = [
-    ...(agents.localServers
-      ? [
-          `Your agents will run its local MCP servers on ${where}, with full access to your account: read each command, its arguments and its environment below. An update that changes them, or the files they run, asks again.`,
-        ]
-      : []),
-    ...(agents.providers
-      ? ['Chats can use its model providers; a key you enter for one is sent only to the address shown below.']
-      : []),
+    ...(agents.localServers ? [copy.modules.permissions.yourAgentsWillRunIts(where)] : []),
+    ...(agents.providers ? [copy.modules.permissions.chatsCanUseItsModel] : []),
   ]
   if (tier === 'declarative' && reach.length > 0) return reach.join(' ')
   const base = tierApprovalCopy(tier, permissions, where)
@@ -133,17 +124,16 @@ export function extensionApprovalCopy(
 }
 
 function tierApprovalCopy(tier: ExtensionTier, permissions: readonly string[], where: string): string {
-  if (tier === 'ui' && grantsFullAccess(permissions))
-    return `Its code runs isolated, but it asks to change the files in your workspaces, and a project’s files can run code: approving it gives it full access to your account on ${where}.`
+  if (tier === 'ui' && grantsFullAccess(permissions)) return copy.modules.permissions.itsCodeRunsIsolatedBut(where)
   switch (tier) {
     case 'content':
-      return 'It only carries content, and runs nothing.'
+      return copy.modules.permissions.itOnlyCarriesContentAnd
     case 'declarative':
-      return 'It adds commands, menu items and buttons to BuildDog that run BuildDog’s own actions. It runs no code of its own.'
+      return copy.modules.permissions.itAddsCommandsMenuItems
     case 'ui':
-      return 'Its code runs isolated and can do only what you allow below: it has no network of its own, and everything else goes through BuildDog, which checks every call.'
+      return copy.modules.permissions.itsCodeRunsIsolatedAnd
     case 'worker':
-      return `Its code runs on ${where} with full access: your files, your programs, your network and your accounts. BuildDog checks the calls it makes into BuildDog against what you allow below; its own code is not limited.`
+      return copy.modules.permissions.itsCodeRunsOnThis(where)
   }
 }
 
@@ -169,53 +159,89 @@ export type CapabilityAccess = {
 
 const CAPABILITY_ACCESS: Record<string, CapabilityAccess> = {
   // Needs care.
-  'workspace:operate': { title: 'Makes workspaces', care: true, why: 'Writes skills into your projects' },
-  'conversation:read': { title: 'Reads all your chats', care: true, why: 'Every chat on this machine' },
-  'conversation:own': { title: 'Runs chats with your agents', care: true, why: 'Starts, messages and stops chats' },
-  'conversation:bypass': {
-    title: 'Lets agents act without asking',
+  'workspace:operate': {
+    title: copy.modules.permissions.makesWorkspaces,
     care: true,
-    why: 'Edits and commands without approval',
+    why: copy.modules.permissions.makesWorkspacesWhy,
   },
-  'github:api': { title: 'Uses your GitHub sign-in', care: true, why: 'Calls GitHub as you' },
-  'secrets:own': { title: 'Holds your API keys', care: true, why: 'Sends them to sites it names' },
-  'usage:read': { title: 'Sees your usage and cost', care: true, why: 'Every agent session on this machine' },
+  'conversation:read': {
+    title: copy.modules.permissions.readsAllYourChats,
+    care: true,
+    why: copy.modules.permissions.readsAllYourChatsWhy,
+  },
+  'conversation:own': {
+    title: copy.modules.permissions.runsChatsWithYourAgents,
+    care: true,
+    why: copy.modules.permissions.runsChatsWithYourAgentsWhy,
+  },
+  'conversation:bypass': {
+    title: copy.modules.permissions.letsAgentsActWithoutAsking,
+    care: true,
+    why: copy.modules.permissions.letsAgentsActWithoutAskingWhy,
+  },
+  'github:api': {
+    title: copy.modules.permissions.usesYourGitHubSignIn,
+    care: true,
+    why: copy.modules.permissions.usesYourGitHubSignInWhy,
+  },
+  'secrets:own': {
+    title: copy.modules.permissions.holdsYourAPIKeys,
+    care: true,
+    why: copy.modules.permissions.holdsYourAPIKeysWhy,
+  },
+  'usage:read': {
+    title: copy.modules.permissions.seesYourUsageAndCost,
+    care: true,
+    why: copy.modules.permissions.seesYourUsageAndCostWhy,
+  },
   'pull-requests:read': {
     title: copy.modules.permissions.seesPullRequests,
     care: true,
     why: copy.modules.permissions.seesPullRequestsWhy,
   },
-  'backlog:operate': { title: 'Changes Backlog items', care: true, why: 'Creates and edits your items' },
-  'terminals:send': { title: 'Types into your terminals', care: true, why: 'Runs commands as you' },
-  'terminals:read': { title: 'Reads your terminals', care: true, why: 'Sees what your commands print' },
-  'workspace-files:write': {
-    title: 'Changes your project files',
+  'backlog:operate': {
+    title: copy.modules.permissions.changesBacklogItems,
     care: true,
-    why: 'Full access: project files run code',
+    why: copy.modules.permissions.changesBacklogItemsWhy,
+  },
+  'terminals:send': {
+    title: copy.modules.permissions.typesIntoYourTerminals,
+    care: true,
+    why: copy.modules.permissions.typesIntoYourTerminalsWhy,
+  },
+  'terminals:read': {
+    title: copy.modules.permissions.readsYourTerminals,
+    care: true,
+    why: copy.modules.permissions.readsYourTerminalsWhy,
+  },
+  'workspace-files:write': {
+    title: copy.modules.permissions.changesYourProjectFiles,
+    care: true,
+    why: copy.modules.permissions.changesYourProjectFilesWhy,
   },
   // Standard.
-  'workspace:read': { title: 'Sees workspaces and git state', care: false },
-  'workspace-files:read': { title: 'Reads your project files', care: false },
-  'backlog:read': { title: 'Reads the Backlog', care: false },
-  'providers:read': { title: 'Sees your agents', care: false },
+  'workspace:read': { title: copy.modules.permissions.seesWorkspacesAndGitState, care: false },
+  'workspace-files:read': { title: copy.modules.permissions.readsYourProjectFiles, care: false },
+  'backlog:read': { title: copy.modules.permissions.readsTheBacklog, care: false },
+  'providers:read': { title: copy.modules.permissions.seesYourAgents, care: false },
   'limits:read': { title: copy.modules.permissions.seesLimits, care: false },
-  'storage:own': { title: 'Saves its own data', care: false },
-  'settings:own': { title: 'Reads its own settings', care: false },
-  'notifications:show': { title: 'Shows notifications', care: false },
-  'chat:draft': { title: 'Drafts messages for you to send', care: false },
-  'schedules:own': { title: 'Schedules agents', care: false },
-  'agents:generate': { title: 'Sends prompts to your models', care: false },
-  'agents:companion': { title: 'Runs background agents', care: false },
-  'tools:contribute': { title: 'Adds tools for agents', care: false },
+  'storage:own': { title: copy.modules.permissions.savesItsOwnData, care: false },
+  'settings:own': { title: copy.modules.permissions.readsItsOwnSettings, care: false },
+  'notifications:show': { title: copy.modules.permissions.showsNotifications, care: false },
+  'chat:draft': { title: copy.modules.permissions.draftsMessagesForYouTo, care: false },
+  'schedules:own': { title: copy.modules.permissions.schedulesAgents, care: false },
+  'agents:generate': { title: copy.modules.permissions.sendsPromptsToYourModels, care: false },
+  'agents:companion': { title: copy.modules.permissions.runsBackgroundAgents, care: false },
+  'tools:contribute': { title: copy.modules.permissions.addsToolsForAgents, care: false },
 }
 
 /** The short title, care flag and why for one permission; unknown ones always need care. */
 export function capabilityAccess(permission: string): CapabilityAccess {
   return (
     CAPABILITY_ACCESS[permission] ?? {
-      title: `Unrecognized: ${permission}`,
+      title: copy.modules.permissions.unrecognized(permission),
       care: true,
-      why: 'Not a permission this version knows',
+      why: copy.modules.permissions.unrecognizedWhy,
     }
   )
 }

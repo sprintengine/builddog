@@ -1,4 +1,4 @@
-// The clock that the clone's scenes play by, on the homepage and on the tour.
+// The clock that the clone's scenes play by, on the homepage's laptop.
 // A scene plays only while its card is on screen and the page is in view,
 // and its clock stands still the rest of the time. With reduced motion, the
 // scene shows its finished still, and it changes over at once when that

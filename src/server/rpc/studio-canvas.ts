@@ -6,6 +6,7 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import type { StudioRequestContext } from './studio-rpc-types'
 import type { StudioCanvasAnswer, StudioCanvasDomain, StudioCanvasRefusal } from '../canvas/canvas-domain'
+import { copy } from '../../shared/copy'
 
 // The router's answers to `canvas.*`: each method's call on the machine's
 // boards, once the router has held the grant to the method's scope. A commit
@@ -35,7 +36,10 @@ export type StudioCanvasHandlerOptions<A extends Asking = Asking> = {
 }
 
 const unserved = (method: StudioCanvasMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` } }) as const
+  ({
+    ok: false,
+    error: { code: 'unavailable', message: copy.server.rpc.studioCanvas.thisBuildDogDoesNotServe(method) },
+  }) as const
 
 function answer<T>(outcome: StudioCanvasAnswer<T>): Answer<T> {
   return outcome.ok

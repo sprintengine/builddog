@@ -20,6 +20,7 @@ import type {
 } from '../../../shared/workspace-sync'
 import { followWindowStudioPush } from './windowStudioPush'
 import { windowHasStudio, windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to the desktop's workspace registry: the Studio protocol's
 // `workspaceSync.*` and its `workspaceSync.events` stream, the one-time
@@ -59,7 +60,7 @@ export function workspaceSyncReachable(_member: keyof WorkspaceSyncApi): boolean
   return windowHasStudio()
 }
 
-const UNSERVED = 'This copy of BuildDog does not serve its workspace registry to this window.'
+const UNSERVED = copy.studio.workspaceSync.thisCopyOfBuildDogDoes
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

@@ -413,7 +413,7 @@ export async function createEnvironmentChat(
               (sent) => (sent.ok ? null : sent.message),
               (error: unknown) => (error instanceof Error ? error.message : String(error)),
             )
-        : 'The chat did not start a session to take it.'
+        : copy.studio.environmentDiscovery.theChatDidNotStart
       return { created, first, environmentId }
     },
     { timeoutMs: CREATE_TIMEOUT_MS },

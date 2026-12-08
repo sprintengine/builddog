@@ -17,6 +17,7 @@ import {
   type TailscaleServeDeps,
 } from './tailscale-serve'
 import { integrationLedger, recordIntegrationWrite, type IntegrationWrite } from '../../integrations/ledger'
+import { copy } from '../../../shared/copy'
 
 // The service the IPC layer calls: one place that turns the serve wrapper's
 // primitives into the status document every client reads.
@@ -73,14 +74,14 @@ export function createTailnetShareService(deps: TailscaleServeDeps = {}): Tailne
     readStatus,
 
     async share(localPort: number): Promise<TailnetShareResult> {
-      if (!isUsablePort(localPort)) return refuse('That is not a port this machine can share.')
+      if (!isUsablePort(localPort)) return refuse(copy.main.automation.tailnet.tailnetShareService.thatIsNotAPort)
       const dnsName = await readSelfDnsName(deps)
       if (!dnsName) return refuse(describeServeDiagnostic('unavailable'))
       const served = await readServedPorts(deps)
       const servePort = allocateServePort(served, localPort)
       if (servePort === null) {
         return refuse(
-          `This machine is already sharing ${SERVE_PORT_LADDER.length} ports. Stop sharing one before starting another.`,
+          copy.main.automation.tailnet.tailnetShareService.thisMachineIsAlreadySharing(SERVE_PORT_LADDER.length),
         )
       }
       const result = await shareLocalPort({ localPort, servePort }, deps)
@@ -92,12 +93,12 @@ export function createTailnetShareService(deps: TailscaleServeDeps = {}): Tailne
     },
 
     async unshare(servePort: number): Promise<TailnetShareResult> {
-      if (!isUsablePort(servePort)) return refuse('That is not a port this machine is sharing.')
+      if (!isUsablePort(servePort)) return refuse(copy.main.automation.tailnet.tailnetShareService.thatIsNotAPort2)
       // Only ports this app could have handed out are ours to withdraw: a serve
       // mapping someone configured by hand — the tailnet front door included —
       // is not Studio's to take down.
       if (!SERVE_PORT_LADDER.includes(servePort)) {
-        return refuse('That port was not shared from BuildDog, so BuildDog will not stop it.')
+        return refuse(copy.main.automation.tailnet.tailnetShareService.thatPortWasNotShared)
       }
       const result = await unshareServePort({ servePort }, deps)
       if (!result.ok) return refuse(result.message)

@@ -2,6 +2,7 @@ import { wslRouteOfMachine } from '../../shared/environment-clients'
 import { isMachinePath } from '../../shared/machine-paths'
 import { machineRouteOfPath } from '../../shared/machine-spelling'
 import type { ConversationRuntime } from '../../main/conversation-runtime'
+import { copy } from '../../shared/copy'
 
 // What everything that drives or reads chats calls: the session API both IPC
 // and the network wrap, the tailnet conversation host, the module conversation
@@ -127,11 +128,10 @@ export function refuseOtherEnvironments(
   }
   const message = (route: string) => {
     const distro = route.startsWith('wsl:') ? route.slice('wsl:'.length) : null
-    if (distro && terminalsThere)
-      return `This chat's terminals run in WSL: ${distro}, and a chat agent cannot join it here. Start a new chat in WSL: ${distro} to talk to an agent there.`
+    if (distro && terminalsThere) return copy.server.core.conversationBackend.thisChatsTerminalsRunIn(distro)
     return distro
-      ? `This chat is WSL: ${distro}'s, and runs on that distribution's own BuildDog server.`
-      : 'This chat is on an SSH machine. Turn SSH machines on (Settings › Agents › BuildDog server) to open it.'
+      ? copy.server.core.conversationBackend.thisChatIsWSLS(distro)
+      : copy.server.core.conversationBackend.thisChatIsOnAn
   }
   // One wrapper per member, so a member read twice is the same function (a
   // listener handed in and later taken out again is found).

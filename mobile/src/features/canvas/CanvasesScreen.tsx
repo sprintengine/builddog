@@ -116,8 +116,8 @@ export function CanvasesScreen({
           <Card>
             <Text style={styles.notice}>
               {sessions.length === 0
-                ? "Pair a desktop to see its Canvas boards here."
-                : "No paired desktop lets this phone read its projects, so none can show its boards. Pair again with project access."}
+                ? copy.phone.canvas.canvasesScreen.pairADesktopToSee
+                : copy.phone.canvas.canvasesScreen.noPairedDesktopLetsThis}
             </Text>
           </Card>
         ) : loading ? (
@@ -154,7 +154,7 @@ export function CanvasesScreen({
                     return (
                       <CardRow
                         accessibilityHint={copy.phone.canvas.canvasesScreen.opensAPictureOfThe}
-                        accessibilityLabel={[board.name, meta, changed ? `changed ${changed}` : null].filter(Boolean).join(", ")}
+                        accessibilityLabel={[board.name, meta, changed ? copy.phone.canvas.canvasesScreen.changed(changed) : null].filter(Boolean).join(", ")}
                         first={index === 0}
                         key={board.id ?? `${board.workspaceId ?? ""}:${board.path}`}
                         leading={<CanvasGlyph size={iconSize.md} tone="textMuted" />}
@@ -167,7 +167,7 @@ export function CanvasesScreen({
                   })}
                 </Card>
               ) : read && !read.error ? (
-                <Text style={styles.footnote}>{copy.phone.canvas.canvasesScreen.noBoardsOn}{session.desktopName} yet.</Text>
+                <Text style={styles.footnote}>{copy.phone.canvas.canvasesScreen.noBoardsOn(session.desktopName)}</Text>
               ) : null}
               {read?.error ? <Text style={styles.footnote}>{read.error}</Text> : null}
               {(read?.notes ?? []).map((note) => (

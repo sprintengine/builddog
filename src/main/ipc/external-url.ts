@@ -1,4 +1,5 @@
 import { MACOS_FILES_AND_FOLDERS_SETTINGS_URL } from '../../shared/conversation/macosPrivacyFolders'
+import { copy } from '../../shared/copy'
 
 export type SafeExternalUrl = { ok: true; url: string } | { ok: false; message: string }
 
@@ -7,16 +8,16 @@ export type SafeExternalUrl = { ok: true; url: string } | { ok: false; message: 
 // clicking text a process happened to print into the terminal.
 export function safeExternalUrl(url: unknown): SafeExternalUrl {
   if (typeof url !== 'string' || url.trim() === '') {
-    return { ok: false, message: 'No link to open.' }
+    return { ok: false, message: copy.main.ipc.externalUrl.noLinkToOpen }
   }
   let protocol: string
   try {
     protocol = new URL(url).protocol
   } catch {
-    return { ok: false, message: `Not a valid link: ${url}` }
+    return { ok: false, message: copy.main.ipc.externalUrl.notAValidLink(url) }
   }
   if (protocol !== 'http:' && protocol !== 'https:') {
-    return { ok: false, message: `Cannot open ${protocol} links from the terminal.` }
+    return { ok: false, message: copy.main.ipc.externalUrl.cannotOpenLinksFromThe(protocol) }
   }
   return { ok: true, url }
 }

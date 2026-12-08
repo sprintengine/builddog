@@ -19,6 +19,7 @@ import type {
   SkillSource,
   SourceShape,
 } from '../../packages/studio-protocol/src/public'
+import { copy } from './copy'
 export type {
   AgentCapabilitiesInput,
   AgentCapabilitiesResult,
@@ -59,10 +60,10 @@ export type {
  * The control opens a folder picker. The previous "Add from file…" copy named
  * the wrong object (owner ruling 2026-09-08).
  */
-export const ADD_LOCAL_SKILL_SOURCE_LABEL = 'Add from folder…'
+export const ADD_LOCAL_SKILL_SOURCE_LABEL = copy.shared.skills.addFromFolder
 
 /** The skill-page accent that copies a catalogue skill into this workspace. */
-export const INSTALL_SKILL_LABEL = 'Install skill'
+export const INSTALL_SKILL_LABEL = copy.shared.skills.installSkill
 
 /** Which agent harness a skill targets, as the Studio protocol names it. */
 export type { SkillHarness } from '../../packages/studio-protocol/src/public'
@@ -96,12 +97,12 @@ export function sourceHasUpdate(source: Pick<SkillSource, 'commitSha' | 'headSha
 // else from every plugin manifest in its tree.
 
 export const SOURCE_SHAPE_LABEL: Record<SourceShape, string> = {
-  'claude-marketplace': 'Claude Code plugin marketplace',
-  'claude-plugin': 'Claude Code plugin',
-  'mcp-server': 'MCP server',
-  skills: 'Skills',
-  mixed: 'Skills and MCP servers',
-  empty: 'Nothing installable',
+  'claude-marketplace': copy.shared.skills.claudeCodePluginMarketplace,
+  'claude-plugin': copy.shared.skills.claudeCodePlugin,
+  'mcp-server': copy.shared.skills.mCPServer,
+  skills: copy.shared.skills.skills,
+  mixed: copy.shared.skills.skillsAndMCPServers,
+  empty: copy.shared.skills.nothingInstallable,
 }
 
 /**
@@ -367,12 +368,12 @@ export function unreadPluginReason(
 export function unreadPluginChip(plugin: ScannedPlugin): string | null {
   if (plugin.componentsKnown) return null
   const state = plugin.readState
-  if (state?.status === 'partial') return 'Partly read'
-  if (unreadPluginReason(plugin) !== 'unopened') return 'Not scanned'
-  if (state?.status === 'unreadable') return 'Could not be read'
-  if (state?.status === 'pending' && state.reason === 'rate-limited') return 'Rate limited'
-  if (state?.status === 'pending' && state.reason === 'offline') return 'GitHub unreachable'
-  return 'Not read yet'
+  if (state?.status === 'partial') return copy.shared.skills.partlyRead
+  if (unreadPluginReason(plugin) !== 'unopened') return copy.shared.skills.notScanned
+  if (state?.status === 'unreadable') return copy.shared.skills.couldNotBeRead
+  if (state?.status === 'pending' && state.reason === 'rate-limited') return copy.shared.skills.rateLimited
+  if (state?.status === 'pending' && state.reason === 'offline') return copy.shared.skills.gitHubUnreachable
+  return copy.shared.skills.notReadYet
 }
 
 /**
@@ -389,26 +390,25 @@ export function describeUnreadPlugin(plugin: ScannedPlugin): string {
   const reason = unreadPluginReason(plugin)
   if (reason === 'incomplete') {
     const unread = plugin.readState?.status === 'partial' ? plugin.readState.unread : []
-    const files = unread.length === 1 ? unread[0] : `${unread.length} of its files`
     // Named, because WHICH file went missing decides what is unknown: a lost
     // hooks file means nobody can be shown the commands the plugin would run,
     // which is why this is not listed as a plugin that ships none.
-    return `${files} could not be read, so this is not all of the plugin — its hooks and servers may be understated. Open it, or Sync the source, to read it again.`
+    return copy.shared.skills.couldNotBeReadSo(unread)
   }
   if (reason !== 'unopened') {
-    return 'This source lists more plugins than one scan reads, and this one was past the limit. Its components are unknown, and opening it reads nothing — Sync the source when it has fewer.'
+    return copy.shared.skills.thisSourceListsMorePlugins
   }
   const state = plugin.readState
   if (state?.status === 'unreadable') {
-    return `${state.message} Its components cannot be listed from here.`
+    return copy.shared.skills.itsComponentsCannotBeListed(state.message)
   }
   if (state?.status === 'pending' && state.reason === 'rate-limited') {
-    return 'GitHub rate-limited the scan before this plugin was read. Open it to read it now, or Sync once the limit resets.'
+    return copy.shared.skills.gitHubRateLimitedTheScan
   }
   if (state?.status === 'pending' && state.reason === 'offline') {
-    return 'GitHub could not be reached while the scan was reading this plugin. Sync when the connection is back.'
+    return copy.shared.skills.gitHubCouldNotBeReached
   }
-  return 'Not read yet. Its components are unknown until its repository is read.'
+  return copy.shared.skills.notReadYetItsComponents
 }
 
 /**
@@ -424,33 +424,33 @@ export function describePluginComponents(plugin: ScannedPlugin): string {
   if (!plugin.componentsKnown) {
     const state = plugin.readState
     if (state?.status === 'partial') {
-      return `Partly read — ${state.unread.length} ${state.unread.length === 1 ? 'file' : 'files'} could not be read`
+      return copy.shared.skills.partlyReadFilesCouldNotBe(state.unread.length)
     }
-    if (unreadPluginReason(plugin) !== 'unopened') return 'Not read by this scan'
-    if (!state || state.status === 'read' || state.status === 'listed') return 'Read when opened'
+    if (unreadPluginReason(plugin) !== 'unopened') return copy.shared.skills.notReadByThisScan
+    if (!state || state.status === 'read' || state.status === 'listed') return copy.shared.skills.readWhenOpened
     if (state.status === 'unreadable') return state.message
-    if (state.reason === 'rate-limited') return 'Not read — GitHub rate limit reached'
-    if (state.reason === 'offline') return 'Not read — GitHub could not be reached'
-    return 'Not read yet — read when opened'
+    if (state.reason === 'rate-limited') return copy.shared.skills.notReadGitHubRateLimit
+    if (state.reason === 'offline') return copy.shared.skills.notReadGitHubCouldNot
+    return copy.shared.skills.notReadYetReadWhen
   }
   const c = plugin.components
   const parts: string[] = []
-  const count = (n: number, one: string, many: string): void => {
-    if (n > 0) parts.push(`${n} ${n === 1 ? one : many}`)
+  const count = (n: number, words: (count: number) => string): void => {
+    if (n > 0) parts.push(words(n))
   }
-  count(c.skills.length, 'skill', 'skills')
-  count(c.commands.length, 'command', 'commands')
-  count(c.agents.length, 'agent', 'agents')
-  count(c.mcpServers.length, 'MCP', 'MCP')
-  count(c.lspServers.length, 'LSP server', 'LSP servers')
-  count(c.hooks.length, 'hook', 'hooks')
-  return parts.length > 0 ? parts.join(' · ') : 'No components declared'
+  count(c.skills.length, copy.shared.skills.skillCount)
+  count(c.commands.length, copy.shared.skills.commandCount)
+  count(c.agents.length, copy.shared.skills.agentCount)
+  count(c.mcpServers.length, copy.shared.skills.mcpCount)
+  count(c.lspServers.length, copy.shared.skills.lspServerCount)
+  count(c.hooks.length, copy.shared.skills.hookCount)
+  return parts.length > 0 ? parts.join(' · ') : copy.shared.skills.noComponentsDeclared
 }
 
 export const SKILL_ENTRY_FILE = 'SKILL.md'
 
 /** Group name for skills that sit directly at a source's root. */
-export const SKILL_REPO_ROOT_GROUP = '(repo root)'
+export const SKILL_REPO_ROOT_GROUP = copy.shared.skills.repoRoot
 
 /**
  * Group name for skills a `.claude-plugin/marketplace.json` does not list.
@@ -466,7 +466,7 @@ export const SKILL_REPO_ROOT_GROUP = '(repo root)'
  * it: one heading, every skill reachable, which is the better of the two ways
  * that collision can go.
  */
-export const SKILL_UNLISTED_GROUP = 'Everything else'
+export const SKILL_UNLISTED_GROUP = copy.shared.skills.everythingElse
 
 // Our own marketplace, an always-present source since the studio-marketplace
 // ruling (2026-09-06). It was two backends behind one tab — a folder scan under
@@ -489,6 +489,7 @@ export const STUDIO_SKILL_SOURCE_NAME = 'BuildDog'
 export const OFFICIAL_PLUGINS_SKILL_SOURCE_REPO = 'anthropics/claude-plugins-official'
 export const OFFICIAL_PLUGINS_SKILL_SOURCE_ID = `github:${OFFICIAL_PLUGINS_SKILL_SOURCE_REPO}`
 /** What that source is CALLED: the publisher, not the repository path. */
+// not-copy: this is the publisher's name, a name rather than words
 export const OFFICIAL_PLUGINS_SKILL_SOURCE_NAME = 'Anthropic'
 
 /**
@@ -801,19 +802,19 @@ export function skillNameWarning(name: string, dirName: string): string {
   // directory name, which is not a claim about the skill's own frontmatter.
   if (name === '') return ''
   if (name.length > SKILL_NAME_MAX_LENGTH) {
-    return `Its name is ${name.length} characters; the Agent Skills specification allows ${SKILL_NAME_MAX_LENGTH}.`
+    return copy.shared.skills.itsNameIsCharacters(name.length, SKILL_NAME_MAX_LENGTH)
   }
   if (![...name].every(isSpecNameCharacter)) {
-    return `Its name “${name}” uses characters the Agent Skills specification does not allow — lowercase letters, numbers and hyphens only.`
+    return copy.shared.skills.itsNameUsesCharactersThe(name)
   }
   if (name.startsWith('-') || name.endsWith('-')) {
-    return `Its name “${name}” starts or ends with a hyphen, which the Agent Skills specification does not allow.`
+    return copy.shared.skills.itsNameStartsOrEnds(name)
   }
   if (name.includes('--')) {
-    return `Its name “${name}” has a doubled hyphen, which the Agent Skills specification does not allow.`
+    return copy.shared.skills.itsNameHasADoubled(name)
   }
   if (dirName !== '' && name !== dirName) {
-    return `Its name “${name}” is not its directory name “${dirName}”, which the Agent Skills specification requires.`
+    return copy.shared.skills.itsNameIsNotIts(name, dirName)
   }
   return ''
 }
@@ -886,12 +887,12 @@ export function sourceUpdateIntervalMs(hasToken: boolean, transport: SkillRepoTr
 /** "3 hours", "12 minutes", "just now" — the age of a check, said plainly. */
 export function describeCheckAge(ageMs: number): string {
   const minutes = Math.floor(ageMs / 60_000)
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`
+  if (minutes < 1) return copy.shared.skills.justNow
+  if (minutes < 60) return copy.shared.skills.minutesAgo(minutes)
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`
+  if (hours < 24) return copy.shared.skills.hoursAgo(hours)
   const days = Math.floor(hours / 24)
-  return `${days} day${days === 1 ? '' : 's'} ago`
+  return copy.shared.skills.daysAgo(days)
 }
 
 /**
@@ -904,10 +905,10 @@ export function sourceUpdateSkipMessage(
   transport: SkillRepoTransport = 'api',
 ): string {
   const age = describeCheckAge(ageMs)
-  if (transport === 'git') return `Checked ${age}; the studio checks each source once an hour over git.`
+  if (transport === 'git') return copy.shared.skills.checkedTheStudioChecksEach(age)
   return hasToken
-    ? `Checked ${age}; the studio checks each source once an hour.`
-    : `Checked ${age}; without a GitHub token the studio checks each source once a day.`
+    ? copy.shared.skills.checkedTheStudioChecksEach2(age)
+    : copy.shared.skills.checkedWithoutAGitHubToken(age)
 }
 
 /**
@@ -917,5 +918,5 @@ export function sourceUpdateSkipMessage(
  */
 export function sourceUpdateCadenceLine(hasToken: boolean, transport: SkillRepoTransport = 'api'): string | null {
   if (transport === 'git' || hasToken) return null
-  return 'Without a GitHub token, BuildDog checks plugin sources for updates once a day instead of every hour.'
+  return copy.shared.skills.withoutAGitHubTokenBuildDog
 }

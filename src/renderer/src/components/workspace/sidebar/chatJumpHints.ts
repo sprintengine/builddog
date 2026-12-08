@@ -30,6 +30,7 @@ export type HintKeyEvent = {
   shiftKey: boolean
 }
 
+// not-copy: KeyboardEvent key names that the code compares, which no person reads.
 const MODIFIER_KEY_NAMES: ReadonlySet<string> = new Set(['Control', 'Meta', 'Alt', 'Shift', 'OS', 'AltGraph'])
 
 function heldModifiers(event: HintKeyEvent): HeldModifiers {

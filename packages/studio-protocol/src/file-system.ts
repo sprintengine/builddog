@@ -21,9 +21,8 @@ import { isStudioPath } from './key.js'
 // same core serves them.
 //
 // Grants. Reading is `files:read`; changing a file, a folder or a name is
-// `files:write`. A client that is not an owner (or an owner's connection held
-// to known folders, as a tailnet one is) names paths only inside the folders
-// Studio knows. A Studio resolves the path it was given, every link
+// `files:write`. A client that is not an owner names paths only inside the
+// folders Studio knows; an owner's grant names any, however it connects. A Studio resolves the path it was given, every link
 // followed and every `..` taken, and refuses one whose real place is outside
 // them as if it were not there (`not_found`). Its writes are held to the
 // workspaces' own folders, never Studio's stores of what chats sent.

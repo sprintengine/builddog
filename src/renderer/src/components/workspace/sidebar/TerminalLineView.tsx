@@ -76,8 +76,8 @@ export function TerminalLineView({
   const runtimeLabel = line.cli
     ? labelForCliRuntime(line.cli as AgentCli)
     : line.kind === 'remote'
-      ? 'Remote terminal'
-      : 'Terminal'
+      ? copy.workspace.sidebar.terminalLineView.remoteTerminal
+      : copy.workspace.sidebar.terminalLineView.terminal
   // The mark carries the terminal's name (owner ruling 2026-09-05), the way
   // the machine glyph below carries its machine's: the name is worth a hover,
   // not a column of row text spending the line's width on a word the row's

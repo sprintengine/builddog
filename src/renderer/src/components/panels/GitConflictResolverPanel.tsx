@@ -174,7 +174,9 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
         subtitle={state.conflict.relativePath}
         primaryAction={
           <PrimaryButton onClick={() => void saveResolved()} disabled={state.saving}>
-            {state.saving ? 'Saving…' : 'Save & mark resolved'}
+            {state.saving
+              ? copy.panels.gitConflictResolverPanel.saving
+              : copy.panels.gitConflictResolverPanel.saveMarkResolved}
           </PrimaryButton>
         }
       />
@@ -191,13 +193,13 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
             title={labels.ours}
             content={state.conflict.ours ?? ''}
             language={language}
-            empty="This side has no version of the file."
+            empty={copy.panels.gitConflictResolverPanel.thisSideHasNoVersion}
           />
           <ConflictReadOnlyPane
             title={labels.theirs}
             content={state.conflict.theirs ?? ''}
             language={language}
-            empty="This side has no version of the file."
+            empty={copy.panels.gitConflictResolverPanel.thisSideHasNoVersion}
           />
         </div>
 

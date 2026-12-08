@@ -8,6 +8,7 @@ import { catchUpResult } from '../../main/worktree-pool/worktree-pool-service'
 import { dependencyInstallSettingFor } from '../../shared/ipc/worktree-pool'
 import type { StudioWorktreePool } from '../core/studio-worktree-pool'
 import type { StudioWorktrees } from './studio-worktrees-types'
+import { copy } from '../../shared/copy'
 
 // The protocol's `worktrees.*` and `settledChats.*`, answered from the pool
 // the Studio core keeps (core/studio-worktree-pool.ts): Settings ▸ Worktrees,
@@ -80,7 +81,9 @@ export function createStudioWorktrees(worktrees: StudioWorktreePool): StudioWork
       // than running under it. A turn's own restore runs under the turn's
       // hold (chat-folder-guard.ts), not through here.
       'worktrees.restore': async ({ input }) => {
-        const hold = await worktreeLeases.acquireShared(input.path, { reason: 'its chat is bringing it back' })
+        const hold = await worktreeLeases.acquireShared(input.path, {
+          reason: copy.server.worktrees.studioWorktrees.itsChatIsBringingIt,
+        })
         if ('busy' in hold) return { ok: false, message: hold.busy }
         try {
           return await withGitHost(scopedHost(input.hostId), () => restoreGitWorktree(input))

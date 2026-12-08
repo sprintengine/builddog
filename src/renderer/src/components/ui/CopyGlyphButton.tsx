@@ -3,6 +3,7 @@ import { CheckIcon, CopyIcon } from '../AppIcons'
 import { copyToClipboardWithToast, type ClipboardTextSource } from '../../utils/copyToClipboardWithToast'
 import { IconButton, type GhostTone } from './Buttons'
 import { Tooltip } from './Tooltip'
+import { copy } from '../../../../shared/copy'
 
 /**
  * How long the check holds before the copy glyph comes back. Long enough to be
@@ -13,7 +14,7 @@ import { Tooltip } from './Tooltip'
 export const COPY_CONFIRM_MS = 1200
 
 /** How a rich copy is asked for as markdown alone, said after its label. */
-const MARKDOWN_ONLY_HINT = 'Shift-click for Markdown'
+const MARKDOWN_ONLY_HINT = copy.ui.copyGlyphButton.shiftClickForMarkdown
 
 export type CopyGlyphButtonProps = {
   /** What lands on the clipboard. A function is called only on click, so an
@@ -107,7 +108,7 @@ export function CopyGlyphButton({
       {/* Always mounted, so the text change is what gets announced; a region
           inserted already holding "Copied" is skipped by most screen readers. */}
       <span role="status" aria-live="polite" className="sr-only">
-        {copied ? 'Copied' : ''}
+        {copied ? copy.ui.copyGlyphButton.copied : ''}
       </span>
     </span>
   )

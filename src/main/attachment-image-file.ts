@@ -2,6 +2,7 @@ import { createHash } from 'crypto'
 import { chmod, lstat, mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'fs/promises'
 import { basename, extname, join } from 'path'
 import { tmpdir } from 'os'
+import { copy } from '../shared/copy'
 
 // Where an image that exists only as bytes becomes a file on disk. Two callers
 // want the same thing: the composer, which attaches a pasted or dropped image
@@ -80,7 +81,7 @@ async function privateImagesRoot(): Promise<string> {
   const info = await lstat(root)
   const uid = process.getuid?.()
   if (!info.isDirectory() || info.isSymbolicLink() || (uid !== undefined && info.uid !== uid))
-    throw new Error('BuildDog’s folder for images is not this user’s own, so the image was not saved.')
+    throw new Error(copy.main.attachmentImageFile.buildDogsFolderForImagesIs)
   if ((info.mode & 0o077) !== 0) await chmod(root, 0o700)
   return root
 }
@@ -101,11 +102,11 @@ export async function writeAttachmentImageFile(input: AttachmentImageInput, fall
 function imageBytesOf(input: AttachmentImageInput): { bytes: Buffer; extension: string } {
   const mediaType = typeof input?.mediaType === 'string' ? input.mediaType : ''
   const extension = ATTACHMENT_IMAGE_EXTENSIONS[mediaType]
-  if (!extension) throw new Error('Only PNG, JPEG, WebP, and GIF images can be attached.')
-  if (typeof input.dataBase64 !== 'string') throw new Error('That image could not be read.')
+  if (!extension) throw new Error(copy.main.attachmentImageFile.onlyPNGJPEGWebPAnd)
+  if (typeof input.dataBase64 !== 'string') throw new Error(copy.main.attachmentImageFile.thatImageCouldNotBe)
   const bytes = Buffer.from(input.dataBase64, 'base64')
-  if (bytes.length === 0) throw new Error('That image could not be read.')
-  if (bytes.length > MAX_ATTACHMENT_IMAGE_BYTES) throw new Error('That image is too large to attach.')
+  if (bytes.length === 0) throw new Error(copy.main.attachmentImageFile.thatImageCouldNotBe)
+  if (bytes.length > MAX_ATTACHMENT_IMAGE_BYTES) throw new Error(copy.main.attachmentImageFile.thatImageIsTooLarge)
   return { bytes, extension }
 }
 

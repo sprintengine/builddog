@@ -206,10 +206,7 @@ const HUNG_EXIT_WAIT_MS = 15_000
 
 /** The refusal a WSL 1 distribution gets (decision R70). */
 export function wsl1Refusal(distro: string): string {
-  return (
-    `WSL: ${distro} runs on WSL 1, and chats there need WSL 2. ` +
-    `Convert it with "wsl --set-version ${distro} 2" in a Windows terminal, then try again.`
-  )
+  return copy.server.wsl.wslEnvironmentManager.runsOnWsl1AndChats(distro)
 }
 
 type Handle = {
@@ -394,10 +391,10 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
       const timer = setTimeout(
         () =>
           reject(
-            new WslSetupError(
-              `The BuildDog server in ${handle.distro} that stopped answering is still being stopped; try again in a moment.`,
-              { fatal: false, code: 'start' },
-            ),
+            new WslSetupError(copy.server.wsl.wslEnvironmentManager.theBuildDogServerInThat(handle.distro), {
+              fatal: false,
+              code: 'start',
+            }),
           ),
         HUNG_EXIT_WAIT_MS,
       )
@@ -435,26 +432,22 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     state.missed++
     if (state.missed < MISSED_PROBES_TO_KILL) return
     log(`The BuildDog server in ${handle.distro} missed ${state.missed} pings in a row; stopping it.`)
-    stopAsHung(
-      handle,
-      server,
-      `The BuildDog server in ${handle.distro} stopped answering, so it was stopped. It starts again with the next message.`,
-    )
+    stopAsHung(handle, server, copy.server.wsl.wslEnvironmentManager.theBuildDogServerInStopped4(handle.distro))
   }
 
   async function checkDistro(distro: string): Promise<void> {
     const listing = await deps.listDistros({ force: false })
     if (!listing.distros) {
-      throw new WslSetupError(
-        'Couldn\'t set up WSL: WSL is not installed on this PC, or it did not answer. Install it with "wsl --install".',
-        { fatal: true, code: 'wsl-missing' },
-      )
+      throw new WslSetupError(copy.server.wsl.wslEnvironmentManager.couldntSetUpWSLWSL, {
+        fatal: true,
+        code: 'wsl-missing',
+      })
     }
     const listed = listing.distros.find((entry) => entry.name === distro)
     if (!listed) {
       const fresh = await deps.listDistros({ force: true })
       if (!fresh.distros?.some((entry) => entry.name === distro))
-        throw new WslSetupError(`Couldn't set up WSL: ${distro} is not installed on this PC.`, {
+        throw new WslSetupError(copy.server.wsl.wslEnvironmentManager.couldntSetUpWSLIs(distro), {
           fatal: true,
           code: 'distro-missing',
         })
@@ -471,7 +464,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     const paths = wslServerPaths(boot.home, deps.profile)
     const appDir = boot.appDir.replace(/\/+$/u, '')
     if (!appDir.endsWith(`/${serverTreeName(deps.app.version)}`))
-      throw new Error(`it runs from ${appDir}, not this app version's server tree.`)
+      throw new Error(copy.server.wsl.wslEnvironmentManager.itRunsFromNotThis(appDir))
     // The envelope's build stamp is empty (the desktop's own stamp is not the
     // tree's), so the build is checked here instead: the launch script's digest
     // check and its exec are not one step, and another copy of the app of the
@@ -480,7 +473,12 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     const expected = deps.treeBuild?.() ?? null
     if (expected && boot.builtAt !== expected.builtAt)
       throw new WslSetupError(
-        `The BuildDog server in ${handle.distro} is another build of version ${deps.app.version} (built ${boot.builtAt ?? 'at an unknown time'}, not ${expected.builtAt}); another copy of the app installed it. This build's server is installed again.`,
+        copy.server.wsl.wslEnvironmentManager.isAnotherBuild(
+          handle.distro,
+          deps.app.version,
+          boot.builtAt,
+          expected.builtAt,
+        ),
         { fatal: false, code: 'start' },
       )
     return {
@@ -516,32 +514,34 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
   ): Promise<{ stream: Duplex; transport: WslServerTransport; reason: string }> {
     const server = handle.server
     const token = handle.token
-    if (!server || !token) throw new Error(`The BuildDog server in ${handle.distro} is not running.`)
+    if (!server || !token) throw new Error(copy.server.wsl.wslEnvironmentManager.theBuildDogServerInIs(handle.distro))
     const door = server.ready.frontDoor
-    if (!door) throw new Error(`The BuildDog server in ${handle.distro} opened no front door.`)
-    let reason = 'the bridge is chosen in Settings'
+    if (!door) throw new Error(copy.server.wsl.wslEnvironmentManager.theBuildDogServerInOpened(handle.distro))
+    let reason = copy.server.wsl.wslEnvironmentManager.theBridgeIsChosenInSettings
     if (deps.transportFor(handle.distro) !== 'stdio') {
-      if (door.port === null) reason = 'the loopback door did not open in the distribution'
+      if (door.port === null) reason = copy.server.wsl.wslEnvironmentManager.theLoopbackDoorDidNot
       else {
         try {
           const socket = await connectLoopback(door.port)
           return {
             stream: await enterFrontDoor(socket, { token, purpose }),
             transport: 'loopback',
-            reason: 'loopback answered',
+            reason: copy.server.wsl.wslEnvironmentManager.loopbackAnswered,
           }
         } catch (error) {
           // A server that died under the attempt says nothing about loopback.
           if (handle.server !== server || server.exited())
-            throw new Error(`The BuildDog server in ${handle.distro} stopped.`)
+            throw new Error(copy.server.wsl.wslEnvironmentManager.theBuildDogServerInStopped(handle.distro))
           // A squatter's decoy fails the proof here, and gets nothing.
-          reason = `loopback did not work (${error instanceof Error ? error.message : String(error)})`
+          reason = copy.server.wsl.wslEnvironmentManager.loopbackDidNotWork(
+            error instanceof Error ? error.message : String(error),
+          )
           log(`The BuildDog server in ${handle.distro}: ${reason}; using the stdio bridge.`)
         }
       }
     }
     if (!door.socketPath)
-      throw new Error(`The BuildDog server in ${handle.distro} has no bridge socket, and ${reason}.`)
+      throw new Error(copy.server.wsl.wslEnvironmentManager.theBuildDogServerInHas(handle.distro, reason))
     const bridged = await openBridge(
       () => deps.runner.spawnShell(handle.distro),
       buildBridgeScript(deps.app.version),
@@ -625,8 +625,8 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
       const reconnect = async (): Promise<WslServerConnection> => {
         const alive = await answersAgain(handle, server)
         if (server.exited() || handle.server !== server)
-          throw new Error(`The BuildDog server in ${handle.distro} stopped.`)
-        if (!alive) throw new Error('the server did not answer a ping.')
+          throw new Error(copy.server.wsl.wslEnvironmentManager.theBuildDogServerInStopped(handle.distro))
+        if (!alive) throw new Error(copy.server.wsl.wslEnvironmentManager.theServerDidNotAnswer)
         log(`The BuildDog server in ${handle.distro} is still running; reconnecting.`)
         return connectOwner(handle)
       }
@@ -645,11 +645,15 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
           stopAsHung(
             handle,
             server,
-            `The connection to the BuildDog server in ${handle.distro} was lost: ${error instanceof Error ? error.message : String(error)}`,
+            copy.server.wsl.wslEnvironmentManager.theConnectionToTheBuildDogServerWasLost(
+              handle.distro,
+              error instanceof Error ? error.message : String(error),
+            ),
           )
         },
       )
     }
+    // not-copy: Why the connection was lost, which only goes into a line in the server's log.
     void owner.closed.then(
       () => lost('its BuildDog connection ended'),
       (error: unknown) =>
@@ -705,7 +709,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     if (state && (handle.runningState ? state !== handle.runningState : /^stopped$/iu.test(state))) {
       setStatus(handle, {
         state: 'shut-down',
-        reason: `WSL was shut down, so the BuildDog server in ${handle.distro} stopped. It starts again with the next message.`,
+        reason: copy.server.wsl.wslEnvironmentManager.wSLWasShutDownSo(handle.distro),
       })
       return
     }
@@ -720,7 +724,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     const how = describeServerExit(exit)
     setStatus(handle, {
       state: 'unavailable',
-      reason: `The BuildDog server in ${handle.distro} stopped unexpectedly (${how}). It starts again with the next message.`,
+      reason: copy.server.wsl.wslEnvironmentManager.theBuildDogServerInStopped2(handle.distro, how),
     })
     log(`The BuildDog server in ${handle.distro} stopped unexpectedly (${how}).`)
     restartIfHeld(handle, wait)
@@ -751,11 +755,14 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
   async function start(handle: Handle): Promise<WslServerConnection> {
     if (handle.retryAt > now()) {
       throw new WslSetupError(
-        `The BuildDog server in ${handle.distro} stopped a moment ago; it is tried again in ${Math.ceil((handle.retryAt - now()) / 1000)} s.`,
+        copy.server.wsl.wslEnvironmentManager.theBuildDogServerInStopped3(
+          handle.distro,
+          Math.ceil((handle.retryAt - now()) / 1000),
+        ),
         { fatal: false, code: 'start' },
       )
     }
-    setStatus(handle, { state: 'starting', reason: `Starting WSL: ${handle.distro}…` })
+    setStatus(handle, { state: 'starting', reason: copy.server.wsl.wslEnvironmentManager.startingWSL(handle.distro) })
     try {
       await checkDistro(handle.distro)
       const payload = deps.payload()
@@ -837,7 +844,10 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
         error instanceof WslSetupError
           ? error
           : new WslSetupError(
-              `The BuildDog server in ${handle.distro} could not be reached: ${error instanceof Error ? error.message : String(error)}`,
+              copy.server.wsl.wslEnvironmentManager.theBuildDogServerInCould(
+                handle.distro,
+                error instanceof Error ? error.message : String(error),
+              ),
               { fatal: false, code: 'start' },
             )
       const server = handle.server

@@ -8,6 +8,7 @@
 import type { CanvasElement } from './types'
 import { canvasElementBox, canvasElementLabel, indexScene } from './skeleton'
 import type { CanvasSceneIndex } from './skeleton'
+import { copy } from '../copy'
 
 /** Below this, a change is a rounding artefact of the editor, not a move. */
 export const CANVAS_DIFF_MOVE_THRESHOLD = 1
@@ -49,12 +50,14 @@ export function summariseChanges(before: CanvasElement[], after: CanvasElement[]
     if (from.subjects.has(id)) continue
     const box = canvasElementBox(element)
     const label = canvasElementLabel(element, to.index)
-    added.push(`Added ${element.type} ${label ? `"${label}"` : id} at (${Math.round(box.x)},${Math.round(box.y)})`)
+    added.push(
+      copy.shared.canvas.diff.addedIdAt(element.type, label ? `"${label}"` : id, Math.round(box.x), Math.round(box.y)),
+    )
   }
 
   for (const [id, element] of from.subjects) {
     if (to.subjects.has(id)) continue
-    removed.push(`Removed ${nameOf(element, from.index)}`)
+    removed.push(copy.shared.canvas.diff.removed(nameOf(element, from.index)))
   }
 
   for (const [id, next] of to.subjects) {
@@ -70,9 +73,9 @@ export function summariseChanges(before: CanvasElement[], after: CanvasElement[]
     const name = nameOf(next, to.index)
     const at = `(${Math.round(now.x)},${Math.round(now.y)})`
     const size = `${Math.round(now.width)}x${Math.round(now.height)}`
-    if (moved && resized) geometry.push(`Moved ${name} to ${at} and resized to ${size}`)
-    else if (moved) geometry.push(`Moved ${name} to ${at}`)
-    else if (resized) geometry.push(`Resized ${name} to ${size}`)
+    if (moved && resized) geometry.push(copy.shared.canvas.diff.movedAndResized(name, at, size))
+    else if (moved) geometry.push(copy.shared.canvas.diff.moved(name, at))
+    else if (resized) geometry.push(copy.shared.canvas.diff.resized(name, size))
 
     // A label lives in its own element, but nobody thinks of it that way: an
     // edited label is reported as the shape being renamed.
@@ -80,7 +83,7 @@ export function summariseChanges(before: CanvasElement[], after: CanvasElement[]
     const nowLabel = canvasElementLabel(next, to.index)
     if (wasLabel !== nowLabel) {
       const subject = wasLabel ? `"${wasLabel}"` : `${next.type} ${id}`
-      relabelled.push(`Relabelled ${subject} -> ${nowLabel ? `"${nowLabel}"` : '(no label)'}`)
+      relabelled.push(copy.shared.canvas.diff.relabelled(subject, nowLabel))
     }
   }
 
@@ -88,7 +91,7 @@ export function summariseChanges(before: CanvasElement[], after: CanvasElement[]
   if (all.length <= CANVAS_DIFF_MAX_LINES) return all
   return [
     ...all.slice(0, CANVAS_DIFF_MAX_LINES),
-    `... and ${all.length - CANVAS_DIFF_MAX_LINES} more change(s). Re-read the board.`,
+    copy.shared.canvas.diff.andMoreChangeSRe(all.length - CANVAS_DIFF_MAX_LINES),
   ]
 }
 

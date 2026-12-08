@@ -8,6 +8,7 @@ import type {
 } from '../shared/plugin-manifest'
 import { validateCliPluginManifest } from '../shared/cli-plugin-manifest'
 import { isRecord } from '../shared/records'
+import { copy } from '../shared/copy'
 
 const VARIABLE_TYPES = ['string', 'enum', 'boolean', 'number'] as const
 const PROVIDER_TYPES: ConversationProviderType[] = ['model-provider', 'agent-harness']
@@ -30,7 +31,7 @@ const CLI_ONLY_FIELDS = [
 export function validateManifestStructure(value: unknown): PluginManifestValidationResult {
   const issues: PluginManifestValidationIssue[] = []
   if (!isRecord(value)) {
-    return { ok: false, issues: [{ path: '', message: 'Manifest must be an object.' }] }
+    return { ok: false, issues: [{ path: '', message: copy.main.pluginManifestValidate.manifestMustBeAnObject }] }
   }
 
   if (value.kind === 'provider') {
@@ -61,7 +62,7 @@ function validateProviderManifestStructure(
   ) {
     issues.push({
       path: 'providerType',
-      message: `providerType must be one of: ${PROVIDER_TYPES.join(', ')}.`,
+      message: copy.main.pluginManifestValidate.providerTypeMustBeOneOf(PROVIDER_TYPES.join(', ')),
     })
   }
 
@@ -86,7 +87,7 @@ function validateProviderManifestStructure(
     if (field in value) {
       issues.push({
         path: field,
-        message: `${field} is only valid on CLI manifests.`,
+        message: copy.main.pluginManifestValidate.isOnlyValidOnCLI(field),
       })
     }
   }
@@ -100,7 +101,7 @@ function validateProviderManifestStructure(
 
 function validateProviderAdapter(value: unknown, issues: PluginManifestValidationIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'adapter', message: 'adapter must be an object when present.' })
+    issues.push({ path: 'adapter', message: copy.main.pluginManifestValidate.adapterMustBeAnObject })
     return
   }
   if (
@@ -109,7 +110,7 @@ function validateProviderAdapter(value: unknown, issues: PluginManifestValidatio
   ) {
     issues.push({
       path: 'adapter.kind',
-      message: `adapter.kind must be one of: ${PROVIDER_ADAPTER_KINDS.join(', ')}.`,
+      message: copy.main.pluginManifestValidate.adapterKindMustBeOne(PROVIDER_ADAPTER_KINDS.join(', ')),
     })
     return
   }
@@ -117,37 +118,46 @@ function validateProviderAdapter(value: unknown, issues: PluginManifestValidatio
     if (!isSafeRelativePath(value.entry)) {
       issues.push({
         path: 'adapter.entry',
-        message: 'adapter.entry must be a safe relative path inside the provider package.',
+        message: copy.main.pluginManifestValidate.adapterEntryMustBeA,
       })
     }
     if (typeof value.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(value.sha256)) {
       issues.push({
         path: 'adapter.sha256',
-        message: 'adapter.sha256 must be a hex-encoded sha256 digest of the adapter entry.',
+        message: copy.main.pluginManifestValidate.adapterSha256MustBeA,
       })
     }
     return
   }
   if ('entry' in value && value.entry !== undefined) {
-    issues.push({ path: 'adapter.entry', message: 'adapter.entry is only valid for trusted-executable adapters.' })
+    issues.push({ path: 'adapter.entry', message: copy.main.pluginManifestValidate.adapterEntryIsOnlyValid })
   }
 }
 
 function validateOpenAiCompatible(value: unknown, issues: PluginManifestValidationIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'openaiCompatible', message: 'openaiCompatible must be an object when present.' })
+    issues.push({ path: 'openaiCompatible', message: copy.main.pluginManifestValidate.openaiCompatibleMustBeAnObject })
     return
   }
   if (typeof value.baseUrl !== 'string' || !value.baseUrl.trim()) {
-    issues.push({ path: 'openaiCompatible.baseUrl', message: 'openaiCompatible.baseUrl is required.' })
+    issues.push({
+      path: 'openaiCompatible.baseUrl',
+      message: copy.main.pluginManifestValidate.openaiCompatibleBaseUrlIsRequired,
+    })
   } else {
     try {
       const url = new URL(value.baseUrl)
       if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-        issues.push({ path: 'openaiCompatible.baseUrl', message: 'openaiCompatible.baseUrl must use http or https.' })
+        issues.push({
+          path: 'openaiCompatible.baseUrl',
+          message: copy.main.pluginManifestValidate.openaiCompatibleBaseUrlMustUseHttp,
+        })
       }
     } catch {
-      issues.push({ path: 'openaiCompatible.baseUrl', message: 'openaiCompatible.baseUrl must be a valid URL.' })
+      issues.push({
+        path: 'openaiCompatible.baseUrl',
+        message: copy.main.pluginManifestValidate.openaiCompatibleBaseUrlMustBeA,
+      })
     }
   }
   if ('chatCompletionsPath' in value && value.chatCompletionsPath !== undefined) {
@@ -158,7 +168,7 @@ function validateOpenAiCompatible(value: unknown, issues: PluginManifestValidati
     ) {
       issues.push({
         path: 'openaiCompatible.chatCompletionsPath',
-        message: 'openaiCompatible.chatCompletionsPath must be an absolute URL path.',
+        message: copy.main.pluginManifestValidate.openaiCompatibleChatCompletionsPath,
       })
     }
   }
@@ -166,7 +176,7 @@ function validateOpenAiCompatible(value: unknown, issues: PluginManifestValidati
     if (typeof value.modelsPath !== 'string' || !value.modelsPath.startsWith('/') || value.modelsPath.includes('..')) {
       issues.push({
         path: 'openaiCompatible.modelsPath',
-        message: 'openaiCompatible.modelsPath must be an absolute URL path.',
+        message: copy.main.pluginManifestValidate.openaiCompatibleModelsPathMustBeAn,
       })
     }
   }
@@ -174,33 +184,42 @@ function validateOpenAiCompatible(value: unknown, issues: PluginManifestValidati
 
 function validateSignature(value: unknown, issues: PluginManifestValidationIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'signature', message: 'signature must be an object when present.' })
+    issues.push({ path: 'signature', message: copy.main.pluginManifestValidate.signatureMustBeAnObject })
     return
   }
   if (value.algorithm !== 'ed25519') {
-    issues.push({ path: 'signature.algorithm', message: 'signature.algorithm must be "ed25519".' })
+    issues.push({
+      path: 'signature.algorithm',
+      message: copy.main.pluginManifestValidate.signatureAlgorithmMustBeEd25519,
+    })
   }
   if (!isBase64(value.publicKey)) {
-    issues.push({ path: 'signature.publicKey', message: 'signature.publicKey must be base64.' })
+    issues.push({
+      path: 'signature.publicKey',
+      message: copy.main.pluginManifestValidate.signaturePublicKeyMustBeBase64,
+    })
   }
   if (!isBase64(value.signature)) {
-    issues.push({ path: 'signature.signature', message: 'signature.signature must be base64.' })
+    issues.push({
+      path: 'signature.signature',
+      message: copy.main.pluginManifestValidate.signatureSignatureMustBeBase64,
+    })
   }
 }
 
 function validateProviderModels(value: unknown, issues: PluginManifestValidationIssue[]): void {
   if (!Array.isArray(value)) {
-    issues.push({ path: 'models', message: 'models must be an array.' })
+    issues.push({ path: 'models', message: copy.main.pluginManifestValidate.modelsMustBeAnArray })
     return
   }
   if (value.length === 0) {
-    issues.push({ path: 'models', message: 'models must contain at least one model.' })
+    issues.push({ path: 'models', message: copy.main.pluginManifestValidate.modelsMustContainAtLeast })
     return
   }
   for (const [index, model] of value.entries()) {
     const path = `models[${index}]`
     if (!isRecord(model)) {
-      issues.push({ path, message: 'Provider model must be an object.' })
+      issues.push({ path, message: copy.main.pluginManifestValidate.providerModelMustBeAn })
       continue
     }
     requireString(model, 'id', issues, undefined, path)
@@ -212,13 +231,13 @@ function validateProviderModels(value: unknown, issues: PluginManifestValidation
 
 function validateProviderAuth(value: unknown, issues: PluginManifestValidationIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'auth', message: 'auth must be an object when present.' })
+    issues.push({ path: 'auth', message: copy.main.pluginManifestValidate.authMustBeAnObject })
     return
   }
   if (typeof value.type !== 'string' || !(PROVIDER_AUTH_TYPES as readonly string[]).includes(value.type)) {
     issues.push({
       path: 'auth.type',
-      message: `auth.type must be one of: ${PROVIDER_AUTH_TYPES.join(', ')}.`,
+      message: copy.main.pluginManifestValidate.authTypeMustBeOne(PROVIDER_AUTH_TYPES.join(', ')),
     })
   }
   requireString(value, 'label', issues, undefined, 'auth')
@@ -229,36 +248,36 @@ function validateProviderAuth(value: unknown, issues: PluginManifestValidationIs
 
 function validateVariables(value: unknown, issues: PluginManifestValidationIssue[]): void {
   if (!isRecord(value)) {
-    issues.push({ path: 'variables', message: 'variables must be an object.' })
+    issues.push({ path: 'variables', message: copy.main.pluginManifestValidate.variablesMustBeAnObject })
     return
   }
   for (const [name, decl] of Object.entries(value)) {
     const path = `variables.${name}`
     if (!isRecord(decl)) {
-      issues.push({ path, message: 'Variable declaration must be an object.' })
+      issues.push({ path, message: copy.main.pluginManifestValidate.variableDeclarationMustBeAn })
       continue
     }
     if (typeof decl.type !== 'string' || !(VARIABLE_TYPES as readonly string[]).includes(decl.type)) {
       issues.push({
         path: `${path}.type`,
-        message: `type must be one of: ${VARIABLE_TYPES.join(', ')}.`,
+        message: copy.main.pluginManifestValidate.typeMustBeOneOf(VARIABLE_TYPES.join(', ')),
       })
     }
     if (typeof decl.label !== 'string') {
-      issues.push({ path: `${path}.label`, message: 'label must be a string.' })
+      issues.push({ path: `${path}.label`, message: copy.main.pluginManifestValidate.labelMustBeAString })
     }
     if (decl.type === 'enum') {
       if (!Array.isArray(decl.options) || decl.options.length === 0) {
         issues.push({
           path: `${path}.options`,
-          message: 'enum variables require a non-empty options array.',
+          message: copy.main.pluginManifestValidate.enumVariablesRequireANon,
         })
       } else {
         for (const [index, option] of decl.options.entries()) {
           if (typeof option !== 'string') {
             issues.push({
               path: `${path}.options[${index}]`,
-              message: 'enum options must be strings.',
+              message: copy.main.pluginManifestValidate.enumOptionsMustBeStrings,
             })
           }
         }
@@ -277,18 +296,18 @@ function requireString(
   const path = rootPath ? `${rootPath}.${key}` : key
   const v = value[key]
   if (typeof v !== 'string' || v.length === 0) {
-    issues.push({ path, message: `${path} is required and must be a non-empty string.` })
+    issues.push({ path, message: copy.main.pluginManifestValidate.isRequiredAndMustBe(path) })
     return
   }
   if (pattern && !pattern.test(v)) {
-    issues.push({ path, message: `${path} does not match the required pattern ${pattern}.` })
+    issues.push({ path, message: copy.main.pluginManifestValidate.doesNotMatchTheRequired(path, pattern) })
   }
 }
 
 function requireNumber(value: Record<string, unknown>, key: string, issues: PluginManifestValidationIssue[]): void {
   const v = value[key]
   if (typeof v !== 'number') {
-    issues.push({ path: key, message: `${key} is required and must be a number.` })
+    issues.push({ path: key, message: copy.main.pluginManifestValidate.isRequiredAndMustBe2(key) })
   }
 }
 

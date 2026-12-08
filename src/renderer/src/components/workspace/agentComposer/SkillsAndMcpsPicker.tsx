@@ -93,9 +93,9 @@ type PickerTab = 'skills' | 'mcp' | 'browse'
 export type SkillsAndMcpsPickerTab = PickerTab
 
 const GROUP_LABEL: Record<PickerRow['group'], string> = {
-  installed: 'Skills in this workspace',
-  available: 'Available to install',
-  mcp: 'MCP servers',
+  installed: copy.workspace.agentComposer.skillsAndMcpsPicker.skillsInThisWorkspace,
+  available: copy.workspace.agentComposer.skillsAndMcpsPicker.availableToInstall,
+  mcp: copy.workspace.agentComposer.skillsAndMcpsPicker.mCPServers,
 }
 
 /**
@@ -169,11 +169,11 @@ export function buildMcpRows(
 
 // The Extensions page says each server's state in these same words.
 export const STATUS_WORD: Record<AgentMcpServerStatus, string> = {
-  connected: 'Connected',
-  pending: 'Connecting',
-  'needs-auth': 'Needs sign-in',
-  failed: 'Failed to connect',
-  disabled: 'Disabled',
+  connected: copy.workspace.agentComposer.skillsAndMcpsPicker.connected,
+  pending: copy.workspace.agentComposer.skillsAndMcpsPicker.connecting,
+  'needs-auth': copy.workspace.agentComposer.skillsAndMcpsPicker.needsSignIn,
+  failed: copy.workspace.agentComposer.skillsAndMcpsPicker.failedToConnect,
+  disabled: copy.workspace.agentComposer.skillsAndMcpsPicker.disabled,
 }
 
 // MCP connection state is the one place the app draws a dot (owner ruling
@@ -330,11 +330,17 @@ export function SkillsAndMcpsPicker({
       }
       if (result.authUrl) {
         void window.api.openExternal(result.authUrl)
-        setServerNotes((current) => ({ ...current, [row.key]: 'Finish signing in in your browser.' }))
+        setServerNotes((current) => ({
+          ...current,
+          [row.key]: copy.workspace.agentComposer.skillsAndMcpsPicker.finishSigningInInYourBrowser,
+        }))
       }
       setServersRead((count) => count + 1)
     } catch (error) {
-      setError(row.key, error instanceof Error ? error.message : 'That did not work.')
+      setError(
+        row.key,
+        error instanceof Error ? error.message : copy.workspace.agentComposer.skillsAndMcpsPicker.thatDidNotWork,
+      )
     } finally {
       setBusyKey(null)
     }
@@ -428,7 +434,7 @@ export function SkillsAndMcpsPicker({
     }
     if (row.group === 'available') {
       if (!workspaceRoot) {
-        setError(row.key, 'Open a project folder to install skills.')
+        setError(row.key, copy.workspace.agentComposer.skillsAndMcpsPicker.openAProjectFolderTo)
         return
       }
       setBusyKey(row.key)
@@ -467,7 +473,7 @@ export function SkillsAndMcpsPicker({
       return
     }
     if (!workspaceRoot) {
-      setError(row.key, 'Open a project folder to add MCP servers.')
+      setError(row.key, copy.workspace.agentComposer.skillsAndMcpsPicker.openAProjectFolderTo2)
       return
     }
     setBusyKey(row.key)
@@ -483,8 +489,8 @@ export function SkillsAndMcpsPicker({
         clients: needsClient && pluginId ? [...base.clients, pluginId] : base.clients,
       })
       const settings = useWorkspaceStore.getState().appSettings.mcp
-      if (!settings) throw new Error('MCP settings are unavailable.')
-      if (!settings.syncEnabled) throw new Error('MCP sync is turned off in Settings; turn it on to add servers.')
+      if (!settings) throw new Error(copy.workspace.agentComposer.skillsAndMcpsPicker.mCPSettingsAreUnavailable)
+      if (!settings.syncEnabled) throw new Error(copy.workspace.agentComposer.skillsAndMcpsPicker.mCPSyncIsTurnedOff)
       // The sync is scoped to the CLI that will launch; the default client
       // list (codex + claude-code) would silently skip any other CLI.
       const result = await agentSetupApi.mcpSync({
@@ -496,12 +502,15 @@ export function SkillsAndMcpsPicker({
       // A sync that wrote no file for this CLI, or wrote one without this
       // server in it, did not make the pick real.
       const written = result.targets.some((target) => target.serverIds.includes(row.id))
-      if (!written) throw new Error('Nothing was written to the workspace config for this CLI.')
+      if (!written) throw new Error(copy.workspace.agentComposer.skillsAndMcpsPicker.nothingWasWrittenToThe)
       onMcpServersChange([...mcpServers, pick])
     } catch (error) {
       if (previous) upsertMcpServer(previous)
       else removeMcpServer(row.id)
-      setError(row.key, error instanceof Error ? error.message : 'Unable to add the MCP server.')
+      setError(
+        row.key,
+        error instanceof Error ? error.message : copy.workspace.agentComposer.skillsAndMcpsPicker.unableToAddTheMCP,
+      )
     } finally {
       setBusyKey(null)
     }
@@ -561,7 +570,9 @@ export function SkillsAndMcpsPicker({
           // it, because a trigger the kit can draw does not need one.
           <ChipButton ref={ref} variant="raised" onClick={togglePopover} {...triggerProps}>
             <StarGlyph filled={false} stroked className="icon-xs" />
-            {includeMcps ? 'Skills & MCPs' : 'Skills'}
+            {includeMcps
+              ? copy.workspace.agentComposer.skillsAndMcpsPicker.skillsMCPs
+              : copy.workspace.agentComposer.skillsAndMcpsPicker.skills}
             {pickedCount > 0 ? <span className="text-[color:var(--text-subtle)]">· {pickedCount}</span> : null}
           </ChipButton>
         ))
@@ -663,10 +674,10 @@ export function SkillsAndMcpsPicker({
           (tab === 'mcp' || (!skillInventory.loading && !skillInventory.error)) ? (
             <div className="px-2.5 py-3 text-meta text-[color:var(--text-muted)]" role="status">
               {query.trim()
-                ? `Nothing matches “${query.trim()}”`
+                ? copy.workspace.agentComposer.skillsAndMcpsPicker.nothingMatches(query.trim())
                 : tab === 'mcp'
-                  ? 'No MCP servers yet'
-                  : 'No skills yet'}
+                  ? copy.workspace.agentComposer.skillsAndMcpsPicker.noMCPServersYet
+                  : copy.workspace.agentComposer.skillsAndMcpsPicker.noSkillsYet}
             </div>
           ) : null}
           {(['installed', 'available', 'mcp'] as const).map((group) => {
@@ -723,10 +734,10 @@ export function SkillsAndMcpsPicker({
 }
 
 export const ACTION_LABEL: Record<ConversationMcpServerAction, string> = {
-  'sign-in': 'Sign in',
-  reconnect: 'Reconnect',
-  enable: 'Enable',
-  disable: 'Disable',
+  'sign-in': copy.workspace.agentComposer.skillsAndMcpsPicker.signIn,
+  reconnect: copy.workspace.agentComposer.skillsAndMcpsPicker.reconnect,
+  enable: copy.workspace.agentComposer.skillsAndMcpsPicker.enable,
+  disable: copy.workspace.agentComposer.skillsAndMcpsPicker.disable,
 }
 
 /** The one thing a server that is not connected needs, where the chat's CLI can do it. */
@@ -801,7 +812,7 @@ function PickerRowView({
   ) : checked ? (
     <CheckIcon className="icon-xs text-[color:var(--accent-primary)]" />
   ) : row.kind === 'skill' && row.group === 'available' ? (
-    'Install'
+    copy.workspace.agentComposer.skillsAndMcpsPicker.install
   ) : null
   return (
     <div
@@ -827,7 +838,7 @@ function PickerRowView({
           {row.kind === 'mcp' && row.status ? <McpStatusDot status={row.status} error={row.error} /> : null}
           {row.kind === 'mcp' && row.status === 'connected' && row.toolCount !== undefined ? (
             <span className="shrink-0 text-micro text-[color:var(--text-subtle)]">
-              {row.toolCount === 1 ? '1 tool' : `${row.toolCount} tools`}
+              {copy.workspace.agentComposer.skillsAndMcpsPicker.tools(row.toolCount)}
             </span>
           ) : null}
         </span>
@@ -838,7 +849,10 @@ function PickerRowView({
         {note ? <span className="block text-meta text-[color:var(--text-muted)]">{note}</span> : null}
         {error ? (
           <span className="block text-meta text-[color:var(--tone-error)]" role="alert">
-            {row.kind === 'skill' ? 'Couldn’t install' : 'Couldn’t add'} — {error}
+            {row.kind === 'skill'
+              ? copy.workspace.agentComposer.skillsAndMcpsPicker.couldntInstall
+              : copy.workspace.agentComposer.skillsAndMcpsPicker.couldntAdd}{' '}
+            — {error}
           </span>
         ) : null}
       </span>
@@ -919,7 +933,7 @@ export function useRemoteExtensions(
   const route = remote?.route ?? null
   const workspaceId = remote?.workspaceId ?? null
   const agentId = remote?.agentId ?? null
-  const machineName = remote?.machineName ?? 'That machine'
+  const machineName = remote?.machineName ?? copy.workspace.agentComposer.skillsAndMcpsPicker.thatMachine
   useEffect(() => {
     if (!active || !route || !workspaceId) return
     let cancelled = false
@@ -940,7 +954,10 @@ export function useRemoteExtensions(
             skills: [],
             servers: [],
             loading: false,
-            error: error instanceof Error ? error.message : 'Could not list that machine’s skills.',
+            error:
+              error instanceof Error
+                ? error.message
+                : copy.workspace.agentComposer.skillsAndMcpsPicker.couldNotListThatMachines,
           })
       })
     return () => {
@@ -984,7 +1001,10 @@ function MarketplaceList({ query, onOpen }: { query: string; onOpen: () => void 
             plugins: [],
             installed: new Set(),
             loading: false,
-            error: error instanceof Error ? error.message : 'The marketplace could not be read.',
+            error:
+              error instanceof Error
+                ? error.message
+                : copy.workspace.agentComposer.skillsAndMcpsPicker.theMarketplaceCouldNotBe,
           })
       })
     return () => {
@@ -1015,7 +1035,9 @@ function MarketplaceList({ query, onOpen }: { query: string; onOpen: () => void 
   if (shown.length === 0)
     return (
       <div className="px-2.5 py-3 text-meta text-[color:var(--text-muted)]" role="status">
-        {normalized ? `Nothing matches “${query.trim()}”` : 'The marketplace is empty'}
+        {normalized
+          ? copy.workspace.agentComposer.skillsAndMcpsPicker.nothingMatches(query.trim())
+          : copy.workspace.agentComposer.skillsAndMcpsPicker.theMarketplaceIsEmpty}
       </div>
     )
   return (

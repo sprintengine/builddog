@@ -9,7 +9,7 @@
 
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import {
   Board,
@@ -19,6 +19,7 @@ import {
   Stack,
   action,
   bind,
+  call,
   definePanel,
   each,
   type SurfaceInvoker,
@@ -134,7 +135,7 @@ test('a surface panel is drawn, refused and started again through the code that 
     client: studio.client,
     panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null },
     openUrl: () => undefined,
-    openChat: () => undefined,
+    openChat: () => true,
     openFile: () => undefined,
   })
   const host = document.createElement('div')
@@ -178,7 +179,7 @@ test('a press is sent with its own command id even where randomUUID is missing, 
     client: studio.client,
     panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null },
     openUrl: () => undefined,
-    openChat: () => undefined,
+    openChat: () => true,
     openFile: () => undefined,
   })
   const host = document.createElement('div')
@@ -215,7 +216,7 @@ test('a panel that stopped is tried again by subscribing afresh with the newest 
     client: studio.client,
     panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null, args: 'first' },
     openUrl: () => undefined,
-    openChat: () => undefined,
+    openChat: () => true,
     openFile: () => undefined,
   })
   const host = document.createElement('div')
@@ -249,4 +250,50 @@ test('a panel that stopped is tried again by subscribing afresh with the newest 
   expect(studio.subscriptions.at(-1)).toMatchObject({ args: 'second' })
   expect(host.textContent).not.toContain('could not read')
   expect(host.textContent).toContain('Alpha')
+})
+
+test('a chat that this window cannot show is said in a sentence where the panel is, and one that it shows is brought forward', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const panel = definePanel({
+    id: 'tasks',
+    layout: Button({ text: 'Open its chat', onPress: call('openChat', { id: 'agent-9' }) }),
+  }) as unknown as ReturnType<typeof tasksPanel>
+  // A press is the person's only once its control has stood still for a moment.
+  let now = 1000
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  const studio = studioOver(panel)
+  const asked: string[] = []
+  let held = false
+  const session = createSurfacePanelSession({
+    client: studio.client,
+    panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null },
+    openUrl: () => undefined,
+    openChat: (id) => {
+      asked.push(id)
+      return held
+    },
+    openFile: () => undefined,
+  })
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root: Root = createRoot(host)
+  act(() => root.render(<SurfacePanelView session={session} openLink={() => undefined} locale="en" />))
+  cleanup = () => {
+    act(() => root.unmount())
+    session.close()
+    host.remove()
+    vi.restoreAllMocks()
+  }
+  await settle(panel)
+  now += 600
+  const button = () => [...host.querySelectorAll('button')].find((each) => each.textContent === 'Open its chat')!
+  act(() => click(button()))
+  expect(asked).toEqual(['agent-9'])
+  expect(host.textContent).toContain('That chat is not open in this window, so it cannot be brought to the front.')
+
+  held = true
+  now += 600
+  act(() => click(button()))
+  expect(asked).toEqual(['agent-9', 'agent-9'])
+  expect(session.state().refused).toBeNull()
 })

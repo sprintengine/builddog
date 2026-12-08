@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
+import { copy } from '../../../shared/copy'
 
 // Whether the tailnet listener runs, and on which port.
 //
@@ -57,14 +58,17 @@ export function readTailnetSettings(userDataDir: string): TailnetSettingsReadRes
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT') return { settings: defaults, error: null }
-    return { settings: defaults, error: `Could not read ${TAILNET_SETTINGS_FILENAME}: ${message(error)}` }
+    return {
+      settings: defaults,
+      error: copy.main.automation.tailnet.tailnetSettings.couldNotRead(TAILNET_SETTINGS_FILENAME, message(error)),
+    }
   }
   try {
     const parsed: unknown = JSON.parse(raw)
     if (typeof parsed !== 'object' || parsed === null) {
       return {
         settings: defaults,
-        error: `${TAILNET_SETTINGS_FILENAME} is malformed; tailnet remote control stays off.`,
+        error: copy.main.automation.tailnet.tailnetSettings.isMalformedTailnetRemoteControl(TAILNET_SETTINGS_FILENAME),
       }
     }
     const record = parsed as { enabled?: unknown; port?: unknown; notifications?: unknown; https?: unknown }
@@ -80,7 +84,10 @@ export function readTailnetSettings(userDataDir: string): TailnetSettingsReadRes
   } catch (error) {
     return {
       settings: defaults,
-      error: `${TAILNET_SETTINGS_FILENAME} is not valid JSON (${message(error)}); tailnet remote control stays off.`,
+      error: copy.main.automation.tailnet.tailnetSettings.isNotValidJSONTailnet(
+        TAILNET_SETTINGS_FILENAME,
+        message(error),
+      ),
     }
   }
 }

@@ -1,5 +1,6 @@
 import type { GitHubTokenStore } from './github-token-store'
 import type { GitHubRepoListResult, GitHubRepoSummary } from '../shared/electron-api'
+import { copy } from '../shared/copy'
 
 type GitHubRepoApiRecord = {
   full_name?: unknown
@@ -27,11 +28,12 @@ export async function listGitHubRepos(
 ): Promise<GitHubRepoListResult> {
   const token = await tokenStore.resolveToken()
   if (!token) {
-    return { ok: false, reason: 'no_token', message: 'No GitHub token is configured.' }
+    return { ok: false, reason: 'no_token', message: copy.main.githubRepos.noGitHubTokenIsConfigured }
   }
 
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
+    // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
     Authorization: `Bearer ${token}`,
     'User-Agent': 'sprintengine-workspace-clone',
     'X-GitHub-Api-Version': '2022-11-28',
@@ -47,15 +49,15 @@ export async function listGitHubRepos(
         return {
           ok: false,
           reason: 'unauthorized',
-          message: 'GitHub rejected the saved token. Check it in Settings → Version control.',
+          message: copy.main.githubRepos.gitHubRejectedTheSavedToken,
         }
       }
       if (!response.ok) {
-        return { ok: false, reason: 'network', message: `GitHub returned HTTP ${response.status}.` }
+        return { ok: false, reason: 'network', message: copy.main.githubRepos.gitHubReturnedHTTP(response.status) }
       }
       const payload = await response.json()
       if (!Array.isArray(payload)) {
-        return { ok: false, reason: 'network', message: 'GitHub returned an unexpected response shape.' }
+        return { ok: false, reason: 'network', message: copy.main.githubRepos.gitHubReturnedAnUnexpectedResponse }
       }
       for (const record of payload) {
         const repo = toRepoSummary(record)
@@ -67,7 +69,7 @@ export async function listGitHubRepos(
     return {
       ok: false,
       reason: 'network',
-      message: error instanceof Error ? error.message : 'Could not reach GitHub.',
+      message: error instanceof Error ? error.message : copy.main.githubRepos.couldNotReachGitHub,
     }
   }
   return { ok: true, repos }

@@ -31,6 +31,7 @@ export function parseAgentLinkTargetId(targetId: string): { workspaceId: string;
   return { workspaceId, agentId }
 }
 
+// not-copy: the label is stored on the Backlog item and read back by this prefix, so the stored form must not change.
 const AGENT_LABEL_PREFIX = 'Agent: '
 
 function agentLinkLabel(agentName: string): string {

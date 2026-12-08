@@ -123,13 +123,20 @@ export function NewProjectStep({
       }
       onDone()
     } catch (caught) {
-      if (mounted.current) setError(caught instanceof Error ? caught.message : 'Could not create the project.')
+      if (mounted.current)
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : copy.workspace.newWorkspace.newProjectStep.couldNotCreateTheProject,
+        )
     } finally {
       if (mounted.current) setCreating(false)
     }
   }
 
-  const parentLabel = parentDir ? `${basename(parentDir) || parentDir}/` : 'Choose a folder'
+  const parentLabel = parentDir
+    ? `${basename(parentDir) || parentDir}/`
+    : copy.workspace.newWorkspace.newProjectStep.chooseAFolder
   const repositoryName = `${owner || 'you'}/${trimmed}`
 
   if (confirming) {
@@ -140,15 +147,15 @@ export function NewProjectStep({
         aria-label={copy.workspace.newWorkspace.newProjectStep.confirmTheGitHubRepository}
       >
         <p className="text-body font-medium text-[color:var(--text-default)]">
-          {copy.workspace.newWorkspace.newProjectStep.create}
-          {visibility === 'private' ? 'a private' : 'a public'}
-          {copy.workspace.newWorkspace.newProjectStep.repositoryOnGitHub}
+          {copy.workspace.newWorkspace.newProjectStep.createRepositoryOnGitHub(visibility === 'private')}
         </p>
         <p className="text-meta text-[color:var(--text-muted)]">
-          <span className="font-mono text-[color:var(--text-default)]">{repositoryName}</span>
-          {copy.workspace.newWorkspace.newProjectStep.goesOnYourGitHubAccount}
-          {visibility === 'public' ? ', visible to everyone,' : ''}
-          {copy.workspace.newWorkspace.newProjectStep.withTheFirstCommitPushed}
+          {copy.workspace.newWorkspace.newProjectStep.repositoryGoesOnYourGitHubAccount(
+            <span key="repository" className="font-mono text-[color:var(--text-default)]">
+              {repositoryName}
+            </span>,
+            visibility === 'public',
+          )}
         </p>
         {error ? (
           <p role="alert" className="text-micro leading-4 text-[color:var(--tone-error)]">
@@ -158,11 +165,7 @@ export function NewProjectStep({
         {creating ? (
           <p className="flex items-center gap-1.5 text-micro text-[color:var(--text-muted)]" aria-live="polite">
             <Spinner size={12} />
-            <span>
-              {copy.workspace.newWorkspace.newProjectStep.creating}
-              {trimmed}
-              {copy.workspace.newWorkspace.newProjectStep.andPublishingIt}
-            </span>
+            <span>{copy.workspace.newWorkspace.newProjectStep.creatingAndPublishingIt(trimmed)}</span>
           </p>
         ) : null}
         <div className="flex items-center justify-end gap-1.5">
@@ -170,7 +173,9 @@ export function NewProjectStep({
             {copy.workspace.newWorkspace.newProjectStep.back}
           </GhostButton>
           <PrimaryButton size="sm" disabled={creating} onClick={() => void create(true)}>
-            {creating ? 'Creating…' : 'Create repository'}
+            {creating
+              ? copy.workspace.newWorkspace.newProjectStep.creating2
+              : copy.workspace.newWorkspace.newProjectStep.createRepository}
           </PrimaryButton>
         </div>
       </div>
@@ -199,7 +204,7 @@ export function NewProjectStep({
               void create(false)
             }
           }}
-          placeholder="my-project"
+          placeholder={copy.workspace.newWorkspace.newProjectStep.myProject}
           spellCheck={false}
           autoComplete="off"
           aria-invalid={nameProblem ? true : undefined}
@@ -256,7 +261,7 @@ export function NewProjectStep({
             <div role="alert" className="flex items-start gap-2 text-micro leading-4">
               <p className="min-w-0 flex-1 text-[color:var(--tone-error)]">
                 {owners.reason === 'no_token'
-                  ? 'Add a GitHub token in Settings → Version control to publish.'
+                  ? copy.workspace.newWorkspace.newProjectStep.addAGitHubTokenIn
                   : owners.message}
               </p>
               <GhostButton size="sm" onClick={loadOwners}>
@@ -278,7 +283,7 @@ export function NewProjectStep({
                 size="sm"
                 value={ownerDraft ?? login ?? ''}
                 onChange={(event) => setOwnerDraft(event.target.value)}
-                placeholder={login ?? 'owner'}
+                placeholder={login ?? copy.workspace.newWorkspace.newProjectStep.owner2}
                 spellCheck={false}
                 autoComplete="off"
                 disabled={creating}
@@ -287,8 +292,7 @@ export function NewProjectStep({
               />
               {owners.orgs.length > 0 ? (
                 <p id={`${fieldId}-owner-note`} className="col-start-2 text-micro text-[color:var(--text-subtle)]">
-                  {copy.workspace.newWorkspace.newProjectStep.yourAccountOrOneOf}
-                  {owners.orgs.join(', ')}
+                  {copy.workspace.newWorkspace.newProjectStep.yourAccountOrOneOf(owners.orgs.join(', '))}
                 </p>
               ) : null}
               <span className="text-meta text-[color:var(--text-muted)]">
@@ -318,16 +322,17 @@ export function NewProjectStep({
       {creating ? (
         <p className="flex items-center gap-1.5 text-micro text-[color:var(--text-muted)]" aria-live="polite">
           <Spinner size={12} />
-          <span>
-            {copy.workspace.newWorkspace.newProjectStep.creating}
-            {trimmed}…
-          </span>
+          <span>{copy.workspace.newWorkspace.newProjectStep.creatingName(trimmed)}</span>
         </p>
       ) : null}
 
       <div className="flex items-center justify-end gap-1.5">
         <PrimaryButton size="sm" disabled={!canCreate} onClick={() => void create(false)}>
-          {creating ? 'Creating…' : publish ? 'Create and publish…' : 'Create project'}
+          {creating
+            ? copy.workspace.newWorkspace.newProjectStep.creating2
+            : publish
+              ? copy.workspace.newWorkspace.newProjectStep.createAndPublish
+              : copy.workspace.newWorkspace.newProjectStep.createProject}
         </PrimaryButton>
       </div>
     </div>

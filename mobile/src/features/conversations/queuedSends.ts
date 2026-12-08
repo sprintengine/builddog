@@ -3,6 +3,7 @@ import type {
   ConversationQueuedMessage,
 } from "../../../../packages/conversation-protocol/src/public";
 import { formatTimestamp } from "../../components/formatTimestamp";
+import { copy } from "../../../../src/shared/copy";
 
 // Where a message queued behind a running turn waits, and what the queued
 // bubble over the transcript's foot shows.
@@ -71,12 +72,12 @@ export function turnEndedSince(item: { queuedAt?: number }, endedAt: number): bo
 export function pendingLine(item: { waiting?: boolean; stale?: boolean; queuedAt?: number }, now: number): string {
   if (item.stale)
     return item.queuedAt === undefined
-      ? "Not sent"
-      : `Not sent · written ${formatTimestamp(new Date(item.queuedAt).toISOString(), now)}`;
+      ? copy.phone.conversations.queuedSends.notSent
+      : copy.phone.conversations.queuedSends.notSentWritten(formatTimestamp(new Date(item.queuedAt).toISOString(), now));
   // Refused busy: a turn is running on the desktop that this phone had not
   // heard of yet, and the message goes when it ends.
-  if (item.waiting) return "Waiting for the agent's turn to end";
-  return "Pending delivery…";
+  if (item.waiting) return copy.phone.conversations.queuedSends.waitingForTheAgentsTurn;
+  return copy.phone.conversations.queuedSends.pendingDelivery;
 }
 
 /** A message the phone holds until the turn ends, pictures and all. */
@@ -233,9 +234,9 @@ export function queuedBubbles(input: {
 /** The line under a queued entry: where it waits and when it goes, or why it did not. */
 export function queuedLine(bubble: QueuedBubble, live: boolean): string {
   if (bubble.where === "desktop")
-    return bubble.failure !== undefined ? `Not sent: ${bubble.failure}` : "Queued on the desktop · sends when this turn ends";
-  if (bubble.where === "handing") return live ? "Queuing on the desktop…" : "Queued · goes to the desktop when connected";
-  return live ? "Queued on this phone · sends when this turn ends" : "Queued on this phone · sends when connected";
+    return bubble.failure !== undefined ? copy.phone.conversations.queuedSends.notSentBecause(bubble.failure) : copy.phone.conversations.queuedSends.queuedOnTheDesktopSends;
+  if (bubble.where === "handing") return live ? copy.phone.conversations.queuedSends.queuingOnTheDesktop : copy.phone.conversations.queuedSends.queuedGoesToTheDesktop;
+  return live ? copy.phone.conversations.queuedSends.queuedOnThisPhoneSends : copy.phone.conversations.queuedSends.queuedOnThisPhoneSends2;
 }
 
 /**
@@ -245,5 +246,5 @@ export function queuedLine(bubble: QueuedBubble, live: boolean): string {
  * elsewhere.
  */
 export function cancelRefusal(message: string | undefined): string {
-  return message?.trim() || "That message is already on its way into the chat, so it can't be taken back.";
+  return message?.trim() || copy.phone.conversations.queuedSends.thatMessageIsAlreadyOn;
 }

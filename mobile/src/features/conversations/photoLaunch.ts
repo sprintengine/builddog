@@ -89,14 +89,14 @@ export async function launchWithPhotos<Picked extends PickedImage>(
     }
     conversation = created.conversation;
   }
-  const machine = input.target.machineName.trim() || "The desktop";
+  const machine = input.target.machineName.trim() || copy.phone.conversations.photoLaunch.theDesktop;
   for (const image of input.images) {
     if (uploaded.some((entry) => entry.uri === image.uri)) continue;
     try {
       const id = await steps.upload(image);
       uploaded = [...uploaded, { uri: image.uri, id, name: image.name }];
     } catch (error) {
-      const reason = error instanceof Error && error.message ? error.message : "The picture did not upload.";
+      const reason = error instanceof Error && error.message ? error.message : copy.phone.conversations.photoLaunch.thePictureDidNotUpload;
       return {
         ok: false,
         started: true,

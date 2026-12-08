@@ -50,6 +50,7 @@ import { isWindowsPath, toWslPath, wslToWindowsPath } from '../shared/host-paths
 import { wslDistroArgs, wslDistroForPath, wslSessionPidFileCommand, wslSessionPidKey } from './hosts/wsl-distro'
 import type { HostLaunchFile, HostLaunchTarget } from './hosts/execution-host'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
+import { copy } from '../shared/copy'
 
 export type ShellLaunchConfig = {
   command: string
@@ -569,6 +570,7 @@ function powerShellBase64Literal(value: string): string {
 // by its own rules.
 export function buildNativeWindowsInvocation(args: string[]): string[] {
   if (args.length === 0) return ['& $command']
+  // not-copy: PowerShell lines that the shell runs, not words that a person reads.
   return [
     `$env:SPRINTENGINE_LAUNCH_ARGS = ${powerShellBase64Literal(args.map(quoteWindowsCommandLineArg).join(' '))}`,
     `$resolvedCommand = Get-Command $command -ErrorAction SilentlyContinue | Select-Object -First 1`,
@@ -763,6 +765,7 @@ export const SHELL_INTEGRATION_BASH_PROMPT_COMMAND: string = [
 ].join('; ')
 
 /** zsh's emitter plus the `precmd` hook that runs it, appended to our `.zshrc`. */
+// not-copy-block: zsh lines that the shell runs, not words that a person reads.
 const OSC7_ZSH_HOOK: string = [
   '__sprintengine_osc7_cwd() {',
   // The user's option set is theirs; this function should not depend on it.
@@ -796,6 +799,7 @@ const OSC7_ZSH_HOOK: string = [
  * same rule independently — see `terminalShellMarks.ts` — because the marks are
  * attacker-controlled and this hook is not the only thing that can print them.)
  */
+// not-copy-block: zsh lines that the shell runs, not words that a person reads.
 const OSC133_ZSH_HOOK: string = [
   '__sprintengine_osc133_precmd() {',
   // Before `emulate`, before anything: any command at all replaces `$?`.
@@ -848,6 +852,7 @@ const OSC133_ZSH_HOOK: string = [
  * `.zshrc` and a login shell silently loses its `.zprofile`.
  */
 export function buildShellIntegrationZshShim(fileName: '.zshenv' | '.zprofile' | '.zshrc' | '.zlogin'): string {
+  // not-copy-block: a generated zsh file that the shell runs; its comments are for the shell file, which the app never shows.
   const lines = [
     '# BuildDog shell integration (OSC 7 working directory, OSC 133 prompt marks).',
     '# Generated — rewritten on every terminal launch, so do not edit.',
@@ -1026,7 +1031,7 @@ function assertExistingDirectory(dirPath: string): void {
     // Fall through to the clearer terminal-specific error below.
   }
 
-  throw new Error(`Terminal working directory does not exist: ${dirPath}`)
+  throw new Error(copy.main.terminalLaunch.terminalWorkingDirectoryDoesNot(dirPath))
 }
 
 function getPosixShellPath(): string {
@@ -1077,10 +1082,7 @@ function wslStartupScript(
 
 function requireWslSessionDir(host: WslLaunchTarget): string {
   if (host.sessionDir) return host.sessionDir
-  throw new Error(
-    `The BuildDog server in ${host.distro ?? 'this distribution'} is not running, so nothing can be started there. ` +
-      'Try again in a moment; if it keeps failing, Settings ▸ Machines says why.',
-  )
+  throw new Error(copy.main.terminalLaunch.theBuildDogServerInIsNotRunning(host.distro))
 }
 
 /**
@@ -1263,6 +1265,7 @@ function hostContextSessionKey(sessionId: string, cwd: string): string {
 function writeHostContextFile(sessionId: string, cwd: string, document: string): string | null {
   try {
     const directory = join(userDataDir(), HOST_CONTEXT_DIRECTORY)
+    // not-copy: a file name on disk, not words that a person reads.
     const filePath = join(directory, `${hostContextSessionKey(sessionId, cwd)}.md`)
     mkdirSync(directory, { recursive: true })
     writeFileSync(filePath, `${document}\n`, { encoding: 'utf8', mode: 0o600 })
@@ -1307,6 +1310,7 @@ function writeLaunchPromptFile(sessionId: string, cwd: string, text: string): st
     const directory = join(userDataDir(), LAUNCH_PROMPT_DIRECTORY)
     // Named per launch, not per session: a relaunch under the same session id
     // must not have its file reaped by the previous pty's exit.
+    // not-copy: a file name on disk, not words that a person reads.
     const filePath = join(directory, `${hostContextSessionKey(sessionId, cwd)}-${randomUUID()}.md`)
     mkdirSync(directory, { recursive: true })
     writeFileSync(filePath, text, { encoding: 'utf8', mode: 0o600 })
@@ -1645,10 +1649,7 @@ export function getShellLaunchConfig(
       hostContext.filePath ?? undefined,
     ])
     if (!isWindowsPath(windowsCwd)) {
-      throw new Error(
-        `Workspace path "${cwd}" is not available as a Windows path, so ${cli} cannot run on This PC. ` +
-          'Run this workspace on its WSL machine instead.',
-      )
+      throw new Error(copy.main.terminalLaunch.workspacePathIsNotAvailable(cwd, cli))
     }
     const startupScriptPath = createTerminalStartupScript(
       sessionId,
@@ -1675,6 +1676,7 @@ export function getShellLaunchConfig(
 
     return {
       command: 'powershell.exe',
+      // not-copy: arguments that PowerShell reads, not words that a person reads.
       args: ['-NoLogo', '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', startupScriptPath],
       env: mergeProviderLaunchEnv(
         mergeProviderLaunchEnv(
@@ -1924,6 +1926,7 @@ export function buildNativeAgentLaunchPowerShellScript(
   // argv[0] is the binary; the remainder are the arguments PowerShell needs
   // to base64-encode for round-trip safety through nested quoting layers.
   const args = argv.slice(1)
+  // not-copy: This is a PowerShell script that the terminal runs, not words for a person.
   return [
     `$ErrorActionPreference = 'Continue'`,
     `Set-Location -LiteralPath ${powerShellSingleQuoted(cwd)}`,
@@ -1946,6 +1949,7 @@ function powerShellTypedPromptEnvLines(env: Record<string, string> | undefined):
 }
 
 function powerShellClearTypedPromptEnvLines(env: Record<string, string> | undefined): string[] {
+  // not-copy: PowerShell lines that the shell runs, not words that a person reads.
   return typedPromptEnvEntries(env).map(([name]) => `Remove-Item Env:${name} -ErrorAction SilentlyContinue`)
 }
 
@@ -2002,6 +2006,7 @@ export function buildCodexLegacyNativeAgentLaunchPowerShellScript(
   // PowerShell 5.1 loses embedded quotes in TOML overrides and user prompts.
   const [encodeArgs, ...invoke] = buildNativeWindowsInvocation(args)
 
+  // not-copy-block: PowerShell lines that the shell runs, not words that a person reads.
   return [
     `$ErrorActionPreference = 'Continue'`,
     `Set-Location -LiteralPath ${powerShellSingleQuoted(cwd)}`,

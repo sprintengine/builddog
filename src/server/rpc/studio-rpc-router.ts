@@ -48,7 +48,7 @@ import { sanitizeEntryMessage } from '../../shared/modules/entry-messages'
 import { ceilingAllowsUnaskedTools, clampPresetToCeiling } from '../../shared/permission-ceiling'
 import type { ConversationEvent, ConversationImageAttachment, ConversationKey } from '../../shared/conversation-runtime'
 import { createStudioUploads, type StudioUploads } from './studio-uploads'
-import { browserRefusal, refusedOutsideWindow, WINDOW_ONLY } from './studio-browser-reach'
+import { refusedOutsideWindow, WINDOW_ONLY } from './studio-browser-reach'
 import { boundConversationPage } from '../conversation-stream-shaping'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
 import type { StudioFiles } from './studio-files'
@@ -329,10 +329,10 @@ export type StudioRpcRouterOptions = {
 // How many answers to the chat surface's conversation-level mutations are kept.
 const MAX_KEPT_ANSWERS = 256
 
-const OWNER_ONLY = 'This is served to BuildDog’s own connections only.'
-const SHELL_ONLY = 'This is served only to the desktop that holds this BuildDog.'
-const FOLDER_OWNER_ONLY = 'Only BuildDog’s own connections may name a conversation by its folder.'
-const COMMAND_OWNER_ONLY = 'Only BuildDog’s own connections may name the program a CLI runs.'
+const OWNER_ONLY = copy.server.studioRpcRouter.thisIsServedToBuildDogs
+const SHELL_ONLY = copy.server.studioRpcRouter.thisIsServedOnlyTo
+const FOLDER_OWNER_ONLY = copy.server.studioRpcRouter.onlyBuildDogsOwnConnectionsMay
+const COMMAND_OWNER_ONLY = copy.server.studioRpcRouter.onlyBuildDogsOwnConnectionsMay2
 const NO_CONTEXT: StudioRequestContext = { connectionId: '', slot: 0, ownWindow: false }
 
 /** The codes a failure below the router is told in: each has one stable sentence. */
@@ -364,23 +364,23 @@ type Voice = {
  * client; a code with no sentence here is answered as `unavailable`.
  */
 const STABLE_MESSAGES: Readonly<Record<StableCode, string>> = {
-  unavailable: 'BuildDog could not carry that out.',
-  not_found: 'BuildDog has no such record for this conversation.',
-  invalid_params: 'BuildDog could not read that request.',
-  unsupported_model: "That model is not one this chat's agent offers here.",
-  unknown_workspace: 'There is no workspace with that id here.',
-  workspace_folder_missing: 'That workspace has no project folder.',
-  no_cli_selected: 'No agent CLI was named, and none is chosen here.',
-  cli_not_conversational: 'That agent CLI does not run as a chat here.',
-  unknown_skill: 'A skill the request names is not installed here.',
-  conversation_start_failed: 'The conversation could not be started.',
-  worktree_unavailable: 'No worktree could be made or found for the chat here, so nothing was started.',
-  unsupported_effort: "That effort is not one this chat's agent CLI offers here.",
-  unsupported_mode: 'That agent CLI cannot run a chat in that mode here, so nothing was started.',
-  command_id_conflict: 'That command id was already used for a different command. Send this one under a new id.',
+  unavailable: copy.server.studioRpcRouter.buildDogCouldNotCarryThat,
+  not_found: copy.server.studioRpcRouter.buildDogHasNoSuchRecord,
+  invalid_params: copy.server.studioRpcRouter.buildDogCouldNotReadThat,
+  unsupported_model: copy.server.studioRpcRouter.thatModelIsNotOne,
+  unknown_workspace: copy.server.studioRpcRouter.thereIsNoWorkspaceWith,
+  workspace_folder_missing: copy.server.studioRpcRouter.thatWorkspaceHasNoProject,
+  no_cli_selected: copy.server.studioRpcRouter.noAgentCLIWasNamed,
+  cli_not_conversational: copy.server.studioRpcRouter.thatAgentCLIDoesNot,
+  unknown_skill: copy.server.studioRpcRouter.aSkillTheRequestNames,
+  conversation_start_failed: copy.server.studioRpcRouter.theConversationCouldNotBe,
+  worktree_unavailable: copy.server.studioRpcRouter.noWorktreeCouldBeMade,
+  unsupported_effort: copy.server.studioRpcRouter.thatEffortIsNotOne,
+  unsupported_mode: copy.server.studioRpcRouter.thatAgentCLICannotRun,
+  command_id_conflict: copy.server.studioRpcRouter.thatCommandIdWasAlready,
   // Another send to the chat is being prepared: the client tries again after
   // `retryAfterMs` (the SDK does so by itself), rather than failing for good.
-  busy: 'BuildDog is busy with another message for this chat. Try again shortly.',
+  busy: copy.server.studioRpcRouter.buildDogIsBusyWithAnother,
 }
 
 function stableCode(code: string | undefined): StableCode {
@@ -657,9 +657,10 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       return { workspaceRoot: key.workspaceRoot, workspaceId: key.workspaceId, agentId: key.agentId }
     return backend.resolveKey(key.workspaceId, key.agentId)
   }
-  const noChat = (workspaceId: string) => refuse('not_found', `No chat in workspace "${workspaceId}" here.`)
+  const noChat = (workspaceId: string) =>
+    refuse('not_found', copy.server.studioRpcRouter.noChatInWorkspaceHere(workspaceId))
   const notFound = (key: { workspaceId: string; agentId: string }) =>
-    refuse('not_found', `No conversation "${key.agentId}" in workspace "${key.workspaceId}" here.`)
+    refuse('not_found', copy.server.studioRpcRouter.noConversationInWorkspaceHere(key.agentId, key.workspaceId))
 
   function audit(
     grant: StudioGrant,
@@ -755,7 +756,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // answers one request at a time.
       return refuse(
         'ceiling_exceeded',
-        `Allowing a request for the rest of the conversation needs a ceiling of "${CONVERSATION_RULE_FLOOR}" or looser; this call's is "${ceiling}". Answer it "once" instead.`,
+        copy.server.studioRpcRouter.allowingARequestForThe(CONVERSATION_RULE_FLOOR, ceiling),
       )
     }
     const outcome = await backend.command(
@@ -805,10 +806,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     if (request.folder !== undefined && !(await mayName(request.folder, { grant, context }, 'write')))
       return refuse('not_found', UNKNOWN_FOLDER)
     if (request.allowedTools?.length && !ceilingAllowsUnaskedTools(ceiling))
-      return refuse(
-        'ceiling_exceeded',
-        'Letting a chat use tools without asking needs a "bypass" ceiling, which this call was not given.',
-      )
+      return refuse('ceiling_exceeded', copy.server.studioRpcRouter.lettingAChatUseTools)
     const permissionPreset = clampPresetToCeiling(request.permissionPreset, ceiling)
     const capped = {
       ...request,
@@ -885,7 +883,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       minProtocolVersion: info.minProtocolVersion,
     })
   }
-  const unserved = (method: StudioMethod) => refuse('unavailable', `This BuildDog does not serve ${method}.`)
+  const unserved = (method: StudioMethod) =>
+    refuse('unavailable', copy.server.studioRpcRouter.thisBuildDogDoesNotServe(method))
   /**
    * Whether a request may name a folder for what it does there: any, for an
    * owner's own connection; otherwise one Studio knows, and to write there
@@ -912,9 +911,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   /**
    * The connection, as an extension's host calls see whoever set them off:
    * what its grant carries, and its ceiling for the chats the extension
-   * starts for it (extension-invocation.ts). A browser's, an owner's tab
-   * included, never reaches the terminals through the extension, as it never
-   * reaches them directly (studio-browser-reach.ts).
+   * starts for it (extension-invocation.ts).
    */
   const extensionInvokerOf = extensionInvokerOfGrant
   /**
@@ -976,14 +973,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       keptId(method, context.grant, commandId),
       async (): Promise<{ ok: true; result: R } | Refused<'unavailable'>> => {
         const lifecycle = modules.lifecycle()
-        if (!lifecycle) return refuse('unavailable', 'This BuildDog’s modules have not loaded yet.')
+        if (!lifecycle) return refuse('unavailable', copy.server.studioRpcRouter.thisBuildDogsModulesHaveNot)
         return { ok: true, result: await work(lifecycle) }
       },
       context.voice,
       method,
     )
   }
-  const UNKNOWN_FOLDER = 'That folder is not one BuildDog knows.'
+  const UNKNOWN_FOLDER = copy.server.studioRpcRouter.thatFolderIsNotOne
 
   /** The chat surface, or why this Studio does not serve one now. */
   function chatOr(method: StudioMethod): StudioChatBackend | Refused<'unavailable'> {
@@ -1185,7 +1182,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     asking: Asking,
   ): Promise<StagedSend> {
     const stage = followed.stageUploads
-    if (!stage) return refuse('unavailable', 'This BuildDog does not take pictures or files on a send.')
+    if (!stage) return refuse('unavailable', copy.server.studioRpcRouter.thisBuildDogDoesNotTake)
     const { grant } = asking
     const at = now()
     for (const [id, kept] of stagedSends) if (at - kept.at > STAGED_SEND_TTL_MS) stagedSends.delete(id)
@@ -1276,6 +1273,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (carried.kind !== 'setPermissionPreset')
         return voice.failed(
           'unavailable',
+          // not-copy: The command is always carried as the preset it was lowered to, so only a programming mistake raises this.
           'A preset change was carried as another command.',
           'conversation.setPermissionPreset',
         )
@@ -1431,7 +1429,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // Asking the CLI again starts it: for a client that may operate the
       // chat, as the lane's refresh was.
       if (refresh && !studioGrantPrincipal(grant).permissions.has('conversation:operate'))
-        return refuse('scope_required', 'This app\'s grant does not include "conversation:operate".')
+        return refuse('scope_required', copy.server.studioRpcRouter.thisAppsGrantDoesNot)
       const key = await resolveInFolder(wire, asking, refresh ? 'write' : 'read')
       if (!key) return notFound(wire)
       return composerAnswer(await list(key, refresh === true), wire, voice, 'conversation.listCommands')
@@ -1539,7 +1537,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       }
       if (fileUploadIds?.length && receipt === 'none') {
         const keepFile = followed.keepFile
-        if (!keepFile) return refuse('unavailable', 'This BuildDog cannot keep files sent with a message.')
+        if (!keepFile) return refuse('unavailable', copy.server.studioRpcRouter.thisBuildDogCannotKeepFiles)
         const spent = uploads.spend(grant.clientId, fileUploadIds, id, 'attachment')
         if (!spent.ok) return refused(spent)
         try {
@@ -1550,7 +1548,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
           uploads.settle(grant.clientId, id, false)
           return refuse(
             'unavailable',
-            `A file sent with this message could not be kept: ${error instanceof Error ? error.message : String(error)}`,
+            copy.server.studioRpcRouter.aFileSentWithThis(error instanceof Error ? error.message : String(error)),
           )
         }
       }
@@ -1625,7 +1623,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // A file's bytes are only ever spent by `files.write`: staged only by a
       // client that may write one.
       if (input.purpose === 'file' && !studioGrantAllows(asking.grant, 'files.write'))
-        return refuse('scope_required', 'This app’s grant does not include "files:write".')
+        return refuse('scope_required', copy.server.studioRpcRouter.thisAppsGrantDoesNot2)
       const begun = uploads.begin(holder(asking), input)
       return begun.ok
         ? { ok: true, result: { uploadId: begun.uploadId, chunkBytes: begun.chunkBytes } }
@@ -1689,7 +1687,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!done.ok) return voice.failedFrom(done.code, done.message, 'conversation.fork', done.retryAfterMs)
       const name = done.data?.name
       if (typeof name !== 'string' || !name)
-        return voice.failed('unavailable', 'The fork was made but not named.', 'conversation.fork')
+        return voice.failed('unavailable', copy.server.studioRpcRouter.theForkWasMadeBut, 'conversation.fork')
       return {
         ok: true,
         result: {
@@ -1741,7 +1739,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         const own = [...exportsHeld.keys()].filter((id) => id.startsWith(`${grant.clientId}\u0000`))
         for (const id of own.slice(0, Math.max(0, own.length - EXPORTS_HELD_PER_CLIENT))) exportsHeld.delete(id)
       }
-      if (!kept) return refuse('not_found', 'That export is no longer held. Start it again.')
+      if (!kept) return refuse('not_found', copy.server.studioRpcRouter.thatExportIsNoLonger)
       kept.at = clock
       kept.connectionId = context.connectionId
       delete kept.closedAt
@@ -1778,7 +1776,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     'files.stat': async ({ path, root }, asking) => {
       // By root it is the board files' family, served with or without a chat surface.
       if (root !== undefined) {
-        if (!options.files) return refuse('unavailable', 'This BuildDog does not serve files by root.')
+        if (!options.files) return refuse('unavailable', copy.server.studioRpcRouter.thisBuildDogDoesNotServe2)
         const found = await options.files.stat(root, path)
         return found.ok ? { ok: true, result: { stat: found.stat } } : refused(found)
       }
@@ -1837,14 +1835,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       const chat = chatOr('conversation.threads')
       if (isRefusal(chat)) return chat
       const root = historyRoot(workspaceId, workspaceRoot, grant)
-      if (!root) return refuse('not_found', `No workspace "${workspaceId}" here.`)
+      if (!root) return refuse('not_found', copy.server.studioRpcRouter.noWorkspaceHere(workspaceId))
       return { ok: true, result: voice.redact(await chat.threads({ workspaceId, workspaceRoot: root })) }
     },
     'conversation.search': async ({ workspaceId, workspaceRoot, ...search }, { grant, context, voice }) => {
       const chat = chatOr('conversation.search')
       if (isRefusal(chat)) return chat
       const root = historyRoot(workspaceId, workspaceRoot, grant)
-      if (!root) return refuse('not_found', `No workspace "${workspaceId}" here.`)
+      if (!root) return refuse('not_found', copy.server.studioRpcRouter.noWorkspaceHere(workspaceId))
       const found = await chat.searchHistory(context.slot, { ...search, workspaceId, workspaceRoot: root })
       return { ok: true, result: voice.redact(found) }
     },
@@ -2159,7 +2157,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         : unserved('browserTabs.close'),
 
     // ── Terminals ──────────────────────────────────────────────────────────
-    // An owner's only, and never a browser's. An owner's connection other
+    // An owner's only, a browser tab of the owner's included. An owner's connection other
     // than the app's own window is sent sessions projected: never a prompt a
     // person typed or a launch's MCP secrets.
 
@@ -2249,7 +2247,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ...createStudioWorkspaceSyncHandlers({
       ...(options.workspaceSync ? { sync: options.workspaceSync } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-      mayName: (folder, asking, purpose) => mayName(folder, asking, purpose),
     }),
 
     // ── What the Studio is extended with ───────────────────────────────────
@@ -2362,7 +2359,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     'providers.signInStart': ({ commandId, providerId }, { grant, voice }) =>
       signInOnce('providers.signInStart', grant, commandId, voice, async (table) => {
         const cli = signInCli(providerId)
-        return cli ? table.start(cli) : { ok: false as const, message: 'This chat has no CLI to sign in.' }
+        return cli ? table.start(cli) : { ok: false as const, message: copy.server.studioRpcRouter.thisChatHasNoCLI }
       }),
     'providers.signInPaste': ({ commandId, id, code }, { grant, voice }) =>
       signInOnce('providers.signInPaste', grant, commandId, voice, async (table) => table.paste(id, code)),
@@ -2407,7 +2404,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       const surfaces = options.modules?.surfaces() ?? null
       if (!surfaces) return unserved('surfaces.reopen')
       surfaces.reopen(context.connectionId, viewer, args, {
-        surface: surfaceInvokerOfGrant(grant, context),
+        surface: surfaceInvokerOfGrant(grant),
         extension: extensionInvokerOfGrant(grant, context),
       })
       return { ok: true, result: {} }
@@ -2690,11 +2687,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // A name the table does not hold has no spec to audit by: refused here,
       // as the connection refuses it before it ever reaches this router.
       if (!decision.ok && decision.reason === 'unknown_method')
-        return refuse('unknown_method', `No method "${method}".`)
-      const refusedBrowser = decision.ok ? browserRefusal(spec, context.browser) : null
-      if (refusedBrowser) answer = refuse('owner_required', refusedBrowser)
+        return refuse('unknown_method', copy.server.studioRpcRouter.noMethod(method))
       // The shell's own: an owner's other clients are refused too.
-      else if (decision.ok && spec.shell && context.shell !== true) answer = refuse('owner_required', SHELL_ONLY)
+      if (decision.ok && spec.shell && context.shell !== true) answer = refuse('owner_required', SHELL_ONLY)
       // Studio's own desktop windows': an owner's web tab and app are refused too.
       else if (decision.ok && refusedOutsideWindow(spec, context)) answer = refuse('owner_required', WINDOW_ONLY)
       else if (!decision.ok) {
@@ -2702,7 +2697,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
           decision.reason === 'permission_required'
             ? refuse(
                 'scope_required',
-                `This app's grant does not include "${studioRefusedGrantName(spec, decision.permission)}".`,
+                copy.server.studioRpcRouter.thisAppsGrantDoesNot3(studioRefusedGrantName(spec, decision.permission)),
               )
             : refuse('owner_required', OWNER_ONLY)
       } else {
@@ -2797,7 +2792,7 @@ function withFolderNamesOnly(installed: ThirdPartyModuleListResult): ThirdPartyM
           ...issue,
           message: sanitizeEntryMessage(
             folder ? issue.message.replaceAll(folder, name) : issue.message,
-            'BuildDog could not read this folder.',
+            copy.server.studioRpcRouter.buildDogCouldNotReadThis,
           ),
         })),
       }
@@ -2812,9 +2807,9 @@ function oneFolderPath(folder: string): string {
   return normal.length > 1 && /[\\/]$/u.test(normal) && !/^[A-Za-z]:[\\/]$/u.test(normal) ? normal.slice(0, -1) : normal
 }
 
-/** Whether a connection names any path on this disk: an owner's, unless it is held to the folders Studio knows. */
+/** Whether a connection names any path on this disk: an owner's grant does, wherever it connects from. */
 function namesAnyPath(asking: PathAsker): boolean {
-  return asking.grant.owner && !asking.context.knownFoldersOnly
+  return asking.grant.owner
 }
 
 /**

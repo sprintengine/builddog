@@ -38,6 +38,7 @@ import {
   type AgentLaunchSettingsRecord,
   type AgentLaunchSettingsSnapshot,
 } from '../shared/launch-settings'
+import { copy } from '../shared/copy'
 
 const FILE_NAME = 'agent-launch-settings.json'
 
@@ -116,9 +117,8 @@ export function createAgentLaunchSettingsStore(deps: AgentLaunchSettingsStoreDep
         await unlink(tmp).catch(() => undefined)
         deps.logDiagnostic?.({
           level: 'warning',
-          title: 'Agent launch settings not persisted',
-          message:
-            'The launch settings could not be written to disk; in-memory values still apply until the app restarts.',
+          title: copy.main.launchSettingsStore.agentLaunchSettingsNotPersisted,
+          message: copy.main.launchSettingsStore.theLaunchSettingsCouldNot,
           details: error instanceof Error ? error.message : String(error),
         })
         return false

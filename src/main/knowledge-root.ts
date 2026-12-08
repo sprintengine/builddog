@@ -6,6 +6,7 @@ import { isAbsolute, resolve } from 'path'
 // launch resolves it here and names it in the host-context document's
 // knowledge section; Settings resolves it to say whether the path is there.
 import type { KnowledgeRootStatus } from '../shared/ipc/knowledge'
+import { copy } from '../shared/copy'
 
 export type { KnowledgeRootStatus }
 
@@ -26,7 +27,7 @@ export async function resolveKnowledgeRoot(
       ok: false,
       status: 'missing-workspace',
       relativeRoot,
-      message: 'Open a workspace folder before setting a knowledge folder.',
+      message: copy.main.knowledgeRoot.openAWorkspaceFolderBefore,
     }
   }
   if (!relativeRoot) {
@@ -34,7 +35,7 @@ export async function resolveKnowledgeRoot(
       ok: false,
       status: 'invalid-relative-path',
       relativeRoot: null,
-      message: 'Knowledge path must be a non-empty relative path.',
+      message: copy.main.knowledgeRoot.knowledgePathMustBeA,
     }
   }
 
@@ -46,7 +47,7 @@ export async function resolveKnowledgeRoot(
         ok: false,
         status: 'missing-knowledge-root',
         relativeRoot,
-        message: 'Configured knowledge path is not a folder.',
+        message: copy.main.knowledgeRoot.configuredKnowledgePathIsNot,
       }
     }
   } catch (error) {
@@ -54,7 +55,7 @@ export async function resolveKnowledgeRoot(
       ok: false,
       status: 'missing-knowledge-root',
       relativeRoot,
-      message: error instanceof Error ? error.message : 'Configured knowledge folder is missing.',
+      message: error instanceof Error ? error.message : copy.main.knowledgeRoot.configuredKnowledgeFolderIsMissing,
     }
   }
 

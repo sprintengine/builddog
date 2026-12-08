@@ -1,6 +1,7 @@
 import type { SplashProgress } from '../shared/electron-api'
 import { detectAgentCliAvailability } from './cli-availability'
 import { listFolderOpenTargetAvailability, resolveFolderOpenLauncherHere } from './ipc/folder-open-ipc'
+import { copy } from '../shared/copy'
 
 // The work the splash covers. Every leg here already existed and was already
 // wired to IPC — this pass writes NO new probes, it just runs them during the
@@ -27,12 +28,12 @@ type Leg = {
 // so in practice this reads "Finding your agents…" for most of the boot — which
 // is the honest thing to say while that is what is happening.
 const LEGS: readonly Leg[] = [
-  { id: 'cli', status: 'Finding your agents…' },
+  { id: 'cli', status: copy.main.bootDiscovery.findingYourAgents },
   // Only when the lifecycle hands one in (`prepareWorkspaces`). It is the one
   // leg the reveal waits for, and only for `BOOT_WORKSPACE_SYNC_BUDGET_MS`.
-  { id: 'workspaces', status: 'Preparing your workspaces…' },
-  { id: 'editors', status: 'Looking for editors…' },
-  { id: 'updates', status: 'Checking for updates…' },
+  { id: 'workspaces', status: copy.main.bootDiscovery.preparingYourWorkspaces },
+  { id: 'editors', status: copy.main.bootDiscovery.lookingForEditors },
+  { id: 'updates', status: copy.main.bootDiscovery.checkingForUpdates },
 ]
 
 export type BootDiscoveryDeps = {

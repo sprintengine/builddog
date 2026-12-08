@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { copy } from '../../../../shared/copy'
 
 // "An agent is using this", drawn the same everywhere it is said: on a tab
 // (the pill), around the surface the tab shows (the edge), in the violet the
@@ -11,7 +12,7 @@ import type { JSX } from 'react'
 // its own accessible name.
 
 /** The pill after a tab's label: the word, in the agent violet. */
-export function AgentPill({ label = 'Agent' }: { label?: string }): JSX.Element {
+export function AgentPill({ label = copy.ui.agentPresence.agent }: { label?: string }): JSX.Element {
   return (
     <span
       aria-hidden="true"

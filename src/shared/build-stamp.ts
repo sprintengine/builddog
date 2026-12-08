@@ -14,6 +14,8 @@
 // `sprintengine-build-stamp` plugin in `electron.vite.config.ts` and reaches both
 // bundles as `virtual:sprintengine-build-stamp`.
 
+import { copy } from './copy'
+
 /** Fire-and-forget channel a window reports its own stamp on. */
 export const BUILD_STAMP_CHANNEL = 'app:build-stamp'
 
@@ -85,11 +87,12 @@ export function formatBuildSkewLogLine(main: BuildStamp, renderer: BuildStamp): 
 /** Headline + helper line, for the one notice a person sees. */
 export function formatBuildSkewNotice(main: BuildStamp, renderer: BuildStamp): { headline: string; detail: string } {
   return {
-    headline: 'Main and window are running different builds.',
-    detail:
-      `Main process: ${shortCommit(main.commit)}, built ${main.builtAt}. ` +
-      `Window: ${shortCommit(renderer.commit)}, built ${renderer.builtAt}. ` +
-      'The working tree changed under the running app, so the window reloaded onto another ' +
-      'commit and main did not. Restart BuildDog — anything crossing the two can disagree until you do.',
+    headline: copy.shared.buildStamp.mainAndWindowAreRunningDifferentBuilds,
+    detail: copy.shared.buildStamp.skewDetail(
+      shortCommit(main.commit),
+      main.builtAt,
+      shortCommit(renderer.commit),
+      renderer.builtAt,
+    ),
   }
 }

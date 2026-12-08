@@ -223,14 +223,15 @@ export function SettledChatsSettingsTab({
       {remaining > 0 ? (
         <div className="mt-2 flex justify-center">
           <GhostButton size="xs" onClick={() => setShown((count) => count + SETTLED_PAGE)}>
-            {copy.settings.settledChatsSettingsTab.show}
-            {Math.min(SETTLED_PAGE, remaining)} more
+            {copy.settings.settledChatsSettingsTab.showMore(Math.min(SETTLED_PAGE, remaining))}
           </GhostButton>
         </div>
       ) : null}
       {selectedChats.length > 0 ? (
         <div className="sticky bottom-0 mt-4 flex items-center gap-3 rounded-[var(--radius-shell)] border border-[color:var(--border-strong)] bg-[color:var(--bg-surface-raised)] px-4 py-2.5">
-          <span className="text-body font-medium text-[color:var(--text-strong)]">{selectedChats.length} selected</span>
+          <span className="text-body font-medium text-[color:var(--text-strong)]">
+            {copy.settings.settledChatsSettingsTab.countSelected(selectedChats.length)}
+          </span>
           <span className="flex-1" />
           <GhostButton size="xs" onClick={() => setSelected(new Set())}>
             {copy.settings.settledChatsSettingsTab.clearSelection}
@@ -241,8 +242,7 @@ export function SettledChatsSettingsTab({
               disabled={selectedChats.some((chat) => deleting.has(chat.key))}
               onClick={() => void remove(selectedChats)}
             >
-              {copy.settings.settledChatsSettingsTab.delete}
-              {selectedChats.length === 1 ? '1 chat' : `${selectedChats.length} chats`}
+              {copy.settings.settledChatsSettingsTab.deleteChats(selectedChats.length)}
             </DangerButton>
           </Tooltip>
         </div>
@@ -254,8 +254,8 @@ export function SettledChatsSettingsTab({
 /** What a row's Delete says it does, on hover and keyboard focus. */
 export function settledChatDeleteTooltip(machineName: string | null): string {
   return machineName
-    ? `Deletes this chat and its history on ${machineName}, for every device that follows it. Its worktree there is removed or goes back to the pool unless it has uncommitted changes, and its branch is kept. You confirm first.`
-    : 'Deletes this chat and its history for good. Its worktree is removed or goes back to the pool unless it has uncommitted changes, and its branch is kept. You confirm first.'
+    ? copy.settings.settledChatsSettingsTab.deletesThisChatAndIts(machineName)
+    : copy.settings.settledChatsSettingsTab.deletesThisChatAndIts2
 }
 
 const SettledChatRow = React.memo(function SettledChatRow({
@@ -291,9 +291,10 @@ const SettledChatRow = React.memo(function SettledChatRow({
           {chat.title}
         </div>
         <div className="truncate text-meta text-[color:var(--text-subtle)]">
-          {chat.project}
-          {copy.settings.settledChatsSettingsTab.settled}
-          {formatRelativeMsAgo(chat.settledAt, now)}
+          {copy.settings.settledChatsSettingsTab.projectSettledAgo(
+            chat.project,
+            formatRelativeMsAgo(chat.settledAt, now),
+          )}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">

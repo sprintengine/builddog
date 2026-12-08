@@ -23,7 +23,11 @@ export const CLIENT_CAPABILITIES = [
   'multi-window',
   /** A native window the app dresses: caption buttons, traffic lights, window material. */
   'window-controls',
-  /** Terminals on the machine the person is at. */
+  /**
+   * Terminals on the machine that the client's Studio runs on, shown and
+   * typed into over its connection. The desktop's window and a browser tab
+   * both have them; the server decides by the grant whether one is reached.
+   */
   'terminals',
   /** The desktop's native browser pane, which agents can drive. */
   'browser-pane',

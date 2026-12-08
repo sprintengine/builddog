@@ -41,6 +41,7 @@ export const CHAT_TITLE_OUTPUT_SCHEMA = {
 /** Truncate a prompt section, marking the cut so the model knows it saw a prefix. */
 export function limitSection(value: string, maxChars: number): string {
   if (value.length <= maxChars) return value
+  // not-copy: the marker is part of a prompt section that a model reads
   return `${sliceWhole(value, maxChars)}\n\n[truncated]`
 }
 
@@ -77,6 +78,7 @@ Editorial rules:
 export function buildChatTitlePrompt(message: string): string {
   // A quoted passage is read as words, never as the token it rides in.
   const body = limitSection(quotesToPlainText(message).trim(), MAX_CHAT_TITLE_INPUT_CHARS)
+  // not-copy: this is the prompt that a model is given to write a chat title
   return `${CHAT_TITLE_INSTRUCTIONS}\n\nUser message:\n${body}`
 }
 

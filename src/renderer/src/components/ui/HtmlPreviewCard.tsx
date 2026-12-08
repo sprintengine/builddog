@@ -103,6 +103,7 @@ export function HtmlPreviewCard({ absolutePath, relativePath, title, onOpen, tab
               width: '200%',
               height: '200%',
               transform: 'scale(0.5)',
+              // not-copy: a CSS transform origin, which the browser reads and no person does.
               transformOrigin: 'top left',
             }}
           />

@@ -81,7 +81,9 @@ export function ScheduledMessageRowList<Message extends ScheduledMessageView>({
               message.sending ? null : (
                 <>
                   <GhostButton size="xs" onClick={() => onSendNow(message)}>
-                    {failed ? 'Retry' : 'Send now'}
+                    {failed
+                      ? copy.panels.agentChat.scheduledMessages.retry
+                      : copy.panels.agentChat.scheduledMessages.sendNow}
                   </GhostButton>
                   <Tooltip content={copy.panels.agentChat.scheduledMessages.takeItBackIntoThe} placement="top">
                     <GhostButton size="xs" onClick={() => onEdit(message)}>

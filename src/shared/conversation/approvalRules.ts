@@ -11,6 +11,7 @@ export type ApprovalRuleRequest = {
   suppressAlwaysAllowRule?: boolean
 }
 import type { ConversationApprovalRule } from '../../../packages/conversation-protocol/src/public'
+import { copy } from '../copy'
 export type { ConversationApprovalRule }
 type ApprovalCommandMatcher = Extract<ConversationApprovalRule['matcher'], { type: 'command' }>
 export function approvalInput(value: unknown): Record<string, unknown> {
@@ -184,6 +185,7 @@ const GIT_LOG: GitOptions = { short: 'pusczwbWRaiEFPgmctrD', valued: 'nSGLUMCBl'
 const GIT_DIFF: GitOptions = {
   short: 'pusczwbWRa',
   valued: 'UMCBSGl',
+  // not-copy: These are git diff option names that the rule matches against a command line.
   long: `${GIT_DIFF_LONG} cached staged ours theirs base`,
 }
 const GIT_STASH_PUSH: GitOptions = {
@@ -191,8 +193,10 @@ const GIT_STASH_PUSH: GitOptions = {
   valued: 'm',
   long: 'message= include-untracked no-include-untracked keep-index no-keep-index all quiet staged',
 }
+// not-copy: these are git option names that the approval check compares arguments against.
 const GIT_STASH_APPLY: GitOptions = { short: 'q', long: 'index quiet' }
 
+// not-copy-block: these are git subcommands and option names that the approval check compares arguments against.
 const GIT_OPTIONS: Record<string, GitOptions> = {
   status: {
     short: 'sbvz',
@@ -535,7 +539,7 @@ export function isNeverAutoApprovableCommand(command: string, workspaceRoot?: st
 
 function commandText(matcher: ApprovalCommandMatcher): string {
   if (matcher.subcommand === undefined) return `"${matcher.program} …"`
-  if (!matcher.subcommand) return `"${matcher.program}" with no arguments`
+  if (!matcher.subcommand) return copy.shared.conversation.approvalRules.withNoArguments(matcher.program)
   return `"${matcher.program} ${matcher.subcommand} …"`
 }
 
@@ -543,7 +547,7 @@ function commandText(matcher: ApprovalCommandMatcher): string {
 function approvalRuleScopeText(rule: Pick<ConversationApprovalRule, 'toolName' | 'matcher'>): string {
   const { matcher } = rule
   if (matcher.type === 'command') return commandText(matcher)
-  if (matcher.type === 'path') return `${rule.toolName} on any file in this workspace except .git`
+  if (matcher.type === 'path') return copy.shared.conversation.approvalRules.onAnyFileInThis(rule.toolName)
   return `${matcher.server} ${matcher.tool}`
 }
 
@@ -553,7 +557,10 @@ export function approvalRememberLabels(rule: Pick<ConversationApprovalRule, 'too
   always: string
 } {
   const scope = approvalRuleScopeText(rule)
-  return { conversation: `Allow ${scope} for this conversation`, always: `Always allow ${scope} in this workspace` }
+  return {
+    conversation: copy.shared.conversation.approvalRules.allowForThisConversation(scope),
+    always: copy.shared.conversation.approvalRules.alwaysAllowInThisWorkspace(scope),
+  }
 }
 
 function normalizedPath(value: string): string | null {
@@ -685,7 +692,11 @@ export function approvalRuleCandidate(
     if (!path || !prefix || !isPathWithinApprovalRoot(path, prefix) || Array.isArray(input.edits)) return null
     if (isApprovalPathInGitDirectory(path, prefix)) return null
     const matcher = { type: 'path' as const, prefix }
-    return { ...base, matcher, label: `${request.action}: files within ${prefix} except .git` }
+    return {
+      ...base,
+      matcher,
+      label: copy.shared.conversation.approvalRules.filesWithinExceptGit(request.action, prefix),
+    }
   }
   if (kind === 'mcp') {
     const call = mcpCallOf(request.action)

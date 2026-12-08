@@ -7,6 +7,7 @@ import {
 } from '../../../../packages/extension-sdk/src/hooks'
 import type { ExtensionInvoker } from '../../../main/module-host/extension-invocation'
 import { WORKER_READY_TIMEOUT_MS } from '../workers/worker-protocol'
+import { copy } from '../../../shared/copy'
 import type { WorkerHookParticipant } from '../workers/worker-manager'
 
 // Where Studio's own code meets extensions' hooks (the points, and what a hook
@@ -78,7 +79,11 @@ export class ExtensionHookDenied extends Error {
 
 /** The words a refusal is shown in, to the person and to the agent. */
 export function extensionHookRefusal(denied: { displayName: string; extensionId: string; reason: string }): string {
-  return `The extension "${denied.displayName}" (${denied.extensionId}) refused this: ${denied.reason}`
+  return copy.server.extensions.hooks.extensionHooks.extensionRefusedThis(
+    denied.displayName,
+    denied.extensionId,
+    denied.reason,
+  )
 }
 
 export type ExtensionHooks = {
@@ -110,15 +115,17 @@ export type ExtensionHooksOptions = {
   startTimeoutMs?: number
 }
 
-function within<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+function within<T>(work: Promise<T>, ms: number, late: (seconds: number) => string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`${what} within ${ms / 1000}s`)), ms)
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(late(ms / 1000))), ms)
   })
-  return Promise.race([work, late]).finally(() => clearTimeout(timer))
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+const words = copy.server.extensions.hooks.extensionHooks
 
 export function createExtensionHooks(options: ExtensionHooksOptions = {}): ExtensionHooks {
   let source: ExtensionHookSource | null = null
@@ -160,7 +167,7 @@ export function createExtensionHooks(options: ExtensionHooksOptions = {}): Exten
             kind: 'deny',
             extensionId,
             displayName,
-            reason: `its hook failed, and it refuses when it fails: ${problem}`,
+            reason: words.hookFailedAndItRefuses(problem),
             failed: true,
           }
         }
@@ -170,23 +177,23 @@ export function createExtensionHooks(options: ExtensionHooksOptions = {}): Exten
       const left = deadline - now()
       if (left <= 0) {
         // The action's whole time is spent: each one not yet asked is decided by its onError.
-        const outcome = failed(`the ${budgetMs! / 1000}s this action waits on all its hooks ran out first`)
+        const outcome = failed(words.hooksRanOutFirst(budgetMs! / 1000))
         if (outcome) return outcome
         continue
       }
       let answer: unknown
       try {
         // Its start is the worker's own wait (the supervisor's ready limit), not the hook's.
-        await within(workers.startForHook(extensionId), Math.min(startTimeoutMs, left), 'its worker did not start')
+        await within(workers.startForHook(extensionId), Math.min(startTimeoutMs, left), words.workerDidNotStartWithin)
         const limit = Math.min(timeLimitMs, Math.max(1, deadline - now()))
         const hookStartedAt = now()
         answer = await within(
           workers.runHook(extensionId, point, structuredClone(current), invoker, limit),
           // A margin over the worker's own limit, so the worker's timeout is the one heard.
           limit + 50,
-          'it did not answer',
+          words.didNotAnswerWithin,
         )
-        if (!workers.stillServes(extensionId, participant.fingerprint)) throw new Error('it answered after it left')
+        if (!workers.stillServes(extensionId, participant.fingerprint)) throw new Error(words.answeredAfterItLeft)
         log(extensionId, `hook ${point} answered in ${Math.round(now() - hookStartedAt)}ms`)
       } catch (error) {
         const outcome = failed(messageOf(error))
@@ -201,7 +208,7 @@ export function createExtensionHooks(options: ExtensionHooksOptions = {}): Exten
           log(extensionId, `hook ${point}: ${verdict.problem}`)
           continue
         case 'invalid': {
-          const outcome = failed(`it answered something a hook cannot: ${verdict.problem}`)
+          const outcome = failed(words.answeredWhatAHookCannot(verdict.problem))
           if (outcome) return outcome
           continue
         }
@@ -240,7 +247,7 @@ export function createExtensionHooks(options: ExtensionHooksOptions = {}): Exten
             kind: 'deny' as const,
             extensionId: closed.extensionId,
             displayName: closed.displayName,
-            reason: `its hook could not be run, and it refuses when it fails: ${messageOf(error)}`,
+            reason: words.hookCouldNotBeRunAndItRefuses(messageOf(error)),
             failed: true,
           }
         : { kind: 'continue' as const, event }

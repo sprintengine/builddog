@@ -23,6 +23,7 @@ import type { ScheduledPromptImages } from './prompt-images'
 import type { ScheduledAgentsStore } from './store'
 import { parseMachinePath } from '../../shared/machine-paths'
 import { wslRouteOfMachine } from '../../shared/environment-clients'
+import { copy } from '../../shared/copy'
 
 /** Lowers a validated draft's preset before it is stored; the identity when absent. */
 type CapPreset = (preset: CliPermissionPreset | null) => CliPermissionPreset | null
@@ -107,10 +108,9 @@ export function scheduleOfAnotherMachine(
   platform: string = process.platform,
 ): string | null {
   const machine = parseMachinePath(draft.folderPath)
-  if (machine) return `Its folder is on ${machine.id}: make the schedule there, on that machine's own BuildDog.`
+  if (machine) return copy.main.scheduledAgents.service.itsFolderIsOnMake(machine.id)
   const wsl = wslRouteOfMachine(draft, platform)
-  if (wsl)
-    return `It runs in ${wsl.slice('wsl:'.length)}: make the schedule there, on that distribution's own BuildDog.`
+  if (wsl) return copy.main.scheduledAgents.service.itRunsInMakeThe(wsl.slice('wsl:'.length))
   return null
 }
 
@@ -150,7 +150,10 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
     if (ownerModuleId !== undefined && agent.ownerModuleId !== ownerModuleId) return null
     return agent
   }
-  const notFound = (id: string) => ({ ok: false as const, message: `No scheduled agent "${id}".` })
+  const notFound = (id: string) => ({
+    ok: false as const,
+    message: copy.main.scheduledAgents.service.noScheduledAgent(id),
+  })
   const capped = (draft: ScheduledAgentDraft, capPreset: CapPreset | undefined): ScheduledAgentDraft =>
     capPreset ? { ...draft, permissionPreset: capPreset(draft.permissionPreset) } : draft
   /** A write the store refused (its file could not be read), as the caller's answer rather than a throw. */
@@ -222,15 +225,15 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
       if (fired.ok) return { ok: true, run: fired.run }
       if (fired.refused === 'unknown') return notFound(id)
       if (fired.refused === 'waiting')
-        return { ok: false, message: `It is waiting: ${fired.waiting ?? 'this machine cannot run it yet'}.` }
+        return { ok: false, message: copy.main.scheduledAgents.service.itIsWaiting(fired.waiting) }
       return {
         ok: false,
         message:
           fired.refused === 'still_working'
-            ? 'Its last run is still working.'
+            ? copy.main.scheduledAgents.service.itsLastRunIsStill
             : fired.refused === 'stopped'
-              ? 'BuildDog is quitting, so the run did not start.'
-              : 'That scheduled agent is already starting a run.',
+              ? copy.main.scheduledAgents.service.buildDogIsQuittingSoThe
+              : copy.main.scheduledAgents.service.thatScheduledAgentIsAlready,
       }
     },
     async markFailureSeen(id) {
@@ -276,9 +279,10 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
     async pauseAll(until) {
       const at = now()
       if (until !== null && (typeof until !== 'number' || !Number.isFinite(until))) {
-        return { ok: false, message: 'Pause them until a time, or until they are resumed.' }
+        return { ok: false, message: copy.main.scheduledAgents.service.pauseThemUntilATime }
       }
-      if (until !== null && until <= at) return { ok: false, message: 'That time has already passed.' }
+      if (until !== null && until <= at)
+        return { ok: false, message: copy.main.scheduledAgents.service.thatTimeHasAlreadyPassed }
       await deps.store.load()
       const current = deps.store.pausedAll()
       const pause: ScheduledAgentsPause = {

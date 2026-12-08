@@ -2,6 +2,7 @@ import type { AgentState } from '../../../../../shared/workspace'
 import type { ChatLink } from '../../../../../shared/deep-link'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
+import { copy } from '../../../../../shared/copy'
 
 // What a window does with a `sprintengine://chat/…` link main handed it
 // (main/chat-link-router.ts picked the window): select the chat, and bring the
@@ -70,7 +71,7 @@ export type ChatLinkOpenerDeps = {
   notOnThisMachine: () => void
 }
 
-const THIS_COMPUTER = 'this computer'
+const THIS_COMPUTER = copy.workspace.manager.chatLinkOpener.thisComputer
 
 /** True once the chat's view is in this window. */
 export async function openChatLink(link: ChatLink, deps: ChatLinkOpenerDeps): Promise<boolean> {

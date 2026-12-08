@@ -704,7 +704,9 @@ export class ClaudeWorkflows {
       payload: {
         toolCallId: agent.snapshot.laneId,
         toolUseId: agent.snapshot.laneId,
+        // not-copy: the name of the CLI's tool for agents, which the chat's rows compare.
         tool: 'Agent',
+        // not-copy: the name of the CLI's tool for agents, which the chat's rows compare.
         name: 'Agent',
         kind: 'subagent',
         subagentLane: true,

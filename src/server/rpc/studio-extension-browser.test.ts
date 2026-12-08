@@ -9,10 +9,10 @@ import { createStudioModuleHub } from './studio-modules'
 import { createStudioRpcRouter } from './studio-rpc-router'
 import { createFakeBackend } from './studio-rpc.test-helper'
 
-// An owner's browser tab holds the owner's grant, and Studio never lets a
-// browser reach this machine's terminals directly. Through an extension's
-// method it is refused them the same way: the tab's provenance rides with the
-// invocation to the host's gate, for every terminal method.
+// An owner's browser tab holds the owner's grant, and what a client may do is
+// decided by its grant, never by what kind of client it is (owner ruling
+// 2026-12-07). Through an extension's method it reaches this machine's
+// terminals as Studio's own window does, for every terminal method.
 
 const cleanups: Array<() => unknown> = []
 afterEach(async () => {
@@ -70,7 +70,7 @@ function setup() {
   return { router, reached }
 }
 
-test('an owner’s browser tab reaches no terminal through an extension’s method; Studio’s own window does', async () => {
+test('an owner’s browser tab reaches the terminals through an extension’s method, as Studio’s own window does', async () => {
   const { router, reached } = setup()
   const grant = studioWindowGrant()
   const window = { connectionId: 'w', slot: 1, ownWindow: true }
@@ -86,10 +86,12 @@ test('an owner’s browser tab reaches no terminal through an extension’s meth
     assert.equal(answer.ok, true)
     return (answer.result as { result: string }).result
   }
-  for (const method of ['send', 'create', 'read', 'close', 'list']) {
-    assert.match(await poke(method, tab), /^refused: .*which no browser reaches/)
-  }
-  assert.deepEqual(reached, [], 'nothing reached the terminals for the tab')
+  for (const method of ['send', 'create', 'read', 'close', 'list']) assert.equal(await poke(method, tab), 'reached')
+  assert.deepEqual(
+    reached,
+    ['send', 'create', 'read', 'close', 'list'],
+    'every terminal method reached them for the tab',
+  )
   assert.equal(await poke('read', window), 'reached')
-  assert.deepEqual(reached, ['read'])
+  assert.deepEqual(reached.slice(-1), ['read'])
 })

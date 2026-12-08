@@ -50,10 +50,10 @@ export function parseCodexDebugModels(stdout: string): DiscoveredCliModel[] {
   try {
     parsed = JSON.parse(codexJsonDocument(stdout))
   } catch {
-    throw new CliModelProbeError('Codex did not print its model list as JSON.')
+    throw new CliModelProbeError(copy.server.modelProbes.codexDidNotPrintIts)
   }
   if (!isRecord(parsed) || !Array.isArray(parsed.models)) {
-    throw new CliModelProbeError('Codex printed JSON without a models list.')
+    throw new CliModelProbeError(copy.server.modelProbes.codexPrintedJSONWithoutA)
   }
   const rows = parsed.models
     .map((row, index) => ({ row, index }))
@@ -111,7 +111,7 @@ const DEFAULT_MARKER = /\s*\((?:default|current)\)\s*$/i
 export function parseCursorListModels(stdout: string): DiscoveredCliModel[] {
   const lines = outputLines(stdout)
   const heading = lines.findIndex((line) => /^available models:?$/i.test(line))
-  if (heading < 0) throw new CliModelProbeError('Cursor did not print a model list.')
+  if (heading < 0) throw new CliModelProbeError(copy.server.modelProbes.cursorDidNotPrintA)
   const models: DiscoveredCliModel[] = []
   for (const line of lines.slice(heading + 1)) {
     if (!line) {
@@ -131,7 +131,7 @@ export function parseCursorListModels(stdout: string): DiscoveredCliModel[] {
 export function parseGrokModels(stdout: string): DiscoveredCliModel[] {
   const lines = outputLines(stdout)
   const heading = lines.findIndex((line) => /^available models:?$/i.test(line))
-  if (heading < 0) throw new CliModelProbeError('Grok did not print a model list.')
+  if (heading < 0) throw new CliModelProbeError(copy.server.modelProbes.grokDidNotPrintA)
   const models: DiscoveredCliModel[] = []
   for (const line of lines.slice(heading + 1)) {
     const match = /^[*-] (\S+)/.exec(line.replace(DEFAULT_MARKER, ''))
@@ -167,7 +167,7 @@ export function parseOpenCodeModels(stdout: string): DiscoveredCliModel[] {
   const models = outputLines(stdout)
     .filter((line) => /^[^\s/]+\/\S+$/.test(line))
     .map((id) => ({ id }))
-  if (models.length === 0) throw new CliModelProbeError('OpenCode printed no models.')
+  if (models.length === 0) throw new CliModelProbeError(copy.server.modelProbes.openCodePrintedNoModels)
   return dedupeById(models)
 }
 
@@ -181,12 +181,16 @@ function argvProbe(args: string[], parse: (stdout: string) => DiscoveredCliModel
       const command = [context.binary.split(/[\\/]/).pop() ?? context.binary, ...args].join(' ')
       if (outcome.timedOut) {
         throw new CliModelProbeError(
-          `${context.displayName} did not answer \`${command}\` within ${Math.round(context.timeoutMs / 1000)} s.`,
+          copy.server.modelProbes.didNotAnswerWithinS(
+            context.displayName,
+            command,
+            Math.round(context.timeoutMs / 1000),
+          ),
         )
       }
       if (outcome.code !== 0) {
         const detail = firstLine(outcome.stderr) ?? firstLine(outcome.stdout)
-        throw new CliModelProbeError(`\`${command}\` exited with code ${outcome.code}${detail ? `: ${detail}` : '.'}`)
+        throw new CliModelProbeError(copy.server.modelProbes.exitedWithCode(command, outcome.code, detail))
       }
       return parse(outcome.stdout)
     },

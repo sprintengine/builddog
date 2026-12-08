@@ -10,6 +10,7 @@ import {
 } from '../../../../packages/client-runtime/src/public'
 import { requestTailnetJson, type TailnetEndpoint } from './tailnet-remote-client'
 import { TAILNET_WS_TICKET_PATH } from './tailnet-routes'
+import { copy } from '../../../shared/copy'
 
 // This Studio's client of a paired machine's Studio: the protocol every
 // client speaks, on that machine's tailnet listener at `/tailnet/v1/studio`,
@@ -27,7 +28,7 @@ export type PeerStudioTarget = { id: string; endpoint: TailnetEndpoint; deviceTo
 
 /** Words for a machine whose Studio is from before the protocol. */
 export function peerStudioOutdated(machineName: string): string {
-  return `Update BuildDog on ${machineName} to use this from here.`
+  return copy.main.automation.tailnet.tailnetPeerStudio.updateBuildDogOnToUse(machineName)
 }
 
 /**
@@ -53,13 +54,22 @@ export async function peerStudioTicket(
       body: origin === undefined ? {} : { origin },
     })
   } catch {
-    throw new StudioError('unavailable', `${target.machineName} did not answer.`)
+    throw new StudioError(
+      'unavailable',
+      copy.main.automation.tailnet.tailnetPeerStudio.didNotAnswer(target.machineName),
+    )
   }
   if (answer.status === 401)
-    throw new StudioError('unauthorized', `${target.machineName} no longer knows this pairing.`)
+    throw new StudioError(
+      'unauthorized',
+      copy.main.automation.tailnet.tailnetPeerStudio.noLongerKnowsThisPairing(target.machineName),
+    )
   const body = answer.body as { ticket?: unknown; studioPath?: unknown } | null
   if (answer.status !== 200 || typeof body?.ticket !== 'string')
-    throw new StudioError('unavailable', `${target.machineName} answered ${answer.status}.`)
+    throw new StudioError(
+      'unavailable',
+      copy.main.automation.tailnet.tailnetPeerStudio.answered(target.machineName, answer.status),
+    )
   if (typeof body.studioPath !== 'string') throw new StudioError('outdated', peerStudioOutdated(target.machineName))
   const host = target.endpoint.host.includes(':') ? `[${target.endpoint.host}]` : target.endpoint.host
   return {
@@ -161,7 +171,13 @@ export function createPeerStudios(
           entry.opening.then(work),
           new Promise<never>((_resolve, reject) => {
             timer = setTimeout(
-              () => reject(new StudioError('unavailable', `${target.machineName} did not answer in time.`)),
+              () =>
+                reject(
+                  new StudioError(
+                    'unavailable',
+                    copy.main.automation.tailnet.tailnetPeerStudio.didNotAnswerInTime(target.machineName),
+                  ),
+                ),
               timeoutMs,
             )
           }),
@@ -202,7 +218,7 @@ export function peerRefusal(target: { machineName: string }, error: unknown): Pe
   const message =
     isStudioVersionFailure(failure.kind) || (error instanceof Error && error.message)
       ? failure.message
-      : `${target.machineName} could not answer.`
+      : copy.main.automation.tailnet.tailnetPeerStudio.couldNotAnswer(target.machineName)
   switch (failure.kind) {
     case 'server-outdated':
       return {

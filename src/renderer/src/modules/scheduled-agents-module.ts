@@ -1,4 +1,5 @@
 import type { RendererModule } from './renderer-host'
+import { copy } from '../../../shared/copy'
 
 // Scheduled agents. Matches the main-side `scheduled-agents` module id, so the
 // one enablement override gates both processes: switched off, the scheduler
@@ -10,11 +11,11 @@ import type { RendererModule } from './renderer-host'
 export const scheduledAgentsRendererModule: RendererModule = {
   manifest: {
     id: 'scheduled-agents',
-    displayName: 'Scheduled agents',
+    displayName: copy.modules.scheduledAgentsModule.scheduledAgents,
     version: 1,
     publisher: 'sprintengine',
     category: 'orchestration',
-    summary: 'Start a chat agent with a prompt on a schedule.',
+    summary: copy.modules.scheduledAgentsModule.startAChatAgentWith,
     defaultEnabled: true,
     dependsOn: ['agent-runtime'],
   },

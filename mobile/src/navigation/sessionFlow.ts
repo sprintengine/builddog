@@ -32,5 +32,6 @@ export function resolveRootRoute(session: SessionFlowState | null): RootRoute {
  * problem, and that screen names which.
  */
 export function resolveGateRoute(session: SessionFlowState | null): GateRoute {
+  // not-copy: this is a route name that the navigator matches, and no person reads it.
   return session ? "SessionStatus" : "Welcome";
 }

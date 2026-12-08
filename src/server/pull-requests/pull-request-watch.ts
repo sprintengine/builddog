@@ -443,6 +443,7 @@ export type PullRequestWake = {
  * their authors wrote them and said to be data: anyone can comment on a
  * public pull request, and what they wrote must not read as Studio speaking.
  */
+// not-copy-block: The wake is a message sent to the chat's agent as its input, which tells it what to do next.
 export function composePullRequestWake(wakes: readonly PullRequestWake[]): string {
   const blocks = wakes.map((wake) => ({ number: wake.number, lines: wakeLines(wake) }))
   const quotes = wakes.some((wake) => wake.news.some((item) => item.kind === 'remark' && snippet(item.body)))
@@ -482,6 +483,7 @@ export function composePullRequestWake(wakes: readonly PullRequestWake[]): strin
  */
 type WakeLine = { verb: string } | { clause: string }
 
+// not-copy-block: These lines make up the wake, a message sent to the chat's agent as its input.
 function wakeLines(wake: PullRequestWake): WakeLine[] {
   const base = wake.base ?? 'its base branch'
   const on = wake.headSha ? ` on ${wake.headSha.slice(0, 7)}` : ''

@@ -19,6 +19,9 @@ import {
   type WorkerHostMethod,
 } from './worker-protocol'
 import type { WorkerCall } from './worker-process'
+import { copy } from '../../../shared/copy'
+
+const words = copy.server.extensions.workers.workerSession
 
 // The server's side of one worker process: who each call into it serves, and
 // every call it makes into Studio.
@@ -122,15 +125,13 @@ function tighter(a: CliPermissionPreset | null, b: CliPermissionPreset | null): 
 /**
  * `own`, held to every other invoker the worker serves now: only what all of
  * them hold, the person's own reach only if every one is the person, and the
- * tightest ceiling, and no terminals if any of them may not reach them. The
- * words name whoever narrowed it.
+ * tightest ceiling. The words name whoever narrowed it.
  */
 export function heldToAll(own: ExtensionInvoker, others: readonly ExtensionInvoker[]): ExtensionInvoker {
   const narrower = others.filter(
     (other) =>
       other !== own &&
       ((own.principal.owner && !other.principal.owner) ||
-        (other.noTerminals === true && own.noTerminals !== true) ||
         [...own.principal.permissions].some((permission) => !other.principal.permissions.has(permission)) ||
         tighter(own.permissionCeiling, other.permissionCeiling) !== own.permissionCeiling),
   )
@@ -138,20 +139,17 @@ export function heldToAll(own: ExtensionInvoker, others: readonly ExtensionInvok
   let permissions: Set<StudioPermission> = new Set(own.principal.permissions)
   let owner = own.principal.owner
   let ceiling = own.permissionCeiling
-  let noTerminals = own.noTerminals === true
   for (const other of narrower) {
-    noTerminals ||= other.noTerminals === true
     permissions = new Set([...permissions].filter((permission) => other.principal.permissions.has(permission)))
     owner = owner && other.principal.owner
     ceiling = tighter(ceiling, other.permissionCeiling)
   }
-  const labels = [...new Set(narrower.map((other) => other.label))].join(' and ')
+  const labels = [...new Set(narrower.map((other) => other.label))]
   return {
     principal: studioPrincipal({ owner, permissions }),
     permissionCeiling: ceiling,
-    label: `${labels} (whom the extension's worker is also serving now)`,
+    label: words.alsoServingNow(labels),
     starter: sharedStarter([own, ...narrower]),
-    ...(noTerminals ? { noTerminals: true as const } : {}),
     // Narrowed or not, its window is still the one whose call this is, and its workspace the one it is bound to.
     ...(own.connectionId ? { connectionId: own.connectionId } : {}),
     ...(own.workspaceId ? { workspaceId: own.workspaceId } : {}),
@@ -211,7 +209,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
   let nextHandle = 0
   let open = true
   // The extension's own work: its activation, as the person who approved it.
-  const ownWork = ownerInvoker(null, 'its own work')
+  const ownWork = ownerInvoker(null, words.itsOwnWork)
   let activation: string | null = null
 
   function begin(invoker: ExtensionInvoker): string {
@@ -241,29 +239,20 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
       if (!deps.background)
         return {
           ok: false,
-          error: refusal(
-            'not_admitted',
-            `Extension "${extensionId}" called BuildDog outside any call BuildDog made to it, so BuildDog refused it. Only a background extension's own work may do that.`,
-          ),
+          error: refusal('not_admitted', words.calledOutsideAnyCall(extensionId)),
         }
-      return { ok: true, invoker: heldToAll(ownerInvoker(null, 'its own background work'), [...invocations.values()]) }
+      return { ok: true, invoker: heldToAll(ownerInvoker(null, words.itsOwnBackgroundWork), [...invocations.values()]) }
     }
     if (ended.has(id))
       return {
         ok: false,
-        error: refusal(
-          'invocation_ended',
-          `Extension "${extensionId}" called BuildDog for a call that has already ended, so BuildDog refused it.`,
-        ),
+        error: refusal('invocation_ended', words.calledForAnEndedCall(extensionId)),
       }
     const invoker = typeof id === 'string' ? invocations.get(id) : undefined
     if (!invoker)
       return {
         ok: false,
-        error: refusal(
-          'not_admitted',
-          `Extension "${extensionId}" named a call BuildDog did not make to it, so BuildDog refused it.`,
-        ),
+        error: refusal('not_admitted', words.namedACallBuildDogDidNotMake(extensionId)),
       }
     return { ok: true, invoker: heldToAll(invoker, [...invocations.values()]) }
   }
@@ -294,12 +283,14 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
   }
 
   function decodeArgs(args: readonly WorkerArg[], registrant: ExtensionInvoker): unknown[] {
+    // not-copy: Only a worker that bypasses its entry's own encoding of host calls can send this, and the answer goes back to that worker's code, which shows it to nobody.
     if (!Array.isArray(args)) throw new Error('A host call carries its arguments as a list.')
     return args.map((arg) => {
       let value = (arg as { value?: unknown } | null)?.value
       const found = Array.isArray(arg?.callbacks) ? arg.callbacks : []
       for (const { path, callback } of found) {
         if (typeof callback !== 'number' || !Array.isArray(path))
+          // not-copy: Only a worker that bypasses its entry's own encoding of host calls can send this, and the answer goes back to that worker's code, which shows it to nobody.
           throw new Error('A callback is sent by its number and place.')
         if (path.length === 0) {
           value = listener(callback, registrant)
@@ -315,10 +306,12 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
             : typeof step === 'string' && step !== '__proto__' && Object.hasOwn(holder, step))
         let parent: unknown = value
         for (const step of path.slice(0, -1)) {
+          // not-copy: Only a worker that bypasses its entry's own encoding of host calls can send this, and the answer goes back to that worker's code, which shows it to nobody.
           if (!ownPlace(parent, step)) throw new Error('A callback names no place in its argument.')
           parent = (parent as Record<string | number, unknown>)[step]
         }
         const last = path[path.length - 1]!
+        // not-copy: Only a worker that bypasses its entry's own encoding of host calls can send this, and the answer goes back to that worker's code, which shows it to nobody.
         if (!ownPlace(parent, last)) throw new Error('A callback names no place in its argument.')
         ;(parent as Record<string | number, unknown>)[last] = listener(callback, registrant)
       }
@@ -345,6 +338,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
     if (target && typeof target === 'object' && 'host' in target) {
       const name = target.host
       if (!(WORKER_HOST_METHODS as readonly string[]).includes(name))
+        // not-copy: Only a worker that bypasses its entry's own encoding of host calls can send this, and the answer goes back to that worker's code, which shows it to nobody.
         throw Object.assign(new Error(`"${String(name)}" is not a host method an extension may call.`), {
           name: 'ExtensionHostRefusal',
           code: EXTENSION_HOST_REFUSALS.notPermitted,
@@ -378,6 +372,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
       const member =
         typeof target.method === 'string' && Object.hasOwn(service, target.method) ? service[target.method] : undefined
       if (typeof member !== 'function')
+        // not-copy: Only a worker that bypasses its entry's own encoding of host calls can send this, and the answer goes back to that worker's code, which shows it to nobody.
         throw Object.assign(
           new Error(`Service "${String(target.service)}" has no method "${String(target.method)}".`),
           {
@@ -391,6 +386,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
     }
     if (target && typeof target === 'object' && 'handle' in target) {
       const kept = handles.get(target.handle)
+      // not-copy: Only a worker that bypasses its entry's own encoding of host calls can send this, and the answer goes back to that worker's code, which shows it to nobody.
       if (kept === undefined) throw new Error('That handle is not one BuildDog gave this worker.')
       let fn: unknown = kept
       if (target.member !== null) {
@@ -399,6 +395,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
             ? Reflect.get(kept as object, target.member)
             : undefined
       }
+      // not-copy: Only a worker that bypasses its entry's own encoding of host calls can send this, and the answer goes back to that worker's code, which shows it to nobody.
       if (typeof fn !== 'function') throw new Error('That handle has nothing of that name to call.')
       const result = await (fn as (...given: unknown[]) => unknown)(...args)
       // A stop function, called: it has done its work.
@@ -406,6 +403,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
       if (typeof result === 'function') subscribed(result as () => unknown)
       return result
     }
+    // not-copy: Only a worker that bypasses its entry's own encoding of host calls can send this, and the answer goes back to that worker's code, which shows it to nobody.
     throw new Error('A host call names a host method, a service or a handle.')
   }
 
@@ -422,8 +420,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
     run,
     live: () => invocations.size,
     async hostCall(message) {
-      if (!open)
-        return { ok: false, error: refusal('invocation_ended', `Extension "${extensionId}"'s worker was stopped.`) }
+      if (!open) return { ok: false, error: refusal('invocation_ended', words.workerWasStopped(extensionId)) }
       const resolved = invokerFor(message.invocation)
       if (!resolved.ok) return { ok: false, error: resolved.error }
       try {

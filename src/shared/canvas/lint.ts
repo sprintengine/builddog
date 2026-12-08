@@ -26,6 +26,7 @@ import type { CanvasElement, CanvasLintIssue, CanvasLintReport, CanvasLintSeveri
 import { canvasElementBox, indexScene } from './skeleton'
 import type { CanvasSceneIndex } from './skeleton'
 import { isRecord } from '../records'
+import { copy } from '../copy'
 
 /** Beyond this the report is noise; the count of the rest still reaches the agent. */
 export const CANVAS_LINT_MAX_ISSUES = 50
@@ -120,8 +121,7 @@ function spend(sink: Sink): boolean {
   return true
 }
 
-const BUDGET_NOTE =
-  'This board is large enough that the overlap, arrow-tip and fan-in checks stopped early. Lint a region of it by drawing the section on its own board, or reduce the number of elements.'
+const BUDGET_NOTE = copy.shared.canvas.lint.thisBoardIsLargeEnough
 
 function outOfBudget(sink: Sink): void {
   if (sink.truncated && sink.notes.includes(BUDGET_NOTE)) return
@@ -174,7 +174,7 @@ function duplicateIds(elements: CanvasElement[], sink: Sink): void {
       type: 'duplicate_id',
       severity: 'high',
       elementIds: [id],
-      detail: `Id ${id} appears ${count} times. Every merge and every binding resolves it to one element, so the others are unreachable.`,
+      detail: copy.shared.canvas.lint.idAppearsTimesEveryMerge(id, count),
     })
   }
 }
@@ -201,7 +201,7 @@ function danglingBindings(index: CanvasSceneIndex, sink: Sink): void {
           type: 'dangling_binding',
           severity: 'high',
           elementIds: [element.id, target],
-          detail: `${element.type} ${element.id} is bound at its ${which === 'startBinding' ? 'start' : 'end'} to ${target}, which is not on the board. The end will not follow anything.`,
+          detail: copy.shared.canvas.lint.isBoundAtItsTo(element.type, element.id, which, target),
         })
       }
     }
@@ -211,7 +211,7 @@ function danglingBindings(index: CanvasSceneIndex, sink: Sink): void {
         type: 'dangling_binding',
         severity: 'high',
         elementIds: [element.id, containerId],
-        detail: `Text ${element.id} names container ${containerId}, which is not on the board. The label floats free.`,
+        detail: copy.shared.canvas.lint.textNamesContainerWhichIs(element.id, containerId),
       })
     }
   }
@@ -245,7 +245,7 @@ function oneWayBindings(index: CanvasSceneIndex, sink: Sink): void {
           type: 'one_way_binding',
           severity: 'medium',
           elementIds: [element.id, targetId],
-          detail: `${element.id} binds to ${targetId}, but ${targetId} does not list it in boundElements. Dragging ${targetId} will leave the arrow behind.`,
+          detail: copy.shared.canvas.lint.bindsToButDoesNot(element.id, targetId),
         })
       }
     }
@@ -258,7 +258,7 @@ function oneWayBindings(index: CanvasSceneIndex, sink: Sink): void {
           type: 'one_way_binding',
           severity: 'medium',
           elementIds: [element.id, containerId],
-          detail: `Label ${element.id} names container ${containerId}, but ${containerId} does not list it. The label will not move with the shape.`,
+          detail: copy.shared.canvas.lint.labelNamesContainerButDoes(element.id, containerId),
         })
       }
     }
@@ -273,7 +273,7 @@ function oneWayBindings(index: CanvasSceneIndex, sink: Sink): void {
             type: 'one_way_binding',
             severity: 'medium',
             elementIds: [element.id, boundId],
-            detail: `${element.id} lists label ${boundId}, but that text names a different container.`,
+            detail: copy.shared.canvas.lint.listsLabelButThatText(element.id, boundId),
           })
         }
         continue
@@ -285,7 +285,7 @@ function oneWayBindings(index: CanvasSceneIndex, sink: Sink): void {
           type: 'one_way_binding',
           severity: 'medium',
           elementIds: [element.id, boundId],
-          detail: `${element.id} lists ${boundId} in boundElements, but ${boundId} is not bound to it at either end.`,
+          detail: copy.shared.canvas.lint.listsInBoundElementsButIs(element.id, boundId),
         })
       }
     }
@@ -319,14 +319,22 @@ function textOverflow(index: CanvasSceneIndex, sink: Sink): void {
         type: 'text_overflow',
         severity: 'medium',
         elementIds: [containerId, text.id],
-        detail: `The label on ${containerId} needs about ${Math.round(estimatedWidth)}px but the shape is ${Math.round(box.width)}px wide. Widen the shape or shorten the label.`,
+        detail: copy.shared.canvas.lint.theLabelOnNeedsAbout(
+          containerId,
+          Math.round(estimatedWidth),
+          Math.round(box.width),
+        ),
       })
     } else if (estimatedHeight > box.height) {
       record(sink, {
         type: 'text_overflow',
         severity: 'medium',
         elementIds: [containerId, text.id],
-        detail: `The label on ${containerId} needs about ${Math.round(estimatedHeight)}px of height but the shape is ${Math.round(box.height)}px tall.`,
+        detail: copy.shared.canvas.lint.theLabelOnNeedsAbout2(
+          containerId,
+          Math.round(estimatedHeight),
+          Math.round(box.height),
+        ),
       })
     }
   }
@@ -481,7 +489,7 @@ function proximity(index: CanvasSceneIndex, sink: Sink): void {
         type: 'overlap',
         severity: 'medium',
         elementIds: [a.id, b.id].sort(),
-        detail: `${a.id} and ${b.id} overlap. Move one aside or make the containment deliberate by putting one fully inside the other.`,
+        detail: copy.shared.canvas.lint.andOverlapMoveOneAside(a.id, b.id),
       })
       return
     }
@@ -491,7 +499,7 @@ function proximity(index: CanvasSceneIndex, sink: Sink): void {
         type: 'cramped',
         severity: 'low',
         elementIds: [a.id, b.id].sort(),
-        detail: `${a.id} and ${b.id} are ${Math.round(gap)}px apart; below ${CANVAS_LINT_CRAMPED_GAP}px they read as one shape.`,
+        detail: copy.shared.canvas.lint.andArePxApartBelow(a.id, b.id, Math.round(gap), CANVAS_LINT_CRAMPED_GAP),
       })
     }
   }
@@ -566,7 +574,7 @@ function arrowRules(index: CanvasSceneIndex, sink: Sink): void {
         type: 'short_arrow',
         severity: 'low',
         elementIds: [element.id],
-        detail: `Arrow ${element.id} is ${Math.round(length)}px long; below ${CANVAS_LINT_SHORT_ARROW}px its head and tail are hard to tell apart. Move the shapes further apart.`,
+        detail: copy.shared.canvas.lint.arrowIsPxLongBelow(element.id, Math.round(length), CANVAS_LINT_SHORT_ARROW),
       })
     }
 
@@ -578,7 +586,7 @@ function arrowRules(index: CanvasSceneIndex, sink: Sink): void {
     for (const [tip, end] of [
       [first, 'start'],
       [last, 'end'],
-    ] as Array<[[number, number], string]>) {
+    ] as Array<[[number, number], 'start' | 'end']>) {
       if (!Number.isFinite(tip[0]) || !Number.isFinite(tip[1])) continue
       const bucket = grid.cells.get(cellKey(Math.floor(tip[0] / GRID_CELL), Math.floor(tip[1] / GRID_CELL))) ?? []
       for (const at of [...bucket, ...grid.oversized]) {
@@ -600,7 +608,7 @@ function arrowRules(index: CanvasSceneIndex, sink: Sink): void {
             type: 'arrow_tip_inside_shape',
             severity: 'medium',
             elementIds: [element.id, candidate.id],
-            detail: `The ${end} of arrow ${element.id} sits inside ${candidate.id} without being bound to it. Bind it, or stop the arrow at the edge.`,
+            detail: copy.shared.canvas.lint.theOfArrowSitsInside(end, element.id, candidate.id),
           })
           if (full(sink)) return
         }
@@ -650,7 +658,7 @@ function fanIn(index: CanvasSceneIndex, sink: Sink): void {
           type: 'fan_in_same_focus',
           severity: 'low',
           elementIds: [a.id, b.id, targetId].sort(),
-          detail: `Arrows ${a.id} and ${b.id} both land on ${targetId} at the same point from the same side. Spread their focus so the fan reads.`,
+          detail: copy.shared.canvas.lint.arrowsAndBothLandOn(a.id, b.id, targetId),
         })
         if (full(sink)) return
       }

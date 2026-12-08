@@ -74,6 +74,7 @@ import { isMachinePath } from '../shared/machine-paths'
 import type { CliPermissionPreset } from '../shared/cli-permission-preset'
 import type { TerminalSpawnPayload } from './terminal-spawn-payload'
 import { activeInvoker } from './module-host/extension-invocation'
+import { copy } from '../shared/copy'
 
 /**
  * Terminal geometry for a session no view has bound to yet. The first
@@ -170,7 +171,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
       return {
         ok: false,
         code: 'unknown_workspace',
-        message: `Workspace "${request.workspaceId}" does not exist in the main-process registry.`,
+        message: copy.main.agentLaunchService.workspaceDoesNotExistIn(request.workspaceId),
       }
     }
     // Agents launch into standard workspaces. Any other mode is not a valid
@@ -187,7 +188,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
       return {
         ok: false,
         code: 'unsupported_workspace_mode',
-        message: `Agent launch supports standard workspaces; "${workspace.id}" is a ${mode} workspace.`,
+        message: copy.main.agentLaunchService.agentLaunchSupportsStandard(workspace.id, mode),
       }
     }
 
@@ -200,7 +201,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
       return {
         ok: false,
         code: 'no_cli_selected',
-        message: 'No CLI was requested and no last-selected CLI is configured.',
+        message: copy.main.agentLaunchService.noCLIWasRequestedAnd,
       }
     }
     // Never silently substitute another CLI for an ineligible one — surface it
@@ -210,7 +211,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
       return {
         ok: false,
         code: 'cli_not_agent_selectable',
-        message: `Agent CLI "${cli}" cannot report agent status (its plugin declares no lifecycle-hook support), so it is not selectable as an agent. Pick another CLI.`,
+        message: copy.main.agentLaunchService.agentCLICannotReportAgent(cli),
       }
     }
 
@@ -222,7 +223,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
       return {
         ok: false,
         code: 'unsupported_permission_preset',
-        message: `Agent CLI "${cli}" has no setting for the "${request.permissionPreset}" permission preset in a terminal. Pass one of: ${declared.join(', ')}.`,
+        message: copy.main.agentLaunchService.agentCLIHasNoSetting(cli, request.permissionPreset, declared.join(', ')),
       }
     }
 
@@ -231,7 +232,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
       return {
         ok: false,
         code: 'cli_resume_unsupported',
-        message: `Agent CLI "${cli}" cannot resume a session in a terminal.`,
+        message: copy.main.agentLaunchService.agentCLICannotResumeA(cli),
       }
     }
 
@@ -261,7 +262,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
       return {
         ok: false,
         code: 'workspace_folder_missing',
-        message: `Workspace "${workspace.id}" has no project folder, so there is nowhere to launch the agent.`,
+        message: copy.main.agentLaunchService.workspaceHasNoProjectFolder(workspace.id),
       }
     }
     if (isMachinePath(cwd)) {
@@ -271,7 +272,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
       return {
         ok: false,
         code: 'workspace_on_ssh_machine',
-        message: `Workspace "${workspace.id}" is on an SSH machine, and agents in a terminal run on this computer. Start a chat there instead.`,
+        message: copy.main.agentLaunchService.workspaceIsOnAnSSH(workspace.id),
       }
     }
 
@@ -405,7 +406,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
       return {
         ok: false,
         code: 'agent_spawn_failed',
-        message: spawned.message ?? `Agent "${agentId}" could not be started in workspace "${workspace.id}".`,
+        message: spawned.message ?? copy.main.agentLaunchService.agentCouldNotBeStarted(agentId, workspace.id),
       }
     }
     return { ok: true, workspaceId: workspace.id, agentId, sessionId, cli, executionId: sessionId }
@@ -452,6 +453,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
         ok: false,
         status: 'inaccessible',
         relativeRoot: config.relativeRoot,
+        // not-copy: knowledgeLaunchContext drops the message of a failed status, so no person or agent reads it.
         message: error instanceof Error ? error.message : 'Unable to resolve workspace knowledge.',
       }))
     return knowledgeLaunchContext(status)

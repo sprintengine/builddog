@@ -2,6 +2,7 @@ import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import type { BrowserCaptureInput, BrowserRegisterInput } from '../../shared/browser'
 import type { BrowserManager } from '../browser/browser-manager'
 import type { BrowserRecorder } from '../browser/browser-recorder'
+import { copy } from '../../shared/copy'
 
 // The embedded browser's IPC (browser-pane epic). Every handler resolves the
 // tab by id through the manager, which refuses ids it never adopted; the
@@ -128,7 +129,7 @@ export function registerBrowserIpc(
   ipcMain.handle('browser:clear-cache', () => manager.clearCache())
 
   ipcMain.handle('browser:capture', (_event, input: BrowserCaptureInput) => {
-    if (!tabIdOf(input)) return { ok: false, message: 'The capture request was incomplete.' }
+    if (!tabIdOf(input)) return { ok: false, message: copy.main.ipc.browserIpc.theCaptureRequestWasIncomplete }
     const rect =
       input.rect &&
       typeof input.rect === 'object' &&
@@ -144,12 +145,12 @@ export function registerBrowserIpc(
 
   ipcMain.handle('browser:copy-screenshot', (_event, input: { tabId: string }) => {
     const tabId = tabIdOf(input)
-    return tabId ? manager.copyScreenshot(tabId) : { ok: false, message: 'This browser tab is gone.' }
+    return tabId ? manager.copyScreenshot(tabId) : { ok: false, message: copy.main.ipc.browserIpc.thisBrowserTabIsGone }
   })
 
   ipcMain.handle('browser:open-external', (_event, input: { tabId: string }) => {
     const tabId = tabIdOf(input)
-    return tabId ? manager.openExternal(tabId) : { ok: false, message: 'This browser tab is gone.' }
+    return tabId ? manager.openExternal(tabId) : { ok: false, message: copy.main.ipc.browserIpc.thisBrowserTabIsGone }
   })
 
   // The person's Stop on a recording an agent started. Sender-scoped like the

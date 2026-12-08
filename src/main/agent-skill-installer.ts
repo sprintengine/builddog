@@ -51,6 +51,7 @@ import { listPluginRegistryEntries } from './plugin-registry-instance'
 import { isPathStrictlyInside } from './path-containment'
 import { skillDirStaysInRoot } from './skills/skill-dir-containment'
 import { realFolderPath, writeConfinedFile } from './confined-file'
+import { copy } from '../shared/copy'
 
 /**
  * Marker source for a copy this installer made of a skill that carried no
@@ -65,7 +66,7 @@ import { realFolderPath, writeConfinedFile } from './confined-file'
  */
 const ATTACHED_MARKER_SOURCE = 'sprintengine-attach'
 
-const NO_TARGET_MESSAGE = 'No agent CLI on this machine reads workspace skills.'
+const NO_TARGET_MESSAGE = copy.main.agentSkillInstaller.noAgentCLIOnThis
 
 export type AgentSkillInstaller = {
   /** Write the skill into every installed, skill-capable harness directory. */
@@ -217,7 +218,7 @@ export function createAgentSkillInstaller(options: AgentSkillInstallerOptions = 
       if (!origin) {
         return {
           ok: false,
-          message: `Nothing to attach: ${skillId} is not a built-in skill and is not installed for this workspace or every project.`,
+          message: copy.main.agentSkillInstaller.nothingToAttachIsNot(skillId),
         }
       }
 
@@ -297,13 +298,13 @@ type ValidatedRequest = { ok: true; root: string } | { ok: false; message: strin
 
 function validate(workspaceRoot: string, skillId: string): ValidatedRequest {
   const root = workspaceRoot?.trim()
-  if (!root || !existsSync(root)) return { ok: false, message: 'Workspace root does not exist.' }
+  if (!root || !existsSync(root)) return { ok: false, message: copy.main.agentSkillInstaller.workspaceRootDoesNotExist }
   // A skill id is a directory name in someone's repository, so it is checked
   // rather than trusted: a `../` in it would resolve outside the harness dir.
   // A leading dot is refused with it — a hidden directory is not a skill any
   // CLI lists, and `.` and `..` are the traversal this is guarding.
   if (!/^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(skillId)) {
-    return { ok: false, message: `"${skillId}" is not a usable skill directory name.` }
+    return { ok: false, message: copy.main.agentSkillInstaller.isNotAUsableSkill(skillId) }
   }
   return { ok: true, root: resolve(root) }
 }

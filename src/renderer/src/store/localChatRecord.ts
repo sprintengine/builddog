@@ -20,7 +20,7 @@ import { askChatChange, askChatRest } from '../studio/pendingChatChanges'
 // route, as its row's menu asks it.
 
 /** The window's own Studio, as its chats' changes are asked of it. */
-const WINDOW_STUDIO: EnvironmentTarget = { route: WINDOW_STUDIO_ROUTE, name: 'This computer' }
+const WINDOW_STUDIO: EnvironmentTarget = { route: WINDOW_STUDIO_ROUTE, name: copy.store.localChatRecord.thisComputer }
 
 /** What the window's own Studio said to a change: done, or why not. `unavailable` is a page with no Studio to ask. */
 export type LocalChatAnswer = { ok: true } | { ok: false; code: string; message: string }

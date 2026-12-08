@@ -1,3 +1,4 @@
+import { copy } from '../../shared/copy'
 import { isRecord } from '../../shared/records'
 
 /** Re-exported: this module was the entry point importers already had. */
@@ -15,6 +16,7 @@ import type {
 } from '../../shared/modules/mcp-tools'
 import {
   bindGatewayConversation,
+  gatewayCallView,
   gatewayConversation,
   gatewayLaunchEnded,
   runGatewayCall,
@@ -82,6 +84,12 @@ export type McpDispatchIo = {
   notify?: (message: Record<string, unknown>) => void
   /** The caller's connection, while it lasts: when it ends, the call is cancelled as a cancel would. */
   signal?: AbortSignal
+  /**
+   * The metadata this one dispatch runs under, when the transport sets it
+   * per request: a tool call keeps it for as long as it runs, whatever the
+   * connection's metadata becomes meanwhile (`gatewayCallView`).
+   */
+  metadata?: McpConnectionMetadata
 }
 
 export type McpDispatcher = {
@@ -122,7 +130,7 @@ const runningCalls = new WeakMap<McpConnectionContext, Map<string, AbortControll
 // another request on the same connection. Bounded; the oldest go first.
 const earlyCancels = new WeakMap<McpConnectionContext, Set<string>>()
 const MAX_EARLY_CANCELS = 64
-const LAUNCH_ENDED_MESSAGE = 'The launch this connection belonged to has ended; its token proves nothing now.'
+const LAUNCH_ENDED_MESSAGE = copy.main.automation.mcpDispatch.theLaunchThisConnectionBelonged
 const callKey = (id: JsonRpcId) => (typeof id === 'number' ? `n:${id}` : `s:${String(id)}`)
 
 export function createMcpDispatcher(options: {
@@ -215,12 +223,18 @@ export function createMcpDispatcher(options: {
             options.clientTools?.fallback(context, name) ??
             null
           if (!tool) {
-            return { kind: 'error', code: JSONRPC_INVALID_PARAMS, errorMessage: `Unknown tool "${name}".` }
+            return {
+              kind: 'error',
+              code: JSONRPC_INVALID_PARAMS,
+              errorMessage: copy.main.automation.mcpDispatch.unknownTool(name),
+            }
           }
           const args = isRecord(params.arguments) ? params.arguments : {}
           const refusal = gate?.authorizeToolCall?.(name)
+          // The call's own view of the connection, fixed for as long as it runs.
+          const callContext = io?.metadata ? gatewayCallView(context, io.metadata) : context
           if (refusal) {
-            options.onToolCall?.({ context, tool: name, args, durationMs: 0, result: refusal })
+            options.onToolCall?.({ context: callContext, tool: name, args, durationMs: 0, result: refusal })
             return { kind: 'result', value: refusal as unknown as Record<string, unknown> }
           }
           // Tool-domain failures (unknown workspace, malformed payload) come back
@@ -228,7 +242,7 @@ export function createMcpDispatcher(options: {
           const undeclared = undeclaredArguments(tool.inputSchema, args)
           if (undeclared.length > 0) {
             const result = undeclaredArgumentsResult(name, tool.inputSchema, undeclared)
-            options.onToolCall?.({ context, tool: name, args, durationMs: 0, result })
+            options.onToolCall?.({ context: callContext, tool: name, args, durationMs: 0, result })
             return { kind: 'result', value: result as unknown as Record<string, unknown> }
           }
           const startedAt = Date.now()
@@ -272,9 +286,9 @@ export function createMcpDispatcher(options: {
               : {}),
           }
           try {
-            const result = await runGatewayCall(scope, () => tool.handler(args, context))
+            const result = await runGatewayCall(scope, () => tool.handler(args, callContext))
             options.onToolCall?.({
-              context,
+              context: callContext,
               tool: name,
               args,
               durationMs: Date.now() - startedAt,
@@ -283,7 +297,13 @@ export function createMcpDispatcher(options: {
             })
             return { kind: 'result', value: result as unknown as Record<string, unknown> }
           } catch (error) {
-            options.onToolCall?.({ context, tool: name, args, durationMs: Date.now() - startedAt, error })
+            options.onToolCall?.({
+              context: callContext,
+              tool: name,
+              args,
+              durationMs: Date.now() - startedAt,
+              error,
+            })
             throw error
           } finally {
             io?.signal?.removeEventListener('abort', connectionEnded)
@@ -291,7 +311,11 @@ export function createMcpDispatcher(options: {
           }
         }
         default:
-          return { kind: 'error', code: JSONRPC_METHOD_NOT_FOUND, errorMessage: `Method "${method}" is not supported.` }
+          return {
+            kind: 'error',
+            code: JSONRPC_METHOD_NOT_FOUND,
+            errorMessage: copy.main.automation.mcpDispatch.methodIsNotSupported(method),
+          }
       }
     },
   }
@@ -317,11 +341,17 @@ export function undeclaredArguments(schema: Record<string, unknown>, args: Recor
 function undeclaredArgumentsResult(name: string, schema: Record<string, unknown>, undeclared: string[]): McpToolResult {
   const declared = isRecord(schema.properties) ? Object.keys(schema.properties) : []
   const quote = (keys: string[]) => keys.map((key) => `"${key}"`).join(', ')
-  const takes = declared.length > 0 ? `It takes ${quote(declared)}.` : 'It takes no arguments.'
-  const noun = undeclared.length === 1 ? 'argument' : 'arguments'
   return {
     content: [
-      { type: 'text', text: `${name} was not run: it does not take the ${noun} ${quote(undeclared)}. ${takes}` },
+      {
+        type: 'text',
+        text: copy.main.automation.mcpDispatch.wasNotRunItDoesNotTake(
+          name,
+          undeclared.length,
+          quote(undeclared),
+          quote(declared),
+        ),
+      },
     ],
     isError: true,
   }
@@ -373,9 +403,7 @@ function applyDeclaredConnectionMetadata(
   ) {
     return {
       ok: false,
-      message:
-        `This connection is agent "${established.agentId}" and cannot re-declare itself as another agent, ` +
-        'another workspace, or no agent at all.',
+      message: copy.main.automation.mcpDispatch.thisConnectionIsAgentAndCannot(established.agentId),
     }
   }
   if (established.kind !== 'remote-tailnet') return { ok: true, metadata: declared }
@@ -387,6 +415,7 @@ function applyDeclaredConnectionMetadata(
       deviceId: established.deviceId,
       deviceName: established.deviceName,
       peerNode: established.peerNode,
+      ...(established.ownersDevice === undefined ? {} : { ownersDevice: established.ownersDevice }),
       // What the transport proved stays proven; a declaration cannot add proof.
       ...(established.verified === undefined ? {} : { verified: established.verified }),
     },
@@ -427,7 +456,7 @@ function provenLaunch(
   if (bound && (bound.workspaceId !== identity.workspaceId || bound.agentId !== identity.agentId))
     return {
       ok: false,
-      message: 'This connection already belongs to another agent and cannot take a second launch’s token.',
+      message: copy.main.automation.mcpDispatch.thisConnectionAlreadyBelongsTo,
     }
   return { ok: true, identity, launchDigest: gatewayLaunchTokenDigest(token) }
 }
@@ -466,7 +495,10 @@ export function declaredProtocolVersion(
 }
 
 export function unsupportedProtocolVersionMessage(value: unknown): string {
-  return `Unsupported MCP protocol version ${quoteDeclared(value)}. This server supports: ${SUPPORTED_MCP_PROTOCOL_VERSIONS.join(', ')}.`
+  return copy.main.automation.mcpDispatch.unsupportedMCPProtocolVersionThis(
+    quoteDeclared(value),
+    SUPPORTED_MCP_PROTOCOL_VERSIONS.join(', '),
+  )
 }
 
 /**

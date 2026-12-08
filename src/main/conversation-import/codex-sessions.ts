@@ -228,6 +228,7 @@ export function codexToolCall(payload: Record<string, unknown>): {
   if (SHELL_TOOLS.has(name)) {
     const command = record?.cmd ?? record?.command
     return {
+      // not-copy: This is the name of the shell tool, which the transcript's tool cards match on, not words.
       name: 'Bash',
       kind: 'command',
       input: {

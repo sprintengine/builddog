@@ -3,6 +3,7 @@ import { toolError, toolSuccess, type McpToolRegistration } from '../../shared/m
 import { workspaceProjectRootOf } from '../../shared/worktree-paths'
 import { gatewayConversation } from '../../server/tools/client-tool-gateway'
 import type { WorktreePoolService } from './worktree-pool-service'
+import { copy } from '../../shared/copy'
 
 // The worktree pool's tools: how an agent that wants a worktree of its own
 // gets one from the pool instead of running `git worktree add` itself (owner
@@ -46,17 +47,10 @@ export type WorktreePoolToolsDeps = {
 /** What the agent is told about the worktree's dependencies. */
 function dependenciesNote(install: WorktreeDependencyInstallView | null): string {
   if (!install) {
-    return (
-      'Not installed for you this time (the project has not turned installs on, or nothing changed since the last ' +
-      'one). A reused worktree keeps the previous agent’s ignored files; run the install if they are missing or ' +
-      'the lockfile changed.'
-    )
+    return copy.main.worktreePool.worktreePoolTools.notInstalledForYouThisTime
   }
-  if (install.state === 'succeeded') return `Installed: \`${install.command}\` succeeded.`
-  return (
-    `\`${install.command}\` ${install.state === 'timed-out' ? 'timed out' : install.state}` +
-    `${install.lastLine ? ` (${install.lastLine})` : ''}; run the install yourself before relying on dependencies.`
-  )
+  if (install.state === 'succeeded') return copy.main.worktreePool.worktreePoolTools.installedSucceeded(install.command)
+  return copy.main.worktreePool.worktreePoolTools.installDidNotSucceed(install.command, install.state, install.lastLine)
 }
 
 /**
@@ -68,9 +62,7 @@ function callingAgent(context: Parameters<McpToolRegistration['handler']>[1]) {
   return gatewayConversation(context) ?? null
 }
 
-const NOT_AN_AGENT =
-  'Only an agent BuildDog started can lease a worktree: the worktree is held for that agent and goes ' +
-  'back to the pool when the agent is gone.'
+const NOT_AN_AGENT = copy.main.worktreePool.worktreePoolTools.onlyAnAgentBuildDogStarted
 
 export function createWorktreePoolTools(deps: WorktreePoolToolsDeps): McpToolRegistration[] {
   return [
@@ -101,12 +93,12 @@ export function createWorktreePoolTools(deps: WorktreePoolToolsDeps): McpToolReg
         const caller = callingAgent(context)
         if (!caller) return toolError('not_an_agent', NOT_AN_AGENT)
         if (typeof args.name !== 'string' || !args.name.trim() || args.name.length > 80) {
-          return toolError('invalid_arguments', '"name" is a short name for the work, at most 80 characters.')
+          return toolError('invalid_arguments', copy.main.worktreePool.worktreePoolTools.nameIsAShortName)
         }
         const workspace = deps.findWorkspace(caller.workspaceId)
         const repoRoot = workspace ? workspaceProjectRootOf(workspace) : null
         if (!repoRoot) {
-          return toolError('no_repository', 'Your workspace has no project folder to make a worktree of.')
+          return toolError('no_repository', copy.main.worktreePool.worktreePoolTools.yourWorkspaceHasNoProject)
         }
         const leased = await deps.pool.lease({
           repoRoot,
@@ -128,12 +120,9 @@ export function createWorktreePoolTools(deps: WorktreePoolToolsDeps): McpToolReg
           // nothing installed. The refusal names every slot and what holds
           // it; this says what to do with that instead.
           if (leased.reason === 'full') {
-            const retry = leased.retryInMs
-              ? `call worktree.lease again in ${Math.round(leased.retryInMs / 60_000)} minute${leased.retryInMs > 60_000 ? 's' : ''}, or `
-              : ''
             return toolError(
               code,
-              `${leased.message} Do not clone the repository or run \`git worktree add\` instead: ${retry}tell the person which of these worktrees holds you up, so they can free one or raise the limit.`,
+              copy.main.worktreePool.worktreePoolTools.thePoolIsFull(leased.message, leased.retryInMs),
             )
           }
           return toolError(code, leased.message)
@@ -175,7 +164,7 @@ export function createWorktreePoolTools(deps: WorktreePoolToolsDeps): McpToolReg
         const caller = callingAgent(context)
         if (!caller) return toolError('not_an_agent', NOT_AN_AGENT)
         if (typeof args.path !== 'string' || !args.path.trim()) {
-          return toolError('invalid_arguments', '"path" is the path worktree.lease returned.')
+          return toolError('invalid_arguments', copy.main.worktreePool.worktreePoolTools.pathIsThePathWorktree)
         }
         const lease = deps.pool.leaseAt(args.path.trim())
         // The agent AND its chat: another chat's agent may carry the same id.
@@ -184,7 +173,7 @@ export function createWorktreePoolTools(deps: WorktreePoolToolsDeps): McpToolReg
           lease.agentId !== caller.agentId ||
           (lease.workspaceId !== null && lease.workspaceId !== caller.workspaceId)
         ) {
-          return toolError('not_leased', 'You hold no leased worktree at that path.')
+          return toolError('not_leased', copy.main.worktreePool.worktreePoolTools.youHoldNoLeasedWorktree)
         }
         const outcome = await deps.pool.release(lease.leaseId)
         switch (outcome) {
@@ -194,16 +183,16 @@ export function createWorktreePoolTools(deps: WorktreePoolToolsDeps): McpToolReg
             return toolSuccess({
               released: true,
               branch: lease.branch,
-              note: 'It still held changes, so it is kept aside for the person to commit, stash or discard.',
+              note: copy.main.worktreePool.worktreePoolTools.itStillHeldChangesSo,
             })
           case 'postponed':
             return toolSuccess({
               released: false,
               branch: lease.branch,
-              note: 'Something is running or starting in the worktree; it is still yours.',
+              note: copy.main.worktreePool.worktreePoolTools.somethingIsRunningOrStarting,
             })
           default:
-            return toolError('unavailable', 'The worktree is busy; try again in a moment.')
+            return toolError('unavailable', copy.main.worktreePool.worktreePoolTools.theWorktreeIsBusyTry)
         }
       },
     },

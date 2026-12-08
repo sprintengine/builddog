@@ -15,16 +15,16 @@ import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioFileSystem, StudioFileSystemWatch } from '../files/studio-file-system'
 import type { StudioRequestContext } from './studio-rpc-types'
+import { copy } from '../../shared/copy'
 
 // The router's answers to the files on this machine by path: the
 // `file-system` family, and the search, stat, picture and repository-root
 // reads `chat.ts` declares, which the same core serves with or without a
 // chat surface.
 //
-// Who may name what. An owner's own connection names any path as written.
-// Every other connection, and an owner's held to known folders (a tailnet
-// one), names a path only where it really is inside the folders Studio
-// knows: the path is resolved first, every link followed and every `..`
+// Who may name what. An owner's grant names any path as written, however its
+// connection reached Studio. Every other grant names a path only where it
+// really is inside the folders Studio knows: the path is resolved first, every link followed and every `..`
 // taken (`confineToRoots`), and the work is done on that real path, so a link
 // swapped after the check cannot lead elsewhere. A path outside is answered
 // as not there. Writes are held to the workspaces' own folders, and the
@@ -79,9 +79,9 @@ export type StudioFileSystemHandlerOptions = {
   runtimeId(grant: StudioGrant, commandId: string): string
 }
 
-export const UNKNOWN_PATH = 'That path is not in a folder BuildDog knows.'
-export const ON_ANOTHER_MACHINE = 'That path is on an SSH machine: its own BuildDog answers for it.'
-const ROOT_ITSELF = 'A workspace’s own folder is not renamed, moved or removed from here.'
+export const UNKNOWN_PATH = copy.server.rpc.studioFileSystem.thatPathIsNotIn
+export const ON_ANOTHER_MACHINE = copy.server.rpc.studioFileSystem.thatPathIsOnAn
+const ROOT_ITSELF = copy.server.rpc.studioFileSystem.aWorkspacesOwnFolderIs
 
 const refuse = <C extends string>(code: C, message: string): Refused<C> => ({ ok: false, error: { code, message } })
 const ok = <T>(result: T): { ok: true; result: T } => ({ ok: true, result })
@@ -94,9 +94,9 @@ export function unplaced(at: { ok: false; elsewhere?: true }): Refused<'not_foun
   return at.elsewhere ? refuse('unavailable', ON_ANOTHER_MACHINE) : refuse('not_found', UNKNOWN_PATH)
 }
 
-/** Whether the asker names any path as written: an owner's connection not held to known folders. */
-export function namesAnyPath(asking: Pick<StudioFileSystemAsking, 'grant' | 'context'>): boolean {
-  return asking.grant.owner && !asking.context.knownFoldersOnly
+/** Whether the asker names any path as written: an owner's grant does, wherever it connects from. */
+export function namesAnyPath(asking: Pick<StudioFileSystemAsking, 'grant'>): boolean {
+  return asking.grant.owner
 }
 
 /**
@@ -128,7 +128,8 @@ async function isRoot(fileSystem: StudioFileSystem, path: string): Promise<boole
 
 export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerOptions) {
   const { fileSystem } = options
-  const unserved = (method: string) => refuse('unavailable', `This BuildDog does not serve ${method}.`)
+  const unserved = (method: string) =>
+    refuse('unavailable', copy.server.rpc.studioFileSystem.thisBuildDogDoesNotServe2(method))
 
   /** Read about one path: refused when the asker may not name it, or when it is on another machine. */
   async function reading<T>(
@@ -353,7 +354,8 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
     asking: Pick<StudioFileSystemAsking, 'grant' | 'context'>,
     listener: Parameters<StudioFileSystem['watch']>[2],
   ): Promise<StudioFileSystemWatch | { ok: false; code: 'not_found' | 'unavailable'; message: string }> {
-    if (!fileSystem) return { ok: false, code: 'unavailable', message: 'This BuildDog does not serve files.watchPath.' }
+    if (!fileSystem)
+      return { ok: false, code: 'unavailable', message: copy.server.rpc.studioFileSystem.thisBuildDogDoesNotServe }
     const at = await placePath(fileSystem, params.path, asking, 'read')
     if (!at.ok) return { ok: false, ...unplaced(at).error }
     return fileSystem.watch(at.path, params.includeIgnored === true, listener)
