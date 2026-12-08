@@ -478,7 +478,7 @@ export type ExtensionContributionsResult = {
 
 /** `extension.frame`: the document one surface is drawn from. */
 export type ExtensionFrameDocument = {
-  /** `sha256-<hex>` of `html`: where a browser loads it (`/ext-frame/<hash>`), and what a desktop window stages. */
+  /** `sha256-<hex>` of `html`: the name that the desktop's own window stages it under. */
   hash: string
   /** The whole document: Studio's bootstrap, its theme and kit, and the extension's entry. */
   html: string

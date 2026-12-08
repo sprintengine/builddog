@@ -98,7 +98,6 @@ test('the frame is answered hello with the theme and its workspace; a stranger i
       payload: {
         theme: { colorScheme: 'dark', tokens: { '--bg-app': '#000' } },
         locale: 'en-GB',
-        client: 'desktop',
         workspaceId: 'ws-1',
       },
     },

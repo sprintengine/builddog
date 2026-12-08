@@ -1,12 +1,11 @@
 // The one document a panel, door or settings section is drawn from, built by
-// the Studio server for every client: the frame's policy, the theme's tokens
+// the Studio server for the desktop's own window: the frame's policy, the theme's tokens
 // and Studio's small kit stylesheet, then the bootstrap that builds `studio`
 // and loads the extension's entry (frame-bootstrap.ts).
 //
-// The document is content-addressed: its hash is sha256 of its bytes, so a
-// browser loads it from `/ext-frame/<hash>` and a desktop window stages it
-// under the same name, and any change (a new version, another theme) is
-// another document.
+// The document is content-addressed: its hash is sha256 of its bytes, so the
+// window stages it under that name, and any change (a new version, another
+// theme) is another document.
 
 import { createHash } from 'node:crypto'
 

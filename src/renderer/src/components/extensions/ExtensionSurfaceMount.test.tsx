@@ -67,8 +67,7 @@ const ask = (source: Window | null, id: number, method = 'workspace.list') =>
   window.dispatchEvent(new MessageEvent('message', { source, data: { se: 1, kind: 'req', id, method, params: {} } }))
 
 // The desktop shell refuses a frame's navigation before it starts
-// (privileged-window-navigation.test.ts), and a browser tab's wrapper refuses
-// it by its policy. Should a frame still leave its document, the window drops
+// (privileged-window-navigation.test.ts). Should a frame still leave its document, the window drops
 // the bridge as it unloads (`leaving`), and at its second load at the latest.
 test('a desktop frame that loads a second document is closed and loses its bridge', async () => {
   onDesktop()
@@ -91,32 +90,26 @@ test('a desktop frame that loads a second document is closed and loses its bridg
   assert.deepEqual(calls, [], 'nothing it asks reaches the Studio')
 })
 
-test('a browser tab draws the frame inside Studio’s wrapper, and drops it once it unloads', async () => {
+test('a frame whose document says it is unloading loses its bridge at once', async () => {
+  onDesktop()
   const { calls, frame } = await mounted()
-  const outer = frame()!
-  assert.match(outer.getAttribute('src') ?? '', /\/ext-frame-host\/a{64}$/)
-  assert.equal(outer.getAttribute('sandbox'), null, 'the wrapper runs no script; the frame inside carries the sandbox')
-  // The wrapper loads with the extension's frame inside it.
-  const wrapper = outer.contentDocument!
-  if (!wrapper.documentElement) wrapper.append(wrapper.createElement('html'))
-  wrapper.documentElement.append(wrapper.createElement('iframe'))
-  await act(async () => void outer.dispatchEvent(new Event('load')))
-  const surface = outer.contentWindow!.frames[0] as Window
+  const surface = frame()!.contentWindow!
   ask(surface, 1)
   await act(async () => undefined)
-  assert.deepEqual(calls, ['workspace.list'], 'the frame inside the wrapper is the one heard')
-  ask(outer.contentWindow, 2)
-  await act(async () => undefined)
-  assert.deepEqual(calls, ['workspace.list'], 'the wrapper itself is not')
-
-  // The bootstrap says its document is unloading: the bridge goes at once.
+  assert.deepEqual(calls, ['workspace.list'])
   window.dispatchEvent(new MessageEvent('message', { source: surface, data: { se: 1, kind: 'evt', event: 'leaving' } }))
   await act(async () => undefined)
-  ask(surface, 3)
+  ask(surface, 2)
   await act(async () => undefined)
   assert.deepEqual(calls, ['workspace.list'])
   assert.equal(frame(), null)
   assert.match(container!.textContent ?? '', /tried to load another page in its place/)
+})
+
+test('a window that stages no frame draws none', async () => {
+  const { frame } = await mounted()
+  assert.equal(frame(), null)
+  assert.match(container!.textContent ?? '', /This window could not hold the frame\./)
 })
 
 test('a frame drawn before its extension’s access grew is drawn again', async () => {

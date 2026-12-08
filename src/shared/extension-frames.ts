@@ -1,14 +1,12 @@
-// What every client and the server agree on about an extension's frame: the
-// policy its document runs under, where a desktop window loads it from, the
+// What the desktop window and the server agree on about an extension's frame:
+// the policy its document runs under, where the window loads it from, the
 // envelope its bridge speaks over postMessage, and the budgets that bound
 // what a frame may send.
 //
 // A panel, door or settings section is one self-contained document the Studio
-// server builds (server/extensions/frames). A browser loads it from the
-// server's own path (`/ext-frame/<hash>`, the web client's `frame-src 'self'`
-// admits it); a desktop window, local or paired, stages it with its shell,
-// which serves it from `studio-ext://frame/<hash>` (main/extension-frames).
-// Either way the frame is sandboxed (`allow-scripts` only, an opaque origin)
+// server builds (server/extensions/frames). Only the desktop's own window
+// draws it: the window stages it with its shell, which serves it from
+// `studio-ext://frame/<hash>` (main/extension-frames). The frame is sandboxed (`allow-scripts` only, an opaque origin)
 // and its policy below answers with the document, so it reaches no network,
 // no storage of the app's and nothing of the window that drew it but the
 // messages it posts.
@@ -47,18 +45,6 @@ export const EXTENSION_FRAME_SCHEME = 'studio-ext'
 export function desktopExtensionFrameUrl(hash: string): string {
   return `${EXTENSION_FRAME_SCHEME}://frame/${hash}`
 }
-
-/** A frame document's path on the Studio server's web listener. */
-export const EXTENSION_FRAME_PATH_PREFIX = '/ext-frame/'
-
-/**
- * The wrapper document a browser tab frames an extension's document in, on
- * the Studio's own origin: its policy's `frame-src` names that one document,
- * so the frame inside cannot be navigated anywhere else, whoever starts it.
- * The page's own `frame-src` cannot do that: it admits the preview pane's
- * ports.
- */
-export const EXTENSION_FRAME_HOST_PATH_PREFIX = '/ext-frame-host/'
 
 /** A frame document's hash: sha256 of its bytes, hex. */
 export const EXTENSION_FRAME_HASH_PATTERN = /^[0-9a-f]{64}$/u

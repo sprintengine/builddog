@@ -5383,6 +5383,7 @@ export const en = {
     },
     // src/server/rpc/studio-rpc-router.ts
     studioRpcRouter: {
+      framesDesktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
       chatRunsLooserThanApp: (ceiling: string) =>
         `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
     },
