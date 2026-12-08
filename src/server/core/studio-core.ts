@@ -1500,6 +1500,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     createHost: (hostOptions) => createConversationHost(hostOptions),
     beforeSubagentResume: (chat, task) => resumeSubagentRound(chat, task),
+    afterSubagentResume: (chat, result) => {
+      // Sent: the parent hears from the round itself, so the notice that it
+      // was still owed about the stop goes. Refused: the round fails, as a
+      // refused `subagent.resume` does, and the parent's notice stands.
+      if (result.ok) agentTerminals?.launchNotices.withdraw(chat)
+      else subagents.fail(chat, result.message ?? 'The resume did not reach the sub-agent.')
+    },
     stopAskedAt: (sessionId) => conversationRuntime.stopAskedAt(sessionId),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Usage limits', message })
@@ -1510,19 +1517,22 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // A sub-agent that the app runs and that Studio resumes goes on as a new
   // round of its task, as `subagent.resume` sends one: its end is cleared, and
   // its parent hears this round's end. The notice that its parent was owed
-  // about the stop (a failure, or a stop that a restart caused) is dropped,
-  // since the round's own end replaces it.
-  function resumeSubagentRound(chat: { workspaceId: string; agentId: string }, task: string): void {
+  // about the stop goes only once the resume is sent (`afterSubagentResume`
+  // above), so that a resume that never goes out leaves the parent told.
+  function resumeSubagentRound(chat: { workspaceId: string; agentId: string }, task: string): number | null {
     const agent = workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId]
     const parentId = agent?.subagentOf?.agentId
-    if (!agent || !parentId) return
+    if (!agent || !parentId) return null
     const firstLine = task.split('\n', 1)[0]!.trim()
-    subagents.beginRound(chat, firstLine.length > 200 ? `${firstLine.slice(0, 199).trimEnd()}…` : firstLine)
+    const round = subagents.beginRound(
+      chat,
+      firstLine.length > 200 ? `${firstLine.slice(0, 199).trimEnd()}…` : firstLine,
+    )
+    if (!round) return null
     const notices = agentTerminals?.launchNotices
-    if (!notices) return
+    if (!notices) return round.startedAt
     const listed = conversations.listSessions({ workspaceId: chat.workspaceId, agentId: chat.agentId })
     const session = listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
-    notices.dismiss(session?.sessionId ?? chat.agentId, chat)
     const providerId = agent.conversation?.providerId ?? session?.providerId
     const cli = cliForConversationProvider(providerId)
     // Linked again under the session it has now. A parent whose session is
@@ -1539,13 +1549,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         ...(cli ? { cli } : {}),
       },
     })
+    return round.startedAt
   }
 
   // A sub-agent's record says when Studio resumes it, so that its row says so
   // wherever it is drawn: this window's panel reads the record, and a paired
-  // machine reads the row that the conversation host builds from it. When the
-  // resume is first scheduled, the notice telling its parent that it failed
-  // is dropped: the parent hears from it when the resumed round ends.
+  // machine reads the row that the conversation host builds from it.
   const subagentsWithResume = new Set<string>()
   for (const record of workspaceRegistry.getRecords())
     for (const [agentId, agent] of Object.entries(record.agents))
@@ -1585,12 +1594,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         { subagentEnd: resumeAt !== undefined ? { ...rest, resumeAt } : rest },
         'system',
       )
-      if (resumeAt === undefined) {
-        subagentsWithResume.delete(key)
-        continue
-      }
-      if (end.resumeAt === undefined) agentTerminals?.launchNotices.dismiss(agentId, { workspaceId, agentId })
-      subagentsWithResume.add(key)
+      if (resumeAt === undefined) subagentsWithResume.delete(key)
+      else subagentsWithResume.add(key)
     }
   }
   usageLimitResumes.onChanged(() => syncSubagentResumes())

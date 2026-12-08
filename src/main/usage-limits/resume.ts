@@ -217,6 +217,11 @@ type PendingResume = UsageLimitResumeChat & {
   /** How many times it was resumed without the person, for this stop. */
   attempts?: number
   /**
+   * For a sub-agent that the app runs: when the round that its last resume
+   * began started. A later round is one that its parent gave it.
+   */
+  round?: number
+  /**
    * When its last resume was sent, while that turn has not been heard to end.
    * Kept so that a stop which follows (the limit again, a restart, a crash)
    * knows that this was a resume, and how many came before it.
@@ -268,8 +273,17 @@ export type UsageLimitResumerDeps = {
   /**
    * A sub-agent that the app runs is about to be resumed: its next round
    * starts, so that its end and its result are its parent's news again.
+   * Answers when the round started, or null for a sub-agent that has not
+   * ended, which has no round to resume.
    */
-  beforeSubagentResume?: (chat: UsageLimitResumeChat, task: string) => void
+  beforeSubagentResume?: (chat: UsageLimitResumeChat, task: string) => number | null
+  /**
+   * How the send of a sub-agent's resume went. Sent, the notice that its
+   * parent was still owed about the stop goes, since the round reports its
+   * own end. Refused, the round fails, as `subagent.resume` fails one, so
+   * that the sub-agent does not read as working.
+   */
+  afterSubagentResume?: (chat: UsageLimitResumeChat, result: UsageLimitResumeSendResult) => void
   /**
    * When someone last asked a session to stop: its Stop, or its end. A quit
    * that comes while the CLI is still confirming a Stop finds the turn
@@ -763,8 +777,9 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     const record = deps.chat(entry)
     if (!record) return drop('the chat was deleted')
     if (record.settled) return drop('the chat was put to rest')
-    // A sub-agent whose parent gave it another task since: that is its next step.
-    if (record.roundStartedAt !== undefined && record.roundStartedAt > entry.hitAt)
+    // A sub-agent whose parent gave it another task since: that is its next
+    // step. The round that this resume began itself is not that.
+    if (record.roundStartedAt !== undefined && record.roundStartedAt > (entry.round ?? entry.hitAt))
       return drop('its parent gave it another task since')
     // Resumed as often as one stop is: what stopped it each time needs the person.
     if ((entry.attempts ?? 0) >= MAX_RESUME_ATTEMPTS) return drop(`it was resumed ${MAX_RESUME_ATTEMPTS} times already`)
@@ -799,14 +814,35 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     entry.dueSince = undefined
     if (entry.reason !== 'restart') rememberResumed(entry, at)
     changed()
-    if (record.subagentOf) {
+    // Sent only once the mark is written: a crash after the send then finds
+    // the resume under way, and does not send it again.
+    void writing.then(() => launch(entry))
+  }
+
+  function launch(entry: PendingResume): void {
+    const key = chatKey(entry)
+    // Something changed while the mark was being written: the app began to
+    // stop, or the person took the chat's next step.
+    if (!running || frozen || pending.get(key) !== entry || entry.inFlight === undefined) return
+    const message = resumeMessageOf(entry)
+    if (deps.chat(entry)?.subagentOf && deps.beforeSubagentResume) {
+      let round: number | null
       try {
-        deps.beforeSubagentResume?.(entry, resumeMessageOf(entry))
+        round = deps.beforeSubagentResume(entry, message)
       } catch (error) {
         log(`A sub-agent's next round did not start: ${error instanceof Error ? error.message : String(error)}`)
+        round = null
       }
+      if (round === null) {
+        pending.delete(key)
+        log(`A sub-agent's resume was not sent: its next round could not start.`)
+        changed()
+        return
+      }
+      entry.round = round
+      persist()
     }
-    void send(entry)
+    void send(entry, message)
   }
 
   function resumeMessageOf(entry: PendingResume): string {
@@ -821,17 +857,20 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     return `usage-limit-resume:${entry.hitAt}${entry.attempt ? `:${entry.attempt}` : ''}`
   }
 
-  async function send(entry: PendingResume): Promise<void> {
+  async function send(entry: PendingResume, message: string): Promise<void> {
     const key = chatKey(entry)
     let result: UsageLimitResumeSendResult
     try {
-      result = await deps.send(
-        { workspaceId: entry.workspaceId, agentId: entry.agentId },
-        resumeMessageOf(entry),
-        commandIdOf(entry),
-      )
+      result = await deps.send({ workspaceId: entry.workspaceId, agentId: entry.agentId }, message, commandIdOf(entry))
     } catch (error) {
       result = { ok: false, message: error instanceof Error ? error.message : String(error) }
+    }
+    if (entry.round !== undefined) {
+      try {
+        deps.afterSubagentResume?.({ workspaceId: entry.workspaceId, agentId: entry.agentId }, result)
+      } catch (error) {
+        log(`A sub-agent's resume was not followed up: ${error instanceof Error ? error.message : String(error)}`)
+      }
     }
     if (result.ok || !running || frozen) return
     // Something newer has taken the chat's place meanwhile: that one stands.
@@ -1053,6 +1092,7 @@ function readPending(raw: unknown): PendingResume[] {
       ...(raw.stopped === false ? { stopped: false as const } : {}),
       ...(count(raw.attempts) ? { attempts: raw.attempts as number } : {}),
       ...(time(raw.inFlight) ? { inFlight: raw.inFlight } : {}),
+      ...(time(raw.round) ? { round: raw.round } : {}),
     },
   ]
 }

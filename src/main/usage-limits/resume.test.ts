@@ -60,6 +60,8 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
   const sessions: ConversationSessionSummary[] = []
   const records = new Map<string, UsageLimitResumeChatRecord>()
   const rounds: Array<{ chat: typeof CHAT; task: string; at: number }> = []
+  const followUps: Array<{ chat: typeof CHAT; ok: boolean }> = []
+  let roundsStart = true
   const sent: Array<{ chat: typeof CHAT; message: string; commandId: string }> = []
   const limits = new Map<UsageLimitProvider, UsageRateLimitAnswer>()
   const stops = new Map<string, number>()
@@ -83,8 +85,17 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
     },
     chat: (chat) => records.get(`${chat.workspaceId}/${chat.agentId}`) ?? null,
     stopAskedAt: (sessionId) => stops.get(sessionId),
+    // As the lifecycle does: the round starts now, and the record says so.
     beforeSubagentResume: (chat, task) => {
+      if (!roundsStart) return null
       rounds.push({ chat: { workspaceId: chat.workspaceId, agentId: chat.agentId }, task, at: now })
+      const key = `${chat.workspaceId}/${chat.agentId}`
+      const record = records.get(key)
+      if (record) records.set(key, { ...record, roundStartedAt: now })
+      return now
+    },
+    afterSubagentResume: (chat, result) => {
+      followUps.push({ chat: { workspaceId: chat.workspaceId, agentId: chat.agentId }, ok: result.ok })
     },
     send: async (chat, message, commandId) => {
       sent.push({ chat, message, commandId })
@@ -163,6 +174,7 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
     sessions,
     records,
     rounds,
+    followUps,
     sent,
     limits,
     stops,
@@ -174,6 +186,10 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
     jump,
     armed,
     emit: (event: ConversationEvent) => eventListeners.forEach((listener) => listener(event)),
+    /** The lifecycle finds no ended sub-agent: no round can start. */
+    refuseRounds: () => {
+      roundsStart = false
+    },
     answerSends: (answer: typeof sendAnswer) => {
       sendAnswer = answer
     },
@@ -1102,4 +1118,64 @@ test('after a crash, a chat whose provider is still limited waits for the reset 
   await h.advance(2 * HOUR)
   assert.equal(h.sent.length, 1)
   assert.equal(h.sent[0]!.message, RESTART_RESUME_MESSAGE)
+})
+
+test('a sub-agent whose resume is refused fails its round, and Retry resumes it again', async () => {
+  const h = await started()
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.answerSends(() => ({ ok: false, message: 'The chat has no folder on this machine' }))
+  h.hit(CHILD)
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  // The round that the resume began is told that the send was refused.
+  assert.deepEqual(h.followUps, [{ chat: CHILD, ok: false }])
+  const refused = h.resumer.state().notices.find((entry) => entry.agentId === CHILD.agentId)!
+  assert.match(refused.failure ?? '', /no folder/)
+  // The round that the resume itself began is not the parent's next task.
+  h.answerSends(() => ({ ok: true }))
+  h.resumer.update({ kind: 'retry', ...CHILD })
+  await h.advance(MINUTE)
+  assert.equal(h.sent.length, 2)
+  assert.equal(h.rounds.length, 2)
+  assert.deepEqual(h.followUps.at(-1), { chat: CHILD, ok: true })
+})
+
+test('a sub-agent whose next round cannot start is not sent anything', async () => {
+  const h = await started()
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.hit(CHILD)
+  // Its record no longer says that it ended: there is no round to resume.
+  h.refuseRounds()
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 0)
+  assert.equal(h.resumer.state().notices.length, 0)
+  assert.match(h.logs.join('\n'), /next round could not start/)
+})
+
+test('a resume is sent only once the mark that it is under way is written', async () => {
+  let release: () => void = () => undefined
+  const writes: string[] = []
+  const storage: UsageLimitResumeStorage = {
+    read: async () => null,
+    write: (body) => {
+      writes.push(body)
+      // The write that marks the resume as under way waits.
+      if (!body.includes('"inFlight"')) return Promise.resolve()
+      return new Promise<void>((resolve) => {
+        release = resolve
+      })
+    },
+  }
+  const h = await started({ storage })
+  h.addChat()
+  h.hit()
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.ok(writes.some((body) => body.includes('"inFlight"')))
+  assert.equal(h.sent.length, 0)
+  release()
+  await settle()
+  await settle()
+  assert.equal(h.sent.length, 1)
 })
