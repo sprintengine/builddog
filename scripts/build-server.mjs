@@ -141,6 +141,18 @@ export async function buildWslServerTree({ outDir = DEFAULT_WSL_SERVER_DIR } = {
   const runtime = join(outDir, 'resources', 'extension-sdk-runtime')
   cpSync(join(sdk, 'dist'), join(runtime, 'dist'), { recursive: true })
   cpSync(join(sdk, 'package.json'), join(runtime, 'package.json'))
+  // What the agents' `extension.create` and `extension.guide` read on that
+  // machine, laid out as an installed build's resources (extension-scaffold.ts
+  // `resolveScaffoldRoots`): the templates, the guide, and the SDK's tarball
+  // that a new project depends on, when `npm run sdk:bundle` packed one.
+  cpSync(join(sdk, 'templates'), join(outDir, 'resources', 'sdk-templates'), { recursive: true })
+  cpSync(join(sdk, 'guide'), join(outDir, 'resources', 'sdk-guide'), { recursive: true })
+  const tarballs = join(ROOT, 'resources', 'extension-sdk')
+  if (existsSync(tarballs))
+    cpSync(tarballs, join(outDir, 'resources', 'extension-sdk'), {
+      recursive: true,
+      filter: (source) => source === tarballs || source.endsWith('.tgz'),
+    })
   return outDir
 }
 

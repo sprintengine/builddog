@@ -463,9 +463,20 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
   for (const name of ['editor.open', 'tour.create', 'terminal.create', 'agent.launch', 'agent.status'])
     assert.ok(names.includes(name), `${name} is listed; listed: ${names.join(', ')}`)
   for (const name of ['backlog.work', 'schedule.list']) assert.ok(names.includes(name), `${name} is listed`)
+  // Its extension tools are the distribution's own Studio's, over the extensions that run there: the Windows
+  // side's, which describe and make the extensions that run on Windows, are not relayed.
+  for (const name of [
+    'extension.list',
+    'extension.create',
+    'extension.dev.load',
+    'extension.dev.panel',
+    'extension.install',
+  ])
+    assert.ok(names.includes(name), `${name} is the WSL server's own`)
+  assert.ok(!names.includes('extension.dev_load'), 'the dev loop is not relayed from Windows')
   assert.ok(
-    !names.some((name) => name.startsWith('extension.')),
-    'the extensions that run on Windows are not described to an agent in WSL',
+    !names.includes('extension.open'),
+    'the distribution has no window to show a panel in, so it offers no open',
   )
   // Its workspaces and CLIs are the distribution's own Studio's, not relayed from Windows.
   for (const name of ['workspace.list', 'workspace.checkout', 'cli.runtime.list'])

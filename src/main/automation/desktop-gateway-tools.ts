@@ -23,7 +23,7 @@ export type DesktopGatewayToolParts = {
   automation: McpToolRegistration[]
   /** `artifacts.*`, which main serves because the pages are this machine's files. */
   artifacts: McpToolRegistration[]
-  /** `extension.*`, which main serves because the project is made on this machine's disk. */
+  /** `extension.*`, which every server that hosts extensions serves over its own (extension-agent-tools.ts). */
   extension: McpToolRegistration[]
   /** `plugin.*`, which main serves because the plugin sources are the ones main keeps. */
   plugin: McpToolRegistration[]
