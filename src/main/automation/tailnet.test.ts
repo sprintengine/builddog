@@ -52,13 +52,6 @@ import {
 import { toolSuccess, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
 import { test } from 'vitest'
 
-/**
- * Every family scope, without `machine:operate`: a device that is a guest of
- * this machine, which is what most of these tests hold to its limits. The
- * owner's own device is tailnet-device-mcp-reach.test.ts's.
- */
-const FAMILY_SCOPES = TAILNET_FAMILY_SCOPES
-
 test('tailnet', async () => {
   // The tailnet listener. Every test here drives the REAL server over a
   // real TCP socket on loopback — the transport, the auth, and the audit are the
@@ -205,7 +198,7 @@ test('tailnet', async () => {
     harness: Harness,
     options: { scopes?: TailnetScope[]; name?: string } = {},
   ): Promise<{ deviceId: string; deviceToken: string }> {
-    const offer = harness.devices.offerPairing({ scopes: options.scopes ?? [...FAMILY_SCOPES] })
+    const offer = harness.devices.offerPairing({ scopes: options.scopes ?? [...TAILNET_FAMILY_SCOPES] })
     const answer = await call(harness.port, 'POST', TAILNET_PAIR_PATH, {
       body: { pairingToken: offer.token, deviceName: options.name ?? 'laptop' },
     })
@@ -916,7 +909,7 @@ test('tailnet', async () => {
     try {
       // Every scope the vocabulary has — this is the most-trusted device that
       // can exist, and it still may not see the family.
-      const device = await pairDevice(harness, { scopes: [...FAMILY_SCOPES] })
+      const device = await pairDevice(harness, { scopes: [...TAILNET_FAMILY_SCOPES] })
       const listed = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
         body: rpc(1, 'tools/list'),
@@ -1007,7 +1000,7 @@ test('tailnet', async () => {
     }))
     const harness = await startHarness({ tools: [...testTools(calls), ...stubs] })
     try {
-      const device = await pairDevice(harness, { scopes: [...FAMILY_SCOPES] })
+      const device = await pairDevice(harness, { scopes: [...TAILNET_FAMILY_SCOPES] })
       const listed = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
         body: rpc(1, 'tools/list'),
@@ -1156,7 +1149,7 @@ test('tailnet', async () => {
 
     // An approval that names no scopes grants every family, never the owner's own machine.
     await run('tailnet.approve_pair_request', { requestId: 'req_1', code: '123456' })
-    assert.deepEqual((approved.at(-1) as { scopes?: unknown }).scopes, [...FAMILY_SCOPES])
+    assert.deepEqual((approved.at(-1) as { scopes?: unknown }).scopes, [...TAILNET_FAMILY_SCOPES])
 
     const ok = await run('tailnet.offer_pairing', { scopes: ['backlog:read'] })
     assert.notEqual(ok.isError, true)
