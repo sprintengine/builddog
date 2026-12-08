@@ -2393,23 +2393,18 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
     // An extension's surface panels: who acts is built from this connection's
     // grant for each action, and the panel decides what that one may do.
-    // An action may change the extension's data: it is taken once per command id, so one sent again after a
-    // lost connection reaches the panel once.
-    'surfaces.act': ({ viewer, up, commandId }, { grant, context, voice }) =>
-      once(
-        keptId('surfaces.act', grant, commandId),
-        async () => {
-          const surfaces = options.modules?.surfaces() ?? null
-          if (!surfaces) return unserved('surfaces.act')
-          surfaces.act(context.connectionId, viewer, up, {
-            surface: surfaceInvokerOfGrant(grant, context),
-            extension: extensionInvokerOfGrant(grant, context),
-          })
-          return { ok: true as const, result: {} }
-        },
-        voice,
-        'surfaces.act',
-      ),
+    // An action is a mutation, audited under its command id. It is not kept in the answers that a resend is
+    // matched on: a viewer belongs to one connection, so an action sent again on a new connection names a viewer
+    // that is gone and is dropped, and kept panel actions would push out the receipts of chat commands.
+    'surfaces.act': ({ viewer, up }, { grant, context }) => {
+      const surfaces = options.modules?.surfaces() ?? null
+      if (!surfaces) return unserved('surfaces.act')
+      surfaces.act(context.connectionId, viewer, up, {
+        surface: surfaceInvokerOfGrant(grant, context),
+        extension: extensionInvokerOfGrant(grant, context),
+      })
+      return { ok: true, result: {} }
+    },
     'surfaces.reopen': ({ viewer, args }, { grant, context }) => {
       const surfaces = options.modules?.surfaces() ?? null
       if (!surfaces) return unserved('surfaces.reopen')

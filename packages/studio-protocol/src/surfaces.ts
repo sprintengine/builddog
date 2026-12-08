@@ -87,10 +87,11 @@ export type StudioSurfacePanelRef = {
 
 export type StudioSurfacesMethodMap = {
   /**
-   * Send one action up to the viewer named, once per `commandId`. Answered
-   * once the Studio has taken it; the panel answers with an envelope. It may
-   * change the extension's data, so it is a mutation, audited and never sent
-   * again to a restarted Studio.
+   * Send one action up to the viewer named. Answered once the Studio has
+   * taken it; the panel answers with an envelope. It may change the
+   * extension's data, so it is a mutation, audited under its `commandId` and
+   * never sent again to a restarted Studio. A resend on a new connection names
+   * a viewer that is gone, so it is dropped rather than matched on its id.
    */
   'surfaces.act': { params: { viewer: string; up: StudioSurfaceUp; commandId: string }; result: Record<string, never> }
   /**

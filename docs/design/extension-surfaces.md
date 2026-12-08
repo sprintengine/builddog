@@ -681,9 +681,10 @@ extensions:
   cannot be drawn now.
 - `surfaces.act` takes `{ viewer, up: SurfaceUp, commandId }` and answers
   `{}`. The answer to the action itself comes down in an envelope. It is a
-  mutation: the audit names the extension, the panel and the workspace, and a
-  command id that is sent again is answered from the first time rather than
-  acted on twice.
+  mutation, and the audit names it by its command id, with the extension, the
+  panel and the workspace. Its answer is not kept for a resend: a viewer
+  belongs to one connection, so an action sent again on a new connection names
+  a viewer that is gone and is dropped.
 - `surfaces.reopen` takes `{ viewer, args? }` and answers `{}`. The panel was
   opened again while it shows, so its view starts again from the new args. It
   stays a read, because it changes nothing but what this viewer looks at, and
