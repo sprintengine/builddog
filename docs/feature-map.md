@@ -276,6 +276,18 @@ last-known conversation, drawn read only while its machine is not connected, in
 connection over the tailnet"), `docs/compatibility.md`. Tests: `src/main/automation/tailnet/tailnet-device-reach.test.ts`,
 `tests/cross-client/`.
 
+**A machine's name, kind and colour** (how another machine is drawn and what it is called on this client; the
+name is the person's own choice and is not synced): the identity, the stored override and the one resolver
+`machineNameOf` in `src/shared/machine-identity.ts`, kept in the launch settings as `machineMarks`
+(`packages/studio-protocol/src/agent-settings.ts`); the window's hooks in
+`src/renderer/src/hooks/useMachineIdentity.ts`; the name field in
+`src/renderer/src/components/remote/MachineNameField.tsx`, drawn on a paired desktop's row in Settings ▸ Remote
+(`src/renderer/src/components/remote/MachineRow.tsx`) and in the popover in Settings ▸ Machines
+(`src/renderer/src/components/settings/MachineMarkPicker.tsx`); the label a phone is sent in
+`src/main/automation/tailnet/tailnet-conversation-machine.ts`. Doc: `docs/compatibility.md`. Tests:
+`src/shared/machine-identity.test.ts`, `src/renderer/src/components/remote/MachineRow.test.tsx`,
+`src/main/automation/tailnet/tailnet-conversation-machine.test.ts`.
+
 **Agent instructions kept the same across paired machines** (each agent runtime's global instructions file, off
 until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and applies
 updates in `src/server/agent-sync/` (`agent-sync-service.ts`, `instruction-files.ts` for where each runtime's file

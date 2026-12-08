@@ -170,6 +170,7 @@ import { useChatActivityCard } from './agentChat/ChatActivityCard'
 import { usePublishChatPanelFacts, type ChatPanelPermissions } from './agentChat/chatPanelStore'
 import { localServerShareOf, type LocalServersElsewhere } from '../workspace/LocalServersMenu'
 import { shortMachineName } from '../remote/machineRowModel'
+import { machineNameOf } from '../../../../shared/machine-identity'
 import { UsageLimitsComposerButton } from './agentChat/usageLimits'
 import { HostUsageLimitNoticeRow } from './agentChat/usageLimitResume'
 import { type ScheduledMessageView } from './agentChat/scheduledMessages'
@@ -4652,7 +4653,9 @@ function ConversationChatBodyAt({
   const conversationLocalServers = binding.listed?.localServers ?? NO_LOCAL_SERVERS
   // The machine by its name, not its tailnet address, as its tabs and rows
   // name it: the part after the first label is the same for every machine.
-  const remoteMachineName = environment.label !== null ? shortMachineName(environment.label) : null
+  // The name the person gave the machine comes first.
+  const remoteMachineName =
+    environment.label !== null ? machineNameOf(stripFacts.machine?.identity, shortMachineName(environment.label)) : null
   // A server on that machine's loopback only is opened by having that
   // machine share it on the tailnet, which only a window that may drive the
   // chat can ask (`localServers.share` is `conversation:operate`). A

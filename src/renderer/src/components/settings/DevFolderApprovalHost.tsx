@@ -15,6 +15,7 @@ import { environmentStatus } from '../../../../../packages/client-runtime/src/en
 import { environmentRouteOf, type EnvironmentEntry } from '../../../../shared/environments'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import type { MachineExtensions } from '../../studio/machineExtensions'
+import { useEnvironmentMachineName } from '../../hooks/useMachineIdentity'
 
 // A development folder registered from outside the window (`sprintengine-
 // extension dev load`, or an agent's `extension.dev.load`), or an extension
@@ -93,11 +94,12 @@ function DevFolderApprovalQuestion({ far }: { far: MachineExtensions | null }): 
       ) ?? null)
     : null
   const [approving, setApproving] = useState(false)
+  const farName = useEnvironmentMachineName(far?.target ?? null)
   useEffect(() => setApproving(false), [asking?.development?.folder, asking?.manifest.id])
   if (!asking) return null
   // One on another machine is found in Settings by picking that machine.
   const failedTitle = far
-    ? copy.settings.devFolderApprovalHost.couldNotApproveOn(asking.manifest.displayName, far.target.name)
+    ? copy.settings.devFolderApprovalHost.couldNotApproveOn(asking.manifest.displayName, farName)
     : copy.settings.devFolderApprovalHost.couldNotApprove(asking.manifest.displayName)
   const access = accessItems(asking.manifest.permissions)
   return (

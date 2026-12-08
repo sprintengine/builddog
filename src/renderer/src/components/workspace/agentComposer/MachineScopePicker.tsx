@@ -7,7 +7,7 @@ import {
   environmentRouteOf,
   type EnvironmentEntry,
 } from '../../../../../shared/environments'
-import { useMachineIdentity } from '../../../hooks/useMachineIdentity'
+import { useMachineIdentity, useMachineName, useMachineNamer } from '../../../hooks/useMachineIdentity'
 import { DeviceDesktopGlyph } from '../../AppIcons'
 import {
   ChipButton,
@@ -50,13 +50,14 @@ function TriggerMachineMark({ machine }: { machine: MachineRef }) {
  * its mark and its name, so the strip reads the same.
  */
 export function FixedMachineLine({ machineName, machine }: { machineName: string; machine: MachineRef | null }) {
+  const name = useMachineName(machine, machineName)
   return (
     <span
       data-machine-line="true"
       className="inline-flex h-control-xs min-w-0 items-center gap-1.5 px-2 text-meta text-[color:var(--text-subtle)]"
     >
       {machine ? <TriggerMachineMark machine={machine} /> : null}
-      <span className="min-w-0 truncate">{machineName}</span>
+      <span className="min-w-0 truncate">{name}</span>
     </span>
   )
 }
@@ -125,11 +126,13 @@ export function MachineScopePicker({
   const here = environments.filter(environmentOnThisComputer)
   const away = environments.filter((environment) => !environmentOnThisComputer(environment))
   const selected = environments.find((environment) => environmentRouteOf(environment) === selectedRoute) ?? null
+  const nameMachine = useMachineNamer()
   // With nothing else on this computer, this machine is the plain "This device".
+  // Any other goes by the name the person gave it, else its own.
   const nameOf = (environment: EnvironmentEntry): string =>
     here.length <= 1 && environmentRouteOf(environment) === 'local'
       ? appCopy.workspace.agentComposer.machineScopePicker.thisDevice
-      : environment.displayName
+      : nameMachine(environment.machine, environment.displayName)
   const row = (environment: EnvironmentEntry) => {
     const route = environmentRouteOf(environment)
     const reason = reasonOf?.(environment) ?? null
@@ -198,7 +201,7 @@ export function MachineScopePicker({
     const environment = away.find((entry) => machinePageId(environmentRouteOf(entry)) === id)
     if (!environment || !folders) return null
     return {
-      title: environment.displayName,
+      title: nameOf(environment),
       icon: <MachineSlot machine={environment.machine} className="icon-sm shrink-0" />,
       content: folders(environment, close),
     }

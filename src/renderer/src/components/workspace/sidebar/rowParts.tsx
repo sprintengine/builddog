@@ -5,8 +5,8 @@
 import { KbdChord, LinkButton, MachineGlyph, RowButton, Tooltip, TruncatedText } from '../../ui'
 import { platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { useChatJumpHint } from './chatJumpHints'
-import type { MachineRef } from '../../../../../shared/machine-identity'
-import { useMachineIdentity } from '../../../hooks/useMachineIdentity'
+import { machineNameOf, type MachineRef } from '../../../../../shared/machine-identity'
+import { useMachineIdentity, useMachineName } from '../../../hooks/useMachineIdentity'
 import { useChangePulse } from '../../../hooks/useChangePulse'
 import React, { createContext, useContext, useState } from 'react'
 import { shortMachineName } from '../../remote/machineRowModel'
@@ -224,7 +224,7 @@ export function MachineRowGlyph({
 }) {
   const identity = useMachineIdentity(machine?.ref ?? null)
   if (!machine || !identity) return null
-  const short = shortMachineName(machine.name)
+  const short = machineNameOf(identity, shortMachineName(machine.name))
   return (
     <Tooltip
       content={copy.workspace.sidebar.rowParts.on(short)}
@@ -257,14 +257,17 @@ export function MachineRowGlyph({
 export function RemoteLastKnownMark({
   lastKnown,
   machineName,
+  machine,
   now,
 }: {
   lastKnown: RemoteLastKnown
   machineName: string
+  /** The machine itself, so the words use the name the person gave it. */
+  machine?: MachineRef | null
   now: number
 }) {
   const openRemoteSettings = useOpenRemoteSettings()
-  const short = shortMachineName(machineName)
+  const short = useMachineName(machine ?? null, shortMachineName(machineName))
   const words = remoteLastKnownWords(lastKnown, short, now)
   const pairAgain = words.pairAgain ? openRemoteSettings : null
   return (

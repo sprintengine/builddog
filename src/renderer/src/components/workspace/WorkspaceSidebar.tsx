@@ -112,7 +112,8 @@ import {
 } from '../../utils/modelRegistry'
 import { dataTransferHasTabDrag, readTabDragPayload, type TabDragPayload } from '../../utils/tabDragPayload'
 import { useRelativeNow, useRelativeNowFor } from '../../hooks/useRelativeNow'
-import { chatMachineName, useChatMachineRef } from '../../hooks/useMachineIdentity'
+import { chatMachineName, useChatMachineRef, useMachineNamer } from '../../hooks/useMachineIdentity'
+import { shortMachineName } from '../remote/machineRowModel'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useRemoteSessions } from './otherMachines/useRemoteSessions'
 import { workspaceLastUserMessageAt } from '../../utils/workspaceRecency'
@@ -1427,6 +1428,8 @@ function WorkspaceSidebar({
   const remoteSessions = useRemoteSessions()
   // How each machine stands, for whether its rows are a last read.
   const environments = useEnvironments()
+  // What each machine is called in this window: the name the person gave it, else its short host name.
+  const nameMachine = useMachineNamer()
   const { sources: environmentSources, link: remoteLink, refresh: refreshRemote } = remoteSessions
   const listedRows = useEnvironmentChatRows(moduleOverrides)
   // The chats this computer has settled, for the one in front, which keeps its row until it is left (`isShelved`).
@@ -3278,11 +3281,15 @@ function WorkspaceSidebar({
               <RemoteLastKnownMark
                 lastKnown={conversation.lastKnown}
                 machineName={conversation.machineName}
+                machine={conversation.machine}
                 now={now}
               />
             ) : null}
             <span className="sr-only">
-              {appCopy.workspace.workspaceSidebar.onMachine(conversation.machineName, conversation.layerId === null)}
+              {appCopy.workspace.workspaceSidebar.onMachine(
+                nameMachine(conversation.machine, shortMachineName(conversation.machineName)),
+                conversation.layerId === null,
+              )}
             </span>
             {asleepUntil !== null ? (
               <span className="sr-only">{appCopy.workspace.workspaceSidebar.snoozed}</span>
@@ -4504,7 +4511,7 @@ function WorkspaceSidebar({
                 x={remoteMenu.x}
                 y={remoteMenu.y}
                 title={conversation.title}
-                machineName={conversation.machineName}
+                machineName={nameMachine(conversation.machine, shortMachineName(conversation.machineName))}
                 canSettle={conversation.lifecycle}
                 marks={conversation.rowMenu}
                 manage={conversation.manage}

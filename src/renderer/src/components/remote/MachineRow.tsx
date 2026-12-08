@@ -7,6 +7,9 @@ import { GhostButton, LinkButton, MicroChip, OutlineButton, Popover, SettingCard
 import { conversationGapNote, grantWidens, missingScopes } from './scopePickerModel'
 import { platformLabel } from './machineRowModel'
 import { pairRoute } from './pairRouteModel'
+import { MachineNameField } from './MachineNameField'
+import type { MachineRef } from '../../../../shared/machine-identity'
+import { useMachineIdentity } from '../../hooks/useMachineIdentity'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // One machine in Settings → Remote, whichever
@@ -34,6 +37,21 @@ import { copy as appCopy } from '../../../../shared/copy'
  */
 /** The owner's own machine: given and taken back by name, never by the one-click Grant. */
 const OPERATE: TailnetScope = 'machine:operate'
+
+/**
+ * The machine a row's name is kept under, or null for a row that cannot be
+ * renamed. A name needs a key that stays the same, and that every other
+ * surface builds too: a desktop this one is paired with has one, its tailnet
+ * host name, which is the row's key. A phone and a desktop that only paired in
+ * are keyed by whichever record last named them, so they keep their own names,
+ * and so do this device and a machine that is not paired.
+ */
+export function machineRowNameRef(machine: TailnetMachine): MachineRef | null {
+  if (machine.isSelf || machine.outbound === null) return null
+  // A connection that names no machine is keyed by its own id, which no other surface knows.
+  if (machine.key.startsWith('connection:')) return null
+  return { kind: 'paired', name: machine.key }
+}
 
 export function MachineList({ ariaLabel, children }: { ariaLabel?: string; children: React.ReactNode }) {
   return (
@@ -78,8 +96,18 @@ export function MachineRow({
   // dimmed, whatever Tailscale thinks of its own node.
   const dim = !machine.isSelf && !machine.live && !machine.online
   const seen = relativeSeen(machine.lastSeenAt, now)
+  const nameRef = React.useMemo(() => machineRowNameRef(machine), [machine])
+  const chosenName = useMachineIdentity(nameRef)?.name ?? null
 
   const supporting: React.ReactNode[] = []
+  // A machine that goes by a chosen name still says which machine it is.
+  if (chosenName) {
+    supporting.push(
+      <span key="host-name" data-machine-host-name="true">
+        {machine.name}
+      </span>,
+    )
+  }
   const platform = platformLabel(machine.os)
   if (platform) supporting.push(<span key="platform">{platform}</span>)
   if (paired) {
@@ -87,6 +115,7 @@ export function MachineRow({
       <ScopesPopover
         key="scopes"
         machine={machine}
+        shownName={chosenName ?? machine.name}
         open={scopesOpen}
         onOpenChange={setScopesOpen}
         onGrant={() => onGrant(machine)}
@@ -135,7 +164,12 @@ export function MachineRow({
             dim ? 'text-[color:var(--text-muted)]' : 'font-medium text-[color:var(--text-strong)]',
           ].join(' ')}
         >
-          <span className="truncate">{machine.name}</span>
+          {nameRef ? (
+            // The name is its own field: clicking it edits it, with no Rename button.
+            <MachineNameField machine={nameRef} ownName={machine.name} resting="own" />
+          ) : (
+            <span className="truncate">{machine.name}</span>
+          )}
           {machine.isSelf ? <MicroChip>{appCopy.remote.machineRow.thisDevice}</MicroChip> : null}
         </div>
         {supporting.length > 0 ? (
@@ -189,6 +223,7 @@ export function MachineRow({
  */
 function ScopesPopover({
   machine,
+  shownName,
   open,
   onOpenChange,
   onGrant,
@@ -196,6 +231,8 @@ function ScopesPopover({
   busy,
 }: {
   machine: TailnetMachine
+  /** What the machine is called on its row: the name the person gave it, else its own. */
+  shownName: string
   open: boolean
   onOpenChange: (open: boolean) => void
   onGrant: () => void
@@ -215,7 +252,7 @@ function ScopesPopover({
     <Popover
       open={open}
       onOpenChange={onOpenChange}
-      ariaLabel={appCopy.remote.machineRow.scopesGrantedTo(machine.name)}
+      ariaLabel={appCopy.remote.machineRow.scopesGrantedTo(shownName)}
       popupRole="dialog"
       placement="bottom-start"
       className="align-baseline"

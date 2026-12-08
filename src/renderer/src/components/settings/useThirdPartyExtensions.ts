@@ -15,6 +15,7 @@ import { extensionsApi, windowHasStudio } from '../../studio/extensions'
 import { windowStudioIsAnotherMachine } from '../../studio/windowStudioClient'
 import type { MachineExtensions } from '../../studio/machineExtensions'
 import { copy } from '../../../../shared/copy'
+import { useEnvironmentMachineName } from '../../hooks/useMachineIdentity'
 
 // Settings → Extensions, the third-party half. It lists what is installed,
 // and installs, approves, switches and uninstalls through the window's Studio
@@ -44,6 +45,8 @@ export function useThirdPartyExtensions(
   // (machine-identity.ts). A tab on another machine's server takes the name
   // that the server gives itself.
   const [machine, setMachine] = useState('')
+  // What the other machine is called here: the name the person gave it, else its own.
+  const farName = useEnvironmentMachineName(far?.target ?? null)
   const [rejected, setRejected] = useState<Array<{ path: string; issues: ModuleManifestIssue[] }>>([])
   const [loaded, setLoaded] = useState(false)
   const [installing, setInstalling] = useState(false)
@@ -158,8 +161,8 @@ export function useThirdPartyExtensions(
                 promptDialog({
                   title:
                     as === 'development'
-                      ? copy.settings.useThirdPartyExtensions.developmentFolderOn(far.target.name)
-                      : copy.settings.useThirdPartyExtensions.folderOn(far.target.name),
+                      ? copy.settings.useThirdPartyExtensions.developmentFolderOn(farName)
+                      : copy.settings.useThirdPartyExtensions.folderOn(farName),
                   inputLabel: copy.settings.useThirdPartyExtensions.folderPath,
                   placeholder: copy.settings.useThirdPartyExtensions.folderPathPlaceholder,
                   required: true,
@@ -195,7 +198,7 @@ export function useThirdPartyExtensions(
         setInstalling(false)
       }
     },
-    [far, lifecycle, load, promptDialog],
+    [far, farName, lifecycle, load, promptDialog],
   )
 
   // An install the catalogue made (from an entry, a git URL, or an update):
@@ -409,7 +412,7 @@ export function useThirdPartyExtensions(
   const revealable = !far && typeof window.api.revealThirdPartyModule === 'function'
 
   return {
-    machine,
+    machine: far && machine ? farName : machine,
     /** Another machine's switches, by id; null for the window's own Studio, whose switches are the window's copy. */
     farSwitches: far ? farSwitches : null,
     /** Another machine's declared settings; null for the window's own, which registers them as Settings sections. */
