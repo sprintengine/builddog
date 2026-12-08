@@ -1175,7 +1175,7 @@ function readPending(raw: unknown): PendingResume[] {
       ...(count(raw.attempts) ? { attempts: raw.attempts as number } : {}),
       ...(time(raw.inFlight) ? { inFlight: raw.inFlight } : {}),
       ...(time(raw.round) ? { round: raw.round } : {}),
-      ...(readLater(raw.later) ?? {}),
+      ...readLater(raw.later),
     },
   ]
 }

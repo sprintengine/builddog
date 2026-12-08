@@ -4683,7 +4683,8 @@ export class ConversationRuntime {
           event,
           await this.eventLog.append(path, event, input.workspaceRoot).catch(() => 'failed' as const),
         ) && closed
-    if (closures.length > 0 && closed) this.closedAtRecovery?.set(path, sync.kind === 'snapshot' ? lastEventTime(sync.page.events) : undefined)
+    if (closures.length > 0 && closed)
+      this.closedAtRecovery?.set(path, sync.kind === 'snapshot' ? lastEventTime(sync.page.events) : undefined)
     if (closed && !live) this.unclosedLogs.delete(path)
     // A session here still running the log (one being stopped included) is
     // what ends its turn; this took up nothing it could close.
