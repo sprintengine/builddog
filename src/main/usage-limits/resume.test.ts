@@ -1254,3 +1254,20 @@ test('a sub-agent is not resumed once the person has written to its parent, nor 
   assert.equal(gone.sent.length, 0)
   assert.match(gone.logs.join('\n'), /parent was deleted/)
 })
+
+test('turning the setting off takes back the resumes after a limit that are only scheduled', async () => {
+  const h = await started()
+  h.addChat(CHAT)
+  h.addChat(OTHER, { phase: 'idle' })
+  h.hit(CHAT)
+  // A restart's resume does not follow the setting.
+  h.resumer.noteInterruptedTurns([OTHER])
+  assert.notEqual(notice(h)!.resumeAt, null)
+  h.resumer.update({ kind: 'auto', enabled: false })
+  assert.equal(notice(h)!.resumeAt, null)
+  await h.advance(3 * HOUR)
+  assert.deepEqual(
+    h.sent.map((sent) => sent.chat),
+    [OTHER],
+  )
+})

@@ -980,6 +980,20 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
             )
               entry.fireAt = fireTimeFor(entry.resetsAt)
         }
+        // Off, it takes back every resume after a limit that is still only
+        // scheduled: the notice stays, with Resume at reset. One under way has
+        // gone already, and a restart's does not follow this setting.
+        else
+          for (const entry of pending.values())
+            if (
+              entry.reason !== 'restart' &&
+              entry.inFlight === undefined &&
+              entry.failure === undefined &&
+              entry.fireAt !== null
+            ) {
+              entry.fireAt = null
+              entry.dueSince = undefined
+            }
         changed()
       }
       return state()
