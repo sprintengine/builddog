@@ -119,7 +119,11 @@ export const STUDIO_SURFACE_LIMITS = {
   argsDepth: 32,
   /**
    * Surface panels that one connection follows at once. One window draws a
-   * panel per pane tab that shows one, and no layout shows this many.
+   * panel per pane tab that shows one, and no layout shows this many. A
+   * connection that is not one of Studio's own windows holds at most 32
+   * subscriptions over every topic together, so for it this bound is reached
+   * only when it follows panels and nothing else; it binds Studio's own
+   * windows, which may hold 512.
    */
   subscriptionsPerConnection: 32,
   /**
@@ -135,6 +139,13 @@ export const STUDIO_SURFACE_LIMITS = {
    */
   queuedEnvelopes: 32,
   queuedBytes: 2 * 1024 * 1024,
+  /**
+   * A viewer's actions that wait for the one before them to be answered: the
+   * reader's own bound on the edits that it waits on. Past it, the viewer
+   * starts again from a fresh snapshot, since an action is never dropped
+   * without an answer.
+   */
+  waitingActions: 64,
 } as const
 
 // ── Validation ──────────────────────────────────────────────────────────────

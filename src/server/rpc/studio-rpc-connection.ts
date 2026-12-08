@@ -1316,8 +1316,9 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
    * One surface panel of an extension, drawn while subscribed (surface-hub.ts).
    * Who views it is read from the grant as it stands each time the panel
    * subscribes a viewer for it, and each push is held to the grant too. What
-   * waits behind a slow reader is the hub's to judge: past its bound it drops
-   * that and has the panel send a fresh snapshot.
+   * waits behind a slow reader is the hub's to judge: past its bound, or past
+   * half of what the connection holds, it drops that and has the panel send a
+   * fresh snapshot.
    */
   function subscribeSurfacePanel(id: string, params: StudioTopicParams<'surfaces.panel'>): void {
     const surfaces = options.modules?.surfaces() ?? null
@@ -1340,10 +1341,16 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       push: (payload) => {
         if (current() && stillGranted('surfaces.panel')) push('surfaces.panel', id, payload)
       },
+      // This subscription's own, and the connection's for every topic: past the connection's bounds the
+      // client would resync everything that it follows, so the hub swaps a panel's viewer well before them.
       backlog: () => {
         let frames = 0
         for (const entry of pending) if (entry.kind === 'live' && entry.sub === id) frames += 1
-        return { frames, bytes: queuedBytes(id) }
+        return {
+          frames,
+          bytes: queuedBytes(id),
+          connection: { frames: liveFrames, bytes: liveBytes, maxFrames: MAX_LIVE_FRAMES, maxBytes: MAX_LIVE_BYTES },
+        }
       },
       dropBacklog: () => {
         for (const entry of [...pending]) if (entry.kind === 'live' && entry.sub === id) removeLive(entry)

@@ -148,6 +148,8 @@ export function createServerModules(deps: {
   // The clients' viewers of the extensions' surface panels, which the workers own.
   const surfaces = createSurfacePanelHub({
     workers: () => workers,
+    // A panel keeps a model for each workspace that it is opened in: only this server's workspaces are taken.
+    workspaceExists: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId) !== null,
     log: (message) => deps.log(`[extensions] ${message}`),
   })
   hub.serveSurfacesFrom(surfaces)

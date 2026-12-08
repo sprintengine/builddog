@@ -5487,6 +5487,7 @@ export const en = {
         tooLarge: 'The panel sent more than BuildDog carries at once, so it stopped here.',
         unreadable: 'The panel sent something that BuildDog could not read, so it stopped here.',
         restartingTooOften: 'The panel kept starting again, so it stopped here.',
+        noWorkspace: (workspaceId: string) => `There is no workspace "${workspaceId}" on this machine.`,
       },
       // src/server/rpc/extension-invokers.ts: who a client is, as an extension's host and its panels name it.
       invokers: {

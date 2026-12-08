@@ -9,10 +9,17 @@ import { createSurfacePanelHub, type SurfaceSubscriber, type SurfaceWorkerPort }
 const invokers = () => ({ surface: { clientId: 'owner', grants: [] }, extension: ownerInvoker() })
 const snapshot = JSON.stringify({ surface: 'tasks', revision: 1, appliedEdit: 0, messages: [{ createSurface: {} }] })
 
-function harness(standing: 'absent' | 'undeclared' | 'declared' = 'declared') {
+type Backlog = ReturnType<SurfaceSubscriber['backlog']>
+
+function harness(standing: 'absent' | 'undeclared' | 'declared' = 'declared', workspaces?: string[]) {
   const calls: WorkerSurfaceCall[] = []
   const left: string[] = []
   let failNext: Error | null = null
+  // While set, an action waits in the worker until the test lets it be answered.
+  let holding = false
+  const held: Array<() => void> = []
+  let clock = 0
+  const timers: Array<{ at: number; run: () => void; cancelled: boolean }> = []
   const port: SurfaceWorkerPort = {
     surfaceStanding: () => standing,
     surfaceCall: async (_extension, call) => {
@@ -22,25 +29,64 @@ function harness(standing: 'absent' | 'undeclared' | 'declared' = 'declared') {
         failNext = null
         throw error
       }
+      if (holding && call.kind === 'surface-receive') await new Promise<void>((resolve) => held.push(resolve))
     },
     surfaceLeave: (_extension, _panel, viewer) => void left.push(viewer),
   }
-  const hub = createSurfacePanelHub({ workers: () => port })
-  const subscriber = (connectionId = 'c1', backlog = { frames: 0, bytes: 0 }) => {
+  const hub = createSurfacePanelHub({
+    workers: () => port,
+    now: () => clock,
+    setTimer: (run, ms) => {
+      const timer = { at: clock + ms, run, cancelled: false }
+      timers.push(timer)
+      return () => {
+        timer.cancelled = true
+      }
+    },
+    ...(workspaces ? { workspaceExists: (id: string) => workspaces.includes(id) } : {}),
+  })
+  const subscriber = (connectionId = 'c1', workspaceId: string | null = null) => {
     const pushed: StudioSurfacePush[] = []
     let dropped = 0
+    const backlog: Backlog = {
+      frames: 0,
+      bytes: 0,
+      connection: { frames: 0, bytes: 0, maxFrames: 1024, maxBytes: 4 * 1024 * 1024 },
+    }
     const made: SurfaceSubscriber = {
       connectionId,
-      params: { extensionId: 'acme.tasks', panelId: 'tasks', workspaceId: null },
+      params: { extensionId: 'acme.tasks', panelId: 'tasks', workspaceId },
       invokers,
       push: (payload) => void pushed.push(payload),
-      backlog: () => backlog,
+      backlog: () => structuredClone(backlog),
       dropBacklog: () => void (dropped += 1),
     }
-    return { made, pushed, dropped: () => dropped }
+    return { made, pushed, backlog, dropped: () => dropped }
   }
-  return { hub, calls, left, subscriber, fail: (error: Error) => void (failNext = error) }
+  return {
+    hub,
+    calls,
+    left,
+    subscriber,
+    fail: (error: Error) => void (failNext = error),
+    hold: () => void (holding = true),
+    /** Answer the oldest action that waits in the worker. */
+    answer: async () => {
+      held.shift()?.()
+      await settle()
+    },
+    advance: (ms: number) => {
+      clock += ms
+      for (const timer of [...timers])
+        if (!timer.cancelled && timer.at <= clock) {
+          timer.cancelled = true
+          timer.run()
+        }
+    },
+  }
 }
+
+const settle = () => new Promise((resolve) => setImmediate(resolve))
 
 const subscribed = (calls: WorkerSurfaceCall[]) =>
   calls
@@ -88,7 +134,8 @@ test('a viewer that the panel closes is replaced under a new id, and the old id 
 
 test('a client that falls behind drops what waits and starts again from a fresh snapshot', () => {
   const { hub, calls, left, subscriber } = harness()
-  const slow = subscriber('c1', { frames: STUDIO_SURFACE_LIMITS.queuedEnvelopes, bytes: 0 })
+  const slow = subscriber('c1')
+  slow.backlog.frames = STUDIO_SURFACE_LIMITS.queuedEnvelopes
   hub.open(slow.made)
   const [first] = subscribed(calls)
   hub.workers.down('acme.tasks', first!, snapshot)
@@ -125,12 +172,14 @@ test('a worker that stops says why in one sentence, and its viewers subscribe ag
 })
 
 test('a panel that refuses the viewer says why, and one not declared as a surface is not found', async () => {
-  const { hub, fail, subscriber } = harness()
+  const { hub, calls, left, fail, subscriber } = harness()
   fail(new Error('The tasks could not be read.'))
   const one = subscriber()
   hub.open(one.made)
-  await new Promise((resolve) => setImmediate(resolve))
+  await settle()
   assert.deepEqual(one.pushed, [{ type: 'unavailable', message: 'The tasks could not be read.' }])
+  // A call that failed, a timeout among them, may have left the viewer in the worker: it is told to let it go.
+  assert.deepEqual(left, subscribed(calls))
   const undeclared = harness('undeclared')
   const refused = undeclared.hub.open(undeclared.subscriber().made)
   assert.equal(refused.ok ? null : refused.code, 'not_found')
@@ -159,4 +208,81 @@ test('closing a subscription lets its viewer go in the worker', () => {
   opened.close()
   assert.deepEqual(left, subscribed(calls))
   assert.equal(hub.workers.viewing('acme.tasks'), false)
+})
+
+test('a panel is opened only for a workspace that this server has, or for none', () => {
+  const { hub, subscriber } = harness('declared', ['workspace-1'])
+  assert.equal(hub.open(subscriber('c1', 'workspace-1').made).ok, true)
+  assert.equal(hub.open(subscriber('c1', null).made).ok, true)
+  const refused = hub.open(subscriber('c1', 'made-up').made)
+  assert.equal(refused.ok ? null : refused.code, 'not_found')
+})
+
+test('a viewer that ends while the worker subscribes it is let go once the subscribe settles', async () => {
+  const { hub, calls, left, subscriber } = harness()
+  const opened = hub.open(subscriber().made)
+  assert.ok(opened.ok)
+  opened.close()
+  await settle()
+  const [viewer] = subscribed(calls)
+  // Once at the close, and again after the worker subscribed it, which may have come after the first.
+  assert.deepEqual(left, [viewer, viewer])
+})
+
+test('a viewer’s actions reach the worker one at a time, and past the bound it starts again rather than drop one', async () => {
+  const { hub, calls, left, subscriber, hold, answer } = harness()
+  hold()
+  hub.open(subscriber().made)
+  await settle()
+  const [viewer] = subscribed(calls)
+  const up = (edit: number) => ({ surface: 'tasks', edit, revision: 1, message: {} })
+  const received = () => calls.filter((call) => call.kind === 'surface-receive').length
+  hub.act('c1', viewer!, up(1), invokers())
+  hub.act('c1', viewer!, up(2), invokers())
+  assert.equal(received(), 1, 'the second waits for the first to be answered')
+  await answer()
+  assert.equal(received(), 2)
+  // One is with the worker; the bound counts those that wait behind it.
+  for (let edit = 3; edit < 3 + STUDIO_SURFACE_LIMITS.waitingActions; edit += 1)
+    hub.act('c1', viewer!, up(edit), invokers())
+  assert.equal(subscribed(calls).length, 1)
+  hub.act('c1', viewer!, up(999), invokers())
+  assert.deepEqual(left, [viewer])
+  assert.equal(subscribed(calls).length, 2, 'a fresh viewer answers them all with its snapshot')
+})
+
+test('a panel behind on a full connection is swapped before the connection would resync, and waits for room', () => {
+  const { hub, calls, left, subscriber, advance } = harness()
+  const one = subscriber()
+  hub.open(one.made)
+  const [first] = subscribed(calls)
+  one.backlog.connection.bytes = 3 * 1024 * 1024
+  hub.workers.down('acme.tasks', first!, snapshot)
+  assert.equal(one.pushed.length, 0)
+  assert.deepEqual(left, [first])
+  assert.equal(subscribed(calls).length, 1, 'no new viewer while the connection is full')
+  advance(1_000)
+  assert.equal(subscribed(calls).length, 1)
+  one.backlog.connection.bytes = 0
+  advance(1_000)
+  assert.equal(subscribed(calls).length, 2, 'a new viewer once there is room')
+})
+
+test('only the panel’s own closes count toward the restart limit, which lifts when its window has passed', () => {
+  const { hub, calls, subscriber, advance } = harness()
+  const one = subscriber()
+  hub.open(one.made)
+  // Swaps for a slow client are not the panel's doing.
+  one.backlog.frames = STUDIO_SURFACE_LIMITS.queuedEnvelopes
+  for (let swap = 0; swap < 12; swap += 1) hub.workers.down('acme.tasks', subscribed(calls).at(-1)!, snapshot)
+  one.backlog.frames = 0
+  assert.equal(subscribed(calls).length, 13)
+  assert.equal(one.pushed.length, 0)
+  for (let close = 0; close < 9; close += 1) hub.workers.closed('acme.tasks', subscribed(calls).at(-1)!)
+  assert.equal(one.pushed.at(-1)?.type, 'unavailable', 'the ninth close in a minute stops it')
+  const stoppedAt = subscribed(calls).length
+  advance(59_000)
+  assert.equal(subscribed(calls).length, stoppedAt)
+  advance(1_000)
+  assert.equal(subscribed(calls).length, stoppedAt + 1, 'it starts again once the window has passed')
 })
