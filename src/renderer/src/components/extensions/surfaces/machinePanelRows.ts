@@ -22,6 +22,7 @@ export function surfacePanelRowsOf(result: ExtensionContributionsResult): Extens
         panel: panel.id,
         title: panel.title,
         Glyph: extensionGlyph(panel.icon),
+        elsewhere: true as const,
       })),
   )
 }
