@@ -248,6 +248,12 @@ a line and a column counted from 1. A `Link` with an `href` and no `onPress`
 opens its address. A press on a `BoardCard` opens nothing, since a press that
 ends a drag is not one.
 
+Before a web address opens, the window asks the person, for example "Reading
+wants to open example.com", with Open, "Always allow example.com" and Cancel.
+"Always allow" holds for your extension and that host until the window closes
+or your extension is switched off. A `mailto:` address opens without a
+question, and any other kind of address opens nothing.
+
 ## Inputs and checks
 
 `Input`, `Textarea`, `Checkbox`, `Switch`, `Select`, `RadioGroup`, `Slider`

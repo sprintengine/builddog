@@ -100,6 +100,7 @@ export function ExtensionSurfaceMount(props: ExtensionSurfaceMountProps): ReactE
           workspaceId={props.workspaceId!}
           {...(props.paneTabId ? { paneTabId: props.paneTabId } : {})}
           {...(loaded ? { host: loaded.host } : {})}
+          {...(loaded?.extension ? { extensionName: loaded.extension.name } : {})}
         />
       </div>
     )

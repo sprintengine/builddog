@@ -775,6 +775,13 @@ export const en = {
       unreadable: 'The panel sent something that this window could not read.',
       tryAgain: 'Try again',
     },
+    // src/renderer/src/components/extensions/extensionOpener.ts: the question before a panel opens a web address.
+    extensionOpener: {
+      wantsToOpen: (name: string, host: string) => `${name} wants to open ${host}`,
+      open: 'Open',
+      alwaysAllow: (host: string) => `Always allow ${host}`,
+      cancel: 'Cancel',
+    },
   },
   find: {
     // src/renderer/src/components/find/FindBar.tsx
