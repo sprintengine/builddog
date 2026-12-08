@@ -41,6 +41,14 @@ type TruncatedTextProps = {
   marquee?: boolean
 }
 
+function motionReduced(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
 // Text that is cut where its box ends (fading out there, see `.truncate` in
 // assets/index.css) and surfaces the full string in a tooltip ONLY
 // when it is actually clipped — so non-overflowing text never gets a redundant
@@ -102,6 +110,11 @@ export function TruncatedText({
   }) as React.ReactElement<TooltipChildProps>
 
   if (!overflowing) return element
+  // A single cut line slides under a resting pointer and shows the rest of
+  // itself (utils/truncateMarquee), so a tooltip over it would say the same
+  // words a second time, on top of the row above. The tooltip stays where
+  // nothing slides: a clamped paragraph, and a person who asked for less motion.
+  if (!multiline && !motionReduced()) return element
 
   // `max-w-full` holds the wrapper to the width the bare element had. In a column
   // that centres its children the wrapper would otherwise grow to the text's own
