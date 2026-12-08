@@ -200,6 +200,12 @@ export type AgentLaunchNotices = {
    * was linked under: a follow-up to a rested sub-agent starts a new session.
    */
   subagentStopped(chat: { workspaceId: string; agentId: string }): void
+  /**
+   * What is still queued about this sub-agent goes, whichever session it was
+   * linked under: Studio has resumed it, and the round that the resume began
+   * reports its own end. Its link stays as it is.
+   */
+  withdraw(chat: { workspaceId: string; agentId: string }): void
   /** The computer woke or was unlocked: a timer stood still while it slept, so the holds read the clock again. */
   wake(): void
   /** Bring back what was kept before the app last quit. A link made since start wins over one read back. */
@@ -557,6 +563,21 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     save()
   }
 
+  function withdraw(chat: { workspaceId: string; agentId: string }): void {
+    let withdrawn = false
+    for (const parent of parents.values())
+      for (const [sessionId, notice] of parent.pending)
+        if (
+          notice.child.transport === 'conversation' &&
+          notice.child.workspaceId === chat.workspaceId &&
+          notice.child.agentId === chat.agentId
+        ) {
+          parent.pending.delete(sessionId)
+          withdrawn = true
+        }
+    if (withdrawn) save()
+  }
+
   function subagentStopped(chat: { workspaceId: string; agentId: string }): void {
     const child = chatChildOf(chat)
     if (child) markStopped(child)
@@ -897,6 +918,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     onChatIdle,
     dismiss,
     subagentStopped,
+    withdraw,
     wake,
     restore,
     freeze,

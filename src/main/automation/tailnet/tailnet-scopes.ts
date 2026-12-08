@@ -38,9 +38,14 @@ export type TailnetDeviceRoute = keyof typeof TAILNET_ROUTE_ACCESS
 export type TailnetUpgradeRoute = Extract<TailnetDeviceRoute, 'stream' | 'studio'>
 export type TailnetHttpRoute = Exclude<TailnetDeviceRoute, TailnetUpgradeRoute>
 
-/** What a tool call over the tailnet needs: nothing a grant can give for a local-only tool, else its family's permission. */
-export function tailnetToolAccess(toolName: string, isMutation: boolean): StudioAccess {
-  const localOnly = localOnlyGatewayToolReason(toolName)
+/**
+ * What a tool call over the tailnet needs: nothing a grant can give for a
+ * local-only tool, else its family's permission. `ownersDevice` is a device
+ * paired with `machine:operate`, which is refused fewer tools as local-only
+ * (`localOnlyGatewayToolReason`).
+ */
+export function tailnetToolAccess(toolName: string, isMutation: boolean, ownersDevice = false): StudioAccess {
+  const localOnly = localOnlyGatewayToolReason(toolName, ownersDevice)
   if (localOnly) return { localOnly }
   return { permissions: [requiredScopeForTool(toolName, isMutation)] }
 }
@@ -150,10 +155,34 @@ const CHAT_LIFECYCLE_TOOLS: ReadonlySet<string> = new Set([
   'conversation.auto_settle',
 ])
 
-export function localOnlyGatewayToolReason(toolName: string): string | null {
+/**
+ * The tools that act for the calling agent's own chat: they record, show,
+ * compact or start something as that chat's, and a paired device has no chat
+ * to do it for, even the owner's own device.
+ */
+function needsCallingAgent(toolName: string): boolean {
+  return (
+    toolName.startsWith('pull_request.') ||
+    toolName.startsWith('local_server.') ||
+    toolName.startsWith('file.') ||
+    toolName.startsWith('plugin.') ||
+    toolName.startsWith('worktree.') ||
+    toolName.startsWith('subagent.') ||
+    toolName === 'conversation.compact'
+  )
+}
+
+/**
+ * The owner's own device (`ownersDevice`, a pairing with `machine:operate`)
+ * is refused only the `tailnet.*` family, which hands out access, and the
+ * tools that need a calling agent. Every other reason below is about a
+ * device being a guest of this machine, which the owner's own device is not.
+ */
+export function localOnlyGatewayToolReason(toolName: string, ownersDevice = false): string | null {
   if (toolName.startsWith('tailnet.')) {
     return copy.main.automation.tailnet.tailnetScopes.configuresWhoMayDriveThis(toolName)
   }
+  if (ownersDevice && !needsCallingAgent(toolName)) return null
   if (TERMINAL_LAUNCH_TOOLS.has(toolName)) {
     return copy.main.automation.tailnet.tailnetScopes.startsAnAgentInA(toolName)
   }
@@ -223,12 +252,15 @@ export function localOnlyGatewayToolReason(toolName: string): string | null {
  * person's screen, so they are mutations and need `workspace:operate`.
  * Unknown does not mean unrestricted: an unmapped mutation still requires
  * `workspace:operate`, so a device without it is refused rather than served.
+ * A tool that an extension registers is a mutation unless it declares that it
+ * only reads (`mutates: false`, or `access: "read"` in its extension.json), so
+ * a read-only device reaches only the extension tools that say they read.
  *
  * A local-only tool never reaches this function: it is refused first.
  */
-export function requiredScopeForTool(toolName: string, isMutation: boolean): TailnetScope {
+export function requiredScopeForTool(toolName: string, isMutation: boolean): Exclude<TailnetScope, 'machine:operate'> {
   if (toolName.startsWith('conversation.')) return isMutation ? 'conversation:operate' : 'conversation:read'
-  return `${toolFamily(toolName)}:${isMutation ? 'operate' : 'read'}` as TailnetScope
+  return `${toolFamily(toolName)}:${isMutation ? 'operate' : 'read'}` as Exclude<TailnetScope, 'machine:operate'>
 }
 
 function toolFamily(toolName: string): 'workspace' | 'backlog' {

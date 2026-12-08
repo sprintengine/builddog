@@ -3,7 +3,7 @@ import type { Duplex } from 'node:stream'
 
 import type { StudioGrant } from '../../../../packages/studio-protocol/src/public'
 import type { StudioAuthenticator, StudioWorkBudget } from '../../../server/rpc/studio-rpc-types'
-import { tailnetDeviceStudioScopes, type TailnetDevice } from '../../../shared/tailnet'
+import { tailnetDeviceIsOwners, tailnetDeviceStudioScopes, type TailnetDevice } from '../../../shared/tailnet'
 import type { TailnetDeviceStore } from './tailnet-devices'
 import { copy } from '../../../shared/copy'
 
@@ -18,9 +18,12 @@ import { copy } from '../../../shared/copy'
 // - The grant is the device's as it stands now: read from the device store at
 //   every request the connection makes (the router asks `grantFor` each time),
 //   so a narrowed pairing applies to the next frame and a removed one closes
-//   the connection. It is never an owner's.
+//   the connection.
 // - What its scopes carry is `tailnetDeviceStudioScopes` (src/shared/tailnet.ts),
-//   and nothing else: no terminal, no filesystem, no settings.
+//   and nothing else. A device paired with `machine:operate` holds an owner's
+//   grant without `access:manage`: it does what the desktop's own window does
+//   here. A device with a shell is trusted as the owner; the pairing controls
+//   are simply not offered to it.
 
 /** The Studio server the endpoint hands an admitted socket to. */
 export type TailnetStudioHost = {
@@ -42,7 +45,7 @@ export function tailnetDeviceGrant(device: TailnetDevice): StudioGrant {
   return {
     clientId: tailnetStudioClientId(device.id),
     name: device.name,
-    owner: false,
+    owner: tailnetDeviceIsOwners(device.scopes),
     scopes: tailnetDeviceStudioScopes(device.scopes),
     // A device has always chosen any preset for a chat it drives or starts
     // (the lane and the gateway's tools put no ceiling on one): the person who

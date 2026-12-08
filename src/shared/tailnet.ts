@@ -5,6 +5,7 @@
 // only.
 
 import {
+  STUDIO_PERMISSIONS,
   studioPrincipal,
   type StudioPermission,
   type StudioPrincipal,
@@ -74,6 +75,29 @@ export function tailnetScopeGrantsAccess(granted: ReadonlySet<TailnetScope>, req
 }
 
 /**
+ * Every scope that names a family: all but `machine:operate`. What a default
+ * grants (an approval or an offer that names no scopes, the one-click Grant,
+ * an OAuth sign-in that asks for none). `machine:operate` is given only by a
+ * Standard pairing or by picking it by name.
+ */
+export const TAILNET_FAMILY_SCOPES: readonly TailnetScope[] = TAILNET_SCOPES.filter(
+  (scope) => scope !== 'machine:operate',
+)
+
+/**
+ * Whether a device is the owner's own on this machine (`machine:operate`): it
+ * holds the owner's grant, short of deciding who else reaches the machine.
+ */
+export function tailnetDeviceIsOwners(scopes: readonly unknown[]): boolean {
+  return normalizeTailnetScopes(scopes).includes('machine:operate')
+}
+
+/** Every permission but deciding who else reaches this machine: what the owner's own device holds. */
+const OWNERS_DEVICE_PERMISSIONS: readonly StudioPermission[] = STUDIO_PERMISSIONS.filter(
+  (permission) => permission !== 'access:manage',
+)
+
+/**
  * What each scope a paired device holds carries, in the permissions every
  * remote method declares (`packages/studio-protocol/src/permissions.ts`).
  *
@@ -81,8 +105,9 @@ export function tailnetScopeGrantsAccess(granted: ReadonlySet<TailnetScope>, req
  * any build reads the same, and another desktop or a phone is told the scopes
  * it always was. They are translated here, at the request, and nowhere else.
  * `operate` carries `read` within its family, the implication
- * `tailnetScopeGrantsAccess` draws, spelled out; no scope carries a terminal,
- * the filesystem, settings, or this machine's upkeep.
+ * `tailnetScopeGrantsAccess` draws, spelled out. Only `machine:operate`
+ * carries a terminal, the filesystem, settings or this machine's upkeep, and
+ * it carries every one of them but `access:manage`.
  */
 export const TAILNET_SCOPE_PERMISSIONS: { readonly [S in TailnetScope]: readonly StudioPermission[] } = {
   'workspace:read': ['workspace:read'],
@@ -91,16 +116,17 @@ export const TAILNET_SCOPE_PERMISSIONS: { readonly [S in TailnetScope]: readonly
   'backlog:operate': ['backlog:read', 'backlog:operate'],
   'conversation:read': ['conversation:read'],
   'conversation:operate': ['conversation:read', 'conversation:operate'],
+  'machine:operate': OWNERS_DEVICE_PERMISSIONS,
 }
 
 /**
- * The principal a paired device is, from its scopes as they stand now. Never
- * an owner: a device is a guest of this machine, whatever it was granted.
+ * The principal a paired device is, from its scopes as they stand now: the
+ * owner when it holds `machine:operate`, a guest of this machine otherwise.
  * Names outside the vocabulary (a retired terminal scope) carry nothing.
  */
 export function tailnetDevicePrincipal(scopes: readonly unknown[]): StudioPrincipal {
   return studioPrincipal({
-    owner: false,
+    owner: tailnetDeviceIsOwners(scopes),
     permissions: normalizeTailnetScopes(scopes).flatMap((scope) => TAILNET_SCOPE_PERMISSIONS[scope]),
   })
 }
@@ -121,8 +147,11 @@ export function tailnetDevicePrincipal(scopes: readonly unknown[]): StudioPrinci
  * - The backlog scopes carry their own: the backlogs read, and their items
  *   changed.
  *
- * No scope carries a terminal, the filesystem, settings, tools, modules or
- * this machine's upkeep, and the grant is never an owner's.
+ * - `machine:operate` carries every Studio scope but `access:manage`, and
+ *   makes the grant an owner's (`tailnetDeviceGrant`).
+ *
+ * No other scope carries a terminal, the filesystem, settings, tools, modules
+ * or this machine's upkeep.
  */
 export const TAILNET_SCOPE_STUDIO_SCOPES: { readonly [S in TailnetScope]: readonly StudioScope[] } = {
   'workspace:read': ['workspaces:read'],
@@ -131,6 +160,7 @@ export const TAILNET_SCOPE_STUDIO_SCOPES: { readonly [S in TailnetScope]: readon
   'backlog:operate': ['backlog:read', 'backlog:operate'],
   'conversation:read': ['conversation:read'],
   'conversation:operate': ['conversation:read', 'conversation:operate', 'conversation:create'],
+  'machine:operate': STUDIO_SCOPES.filter((scope) => scope !== 'access:manage'),
 }
 
 /** A paired device's Studio scopes, deduplicated in the protocol's own order. */

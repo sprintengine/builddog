@@ -202,7 +202,7 @@ test('only an owner’s connection reaches the terminals: a paired, a read-only 
   assert.deepEqual(runtime.terminals.get('term-1')?.written, ['ls\r'])
 })
 
-test('a browser, an owner’s own tab included, is not offered the terminals and is refused them', async () => {
+test('an owner’s browser tab is offered the terminals and reaches them, as the grant it holds says', async () => {
   const { started, runtime } = await serve()
   runtime.terminals.set('term-1', { snapshot: revealingSession(), viewer: null, screen: '', written: [], acked: 0 })
   // As the web front door attaches an owner's tab: an owner's grant, Studio's own view.
@@ -215,22 +215,71 @@ test('a browser, an owner’s own tab included, is not offered the terminals and
   browser.send(hello({ token: OWNER_TOKEN }))
   const welcome = await browser.until((frame) => frame.t === 'welcome')
   assert.equal((welcome.grant as StudioGrant).owner, true)
-  const offered = welcome.capabilities as string[]
-  assert.equal(offered.includes('terminals'), false)
-  assert.equal(offered.includes('session-terminal-handoff'), false)
-  for (const [id, method, params] of [
-    ['b1', 'terminal.list', {}],
-    ['b2', 'terminal.write', { sessionId: 'term-1', data: 'x', writer: 'w', seq: 1 }],
-    ['b3', 'session.terminalHandoff', { commandId: 'c1', sessionId: 's1' }],
-  ] as const) {
-    browser.send({ t: 'req', id, method, params })
-    const answer = await browser.until((frame) => frame.t === 'res' && frame.id === id)
-    assert.deepEqual([method, (answer.error as { code?: string } | undefined)?.code], [method, 'owner_required'])
-  }
+  assert.equal((welcome.capabilities as string[]).includes('terminals'), true)
   browser.send({ t: 'sub', id: 's1', topic: 'terminal.sessions', params: {} })
-  const failed = await browser.until((frame) => frame.t === 'subFailed' && frame.sub === 's1')
-  assert.equal(failed.code, 'owner_required')
-  assert.deepEqual(runtime.terminals.get('term-1')?.written, [])
+  browser.send({ t: 'req', id: 'b1', method: 'terminal.list', params: {} })
+  const listed = await browser.until((frame) => frame.t === 'res' && frame.id === 'b1')
+  assert.equal(listed.ok, true)
+  browser.send({
+    t: 'req',
+    id: 'b2',
+    method: 'terminal.write',
+    params: { sessionId: 'term-1', data: 'x', writer: 'w', seq: 1 },
+  })
+  const wrote = await browser.until((frame) => frame.t === 'res' && frame.id === 'b2')
+  assert.deepEqual(wrote.result, { written: true })
+  assert.deepEqual(runtime.terminals.get('term-1')?.written, ['x'])
+  await assert.rejects(
+    browser.until((frame) => frame.t === 'subFailed' && frame.sub === 's1'),
+    /No matching frame/,
+  )
+})
+
+test('a paired device that is the owner’s own is shown the window’s view, and comes back when its grant changes', async () => {
+  const { started, runtime } = await serve()
+  runtime.terminals.set('term-1', { snapshot: revealingSession(), viewer: null, screen: '', written: [], acked: 0 })
+  // As the tailnet listener attaches a device (`connectDevice`): the view follows the grant.
+  const deviceOptions = {
+    authenticator: started.auth,
+    ownWindow: false,
+    ownViewFor: (grant: StudioGrant) => grant.owner,
+    pairedDevice: true,
+    audited: true,
+  }
+  const scopes = STUDIO_SCOPES.filter((scope) => scope !== 'access:manage')
+  const token = pairFakeClient(started.auth, 'laptop', scopes)
+  started.auth.change('laptop', { owner: true })
+  const device = attachRaw(started.server, deviceOptions)
+  device.send(hello({ token }))
+  const welcome = await device.until((frame) => frame.t === 'welcome')
+  assert.equal((welcome.grant as StudioGrant).owner, true)
+  device.send({ t: 'req', id: 'd1', method: 'terminal.list', params: {} })
+  const listed = await device.until((frame) => frame.t === 'res' && frame.id === 'd1')
+  assert.ok(JSON.stringify(listed).includes('my private prompt'), 'unredacted, as the window reads it')
+  // The window's limits: another desktop's window draws the same interface, with as many streams.
+  for (let index = 0; index < 40; index++)
+    device.send({ t: 'sub', id: `many-${index}`, topic: 'terminal.sessions', params: {} })
+  device.send({ t: 'req', id: 'd1b', method: 'terminal.list', params: {} })
+  await device.until((frame) => frame.t === 'res' && frame.id === 'd1b')
+  await assert.rejects(
+    device.until((frame) => frame.t === 'subFailed' && String(frame.sub).startsWith('many-')),
+    /No matching frame/,
+  )
+  device.send({ t: 'req', id: 'd2', method: 'tailnet.offerPairing', params: { commandId: 'c1' } })
+  const offered = await device.until((frame) => frame.t === 'res' && frame.id === 'd2')
+  assert.equal((offered.error as { code: string }).code, 'scope_required', 'it never pairs another device')
+
+  // Paired again as read-only: it is told to come back, and does so as a client.
+  started.auth.change('laptop', { owner: false, scopes: ['conversation:read'] })
+  const bye = await device.until((frame) => frame.t === 'bye')
+  assert.equal(bye.code, 'resync_required')
+  assert.equal(bye.message, 'This device’s pairing changed in BuildDog’s Settings.')
+  const again = attachRaw(started.server, deviceOptions)
+  again.send(hello({ token }))
+  await again.until((frame) => frame.t === 'welcome')
+  again.send({ t: 'req', id: 'd3', method: 'terminal.list', params: {} })
+  const refused = await again.until((frame) => frame.t === 'res' && frame.id === 'd3')
+  assert.equal((refused.error as { code: string }).code, 'owner_required')
 })
 
 test('an owner’s connection other than the window is never sent a prompt or MCP secrets', async () => {

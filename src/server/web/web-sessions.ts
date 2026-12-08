@@ -41,7 +41,12 @@ const MAX_SESSIONS = 64
 const MAX_TICKETS = 256
 const LAST_SEEN_PERSIST_INTERVAL_MS = 60 * 1000
 
-/** How a browser reached the server when it paired: on this machine, or through the tailnet's HTTPS name. */
+/**
+ * How a browser reached the server when it paired: on this machine, or
+ * through the tailnet's HTTPS name. It decides what an owner's session holds
+ * (`browserScopes`). A stored session that does not say is read as paired
+ * over the tailnet, the narrower of the two.
+ */
 export type WebRoute = 'loopback' | 'tailnet'
 
 /** A paired browser, as Settings and `studio-server sessions` show it. Never its secret. */
@@ -52,6 +57,12 @@ export type WebSession = {
   route: WebRoute
   /** The owner's grant, or a narrower one; read live on every frame. */
   owner: boolean
+  /**
+   * What it holds now. An owner's session holds what an owner's browser
+   * that paired the same way holds in this build (`browserScopes`), whatever
+   * list was saved when it paired, so a scope added later reaches a browser
+   * paired before it.
+   */
   scopes: StudioScope[]
   createdAt: string
   expiresAt: string
@@ -65,19 +76,19 @@ type PairingCode = { hash: string; expiresAtMs: number; route: WebRoute; owner: 
 export type WebTicketSubject = { kind: 'session'; sessionId: string } | { kind: 'embed'; embedId: string }
 type Ticket = { hash: string; expiresAtMs: number; subject: WebTicketSubject }
 
-// What a browser holds. No scope reaches the terminals: a browser never does,
-// an owner's tab included (`studio-browser-reach.ts`). Nor does it load an
-// extension's window code, so it does not operate extensions.
-const BROWSER_SCOPES: StudioScope[] = STUDIO_SCOPES.filter((scope) => scope !== 'extensions:operate')
-/**
- * The scopes a tailnet browser holds: everything but offering tools (P5c
- * §7.1, R79), updating this machine's Studio, which drains and restarts it,
- * and changing its settings (a provider's key): a browser that reaches it over
- * the tailnet is told how, not given it.
- */
-const TAILNET_SCOPES: StudioScope[] = BROWSER_SCOPES.filter(
-  (scope) => scope !== 'tools:offer' && scope !== 'environment:maintain' && scope !== 'settings:write',
-)
+// What an owner's browser holds. It does not load an extension's window code,
+// so it does not operate extensions. One that paired on this machine is the
+// owner sitting at it, and holds `access:manage`, so a server with no desktop
+// window can still manage its browsers and devices from a local tab. One that
+// paired over the tailnet does not: handing out access stays on the machine
+// itself, as it does for a paired machine (`machine:operate`).
+const LOOPBACK_BROWSER_SCOPES: StudioScope[] = STUDIO_SCOPES.filter((scope) => scope !== 'extensions:operate')
+const TAILNET_BROWSER_SCOPES: StudioScope[] = LOOPBACK_BROWSER_SCOPES.filter((scope) => scope !== 'access:manage')
+
+/** What an owner's browser holds, from how it paired. */
+export function browserScopes(route: WebRoute): StudioScope[] {
+  return [...(route === 'loopback' ? LOOPBACK_BROWSER_SCOPES : TAILNET_BROWSER_SCOPES)]
+}
 
 export type WebSessionStore = {
   /** The cookie this server's sessions are kept under. */
@@ -192,7 +203,8 @@ function readWebSessions(entries: readonly unknown[]): StoredSession[] {
             ? sanitizeName(value.name) || copy.server.web.webSessions.browser
             : copy.server.web.webSessions.browser,
         kind: 'web',
-        route: value.route === 'tailnet' ? 'tailnet' : 'loopback',
+        // A session with no record of how it paired is held to the tailnet's grant.
+        route: value.route === 'loopback' ? 'loopback' : 'tailnet',
         owner: value.owner === true,
         scopes: normalizeStudioScopes(value.scopes),
         createdAt: value.createdAt,
@@ -239,9 +251,16 @@ export function createWebSessionStore(options: {
     void table.save(sessions.map((session) => ({ id: session.id, body: JSON.stringify(session) })))
   }
 
+  // The saved list is kept for an older build that reads it; this one reads
+  // an owner's scopes from the constant, so a session paired before a scope
+  // existed holds it all the same.
+  const scopesOf = (session: Pick<StoredSession, 'owner' | 'route' | 'scopes'>): StudioScope[] => {
+    const held = browserScopes(session.route)
+    return session.owner ? held : session.scopes.filter((scope) => held.includes(scope))
+  }
   const view = ({ secretHash: _secretHash, ...session }: StoredSession): WebSession => ({
     ...session,
-    scopes: [...session.scopes],
+    scopes: scopesOf(session),
   })
   const live = (session: StoredSession): boolean => Date.parse(session.expiresAt) > now()
 
@@ -286,9 +305,7 @@ export function createWebSessionStore(options: {
       kind: 'web',
       route: input.route,
       owner: input.owner,
-      // A tailnet browser never offers tools (R79); what else it may not do
-      // is held where it is served (no previews, no folder browser).
-      scopes: input.route === 'loopback' ? [...BROWSER_SCOPES] : [...TAILNET_SCOPES],
+      scopes: browserScopes(input.route),
       createdAt: new Date(at).toISOString(),
       expiresAt: new Date(at + SESSION_LIFETIME_MS).toISOString(),
       lastSeenAt: new Date(at).toISOString(),
@@ -308,7 +325,6 @@ export function createWebSessionStore(options: {
       if (codes.length >= MAX_CODES) codes.shift()
       const code = secret('sepair_')
       const expiresAtMs = now() + PAIRING_CODE_TTL_MS
-      // A code minted for the tailnet pairs a browser that may not offer tools.
       const route = input.route ?? 'loopback'
       codes.push({ hash: hashSecret(code), expiresAtMs, route, owner: true })
       return { code, expiresAt: new Date(expiresAtMs).toISOString() }
@@ -321,8 +337,7 @@ export function createWebSessionStore(options: {
       if (index < 0) return { ok: false, message: WEB_PAIRING_FAILED }
       const [spent] = codes.splice(index, 1)
       if (spent.expiresAtMs <= now()) return { ok: false, message: WEB_PAIRING_FAILED }
-      // A browser that arrived over the tailnet never holds more than a
-      // tailnet pairing may, whatever the code was minted for.
+      // Where it paired, for Settings: over the tailnet if either the code or the browser was.
       const route: WebRoute = spent.route === 'tailnet' || input.route === 'tailnet' ? 'tailnet' : 'loopback'
       return issue({ userAgent: input.userAgent ?? null, route, owner: spent.owner })
     },
@@ -390,7 +405,7 @@ export function createWebSessionStore(options: {
         clientId: `web:${found.id}`,
         name: found.name,
         owner: found.owner,
-        scopes: [...found.scopes],
+        scopes: scopesOf(found),
         ceiling: 'bypass',
       }
     },

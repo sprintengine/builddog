@@ -76,6 +76,7 @@ import { buildAgentBacklogLink } from '../../shared/backlog/agent-links'
 import { BACKLOG_SKILL_ID, backlogLifecycleHandoffPrompt } from '../../shared/backlog/handoff-prompt'
 import { renderSkillInvocationTemplate } from '../../shared/skill-invocation'
 import type { McpConnectionContext, McpToolRegistration, McpToolResult } from './mcp-socket-server'
+import { isGuestDevice } from '../../shared/modules/mcp-tools'
 import { getWorkspaceChangeSummary } from '../workspace-change-summary'
 import {
   capLaunchPermissionPreset,
@@ -373,14 +374,13 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     return workspace && (!isPairedDevice(context) || isThisMachinesChat(workspace)) ? workspace : null
   }
 
-  // A paired device reaches this machine's own workspaces and folders, as the
-  // Studio protocol holds it to them (studio-rpc-router.ts, `mayName`). Never
-  // a record still in an SSH machine's folder: that chat is that machine's,
-  // which a device has no way onto from here. And never a folder no chat here
-  // is in or files under: a device names a project this machine already has.
-  function isPairedDevice(context: McpConnectionContext | undefined): boolean {
-    return context?.metadata?.kind === 'remote-tailnet'
-  }
+  // A paired device that is not the owner's own reaches this machine's own
+  // workspaces and folders. Never a record still in an SSH machine's folder:
+  // that chat is that machine's, which such a device has no way onto from
+  // here. And never a folder no chat here is in or files under: it names a
+  // project this machine already has. The owner's own device is held to
+  // neither (`isGuestDevice`).
+  const isPairedDevice = isGuestDevice
 
   /**
    * Whether a paired device may name this folder: inside a chat's folder or

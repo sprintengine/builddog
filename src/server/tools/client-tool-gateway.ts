@@ -6,7 +6,12 @@ import {
   STUDIO_TOOLSET_NAME_PATTERN,
   STUDIO_TOOL_NAME_PATTERN,
 } from '../../../packages/studio-protocol/src/public'
-import type { McpConnectionContext, McpToolRegistration, McpToolResult } from '../../shared/modules/mcp-tools'
+import type {
+  McpConnectionContext,
+  McpConnectionMetadata,
+  McpToolRegistration,
+  McpToolResult,
+} from '../../shared/modules/mcp-tools'
 import { isGatewayLaunchTokenLive } from '../core/gateway-launch-tokens'
 import type {
   ClientToolCaller,
@@ -46,12 +51,33 @@ type ConnectionIdentity = {
 // is a context, and the context is the transport's for its whole life.
 const identities = new WeakMap<McpConnectionContext, ConnectionIdentity>()
 let connectionSequence = 0
+// A call's own view of its connection (`gatewayCallView`), to the connection it is a view of.
+const viewedConnections = new WeakMap<McpConnectionContext, McpConnectionContext>()
+
+/** The connection itself, for a call's view of it; the context unchanged otherwise. */
+function connectionOf(context: McpConnectionContext): McpConnectionContext {
+  return viewedConnections.get(context) ?? context
+}
+
+/**
+ * One call's view of its connection: the same connection, whose identity,
+ * proven conversation and launch it shares, with the metadata that the call
+ * was dispatched under. The transport's metadata may change while the call
+ * runs (a paired device narrowed or widened); the call keeps what it started
+ * with.
+ */
+export function gatewayCallView(context: McpConnectionContext, metadata: McpConnectionMetadata): McpConnectionContext {
+  const view: McpConnectionContext = { metadata }
+  viewedConnections.set(view, connectionOf(context))
+  return view
+}
 
 function identityOf(context: McpConnectionContext): ConnectionIdentity {
-  let identity = identities.get(context)
+  const connection = connectionOf(context)
+  let identity = identities.get(connection)
   if (!identity) {
     identity = { id: `mcp-${++connectionSequence}` }
-    identities.set(context, identity)
+    identities.set(connection, identity)
   }
   return identity
 }
@@ -80,7 +106,7 @@ export function bindGatewayConversation(
 
 /** The digest of the launch token that proved a gateway connection, if one did. */
 export function gatewayLaunchDigest(context: McpConnectionContext | undefined): string | undefined {
-  return context ? identities.get(context)?.launchDigest : undefined
+  return context ? identities.get(connectionOf(context))?.launchDigest : undefined
 }
 
 /**
@@ -96,7 +122,7 @@ export function gatewayLaunchEnded(context: McpConnectionContext | undefined): b
 /** The conversation a gateway connection's launch token proved, if any, while that token lives. */
 export function gatewayConversation(context: McpConnectionContext | undefined): ConversationRef | undefined {
   if (!context || gatewayLaunchEnded(context)) return undefined
-  return identities.get(context)?.conversation
+  return identities.get(connectionOf(context))?.conversation
 }
 
 /** One gateway's view of a connection: its catalog and when it was last told the list grew. */

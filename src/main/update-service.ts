@@ -32,6 +32,17 @@ import { broadcastToAllWindows } from './window-broadcast'
 
 type WriteDiagnosticLog = (input: DiagnosticLogInput) => Promise<DiagnosticLogEntry>
 
+/**
+ * How long "Restart to update" waits for working agents to finish before it
+ * installs anyway. Long enough for most turns to end on their own, short
+ * enough that an update the person asked for still happens while they wait.
+ */
+export const UPDATE_WAIT_FOR_AGENTS_MS = 10 * 60_000
+/** How often the wait counts the working agents again. */
+export const UPDATE_AGENTS_LOOK_MS = 5_000
+/** How long one count may take; a count that takes longer is taken as none working. */
+const UPDATE_AGENT_COUNT_BUDGET_MS = 5_000
+
 /** The small window that shows the update's progress from the click until the installer takes over. */
 export type UpdateProgressWindow = {
   show(progress: SplashProgress): void
@@ -170,6 +181,8 @@ function getStatusMessage(status: AppUpdateStatus): string {
       return copy.main.updateService.downloadingUpdate
     case 'downloaded':
       return copy.main.updateService.updateReadyToInstall
+    case 'waiting':
+      return copy.main.updateService.waitingForAgentsToFinish
     case 'installing':
       return copy.main.updateService.installingUpdate
     case 'not_available':
@@ -303,6 +316,10 @@ export class SprintEngineUpdateService {
   private prepareForInstall: ((report?: (leg: ShutdownLegReport) => void) => Promise<void>) | null = null
   /** Set once "Restart to update" has begun, so a second click is not a second shutdown. */
   private installing: Promise<AppUpdateCheckResult> | null = null
+  /** How many agents are working now; registered by the app's services, which can ask the server. */
+  private workingAgents: (() => Promise<number>) | null = null
+  /** Ends the wait for working agents early: "Update now". Set only while the install waits. */
+  private stopWaiting: (() => void) | null = null
   /** Where this Windows installation is, once asked; null on other platforms. */
   private windowsTarget: Promise<WindowsInstallTarget | null> | null = null
   /** The same, once known: the quit handler cannot wait for a promise. */
@@ -637,8 +654,24 @@ export class SprintEngineUpdateService {
     this.prepareForInstall = prepare
   }
 
+  /**
+   * How many agents are working now: terminal agents mid-turn and chats with a
+   * turn running, as a quit counts them. Registered by the app's services.
+   * Without it, an install never waits.
+   */
+  setWorkingAgents(count: () => Promise<number>): void {
+    this.workingAgents = count
+  }
+
+  /**
+   * "Restart to update". Pressed again while the install waits for working
+   * agents, it is "Update now": the wait ends and the install starts.
+   */
   quitAndInstall(): Promise<AppUpdateCheckResult> {
-    if (this.installing) return this.installing
+    if (this.installing) {
+      this.stopWaiting?.()
+      return this.installing
+    }
     const autoUpdater = this.updater?.autoUpdater
     // `downloaded` is only ever set by the loaded updater's own event, so the
     // second half is belt and braces.
@@ -649,8 +682,77 @@ export class SprintEngineUpdateService {
         message: copy.main.updateService.noDownloadedUpdateIsReady,
       })
     }
-    this.installing = this.install(autoUpdater)
+    // With nothing to count agents by, nothing is waited for.
+    this.installing = this.workingAgents
+      ? this.waitForAgents().then(() => this.install(autoUpdater))
+      : this.install(autoUpdater)
     return this.installing
+  }
+
+  /**
+   * Before anything is shut down: while agents are working, the install waits
+   * for them to finish, up to `UPDATE_WAIT_FOR_AGENTS_MS`, and says how many
+   * there are (status `waiting`). "Update now" ends the wait; the chats it
+   * interrupts are resumed by the server after the restart. With nothing
+   * working, it does not wait at all.
+   *
+   * On Windows, the request for administrator permission comes after this
+   * wait, not before it. Windows grants that permission only to the process
+   * that it starts, which is the installer, and the installer waits for the
+   * app to exit for a minute at most (build/installer.nsh) before it closes
+   * the app itself. Started before the wait, it would close the app on the
+   * agents that the wait is for.
+   */
+  private async waitForAgents(): Promise<void> {
+    let agents = await this.countWorkingAgents()
+    if (agents === 0) return
+    const until = Date.now() + UPDATE_WAIT_FOR_AGENTS_MS
+    let stopped = false
+    let wakeEarly: () => void = () => undefined
+    this.stopWaiting = () => {
+      stopped = true
+      wakeEarly()
+    }
+    // not-copy: A step of the update's diagnostics log, which no window shows.
+    this.logStep('info', 'Waiting for agents', `${agents} working; the update waits up to ten minutes for them.`)
+    try {
+      while (agents > 0 && !stopped && Date.now() < until) {
+        this.updateState({ status: 'waiting', agentWait: { agents, until } })
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, Math.min(UPDATE_AGENTS_LOOK_MS, Math.max(0, until - Date.now())))
+          wakeEarly = () => {
+            clearTimeout(timer)
+            resolve()
+          }
+        })
+        if (!stopped) agents = await this.countWorkingAgents()
+      }
+    } finally {
+      this.stopWaiting = null
+    }
+    // not-copy: A step of the update's diagnostics log, which no window shows.
+    const why = stopped ? 'Update now was pressed.' : agents === 0 ? 'The agents finished.' : 'The wait ran out.'
+    // not-copy: A step of the update's diagnostics log, which no window shows.
+    this.logStep('info', 'Done waiting for agents', why)
+    this.updateState({ agentWait: null })
+  }
+
+  /** The working agents, or none when the count fails or takes too long: a count never holds up an update. */
+  private async countWorkingAgents(): Promise<number> {
+    const count = this.workingAgents
+    if (!count) return 0
+    let budget: ReturnType<typeof setTimeout> | undefined
+    try {
+      const counted = await Promise.race([
+        count().catch(() => 0),
+        new Promise<number>((resolve) => {
+          budget = setTimeout(() => resolve(0), UPDATE_AGENT_COUNT_BUDGET_MS)
+        }),
+      ])
+      return Number.isInteger(counted) && counted > 0 ? counted : 0
+    } finally {
+      clearTimeout(budget)
+    }
   }
 
   /**

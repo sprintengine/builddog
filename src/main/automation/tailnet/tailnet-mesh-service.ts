@@ -123,7 +123,7 @@ export type TailnetMeshService = {
      * What to ask that machine to let THIS one do — the outbound half. Sent
      * with the request so the person answering sees the set that was asked
      * for; they still decide what is granted. Absent leaves the far end's
-     * default (every scope, `TAILNET_SCOPES`) in force.
+     * default (every family, `TAILNET_FAMILY_SCOPES`) in force.
      */
     scopes?: unknown
     reverseScopes?: unknown

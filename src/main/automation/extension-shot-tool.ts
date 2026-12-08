@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 
 import { parseComponentTree } from '../../../packages/extension-sdk/src/components/tree'
-import { toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
+import { isGuestDevice, toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { copy } from '../../shared/copy'
 
 // `visual.extension_shot`: a picture of one of an extension's surfaces as
@@ -81,7 +81,7 @@ export function createExtensionShotTool(
     },
     mutates: true,
     handler: async (args, context) => {
-      if (context?.metadata.kind === 'remote-tailnet')
+      if (isGuestDevice(context))
         return toolError('not_permitted', copy.main.automation.extensionShotTool.aPictureIsWrittenTo)
       const { moduleId, point, id, out } = args
       if (

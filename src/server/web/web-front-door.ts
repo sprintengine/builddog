@@ -115,8 +115,8 @@ export async function startWebFrontDoor(input: {
     core,
     gateway,
     studioRpc: rpc,
-    // No terminals on the web (ruling a): a chat is not handed to one.
-    terminalHandoff: async () => ({ ok: false, message: copy.server.web.webFrontDoor.terminalsAreNotAvailableIn }),
+    // No Resume in terminal: this server has no terminal of its own to hand
+    // a chat to, so it does not offer one to any client.
   })
 
   // Previews: an agent's dev server on an origin of its own, per session.
@@ -127,9 +127,11 @@ export async function startWebFrontDoor(input: {
     log: input.log,
   })
   // What only a web tab asks: the folder browser and previews, each as the
-  // asking browser, whose grant names its session (`web:<session id>`). Both
-  // show this machine, so a browser paired over the tailnet is told so in
-  // words (R77: previews are not granted to tailnet pairings by default).
+  // asking browser, whose grant names its session (`web:<session id>`). The
+  // folder browser answers any browser whose grant reaches it, wherever it
+  // paired. A preview opens on this machine's loopback, which a browser on
+  // another computer cannot reach, so one paired over the tailnet is told so
+  // in words and offered no port.
   const sessionOfClient = (clientId: string): string | null =>
     clientId.startsWith('web:') ? clientId.slice('web:'.length) : null
   const onLoopback = (clientId: string): boolean => sessions.get(sessionOfClient(clientId) ?? '')?.route === 'loopback'
@@ -138,10 +140,7 @@ export async function startWebFrontDoor(input: {
     for (const listener of [...previewsChanged]) listener()
   })
   rpc.provideWebTab({
-    browse: async (clientId, request) =>
-      onLoopback(clientId)
-        ? browseFolders(request)
-        : { ok: false, message: copy.server.web.webFrontDoor.foldersAreBrowsedFromA },
+    browse: async (_clientId, request) => browseFolders(request),
     ports: async (clientId) => (onLoopback(clientId) ? previews.list() : { ports: [] }),
     open: async (clientId, request) => {
       const sessionId = sessionOfClient(clientId)
@@ -253,8 +252,6 @@ export async function startWebFrontDoor(input: {
           rpc.connectWeb(stream, {
             authenticator: sessionAuthenticator(sessions, who.ticket.sessionId),
             ownWindow: false,
-            // A browser on the tailnet searches only the folders Studio knows.
-            knownFoldersOnly: sessions.get(who.ticket.sessionId)?.route !== 'loopback',
           })
           return
         }

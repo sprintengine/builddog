@@ -96,6 +96,8 @@ export function desktopUpdateSide(
       return { method: 'self', state: 'downloading', ...available, ...failure }
     case 'downloaded':
       return { method: 'self', state: 'ready', ...available, ...failure }
+    // Waiting for the agents that are working is the install under way.
+    case 'waiting':
     case 'installing':
       return { method: 'self', state: 'installing', ...available }
     case 'error':
@@ -208,7 +210,8 @@ export function desktopStudioUpdates(
       const before = updater.getState()
       if (!before.packaged) return { ok: false, message: DEV_BUILD_UPDATE_WORDS }
       // Asked again while one runs: the same update, accepted again.
-      if (running || before.status === 'installing') return accept(input.commandId, before.updateVersion)
+      if (running || before.status === 'installing' || before.status === 'waiting')
+        return accept(input.commandId, before.updateVersion)
       // Windows would ask for an administrator at that PC, with nobody there to answer.
       if (before.installRequiresAdmin) return { ok: false, message: ADMIN_UPDATE_WORDS }
       if (!before.downloaded && before.status !== 'downloading') {

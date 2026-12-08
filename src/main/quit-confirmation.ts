@@ -26,7 +26,16 @@ export type QuitConfirmationAnswer = { quit: boolean; dontAskAgain: boolean }
  * and pull request watches this computer's servers run (its own and its WSL
  * distributions').
  */
-export type QuitStopping = { agents: number; schedules: readonly string[]; watches: readonly string[] }
+export type QuitStopping = {
+  agents: number
+  /**
+   * How many of those agents are chats, whose turns the app sends on when it
+   * next opens (usage-limits/resume.ts). Absent, all of them stop.
+   */
+  chats?: number
+  schedules: readonly string[]
+  watches: readonly string[]
+}
 
 const stopsAnything = (stopping: QuitStopping): boolean =>
   stopping.agents > 0 || stopping.schedules.length > 0 || stopping.watches.length > 0
@@ -238,7 +247,10 @@ function named(kind: (count: number, list: string) => string, names: readonly st
 /** The question's words. Something stops: at least one agent, schedule or watch. */
 export function quitConfirmationDetail(stopping: QuitStopping): string {
   const lines: string[] = []
-  if (stopping.agents > 0) lines.push(copy.main.quitConfirmation.agentsAreStillWorking(stopping.agents))
+  const chats = Math.min(stopping.chats ?? 0, stopping.agents)
+  const terminals = stopping.agents - chats
+  if (terminals > 0) lines.push(copy.server.quitConfirmation.agentsStop(terminals, chats > 0))
+  if (chats > 0) lines.push(copy.server.quitConfirmation.chatsCarryOn(chats))
   const background = [
     ...(stopping.schedules.length > 0 ? [named(copy.main.quitConfirmation.theSchedule, stopping.schedules)] : []),
     ...(stopping.watches.length > 0 ? [named(copy.main.quitConfirmation.theWatchOn, stopping.watches)] : []),

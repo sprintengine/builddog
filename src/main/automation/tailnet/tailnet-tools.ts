@@ -1,6 +1,7 @@
 import { copy } from '../../../shared/copy'
 import {
   isTailnetScope,
+  TAILNET_FAMILY_SCOPES,
   TAILNET_SCOPES,
   type TailnetApprovePairRequestView,
   type TailnetDeviceOrigin,
@@ -131,7 +132,7 @@ export function createTailnetTools(options: {
         scopes: {
           type: 'array',
           items: { type: 'string', enum: [...TAILNET_SCOPES] },
-          description: `Scopes to grant the device that redeems this code. Defaults to every scope (${TAILNET_SCOPES.join(', ')}).`,
+          description: `Scopes to grant the device that redeems this code. Defaults to every family (${TAILNET_FAMILY_SCOPES.join(', ')}); "machine:operate", which makes the device the owner's own, is granted only when named.`,
         },
       },
       additionalProperties: false,
@@ -237,7 +238,8 @@ export function createTailnetTools(options: {
         scopes: {
           type: 'array',
           items: { type: 'string', enum: [...TAILNET_SCOPES] },
-          description: 'Scopes to grant. Defaults to every scope.',
+          description:
+            'Scopes to grant. Defaults to every family; "machine:operate", which makes the device the owner\'s own, is granted only when named.',
         },
       },
       required: ['requestId', 'code'],
@@ -253,7 +255,7 @@ export function createTailnetTools(options: {
       if (!code) {
         return toolError('code_required', copy.main.automation.tailnet.tailnetTools.codeMustBeTheSix)
       }
-      let scopes: string[] = [...TAILNET_SCOPES]
+      let scopes: string[] = [...TAILNET_FAMILY_SCOPES]
       if (args.scopes !== undefined) {
         const read = readScopes(args.scopes)
         if (typeof read === 'string') return toolError('invalid_scopes', read)

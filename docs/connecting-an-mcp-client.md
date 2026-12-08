@@ -208,8 +208,10 @@ with `tailnet.offer_pairing`.
   presented from the same node. A refresh must name its `client_id`. Revocation (RFC 7009) is at
   `/tailnet/v1/oauth/revoke`. The scopes are BuildDog's own: `workspace:read`,
   `workspace:operate`, `backlog:read`, `backlog:operate`, `conversation:read`,
-  `conversation:operate`. An access token is accepted on the MCP endpoint
-  only.
+  `conversation:operate` and `machine:operate`. A client that asks for no
+  scopes is offered every one but `machine:operate`, which makes the client
+  the owner's own on the machine and is granted only when it is asked for by
+  name. An access token is accepted on the MCP endpoint only.
 - Transport: Streamable HTTP. Each JSON-RPC message is one POST, answered with
   `application/json`. A notification gets `202` with no body. `GET` and
   `DELETE` get `405`. An `Mcp-Session-Id` is issued on `initialize` for

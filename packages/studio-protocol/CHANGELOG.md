@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+### Added (the owner's own device)
+
+- Tailnet scope `machine:operate`, the seventh in `TAILNET_SCOPES`. A device
+  that holds it is the owner's own: its Studio grant is an owner's with every
+  scope but `access:manage`, and it is shown Studio's own view, unredacted.
+  The standard pairing carries it and the read-only one does not; no default
+  grants it. A device with a shell is trusted as the owner, and the pairing
+  controls are simply not offered to it. An older Studio drops the name and
+  serves the device on its other scopes.
+
+### Added (who may let others in)
+
+- Scope and permission `access:manage`, which `tailnet.*`, `mesh.*`,
+  `webDevices.*`, `mcpHttp.*`, `localApps.*` and `gateway.status`, with their
+  streams, now need in place of `settings:write`. They stay owner-only, and the
+  ones marked `window` stay with the desktop's own windows. A grant can now be
+  an owner's and still not manage access: an owner's paired device is such a
+  grant.
+
+### Changed (what a browser is offered)
+
+- A browser's welcome offers `terminals` and `session-terminal-handoff`
+  whenever its Studio serves them, and an owner's browser tab is answered the
+  `terminal.*` methods and streams and `session.terminalHandoff` as the
+  desktop's own window is. What a client may do is decided by its grant, never
+  by what kind of client it is. A Studio that has no Resume in terminal of its
+  own does not offer `session-terminal-handoff` to any client.
+- `webFolders.browse` answers an owner's browser that paired over the
+  tailnet as it answers one on the Studio's loopback. Previews stay with a
+  browser on that loopback, where they open.
+- `projectlessChats.root` and `.createFolder` answer every client that holds
+  an owner's grant as they answer the desktop's window.
+- An owner's grant names any folder, however its connection reached the
+  Studio. A browser that paired over the tailnet and connects with a ticket is
+  no longer held to the folders the Studio knows. A client that is not an
+  owner still is.
+
 ### Changed (discovery)
 
 - `parseStudioServerDiscovery` accepts the product `builddog` as well as

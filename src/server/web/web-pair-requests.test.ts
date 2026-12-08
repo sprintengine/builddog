@@ -36,7 +36,7 @@ test('a browser asks, the owner types its six digits, and its next poll carries 
   expect(collected.status).toBe('approved')
   if (collected.status !== 'approved') return
   expect(collected.session).toMatchObject({ name: 'Phone', route: 'tailnet' })
-  expect(collected.session.scopes).not.toContain('tools:offer')
+  expect(collected.session.scopes).toContain('tools:offer')
   expect(sessions.authenticate([collected.secret])?.id).toBe(collected.session.id)
   expect(requests.collect(asked.requestId, asked.collect).status).toBe('expired')
 })

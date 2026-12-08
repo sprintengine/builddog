@@ -10,6 +10,7 @@ import {
   type McpConnectionContext,
   type McpToolRegistration,
   type McpToolResult,
+  isGuestDevice,
 } from '../../shared/modules/mcp-tools'
 import type { ModuleLifecycle } from '../modules/module-lifecycle'
 import type { ExtensionDevBackend } from './extension-dev-tools'
@@ -46,7 +47,7 @@ function refused(code: string, message: string, data?: Record<string, unknown>):
 }
 
 function refusedRemote(context: McpConnectionContext | undefined): McpToolResult | null {
-  return context?.metadata.kind === 'remote-tailnet'
+  return isGuestDevice(context)
     ? toolError('not_permitted', copy.main.automation.extensionInstallTools.installingAndOpeningExtensionsActs)
     : null
 }

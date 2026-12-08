@@ -12,6 +12,16 @@
 
 ### Added
 
+- **A notice for a chat that a restart stopped.** `ConversationUsageLimitNotice`
+  has an optional `reason`. `restart` is a chat that was working when its
+  desktop last stopped or crashed, which the desktop sends on at `resumeAt`;
+  such a notice has `provider: null` and names no limit. `provider` is
+  therefore `string | null`, and `parseConversationUsageLimitNotice` reads a
+  null provider only beside `reason: 'restart'`. A reader built before it
+  drops such a notice, as it drops any that it cannot read.
+- **`resumeAt` on a `ConversationSubagent`**: when the desktop resumes a
+  sub-agent that a usage limit stopped, while that resume is scheduled. A
+  reader built before it ignores the member.
 - **A quote can come from a page in the browser pane.**
   `CONVERSATION_BROWSER_QUOTES_CAPABILITY` (`conversation-browser-quotes`)
   names a desktop that reads a quote's token carrying the web page it was taken

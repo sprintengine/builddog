@@ -95,7 +95,8 @@ carries it, and the gateway's audit keeps no argument but identifiers.
 Publishing, changing, removing and setting up read files at a path the caller
 names, or change where this machine publishes, and use its credentials, so
 they are mutations served on the local socket only; a paired device gets the
-three reads on the `workspace:read` scope. The BuildDog core serves the family
+three reads on the `workspace:read` scope. The owner's own device
+(`machine:operate`) is served all of them, as the owner is. The BuildDog core serves the family
 in process and out, over the same service and setting the windows set up; the
 worktree pool's slots it may publish from are the same core's.
 

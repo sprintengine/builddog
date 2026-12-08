@@ -535,6 +535,16 @@ test('an OAuth sign-in is granted at most what it asked for', async () => {
   })
 })
 
+test('a sign-in that asks for no scopes is offered every one but machine:operate', async () => {
+  await withGateway(async (gateway) => {
+    await startSignIn(gateway, { scope: '' })
+    assert.deepEqual(
+      gateway.devices.listPairRequests()[0]!.requestedScopes,
+      TAILNET_SCOPES.filter((scope) => scope !== 'machine:operate'),
+    )
+  })
+})
+
 test('approval happens only in the Studio window', async () => {
   await withGateway(async (gateway) => {
     const signIn = await startSignIn(gateway)

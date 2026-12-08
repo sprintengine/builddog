@@ -15,8 +15,7 @@ import { createFakeBackend } from './studio-rpc.test-helper'
 // real backlog service on a real folder: what the desktop's own window reads
 // and writes (its location, ids, records and each item change), a retried
 // write carried out once, what a paired device is refused however many
-// scopes it holds, a browser on the tailnet held to the folders Studio knows,
-// and a folder on an SSH machine refused in words.
+// scopes it holds, and a folder on an SSH machine refused in words.
 
 const cleanups: Array<() => unknown> = []
 afterEach(async () => {
@@ -42,7 +41,6 @@ function rig(roots: string[]) {
   })
   cleanups.push(() => router.close())
   const window = { connectionId: 'w', slot: 1, ownWindow: true }
-  const tailnet = { connectionId: 't', slot: 2, ownWindow: false, knownFoldersOnly: true }
   const paired: StudioGrant = {
     clientId: 'phone',
     name: 'phone',
@@ -57,7 +55,7 @@ function rig(roots: string[]) {
       params as never,
       (as.context ?? window) as never,
     ) as Promise<{ ok: boolean; result?: unknown; error?: { code: string; message: string } }>
-  return { ask, tailnet, paired }
+  return { ask, paired }
 }
 
 const codeOf = (answer: { ok: boolean; error?: { code: string } }) => (answer.ok ? null : answer.error!.code)
@@ -163,21 +161,9 @@ test('a paired device holding every scope is refused a backlog by its folder; it
   assert.equal(codeOf(await ask('backlog.list', {}, { grant: paired })), null)
 })
 
-test('a browser on the tailnet is held to the folders Studio knows, and an SSH machine’s folder is refused in words', async () => {
+test('an SSH machine’s folder is refused in words', async () => {
   const root = await project()
-  const { ask, tailnet } = rig([root])
-  const refused = await ask('backlog.location', { workspaceRoot: '/Users/dev/elsewhere' }, { context: tailnet })
-  assert.equal(codeOf(refused), 'invalid_params')
-  assert.match(refused.error!.message, /not one of the projects BuildDog holds/u)
-
-  // Nor may it point a known project's backlog at a folder it could not name.
-  const elsewhere = await ask(
-    'backlog.setRoot',
-    { commandId: cid(), workspaceRoot: root, root: '/Users/dev/elsewhere' },
-    { context: tailnet },
-  )
-  assert.equal(codeOf(elsewhere), 'invalid_params')
-
+  const { ask } = rig([root])
   const ssh = await ask('backlog.location', { workspaceRoot: 'ssh://build-box/home/dev/app' })
   assert.equal(codeOf(ssh), 'unavailable')
   assert.match(ssh.error!.message, /SSH machine/u)

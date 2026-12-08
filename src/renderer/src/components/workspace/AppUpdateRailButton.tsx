@@ -109,6 +109,7 @@ function RailUpdateGlyph({ view }: { view: AppUpdateRailView }) {
     case 'failed':
       return <DownloadGlyph className="icon-lg" />
     case 'ready':
+    case 'waiting':
       return <RestartGlyph className="icon-lg" />
     case 'idle':
       return <UpdateGlyph className="icon-lg" />
@@ -126,7 +127,9 @@ export function AppUpdateRailButton({ placement = 'right' }: { placement?: 'righ
   const view = appUpdateRailView(state)
   if (!state || !view) return null
 
-  const busy = pending || view.action === 'none'
+  // While the install waits for working agents, the first press is still
+  // pending; Update now stays pressable all the same.
+  const busy = (pending && view.action !== 'updateNow') || view.action === 'none'
 
   const press = async () => {
     if (busy) return
@@ -138,6 +141,16 @@ export function AppUpdateRailButton({ placement = 'right' }: { placement?: 'righ
         if (!result.ok) warn(copy.appUpdate.checkFailedToast, result.message)
       } else if (view.action === 'download') {
         await downloadAppUpdate(state.updateVersion)
+      } else if (view.action === 'updateNow') {
+        const confirmed = dialog
+          ? await dialog.confirm({
+              title: copy.appUpdate.updateNowTitle,
+              body: copy.appUpdate.updateNowBody,
+              confirmLabel: copy.appUpdate.updateNow,
+            })
+          : true
+        if (confirmed) await window.api.updateQuitAndInstall()
+        return
       } else if (view.action === 'install') {
         const question = appUpdateInstallConfirmation(state)
         const confirmed = dialog ? await dialog.confirm(question) : true

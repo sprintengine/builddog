@@ -4,6 +4,7 @@ import {
   toolSuccess,
   type McpConnectionContext,
   type McpToolRegistration,
+  isGuestDevice,
 } from '../../shared/modules/mcp-tools'
 import type { WorkspaceRegistryActor } from '../../shared/workspace-registry'
 import type { ConversationLifecycle } from './conversation-lifecycle'
@@ -788,7 +789,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           return toolError('invalid_arguments', copy.main.automation.conversationTools.nameTheChatToMove)
         if (!deps.moveChat)
           return toolError('unavailable', copy.main.automation.conversationTools.thisMachineCannotMoveIts)
-        if (context?.metadata.kind === 'remote-tailnet' && !(await deps.deviceMayName?.(args.folder)))
+        if (isGuestDevice(context) && !(await deps.deviceMayName?.(args.folder)))
           return toolError('folder_refused', copy.main.automation.conversationTools.aPairedDeviceMovesA)
         const moved = await deps.moveChat(workspaceId, args.folder, lifecycleActor(context), caller)
         if (!moved.ok) return toolError(moved.code, moved.message)

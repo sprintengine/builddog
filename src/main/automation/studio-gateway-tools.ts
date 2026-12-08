@@ -172,6 +172,10 @@ function gateOnModuleEnablement(
   const { moduleId, moduleDisplayName, registration } = contribution
   return {
     ...registration,
+    // Core cannot know what a module's tool does: one that does not say it
+    // only reads is a write, so a read-only device cannot call it and every
+    // call is audited.
+    mutates: registration.mutates !== false,
     handler: async (args, context) =>
       isModuleEnabled(moduleId)
         ? runAsInvoker(callerInvoker(context), () => registration.handler(args, withVerifiedIdentity(context)))

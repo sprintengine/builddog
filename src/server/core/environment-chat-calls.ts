@@ -22,7 +22,7 @@ import type {
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import type { ConversationGatewayCommandResult } from './conversation-host'
 import type { ConversationLaunchResult } from '../../main/conversation-launch-service'
-import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
+import { isGuestDevice, type McpConnectionContext } from '../../shared/modules/mcp-tools'
 import type {
   ChatLifecycleCalls,
   ChatPlace,
@@ -173,8 +173,8 @@ export function chatEnvironments(deps: {
         }) ?? null
       if (!route) return { ok: false, code: 'unavailable', message: PAIRED_DESKTOP }
     }
-    if (route && caller?.metadata.kind === 'remote-tailnet')
-      return { ok: false, code: 'tailnet_local_only', message: DEVICE_RELAY }
+    // The owner's own device reaches them through this computer, as its window does.
+    if (route && isGuestDevice(caller)) return { ok: false, code: 'tailnet_local_only', message: DEVICE_RELAY }
     return { ok: true, route, workspaceId: chatId }
   }
 

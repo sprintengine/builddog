@@ -38,11 +38,17 @@ export const en = {
     downloading: (percent: number) => `Downloading update… ${percent}%`,
     ready: (version: string | null) => (version ? `Restart to update to ${version}` : 'Restart to update'),
     installing: 'Installing update…',
+    // The update waits for the agents that are working (update-service.ts).
+    waiting: (agents: number) =>
+      `${agents === 1 ? '1 agent is' : `${agents} agents are`} working. The update waits for them to finish.`,
+    updateNowTitle: 'Update now?',
+    updateNowBody: 'The agents that are working stop now, and their chats carry on after the restart.',
+    updateNow: 'Update now',
     confirmTitle: (version: string | null) => (version ? `Update to ${version}?` : 'Install the update?'),
     confirmBody: (requiresAdmin: boolean) =>
       requiresAdmin
-        ? 'BuildDog restarts on the new version, interrupting working agents. Windows will ask for administrator permission.'
-        : 'BuildDog restarts on the new version, interrupting working agents.',
+        ? 'BuildDog restarts on the new version once the agents that are working finish, waiting ten minutes at most. Windows asks for administrator permission at that point.'
+        : 'BuildDog restarts on the new version once the agents that are working finish, waiting ten minutes at most.',
     confirmLabel: 'Restart to update',
     checkFailedToast: 'Couldn’t check for updates',
     updateFailedToast: 'Update failed',
@@ -1375,8 +1381,6 @@ export const en = {
           `Extension "${extensionId}" was not approved for "${extension}", which "${method}" needs.`,
         actsWithTheSignIn: (method: unknown, label: unknown) =>
           `"${method}" acts with the sign-in of the person at this machine, so only they can set it off; ${label} cannot.`,
-        reachesThisMachinesTerminalsWhich: (method: unknown, label: unknown) =>
-          `"${method}" reaches this machine's terminals, which no browser reaches, so ${label} cannot set it off.`,
         reachesThisMachinesTerminalsSo: (method: unknown, label: unknown) =>
           `"${method}" reaches this machine's terminals, so only the person at this machine can set it off; ${label} cannot.`,
         ofExtensionNeedsWhichDoes: (method: unknown, extensionId: unknown, needed: unknown, label: unknown) =>
@@ -1694,7 +1698,6 @@ export const en = {
       // src/main/module-host/extension-invocation.ts
       extensionInvocation: {
         isNotThePersonAt: (label: unknown) => `${label} is not the person at this machine`,
-        isABrowserTabWhich: (label: unknown) => `${label} is a browser tab, which does not reach the terminals`,
         runsOnAndAsksBefore: (label: unknown, ceiling: unknown) =>
           `${label} runs on ${ceiling}, and asks before it runs a command`,
       },
@@ -5172,6 +5175,7 @@ export const en = {
       windowsDidNotGetAdministrator: (fromVersion: unknown) =>
         `Windows did not get administrator permission, so the update was not installed. BuildDog is still on ${fromVersion}.`,
       updaterFailed: 'Updater failed.',
+      waitingForAgentsToFinish: 'Waiting for agents to finish before the update installs.',
     },
     usageLimits: {
       // src/main/usage-limits/sources.ts
@@ -6606,10 +6610,6 @@ export const en = {
     },
     // src/main/quit-confirmation.ts
     quitConfirmation: {
-      agentsAreStillWorking: (count: number) =>
-        count === 1
-          ? '1 agent is still working. Quitting stops it.'
-          : `${count} agents are still working. Quitting stops them.`,
       theSchedule: (count: number, list: string) => `${count === 1 ? 'the schedule' : 'the schedules'} ${list}`,
       theWatchOn: (count: number, list: string) => `${count === 1 ? 'the watch on' : 'the watches on'} ${list}`,
       namedList: (shown: readonly string[], more: number) =>
@@ -7419,6 +7419,8 @@ export const en = {
         doneIn: (took: unknown) => `Done in ${took}`,
         done: 'Done',
         couldNotRecordTheAnswer: 'Could not record the answer.',
+        // A sub-agent that a usage limit stopped, with when Studio resumes it.
+        waitsForLimit: (clock: unknown) => `Waits for the usage limit until ${clock}`,
       },
       // src/renderer/src/components/panels/agentChat/ChatViewErrorBoundary.tsx
       chatViewErrorBoundary: {
@@ -8175,6 +8177,8 @@ export const en = {
         resetsAt: (head: unknown, clock: unknown, resetIn: unknown) => `${head} It resets at ${clock} (in ${resetIn}).`,
         noResetTime: (head: unknown) => `${head} No reset time was provided.`,
         couldNotResume: (reason: unknown) => `Couldn't resume: ${reason}.`,
+        restartCarriesOnAt: (clock: unknown, resumeIn: unknown) =>
+          `BuildDog restarted while this chat was working. It carries on at ${clock} (in ${resumeIn}).`,
         chatCouldNotResume: "the chat couldn't accept the resume",
       },
       // src/renderer/src/components/panels/agentChat/studioConnectionNotice.tsx
@@ -11314,6 +11318,9 @@ export const en = {
       grantedScopes: 'Granted scopes',
       notGranted: 'Not granted',
       grant: 'Grant',
+      grantScope: (scope: unknown) => `Grant ${scope}`,
+      takeBack: 'Take back',
+      takeBackScope: (scope: unknown) => `Take back ${scope}`,
       whatYouCanDoThere: 'What you can do there',
       scopes: (count: number) => (count === 1 ? '1 scope' : `${count} scopes`),
     },
@@ -11413,6 +11420,9 @@ export const en = {
       sendMessagesStopTurnsAnswer: 'Send messages, stop turns, answer approvals and questions.',
       itCanReadChatsHere: 'It can read chats here but not send to them.',
       itCantSeeChatsHere: "It can't see chats here.",
+      operateThisMachine: 'Operate this machine',
+      runCommandsAndChangeFiles:
+        'Run commands and change files on this machine, as its own window does. The pairing controls are not offered to this device.',
     },
   },
   settings: {
@@ -12420,6 +12430,8 @@ export const en = {
       resettingMCPClientRegistrations: 'Resetting MCP client registrations.',
       changingWhatMayDo: (name: unknown) => `Changing what ${name} may do.`,
       pairingWithThatMachine: 'Pairing with that machine.',
+      grantingMachineOperateTo: (name: string) => `Granting machine:operate to ${name}.`,
+      takingMachineOperateBackFrom: (name: string) => `Taking machine:operate back from ${name}.`,
     },
     // src/renderer/src/components/settings/RestartBanner.tsx
     restartBanner: {
@@ -14571,6 +14583,16 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/rpc/studio-rpc-connection.ts: why a connection is sent away to come back.
+    studioConnection: {
+      grantChanged: 'This app’s grant changed in BuildDog’s Settings.',
+      pairingChanged: 'This device’s pairing changed in BuildDog’s Settings.',
+    },
+    // src/main/usage-limits/resume.ts: why a chat's notice waits for the person instead of resuming it.
+    stoppedWork: {
+      stoppedAgainEachTime: (times: number) =>
+        `the usage limit stopped it again each of the ${times} times that it was resumed, so it waits for you`,
+    },
     // src/server/local-servers/local-server-share.ts: why a chat's server was not published on the tailnet.
     localServerShare: {
       notLinked: 'That chat has no server with that id.',
@@ -14652,6 +14674,19 @@ export const en = {
       linkFolderMissing: (folder: string) =>
         `The file is a link into ${folder}, which is not there yet. Create that folder, or clone what belongs there, and sync again.`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
+    },
+    // src/main/quit-confirmation.ts: what a quit stops, and what carries on after it.
+    quitConfirmation: {
+      agentsStop: (agents: number, inTerminals: boolean) => {
+        const what = inTerminals ? 'terminal agent' : 'agent'
+        return agents === 1
+          ? `1 ${what} is still working. Quitting stops it.`
+          : `${agents} ${what}s are still working. Quitting stops them.`
+      },
+      chatsCarryOn: (chats: number) =>
+        chats === 1
+          ? '1 chat is still working. It carries on when BuildDog next opens.'
+          : `${chats} chats are still working. They carry on when BuildDog next opens.`,
     },
     // src/main/automation/tailnet/tailnet-mesh-service.ts: asking a paired machine's BuildDog.
     tailnetMesh: {
@@ -15604,8 +15639,6 @@ export const en = {
       // src/server/rpc/studio-workspace-sync.ts
       studioWorkspaceSync: {
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-        aBrowserOnTheTailnet: 'A browser on the tailnet starts a chat only in a folder BuildDog already has.',
-        aChatWithoutAProject: 'A chat without a project is started from the desktop app.',
       },
       // src/server/rpc/studio-agent-setup.ts
       studioAgentSetup: {
@@ -15623,7 +15656,6 @@ export const en = {
       },
       // src/server/rpc/studio-browser-reach.ts
       studioBrowserReach: {
-        aBrowserNeverReachesThis: 'A browser never reaches this machine’s terminals.',
         thisIsServedOnlyTo: 'This is served only to BuildDog’s own desktop windows.',
       },
       // src/server/rpc/studio-rpc-server.ts
@@ -15742,8 +15774,6 @@ export const en = {
       webFrontDoor: {
         thisEmbedWasRevokedOr: 'This embed was revoked or has expired.',
         thisBrowsersPairingWasRemoved: 'This browser’s pairing was removed or has expired. Pair it again.',
-        terminalsAreNotAvailableIn: 'Terminals are not available in a browser.',
-        foldersAreBrowsedFromA: 'Folders are browsed from a browser on the machine BuildDog runs on.',
         previewsOpenInABrowser: 'Previews open in a browser on the machine BuildDog runs on.',
       },
       // src/server/web/web-listener.ts
@@ -15919,6 +15949,7 @@ export const en = {
         theChatIsNoLonger: 'The chat is no longer there.',
         theChatDidNotTake: 'The chat did not take it.',
         chat: 'Chat',
+        theResumeDidNotReach: 'The resume did not reach the sub-agent.',
       },
       // src/server/core/studio-scheduled-agents.ts
       studioScheduledAgents: {
@@ -18751,6 +18782,9 @@ export const en = {
         updateToDidNotInstall: (version: string) => `Update to ${version} did not install`,
         wasUpdatedFrom: (app: string, fromVersion: string) => `${app} was updated from ${fromVersion}.`,
         isStillOn: (app: string, fromVersion: string) => `${app} is still on ${fromVersion}.`,
+        agentsWorking: (agents: number) => (agents === 1 ? '1 agent is working' : `${agents} agents are working`),
+        waitsUntil: (clock: unknown) => `The update waits for them to finish, until ${clock} at the latest.`,
+        updateNow: 'Update now',
       },
       // src/renderer/src/components/workspace/manager/cliUpdateToast.ts
       cliUpdateToast: {

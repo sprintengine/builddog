@@ -80,10 +80,16 @@ function servedHostPlatform(): string {
   return value && /^[a-z0-9]{2,16}$/u.test(value) ? value : browserPlatform()
 }
 
-/** What a browser tab can do (phase 9 spec, 3.4): its preview pane, and the clipboard and notifications where the browser allows them. */
+/**
+ * What a browser tab can do (phase 9 spec, 3.4): the terminals on the server's
+ * machine, its preview pane, and the clipboard and notifications where the
+ * browser allows them. Whether a terminal is reached is the grant's to say:
+ * the server refuses one to a grant that is not an owner's.
+ */
 export function browserCapabilities(): ClientCapability[] {
   const secure = window.isSecureContext
   return [
+    'terminals',
     'previews',
     'file-uploads',
     ...(secure && navigator.clipboard ? (['os-clipboard'] as const) : []),
@@ -106,7 +112,7 @@ const SIGNED_OUT: SprintEngineAuthState = {
 
 /**
  * The empty state of each shell feature a web tab does not have, for the
- * calls the app makes as it boots: no terminals (ruling a), no window to place
+ * calls the app makes as it boots: no window to place
  * or menu to label, no shell caches, no account signed in. Typed, so a shape
  * the app reads cannot drift from what it gets.
  */

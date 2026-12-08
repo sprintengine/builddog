@@ -38,13 +38,7 @@ import {
   type StudioTopicPayload,
   type StudioWelcomeFrame,
 } from '../../../packages/studio-protocol/src/public'
-import {
-  BROWSER_NO_TERMINALS,
-  browserCapabilities,
-  refusedOutsideWindow,
-  refusedToBrowser,
-  WINDOW_ONLY,
-} from './studio-browser-reach'
+import { refusedOutsideWindow, WINDOW_ONLY } from './studio-browser-reach'
 import type { StudioAccessDomain } from './studio-access'
 import { currentMesh, currentTailnet, type StudioTailnetDomain } from './studio-tailnet'
 import type { ConversationEvent, ConversationKey, ConversationSessionFrame } from '../../shared/conversation-runtime'
@@ -75,6 +69,7 @@ import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioPhoneReads } from '../backlog/backlog-domain'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
+import { copy } from '../../shared/copy'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type {
@@ -86,7 +81,6 @@ import type {
   StudioRequestContext,
   StudioWorkBudget,
 } from './studio-rpc-types'
-import { copy } from '../../shared/copy'
 
 // One client's connection to the Studio RPC: newline-delimited JSON on a
 // stream socket, a `hello` first, then requests and subscriptions multiplexed
@@ -167,13 +161,23 @@ export type StudioRpcConnectionOptions = {
   chat?: () => StudioChatBackend | null
   /** One of Studio's own windows, admitted by a ticket main minted for it. Default false. */
   ownWindow?: boolean
+  /**
+   * Whether the client is shown what Studio's own view is shown, decided from
+   * the grant it says hello with, in place of `ownWindow`: a paired device
+   * that is the owner's own. When the answer changes with the grant, the
+   * client is sent `bye resync_required` and comes back as what it now is.
+   */
+  ownViewFor?: (grant: StudioGrant) => boolean
+  /**
+   * A paired device's: whatever its grant, it offers none of the shell's
+   * reserved toolsets, because they are this machine's screen and not its.
+   */
+  pairedDevice?: boolean
   /** The desktop's own shell, over a port main holds: it may offer the built-in toolsets. Default false. */
   shell?: boolean
   /** Audit its mutations even when it is Studio's own view (an owner's web tab). */
   audited?: boolean
-  /** Hold the folders it names to the ones Studio knows: a browser on the tailnet. */
-  knownFoldersOnly?: boolean
-  /** A browser's connection, an owner's tab included: never the terminals. */
+  /** A browser's connection, an owner's tab included: never one of Studio's own windows. */
   browser?: boolean
   /** Shared with the client's other connections: a paired device's, across its sockets and tool streams. */
   workBudget?: StudioWorkBudget
@@ -272,10 +276,18 @@ type Subscription = {
 
 export function createStudioRpcConnection(options: StudioRpcConnectionOptions): StudioRpcConnection {
   const { socket, authenticator, router, backend } = options
-  const ownWindow = options.ownWindow === true
-  const maxReads = ownWindow ? OWN_WINDOW_MAX_IN_FLIGHT : MAX_IN_FLIGHT_READS
-  const maxCommands = ownWindow ? OWN_WINDOW_MAX_IN_FLIGHT : MAX_IN_FLIGHT_COMMANDS
-  const maxSubscriptions = ownWindow ? OWN_WINDOW_MAX_SUBSCRIPTIONS : MAX_SUBSCRIPTIONS
+  // Settled at hello when it is the grant's to say (`ownViewFor`), before any request is read.
+  let ownWindow = options.ownWindow === true
+  let maxReads = 0
+  let maxCommands = 0
+  let maxSubscriptions = 0
+  const settleView = (own: boolean): void => {
+    ownWindow = own
+    context.ownWindow = own
+    maxReads = own ? OWN_WINDOW_MAX_IN_FLIGHT : MAX_IN_FLIGHT_READS
+    maxCommands = own ? OWN_WINDOW_MAX_IN_FLIGHT : MAX_IN_FLIGHT_COMMANDS
+    maxSubscriptions = own ? OWN_WINDOW_MAX_SUBSCRIPTIONS : MAX_SUBSCRIPTIONS
+  }
   // What a client is shown of an event; a window of Studio's own is shown it as IPC shows it.
   const redact = <T>(value: T): T => (ownWindow ? value : backend.redact(value))
   const context: StudioRequestContext = {
@@ -283,11 +295,11 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     slot: nextSlot++,
     ownWindow,
     ...(options.audited === undefined ? {} : { audited: options.audited }),
-    ...(options.knownFoldersOnly ? { knownFoldersOnly: true } : {}),
     ...(options.browser ? { browser: true } : {}),
     ...(options.windowKey === undefined ? {} : { windowKey: options.windowKey }),
     ...(options.shell === true ? { shell: true } : {}),
   }
+  settleView(ownWindow)
   // `incompatible`: authenticated, but the client's protocol window does not
   // meet this Studio's; only the update methods are served (`update.ts`).
   let state: 'hello' | 'open' | 'incompatible' | 'closed' = 'hello'
@@ -743,10 +755,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     }
     const spec = STUDIO_TOPICS[frame.topic]
     const decision = authorizeStudioTopic(grant, frame.topic)
-    if (decision.ok && refusedToBrowser(spec, options.browser)) {
-      subscriptionFailed(frame.id, 'owner_required', BROWSER_NO_TERMINALS)
-      return
-    }
     if (decision.ok && refusedOutsideWindow(spec, options)) {
       subscriptionFailed(frame.id, 'owner_required', WINDOW_ONLY)
       return
@@ -1861,6 +1869,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       return
     }
     state = incompatible ? 'incompatible' : 'open'
+    if (options.ownViewFor) settleView(options.ownViewFor(outcome.grant))
     clientId = outcome.grant.clientId
     clientName = outcome.grant.name
     if (outcome.pairingToken) options.audit?.({ clientId, clientName, tool: 'studio.paired', ok: true, durationMs: 0 })
@@ -1892,7 +1901,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     enqueueLive({
       t: 'welcome',
       ...info,
-      ...(options.browser ? { capabilities: browserCapabilities(info.capabilities) } : {}),
       grant: outcome.grant,
       ...(outcome.pairingToken ? { pairing: { token: outcome.pairingToken } } : {}),
     })
@@ -1914,7 +1922,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     const kind = shellPort ? 'desktop' : grant.owner ? (client.kind ?? 'app') : 'app'
     const shell: ClientToolConnection['shell'] = shellPort
       ? 'all'
-      : !grant.owner
+      : !grant.owner || options.pairedDevice === true
         ? null
         : kind === 'desktop'
           ? 'all'
@@ -1948,6 +1956,18 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function refreshGrant(): void {
     const grant = liveGrant()
     if (!grant) return
+    // A device paired again as more or less than the owner's own is shown a
+    // different view from here on; it comes back for it rather than mixing the two.
+    if (options.ownViewFor && options.ownViewFor(grant) !== ownWindow) {
+      bye(
+        'resync_required',
+        options.pairedDevice === true
+          ? copy.server.studioConnection.pairingChanged
+          : copy.server.studioConnection.grantChanged,
+        options.resyncRetryAfterMs?.(grant.clientId) ?? 1_000,
+      )
+      return
+    }
     for (const subscription of [...subscriptions.values()]) {
       const decision = authorizeStudioTopic(grant, subscription.topic)
       if (decision.ok) continue

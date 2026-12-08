@@ -13,6 +13,7 @@ import type { AgentCli } from '../../../../../shared/workspace'
 import { useConversationTransport } from './conversationTransport'
 import { LiveElapsed } from './liveElapsed'
 import { formatStepDuration } from './stepDuration'
+import { formatResumeClock } from './usageLimitResume'
 import { copy } from '../../../../../shared/copy'
 
 // The sub-agents Studio started for a chat, as anything beside that chat reads
@@ -43,6 +44,8 @@ export type StudioSubagent = {
    * when that one was sent: its status and end are that round's.
    */
   round?: { n: number; startedAt: number }
+  /** When Studio resumes it, for one that a usage limit stopped. */
+  resumeAt?: number
 }
 
 /** A sub-agent's current session: a follow-up to a rested one starts a new one, so it may have several. */
@@ -76,6 +79,7 @@ export function useStudioSubagents(workspaceId: string, agentId: string): Studio
         endedAt: agent.subagentEnd?.at ?? null,
         error: agent.subagentEnd?.error ?? null,
         ...(summary?.turnStartedAt !== undefined ? { workingSince: summary.turnStartedAt } : {}),
+        ...(agent.subagentEnd?.resumeAt !== undefined ? { resumeAt: agent.subagentEnd.resumeAt } : {}),
         ...(agent.subagentRound && agent.subagentRound.n > 1
           ? { round: { n: agent.subagentRound.n, startedAt: agent.subagentRound.startedAt } }
           : {}),
@@ -107,6 +111,7 @@ export function studioSubagentsOf(named: readonly MeshSubagent[]): StudioSubagen
     ...(subagent.round !== undefined && subagent.roundStartedAt !== undefined
       ? { round: { n: subagent.round, startedAt: subagent.roundStartedAt } }
       : {}),
+    ...(subagent.resumeAt !== undefined ? { resumeAt: subagent.resumeAt } : {}),
   }))
 }
 
@@ -137,6 +142,14 @@ export function SubagentStatusWords({ subagent }: { subagent: StudioSubagent }):
     )
   }
   const took = endedAt === null ? undefined : formatStepDuration(Math.max(0, endedAt - startedAt))
+  // A usage limit stopped it, and Studio resumes it when the limit resets.
+  if (subagent.resumeAt !== undefined && status !== 'completed')
+    return (
+      <span className="text-[color:var(--tone-warn)]">
+        {lead}
+        {copy.panels.agentChat.chatSubagents.waitsForLimit(formatResumeClock(subagent.resumeAt, Date.now()))}
+      </span>
+    )
   if (status === 'failed')
     return (
       <span className="text-[color:var(--tone-error)]">

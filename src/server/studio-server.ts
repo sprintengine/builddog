@@ -275,8 +275,8 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   // The chat surface over this core's chats (`session.*`): what a window that
   // follows and drives a chat here reaches it by, the desktop's window over
   // its loopback route to an SSH machine included.
-  // No terminal handoff: a machine's terminals are not reached from
-  // another computer (owner ruling).
+  // No terminal handoff: this server has no Resume in terminal of its own,
+  // so it offers none.
   const conversationCommands = core.conversationCommands()
   rpc.provideChat(
     createStudioChatBackend({
@@ -336,6 +336,10 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     clearInterval(lockWatch)
     stopping ??= runShutdownLegs(
       [
+        // First, while every chat still works: the chats and sub-agents that
+        // the stop cuts short are written down, to be sent on at the next start.
+        // not-copy: A shutdown leg's name, which the leg table reports by and only the log shows.
+        ['stopped work', () => core.usageLimitResumes.recordRestart()],
         ...(web ? ([['web', () => web?.stop()]] as const) : []),
         ['studio-rpc', () => rpc.stop()],
         ['gateway', () => started.shutdown()],
