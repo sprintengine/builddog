@@ -402,9 +402,13 @@ function MenuItemRow({
       } ${className ?? ''}`}
     >
       {icon ?? null}
-      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {/* The name keeps its width and the hint gives way: a long reason (a
+          machine's host name) once squeezed the row's name down to a letter. */}
+      <span className="min-w-0 flex-auto truncate">{children}</span>
       {(shortcut ?? hint) ? (
-        <span className="text-micro text-[color:var(--text-disabled)] font-mono">{shortcut ?? hint}</span>
+        <span className="min-w-0 shrink-[100] truncate text-micro text-[color:var(--text-disabled)] font-mono">
+          {shortcut ?? hint}
+        </span>
       ) : null}
       {trailing}
     </button>
@@ -855,8 +859,12 @@ export function MenuFlyoutItem({
       }`}
     >
       {icon ?? null}
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {hint ? <span className="text-micro text-[color:var(--text-disabled)] font-mono">{hint}</span> : null}
+      <span className="min-w-0 flex-auto truncate">{label}</span>
+      {hint ? (
+        <span className="min-w-0 shrink-[100] truncate text-micro text-[color:var(--text-disabled)] font-mono">
+          {hint}
+        </span>
+      ) : null}
       <svg
         viewBox="0 0 16 16"
         fill="none"
