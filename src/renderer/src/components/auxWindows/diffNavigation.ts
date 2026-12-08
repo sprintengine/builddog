@@ -98,6 +98,7 @@ export function navigateFile(fileIndex: number, direction: 'next' | 'prev', file
  * them on the editor itself (`addCommand`), which is where a keybinding
  * belongs when the editor has the keyboard.
  */
+// not-copy: this is a CSS selector that the key handler matches, not words.
 export const NAVIGATION_KEY_EXCLUSIONS =
   '[role="radiogroup"], [role="menu"], [role="tree"], input, textarea, [contenteditable="true"], [role="textbox"], .monaco-editor'
 

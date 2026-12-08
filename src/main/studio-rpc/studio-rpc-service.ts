@@ -86,6 +86,7 @@ import type {
 } from '../../server/rpc/studio-rpc-types'
 import type { GatewayAuditStore } from '../automation/gateway-audit'
 import { createStudioLocalAppStore, type StudioLocalAppStore } from './studio-local-app-store'
+import { copy } from '../../shared/copy'
 
 // The Studio RPC inside the running app: the owner socket in <userData>/run,
 // the paired local apps it admits, and the Settings front door that pairs and
@@ -154,14 +155,15 @@ export type StudioRpcService = {
    */
   connectWeb(
     stream: Duplex,
-    input: { authenticator: StudioAuthenticator; ownWindow: boolean; knownFoldersOnly?: boolean },
+    input: { authenticator: StudioAuthenticator; ownWindow: boolean },
   ): { connectionId: string }
   /**
    * Serve a paired device's socket from the tailnet listener
    * (`/tailnet/v1/studio`): the phone, or another desktop's window. Its
    * authenticator is the device's, whose grant is read from the device store
-   * at every request and is never an owner's; it is a client of this server,
-   * audited, and the folders it names are held to the ones Studio knows.
+   * at every request; it is a client of this server, and audited. A device
+   * that is the owner's own (an owner's grant, `machine:operate`) is shown
+   * what an owner's web tab is shown: Studio's own view, unredacted.
    */
   connectDevice(
     stream: Duplex,
@@ -410,7 +412,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
           ? { ok: true, grant }
           : {
               ok: false,
-              message: 'This app is not paired with BuildDog, or its pairing was revoked. Pair it again in Settings.',
+              message: copy.main.studioRpc.studioRpcService.thisAppIsNotPaired,
             }
       },
       grantFor: (clientId) => apps.grantFor(clientId),
@@ -474,7 +476,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       },
       result: entry.ok
         ? toolSuccess({ ok: true })
-        : toolError(entry.code ?? 'refused', 'The BuildDog RPC request was not carried out.'),
+        : toolError(entry.code ?? 'refused', copy.main.studioRpc.studioRpcService.theBuildDogRPCRequestWas),
     })
   }
 
@@ -482,8 +484,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
   // start (another Studio serves this profile) would write the same store
   // under it, and its codes could never be redeemed here.
   function assertServing(): void {
-    if (!server?.isRunning())
-      throw new Error('This BuildDog is not serving the local app socket, so it cannot pair or revoke apps.')
+    if (!server?.isRunning()) throw new Error(copy.main.studioRpc.studioRpcService.thisBuildDogIsNotServing)
   }
 
   // The access family: the gateway's half as the caller gives it, and the
@@ -590,7 +591,9 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       await hub().start()
       lastError = null
     } catch (error) {
-      lastError = `The local app socket did not start: ${error instanceof Error ? error.message : String(error)}`
+      lastError = copy.main.studioRpc.studioRpcService.theLocalAppSocketDid(
+        error instanceof Error ? error.message : String(error),
+      )
       options.log?.(lastError)
     }
     announce()
@@ -703,7 +706,6 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
         ownWindow: input.ownWindow,
         audited: true,
         browser: true,
-        ...(input.knownFoldersOnly ? { knownFoldersOnly: true } : {}),
       })
       return { connectionId: connection.connectionId }
     },
@@ -711,8 +713,9 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       const connection = hub().attach(stream, {
         authenticator,
         ownWindow: false,
+        ownViewFor: (grant) => grant.owner,
+        pairedDevice: true,
         audited: true,
-        knownFoldersOnly: true,
         ...(workBudget ? { workBudget } : {}),
       })
       return { connectionId: connection.connectionId }

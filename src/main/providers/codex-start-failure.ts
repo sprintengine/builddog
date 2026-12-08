@@ -15,6 +15,8 @@ import { hostname, homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { executionHostLabel, LOCAL_HOST_ID } from '../../shared/execution-host'
+import { copy } from '../../shared/copy'
+import { CodexRpcTimeoutError } from './codex-json-rpc'
 
 /** Above this, the log database is named as a likely reason for the slow start. */
 export const CODEX_LOG_DATABASE_WARN_BYTES = 500 * 1024 * 1024
@@ -24,7 +26,7 @@ const LOG_DATABASE_FILE = /^logs_.*\.sqlite/u
 
 /** Whether a start failed because Codex never answered `initialize`. */
 export function isCodexInitializeTimeout(error: unknown): boolean {
-  return error instanceof Error && error.message === 'Codex initialize timed out.'
+  return error instanceof CodexRpcTimeoutError && error.method === 'initialize'
 }
 
 /**
@@ -62,9 +64,9 @@ export function formatBytes(bytes: number): string {
 
 /** The failure's words, from what is known. */
 export function codexStartTimeoutMessage(input: { seconds: number; machine: string; logBytes: number | null }): string {
-  const lead = `Codex didn't answer in ${input.seconds} s. Run \`codex\` in a terminal on ${input.machine} to see why.`
+  const lead = copy.main.providers.codexStartFailure.codexDidntAnswerInS(input.seconds, input.machine)
   if (input.logBytes === null || input.logBytes <= CODEX_LOG_DATABASE_WARN_BYTES) return lead
-  return `${lead} Codex's own log database is ${formatBytes(input.logBytes)}, which can make it slow to start. Moving \`~/.codex/logs_*.sqlite*\` aside fixes it.`
+  return copy.main.providers.codexStartFailure.codexsOwnLogDatabaseIs(lead, formatBytes(input.logBytes))
 }
 
 /**
@@ -80,9 +82,9 @@ export function codexMachineLabel(
   if (env.WSL_DISTRO_NAME) return `WSL: ${env.WSL_DISTRO_NAME}`
   if (isDesktop) return executionHostLabel(LOCAL_HOST_ID, platform)
   try {
-    return hostname().trim() || 'this machine'
+    return hostname().trim() || copy.main.providers.codexStartFailure.thisMachine
   } catch {
-    return 'this machine'
+    return copy.main.providers.codexStartFailure.thisMachine
   }
 }
 

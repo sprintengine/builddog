@@ -6,7 +6,11 @@ import { join } from 'node:path'
 import { test } from 'vitest'
 
 import gatewayToolsList from '../__fixtures__/gateway-tools-list.json'
-import { authorizeStudioAccess, isStudioPermission } from '../../../../packages/studio-protocol/src/permissions'
+import {
+  STUDIO_PERMISSIONS,
+  authorizeStudioAccess,
+  isStudioPermission,
+} from '../../../../packages/studio-protocol/src/permissions'
 import {
   TAILNET_SCOPES,
   TAILNET_SCOPE_PERMISSIONS,
@@ -28,12 +32,15 @@ import { TAILNET_ROUTE_ACCESS, tailnetToolAccess, type TailnetDeviceRoute } from
 
 // What a paired device (another desktop, the phone) may ask, before and after
 // every check went through `authorizeStudioAccess`. The oracles below are the
-// checks as they stood, frozen, and every set of the six scopes is held to
-// them for every route and tool.
+// checks as they stood, frozen, and every set of the six family scopes is held
+// to them for every route and tool. `machine:operate` came later, and is
+// judged by its own tests below.
+
+const FAMILY_SCOPES = TAILNET_SCOPES.filter((scope) => scope !== 'machine:operate')
 
 function* scopeSubsets(): Generator<TailnetScope[]> {
-  for (let mask = 0; mask < 1 << TAILNET_SCOPES.length; mask++)
-    yield TAILNET_SCOPES.filter((_scope, index) => (mask & (1 << index)) !== 0)
+  for (let mask = 0; mask < 1 << FAMILY_SCOPES.length; mask++)
+    yield FAMILY_SCOPES.filter((_scope, index) => (mask & (1 << index)) !== 0)
 }
 
 const legacy = (scopes: TailnetScope[], needed: TailnetScope) => tailnetScopeGrantsAccess(new Set(scopes), needed)
@@ -111,10 +118,10 @@ const LEGACY_ROUTES: { [R in TailnetDeviceRoute]: (scopes: TailnetScope[]) => bo
   studio: () => true,
 }
 
-test('each of the six scopes carries only permissions from the closed set, and none a device was never given', () => {
+test('each of the six family scopes carries only permissions from the closed set, and none a device was never given', () => {
   for (const scope of TAILNET_SCOPES)
     for (const permission of TAILNET_SCOPE_PERMISSIONS[scope]) assert.equal(isStudioPermission(permission), true)
-  const carried = new Set(TAILNET_SCOPES.flatMap((scope) => TAILNET_SCOPE_PERMISSIONS[scope]))
+  const carried = new Set(FAMILY_SCOPES.flatMap((scope) => TAILNET_SCOPE_PERMISSIONS[scope]))
   for (const permission of [
     'filesystem:read',
     'filesystem:write',
@@ -124,7 +131,20 @@ test('each of the six scopes carries only permissions from the closed set, and n
     'tools:offer',
   ])
     assert.equal(carried.has(permission as never), false, permission)
-  assert.equal(tailnetDevicePrincipal(TAILNET_SCOPES).owner, false, 'a device is never an owner')
+  assert.equal(tailnetDevicePrincipal(FAMILY_SCOPES).owner, false, 'a device on its families is never an owner')
+})
+
+test('machine:operate makes the device the owner, with every permission but deciding who reaches this machine', () => {
+  for (const scopes of [['machine:operate'], TAILNET_SCOPES] as const) {
+    const principal = tailnetDevicePrincipal(scopes)
+    assert.equal(principal.owner, true)
+    assert.deepEqual(
+      [...principal.permissions].sort(),
+      STUDIO_PERMISSIONS.filter((permission) => permission !== 'access:manage').sort(),
+    )
+  }
+  // A stored device that holds it with names no build knows still reads as the owner's.
+  assert.equal(tailnetDevicePrincipal(['terminal:control', 'machine:operate']).owner, true)
 })
 
 test('every route a device token opens is declared, and every set of scopes reaches exactly what it did', () => {

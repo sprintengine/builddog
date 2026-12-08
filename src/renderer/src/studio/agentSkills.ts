@@ -52,6 +52,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to the skills, design systems and cards its Studio's agents
 // are given: the Studio protocol's `agent-skills` methods, over the window's
@@ -101,8 +102,7 @@ export type AgentSkillsApi = {
   detachDesignSystemBundle(workspaceRoot: string): Promise<DesignSystemDetachResult>
 }
 
-const UNSERVED =
-  'This copy of BuildDog is older than this app and does not serve skills, design systems or cards. Update it to use them here.'
+const UNSERVED = copy.studio.agentSkills.thisCopyOfBuildDogIs
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

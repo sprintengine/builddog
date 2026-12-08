@@ -9,8 +9,8 @@ import { isMachinePath } from '../../shared/machine-paths'
 import { isProjectlessChatsRoot } from '../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../shared/worktree-paths'
 
-// The folders Studio knows: what a client that is not an owner (or an owner's
-// connection held to known folders) may name on this machine. A chat's own
+// The folders Studio knows: what a client that is not an owner may name on
+// this machine. A chat's own
 // folder, and the project it files under: a chat in a worktree (a pool slot,
 // one New chat cut) runs beside its project, not inside it, and the project
 // is one this machine lists (`workspaces.list`, a row's `worktree.projectFolder`)

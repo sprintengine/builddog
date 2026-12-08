@@ -43,6 +43,7 @@ async function start(): Promise<BootstrapReport> {
     // the build being wrong. It is still not a reason to stay silent: a worker
     // that never says it is ready costs main a deadline per call and explains
     // nothing, where one that answers in a fallback face at least says so.
+    // not-copy: the worker's report errors only reach the console and the app's log.
     report.errors.push(`canvas-worker.html is missing its #${HOST_ID} element, so no scene fonts were loaded.`)
   }
   for (const problem of report.errors) console.warn('[canvas-worker]', problem)

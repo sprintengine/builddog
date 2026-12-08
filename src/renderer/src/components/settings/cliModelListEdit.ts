@@ -12,6 +12,8 @@
 // reported id was hidden. Stars are the model picker's own
 // (ui/modelFavourites.ts), so a star set here and one set there are one star.
 
+import { copy } from '../../../../shared/copy'
+
 export type CliModelEdit = { models: string[]; removedModels: string[] }
 
 // The wire drops an id past this length rather than cutting it, because a
@@ -33,14 +35,14 @@ export function addTypedModel(
   displayName: string,
 ): TypedModelResult {
   const id = raw.trim()
-  if (!id) return { ok: false, reason: 'Type a model id first.' }
-  if (/\s/.test(id)) return { ok: false, reason: 'A model id has no spaces in it.' }
+  if (!id) return { ok: false, reason: copy.settings.cliModelListEdit.typeAModelIdFirst }
+  if (/\s/.test(id)) return { ok: false, reason: copy.settings.cliModelListEdit.aModelIdHasNo }
   // It is passed as the value of `--model`, where a leading dash reads as a flag.
-  if (id.startsWith('-')) return { ok: false, reason: 'A model id cannot start with a dash.' }
+  if (id.startsWith('-')) return { ok: false, reason: copy.settings.cliModelListEdit.aModelIdCannotStart }
   if (id.length > MAX_MODEL_ID_CHARS) {
-    return { ok: false, reason: `A model id is at most ${MAX_MODEL_ID_CHARS} characters.` }
+    return { ok: false, reason: copy.settings.cliModelListEdit.aModelIdIsAt(MAX_MODEL_ID_CHARS) }
   }
-  if (listedIds.has(id)) return { ok: false, reason: `${id} is already in ${displayName}'s list.` }
+  if (listedIds.has(id)) return { ok: false, reason: copy.settings.cliModelListEdit.isAlreadyInSList(id, displayName) }
   if (edit.removedModels.includes(id)) {
     return { ok: true, id, restored: true, edit: restoreListedModel(edit, id) }
   }

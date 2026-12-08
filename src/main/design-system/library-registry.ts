@@ -20,6 +20,7 @@ import {
 } from '../../shared/design-system/library'
 import { isRecord } from '../../shared/records'
 import { studioHomeDir } from '../studio-home'
+import { copy } from '../../shared/copy'
 
 // The user-global design-system library: a REGISTRY OF PATHS the user pointed
 // at, read live from wherever they live. See library.ts for why it stopped being
@@ -145,11 +146,15 @@ async function probe(path: string): Promise<ProbeResult> {
     return {
       sourceState: 'missing',
       manifest: null,
-      message: `That folder is no longer there: ${path}`,
+      message: copy.main.designSystem.libraryRegistry.thatFolderIsNoLonger(path),
     }
   }
   if (kind === 'unreadable') {
-    return { sourceState: 'unreadable', manifest: null, message: `Could not open ${path}` }
+    return {
+      sourceState: 'unreadable',
+      manifest: null,
+      message: copy.main.designSystem.libraryRegistry.couldNotOpen(path),
+    }
   }
   let contents: string
   try {
@@ -161,13 +166,13 @@ async function probe(path: string): Promise<ProbeResult> {
       return {
         sourceState: 'no-manifest',
         manifest: null,
-        message: `That folder has no ${DESIGN_SYSTEM_MANIFEST_FILENAME}, so it is not a design system.`,
+        message: copy.main.designSystem.libraryRegistry.thatFolderHasNoSo(DESIGN_SYSTEM_MANIFEST_FILENAME),
       }
     }
     return {
       sourceState: 'unreadable',
       manifest: null,
-      message: `Could not read ${DESIGN_SYSTEM_MANIFEST_FILENAME} in ${path}`,
+      message: copy.main.designSystem.libraryRegistry.couldNotReadIn(DESIGN_SYSTEM_MANIFEST_FILENAME, path),
     }
   }
   try {
@@ -317,7 +322,7 @@ export async function readDesignSystemLibraryEntry(
   if (!registration) {
     return {
       ok: false,
-      message: `No design system is registered under ${id}.`,
+      message: copy.main.designSystem.libraryRegistry.noDesignSystemIsRegistered(id),
       sourceState: 'missing',
     }
   }
@@ -325,7 +330,7 @@ export async function readDesignSystemLibraryEntry(
   if (probed.sourceState !== 'ok' || !probed.manifest) {
     return {
       ok: false,
-      message: probed.message ?? `Could not read ${registration.path}.`,
+      message: probed.message ?? copy.main.designSystem.libraryRegistry.couldNotRead(registration.path),
       sourceState: probed.sourceState,
     }
   }
@@ -345,14 +350,14 @@ export async function registerDesignSystemFolder(
   folderPath: string,
 ): Promise<DesignSystemRegisterResult> {
   if (typeof folderPath !== 'string' || folderPath.trim().length === 0) {
-    return { ok: false, message: 'No folder provided.' }
+    return { ok: false, message: copy.main.designSystem.libraryRegistry.noFolderProvided }
   }
   const probed = await probe(folderPath)
   if (probed.sourceState !== 'ok' || !probed.manifest) {
     // An explicit refusal naming the folder, never a row quietly added and then
     // shown as broken: the user picked this folder a moment ago and needs to
     // know it is not a design system.
-    return { ok: false, message: probed.message ?? `Could not read ${folderPath}.` }
+    return { ok: false, message: probed.message ?? copy.main.designSystem.libraryRegistry.couldNotRead2(folderPath) }
   }
 
   const registry = await readDesignSystemRegistry(paths.registryPath)

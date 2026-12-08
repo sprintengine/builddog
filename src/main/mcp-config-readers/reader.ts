@@ -14,6 +14,7 @@ import { readFile } from 'fs/promises'
 import type { McpTransport } from '../../shared/electron-api'
 import type { PluginMcpConfigFormat } from '../../shared/plugin-manifest'
 import { errorMessage } from '../../shared/errors'
+import { copy } from '../../shared/copy'
 
 /**
  * One server entry exactly as a CLI's own config file states it, before it is
@@ -67,7 +68,7 @@ export function createFileMcpConfigReader(
         raw = await readFile(absolutePath, 'utf8')
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-          return { ok: false, reason: 'missing', message: 'No MCP config file here.' }
+          return { ok: false, reason: 'missing', message: copy.main.mcpConfigReaders.reader.noMCPConfigFileHere }
         }
         return { ok: false, reason: 'unreadable', message: errorMessage(error) }
       }

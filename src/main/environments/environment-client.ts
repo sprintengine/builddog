@@ -3,6 +3,7 @@ import { parseEnvironmentRoute } from '../../../packages/studio-protocol/src/env
 import type { StudioCapability } from '../../../packages/studio-protocol/src/handshake'
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import { routeStudioClient } from '../../shared/machine-studio-client'
+import { copy } from '../../shared/copy'
 
 // Main's clients of other environments' Studios (shared/environment-clients.ts):
 // its owner connection to each machine, its paths spelled as this computer
@@ -34,7 +35,11 @@ export function createEnvironmentClients(deps: {
         const owner = await deps.ssh.ownerClient(parsed.machine, capability)
         return owner.ok ? { ok: true, client: routeStudioClient(owner.client, route), name: owner.label } : owner
       }
-      return { ok: false, code: 'unsupported_route', message: 'That machine cannot be reached from this computer.' }
+      return {
+        ok: false,
+        code: 'unsupported_route',
+        message: copy.main.environments.environmentClient.thatMachineCannotBeReached,
+      }
     },
   }
 }

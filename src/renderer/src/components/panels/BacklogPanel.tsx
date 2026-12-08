@@ -213,13 +213,13 @@ const GROUP_ITEMS: SelectItem<BacklogGroup>[] = [
 const VIEW_SCOPE_LABEL: Partial<Record<BacklogView, string>> = {
   // "Epics" is the name of the lens, not a common noun, so it keeps the capital
   // it carries in the filter menu that switched it on.
-  epics: 'Epics',
-  quick_wins: 'quick wins',
-  strategic_bets: 'strategic bets',
-  defer: 'defer candidates',
-  unestimated: 'unestimated',
-  completed: 'completed',
-  archived: 'archived',
+  epics: appCopy.panels.backlogPanel.epics,
+  quick_wins: appCopy.panels.backlogPanel.quickWins2,
+  strategic_bets: appCopy.panels.backlogPanel.strategicBets2,
+  defer: appCopy.panels.backlogPanel.deferCandidates2,
+  unestimated: appCopy.panels.backlogPanel.scopeUnestimated,
+  completed: appCopy.panels.backlogPanel.scopeCompleted,
+  archived: appCopy.panels.backlogPanel.scopeArchived,
 }
 
 // The lens that surfaces a given item when revealing or navigating to it: its
@@ -1483,7 +1483,11 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
   // the triage presets) labels its scope so a bare number never reads as the
   // whole backlog (T16 AC3).
   const headerScopeLabel =
-    view !== 'all' && view !== 'active' ? VIEW_SCOPE_LABEL[view] : search.trim() !== '' ? 'filtered' : undefined
+    view !== 'all' && view !== 'active'
+      ? VIEW_SCOPE_LABEL[view]
+      : search.trim() !== ''
+        ? appCopy.panels.backlogPanel.scopeFiltered
+        : undefined
 
   const backlogActionContext = useCallback(
     (item: BacklogItem): BacklogItemActionContext | null => {
@@ -1692,7 +1696,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
       <div className="flex items-center gap-2 px-3 py-1.5 text-micro text-[color:var(--text-subtle)]">
         <TruncatedText
           as="span"
-          text={`Backlog folder: ${backlogLocation.root}`}
+          text={appCopy.panels.backlogPanel.backlogFolder(backlogLocation.root)}
           className="min-w-0 flex-1 font-mono"
         />
         <GhostButton size="sm" onClick={chooseBacklogFolder}>
@@ -1847,9 +1851,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
       {partialErrors ? (
         <div className="shrink-0 px-3 py-2">
           <InlineNotice tone="warn">
-            {partialErrors.length} {partialErrors.length === 1 ? 'item' : 'items'}
-            {appCopy.panels.backlogPanel.couldnTBeReadAnd} {partialErrors.length === 1 ? 'is' : 'are'}
-            {appCopy.panels.backlogPanel.notListed}
+            {appCopy.panels.backlogPanel.itemsCouldNotBeRead(partialErrors.length)}
             {': '}
             <span className="font-mono text-meta tabular-nums">
               {partialErrors.map((error) => error.relativePath).join(', ')}
@@ -1861,8 +1863,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
       {duplicateIdWarnings ? (
         <div className="shrink-0 px-3 py-2">
           <InlineNotice tone="warn">
-            {duplicateIdWarnings.length === 1 ? 'A duplicate id' : 'Duplicate ids'}
-            {appCopy.panels.backlogPanel.fromConcurrentEditsReAllocate}
+            {appCopy.panels.backlogPanel.duplicateIds(duplicateIdWarnings.length)}
             {duplicateIdWarnings.map((warning) => (
               <span key={warning.label} className="mt-0.5 block font-mono text-meta tabular-nums">
                 {warning.label}: {warning.paths.join(', ')}
@@ -2420,7 +2421,9 @@ export function BacklogDetail({
                 this is the way forward; beside Create it is the one rung down. */}
             {actions.chooseFolder ? (
               <OutlineButton onClick={actions.chooseFolder}>
-                {redirected ? 'Choose a different folder' : 'Choose a folder…'}
+                {redirected
+                  ? appCopy.panels.backlogPanel.chooseADifferentFolder
+                  : appCopy.panels.backlogPanel.chooseAFolder}
               </OutlineButton>
             ) : null}
             {redirected && actions.useDefaultFolder ? (
@@ -2515,7 +2518,7 @@ export function BacklogDetail({
   const modifiedAbsolute =
     typeof selected.modifiedAt === 'number' && Number.isFinite(selected.modifiedAt)
       ? new Date(selected.modifiedAt).toLocaleString()
-      : 'Unknown time'
+      : appCopy.panels.backlogPanel.unknownTime
 
   return (
     // min-w-0: this pane is a flex item on every surface that mounts it, and
@@ -3000,8 +3003,7 @@ function BacklogEpicChildren({
           <span className="flex items-baseline gap-2">
             {blockedRollup && blockedRollup.blocked > 0 ? (
               <span className="whitespace-nowrap text-micro tabular-nums text-[color:var(--text-muted)]">
-                {blockedRollup.blocked} of {blockedRollup.remaining}
-                {appCopy.panels.backlogPanel.remainingBlocked}
+                {appCopy.panels.backlogPanel.blockedOfRemaining(blockedRollup.blocked, blockedRollup.remaining)}
               </span>
             ) : null}
             <EpicProgressMeter progress={{ done, total }} color={color} />
@@ -3109,7 +3111,9 @@ function BacklogEpicSearchEditor({
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const current = epicChoices.find((epic) => epic.slug === item.epic)
-  const currentLabel = current?.title ?? (item.epic ? `${item.epic} (missing)` : 'No epic')
+  const currentLabel =
+    current?.title ??
+    (item.epic ? appCopy.panels.backlogPanel.epicMissing(item.epic) : appCopy.panels.backlogPanel.noEpic)
 
   return (
     <Popover
@@ -3290,7 +3294,7 @@ function uniquePlanFileName(baseName: string, existingRelativeLower: Set<string>
 }
 
 function assertBacklogMutation(result: { ok: boolean; message?: string }): void {
-  if (!result.ok) throw new Error(result.message || 'Unable to update Backlog metadata.')
+  if (!result.ok) throw new Error(result.message || appCopy.panels.backlogPanel.unableToUpdateBacklogMetadata)
 }
 
 function listEmptyHint(
@@ -3302,15 +3306,15 @@ function listEmptyHint(
   // First load renders the row skeleton (BacklogList), not a text hint.
   if (loading && !scan) return null
   if (!scan) return null
-  if (scan.state === 'missing-folder') return 'No backlog/ folder in this workspace yet.'
+  if (scan.state === 'missing-folder') return appCopy.panels.backlogPanel.noBacklogFolderInThis
   if (scan.state === 'error') {
     const error = scan.errors[0]
     return error
-      ? `Couldn’t read the backlog folder: ${error.relativePath}: ${error.message}`
-      : 'Couldn’t read the backlog folder.'
+      ? appCopy.panels.backlogPanel.couldNotReadTheBacklogFolderAt(error.relativePath, error.message)
+      : appCopy.panels.backlogPanel.couldntReadTheBacklogFolder
   }
-  if (totalItems === 0) return 'Backlog is empty.'
-  if (filteredCount === 0) return 'No items match the current view and search.'
+  if (totalItems === 0) return appCopy.panels.backlogPanel.backlogIsEmpty2
+  if (filteredCount === 0) return appCopy.panels.backlogPanel.noItemsMatchTheCurrent
   return null
 }
 

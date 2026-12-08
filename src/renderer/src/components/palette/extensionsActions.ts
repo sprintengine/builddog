@@ -43,9 +43,10 @@ import {
 } from '../../utils/useSkillInAgent'
 import type { ExtensionPluginRow, ExtensionSkillRow } from './extensionsProvider'
 import { agentSkillsApi, type AgentSkillsApi } from '../../studio/agentSkills'
+import { copy } from '../../../../shared/copy'
 
 /** The plugin installed, but nothing it shipped is a skill an agent can run. */
-export const PLUGIN_HAS_NO_SKILL_MESSAGE = 'That plugin ships no skill an agent can run.'
+export const PLUGIN_HAS_NO_SKILL_MESSAGE = copy.palette.extensionsActions.thatPluginShipsNoSkill
 
 export type ExtensionActionOutcome = { ok: true; toast: ShowToastInput | null } | { ok: false; message: string }
 

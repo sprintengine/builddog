@@ -70,8 +70,8 @@ type ExtensionSurfaceMountProps = {
   remotePane?: boolean
 }
 
-const DRAW_FAILED = 'The extension could not draw this.'
-const LEFT_ITS_DOCUMENT = 'It tried to load another page in its place, so BuildDog closed it.'
+const DRAW_FAILED = copy.extensions.extensionSurfaceMount.theExtensionCouldNotDraw
+const LEFT_ITS_DOCUMENT = copy.extensions.extensionSurfaceMount.itTriedToLoadAnother
 
 const now = () => performance.timeOrigin + performance.now()
 
@@ -266,7 +266,7 @@ function FrameSurfaceMount({
           })
         const stage = window.api?.stageExtensionFrame
         if (!stage || !(await stage(document.hash, document.html)))
-          throw new Error('This window could not hold the frame.')
+          throw new Error(copy.extensions.extensionSurfaceMount.thisWindowCouldNotHold)
         return desktopExtensionFrameUrl(document.hash)
       })
       .then((next) => {

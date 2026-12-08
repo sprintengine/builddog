@@ -534,7 +534,7 @@ export default function CanvasEditor({
     const collaborators = new Map<SocketId, Collaborator>()
     if (presence?.controller === 'agent') {
       collaborators.set(AGENT_COLLABORATOR_ID, {
-        username: presence.agentName ?? 'Agent',
+        username: presence.agentName ?? appCopy.workspace.pane.canvas.canvasEditor.agent,
         selectedElementIds: Object.fromEntries((presence.selectedElementIds ?? []).map((id) => [id, true] as const)),
         ...(presence.pointer
           ? { pointer: { x: presence.pointer.x, y: presence.pointer.y, tool: 'pointer' as const } }

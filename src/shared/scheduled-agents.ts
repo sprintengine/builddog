@@ -31,6 +31,7 @@ import type {
   ScheduledAgentsPause,
   ScheduledAgentView,
 } from '../../packages/studio-protocol/src/schedules'
+import { copy } from './copy'
 
 export type {
   ScheduledAgent,
@@ -89,7 +90,7 @@ export function scheduledAgentTitle(prompt: string, name?: string): string {
       .map((line) => line.trim())
       .find((line) => line.length > 0) ||
     ''
-  if (!firstLine) return 'Scheduled agent'
+  if (!firstLine) return copy.shared.scheduledAgents.scheduledAgent
   return firstLine.length > MAX_TITLE_LENGTH ? `${firstLine.slice(0, MAX_TITLE_LENGTH - 1).trimEnd()}…` : firstLine
 }
 
@@ -97,7 +98,7 @@ export function scheduledAgentTitle(prompt: string, name?: string): string {
 export function scheduledAgentScheduleWords(
   schedule: Pick<ScheduledAgentSchedule, 'cron'> & Partial<Pick<ScheduledAgentSchedule, 'timezone' | 'once'>>,
 ): string | null {
-  if (schedule.once !== undefined) return `Once, ${onceWords(schedule.once, schedule.timezone)}`
+  if (schedule.once !== undefined) return copy.shared.scheduledAgents.once(onceWords(schedule.once, schedule.timezone))
   const parsed = parseCronSchedule(schedule.cron)
   return parsed.ok ? describeCronSchedule(parsed.schedule) : null
 }
@@ -195,26 +196,27 @@ export function validateScheduledAgentDraft(
   now: number,
   options: { stored?: boolean } = {},
 ): ScheduledAgentDraftValidation {
-  if (!isRecord(input)) return { ok: false, message: 'A scheduled agent must be an object.' }
+  if (!isRecord(input)) return { ok: false, message: copy.shared.scheduledAgents.aScheduledAgentMustBe }
   const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : ''
-  if (!prompt) return { ok: false, message: 'A scheduled agent needs a prompt.' }
+  if (!prompt) return { ok: false, message: copy.shared.scheduledAgents.needsAPrompt }
   const folderPath = typeof input.folderPath === 'string' ? input.folderPath.trim() : ''
-  if (!folderPath) return { ok: false, message: 'A scheduled agent needs a project folder to run in.' }
+  if (!folderPath) return { ok: false, message: copy.shared.scheduledAgents.needsAProjectFolder }
   const cli = typeof input.cli === 'string' ? input.cli.trim() : ''
-  if (!cli) return { ok: false, message: 'A scheduled agent needs an agent CLI to run.' }
+  if (!cli) return { ok: false, message: copy.shared.scheduledAgents.needsAnAgentCli }
 
   const schedule = isRecord(input.schedule) ? input.schedule : null
   const timezone = typeof schedule?.timezone === 'string' ? schedule.timezone.trim() : ''
   if (!timezone || !isValidTimeZone(timezone)) {
-    return { ok: false, message: `"${timezone}" is not a timezone this computer knows.` }
+    return { ok: false, message: copy.shared.scheduledAgents.isNotATimezoneThis(timezone) }
   }
   const rawOnce = schedule?.once
   let once: number | undefined
   if (rawOnce !== undefined && rawOnce !== null) {
     if (typeof rawOnce !== 'number' || !Number.isFinite(rawOnce) || rawOnce <= 0) {
-      return { ok: false, message: 'A one-time schedule needs the time it runs at.' }
+      return { ok: false, message: copy.shared.scheduledAgents.aOneTimeScheduleNeeds }
     }
-    if (!options.stored && rawOnce <= now) return { ok: false, message: 'That time has already passed.' }
+    if (!options.stored && rawOnce <= now)
+      return { ok: false, message: copy.shared.scheduledAgents.thatTimeHasAlreadyPassed }
     once = Math.floor(rawOnce)
   }
   // A one-time schedule's cron is its minute, whatever was written beside it.
@@ -223,30 +225,28 @@ export function validateScheduledAgentDraft(
   const parsed = parseCronSchedule(cron)
   if (!parsed.ok) return { ok: false, message: parsed.error }
   if (once === undefined && nextCronRun(parsed.schedule, timezone, now) === null) {
-    return { ok: false, message: "Invalid date — this schedule won't run" }
+    return { ok: false, message: copy.shared.scheduledAgents.invalidDateThisScheduleWont }
   }
 
   const hostId = input.hostId === null || input.hostId === undefined ? null : normalizeExecutionHostId(input.hostId)
   if (hostId === null && input.hostId !== null && input.hostId !== undefined) {
-    return { ok: false, message: 'A scheduled agent runs on this machine or one of its WSL distributions.' }
+    return { ok: false, message: copy.shared.scheduledAgents.aScheduledAgentRunsOn }
   }
   const permissionPreset =
     input.permissionPreset === null || input.permissionPreset === undefined
       ? null
       : parseCliPermissionPreset(input.permissionPreset)
   if (input.permissionPreset !== null && input.permissionPreset !== undefined && permissionPreset === null) {
-    return { ok: false, message: `"${String(input.permissionPreset)}" is not a permission preset.` }
+    return { ok: false, message: copy.shared.scheduledAgents.isNotAPermissionPreset(String(input.permissionPreset)) }
   }
   const worktreeName =
     isRecord(input.worktree) && typeof input.worktree.name === 'string' ? input.worktree.name.trim() : null
   // Left out when the draft does not name it, so an edit keeps the one there;
   // empty (or null) clears it.
   const name = optionalLabel(input, 'name', MAX_NAME_LENGTH)
-  if (name === false)
-    return { ok: false, message: `A scheduled agent's name is text of at most ${MAX_NAME_LENGTH} characters.` }
+  if (name === false) return { ok: false, message: copy.shared.scheduledAgents.aScheduledAgentsNameIs(MAX_NAME_LENGTH) }
   const tag = optionalLabel(input, 'tag', MAX_TAG_LENGTH)
-  if (tag === false)
-    return { ok: false, message: `A scheduled agent's tag is text of at most ${MAX_TAG_LENGTH} characters.` }
+  if (tag === false) return { ok: false, message: copy.shared.scheduledAgents.aScheduledAgentsTagIs(MAX_TAG_LENGTH) }
 
   return {
     ok: true,

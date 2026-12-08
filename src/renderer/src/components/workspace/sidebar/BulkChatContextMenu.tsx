@@ -94,7 +94,9 @@ export function BulkChatContextMenu({
                 />
               }
             >
-              {allStarred ? 'Unstar' : 'Star'}
+              {allStarred
+                ? copy.workspace.sidebar.bulkChatContextMenu.unstar
+                : copy.workspace.sidebar.bulkChatContextMenu.star}
             </DescribedMenuItem>
             <DescribedMenuItem
               disabled={reach.markUnread === 0}

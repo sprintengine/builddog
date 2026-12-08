@@ -17,6 +17,7 @@ import { isMachinePath } from '../../../shared/machine-paths'
 import { followWindowStudioPush } from './windowStudioPush'
 import { askStudioOfPaths } from './paneStudio'
 import { watchWindowStudio, windowStudioState } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to the files on its Studio's machine: the Studio protocol's
 // `files.*` methods by path and the `files.watchPath` stream, over the
@@ -84,7 +85,7 @@ export type FilesApi = {
   defaultWorkspaceParentDir(): Promise<string | null>
 }
 
-const UNSERVED = 'This copy of BuildDog does not serve the files on its machine to this window.'
+const UNSERVED = copy.studio.files.thisCopyOfBuildDogDoes
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
@@ -179,6 +180,7 @@ export const filesApi: FilesApi = {
   watchPath: async (path, cb, options = {}) => {
     // A folder on an SSH machine is not watched: its views refresh by asking again.
     if (isMachinePath(path) || !(await call('files.exists', { path })).exists)
+      // not-copy: every caller of watchPath catches this and carries on without a watch, showing nothing.
       throw new Error(`Cannot watch missing path: ${path}`)
     const stop = followWindowStudioPush({
       topic: 'files.watchPath',

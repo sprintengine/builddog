@@ -460,6 +460,7 @@ function withReversedStarts(
       for (const [name, attribute] of attributes) opening += ` ${name}="${escapeAttribute(attribute)}"`;
       const content = out.slice(marker.contentStart, marker.contentEnd);
       const [x, y] = turn.centre;
+      // not-copy: this is SVG markup for a reversed arrowhead, which the drawing uses and no person reads as text.
       edits.push({ at: marker.end, remove: 0, text: `${opening}><g transform="rotate(180 ${x} ${y})">${content}</g></marker>` });
     }
     edits.push({ at, remove: value.length, text: `url(#${copy})` });

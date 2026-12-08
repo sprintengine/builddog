@@ -436,11 +436,15 @@ export default function DesignGlobalSurface(): JSX.Element {
           source.path,
           target,
           name,
-          source.path ? `Seeded from ${source.name}.` : 'A new design system.',
+          source.path
+            ? appCopy.workspace.globalSurface.design.designGlobalSurface.seededFrom(source.name)
+            : appCopy.workspace.globalSurface.design.designGlobalSurface.aNewDesignSystem,
         )
         if (!mounted.current) return
         if (!seeded.ok) {
-          setPointError(seeded.message ?? 'Could not create the design system.')
+          setPointError(
+            seeded.message ?? appCopy.workspace.globalSurface.design.designGlobalSurface.couldNotCreateTheDesign,
+          )
           return
         }
         const bundleDir = seeded.bundleDir ?? target
@@ -518,7 +522,7 @@ export default function DesignGlobalSurface(): JSX.Element {
       if (!view) continue
       cards.push({ path: entry.path, name: view.identity.name, view })
     }
-    cards.push({ path: null, name: 'Empty system', view: null })
+    cards.push({ path: null, name: appCopy.workspace.globalSurface.design.designGlobalSurface.emptySystem, view: null })
     return cards
   }, [registered, reads])
 
@@ -596,7 +600,9 @@ export default function DesignGlobalSurface(): JSX.Element {
             {appCopy.workspace.globalSurface.design.designGlobalSurface.reveal}
           </GhostButton>
           <GhostButton onClick={() => void reloadBundle(selectedEntry.path)} disabled={reloadingPath !== null}>
-            {reloadingPath !== null ? 'Reloading…' : 'Reload'}
+            {reloadingPath !== null
+              ? appCopy.workspace.globalSurface.design.designGlobalSurface.reloading
+              : appCopy.workspace.globalSurface.design.designGlobalSurface.reload}
           </GhostButton>
         </>
       ) : undefined,
@@ -807,13 +813,13 @@ function DesignSurfaceBody({
 function brokenTitle(failure: DesignSystemBundleReadFailure): string {
   switch (failure) {
     case 'missing':
-      return 'That folder is no longer there.'
+      return appCopy.workspace.globalSurface.design.designGlobalSurface.thatFolderIsNoLonger
     case 'no-manifest':
-      return 'That folder is not a design system.'
+      return appCopy.workspace.globalSurface.design.designGlobalSurface.thatFolderIsNotA
     case 'invalid-manifest':
-      return 'This design system’s manifest could not be read.'
+      return appCopy.workspace.globalSurface.design.designGlobalSurface.thisDesignSystemsManifestCould
     case 'unreadable':
-      return 'This folder could not be opened.'
+      return appCopy.workspace.globalSurface.design.designGlobalSurface.thisFolderCouldNotBe
   }
 }
 
@@ -824,9 +830,9 @@ function brokenHint(failure: DesignSystemBundleReadFailure): string | undefined 
     case 'invalid-manifest':
       return undefined
     case 'no-manifest':
-      return 'A design system is a folder holding design-system.json.'
+      return appCopy.workspace.globalSurface.design.designGlobalSurface.aDesignSystemIsA
     case 'unreadable':
-      return 'Check the folder’s permissions, or forget it.'
+      return appCopy.workspace.globalSurface.design.designGlobalSurface.checkTheFoldersPermissionsOr
   }
 }
 

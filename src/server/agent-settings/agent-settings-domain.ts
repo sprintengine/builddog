@@ -20,6 +20,7 @@ import type { AgentLaunchSettingsStore, AgentLaunchSettingsWriteResult } from '.
 import { discoverAndBroadcastCliModels, onCliModelsChanged } from '../../main/model-discovery/discovery-pass'
 import { generateChatTitle, generateCommitMessage } from '../../main/text-generation/text-generation-service'
 import type { TextGenerationSettingsStore } from '../../main/text-generation/text-generation-settings-store'
+import { copy } from '../../shared/copy'
 
 // What every launch on this Studio reads, and what its CLIs write for it, as
 // the Studio protocol serves them (`launchSettings.*`, `cliModels.*`,
@@ -99,6 +100,7 @@ export function createStudioAgentSettings(deps: StudioAgentSettingsDeps): Studio
         await note({
           level: 'info',
           source: 'agents',
+          // not-copy: A title in the diagnostics log file, which no window shows.
           title: 'Chat title not generated',
           message: `${[cli, model, reasoning].filter(Boolean).join(' · ')}: ${result.code} — ${result.message}`,
         })
@@ -113,12 +115,22 @@ export function createStudioAgentSettings(deps: StudioAgentSettingsDeps): Studio
     // rather than read from this disk.
     async draftCommitMessage(request, draftKey) {
       const repoRoot = folderOf(request.repoRoot)
-      if (!repoRoot) return { ok: false, code: 'unsupported', message: 'Only a checkout on this computer can be read.' }
+      if (!repoRoot)
+        return {
+          ok: false,
+          code: 'unsupported',
+          message: copy.server.agentSettings.agentSettingsDomain.onlyACheckoutOnThis,
+        }
       const writingStyle = normalizeWritingStyle(request.writingStyle)
       const result = await drafts.run(draftKey, async (signal): Promise<CommitMessageResult> => {
         const gathered = await gather(repoRoot, writingStyle)
         if (!gathered.ok) return { ok: false, code: 'unsupported', message: gathered.message }
-        if (signal.aborted) return { ok: false, code: 'cancelled', message: 'The draft was stopped.' }
+        if (signal.aborted)
+          return {
+            ok: false,
+            code: 'cancelled',
+            message: copy.server.agentSettings.agentSettingsDomain.theDraftWasStopped,
+          }
         return generateCommit({
           input: gathered.input,
           engine: request.engine,
@@ -130,6 +142,7 @@ export function createStudioAgentSettings(deps: StudioAgentSettingsDeps): Studio
         await note({
           level: 'info',
           source: 'agents',
+          // not-copy: A title in the diagnostics log file, which no window shows.
           title: 'Commit message not drafted',
           message: `${request.engine.cli}: ${result.code} — ${result.message}`,
         })

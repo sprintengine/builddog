@@ -47,7 +47,7 @@ export function PullRequestFileScreen({
   const readFrom = useCallback(
     async (offset: number) => {
       if (!api) {
-        setError("This desktop is no longer paired with this phone.");
+        setError(copy.phone.pullRequests.pullRequestFileScreen.thisDesktopIsNoLonger);
         setLoading(false);
         return;
       }
@@ -59,7 +59,7 @@ export function PullRequestFileScreen({
       if (result.ok && result.data) {
         const page = result.data;
         setPages((current) => (offset === 0 ? [page] : [...current, page]));
-      } else setError(result.message ?? "The desktop did not answer.");
+      } else setError(result.message ?? copy.phone.pullRequests.pullRequestFileScreen.theDesktopDidNotAnswer);
     },
     [api, path, url],
   );
@@ -113,7 +113,7 @@ export function PullRequestFileScreen({
             </Text>
           ) : (
             <Text style={styles.footerText}>
-              {progress.read} of {progress.total} lines
+              {copy.phone.pullRequests.pullRequestFileScreen.linesRead(progress.read, progress.total)}
             </Text>
           )}
           <PrimaryButton

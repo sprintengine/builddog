@@ -233,7 +233,9 @@ const displayMath: Construct = {
     const closingDollars: Construct = { partial: true, tokenize: tokenizeClosingDollars }
     const closingBracket: Construct = { partial: true, tokenize: tokenizeClosingBracket }
 
-    const kind = () => (bracket ? 'bracket block' : 'dollar block')
+    const kind = () =>
+      // not-copy: the kind is a key that the parser's bookkeeping compares, and no person reads it.
+      bracket ? 'bracket block' : 'dollar block'
     // Interrupting a paragraph only the opening line is read, so giving up
     // there says nothing about the lines after it.
     const fail: State = (code) => {

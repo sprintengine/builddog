@@ -7,9 +7,9 @@ import { CHAT_GROUPING_LABEL, CHAT_GROUPINGS, type ChatGrouping } from "../conve
 import { copy } from "../../../../src/shared/copy";
 
 const groupingAccessibilityLabel: Record<ChatGrouping, string> = {
-  recent: "List chats newest first",
-  project: "Group chats by project",
-  date: "Group chats by date",
+  recent: copy.phone.settings.chatGroupingScreen.listChatsNewestFirst,
+  project: copy.phone.settings.chatGroupingScreen.groupChatsByProject,
+  date: copy.phone.settings.chatGroupingScreen.groupChatsByDate,
 };
 
 /**

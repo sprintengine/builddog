@@ -1467,15 +1467,17 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   written. A machine without the capability keeps the row as its count. Files
   and Terminal stay on the machine.
 
-### Terminals stay on the machine
+### Terminals stay on the machine, except for the owner's own device
 
-Conversations are the only agents that cross the tailnet (2026-09-29). A
-paired device, phone or desktop, cannot list, watch, type into, or start a
-terminal on this machine: there is no terminal socket and no terminal scope,
-and the tools that list terminals, read their output or start an agent in one
-(`terminal.list`, `terminal.read`, `terminal.create`, `agent.launch`,
-`backlog.work`) are served on the local socket only, to the agents and MCP
-clients on this machine. What a
+Conversations were the only agents that crossed the tailnet (2026-09-29). A
+paired device that is not the owner's own, phone or desktop, cannot list,
+watch, type into, or start a terminal on this machine: the tools that list
+terminals, read their output or start an agent in one (`terminal.list`,
+`terminal.read`, `terminal.create`, `agent.launch`, `backlog.work`) are served
+on the local socket only, to the agents and MCP clients on this machine. A
+device paired the standard way holds `machine:operate` (2026-12-08) and is the
+owner's own: it reaches the terminals on the BuildDog protocol and these tools
+on the gateway, as the desktop's own window does. What a
 paired device starts is a chat, through `conversation.create`, and the machine
 dropdown in New chat offers a paired machine only for a Chat agent. Scheduled
 agents stay on the machine too: the phone neither lists nor runs them. A tab left open on a remote terminal by an earlier build reopens as

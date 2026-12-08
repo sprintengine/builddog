@@ -16,6 +16,8 @@
 // - neither: the picture's name, in the square the picture would have filled,
 //   as the desktop draws a picture it no longer has.
 
+import { copy } from "../../../../src/shared/copy";
+
 export type SentImage = {
   /** The upload id the sending device named it by: what finds the phone's own copy. */
   id: string;
@@ -155,5 +157,5 @@ export function sentImageShows(
 /** What a screen reader says for a square, and the name a square without its picture shows. */
 export function sentImageLabel(image: SentImage, index: number, count: number): string {
   if (image.name) return image.name;
-  return count > 1 ? `Image ${index + 1}` : "Image";
+  return count > 1 ? copy.phone.conversations.sentPhotos.imageNumber(index + 1) : copy.phone.conversations.sentPhotos.image;
 }

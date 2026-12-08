@@ -6,6 +6,7 @@ import {
   type StudioWindowTicket,
 } from '../../shared/studio-connection'
 import { assertAppSender } from './ipc-sender'
+import { copy } from '../../shared/copy'
 
 // A Studio window's ticket for one connection to its Studio server's window
 // listener. Only an app window's own top-level document is given one (the
@@ -83,7 +84,7 @@ export function registerStudioWindowTicketIpc(ipcMain: IpcMain, issuer: StudioWi
   ipcMain.handle(STUDIO_WINDOW_TICKET_CHANNEL, async (event: IpcMainInvokeEvent): Promise<StudioWindowTicket> => {
     assertAppSender(event)
     const origin = studioWindowOrigin(event.senderFrame?.url ?? '')
-    if (!origin) throw new Error('This window has no origin BuildDog can admit.')
+    if (!origin) throw new Error(copy.main.ipc.studioWindowTicketIpc.thisWindowHasNoOrigin)
     const windowKey = documents.keyOf(event.sender)
     const ticket = await issuer.windowTicket({ windowKey, origin })
     // The document may have gone while the server minted it (or while a
@@ -91,7 +92,7 @@ export function registerStudioWindowTicketIpc(ipcMain: IpcMain, issuer: StudioWi
     // revoke again now the server can hear it, so the ticket is void too.
     if (!documents.isCurrent(event.sender, windowKey)) {
       issuer.revokeWindow(windowKey)
-      throw new Error('This window changed while it was connecting to BuildDog.')
+      throw new Error(copy.main.ipc.studioWindowTicketIpc.thisWindowChangedWhileIt)
     }
     return ticket
   })

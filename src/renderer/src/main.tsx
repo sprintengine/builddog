@@ -18,6 +18,7 @@ import { isBenignRendererError } from './utils/rendererErrors'
 import { bindAltClickLinks } from './utils/altClickLinks'
 import { bindElectronClipboardPasteBridge } from './utils/clipboardPasteBridge'
 import { bindFocusSourceAttribute } from './utils/focusSource'
+import { bindSelectionPaneFocusAttribute } from './utils/selectionPaneFocus'
 import { logPerfEvent, perfDiagnosticsEnabled } from './utils/perfDiagnostics'
 import { markStartup, markStartupAt } from './utils/startupTimeline'
 import { monacoReady } from './utils/monacoRuntime'
@@ -68,6 +69,9 @@ motionClock()
 // `data-focus-source` on the root: the focus ring is drawn only while the
 // keyboard moved focus last (index.css), never around something just clicked.
 bindFocusSourceAttribute()
+// `data-selection-pane-focused` on the body: the selection tiers rest a
+// surface's leading list while another pane holds focus (index.css).
+bindSelectionPaneFocusAttribute()
 
 window.addEventListener('error', (event) => {
   if (isBenignRendererError(event.message)) return
@@ -98,6 +102,7 @@ try {
           durationMs: Math.round(entry.duration),
           startTimeMs: Math.round(entry.startTime),
         })
+        // not-copy: a category for the performance log, which no person reads in the app.
         logPerfEvent('Renderer', 'long-task', {
           name: entry.name,
           durationMs: Math.round(entry.duration),

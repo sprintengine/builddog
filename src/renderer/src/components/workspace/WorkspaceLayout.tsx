@@ -1285,9 +1285,11 @@ function WorkspaceLayoutBody({
         missingTitle?: string,
       ): React.ReactNode => {
         if (!wt) return existing
-        const heading = wt.branch ? `Worktree · ${wt.branch}` : 'Running in a git worktree'
+        const heading = wt.branch
+          ? copy.workspace.workspaceLayout.worktreeBranch(wt.branch)
+          : copy.workspace.workspaceLayout.runningInAGitWorktree
         const title = missing
-          ? (missingTitle ?? `Worktree removed — ${wt.cwd ?? ''}\nNew terminals open in the main checkout.`)
+          ? (missingTitle ?? copy.workspace.workspaceLayout.worktreeRemovedNNewTerminalsOpen(wt.cwd ?? ''))
           : wt.cwd
             ? `${heading}\n${wt.cwd}`
             : heading
@@ -1604,7 +1606,9 @@ function WorkspaceLayoutBody({
           const identity = machineName
             ? resolveMachineIdentity({ kind: 'paired', name: machineName }, machineMarks)
             : null
-          const machineMark = pill ? null : tabMachineMark(identity, machineName ?? 'a paired machine')
+          const machineMark = pill
+            ? null
+            : tabMachineMark(identity, machineName ?? copy.workspace.workspaceLayout.aPairedMachine)
           if (!meshFacts || !meshSessionId) {
             renderValues.content = (
               <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -1763,7 +1767,9 @@ function WorkspaceLayoutBody({
           renderValues.leading,
           agentWorktree,
           agentWorktreeMissing,
-          agentCheckout?.kind === 'missing' ? `Directory removed — ${agentCheckout.cwd}` : undefined,
+          agentCheckout?.kind === 'missing'
+            ? copy.workspace.workspaceLayout.directoryRemoved(agentCheckout.cwd)
+            : undefined,
         )
       }
 

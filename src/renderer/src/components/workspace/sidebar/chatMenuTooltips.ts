@@ -17,6 +17,7 @@ import type { HighlightColor } from '../../../../../shared/workspace'
 import { getHighlightSwatch } from '../../../utils/highlight'
 import { hostPlatform } from '../../../clientCapabilities'
 import type { MeshConversationManage } from '../../../../../shared/tailnet-mesh'
+import { copy } from '../../../../../shared/copy'
 
 export type ChatMenuPlace =
   | { kind: 'local' }
@@ -30,82 +31,83 @@ export type ChatMenuPlace =
 
 const LOCAL: ChatMenuPlace = { kind: 'local' }
 
-/** Where a star or colour set from this menu is kept, for another environment's chat. */
-function markKept(where: ChatMenuPlace): string {
-  if (where.kind === 'local') return ''
-  return where.marks ? ` (syncs to ${where.machineName})` : ' (this computer only)'
+const words = copy.workspace.sidebar.chatMenuTooltips
+
+/**
+ * Where a star or colour set from this menu is kept, for another environment's
+ * chat: undefined for this computer's own chat, the machine's name where that
+ * machine keeps it, and null where it is kept on this computer only.
+ */
+function markKept(where: ChatMenuPlace): string | null | undefined {
+  if (where.kind === 'local') return undefined
+  return where.marks ? where.machineName : null
 }
 
 function fileManager(): string {
   const platform = hostPlatform()
+  // not-copy: the name of the macOS file manager, which stays as Apple spells it.
   if (platform === 'darwin') return 'Finder'
+  // not-copy: the name of the Windows file manager, which stays as Microsoft spells it.
   if (platform === 'win32') return 'Explorer'
-  return 'your file manager'
+  return words.yourFileManager
 }
 
 export const chatMenuTooltips = {
   open: (where: ChatMenuPlace = LOCAL) =>
-    where.kind === 'local' ? 'Open this chat' : `Follow here; it runs on ${where.machineName}`,
-  markUnread: (_where: ChatMenuPlace = LOCAL) => 'Mark latest reply unread on every device',
+    where.kind === 'local' ? words.openThisChat : words.followHere(where.machineName),
+  markUnread: (_where: ChatMenuPlace = LOCAL) => words.markLatestReplyUnread,
   rename: (where: ChatMenuPlace = LOCAL) =>
-    where.kind === 'local' || where.manage?.rename ? 'Rename this chat' : 'Rename on this computer only',
-  regenerateTitle: () => 'Name it again from the first message',
+    where.kind === 'local' || where.manage?.rename ? words.renameThisChat : words.renameOnThisComputerOnly,
+  regenerateTitle: () => words.nameItAgain,
   newChat: (projectless: boolean, where: ChatMenuPlace = LOCAL) =>
     projectless
-      ? 'New chat with no project'
+      ? words.newChatWithNoProject
       : where.kind === 'environment'
-        ? `New chat in this project on ${where.machineName}`
-        : 'New chat in this project',
-  reveal: () => `Show folder in ${fileManager()}`,
+        ? words.newChatInThisProjectOn(where.machineName)
+        : words.newChatInThisProject,
+  reveal: () => words.showFolderIn(fileManager()),
   /** Why Reveal folder is off: the folder is on another machine, or gone. */
   revealUnavailable: (where: ChatMenuPlace) =>
-    where.kind === 'environment' ? `Folder is on ${where.machineName}` : 'Folder no longer exists',
-  copyLink: (_where: ChatMenuPlace = LOCAL) => 'Copy a link to this chat',
-  moveToNewWindow: (_where: ChatMenuPlace = LOCAL) => 'Open in its own window',
-  moveToMainWindow: (_where: ChatMenuPlace = LOCAL) => 'Move back to the main window',
-  star: (starred: boolean, where: ChatMenuPlace = LOCAL) =>
-    (starred ? 'Unstar' : 'Pin to the top; never auto-settles') + markKept(where),
-  stopWatching: (pullRequest: number, _where: ChatMenuPlace = LOCAL) => `Stop watching PR #${pullRequest}`,
-  schedule: (paused: boolean) => (paused ? 'Resume the schedule' : 'Pause the schedule; this chat carries on'),
+    where.kind === 'environment' ? words.folderIsOn(where.machineName) : words.folderNoLongerExists,
+  copyLink: (_where: ChatMenuPlace = LOCAL) => words.copyALinkToThisChat,
+  moveToNewWindow: (_where: ChatMenuPlace = LOCAL) => words.openInItsOwnWindow,
+  moveToMainWindow: (_where: ChatMenuPlace = LOCAL) => words.moveBackToTheMainWindow,
+  star: (starred: boolean, where: ChatMenuPlace = LOCAL) => words.star(starred, markKept(where)),
+  stopWatching: (pullRequest: number, _where: ChatMenuPlace = LOCAL) => words.stopWatchingPr(pullRequest),
+  schedule: (paused: boolean) => (paused ? words.resumeTheSchedule : words.pauseTheSchedule),
   settle: (working: boolean, _where: ChatMenuPlace = LOCAL) =>
-    working ? 'Waits for the agents to finish' : 'Put away and stop its agents. A new message brings it back.',
-  unsettle: () => 'Bring back to the list',
+    working ? words.waitsForTheAgentsToFinish : words.putAwayAndStopItsAgents,
+  unsettle: () => words.bringBackToTheList,
   snooze: (working: boolean, _where: ChatMenuPlace = LOCAL) =>
-    working ? 'Waits for the agents to finish' : 'Hide until a time you pick; agents pause',
-  snoozeUntil: (label: string, whenLabel: string) => `Until ${label.toLowerCase()}, ${whenLabel}`,
-  wake: (_where: ChatMenuPlace = LOCAL) => 'Bring back to the list now',
+    working ? words.waitsForTheAgentsToFinish : words.hideUntilATimeYouPick,
+  snoozeUntil: (label: string, whenLabel: string) => words.until(label, whenLabel),
+  wake: (_where: ChatMenuPlace = LOCAL) => words.bringBackToTheListNow,
   // conversation-move.ts: the chat's sessions end, its history goes along,
   // and its agent starts in the new folder on the next turn.
   moveToProject: (working: boolean, where: ChatMenuPlace = LOCAL) =>
     working
-      ? 'Waits for the agents to finish'
+      ? words.waitsForTheAgentsToFinish
       : where.kind === 'environment'
-        ? `File under another project on ${where.machineName}; its agent works there from the next turn`
-        : 'File under another project; its agent works there from the next turn',
-  moveTo: (project: string, _where: ChatMenuPlace = LOCAL) => `Move to ${project}`,
-  movedAlready: () => 'It is in this project',
-  moveInWorktree: () => 'Works in a worktree of its project, which stays where it is',
-  moveElsewhere: () => 'Runs on an SSH machine or in WSL, where it stays',
+        ? words.fileUnderAnotherProjectOn(where.machineName)
+        : words.fileUnderAnotherProject,
+  moveTo: (project: string, _where: ChatMenuPlace = LOCAL) => words.moveTo(project),
+  movedAlready: () => words.itIsInThisProject,
+  moveInWorktree: () => words.worksInAWorktree,
+  moveElsewhere: () => words.runsOnAnSshMachine,
   // Main's rest sweep (`shouldAutoSettleWorkspace`): its quiet days, counted
   // from a wake, held while a pull request is open; or its pull requests
   // merging; never a starred, snoozed, open, working or waiting chat. The
   // pull request halves are settings, both on by default.
-  autoSettle: (_where: ChatMenuPlace = LOCAL, days = 3) =>
-    `Settle after ${days === 1 ? 'a day' : `${days} days`} idle, or when its PRs merge`,
+  autoSettle: (_where: ChatMenuPlace = LOCAL, days = 3) => words.settleAfter(days),
   // Studio's own compaction before a cache expires (conversation-auto-compact.ts):
   // idle, Claude only, at least 100k tokens, a minute or five before expiry.
   // A chat left to the default follows Settings ▸ Agents until switched here.
   autoCompact: (claude: boolean, _where: ChatMenuPlace = LOCAL, byDefault = false) =>
-    claude
-      ? `Compact while idle, before the cache expires (100k+ tokens)${byDefault ? '. Follows the default in Settings until switched here' : ''}`
-      : 'Claude chats only',
+    claude ? words.compactWhileIdle(byDefault) : words.claudeChatsOnly,
   highlight: (color: HighlightColor | null, where: ChatMenuPlace = LOCAL) =>
-    (color === null ? 'Remove highlight' : `Highlight ${getHighlightSwatch(color).label.toLowerCase()}`) +
-    markKept(where),
+    words.highlight(color === null ? null : getHighlightSwatch(color).label, markKept(where)),
   typeAction: (label: string) => label,
   // Settings ▸ Settled chats deletes the same way (useDeleteSettledChats).
   deleteSettled: (where: ChatMenuPlace = LOCAL) =>
-    where.kind === 'environment'
-      ? `Delete chat and history on ${where.machineName} for good`
-      : 'Delete chat and history for good',
+    where.kind === 'environment' ? words.deleteChatAndHistoryOn(where.machineName) : words.deleteChatAndHistory,
 } as const

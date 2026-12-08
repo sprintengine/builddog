@@ -5,7 +5,9 @@ import { existsSync } from 'node:fs'
  * the CLI itself checks.
  */
 export function claudeManagedMcpConfigPath(platform: NodeJS.Platform = process.platform): string {
+  // not-copy: a file path that the CLI checks.
   if (platform === 'darwin') return '/Library/Application Support/ClaudeCode/managed-mcp.json'
+  // not-copy: a file path that the CLI checks.
   if (platform === 'win32') return 'C:\\Program Files\\ClaudeCode\\managed-mcp.json'
   return '/etc/claude-code/managed-mcp.json'
 }

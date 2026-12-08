@@ -93,7 +93,7 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
     setIsPairing(false);
 
     if (!pairResult.ok || !pairResult.data) {
-      setErrorMessage(pairResult.message ?? "The desktop refused the tailnet pairing.");
+      setErrorMessage(pairResult.message ?? appCopy.phone.pairing.pairingScreen.theDesktopRefusedTheTailnet);
       return;
     }
 
@@ -225,7 +225,7 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
   );
 }
 
-const defaultDeviceName = `BuildDog ${Platform.OS === "ios" ? "iPhone" : Platform.OS === "android" ? "Android" : "Mobile"}`;
+const defaultDeviceName = appCopy.phone.pairing.pairingScreen.defaultDeviceName(Platform.OS);
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({

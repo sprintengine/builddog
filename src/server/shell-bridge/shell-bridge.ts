@@ -6,9 +6,8 @@ import type { TerminalLaunchPreparation } from '../terminals/terminal-launch-pre
 // itself: sealing secrets with the OS keychain, the shell's part of a terminal
 // agent's launch (its plugin copy, MCP sync, skills and hook install; the pty
 // itself is the server's), bringing a tab forward when a notice
-// is clicked, OS notifications, the analytics sink (consent and the install id
-// stay with the shell), the gate that says the launcher and plugin home are
-// written, and shrinking an uploaded picture with the shell's image codec.
+// is clicked, OS notifications, the gate that says the launcher and plugin home
+// are written, and shrinking an uploaded picture with the shell's image codec.
 //
 // In process the shell's services answer directly (src/main/shell-bridge.ts),
 // so the flag-off path runs through this same interface. Out of process each
@@ -39,8 +38,6 @@ export type ShellNotice = {
   activate?: ShellRevealTarget
 }
 
-export type ShellAnalyticsEvent = { name: string; properties: Record<string, unknown> }
-
 export type ShellBridge = {
   cipher: {
     /** Whether the OS keychain can seal now; on Linux it answers false until the app is ready. */
@@ -54,7 +51,6 @@ export type ShellBridge = {
   /** The reveal-tab capability. False when no window could show it. */
   reveal: { tab(target: ShellRevealTarget): Promise<boolean> }
   notify(notice: ShellNotice): void
-  analytics(event: ShellAnalyticsEvent): void
   /** Resolves once the shell has written the launcher and the plugin home; every agent launch waits on it. */
   integrationsReady(): Promise<void>
 }
@@ -75,7 +71,6 @@ export const SHELL_BRIDGE_METHODS = {
 
 export const SHELL_BRIDGE_EVENTS = {
   notify: 'shell.notify',
-  analytics: 'shell.analytics',
 } as const
 
 const encoder = new TextEncoder()

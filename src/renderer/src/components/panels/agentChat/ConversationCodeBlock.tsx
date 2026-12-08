@@ -93,7 +93,8 @@ function watchBracketedPaste(sessionId: string) {
 // the middle of whatever another terminal is doing.
 async function pasteInTerminal(context: ConversationLinkContext, command: string): Promise<void> {
   const report = (title: string, description?: string): void => void showToast({ tone: 'error', title, description })
-  if (!getModel(context.workspaceId)) return report('Open the workspace to run this in a terminal')
+  if (!getModel(context.workspaceId))
+    return report(appCopy.panels.agentChat.conversationCodeBlock.openTheWorkspaceToRun)
   const terminalId = `chat-run-${Date.now()}`
   const sessionId = `terminal-${terminalId}`
   const watch = watchBracketedPaste(sessionId)
@@ -103,7 +104,7 @@ async function pasteInTerminal(context: ConversationLinkContext, command: string
       workspaceId: context.workspaceId,
       terminalId,
     })
-    if (!result.ok) return report("Couldn't start a terminal", result.message)
+    if (!result.ok) return report(appCopy.panels.agentChat.conversationCodeBlock.couldntStartATerminal, result.message)
     const firstLine = command.split('\n', 1)[0]
     focusOrAddTerminalTab(
       context.workspaceId,
@@ -122,7 +123,10 @@ async function pasteInTerminal(context: ConversationLinkContext, command: string
       description: appCopy.panels.agentChat.conversationCodeBlock.thisShellWouldRunA,
     })
   } catch (error) {
-    report("Couldn't start a terminal", error instanceof Error ? error.message : String(error))
+    report(
+      appCopy.panels.agentChat.conversationCodeBlock.couldntStartATerminal,
+      error instanceof Error ? error.message : String(error),
+    )
   } finally {
     watch.dispose()
   }

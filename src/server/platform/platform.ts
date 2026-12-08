@@ -40,6 +40,7 @@ export function installStudioPlatform(platform: StudioPlatform): void {
 /** The installed platform. Throws when none is: a missing install is a wiring bug, not a state to degrade through. */
 export function studioPlatform(): StudioPlatform {
   if (!installed) {
+    // not-copy: Only a wiring mistake, an entry that never installed a platform, raises this.
     throw new Error('No BuildDog platform is installed. The entry installs one before it builds any service.')
   }
   return installed

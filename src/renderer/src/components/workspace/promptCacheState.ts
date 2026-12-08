@@ -96,7 +96,7 @@ export function promptCacheMarkTone(
 
 // "8m", or "under a minute" where the short form has nothing to say.
 function span(ms: number): string {
-  return formatRelativeMs(0, ms) || 'under a minute'
+  return formatRelativeMs(0, ms) || copy.workspace.promptCacheState.underAMinute
 }
 
 /**
@@ -106,7 +106,9 @@ function span(ms: number): string {
  */
 export function promptCacheCopy(state: PromptCacheState, now: number): { label: string; detail: string } {
   const tokens =
-    state.recacheTokens !== null ? `~${formatTokenCount(state.recacheTokens)} tokens` : 'the whole conversation'
+    state.recacheTokens !== null
+      ? copy.workspace.promptCacheState.aboutTokens(formatTokenCount(state.recacheTokens))
+      : copy.workspace.promptCacheState.theWholeConversation
   if (state.kind === 'warm') {
     return {
       label: copy.workspace.promptCacheState.cacheWarmLeft(span(state.remainingMs)),

@@ -23,11 +23,11 @@ const DesignGlobalSurface = React.lazy(() => import('../components/workspace/glo
 export const designRendererModule: RendererModule = {
   manifest: {
     id: 'design',
-    displayName: 'Design',
+    displayName: copy.modules.designModule.design,
     version: 1,
     publisher: 'sprintengine',
     category: 'insight',
-    summary: 'The Design door: see the design systems you have, rendered, and point at new ones on disk.',
+    summary: copy.modules.designModule.theDesignDoorSeeThe,
     defaultEnabled: true,
   },
   registerRenderer(host) {

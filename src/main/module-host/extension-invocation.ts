@@ -10,8 +10,7 @@
 // - a paired device or another app over its Studio connection, or a device
 //   calling the extension's MCP tool through the tailnet gateway: what that
 //   connection was granted, and its ceiling;
-// - an owner's browser tab: the person's grant, but never the terminals
-//   (`noTerminals`), which a browser does not reach directly either;
+// - an owner's browser tab: the person's grant, the terminals included;
 // - nothing (Studio's own parts' startup hooks): the person. An extension's
 //   worker is held to invocations it is handed (server/extensions/workers/
 //   worker-session.ts): its activation, and a background extension's own
@@ -36,6 +35,7 @@ import {
 import type { AgentStarter } from '../../shared/agent-state'
 import { isMostPermissiveCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { clampPresetToCeiling } from '../../shared/permission-ceiling'
+import { copy } from '../../shared/copy'
 
 export type ExtensionInvoker = {
   /** What the invoker holds, and whether it is the person at this machine. */
@@ -44,14 +44,6 @@ export type ExtensionInvoker = {
   permissionCeiling: CliPermissionPreset | null
   /** Who it is, for a refusal's words: "this device", "this app", "the agent". */
   label: string
-  /**
-   * It may not reach this machine's terminals, whatever it holds: an owner's
-   * browser tab, which holds the owner's grant but is refused the terminals
-   * when it asks Studio for them directly (studio-browser-reach.ts), so it is
-   * refused them through an extension as well. Absent, the terminals are
-   * held to `principal.owner` alone.
-   */
-  noTerminals?: true
   /**
    * Who that is, for what it starts: an agent or chat started during the
    * invocation keeps it, so its later hooks run as the same someone.
@@ -100,7 +92,9 @@ export function ownerInvoker(
  * permission, and a chat it starts runs on Manual. What an action no one
  * known set off runs as.
  */
-export function nobodyInvoker(label = 'someone BuildDog no longer knows'): ExtensionInvoker {
+export function nobodyInvoker(
+  label = copy.main.moduleHost.extensionInvocation.someoneBuildDogNoLongerKnows,
+): ExtensionInvoker {
   return {
     principal: studioPrincipal({ owner: false, permissions: [] }),
     permissionCeiling: 'manual',
@@ -136,14 +130,13 @@ export function boundToRegistrant<A extends unknown[], R>(listener: (...args: A)
  * Why `invoker`'s authority would be lost on a path that answers as the person
  * (a surface's calls go over the window's own connection, which carries no
  * ceiling), or null when nothing would be: the person, held to no ceiling
- * short of the loosest preset, and not a browser tab.
+ * short of the loosest preset.
  */
 export function narrowerThanThePerson(invoker: ExtensionInvoker): string | null {
-  if (!invoker.principal.owner) return `${invoker.label} is not the person at this machine`
-  if (invoker.noTerminals) return `${invoker.label} is a browser tab, which does not reach the terminals`
+  if (!invoker.principal.owner) return copy.main.moduleHost.extensionInvocation.isNotThePersonAt(invoker.label)
   const ceiling = invoker.permissionCeiling
   if (ceiling !== null && !isMostPermissiveCliPermissionPreset(ceiling))
-    return `${invoker.label} runs on ${ceiling}, and asks before it runs a command`
+    return copy.main.moduleHost.extensionInvocation.runsOnAndAsksBefore(invoker.label, ceiling)
   return null
 }
 

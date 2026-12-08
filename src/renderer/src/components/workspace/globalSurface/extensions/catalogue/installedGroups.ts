@@ -26,9 +26,9 @@ export type InstalledSourceGroup = {
 
 /** Headings for the rows no install receipt claims. */
 const PROVENANCE_LABEL: Record<string, string> = {
-  Bundled: 'Bundled with the app',
-  User: 'Added on this machine',
-  Custom: 'Added on this machine',
+  Bundled: copy.workspace.globalSurface.extensions.catalogue.installedGroups.bundledWithTheApp,
+  User: copy.workspace.globalSurface.extensions.catalogue.installedGroups.addedOnThisMachine,
+  Custom: copy.workspace.globalSurface.extensions.catalogue.installedGroups.addedOnThisMachine,
 }
 
 function provenanceKey(row: InstalledExtension): string {

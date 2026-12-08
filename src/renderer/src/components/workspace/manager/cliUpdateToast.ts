@@ -234,9 +234,7 @@ export async function runCliUpdateFromToast(
         tone: 'warn',
         cli,
         title: copy.workspace.manager.cliUpdateToast.didNotUpdate(name),
-        description: failure(
-          `The update finished but the version is still ${before ?? 'the same'}. Settings › Agents has the command to run by hand.`,
-        ),
+        description: failure(copy.workspace.manager.cliUpdateToast.theVersionIsStill(before)),
       })
     } else {
       // A failure: said once, with the command's output under Details and
@@ -248,7 +246,8 @@ export async function runCliUpdateFromToast(
         cli,
         title: copy.workspace.manager.cliUpdateToast.didNotUpdate(name),
         description:
-          cliUpdateFailureSentence(result.log, name) ?? failure(result.error ?? 'The update did not finish.'),
+          cliUpdateFailureSentence(result.log, name) ??
+          failure(result.error ?? copy.workspace.manager.cliUpdateToast.theUpdateDidNotFinish),
         ...(result.log.trim() ? { detail: ansiPlainText(result.log).trim() } : {}),
         actions: [
           {

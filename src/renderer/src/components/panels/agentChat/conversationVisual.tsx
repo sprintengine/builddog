@@ -68,13 +68,13 @@ export function useVisualDrawing(
     }
   }, [wanted, scripted, cached, appearance, code, attempt])
   if (sealed) {
-    if ('error' in sealed) return { note: `Shown as source: ${sealed.error}` }
+    if ('error' in sealed) return { note: copy.panels.agentChat.conversationVisual.shownAsSource(sealed.error) }
     return { drawing: <SealedVisualFrame url={sealed.url} title={sealed.title} appearance={appearance} /> }
   }
   const result = cached ?? (drawn?.code === code ? drawn.result : undefined)
   if (!wanted || !result) return {}
   if ('error' in result) {
-    const note = `Shown as source: ${result.error}`
+    const note = copy.panels.agentChat.conversationVisual.shownAsSource(result.error)
     return result.retry
       ? {
           note,

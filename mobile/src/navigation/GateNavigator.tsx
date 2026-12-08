@@ -46,7 +46,9 @@ export function GateNavigator() {
             <SessionStatusScreen
               desktopCount={sessions.length}
               onDisconnect={() => removeSession(session.deviceId)}
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
               onOpenSettings={() => navigation.navigate("Settings")}
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
               onStartPairing={() => navigation.navigate("Pairing")}
               session={session}
             />
@@ -54,6 +56,7 @@ export function GateNavigator() {
         </Stack.Screen>
       ) : (
         <Stack.Screen name="Welcome">
+          {/* not-copy: this is a route name that the navigator matches, and no person reads it. */}
           {({ navigation }) => <WelcomeRoute onStartPairing={() => navigation.navigate("Pairing")} />}
         </Stack.Screen>
       )}
@@ -61,8 +64,10 @@ export function GateNavigator() {
         {({ navigation }) => (
           <SettingsRoute
             onBack={() => navigation.goBack()}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenAppearance={() => navigation.navigate("Appearance")}
             onOpenChatGrouping={() => navigation.navigate("ChatGrouping")}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenDesktops={() => navigation.navigate("Desktop", { deviceId: "" })}
           />
         )}
@@ -79,6 +84,7 @@ export function GateNavigator() {
               }}
               onRename={(name) => renameSession(route.params.deviceId, name)}
               onSelect={() => selectSession(route.params.deviceId)}
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
               onStartPairing={() => navigation.navigate("Pairing")}
               session={sessions.find((candidate) => candidate.deviceId === route.params.deviceId) ?? null}
             />
@@ -87,8 +93,10 @@ export function GateNavigator() {
               activeDeviceId={activeDeviceId}
               isFleetRefreshing={isFleetRefreshing}
               onBack={() => navigation.goBack()}
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
               onOpenDesktop={(deviceId) => navigation.push("Desktop", { deviceId })}
               onRefreshFleet={refreshFleet}
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
               onStartPairing={() => navigation.navigate("Pairing")}
               sessions={sessions}
             />

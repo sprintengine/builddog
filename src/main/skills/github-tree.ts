@@ -24,6 +24,7 @@ import {
 } from '../../shared/skill-repo'
 import type { SkillTreeEntry } from './scan'
 import { readStudioEnv } from '../../shared/studio-env'
+import { copy } from '../../shared/copy'
 
 export type SkillFetch = (url: string, init: RequestInit) => Promise<Response>
 
@@ -257,7 +258,7 @@ function readRateLimitHint(response: Pick<Response, 'status' | 'headers'>): Skil
 function refuseOtherHost(ref: SkillRepoRef): void {
   if (ref.ssh || (ref.host && ref.host !== DEFAULT_SKILL_REPO_HOST)) {
     throw new SkillFetchError(
-      `Reading a repository on ${ref.host ?? DEFAULT_SKILL_REPO_HOST} needs git, which is not installed on this machine. Install git and try again.`,
+      copy.main.skills.githubTree.readingARepositoryOnNeeds(ref.host ?? DEFAULT_SKILL_REPO_HOST),
     )
   }
 }
@@ -271,7 +272,7 @@ export async function resolveSkillRepoCommit(ref: SkillRepoRef, options: SkillGi
     options,
   )
   if (typeof body.sha !== 'string' || body.sha.length === 0) {
-    throw new SkillFetchError(`GitHub did not return a commit for ${ref.owner}/${ref.repo}.`)
+    throw new SkillFetchError(copy.main.skills.githubTree.gitHubDidNotReturnA(ref.owner, ref.repo))
   }
   return body.sha
 }
@@ -282,7 +283,7 @@ async function fetchDefaultBranch(ref: SkillRepoRef, options: SkillGithubOptions
     options,
   )
   if (typeof body.default_branch !== 'string' || body.default_branch.length === 0) {
-    throw new SkillFetchError(`GitHub did not report a default branch for ${ref.owner}/${ref.repo}.`)
+    throw new SkillFetchError(copy.main.skills.githubTree.gitHubDidNotReportA(ref.owner, ref.repo))
   }
   return body.default_branch
 }
@@ -303,16 +304,14 @@ export async function fetchSkillRepoTree(
     options,
   )
   if (body.truncated === true) {
-    throw new SkillFetchError(
-      `${ref.owner}/${ref.repo} is too large for GitHub to list in one request, so it cannot be scanned completely.`,
-    )
+    throw new SkillFetchError(copy.main.skills.githubTree.isTooLargeForGitHub(ref.owner, ref.repo))
   }
   if (!Array.isArray(body.tree)) {
-    throw new SkillFetchError(`GitHub returned no file listing for ${ref.owner}/${ref.repo}.`)
+    throw new SkillFetchError(copy.main.skills.githubTree.gitHubReturnedNoFileListing(ref.owner, ref.repo))
   }
   if (body.tree.length > DEFAULT_SKILL_MAX_TREE_ENTRIES) {
     throw new SkillFetchError(
-      `${ref.owner}/${ref.repo} lists more than ${DEFAULT_SKILL_MAX_TREE_ENTRIES} files, which is too large to scan.`,
+      copy.main.skills.githubTree.listsMoreThanFilesWhich(ref.owner, ref.repo, DEFAULT_SKILL_MAX_TREE_ENTRIES),
     )
   }
   return { commitSha, entries: body.tree.map(normalizeTreeEntry).filter(isTreeEntry) }
@@ -354,12 +353,12 @@ export async function fetchSkillRepoFile(
 async function fetchJson<T>(url: string, options: SkillGithubOptions): Promise<T> {
   const body = await fetchBytes(url, { accept: 'application/vnd.github+json' }, options, {
     maxBytes: DEFAULT_SKILL_MAX_LISTING_BYTES,
-    describeOverflow: (limit) => `This repository's file listing is larger than ${limit} bytes.`,
+    describeOverflow: (limit) => copy.main.skills.githubTree.thisRepositorysFileListingIs(limit),
   })
   try {
     return JSON.parse(body.toString('utf8')) as T
   } catch {
-    throw new SkillFetchError('GitHub returned a response that could not be read as JSON.')
+    throw new SkillFetchError(copy.main.skills.githubTree.gitHubReturnedAResponseThat)
   }
 }
 
@@ -375,7 +374,7 @@ async function fetchBytes(
   const fetcher = options.fetcher ?? defaultFetch
   const maxBytes = limit?.maxBytes ?? options.maxFileBytes ?? DEFAULT_SKILL_MAX_FILE_BYTES
   const describeOverflow =
-    limit?.describeOverflow ?? ((bytes: number) => `A file in this repository is larger than ${bytes} bytes.`)
+    limit?.describeOverflow ?? ((bytes: number) => copy.main.skills.githubTree.aFileInThisRepository(bytes))
   const token = options.token?.trim()
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_SKILL_FETCH_TIMEOUT_MS)
@@ -384,11 +383,14 @@ async function fetchBytes(
     try {
       response = await fetcher(parsed.toString(), {
         method: 'GET',
+        // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
         headers: { ...headers, ...(token ? { authorization: `Bearer ${token}` } : {}) },
         signal: controller.signal,
       })
     } catch (error) {
-      throw new SkillFetchError(`Could not reach GitHub. ${error instanceof Error ? error.message : String(error)}`)
+      throw new SkillFetchError(
+        copy.main.skills.githubTree.couldNotReachGitHub(error instanceof Error ? error.message : String(error)),
+      )
     }
     if (!response.ok) {
       const hint = readRateLimitHint(response)
@@ -401,18 +403,15 @@ async function fetchBytes(
 }
 
 function githubErrorMessage(response: Response, hint: SkillRateLimitHint): string {
-  if (response.status === 404) return 'That repository could not be found, or it is not public.'
-  if (hint.exhausted) {
-    const until = hint.resetAt ? ` It resets at ${hint.resetAt}.` : ''
-    return `GitHub rate-limited this request. Adding a GitHub token in Settings raises the limit.${until}`
-  }
+  if (response.status === 404) return copy.main.skills.githubTree.thatRepositoryCouldNotBe
+  if (hint.exhausted) return copy.main.skills.githubTree.gitHubRateLimitedThisRequest(hint.resetAt)
   // A 403 whose headers do NOT say the limit is spent: the repository itself is
   // refused — private, blocked, or behind an org's SSO. Calling that a rate
   // limit told people to wait an hour for something that never changes.
   if (response.status === 403) {
-    return 'GitHub refused this request. The repository may be private, blocked, or behind single sign-on.'
+    return copy.main.skills.githubTree.gitHubRefusedThisRequestThe
   }
-  return `GitHub replied with HTTP ${response.status}.`
+  return copy.main.skills.githubTree.gitHubRepliedWithHTTP(response.status)
 }
 
 /**
@@ -468,17 +467,18 @@ function parseAllowedUrl(value: string): URL {
   try {
     url = new URL(value)
   } catch {
-    throw new SkillFetchError('Skill source URL is invalid.')
+    throw new SkillFetchError(copy.main.skills.githubTree.skillSourceURLIsInvalid)
   }
-  if (url.protocol !== 'https:') throw new SkillFetchError('Skill source URL must use HTTPS.')
+  if (url.protocol !== 'https:') throw new SkillFetchError(copy.main.skills.githubTree.skillSourceURLMustUse)
   const extraHosts = parseMarketplaceExtraHosts(readStudioEnv(MARKETPLACE_EXTRA_HOSTS_ENV))
   if (!isMarketplaceSourceHostAllowed(url.hostname, extraHosts)) {
-    throw new SkillFetchError(`Skill source host "${url.hostname}" is not on the allowlist.`)
+    throw new SkillFetchError(copy.main.skills.githubTree.skillSourceHostIsNot(url.hostname))
   }
   return url
 }
 
 async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
+  // not-copy: Electron always provides fetch, so only a broken runtime could raise this.
   if (typeof globalThis.fetch !== 'function') throw new SkillFetchError('fetch is not available.')
   return globalThis.fetch(url, init)
 }

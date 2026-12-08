@@ -159,12 +159,9 @@ test('a call is held to every invoker the worker serves then: their common permi
   const twoCalls = heldToAll(ownerInvoker(null, 'the agent', agent), [ownerInvoker('auto', 'the agent', agent)])
   assert.deepEqual(twoCalls.starter, agent)
   assert.deepEqual(held.starter, { kind: 'nobody' }, 'the person and a device share no starter')
-  // A browser tab served at the same time takes the terminals from every call the worker makes meanwhile.
-  const tab = { ...ownerInvoker(null, 'your browser'), noTerminals: true as const }
-  const withTab = heldToAll(owner, [owner, tab])
-  assert.equal(withTab.principal.owner, true)
-  assert.equal(withTab.noTerminals, true)
-  assert.equal(heldToAll(owner, [owner, capped]).noTerminals, undefined)
+  // An owner's browser tab served at the same time is the person too: it narrows nothing.
+  const tab = ownerInvoker(null, 'your browser')
+  assert.equal(heldToAll(owner, [owner, tab]), owner)
   // Narrowed or not, a call keeps its window and its replacement call: a runCommand names them back.
   const replacing = { ...ownerInvoker(), connectionId: 'window-a', replacementCall: 'call-1' }
   const narrowed = heldToAll(replacing, [replacing, capped])

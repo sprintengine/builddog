@@ -25,6 +25,7 @@ import { appUsageService, type UsageService, type UsageServiceWorkspace } from '
 import { createUsageLimitsDiskCache, USAGE_LIMITS_CACHE_FILE } from '../../main/usage-limits/disk-cache'
 import type { UsageLimitResumer } from '../../main/usage-limits/resume'
 import { usageLimitsStore, type UsageLimitsStore } from '../../main/usage-limits/store'
+import { copy } from '../../shared/copy'
 
 // What the Studio keeps beside its chats, for every chat at once, as the
 // Studio protocol serves it (`usageLimits.*`, `usageLimitResumes.*`,
@@ -92,13 +93,22 @@ export function createStudioChatStores(deps: StudioChatStoresDeps): StudioChatSt
       peers: () => deps.mesh?.()?.listConnections() ?? [],
       askPeer: async (connectionId, args, options) => {
         const mesh = deps.mesh?.()
-        if (!mesh) return { ok: false, status: 'offline', message: 'Remote control is not running here.' }
+        if (!mesh)
+          return {
+            ok: false,
+            status: 'offline',
+            message: copy.server.chatStores.chatStoresDomain.remoteControlIsNotRunning,
+          }
         return mesh.readUsage({ connectionId, args, timeoutMs: options.timeoutMs })
       },
       localMachine: () => {
         const hostName = deps.hostName?.() ?? ''
         const own = resolveLocalMachineIdentity(hostName, deps.machineMarks?.())
-        return { label: shortHostName(hostName) || 'This machine', kind: own.kind, color: own.colour }
+        return {
+          label: shortHostName(hostName) || copy.server.chatStores.chatStoresDomain.thisMachine,
+          kind: own.kind,
+          color: own.colour,
+        }
       },
       pairedMachine: (machineName) => {
         const identity = resolveMachineIdentity({ kind: 'paired', name: machineName }, deps.machineMarks?.())

@@ -162,7 +162,9 @@ of each surface and the check in `src/server/agent-surfaces/`; the card in
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
 and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another
-task in its same CLI session with `subagent.resume`, and its row counts the rounds. Doc: `docs/conversations.md`
+task in its same CLI session with `subagent.resume`, and its row counts the rounds. One that a usage limit stopped is
+resumed as a new round when the limit resets (`src/main/usage-limits/resume.ts`, wired in `src/server/core/studio-core.ts`),
+and its row says until when it waits. Doc: `docs/conversations.md`
 ("Subagents as full chats"). Tests: `src/main/automation/subagent-tools.test.ts`,
 `src/server/core/subagent-resume.test.ts` (a resume end to end, through the host and the runtime).
 
@@ -173,7 +175,13 @@ Tests: `src/main/automation/plugin-tools.test.ts`, `mobile/src/features/conversa
 
 **Scheduled messages and usage-limit resumes**: `src/main/scheduled-messages/scheduled-messages.ts`,
 `src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`; what extensions read of them in
-`src/main/module-host/module-usage-limits.ts`.
+`src/main/module-host/module-usage-limits.ts`. A resume covers the chat, a sub-agent that the app runs, and the
+sub-agents of an agent CLI that the limit stopped, which its parent's resume names. The same ledger sends on the
+chats and sub-agents that a restart, an update or a crash cut short: written down as the server stops
+(`recordRestart`, a leg of `src/server/desktop/desktop-server.ts` and of `studio-core.ts`'s own shutdown), and after
+a crash read from the runtime's open turns (`recoverInterruptedTurns` in `src/main/conversation-runtime.ts`). For
+the minute before one goes out, its chat's tray row says that the app restarted, with Cancel
+(`src/renderer/src/components/panels/agentChat/usageLimitResume.tsx`). Tests: `src/main/usage-limits/resume.test.ts`.
 
 **Schedule on the composer's "+"** (quick times, recent repeats, Custom…; a message sent later in a chat, a New chat
 started later): `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.tsx`, the times in
@@ -794,7 +802,9 @@ account menu's Usage row, with the week's bars and today's cost, in
 
 **App rail** (Home, Extensions, and at its foot the update glyph, Settings and the account):
 `src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
-`SidebarAccountBar.tsx` at its foot; the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`; the
+`SidebarAccountBar.tsx` at its foot; the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
+to update waits for the agents that are working, ten minutes at most, and a press while it waits is Update now
+(`src/main/update-service.ts`, counted by `whatQuitStops` in `src/main/app-services.ts`). The
 signed-out account face in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu
 (`AccountControl` in `SidebarAccountBar.tsx`): Usage opens its page, and Remote, Sessions and Processes slide to
 their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/workspace/topbar/RemotePopover.tsx`, `SessionsPopover.tsx` and

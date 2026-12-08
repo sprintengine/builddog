@@ -35,6 +35,7 @@ const ITEM_ATTR = 'data-toolbar-item'
 // menu walks its options, a text field moves the caret; the band walks BETWEEN
 // items. When both answer, the band wins by accident — its `move(null, 1)`
 // fallback teleports focus to item one from wherever the person was.
+// not-copy: a CSS selector, which code matches and no person reads.
 const NESTED_COMPOSITE = '[role="radiogroup"], [role="menu"], input, textarea, select'
 
 // Is this subtree inside a Toolbar band? Composite children read it and join

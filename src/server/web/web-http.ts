@@ -98,6 +98,7 @@ export type CookieOptions = {
 
 /** A session-style cookie: `HttpOnly`, `SameSite=Strict`, no `Domain`. */
 export function serializeCookie(name: string, value: string, options: CookieOptions): string {
+  // not-copy: The attributes of a Set-Cookie header, which the browser reads and no person does.
   return [
     `${name}=${value}`,
     `Path=${options.path ?? '/'}`,
@@ -149,6 +150,7 @@ export function readBody(request: IncomingMessage, limit: number): Promise<Buffe
     request.on('data', (chunk: Buffer) => {
       size += chunk.length
       if (size > limit) {
+        // not-copy: Every caller catches this and answers with words of its own.
         reject(Object.assign(new Error('Request body too large.'), { status: 413 }))
         request.destroy()
         return

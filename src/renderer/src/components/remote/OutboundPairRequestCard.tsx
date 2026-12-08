@@ -99,11 +99,11 @@ export function OutboundPairRequestCard({
       ) : null}
       <div className="flex items-center gap-2">
         <span className="font-mono text-micro tabular-nums text-[color:var(--tone-warn)]">
-          {lapsed ? 'Lapsed' : `${minutes}:${String(seconds).padStart(2, '0')}`}
+          {lapsed ? copy.remote.outboundPairRequestCard.lapsed : `${minutes}:${String(seconds).padStart(2, '0')}`}
         </span>
         <span className="flex-1" />
         <OutlineButton size="sm" disabled={stopping} onClick={() => void stop()}>
-          {stopping ? 'Stopping…' : 'Stop waiting'}
+          {stopping ? copy.remote.outboundPairRequestCard.stopping : copy.remote.outboundPairRequestCard.stopWaiting}
         </OutlineButton>
       </div>
     </div>

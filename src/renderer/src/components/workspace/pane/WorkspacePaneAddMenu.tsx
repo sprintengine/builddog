@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react'
 import { IconButton, MenuItem, Popover, Tooltip } from '../../ui'
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import type { PaneKindDefinition, PaneLaunchKind } from './paneKinds'
+import { copy } from '../../../../../shared/copy'
 
 // The strip's "+": a menu of the kinds this workspace can open, each row with
 // its glyph and the letter that opens it while the menu is showing. Rows are
@@ -34,7 +35,7 @@ export function WorkspacePaneAddMenu({
   onPick,
   open: heldOpen,
   onOpenChange,
-  label = 'Open in the pane',
+  label = copy.workspace.pane.workspacePaneAddMenu.openInThePane,
 }: WorkspacePaneAddMenuProps) {
   const [ownOpen, setOwnOpen] = useState(false)
   const open = heldOpen ?? ownOpen

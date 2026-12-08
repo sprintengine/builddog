@@ -2,6 +2,8 @@ import { BrowserWindow, Menu, type IpcMain } from 'electron'
 import type { AppMenuAcceleratorUpdate, AppMenuAcceleratorUpdateResult } from '../shared/electron-api'
 import { readStudioEnv } from '../shared/studio-env'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
+import { appMenuBarLabel, type AppMenuBarId } from '../shared/app-menu-bar'
+import { copy } from '../shared/copy'
 
 const MENU_ACCELERATOR_COMMAND_IDS = new Set([
   'app.settings.open',
@@ -122,10 +124,11 @@ export function registerAppMenuIpc(ipcMain: IpcMain): void {
 export function createAppMenu(platform: NodeJS.Platform = process.platform): Menu {
   return Menu.buildFromTemplate([
     {
-      label: 'File',
+      id: 'file' satisfies AppMenuBarId,
+      label: appMenuBarLabel('file'),
       submenu: [
         {
-          label: 'Settings',
+          label: copy.main.appMenu.settings,
           accelerator: menuAccelerator('app.settings.open', 'CmdOrCtrl+,'),
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'app.settings.open'),
         },
@@ -137,7 +140,7 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
         platform === 'darwin'
           ? { role: 'close' }
           : {
-              label: 'Close Window',
+              label: copy.main.appMenu.closeWindow,
               accelerator: 'Ctrl+W',
               click: (_, win, event) =>
                 closeWindowFromMenu(win ?? BrowserWindow.getFocusedWindow(), event.triggeredByAccelerator === true),
@@ -148,11 +151,12 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
         // goes through `before-quit`, so it is asked about like any other.
         // The role's own macOS label names the app by Electron's name, which
         // stays the one the install had (app-instance.ts).
-        platform === 'darwin' ? { role: 'quit', label: `Quit ${STUDIO_PRODUCT_NAME}` } : { role: 'quit' },
+        platform === 'darwin' ? { role: 'quit', label: copy.main.appMenu.quit(STUDIO_PRODUCT_NAME) } : { role: 'quit' },
       ],
     },
     {
-      label: 'Edit',
+      id: 'edit' satisfies AppMenuBarId,
+      label: appMenuBarLabel('edit'),
       submenu: [
         { role: 'undo' },
         { role: 'redo' },
@@ -164,25 +168,26 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
       ],
     },
     {
-      label: 'View',
+      id: 'view' satisfies AppMenuBarId,
+      label: appMenuBarLabel('view'),
       submenu: [
         {
-          label: 'Toggle File Explorer',
+          label: copy.main.appMenu.toggleFileExplorer,
           accelerator: menuAccelerator('panel.files.toggle', 'CmdOrCtrl+Shift+E'),
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'panel.files.toggle'),
         },
         {
-          label: 'Toggle Code Editor',
+          label: copy.main.appMenu.toggleCodeEditor,
           accelerator: menuAccelerator('panel.editor.toggle', 'CmdOrCtrl+Shift+O'),
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'panel.editor.toggle'),
         },
         {
-          label: 'Toggle Git Panel',
+          label: copy.main.appMenu.toggleGitPanel,
           accelerator: menuAccelerator('panel.git.toggle', 'CmdOrCtrl+Shift+G'),
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'panel.git.toggle'),
         },
         {
-          label: 'Toggle Workspace Pane',
+          label: copy.main.appMenu.toggleWorkspacePane,
           accelerator: menuAccelerator('pane.toggle', 'CmdOrCtrl+Alt+B'),
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'pane.toggle'),
         },
@@ -193,7 +198,7 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
         ...(process.env.NODE_ENV === 'development' || readStudioEnv('SPRINTENGINE_DIAGNOSTICS') === '1'
           ? [
               {
-                label: 'Performance Diagnostics',
+                label: copy.main.appMenu.performanceDiagnostics,
                 click: (_: unknown, win: Electron.BaseWindow | undefined) =>
                   sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'diagnostics.open'),
               } as Electron.MenuItemConstructorOptions,
@@ -207,36 +212,36 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
         // Not the roles: each keeps the label and key its role had, and also
         // puts the browser pane's pages back at their own zoom after it.
         {
-          label: 'Actual Size',
+          label: copy.main.appMenu.actualSize,
           accelerator: 'CmdOrCtrl+0',
           click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 0),
         },
         {
-          label: 'Zoom In',
+          label: copy.main.appMenu.zoomIn,
           accelerator: 'CmdOrCtrl+=',
           click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 1),
         },
         {
-          label: 'Zoom Out',
+          label: copy.main.appMenu.zoomOut,
           accelerator: 'CmdOrCtrl+-',
           click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), -1),
         },
         // The numeric keypad sends key codes of its own, which the number-row
         // keys above never match. Hidden, so the menu lists each command once.
         {
-          label: 'Actual Size',
+          label: copy.main.appMenu.actualSize,
           accelerator: 'CmdOrCtrl+num0',
           visible: false,
           click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 0),
         },
         {
-          label: 'Zoom In',
+          label: copy.main.appMenu.zoomIn,
           accelerator: 'CmdOrCtrl+numadd',
           visible: false,
           click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 1),
         },
         {
-          label: 'Zoom Out',
+          label: copy.main.appMenu.zoomOut,
           accelerator: 'CmdOrCtrl+numsub',
           visible: false,
           click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), -1),
@@ -246,7 +251,7 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
         // covers it on Windows and Linux; macOS matches the Shift chord only
         // when it is spelled out.
         {
-          label: 'Zoom In',
+          label: copy.main.appMenu.zoomIn,
           accelerator: 'CmdOrCtrl+Plus',
           visible: false,
           click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 1),
@@ -254,7 +259,7 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
         ...(platform === 'darwin'
           ? ([
               {
-                label: 'Zoom In',
+                label: copy.main.appMenu.zoomIn,
                 accelerator: 'CmdOrCtrl+Shift+=',
                 visible: false,
                 click: (_, win) => zoomFocusedWindow(win ?? BrowserWindow.getFocusedWindow(), 1),
@@ -266,18 +271,20 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
       ],
     },
     {
-      label: 'Window',
+      id: 'window' satisfies AppMenuBarId,
+      label: appMenuBarLabel('window'),
       submenu: [{ role: 'minimize' }, { role: 'zoom' }],
     },
     {
-      label: 'Help',
+      id: 'help' satisfies AppMenuBarId,
+      label: appMenuBarLabel('help'),
       submenu: [
         {
-          label: 'Check For Updates',
+          label: copy.main.appMenu.checkForUpdates,
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'app.updates.check'),
         },
         {
-          label: `About ${STUDIO_PRODUCT_NAME}`,
+          label: copy.main.appMenu.about(STUDIO_PRODUCT_NAME),
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'show-about'),
         },
       ],

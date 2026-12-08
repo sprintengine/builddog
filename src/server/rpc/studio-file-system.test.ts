@@ -408,7 +408,7 @@ test('a paired app’s ~/ path is the file in the home folder, held to the same 
   assert.equal(codeOf(await app.request('files.readImage', { path: '~/elsewhere.png' })), 'not_found')
 })
 
-test('an owner’s connection held to known folders (a tailnet one) names only them; Studio’s own window names any', async () => {
+test('a grant that is not an owner’s names only the folders Studio knows; an owner’s names any, on any connection', async () => {
   const at = disk()
   const router = createStudioRpcRouter({
     backend: createFakeBackend(),
@@ -416,11 +416,12 @@ test('an owner’s connection held to known folders (a tailnet one) names only t
     fileSystem: createStudioFileSystem({ readableRoots: () => [at.workspace], writableRoots: () => [at.workspace] }),
   })
   cleanups.push(() => router.close())
-  const grant = studioWindowGrant()
-  const tailnet = { connectionId: 't', slot: 1, ownWindow: false, knownFoldersOnly: true }
+  const owner = studioWindowGrant()
+  const app = { ...owner, clientId: 'app', name: 'app', owner: false }
+  const remote = { connectionId: 't', slot: 1, ownWindow: false, audited: true }
   const window = { connectionId: 'w', slot: 2, ownWindow: true }
-  const ask = (method: string, params: unknown, context: typeof window) =>
-    router.handle(grant, method as never, params as never, context)
+  const ask = (grant: typeof owner, method: string, params: unknown, context: object) =>
+    router.handle(grant, method as never, params as never, context as never)
   const code = (answer: { ok: boolean; error?: { code: string } }) => (answer.ok ? null : answer.error!.code)
   const secret = join(at.outside, 'secret.txt')
   for (const [method, params] of [
@@ -430,11 +431,12 @@ test('an owner’s connection held to known folders (a tailnet one) names only t
     ['files.search', { rootPath: at.outside, query: 'a' }],
     ['files.repoRoot', { folderPath: at.outside }],
   ] as const) {
-    assert.deepEqual([method, code(await ask(method, params, tailnet))], [method, 'not_found'])
-    assert.notEqual(code(await ask(method, params, window)), 'not_found', method)
+    assert.deepEqual([method, code(await ask(app, method, params, remote))], [method, 'not_found'])
+    assert.notEqual(code(await ask(owner, method, params, remote)), 'not_found', method)
+    assert.notEqual(code(await ask(owner, method, params, window)), 'not_found', method)
   }
-  assert.equal(code(await ask('files.readText', { path: join(at.workspace, 'a.txt') }, tailnet)), null)
-  assert.equal(code(await ask('files.repoRoot', { folderPath: at.workspace }, tailnet)), null)
+  assert.equal(code(await ask(app, 'files.readText', { path: join(at.workspace, 'a.txt') }, remote)), null)
+  assert.equal(code(await ask(app, 'files.repoRoot', { folderPath: at.workspace }, remote)), null)
 })
 
 test('a closed connection’s searches end, in a slot clear of any window’s', async () => {

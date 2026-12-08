@@ -32,7 +32,7 @@ function prerequisiteStatusWord(
   prerequisite: BacklogPrerequisite,
   dependencyStateById?: ReadonlyMap<string, BacklogDependencyState>,
 ): string {
-  if (prerequisite.status === 'unknown') return 'Unknown'
+  if (prerequisite.status === 'unknown') return copy.backlog.backlogDependenciesSection.unknown
   if (prerequisite.target && dependencyStateById?.get(prerequisite.target.id) === 'blocked') {
     return BACKLOG_BLOCKED_LABEL
   }

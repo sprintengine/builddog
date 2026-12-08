@@ -3,6 +3,7 @@ import { Duplex, PassThrough } from 'node:stream'
 
 import type { WslStdioProcess } from '../../main/hosts/wsl-process'
 import { FRONT_DOOR_LOOPBACK_HOST } from './front-door-listener'
+import { copy } from '../../shared/copy'
 
 // The Windows side's two ways to a WSL server's front door, each a plain byte
 // stream that the mutual proof (front-door-proof.ts) then runs over:
@@ -54,7 +55,7 @@ export async function connectLoopback(port: number, options: ConnectLoopbackOpti
       await sleep(LOOPBACK_RETRY_MS)
     }
   }
-  throw new Error(`127.0.0.1:${port} did not answer from Windows (${last?.message ?? 'no answer'}).`)
+  throw new Error(copy.server.wsl.frontDoorClient.didNotAnswerFromWindows(port, last?.message))
 }
 
 /**
@@ -70,7 +71,7 @@ export function openBridge(
   options: { readyTimeoutMs?: number } = {},
 ): Promise<Duplex> {
   if (!socketPath.startsWith('/') || socketPath.includes('\n')) {
-    return Promise.reject(new Error('The bridge needs the server socket as an absolute Linux path.'))
+    return Promise.reject(new Error(copy.server.wsl.frontDoorClient.theBridgeNeedsTheServer))
   }
   const child = spawn()
   child.stdin.write(script.endsWith('\n') ? script : `${script}\n`)
@@ -86,17 +87,15 @@ export function openBridge(
       reject(new Error(message))
     }
     const timer = setTimeout(
-      () => fail('The stdio bridge did not start in time.'),
+      () => fail(copy.server.wsl.frontDoorClient.theStdioBridgeDidNot),
       options.readyTimeoutMs ?? BRIDGE_READY_TIMEOUT_MS,
     )
     timer.unref?.()
     child.stderr.on('data', (chunk: Buffer) => {
       if (stderr.length < 4_096) stderr += chunk.toString('utf8')
     })
-    child.once('error', (error) => fail(`The stdio bridge could not be started: ${error.message}`))
-    child.once('close', (code) =>
-      fail(`The stdio bridge ended before it was ready (${stderr.trim() || `exit ${code ?? 'unknown'}`}).`),
-    )
+    child.once('error', (error) => fail(copy.server.wsl.frontDoorClient.theStdioBridgeCouldNot(error.message)))
+    child.once('close', (code) => fail(copy.server.wsl.frontDoorClient.theStdioBridgeEndedBefore(stderr.trim(), code)))
     const onData = (chunk: Buffer) => {
       head = Buffer.concat([head, chunk])
       const marker = head.indexOf(`${BRIDGE_READY}\n`)
@@ -130,7 +129,7 @@ function bridgeStream(child: WslStdioProcess, first: Buffer): Duplex {
     },
     write(chunk: Buffer, _encoding, callback) {
       if (child.stdin.destroyed || !child.stdin.writable) {
-        callback(new Error('The stdio bridge has ended.'))
+        callback(new Error(copy.server.wsl.frontDoorClient.theStdioBridgeHasEnded))
         return
       }
       child.stdin.write(chunk, callback)

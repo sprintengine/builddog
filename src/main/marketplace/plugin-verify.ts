@@ -9,6 +9,7 @@ import {
   type MarketplaceInstallLog,
 } from './plugin-download'
 import type { MarketplaceResourceResolver } from './resources'
+import { copy } from '../../shared/copy'
 
 export type MarketplacePluginVerifierServices = {
   stagingRoot?: string
@@ -48,7 +49,7 @@ async function verifyMarketplacePlugin(
 
   // Claude Code plugins are the one kind of row the marketplace installs.
   if (!isClaudeCodePluginEntry(registryEntry.entry)) {
-    const message = `${registryEntry.entry.name} is not a Claude Code plugin, so there is nothing to install.`
+    const message = copy.main.marketplace.pluginVerify.isNotAClaudeCode(registryEntry.entry.name)
     return {
       classification: 'invalid',
       permissions: [],
@@ -104,7 +105,7 @@ function validateRegistryEntry(
   if (!result.ok) {
     return {
       ok: false,
-      message: 'Marketplace plugin registry entry is invalid.',
+      message: copy.main.marketplace.pluginVerify.marketplacePluginRegistryEntryIs,
       issues: result.issues,
     }
   }
@@ -112,7 +113,8 @@ function validateRegistryEntry(
   if (!validated) {
     return {
       ok: false,
-      message: 'Marketplace plugin registry entry is invalid.',
+      message: copy.main.marketplace.pluginVerify.marketplacePluginRegistryEntryIs,
+      // not-copy: A validated index of one entry always holds that entry, so only a programming mistake reaches this.
       issues: [{ path: 'entry', message: 'entry is required.' }],
     }
   }

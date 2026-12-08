@@ -7,6 +7,7 @@ import {
   EXTENSION_MANIFEST_SINCE,
   validateExtensionManifest,
 } from '../../../../packages/extension-sdk/src/extension-manifest'
+import { copy } from '../../../shared/copy'
 
 // A Claude Code plugin repository installed from a git URL, as an extension
 // that hands agents what it can: its skills (`skills/<name>/SKILL.md`) and its
@@ -83,14 +84,14 @@ function mcpServersOf(entries: McpServerEntry[]): { servers: Array<Record<string
     const id = slug(name, 63) || `server-${servers.length + 1}`
     if (typeof value.url === 'string') {
       if (isRecord(value.headers) && Object.keys(value.headers).length > 0)
-        leftOut.push(`the HTTP headers of MCP server "${name}"`)
+        leftOut.push(copy.server.extensions.catalogue.claudePluginExtension.theHttpHeadersOfMcpServer(name))
       if (value.type === 'sse')
-        leftOut.push(`the SSE transport of MCP server "${name}" (BuildDog reaches it over HTTP)`)
+        leftOut.push(copy.server.extensions.catalogue.claudePluginExtension.theSseTransportOfMcpServer(name))
       servers.push({ id, name: name.slice(0, 64), transport: 'http', url: value.url })
       continue
     }
     if (typeof value.command !== 'string') {
-      leftOut.push(`MCP server "${name}", which names no command or URL`)
+      leftOut.push(copy.server.extensions.catalogue.claudePluginExtension.mcpServerWhichNamesNoCommand(name))
       continue
     }
     const env = isRecord(value.env)
@@ -125,11 +126,15 @@ function mergedMcpServers(
   const file = serverEntries(isRecord(fromFile) && isRecord(fromFile.mcpServers) ? fromFile.mcpServers : fromFile)
   const inline = serverEntries(plugin.mcpServers)
   if (typeof plugin.mcpServers === 'string')
-    leftOut.push(`the MCP servers file plugin.json names ("${plugin.mcpServers.slice(0, 120)}")`)
+    leftOut.push(
+      copy.server.extensions.catalogue.claudePluginExtension.theMcpServersFilePluginJsonNames(
+        plugin.mcpServers.slice(0, 120),
+      ),
+    )
   const names = new Set(file.map((entry) => entry.name))
   for (const entry of inline)
     if (names.has(entry.name))
-      leftOut.push(`plugin.json's MCP server "${entry.name}" (.mcp.json's of that name is used)`)
+      leftOut.push(copy.server.extensions.catalogue.claudePluginExtension.pluginJsonsMcpServer(entry.name))
   return { entries: [...file, ...inline.filter((entry) => !names.has(entry.name))], leftOut }
 }
 
@@ -144,7 +149,10 @@ export async function convertClaudePlugin(folder: string): Promise<ClaudePluginC
   const name = typeof plugin.name === 'string' ? plugin.name : ''
   const id = slug(name, 63)
   if (!id)
-    return { kind: 'refused', message: 'The Claude Code plugin’s plugin.json has no name BuildDog can use as an id.' }
+    return {
+      kind: 'refused',
+      message: copy.server.extensions.catalogue.claudePluginExtension.theClaudeCodePluginsPlugin,
+    }
   const version =
     typeof plugin.version === 'string' && /^\d+\.\d+\.\d+$/.test(plugin.version) ? plugin.version : '0.0.0'
 
@@ -164,21 +172,31 @@ export async function convertClaudePlugin(folder: string): Promise<ClaudePluginC
 
   const leftOut: string[] = []
   for (const [folderName, field, words] of [
-    ['commands', 'commands', 'slash commands'],
-    ['agents', 'agents', 'sub-agents'],
-    ['hooks', 'hooks', 'hooks'],
-    ['output-styles', 'outputStyles', 'output styles'],
+    ['commands', 'commands', copy.server.extensions.catalogue.claudePluginExtension.slashCommands],
+    ['agents', 'agents', copy.server.extensions.catalogue.claudePluginExtension.subAgents],
+    ['hooks', 'hooks', copy.server.extensions.catalogue.claudePluginExtension.hooks],
+    ['output-styles', 'outputStyles', copy.server.extensions.catalogue.claudePluginExtension.outputStyles],
   ] as const)
     if (existsSync(join(folder, folderName)) || plugin[field] !== undefined) leftOut.push(words)
-  for (const field of Object.keys(plugin)) if (!READ_FIELDS.has(field)) leftOut.push(`plugin.json's "${field}"`)
+  for (const field of Object.keys(plugin))
+    if (!READ_FIELDS.has(field))
+      leftOut.push(copy.server.extensions.catalogue.claudePluginExtension.pluginJsonsField(field))
   leftOut.push(...merged.leftOut, ...converted.leftOut)
-  if (skills.length > MAX_SKILLS) leftOut.push(`${skills.length - MAX_SKILLS} skills past the first ${MAX_SKILLS}`)
+  if (skills.length > MAX_SKILLS)
+    leftOut.push(
+      copy.server.extensions.catalogue.claudePluginExtension.skillsPastTheFirst(skills.length - MAX_SKILLS, MAX_SKILLS),
+    )
   if (mcpServers.length > MAX_MCP_SERVERS)
-    leftOut.push(`${mcpServers.length - MAX_MCP_SERVERS} MCP servers past the first ${MAX_MCP_SERVERS}`)
+    leftOut.push(
+      copy.server.extensions.catalogue.claudePluginExtension.mcpServersPastTheFirst(
+        mcpServers.length - MAX_MCP_SERVERS,
+        MAX_MCP_SERVERS,
+      ),
+    )
   if (skills.length === 0 && mcpServers.length === 0)
     return {
       kind: 'refused',
-      message: 'The Claude Code plugin holds no skills or MCP servers, which is what BuildDog installs of one.',
+      message: copy.server.extensions.catalogue.claudePluginExtension.theClaudeCodePluginHolds,
     }
 
   const manifest = {
@@ -199,9 +217,9 @@ export async function convertClaudePlugin(folder: string): Promise<ClaudePluginC
   if (!checked.ok)
     return {
       kind: 'refused',
-      message: `The Claude Code plugin cannot be read as an extension: ${checked.issues
-        .map((issue) => `${issue.path} ${issue.message}`)
-        .join('; ')}`,
+      message: copy.server.extensions.catalogue.claudePluginExtension.theClaudeCodePluginCannot(
+        checked.issues.map((issue) => `${issue.path} ${issue.message}`).join('; '),
+      ),
     }
   await writeFile(join(folder, EXTENSION_MANIFEST_FILENAME), `${JSON.stringify(manifest, null, 2)}\n`)
   return { kind: 'converted', leftOut }

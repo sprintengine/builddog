@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import type { Readable, Writable } from 'node:stream'
 
 import { WslSetupError } from './wsl-setup-error'
+import { copy } from '../../shared/copy'
 
 // A process this desktop starts through `wsl.exe` and talks to over its stdio:
 // a distribution's Studio server while it starts, the stdio bridge to its
@@ -23,7 +24,7 @@ export type WslStdioProcess = {
 export function classifyWslFailure(text: string, code: number | null): WslSetupError {
   const flat = text.replace(/\0/g, '').replace(/\s+/gu, ' ').trim()
   if (/WSL_E_DISTRO_NOT_FOUND|no distribution with the supplied name|has no installed distributions/iu.test(flat)) {
-    return new WslSetupError(`Couldn't set up WSL: this distribution is not installed. ${flat}`.trim(), {
+    return new WslSetupError(copy.main.hosts.wslProcess.distributionNotInstalled(flat).trim(), {
       fatal: true,
       code: 'distro-missing',
     })
@@ -31,24 +32,17 @@ export function classifyWslFailure(text: string, code: number | null): WslSetupE
   if (
     /WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED|Subsystem for Linux (has not been|is not) (enabled|installed)/iu.test(flat)
   ) {
-    return new WslSetupError(
-      'Couldn\'t set up WSL: WSL is not installed on this PC. Install it with "wsl --install".',
-      {
-        fatal: true,
-        code: 'wsl-missing',
-      },
-    )
+    return new WslSetupError(copy.main.hosts.wslProcess.couldntSetUpWSLWSL, {
+      fatal: true,
+      code: 'wsl-missing',
+    })
   }
   // Exec failures from the launch script's final line: the pinned Node could
   // not run (a missing glibc, the wrong architecture).
   if (code === 126 || code === 127 || /GLIBC_|cannot execute|Exec format error/iu.test(flat)) {
-    return new WslSetupError(
-      `Couldn't set up WSL: Node.js does not run in this distribution (${flat || `exit ${code}`}). ` +
-        'BuildDog needs glibc 2.28 or later there.',
-      { fatal: true, code: 'node-run' },
-    )
+    return new WslSetupError(copy.main.hosts.wslProcess.nodeDoesNotRun(flat, code), { fatal: true, code: 'node-run' })
   }
-  return new WslSetupError(`The BuildDog server in WSL did not start (${flat || `exit ${code ?? 'unknown'}`}).`, {
+  return new WslSetupError(copy.main.hosts.wslProcess.serverDidNotStart(flat, code), {
     fatal: false,
     code: 'start',
   })

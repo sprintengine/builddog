@@ -43,7 +43,12 @@ import {
 } from './tailnet/websocket-frames'
 import { SUPPORTED_MCP_PROTOCOL_VERSIONS } from '../../shared/mcp/protocol'
 import { STUDIO_MCP_SERVER_NAME } from '../../shared/product-identity'
-import { TAILNET_SCOPES, type TailnetRemoteStatus, type TailnetScope } from '../../shared/tailnet'
+import {
+  TAILNET_FAMILY_SCOPES,
+  TAILNET_SCOPES,
+  type TailnetRemoteStatus,
+  type TailnetScope,
+} from '../../shared/tailnet'
 import { toolSuccess, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
 import { test } from 'vitest'
 
@@ -193,7 +198,7 @@ test('tailnet', async () => {
     harness: Harness,
     options: { scopes?: TailnetScope[]; name?: string } = {},
   ): Promise<{ deviceId: string; deviceToken: string }> {
-    const offer = harness.devices.offerPairing({ scopes: options.scopes ?? [...TAILNET_SCOPES] })
+    const offer = harness.devices.offerPairing({ scopes: options.scopes ?? [...TAILNET_FAMILY_SCOPES] })
     const answer = await call(harness.port, 'POST', TAILNET_PAIR_PATH, {
       body: { pairingToken: offer.token, deviceName: options.name ?? 'laptop' },
     })
@@ -904,7 +909,7 @@ test('tailnet', async () => {
     try {
       // Every scope the vocabulary has — this is the most-trusted device that
       // can exist, and it still may not see the family.
-      const device = await pairDevice(harness, { scopes: [...TAILNET_SCOPES] })
+      const device = await pairDevice(harness, { scopes: [...TAILNET_FAMILY_SCOPES] })
       const listed = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
         body: rpc(1, 'tools/list'),
@@ -995,7 +1000,7 @@ test('tailnet', async () => {
     }))
     const harness = await startHarness({ tools: [...testTools(calls), ...stubs] })
     try {
-      const device = await pairDevice(harness, { scopes: [...TAILNET_SCOPES] })
+      const device = await pairDevice(harness, { scopes: [...TAILNET_FAMILY_SCOPES] })
       const listed = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
         body: rpc(1, 'tools/list'),
@@ -1051,6 +1056,7 @@ test('tailnet', async () => {
     }
     let status: TailnetRemoteStatus = { ...base }
     const minted: Array<{ scopes?: unknown }> = []
+    const approved: Array<{ scopes?: unknown }> = []
     const front: TailnetToolsFrontDoor = {
       getTailnetStatus: () => status,
       setTailnetEnabled: async (enabled) => {
@@ -1074,12 +1080,15 @@ test('tailnet', async () => {
       // This test is about refusing to mint a code that points at nothing, not
       // about approvals — the two request handlers exist to satisfy the front-door
       // contract and are never reached here.
-      approveTailnetPairRequest: () => ({
-        ok: false as const,
-        code: 'request_not_found' as const,
-        message: 'No such pairing request.',
-        status,
-      }),
+      approveTailnetPairRequest: (input) => {
+        approved.push(input)
+        return {
+          ok: false as const,
+          code: 'request_not_found' as const,
+          message: 'No such pairing request.',
+          status,
+        }
+      },
       denyTailnetPairRequest: () => status,
       cancelTailnetPairing: () => status,
       revokeTailnetDevice: () => status,
@@ -1137,6 +1146,10 @@ test('tailnet', async () => {
     assert.equal(errorCode(retired), 'invalid_scopes')
     assert.doesNotMatch(firstText(retired).split('Valid scopes are:')[1] ?? '', /terminal:/u)
     assert.deepEqual(minted, [])
+
+    // An approval that names no scopes grants every family, never the owner's own machine.
+    await run('tailnet.approve_pair_request', { requestId: 'req_1', code: '123456' })
+    assert.deepEqual((approved.at(-1) as { scopes?: unknown }).scopes, [...TAILNET_FAMILY_SCOPES])
 
     const ok = await run('tailnet.offer_pairing', { scopes: ['backlog:read'] })
     assert.notEqual(ok.isError, true)
@@ -1545,8 +1558,8 @@ test('tailnet', async () => {
         const listed = byId.get(2) as { result: { tools: Array<{ name: string }> } }
         assert.deepEqual(
           listed.result.tools.map((tool) => tool.name).sort(),
-          ['backlog.list', 'backlog.update', 'workspace.checkout', 'workspace.list'],
-          'the remote client sees every tool a local one does, less the local-only ones',
+          ['agent.launch', 'backlog.list', 'backlog.update', 'workspace.checkout', 'workspace.list'],
+          'paired the standard way, the remote client sees every tool a local one does, less handing out access',
         )
         const read = byId.get(3) as { result: { structuredContent: { tool: string } } }
         assert.equal(read.result.structuredContent.tool, 'backlog.list')

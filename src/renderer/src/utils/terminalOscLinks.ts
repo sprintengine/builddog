@@ -2,6 +2,7 @@ import type { IBufferRange, ILinkHandler } from '@xterm/xterm'
 
 import { normalizePath } from './terminalFileLinks'
 import { hostPlatform } from '../clientCapabilities'
+import { copy } from '../../../shared/copy'
 
 /**
  * What a terminal is allowed to do with a URI a program printed at it.
@@ -235,12 +236,15 @@ export function createTerminalOscLinkHandler({
         try {
           const info = await inspectPath(target.path)
           if (!info.exists) {
-            onOpenError?.(`File does not exist: ${target.path}`, anchor)
+            onOpenError?.(copy.utils.terminalOscLinks.fileDoesNotExist(target.path), anchor)
             return
           }
           await onActivateFile({ resolvedPath: target.path, isDirectory: info.isDirectory }, anchor)
         } catch (error) {
-          onOpenError?.(error instanceof Error ? error.message : 'Could not open terminal link.', anchor)
+          onOpenError?.(
+            error instanceof Error ? error.message : copy.utils.terminalOscLinks.couldNotOpenTerminalLink,
+            anchor,
+          )
         }
       })()
     },

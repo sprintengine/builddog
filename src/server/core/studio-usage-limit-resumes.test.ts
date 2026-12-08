@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test, vi } from 'vitest'
 
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
+import type { AgentState } from '../../shared/agent-state'
 import type { UsageLimitHit, UsageLimitsState } from '../../shared/usage-limits'
 import type { UsageLimitResumeStorage } from '../../main/usage-limits/resume'
 import {
@@ -41,9 +42,10 @@ function session(agentId: string, overrides: Partial<ConversationSessionSummary>
 
 function wiring() {
   const sessions: ConversationSessionSummary[] = [session('agent-1'), session('agent-2')]
-  const records = new Map<string, { settledAt?: number | null; agents: Record<string, unknown> }>([
-    ['ws-1', { agents: { 'agent-1': {}, 'agent-2': {} } }],
-  ])
+  const records = new Map<
+    string,
+    { settledAt?: number | null; agents: Record<string, Pick<AgentState, 'subagentOf' | 'subagentRound'> | undefined> }
+  >([['ws-1', { agents: { 'agent-1': {}, 'agent-2': {} } }]])
   const hitListeners = new Set<(hit: UsageLimitHit) => void>()
   const eventListeners = new Set<(event: ConversationEvent) => void>()
   const hosts: unknown[] = []

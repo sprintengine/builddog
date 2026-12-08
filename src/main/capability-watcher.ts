@@ -19,6 +19,7 @@ import { buildHarnessMap } from '../shared/harness-map'
 import type { PluginManifest, PluginRegistryListEntry } from '../shared/plugin-manifest'
 import type { AgentCapabilitiesInvalidation, CapabilityDiagnostic } from '../shared/skills'
 import { resolveMcpConfigPath } from './mcp-config-service'
+import { copy } from '../shared/copy'
 
 /**
  * The paths one invalidation group covers. A group is a harness (its skills
@@ -195,7 +196,7 @@ export function createCapabilityWatcher(options: {
           capability: 'freshness',
           reason: 'watch_unavailable',
           path: entry.path,
-          message: `${formatError(error)} Changes here are picked up when the window regains focus.`,
+          message: copy.main.capabilityWatcher.changesHereArePickedUp(formatError(error)),
         }
       }
     }

@@ -157,7 +157,7 @@ function AccountMenuRoot({
   // that the button wears (owner ruling 2026-12-03), and says nobody is
   // signed in. Signed in, it names the account beside its photo or initials.
   const primaryLine = signedIn
-    ? (authState.user?.displayName ?? authState.user?.email ?? 'Your account')
+    ? (authState.user?.displayName ?? authState.user?.email ?? appCopy.workspace.sidebarAccountBar.yourAccount)
     : appCopy.workspace.sidebarAccountBar.appAndVersion(build?.version ?? null)
   const email = signedIn && authState.user?.displayName ? authState.user?.email : null
   const words = appCopy.workspace.sidebarAccountBar
@@ -378,10 +378,12 @@ export function AccountControl({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openAtRequest])
   const accountName = signedIn
-    ? (authState.user?.displayName ?? authState.user?.email ?? 'Your account')
-    : 'Your account'
+    ? (authState.user?.displayName ?? authState.user?.email ?? appCopy.workspace.sidebarAccountBar.yourAccount)
+    : appCopy.workspace.sidebarAccountBar.yourAccount
   const shownBadge = accountBadge && accountBadge.count > 0 ? accountBadge : null
-  const accessibleName = [`Account · ${accountName}`, shownBadge?.label].filter(Boolean).join(', ')
+  const accessibleName = [appCopy.workspace.sidebarAccountBar.accountName(accountName), shownBadge?.label]
+    .filter(Boolean)
+    .join(', ')
   const tooltipPlacement = onRail ? 'right' : placement.startsWith('top') ? 'top' : 'bottom'
   // The ring stays around the photo, and the photo replaces only the initials
   // inside it. On the rail the disc steps up with the square it sits in —

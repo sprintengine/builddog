@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 
 import { normalizeSiteUrl } from '../../shared/artifacts'
 import { ARTIFACTS_DIR, META_FILE, MANIFEST_FILE, SITE_FILES_FILE, SLUG_PATTERN } from './artifact-site'
+import { copy } from '../../shared/copy'
 
 // A Cloudflare site with no source repository is kept in a folder on the
 // machine that publishes it. Another machine (or this one after its data
@@ -109,7 +110,7 @@ export async function syncLiveCopy(
   fetchSite: SiteFetch = defaultSiteFetch,
 ): Promise<LiveCopyOutcome> {
   const base = normalizeSiteUrl(siteUrl)
-  if (!base) return { state: 'unreachable', message: `${siteUrl} is not a site address.` }
+  if (!base) return { state: 'unreachable', message: copy.main.artifacts.cloudflareLiveCopy.isNotASiteAddress(siteUrl) }
   const get = async (path: string): Promise<SiteResponse | { error: string }> => {
     try {
       return await fetchSite(new URL(path.split('/').map(encodeURIComponent).join('/'), base).toString())
@@ -118,7 +119,8 @@ export async function syncLiveCopy(
     }
   }
   const listed = await get(SITE_FILES_FILE)
-  if ('error' in listed) return { state: 'unreachable', message: `Could not reach ${base} (${listed.error}).` }
+  if ('error' in listed)
+    return { state: 'unreachable', message: copy.main.artifacts.cloudflareLiveCopy.couldNotReach(base, listed.error) }
   if (
     (listed.status >= 300 && listed.status < 400 && ACCESS_HOSTS.test(listed.location ?? '')) ||
     listed.status === 401 ||
@@ -127,7 +129,11 @@ export async function syncLiveCopy(
     return { state: 'behind-access' }
   }
   if (listed.status === 404) return { state: 'empty' }
-  if (!listed.ok) return { state: 'unreachable', message: `${base}${SITE_FILES_FILE} answered HTTP ${listed.status}.` }
+  if (!listed.ok)
+    return {
+      state: 'unreachable',
+      message: copy.main.artifacts.cloudflareLiveCopy.answeredHTTP(base, SITE_FILES_FILE, listed.status),
+    }
   let files: ListedFile[]
   try {
     const raw = JSON.parse((await listed.bytes()).toString('utf8')) as { files?: unknown }
@@ -157,11 +163,11 @@ export async function syncLiveCopy(
       if (!bytes) {
         const answer = await get(file.path)
         if ('error' in answer || !answer.ok) {
-          return `${file.path} could not be read from ${base}${'error' in answer ? ` (${answer.error})` : ` (HTTP ${answer.status})`}.`
+          return copy.main.artifacts.cloudflareLiveCopy.fileCouldNotBeReadFrom(file.path, base, answer)
         }
         bytes = await answer.bytes()
         if (sha256(bytes) !== file.sha256)
-          return `${file.path} from ${base} is not the file the site lists; it changed while it was read. Try again.`
+          return copy.main.artifacts.cloudflareLiveCopy.fromIsNotTheFile(file.path, base)
       }
       await mkdir(dirname(target), { recursive: true })
       await writeFile(target, bytes)
@@ -203,7 +209,10 @@ export async function syncLiveCopy(
       if (localMeta && sha256(localMeta) === metaFile.sha256) continue
       const metaAnswer = await get(metaFile.path)
       if ('error' in metaAnswer || !metaAnswer.ok) {
-        return { state: 'unreachable', message: `${metaFile.path} could not be read from ${base}.` }
+        return {
+          state: 'unreachable',
+          message: copy.main.artifacts.cloudflareLiveCopy.couldNotBeReadFrom(metaFile.path, base),
+        }
       }
       const live = recordVersion(await metaAnswer.bytes())
       if (!live || !liveIsNewer(live, local)) continue

@@ -8,6 +8,7 @@ import type {
   BacklogType,
 } from './backlog'
 import type { BacklogView, BacklogSort, BacklogGroup } from '../../../shared/workspace'
+import { copy } from '../../../shared/copy'
 
 // Triage view + sort logic for the Backlog panel, kept pure so the filtering
 // and ordering rules can be unit-tested without a DOM. The panel owns the
@@ -29,34 +30,13 @@ export const DIFFICULTY_LABEL: Record<BacklogDifficulty, string> = {
   xl: 'XL',
 }
 
-export const DIFFICULTY_WORD: Record<BacklogDifficulty, string> = {
-  xs: 'Extra small',
-  s: 'Small',
-  m: 'Medium',
-  l: 'Large',
-  xl: 'Extra large',
-}
+export const DIFFICULTY_WORD: Record<BacklogDifficulty, string> = copy.utils.backlogTriage.difficultyWords
 
-export const CRITICALITY_LABEL: Record<BacklogCriticality, string> = {
-  low: 'Low',
-  normal: 'Normal',
-  high: 'High',
-  critical: 'Critical',
-}
+export const CRITICALITY_LABEL: Record<BacklogCriticality, string> = copy.utils.backlogTriage.criticalityLabels
 
-export const RISK_LABEL: Record<BacklogRisk, string> = {
-  low: 'Low',
-  normal: 'Normal',
-  high: 'High',
-}
+export const RISK_LABEL: Record<BacklogRisk, string> = copy.utils.backlogTriage.riskLabels
 
-export const TYPE_LABEL: Record<BacklogType, string> = {
-  epic: 'Epic',
-  feature: 'Feature',
-  bug: 'Bug',
-  mockup: 'Mockup',
-  spike: 'Spike',
-}
+export const TYPE_LABEL: Record<BacklogType, string> = copy.utils.backlogTriage.typeLabels
 
 const DIFFICULTY_RANK: Record<BacklogDifficulty, number> = { xs: 0, s: 1, m: 2, l: 3, xl: 4 }
 const CRITICALITY_RANK: Record<BacklogCriticality, number> = { low: 0, normal: 1, high: 2, critical: 3 }

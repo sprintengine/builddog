@@ -2,6 +2,7 @@ import { stat } from 'fs/promises'
 import { join } from 'path'
 
 import type { DesignSystemBundleLintRunResult } from '../../shared/design-system/bundle-lint-run'
+import { copy } from '../../shared/copy'
 
 export interface BundleScriptExit {
   /** Null when the process could not be spawned or was killed on timeout. */
@@ -36,7 +37,7 @@ export async function runDesignSystemBundleLint(
     return {
       ok: false,
       kind: 'error',
-      message: 'The bundle is missing its lint script (scripts/lint.mjs); it is not a complete design-system bundle.',
+      message: copy.main.designSystem.bundleLintRun.theBundleIsMissingIts,
     }
   }
   const lint = await fork(lintPath, [bundleDir], { cwd: bundleDir })
@@ -47,8 +48,9 @@ export async function runDesignSystemBundleLint(
   return {
     ok: false,
     kind: 'error',
-    message: `The design-system lint could not run (exit ${lint.exitCode ?? 'none'}): ${
-      lint.stderr.trim() || lint.stdout.trim() || 'no output'
-    }`,
+    message: copy.main.designSystem.bundleLintRun.lintCouldNotRun(
+      lint.exitCode,
+      lint.stderr.trim() || lint.stdout.trim(),
+    ),
   }
 }

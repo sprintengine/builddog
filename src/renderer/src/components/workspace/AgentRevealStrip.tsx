@@ -11,9 +11,12 @@ import { copy } from '../../../../shared/copy'
 export function AgentRevealStrip({ workspaceId }: { workspaceId: string }) {
   const notice = useAgentRevealNotice(workspaceId)
   if (!notice) return null
-  const who = notice.agentName?.trim() || 'An agent'
+  const who = notice.agentName?.trim() || copy.workspace.agentRevealStrip.anAgent
   const awaiting = notice.awaiting
-  const target = awaiting.length === 1 ? awaiting[0].displayPath : `${awaiting.length} files outside this workspace`
+  const target =
+    awaiting.length === 1
+      ? awaiting[0].displayPath
+      : copy.workspace.agentRevealStrip.filesOutsideThisWorkspace(awaiting.length)
 
   return (
     <div className="flex shrink-0 flex-col border-b border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)]">

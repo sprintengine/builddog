@@ -17,7 +17,7 @@ export function laneFacts(
 ): ChatPanelFacts {
   return {
     ...chat,
-    name: lane?.name ?? label ?? 'Subagent',
+    name: lane?.name ?? label ?? copy.workspace.pane.panel.chatPanelLaneFacts.subagent,
     modelLabel: lane?.runsOn ?? null,
     changes: null,
     createPullRequest: null,

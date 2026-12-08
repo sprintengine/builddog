@@ -42,14 +42,15 @@ function describeStashedPrompt(entry: StashedPrompt, now: number): { title: stri
     .split('\n')
     .map((line) => line.trim())
     .find(Boolean)
+  const words = copy.panels.agentChat.promptStashPicker
   const parts: string[] = []
-  if (entry.images.length) parts.push(entry.images.length === 1 ? '1 image' : `${entry.images.length} images`)
+  if (entry.images.length) parts.push(words.images(entry.images.length))
   const files = entry.files.length + entry.mentions.length
-  if (files) parts.push(files === 1 ? '1 file' : `${files} files`)
-  const title = firstLine ?? (parts.length ? parts.join(', ') : 'Empty prompt')
+  if (files) parts.push(words.files(files))
+  const title = firstLine ?? (parts.length ? parts.join(', ') : words.emptyPrompt)
   const details = firstLine ? parts : []
   const when = formatRelativeMsAgo(entry.stashedAt, now)
-  if (when) details.push(`stashed ${when}`)
+  if (when) details.push(words.stashedAgo(when))
   return { title, detail: details.join(' · ') }
 }
 
@@ -301,7 +302,7 @@ function PromptStashList({
             >
               <span className="truncate text-body">{title}</span>
               <span className="truncate text-meta text-[color:var(--text-subtle)]">
-                {here ? detail : `${detail ? `${detail} · ` : ''}this chat takes no images`}
+                {here ? detail : copy.panels.agentChat.promptStashPicker.thisChatTakesNoImages(detail)}
               </span>
             </MenuOption>
           )

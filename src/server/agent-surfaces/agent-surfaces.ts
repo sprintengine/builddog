@@ -389,8 +389,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
     }
     for (const [index, patch] of (change.patches ?? []).entries()) {
       const keys = parsePointer(patch.path)
-      if (!keys)
-        return said.patchProblem(index, `"${patch.path.slice(0, 80)}" is not a JSON Pointer: it starts with "/".`)
+      if (!keys) return said.patchProblem(index, said.notPointer(patch.path.slice(0, 80)))
       const problem = pointerProblem(keys, patch.path)
       if (problem) return said.patchProblem(index, problem)
       try {

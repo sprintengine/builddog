@@ -227,11 +227,7 @@ const GitChangeRowItem = React.memo(function GitChangeRowItem({
               every other box on screen does — travels with the
               name where a screen reader meets it first. */}
           {row.partial ? (
-            <span className="sr-only">
-              {copy.panels.git.gitChangesList.partial}
-              {groupTitle}
-              {copy.panels.git.gitChangesList.sChangesOnlyTickingStages}
-            </span>
+            <span className="sr-only">{copy.panels.git.gitChangesList.partialChangesOnly(groupTitle)}</span>
           ) : null}
         </span>
       }
@@ -242,7 +238,7 @@ const GitChangeRowItem = React.memo(function GitChangeRowItem({
           // fact that this row is a piece of a file is not.
           <span className="flex min-w-0 items-center gap-1">
             <span className="min-w-0 truncate">{row.directory}</span>
-            <MicroChip>partial</MicroChip>
+            <MicroChip>{copy.panels.git.gitChangesList.partialChip}</MicroChip>
           </span>
         ) : (
           row.directory || undefined
@@ -461,7 +457,7 @@ export const GitChangesList = React.memo(function GitChangesList({
                 // liveness dot, no status glyph (owner's ruling, 2026-09-09).
                 // A header that reported whether a process was alive would be a
                 // second, quieter agent list competing with the sidebar's.
-                chip={group.active ? <MicroChip>active</MicroChip> : undefined}
+                chip={group.active ? <MicroChip>{copy.panels.git.gitChangesList.active}</MicroChip> : undefined}
                 // The band's menu, reachable without a right-click. One control,
                 // revealed on hover AND focus, which is the slot's whole rule.
                 action={

@@ -516,15 +516,13 @@ export function settleMethodAnswer(
   if (given?.ok === true) {
     const problem = given.result === undefined ? null : moduleEventPayloadProblem(given.result, 'result')
     if (problem)
-      throw new Error(`Extension "${moduleId}" method "${method}" answered a result that is not JSON: ${problem}`)
+      throw new Error(copy.main.moduleHost.mainHost.extensionMethodAnsweredAResult(moduleId, method, problem))
     return { ok: true, answer: { ok: true, result: (given.result ?? null) as never } }
   }
   if (given?.ok === false && typeof given.code === 'string' && typeof given.message === 'string') {
     return { ok: true, answer: { ok: false, code: given.code, message: given.message } }
   }
-  throw new Error(
-    `Extension "${moduleId}" method "${method}" answered neither { ok: true, result } nor { ok: false, code, message }.`,
-  )
+  throw new Error(copy.main.moduleHost.mainHost.extensionMethodAnsweredNeitherOk(moduleId, method))
 }
 
 /** One call of a module's method, as the Studio protocol carries it. */
@@ -686,9 +684,6 @@ type ServiceEntry = {
 /** One load of a module: the host it was handed, and whether switching it off has retired that host. */
 type ModuleLoad = { generation: number; retired: () => boolean }
 
-const switchedOff = (moduleId: string, what: string): string =>
-  `Extension "${moduleId}" was switched off; the host it was given ${what}.`
-
 // The service's own stop behind each guarded one that a service handed back.
 // A function that a service answers is its stop (`watch.()`, `onChanged.()`),
 // and the guarded one passes the gate, which refuses it once the extension's
@@ -757,28 +752,24 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
 
   function registerMethods(moduleId: string, batch: ModuleMethodRegistrations): void {
     if (batch === null || typeof batch !== 'object' || Array.isArray(batch)) {
-      throw new Error(`Extension "${moduleId}" declares its methods as an object of name to method.`)
+      throw new Error(copy.main.moduleHost.mainHost.extensionDeclaresItsMethodsAs(moduleId))
     }
     const own = methods.get(moduleId)
     const entries = Object.entries(batch)
     for (const [name, registration] of entries) {
       if (!isModuleMethodName(name)) {
-        throw new Error(
-          `Extension "${moduleId}" method "${name}" is not a method name: a lower-case letter, then letters, digits, dots and dashes, at most 100.`,
-        )
+        throw new Error(copy.main.moduleHost.mainHost.extensionMethodIsNotA(moduleId, name))
       }
-      if (own?.has(name)) throw new Error(`Extension "${moduleId}" already declares "${name}".`)
+      if (own?.has(name)) throw new Error(copy.main.moduleHost.mainHost.extensionAlreadyDeclares(moduleId, name))
       const access = (registration as { access?: unknown } | null)?.access
       if (access !== 'read' && access !== 'operate') {
-        throw new Error(`Extension "${moduleId}" method "${name}" must say its access: "read" or "operate".`)
+        throw new Error(copy.main.moduleHost.mainHost.extensionMethodMustSayIts(moduleId, name))
       }
       if (typeof registration.params !== 'function') {
-        throw new Error(
-          `Extension "${moduleId}" method "${name}" has no params validator; every method reads its params.`,
-        )
+        throw new Error(copy.main.moduleHost.mainHost.extensionMethodHasNoParams(moduleId, name))
       }
       if (typeof registration.handler !== 'function') {
-        throw new Error(`Extension "${moduleId}" method "${name}" has no handler.`)
+        throw new Error(copy.main.moduleHost.mainHost.extensionMethodHasNoHandler(moduleId, name))
       }
     }
     const next = own ?? new Map<string, ModuleMethodRegistration>()
@@ -838,7 +829,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       return {
         ok: false,
         code: 'extension_unavailable',
-        message: `Extension "${request.moduleId}" is not running on this BuildDog: it is not installed, is switched off, or did not load.`,
+        message: copy.main.moduleHost.mainHost.extensionIsNotRunningOn(request.moduleId),
       }
     }
     if (workers?.serves(request.moduleId)) return workers.callMethod(request)
@@ -847,14 +838,18 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       return {
         ok: false,
         code: 'extension_method_unknown',
-        message: `Extension "${request.moduleId}" declares no method "${request.method}".`,
+        message: copy.main.moduleHost.mainHost.extensionDeclaresNoMethod(request.moduleId, request.method),
       }
     }
     if (registration.access !== request.access) {
       return {
         ok: false,
         code: 'extension_method_unknown',
-        message: `Extension "${request.moduleId}" declares "${request.method}" as ${registration.access === 'operate' ? 'an operate' : 'a read'} method: call it with extension.${registration.access}.`,
+        message: copy.main.moduleHost.mainHost.extensionDeclaresMethodAs(
+          request.moduleId,
+          request.method,
+          registration.access,
+        ),
       }
     }
     // Everything the extension's code does for this call runs as whoever sent
@@ -877,7 +872,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         message:
           typeof parsed.message === 'string' && parsed.message
             ? parsed.message
-            : `Extension "${request.moduleId}" refused the params of "${request.method}".`,
+            : copy.main.moduleHost.mainHost.extensionRefusedTheParamsOf(request.moduleId, request.method),
       }
     }
     return settleMethodAnswer(request.moduleId, request.method, ran.answer)
@@ -886,7 +881,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   function emitNotification(sourceModuleId: string, input: ModuleNotifyInput): void {
     const validated = validateModuleNotifyInput(input)
     if (!validated.ok) {
-      throw new Error(`Extension "${sourceModuleId}" ${validated.message}`)
+      throw new Error(copy.main.moduleHost.mainHost.extension(sourceModuleId, validated.message))
     }
     const emittedAt = now()
     if (!passesFloodBound(sourceModuleId, validated, emittedAt)) return
@@ -914,7 +909,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   function emitModuleEvent(sourceModuleId: string, topic: string, payload?: unknown): void {
     const validated = validateModuleEventTopic(topic)
     if (!validated.ok) {
-      throw new Error(`Extension "${sourceModuleId}" ${validated.message}`)
+      throw new Error(copy.main.moduleHost.mainHost.extension(sourceModuleId, validated.message))
     }
     // A payload no client could receive is the module's mistake, and it hears
     // about it here, from its own `emit`. Checked once, whether or not any
@@ -924,7 +919,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       const problem = moduleEventPayloadProblem(payload)
       if (problem) {
         throw new Error(
-          `Extension "${sourceModuleId}" emitted a "${validated.topic}" payload that cannot be sent to a client: ${problem}.`,
+          copy.main.moduleHost.mainHost.extensionEmittedAPayloadThat(sourceModuleId, validated.topic, problem),
         )
       }
     }
@@ -986,7 +981,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   async function startSidecar(entry: SidecarEntry, startOptions?: SidecarStartOptions): Promise<void> {
     const lifecycle = entry.lifecycle
     if (!lifecycle) {
-      throw new Error(`Sidecar "${entry.spec.id}" was registered without a lifecycle and cannot be started.`)
+      throw new Error(copy.main.moduleHost.mainHost.sidecarWasRegisteredWithoutA(entry.spec.id))
     }
     if (startOptions?.env) entry.startEnv = startOptions.env
     if (entry.state === 'running') return
@@ -1002,7 +997,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         entry.error = err instanceof Error ? err.message : String(err)
         emitNotification(entry.moduleId, {
           severity: 'error',
-          title: `Sidecar "${entry.spec.id}" failed to start`,
+          title: copy.main.moduleHost.mainHost.sidecarFailedToStart(entry.spec.id),
           body: entry.error,
         })
         throw err
@@ -1066,7 +1061,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     if (!isThirdParty(moduleId) || THIRD_PARTY_SERVICE_KEYS.has(key)) return
     const provider = services.get(key)?.moduleId
     if (provider !== undefined && isThirdParty(provider)) return
-    throw new Error(`Service "${key}" is not available to third-party modules.`)
+    throw new Error(copy.main.moduleHost.mainHost.serviceIsNotAvailableTo(key))
   }
 
   // Each service a third-party module was handed, by the object, its key, the
@@ -1118,7 +1113,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   // is that extension's, and is not Studio's to gate.
   function guardedServiceView(moduleId: string, key: string, root: object, load: ModuleLoad, pinned: boolean) {
     const readOnly = (): never => {
-      throw new Error(`Extension "${moduleId}" cannot change service "${key}".`)
+      throw new Error(copy.main.moduleHost.mainHost.extensionCannotChangeService(moduleId, key))
     }
     const service = extensionHostService(key)
     // Where a callable sits: its path, and whether the gate holds it (a Studio service).
@@ -1147,7 +1142,8 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       return cache
     }
     const live = () => {
-      if (load.retired()) throw new Error(switchedOff(moduleId, `no longer reaches service "${key}"`))
+      if (load.retired())
+        throw new Error(copy.main.moduleHost.mainHost.switchedOffNoLongerReachesService(moduleId, key))
     }
     const child = (place: Place, member: string): Place => ({
       path: place.path ? `${place.path}.${member}` : member,
@@ -1163,9 +1159,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
           if (!decision.ok) return refuseExtensionHostCall(requirement, decision)
         }
         if (pinFirst && args[0] !== moduleId) {
-          throw new Error(
-            `Extension "${moduleId}" called service "${key}" as module "${String(args[0])}": a module reaches it only as itself.`,
-          )
+          throw new Error(copy.main.moduleHost.mainHost.extensionCalledServiceAsModule(moduleId, key, String(args[0])))
         }
         // What it hands the host to call back later is called back on behalf
         // of whoever set this call off (the person, for its own work), never
@@ -1236,26 +1230,26 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       /[\\\0?#]/.test(relativePath) ||
       relativePath.split('/').some((part) => !part || part === '.' || part === '..')
     ) {
-      throw new Error(`Extension "${moduleId}" asset path must be a module-relative file path, got "${relativePath}".`)
+      throw new Error(copy.main.moduleHost.mainHost.extensionAssetPathMustBe(moduleId, relativePath))
     }
     const root = options.resolveModuleRoot?.(moduleId)
     const verified = options.resolveModuleVerifiedFiles?.(moduleId)
     if (!root || !verified) {
-      throw new Error(`Extension "${moduleId}" has no verified files on disk, so "${relativePath}" has no path.`)
+      throw new Error(copy.main.moduleHost.mainHost.extensionHasNoVerifiedFiles(moduleId, relativePath))
     }
     const expected = verified[relativePath]
     if (expected === undefined) {
-      throw new Error(`"${relativePath}" is not among module "${moduleId}"'s verified files.`)
+      throw new Error(copy.main.moduleHost.mainHost.isNotAmongModuleS(relativePath, moduleId))
     }
-    const candidate = resolveContainedPath(root, relativePath, 'asset path')
+    const candidate = resolveContainedPath(root, relativePath, copy.main.moduleHost.mainHost.assetPath)
     const realRoot = realpathSync(root)
     const real = realpathSync(candidate)
     const within = relative(realRoot, real)
     if (!within || within.startsWith('..') || isAbsolute(within)) {
-      throw new Error(`Extension "${moduleId}" asset "${relativePath}" resolves outside the module.`)
+      throw new Error(copy.main.moduleHost.mainHost.extensionAssetResolvesOutsideThe(moduleId, relativePath))
     }
     if (createHash('sha256').update(readFileSync(real)).digest('hex') !== expected) {
-      throw new Error(`Extension "${moduleId}" asset "${relativePath}" changed after it was verified.`)
+      throw new Error(copy.main.moduleHost.mainHost.extensionAssetChangedAfterIt(moduleId, relativePath))
     }
     return real
   }
@@ -1274,10 +1268,10 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     const retired = (): boolean => (loadGenerations.get(moduleId) ?? 0) !== generation
     const live = scopedHostFor(moduleId, { generation, retired })
     const refuseRetired = (): void => {
-      if (retired()) throw new Error(switchedOff(moduleId, 'no longer takes registrations'))
+      if (retired()) throw new Error(copy.main.moduleHost.mainHost.switchedOffNoLongerTakesRegistrations(moduleId))
     }
     const refuseUse = (): void => {
-      if (retired()) throw new Error(switchedOff(moduleId, "no longer reaches the host's services"))
+      if (retired()) throw new Error(copy.main.moduleHost.mainHost.switchedOffNoLongerReachesServices(moduleId))
     }
     // The host's gate for one of its own methods (EXTENSION_MAIN_HOST_METHODS).
     const enforce = (name: keyof typeof EXTENSION_MAIN_HOST_METHODS): void => {
@@ -1306,7 +1300,11 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       },
       async getWorkspaceGitInfo(workspaceId) {
         if (retired())
-          return { ok: false, code: 'unavailable', message: switchedOff(moduleId, "no longer reads a workspace's git") }
+          return {
+            ok: false,
+            code: 'unavailable',
+            message: copy.main.moduleHost.mainHost.switchedOffNoLongerReadsGit(moduleId),
+          }
         const decision = gate(moduleId, 'getWorkspaceGitInfo', EXTENSION_MAIN_HOST_METHODS.getWorkspaceGitInfo)
         if (!decision.ok) return { ok: false, code: decision.code, message: decision.message }
         return live.getWorkspaceGitInfo(workspaceId)
@@ -1377,18 +1375,14 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         registerMethods(moduleId, batch as unknown as ModuleMethodRegistrations)
       },
       registerHooks() {
-        throw new Error(
-          `Module "${moduleId}" registered hooks in BuildDog's own process: only an extension's worker serves hooks.`,
-        )
+        throw new Error(copy.main.moduleHost.mainHost.moduleRegisteredHooksInBuildDogs(moduleId))
       },
       registerPanels() {
         throw new Error(copy.modules.mainHost.panelsInOwnProcess(moduleId))
       },
       events: {
         on() {
-          throw new Error(
-            `Module "${moduleId}" listened for BuildDog's events in BuildDog's own process: only an extension's worker hears them.`,
-          )
+          throw new Error(copy.main.moduleHost.mainHost.moduleListenedForBuildDogsEvents(moduleId))
         },
       },
       registerMcpTools(tools) {
@@ -1399,9 +1393,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         if (declared) {
           for (const tool of tools) {
             if (!declared.some((entry) => entry.name === tool.name)) {
-              throw new Error(
-                `MCP tool "${tool.name}" from extension "${moduleId}" is not declared in its extension.json (contributes.mcpTools).`,
-              )
+              throw new Error(copy.main.moduleHost.mainHost.mCPToolFromExtensionIs(tool.name, moduleId))
             }
           }
         }
@@ -1419,24 +1411,21 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
           const wire = mcpToolWireName(tool.name)
           const core = coreMcpToolConflict(tool.name, coreNames)
           if (core) {
-            throw new Error(
-              `MCP tool "${tool.name}" from module "${moduleId}" collides with the core gateway tool "${core}"; ` +
-                'core tool names and families are reserved, so give the tool a name of your own.',
-            )
+            throw new Error(copy.main.moduleHost.mainHost.mCPToolFromModuleCollides(tool.name, moduleId, core))
           }
           const existing = allModuleTools().find((entry) => mcpToolWireName(entry.registration.name) === wire)
           if (existing) {
             throw new Error(
-              `MCP tool "${tool.name}" is already registered by module "${existing.moduleId}"` +
-                (existing.registration.name === tool.name ? '.' : ` (as "${existing.registration.name}").`),
+              copy.main.moduleHost.mainHost.mCPToolIsAlreadyRegisteredAs(
+                tool.name,
+                existing.moduleId,
+                existing.registration.name,
+              ),
             )
           }
           const twin = batch.get(wire)
           if (twin !== undefined) {
-            throw new Error(
-              `MCP tool "${tool.name}" is registered twice by module "${moduleId}"` +
-                (twin === tool.name ? '.' : ` (also as "${twin}").`),
-            )
+            throw new Error(copy.main.moduleHost.mainHost.mCPToolIsRegisteredTwice(tool.name, moduleId, twin))
           }
           batch.set(wire, tool.name)
         }
@@ -1458,7 +1447,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         const storage = services.get(MODULE_STORAGE_SERVICE_KEY)?.value as
           { dataDir?: (moduleId: string) => string } | undefined
         if (typeof storage?.dataDir !== 'function') {
-          throw new Error(`Extension "${moduleId}" asked for its data directory, and no storage service is provided.`)
+          throw new Error(copy.main.moduleHost.mainHost.extensionAskedForItsData(moduleId))
         }
         return storage.dataDir(moduleId)
       },
@@ -1485,17 +1474,21 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         const reader = services.get(WORKSPACE_GIT_INFO_SERVICE_KEY)?.value as
           { read?: (workspaceId: string) => Promise<ModuleWorkspaceGitInfoResult> } | undefined
         if (typeof reader?.read !== 'function') {
-          return { ok: false, code: 'unavailable', message: 'Workspace git information is not available here.' }
+          return { ok: false, code: 'unavailable', message: copy.main.moduleHost.mainHost.workspaceGitInformationIsNot }
         }
         try {
           return await reader.read(workspaceId)
         } catch {
-          return { ok: false, code: 'git_failed', message: "The workspace's git information could not be read." }
+          return {
+            ok: false,
+            code: 'git_failed',
+            message: copy.main.moduleHost.mainHost.theWorkspacesGitInformationCould,
+          }
         }
       },
       provideService<T>(token: ServiceToken<T>, factory: (host: MainHost) => T): T {
         if (services.has(token.key)) {
-          throw new Error(`Service "${token.key}" is already provided; module "${moduleId}" tried to provide it again.`)
+          throw new Error(copy.main.moduleHost.mainHost.serviceIsAlreadyProvidedModule(token.key, moduleId))
         }
         const instance = factory(this)
         services.set(token.key, { moduleId, value: instance })
@@ -1509,7 +1502,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       requireService<T>(token: ServiceToken<T>): T {
         assertServiceVisible(moduleId, token.key)
         if (!services.has(token.key)) {
-          throw new Error(`Extension "${moduleId}" requires service "${token.key}", which no enabled module provides.`)
+          throw new Error(copy.main.moduleHost.mainHost.extensionRequiresServiceWhichNo(moduleId, token.key))
         }
         return asCaller(moduleId, token.key, services.get(token.key)!.value as T, load)
       },
@@ -1525,7 +1518,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       registerSidecar(spec, lifecycle) {
         const existing = sidecarEntries.get(spec.id)
         if (existing) {
-          throw new Error(`Sidecar "${spec.id}" is already registered by module "${existing.moduleId}".`)
+          throw new Error(copy.main.moduleHost.mainHost.sidecarIsAlreadyRegisteredBy(spec.id, existing.moduleId))
         }
         const entry: SidecarEntry = {
           spec,
@@ -1552,8 +1545,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         emitModuleEvent(moduleId, topic, payload)
       },
       async runCommand(action) {
-        if (!isStudioAction(action))
-          throw new Error(`"${String(action)}" is not one of BuildDog's actions an extension may run.`)
+        if (!isStudioAction(action)) throw new Error(copy.main.moduleHost.mainHost.isNotOneOfBuildDogs(String(action)))
         // The window whose call this is: the person's, or a paired window, where
         // the action is; and which of its replacement calls asked, when one did.
         const { connectionId, replacementCall } = currentInvoker()
@@ -1565,24 +1557,22 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
             ...(replacementCall ? { call: replacementCall } : {}),
           })
         )
-          throw Object.assign(
-            new Error(
-              `Extension "${moduleId}" asked to run "${action}" for work no BuildDog window set off, so there is no window to run it in.`,
-            ),
-            { code: 'no_window' },
-          )
+          throw Object.assign(new Error(copy.main.moduleHost.mainHost.extensionAskedToRunFor(moduleId, action)), {
+            code: 'no_window',
+          })
       },
       async openPanel(request) {
         // The module's own id is stamped on it: the request never names whose panel it opens.
         const shape = readPanelOpenShape(request)
         if (!shape.ok) throw invalidPanelOpen(moduleId, shape.message)
         const invoker = currentInvoker()
-        // A paired device, another app or a browser tab does not open the person's panels,
-        // nor hand them data: nothing happens. An agent on this machine may, on any preset,
-        // since the extension's own tool built the argument.
-        if (!invoker.principal.owner || invoker.noTerminals === true) {
-          // This also happens to an agent's call when the worker is serving a paired device or a
-          // browser tab at the same time. The answer looks the same as a panel held behind, so the
+        // A client that is not the owner does not open the person's panels, nor hand them
+        // data: nothing happens. The owner's own clients may, whatever kind of client each
+        // is, and so may an agent on this machine, on any preset, since the extension's own
+        // tool built the argument.
+        if (!invoker.principal.owner) {
+          // This also happens to an agent's call when the worker is serving a client that is
+          // not the owner at the same time. The answer looks the same as a panel held behind, so the
           // log says why nothing opened.
           console.warn(
             `[modules] ${moduleId} openPanel opened nothing: ${narrowerThanThePerson(invoker) ?? invoker.label}, and a panel runs as the person.`,
@@ -1635,10 +1625,12 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   }
 
   async function unregisterModule(moduleId: string): Promise<void> {
+    // not-copy: the label goes only into the console warning that a failed hook logs.
     await runHooks(
       shutdownBeginHooks.filter((entry) => entry.moduleId === moduleId),
       `shutdown-begin for module "${moduleId}"`,
     )
+    // not-copy: the label goes only into the console warning that a failed hook logs.
     await runHooks(
       [...shutdownHooks].reverse().filter((entry) => entry.moduleId === moduleId),
       `shutdown for module "${moduleId}"`,
@@ -1680,13 +1672,11 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     for (const name of names) {
       const wire = mcpToolWireName(name)
       const core = coreMcpToolConflict(name, coreNames)
-      if (core)
-        return `MCP tool "${name}" from extension "${moduleId}" collides with the core gateway tool "${core}"; core tool names and families are reserved, so give the tool a name of your own.`
+      if (core) return copy.main.moduleHost.mainHost.mCPToolFromExtensionCollides(name, moduleId, core)
       const existing = others.find((tool) => mcpToolWireName(tool.registration.name) === wire)
-      if (existing) return `MCP tool "${name}" is already registered by module "${existing.moduleId}".`
+      if (existing) return copy.main.moduleHost.mainHost.mCPToolIsAlreadyRegistered(name, existing.moduleId)
       const twin = seen.get(wire)
-      if (twin !== undefined)
-        return `MCP tool "${name}" is declared twice by extension "${moduleId}" (also as "${twin}").`
+      if (twin !== undefined) return copy.main.moduleHost.mainHost.mCPToolIsDeclaredTwice(name, moduleId, twin)
       seen.set(wire, name)
     }
     return null
@@ -1736,6 +1726,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       await runHooks(startupHooks, 'startup')
     },
     async runStartupForModule(moduleId: string): Promise<void> {
+      // not-copy: the label goes only into the console warning that a failed hook logs.
       await runHooks(
         startupHooks.filter((entry) => entry.moduleId === moduleId),
         `startup for module "${moduleId}"`,

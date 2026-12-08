@@ -98,7 +98,8 @@ standIn({
   },
 })
 
-const { SprintEngineUpdateService, describeUpdateError } = await import('./update-service')
+const { SprintEngineUpdateService, describeUpdateError, UPDATE_AGENTS_LOOK_MS, UPDATE_WAIT_FOR_AGENTS_MS } =
+  await import('./update-service')
 type ServiceOptions = ConstructorParameters<typeof SprintEngineUpdateService>[0]
 type UpdateInstallPlatform = import('./update-service').UpdateInstallPlatform
 
@@ -509,6 +510,93 @@ test('restart to update runs the app’s shutdown before the installer starts, o
   assert.deepEqual(hoisted.updater.installs, [{ isSilent: true, isForceRunAfter: true }], 'installed once')
 })
 
+// ── Restart to update waits for the agents that are working ──────────────
+
+/** A service with an update downloaded and ready, whose count of working agents the test sets. */
+async function serviceReadyToInstall(counts: () => Promise<number>) {
+  const s = service(autoStore())
+  hoisted.updater.offered = '0.5.3'
+  await s.checkForUpdates(false)
+  downloaded('0.5.3')
+  hoisted.updater.downloads[0]?.finish()
+  await Promise.resolve()
+  s.setWorkingAgents(counts)
+  return s
+}
+
+test('with no agent working, restart to update installs at once', async () => {
+  const s = await serviceReadyToInstall(async () => 0)
+  const statuses: string[] = []
+  s.onStateChange((state) => statuses.push(state.status))
+  assert.equal((await s.quitAndInstall()).ok, true)
+  assert.deepEqual(hoisted.updater.installs, [{ isSilent: true, isForceRunAfter: true }])
+  assert.ok(!statuses.includes('waiting'))
+})
+
+test('while agents work, restart to update says how many and waits, then installs once they have finished', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  try {
+    let working = 2
+    const s = await serviceReadyToInstall(async () => working)
+    const install = s.quitAndInstall()
+    await vi.advanceTimersByTimeAsync(0)
+    assert.equal(s.getState().status, 'waiting')
+    assert.equal(s.getState().agentWait?.agents, 2)
+    assert.equal(s.getState().agentWait?.until, Date.now() + UPDATE_WAIT_FOR_AGENTS_MS)
+    await vi.advanceTimersByTimeAsync(UPDATE_AGENTS_LOOK_MS)
+    assert.deepEqual(hoisted.updater.installs, [], 'still waiting while they work')
+    working = 0
+    await vi.advanceTimersByTimeAsync(UPDATE_AGENTS_LOOK_MS)
+    assert.equal((await install).ok, true)
+    assert.deepEqual(hoisted.updater.installs, [{ isSilent: true, isForceRunAfter: true }])
+    assert.equal(s.getState().agentWait, null)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('restart to update waits ten minutes at most, then installs while agents still work', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  try {
+    const s = await serviceReadyToInstall(async () => 1)
+    const install = s.quitAndInstall()
+    await vi.advanceTimersByTimeAsync(UPDATE_WAIT_FOR_AGENTS_MS - UPDATE_AGENTS_LOOK_MS)
+    assert.deepEqual(hoisted.updater.installs, [])
+    await vi.advanceTimersByTimeAsync(UPDATE_AGENTS_LOOK_MS)
+    assert.equal((await install).ok, true)
+    assert.equal(hoisted.updater.installs.length, 1)
+    assert.equal(UPDATE_WAIT_FOR_AGENTS_MS, 10 * 60_000)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('Update now ends the wait and installs at once', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  try {
+    const s = await serviceReadyToInstall(async () => 3)
+    const install = s.quitAndInstall()
+    await vi.advanceTimersByTimeAsync(0)
+    assert.equal(s.getState().status, 'waiting')
+    // Pressed again while it waits: Update now.
+    const now = s.quitAndInstall()
+    await vi.advanceTimersByTimeAsync(0)
+    assert.equal((await now).ok, true)
+    assert.equal((await install).ok, true)
+    assert.equal(hoisted.updater.installs.length, 1)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a count of working agents that fails never holds up the update', async () => {
+  const s = await serviceReadyToInstall(async () => {
+    throw new Error('the server did not answer')
+  })
+  assert.equal((await s.quitAndInstall()).ok, true)
+  assert.equal(hoisted.updater.installs.length, 1)
+})
+
 test('a channel switch mid-download fetches the new channel only after the old download lets go', async () => {
   const s = service(autoStore())
   hoisted.updater.offered = '0.5.3'
@@ -602,7 +690,7 @@ async function windowsReady(options: { target?: WindowsTarget; platform?: Partia
   s.setPrepareForInstall(async (report) => {
     steps.push('shutdown')
     report?.({ name: 'terminals', done: 1, total: 2, durationMs: 12, failed: false })
-    report?.({ name: 'telemetry', done: 2, total: 2, durationMs: 3, failed: false })
+    report?.({ name: 'machines', done: 2, total: 2, durationMs: 3, failed: false })
   })
   hoisted.updater.offered = '0.7.0'
   await s.checkForUpdates(false)
@@ -647,7 +735,7 @@ test('Windows, per user: the app starts the installer into its own folder, after
   for (const title of [
     'Restart to update',
     'Shutdown: terminals',
-    'Shutdown: telemetry',
+    'Shutdown: machines',
     'Starting the installer',
     'Handing over to the installer',
   ]) {

@@ -117,8 +117,8 @@ function AgentSurfaceFrame({
       },
       words: t,
       openUrl: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
-      // A surface in a chat names no chat to open.
-      openChat: () => undefined,
+      // A surface in a chat opens no other chat, and says so.
+      openChat: () => false,
       openFile: (file) => {
         const { reach, route, cwd } = where.current
         const path = chatFileToOpen(file.path, reach, route)

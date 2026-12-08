@@ -8,6 +8,7 @@ import {
   type StudioFileStat,
 } from '../../../packages/studio-protocol/src/public'
 import type { CanvasDirectoryWatcher, CanvasFs, CanvasPathApi } from './canvas-service'
+import { copy } from '../../shared/copy'
 
 // The canvas service's filesystem over a Studio's `files.*`: the service runs
 // in the client (it is the shell's `canvas` toolset), and the boards stay on
@@ -41,7 +42,12 @@ export function protocolCanvasLocation(path: string): { root: StudioFileRoot; pa
   return { root: { kind, workspaceId }, path: rest.filter(Boolean).join('/') }
 }
 
-function enoent(path: string, message = 'no such file or directory'): NodeJS.ErrnoException {
+function enoent(
+  path: string,
+  // not-copy: this is the wording of Node's own file system error, which callers recognise by its code.
+  message = 'no such file or directory',
+): NodeJS.ErrnoException {
+  // not-copy: this copies the form of the error that Node's own file system raises, and callers recognise it by its code.
   const error = new Error(`ENOENT: ${message}, '${path}'`) as NodeJS.ErrnoException
   error.code = 'ENOENT'
   return error
@@ -95,6 +101,7 @@ export function createProtocolCanvasFs(
 ): ProtocolCanvasFs {
   const locate = (path: string) => {
     const location = protocolCanvasLocation(path)
+    // not-copy: the detail of an error in the form that Node's file system raises, which callers recognise by its code.
     if (!location) throw enoent(path, 'outside every root this BuildDog serves')
     return location
   }
@@ -178,10 +185,10 @@ export function createProtocolCanvasFs(
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       }
       const written = await write(path, contents, current)
-      if (!written.ok) throw new Error(`${path} changed while it was being written.`)
+      if (!written.ok) throw new Error(copy.main.canvas.protocolCanvasFs.changedWhileItWasBeing(path))
     },
     async rename(from) {
-      throw new Error(`A BuildDog's files are written in place; ${from} cannot be renamed over the protocol.`)
+      throw new Error(copy.main.canvas.protocolCanvasFs.aBuildDogsFilesAreWritten(from))
     },
     // The server creates a written file's folders.
     async mkdir() {},
@@ -215,7 +222,7 @@ export function createProtocolCanvasFs(
       const removed = await ask(path, () =>
         client.request('files.remove', { root, path: relative, ifMatch: current, commandId: newCommandId() }),
       )
-      if (!removed.ok) throw new Error(`${path} changed while it was being removed.`)
+      if (!removed.ok) throw new Error(copy.main.canvas.protocolCanvasFs.changedWhileItWasBeing2(path))
     },
   }
 

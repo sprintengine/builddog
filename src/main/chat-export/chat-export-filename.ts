@@ -1,3 +1,4 @@
+import { copy } from '../../shared/copy'
 import type { ChatExportFileFormat } from '../../shared/chat-export'
 
 // The name an export is offered under: the chat's title made safe as a file
@@ -33,7 +34,7 @@ export function sanitizeExportTitle(title: string): string {
     .replace(/^[.\s]+/u, '')
   if ([...name].length > MAX_TITLE_LENGTH) name = [...name].slice(0, MAX_TITLE_LENGTH).join('').trim()
   name = name.replace(/[.\s]+$/u, '')
-  if (!name || RESERVED.test(name)) return name ? `${name} chat` : 'Chat'
+  if (!name || RESERVED.test(name)) return copy.main.chatExport.chatExportFilename.chat(name)
   return name
 }
 

@@ -43,6 +43,7 @@ import { claudeCodeProjectsDir, readClaudeCodeSession, scanClaudeCodeSessions } 
 import { codexHomeDir, readCodexSession, scanCodexSessions } from './codex-sessions'
 import type { ImportedConversation } from './imported-transcript'
 import { isFolder, type ScannedSession } from './session-files'
+import { copy } from '../../shared/copy'
 
 /** A workspace as the import needs to see it: its folder, and the sessions its agents carry. */
 export type ConversationImportWorkspace = {
@@ -71,6 +72,7 @@ export type ConversationImportService = {
 }
 
 const SOURCE_CLI: Record<ConversationImportSource, string> = { 'claude-code': 'claude-code', codex: 'codex' }
+// not-copy: The table holds the product names of the command-line agents that the sessions come from.
 const SOURCE_NAME: Record<ConversationImportSource, string> = { 'claude-code': 'Claude Code', codex: 'Codex' }
 
 export function createConversationImportService(deps: ConversationImportServiceDeps): ConversationImportService {
@@ -149,7 +151,8 @@ export function createConversationImportService(deps: ConversationImportServiceD
     lastScan = new Map(sessions.map((session) => [`${session.source}:${session.sessionId}`, session]))
     // Nothing found because a CLI's home could not be read is not "no
     // sessions": the person may have many, behind a permission.
-    if (sessions.length === 0 && unreadable.length > 0) throw new Error(`no access to ${unreadable.join('; ')}`)
+    if (sessions.length === 0 && unreadable.length > 0)
+      throw new Error(copy.main.conversationImport.conversationImportService.noAccessTo(unreadable.join('; ')))
     return { sessions, found }
   }
 
@@ -181,7 +184,13 @@ export function createConversationImportService(deps: ConversationImportServiceD
       }
       return { ok: true, folders: [...byFolder.values()], sources: found }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'Saved sessions could not be read.' }
+      return {
+        ok: false,
+        message:
+          error instanceof Error
+            ? error.message
+            : copy.main.conversationImport.conversationImportService.savedSessionsCouldNotBe,
+      }
     }
   }
 
@@ -193,7 +202,13 @@ export function createConversationImportService(deps: ConversationImportServiceD
       try {
         await scanAll()
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Saved sessions could not be read.' }
+        return {
+          ok: false,
+          message:
+            error instanceof Error
+              ? error.message
+              : copy.main.conversationImport.conversationImportService.savedSessionsCouldNotBe,
+        }
       }
       byKey = lastScan ?? new Map<string, ScannedSession>()
     }
@@ -209,7 +224,12 @@ export function createConversationImportService(deps: ConversationImportServiceD
       }
       const session = byKey.get(key)
       if (!session) {
-        result.failed.push({ source, sessionId, title: sessionId, message: 'The session is no longer on disk.' })
+        result.failed.push({
+          source,
+          sessionId,
+          title: sessionId,
+          message: copy.main.conversationImport.conversationImportService.theSessionIsNoLonger,
+        })
         continue
       }
       importing.add(key)
@@ -238,14 +258,25 @@ export function createConversationImportService(deps: ConversationImportServiceD
     const entry = sources.find((candidate) => candidate.source === session.source)
     const cli = SOURCE_CLI[session.source]
     const providerId = conversationProviderForCli(cli)
-    if (!entry || !providerId) return { ok: false, message: `${session.source} sessions cannot be imported.` }
+    if (!entry || !providerId)
+      return {
+        ok: false,
+        message: copy.main.conversationImport.conversationImportService.sessionsCannotBeImported(session.source),
+      }
     let history: ImportedConversation
     try {
       history = await entry.read(session.path, session.updatedAt)
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'The session could not be read.' }
+      return {
+        ok: false,
+        message:
+          error instanceof Error
+            ? error.message
+            : copy.main.conversationImport.conversationImportService.theSessionCouldNotBe,
+      }
     }
-    if (!history.events.length) return { ok: false, message: 'The session holds no messages to import.' }
+    if (!history.events.length)
+      return { ok: false, message: copy.main.conversationImport.conversationImportService.theSessionHoldsNoMessages }
     const title = titleOf(history.title ?? session.title, history.firstPrompt ?? session.firstPrompt)
     const agentId = `agent-${cli}-${newAgentSuffix()}`
     const modelId = CONVERSATION_DEFAULT_MODEL_ID
@@ -284,7 +315,10 @@ export function createConversationImportService(deps: ConversationImportServiceD
       })
       .catch((error: unknown): ConversationImportTranscriptResult => ({
         ok: false,
-        message: error instanceof Error ? error.message : 'The conversation could not be imported.',
+        message:
+          error instanceof Error
+            ? error.message
+            : copy.main.conversationImport.conversationImportService.theConversationCouldNotBe,
       }))
     if (!written.ok) {
       deps.removeWorkspace(created.workspaceId)
@@ -301,5 +335,9 @@ function titleOf(title: string | null, firstPrompt: string | null): string {
   const given = title?.trim()
   if (given) return given.slice(0, 120)
   const derived = firstPrompt ? deriveWorkspaceTitle(firstPrompt) : null
-  return derived ?? (firstPrompt?.trim().split('\n')[0]?.slice(0, 80) || 'Imported chat')
+  return (
+    derived ??
+    (firstPrompt?.trim().split('\n')[0]?.slice(0, 80) ||
+      copy.main.conversationImport.conversationImportService.importedChat)
+  )
 }

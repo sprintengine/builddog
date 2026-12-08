@@ -766,9 +766,8 @@ The desktop's own Backlog panel reaches a project's backlog by its folder on the
 same capability (2026-11-13): `backlog.location`, and under a `commandId`
 `backlog.setRoot`, `.ensureRecords`, `.ensureIds`, `.edit` (one item's change,
 named by its `edit.kind`) and `.createEpic`. Each is an owner's, with its reason
-in the table: it names a folder on that machine and writes its files. A browser
-on the tailnet is held to the folders BuildDog knows, and a folder on an SSH
-machine is refused in words. Same build on both ends: the window's 17 `backlog:*`
+in the table: it names a folder on that machine and writes its files. A folder
+on an SSH machine is refused in words. Same build on both ends: the window's 17 `backlog:*`
 IPC channels are gone.
 
 ### The conversation contract package
@@ -839,9 +838,29 @@ ticket from `POST /tailnet/v1/ws-ticket` (good once, for thirty seconds, for
 the device whose token bought it), whose `hello` presents that ticket. The
 device's grant is its pairing's scopes as they stand at each request
 (`conversation:operate` carries `conversation:create`, either `workspace`
-scope carries `workspaces:read`), never an owner's; a removed pairing closes
-the connection. One device may hold at most 32 sockets at once, these and its
-tool streams at `/tailnet/v1/stream` counted together
+scope carries `workspaces:read`); a removed pairing closes the connection. A
+device paired with `machine:operate` (2026-12-08), which the standard pairing
+carries and the read-only one does not, is the owner's own: its grant is an
+owner's with every scope but `access:manage`, so it reaches what the
+desktop's own window reaches there, terminals, files and settings included,
+and is shown what an owner's browser tab is shown, unredacted. Its
+connection also has the window's limits (512 requests in flight and 512
+streams, where another client has 8 reads, 32 commands and 32 streams),
+because another desktop's window draws the same interface over it. A device with
+a shell is trusted as the owner. The pairing controls (`access:manage`) are
+simply not offered to it, and the methods marked `window` or `shell` stay
+with the desktop itself; neither is a boundary against a device that can
+already run commands on the machine. A pairing that gains or loses it is sent
+`bye resync_required` and reconnects as what it now is. Without it a device's
+grant is never an owner's. No default grants it: an approval or an
+offer that names no scopes, the one-click Grant in Settings and an OAuth
+sign-in that asks for none each grant every family but this one. It is given
+at a Standard pairing or by picking it by name, and a machine that is
+already paired is given it, or has it taken back, on its own line in the
+scopes that Settings shows for the machine. The one-click Grant keeps it on
+a machine that holds it. An older BuildDog drops the name from the pairing
+and serves the device on its other scopes. One device may hold at most 32
+sockets at once, these and its tool streams at `/tailnet/v1/stream` counted together
 (`MAX_SOCKETS_PER_DEVICE` in `tailnet-gateway-server.ts`): a paired desktop
 holds one per window that reads this machine and its server one more, and a
 window lets its socket go after five idle minutes. A 33rd socket of either
@@ -1065,6 +1084,28 @@ and stop programs on the BuildDog's machine) and `textGeneration.chatTitle` and
 `settings:write`, none of which a device holds. `settings:write` is a new scope, so an older BuildDog
 drops it from a grant it does not know, and keeps its owner-only rule on the
 methods that need it. A client asks `studioGrantAllows`, never `grant.owner`.
+`access:manage` (2026-12-08) is the scope of everything that decides who else
+reaches a BuildDog: `tailnet.*`, `mesh.*`, `webDevices.*`, `mcpHttp.*`,
+`localApps.*` and `gateway.status`, with their streams, which needed
+`settings:write` before. Each is still an owner's, and the ones that let
+someone in are still the desktop's own windows' (`window`). An owner's
+credential on the machine holds it, and so does an owner's browser that
+paired on the machine's loopback, which is the owner sitting at the machine:
+a server with no desktop window still manages its browsers and devices from a
+local tab. An owner's browser that paired over the tailnet does not hold it,
+and neither does an owner's paired device: the pairing controls are simply
+not offered to them. Which of the two a browser is comes from how its session
+paired (`route`, recorded since the listener first shipped); a stored session
+that does not record it is read as paired over the tailnet. A pairing is
+on loopback only when its request names a loopback address and carries none
+of the headers that Tailscale Serve sets on what it forwards
+(`X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded` and
+its `Tailscale-*` identity headers). Serve replaces whatever a client sent
+under those names, so a request from the tailnet cannot arrive without them,
+and a local program that sends them only pairs as the tailnet. An owner's
+browser takes its scopes from the build it talks to, not from the list saved
+when it paired, so a scope added later reaches it at once. An older BuildDog
+drops the name and keeps `settings:write` on those methods.
 `terminals` (2026-11-12) adds the terminals on the BuildDog's machine:
 `terminal.list`, `terminal.status`, `terminal.open`, `terminal.resume`,
 `terminal.write`, `terminal.ack`, `terminal.resize`, `terminal.setVisible`,
@@ -1073,10 +1114,11 @@ owner-only `terminal.takeUndeliveredPrompts` and `terminal.configure`; and the
 streams `terminal.output` (one session's `replay`, `data`, `exit` and
 `error`, for the pane that opened or showed it), `terminal.sessions` (deltas;
 ask `terminal.list` after subscribing) and the owner-only
-`terminal.promptUndelivered`. Every one is an owner's: the app's own windows
-and the owner's credential reach them, and no paired device, local app or
-browser does, an owner's tab included (a browser is not offered `terminals`
-or `session-terminal-handoff`). The scopes `terminal:read` and
+`terminal.promptUndelivered`. Every one is an owner's: the app's own windows,
+an owner's browser tab and the owner's credential reach them, and no paired
+device or local app does. Since 2026-12-07 a browser is offered `terminals` and
+`session-terminal-handoff` whenever its BuildDog serves them; before that an
+owner's tab was refused them. The scopes `terminal:read` and
 `terminal:operate` that first held them are gone; a stored grant that names
 them has the names dropped as unknown. `terminal.open`, `terminal.resume`
 and `terminal.close` are commands (`commandId`, no read timeout); a
@@ -1179,7 +1221,7 @@ cards a BuildDog's agents are given: `skillSources.*` with
 `skillSources.updated`, `skills.*`, `skillPlugins.*`, `workspaceSkills.list`,
 `installedSkills.*`, `agentCapabilities.resolve`, `agentSkills.attach`,
 `designSystem.*` and `cards.run`. Every folder a client that is not an owner
-(or an owner's connection held to known folders) names, by its path or by an
+names, by its path or by an
 id that stands for it (a workspace, a local source, a bundle, a library
 entry's registered folder, a card's workspace), is held to the folders the
 BuildDog knows, on the path it resolves to (where a skill, plugin or bundle is
@@ -1424,9 +1466,10 @@ Wake on the reading the window made it on), `.setSettledChatsSettings` and
 `.setModuleRunStates` (what only a desktop window knows; a browser's is
 answered and not applied), the window's backup of its own settings (`workspaceBackup.*`) and the folders of
 chats without a project (`projectlessChats.*`). `workspaceRegistry.needsHydration` and `workspaceRegistry.hydrate`, a window's one-time offer of the registry its own storage kept, were removed on 2026-12-02: an older window that asks is answered `unknown_method` and offers nothing. `launchSettings.migrate`, a window's one-time offer of the launch settings its own storage kept, was removed the same day, for the same reason: an older window that offers is answered `unknown_method`. Each is an owner's, with the
-reason in the table; a browser on the tailnet makes a workspace only inside
-the folders it may change (a chat's folder or its project, never BuildDog's own
-stores). The registry's records cross as the desktop defines
+reason in the table, and every client holding an owner's grant is answered them
+as the desktop's window is, whichever way it connects (since 2026-12-07; before
+that a browser was refused `projectlessChats.*`, and an owner's connection over
+the tailnet was held to the folders BuildDog knows). The registry's records cross as the desktop defines
 them (`src/shared/workspace-sync.ts`), checked by main's registry. Mark unread
 from a window is the chat's `conversation.markUnread`. The window's 14
 `workspace-sync:*`, `workspace-registry:*`, `workspace-backup:*` and
@@ -1603,8 +1646,9 @@ folder picker), `webPreviews.list`, `.open` (under a command id, naming the
 loopback `host` the tab was opened on) and `.close`, and the
 `webPreviews.changed` stream (this browser's open previews, whole at
 subscribing and on each change). Each is an owner's, an owner's web tab
-included, and a browser paired over the tailnet is shown no folder and no
-port. Same build on both ends: a web tab's `web:browse-folders` and 4
+included. A browser paired over the tailnet is shown no port, because a
+preview opens on the loopback of the BuildDog's machine; since 2026-12-07 it is
+shown folders as one on that machine is. Same build on both ends: a web tab's `web:browse-folders` and 4
 `web:previews:*` tunnel channels are gone, and with them `/ws/ipc`: a tab
 reaches its BuildDog on `/ws` alone. `terminal.peek` and
 `terminal.refreshPullRequests` (owner-only, as every `terminal.*` method)
@@ -1691,8 +1735,9 @@ update channel offers, so a `targetVersion` it does not offer is refused, and
 so is an installation that needs an administrator, which Windows asks for at
 that PC. A BuildDog that does not update itself refuses it `update_unavailable`
 with its words. Owners hold
-`environment:maintain`; a paired app only when Settings gave it; a browser on
-the tailnet never.
+`environment:maintain`, a browser of the owner's on the tailnet included (since
+2026-12-07; before that it was never given one); a paired app holds it only
+when Settings gave it.
 
 A server's data directory says the format its files are in
 (`<data>/format.json`, `{ format, writtenBy }`; `src/server/environment/
@@ -1876,7 +1921,12 @@ refused over it:
   are served on the local socket, to the agents and MCP clients on this machine;
   a paired device's `tools/list` no longer names them, and a call to one is
   refused as `tailnet_local_only`, the refusal the `tailnet.*` family already
-  had. `tools/list` is read on every connection and never pinned, so a shorter
+  had. Since 2026-12-08 a device paired with `machine:operate`, the owner's
+  own, is served every tool but the `tailnet.*` family and the ones that act
+  for a calling agent's own chat (`pull_request.*`, `local_server.*`, `file.*`,
+  `plugin.*`, `worktree.*`, `subagent.*` and `conversation.compact`). It is not
+  held to this machine's projects or to its own workspaces, and it reaches a
+  chat on an SSH machine or in a WSL distribution through this computer. `tools/list` is read on every connection and never pinned, so a shorter
   list is a shape every peer already reads.
 - **A change-feed kind**, `terminals`. No `changed` frame names it, and the
   `hello` frame's `revisions` map no longer has its key. That map is keyed by

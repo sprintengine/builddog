@@ -16,16 +16,17 @@ import { copy } from '../../../../shared/copy'
 // their own: each one's Settings has the same button.
 
 const STATE_WORDS: Record<CliUpdateAllItem['state'], string> = {
-  queued: 'Waiting',
-  updating: 'Updating…',
-  updated: 'Updated',
-  unchanged: 'Still the same version',
-  failed: 'Did not update',
+  queued: copy.settings.updateEverythingCard.waiting,
+  updating: copy.settings.updateEverythingCard.updating,
+  updated: copy.settings.updateEverythingCard.updated,
+  unchanged: copy.settings.updateEverythingCard.stillTheSameVersion,
+  failed: copy.settings.updateEverythingCard.didNotUpdate,
 }
 
 function itemLine(item: CliUpdateAllItem): string {
-  if (item.state === 'updated') return `Updated to ${item.to ?? item.latest ?? 'the latest version'}`
-  if (item.state === 'failed') return item.error ? `Did not update: ${item.error}` : STATE_WORDS.failed
+  if (item.state === 'updated') return copy.settings.updateEverythingCard.updatedTo(item.to ?? item.latest)
+  if (item.state === 'failed')
+    return item.error ? copy.settings.updateEverythingCard.didNotUpdate2(item.error) : STATE_WORDS.failed
   if (item.state === 'queued' || item.state === 'updating')
     return `${STATE_WORDS[item.state]} ${item.from ?? '?'} → ${item.latest ?? 'latest'}`
   return `${STATE_WORDS[item.state]} (${item.from ?? 'unknown'})`
@@ -92,17 +93,15 @@ export function UpdateEverythingCard() {
 
   const summary =
     outdated.count === 0
-      ? 'Every CLI is up to date.'
-      : `${outdated.count} ${outdated.count === 1 ? 'update' : 'updates'}${
-          outdated.machines > 1 ? ` on ${outdated.machines} machines` : ''
-        }. Paired machines update from their own Settings.`
+      ? copy.settings.updateEverythingCard.everyCLIIsUpTo
+      : copy.settings.updateEverythingCard.updatesSummary(outdated.count, outdated.machines)
   // Rows, not a card: Settings ▸ Agents sets them in the card that also holds
   // "Check for CLI updates", the switch they follow from.
   return (
     <>
       <SettingsRow label={copy.settings.updateEverythingCard.updateEverything} help={summary}>
         <OutlineButton disabled={running || outdated.count === 0} onClick={() => void run()}>
-          {running ? 'Updating…' : 'Update everything'}
+          {running ? copy.settings.updateEverythingCard.updating : copy.settings.updateEverythingCard.updateEverything}
         </OutlineButton>
       </SettingsRow>
       {items && items.length === 0 ? (

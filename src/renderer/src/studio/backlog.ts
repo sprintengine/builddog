@@ -27,6 +27,7 @@ import {
   type StudioMethodResult,
 } from '../../../../packages/studio-protocol/src/public'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to a project's backlog by its folder: the Studio
 // protocol's `backlog.location`, `.setRoot`, `.ensureRecords`, `.ensureIds`,
@@ -56,7 +57,7 @@ export type BacklogApi = {
   createBacklogEpic(input: BacklogCreateEpicInput): Promise<BacklogCreateEpicResult>
 }
 
-const UNSERVED = 'This copy of BuildDog does not serve its backlogs to this window.'
+const UNSERVED = copy.studio.backlog.thisCopyOfBuildDogDoes
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

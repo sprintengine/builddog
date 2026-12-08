@@ -111,6 +111,7 @@ export function createClientToolsetStore(options: {
     bindings: () => [...bindings.values()].map(copy),
     bind(toolset, clientId, title) {
       const existing = bindings.get(toolset)
+      // not-copy: The tool registry checks this first, and only logs it if it is thrown.
       if (existing && existing.clientId !== clientId) throw new Error(`"${toolset}" is bound to another client.`)
       if (existing) {
         if (existing.title !== title) {
@@ -119,6 +120,7 @@ export function createClientToolsetStore(options: {
         }
         return copy(existing)
       }
+      // not-copy: The tool registry only logs this and refuses with words of its own.
       if (bindings.size >= MAX_BINDINGS) throw new Error(`${MAX_BINDINGS} toolset names are bound already.`)
       const created: ClientToolsetBinding = {
         toolset,
@@ -138,6 +140,7 @@ export function createClientToolsetStore(options: {
     },
     setGranted(toolset, conversation, granted) {
       const binding = bindings.get(toolset)
+      // not-copy: The tool registry checks this first, and only logs it if it is thrown.
       if (!binding) throw new Error(`"${toolset}" is not bound to any client.`)
       const held = binding.conversations.some((ref) => same(ref, conversation))
       if (held === granted) return

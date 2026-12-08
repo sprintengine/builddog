@@ -1,4 +1,5 @@
 import { normalizeSiteUrl, type ArtifactsRepository } from '../../shared/artifacts'
+import { copy } from '../../shared/copy'
 
 // GitHub Pages, through `gh api` on the repository's own host (github.com or
 // a GitHub Enterprise Server), the way the app reads GitHub everywhere: gh's
@@ -54,27 +55,21 @@ export function describePagesFailure(
   const host = apiHost(repository)
   const text = answer.message
   if (answer.notInstalled) {
-    return `BuildDog turns on GitHub Pages through the GitHub CLI, which is not installed. Install gh, then sign in with \`gh auth login --hostname ${host}\`.`
+    return copy.main.artifacts.githubPages.buildDogTurnsOnGitHubPages(host)
   }
   if (/plan does not support|upgrade your plan|not available for private|private repositor(y|ies).*plan/i.test(text)) {
-    return (
-      `GitHub Pages is not available for a private repository on the plan ${repository.owner} is on. ` +
-      `Make ${label(repository)} public (its Pages site would be public anyway), move to a plan that allows it, or choose Cloudflare Pages.`
-    )
+    return copy.main.artifacts.githubPages.notAvailableForAPrivateRepository(repository.owner, label(repository))
   }
   if (answer.status === 401 || /bad credentials|requires authentication|not logged in|gh auth login/i.test(text)) {
-    return `This machine is not signed in to ${host}. Run \`gh auth login --hostname ${host}\`, then try again.`
+    return copy.main.artifacts.githubPages.thisMachineIsNotSigned(host)
   }
   if (answer.status === 403 || /resource not accessible|must have admin|admin rights|scope|permission/i.test(text)) {
-    return (
-      `The sign-in gh uses for ${host} may not change ${label(repository)}'s settings: turning on Pages needs admin rights on the repository. ` +
-      `With a classic token, run \`gh auth refresh --hostname ${host} --scopes repo\`; with a fine-grained token, give it Pages (write) and Administration (read) on this repository.`
-    )
+    return copy.main.artifacts.githubPages.signInMayNotChangeSettings(host, label(repository))
   }
   if (answer.status === 404) {
-    return `${host} has no repository ${label(repository)} that this machine's sign-in can see. Check the address, or sign in with an account that can: \`gh auth login --hostname ${host}\`.`
+    return copy.main.artifacts.githubPages.hasNoRepositoryThatThis(host, label(repository))
   }
-  return `GitHub answered${answer.status ? ` HTTP ${answer.status}` : ''} about Pages for ${label(repository)}: ${text || 'no reason given'}.`
+  return copy.main.artifacts.githubPages.gitHubAnsweredAboutPages(answer.status, label(repository), text)
 }
 
 function siteOf(json: unknown): PagesSite | null {
@@ -97,7 +92,7 @@ export async function readPages(gh: GhApi, repository: ArtifactsRepository): Pro
     const site = siteOf(answer.json)
     return site
       ? { state: 'on', site }
-      : { state: 'error', message: 'GitHub answered about Pages without a site address.' }
+      : { state: 'error', message: copy.main.artifacts.githubPages.gitHubAnsweredAboutPagesWithout }
   }
   if (answer.status === 404 && !answer.notInstalled) return { state: 'off' }
   return { state: 'error', message: describePagesFailure(repository, answer) }
@@ -138,7 +133,7 @@ export function ensurePages(
     if (after.state === 'on') return { ok: true as const, site: after.site, turnedOn: answer.ok }
     return {
       ok: false as const,
-      message: after.state === 'error' ? after.message : 'GitHub did not turn Pages on. Try again in a moment.',
+      message: after.state === 'error' ? after.message : copy.main.artifacts.githubPages.gitHubDidNotTurnPages,
     }
   })().finally(() => enabling.delete(key))
   enabling.set(key, work)

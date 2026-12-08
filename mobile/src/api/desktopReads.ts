@@ -11,6 +11,7 @@ import {
 } from "../../../packages/studio-protocol/src/public";
 import { desktopStudio, onDesktopStudioBack, studioFailure, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
 import type { ApiResult } from "./types";
+import { copy } from "../../../src/shared/copy";
 
 // What the phone reads of a paired desktop beside its chats, on the desktop's
 // Studio protocol (desktopStudio.ts): its projects' backlogs, the pages it
@@ -46,7 +47,7 @@ async function ask<T>(
     const data = await Promise.race([
       desktopStudio(target, options).then(work),
       new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error("The desktop did not answer in time.")), options.timeoutMs ?? READ_TIMEOUT_MS);
+        timer = setTimeout(() => reject(new Error(copy.phone.api.desktopReads.theDesktopDidNotAnswer)), options.timeoutMs ?? READ_TIMEOUT_MS);
       }),
     ]);
     return { ok: true, data };

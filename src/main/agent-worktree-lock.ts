@@ -52,6 +52,7 @@ function currentProfileTag(): string {
 
 export function agentWorktreeLockReason(owner: string): string {
   const safeOwner = owner.trim().replace(/\s+/g, '-') || 'unnamed'
+  // not-copy: the lock reason is parsed back with LOCK_REASON, so its words must not change.
   return `agent ${safeOwner} (BuildDog profile ${currentProfileTag()})`
 }
 

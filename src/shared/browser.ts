@@ -4,6 +4,8 @@
 // One persistent partition for the whole machine (epic decision 2): cookies
 // and storage are shared across workspaces; Clear cookies / Clear cache act on
 // it. `will-attach-webview` refuses any other partition.
+import { copy } from './copy'
+
 export const BROWSER_PARTITION = 'persist:sprintengine-browser'
 
 // The guest's webpreferences string. Whitespace-free `key=value` pairs — a
@@ -311,11 +313,11 @@ export function isTailnetShareableUrl(url: string): boolean {
 /** The tab strip's label for a page with no title yet: the host, or the kind. */
 export function browserTabLabel(url: string | undefined, title: string | undefined): string {
   if (title?.trim()) return title.trim()
-  if (!url || url === 'about:blank') return 'Browser'
+  if (!url || url === 'about:blank') return copy.shared.browser.browser
   try {
     const parsed = new URL(url)
-    return parsed.host || 'Browser'
+    return parsed.host || copy.shared.browser.browser
   } catch {
-    return 'Browser'
+    return copy.shared.browser.browser
   }
 }

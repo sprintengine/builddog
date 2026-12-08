@@ -33,13 +33,13 @@ export function isApproved(module: Pick<ThirdPartyModuleView, 'approval'>): bool
 export type ExtensionRunState = 'running' | 'on' | 'pending' | 'off' | 'waiting' | 'failed' | 'killed'
 
 export const RUN_STATE_LABEL: Record<ExtensionRunState, string> = {
-  running: 'Running',
-  on: 'On',
-  pending: 'Starts after restart',
-  off: 'Off',
-  waiting: 'Waiting to start',
-  failed: 'Couldn’t start',
-  killed: 'Switched off by BuildDog',
+  running: copy.settings.extensionsModel.running,
+  on: copy.settings.extensionsModel.on,
+  pending: copy.settings.extensionsModel.startsAfterRestart,
+  off: copy.settings.extensionsModel.off,
+  waiting: copy.settings.extensionsModel.waitingToStart,
+  failed: copy.settings.extensionsModel.couldntStart,
+  killed: copy.settings.extensionsModel.switchedOffByBuildDog,
 }
 
 export type ExtensionProblem =
@@ -74,7 +74,7 @@ export function moduleProblem(
 export function problemText(problem: ExtensionProblem): string {
   switch (problem.kind) {
     case 'invalid':
-      return 'Its signature doesn’t match its files, so it can’t be approved.'
+      return copy.settings.extensionsModel.itsSignatureDoesntMatchIts
     case 'error':
       return problem.message
     case 'killed':
@@ -140,8 +140,8 @@ export function modulesAwaitingRestart(
 export function restartBannerTitle(waiting: readonly Pick<ThirdPartyModuleView, 'manifest'>[]): string | null {
   if (waiting.length === 0) return null
   return waiting.length === 1
-    ? `Restart BuildDog to start ${waiting[0]!.manifest.displayName}`
-    : `Restart BuildDog to start ${waiting.length} extensions`
+    ? copy.settings.extensionsModel.restartToStartOne(waiting[0]!.manifest.displayName)
+    : copy.settings.extensionsModel.restartToStartMany(waiting.length)
 }
 
 // ── Identity ─────────────────────────────────────────────────────────────
@@ -153,27 +153,24 @@ export function sourceLabel(
   // Said plainly wherever it is listed: its code is a working copy, read again on every save.
   if (module.development)
     return module.development.waiting
-      ? 'Development folder, waiting to replace the installed one'
+      ? copy.settings.extensionsModel.developmentFolderWaitingToReplace
       : module.development.overrides
-        ? 'Development folder, in place of the installed one'
-        : 'Development folder'
+        ? copy.settings.extensionsModel.developmentFolderInPlaceOf
+        : copy.settings.extensionsModel.developmentFolder
   // Where it came from decides the label, never its own words.
   if (module.origin && module.origin.kind !== 'folder' && module.origin.kind !== 'development')
     return module.origin.label
-  return module.manifest.publisher === 'local' ? 'Local build' : null
+  return module.manifest.publisher === 'local' ? copy.settings.extensionsModel.localBuild : null
 }
 
 /** What a row says of a newer release, or null: one to install, or one held for review and why. */
 export function updateText(module: Pick<ThirdPartyModuleView, 'update'>): string | null {
   const update = module.update
   if (!update) return null
-  if (update.held === 'access')
-    return `Version ${update.version} waits for your review: it asks for ${(update.growth ?? ['more access']).join(', ')}.`
-  if (update.held === 'repository')
-    return `Version ${update.version} waits for your review: it moved to another repository or folder.`
-  if (update.held === 'owner')
-    return `Updates are paused: the account that owns it was renamed or changed hands. Uninstall it and install it again to trust the new owner.`
-  return `Version ${update.version} is available.`
+  if (update.held === 'access') return copy.settings.extensionsModel.versionAsksFor(update.version, update.growth)
+  if (update.held === 'repository') return copy.settings.extensionsModel.versionWaitsForYourReview(update.version)
+  if (update.held === 'owner') return copy.settings.extensionsModel.updatesArePausedTheAccount
+  return copy.settings.extensionsModel.versionIsAvailable(update.version)
 }
 
 /** Whether it carries an extension.sig that checked out. */
@@ -182,10 +179,10 @@ export function isSigned(module: Pick<ThirdPartyModuleView, 'signature'>): boole
 }
 
 export function signatureLabel(module: Pick<ThirdPartyModuleView, 'signature' | 'development'>): string {
-  if (module.development) return 'Not signed: a working copy'
-  if (module.signature === 'invalid') return 'Invalid signature'
-  if (module.signature === 'verified') return 'Verified'
-  return isSigned(module) ? 'Signed' : 'Unsigned'
+  if (module.development) return copy.settings.extensionsModel.notSignedAWorkingCopy
+  if (module.signature === 'invalid') return copy.settings.extensionsModel.invalidSignature
+  if (module.signature === 'verified') return copy.settings.extensionsModel.verified
+  return isSigned(module) ? copy.settings.extensionsModel.signed : copy.settings.extensionsModel.unsigned
 }
 
 // A folder install's publisher. It names no one, so a row that printed it

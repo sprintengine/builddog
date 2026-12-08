@@ -32,6 +32,7 @@ import {
 import { deferredPromptSubmitDelayMs, sanitizeTypedPrompt } from '../deferred-prompt-delivery'
 import type { TourChangedFile } from './tour-git'
 import type { TourStore } from './tour-store'
+import { copy } from '../../shared/copy'
 
 // The diff-tour service: the one owner of every tour, whoever is touching it.
 //
@@ -169,7 +170,7 @@ export function createTourService(deps: TourServiceDeps) {
     for (const entry of loaded.asks) {
       if (entry.state === 'queued' || entry.state === 'sent') {
         entry.state = 'failed'
-        entry.error = 'The app restarted before this was answered.'
+        entry.error = copy.main.tours.tourService.theAppRestartedBeforeThis
       }
     }
     tours.set(loaded.id, loaded)
@@ -232,10 +233,10 @@ export function createTourService(deps: TourServiceDeps) {
         tour.changes.kind === 'changelist'
           ? [
               tour.author.agentId
-                ? 'Your changelist has no uncommitted files. Use changes {kind: "worktree"} for everything uncommitted, or {kind: "range", base, head} for commits.'
-                : 'A changelist tour needs the calling agent; this connection names none. Use changes {kind: "worktree"} or a range.',
+                ? copy.main.tours.tourService.yourChangelistHasNoUncommitted
+                : copy.main.tours.tourService.aChangelistTourNeedsThe,
             ]
-          : ['There are no changes to walk through here.']
+          : [copy.main.tours.tourService.thereAreNoChangesTo]
       return { ok: false, code: 'no_changes', errors }
     }
     const snapshots = await snapshotsFor(tour, files.files, new Set(inputs.map((step) => step.path)))
@@ -257,7 +258,7 @@ export function createTourService(deps: TourServiceDeps) {
   ): Promise<TourCreateOutcome> {
     const repoRoot = await repoFor(caller)
     if (!repoRoot) {
-      return { ok: false, code: 'not_a_repository', errors: ['This workspace is not a git repository.'] }
+      return { ok: false, code: 'not_a_repository', errors: [copy.main.tours.tourService.thisWorkspaceIsNotA] }
     }
     const author: TourAuthor = {
       agentId: caller.agentId ?? null,
@@ -271,8 +272,8 @@ export function createTourService(deps: TourServiceDeps) {
         deps.git.resolveCommit(repoRoot, input.changes.head),
       ])
       const errors: string[] = []
-      if (!base) errors.push(`changes.base: "${input.changes.base}" is not a commit in this repository.`)
-      if (!head) errors.push(`changes.head: "${input.changes.head}" is not a commit in this repository.`)
+      if (!base) errors.push(copy.main.tours.tourService.changesBaseIsNotA(input.changes.base))
+      if (!head) errors.push(copy.main.tours.tourService.changesHeadIsNotA(input.changes.head))
       if (!base || !head) return { ok: false, code: 'unknown_revision', errors: [...priorErrors, ...errors] }
       revisions = { base, head }
     } else {
@@ -353,7 +354,7 @@ export function createTourService(deps: TourServiceDeps) {
    */
   function notAuthor(tour: Tour, callerAgentId: string | undefined): string | null {
     if (!callerAgentId || !tour.author.agentId || callerAgentId === tour.author.agentId) return null
-    return 'Only the agent that wrote this tour can change it or point at its steps.'
+    return copy.main.tours.tourService.onlyTheAgentThatWrote
   }
 
   async function update(
@@ -361,8 +362,9 @@ export function createTourService(deps: TourServiceDeps) {
     caller: TourCaller,
   ): Promise<{ ok: true; tour: Tour } | { ok: false; code: string; errors: string[] }> {
     const tour = await find(caller.workspaceId, input.tourId)
-    if (!tour) return { ok: false, code: 'not_found', errors: [`No tour "${input.tourId}" in this workspace.`] }
-    if (tour.closed) return { ok: false, code: 'closed', errors: ['That tour was closed; create a new one.'] }
+    if (!tour)
+      return { ok: false, code: 'not_found', errors: [copy.main.tours.tourService.noTourInThisWorkspace(input.tourId)] }
+    if (tour.closed) return { ok: false, code: 'closed', errors: [copy.main.tours.tourService.thatTourWasClosedCreate] }
     const refusal = notAuthor(tour, caller.agentId)
     if (refusal) return { ok: false, code: 'forbidden', errors: [refusal] }
 
@@ -370,14 +372,16 @@ export function createTourService(deps: TourServiceDeps) {
     let steps = [...tour.steps]
     const ids = (): string[] => steps.map((step) => step.id)
     for (const id of input.remove ?? []) {
-      if (!ids().includes(id)) errors.push(`remove: no step "${id}".`)
+      if (!ids().includes(id)) errors.push(copy.main.tours.tourService.removeNoStep(id))
     }
     steps = steps.filter((step) => !(input.remove ?? []).includes(step.id))
     for (const replacement of input.replace ?? []) {
-      if (!ids().includes(replacement.id)) errors.push(`replace: no step "${replacement.id}" to replace.`)
+      if (!ids().includes(replacement.id))
+        errors.push(copy.main.tours.tourService.replaceNoStepToReplace(replacement.id))
     }
     const after = input.insertAfter?.after
-    if (after && after !== TOUR_APPEND && !ids().includes(after)) errors.push(`insertAfter.after: no step "${after}".`)
+    if (after && after !== TOUR_APPEND && !ids().includes(after))
+      errors.push(copy.main.tours.tourService.insertAfterAfterNoStep(after))
 
     const incoming = [...(input.replace ?? []), ...(input.insertAfter?.steps ?? [])]
     const finalIds = [
@@ -385,8 +389,8 @@ export function createTourService(deps: TourServiceDeps) {
       ...incoming.map((step) => step.id),
     ]
     errors.push(...duplicateIdErrors(finalIds))
-    if (finalIds.length > TOUR_MAX_STEPS) errors.push(`A tour holds at most ${TOUR_MAX_STEPS} steps.`)
-    if (finalIds.length === 0) errors.push('That would leave the tour with no steps; close it instead.')
+    if (finalIds.length > TOUR_MAX_STEPS) errors.push(copy.main.tours.tourService.aTourHoldsAtMost(TOUR_MAX_STEPS))
+    if (finalIds.length === 0) errors.push(copy.main.tours.tourService.thatWouldLeaveTheTour)
 
     let resolvedById = new Map<string, TourStep>()
     if (incoming.length > 0) {
@@ -421,15 +425,16 @@ export function createTourService(deps: TourServiceDeps) {
     callerAgentId?: string,
   ): Promise<{ ok: true; moved: boolean; reason: string } | { ok: false; code: string; message: string }> {
     const tour = await find(workspaceId, tourId)
-    if (!tour) return { ok: false, code: 'not_found', message: `No tour "${tourId}" in this workspace.` }
-    if (tour.closed) return { ok: false, code: 'closed', message: 'That tour was closed.' }
+    if (!tour)
+      return { ok: false, code: 'not_found', message: copy.main.tours.tourService.noTourInThisWorkspace(tourId) }
+    if (tour.closed) return { ok: false, code: 'closed', message: copy.main.tours.tourService.thatTourWasClosed }
     const refusal = notAuthor(tour, callerAgentId)
     if (refusal) return { ok: false, code: 'forbidden', message: refusal }
     if (!tour.steps.some((step) => step.id === stepId)) {
       return {
         ok: false,
         code: 'unknown_step',
-        message: `No step "${stepId}". Steps: ${tour.steps.map((s) => s.id).join(', ')}.`,
+        message: copy.main.tours.tourService.noStepSteps(stepId, tour.steps.map((s) => s.id).join(', ')),
       }
     }
     tour.pointer = { stepId, at: deps.now() }
@@ -474,7 +479,7 @@ export function createTourService(deps: TourServiceDeps) {
 
   async function close(workspaceId: string, tourId: string, callerAgentId?: string): Promise<TourResult<Tour>> {
     const tour = await find(workspaceId, tourId)
-    if (!tour) return { ok: false, message: `No tour "${tourId}" in this workspace.` }
+    if (!tour) return { ok: false, message: copy.main.tours.tourService.noTourInThisWorkspace(tourId) }
     const refusal = notAuthor(tour, callerAgentId)
     if (refusal) return { ok: false, message: refusal }
     if (!tour.closed) {
@@ -494,7 +499,7 @@ export function createTourService(deps: TourServiceDeps) {
    */
   async function read(workspaceId: string, tourId: string): Promise<TourResult<LiveTour>> {
     const tour = await find(workspaceId, tourId)
-    if (!tour) return { ok: false, message: `No tour "${tourId}" in this workspace.` }
+    if (!tour) return { ok: false, message: copy.main.tours.tourService.noTourInThisWorkspace(tourId) }
     if (tour.revisions.head !== 'worktree') {
       return {
         ok: true,
@@ -650,10 +655,9 @@ export function createTourService(deps: TourServiceDeps) {
     if (!live.ok) return live
     const tour = tours.get(tourId)!
     const index = live.value.steps.findIndex((step) => step.id === stepId)
-    if (index < 0 || !question.trim()) return { ok: false, message: 'Nothing to ask.' }
+    if (index < 0 || !question.trim()) return { ok: false, message: copy.main.tours.tourService.nothingToAsk }
     const session = authorSession(tour)
-    if (!session)
-      return { ok: false, message: 'The agent that wrote this tour is no longer running.', authorGone: true }
+    if (!session) return { ok: false, message: copy.main.tours.tourService.theAgentThatWroteThis, authorGone: true }
     const text = tourAskText({ tour, step: live.value.steps[index], index, of: live.value.steps.length, question })
     const entry: TourAsk = { id: deps.newId(), stepId, text, state: 'queued', at: deps.now() }
     if (isReady(session) && !hasSentAsk(tour.workspaceId, session.agentId ?? '')) {
@@ -684,11 +688,11 @@ export function createTourService(deps: TourServiceDeps) {
     stepId: string,
     question: string,
   ): Promise<TourResult<{ agentId: string }>> {
-    if (!deps.launchAgent) return { ok: false, message: 'Agents cannot be launched from here.' }
+    if (!deps.launchAgent) return { ok: false, message: copy.main.tours.tourService.agentsCannotBeLaunchedFrom }
     const live = await read(workspaceId, tourId)
     if (!live.ok) return live
     const step = live.value.steps.find((candidate) => candidate.id === stepId)
-    if (!step) return { ok: false, message: 'That step is no longer in the tour.' }
+    if (!step) return { ok: false, message: copy.main.tours.tourService.thatStepIsNoLonger }
     const launched = await deps.launchAgent({
       workspaceId,
       ...(live.value.author.cliId ? { cli: live.value.author.cliId } : {}),
@@ -724,7 +728,9 @@ export function createTourService(deps: TourServiceDeps) {
         for (const entry of waiting) {
           const wasSent = entry.state === 'sent'
           entry.state = 'failed'
-          entry.error = wasSent ? 'The agent exited while answering.' : 'The agent exited before it could be asked.'
+          entry.error = wasSent
+            ? copy.main.tours.tourService.theAgentExitedWhileAnswering
+            : copy.main.tours.tourService.theAgentExitedBeforeIt
         }
         dirty = true
       } else if (event.phase === 'idle') {

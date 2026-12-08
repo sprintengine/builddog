@@ -345,6 +345,7 @@ export function backlogSkillInvocationForDrop(
 
   return renderSkillInvocationTemplate(template, {
     skillId: BACKLOG_SKILL_ID,
+    // not-copy: the skill's name goes into the prompt that an agent receives as its input.
     skillName: 'Backlog',
     path: /\s/.test(relativePath) ? `'${relativePath}'` : relativePath,
   })

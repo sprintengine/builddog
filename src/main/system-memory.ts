@@ -32,10 +32,15 @@ export function parseDarwinVmStat(vmStat: string, swapUsage: string, totalBytes:
     const match = vmStat.match(new RegExp(`${label}:\\s+(\\d+)\\.`))
     return match ? Number(match[1]) : 0
   }
+  // not-copy: a label in the output of vm_stat, which code matches.
   const free = pages('Pages free')
+  // not-copy: a label in the output of vm_stat, which code matches.
   const speculative = pages('Pages speculative')
+  // not-copy: a label in the output of vm_stat, which code matches.
   const inactive = pages('Pages inactive')
+  // not-copy: a label in the output of vm_stat, which code matches.
   const purgeable = pages('Pages purgeable')
+  // not-copy: a label in the output of vm_stat, which code matches.
   const compressed = pages('Pages occupied by compressor')
   if (free === 0 && inactive === 0 && compressed === 0) return null
 

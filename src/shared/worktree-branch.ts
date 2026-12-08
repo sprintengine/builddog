@@ -15,6 +15,8 @@
  * recognised by it: only `agent/` stays Studio's.
  */
 
+import { copy } from './copy'
+
 /** The prefix Studio's worktree branches had before it could be chosen, and still have by default. */
 export const AGENT_BRANCH_PREFIX = 'agent'
 
@@ -94,10 +96,10 @@ export function worktreeBranchPrefixWarning(raw: string): string | null {
   if (!first) return null
   const name = first.trim()
   if (isReservedFirstComponent(name)) {
-    return `“${name}” is a name git keeps for itself, so it is left out of the prefix.`
+    return copy.shared.worktreeBranch.isANameGitKeeps(name)
   }
   if (COMMON_REMOTES.has(name.toLowerCase())) {
-    return `A branch under “${name}/” would hide the branches of a remote named ${name}, so a repository with one refuses worktrees with this prefix.`
+    return copy.shared.worktreeBranch.aBranchUnderWouldHide(name)
   }
   return null
 }

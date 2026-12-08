@@ -241,8 +241,7 @@ export async function readCanvasBoardAccess(source: CanvasBoardSource): Promise<
       ok: true,
       live: false,
       canEdit: false,
-      reason:
-        "A browser tab shows a paired machine's boards as pictures. Open the chat in the desktop app to edit them.",
+      reason: appCopy.workspace.pane.canvas.canvasBoardSource.aBrowserTabShowsA,
     }
   try {
     return await windowPairedCanvas(pairedMachineOf(source)).access(source.connectionId)
@@ -324,7 +323,10 @@ async function continuePaired(
   })
   // Made all the same, and listed with that machine's chats.
   if (!chat) {
-    return canvasFail('forbidden', `The chat started on ${source.machineName}, but it did not open here.`)
+    return canvasFail(
+      'forbidden',
+      appCopy.workspace.pane.canvas.canvasBoardSource.theChatStartedOnBut(source.machineName),
+    )
   }
   showBoardInChat(chat, board)
   return canvasOk(undefined)
@@ -342,7 +344,7 @@ export async function continueBoardInNewChat(
 ): Promise<CanvasResult<void>> {
   try {
     if (source.kind === 'paired') return await continuePaired(source, board)
-    if (!board.id) return canvasFail('forbidden', 'This board has no id a chat could name it by.')
+    if (!board.id) return canvasFail('forbidden', appCopy.workspace.pane.canvas.canvasBoardSource.thisBoardHasNoId)
     const started = await window.api.canvasContinueInNewChat({
       workspaceId,
       id: board.id,
@@ -358,7 +360,10 @@ export async function continueBoardInNewChat(
     }
     return canvasOk(undefined)
   } catch (error) {
-    return canvasFail('forbidden', error instanceof Error ? error.message : 'The chat could not be started.')
+    return canvasFail(
+      'forbidden',
+      error instanceof Error ? error.message : appCopy.workspace.pane.canvas.canvasBoardSource.theChatCouldNotBe,
+    )
   }
 }
 

@@ -4,6 +4,7 @@ import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } fr
 import { useThemedStyles } from "../theme/ThemeProvider";
 import { radius, space, type Theme } from "../theme/tokens";
 import { motionDurations, useReducedMotion } from "./motion";
+import { copy } from "../../../src/shared/copy";
 
 const restingOpacity = 0.45;
 
@@ -22,7 +23,7 @@ interface SkeletonRowsProps {
  * The pulse is this app's one "alive right now" motion treatment, so nothing
  * else may animate while it runs. It holds still under reduce-motion.
  */
-export function SkeletonRows({ count = 4, label = "Loading" }: SkeletonRowsProps) {
+export function SkeletonRows({ count = 4, label = copy.phone.components.skeleton.loading }: SkeletonRowsProps) {
   const styles = useThemedStyles(createStyles);
   const pulse = useSkeletonPulse();
 
@@ -45,7 +46,7 @@ export function SkeletonRows({ count = 4, label = "Loading" }: SkeletonRowsProps
  * The loading state for one thing of a known size — a picture on its way —
  * with the same pulse as the rows. It fills whatever box it is given.
  */
-export function SkeletonBlock({ label = "Loading", style }: { label?: string; style?: StyleProp<ViewStyle> }) {
+export function SkeletonBlock({ label = copy.phone.components.skeleton.loading, style }: { label?: string; style?: StyleProp<ViewStyle> }) {
   const styles = useThemedStyles(createStyles);
   const pulse = useSkeletonPulse();
   return (

@@ -7,6 +7,7 @@
  * answers in prose; and short, because it ships with every chat. Only the
  * chat providers send it: in a terminal the same fence is a screenful of markup.
  */
+// not-copy: this instruction goes to a chat's agent as its input, and no person reads it in the app.
 export const VISUALS_INSTRUCTION = [
   'The chat draws a ```visual fenced block as a chart, table or diagram.',
   'When an answer has a trend, comparison, distribution or flow, show it in one ```visual block, even if not asked: HTML with inline SVG, and a <style> if needed.',
@@ -25,6 +26,7 @@ export const VISUALS_INSTRUCTION = [
  * Sent only where the agent has those tools, and short, because it ships
  * with every chat.
  */
+// not-copy: this instruction goes to a chat's agent as its input, and no person reads it in the app.
 export const SURFACES_INSTRUCTION = [
   'To show the person something to act on, or something that changes as you work (a plan to approve, choices, a form, a checklist, progress), draw a surface in the chat with the surface.show tool, or ask with surface.ask and wait for the press. A ```visual block is for a picture that is only looked at.',
   'surface.check lists what a component takes and checks a surface without showing it.',

@@ -271,6 +271,14 @@ export type McpConnectionMetadata = {
   deviceName?: string
   peerNode?: string
   /**
+   * True when the calling paired device is the owner's own (paired with
+   * `machine:operate`): BuildDog holds it to what the owner is, and not to
+   * this machine's projects. Set by the transport from the pairing as it
+   * stands at each call, never by the client. A host older than this field
+   * leaves it out; read a missing value as false.
+   */
+  ownersDevice?: boolean
+  /**
    * True when a launch token or the tailnet transport PROVED the identity
    * above; false when it is only declared. The host sets it on every call to
    * your tool (`host.supports('mcp-verified-identity')`); a host older than

@@ -11,6 +11,7 @@ import { machineRouteOfPath, machineSpellingOf } from '../../../shared/machine-s
 import { followedEnvironmentChats } from './environmentChats'
 import { withEnvironmentStudio } from './environmentStudio'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // Which Studio answers the window's files, git and worktrees about a folder:
 // the one on the folder's machine. A folder on this
@@ -81,8 +82,7 @@ export function distributionOfDrivePath(path: string): string | null {
 }
 
 /** Two machines, or a machine and this computer, named in one ask; or a machine path that names none. */
-export const MIXED_MACHINES =
-  'That names files on two machines, or a machine path BuildDog cannot read: BuildDog asks one machine at a time.'
+export const MIXED_MACHINES = copy.studio.paneStudio.thatNamesFilesOnTwo
 
 /** `machine` is the route of the machine an ask's folders are on. */
 type Where = { machine: string } | { machine: null } | { mixed: true }
@@ -167,13 +167,11 @@ async function askStudioWhere<M extends StudioMethod>(
   const route = where.machine
   const ssh = route.startsWith('ssh:')
   return withEnvironmentStudio(
-    { route, name: ssh ? 'The SSH machine' : `WSL: ${route.slice('wsl:'.length)}` },
+    { route, name: ssh ? copy.studio.paneStudio.theSSHMachine : `WSL: ${route.slice('wsl:'.length)}` },
     async (client: StudioClient) => {
       if (!client.supports(capability))
         throw new Error(
-          ssh
-            ? 'The BuildDog server on that SSH machine is older than this app. Update it in Settings › Machines.'
-            : 'The BuildDog server in that WSL distribution is older than this app. Restart it in Settings › Machines.',
+          ssh ? copy.studio.paneStudio.theBuildDogServerOnThat : copy.studio.paneStudio.theBuildDogServerInThat,
         )
       const spelling = machineSpellingOf(route, () => client.welcome.environment.driveMountRoot)
       if (!spelling) throw new Error(MIXED_MACHINES)

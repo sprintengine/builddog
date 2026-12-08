@@ -1,6 +1,7 @@
 import { StudioDatabaseMigrationError, StudioDatabaseTooNewError, errorText } from './errors'
 import { recordTableSql } from './record-table'
 import type { SyncConnection } from './sqlite'
+import { copy } from '../../shared/copy'
 
 // The database's layout, as a numbered list. Each migration runs in its own
 // transaction and is recorded by id and name, so a start a crash cut short
@@ -307,11 +308,11 @@ export function migrate(connection: SyncConnection, migrations: readonly Migrati
   for (const row of recorded) {
     const name = known.get(row.id)
     if (name === undefined)
-      throw new StudioDatabaseTooNewError(connection.path, `it has migration ${row.id} "${row.name}"`)
+      throw new StudioDatabaseTooNewError(connection.path, copy.server.db.migrations.itHasMigration(row.id, row.name))
     if (name !== row.name)
       throw new StudioDatabaseTooNewError(
         connection.path,
-        `its migration ${row.id} is "${row.name}", which this BuildDog calls "${name}"`,
+        copy.server.db.migrations.itsMigrationIsWhichThis(row.id, row.name, name),
       )
   }
   const done = new Set(recorded.map((row) => row.id))
@@ -329,7 +330,12 @@ export function migrate(connection: SyncConnection, migrations: readonly Migrati
       })
     } catch (error) {
       throw new StudioDatabaseMigrationError(
-        `BuildDog could not bring its database at ${connection.path} up to date (migration ${migration.id} "${migration.name}" failed and was rolled back): ${errorText(error)}`,
+        copy.server.db.migrations.buildDogCouldNotBringIts(
+          connection.path,
+          migration.id,
+          migration.name,
+          errorText(error),
+        ),
         error,
       )
     }

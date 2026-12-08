@@ -49,6 +49,7 @@ import type {
   ConversationStartSessionResult,
   ConversationStopSessionInput,
 } from '../shared/conversation-runtime'
+import { copy } from '../shared/copy'
 
 // What an extension's companion sends its agent: the extensions' prompt hooks
 // check it in the runtime, as an extension's input, never a person's.
@@ -157,7 +158,7 @@ export type CompanionAgentService = {
 export class CompanionValidationError extends Error {
   readonly errors: string[]
   constructor(errors: string[]) {
-    super(`Companion structured output failed validation: ${errors.join('; ')}`)
+    super(copy.main.companionAgentService.companionStructuredOutputFailed(errors.join('; ')))
     this.name = 'CompanionValidationError'
     this.errors = errors
   }
@@ -232,6 +233,7 @@ const DEFAULT_MODEL_ID = 'sonnet'
 const COMPANION_PERMISSION_PRESET: CliPermissionPreset = 'manual'
 // Said before a `tools: 'none'` run's prompt, so the agent does not spend the
 // turn on tool calls that are each going to be denied.
+// not-copy: a part of the prompt that the companion agent reads as its input.
 const NO_TOOLS_NOTE =
   'You have no tools for this task: do not call any tool, and do not try to read or change files. Answer from what this message gives you.'
 // A start answers within a handful of events; the cap only bounds a runtime
@@ -329,7 +331,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
             ? event.payload.message
             : typeof event.payload?.reason === 'string'
               ? String(event.payload.reason)
-              : 'Companion turn failed.'
+              : copy.main.companionAgentService.companionTurnFailed
         settleCollector(collector, { ok: false, message })
       }
     }
@@ -364,14 +366,14 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     entry: CompanionEntry,
     input: CompanionApprovalAnswer,
   ): Promise<CompanionApprovalResult> {
-    if (entry.disposed) return { ok: false, message: 'Companion agent is disposed.' }
+    if (entry.disposed) return { ok: false, message: copy.main.companionAgentService.companionAgentIsDisposed }
     const requestId = typeof input?.requestId === 'string' ? input.requestId : ''
     if (input?.decision !== 'once' && input?.decision !== 'deny') {
-      return { ok: false, message: '"decision" must be "once" or "deny".' }
+      return { ok: false, message: copy.main.companionAgentService.decisionMustBeOnceOr }
     }
     const sessionId = entry.sessionId
     if (!sessionId || !requestId || !entry.openApprovals.has(requestId)) {
-      return { ok: false, message: `No approval request "${requestId}" is waiting on this companion.` }
+      return { ok: false, message: copy.main.companionAgentService.noApprovalRequestIsWaiting(requestId) }
     }
     const answered = await answerApproval(entry, sessionId, requestId, input.decision === 'once')
     return answered.ok ? { ok: true } : { ok: false, message: answered.message }
@@ -404,7 +406,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
   // Cold-load contract: attach never spawns. Spawn happens here, on the first
   // live intent (runStructured / send). Concurrent callers share one spawn.
   async function ensureSpawned(entry: CompanionEntry): Promise<void> {
-    if (entry.disposed) throw new Error('Companion agent is disposed.')
+    if (entry.disposed) throw new Error(copy.main.companionAgentService.companionAgentIsDisposed)
     if (entry.sessionId) return
     if (entry.spawning) return entry.spawning
     const { providerId, modelId } = resolveEngineDefaults(entry.spec.engine)
@@ -421,7 +423,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
           permissionPreset: COMPANION_PERMISSION_PRESET,
         })
         if (!started.ok) {
-          throw new Error(`Companion session could not start: ${started.message}`)
+          throw new Error(copy.main.companionAgentService.companionSessionCouldNotStart(started.message))
         }
         const sessionId = started.session.sessionId
         // Disposed while starting: the session it started is nobody's.
@@ -487,7 +489,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     if (entry.pendingSend) await entry.pendingSend.catch(() => undefined)
     if (entry.pendingInterrupt) await entry.pendingInterrupt
     const sessionId = entry.sessionId
-    if (!sessionId) throw new Error('Companion session is not spawned.')
+    if (!sessionId) throw new Error(copy.main.companionAgentService.companionSessionIsNotSpawned)
     const done = createDeferred<{ ok: true; text: string } | { ok: false; message: string }>()
     const collector: StructuredRunCollector = {
       sessionId,
@@ -521,9 +523,9 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
   }
 
   async function runStructured<T>(entry: CompanionEntry, opts: CompanionRunStructuredOptions<T>): Promise<T> {
-    if (entry.disposed) throw new Error('Companion agent is disposed.')
+    if (entry.disposed) throw new Error(copy.main.companionAgentService.companionAgentIsDisposed)
     const tools = opts.tools ?? 'none'
-    if (!COMPANION_TOOL_POLICIES.has(tools)) throw new Error('"tools" must be "none", "ask" or "auto".')
+    if (!COMPANION_TOOL_POLICIES.has(tools)) throw new Error(copy.main.companionAgentService.toolsMustBeNoneAsk)
     await ensureSpawned(entry)
     // One writer: a second concurrent structured run interrupts the first, or,
     // between its turns, leaves it to find itself replaced.
@@ -546,9 +548,9 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
         // Interrupted or replaced while it validated: neither its answer nor a retry is wanted.
         stillMine()
         if (result.ok) return result.value
-        lastErrors = result.errors.length > 0 ? result.errors : ['Validation failed.']
+        lastErrors = result.errors.length > 0 ? result.errors : [copy.main.companionAgentService.validationFailed]
       } else {
-        lastErrors = ['No JSON object was found in the response.']
+        lastErrors = [copy.main.companionAgentService.noJSONObjectWasFound]
       }
       if (attempt >= maxRetries) throw new CompanionValidationError(lastErrors)
       message = buildRetryPrompt(lastErrors)
@@ -556,9 +558,9 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
   }
 
   async function send(entry: CompanionEntry, rawMessage: string): Promise<void> {
-    if (entry.disposed) throw new Error('Companion agent is disposed.')
+    if (entry.disposed) throw new Error(copy.main.companionAgentService.companionAgentIsDisposed)
     const message = rawMessage.trim()
-    if (!message) throw new Error('Companion chat message is required.')
+    if (!message) throw new Error(copy.main.companionAgentService.companionChatMessageIsRequired)
     await ensureSpawned(entry)
     // Chat is single-flight per session: cancel any in-flight structured run,
     // and one between its turns.
@@ -567,7 +569,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     if (entry.pendingSend) await entry.pendingSend.catch(() => undefined)
     if (entry.pendingInterrupt) await entry.pendingInterrupt
     const sessionId = entry.sessionId
-    if (!sessionId) throw new Error('Companion session is not spawned.')
+    if (!sessionId) throw new Error(copy.main.companionAgentService.companionSessionIsNotSpawned)
     const sendPromise = runtime.sendTurn({
       sessionId,
       message: consumePreamble(entry, message),
@@ -575,7 +577,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     })
     entry.pendingSend = sendPromise
     const sent = await sendPromise
-    if (!sent.ok) throw new Error(`Companion chat turn failed: ${sent.message}`)
+    if (!sent.ok) throw new Error(copy.main.companionAgentService.companionChatTurnFailed(sent.message))
   }
 
   function disposeEntry(entry: CompanionEntry): void {
@@ -703,8 +705,8 @@ export function createCompanionAgentsModuleRegistry(input: {
             return Promise.reject(
               new Error(
                 permissions.includes('conversation:bypass')
-                  ? `Extension "${moduleId}" cannot run a companion task with tools: 'auto' while it serves an agent's tool call that asks before acting.`
-                  : `Extension "${moduleId}" must be approved for "conversation:bypass" to run a companion task with tools: 'auto', which approves every tool call without asking.`,
+                  ? copy.main.companionAgentService.extensionCannotRunACompanion(moduleId)
+                  : copy.main.companionAgentService.extensionMustBeApprovedFor(moduleId),
               ),
             )
           }
@@ -716,7 +718,7 @@ export function createCompanionAgentsModuleRegistry(input: {
         if (answer?.decision === 'once' && !declared(moduleId).includes('conversation:own')) {
           return {
             ok: false,
-            message: `Extension "${moduleId}" must be approved for "conversation:own" to allow a tool call; without it a companion's approvals can only be denied.`,
+            message: copy.main.companionAgentService.extensionMustBeApprovedFor2(moduleId),
           }
         }
         return handle.respondToApproval(answer)
@@ -755,6 +757,7 @@ function createDeferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
 
 function buildRetryPrompt(errors: string[]): string {
   const list = errors.map((error) => `- ${error}`).join('\n')
+  // not-copy: the prompt that asks the companion agent to answer again.
   return [
     'Your previous response could not be accepted:',
     list,

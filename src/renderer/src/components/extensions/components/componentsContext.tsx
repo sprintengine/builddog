@@ -50,6 +50,7 @@ export const ComponentsContext = createContext<ComponentsContextValue | null>(nu
 
 export function useComponents(): ComponentsContextValue {
   const value = useContext(ComponentsContext)
+  // not-copy: Every component is drawn inside its view's provider, so only a programming mistake raises this.
   if (!value) throw new Error('A component of a surface panel is drawn outside its view.')
   return value
 }

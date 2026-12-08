@@ -8,6 +8,7 @@ import type { ExtensionFrameCallRequest } from '../../main/module-host/extension
 import type { StudioExtensionCallAnswer } from '../../../packages/studio-protocol/src/public'
 import type { ModuleLifecycle } from '../../main/modules/module-lifecycle'
 import type { SurfacePanelHub } from '../extensions/surfaces/surface-hub'
+import { copy } from '../../shared/copy'
 
 // What a Studio's modules say to its clients, between the module kernel and
 // the Studio RPC: the kernel delivers each event and bell row here, and every
@@ -138,7 +139,7 @@ export function createStudioModuleHub(options: { log?: (message: string) => void
         return {
           ok: false,
           code: 'extension_unavailable',
-          message: `Extension "${request.moduleId}" is not running on this BuildDog: its extensions have not loaded.`,
+          message: copy.server.rpc.studioModules.extensionIsNotRunningOn(request.moduleId),
         }
       return serve(request)
     },
@@ -150,7 +151,7 @@ export function createStudioModuleHub(options: { log?: (message: string) => void
         return {
           ok: false,
           code: 'unavailable',
-          message: `Extension "${request.moduleId}" is not running on this BuildDog: its extensions have not loaded.`,
+          message: copy.server.rpc.studioModules.extensionIsNotRunningOn(request.moduleId),
         }
       return serveFrameCall(request)
     },
@@ -173,6 +174,7 @@ export function createStudioModuleHub(options: { log?: (message: string) => void
       each(notificationListeners, notification, 'notification')
     },
     deliverChanged: () => each(changedListeners, null, 'change'),
+    // not-copy: This names the event in a line that only reaches the server's log.
     deliverSettingsChanged: (moduleId) => each(settingsListeners, moduleId, 'settings change'),
     onSettingsChanged(listener) {
       settingsListeners.add(listener)

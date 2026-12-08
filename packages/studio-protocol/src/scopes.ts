@@ -43,8 +43,17 @@
 // `workspaces:read`, as an operate scope carries its read. A paired device
 // holds it with its `workspace:operate` pairing.
 //
+// `access:manage` decides who else reaches this Studio: the tailnet listener's
+// devices and requests, the machines this one is paired to drive, the
+// browsers paired with its web listener, and the clients holding a token to
+// its agents (`tailnet.*`, `mesh.*`, `webDevices.*`, `mcpHttp.*`,
+// `localApps.*`, `gateway.status`). Every one of those is an owner's too. An
+// owner's credential on this machine holds it; an owner's paired device does
+// not, so a device that is the owner's own can use this machine fully and
+// still cannot let anyone else in, approve a pairing or revoke one.
+//
 // No scope reaches the terminals: a terminal is a shell on the machine, so
-// only an owner's own connections reach them, never a grant (`terminals.ts`).
+// only an owner's grant reaches them (`terminals.ts`).
 
 /** Every scope this version of the protocol defines, narrowest first. */
 export const STUDIO_SCOPES = [
@@ -63,6 +72,7 @@ export const STUDIO_SCOPES = [
   'extensions:read',
   'extensions:operate',
   'workspaces:operate',
+  'access:manage',
 ] as const
 
 export type StudioScope = (typeof STUDIO_SCOPES)[number]

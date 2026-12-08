@@ -9,6 +9,7 @@ import { machineSpellingOf } from '../../../shared/machine-spelling'
 import { withEnvironmentStudio } from './environmentStudio'
 import { followWindowStudioPush } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The machines this computer offers (this one, and on Windows its WSL
 // distributions, each with how its Studio server stands), for New chat's
@@ -31,8 +32,7 @@ export type HostsApi = {
 
 async function served() {
   const client = await windowStudioClient()
-  if (!client.supports(STUDIO_EXECUTION_HOSTS_CAPABILITY))
-    throw new Error("This copy of BuildDog does not list this computer's machines.")
+  if (!client.supports(STUDIO_EXECUTION_HOSTS_CAPABILITY)) throw new Error(copy.studio.hosts.thisCopyOfBuildDogDoes)
   return client
 }
 

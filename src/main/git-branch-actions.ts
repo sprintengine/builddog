@@ -3,6 +3,7 @@ import { gitPushTarget, originDefaultBranch } from './git-push-target'
 import { getGitBranches } from './git-read-models'
 import { runGitCommand } from './git-utils'
 import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
+import { copy } from '../shared/copy'
 
 // Continue/finish steps invoke git's commit-message editor by default; a hung
 // hidden editor reads as "nothing happened", so every such command runs with
@@ -19,21 +20,20 @@ type CurrentBranchGuard = { branch: string; error: null } | { branch: null; erro
 
 /**
  * Shared precondition for history-mutating operations: a named branch checked
- * out (`verb` fills the refusal, e.g. "merge") and — unless `allowDirty` — no
- * uncommitted tracked changes (`dirtyPhrase` fills that refusal, e.g.
- * "before merging").
+ * out and, for every operation but a reset, no uncommitted tracked changes.
+ * The operation names the refusal, for example "Cannot merge while HEAD is
+ * detached."
  */
 async function requireCleanCurrentBranch(
   repoRoot: string,
-  verb: string,
-  dirtyPhrase: string | null,
+  operation: GitRepoOperation | 'reset',
 ): Promise<CurrentBranchGuard> {
   const branch = await getCurrentBranchName(repoRoot)
   if (!branch) {
-    return { branch: null, error: fail(`Cannot ${verb} while HEAD is detached. Check out a branch first.`) }
+    return { branch: null, error: fail(copy.main.gitBranchActions.cannotWhileHeadIsDetached(operation)) }
   }
-  if (dirtyPhrase && (await hasUncommittedTrackedChanges(repoRoot))) {
-    return { branch: null, error: fail(`Commit, stash, or discard your tracked changes ${dirtyPhrase}.`) }
+  if (operation !== 'reset' && (await hasUncommittedTrackedChanges(repoRoot))) {
+    return { branch: null, error: fail(copy.main.gitBranchActions.commitStashOrDiscardBefore(operation)) }
   }
   return { branch, error: null }
 }
@@ -46,14 +46,14 @@ async function resolveTargetCommit(repoRoot: string, target: string): Promise<Gi
     ok: false,
     stdout: resolved.stdout,
     stderr: resolved.stderr,
-    message: `Cannot find branch or commit "${target}".`,
+    message: copy.main.gitBranchActions.cannotFindBranchOrCommit(target),
   }
 }
 
 export async function commitGitChanges(repoRoot: string, message: string): Promise<GitCommandResult> {
   const trimmedMessage = message.trim()
   if (!trimmedMessage) {
-    return { ok: false, stdout: '', stderr: '', message: 'Enter a commit message.' }
+    return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.enterACommitMessage }
   }
 
   return runGitCommand(repoRoot, ['commit', '-m', trimmedMessage])
@@ -68,7 +68,7 @@ export async function pushGitBranch(repoRoot: string): Promise<GitCommandResult>
       ok: false,
       stdout: '',
       stderr: '',
-      message: 'Cannot push while HEAD is detached. Check out a branch first.',
+      message: copy.main.gitBranchActions.cannotPushWhileHEADIs,
     }
   }
 
@@ -122,7 +122,7 @@ export async function pushGitBranch(repoRoot: string): Promise<GitCommandResult>
     ok: false,
     stdout: '',
     stderr: '',
-    message: `Branch "${currentBranch}" has no upstream. Set an upstream branch first, for example: git push --set-upstream origin ${currentBranch}`,
+    message: copy.main.gitBranchActions.branchHasNoUpstreamSet(currentBranch),
   }
 }
 
@@ -155,7 +155,7 @@ export async function pullGitBranchWithStash(repoRoot: string): Promise<GitComma
       'push',
       '--include-untracked',
       '-m',
-      'BuildDog auto-stash before pull',
+      copy.main.gitBranchActions.autoStashBeforePull,
     ])
     appendGitCommandOutput(outputs, 'stash', stashResult)
     if (!stashResult.ok) return stashResult
@@ -169,7 +169,7 @@ export async function pullGitBranchWithStash(repoRoot: string): Promise<GitComma
       ...pullResult,
       stdout: outputs.join('\n\n'),
       message: stashCreated
-        ? `${pullResult.message ?? 'Git pull failed.'}\n\nYour local changes were saved in the Git stash and were not reapplied because pull did not finish cleanly.`
+        ? copy.main.gitBranchActions.pullFailedChangesStashed(pullResult.message)
         : pullResult.message,
     }
   }
@@ -182,12 +182,13 @@ export async function pullGitBranchWithStash(repoRoot: string): Promise<GitComma
   }
 
   const popResult = await runGitCommand(repoRoot, ['stash', 'pop'])
+  // not-copy: The label is the git command that ran.
   appendGitCommandOutput(outputs, 'stash pop', popResult)
   if (!popResult.ok) {
     return {
       ...popResult,
       stdout: outputs.join('\n\n'),
-      message: `${popResult.message ?? 'Git reapplied the stash with conflicts.'}\n\nPull completed, but reapplying your stashed changes did not finish cleanly. Resolve conflicts in the working tree; Git keeps the stash entry when pop conflicts.`,
+      message: copy.main.gitBranchActions.stashReapplyDidNotFinish(popResult.message),
     }
   }
 
@@ -201,7 +202,7 @@ export async function pullGitBranchWithStash(repoRoot: string): Promise<GitComma
 export async function switchGitBranch(repoRoot: string, branchName: string): Promise<GitCommandResult> {
   const trimmedBranch = branchName.trim()
   if (!trimmedBranch) {
-    return { ok: false, stdout: '', stderr: '', message: 'Choose a branch.' }
+    return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.chooseABranch }
   }
   // The name arrives over IPC and goes to git as an argument; a dash-led one
   // would be read as an option, as it would for the other branch actions.
@@ -214,18 +215,18 @@ export async function switchGitBranch(repoRoot: string, branchName: string): Pro
 const COMMIT_HASH_PATTERN = /^[0-9a-f]{7,40}$/i
 
 function invalidCommit(): GitCommandResult {
-  return { ok: false, stdout: '', stderr: '', message: 'Invalid commit hash.' }
+  return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.invalidCommitHash }
 }
 
 function validateRefName(name: string, kind: 'branch' | 'tag'): GitCommandResult | null {
   const trimmed = name.trim()
-  if (!trimmed) return { ok: false, stdout: '', stderr: '', message: `Enter a ${kind} name.` }
+  if (!trimmed) return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.enterAName(kind) }
   if (trimmed.startsWith('-')) {
     return {
       ok: false,
       stdout: '',
       stderr: '',
-      message: `${kind === 'branch' ? 'Branch' : 'Tag'} names cannot start with a dash.`,
+      message: copy.main.gitBranchActions.refNamesCannotStartWithDash(kind),
     }
   }
   return null
@@ -233,9 +234,9 @@ function validateRefName(name: string, kind: 'branch' | 'tag'): GitCommandResult
 
 function validateMergeTarget(ref: string): GitCommandResult | null {
   const trimmed = ref.trim()
-  if (!trimmed) return { ok: false, stdout: '', stderr: '', message: 'Choose a branch or commit to merge.' }
+  if (!trimmed) return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.chooseABranchOrCommit }
   if (trimmed.startsWith('-')) {
-    return { ok: false, stdout: '', stderr: '', message: 'Merge targets cannot start with a dash.' }
+    return { ok: false, stdout: '', stderr: '', message: copy.main.gitBranchActions.mergeTargetsCannotStartWith }
   }
   return null
 }
@@ -249,13 +250,6 @@ async function hasUncommittedTrackedChanges(repoRoot: string): Promise<boolean> 
 async function getCurrentBranchName(repoRoot: string): Promise<string | null> {
   const result = await runGitCommand(repoRoot, [...HEAD_BRANCH_REF_ARGS])
   return result.ok ? branchNameFromHeadRef(result.stdout) : null
-}
-
-const OPERATION_NOUN: Record<GitRepoOperation, string> = {
-  merge: 'The merge',
-  rebase: 'The rebase',
-  'cherry-pick': 'The cherry-pick',
-  revert: 'The revert',
 }
 
 /**
@@ -273,11 +267,10 @@ async function explainConflictStop(
   const unmerged = await runGitCommand(repoRoot, ['diff', '--name-only', '--diff-filter=U'])
   const files = unmerged.ok ? unmerged.stdout.split('\n').filter((line) => line.trim()).length : 0
   if (files === 0) return result
-  const count = files === 1 ? '1 file' : `${files} files`
   return {
     ...result,
     stoppedOnConflicts: true,
-    message: `${OPERATION_NOUN[operation]} stopped on conflicts in ${count}. Resolve them, then Continue, or Abort to go back.`,
+    message: copy.main.gitBranchActions.stoppedOnConflictsInResolve(operation, files),
   }
 }
 
@@ -286,11 +279,11 @@ export async function mergeGitRef(repoRoot: string, ref: string): Promise<GitCom
   const invalid = validateMergeTarget(target)
   if (invalid) return invalid
 
-  const guard = await requireCleanCurrentBranch(repoRoot, 'merge', 'before merging')
+  const guard = await requireCleanCurrentBranch(repoRoot, 'merge')
   if (guard.error) return guard.error
 
   if (target === guard.branch || target === `refs/heads/${guard.branch}`) {
-    return fail('Choose a different branch or commit to merge.')
+    return fail(copy.main.gitBranchActions.chooseADifferentBranchToMerge)
   }
 
   const unresolved = await resolveTargetCommit(repoRoot, target)
@@ -304,11 +297,11 @@ export async function rebaseGitBranch(repoRoot: string, ontoRef: string): Promis
   const invalid = validateMergeTarget(target)
   if (invalid) return invalid
 
-  const guard = await requireCleanCurrentBranch(repoRoot, 'rebase', 'before rebasing')
+  const guard = await requireCleanCurrentBranch(repoRoot, 'rebase')
   if (guard.error) return guard.error
 
   if (target === guard.branch || target === `refs/heads/${guard.branch}`) {
-    return fail('Choose a different branch or commit to rebase onto.')
+    return fail(copy.main.gitBranchActions.chooseADifferentBranchToRebaseOnto)
   }
 
   const unresolved = await resolveTargetCommit(repoRoot, target)
@@ -326,13 +319,11 @@ export async function cherryPickGitCommit(repoRoot: string, commitHash: string):
   const hash = commitHash.trim()
   if (!COMMIT_HASH_PATTERN.test(hash)) return invalidCommit()
 
-  const guard = await requireCleanCurrentBranch(repoRoot, 'cherry-pick', 'before cherry-picking')
+  const guard = await requireCleanCurrentBranch(repoRoot, 'cherry-pick')
   if (guard.error) return guard.error
 
   if (await isMergeCommit(repoRoot, hash)) {
-    return fail(
-      'This is a merge commit; cherry-picking it needs a mainline parent (git cherry-pick -m). Use the Git terminal.',
-    )
+    return fail(copy.main.gitBranchActions.cherryPickingAMergeCommit)
   }
 
   return explainConflictStop(
@@ -346,11 +337,11 @@ export async function revertGitCommit(repoRoot: string, commitHash: string): Pro
   const hash = commitHash.trim()
   if (!COMMIT_HASH_PATTERN.test(hash)) return invalidCommit()
 
-  const guard = await requireCleanCurrentBranch(repoRoot, 'revert', 'before reverting a commit')
+  const guard = await requireCleanCurrentBranch(repoRoot, 'revert')
   if (guard.error) return guard.error
 
   if (await isMergeCommit(repoRoot, hash)) {
-    return fail('This is a merge commit; reverting it needs a mainline parent (git revert -m). Use the Git terminal.')
+    return fail(copy.main.gitBranchActions.revertingAMergeCommit)
   }
 
   return explainConflictStop(
@@ -370,12 +361,12 @@ export async function resetGitBranchToCommit(
   const hash = commitHash.trim()
   if (!COMMIT_HASH_PATTERN.test(hash)) return invalidCommit()
   if (!GIT_RESET_MODES.includes(mode)) {
-    return fail('Choose a reset mode: soft, mixed, or hard.')
+    return fail(copy.main.gitBranchActions.chooseAResetMode)
   }
 
   // Moving uncommitted changes around is the point of soft/mixed, so only the
   // branch guard applies here — no clean-tree requirement.
-  const guard = await requireCleanCurrentBranch(repoRoot, 'reset', null)
+  const guard = await requireCleanCurrentBranch(repoRoot, 'reset')
   if (guard.error) return guard.error
 
   return runGitCommand(repoRoot, ['reset', `--${mode}`, hash])
@@ -388,7 +379,7 @@ export async function deleteGitBranch(repoRoot: string, branchName: string, forc
   const name = branchName.trim()
   const currentBranch = await getCurrentBranchName(repoRoot)
   if (currentBranch && name === currentBranch) {
-    return fail('Cannot delete the branch you are on. Switch to another branch first.')
+    return fail(copy.main.gitBranchActions.cannotDeleteTheBranchYouAreOn)
   }
 
   return runGitCommand(repoRoot, ['branch', force ? '-D' : '-d', name])
@@ -413,14 +404,14 @@ const GIT_OPERATIONS: readonly GitRepoOperation[] = ['merge', 'rebase', 'cherry-
 
 export async function continueGitOperation(repoRoot: string, operation: GitRepoOperation): Promise<GitCommandResult> {
   if (!GIT_OPERATIONS.includes(operation)) {
-    return fail('No continuable Git operation in progress.')
+    return fail(copy.main.gitBranchActions.noContinuableOperation)
   }
   return runGitCommand(repoRoot, [operation, '--continue'], NO_EDITOR_ENV)
 }
 
 export async function abortGitOperation(repoRoot: string, operation: GitRepoOperation): Promise<GitCommandResult> {
   if (!GIT_OPERATIONS.includes(operation)) {
-    return fail('No abortable Git operation in progress.')
+    return fail(copy.main.gitBranchActions.noAbortableOperation)
   }
   return runGitCommand(repoRoot, [operation, '--abort'])
 }
@@ -433,7 +424,7 @@ export async function checkoutGitCommit(repoRoot: string, commitHash: string): P
       ok: false,
       stdout: '',
       stderr: '',
-      message: 'Commit, stash, or discard your tracked changes before checking out a commit.',
+      message: copy.main.gitBranchActions.commitStashOrDiscardYour,
     }
   }
   return runGitCommand(repoRoot, ['checkout', hash])
@@ -465,7 +456,7 @@ export async function checkoutGitCommitAsBranch(
       ok: false,
       stdout: '',
       stderr: '',
-      message: 'Commit, stash, or discard your tracked changes before creating a branch here.',
+      message: copy.main.gitBranchActions.commitStashOrDiscardYour2,
     }
   }
   return runGitCommand(repoRoot, ['checkout', '-b', branchName.trim(), hash])

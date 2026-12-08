@@ -58,6 +58,7 @@ export function configureMonacoLanguages(monaco: typeof Monaco): void {
 
   monaco.languages.register({
     id: PATCH_LANGUAGE_ID,
+    // not-copy: these are the names of a file format that the editor registers for its language table.
     aliases: ['Patch', 'Diff'],
     extensions: ['.patch', '.diff'],
   })

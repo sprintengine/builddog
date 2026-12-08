@@ -16,9 +16,10 @@ import {
   isBacklogHighlightColor,
   nextArchiveRelativePath,
 } from './scan'
+import { copy } from '../copy'
 
-const NO_EPIC_TITLE = 'No epic'
-const UNKNOWN_EPIC_TITLE = 'Unknown epic'
+const NO_EPIC_TITLE = copy.shared.backlog.epics.noEpic
+const UNKNOWN_EPIC_TITLE = copy.shared.backlog.epics.unknownEpic
 
 type BacklogEpicGroupKind = 'epic' | 'unknown' | 'none'
 

@@ -5,6 +5,7 @@ import type { IncomingMessage } from 'node:http'
 import { join } from 'node:path'
 
 import { uploadStillSent } from '../../main/upload-references'
+import { copy } from '../../shared/copy'
 
 // Files a browser drops into a message (phase 9 spec, 4.1 #10; 14.14). A
 // browser has no path for a dropped file, and the agent reads files by path
@@ -132,7 +133,7 @@ export function createWebUploads(options: { dataDir: string; now?: () => number 
     async save({ sessionId, name, request }) {
       const declared = Number(request.headers['content-length'])
       if (Number.isFinite(declared) && declared > MAX_UPLOAD_BYTES)
-        return { ok: false, status: 413, message: 'That file is over 50 MB, too large to upload.' }
+        return { ok: false, status: 413, message: copy.server.web.webUploads.thatFileIsOver50 }
       prune()
       const dir = join(
         root,
@@ -143,7 +144,7 @@ export function createWebUploads(options: { dataDir: string; now?: () => number 
       try {
         mkdirSync(dir, { recursive: true, mode: 0o700 })
       } catch {
-        return { ok: false, status: 500, message: 'BuildDog could not make a place for the upload.' }
+        return { ok: false, status: 500, message: copy.server.web.webUploads.buildDogCouldNotMakeA }
       }
       return new Promise<WebUploadAnswer>((resolve) => {
         let bytes = 0
@@ -169,11 +170,17 @@ export function createWebUploads(options: { dataDir: string; now?: () => number 
         request.on('data', (chunk: Buffer) => {
           bytes += chunk.length
           if (bytes > MAX_UPLOAD_BYTES)
-            fail({ ok: false, status: 413, message: 'That file is over 50 MB, too large to upload.' })
+            fail({ ok: false, status: 413, message: copy.server.web.webUploads.thatFileIsOver50 })
         })
-        request.on('aborted', () => fail({ ok: false, status: 400, message: 'The upload was cut off.' }))
-        request.on('error', () => fail({ ok: false, status: 400, message: 'The upload was cut off.' }))
-        out.on('error', () => fail({ ok: false, status: 500, message: 'BuildDog could not save the upload.' }))
+        request.on('aborted', () =>
+          fail({ ok: false, status: 400, message: copy.server.web.webUploads.theUploadWasCutOff }),
+        )
+        request.on('error', () =>
+          fail({ ok: false, status: 400, message: copy.server.web.webUploads.theUploadWasCutOff }),
+        )
+        out.on('error', () =>
+          fail({ ok: false, status: 500, message: copy.server.web.webUploads.buildDogCouldNotSaveThe }),
+        )
         out.on('finish', () => {
           if (settled) return
           settled = true

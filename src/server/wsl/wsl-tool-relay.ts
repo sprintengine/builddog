@@ -16,6 +16,7 @@ import { toolError, type McpToolRegistration } from '../../shared/modules/mcp-to
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
 import { lineTransport, readTicket } from './studio-door'
 import type { WslServerConnection } from './wsl-environment-manager'
+import { copy } from '../../shared/copy'
 
 // The desktop's toolsets, for a chat agent in WSL (phase 7 spec, 3.7). An
 // agent there reaches its own server's gateway, which serves the core's tools
@@ -173,9 +174,7 @@ export function relayedToolArgs(
     if (typeof path !== 'string') return path
     const trimmed = path.trim()
     if (trimmed === '~' || trimmed.startsWith('~/'))
-      throw new RelayPathError(
-        `"${trimmed}": give the absolute Linux path; the home directory in WSL: ${where.distro} is not known on Windows.`,
-      )
+      throw new RelayPathError(copy.server.wsl.wslToolRelay.giveTheAbsoluteLinuxPath(trimmed, where.distro))
     if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return path
     return wslToWindowsPath(trimmed, {
       distro: where.distro,

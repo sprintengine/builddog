@@ -5,7 +5,7 @@
  * so a chat a phone starts while no window is open or in front still gets a
  * model-written title (`main/text-generation/chat-titler.ts`). That process
  * cannot ask a window for the setting, so it keeps a copy. Same one-way
- * contract as the background-mode and usage-data mirrors: the renderer owns
+ * contract as the background-mode mirror: the renderer owns
  * the value, main keeps a persisted copy, and there is no read path back.
  *
  * Mounted once from `WorkspaceManager`, next to the background-mode sync. The

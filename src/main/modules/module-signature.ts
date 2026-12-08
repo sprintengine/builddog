@@ -33,6 +33,7 @@ import {
   installedNeedsApproval,
   type ExtensionApprovalRecord,
 } from './extension-approvals'
+import { copy } from '../../shared/copy'
 
 export { moduleFileDigestIssuesSync, verifyModuleSignature }
 
@@ -170,7 +171,9 @@ function classifyInstalled(
     try {
       source = readFileSync(sigPath, 'utf8')
     } catch {
-      return invalid([{ path: EXTENSION_SIGNATURE_FILENAME, message: 'could not be read.' }])
+      return invalid([
+        { path: EXTENSION_SIGNATURE_FILENAME, message: copy.main.modules.moduleSignature.couldNotBeRead },
+      ])
     }
     const parsed = parseExtensionSignature(source)
     if (!parsed.ok) return invalid([{ path: EXTENSION_SIGNATURE_FILENAME, message: parsed.message }])

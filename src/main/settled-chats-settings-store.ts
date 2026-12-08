@@ -24,6 +24,7 @@ import { join } from 'node:path'
 
 import { isRecord } from '../shared/records'
 import { normalizeSettledChatsSettings, type SettledChatsSettings } from '../shared/workspace-settlement'
+import { copy } from '../shared/copy'
 
 const FILE_NAME = 'settled-chats.json'
 
@@ -96,9 +97,8 @@ export function createSettledChatsSettingsStore(deps: SettledChatsSettingsStoreD
         // will not survive a restart, which is what the warning says.
         deps.logDiagnostic?.({
           level: 'warning',
-          title: 'Settled chats settings not saved',
-          message:
-            'The Settled chats settings could not be written to disk. They apply for this session but will not survive a restart.',
+          title: copy.main.settledChatsSettingsStore.settledChatsSettingsNotSaved,
+          message: copy.main.settledChatsSettingsStore.theSettledChatsSettingsCould,
           details: error instanceof Error ? error.message : String(error),
         })
       }

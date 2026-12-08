@@ -21,6 +21,7 @@ import { computeModuleFileDigestsSync } from '../../../../packages/extension-sdk
 import { extensionContentFingerprint } from '../../../../packages/extension-sdk/src/signing'
 import type { ModuleFileDigests } from '../../../shared/modules/manifest'
 import { convertClaudePlugin } from './claude-plugin-extension'
+import { copy } from '../../../shared/copy'
 
 // One extension's folder at one commit, written into a staging folder of its
 // own, its manifest read and its content identity computed exactly as the
@@ -98,7 +99,7 @@ export async function checkOutExtension(input: {
   git: GitOptions
 }): Promise<CheckOutResult> {
   if (!isFetchableGitUrl(input.url, input.git))
-    return { ok: false, message: 'The git URL must use HTTPS or SSH, with no password or token in it.' }
+    return { ok: false, message: copy.server.extensions.catalogue.catalogueCheckout.theGitURLMustUse }
   let fetched: Awaited<ReturnType<typeof fetchGitCommit>>
   try {
     fetched = await fetchGitCommit({ url: input.url, ref: input.ref, ...input.git })
@@ -108,9 +109,16 @@ export async function checkOutExtension(input: {
       ? {
           ok: false,
           code: 'git_auth_failed',
-          message: `This machine's git credentials cannot read ${input.url}: ${why} Sign git in to that host (the credentials \`git\` uses here), or check that the repository exists.`,
+          message: copy.server.extensions.catalogue.catalogueCheckout.thisMachinesGitCredentialsCannot(input.url, why),
         }
-      : { ok: false, message: `BuildDog could not fetch ${input.url} at ${input.ref}: ${why}` }
+      : {
+          ok: false,
+          message: copy.server.extensions.catalogue.catalogueCheckout.buildDogCouldNotFetchAt(
+            input.url,
+            input.ref,
+            why,
+          ),
+        }
   }
   const staging = await mkdtemp(join(tmpdir(), 'sprintengine-extension-install-'))
   const dir = join(staging, 'extension')
@@ -142,12 +150,19 @@ export async function checkOutExtension(input: {
       if (folders && folders.length > 0)
         return {
           ok: false,
-          message: `${input.path ? `${input.path} of that repository` : 'That repository'} is a Claude Code plugin marketplace. Name the folder of the plugin to install: ${folders.join(', ')}.`,
+          message: copy.server.extensions.catalogue.catalogueCheckout.isAClaudeCodePluginMarketplace(
+            input.path,
+            folders.join(', '),
+          ),
           folders,
         }
       return {
         ok: false,
-        message: `There is no ${EXTENSION_MANIFEST_FILENAME} in ${input.path ? `${input.path} of ` : ''}that repository at ${fetched.commit.slice(0, 12)}. If the extension is in a folder of it, name the folder.`,
+        message: copy.server.extensions.catalogue.catalogueCheckout.thereIsNoManifestIn(
+          EXTENSION_MANIFEST_FILENAME,
+          input.path,
+          fetched.commit.slice(0, 12),
+        ),
       }
     }
     const parsed = parseExtensionManifest(source)
@@ -155,7 +170,9 @@ export async function checkOutExtension(input: {
       await dispose()
       return {
         ok: false,
-        message: `Its extension.json is invalid: ${parsed.issues.map((issue) => `${issue.path} ${issue.message}`).join('; ')}`,
+        message: copy.server.extensions.catalogue.catalogueCheckout.itsExtensionJsonIsInvalid(
+          parsed.issues.map((issue) => `${issue.path} ${issue.message}`).join('; '),
+        ),
       }
     }
     const digests = computeModuleFileDigestsSync(dir)
@@ -163,7 +180,9 @@ export async function checkOutExtension(input: {
       await dispose()
       return {
         ok: false,
-        message: `It holds files an extension cannot ship: ${digests.issues.map((issue) => `${issue.path} ${issue.message}`).join('; ')}`,
+        message: copy.server.extensions.catalogue.catalogueCheckout.itHoldsFilesAnExtension(
+          digests.issues.map((issue) => `${issue.path} ${issue.message}`).join('; '),
+        ),
       }
     }
     return {
@@ -181,7 +200,10 @@ export async function checkOutExtension(input: {
     }
   } catch (error) {
     await dispose()
-    return { ok: false, message: `BuildDog could not check the extension out: ${(error as Error).message}` }
+    return {
+      ok: false,
+      message: copy.server.extensions.catalogue.catalogueCheckout.buildDogCouldNotCheckThe((error as Error).message),
+    }
   } finally {
     await fetched.dispose()
   }

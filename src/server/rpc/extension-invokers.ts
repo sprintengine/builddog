@@ -24,54 +24,33 @@ export function extensionInvokerOfGrant(
   return {
     principal: studioGrantPrincipal(grant),
     permissionCeiling: grant.ceiling,
-    label: context.browser
-      ? grant.owner
-        ? copy.server.extensions.invokers.yourBrowser
-        : copy.server.extensions.invokers.aBrowser(grant.name)
-      : grant.owner
-        ? 'you'
-        : `"${grant.name}"`,
+    label: copy.server.studioRpcRouter.extensionInvoker(context.browser === true, grant.owner, grant.name),
     starter: starterOfGrant(grant),
-    ...(context.browser ? { noTerminals: true as const } : {}),
     connectionId: context.connectionId,
   }
 }
 
 /**
- * The connection as a surface panel judges it: `owner` for the person's own
- * clients on this machine, and any other client by its id and its name, with
- * what its grant holds now. An owner's browser tab is a client of its own,
- * named as one, holding what its grant holds.
+ * The connection as a surface panel judges it: `owner` for any client that
+ * holds the owner's grant, whatever kind of client it is (a desktop window, a
+ * browser tab, the owner's own paired machine), and any other client by its id
+ * and its name, with what its grant holds now.
  */
-export function surfaceInvokerOfGrant(
-  grant: StudioGrant,
-  context: Pick<StudioRequestContext, 'browser'>,
-): WorkerSurfaceInvoker {
+export function surfaceInvokerOfGrant(grant: StudioGrant): WorkerSurfaceInvoker {
   const grants = [...studioGrantPrincipal(grant).permissions]
-  if (grant.owner && !context.browser) return { clientId: 'owner', grants }
-  return {
-    clientId: grant.clientId,
-    deviceName: context.browser && grant.owner ? copy.server.extensions.invokers.yourBrowser : grant.name,
-    grants,
-  }
+  if (grant.owner) return { clientId: 'owner', grants }
+  return { clientId: grant.clientId, deviceName: grant.name, grants }
 }
 
 /**
  * The connection as a chat's agent surface judges a press (agent-surfaces.ts):
- * named unless it is the person's own window on this machine, and able to
- * answer only when its grant drives the chat, as sending in it would.
+ * named unless it holds the owner's grant, whatever kind of client it is, as a
+ * surface panel judges it, and able to answer only when its grant drives the
+ * chat, as sending in it would.
  */
-export function agentSurfaceInvokerOfGrant(
-  grant: StudioGrant,
-  context: Pick<StudioRequestContext, 'browser'>,
-): AgentSurfaceInvoker {
+export function agentSurfaceInvokerOfGrant(grant: StudioGrant): AgentSurfaceInvoker {
   return {
-    name:
-      grant.owner && !context.browser
-        ? null
-        : context.browser && grant.owner
-          ? copy.server.extensions.invokers.yourBrowser
-          : grant.name,
+    name: grant.owner ? null : grant.name,
     mayAnswer: studioGrantAllows(grant, 'agentSurfaces.act'),
   }
 }

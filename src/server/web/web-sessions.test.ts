@@ -1,5 +1,5 @@
 import { removeTestFolder, savedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
-import { STUDIO_DATABASE_FILENAME } from '../db/database'
+import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME } from '../db/database'
 import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -63,12 +63,44 @@ test('a code is spent even when the exchange is refused', () => {
   expect(sessions.exchange(code, { route: 'loopback' }).ok).toBe(false)
 })
 
-test('a browser that paired over the tailnet is the owner’s, but never offers tools', () => {
+test('a browser that paired over the tailnet holds what one on this machine holds, but for handing out access', () => {
   const sessions = store()
   const exchanged = sessions.exchange(sessions.mintPairingCode().code, { route: 'tailnet' })
-  expect(exchanged.ok && exchanged.session.route).toBe('tailnet')
-  expect(exchanged.ok && exchanged.session.scopes).not.toContain('tools:offer')
-  expect(exchanged.ok && sessions.grantFor(exchanged.session.id)?.scopes).not.toContain('tools:offer')
+  const local = sessions.exchange(sessions.mintPairingCode().code, { route: 'loopback' })
+  if (!exchanged.ok || !local.ok) throw new Error('not paired')
+  expect(exchanged.session.route).toBe('tailnet')
+  expect(exchanged.session.scopes).toEqual(local.session.scopes.filter((scope) => scope !== 'access:manage'))
+  for (const scope of ['tools:offer', 'environment:maintain', 'settings:write'] as const)
+    expect(sessions.grantFor(exchanged.session.id)?.scopes).toContain(scope)
+  // The owner sitting at the machine manages access from a local tab; a browser elsewhere does not.
+  expect(sessions.grantFor(local.session.id)?.scopes).toContain('access:manage')
+  expect(sessions.grantFor(exchanged.session.id)?.scopes).not.toContain('access:manage')
+  const local2 = sessions.grantFor(local.session.id)!
+  const remote = sessions.grantFor(exchanged.session.id)!
+  expect(authorizeStudioMethod(local2, 'webDevices.revoke').ok).toBe(true)
+  expect(authorizeStudioMethod(remote, 'webDevices.revoke').ok).toBe(false)
+  expect(authorizeStudioMethod(remote, 'tailnet.offerPairing').ok).toBe(false)
+})
+
+test('a stored session with no record of how it paired is held to the tailnet’s grant', () => {
+  const seeded = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
+  const stored = {
+    id: 'unrecorded',
+    name: 'Chrome on macOS',
+    kind: 'web',
+    owner: true,
+    scopes: ['conversation:read', 'access:manage'],
+    createdAt: '2026-10-02T00:00:00.000Z',
+    expiresAt: '2026-11-01T00:00:00.000Z',
+    lastSeenAt: null,
+    secretHash: 'stored-hash',
+  }
+  seeded.run('INSERT INTO web_sessions (id, position, body) VALUES (?, 0, ?)', [stored.id, JSON.stringify(stored)])
+  seeded.close()
+  const sessions = store()
+  expect(sessions.get('unrecorded')?.route).toBe('tailnet')
+  expect(sessions.grantFor('unrecorded')?.scopes).not.toContain('access:manage')
+  expect(sessions.grantFor('unrecorded')?.scopes).toContain('settings:write')
 })
 
 test('only the hash reaches disk, owner-only', async () => {
@@ -172,12 +204,8 @@ test('an owner’s browser and another browser are told apart by every remote ch
   })
   expect(authorizeStudioMethod(grant(guest.session.id), 'conversation.send')).toEqual({ ok: true })
   expect(authorizeStudioTopic(grant(guest.session.id), 'conversation.session')).toEqual({ ok: true })
-  // A browser on the tailnet is the owner's, but never offers tools.
-  expect(authorizeStudioMethod(grant(tailnet.session.id), 'tools.offer')).toEqual({
-    ok: false,
-    reason: 'permission_required',
-    permission: 'tools:offer',
-  })
+  // A browser on the tailnet is the owner's, and offers tools as one on this machine does.
+  expect(authorizeStudioMethod(grant(tailnet.session.id), 'tools.offer')).toEqual({ ok: true })
   expect(authorizeStudioMethod(grant(owned.session.id), 'tools.offer')).toEqual({ ok: true })
   expect(authorizeStudioMethod(grant(owned.session.id), 'conversation.compact')).toEqual({
     ok: false,
@@ -189,4 +217,31 @@ test('an owner’s browser and another browser are told apart by every remote ch
   const guestTab = webSessionPrincipal(reloaded.get(guest.session.id)!)
   expect(authorizeStudioAccess(ownerTab, WEB_HTTP_ACCESS.upload).ok).toBe(true)
   expect(authorizeStudioAccess(guestTab, WEB_HTTP_ACCESS.upload).ok).toBe(false)
+})
+
+test('a browser paired before a scope existed holds it: an owner’s scopes are read from this build, not the saved list', () => {
+  const seeded = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
+  // As an older build wrote it: a list without the scopes added since.
+  const stored = {
+    id: 'old-session',
+    name: 'Chrome on macOS',
+    kind: 'web',
+    route: 'loopback',
+    owner: true,
+    scopes: ['conversation:read', 'conversation:operate', 'settings:write'],
+    createdAt: '2026-10-02T00:00:00.000Z',
+    expiresAt: '2026-11-01T00:00:00.000Z',
+    lastSeenAt: null,
+    secretHash: 'stored-hash',
+  }
+  seeded.run('INSERT INTO web_sessions (id, position, body) VALUES (?, 0, ?)', [stored.id, JSON.stringify(stored)])
+  seeded.close()
+  const sessions = store()
+  const fresh = sessions.exchange(sessions.mintPairingCode().code, { route: 'loopback' })
+  if (!fresh.ok) throw new Error('not paired')
+  const grant = sessions.grantFor('old-session')
+  expect(grant?.scopes).toEqual(sessions.grantFor(fresh.session.id)?.scopes)
+  expect(grant?.scopes).toContain('access:manage')
+  expect(grant?.scopes).toContain('files:write')
+  expect(sessions.get('old-session')?.scopes).toEqual(grant?.scopes)
 })

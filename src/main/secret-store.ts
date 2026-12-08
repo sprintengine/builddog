@@ -10,6 +10,7 @@ import type {
 import { studioPlatform } from '../server/platform/platform'
 import { openSecret, sealSecret, type SecretCipher } from '../server/platform/secret-cipher'
 import { type CredentialOwner, resolveCredentialOwner } from './credential-descriptors'
+import { copy } from '../shared/copy'
 
 type FileAdapter = {
   mkdir: typeof mkdir
@@ -91,7 +92,7 @@ export class ProviderSecretStore {
       if (envValue) return { ok: true, providerId: descriptor.providerId, value: envValue, source: 'environment' }
     }
 
-    return { ok: false, message: 'Conversation provider secret is not configured.' }
+    return { ok: false, message: copy.main.secretStore.conversationProviderSecretIsNot }
   }
 
   async setSecret(providerId: string, secretValue: string): Promise<ConversationSecretSetResult> {
@@ -99,7 +100,7 @@ export class ProviderSecretStore {
     if (!descriptor.ok) return { ok: false, message: descriptor.message }
 
     const trimmed = secretValue.trim()
-    if (!trimmed) return { ok: false, message: 'Provider secret value is required.' }
+    if (!trimmed) return { ok: false, message: copy.main.secretStore.providerSecretValueIsRequired }
 
     this.inMemorySecrets.set(descriptor.storageKey, trimmed)
     if (this.cipher.available()) {
@@ -110,7 +111,7 @@ export class ProviderSecretStore {
         })
       } catch {
         this.inMemorySecrets.delete(descriptor.storageKey)
-        return { ok: false, message: 'Could not store provider secret.' }
+        return { ok: false, message: copy.main.secretStore.couldNotStoreProviderSecret }
       }
     }
 
@@ -198,14 +199,14 @@ export class ProviderSecretStore {
   private resolveDescriptor(providerId: string): ProviderSecretDescriptor {
     const normalizedProviderId = providerId.trim()
     if (!isCredentialId(normalizedProviderId)) {
-      return { ok: false, message: 'Provider id is invalid.' }
+      return { ok: false, message: copy.main.secretStore.providerIdIsInvalid }
     }
 
     const owner = this.resolveAuthOwner(normalizedProviderId)
-    if (!owner) return { ok: false, message: 'Conversation provider is not installed.' }
+    if (!owner) return { ok: false, message: copy.main.secretStore.conversationProviderIsNotInstalled }
 
     const auth = owner.manifest.auth
-    if (!auth) return { ok: false, message: 'Conversation provider does not declare a secret.' }
+    if (!auth) return { ok: false, message: copy.main.secretStore.conversationProviderDoesNotDeclare }
 
     // The environment is read only for a provider or CLI that ships with
     // Studio. An extension's provider carries no variable name at all (its

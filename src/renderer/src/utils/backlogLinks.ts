@@ -6,6 +6,7 @@ import type {
   BacklogResolvedLink,
 } from './backlog'
 import type { BacklogLinkProvider, BacklogLinkProviderInput } from '../modules/renderer-host'
+import { copy } from '../../../shared/copy'
 
 // Modules whose links are ignored on read. The in-tree Sprint Engine wrote
 // `execution` links to its runs until it was removed (2026-09-16); nothing can
@@ -33,7 +34,7 @@ export function unknownBacklogResolvedLink(link: BacklogItemLink): BacklogResolv
   return {
     ...link,
     status: 'unknown',
-    unavailableReason: `No enabled provider for ${link.target.kind}.`,
+    unavailableReason: copy.utils.backlogLinks.noEnabledProviderFor(link.target.kind),
     canOpen: false,
   }
 }
@@ -151,14 +152,7 @@ export function nextBacklogItemStatusFromLinks(
 
 // Visible, non-color-only status word for a resolved Backlog link. The detail
 // pane shows this beside every link so status never depends on color alone.
-const BACKLOG_LINK_STATUS_TEXT: Record<BacklogItemLinkStatus, string> = {
-  pending: 'Not started',
-  active: 'Active',
-  completed: 'Completed',
-  canceled: 'Canceled',
-  failed: 'Failed',
-  unknown: 'Unavailable',
-}
+const BACKLOG_LINK_STATUS_TEXT: Record<BacklogItemLinkStatus, string> = copy.utils.backlogLinks.statusWords
 
 export type BacklogLinkControl = {
   label: string
@@ -253,7 +247,7 @@ export async function syncBacklogItemLinks(input: {
     if (result.ok) {
       if (carryStatus) statusPersisted = true
     } else if (!persistError) {
-      persistError = result.message ?? 'Could not persist Backlog link status.'
+      persistError = result.message ?? copy.utils.backlogLinks.couldNotPersistBacklogLinkStatus
     }
   }
 

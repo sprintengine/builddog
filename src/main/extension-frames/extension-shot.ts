@@ -68,6 +68,7 @@ export type ExtensionShotDeps = {
 }
 
 import type { ExtensionShotInput, ExtensionShotResult } from '../automation/extension-shot-tool'
+import { copy } from '../../shared/copy'
 
 function commandId(): string {
   return `extension-shot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
@@ -78,14 +79,12 @@ export async function shootExtensionSurface(
   input: ExtensionShotInput,
 ): Promise<ExtensionShotResult> {
   const client = deps.client()
-  if (!client) throw new Error('This desktop is not connected to its BuildDog yet; try again in a moment.')
+  if (!client) throw new Error(copy.main.extensionFrames.extensionShot.thisDesktopIsNotConnected)
   // Only a development folder's extension is pictured: its author's working
   // copy, never one the person installed.
   const { folders } = await client.request('extension.devFolders', {})
   if (!folders.some((folder) => folder.moduleId === input.moduleId && !folder.waiting))
-    throw new Error(
-      `${input.moduleId} is not a development folder's extension here. Shots are taken of development folders only; installed extensions are refused.`,
-    )
+    throw new Error(copy.main.extensionFrames.extensionShot.isNotADevelopmentFolders(input.moduleId))
   const document = await client.request('extension.frame', {
     moduleId: input.moduleId,
     point: input.point,
@@ -93,7 +92,7 @@ export async function shootExtensionSurface(
     theme: input.theme,
   })
   if (Buffer.byteLength(document.html, 'utf8') > MAX_DOCUMENT_BYTES)
-    throw new Error('The surface’s document is too large to picture here (over 1.5 MiB).')
+    throw new Error(copy.main.extensionFrames.extensionShot.theSurfacesDocumentIsToo)
   const window = new BrowserWindow({
     show: false,
     width: input.width,
@@ -193,7 +192,7 @@ export async function shootExtensionSurface(
       await new Promise((resolve) => setTimeout(resolve, 50))
     const settled = ready && pending === 0
     const image = await contents.capturePage()
-    if (image.isEmpty()) throw new Error('The surface drew nothing to capture.')
+    if (image.isEmpty()) throw new Error(copy.main.extensionFrames.extensionShot.theSurfaceDrewNothingTo)
     const size = image.getSize()
     mkdirSync(dirname(input.out), { recursive: true })
     writeFileSync(input.out, image.toPNG())

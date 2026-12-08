@@ -114,6 +114,7 @@ async function openSurface(width: number, height: number): Promise<VisualPreview
 
 // Read-only, and our own text: the window's computed tokens, nothing the
 // agent wrote.
+// not-copy-block: a script that runs in the preview page and reads its colours, not words.
 const THEME_SCRIPT = `(function () {
   var style = getComputedStyle(document.documentElement), out = {};
   ${JSON.stringify([...Object.values(VISUAL_VARIABLES), 'color-scheme', BACKGROUND_TOKEN])}.forEach(function (name) {

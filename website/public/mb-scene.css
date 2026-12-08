@@ -1,0 +1,315 @@
+/* The laptop's section (mb-scene.js): a notched laptop that stands still on
+   a cream ground, with the BuildDog window on its screen, and a phone that
+   comes up in front of it. The section runs the full width of the page. Its
+   ground is the architecture section's cream, with the same faint diagonal
+   hairlines. A page styles the laptop with the custom properties at the top. */
+
+.mb-track {
+  --mb-alu-hi: #e9eaec; --mb-alu: #b4b6bb; --mb-alu-lo: #6f7177;
+  --mb-shadow: rgba(60, 34, 12, 0.5);
+  position: relative; overflow: clip;
+  padding: clamp(28px, 5.5vw, 84px) clamp(0px, 3vw - 12px, 40px) clamp(20px, 3.5vw, 52px);
+  background: repeating-linear-gradient(45deg, rgba(25, 13, 8, 0.04) 0 1px, transparent 1px 12px) var(--paper, #f5eddc);
+}
+.mb-stage { position: relative; max-width: 1280px; margin: 0 auto; }
+.mb-view { position: relative; }
+.mb-view.mb-crop { overflow: hidden; transition: opacity 0.6s ease; }
+.mb-view.mb-crop { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+.mb-cam { position: absolute; inset: 0; }
+.mb { position: absolute; left: 0; top: 0; width: 1682px; height: 1022px; transform-origin: 0 0; }
+/* The laptop's shadow on the cream: a dark, tight one where the base touches
+   the ground, and a wide, faint one that spreads out from under it. */
+.mb-shadow { position: absolute; left: 24px; right: 24px; top: 1013px; height: 22px; border-radius: 50%; background: radial-gradient(50% 100% at 50% 20%, var(--mb-shadow), transparent 100%); filter: blur(5px); }
+.mb-shadow::after { content: ''; position: absolute; left: -70px; right: -70px; top: -4px; height: 130px; background: radial-gradient(50% 62% at 50% 0%, rgba(70, 40, 16, 0.26), transparent 100%); filter: blur(16px); }
+
+/* The lid: a thin black bezel with rounded corners, an aluminium edge round
+   it, and the notch that hangs from the top bezel into the black strip at
+   the top of the screen. */
+.mb-lid { position: absolute; left: 76px; top: 0; width: 1530px; height: 1000px; box-sizing: border-box; border-radius: 28px 28px 9px 9px; background: #060607; box-shadow: 0 0 0 2px #8d8f95, 0 0 0 3px rgba(255, 255, 255, 0.22), 0 40px 90px -36px rgba(70, 40, 16, 0.45); }
+.mb-notch { position: absolute; left: 50%; top: 8px; width: 190px; height: 31px; margin-left: -95px; border-radius: 0 0 11px 11px; background: #060607; z-index: 3; }
+.mb-notch::after { content: ''; position: absolute; left: 50%; top: 9px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #15171d; box-shadow: inset 0 0 0 1.5px #23262f, inset 1px 1px 1px rgba(120, 140, 200, 0.5); }
+.mb-screen.ac { position: absolute; inset: 9px; overflow: hidden; border-radius: 19px 19px 3px 3px; background: #000; }
+.mb-glare { position: absolute; inset: 9px; border-radius: 19px; pointer-events: none; background: linear-gradient(115deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 34%); }
+.mb-base { position: absolute; left: 0; top: 1000px; width: 1682px; height: 22px; border-radius: 3px 3px 16px 16px / 3px 3px 20px 20px; background: linear-gradient(var(--mb-alu-hi), var(--mb-alu) 34%, var(--mb-alu-lo)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 3px rgba(0, 0, 0, 0.3); }
+.mb-base i { position: absolute; left: 50%; top: 0; width: 210px; height: 9px; margin-left: -105px; border-radius: 0 0 10px 10px; background: linear-gradient(var(--mb-alu-lo), var(--mb-alu)); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35); }
+
+
+/* The app is in full screen: its window fills the screen under the black
+   strip that holds the notch, with square corners, no shadow and no window
+   buttons. */
+.mb-win { --side: 264px; top: 32px; height: 950px; width: calc(56px + var(--side) + var(--w, 572px) + var(--a, 620px)); grid-template-columns: 56px var(--side) var(--w, 572px) var(--a, 620px); border-radius: 0; box-shadow: none; }
+.mb-win .ac-lights { display: none; }
+.mb-scene { opacity: 0; filter: blur(6px); pointer-events: none; }
+.mb-scene.on { opacity: 1; filter: none; pointer-events: auto; }
+.mb-scene .ac-terms .ac-term-screen { padding-bottom: 8px; white-space: pre-wrap; }
+.mb-pane { position: absolute; inset: 0; display: flex; flex-direction: column; opacity: 0; pointer-events: none; transition: opacity 0.5s ease; background: var(--sem-color-bg-app); }
+.mb-pane.on { opacity: 1; pointer-events: auto; }
+
+/* The dock under a chat: the line that counts the subagents, the pills and
+   the composer. */
+.mb-dock .ac-pills { margin: 0 0 var(--sem-space-sm); }
+.mb-scene .ac-transcript { padding-bottom: 12px; }
+.mb-subline { display: flex; align-items: center; gap: 6px; padding: 2px 2px 8px; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); white-space: nowrap; }
+.mb-subline u { margin-left: auto; color: var(--sem-color-text-primary); font-weight: 500; text-underline-offset: 3px; }
+.mb-working { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--sem-color-status-good); font-size: var(--sem-font-size-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mb-chip { height: 26px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border-radius: var(--sem-radius-control); border: 1px solid var(--sem-color-border-default); font-size: var(--sem-font-size-meta); color: var(--sem-color-text-default); white-space: nowrap; min-width: 0; }
+.mb-chip i { width: 13px; height: 13px; flex: none; color: var(--sem-color-text-muted); }
+.mb-chip em { font-style: normal; color: var(--sem-color-text-subtle); }
+.mb-win[style*='--w: 3'] .mb-chip em, .mb-win[style*='--w: 3'] .ac-model .ac-caret { display: none; }
+.mb-logos i { color: var(--sem-color-text-primary); }
+.mb-add { font-style: normal; font-family: var(--sem-font-family-mono); font-size: var(--sem-font-size-micro); color: var(--sem-color-text-muted); }
+
+/* A pull request's checks: a ring that turns while they run, and a tick
+   once they pass. */
+.mb-ci { position: relative; width: 13px; height: 13px; flex: none; }
+.mb-ci i { position: absolute; inset: 0; border-radius: 50%; border: 1.6px solid color-mix(in oklab, var(--sem-color-status-warn) 30%, transparent); border-top-color: var(--sem-color-status-warn); animation: mb-spin 0.9s linear infinite; }
+.mb-ci svg { position: absolute; inset: 0; color: var(--sem-color-status-good); opacity: 0; transform: scale(0.4); transition: opacity 0.3s, transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.mb-ci.ok i { display: none; }
+.mb-ci.ok svg { opacity: 1; transform: none; }
+@keyframes mb-spin { to { transform: rotate(360deg); } }
+
+/* A subagent's card in the transcript, and the row for one that was started. */
+.mb-sub { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.mb-sub { margin: 6px 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sem-color-border-default); background: var(--sem-color-bg-app); }
+.mb-sub-logo { width: 22px; height: 22px; margin-top: 1px; color: var(--sem-color-text-primary); }
+.mb-sub-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: var(--sem-font-size-body); line-height: 1.45; color: var(--sem-color-text-default); }
+.mb-sub-text b { font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-sub-text small { font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle); }
+.mb-started { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); }
+.mb-started-logo { width: 15px; height: 15px; flex: none; color: var(--sem-color-text-primary); }
+.mb-started-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The pane that shows the subagents at work, one under the other. */
+
+/* The browser's empty start page, and the mark of a forwarded port. */
+.mb-pane[data-p='browser'] [data-open], .mb-pane[data-p='browser'].open [data-closed] { display: none; }
+.mb-pane[data-p='browser'].open [data-open] { display: block; }
+.mb-pane[data-p='browser'].open .mb-fwd { display: inline-flex; }
+.mb-pane .ac-address code { flex: 1; min-width: 0; }
+.mb-fwd { width: auto !important; height: 20px !important; align-items: center; gap: 4px; padding: 0 7px; border-radius: 999px; background: color-mix(in oklab, var(--sem-color-pill-running) 14%, transparent); color: var(--sem-color-pill-running); font-size: var(--sem-font-size-micro); white-space: nowrap; }
+.mb-fwd i { width: 11px; height: 11px; }
+.mb-start { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 32px 60px; text-align: center; font-size: var(--sem-font-size-meta); line-height: 1.5; color: var(--sem-color-text-muted); }
+.mb-start b { font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-pane .ac-page { padding: var(--sem-space-2xl); overflow: hidden; }
+.mb-page-table { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--sem-color-border-subtle); }
+
+/* The table that an agent drew as HTML. Its rows keep their places by
+   --i, so sorting slides them. */
+.mb-table { position: relative; height: 125px; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-default); font-variant-numeric: tabular-nums; }
+.mb-tr { position: absolute; left: 0; right: 0; top: 0; height: 25px; display: grid; grid-template-columns: 52px minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; align-items: center; transform: translateY(calc(25px + var(--i, 0) * 25px)); transition: transform 0.6s cubic-bezier(0.65, 0, 0.25, 1); border-top: 1px solid var(--sem-color-border-subtle); }
+.mb-tr span { position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mb-tr span b { position: absolute; left: 0; top: 2px; bottom: 2px; width: var(--w); border-radius: 3px; background: color-mix(in oklab, var(--sem-color-chart-1, #0c84fa) 16%, transparent); z-index: -1; }
+.mb-tr span:nth-child(2) { padding-left: 6px; z-index: 0; }
+.mb-th { transform: none; border-top: 0; font-weight: 600; color: var(--sem-color-text-muted); }
+.mb-th span[data-col] { cursor: pointer; }
+.mb-th .sorted { color: var(--sem-color-text-primary); }
+.mb-th i { display: inline-block; margin-left: 5px; border: 4px solid transparent; border-top-color: currentColor; border-bottom: 0; vertical-align: 1px; }
+.mb-th [data-col='at'] i { transform: rotate(180deg); }
+
+/* The extension's board. */
+.mb-board { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; }
+.mb-board-head { display: flex; align-items: center; gap: 10px; }
+.mb-board-head h3 { font-size: var(--sem-font-size-title); font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-badge { padding: 2px 8px; border-radius: 999px; background: color-mix(in oklab, var(--sem-color-accent-primary) 14%, transparent); color: var(--sem-color-accent-primary); font-size: var(--sem-font-size-micro); font-weight: 600; }
+.mb-progress { height: 4px; border-radius: 4px; background: var(--sem-color-bg-hover); overflow: hidden; }
+.mb-progress i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--sem-color-accent-primary); transition: width 0.7s cubic-bezier(0.65, 0, 0.25, 1); }
+.mb-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mb-col { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 10px; background: var(--sem-color-bg-well, #f5f5f4); }
+.mb-col-head { display: flex; justify-content: space-between; font-size: var(--sem-font-size-meta); font-weight: 600; color: var(--sem-color-text-muted); }
+.mb-col-head b { font-weight: 500; color: var(--sem-color-text-subtle); }
+.mb-col-cards { display: flex; flex-direction: column; gap: 6px; }
+.mb-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; border: 1px solid var(--sem-color-border-default); background: var(--sem-color-bg-app); font-size: var(--sem-font-size-meta); line-height: 1.35; color: var(--sem-color-text-primary); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); }
+.mb-card small { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.mb-card code { font-family: var(--sem-font-family-mono); font-size: 10.5px; color: var(--sem-color-text-subtle); }
+.mb-card .mb-working > svg { width: 12px; height: 12px; }
+
+/* On a phone the window is only the rail, the list and the chat column, and
+   the pane beside the chat fades in over that column when a scene turns to
+   it. */
+.mb-win.mb-narrow { width: calc(56px + var(--side) + var(--w)); grid-template-columns: 56px var(--side) var(--w); }
+.mb-narrow .ac-aside { position: absolute; left: calc(56px + var(--side)); top: 0; bottom: 0; width: var(--w); margin: 0 0 4px; z-index: 3; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity 0.5s ease; }
+.mb-narrow.mb-aside .ac-aside { opacity: 1; pointer-events: auto; }
+
+@media (prefers-reduced-motion: reduce) { .mb-narrow .ac-aside { transition: none; } }
+
+/* The account button at the foot of the rail. Signed out, it shows the
+   BuildDog mark. */
+.ac-account { width: 26px; height: auto; }
+
+/* The Extensions page, over the main area. Opening an extension swaps the
+   list for that extension's screen. */
+.mb-ext { position: absolute; left: calc(56px + var(--side)); right: 4px; top: 0; bottom: 4px; z-index: 4; border-radius: 12px; overflow: hidden; background: var(--sem-color-bg-app); box-shadow: inset 0 0 0 1px var(--sem-color-border-subtle); opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }
+.mb-ext-on .mb-ext { opacity: 1; pointer-events: auto; }
+.mb-xpage, .mb-xsurface { position: absolute; inset: 0; display: flex; flex-direction: column; transition: opacity 0.35s ease; }
+.mb-xpage { padding: 44px max(28px, calc(50% - 380px)) 0; }
+.mb-xsurface { opacity: 0; }
+.mb-ext-open .mb-xpage { opacity: 0; }
+.mb-ext-open .mb-xsurface { opacity: 1; }
+.mb-xpage header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.mb-xpage h2 { font-size: 20px; font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-xpage h4 { margin: 22px 0 6px; font-size: var(--sem-font-size-meta); font-weight: 600; color: var(--sem-color-text-muted); }
+.mb-xpage h4 em { font-style: normal; font-weight: 400; color: var(--sem-color-text-subtle); margin-left: 4px; }
+.mb-xfilters { display: flex; gap: 4px; font-size: var(--sem-font-size-body); color: var(--sem-color-text-muted); }
+.mb-xfilters span { padding: 5px 10px; border-radius: var(--sem-radius-control); white-space: nowrap; }
+.mb-xfilters .on { background: var(--sem-color-bg-active); color: var(--sem-color-text-primary); }
+.mb-xrow { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--sem-color-border-subtle); }
+.mb-xicon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--sem-radius-overlay); background: var(--sem-color-bg-surface-raised); color: var(--sem-color-text-default); }
+.mb-xicon svg { width: 17px; height: 17px; }
+.mb-xtext { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mb-xtext b { font-size: var(--sem-font-size-body); font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-xtext span { font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-xhost { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--sem-color-bg-well); font-size: var(--sem-font-size-micro); color: var(--sem-color-text-muted); white-space: nowrap; }
+.mb-xhost.remote { background: color-mix(in oklab, var(--sem-color-pill-running) 14%, transparent); color: var(--sem-color-pill-running); }
+.mb-xhost i { width: 12px; height: 12px; }
+.mb-xopen { flex: none; height: 26px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: var(--sem-radius-control); border: 1px solid var(--sem-color-border-strong); font-size: var(--sem-font-size-meta); font-weight: 500; color: var(--sem-color-text-primary); white-space: nowrap; }
+.mb-switch { flex: none; position: relative; width: 30px; height: 18px; border-radius: 999px; background: var(--sem-color-bg-active); }
+.mb-switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--sem-color-text-muted); }
+.mb-switch.on { background: var(--sem-color-accent-primary); }
+.mb-switch.on::after { left: 14px; background: var(--sem-color-text-on-accent); }
+.mb-xsurface .mb-board { padding: 8px max(20px, calc(50% - 420px)) 20px; }
+.mb-xsurface .mb-board-head .mb-xhost { margin-left: auto; }
+.mb-narrow .mb-ext { right: auto; width: var(--w); }
+.mb-narrow .mb-xpage { padding: 40px 14px 0; }
+.mb-narrow .mb-xfilters span:nth-child(n + 4), .mb-narrow .mb-xrow[data-x] .mb-xtext span, .mb-narrow .mb-xpage header .mb-xopen { display: none; }
+
+/* The pointer that clicks. */
+.mb-cursor { position: absolute; left: 0; top: 0; width: 22px; height: 24px; z-index: 7; opacity: 0; pointer-events: none; transition: transform 0.9s cubic-bezier(0.5, 0, 0.2, 1), opacity 0.3s ease; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
+.mb-cursor.on { opacity: 1; }
+.mb-cursor.click svg { animation: mb-click 0.35s ease; }
+@keyframes mb-click { 40% { transform: scale(0.78); } }
+
+/* The callouts. The card grows in, then the line draws itself, then the
+   ring pops or the box traces its outline. */
+.mb-co { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.mb-call { position: absolute; inset: 0; transition: opacity 0.28s ease; }
+.mb-call.out { opacity: 0; }
+.mb-call svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mb-call-line, .mb-call-box { fill: none; stroke: #f9f1df; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55)); }
+.mb-call-line { transition: stroke-dashoffset 0.3s ease 0.3s; }
+.mb-call-box { stroke-width: 4; transition: stroke-dashoffset 0.6s ease 0.55s; }
+.mb-call.in .mb-call-line, .mb-call.in .mb-call-box { stroke-dashoffset: 0; }
+.mb-call-ring { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 5px solid #f9f1df; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); transform: scale(0); transition: transform 0.4s cubic-bezier(0.3, 1.7, 0.5, 1) 0.55s; }
+.mb-call.in .mb-call-ring { transform: none; }
+.mb-call-ring b { position: absolute; inset: 5px; border-radius: 50%; background: #f84924; animation: mb-pulse 1.1s ease-in-out infinite; }
+@keyframes mb-pulse { 50% { transform: scale(0.5); opacity: 0.7; } }
+.mb-call-card { position: absolute; display: flex; align-items: center; gap: 12px; width: max-content; max-width: 340px; padding: 12px 16px 12px 13px; border-radius: 14px; background: #fff; color: #190d08; box-shadow: 0 18px 44px -12px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.3); opacity: 0; transform: scale(0.6); transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.mb-call.in .mb-call-card { opacity: 1; transform: none; }
+.mb-call-card img { flex: none; width: 34px; height: auto; }
+.mb-call-card p { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
+.mb-call.small .mb-call-card { max-width: 290px; gap: 9px; padding: 8px 12px 8px 9px; border-radius: 12px; }
+.mb-call.small .mb-call-card img { width: 24px; }
+.mb-call.small .mb-call-card p { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mb-call.small .mb-call-line { stroke-width: 4; }
+@media (prefers-reduced-motion: reduce) { .mb-call *, .mb-cursor, .mb-ext, .mb-xpage, .mb-xsurface { transition: none !important; animation: none !important; } }
+
+:where(.ac) :where(h1, h2, h3, p, ul) { margin: 0; padding: 0; }
+:where(.ac) *, :where(.ac) { box-sizing: border-box; }
+.mb-viz { margin-top: 0; }
+.mb-diagram { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 4px 4px 16px; }
+.mb-diagram h3 { margin: 0 0 16px; font-size: var(--sem-font-size-heading); font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-node { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--sem-color-border-default); background: var(--sem-color-bg-app); font-size: var(--sem-font-size-body); color: var(--sem-color-text-primary); }
+.mb-node b { font-weight: 600; }
+.mb-node small { font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); }
+.mb-node.hot { border-color: color-mix(in oklab, var(--sem-color-status-danger) 55%, transparent); background: color-mix(in oklab, var(--sem-color-status-danger) 7%, var(--sem-color-bg-app)); }
+.mb-arrow { align-self: center; width: 2px; height: 22px; background: var(--sem-color-border-strong); position: relative; }
+.mb-arrow::after { content: ''; position: absolute; left: -4px; bottom: -2px; border: 5px solid transparent; border-top: 6px solid var(--sem-color-border-strong); border-bottom: 0; }
+.mb-fix { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; padding: 12px 14px; border-radius: 10px; border: 1px dashed color-mix(in oklab, var(--sem-color-status-good) 70%, transparent); font-size: var(--sem-font-size-body); color: var(--sem-color-text-default); }
+.mb-fix b { font-weight: 600; color: var(--sem-color-status-good); }
+.mb-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
+.mb-tiles span { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--sem-color-bg-well, #f5f5f4); font-size: var(--sem-font-size-micro); color: var(--sem-color-text-muted); }
+.mb-tiles b { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; color: var(--sem-color-text-primary); }
+@media (prefers-reduced-motion: reduce) { .mb-ci i, .ac-working i, .ac-fold.running .live { animation: none; } .ac-enter { animation: none; } }
+
+/* The panel beside a chat (subsPane), drawn as the app's ChatPanel: a centred
+   head, then sections of rows with a glyph, a name, a line under it and a
+   fact at the end. Nothing on it is boxed. */
+.mb-panel { overflow: hidden; padding: 36px 12px 16px; gap: 4px; }
+.mb-panel-head { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 24px 6px; }
+.mb-panel-icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: 50%; border: 1px solid var(--sem-color-border-default); background: var(--sem-color-bg-hover); }
+.mb-panel-icon svg { width: 20px; height: 20px; }
+.mb-panel-head h2 { margin: 0; font-size: var(--sem-font-size-heading); font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-panel-head p { display: flex; align-items: center; gap: 5px; margin: 2px 0 0; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); }
+.mb-panel-head p i { display: inline-flex; width: 12px; height: 12px; }
+.mb-panel-sec { display: flex; flex-direction: column; }
+.mb-panel-sec h4 { margin: 0; padding: 12px 0 6px; font-size: var(--sem-font-size-meta); font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-prow { display: flex; align-items: center; gap: 10px; min-height: var(--sem-size-control-md); margin: 0 -8px; padding: 6px 8px; border-radius: var(--sem-radius-control); }
+.mb-prow-glyph { display: flex; flex: none; color: var(--sem-color-text-muted); }
+.mb-prow-glyph svg { width: 16px; height: 16px; }
+.mb-prow-text { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.mb-prow-text b { overflow: hidden; font-size: var(--sem-font-size-body); font-weight: 400; color: var(--sem-color-text-primary); white-space: nowrap; text-overflow: ellipsis; }
+.mb-prow-text > span { overflow: hidden; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-muted); white-space: nowrap; text-overflow: ellipsis; }
+.mb-live { font-style: normal; color: var(--sem-color-accent-primary); font-variant-numeric: tabular-nums; }
+.mb-prow-meta { display: flex; flex: none; align-items: center; gap: 6px; font-size: var(--sem-font-size-meta); color: var(--sem-color-text-subtle); }
+.mb-ro { padding: 1px 7px; border-radius: 999px; background: var(--sem-color-bg-hover); color: var(--sem-color-text-muted); font-size: var(--sem-font-size-micro); white-space: nowrap; }
+.mb-chev { display: inline-flex; width: 12px; height: 12px; color: var(--sem-color-text-subtle); }
+.mb-stat b { font-weight: 500; color: var(--sem-color-diff-added); }
+.mb-stat s { text-decoration: none; color: var(--sem-color-diff-removed, #b4483c); }
+
+/* Inside the app the headings keep the app's own size and spacing. */
+.ac :is(h1, h2, h3, h4) { font-family: var(--sem-font-family-ui); letter-spacing: normal; line-height: 1.3; }
+
+/* The phone that comes up in front of the laptop once the scenes have played.
+   It is drawn at a phone's own size, 372 by 790, and mb-scene.js places and
+   scales it. The frame is a thin metal edge round an even black bezel, with
+   buttons on its sides. The screen has a status bar, the camera's pill and
+   the home bar, and between them the phone app's chat: a round back button
+   and the title, the transcript, and the composer. */
+.ph { position: absolute; left: 0; top: 0; width: 372px; height: 790px; z-index: 8; transform-origin: 0 0; pointer-events: none; }
+.ph-body { position: absolute; inset: 0; border-radius: 60px; background: linear-gradient(120deg, #5d5f66, #2a2b30 30%, #45464c 70%, #1c1d21); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), inset 0 0 0 1.5px rgba(255, 255, 255, 0.22), 0 70px 90px -40px rgba(40, 20, 5, 0.6), 0 26px 40px -18px rgba(20, 10, 0, 0.5); opacity: 0; transform: translateY(70%) rotate(0deg); transform-origin: 50% 100%; transition: transform 1.2s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.5s ease; }
+.ph.on .ph-body { opacity: 1; transform: rotate(var(--ph-tilt, 4deg)); }
+.ph-body::before { content: ''; position: absolute; inset: 3px; border-radius: 57px; background: #050506; }
+.ph-btn { position: absolute; width: 4px; border-radius: 2px; background: linear-gradient(90deg, #26272b, #5a5c63); }
+.ph-btn.a { left: -3px; top: 132px; height: 30px; }
+.ph-btn.b { left: -3px; top: 188px; height: 56px; }
+.ph-btn.c { left: -3px; top: 256px; height: 56px; }
+.ph-btn.d { right: -3px; top: 214px; height: 92px; transform: scaleX(-1); }
+.ph-screen.ac { position: absolute; inset: 11px; display: flex; flex-direction: column; overflow: hidden; border-radius: 49px; background: var(--sem-color-bg-app); color: var(--sem-color-text-default); }
+.ph-screen svg { width: auto; height: auto; flex: none; }
+.ph-status { position: relative; flex: none; height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 6px 30px 0 38px; font-size: 16px; font-weight: 600; color: #e4e8f4; font-variant-numeric: tabular-nums; }
+.ph-status span { display: flex; align-items: center; gap: 6px; }
+.ph-island { position: absolute; left: 50%; top: 13px; width: 104px; height: 30px; margin-left: -52px; border-radius: 15px; background: #000; }
+.ph-island::after { content: ''; position: absolute; right: 11px; top: 10px; width: 10px; height: 10px; border-radius: 50%; background: #0d0f16; box-shadow: inset 0 0 0 2px #171a24, inset 1px 1px 1px rgba(120, 140, 200, 0.5); }
+.ph-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 14px 6px; }
+.ph-back, .ph-title { height: 40px; display: inline-flex; align-items: center; border-radius: 20px; background: var(--sem-color-bg-surface-raised); border: 1px solid var(--sem-color-border-strong); color: var(--sem-color-text-primary); }
+.ph-back { width: 40px; justify-content: center; flex: none; }
+.ph-back svg { width: 18px; height: 18px; }
+.ph-title { gap: 7px; min-width: 0; padding: 0 16px 0 13px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.ph-title svg { width: 17px; height: 17px; }
+.ph-chat { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 8px 18px 10px; -webkit-mask: linear-gradient(transparent, #000 14px); mask: linear-gradient(transparent, #000 14px); }
+.ph-chat > * { flex: none; }
+.ph-ask { align-self: flex-end; max-width: 84%; padding: 9px 13px; border-radius: 19px 19px 6px 19px; background: var(--sem-color-bg-hover); font-size: 15px; line-height: 21px; color: var(--sem-color-text-primary); }
+.ph-reply { margin: 0; font-size: 15px; line-height: 22px; color: var(--sem-color-text-primary); }
+.ph-meta { font-size: 12.5px; color: var(--sem-color-text-subtle); font-variant-numeric: tabular-nums; }
+.ph-well { padding: 12px 12px 8px; border-radius: 14px; border: 1px solid var(--sem-color-border-subtle); background: var(--sem-color-bg-hover); }
+.ph-well > b { display: block; font-size: 14px; font-weight: 600; color: var(--sem-color-text-primary); }
+.ph-stats { display: flex; gap: 18px; margin: 6px 0 4px; font-size: 12px; color: var(--sem-color-text-muted); }
+.ph-stats b { margin-right: 5px; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; color: var(--sem-color-text-primary); font-variant-numeric: tabular-nums; }
+.ph-well .ac-chart-plot { display: block; width: 100%; }
+.ph-well .ac-chart-plot text { font-size: 11px; }
+.ph-working { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--sem-color-accent-primary); }
+.ph-dock { flex: none; padding: 0 12px 6px; }
+.ph-box { display: flex; flex-direction: column; gap: 8px; padding: 13px 8px 8px; border-radius: 24px; border: 1px solid var(--sem-color-border-default); background: linear-gradient(var(--sem-color-bg-surface-raised), var(--sem-color-bg-surface)); }
+.ph-input { min-height: 22px; padding: 0 10px; font-size: 16px; line-height: 22px; color: var(--sem-color-text-primary); }
+.ph-input:empty::before { content: 'Reply…'; color: var(--sem-color-text-subtle); }
+.ph-row { display: flex; align-items: center; gap: 4px; color: var(--sem-color-text-muted); font-size: 13px; }
+.ph-row > i { width: 34px; height: 34px; display: grid; place-items: center; }
+.ph-row > i svg { width: 18px; height: 18px; }
+.ph-row .ph-model { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--sem-color-text-default); white-space: nowrap; }
+.ph-model svg { width: 15px; height: 15px; }
+.ph-row .ph-send { border-radius: 50%; background: var(--sem-color-bg-active); color: var(--sem-color-text-subtle); transition: background 0.2s ease, color 0.2s ease; }
+.ph-typed .ph-send { background: var(--sem-color-accent-primary); color: var(--sem-color-text-on-accent); }
+.ph-home { flex: none; width: 132px; height: 5px; margin: 6px auto 9px; border-radius: 3px; background: #e4e8f4; opacity: 0.85; }
+.ph-glare { position: absolute; inset: 11px; border-radius: 49px; background: linear-gradient(120deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 30%); }
+
+/* The sentence about the phone, on the same white card as the laptop's
+   callouts. */
+.ph-note { position: absolute; z-index: 9; transform-origin: 100% 0; pointer-events: none; }
+.ph-note .mb-call-card { position: relative; max-width: 300px; transform-origin: 100% 50%; }
+.ph-note.on .mb-call-card { opacity: 1; transform: none; }
+.ph-note.small { left: 50%; transform: translateX(-50%); }
+.ph-note.small .mb-call-card { max-width: 290px; gap: 9px; padding: 8px 12px 8px 9px; border-radius: 12px; transform-origin: 50% 0; }
+.ph-note.small .mb-call-card img { width: 24px; }
+.ph-note.small .mb-call-card p { font-size: 13px; }
+/* On a phone-sized page the phone stands in for the laptop for a moment. */
+.mb-stage.ph-over .mb-crop { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .ph-body, .ph-note .mb-call-card, .mb-view.mb-crop { transition: none; } }

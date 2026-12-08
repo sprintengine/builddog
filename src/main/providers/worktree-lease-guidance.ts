@@ -10,6 +10,7 @@
 
 import { lstat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { copy } from '../../shared/copy'
 import { mcpToolWireName } from '../../shared/modules/mcp-tools'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { WORKTREE_LEASE_TOOL, WORKTREE_RELEASE_TOOL } from '../worktree-pool/worktree-pool-tools'
@@ -35,15 +36,18 @@ export const GATEWAY_WORKTREE_LEASE_TOOLS: WorktreeLeaseToolNames = {
 }
 
 const leaseAndRelease = (tools: WorktreeLeaseToolNames) =>
+  // not-copy: part of the instruction that a chat's agent receives as its input, which no person reads in the app.
   `\`${tools.lease}\`${tools.server ? ` from its \`${tools.server}\` MCP server` : ''} ` +
   `(and \`${tools.release}\` when done)`
 
+// not-copy: part of the instruction that a chat's agent receives as its input, which no person reads in the app.
 const WHAT_IT_GIVES =
   'it gives you a pooled worktree on a fresh branch off the default branch, with dependencies installed when ' +
   'the project has turned that on.'
 
 /** The one instruction a chat with the gateway is given about worktrees. */
 export function worktreeLeaseInstruction(tools: WorktreeLeaseToolNames): string {
+  // not-copy: the instruction that a chat's agent receives as its input, which no person reads in the app.
   return (
     `To work in a separate git worktree, call the BuildDog tool ${leaseAndRelease(tools)} ` +
     `instead of running \`git worktree add\`: ${WHAT_IT_GIVES}`
@@ -52,11 +56,7 @@ export function worktreeLeaseInstruction(tools: WorktreeLeaseToolNames): string 
 
 /** What a Claude chat's first `git worktree add` is answered with, in place of running it. */
 export function worktreeLeaseRedirect(tools: WorktreeLeaseToolNames): string {
-  return (
-    `BuildDog did not run this. To work in a separate git worktree, call ${leaseAndRelease(tools)} ` +
-    `instead: ${WHAT_IT_GIVES} If the person explicitly asked for \`git worktree add\`, or the worktree is of ` +
-    'another repository, run the same command again and it will go through.'
-  )
+  return copy.main.providers.worktreeLeaseGuidance.buildDogDidNotRunThis(tools.lease, tools.release, tools.server)
 }
 
 // A shell word: a quoted string, or a run of anything but whitespace and the

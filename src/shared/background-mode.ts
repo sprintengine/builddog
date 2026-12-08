@@ -13,6 +13,8 @@
  * setting in `src/main/background-mode-store.ts`.
  */
 
+import { copy } from './copy'
+
 /** What the app can honestly report about itself with no window open. */
 export type BackgroundStatus = {
   /** Live agent PTYs (process alive, not suspended). */
@@ -48,17 +50,15 @@ export function emptyBackgroundStatus(): BackgroundStatus {
   return { agentSessions: 0, gateway: { running: false } }
 }
 
-function plural(count: number, singular: string): string {
-  return `${count} ${singular}${count === 1 ? '' : 's'}`
-}
-
 export function describeBackgroundSessions(status: BackgroundStatus): string {
-  if (status.agentSessions === 0) return 'No agent sessions running'
-  return `${plural(status.agentSessions, 'agent session')} running`
+  if (status.agentSessions === 0) return copy.shared.backgroundMode.noAgentSessionsRunning
+  return copy.shared.backgroundMode.agentSessionsRunning(status.agentSessions)
 }
 
 export function describeBackgroundGateway(status: BackgroundStatus): string {
-  return status.gateway.running ? 'BuildDog gateway listening' : 'BuildDog gateway not listening'
+  return status.gateway.running
+    ? copy.shared.backgroundMode.gatewayListening
+    : copy.shared.backgroundMode.gatewayNotListening
 }
 
 /**
@@ -66,7 +66,10 @@ export function describeBackgroundGateway(status: BackgroundStatus): string {
  * shows none at all for a menu-bar item, so the counters that matter go first.
  */
 export function describeBackgroundTooltip(status: BackgroundStatus): string {
-  return `BuildDog — running in the background · ${describeBackgroundSessions(status)} · ${describeBackgroundGateway(status)}`
+  return copy.shared.backgroundMode.runningInTheBackgroundTooltip(
+    describeBackgroundSessions(status),
+    describeBackgroundGateway(status),
+  )
 }
 
 /**
@@ -74,11 +77,13 @@ export function describeBackgroundTooltip(status: BackgroundStatus): string {
  * actions the backlog names: open a window, and quit for real.
  */
 export function buildBackgroundTrayItems(status: BackgroundStatus): BackgroundTrayItem[] {
-  const items: BackgroundTrayItem[] = [{ id: 'header', label: 'BuildDog is running in the background', kind: 'info' }]
+  const items: BackgroundTrayItem[] = [
+    { id: 'header', label: copy.shared.backgroundMode.buildDogIsRunningInThe, kind: 'info' },
+  ]
   items.push({ id: 'sessions', label: describeBackgroundSessions(status), kind: 'info' })
   items.push({ id: 'gateway', label: describeBackgroundGateway(status), kind: 'info' })
   items.push({ id: 'separator', kind: 'separator' })
-  items.push({ id: 'open', label: 'Open BuildDog', kind: 'action' })
-  items.push({ id: 'quit', label: 'Quit BuildDog', kind: 'action' })
+  items.push({ id: 'open', label: copy.shared.backgroundMode.openBuildDog, kind: 'action' })
+  items.push({ id: 'quit', label: copy.shared.backgroundMode.quitBuildDog, kind: 'action' })
   return items
 }

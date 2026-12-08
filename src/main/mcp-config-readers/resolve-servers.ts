@@ -5,6 +5,7 @@ import type { AgentMcpServer, CapabilityDiagnostic } from '../../shared/skills'
 import { resolveMcpConfigPath } from '../mcp-config-service'
 import type { McpConfigReader, ReadServersResult } from './reader'
 import { MCP_CONFIG_READERS } from './registry'
+import { copy } from '../../shared/copy'
 
 /** A CLI to answer for, and the `mcpConfig` block its own manifest declares. */
 export type McpConfigTarget = {
@@ -82,7 +83,7 @@ async function resolveTarget(
           capability: 'servers',
           reason: 'unreadable',
           path: path ?? '',
-          message: `No MCP config reader for format "${target.spec.format}", declared by plugin "${target.pluginId}".`,
+          message: copy.main.mcpConfigReaders.resolveServers.noMCPConfigReaderFor(target.spec.format, target.pluginId),
         },
       ],
     }

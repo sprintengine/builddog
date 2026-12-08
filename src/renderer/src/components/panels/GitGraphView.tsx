@@ -716,7 +716,7 @@ export function GitGraphView({
                   the Git panels' private 28px/6px ramp at 40% disabled.
                  */}
               <OutlineButton size="sm" className="w-full" onClick={onLoadMore} disabled={loadingMore}>
-                {loadingMore ? 'Loading…' : 'Load more'}
+                {loadingMore ? appCopy.panels.gitGraphView.loading : appCopy.panels.gitGraphView.loadMore}
               </OutlineButton>
             </Tooltip>
           </div>

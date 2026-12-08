@@ -58,9 +58,9 @@ function desktopConnection(session: Pick<MobileSession, "status" | "lastSeenAt">
     case "offline":
       return { state: "offline", detail: null, lastReachedAt: Number.isFinite(lastSeen) ? lastSeen : null };
     case "stale":
-      return { state: "signed-out", detail: copy.phone.fleet.fleetLogic.sessionExpired, lastReachedAt: null, remedy: "Pair again" };
+      return { state: "signed-out", detail: copy.phone.fleet.fleetLogic.sessionExpired, lastReachedAt: null, remedy: copy.phone.fleet.fleetLogic.pairAgain };
     case "revoked":
-      return { state: "signed-out", detail: copy.phone.fleet.fleetLogic.revokedThisDevice, lastReachedAt: null, remedy: "Pair again" };
+      return { state: "signed-out", detail: copy.phone.fleet.fleetLogic.revokedThisDevice, lastReachedAt: null, remedy: copy.phone.fleet.fleetLogic.pairAgain };
   }
 }
 

@@ -1,4 +1,5 @@
 import { componentsCatalogDocument } from '../../../packages/extension-sdk/src/components/surface-catalog'
+import { copy } from '../../shared/copy'
 
 // What an agent is told of BuildDog's components catalogue, read from the
 // catalogue's own A2UI document, so that it never drifts from what the reader
@@ -14,6 +15,7 @@ const isRecord = (value: unknown): value is Schema =>
 const COMMON_PROPS: ReadonlySet<string> = new Set(['component', 'id', 'visible', 'accessibility', 'weight'])
 
 /** A short word for what a prop of the A2UI document takes. */
+// not-copy-block: the words of a prop summary that only a chat's agent reads, as `surface.check` answers it.
 function kindOf(schema: unknown): string {
   if (!isRecord(schema)) return 'a value'
   const ref = typeof schema.$ref === 'string' ? schema.$ref : ''
@@ -80,9 +82,10 @@ export function describeSurfaceComponent(name: string): string[] | null {
  * does not take gets the props that it does take.
  */
 export function withCatalogueHint(error: string): string {
-  if (/Unknown component type/u.test(error)) return `${error} The catalogue has: ${surfaceComponentNames().join(', ')}.`
+  const said = copy.server.agentSurfaces
+  if (/Unknown component type/u.test(error)) return `${error} ${said.catalogueHas(surfaceComponentNames().join(', '))}`
   const unknown = /component '([A-Za-z]+)' \([^)]*\): [^:]*: Unrecognized key/u.exec(error)
   const props = unknown ? catalogue().props.get(unknown[1]!) : undefined
-  if (unknown && props) return `${error} ${unknown[1]} takes: ${props.map((prop) => prop.name).join(', ')}.`
+  if (unknown && props) return `${error} ${said.componentTakes(unknown[1]!, props.map((prop) => prop.name).join(', '))}`
   return error
 }

@@ -63,6 +63,12 @@ export type UsageLimitWindow = {
    * holds back every turn.
    */
   scope?: 'model'
+  /**
+   * The model family that a `model` window meters, in lower case (`opus`),
+   * when the source named it. The label says the same in words; code reads
+   * this instead, so the label can change without losing the model.
+   */
+  model?: string
   status: UsageLimitStatus
   /** When this window was last reported (epoch ms). */
   observedAt: number
@@ -90,7 +96,14 @@ export type UsageLimitKind = 'session' | 'weekly' | null
 export type UsageLimitResumeChat = { workspaceId: string; agentId: string }
 
 export type UsageLimitResumeNotice = UsageLimitResumeChat & {
-  provider: UsageLimitProvider
+  /**
+   * Why the chat stopped: its usage limit when absent. `restart` is a chat
+   * that was working when the app last stopped or crashed: its notice says
+   * so, and names no limit, until its continuation goes out.
+   */
+  reason?: 'restart'
+  /** The limit's provider; null on a restart's notice. */
+  provider: UsageLimitProvider | null
   limit: UsageLimitKind
   /** When the limit lifts (epoch ms), or null when nothing said. */
   resetsAt: number | null
@@ -106,7 +119,11 @@ export type UsageLimitResumeNotice = UsageLimitResumeChat & {
 }
 
 export type UsageLimitResumeState = {
-  /** Schedule the resume for every chat a usage limit stops. Off by default: a resume spends the person's plan. */
+  /**
+   * Schedule the resume for every chat and sub-agent that a usage limit stops.
+   * On by default: the stop was not the person's choice. Each notice keeps its
+   * Cancel, and the person can turn this off.
+   */
   autoResume: boolean
   notices: UsageLimitResumeNotice[]
 }

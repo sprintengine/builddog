@@ -149,7 +149,7 @@ export function Pager({
           >
             <ChevronLeft />
           </button>,
-          stepHint ? `Previous (${stepHint})` : null,
+          stepHint ? copy.ui.pager.previous2(stepHint) : null,
         )}
         {/* One element, two readings: "2/27" is drawn, the full sentence is
             announced, and it is still the pager's only live region. */}
@@ -174,7 +174,7 @@ export function Pager({
           >
             <ChevronRight />
           </button>,
-          stepHint ? `Next (${stepHint})` : null,
+          stepHint ? copy.ui.pager.next2(stepHint) : null,
         )}
       </nav>
     )

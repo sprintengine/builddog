@@ -34,6 +34,7 @@ export function useMessageCopyMenu(source: MessageCopySource | null): {
   const onContextMenu = (event: React.MouseEvent) => {
     if (!source || event.defaultPrevented) return
     const target = event.target as Element | null
+    // not-copy: A CSS selector that code matches elements against, which no person reads.
     if (target?.closest?.('input, textarea, [contenteditable="true"]')) return
     event.preventDefault()
     setPoint({ x: event.clientX, y: event.clientY })

@@ -48,7 +48,7 @@ export function surfaceSnapshotMessages(draft: AgentSurfaceDraft): [Record<strin
 
 /** Why a surface's data cannot be held, or null. */
 export function surfaceDataProblem(data: JsonObject): string | null {
-  const unholdable = unholdableIn(data, 'The data model')
+  const unholdable = unholdableIn(data, copy.server.agentSurfaces.theDataModel)
   if (unholdable) return unholdable
   const limits = {
     maxSize: SURFACE_PANEL_LIMITS.maxSharedSize,

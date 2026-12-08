@@ -56,17 +56,18 @@ export function headlineWindow(snapshot: UsageLimitSnapshot, now: number): Usage
 
 /** One window in words: "42% used · resets in 2h 13m", "Limit reached · resets in 12m", "Reset". */
 export function usageWindowWords(window: UsageLimitWindow, now: number): string {
-  if (usageWindowHasReset(window, now)) return 'Reset'
+  const words = copy.panels.agentChat.usageLimits
+  if (usageWindowHasReset(window, now)) return words.reset
   // A source can say where a window stands without how full it is.
   const used =
     window.status === 'rejected'
-      ? 'Limit reached'
+      ? words.limitReached
       : window.usedPercent !== null
-        ? `${Math.round(window.usedPercent)}% used`
+        ? words.percentUsed(Math.round(window.usedPercent))
         : window.status === 'warning'
-          ? 'Close to the limit'
-          : 'Within the limit'
-  return window.resetsAt !== null ? `${used} · resets in ${formatUsageResetIn(window.resetsAt, now)}` : used
+          ? words.closeToTheLimit
+          : words.withinTheLimit
+  return window.resetsAt !== null ? words.resetsIn(used, formatUsageResetIn(window.resetsAt, now)) : used
 }
 
 /** "as of 3:12 PM" for a reading old enough to say so, else null. */
@@ -75,19 +76,20 @@ export function usageReadingAge(observedAt: number, now: number): string | null 
   const at = new Date(observedAt)
   const sameDay = new Date(now).toDateString() === at.toDateString()
   const time = formatTimeOfDay(at)
-  return sameDay ? `as of ${time}` : `as of ${at.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`
+  const words = copy.panels.agentChat.usageLimits
+  return sameDay
+    ? words.asOfTime(time)
+    : words.asOfDayAndTime(at.toLocaleDateString([], { month: 'short', day: 'numeric' }), time)
 }
 
 /** The trigger's name and tooltip: the provider and its fullest window. */
 export function usageStripLabel(snapshot: UsageLimitSnapshot, now: number): string {
   const window = headlineWindow(snapshot, now)
-  const provider = `${usageProviderLabel(snapshot.provider)} usage limits`
+  const provider = copy.panels.agentChat.usageLimits.providerUsageLimits(usageProviderLabel(snapshot.provider))
   return window
     ? `${provider}: ${window.label}, ${usageWindowWords(window, now)}`
-    : `${provider}: every account-wide window has reset`
+    : copy.panels.agentChat.usageLimits.everyAccountWideWindowHasReset(provider)
 }
-
-const PACE_WORDS = { ahead: 'ahead of pace', on: 'on pace', under: 'under pace' } as const
 
 function UsageWindowRow({ window, now }: { window: UsageLimitWindow; now: number }): JSX.Element {
   const labelId = useId()
@@ -107,7 +109,7 @@ function UsageWindowRow({ window, now }: { window: UsageLimitWindow; now: number
         marker={pace?.elapsedPercent ?? null}
         warn={usageWindowIsWarning(window, now)}
         ariaLabelledBy={labelId}
-        ariaValueText={pace ? `${words}, ${PACE_WORDS[pace.pace]}` : words}
+        ariaValueText={pace ? `${words}, ${copy.panels.agentChat.usageLimits.paceWords[pace.pace]}` : words}
       />
       {/* Said only when it changes what to do: running out before the reset. */}
       {pace?.pace === 'ahead' ? (

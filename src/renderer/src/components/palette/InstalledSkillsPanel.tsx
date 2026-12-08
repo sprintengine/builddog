@@ -284,7 +284,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
       await action()
     } catch (failure) {
       if (currentContextRef.current === contextKey)
-        setError(failure instanceof Error ? failure.message : 'The action failed.')
+        setError(failure instanceof Error ? failure.message : appCopy.palette.installedSkillsPanel.theActionFailed)
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -297,7 +297,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
       const inventory = await agentSkillsApi.installedSkillsList(request())
       if (!inventory.ok) throw new Error(inventory.message)
       if (!inventory.skills.some((entry) => entry.id === skill.id))
-        throw new Error('This installation changed. Refresh and choose it again.')
+        throw new Error(appCopy.palette.installedSkillsPanel.thisInstallationChangedRefreshAnd)
       const live = (await listTerminals()).filter(
         (candidate) =>
           candidate.kind === 'agent' &&
@@ -308,10 +308,11 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
       const target = preferredTarget
         ? live.find((candidate) => candidate.sessionId === preferredTarget.sessionId)
         : (live.find((candidate) => candidate.agentId === focusedAgentId) ?? (live.length === 1 ? live[0] : undefined))
-      if (!target) throw new Error('Focus a running agent using this CLI, then choose the skill again.')
+      if (!target) throw new Error(appCopy.palette.installedSkillsPanel.focusARunningAgentUsing)
       if (!mountedRef.current || currentContextRef.current !== contextKey) return
       // The path identifies the selected copy even when names collide across
       // scopes. Plain prompt input works for both native and prompt-shim CLIs.
+      // not-copy: a prompt typed into the agent's terminal as its input, which the agent reads rather than a person.
       await writeTerminal(
         target.sessionId,
         bracketedPaste(`Use the skill at ${JSON.stringify(`${skill.path}/SKILL.md`)}. `),
@@ -354,18 +355,18 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
           <p className="text-heading text-[color:var(--text-strong)]">{detail.name}</p>
           <p className="text-meta text-[color:var(--text-muted)]">{detail.description}</p>
           <p className="text-meta text-[color:var(--text-muted)]">
-            {detail.scope === 'project' ? 'Project' : 'Global'} · {detail.origin}
-            {detail.linked ? ' · Linked folder' : ''}
+            {detail.scope === 'project'
+              ? appCopy.palette.installedSkillsPanel.project
+              : appCopy.palette.installedSkillsPanel.global}{' '}
+            · {detail.origin}
+            {detail.linked ? ` · ${appCopy.palette.installedSkillsPanel.linkedFolder}` : ''}
           </p>
           <p className="break-all font-mono text-micro text-[color:var(--text-muted)]">{detail.path}</p>
           {detail.removalNote && <p className="text-meta text-[color:var(--text-muted)]">{detail.removalNote}</p>}
           {confirmRemove ? (
             <>
               <p className="text-meta text-[color:var(--text-default)]">
-                {detail.linked
-                  ? 'Move this link to Trash? The source folder stays in place.'
-                  : `Move this ${detail.scope} installation to Trash?`}
-                {detail.scope === 'global' ? ' This affects every project using this installation.' : ''}
+                {appCopy.palette.installedSkillsPanel.moveThisToTrash(detail.linked, detail.scope)}
               </p>
 
               <div className="flex gap-2">
@@ -398,7 +399,9 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
               by a control. The two ghost verbs trail it, off the rows. */}
           <div className="flex items-center gap-2 px-4 pt-2 text-meta text-[color:var(--text-muted)]">
             <span className="min-w-0 flex-1 truncate">
-              {pluginId ? `${cliName} skills${wsl ? ' in WSL' : ''}` : 'No agent in focus'}
+              {pluginId
+                ? appCopy.palette.installedSkillsPanel.cliSkills(cliName, wsl)
+                : appCopy.palette.installedSkillsPanel.noAgentInFocus}
             </span>
             <GhostButton size="xs" disabled={busy || !pluginId} onClick={() => setRefresh((value) => value + 1)}>
               {appCopy.palette.installedSkillsPanel.refresh}
@@ -444,15 +447,17 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
                     }
                   >
                     <div aria-hidden="true" className="px-4 pb-1 pt-2 text-meta text-[color:var(--text-muted)]">
-                      {scope === 'project' ? 'Project' : 'Global'}
+                      {scope === 'project'
+                        ? appCopy.palette.installedSkillsPanel.project
+                        : appCopy.palette.installedSkillsPanel.global}
                     </div>
                     {total === 0 && (
                       <p className="px-4 py-2 text-meta text-[color:var(--text-muted)]">
                         {query.trim()
-                          ? 'No matching skills.'
+                          ? appCopy.palette.installedSkillsPanel.noMatchingSkills
                           : scope === 'project' && !root
-                            ? 'Open a project to see its skills.'
-                            : 'No skills installed here.'}
+                            ? appCopy.palette.installedSkillsPanel.openAProjectToSee
+                            : appCopy.palette.installedSkillsPanel.noSkillsInstalledHere}
                       </p>
                     )}
                     {rows.map((entry) => {
@@ -490,7 +495,10 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
                           ) : (
                             <span className="block min-w-0 px-2 text-meta text-[color:var(--text-muted)]">
                               {appCopy.palette.installedSkillsPanel.showMore}
-                              <span className="text-[color:var(--text-disabled)]"> · {entry.remaining} more</span>
+                              <span className="text-[color:var(--text-disabled)]">
+                                {' '}
+                                · {appCopy.palette.installedSkillsPanel.countMore(entry.remaining)}
+                              </span>
                             </span>
                           )}
                         </RowButton>

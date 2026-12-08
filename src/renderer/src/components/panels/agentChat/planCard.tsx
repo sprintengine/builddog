@@ -52,7 +52,7 @@ export function planIsLong(plan: string): boolean {
 type PlanDocumentTarget = { workspaceId: string; workspaceRoot: string; agentId: string; planFilePath?: string }
 
 async function openPlanInPane(services: ChatServices, target: PlanDocumentTarget, plan: string): Promise<void> {
-  const title = planTitle(plan) ?? 'Proposed plan'
+  const title = planTitle(plan) ?? copy.panels.agentChat.planCard.proposedPlan
   const failed = (description: string) =>
     void showToast({ tone: 'error', title: copy.panels.agentChat.planCard.couldnTOpenThePlan, description })
   try {
@@ -120,7 +120,7 @@ export function ResolvedPlanCard({
 }) {
   const open = usePlanOpener()
   const named = planTitle(plan)
-  const title = named ?? 'Proposed plan'
+  const title = named ?? copy.panels.agentChat.planCard.proposedPlan
   const body = planBody(plan)
   const cardRef = useRef<HTMLDivElement | null>(null)
   // A find that lands past the preview shows the whole plan, for as long as

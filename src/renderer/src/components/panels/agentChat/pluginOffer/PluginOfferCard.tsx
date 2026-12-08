@@ -147,12 +147,12 @@ export const PluginOfferCard = memo(function PluginOfferCard({
   })
   const line =
     record === null
-      ? plugin.description || `From ${source.name}`
+      ? plugin.description || appCopy.panels.agentChat.pluginOffer.pluginOfferCard.fromSource(source.name)
       : signInServerId
-        ? 'Installed · Sign in to connect'
+        ? appCopy.panels.agentChat.pluginOffer.pluginOfferCard.installedSignInToConnect
         : serverConnected(record, loaded.servers)
-          ? 'Connected'
-          : 'Installed'
+          ? appCopy.panels.agentChat.pluginOffer.pluginOfferCard.connected
+          : appCopy.panels.agentChat.pluginOffer.pluginOfferCard.installed
 
   const manage = (): void => {
     openExtensionsSurface({ view: 'plugins' })

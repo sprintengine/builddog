@@ -6,6 +6,7 @@ import type { GitHubOwnerListResult, NewProjectInput, NewProjectResult } from '.
 import { newProjectNameProblem } from '../shared/new-project-name'
 import { tokenCredentialGit } from './git-clone'
 import { withGitExecutable } from './git-executable'
+import { copy } from '../shared/copy'
 
 // A project started from nothing: a folder, a repository with one commit in
 // it, and — only when the person asked for it and confirmed — a repository on
@@ -43,6 +44,7 @@ export type NewProjectDeps = {
 function githubHeaders(token: string): Record<string, string> {
   return {
     Accept: 'application/vnd.github+json',
+    // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
     Authorization: `Bearer ${token}`,
     'User-Agent': 'sprintengine-new-project',
     'X-GitHub-Api-Version': '2022-11-28',
@@ -51,7 +53,7 @@ function githubHeaders(token: string): Record<string, string> {
 
 function tail(stderr: string): string {
   const lines = stderr.trim().split(/\r?\n/u).filter(Boolean)
-  return lines.slice(-3).join(' ') || 'git gave no reason.'
+  return lines.slice(-3).join(' ') || copy.main.newProject.gitGaveNoReason
 }
 
 /** The signed-in account and the organisations it belongs to, for the owner field. */
@@ -59,20 +61,20 @@ export async function listGitHubOwners(
   deps: Pick<NewProjectDeps, 'resolveToken' | 'fetch'>,
 ): Promise<GitHubOwnerListResult> {
   const token = (await deps.resolveToken())?.trim()
-  if (!token) return { ok: false, reason: 'no_token', message: 'No GitHub token is configured.' }
+  if (!token) return { ok: false, reason: 'no_token', message: copy.main.newProject.noGitHubTokenIsConfigured }
   try {
     const user = await deps.fetch(`${GITHUB_API}/user`, { headers: githubHeaders(token) })
     if (user.status === 401 || user.status === 403) {
       return {
         ok: false,
         reason: 'unauthorized',
-        message: 'GitHub rejected the saved token. Check it in Settings → Version control.',
+        message: copy.main.newProject.gitHubRejectedTheSavedToken,
       }
     }
-    if (!user.ok) return { ok: false, reason: 'network', message: `GitHub returned HTTP ${user.status}.` }
+    if (!user.ok) return { ok: false, reason: 'network', message: copy.main.newProject.gitHubReturnedHTTP(user.status) }
     const login = ((await user.json()) as { login?: unknown }).login
     if (typeof login !== 'string' || !login) {
-      return { ok: false, reason: 'network', message: 'GitHub returned an unexpected response shape.' }
+      return { ok: false, reason: 'network', message: copy.main.newProject.gitHubReturnedAnUnexpectedResponse }
     }
     // The organisations are a convenience; a token that cannot read them still
     // publishes under the account itself.
@@ -89,7 +91,11 @@ export async function listGitHubOwners(
     }
     return { ok: true, login, orgs }
   } catch (error) {
-    return { ok: false, reason: 'network', message: error instanceof Error ? error.message : 'Could not reach GitHub.' }
+    return {
+      ok: false,
+      reason: 'network',
+      message: error instanceof Error ? error.message : copy.main.newProject.couldNotReachGitHub,
+    }
   }
 }
 
@@ -105,9 +111,10 @@ async function createGitHubRepository(
 ): Promise<{ ok: true; repository: CreatedRepository } | { ok: false; message: string }> {
   const headers = { ...githubHeaders(token), 'Content-Type': 'application/json' }
   const user = await deps.fetch(`${GITHUB_API}/user`, { headers })
-  if (!user.ok) return { ok: false, message: `GitHub would not say who the token belongs to (HTTP ${user.status}).` }
+  if (!user.ok) return { ok: false, message: copy.main.newProject.gitHubWouldNotSayWho(user.status) }
   const login = ((await user.json()) as { login?: unknown }).login
-  if (typeof login !== 'string' || !login) return { ok: false, message: 'GitHub returned an unexpected response.' }
+  if (typeof login !== 'string' || !login)
+    return { ok: false, message: copy.main.newProject.gitHubReturnedAnUnexpectedResponse2 }
 
   const target = owner?.trim() || login
   const endpoint =
@@ -131,7 +138,7 @@ async function createGitHubRepository(
     const detail =
       payload?.errors?.map((e) => (typeof e.message === 'string' ? e.message : '')).find(Boolean) ??
       (typeof payload?.message === 'string' ? payload.message : `HTTP ${response.status}`)
-    return { ok: false, message: `GitHub did not create ${target}/${name}: ${detail}` }
+    return { ok: false, message: copy.main.newProject.gitHubDidNotCreate(target, name, detail) }
   }
   const cloneUrl = typeof payload?.clone_url === 'string' ? payload.clone_url : ''
   // The push carries the token, so it only ever goes to github.com over https.
@@ -143,7 +150,7 @@ async function createGitHubRepository(
     cloneHost = ''
   }
   if (cloneHost !== 'github.com' || typeof payload?.full_name !== 'string') {
-    return { ok: false, message: 'GitHub returned an unexpected response for the new repository.' }
+    return { ok: false, message: copy.main.newProject.gitHubReturnedAnUnexpectedResponse3 }
   }
   return {
     ok: true,
@@ -160,11 +167,12 @@ export async function createNewProject(input: NewProjectInput, deps: NewProjectD
   const name = input.name.trim()
   const problem = newProjectNameProblem(name)
   if (problem) return { ok: false, reason: 'invalid', message: problem }
-  if (!input.parentDir.trim()) return { ok: false, reason: 'invalid', message: 'Choose where to make the project.' }
+  if (!input.parentDir.trim())
+    return { ok: false, reason: 'invalid', message: copy.main.newProject.chooseWhereToMakeThe }
 
   const target = deps.join(input.parentDir, name)
   if (await deps.exists(target)) {
-    return { ok: false, reason: 'exists', message: `${name} already exists in that folder. Choose another name.` }
+    return { ok: false, reason: 'exists', message: copy.main.newProject.alreadyExistsInThatFolder(name) }
   }
 
   try {
@@ -174,7 +182,7 @@ export async function createNewProject(input: NewProjectInput, deps: NewProjectD
     return {
       ok: false,
       reason: 'failed',
-      message: error instanceof Error ? error.message : 'Could not create the project folder.',
+      message: error instanceof Error ? error.message : copy.main.newProject.couldNotCreateTheProject,
     }
   }
 
@@ -188,17 +196,16 @@ export async function createNewProject(input: NewProjectInput, deps: NewProjectD
   })
 
   const init = await deps.git(['-c', `init.defaultBranch=${DEFAULT_BRANCH}`, 'init'], target)
-  if (init.code !== 0) return done(`The folder is made, but git init failed: ${tail(init.stderr)}`)
+  if (init.code !== 0) return done(copy.main.newProject.theFolderIsMadeBut(tail(init.stderr)))
   // Named outright too: an older git ignores init.defaultBranch.
   await deps.git(['symbolic-ref', 'HEAD', `refs/heads/${DEFAULT_BRANCH}`], target)
   const add = await deps.git(['add', 'README.md'], target)
   const commit =
-    add.code === 0 ? await deps.git(['commit', '-m', 'Initial commit'], target) : { code: add.code, stderr: add.stderr }
+    add.code === 0
+      ? await deps.git(['commit', '-m', copy.main.newProject.initialCommit], target)
+      : { code: add.code, stderr: add.stderr }
   if (commit.code !== 0) {
-    return done(
-      `The repository is made, but git could not commit to it: ${tail(commit.stderr)}` +
-        (input.publish ? ' Nothing was published to GitHub.' : ''),
-    )
+    return done(copy.main.newProject.theRepositoryIsMadeBut(tail(commit.stderr), Boolean(input.publish)))
   }
 
   const publish = input.publish
@@ -206,31 +213,28 @@ export async function createNewProject(input: NewProjectInput, deps: NewProjectD
   // Only an explicit, confirmed request reaches GitHub. The form asks the
   // person to confirm before it sends one; a request without the mark is
   // refused here as well, so nothing else can publish by accident.
-  if (publish.confirmed !== true) return done('Not published: the GitHub repository was not confirmed.')
+  if (publish.confirmed !== true) return done(copy.main.newProject.notPublishedTheGitHubRepository)
 
   const token = (await deps.resolveToken())?.trim()
-  if (!token) return done('Not published: add a GitHub token in Settings → Version control, then publish it.')
+  if (!token) return done(copy.main.newProject.notPublishedAddAGitHub)
 
   let created: Awaited<ReturnType<typeof createGitHubRepository>>
   try {
     created = await createGitHubRepository(token, publish.owner, name, publish.visibility !== 'public', deps)
   } catch (error) {
-    created = { ok: false, message: error instanceof Error ? error.message : 'Could not reach GitHub.' }
+    created = { ok: false, message: error instanceof Error ? error.message : copy.main.newProject.couldNotReachGitHub }
   }
-  if (!created.ok) return done(`The project is made locally. ${created.message}`)
+  if (!created.ok) return done(copy.main.newProject.theProjectIsMadeLocally(created.message))
 
   const repository = created.repository
   const remote = await deps.git(['remote', 'add', 'origin', repository.cloneUrl], target)
   if (remote.code !== 0) {
-    return done(
-      `${repository.fullName} is on GitHub, but adding it as origin failed: ${tail(remote.stderr)}`,
-      repository,
-    )
+    return done(copy.main.newProject.isOnGitHubButAdding(repository.fullName, tail(remote.stderr)), repository)
   }
   const signIn = tokenCredentialGit('github.com', token)
   const push = await deps.git([...signIn.args, 'push', '-u', 'origin', DEFAULT_BRANCH], target, signIn.env)
   if (push.code !== 0) {
-    return done(`${repository.fullName} is on GitHub, but the first push failed: ${tail(push.stderr)}`, repository)
+    return done(copy.main.newProject.isOnGitHubButThe(repository.fullName, tail(push.stderr)), repository)
   }
   return done(null, repository)
 }

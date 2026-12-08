@@ -132,7 +132,7 @@ export function buildConversationCreateArgs(input: CreateConversationInput): Con
  * A code this phone does not know keeps the desktop's sentence.
  */
 export function readConversationCreateFailure(error: unknown, machineName: string): CreateConversationResult {
-  const machine = machineName.trim() || "The desktop";
+  const machine = machineName.trim() || copy.phone.api.conversationLaunch.theDesktop;
   const code = error instanceof StudioError ? error.code : "";
   const detail = error instanceof Error ? error.message : "";
   switch (code) {
@@ -174,24 +174,24 @@ function refusal(code: string, detail: string, machine: string): CreateConversat
   });
   switch (code) {
     case "scope_required":
-      return refused(`This phone may not start chats on ${machine}.`, "Pair again with chat control to start one here.");
+      return refused(copy.phone.api.conversationLaunch.thisPhoneMayNotStart(machine), copy.phone.api.conversationLaunch.pairAgainWithChatControl);
     case "unknown_workspace":
-      return refused(`That project is no longer open on ${machine}.`, "Open it in BuildDog there, then try again.");
+      return refused(copy.phone.api.conversationLaunch.thatProjectIsNoLonger(machine), copy.phone.api.conversationLaunch.openItInBuildDogThere);
     case "workspace_folder_missing":
-      return refused(`That project has no folder on ${machine}, so there is nowhere to start the chat.`);
+      return refused(copy.phone.api.conversationLaunch.thatProjectHasNoFolder(machine));
     case "no_cli_selected":
-      return refused(`${machine} has no CLI chosen yet.`, "Pick one under Agent and model.");
+      return refused(copy.phone.api.conversationLaunch.hasNoCLIChosenYet(machine), copy.phone.api.conversationLaunch.pickOneUnderAgentAnd);
     case "cli_not_conversational":
-      return refused(`That CLI cannot run as a chat on ${machine}.`, "Pick another under Agent and model.");
+      return refused(copy.phone.api.conversationLaunch.thatCLICannotRunAs(machine), copy.phone.api.conversationLaunch.pickAnotherUnderAgentAnd);
     // The desktop's reason says which ("…is not a git repository…", an SSH
     // machine's folder, git's own failure), and nothing was started: New
     // keeps the prompt and offers to start without one.
     case "worktree_unavailable":
-      return refused(`${machine} could not make a worktree for the chat.`, detail || undefined, code);
+      return refused(copy.phone.api.conversationLaunch.couldNotMakeAWorktree(machine), detail || undefined, code);
     case "unsupported_effort":
-      return refused(`${machine} does not offer that effort for this CLI.`, detail || "Pick another under Agent and model.", code);
+      return refused(copy.phone.api.conversationLaunch.doesNotOfferThatEffort(machine), detail || copy.phone.api.conversationLaunch.pickAnotherUnderAgentAnd, code);
     default:
-      return refused(`${machine} could not start the chat.`, detail || undefined);
+      return refused(copy.phone.api.conversationLaunch.couldNotStartTheChat(machine), detail || undefined);
   }
 }
 
@@ -247,7 +247,7 @@ export async function createConversation(
   input: CreateConversationInput,
   options: DesktopStudioOptions & { timeoutMs?: number; commandId?: string } = {},
 ): Promise<CreateConversationResult> {
-  const machine = target.machineName.trim() || "The desktop";
+  const machine = target.machineName.trim() || copy.phone.api.conversationLaunch.theDesktop;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const tooLong = new Promise<"timeout">((resolve) => {
     timer = setTimeout(() => resolve("timeout"), options.timeoutMs ?? CONVERSATION_CREATE_TIMEOUT_MS);

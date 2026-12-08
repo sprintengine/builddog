@@ -112,7 +112,7 @@ export default function FirstRunCliCard({ onDismiss }: { onDismiss: () => void }
                     // named by the method actually running.
                     stateLine={
                       rowInstalling ? (
-                        `Installing${install?.progress?.methodLabel ? ` via ${install.progress.methodLabel}` : ''}…`
+                        appCopy.onboarding.firstRunCliCard.installingVia(install?.progress?.methodLabel)
                       ) : (
                         <CliProviderStateLine state={state} binary={plugin.binary} probeError={cliAvailabilityError} />
                       )
@@ -165,7 +165,7 @@ export default function FirstRunCliCard({ onDismiss }: { onDismiss: () => void }
                               {appCopy.onboarding.firstRunCliCard.installing}
                             </>
                           ) : (
-                            'Install'
+                            appCopy.onboarding.firstRunCliCard.install
                           )}
                         </PrimaryButton>
                       ) : null

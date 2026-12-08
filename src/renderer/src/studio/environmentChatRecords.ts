@@ -44,9 +44,9 @@ import { copy } from '../../../shared/copy'
 // there, each change once per command id. What each answers keeps the shape
 // the window's callers read.
 
-const lifecycleUnsupported = (doing: string) => (machineName: string) => ({
+const lifecycleUnsupported = (says: (machineName: string) => string) => (machineName: string) => ({
   code: 'lifecycle_unsupported',
-  message: copy.studio.pairedChats.canTFromHereYet(machineName, doing),
+  message: says(machineName),
 })
 
 /**
@@ -114,7 +114,9 @@ export async function settleEnvironmentChat(
   const answer = await askEnvironment(
     target,
     STUDIO_CHAT_LIFECYCLE_CAPABILITY,
-    lifecycleUnsupported(settled ? 'settle its chats' : 'bring its chats back'),
+    lifecycleUnsupported(
+      settled ? copy.studio.pairedChats.canTSettleItsChats : copy.studio.pairedChats.canTBringItsChatsBack,
+    ),
     (client) =>
       client.rpc['conversation.settle']({
         workspaceId,
@@ -138,7 +140,7 @@ export async function visitEnvironmentChat(
   const answer = await askEnvironment(
     target,
     STUDIO_CHAT_LIFECYCLE_CAPABILITY,
-    lifecycleUnsupported('keep its chats’ read state for a chat read here'),
+    lifecycleUnsupported(copy.studio.pairedChats.canTKeepItsChatsReadState),
     (client) => client.rpc['conversation.visit']({ workspaceId }),
   )
   return answer.ok ? { ok: true, workspaceId, lastVisitedAt: answer.value.lastVisitedAt } : answer
@@ -178,7 +180,7 @@ export async function changeEnvironmentChat(
     change.kind === 'move' ? STUDIO_CHAT_MOVE_CAPABILITY : STUDIO_CHAT_LIFECYCLE_CAPABILITY,
     (machineName) => ({
       code: 'row_menu_unsupported',
-      message: copy.studio.pairedChats.canTFromHereYet2(machineName, call.ask),
+      message: call.ask(machineName),
     }),
     (client) => call.send(client, { workspaceId, commandId: environmentCommandId() }),
     change.kind === 'move' ? { timeoutMs: STUDIO_CHAT_MOVE_ANSWER_MS } : {},
@@ -286,8 +288,8 @@ export async function revokeEnvironmentApprovalRule(
 /** A change to a chat's record there: the method it is on that machine's Studio, and what it asks, in words. */
 type ChatChange = {
   send(client: StudioClient, chat: { workspaceId: string; commandId: string }): Promise<unknown>
-  /** What is asked, for a machine that cannot be: "snooze its chats". */
-  ask: string
+  /** What a machine that cannot do it says: "That machine can’t snooze its chats from here yet." */
+  ask: (machineName: string) => string
 }
 
 /**
@@ -309,7 +311,7 @@ function chatChangeOf(change: unknown): ChatChange | null {
             until,
             ...restAsked(client, { seen: (value.seen as StudioChatSeen | undefined) ?? null }, false),
           }),
-        ask: until === null ? 'wake its chats' : 'snooze its chats',
+        ask: until === null ? copy.studio.pairedChats.canTWakeItsChats : copy.studio.pairedChats.canTSnoozeItsChats,
       }
     }
     case 'highlight': {
@@ -323,7 +325,10 @@ function chatChangeOf(change: unknown): ChatChange | null {
             ...(starred !== undefined ? { starred } : {}),
             ...(color !== undefined ? { color } : {}),
           }),
-        ask: starred !== undefined && color === undefined ? 'star its chats' : 'highlight its chats',
+        ask:
+          starred !== undefined && color === undefined
+            ? copy.studio.pairedChats.canTStarItsChats
+            : copy.studio.pairedChats.canTHighlightItsChats,
       }
     }
     case 'auto-settle': {
@@ -331,32 +336,41 @@ function chatChangeOf(change: unknown): ChatChange | null {
       if (typeof enabled !== 'boolean') return null
       return {
         send: (client, chat) => client.rpc['conversation.setAutoSettle']({ ...chat, enabled }),
-        ask: 'switch Auto-settle on its chats',
+        ask: copy.studio.pairedChats.canTSwitchAutoSettle,
       }
     }
     case 'mark-unread':
-      return { send: (client, chat) => client.rpc['conversation.markUnread'](chat), ask: 'mark its chats unread' }
+      return {
+        send: (client, chat) => client.rpc['conversation.markUnread'](chat),
+        ask: copy.studio.pairedChats.canTMarkItsChatsUnread,
+      }
     case 'rename': {
       const name = typeof value.name === 'string' ? value.name.trim() : ''
       if (!name) return null
-      return { send: (client, chat) => client.rpc['conversation.rename']({ ...chat, name }), ask: 'rename its chats' }
+      return {
+        send: (client, chat) => client.rpc['conversation.rename']({ ...chat, name }),
+        ask: copy.studio.pairedChats.canTRenameItsChats,
+      }
     }
     case 'auto-compact': {
       const enabled = value.enabled
       if (typeof enabled !== 'boolean') return null
       return {
         send: (client, chat) => client.rpc['conversation.setAutoCompact']({ ...chat, enabled }),
-        ask: 'switch Auto compact on its chats',
+        ask: copy.studio.pairedChats.canTSwitchAutoCompact,
       }
     }
     case 'delete':
-      return { send: (client, chat) => client.rpc['conversation.delete'](chat), ask: 'delete its chats' }
+      return {
+        send: (client, chat) => client.rpc['conversation.delete'](chat),
+        ask: copy.studio.pairedChats.canTDeleteItsChats,
+      }
     case 'move': {
       const folder = typeof value.folder === 'string' ? value.folder.trim() : ''
       if (!folder) return null
       return {
         send: (client, chat) => client.rpc['conversation.move']({ ...chat, folder }),
-        ask: 'move its chats to another project',
+        ask: copy.studio.pairedChats.canTMoveItsChats,
       }
     }
     default:

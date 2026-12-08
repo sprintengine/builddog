@@ -15,6 +15,7 @@ import type {
   SettledChatDeletionPlan,
   SettledChatWorktreePlan,
 } from '../../shared/ipc/settled-chats'
+import { copy } from '../../shared/copy'
 
 // A chat's record beyond its rest, as the protocol serves it
 // (`chat-lifecycle`): its marks, name and Auto compact written by the core's
@@ -200,7 +201,11 @@ export function createStudioChatLifecycleDomain(deps: StudioChatLifecycleDeps): 
       } catch (error) {
         return refused('unavailable', error instanceof Error ? error.message : String(error))
       }
-      if (!outcome?.ok) return refused('conflict', outcome?.message ?? 'The chat was not deleted.')
+      if (!outcome?.ok)
+        return refused(
+          'conflict',
+          outcome?.message ?? copy.server.chatLifecycle.chatLifecycleDomain.theChatWasNotDeleted,
+        )
       return {
         ok: true,
         value: { worktrees: outcome.worktrees.map(({ path: _path, ...told }) => told) },
@@ -218,10 +223,7 @@ function moveWith(
 ): NonNullable<StudioChatLifecycleDomain['move']> {
   return async (workspaceId, folder, byOwner) => {
     if (!byOwner && !(await deps.deviceMayName(folder)))
-      return refused(
-        'conflict',
-        'A paired device moves a chat only to a folder inside the projects this machine has open.',
-      )
+      return refused('conflict', copy.server.chatLifecycle.chatLifecycleDomain.aPairedDeviceMovesA)
     let moved: ConversationMoveResult
     try {
       moved = await deps.move(workspaceId, folder, actor(byOwner))

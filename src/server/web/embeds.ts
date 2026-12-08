@@ -6,6 +6,7 @@ import { hashSecret, secretsMatch } from '../../main/automation/tailnet/secret-h
 import type { StudioDatabase } from '../db/database'
 import { createRecordTable } from '../db/record-table'
 import { normalizeOrigin } from './web-origins'
+import { copy } from '../../shared/copy'
 
 // Embeds (phase 9 spec, 5.4; decisions R58 and R59): another page shows one
 // Studio conversation, read-only, in an iframe the server serves.
@@ -146,13 +147,14 @@ export function createEmbedStore(options: {
       const workspaceId = input.conversation?.workspaceId
       const agentId = input.conversation?.agentId
       if (typeof workspaceId !== 'string' || !ID.test(workspaceId) || typeof agentId !== 'string' || !ID.test(agentId))
-        return { ok: false, message: 'An embed names one conversation, by its workspace and agent.' }
+        return { ok: false, message: copy.server.web.embeds.anEmbedNamesOneConversation }
       const asked = Array.isArray(input.origins) ? input.origins : []
-      if (asked.length > MAX_ORIGINS) return { ok: false, message: `An embed allows at most ${MAX_ORIGINS} origins.` }
+      if (asked.length > MAX_ORIGINS)
+        return { ok: false, message: copy.server.web.embeds.anEmbedAllowsAtMost(MAX_ORIGINS) }
       const origins: string[] = []
       for (const value of asked) {
         const origin = typeof value === 'string' ? normalizeOrigin(value) : null
-        if (!origin) return { ok: false, message: `${String(value)} is not an origin (scheme, host and port).` }
+        if (!origin) return { ok: false, message: copy.server.web.embeds.isNotAnOriginScheme(String(value)) }
         if (!origins.includes(origin)) origins.push(origin)
       }
       const ttl =
@@ -161,10 +163,11 @@ export function createEmbedStore(options: {
           : typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
             ? Math.min(input.ttlMs, EMBED_MAX_TTL_MS)
             : null
-      if (ttl === null) return { ok: false, message: 'An embed lives for a positive number of milliseconds.' }
+      if (ttl === null) return { ok: false, message: copy.server.web.embeds.anEmbedLivesForA }
       // A frozen embed (a snapshot taken at minting) is not built yet.
-      if (input.live === false) return { ok: false, message: 'Only live embeds are available in this version.' }
-      if (embeds.length >= MAX_EMBEDS) return { ok: false, message: `BuildDog holds ${MAX_EMBEDS} embeds already.` }
+      if (input.live === false) return { ok: false, message: copy.server.web.embeds.onlyLiveEmbedsAreAvailable }
+      if (embeds.length >= MAX_EMBEDS)
+        return { ok: false, message: copy.server.web.embeds.buildDogHoldsEmbedsAlready(MAX_EMBEDS) }
       const token = `mcemb_${randomBytes(32).toString('base64url')}`
       const at = now()
       const stored: StoredEmbed = {
@@ -210,7 +213,7 @@ export function createEmbedStore(options: {
       if (!found || !live(found)) return null
       return {
         clientId: `embed:${found.embedId}`,
-        name: 'Embedded conversation',
+        name: copy.server.web.embeds.embeddedConversation,
         owner: false,
         scopes: ['conversation:read'],
         ceiling: 'manual',

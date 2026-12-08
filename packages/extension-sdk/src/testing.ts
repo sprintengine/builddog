@@ -79,6 +79,7 @@ import type {
 import type { ModuleChatRuntimeOption } from './conversation.js'
 import type { SurfacePanelServer } from './surfaces/panel.js'
 import { readPanelRegistrations } from './surfaces/registration.js'
+import { endedRefusal, viewerRefusal } from './testing-invocations.js'
 import {
   EXTENSION_HOST_REFUSALS,
   EXTENSION_MAIN_HOST_METHODS,
@@ -794,7 +795,11 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
   function use(method: keyof typeof EXTENSION_MAIN_HOST_METHODS): void {
     const requirement = EXTENSION_MAIN_HOST_METHODS[method]
     // Every caller of `use` throws its refusal (an async method's becomes its rejection).
+    const ended = endedRefusal(moduleId)
+    if (ended) throw ended
     if (!covered(method, requirement)) void refuseUndeclared(moduleId, method, { ...requirement, refusal: 'throw' })
+    const notHeld = viewerRefusal(moduleId, method, requirement)
+    if (notHeld) throw notHeld
   }
   // A service as the host hands it to an extension: each method through the
   // gate, and what a method hands back that can be called too (its row under
@@ -807,7 +812,12 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
       (...args: unknown[]) => {
         const what = `${key}.${path}`
         if (!requirement) throw new Error(`"${what}" is not a host method an extension may call.`)
+        // A call that BuildDog refuses for the work that makes it rejects in the worker, whatever the method's own way.
+        const ended = endedRefusal(moduleId)
+        if (ended) return Promise.reject(ended)
         if (!covered(what, requirement)) return refuseUndeclared(moduleId, what, requirement)
+        const notHeld = viewerRefusal(moduleId, what, requirement)
+        if (notHeld) return Promise.reject(notHeld)
         return handBack((fn as (...given: unknown[]) => unknown).apply(self, args), path)
       }
     const rowOf = (path: string): ExtensionHostRequirement | undefined => {
@@ -1047,8 +1057,12 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     },
     async getWorkspaceGitInfo(workspaceId) {
       const requirement = EXTENSION_MAIN_HOST_METHODS.getWorkspaceGitInfo
+      const ended = endedRefusal(moduleId)
+      if (ended) throw ended
       if (!covered('getWorkspaceGitInfo', requirement))
         return refuseUndeclared(moduleId, 'getWorkspaceGitInfo', requirement)
+      const notHeld = viewerRefusal(moduleId, 'getWorkspaceGitInfo', requirement)
+      if (notHeld) throw notHeld
       return workspaces.gitInfo(workspaceId)
     },
     async getModuleAppState<T = unknown>(key: string): Promise<T | undefined> {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { LiveTour, TourSummary } from '../../../../../shared/tours/tour-types'
+import { copy } from '../../../../../shared/copy'
 
 export type TourSession = {
   tour: LiveTour | null
@@ -42,7 +43,7 @@ export function useTourSession(workspaceId: string | null, tourId: string | null
         if (seqRef.current !== token) return
         setSession({
           tour: null,
-          error: error instanceof Error ? error.message : 'Could not read the tour.',
+          error: error instanceof Error ? error.message : copy.auxWindows.tours.useTourSession.couldNotReadTheTour,
           loading: false,
         })
       },

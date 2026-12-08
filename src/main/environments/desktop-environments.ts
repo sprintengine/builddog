@@ -6,6 +6,7 @@ import type { MeshConnection, MeshMachineReachability } from '../../shared/tailn
 import type { SshEnvironmentSummary } from '../../shared/ssh-environments'
 import { readStudioEnvironmentId } from '../../server/environment/environment-id'
 import { createEnvironmentRegistry, type EnvironmentRegistry } from './environment-registry'
+import { copy } from '../../shared/copy'
 
 // The desktop's environment registry, fed by the owners of what names a
 // machine today: the per-machine settings (WSL distributions), the saved SSH
@@ -62,7 +63,14 @@ export function createDesktopEnvironments(deps: {
   })
   // This machine always answers: it is the one asking.
   registry.report('local', [
-    { route: { kind: 'local' }, connection: { state: 'up', detail: 'Always available', lastReachedAt: null } },
+    {
+      route: { kind: 'local' },
+      connection: {
+        state: 'up',
+        detail: copy.main.environments.desktopEnvironments.alwaysAvailable,
+        lastReachedAt: null,
+      },
+    },
   ])
   const observeHosts = () => registry.observe('wsl', wslEnvironmentSources(deps.hosts.get(), deps.platform))
   observeHosts()

@@ -26,7 +26,6 @@ import {
   notePullRequestRecordChanged,
 } from '../../main/terminal-runtime'
 import { setSessionPullRequestReader } from '../../main/terminal-session'
-import type { ShellAnalyticsEvent } from '../shell-bridge/shell-bridge'
 import { createTailnetTools, type TailnetToolsFrontDoor } from '../../main/automation/tailnet/tailnet-tools'
 import { createConversationAttentionListener } from '../../main/conversation-attention'
 import { setDiagnosticsLogName, writeDiagnosticLog } from '../../main/diagnostics-service'
@@ -85,6 +84,7 @@ import type {
 } from '../../../packages/studio-protocol/src/environment-access'
 import { createShellEnvironmentClients } from './shell-environment-clients'
 import { readStudioEnv } from '../../shared/studio-env'
+import { copy } from '../../shared/copy'
 
 // The desktop's own Studio server, in a process of its own (phase 6 spec): the
 // core, its gateway and owner socket, its window listener, and the module kernel with every module's server half, composed in a utility
@@ -194,7 +194,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
             )
             .catch((error: unknown) => {
               if (error instanceof ControlRpcError && error.code === 'timeout')
-                throw new Error('The SSH machine did not connect in time. Check it in Settings › Machines.')
+                throw new Error(copy.server.desktop.desktopServer.theSSHMachineDidNot)
               throw error
             }),
         takePort: (clientId) => {
@@ -266,12 +266,10 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       // through the module kernel (modules/scheduled-agents-switch.ts).
       scheduledAgentsSwitch: 'modules',
       // The terminals run here; the shell prepares each agent's launch (its
-      // plugin copy, MCP sync, skills, hook) over the bridge, and hears of
-      // each launch for its analytics.
+      // plugin copy, MCP sync, skills, hook) over the bridge.
       terminalHost: {
         launchPreparation: bridge.launches,
         isAppFocused: () => appFocused,
-        onLaunched: (request, result) => bridge.analytics(agentLaunchedEvent(request, result)),
         observers: {
           // Each agent's own changelist, holding exactly the lines it wrote.
           onAgentLaunched: (session) => agentChangelistFeed.onAgentLaunched(session),
@@ -372,8 +370,10 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
 
   // A desktop's Studio is given its extensions above, so they are here.
   const extensions = core.extensions
+  // not-copy: A desktop's server is always built with this, so only a programming mistake raises it.
   if (!extensions) throw new Error('A desktop’s BuildDog holds its extensions.')
   const artifacts = core.artifacts
+  // not-copy: A desktop's server is always built with this, so only a programming mistake raises it.
   if (!artifacts) throw new Error('A desktop’s BuildDog publishes its artifacts.')
   // `extension.open`'s window half, and an extension's `openPanel`'s: the
   // windows are the shell's, asked over the control channel (extension-open-bridge.ts).
@@ -520,11 +520,13 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const desktopUpdates = mirroredStudioUpdates(async (input) => {
     const started = await rpc.call<StudioUpdateStart>(SHELL_METHODS.updateStart, input).catch((error: unknown) => ({
       ok: false as const,
-      message: `The update could not be started: ${error instanceof Error ? error.message : String(error)}`,
+      message: copy.server.desktop.desktopServer.theUpdateCouldNotBe(
+        error instanceof Error ? error.message : String(error),
+      ),
     }))
     return started && typeof started === 'object' && 'ok' in started
       ? started
-      : { ok: false, message: 'The update could not be started.' }
+      : { ok: false, message: copy.server.desktop.desktopServer.theUpdateCouldNotBe2 }
   })
   rpc.on(SERVER_EVENTS.updateState, (payload) => desktopUpdates.mirror(payload))
   // The peek card (a hover on a chat row or an agent tab): a terminal agent's
@@ -716,7 +718,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     },
     async stop({ drain, onLeg }) {
       clearTimeout(discoveryTimer)
+      // not-copy-block: Shutdown legs are named for the log and matched by name against the urgent set below.
       const legs: Array<readonly [string, () => unknown]> = [
+        // First, while every chat still works: the chats and sub-agents that
+        // the quit cuts short are written down, to be sent on after the restart.
+        ['stopped work', () => core.usageLimitResumes.recordRestart()],
         ['modules (begin)', () => modules.shutdownBegin()],
         // A child's notices are kept for the next run.
         ['launch notices', () => terminals?.launchNotices.freeze()],
@@ -767,7 +773,9 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         ['data directory', () => core.dataDirLock?.release()],
       ]
       // A lost parent: nothing can be shown, so only what cannot be lost runs.
+      // not-copy: The names of shutdown legs, which code matches against the legs above.
       const urgent = new Set([
+        'stopped work',
         'dependency installs',
         'chat transcripts',
         'terminals',
@@ -785,6 +793,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const lockWatch = setInterval(() => {
     if (core.dataDirLock?.isHeld() !== false) return
     clearInterval(lockWatch)
+    // not-copy: A stop reason, which goes only to the server's log.
     requestExit(SERVER_EXIT.dataDirBusy, 'Another BuildDog took this data directory; stopping.')
   }, 1_000)
   lockWatch.unref()
@@ -799,24 +808,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
 
 const BOOT_MODEL_DISCOVERY_DELAY_MS = 10_000
 
-const TERMINALS_UNAVAILABLE = 'Terminals cannot start on this machine: its terminal module did not load.'
-
-/** What the shell's analytics hear of a launch: its CLI and shape, never its words or its folders. */
-function agentLaunchedEvent(
-  request: AgentLaunchRequest,
-  result: Extract<AgentLaunchResult, { ok: true }>,
-): ShellAnalyticsEvent {
-  return {
-    name: 'agent.launched',
-    properties: {
-      cli: result.cli,
-      worktree: request.worktreePath !== undefined,
-      connector: request.connectorId !== undefined,
-      withPrompt: Boolean(request.prompt),
-      ...(request.permissionPreset ? { permissionPreset: request.permissionPreset } : {}),
-    },
-  }
-}
+const TERMINALS_UNAVAILABLE = copy.server.desktop.desktopServer.terminalsCannotStartOnThis
 
 /**
  * What the shell asks of the terminals, which are this process's: a terminal
@@ -829,6 +821,7 @@ function serveShellTerminalRequests(
   launchAgent: (request: AgentLaunchRequest) => Promise<AgentLaunchResult>,
 ): void {
   rpc.handle(SERVER_METHODS.agentLaunch, (params) => {
+    // not-copy: Only a shell that breaks the control channel's protocol sends this, so no person reads it.
     if (!isRecord(params) || typeof params.workspaceId !== 'string') throw new Error('A launch names its workspace.')
     return launchAgent(params as AgentLaunchRequest)
   })
@@ -846,6 +839,7 @@ function serveShellTerminalRequests(
       !(EXTENSION_PROMPT_INPUT_KINDS as readonly unknown[]).includes(hookAs?.inputKind) ||
       !['studio', 'extension', 'agent'].includes(String(hookAs?.from))
     )
+      // not-copy: Only a shell that breaks the control channel's protocol sends this, so no person reads it.
       throw new Error('A prompt to hook names its session, its text and what it is.')
     if (!terminals) return { ok: true, text: input.text }
     return terminals.hookPrompt(input.sessionId, input.text, hookAs as Omit<ConversationPromptHookAs, 'starter'>)
@@ -921,6 +915,7 @@ function serveShellRequests(deps: {
       case 'clear':
         return deps.githubTokenStore.clearToken()
       default:
+        // not-copy: Only a shell that breaks the control channel's protocol sends this, so no person reads it.
         throw new Error('Unknown GitHub token operation.')
     }
   })
@@ -943,6 +938,7 @@ function serveShellRequests(deps: {
   serveAgentWorktrees(rpc, core.worktrees.installer)
   // The hourly refresh of the hosted feeds, which the shell times.
   rpc.handle(SERVER_METHODS.hostedFeedsRefresh, () => core.extensions?.feeds.refresh())
+  rpc.handle(SERVER_METHODS.recordStoppedWork, () => core.usageLimitResumes.recordRestart())
   rpc.handle(SERVER_METHODS.quitStops, async () => {
     const listed = core.conversations.listSessions()
     const wsl = (await core.wslServers?.manager.backgroundWork({ budgetMs: 800 })) ?? []
@@ -954,6 +950,7 @@ function serveShellRequests(deps: {
   const takePort = (params: unknown): MessagePortLike => {
     const clientId = (params as { clientId?: unknown } | null)?.clientId
     const pending = typeof clientId === 'string' ? pendingConnections.get(clientId) : undefined
+    // not-copy: The shell sends the port before it asks, so only a programming mistake raises this.
     if (!pending || typeof clientId !== 'string') throw new Error('No connection port arrived for this request.')
     pendingConnections.delete(clientId)
     return pending
@@ -964,6 +961,7 @@ function serveShellRequests(deps: {
   rpc.handle(SERVER_METHODS.windowTicket, (params) => {
     const request = params as { windowKey?: unknown; origin?: unknown } | null
     if (typeof request?.windowKey !== 'string' || typeof request.origin !== 'string')
+      // not-copy: Only a shell that breaks the control channel's protocol sends this, so no person reads it.
       throw new Error('A window ticket names its window and origin.')
     return deps.studioRpc.windowTicket({ windowKey: request.windowKey, origin: request.origin })
   })
@@ -981,6 +979,7 @@ function serveShellRequests(deps: {
   })
   rpc.handle(SERVER_METHODS.meshWindowTicket, (params) => {
     const { connectionId, origin } = (params ?? {}) as { connectionId?: unknown; origin?: unknown }
+    // not-copy: Only a shell that breaks the control channel's protocol sends this, so no person reads it.
     if (typeof origin !== 'string') throw new Error('A window ticket names its window’s origin.')
     return deps.gateway.mesh().windowTicket(connectionId, origin)
   })
@@ -989,9 +988,11 @@ function serveShellRequests(deps: {
   rpc.handle(SERVER_METHODS.wslWindowTicket, async (params) => {
     const { distro, windowKey, origin } = (params ?? {}) as { distro?: unknown; windowKey?: unknown; origin?: unknown }
     if (typeof distro !== 'string' || typeof windowKey !== 'string' || typeof origin !== 'string')
+      // not-copy: Only a shell that breaks the control channel's protocol sends this, so no person reads it.
       throw new Error('A WSL window ticket names its distribution, its window and its origin.')
     const access = deps.core.wslServers?.access
-    if (!access) return { ok: false, code: 'unsupported_route', message: 'This computer runs no WSL distributions.' }
+    if (!access)
+      return { ok: false, code: 'unsupported_route', message: copy.server.desktop.desktopServer.thisComputerRunsNoWSL }
     return access.windowTicket(distro, { windowKey, origin })
   })
   // The shell's own git and home lookups on a WSL distribution (main's host
@@ -999,13 +1000,14 @@ function serveShellRequests(deps: {
   const wslMachine = createWslMachineAccess(
     () => deps.core.wslServers?.manager ?? null,
     (distro) =>
-      new WslSetupError(`BuildDog cannot start a server in ${distro} on this computer.`, {
+      new WslSetupError(copy.server.desktop.desktopServer.buildDogCannotStartAServer(distro), {
         fatal: true,
         code: 'start',
       }),
   )
   rpc.handle(SERVER_METHODS.wslMachine, async (params) => {
     const { distro, method, ask } = (params ?? {}) as { distro?: unknown; method?: unknown; ask?: unknown }
+    // not-copy: Only a shell that breaks the control channel's protocol sends this, so no person reads it.
     if (typeof distro !== 'string' || !distro) throw new Error('A WSL machine ask names its distribution.')
     if (method === 'home') return wslMachine.home(distro)
     if (ask && typeof ask === 'object') {
@@ -1017,6 +1019,7 @@ function serveShellRequests(deps: {
           return wslMachine.detectClis(distro, requests as StudioCliProbeAsk[], force === true)
       }
     }
+    // not-copy: Only a shell that breaks the control channel's protocol sends this, so no person reads it.
     throw new Error('A WSL machine ask is git, home, detectClis or run.')
   })
   rpc.handle(SERVER_METHODS.wslRevokeWindow, (params) => {
@@ -1032,7 +1035,10 @@ function serveShellRequests(deps: {
       version: deps.envelope.app.version,
       gatewaySocket: status.running ? status.socketPath : null,
       tailnetBound: null,
-      cipher: deps.cipherKind === 'shell' ? 'desktop keychain (through the shell)' : 'key file',
+      cipher:
+        deps.cipherKind === 'shell'
+          ? copy.server.desktop.desktopServer.desktopKeychainThroughTheShell
+          : copy.server.desktop.desktopServer.keyFile,
       rssMb: Math.round(process.memoryUsage.rss() / (1024 * 1024)),
     }
   })

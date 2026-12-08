@@ -14,6 +14,7 @@ import type {
 } from '../../../shared/scheduled-agents'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import { copy } from '../../../shared/copy'
 
 // The window's way to this machine's scheduled agents: the Studio protocol's
 // `schedules.*` and its `schedules.changed` stream, over the window's own
@@ -44,7 +45,7 @@ export type SchedulesApi = {
   onScheduledAgentsPauseChanged(cb: (pause: ScheduledAgentsPause | null) => void): () => void
 }
 
-const UNSERVED = 'This copy of BuildDog does not serve its scheduled agents to this window.'
+const UNSERVED = copy.studio.schedules.thisCopyOfBuildDogDoes
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

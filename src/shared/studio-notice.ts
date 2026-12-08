@@ -15,6 +15,7 @@ export const STUDIO_NOTICE_PREFIX = `[${STUDIO_PRODUCT_NAME}]`
 
 // The prefix notices carried under the product's earlier names. A chat's record
 // keeps the words it was sent, so a notice from then still opens with it.
+// not-copy: these are the product's earlier names, matched against the start of a stored notice
 const LEGACY_STUDIO_NOTICE_PREFIXES = ['[Build Dog]', '[Code Dog]', '[SprintEngine Studio]']
 
 /** The notice's words without the name it opens with, for a row that already says it is Studio's. */
