@@ -105,7 +105,10 @@ which the window's own controls draw from the components catalogue and its
 examples. A change to the catalogue, its examples or the way the window draws
 one of its components shows in that file: rewrite it, and the catalog with it,
 with `UPDATE_EXTENSION_REFERENCE=1 npx vitest run
-src/renderer/src/components/extensions/components/catalogueExamples.test.tsx`.
+src/renderer/src/components/extensions/components/catalogueExamples.test.tsx`. The
+stylesheet in the file is left out of the check, so a change to the app's
+styles elsewhere does not fail it, and it is compiled afresh each time that
+the file is rewritten.
 
 ## Warnings: a toast, a chat's own warning row, or the log
 

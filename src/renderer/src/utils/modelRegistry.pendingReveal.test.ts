@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Model, TabNode, type IJsonModel } from 'flexlayout-react'
 import { afterEach, test, vi } from 'vitest'
 
-import { consumePendingAgentFlash, registerModel, revealAgentTabOnMount, unregisterModel } from './modelRegistry'
+import { consumePendingAgentReveal, registerModel, revealAgentTabOnMount, unregisterModel } from './modelRegistry'
 import { pendingAgentRevealCount, renamePendingAgentReveals } from './pendingAgentReveals'
 
 // A reveal asked for a layer before it mounts waits for its model. Another
@@ -36,7 +36,7 @@ test('a reveal asked before the layer mounts lands when it mounts under its reco
   const model = emptyModel()
   registerModel('c-1', model)
   try {
-    consumePendingAgentFlash('c-1', viewKey)
+    consumePendingAgentReveal('c-1', viewKey)
     assert.deepEqual(agentTabs(model), ['agent-1'])
     assert.equal(pendingAgentRevealCount(), 0, 'nothing left waiting')
   } finally {
@@ -57,7 +57,7 @@ test('a reveal for a layer that never mounts is dropped, not kept', () => {
   const model = emptyModel()
   registerModel('other-layer', model)
   try {
-    consumePendingAgentFlash('other-layer', 'waiting:ssh:box1|other')
+    consumePendingAgentReveal('other-layer', 'waiting:ssh:box1|other')
     assert.deepEqual(agentTabs(model), [])
   } finally {
     unregisterModel('other-layer')
@@ -75,7 +75,7 @@ test('a reveal latched under a waiting key lands after the view is placed at its
   const model = emptyModel()
   registerModel(address, model)
   try {
-    consumePendingAgentFlash(address, address)
+    consumePendingAgentReveal(address, address)
     assert.deepEqual(agentTabs(model), ['agent-1'], "the kept view's reveal reaches the placed view")
     assert.equal(pendingAgentRevealCount(), 0)
   } finally {
