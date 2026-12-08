@@ -243,6 +243,14 @@ the chat's key and the path the agent showed. It is additive: a BuildDog built
 before it does not list the capability, and a client says to update it
 rather than open the view; a client built before it draws the call as a step.
 
+The surfaces that a chat's agent draws in its chat (`surface.show` and
+`surface.ask`) are records of the chat on its BuildDog, followed with
+`agentSurfaces.surface` and pressed with `agentSurfaces.act` (capability
+`agent-surfaces`, 2026-12-08; following is `conversation:read`, and a press
+is `conversation:operate`, as a send in the chat is). It is
+additive: a client draws the call as a step where the chat's BuildDog does not
+list the capability, and a client built before it draws the call as a step.
+
 The programs a BuildDog's agents started on its machine and left running (a dev
 server, a headless browser, a script's helper) are read with `processes.list`
 and stopped with `processes.stop` (capability `processes`, 2026-11-24; an

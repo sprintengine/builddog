@@ -151,6 +151,14 @@ card in `mobile/src/features/conversations/ShownStepCards.tsx`. Wire: `fileViews
 `src/renderer/src/components/panels/agentChat/fileView/FileViewCard.test.tsx`,
 `mobile/src/features/conversations/shownSteps.regression.test.js`.
 
+**Surfaces that a chat's agent draws** (`surface.show`, `surface.ask` and the rest): tools, the record
+of each surface and the check in `src/server/agent-surfaces/`; the card in
+`src/renderer/src/components/panels/agentChat/agentSurface/AgentSurfaceCard.tsx`, drawn from
+`src/renderer/src/components/panels/agentChat/transcriptCards.tsx`. Wire: `agentSurfaces.*` (capability
+`agent-surfaces`, `packages/studio-protocol/src/agent-surfaces.ts`). Doc: `docs/design/extension-surfaces.md`
+(section 16). Tests: `src/server/agent-surfaces/agent-surfaces.test.ts`,
+`src/renderer/src/components/panels/agentChat/agentSurface/AgentSurfaceCard.test.tsx`.
+
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
 and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another

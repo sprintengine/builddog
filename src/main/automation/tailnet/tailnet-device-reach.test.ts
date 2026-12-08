@@ -249,6 +249,7 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'extension.content': CHAT_READ,
   'surfaces.act': CHAT_READ,
   'surfaces.reopen': CHAT_READ,
+  'agentSurfaces.act': CHAT_OPERATE,
 }
 
 const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
@@ -276,6 +277,7 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'extension.settingsChanged': CHAT_READ,
   'extension.commandRuns': CHAT_READ,
   'surfaces.panel': CHAT_READ,
+  'agentSurfaces.surface': CHAT_READ,
 }
 
 /**

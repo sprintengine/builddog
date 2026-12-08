@@ -7993,6 +7993,23 @@ export const en = {
           connectsOverTheInternet: 'Connects over the internet',
         },
       },
+      // src/renderer/src/components/panels/agentChat/agentSurface/AgentSurfaceCard.tsx: a surface that the agent drew.
+      agentSurface: {
+        chose: (label: string) => `You chose “${label}”.`,
+        choseOn: (name: string, label: string) => `${name} chose “${label}”.`,
+        sent: (label: string) => `Sent “${label}” to the agent.`,
+        sentWaiting: (label: string) => `Sent “${label}”. The agent sees it when it finishes.`,
+        closed: 'The agent closed this.',
+        loading: 'Opening the surface',
+        actionTooLarge: 'That was too much to send to the agent at once.',
+        tooLarge: 'The surface is larger than this window draws at once.',
+        ended: 'This surface is no longer served here.',
+        unreadable: 'The surface held something that this window could not read.',
+        chatNotHere: 'A surface in a chat does not open another chat.',
+        tryAgain: 'Try again',
+        needsNewerStudio:
+          'The copy of BuildDog that this chat runs on is older than this window and cannot draw surfaces in a chat. Update it to see them here.',
+      },
       // src/renderer/src/components/panels/agentChat/fileView/FileViewCard.tsx
       fileView: {
         files: 'Files shown in this chat',
@@ -14908,6 +14925,58 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/agent-surfaces: the surfaces that a chat's agent draws in its chat. Its tools answer the agent;
+    // the rest is what a window, a paired machine or a browser tab is told, and the message that a press sends.
+    agentSurfaces: {
+      notAnAgent:
+        'The surface tools draw in the calling agent’s own chat, and this call came from no agent of this app.',
+      badId:
+        '"surfaceId" is your own name for the surface: a letter or a digit, then letters, digits, dots, dashes or underscores, 64 at most.',
+      idTaken: (id: string) =>
+        `This chat already has a surface "${id}". Change it with surface.update, or give a new surface another id.`,
+      noSuchSurface: (id: string) =>
+        `This chat has no surface "${id}". Show it first with surface.show or surface.ask.`,
+      componentsList:
+        '"components" is the surface’s flat list of components, each { id, component, ...props }, with one whose id is "root".',
+      dataObject: '"data" is the surface’s data model, an object.',
+      patchesList:
+        '"patches" is a list of { path, value }: a JSON Pointer into the data model, and the value to write there, or no value to remove what is there.',
+      patchProblem: (index: number, problem: string) => `patches[${index}]: ${problem}`,
+      notPointer: (path: string) => `"${path}" is not a JSON Pointer: it starts with "/".`,
+      theDataModel: 'The data model',
+      catalogueHas: (names: string) => `The catalogue has: ${names}.`,
+      componentTakes: (name: string, props: string) => `${name} takes: ${props}.`,
+      dataAndPatches: 'Give "data" to replace the whole data model, or "patches" to change parts of it, but not both.',
+      nothingToUpdate: 'Give "components", "data" or "patches" to change the surface.',
+      noRoot: 'The surface has no component whose id is "root", so nothing would be drawn. Add one.',
+      notDrawn: (error: string) => `BuildDog would not draw this surface: ${error}`,
+      dataTooLarge: (limit: string) =>
+        `The data model is larger than a surface may hold, which is ${limit}. Keep lists short, and say how many were left out.`,
+      notAsking: (id: string) =>
+        `The surface "${id}" was shown, not asked with, so nobody's answer is waited on. Each press on it reaches you as your next message.`,
+      unknownComponent: (name: string) => `The catalogue has no component "${name}".`,
+      readerMissing: (error: string) => `BuildDog’s surface reader could not be loaded here: ${error}`,
+      shown:
+        'The surface is drawn in your chat for the person. Each press on it reaches you as your next message, once your turn ends.',
+      answeredNow: 'The person answered.',
+      noAnswerYet:
+        'Nobody has answered yet. Call surface.ask again with only surfaceId to wait longer. If you end your turn instead, the answer reaches you as your next message.',
+      closedUnanswered: 'The surface was closed before anyone answered it.',
+      updated: 'The surface is changed for everyone who sees it.',
+      closedNow: 'The surface is closed. It stays in the chat, readable, and takes no more presses.',
+      checked: 'BuildDog would draw this surface as the outline shows.',
+      localOnly: (toolName: string) =>
+        `"${toolName}" draws in the calling agent's own chat, and a paired device is not an agent. A paired device follows and answers the surfaces of this machine's chats through this machine's BuildDog (\`agentSurfaces.*\`) instead.`,
+      gone: 'This surface is not kept on this machine any more.',
+      tooManyHere: (limit: number) => `This window already follows ${limit} surfaces, the most it follows at once.`,
+      mayOnlyLook: (name: string | null) => `${name ?? 'This window'} may look at this chat but not answer in it.`,
+      alreadyAnswered: 'This question was answered already.',
+      closed: 'The agent closed this surface, so it takes no more presses.',
+      unreadablePress: 'BuildDog could not read this press.',
+      notSent: (reason: string) => `This press did not reach the agent. ${reason}`,
+      pressed: (label: string, id: string) => `Pressed “${label}” on the surface “${id}”.`,
+      answered: (label: string, id: string) => `Answered the surface “${id}” with “${label}”.`,
+    },
     // src/server/rpc/studio-rpc-connection.ts: why a connection is sent away to come back.
     studioConnection: {
       grantChanged: 'This app’s grant changed in BuildDog’s Settings.',

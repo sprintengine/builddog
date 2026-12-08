@@ -102,6 +102,7 @@ import { createStudioFileViewsHandlers } from './studio-file-views'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type { FileViews } from '../file-views/file-views'
+import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import { createStudioCanvasHandlers } from './studio-canvas'
 import {
@@ -314,6 +315,8 @@ export type StudioRpcRouterOptions = {
   phoneReads?: StudioPhoneReads
   /** The chats' records beyond their rest; without them, `chat-lifecycle`'s methods are answered `unavailable`. */
   chatLifecycle?: StudioChatLifecycleDomain
+  /** The surfaces that chats' agents drew; without them, `agentSurfaces.act` is answered `unavailable`. */
+  agentSurfaces?: Pick<AgentSurfaces, 'act' | 'chatOfViewer'>
   /** The files chats' agents showed; without them, `fileViews.*` is answered `unavailable`. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
@@ -714,6 +717,17 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       panelId: panel.panelId,
       ...(panel.workspaceId === null ? {} : { workspaceId: panel.workspaceId }),
     }
+  }
+
+  /** The chat whose surface a press was on, for its audit. */
+  function agentSurfaceAuditTargets(
+    context: StudioRequestContext,
+    read: unknown,
+  ): { key?: { workspaceId: string; agentId: string } } {
+    const viewer = (read as { viewer?: unknown } | null)?.viewer
+    const chat =
+      typeof viewer === 'string' ? (options.agentSurfaces?.chatOfViewer(context.connectionId, viewer) ?? null) : null
+    return chat ? { key: { workspaceId: chat.workspaceId, agentId: chat.agentId } } : {}
   }
 
   type CommandRefused = Refused<StableCode | 'ceiling_exceeded'>
@@ -2400,6 +2414,12 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       surfaces.act(context.connectionId, viewer, up)
       return { ok: true, result: {} }
     },
+    'agentSurfaces.act': ({ viewer, up }, { context }) => {
+      const surfaces = options.agentSurfaces
+      if (!surfaces) return unserved('agentSurfaces.act')
+      surfaces.act(context.connectionId, viewer, up)
+      return { ok: true, result: {} }
+    },
     'surfaces.reopen': ({ viewer, args }, { grant, context }) => {
       const surfaces = options.modules?.surfaces() ?? null
       if (!surfaces) return unserved('surfaces.reopen')
@@ -2748,6 +2768,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
             ...auditTargets(read),
             ...(published ? { localPort: published } : {}),
             ...(method === 'surfaces.act' ? surfaceAuditTargets(context, read) : {}),
+            ...(method === 'agentSurfaces.act' ? agentSurfaceAuditTargets(context, read) : {}),
           },
           answer,
           created,

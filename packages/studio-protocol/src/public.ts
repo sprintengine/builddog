@@ -61,6 +61,8 @@ export * from './extensions.js'
 export * from './extensions-types.js'
 // An extension's surface panels, which every client draws with its own controls.
 export * from './surfaces.js'
+// The surfaces that a chat's agent draws in its chat, kept as records of the chat.
+export * from './agent-surfaces.js'
 export * from './artifacts.js'
 export * from './artifacts-types.js'
 export * from './access.js'

@@ -320,6 +320,8 @@ export function createStudioRpc(
     // said in the chats this sidebar lists, most recently spoken in first.
     // The files a chat's agent showed the person, saved from the chat.
     fileViews: core.fileViews,
+    // The surfaces that chats' agents drew, followed and pressed from every client.
+    agentSurfaces: core.agentSurfaces,
     chatLifecycle: createStudioChatLifecycleDomain({
       lifecycle: core.conversationLifecycle,
       deletion: (actor) => core.worktrees.settledChatDeletion(actor),

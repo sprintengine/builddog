@@ -10,6 +10,13 @@
   `package.json` and every import; nothing else changes. The other BuildDog
   packages that it depends on are named under `@builddog` too.
 
+### Added (the surfaces that an agent draws in its chat)
+
+- `agentSurfaceCall`: whether a tool call is Studio's `surface.show` or
+  `surface.ask`, under any runtime's spelling of it. `stepShownToUser` counts
+  either as shown to the person, so the surface stands outside the runs of
+  steps, as a file that the agent showed does.
+
 ### Added (what needs the person)
 
 - `McpPill.needsAction`: the servers that failed or wait on a sign-in, which

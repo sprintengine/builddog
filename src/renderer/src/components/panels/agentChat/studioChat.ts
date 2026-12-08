@@ -10,6 +10,8 @@ import { CONVERSATION_FORK_CAPABILITY } from '../../../../../../packages/convers
 import {
   isChatAddress,
   STUDIO_FILE_VIEWS_CAPABILITY,
+  STUDIO_AGENT_SURFACES_CAPABILITY,
+  studioGrantAllows,
   STUDIO_SESSION_FILES_CAPABILITY,
   STUDIO_SESSION_FILE_UPLOADS_CAPABILITY,
   STUDIO_TERMINAL_HANDOFF_CAPABILITY,
@@ -478,6 +480,8 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
       | 'restartSession'
       | 'readFileView'
       | 'writeFileView'
+      | 'followAgentSurface'
+      | 'actOnAgentSurface'
     >
   >
 
@@ -897,6 +901,35 @@ export function createStudioConversationParts(
           ? { ok: true as const, hash: written.hash, mtimeMs: written.mtimeMs }
           : { ok: false as const, conflict: true as const, currentHash: written.currentHash }
       }),
+    // A surface that the chat's agent drew, followed and pressed where the chat lives (`agentSurfaces.*`). A
+    // Studio from before them says so in words, and the call stays its tool row.
+    followAgentSurface: (input, follower) => {
+      let stopped = false
+      let stop: (() => void) | null = null
+      void client().then(
+        (studio) => {
+          if (stopped) return
+          if (!studio.supports(STUDIO_AGENT_SURFACES_CAPABILITY)) {
+            follower.onEnd(copy.panels.agentChat.agentSurface.needsNewerStudio)
+            return
+          }
+          follower.onAccess(studioGrantAllows(studio.grant, 'agentSurfaces.act'))
+          stop = studio.subscribe(
+            'agentSurfaces.surface',
+            { key: refOf(input.key), surfaceId: input.surfaceId },
+            { onPayload: follower.onPayload, onEnd: (error) => follower.onEnd(error?.message ?? null) },
+          )
+        },
+        (error: unknown) => {
+          if (!stopped) follower.onEnd(messageOf(error))
+        },
+      )
+      return () => {
+        stopped = true
+        stop?.()
+      }
+    },
+    actOnAgentSurface: (input) => ask(client, 'agentSurfaces.act', input),
     revert: (input) =>
       outcome(() =>
         ask(client, 'conversation.revert', {
