@@ -1906,6 +1906,8 @@ export const en = {
         resetsAt: (head: unknown, clock: unknown, resetIn: unknown) => `${head} It resets at ${clock} (in ${resetIn}).`,
         noResetTime: (head: unknown) => `${head} No reset time was provided.`,
         couldNotResume: (reason: unknown) => `Couldn't resume: ${reason}.`,
+        restartCarriesOnAt: (clock: unknown, resumeIn: unknown) =>
+          `BuildDog restarted while this chat was working. It carries on at ${clock} (in ${resumeIn}).`,
         chatCouldNotResume: "the chat couldn't accept the resume",
       },
       // src/renderer/src/components/panels/agentChat/studioConnectionNotice.tsx

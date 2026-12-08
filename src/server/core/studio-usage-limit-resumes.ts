@@ -145,6 +145,7 @@ export function studioConversationUsageLimits(
       return {
         notice: notice
           ? {
+              ...(notice.reason === 'restart' ? { reason: 'restart' as const } : {}),
               provider: notice.provider,
               limit: notice.limit,
               resetsAt: notice.resetsAt,

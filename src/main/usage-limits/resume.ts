@@ -89,7 +89,8 @@ import type { UsageRateLimitAnswer } from './store'
 // (conversation-outbox.ts), and a start closes what it still names and says
 // which chats those were (`noteInterruptedTurns`). Each one is then sent a
 // continuation that says the app restarted, sub-agents before the chats that
-// wait on them. It needs no setting.
+// wait on them. It needs no setting. For the first minute after the start
+// (`RESTART_NOTICE_MS`) its chat says so in a notice of its own, with Cancel.
 //
 // Only work that was running is written down. A turn that the person stopped,
 // one that failed in any other way and a chat that had finished are never
@@ -125,6 +126,11 @@ const IN_FLIGHT_MAX_MS = 12 * 60 * 60_000
 const RESTART_MAX_AGE_MS = 2 * 24 * 60 * 60_000
 /** After start, before the first resume goes out: the app is still finding its chats. */
 const STARTUP_GRACE_MS = 20_000
+/**
+ * A resume after a restart waits at least this long after the start, while
+ * its notice says so, so that the person can see it and cancel it.
+ */
+export const RESTART_NOTICE_MS = 60_000
 /** A chat busy when its resume came due is looked at again after this. */
 const BUSY_RETRY_MS = 60_000
 /** And given up on after this long: whatever keeps it busy has taken over the chat. */
@@ -408,20 +414,22 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
   function state(): UsageLimitResumeState {
     return {
       autoResume,
-      // A resume under way is not a notice any more, and a restart's has none:
-      // the chat's own transcript says that its turn stopped.
-      notices: [...pending.values()].flatMap((entry): UsageLimitResumeNotice[] =>
-        entry.reason === 'restart' || entry.provider === null || entry.inFlight !== undefined
-          ? []
-          : [noticeOf(entry, entry.provider)],
-      ),
+      // A resume under way is not a notice any more.
+      notices: [...pending.values()].flatMap((entry): UsageLimitResumeNotice[] => {
+        if (entry.inFlight !== undefined) return []
+        // A restart's names no limit: it says that the app restarted while
+        // the chat worked, and when it carries on, with Cancel.
+        if (entry.reason === 'restart') return [noticeOf(entry, null)]
+        return entry.provider === null ? [] : [noticeOf(entry, entry.provider)]
+      }),
     }
   }
 
-  function noticeOf(entry: PendingResume, provider: UsageLimitProvider): UsageLimitResumeNotice {
+  function noticeOf(entry: PendingResume, provider: UsageLimitProvider | null): UsageLimitResumeNotice {
     return {
       workspaceId: entry.workspaceId,
       agentId: entry.agentId,
+      ...(entry.reason === 'restart' ? { reason: 'restart' as const } : {}),
       provider,
       limit: entry.limit,
       resetsAt: entry.resetsAt,
@@ -451,7 +459,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
         entry.inFlight !== undefined
           ? at - entry.inFlight > IN_FLIGHT_MAX_MS
           : entry.reason === 'restart'
-            ? entry.fireAt === null || at - entry.createdAt > RESTART_MAX_AGE_MS
+            ? (entry.fireAt === null && entry.failure === undefined) || at - entry.createdAt > RESTART_MAX_AGE_MS
             : entry.fireAt === null &&
               entry.failure === undefined &&
               (entry.resetsAt !== null ? entry.resetsAt <= at : at - entry.hitAt > UNKNOWN_RESET_NOTICE_MS)
@@ -754,7 +762,8 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
         resetsAt: null,
         hitAt: at,
         createdAt: at,
-        fireAt: at,
+        // After a notice that the person can cancel.
+        fireAt: at + RESTART_NOTICE_MS,
         ...(record.subagentOf ? { parentAgentId: record.subagentOf } : {}),
       })
       moved = true
@@ -904,7 +913,8 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
   function commandIdOf(entry: PendingResume): string {
     // A retry is a new command: the first one's receipt answers its own id
     // with its refusal.
-    if (entry.reason === 'restart') return `restart-resume:${entry.hitAt}:${entry.attempts ?? 0}`
+    if (entry.reason === 'restart')
+      return `restart-resume:${entry.hitAt}:${entry.attempts ?? 0}${entry.attempt ? `:${entry.attempt}` : ''}`
     return `usage-limit-resume:${entry.hitAt}${entry.attempt ? `:${entry.attempt}` : ''}`
   }
 
@@ -940,17 +950,11 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       }
     }
     const reason = failureWords(result.message)
-    // A restart's resume has no notice to say so on: the chat's transcript
-    // shows the turn that stopped, and the log says why it was not sent on.
-    if (entry.reason === 'restart') {
-      pending.delete(key)
-      log(`A chat's resume after a restart of the app was refused: ${reason}.`)
-      changed()
-      return
-    }
     // Refused: the chat says so, with Retry, rather than a line in a log
     // nobody reads.
-    log(`A chat's resume after its usage limit was not sent: ${reason}.`)
+    log(
+      `A chat's resume after ${entry.reason === 'restart' ? 'a restart of the app' : 'its usage limit'} was not sent: ${reason}.`,
+    )
     entry.failure = reason
     entry.fireAt = null
     entry.dueSince = undefined
@@ -1000,8 +1004,14 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     }
     const key = chatKey(input)
     const entry = pending.get(key)
-    // Only a notice is the person's to act on: not a resume under way, nor a restart's.
-    if (!entry || entry.inFlight !== undefined || entry.reason === 'restart') return state()
+    // Only a notice is the person's to act on, not a resume under way.
+    if (!entry || entry.inFlight !== undefined) return state()
+    // A restart's has nothing to wait for once cancelled: it goes, notice and all.
+    if (entry.reason === 'restart' && input.kind === 'cancel') {
+      pending.delete(key)
+      changed()
+      return state()
+    }
     // What the person asks for starts the count of tries again.
     if (input.kind === 'schedule' || input.kind === 'retry') entry.attempts = undefined
     if (input.kind === 'dismiss') pending.delete(key)
@@ -1059,7 +1069,14 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       )
         entry.fireAt = fireTimeFor(entry.resetsAt)
     }
-    for (const entry of saved.pending) if (!pending.has(chatKey(entry))) pending.set(chatKey(entry), entry)
+    for (const entry of saved.pending) {
+      if (pending.has(chatKey(entry))) continue
+      // Work that the last stop cut short is said in its chat first, for a
+      // minute, with Cancel, before it is sent on.
+      if (entry.reason === 'restart' && entry.inFlight === undefined && entry.fireAt !== null)
+        entry.fireAt = Math.max(entry.fireAt, at + RESTART_NOTICE_MS)
+      pending.set(chatKey(entry), entry)
+    }
     if (dropStale(at) || heard) persist()
     const next = state()
     for (const listener of [...listeners]) listener(next)

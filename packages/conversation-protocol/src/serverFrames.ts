@@ -1020,10 +1020,19 @@ const nullableClock = (value: unknown): value is number | null => value === null
 
 /** A `usageLimits` frame's notice, or null for one this client cannot read. */
 export function parseConversationUsageLimitNotice(value: unknown): ConversationUsageLimitNotice | null {
-  if (!record(value) || typeof value.provider !== 'string' || !USAGE_TOKEN.test(value.provider)) return null
+  if (!record(value)) return null
+  const restart = value.reason === 'restart'
+  // A restart's names no provider; a limit's always does.
+  const provider = restart
+    ? null
+    : typeof value.provider === 'string' && USAGE_TOKEN.test(value.provider)
+      ? value.provider
+      : undefined
+  if (provider === undefined) return null
   if (!nullableClock(value.resetsAt) || !clock(value.hitAt) || !nullableClock(value.resumeAt)) return null
   return {
-    provider: value.provider,
+    ...(restart ? { reason: 'restart' as const } : {}),
+    provider,
     limit: value.limit === 'session' || value.limit === 'weekly' ? value.limit : null,
     resetsAt: value.resetsAt,
     hitAt: value.hitAt,

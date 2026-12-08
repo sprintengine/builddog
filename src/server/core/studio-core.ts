@@ -1576,7 +1576,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   function syncSubagentResumesOnce(): void {
     const scheduled = new Map<string, number>()
     for (const notice of usageLimitResumes.state().notices)
-      if (notice.resumeAt !== null) scheduled.set(`${notice.workspaceId}\0${notice.agentId}`, notice.resumeAt)
+      // Only a limit's: the row says that it waits for the limit.
+      if (notice.resumeAt !== null && notice.reason !== 'restart')
+        scheduled.set(`${notice.workspaceId}\0${notice.agentId}`, notice.resumeAt)
     for (const key of new Set([...scheduled.keys(), ...subagentsWithResume])) {
       const [workspaceId, agentId] = key.split('\0') as [string, string]
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]

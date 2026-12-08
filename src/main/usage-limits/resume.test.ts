@@ -24,6 +24,7 @@ import {
   RESTART_RESUME_MESSAGE,
   RESUME_BATCH,
   RESUME_GAP_MS,
+  RESTART_NOTICE_MS,
   type UsageLimitResumeChatRecord,
   type UsageLimitResumeSendResult,
   type UsageLimitResumeStorage,
@@ -883,7 +884,7 @@ test('a restart writes down only the chats that were working, and sends each one
   )
   assert.equal(after.sent[0]!.message, RESTART_RESUME_MESSAGE)
   assert.match(RESTART_RESUME_MESSAGE, /check what is already done/)
-  // A restart's resume is no notice the person has to act on.
+  // Once sent, its notice is gone.
   assert.deepEqual(after.resumer.state().notices, [])
 })
 
@@ -970,8 +971,8 @@ test('resumes go out a few at a time, with a short gap between', async () => {
   const after = await restarted(storage, T0 + MINUTE, (h) => {
     for (const chat of chats) h.addChat(chat, { phase: 'idle' })
   })
-  // The start's grace of twenty seconds, then the first few.
-  await after.advance(20_000)
+  // The minute that the notice says so, then the first few.
+  await after.advance(RESTART_NOTICE_MS)
   assert.equal(after.sent.length, RESUME_BATCH)
   await after.advance(RESUME_GAP_MS - 1)
   assert.equal(after.sent.length, RESUME_BATCH)
@@ -1270,4 +1271,49 @@ test('turning the setting off takes back the resumes after a limit that are only
     h.sent.map((sent) => sent.chat),
     [OTHER],
   )
+})
+
+test('after a restart the chat says so for a minute, with Cancel, before it is sent on', async () => {
+  const storage = memoryStorage()
+  const before = await started({ storage })
+  before.addChat(CHAT, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  before.addChat(OTHER, { phase: 'running', turnStartedAt: T0 - MINUTE })
+  await before.resumer.recordRestart()
+  await before.resumer.dispose()
+
+  const after = await restarted(storage, T0 + HOUR, (h) => {
+    h.addChat(CHAT, { phase: 'idle' })
+    h.addChat(OTHER, { phase: 'idle' })
+  })
+  const shown = notice(after)!
+  assert.equal(shown.reason, 'restart')
+  assert.equal(shown.provider, null)
+  assert.equal(shown.resumeAt, T0 + HOUR + RESTART_NOTICE_MS)
+  await after.advance(RESTART_NOTICE_MS - 1)
+  assert.equal(after.sent.length, 0)
+  // The person cancels one: it goes, notice and all.
+  after.resumer.update({ kind: 'cancel', ...CHAT })
+  assert.equal(notice(after), null)
+  await after.advance(10 * MINUTE)
+  assert.deepEqual(
+    after.sent.map((sent) => sent.chat),
+    [OTHER],
+  )
+})
+
+test('a refused resume after a restart stays on the chat, and its Retry is a new command', async () => {
+  const h = await started()
+  h.addChat(CHAT, { phase: 'idle' })
+  h.answerSends(() => ({ ok: false, message: 'The chat has no folder on this machine' }))
+  h.resumer.noteInterruptedTurns([CHAT])
+  await h.advance(RESTART_NOTICE_MS)
+  assert.equal(h.sent.length, 1)
+  const refused = notice(h)!
+  assert.equal(refused.reason, 'restart')
+  assert.match(refused.failure ?? '', /no folder/)
+  h.answerSends(() => ({ ok: true }))
+  h.resumer.update({ kind: 'retry', ...CHAT })
+  await h.advance(MINUTE)
+  assert.equal(h.sent.length, 2)
+  assert.notEqual(h.sent[1]!.commandId, h.sent[0]!.commandId)
 })
