@@ -131,9 +131,6 @@ const READS_TEXT =
 // JSX attributes that never hold words, whatever their value looks like.
 const NOT_WORDS_ATTRIBUTES =
   /^(className|class|style|id|key|ref|href|src|srcSet|type|name|role|rel|target|method|action|accept|autoComplete|inputMode|pattern|htmlFor|lang|dir|form|d|viewBox|fill|stroke|transform|xmlns|sandbox|allow|referrerPolicy|loading|decoding|testId|data-.*)$/
-// Names of values that hold code, a query, a pattern or a prompt rather than words.
-const NOT_SENTENCE_NAMES =
-  /(prompt|command|cmd|sql|query|script|pattern|selector|url|href|path|cwd|args|style|css|className|font|mime|contentType|accept|regex|html|markdown|instructions)$/i
 
 // An agent tool's definition: its description is read by an agent.
 const TOOL_DEFINITION_FILE = /(-tools|mcp-dispatch)\.tsx?$/
@@ -339,7 +336,7 @@ export function sentenceLike(text) {
   if (/^(CmdOrCtrl|CommandOrControl|Cmd|Ctrl|Primary|Alt|Option|Shift|Meta|Super|Mod)\+\S/.test(t)) return false
   if (/^[A-Z][a-z]*(-[A-Z][A-Za-z]*)+$/.test(t)) return false
   if (
-    /^(git|gh|npm|npx|pnpm|node|docker|podman|ssh|scp|sh|bash|zsh|wsl|tar|curl|wget|brew|winget|osascript|open|xdg-open|claude|codex)\s/.test(
+    /^(git|gh|glab|tea|npm|npx|pnpm|yarn|bun|deno|pip|uv|cargo|make|node|docker|podman|ssh|scp|sh|bash|zsh|wsl|tar|curl|wget|brew|winget|osascript|open|xdg-open|claude|codex)\s/.test(
       t,
     )
   )
@@ -484,11 +481,9 @@ function sentenceShapes(node, lit, add) {
   } else if (node.type === 'ArrowFunctionExpression' && node.expression) {
     for (const hit of lit(node.body)) add('returned', hit, false, true)
   } else if (node.type === 'VariableDeclarator' && node.init) {
-    if (!NOT_SENTENCE_NAMES.test(node.id?.name ?? ''))
-      for (const hit of lit(node.init)) add('assigned', hit, false, true)
+    for (const hit of lit(node.init)) add('assigned', hit, false, true)
   } else if (node.type === 'AssignmentExpression') {
-    const target = node.left?.type === 'Identifier' ? node.left.name : (calleeName(node.left) ?? '')
-    if (!NOT_SENTENCE_NAMES.test(target)) for (const hit of lit(node.right)) add('assigned', hit, false, true)
+    for (const hit of lit(node.right)) add('assigned', hit, false, true)
   } else if (node.type === 'AssignmentPattern') {
     for (const hit of lit(node.right)) add('default', hit, false, true)
   } else if (node.type === 'PropertyDefinition' && node.value) {
@@ -501,7 +496,7 @@ function sentenceShapes(node, lit, add) {
     for (const element of node.elements) for (const hit of lit(element)) add('listed', hit, false, true)
   } else if (node.type === 'Property' && !node.computed) {
     const key = propertyName(node.key)
-    if (typeof key === 'string' && !isCopyKey(key) && !NOT_WORDS.has(key) && !NOT_SENTENCE_NAMES.test(key))
+    if (typeof key === 'string' && !isCopyKey(key) && !NOT_WORDS.has(key))
       for (const hit of lit(node.value)) add('value', hit, false, true)
   }
   if ((node.type === 'CallExpression' || node.type === 'NewExpression') && !READS_TEXT.test(name)) {

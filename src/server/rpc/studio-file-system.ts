@@ -79,7 +79,7 @@ export type StudioFileSystemHandlerOptions = {
   runtimeId(grant: StudioGrant, commandId: string): string
 }
 
-export const UNKNOWN_PATH = 'That path is not in a folder BuildDog knows.'
+export const UNKNOWN_PATH = copy.server.rpc.studioFileSystem.thatPathIsNotIn
 export const ON_ANOTHER_MACHINE = copy.server.rpc.studioFileSystem.thatPathIsOnAn
 const ROOT_ITSELF = copy.server.rpc.studioFileSystem.aWorkspacesOwnFolderIs
 

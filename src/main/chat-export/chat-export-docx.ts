@@ -55,6 +55,8 @@ import { fitImage, readExportImageInfo } from './chat-export-image'
 const UI_FACE = 'Arial'
 // not-copy: a font name, which Word looks up and never shows as words.
 const MONO_FACE = 'Consolas'
+// not-copy: the id of Word's built-in style for a link, which Word looks up by this name.
+const HYPERLINK_STYLE = 'Hyperlink'
 
 /** Twips: the page and its margins, by the paper the locale prints on. */
 const PAGES = {
@@ -485,18 +487,18 @@ class DocxWriter {
         return [run({ text: node.tex, font: MONO_FACE, size: 19 })]
       case 'link': {
         if (!isExportableHref(node.href)) return this.inlines(node.children, marks)
-        const children = this.inlines(node.children, { ...marks, style: 'Hyperlink' })
+        const children = this.inlines(node.children, { ...marks, style: HYPERLINK_STYLE })
         return [
           new ExternalHyperlink({
             link: node.href,
-            children: children.length ? children : [run({ text: node.href, style: 'Hyperlink' })],
+            children: children.length ? children : [run({ text: node.href, style: HYPERLINK_STYLE })],
           }),
         ]
       }
       case 'image': {
         const label = node.alt || node.src
         return isExportableHref(node.src)
-          ? [new ExternalHyperlink({ link: node.src, children: [run({ text: label, style: 'Hyperlink' })] })]
+          ? [new ExternalHyperlink({ link: node.src, children: [run({ text: label, style: HYPERLINK_STYLE })] })]
           : [run({ text: label })]
       }
       case 'break':

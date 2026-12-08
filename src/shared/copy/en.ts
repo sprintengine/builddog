@@ -8183,6 +8183,7 @@ export const en = {
         conversationTurns: 'Conversation turns',
         previousTurn: 'Previous turn',
         nextTurn: 'Next turn',
+        promptWithAttachmentsOnly: 'Prompt with attachments only',
       },
       // src/renderer/src/components/panels/agentChat/timelineRows.tsx
       timelineRows: {
@@ -15738,6 +15739,7 @@ export const en = {
         thatPathIsOnAn: 'That path is on an SSH machine: its own BuildDog answers for it.',
         aWorkspacesOwnFolderIs: 'A workspace’s own folder is not renamed, moved or removed from here.',
         thisBuildDogDoesNotServe2: (method: unknown) => `This BuildDog does not serve ${method}.`,
+        thatPathIsNotIn: 'That path is not in a folder BuildDog knows.',
       },
       // src/server/rpc/studio-file-views.ts
       studioFileViews: {
@@ -18017,6 +18019,31 @@ export const en = {
         settings: 'Settings',
         command: 'Command',
         skillsAndMCP: 'Skills and MCP',
+        aTopBarBadgeCounting:
+          'A top-bar badge counting the pull requests waiting on my review; clicking it lists them and opens one in the browser.',
+        mCPToolsAnyAgentCan:
+          "MCP tools any agent can call to search my team's issue tracker and add a comment to an issue.",
+        aFullPageOpenedFrom:
+          'A full page, opened from the Extensions page, that shows open pull requests and CI status for every project I have open.',
+        aBacklogItemActionThat:
+          'A Backlog item action that starts a chat to split the item into smaller items, each one a day of work or less.',
+        aScratchpadPanelForEach:
+          'A scratchpad panel for each project that keeps my notes between sessions and lets me paste a note into a chat.',
+        aPanelDrawnWithBuildDogs:
+          'A panel drawn with BuildDog’s own controls that lists the feature flags in this project’s flags file as switches, with a search box to find one.',
+        aGuardThatRefusesAny:
+          'A guard that refuses any agent’s shell command that force-pushes or deletes outside the project, and tells the agent why.',
+        anEditorThatOpensEnv:
+          'An editor that opens .env files as a form of names and values, marks the ones left empty, and keeps the comments as they are.',
+        aFilesActionThatOpens:
+          'A Files action that opens a chat explaining the selected file: what it does, who calls it and what to watch out for.',
+        whenAChatFinishesStart:
+          'When a chat finishes, start a second chat that reviews the changes it made and reports anything risky.',
+        aSettingsSectionWhereI:
+          'A Settings section where I set our commit-message rules, and a command that checks the staged message against them.',
+        aCommandInThePalette: 'A command in the palette that copies a link to the current branch on GitHub.',
+        aSkillThatWritesRelease:
+          'A skill that writes release notes from merged pull requests, with a local MCP server that lists the changes since the last tag.',
       },
       // src/renderer/src/components/workspace/agentComposer/ExtensionNameChip.tsx
       extensionNameChip: {

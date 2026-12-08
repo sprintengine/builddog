@@ -198,7 +198,15 @@ probe('a returned value, a constant and an assignment count when they read as wo
   assert.deepEqual(words(file, "state.label = 'Not checked yet'"), ['Not checked yet'])
   assert.deepEqual(words(file, "function f() { return 'px-2 text-sm hover:bg-x' }"), [], 'a class list')
   assert.deepEqual(words(file, "function f() { return 'SELECT id FROM chats' }"), [], 'a query')
-  assert.deepEqual(words(file, "const prompt = 'Write a summary of the change.'"), [], 'a prompt an agent reads')
+  assert.deepEqual(
+    words(file, "const prompt = 'Write a summary of the change.'"),
+    ['Write a summary of the change.'],
+    'a name does not exempt words: a prompt is marked',
+  )
+  assert.deepEqual(words(file, "const UNKNOWN_PATH = 'That path is not in a folder BuildDog knows.'"), [
+    'That path is not in a folder BuildDog knows.',
+  ])
+  assert.deepEqual(words(file, "const installCommand = 'yarn install --immutable'"), [], 'a command')
   assert.deepEqual(words(file, "const fontFamily = 'Inter, sans-serif'"), [], 'a font stack')
 })
 
@@ -207,11 +215,7 @@ probe('a list item and a map value count when they read as words', () => {
   assert.deepEqual(words(file, "const days = ['Monday', 'Tuesday']"), ['Monday', 'Tuesday'])
   assert.deepEqual(words(file, "const tones = { waiting: 'Waiting on you' }"), ['Waiting on you'])
   assert.deepEqual(words(file, "const flags = ['--force', '-v']"), [], 'flags')
-  assert.deepEqual(
-    words(file, "const links = { url: 'Open this', id: 'Big Thing' }"),
-    [],
-    'names that never hold words',
-  )
+  assert.deepEqual(words(file, "const links = { id: 'Big Thing', key: 'Some Key' }"), [], 'names that never hold words')
 })
 
 probe("a function's argument counts when it reads as words, unless the call compares text", () => {

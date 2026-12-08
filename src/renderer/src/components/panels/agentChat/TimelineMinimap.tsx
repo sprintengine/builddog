@@ -99,7 +99,7 @@ function MinimapPreview({
   index: number
   count: number
 }): JSX.Element {
-  const prompt = turnPreviewText(mark.prompt, 160) ?? 'Prompt with attachments only'
+  const prompt = turnPreviewText(mark.prompt, 160) ?? copy.panels.agentChat.timelineMinimap.promptWithAttachmentsOnly
   // The reply is markdown and the preview has no room to render it, so it
   // shows the words. The prompt is what the person typed, shown as typed.
   const reply = useMemo(

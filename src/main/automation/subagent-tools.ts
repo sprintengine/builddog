@@ -457,6 +457,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           )
         }
 
+        // not-copy: the sub-agent's first turn, which its agent reads as its input.
         const prompt =
           role === 'general' ? args.task : `Act as the ${String(role)} sub-agent for this task.\n\n${args.task}`
         const parentWorktree =
