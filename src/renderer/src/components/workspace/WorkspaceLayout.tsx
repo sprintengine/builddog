@@ -48,7 +48,7 @@ import { formatRelativeMs, formatRelativeMsAgo } from '../../utils/relativeTime'
 import type { EditorState, HighlightColor, Workspace } from '../../../../shared/workspace'
 import {
   NEW_AGENT_TAB_COMPONENT,
-  consumePendingAgentFlash,
+  consumePendingAgentReveal,
   layoutHealedOwnChatTabs,
   layoutSeededFromAgents,
   registerModel,
@@ -683,9 +683,9 @@ function WorkspaceLayoutBody({
   useEffect(() => {
     if (modelRef.current) {
       registerModel(workspaceId, modelRef.current)
-      // Drain a flash latched by a cross-workspace "Open agent" before this
-      // workspace's Model existed, now that it is registered.
-      consumePendingAgentFlash(workspaceId, selectChatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.key)
+      // Apply a reveal latched before this workspace's Model existed (a chat
+      // opened by its address), now that it is registered.
+      consumePendingAgentReveal(workspaceId, selectChatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.key)
       // Seed the focused agent from the restored layout's selected tab, so a
       // workspace opened from disk follows the agent it was left on rather
       // than waiting for the first click. A focus already recorded this

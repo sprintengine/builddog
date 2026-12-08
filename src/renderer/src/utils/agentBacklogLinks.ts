@@ -96,7 +96,7 @@ export async function agentBacklogOpenPorts(): Promise<AgentBacklogLinkOpenPorts
   const [
     { useWorkspaceStore },
     { publishDiagnostic },
-    { focusOrAddAgentTab, ensureAgentTabInLayoutModel, flashAgentTab },
+    { focusOrAddAgentTab, ensureAgentTabInLayoutModel },
     { findAgentWorkspaceFollowingMoves },
     { chatViewOfWorkspace },
   ] = await Promise.all([
@@ -115,20 +115,13 @@ export async function agentBacklogOpenPorts(): Promise<AgentBacklogLinkOpenPorts
       const workspace = findAgentWorkspaceFollowingMoves(store.workspaces, agentId, workspaceId)
       if (!workspace) return false
       store.setActiveWorkspace(workspace.id)
-      // Flash the green spawn border so the user can see *which* terminal was
-      // revealed when several share a tab strip. focusOrAddAgentTab only selects
-      // an already-open tab (no flash of its own), so we flash explicitly here.
-      if (focusOrAddAgentTab(workspace.id, agentId, agentName)) {
-        flashAgentTab(workspace.id, agentId)
-        return true
-      }
-      // Workspace was cold: seed the tab into its view's layout, then latch a
-      // flash that fires once its Model mounts (see consumePendingAgentFlash).
+      if (focusOrAddAgentTab(workspace.id, agentId, agentName)) return true
+      // Workspace was cold: seed the tab into its view's layout, so the tab is
+      // there when its Model mounts.
       const view = chatViewOfWorkspace(useWorkspaceStore.getState(), workspace.id)
       if (!view) return false
       try {
         store.updateLayout(workspace.id, ensureAgentTabInLayoutModel(view.layoutModel, agentId, agentName))
-        flashAgentTab(workspace.id, agentId)
         return true
       } catch {
         return false

@@ -6,8 +6,6 @@ import {
   convertNewAgentTabToAgent,
   removeNewAgentTab,
   NEW_AGENT_TAB_COMPONENT,
-  consumePendingAgentFlash,
-  flashAgentTab,
   focusedAgentTabInLayout,
   focusOrAddFileTab,
   registerModel,
@@ -19,11 +17,6 @@ import { test } from 'vitest'
 
 test('modelRegistry', async () => {
   const WS = 'modelregistry-test-ws'
-
-  // The spawn flash schedules its cleanup via window.setTimeout; node
-  // has no window, so provide a no-op shim.
-  const globalWithWindow = globalThis as unknown as { window?: { setTimeout: () => number } }
-  if (!globalWithWindow.window) globalWithWindow.window = { setTimeout: () => 0 }
 
   // Minimal layout: a single agent tabset (stands in for the right-hand
   // terminals/agents column).
@@ -137,8 +130,7 @@ test('modelRegistry', async () => {
   }
 
   // Reveal into the hidden Automations host: "Open agent" activates the host
-  // workspace and focuses the run's concrete agent tab, preserving the green-flash
-  // reveal. The host is mode-agnostic to the reveal ports (its hidden-ness is
+  // workspace and focuses the run's concrete agent tab. The host is mode-agnostic to the reveal ports (its hidden-ness is
   // enforced at the WorkspaceManager activation layer, T4), so the fixture stands
   // in for the host's own layout — a mounted model whose only content is the run's
   // agent terminal.
@@ -188,9 +180,6 @@ test('modelRegistry', async () => {
     assert.deepEqual(active, [HOST_WS])
     assert.equal(updatedLayout, null)
     assert.deepEqual(tabNames(hostModel), ['Nightly digest'])
-    // The green spawn-flash is re-applied so the revealed run is called out.
-    const revealedTab = allTabs(hostModel).find((tab) => tab.config?.agentId === 'host-run-1')
-    assert.equal(revealedTab?.className, 'agent-tab-spawn-flash', 'the reveal flashes the host agent tab green')
     unregisterModel(HOST_WS)
   }
 
@@ -327,76 +316,6 @@ test('modelRegistry', async () => {
     const fileTab = allTabs(model).find((tab) => tab.component === 'file-editor')
     assert.ok(fileTab)
     assert.equal(fileTab.enableClose, true)
-    unregisterModel(WS)
-  }
-
-  // flashAgentTab re-applies the green spawn-flash classes to an agent tab that
-  // already exists — the "Open agent" highlight — and reports it flashed live.
-  {
-    const model = freshModel()
-    registerModel(WS, model)
-    const agentTab = () => allTabs(model).find((tab) => tab.config?.agentId === 'a-1')
-    assert.equal(agentTab()?.className ?? '', '', 'tab starts without the flash class')
-    assert.equal(flashAgentTab(WS, 'a-1'), true)
-    assert.equal(agentTab()?.className, 'agent-tab-spawn-flash')
-    assert.equal(agentTab()?.contentClassName, 'agent-tab-spawn-flash-panel')
-    unregisterModel(WS)
-  }
-
-  // A user-colored agent tab keeps its existing class; the flash class is added
-  // alongside, not in place of it.
-  {
-    const json: IJsonModel = {
-      global: { tabSetEnableDrop: true, tabEnableClose: true },
-      borders: [],
-      layout: {
-        type: 'row',
-        children: [
-          {
-            type: 'tabset',
-            weight: 100,
-            children: [
-              {
-                type: 'tab',
-                name: 'Agent',
-                component: 'agent',
-                className: 'tab-color-violet',
-                config: { agentId: 'a-1' },
-              },
-            ],
-          },
-        ],
-      },
-    }
-    const model = Model.fromJson(json)
-    registerModel(WS, model)
-    assert.equal(flashAgentTab(WS, 'a-1'), true)
-    const className = allTabs(model).find((tab) => tab.config?.agentId === 'a-1')?.className ?? ''
-    assert.ok(className.includes('tab-color-violet'), 'keeps the existing color class')
-    assert.ok(className.includes('agent-tab-spawn-flash'), 'adds the flash class')
-    unregisterModel(WS)
-  }
-
-  // With no live model, flashAgentTab latches; consumePendingAgentFlash applies it
-  // once the workspace's model registers on mount.
-  {
-    unregisterModel(WS)
-    assert.equal(flashAgentTab(WS, 'a-1'), false, 'no live model: latches instead of flashing')
-    const model = freshModel()
-    registerModel(WS, model)
-    consumePendingAgentFlash(WS)
-    const className = allTabs(model).find((tab) => tab.config?.agentId === 'a-1')?.className ?? ''
-    assert.equal(className, 'agent-tab-spawn-flash', 'pending flash applied on mount')
-    // The latch is one-shot: a second mount must not re-flash.
-    unregisterModel(WS)
-    const remount = freshModel()
-    registerModel(WS, remount)
-    consumePendingAgentFlash(WS)
-    assert.equal(
-      allTabs(remount).find((tab) => tab.config?.agentId === 'a-1')?.className ?? '',
-      '',
-      'latch is drained after first consume',
-    )
     unregisterModel(WS)
   }
 
@@ -549,10 +468,6 @@ test('modelRegistry', async () => {
     assert.ok(
       !allComponents(model).includes(NEW_AGENT_TAB_COMPONENT),
       'and the launch surface is gone — one tab, not two',
-    )
-    assert.ok(
-      (agentTab?.className ?? '').includes('agent-tab-spawn-flash'),
-      'a terminal that just came alive flashes, as every other spawn does',
     )
 
     // Converting something that is not a new-agent tab is a no-op, so a stale tab
