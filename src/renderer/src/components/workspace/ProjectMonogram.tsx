@@ -4,7 +4,7 @@ import { PROJECT_MARK_CLASS, projectColorStyle } from '../../utils/projectColor'
 // hue. Drawn rather than rasterised, so it is the same for the same text and
 // hue on every render and in every theme: the tile and the letters wear the
 // hue as ink (`.project-mark`), at the lightness and chroma the folder glyph
-// does, which is what already reads on all eleven themes. The tile is a wash
+// does, which is what already reads on every theme. The tile is a wash
 // of that ink rather than a solid fill, so the letters keep their contrast.
 export function ProjectMonogram({ text, hue, className }: { text: string; hue: number; className?: string }) {
   const chars = Array.from(text).length

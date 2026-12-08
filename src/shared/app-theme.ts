@@ -8,6 +8,9 @@
 // four community palettes people ask for by name — Nord, Dracula, and
 // Catppuccin's Mocha and Latte — each distinct from every theme beside it and
 // recognisable on sight; the ruling still stands for anything that is not.
+// Rose Pine, Lantern and Herbarium Dark were removed on 2026-12-08 (owner),
+// which leaves twelve. A stored setting that still names one of them falls back
+// to the default through isAppTheme and normalizeSystemTheme below.
 // This file owns everything else: the id list, user-facing labels,
 // the resolved-vs-user-preference relationship, type unions, normalizer, and
 // the Select option list that the picker renders.
@@ -32,12 +35,9 @@ export type AppTheme =
   | 'paper'
   | 'vellum'
   | 'herbarium'
-  | 'herbarium-dark'
   | 'slate'
   | 'sage'
-  | 'lantern'
   | 'tokyo-night'
-  | 'rose-pine'
   | 'nord'
   | 'dracula'
   | 'catppuccin-mocha'
@@ -71,11 +71,6 @@ type AppThemeDescriptor = {
   resolved: ResolvedAppTheme | null
   // One-line description shown in the visual picker beneath the swatches.
   description?: string
-  // Feature flags surfaced as glyphs in the visual picker. Anti-dither is
-  // not a flag because every theme is anti-dither baseline — the multiples-
-  // of-4 channel discipline is applied across the catalogue, not a sticker
-  // on individual themes.
-  lowBlueLight?: boolean
   // Swatch tuple for the visual preview. Omitted on the `system` row, which
   // renders an OS-monitor glyph instead of a color preview.
   swatches?: ThemeSwatches
@@ -154,19 +149,6 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
     },
   },
   {
-    id: 'herbarium-dark',
-    label: copy.shared.appTheme.herbariumDark,
-    resolved: 'herbarium-dark',
-    description: copy.shared.appTheme.darkSlateSageGreenAccent,
-    swatches: {
-      bgApp: '#181c14',
-      bgSurface: '#1c2018',
-      bgSurfaceRaised: '#242820',
-      accent: '#d4dcc0',
-      textStrong: '#e4e8d8',
-    },
-  },
-  {
     id: 'slate',
     label: copy.shared.appTheme.slate,
     resolved: 'slate',
@@ -193,20 +175,6 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
     },
   },
   {
-    id: 'lantern',
-    label: copy.shared.appTheme.lantern,
-    resolved: 'lantern',
-    description: copy.shared.appTheme.lateNightWarmAmber,
-    lowBlueLight: true,
-    swatches: {
-      bgApp: '#181408',
-      bgSurface: '#1c1810',
-      bgSurfaceRaised: '#242018',
-      accent: '#e8a850',
-      textStrong: '#f4e8c8',
-    },
-  },
-  {
     id: 'tokyo-night',
     label: copy.shared.appTheme.tokyoNight,
     resolved: 'tokyo-night',
@@ -217,19 +185,6 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
       bgSurfaceRaised: '#24283c',
       accent: '#7cb4fc',
       textStrong: '#c0c8dc',
-    },
-  },
-  {
-    id: 'rose-pine',
-    label: copy.shared.appTheme.rosePine,
-    resolved: 'rose-pine',
-    description: copy.shared.appTheme.softMauveAndRose,
-    swatches: {
-      bgApp: '#181420',
-      bgSurface: '#1c1828',
-      bgSurfaceRaised: '#241c34',
-      accent: '#d488a0',
-      textStrong: '#e0d4dc',
     },
   },
   {

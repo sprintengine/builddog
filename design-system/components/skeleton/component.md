@@ -80,8 +80,8 @@ terminal ground, `pointer-events: none`, with one `role="status"` sentence
 ## Known drift
 
 Shipped shimmer colors come from per-theme `--skeleton-shimmer-low/high`
-variables declared in `assets/index.css`, outside the `--sem-*` set — 17 of
-the app's 19 themes tune them by hand. This entry expresses the same design
+variables declared in `assets/index.css`, outside the `--sem-*` set — all twelve of
+the app's themes tune them by hand. This entry expresses the same design
 through the semantic ramp (`bg.active` fill, `border.subtle` highlight);
 folding the shimmer pair into the token source is the outstanding
 reconciliation. The shipped sweep period (1400ms) is a loop, not a
