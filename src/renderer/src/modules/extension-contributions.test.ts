@@ -4,7 +4,7 @@ import { afterEach, test, vi } from 'vitest'
 import type { ExtensionContributionsResult, ExtensionManifestView } from '../../../shared/modules/manifest'
 import type { AppNotification } from '../../../shared/workspace'
 import { setAppCommandRunner } from '../commands/appCommandRunner'
-import { getExtensionPanels, getExtensionSurface } from './extension-surfaces'
+import { getExtensionPanels, getExtensionSurface, getExtensionSurfacesOf } from './extension-surfaces'
 import { resolveModuleEnablement } from '../../../shared/modules/resolve'
 import { extensionContributedSurfaces } from '../../../shared/modules/registry-snapshot'
 import { collectModuleSurfaces } from './registry-snapshot'
@@ -172,7 +172,7 @@ test('an extension’s surfaces register under its install key, to be drawn in f
   assert.equal(kernel.getModuleCommand('acme.notes.notes.open')?.category, 'Ext notes')
 })
 
-test('where the Studio draws no frames, an extension adds its commands and no surface', async () => {
+test('where the Studio draws no frames, an extension adds its commands, and its own-page panels only as desktop-only', async () => {
   const kernel = createRendererHost()
   await loadThirdPartyRendererEntries(
     kernel,
@@ -189,7 +189,11 @@ test('where the Studio draws no frames, an extension adds its commands and no su
     ]),
     false,
   )
-  assert.equal(getExtensionSurface('acme.frameless', 'panels', 'p'), undefined)
+  // A tab that holds the panel can say why it is empty, and nothing offers or opens it.
+  assert.equal(getExtensionSurface('acme.frameless', 'panels', 'p')?.desktopOnly, true)
+  assert.equal(getExtensionPanels().filter((panel) => panel.key === 'acme.frameless').length, 0)
+  assert.equal(getExtensionSurfacesOf('panels').filter((panel) => panel.key === 'acme.frameless').length, 0)
+  assert.equal(getExtensionSurface('acme.frameless', 'doors', 'd'), undefined)
   assert.equal(kernel.getGlobalSurface('acme.frameless:d'), undefined)
   assert.ok(kernel.getModuleCommand('acme.frameless.go'))
 })

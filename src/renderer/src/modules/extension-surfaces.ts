@@ -23,6 +23,12 @@ export type LoadedExtensionSurface = {
   live?: () => boolean
   /** The extension's name and the permissions it holds, as its extension.json says them. */
   extension?: { name: string; permissions: readonly string[] }
+  /**
+   * A panel that draws its own page, in a window that does not draw frames
+   * (a paired window, a browser tab): it is kept so that a tab which holds it
+   * can say why it is empty, and nothing offers or opens it.
+   */
+  desktopOnly?: true
 }
 
 const surfaces = new Map<string, LoadedExtensionSurface>()
@@ -91,14 +97,17 @@ export function getExtensionSurface(
 /** Every surface of one point, in a stable order: extension, then contribution. */
 export function getExtensionSurfacesOf(point: ExtensionSurfacePoint): LoadedExtensionSurface[] {
   return [...surfaces.values()]
-    .filter((surface) => surface.point === point && (surface.live?.() ?? true))
+    .filter((surface) => surface.point === point && surface.desktopOnly !== true && (surface.live?.() ?? true))
     .sort((a, b) => a.key.localeCompare(b.key) || a.contribution.id.localeCompare(b.contribution.id))
 }
 
 /** The panels of every extension that is on, in a stable order: extension, then panel. */
 export function getExtensionPanels(moduleEnabled?: (moduleId: string) => boolean): LoadedExtensionSurface[] {
   return [...surfaces.values()]
-    .filter((surface) => surface.point === 'panels' && (!moduleEnabled || moduleEnabled(surface.key)))
+    .filter(
+      (surface) =>
+        surface.point === 'panels' && surface.desktopOnly !== true && (!moduleEnabled || moduleEnabled(surface.key)),
+    )
     .sort((a, b) => a.key.localeCompare(b.key) || a.contribution.id.localeCompare(b.contribution.id))
 }
 

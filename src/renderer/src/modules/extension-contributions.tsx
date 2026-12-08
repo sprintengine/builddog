@@ -284,6 +284,11 @@ function registerContributions(
       })
     }
   }
+  // A panel that draws its own page stays known where frames are not drawn,
+  // so that a tab which holds one says why it is empty; nothing offers it.
+  if (!drawsFrames)
+    for (const contribution of contributes.panels.filter((panel) => panel.ui !== 'surface'))
+      registerExtensionSurface({ key, point: 'panels', contribution, host, live, desktopOnly: true })
   for (const door of surfaces.doors) {
     host.registerGlobalSurface({
       id: extensionSurfaceId(key, door.id),

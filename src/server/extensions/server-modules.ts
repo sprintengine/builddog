@@ -158,6 +158,14 @@ export function createServerModules(deps: {
     workers: () => workers,
     // A panel keeps a model for each workspace that it is opened in: only this server's workspaces are taken.
     workspaceExists: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId) !== null,
+    drawsOwnPage: (extensionId, panelId) =>
+      discovery
+        .current()
+        .modules.some(
+          (installed) =>
+            installed.key === extensionId &&
+            installed.extension.contributes.panels.some((panel) => panel.id === panelId && panel.ui !== 'surface'),
+        ),
     log: (message) => deps.log(`[extensions] ${message}`),
   })
   hub.serveSurfacesFrom(surfaces)

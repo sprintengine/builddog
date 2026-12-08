@@ -763,6 +763,7 @@ export const en = {
       notAvailableHere: 'This extension is not available here',
       unavailableBody:
         'It is off, not approved yet, or not installed on the copy of BuildDog this window is connected to.',
+      desktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
     },
     // src/renderer/src/components/extensions/surfaces: a surface panel, drawn from what its extension's worker sends.
     surfacePanel: {
@@ -5461,6 +5462,7 @@ export const en = {
         notInstalled: 'This panel’s extension is not running on this machine.',
         notDeclared: (extensionId: string, panelId: string) =>
           `Extension "${extensionId}" has no surface panel "${panelId}" on this machine.`,
+        desktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
         tooManyHere: (limit: number) =>
           `This window already shows ${limit} extension panels, the most it draws at once.`,
         tooManyViewers: (limit: number) =>

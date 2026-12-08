@@ -85,6 +85,8 @@ const now = () => performance.timeOrigin + performance.now()
 export function ExtensionSurfaceMount(props: ExtensionSurfaceMountProps): ReactElement {
   useSyncExternalStore(subscribeExtensionSurfaces, extensionSurfacesVersion, extensionSurfacesVersion)
   const loaded = getExtensionSurface(props.extensionKey, props.point, props.id)
+  // A panel that draws its own page, in a window that does not draw frames.
+  if (loaded?.desktopOnly) return <EmptyState title={copy.extensions.extensionSurfaceMount.desktopOnly} />
   const surface =
     props.point === 'panels' &&
     props.workspaceId !== undefined &&

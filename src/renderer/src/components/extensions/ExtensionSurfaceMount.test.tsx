@@ -135,3 +135,26 @@ test('a frame drawn before its extension’s access grew is drawn again', async 
   await act(async () => undefined)
   assert.match(frame()?.getAttribute('src') ?? '', /studio-ext:\/\/frame\/b{64}$/, 'its document was built again')
 })
+
+test('a pane tab that holds a panel which draws its own page says that only the desktop window shows it', async () => {
+  registerExtensionSurface({
+    key: 'local.leaver',
+    point: 'panels',
+    contribution: { id: 'deck', title: 'Deck', entry: 'dist/deck.js' },
+    host: createRendererHost().hostFor('local.leaver'),
+    desktopOnly: true,
+  })
+  let asked = false
+  extensionsDouble.extensionFrame = async () => ((asked = true), { hash: 'a'.repeat(64), html: '<!doctype html>' })
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => {
+    root!.render(
+      <ExtensionSurfaceMount extensionKey="local.leaver" point="panels" id="deck" workspaceId="w1" remotePane />,
+    )
+  })
+  assert.equal(container.textContent, 'This panel draws its own page, which only BuildDog’s desktop window shows.')
+  assert.equal(container.querySelector('iframe'), null)
+  assert.equal(asked, false)
+})
