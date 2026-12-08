@@ -525,7 +525,7 @@ old one.
 | --- | --- | --- |
 | `set`, `toggle`, `clear` | `path`, and `value` for `set` | Writes the viewer's own data; only as a press |
 | `openUrl`, `openChat`, `openFile` | `url`; `id`; `path`, `line?`, `column?` | Opens something; only from a press |
-| `required` | `value` | A check: not empty |
+| `required` | `value` | A check that fails only for null, undefined, empty text and an empty list, so a text of only spaces passes: trim it in the handler |
 | `regex` | `value`, `pattern` | A check: the whole value matches |
 | `length`, `numeric` | `value`, `min?`, `max?` | A check |
 | `email` | `value` | A check |
