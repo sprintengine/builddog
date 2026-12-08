@@ -463,6 +463,18 @@ Guide `packages/extension-sdk/guide/components.md`. Tests:
 `src/renderer/src/components/extensions/components/componentsDateTime.test.tsx`,
 `src/renderer/src/components/extensions/components/componentsAgentPicker.test.tsx`.
 
+**The phone's controls for a surface panel** (every component of the catalogue, drawn natively from the tree that
+the shared reader makes): the list on a chat's page in `mobile/src/features/conversations/ChatPage.tsx`, read by
+`mobile/src/features/panels/useSurfacePanels.ts` and `mobile/src/api/surfacePanels.ts`; the screen that holds a panel's
+session in `mobile/src/features/panels/SurfacePanelScreen.tsx`; the registry of views in
+`mobile/src/features/panels/surface/SurfaceView.tsx`, with the views beside it (`content.tsx`, `layout.tsx`,
+`controls.tsx`, `overlays.tsx`, `board.tsx`, `data.tsx`, `pickers.tsx`) and the rules they follow in
+`mobile/src/features/panels/panelLogic.ts` and `boardLogic.ts`. The session that every client shares is
+`packages/surface-reader/src/session.ts`, and the tree half of the stationary rule is
+`packages/surface-reader/src/stationary.ts`. Doc: section 11 of `docs/design/extension-surfaces.md`. Tests:
+`mobile/src/api/surfacePanels.regression.test.js`, `mobile/src/features/panels/panelLogic.regression.test.js`,
+`mobile/src/features/panels/boardLogic.regression.test.js`.
+
 **Extension surfaces** (a panel as data: an A2UI 1.0 surface that the extension's worker owns, which every client
 draws with its own controls; being built): the design contract
 `docs/design/extension-surfaces.md`, which says what is built and what is not. The catalogue's data form in

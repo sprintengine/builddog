@@ -15,8 +15,8 @@ fixes follow.
 3. **Lowest tier, fewest permissions.** The tier and the permissions are what
    the person is asked to allow. A field above the tier fails validation.
 4. **A panel is data.** A surface panel's layout, model and view are JSON that
-   the worker sends. The desktop window, a paired window and a browser tab
-   draw it, and the phone does not yet. Its handlers check what a
+   the worker sends. The desktop window, a paired window, a browser tab and
+   the phone draw it. Its handlers check what a
    viewer sends, since the worker trusts nothing that a client says, and a
    draft lives under `/view` at a path that the worker does not write (the
    `panels` topic).

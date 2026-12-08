@@ -7,8 +7,8 @@ interactive components, the worker's side: defining a panel, its models,
 its actions and the seam that the host implements (section 13), with the
 testing kit's headless viewer, and the wire from the worker on a server to
 every client that reaches it, with the pane tab that draws a panel (section
-9). The phone and the removal of the old panel kind (sections 11 and 12) are
-the plan that later changes build to.
+9), the phone's own renderer (section 11) and the removal of the old panel
+kind (section 12).
 
 ## 1. The rule
 
@@ -57,7 +57,7 @@ It does not give, and we add:
 | No ordering or acknowledgement: a late update overwrites a local change. | Revisions and numbered edits (section 7).                                                      | Built in the reader and the worker |
 | No array insert or move.                                                 | Lists change by replacing the array, so lists stay small and a board keeps one array per lane. | A rule for authors                 |
 | Nothing about several clients viewing one surface.                       | The shared model and the view model (section 6).                                               | Built in the reader and the worker |
-| No React Native renderer.                                                | The phone's renderer is ours (section 11).                                                     | Not yet built                      |
+| No React Native renderer.                                                | The phone's renderer is ours (section 11).                                                     | Built                              |
 
 ## 3. The catalogue in its data form (built)
 
@@ -839,26 +839,75 @@ the text to what two unbounded quantifiers allow. Three in a row, as in
 `a*a*a*b`, take seconds on 2,000 letters. The cost of a test is therefore
 known before it runs, and it is charged to the budget.
 
-## 11. The phone (not yet built)
+## 11. The phone (built)
 
-The A2UI package's root entry was checked for the phone on 2026-12-07:
+The phone draws a surface panel with its own controls, from the same reader
+and the same session that a window and a browser tab use.
 
-- Its static import graph holds the package, `@preact/signals-core`, zod 3 and
-  `zod-to-json-schema`, and nothing of `lit`, the DOM or `window`.
-- Lowered by the phone's own Babel preset and compiled by the phone's own
-  Hermes compiler (`hermes-compiler` 0.14.1), the whole graph compiles. The
-  regular expressions it builds at load time with Unicode property escapes
-  (`\p{XID_Start}`, `\p{XID_Continue}`) compile in Hermes too.
-- Not proven without running it on a device: `Object.hasOwn` at run time, and
-  the start-up cost of about 800 KB of bytecode. `structuredClone`, which
-  Hermes lacks, is called in one place inside a `try`, with a harmless
-  fallback.
+**The reader.** The phone runs the shared reader (`packages/surface-reader`),
+which is `@a2ui/web_core` underneath. The package is pinned in
+`mobile/package.json` at the version that the reader is built against. The
+phone's bundler finds a package's dependencies in the phone's own
+`node_modules` (`mobile/metro.config.js`), and the phone's type check finds
+them there too. The A2UI root entry was checked for the phone on 2026-12-07:
+its import graph holds nothing of `lit`, the DOM or `window`, and the phone's
+own Babel preset and Hermes compiler compile the whole graph, including the
+regular expressions with Unicode property escapes that it builds at load time.
+`structuredClone`, which Hermes lacks, is called in one place inside a `try`
+with a harmless fallback.
 
-So the phone is expected to run the same reader. It will need `@a2ui/web_core`
-in `mobile/package.json`, since the phone's bundler resolves a package's
-dependencies from the phone's own `node_modules`. If it does not run there, the
-phone gets a small reader of its own (the flat list, pointers, templates,
-functions and checks), tested against the same fixtures.
+**What is shared.** The session that subscribes to `surfaces.panel`, feeds the
+reader and sends each action (`packages/surface-reader/src/session.ts`) is the
+one that the window uses, with each client's own words and command ids handed
+in. The tree half of the stationary rule (`stationary.ts`) is shared as well.
+Each client measures where its own controls sit on screen.
+
+**Where the phone shows panels.** A chat's page lists the surface panels of
+the desktop's extensions, read from `extension.contributions` each time the
+page opens. Opening one pushes a screen that subscribes with the chat's
+workspace on the desktop, as the window's pane does for its workspace. The
+list is empty when the desktop serves no surface panels, and when the
+pairing's grant does not reach extensions.
+
+**What a viewer may do.** It comes from the pairing's grant, never from being
+a phone. A device paired to read the chats holds `extensions:read`, so it
+sees and opens a panel, and the worker refuses its actions with a sentence
+that names it. A device paired to drive the chats holds `extensions:operate`,
+and its actions run. Presses and edits go up as every client's do: numbered,
+under a command id, with the revision that the phone had drawn, and the
+reader draws an edit ahead while the worker has it.
+
+**The controls.** Each component of catalogue 7 has a view of its own
+(`mobile/src/features/panels/surface/`), and a registry ties the list of drawn
+components to the views, so the type check fails when one is missing. A
+component that the phone does not know, such as one that a newer catalogue
+adds, is drawn as one sentence that names it. To draw a new component, add
+its name to `PHONE_DRAWN_COMPONENTS`, write its view and add it to the
+registry. Where a phone works differently from a window, the phone's own way
+is used:
+
+- A Menu, a Select, a Drawer and a card's or row's context menu open as sheets
+  from the bottom edge. A long press opens a context menu, and a screen reader
+  offers it as one of the row's actions.
+- A board's card is moved by holding it until it lifts and then dragging it.
+  The board scrolls sideways when the card is held at its edge. A card that
+  is held and let go without moving opens its menu, which ends with "Move to"
+  each other lane. A screen reader moves a card one step at a time, as the
+  window's Alt and an arrow key do, and hears where it landed.
+- A table row and a tree item are selected by a tap and acted on by a long
+  press, as a double-click does in the window. A tap in a table that takes
+  several rows adds or removes that row.
+- A DateTimeInput steps its day back and forth and takes a typed time of day,
+  with the schedule editor's rules.
+- An AgentPicker opens the phone's own model picker over the desktop's list of
+  runtimes, with only the effort levels that a chat runs.
+
+**What the phone does not do.** A Textarea's `onSubmit` is not reached, since
+the phone's return key starts a new line. A panel's `openFile` does nothing,
+since the phone has no editor to bring a file forward in. A panel's own images
+are drawn as empty frames, as in the window. A web address is opened in the
+system browser after the person is asked, and "Always allow" is kept until the
+app quits.
 
 ## 12. What is removed (built)
 
@@ -1063,7 +1112,6 @@ Open:
 - **A remote extension that this window does not run.** Its press that opens a
   chat or a file does nothing, since the window has no host of the extension
   to route it through.
-- **The phone** does not draw surface panels yet (section 11).
 - **Opening a panel on a screen from a server with no window.** `extension.open`
   and an extension's own `openPanel` show a panel in a window of the machine
   that the server runs on, which only the desktop's server has. A standalone,

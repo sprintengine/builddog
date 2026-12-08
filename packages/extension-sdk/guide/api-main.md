@@ -323,8 +323,8 @@ invoker)` and `unsubscribe(viewerId)`, with messages that go down to one viewer 
 does, and so does the testing kit's `openSurface`.
 
 BuildDog shows a surface panel to the clients of the machine that runs your
-worker which may read its extensions. The desktop window, a paired window and
-a browser tab draw a surface panel, and the phone does not yet. An action of a client that may not operate
+worker which may read its extensions. The desktop window, a paired window, a
+browser tab and the phone draw a surface panel. An action of a client that may not operate
 extensions, such as a device paired only to read the chats, is refused with a
 sentence that names it before your handler runs. When your worker stops, each viewer
 is told in a sentence, and when it starts again, each gets a fresh snapshot.

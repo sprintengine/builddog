@@ -115,8 +115,8 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
       'sections, MCP tools, chats and more to BuildDog) as a project ready to build: extension/extension.json, ' +
       'TypeScript source that loads with no build step, tests against the SDK fake hosts and its headless panel ' +
       'viewer, and the check and dev-loop scripts, and IDEA.md holding the brief. An extension belongs to a ' +
-      'server: its worker owns each panel as data, and the desktop window, a paired window and a browser tab ' +
-      'draw it, while the phone does not yet.' +
+      'server: its worker owns each panel as data, and the desktop window, a paired window, a browser tab ' +
+      'and the phone draw it.' +
       ' Use it whenever you are asked to build an extension, plugin or ' +
       'module for BuildDog, rather than writing those files yourself. It never writes over anything: ' +
       'the folder must be new or empty, and one that already holds an extension is handed back untouched. Before ' +
@@ -155,7 +155,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           description:
             'What the project starts as. "surface-panel" (the default) is a panel that the worker owns as data ' +
             '(`definePanel`, `"ui": "surface"`) and that BuildDog draws with its own controls in the desktop ' +
-            'window, a paired window and a browser tab, though not yet on the phone. Start there for any panel. The others: blank ' +
+            'window, a paired window, a browser tab and the phone. Start there for any panel. The others: blank ' +
             '(a desktop-only panel that says hello: the smallest project that draws its own page), panel (a desktop-only panel that draws its own page ' +
             'in a frame, `"ui": "html"`, shown only in the desktop’s own window: choose it only when the panel ' +
             'must own its pixels), door (a desktop-only page of its own, opened from the Extensions page), ' +
