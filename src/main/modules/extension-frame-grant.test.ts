@@ -39,7 +39,6 @@ const access = (over: Partial<ExtensionAccess> = {}): ExtensionAccess => ({
   editors: [],
   hooks: [],
   localServers: [],
-  providers: [],
   ...over,
 })
 

@@ -45,8 +45,8 @@ Rules:
 - A development folder (the `dev-loop` topic) is approved once, for that
   folder and for what it may do, not for its code: its permissions, tier,
   worker and background, its MCP tools and their access, the BuildDog actions
-  its commands run, its custom editors and hooks, its local MCP servers'
-  command, arguments and environment, and its providers' key origins. Saves
+  its commands run, its custom editors and hooks, and its local MCP servers'
+  command, arguments and environment. Saves
   keep the approval; a save that asks for more of any of those waits for the
   person again (`dev watch` prints `approval` with what grew); asking for
   less keeps it. Settings marks it "Development folder" and shows its folder,

@@ -91,9 +91,9 @@ unreleased SDK, depend on a local tarball
 — the scaffolder's `--sdk-tarball` option sets that up, and a project BuildDog
 scaffolds depends on the copy that ships with BuildDog.
 
-## Skills, MCP servers and providers
+## Skills and MCP servers
 
-An extension hands agents a skill, an MCP server or a model provider with
-`contributes.skills`, `contributes.mcpServers` and `contributes.providers` in
+An extension hands agents a skill or an MCP server with
+`contributes.skills` and `contributes.mcpServers` in
 its extension.json (the `manifest` topic), and publishes them the way it
 publishes everything else. There is no separate bundle for them.

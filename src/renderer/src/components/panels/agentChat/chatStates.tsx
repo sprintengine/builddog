@@ -12,7 +12,6 @@ export type ChatReadiness =
   | { kind: 'no-workspace-folder' }
   | { kind: 'provider-unavailable'; providerId: string }
   | { kind: 'model-unavailable'; providerId: string; modelId: string }
-  | { kind: 'missing-key'; providerId: string }
   | { kind: 'error'; message: string }
   // A New chat opened before its worktree (utils/newChatWorktree.ts): nothing
   // starts until the worktree is the chat's folder, or the attempt failed.
@@ -25,7 +24,6 @@ export const READINESS_COPY: Record<Exclude<ChatReadiness['kind'], 'ready' | 'lo
   'preparing-worktree': copy.panels.agentChat.chatStates.preparingWorktree,
   'provider-unavailable': copy.panels.agentChat.chatStates.providerNotInstalled,
   'model-unavailable': copy.panels.agentChat.chatStates.modelNotOffered,
-  'missing-key': copy.panels.agentChat.chatStates.addAnApiKey,
   error: copy.panels.agentChat.chatStates.conversationProvidersAreUnavailable,
 }
 
@@ -87,16 +85,11 @@ export function ReadinessState({
       ? copy.panels.agentChat.chatStates.thisConversationProviderIsnt
       : readiness.kind === 'model-unavailable'
         ? copy.panels.agentChat.chatStates.thisModelIsntAvailable
-        : readiness.kind === 'missing-key'
-          ? copy.panels.agentChat.chatStates.addAnAPIKeyTo
-          : readiness.kind === 'no-workspace-folder'
-            ? copy.panels.agentChat.chatStates.openAWorkspaceFolderFirst
-            : copy.panels.agentChat.chatStates.conversationIsUnavailable
+        : readiness.kind === 'no-workspace-folder'
+          ? copy.panels.agentChat.chatStates.openAWorkspaceFolderFirst
+          : copy.panels.agentChat.chatStates.conversationIsUnavailable
   const offerSwitch =
-    canSwitchModel &&
-    (readiness.kind === 'provider-unavailable' ||
-      readiness.kind === 'model-unavailable' ||
-      readiness.kind === 'missing-key')
+    canSwitchModel && (readiness.kind === 'provider-unavailable' || readiness.kind === 'model-unavailable')
   return (
     <div className={`flex h-full flex-col items-center justify-center px-8 text-center ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
       <ChatGlyph className="mb-4 h-[30px] w-[30px] text-[color:var(--text-subtle)]" />

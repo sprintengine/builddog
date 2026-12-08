@@ -340,7 +340,6 @@ function served(key: string, installedAt: number | undefined, title = 'Back'): E
       'settings',
       'skills',
       'mcpServers',
-      'providers',
     ].map((point) => [point, []]),
   ) as unknown as ExtensionManifestView['contributes']
   return {

@@ -10,7 +10,6 @@ import { expect, test } from 'vitest'
 import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
 import { DesignSystemSettings } from './DesignSystemSettings'
 import { ProjectKnowledgeList } from './ProjectKnowledgeList'
-import { ProviderSettingsTab } from './ProviderSettingsTab'
 
 function render(element: React.ReactElement, api: Record<string, unknown> = {}): HTMLElement {
   ;(window as unknown as { api: unknown }).api = api
@@ -35,11 +34,4 @@ test('Knowledge with no workspace open is the kit empty state', () => {
   expect(
     emptyStateTitled(render(<ProjectKnowledgeList activeProjectRoot={null} />), 'Open a workspace first.'),
   ).not.toBe(null)
-})
-
-test('Providers still loading is the kit loading state, announced', () => {
-  const pending = new Promise(() => {})
-  // A window with a Studio to ask, which has not answered.
-  const status = render(<ProviderSettingsTab />, { studioWindowTicket: () => pending }).querySelector('[role="status"]')
-  expect(status?.textContent).toBe('Loading providers…')
 })

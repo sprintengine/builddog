@@ -66,7 +66,6 @@ async function withRuntime(
     getProviderById: () => undefined,
     secretStore: {
       getStatus: async () => ({ ok: false, message: 'unused' }),
-      resolveSecret: async () => ({ ok: false, message: 'unused' }),
     },
     ...(options.now ? { now: options.now } : {}),
     ...(options.transcriptLimits ? { transcriptLimits: options.transcriptLimits } : {}),

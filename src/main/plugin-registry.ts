@@ -18,17 +18,12 @@ import { validateManifestStructure } from './plugin-manifest-validate'
 import { declaredPermissionModes, declaredPermissionPresets, pluginHostedVia } from './plugin-render'
 import { copy } from '../shared/copy'
 
-// The agent CLIs and the conversation providers Studio knows. The CLIs and
-// Studio's own providers ship with the app (`resources/plugins/<id>/plugin.json`);
-// a provider an extension adds (`contributes.providers` in its extension.json)
-// is read live from what the installed extensions project
-// (server/extensions/agent-contributions), under an id its install key
-// namespaces, so it can never take a built-in's.
+// The agent CLIs and the conversation providers Studio knows. Both ship with
+// the app (`resources/plugins/<id>/plugin.json`). A conversation provider is an
+// agent runtime that runs a chat; none is a model endpoint Studio calls itself.
 
 export type PluginRegistryOptions = {
   bundledRoot: string
-  /** The providers installed extensions add now: read on every lookup, so an install or an uninstall holds at once. */
-  extensionProviders?: () => LoadedConversationProvider[]
 }
 
 export type PluginRegistry = {
@@ -55,19 +50,6 @@ export type PluginRegistryLoadReport = {
 export function createPluginRegistry(options: PluginRegistryOptions): PluginRegistry {
   const plugins = new Map<string, LoadedPlugin>()
   const providers = new Map<string, LoadedConversationProvider>()
-
-  // An extension's provider id holds its install key (`<publisher>.<id>/…`),
-  // which no built-in id does; one that somehow matched a built-in is left out
-  // rather than allowed to stand in for it.
-  function extensionProviders(): LoadedConversationProvider[] {
-    return (options.extensionProviders?.() ?? []).filter(
-      (provider) => !plugins.has(provider.manifest.id) && !providers.has(provider.manifest.id),
-    )
-  }
-
-  function allProviders(): LoadedConversationProvider[] {
-    return [...providers.values(), ...extensionProviders()]
-  }
 
   function bundledReport(entries: Array<BundledEntry>): PluginRegistryLoadReport {
     plugins.clear()
@@ -112,14 +94,14 @@ export function createPluginRegistry(options: PluginRegistryOptions): PluginRegi
     },
 
     listConversationProviders(): ConversationProviderListEntry[] {
-      return allProviders().map((p) => ({
+      return Array.from(providers.values()).map((p) => ({
         id: p.manifest.id,
         displayName: p.manifest.displayName,
         source: p.source,
         version: p.manifest.version,
         providerType: p.manifest.providerType,
         models: p.manifest.models,
-        supportsDynamicModels: Boolean(p.manifest.openaiCompatible?.modelsPath),
+        supportsDynamicModels: false,
         credentialSource: p.manifest.providerType === 'agent-harness' ? 'native' : p.manifest.auth ? 'api-key' : 'none',
         adapter: p.adapter,
       }))
@@ -130,7 +112,7 @@ export function createPluginRegistry(options: PluginRegistryOptions): PluginRegi
     },
 
     loadedConversationProviders(): LoadedConversationProvider[] {
-      return allProviders()
+      return Array.from(providers.values())
     },
 
     get(id: string): LoadedPlugin | undefined {
@@ -138,7 +120,7 @@ export function createPluginRegistry(options: PluginRegistryOptions): PluginRegi
     },
 
     getConversationProvider(id: string): LoadedConversationProvider | undefined {
-      return providers.get(id) ?? extensionProviders().find((provider) => provider.manifest.id === id)
+      return providers.get(id)
     },
 
     validateManifestSource,
@@ -238,8 +220,8 @@ export function validateManifestSource(source: string): PluginManifestValidation
   return validateManifestStructure(parsed)
 }
 
-// Studio's own providers are declarative (an OpenAI-compatible endpoint). A
-// bundled executable adapter runs only when its entry's bytes match the hash
+// Studio's own providers are declarative: their adapters are part of the app.
+// A bundled executable adapter runs only when its entry's bytes match the hash
 // its manifest names.
 function classifyBundledProviderAdapter(
   manifest: ConversationProviderManifest,

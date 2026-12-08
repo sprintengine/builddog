@@ -2,8 +2,7 @@
 // "Installed" inventory. The React component (`InstalledExtensionsInventory.tsx`)
 // owns the IPC calls and rendering; everything that can be unit-tested without a
 // renderer lives here so the lifecycle states (loading / unsupported /
-// unavailable / error / empty / populated) get node-level coverage like
-// `providerSettings.ts`.
+// unavailable / error / empty / populated) get node-level coverage.
 //
 // This is the single canonical inventory surface across the extension
 // primitives — MCP servers, skills and capability modules; agent CLIs live in

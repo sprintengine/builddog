@@ -55,7 +55,7 @@ function approval(folder: string): ExtensionApprovalRecord {
     {
       permissions: [],
       tier: 'ui',
-      contributes: { mcpTools: [], commands: [], customEditors: [], hooks: [], mcpServers: [], providers: [] },
+      contributes: { mcpTools: [], commands: [], customEditors: [], hooks: [], mcpServers: [] },
     } as never,
     {},
   )

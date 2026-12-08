@@ -115,7 +115,6 @@ async function setup(now: () => number = () => 1_000) {
     getProviderById: () => undefined,
     secretStore: {
       getStatus: async () => ({ ok: false, message: 'unused' }),
-      resolveSecret: async () => ({ ok: false, message: 'unused' }),
     },
     now,
   })

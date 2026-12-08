@@ -718,21 +718,6 @@ export function AgentsSettingsIcon({ className }: IconProps) {
   )
 }
 
-export function ProvidersSettingsIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M8.5 3v3.5M15.5 3v3.5" stroke="currentColor" strokeWidth={iconStroke} strokeLinecap="round" />
-      <path
-        d="M6.5 6.5h11V10a5.5 5.5 0 0 1-11 0Z"
-        stroke="currentColor"
-        strokeWidth={iconStroke}
-        strokeLinejoin="round"
-      />
-      <path d="M12 15.5V21" stroke="currentColor" strokeWidth={iconStroke} strokeLinecap="round" />
-    </svg>
-  )
-}
-
 export function GithubSettingsIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">

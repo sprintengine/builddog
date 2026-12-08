@@ -92,7 +92,6 @@ test('moduleConversationSeam', async () => {
     getProviderById: () => undefined,
     secretStore: {
       getStatus: async () => ({ ok: false, message: 'unused' }),
-      resolveSecret: async () => ({ ok: false, message: 'unused' }),
     },
     adapters: [
       {

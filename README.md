@@ -150,8 +150,8 @@ for you.
 | Z.AI | `claude`, pointed at Z.AI |
 | Generic Shell | `sh`, for driving any command-line program as an agent |
 
-Alongside those, three model providers are available for the app's own
-conversation agents: the Claude Agent SDK harness, OpenRouter and xAI.
+Chats in the app run on the same agents, through their SDKs or their own
+protocols. The app does not call a model endpoint itself with an API key.
 
 Adding another CLI does not require changing the app. A plugin manifest is
 enough — see the ones the app ships in [resources/plugins/](resources/plugins/)

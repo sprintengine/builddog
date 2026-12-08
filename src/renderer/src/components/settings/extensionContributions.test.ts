@@ -25,7 +25,6 @@ function contributes(over: Partial<Contributes> = {}): Pick<ExtensionManifestVie
       settings: [],
       skills: [],
       mcpServers: [],
-      providers: [],
       ...over,
     },
   }

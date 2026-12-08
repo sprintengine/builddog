@@ -19,7 +19,6 @@ import { pathToFileURL } from 'node:url'
 
 import { parse } from 'es-module-lexer/js'
 
-import { providerOrigin } from './agent-contributions.js'
 import type { PanelCheck, PanelCheckAnswer } from './check-panel.js'
 import { CliError } from './cli-output.js'
 import { parseLanguageConfiguration, parseTextMateGrammar } from './content-syntaxes.js'
@@ -252,10 +251,9 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
 function needsApproval(manifest: ExtensionManifest): boolean {
   if (manifest.tier === 'content') return false
   if (manifest.tier !== 'declarative') return true
-  const { commands, menus, topBarItems, mcpServers, providers } = manifest.contributes
+  const { commands, menus, topBarItems, mcpServers } = manifest.contributes
   return (
-    commands.length + menus.length + topBarItems.length + providers.length > 0 ||
-    mcpServers.some((server) => server.transport === 'stdio')
+    commands.length + menus.length + topBarItems.length > 0 || mcpServers.some((server) => server.transport === 'stdio')
   )
 }
 
@@ -289,10 +287,6 @@ export function inspectExtension(validated: ValidatedExtension): Record<string, 
       localMcpServers: manifest.contributes.mcpServers
         .filter((server) => server.transport === 'stdio')
         .map((server) => ({ id: server.id, command: server.command, args: server.args ?? [] })),
-      providers: manifest.contributes.providers.map((provider) => ({
-        id: provider.id,
-        keySentTo: providerOrigin(provider.baseUrl),
-      })),
     },
     contributes,
     files: Object.keys(validated.files).length,

@@ -56,11 +56,7 @@ test('read-path', async () => {
   )
 
   function bundledManifests(): Map<string, PluginManifest> {
-    const registry = createPluginRegistry(
-      createAppPluginRegistryOptions(join(process.cwd(), 'resources', 'plugins'), () =>
-        join(process.cwd(), '.does-not-exist'),
-      ),
-    )
+    const registry = createPluginRegistry(createAppPluginRegistryOptions(join(process.cwd(), 'resources', 'plugins')))
     registry.loadSync()
     return new Map(
       registry

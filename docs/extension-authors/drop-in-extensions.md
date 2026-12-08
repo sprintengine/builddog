@@ -13,8 +13,8 @@ An extension's folder is named for its install key, `<publisher>.<id>`; one
 installed from a folder is `local.<id>`. A development folder (below) is not
 copied there: it loads from where it is, under `local.<id>`. Agent CLIs are not installed this
 way: they ship with the app, and nothing a user installs adds or replaces one.
-Model providers, skills and MCP servers come from extensions
-(`contributes.providers`, `contributes.skills`, `contributes.mcpServers`).
+Skills and MCP servers come from extensions (`contributes.skills`,
+`contributes.mcpServers`).
 
 The extension root can be relocated with the `SPRINTENGINE_USER_EXTENSION_ROOT`
 environment variable (the dev harness honours it).
@@ -207,13 +207,12 @@ pack it (`builddog-extension pack extension`), install the packed copy,
 and restart the app so it reads the dev key. A development folder's
 signature is not read, so this is for an installed copy.
 
-### Skills, MCP servers and model providers
+### Skills and MCP servers
 
-An extension hands the person's agents and chats skills, MCP servers and model
-providers with `contributes.skills`, `contributes.mcpServers` and
-`contributes.providers` in its extension.json (the SDK guide's `manifest`
-topic; the `agent-kit` template is a skill and a local MCP server). They are
-declarative: no worker runs for them.
+An extension hands the person's agents and chats skills and MCP servers with
+`contributes.skills` and `contributes.mcpServers` in its extension.json (the
+SDK guide's `manifest` topic; the `agent-kit` template is a skill and a local
+MCP server). They are declarative: no worker runs for them.
 
 - **Skills** are folders holding a `SKILL.md`. BuildDog copies each into a
   folder of its own and hands it to agents at launch, in every workspace on the
@@ -225,16 +224,14 @@ declarative: no worker runs for them.
   arguments and environment shown; an update that changes them, or the files
   of the extension they run, asks again, and until then the server is held
   back.
-- **Model providers** are OpenAI-compatible endpoints chats can use. Each asks
-  for approval once, naming the origin its key goes to; the key is entered in
-  Settings, stored under `<publisher>.<id>/<provider id>`, never read from an
-  environment variable, and sent to that origin only. An update that moves a
-  provider to another origin asks again. A provider may not take the id of one
-  of BuildDog's own.
+
+Extensions once added model providers too (`contributes.providers`). BuildDog
+no longer reads that field: chats run on agent runtimes only. A manifest that
+still declares it validates and installs as before, and nothing is added.
 
 An update that drops one of them takes it back from agents, and an uninstall
-takes back everything the extension handed them, the keys entered for its
-providers included.
+takes back everything the extension handed them. It also removes a key that
+was entered for one of its providers while those were read.
 
 Its worker can also serve MCP tools of its own through `contributes.mcpTools`
 and `registerMcpTools`, and put one of BuildDog's own skills in a workspace with

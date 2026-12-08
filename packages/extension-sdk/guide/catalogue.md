@@ -96,7 +96,7 @@ extension the person switched off is not updated on its own.
 
 An extension, or some of its versions, that turns out harmful is put on the
 kill list. BuildDog reads the list periodically; a killed version is switched
-off, everything it added (surfaces, tools, skills, MCP servers, providers) is
+off, everything it added (surfaces, tools, skills, MCP servers) is
 retracted, and Settings says why. BuildDog reads the list again before every
 install and update, and a killed version cannot be installed. Without a list
 read now, an install uses the copy BuildDog kept; with none kept, nothing

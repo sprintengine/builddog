@@ -1795,10 +1795,6 @@ export const en = {
         theTier: (tier: unknown) => `the "${tier}" tier`,
         aWorker: 'a worker',
         aHook: (line: string) => `a hook: ${line.charAt(0).toLowerCase()}${line.slice(1)}`,
-        theModelProviderSending: (id: unknown, origin: unknown) =>
-          `the model provider "${id}", sending its key to ${origin}`,
-        theModelProviderSendingInstead: (id: unknown, origin: unknown, before: unknown) =>
-          `the model provider "${id}" sending its key to ${origin} instead of ${before}`,
       },
       // src/main/modules/extension-content.ts
       extensionContent: {
@@ -2005,12 +2001,6 @@ export const en = {
       adapterEntryMustBeA: 'adapter.entry must be a safe relative path inside the provider package.',
       adapterSha256MustBeA: 'adapter.sha256 must be a hex-encoded sha256 digest of the adapter entry.',
       adapterEntryIsOnlyValid: 'adapter.entry is only valid for trusted-executable adapters.',
-      openaiCompatibleMustBeAnObject: 'openaiCompatible must be an object when present.',
-      openaiCompatibleBaseUrlIsRequired: 'openaiCompatible.baseUrl is required.',
-      openaiCompatibleBaseUrlMustUseHttp: 'openaiCompatible.baseUrl must use http or https.',
-      openaiCompatibleBaseUrlMustBeA: 'openaiCompatible.baseUrl must be a valid URL.',
-      openaiCompatibleChatCompletionsPath: 'openaiCompatible.chatCompletionsPath must be an absolute URL path.',
-      openaiCompatibleModelsPathMustBeAn: 'openaiCompatible.modelsPath must be an absolute URL path.',
       signatureMustBeAnObject: 'signature must be an object when present.',
       signatureAlgorithmMustBeEd25519: 'signature.algorithm must be "ed25519".',
       signaturePublicKeyMustBeBase64: 'signature.publicKey must be base64.',
@@ -2947,30 +2937,6 @@ export const en = {
         codexTimedOut: (method: unknown) => `Codex ${method} timed out.`,
         codexConnectionClosed: 'Codex connection closed.',
         codexProcessExited: (code: number | null) => `Codex process exited${code === null ? '' : ` (${code})`}`,
-      },
-      // src/main/providers/openai-compatible-provider.ts
-      openaiCompatibleProvider: {
-        openAICompatibleProviderConfigIs: 'OpenAI-compatible provider config is missing.',
-        providerEndpointMustUseHttp: 'Provider endpoint must use http or https.',
-        providerEndpointIsNotOn: (path: unknown, baseUrl: unknown) => `Provider endpoint ${path} is not on ${baseUrl}.`,
-        conversationProviderIsNotInstalled: 'Conversation provider is not installed.',
-        providerDoesNotExposeA: 'Provider does not expose a model catalog.',
-        providerModelsEndpointURLIs: 'Provider models endpoint URL is invalid.',
-        modelCatalogRequestFailed: (status: unknown) => `Model catalog request failed (${status}).`,
-        providerReturnedAMalformedModel: 'Provider returned a malformed model catalog.',
-        modelCatalogEndpointCouldNot: 'Model catalog endpoint could not be reached.',
-        openAICompatibleAPI: 'OpenAI-compatible API',
-        openAICompatibleProviderDescriptorIs: 'OpenAI-compatible provider descriptor is unavailable.',
-        providerAPIKeyIsNot: 'Provider API key is not configured.',
-        providerDidNotReturnA: 'Provider did not return a streaming response body.',
-        providerStreamWasInterrupted: 'Provider stream was interrupted.',
-        providerReturnedMalformedStreaming: 'Provider returned malformed streaming data.',
-        providerStreamEndedBeforeCompletion: 'Provider stream ended before completion.',
-        providerEndpointCouldNotBe: 'Provider endpoint could not be reached.',
-        providerRejectedTheAPIKey: 'Provider rejected the API key.',
-        providerRateLimitWasReached: 'Provider rate limit was reached.',
-        providerRejectedTheSelectedModel: 'Provider rejected the selected model or request.',
-        providerEndpointDidNotAccept: 'Provider endpoint did not accept the chat-completions request.',
       },
       // src/main/providers/tool-result-images.ts
       toolResultImages: {
@@ -4989,7 +4955,6 @@ export const en = {
       conversationProviderAdapterIsNot: 'Conversation provider adapter is not trusted for execution.',
       conversationProviderSecretIsNot: 'Conversation provider secret is not configured.',
       conversationProviderAdapterIs: 'Conversation provider adapter is unavailable.',
-      conversationProviderSecretResolverIs: 'Conversation provider secret resolver is unavailable.',
       commandReceiptsAreUnavailable: 'Command receipts are unavailable.',
       conversationCommandFailed: 'Conversation command failed.',
       conversationAndToolIdentityAre: 'Conversation and tool identity are required.',
@@ -6355,6 +6320,8 @@ export const en = {
       theCLIWasntFoundFrom: (displayName: unknown) =>
         `The ${displayName} CLI wasn’t found from the app. Launch BuildDog from a terminal, or set a command override in Settings → CLI runtimes.`,
       cLIDefault: 'CLI default',
+      conversationProviderIsNotInstalled: 'Conversation provider is not installed.',
+      providerDoesNotExposeA: 'Provider does not expose a model catalog.',
     },
     // src/main/editor-save-target.ts
     editorSaveTarget: {
@@ -6485,8 +6452,6 @@ export const en = {
       readWhatYourTerminalsShow: 'Read what your terminals show, which can include what commands print',
       yourAgentsWillRunIts: (where: string) =>
         `Your agents will run its local MCP servers on ${where}, with full access to your account: read each command, its arguments and its environment below. An update that changes them, or the files they run, asks again.`,
-      chatsCanUseItsModel:
-        'Chats can use its model providers; a key you enter for one is sent only to the address shown below.',
       itsCodeRunsIsolatedBut: (where: string) =>
         `Its code runs isolated, but it asks to change the files in your workspaces, and a project’s files can run code: approving it gives it full access to your account on ${where}.`,
       thisComputer: 'this computer',
@@ -7188,12 +7153,10 @@ export const en = {
         preparingWorktree: 'Preparing worktree…',
         providerNotInstalled: 'This conversation provider is not installed. Reinstall it to use this agent.',
         modelNotOffered: 'The selected model is not offered by this provider. Pick another model in settings.',
-        addAnApiKey: 'Add an API key for this provider in Settings → Providers before starting.',
         ready: 'Ready',
         checkingProvider: 'Checking provider…',
         thisConversationProviderIsnt: 'This conversation provider isn’t installed',
         thisModelIsntAvailable: 'This model isn’t available',
-        addAnAPIKeyTo: 'Add an API key to start',
         openAWorkspaceFolderFirst: 'Open a workspace folder first',
         conversationIsUnavailable: 'Conversation is unavailable',
       },
@@ -11744,12 +11707,9 @@ export const en = {
       ignoredKeys: (keys: unknown) => `Ignored in its SKILL.md, so agents are not handed it: ${keys}`,
       hostedMcpServer: (name: unknown) => `MCP server ${name}, hosted`,
       localMcpServer: (name: unknown) => `MCP server ${name}, run on this computer`,
-      provider: (name: unknown) => `Model provider ${name}`,
       runs: (commandLine: unknown) => `Runs ${commandLine}`,
       withEnvironment: (variables: unknown) => `With ${variables}`,
       reaches: (url: unknown) => `Reaches ${url}`,
-      keySentTo: (origin: unknown) => `Your key for it is sent to ${origin} only`,
-      noKey: (origin: unknown) => `Calls ${origin}, with no key`,
       extensionPathMeans: (token: unknown) => `${token} is the extension’s own folder`,
       door: (label: unknown) => `${label} view`,
       door2: (value: unknown) => `${value} view`,
@@ -12202,42 +12162,6 @@ export const en = {
       setFor: (name: string) => `Set a knowledge base for ${name}`,
       removeFor: (name: string) => `Remove the knowledge base for ${name}`,
     },
-    // src/renderer/src/components/settings/providerSettings.ts
-    providerSettings: {
-      restartTheAppToUse: 'Restart the app to use this tab.',
-      conversationProvidersAreUnavailable: 'Conversation providers are unavailable.',
-    },
-    // src/renderer/src/components/settings/ProviderSettingsTab.tsx
-    providerSettingsTab: {
-      removeAPIKey: (displayName: unknown) => `Remove ${displayName} API key?`,
-      removesTheKeyFromThis: 'Removes the key from this device. You can add it again later.',
-      removeKey: 'Remove key',
-      providers: 'Providers',
-      checkingForChanges: 'Checking for changes',
-      loadingProviders: 'Loading providers…',
-      couldNotLoadTheConversation: 'Could not load the conversation providers.',
-      retry: 'Retry',
-      noProvidersInstalled: 'No providers installed.',
-      conversationProviders: 'Conversation providers',
-      aPIKeyIsSaved: (displayName: unknown) => `${displayName} API key is saved`,
-      setFromTheEnvironment: 'Set from the environment.',
-      keptForThisSessionOnly: 'BuildDog keeps this key only until you quit the app.',
-      pasteAPIKey: 'Paste API key',
-      apiKeyFor: (provider: string) => `${provider} API key`,
-      enterAnAPIKeyBefore: 'Enter an API key before saving.',
-      aPIKeySaved: 'API key saved.',
-      aPIKeyRemoved: 'API key removed.',
-      removing: 'Removing…',
-      remove: 'Remove',
-      saving: 'Saving…',
-      save: 'Save',
-      keyStatusUnavailable: 'Key status unavailable.',
-      conversationProvidersAreUnavailable: 'Conversation providers are unavailable.',
-      couldNotSaveTheAPI: 'Could not save the API key.',
-      couldNotRemoveTheAPI: 'Could not remove the API key.',
-      checkingTheKey: 'Checking the key…',
-      noAPIKeyNeeded: 'No API key needed',
-    },
     // src/renderer/src/components/settings/QuitConfirmationSetting.tsx
     quitConfirmationSetting: {
       askBeforeQuittingWhileAgents: 'Ask before quitting while agents are working',
@@ -12333,7 +12257,6 @@ export const en = {
       shortcuts: 'Shortcuts',
       settledChats: 'Settled chats',
       agents: 'Agents',
-      providers: 'Providers',
       machines: 'Machines',
       worktrees: 'Worktrees',
       versionControl: 'Version control',
@@ -15145,11 +15068,6 @@ export const en = {
         },
       },
       agentContributions: {
-        // src/server/extensions/agent-contributions/install-checks.ts
-        installChecks: {
-          isTheIdOfOne: (id: unknown) =>
-            `"${id}" is the id of one of BuildDog’s own providers or agents; choose another.`,
-        },
         // src/server/extensions/agent-contributions/projection.ts
         projection: {
           skillsFromTheExtension: (name: unknown) => `Skills from the extension ${name}.`,

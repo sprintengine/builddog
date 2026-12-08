@@ -61,7 +61,7 @@ test("once the CLI has reported, its models are the catalog, as this machine's p
 
 test('a provider that is not a CLI, a CLI this app does not hold, or one with no model choice has no catalog', async () => {
   const catalog = catalogWith({ listClis: () => [{ id: 'codex', displayName: 'Codex' }] })
-  assert.equal(await catalog('openrouter'), null)
+  assert.equal(await catalog('not-a-cli'), null)
   assert.equal(await catalog('claude-agent'), null)
   assert.equal(await catalog('codex-agent'), null)
 })

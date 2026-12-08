@@ -562,7 +562,7 @@ status mark.
 
 `GeneralSettingsIcon` (sliders),
 `AppearanceSettingsIcon` (half-filled disc), `ShortcutsSettingsIcon`
-(keyboard), `AgentsSettingsIcon` (robot), `ProvidersSettingsIcon` (plug),
+(keyboard), `AgentsSettingsIcon` (robot),
 `GithubSettingsIcon` (branch),
 `TrackersSettingsIcon` (tagged file), `KnowledgeSettingsIcon` (node
 triangle), `DesignSystemSettingsIcon` (disc, square and triangle),

@@ -9,7 +9,6 @@ import { canonicalManifestPayload } from '../../packages/extension-sdk/src/manif
 import { agentCliSupportsConversationResume, agentCliUsesStableSessionIdForResume } from '../shared/agent-cli-resume'
 import { createPluginRegistry, validateManifestSource } from './plugin-registry'
 import { renderPluginLaunch } from './plugin-render'
-import { extensionProviderOf } from './plugin-registry-instance'
 import { test } from 'vitest'
 
 test('plugin-registry', async () => {
@@ -27,7 +26,6 @@ test('plugin-registry', async () => {
     await testCursorBundledRenderMatchesExpected()
     await testBundledManifestsDeclareOnlyCurrentPresets()
     await testFixtureManifestsValidate()
-    await testExtensionProviderNeverStandsInForABuiltIn()
     await testInvalidManifestRejectedWithIssues()
     await testIdDirectoryMismatchRejected()
     await testMissingPermissionPresetsRejected()
@@ -37,7 +35,7 @@ test('plugin-registry', async () => {
     await testSkillIntegrationValidated()
     await testInvalidSkillIntegrationRejected()
     await testProviderManifestLoadsThroughProviderListOnly()
-    await testOpenAiCompatibleProviderConfigValidated()
+    await testModelProviderManifestRejected()
     await testProviderCliFieldMixingRejected()
     await testCliProviderFieldMixingRejected()
     await testBundledExecutableProviderClassifiedAsExecutable()
@@ -75,12 +73,17 @@ test('plugin-registry', async () => {
       'opencode',
       'zai',
     ])
-    assert.equal(
-      registry.listConversationProviders().some((provider) => provider.id === 'openrouter'),
-      true,
+    // Every conversation provider is an agent runtime: none is a model
+    // endpoint the app calls itself with an API key.
+    assert.deepEqual(
+      registry
+        .listConversationProviders()
+        .filter((provider) => provider.providerType !== 'agent-harness' || provider.credentialSource !== 'native')
+        .map((provider) => provider.id),
+      [],
     )
     assert.equal(
-      registry.listConversationProviders().some((provider) => provider.id === 'xai'),
+      registry.listConversationProviders().some((provider) => provider.id === 'claude-agent'),
       true,
     )
     // CLI `auth` surfaces only its label to the renderer (gates the key-entry row);
@@ -139,7 +142,7 @@ test('plugin-registry', async () => {
     assert.equal(codexEntry?.skillIntegration?.installTargets[0].restartRequired, false)
     assert.equal(codexEntry?.skillIntegration?.invocation?.fileDropTemplate, 'Use ${{skillId}} to work {{path}}.')
     assert.equal(
-      registry.list().some((entry) => entry.id === 'openrouter'),
+      registry.list().some((entry) => entry.id === 'claude-agent'),
       false,
       'bundled provider manifests must not appear in the terminal CLI catalog',
     )
@@ -716,77 +719,6 @@ test('plugin-registry', async () => {
     )
   }
 
-  // An extension's provider is listed with the providers, never in the
-  // terminal CLI catalogue, under the namespaced id its install key gives it.
-  async function testProviderManifestLoadsThroughProviderListOnly(): Promise<void> {
-    const registry = createPluginRegistry({
-      bundledRoot: BUNDLED_ROOT,
-      extensionProviders: () => [
-        extensionProviderOf({
-          id: 'acme.models/openai-compatible',
-          localId: 'openai-compatible',
-          name: 'OpenAI Compatible',
-          baseUrl: 'https://api.example.com',
-          models: [{ id: 'gpt-5', name: 'GPT-5' }, { id: 'gpt-5-mini' }],
-          apiKey: { label: 'API key' },
-          extension: 'Acme models',
-        }),
-      ],
-    })
-    const report = await registry.load()
-    assert.deepEqual(report.rejected, [])
-    assert.equal(registry.get('acme.models/openai-compatible'), undefined)
-    assert.equal(
-      registry.listConversationProviders().find((provider) => provider.id === 'claude-agent')?.credentialSource,
-      'native',
-    )
-    assert.ok(registry.getConversationProvider('acme.models/openai-compatible'))
-    assert.ok(
-      !registry.list().some((entry) => entry.id === 'acme.models/openai-compatible'),
-      'provider manifests must not appear in the terminal CLI catalog',
-    )
-    assert.deepEqual(
-      registry.listConversationProviders().filter((entry) => entry.id === 'acme.models/openai-compatible'),
-      [
-        {
-          id: 'acme.models/openai-compatible',
-          displayName: 'OpenAI Compatible',
-          source: 'extension',
-          version: 1,
-          providerType: 'model-provider',
-          models: [{ id: 'gpt-5', displayName: 'GPT-5' }, { id: 'gpt-5-mini' }],
-          supportsDynamicModels: false,
-          credentialSource: 'api-key',
-          adapter: { kind: 'declarative', execution: 'declarative', trust: 'not_required' },
-        },
-      ],
-    )
-  }
-
-  // An extension's provider id carries its install key, so it can never be a
-  // built-in's; one that somehow were is left out, and the built-in stays.
-  async function testExtensionProviderNeverStandsInForABuiltIn(): Promise<void> {
-    const impostor = extensionProviderOf({
-      id: 'acme.models/x',
-      localId: 'x',
-      name: 'Not Claude',
-      baseUrl: 'https://api.example.com',
-      models: [{ id: 'm' }],
-      extension: 'Acme',
-    })
-    const registry = createPluginRegistry({
-      bundledRoot: BUNDLED_ROOT,
-      extensionProviders: () => [
-        { ...impostor, manifest: { ...impostor.manifest, id: 'claude-agent' } },
-        { ...impostor, manifest: { ...impostor.manifest, id: 'codex' } },
-      ],
-    })
-    registry.loadSync()
-    assert.equal(registry.getConversationProvider('claude-agent')?.source, 'bundled')
-    assert.equal(registry.getConversationProvider('codex'), undefined)
-    assert.equal(registry.listConversationProviders().filter((entry) => entry.source === 'extension').length, 0)
-  }
-
   async function testProviderCliFieldMixingRejected(): Promise<void> {
     const result = validateManifestSource(
       JSON.stringify({
@@ -794,7 +726,7 @@ test('plugin-registry', async () => {
         id: 'mixed-provider',
         displayName: 'Mixed Provider',
         version: 1,
-        providerType: 'model-provider',
+        providerType: 'agent-harness',
         models: [{ id: 'demo' }],
         binary: 'demo',
       }),
@@ -804,72 +736,36 @@ test('plugin-registry', async () => {
     assert.ok(result.issues.some((issue) => issue.path === 'binary'))
   }
 
-  async function testOpenAiCompatibleProviderConfigValidated(): Promise<void> {
-    const invalidBase = validateManifestSource(
+  // A bundled provider is listed with the providers, never in the terminal
+  // CLI catalogue.
+  async function testProviderManifestLoadsThroughProviderListOnly(): Promise<void> {
+    const registry = createPluginRegistry({ bundledRoot: BUNDLED_ROOT })
+    const report = await registry.load()
+    assert.deepEqual(report.rejected, [])
+    assert.equal(registry.get('claude-agent'), undefined)
+    assert.ok(registry.getConversationProvider('claude-agent'))
+    const listed = registry.listConversationProviders().find((entry) => entry.id === 'claude-agent')
+    assert.equal(listed?.source, 'bundled')
+    assert.equal(listed?.providerType, 'agent-harness')
+    assert.equal(listed?.credentialSource, 'native')
+    assert.deepEqual(listed?.adapter, { kind: 'declarative', execution: 'declarative', trust: 'not_required' })
+  }
+
+  // A provider manifest is an agent runtime's. One for a model endpoint that
+  // the app would call itself, or one that carries such an endpoint, is refused.
+  async function testModelProviderManifestRejected(): Promise<void> {
+    const modelProvider = validateManifestSource(
       JSON.stringify({
         kind: 'provider',
-        id: 'openai-compatible',
-        displayName: 'OpenAI Compatible',
+        id: 'model-endpoint',
+        displayName: 'Model endpoint',
         version: 1,
         providerType: 'model-provider',
         models: [{ id: 'demo' }],
-        openaiCompatible: { baseUrl: 'file:///tmp/provider', chatCompletionsPath: '/v1/chat/completions' },
       }),
     )
-    assert.equal(invalidBase.ok, false)
-    if (!invalidBase.ok) {
-      assert.ok(invalidBase.issues.some((issue) => issue.path === 'openaiCompatible.baseUrl'))
-    }
-
-    const invalidPath = validateManifestSource(
-      JSON.stringify({
-        kind: 'provider',
-        id: 'openai-compatible',
-        displayName: 'OpenAI Compatible',
-        version: 1,
-        providerType: 'model-provider',
-        models: [{ id: 'demo' }],
-        openaiCompatible: { baseUrl: 'https://api.example.test', chatCompletionsPath: '../chat' },
-      }),
-    )
-    assert.equal(invalidPath.ok, false)
-    if (!invalidPath.ok) {
-      assert.ok(invalidPath.issues.some((issue) => issue.path === 'openaiCompatible.chatCompletionsPath'))
-    }
-
-    const invalidModelsPath = validateManifestSource(
-      JSON.stringify({
-        kind: 'provider',
-        id: 'openrouter',
-        displayName: 'OpenRouter',
-        version: 1,
-        providerType: 'model-provider',
-        models: [{ id: 'demo' }],
-        openaiCompatible: { baseUrl: 'https://openrouter.ai', modelsPath: 'api/v1/models' },
-      }),
-    )
-    assert.equal(invalidModelsPath.ok, false)
-    if (!invalidModelsPath.ok) {
-      assert.ok(invalidModelsPath.issues.some((issue) => issue.path === 'openaiCompatible.modelsPath'))
-    }
-
-    const validDynamic = validateManifestSource(
-      JSON.stringify({
-        kind: 'provider',
-        id: 'openrouter',
-        displayName: 'OpenRouter',
-        version: 1,
-        providerType: 'model-provider',
-        models: [{ id: 'openai/gpt-4o-mini', displayName: 'GPT-4o mini' }],
-        auth: { type: 'api-key', label: 'OpenRouter API key', env: 'OPENROUTER_API_KEY' },
-        openaiCompatible: {
-          baseUrl: 'https://openrouter.ai',
-          chatCompletionsPath: '/api/v1/chat/completions',
-          modelsPath: '/api/v1/models',
-        },
-      }),
-    )
-    assert.equal(validDynamic.ok, true, 'a valid OpenRouter manifest with modelsPath passes validation')
+    assert.equal(modelProvider.ok, false)
+    if (!modelProvider.ok) assert.ok(modelProvider.issues.some((issue) => issue.path === 'providerType'))
   }
 
   async function testCliProviderFieldMixingRejected(): Promise<void> {
@@ -890,7 +786,7 @@ test('plugin-registry', async () => {
           toolUse: false,
           mcpServers: false,
         },
-        providerType: 'model-provider',
+        providerType: 'agent-harness',
       }),
     )
     assert.equal(result.ok, false)
@@ -907,7 +803,7 @@ test('plugin-registry', async () => {
       id: 'bundled-adapter',
       displayName: 'Bundled Adapter',
       version: 1,
-      providerType: 'model-provider',
+      providerType: 'agent-harness',
       models: [{ id: 'demo' }],
       adapter: executableAdapterSpec(),
     })
@@ -933,7 +829,7 @@ test('plugin-registry', async () => {
       id: 'entry-tampered-adapter',
       displayName: 'Entry Tampered Adapter',
       version: 1,
-      providerType: 'model-provider',
+      providerType: 'agent-harness',
       models: [{ id: 'demo' }],
       adapter: executableAdapterSpec(),
     })
@@ -957,7 +853,7 @@ test('plugin-registry', async () => {
         id: 'unsafe-adapter',
         displayName: 'Unsafe Adapter',
         version: 1,
-        providerType: 'model-provider',
+        providerType: 'agent-harness',
         models: [{ id: 'demo' }],
         adapter: { kind: 'trusted-executable', entry: '../provider.js', sha256: adapterSha256() },
       }),

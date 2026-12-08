@@ -13,11 +13,7 @@ import { test } from 'vitest'
 
 test('agent-skill-installer', async () => {
   function bundledRegistry(): PluginRegistry {
-    const registry = createPluginRegistry(
-      createAppPluginRegistryOptions(join(process.cwd(), 'resources', 'plugins'), () =>
-        join(process.cwd(), '.does-not-exist'),
-      ),
-    )
+    const registry = createPluginRegistry(createAppPluginRegistryOptions(join(process.cwd(), 'resources', 'plugins')))
     registry.loadSync()
     return registry
   }

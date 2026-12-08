@@ -43,7 +43,6 @@ import {
   extensionPathUseProblem,
   mcpCommandProblem,
   mcpServerUrlProblem,
-  providerEndpoint,
   providerPathProblem,
 } from './agent-contributions.js'
 
@@ -1205,9 +1204,9 @@ const CONTRIBUTES: ObjectNode = {
           },
         },
       },
-      doc: 'Model providers for chats: OpenAI-compatible endpoints. The person approves each at install, seeing the origin its key goes to; an update that adds one or moves it to another origin asks again.',
+      doc: 'No longer read. BuildDog used to add these OpenAI-compatible endpoints to chats as model providers, and chats now run on agent runtimes only. The field is still accepted, so a manifest that declares it validates and installs as before, and nothing is added.',
       since: V1,
-      tier: 'declarative',
+      ignored: true,
     },
     ...Object.fromEntries(
       Object.entries(EXTENSION_RESERVED_POINTS).map(([point, purpose]): [string, FieldSpec] => [
@@ -1436,16 +1435,6 @@ export type ExtensionMcpServerContribution = {
   env?: Array<{ name: string; value: string }>
   url?: string
 }
-/** An OpenAI-compatible model provider for chats. */
-export type ExtensionProviderContribution = {
-  id: string
-  name: string
-  baseUrl: string
-  chatCompletionsPath?: string
-  modelsPath?: string
-  models: Array<{ id: string; name?: string }>
-  apiKey?: { label: string }
-}
 
 export type ExtensionContributions = {
   commands: ExtensionCommandContribution[]
@@ -1464,7 +1453,6 @@ export type ExtensionContributions = {
   settings: ExtensionSettingContribution[]
   skills: ExtensionSkillContribution[]
   mcpServers: ExtensionMcpServerContribution[]
-  providers: ExtensionProviderContribution[]
 }
 
 export type ExtensionManifest = {
@@ -1519,7 +1507,6 @@ const EMPTY_CONTRIBUTIONS = (): ExtensionContributions => ({
   settings: [],
   skills: [],
   mcpServers: [],
-  providers: [],
 })
 
 /** Compare two `x.y.z` versions. */
@@ -1685,22 +1672,6 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
       for (const field of ['command', 'args', 'env'] as const)
         if (server[field] !== undefined)
           issues.push({ path: `${path}.${field}`, message: 'is for a stdio server only.' })
-    }
-  })
-  contributes.providers.forEach((provider, index) => {
-    if (provider.models.length === 0)
-      issues.push({ path: `contributes.providers[${index}].models`, message: 'must list at least one model.' })
-    for (const field of ['chatCompletionsPath', 'modelsPath'] as const) {
-      const path = provider[field] ?? (field === 'chatCompletionsPath' ? '/v1/chat/completions' : undefined)
-      if (path === undefined || agentEndpointUrlProblem(provider.baseUrl) || providerPathProblem(path)) continue
-      try {
-        providerEndpoint(provider.baseUrl, path)
-      } catch {
-        issues.push({
-          path: `contributes.providers[${index}].${field}`,
-          message: `leaves the origin of baseUrl once joined to its path.`,
-        })
-      }
     }
   })
   contributes.events.forEach((subscription, index) => {

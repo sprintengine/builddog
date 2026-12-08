@@ -50,12 +50,12 @@ file.
 `tier` says the most authority the extension needs. Each tier carries what the
 ones below it do; a field or a contribution above the tier fails validation.
 
-| Tier          | What it may carry                                                                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `content`     | Its name and images, and content BuildDog draws itself: syntaxes, keybindings, status bar items and settings. Nothing that runs, so it installs without an approval prompt.             |
-| `declarative` | Commands that run BuildDog's own commands (`action`), menu items and top bar items for them, and the skills, MCP servers and model providers it hands agents and chats. No permissions. |
-| `ui`          | Frames drawn by its own code in the desktop's own window (html panels, doors, settings sections, custom editors), and permissions.                                                    |
-| `worker`      | `main`: code that runs in the background, serves surface panels, commands without an `action`, methods and MCP tools.                                                                 |
+| Tier          | What it may carry                                                                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`     | Its name and images, and content BuildDog draws itself: syntaxes, keybindings, status bar items and settings. Nothing that runs, so it installs without an approval prompt. |
+| `declarative` | Commands that run BuildDog's own commands (`action`), menu items and top bar items for them, and the skills and MCP servers it hands agents and chats. No permissions.      |
+| `ui`          | Frames drawn by its own code in the desktop's own window (html panels, doors, settings sections, custom editors), and permissions.                                          |
+| `worker`      | `main`: code that runs in the background, serves surface panels, commands without an `action`, methods and MCP tools.                                                       |
 
 Pick the lowest tier that does the job. The install review says what the tier
 means, and a lower tier asks less of the person. `requiredExtensionTier(manifest)`
@@ -170,12 +170,11 @@ answers the least tier a manifest needs.
   responsibility; a frame's `settings.set` changes one only for someone who
   holds `settings:write`. Settings has a "Reset to default" for each setting.
 
-- **`skills`**, **`mcpServers`** and **`providers`** are what the extension
-  hands the person's agents and chats, in every workspace on the machine. They
-  are declarative: no worker runs for them. BuildDog copies each skill into a
-  folder of its own and hands it to agents at launch, gives agents each MCP
-  server beside the person's own, and lists each provider in the model
-  picker; nothing is written into a project. An update that drops one takes it
+- **`skills`** and **`mcpServers`** are what the extension hands the person's
+  agents and chats, in every workspace on the machine. They are declarative:
+  no worker runs for them. BuildDog copies each skill into a folder of its own
+  and hands it to agents at launch, and gives agents each MCP server beside
+  the person's own; nothing is written into a project. An update that drops one takes it
   back, and an uninstall takes back all of them.
   - A skill names a `path`: a folder holding its `SKILL.md` and the files it
     names. No approval is asked for it; it is listed when the extension is
@@ -203,19 +202,10 @@ answers the least tier a manifest needs.
     the extension ships (all of them but extension.sig: BuildDog cannot tell
     which files a command reads), so an update that changes any of them asks
     again; until then agents do not get it.
-  - A provider is an OpenAI-compatible endpoint: `baseUrl` (https, or plain
-    http to localhost), the paths joined after its own path
-    (`chatCompletionsPath`, by default `/v1/chat/completions`, and
-    `modelsPath` for a live model list: a base of
-    `https://api.example.com/openai` and `/v1/chat/completions` call
-    `https://api.example.com/openai/v1/chat/completions`), the
-    `models` to offer, and `apiKey` when it takes a key. BuildDog knows it as
-    `<publisher>.<id>/<provider id>` and keeps its key under that id. The person
-    enters the key in Settings; it is never read from an environment variable,
-    and it is sent to `baseUrl`'s origin only: a path that would leave it fails
-    validation, and a redirect is refused. A provider asks for approval once,
-    naming that origin, and again when an update moves it to another. It may
-    not take the id of one of BuildDog's own providers or agents.
+  - `providers` is no longer read. BuildDog used to add these
+    OpenAI-compatible endpoints to chats as model providers; chats now run on
+    agent runtimes only. A manifest that still declares the field validates
+    and installs as before, and nothing is added.
 
 Every point defaults to empty. The points held for later formats (themes,
 fonts, agent providers run by an extension's own code and the rest, listed
@@ -387,7 +377,7 @@ markers.
 | `contributes.mcpServers[].env[].name` | string | yes | 0.13.0 |  | The variable’s name. |
 | `contributes.mcpServers[].env[].value` | string | yes | 0.13.0 |  | Its value, as written: BuildDog reads none from its own environment, and a value naming a variable (`${…}`, `{env:…}`) is refused, since an agent would fill it in from the person’s machine. `${extensionPath}` stands for the installed folder. |
 | `contributes.mcpServers[].url` | string |  | 0.13.0 |  | Where an `http` server is: `https`, or plain `http` to localhost. It names no variable (`${…}`, `{env:…}`): an agent would fill one in from the person’s machine. Nor `${extensionPath}`: a hosted server is not in the extension’s folder. |
-| `contributes.providers` | object[] (at most 8) |  | 0.13.0 | declarative | Model providers for chats: OpenAI-compatible endpoints. The person approves each at install, seeing the origin its key goes to; an update that adds one or moves it to another origin asks again. |
+| `contributes.providers` | object[] (at most 8) |  | 0.13.0 |  | No longer read. BuildDog used to add these OpenAI-compatible endpoints to chats as model providers, and chats now run on agent runtimes only. The field is still accepted, so a manifest that declares it validates and installs as before, and nothing is added. |
 | `contributes.providers[].id` | string | yes | 0.13.0 |  | Id, unique among this extension’s providers. BuildDog knows it, and keeps its key, as `<publisher>.<id>/<provider id>`. |
 | `contributes.providers[].name` | string | yes | 0.13.0 |  | Its name in the model picker. |
 | `contributes.providers[].baseUrl` | string | yes | 0.13.0 |  | The OpenAI-compatible API’s base: `https`, or plain `http` to localhost. Its key is sent to this origin and no other, and the install review names it. A path on it is kept: the request paths are joined after it, so `https://api.example.com/openai` and `/v1/chat/completions` make `https://api.example.com/openai/v1/chat/completions`. |

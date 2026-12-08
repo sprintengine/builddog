@@ -774,10 +774,6 @@ function ConversationChatBodyAt({
   // the picker or filters to a provider — never a blanket prefetch. A non-empty
   // entry is preferred over the manifest seed.
   const [catalogByProvider, setCatalogByProvider] = useState<Record<string, ConversationProviderModel[]>>({})
-  // Whether each provider has a configured key, fetched alongside its catalog.
-  // Drives the explicit "add key" vs "no models" group state so a key-configured
-  // provider never collapses into a silent stale seed.
-  const [keyByProvider, setKeyByProvider] = useState<Record<string, boolean>>({})
   // The active provider's live catalog (stable ref per cache entry) feeds the
   // current-model label, context length, and the tab self-heal below.
   const liveModels = catalogByProvider[conversation?.providerId ?? ''] ?? EMPTY_MODELS
@@ -1053,14 +1049,6 @@ function ConversationChatBodyAt({
           })
           return
         }
-        const status = await transport.services.providers.secretStatus({ providerId: conversation.providerId })
-        if (cancelled) return
-        // A provider that declares no secret returns ok:false with that reason;
-        // treat anything other than an explicit unconfigured key as ready.
-        if (status.ok && !status.status.configured) {
-          setReadiness({ kind: 'missing-key', providerId: conversation.providerId })
-          return
-        }
         setReadiness({ kind: 'ready' })
       } catch (err) {
         if (!cancelled)
@@ -1075,11 +1063,10 @@ function ConversationChatBodyAt({
     }
   }, [conversation, hasRoot, cliRuntimes, overridingReadiness, transport])
 
-  // Fetch one provider's live catalog and key status on demand, caching both.
-  // Called for the active provider on mount and for whichever provider the user
-  // filters to in the picker — never a blanket fan-out over every provider.
-  // Failures are silent: the picker falls back to the manifest seed (unknown key
-  // state) or its explicit empty state (known key state), never a stale list.
+  // Fetch one provider's live catalog on demand, and cache it. Called for the
+  // active provider on mount and for whichever provider the user filters to in
+  // the picker — never a blanket fan-out over every provider. Failures are
+  // silent: the picker falls back to the manifest seed.
   // `probe` asks an agent that names its own models when it has not said
   // them in the chat's folder, on a bare session of its own (no chat's).
   const fetchProviderCatalog = useCallback(
@@ -1089,12 +1076,6 @@ function ConversationChatBodyAt({
         .models({ providerId, ...(workspaceRoot ? { cwd: workspaceRoot } : {}), ...(probe ? { probe: true } : {}) })
         .then((result) => {
           if (result.ok) setCatalogByProvider((current) => ({ ...current, [providerId]: result.models }))
-        })
-        .catch(() => undefined)
-      void transport.services.providers
-        .secretStatus({ providerId })
-        .then((result) => {
-          if (result.ok) setKeyByProvider((current) => ({ ...current, [providerId]: result.status.configured }))
         })
         .catch(() => undefined)
     },
@@ -3106,7 +3087,7 @@ function ConversationChatBodyAt({
   const liveModelSwitch = capabilities?.liveModelSwitch === true && typeof transport.setModel === 'function'
   const modelLocked =
     !modelSwitch || (!liveModelSwitch && isConversationModelLocked(userTurns.length, sessionId, shape.hasConversation))
-  const modelGroups = buildModelGroups(providers, catalogByProvider, keyByProvider)
+  const modelGroups = buildModelGroups(providers, catalogByProvider)
   const currentModel = modelGroups
     .find((group) => group.providerId === conversation.providerId)
     ?.models.find((model) => model.id === conversation.modelId)

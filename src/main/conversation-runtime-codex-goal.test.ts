@@ -68,7 +68,6 @@ async function codexChat() {
     getProviderById: () => undefined,
     secretStore: {
       getStatus: async () => ({ ok: false, message: 'unused' }),
-      resolveSecret: async () => ({ ok: false, message: 'unused' }),
     },
   })
   runtimes.add(runtime)

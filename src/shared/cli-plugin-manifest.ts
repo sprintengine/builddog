@@ -407,7 +407,7 @@ const SKILL_FORMATS = ['agent-skills-v1', 'claude-code', 'codex', 'opencode', 'g
 // manifest carrying any of them is malformed. Mirrors the app's loader. `auth`
 // is intentionally NOT here: it is a shared credential descriptor a CLI plugin
 // may declare when it proxies an authenticated endpoint (e.g. Z.AI).
-const PROVIDER_ONLY_FIELDS = ['providerType', 'models', 'adapter', 'openaiCompatible', 'signature'] as const
+const PROVIDER_ONLY_FIELDS = ['providerType', 'models', 'adapter', 'signature'] as const
 const AUTH_TYPES = ['api-key'] as const
 
 /**

@@ -59,7 +59,6 @@ test('the approval says what each tier’s code can do, as this build enforces i
   const local = extensionApprovalCopy('declarative', [], { localServers: true })
   assert.match(local, /agents will run its local MCP servers on this computer, with full access/)
   assert.doesNotMatch(local, /runs no code of its own/)
-  assert.match(extensionApprovalCopy('declarative', [], { providers: true }), /sent only to the address shown/)
   assert.match(extensionApprovalCopy('worker', [], { localServers: true }), /its own code is not limited\. Your agents/)
 })
 

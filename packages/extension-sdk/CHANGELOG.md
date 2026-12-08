@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Removed: model providers from extensions
+
+- BuildDog no longer reads `contributes.providers`. It used to add those
+  OpenAI-compatible endpoints to chats as model providers, with a key that the
+  person entered in Settings. Chats now run on agent runtimes only, and the
+  app calls no model endpoint itself.
+- A manifest that still declares `contributes.providers` validates, packs,
+  installs and loads as before. The field is checked for its shape and then
+  ignored: nothing is added to the model picker, no approval is asked for it,
+  and `inspect` no longer lists `access.providers`.
+- The validated manifest no longer carries `contributes.providers`, so
+  `ExtensionContributions` has no `providers` member and the type
+  `ExtensionProviderContribution` is gone.
+- `providerEndpoint`, `providerOrigin` and `extensionProviderId` are no longer
+  exported. `providerPathProblem` and `agentEndpointUrlProblem` stay.
+- The permission `providers:read` is unchanged: it is about the agent runtimes
+  that a chat can run on (`listChatRuntimes`), not about model providers.
+
 ## 4.0.0-beta.1
 
 ### Surface panels

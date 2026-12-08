@@ -1,7 +1,7 @@
 // What installed extensions hand the person's agents and chats on this
-// machine: their skills, their MCP servers and their model providers
-// (`contributes.skills`, `.mcpServers`, `.providers`), projected out of their
-// install folders into one place every consumer reads.
+// machine: their skills and their MCP servers (`contributes.skills`,
+// `.mcpServers`), projected out of their install folders into one place every
+// consumer reads.
 //
 // Under `<dataDir>/extension-agent-contributions/`:
 //
@@ -13,8 +13,8 @@
 //
 // Only an extension that is switched on and may run (approved as it is now,
 // or asking for nothing) is projected; anything else is retracted. The
-// generation is content-addressed: the same skills, servers and providers make
-// the same folder, so a projection that did not change writes nothing.
+// generation is content-addressed: the same skills and servers make the same
+// folder, so a projection that did not change writes nothing.
 //
 // Restart-safe by its order, never half applied: a generation is copied into a
 // staging folder and its completion mark written last before it is renamed
@@ -43,11 +43,7 @@ import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/
 import { dirname, join } from 'node:path'
 
 import { SKILL_FILE_MAX_BYTES, SKILL_FOLDER_MAX_FILES } from '../../../../packages/extension-sdk/src/extension-manifest'
-import {
-  extensionMcpServerName,
-  extensionProviderId,
-  withExtensionPath,
-} from '../../../../packages/extension-sdk/src/agent-contributions'
+import { extensionMcpServerName, withExtensionPath } from '../../../../packages/extension-sdk/src/agent-contributions'
 import type { McpServerConfig } from '../../../shared/electron-api'
 import type { ConversationMcpServer } from '../../../shared/conversation-runtime'
 import type { ExtensionManifest } from '../../../shared/modules/third-party-manifest'
@@ -79,20 +75,6 @@ export type ProjectedSkill = {
   dir: string
 }
 
-/** A model provider as chats get it: OpenAI-compatible, its key kept under `id`. */
-export type ProjectedProvider = {
-  /** `<publisher>.<id>/<provider id>`: what Studio knows it by, and keeps its key under. */
-  id: string
-  /** Its id in extension.json. */
-  localId: string
-  name: string
-  baseUrl: string
-  chatCompletionsPath?: string
-  modelsPath?: string
-  models: Array<{ id: string; name?: string }>
-  apiKey?: { label: string }
-}
-
 export type ProjectedExtension = {
   key: string
   /** The extension's name and version, for whoever shows where a contribution came from. */
@@ -103,7 +85,6 @@ export type ProjectedExtension = {
   pluginDir: string | null
   skills: ProjectedSkill[]
   mcpServers: McpServerConfig[]
-  providers: ProjectedProvider[]
   /**
    * With a local MCP server: the folder it runs from, and that folder's
    * content digest as it was projected, which its approval covers. A
@@ -131,8 +112,6 @@ export type ReconcileInput = {
   extensions: readonly ProjectionCandidate[]
   /** Whether the person has it switched on. */
   enabled: (key: string) => boolean
-  /** Ids a provider may not take: the built-in providers' and agent CLIs'. */
-  protectedProviderIds?: ReadonlySet<string>
   warn?: (message: string) => void
 }
 
@@ -174,15 +153,9 @@ async function reconcile(input: ReconcileInput): Promise<ReconcileResult> {
   for (const candidate of input.extensions) {
     if (!input.enabled(candidate.key) || !isExtensionRunnable(candidate.standing as ExtensionStanding)) continue
     const { contributes } = candidate.extension
-    if (contributes.skills.length + contributes.mcpServers.length + contributes.providers.length === 0) continue
+    if (contributes.skills.length + contributes.mcpServers.length === 0) continue
     try {
-      next.extensions[candidate.key] = await projectExtension(
-        root,
-        candidate,
-        skillNames,
-        input.protectedProviderIds,
-        input.warn,
-      )
+      next.extensions[candidate.key] = await projectExtension(root, candidate, skillNames, input.warn)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       failed.push({ key: candidate.key, message })
@@ -204,7 +177,6 @@ async function projectExtension(
   root: string,
   candidate: ProjectionCandidate,
   skillNames: Set<string>,
-  protectedProviderIds: ReadonlySet<string> | undefined,
   warn: ((message: string) => void) | undefined,
 ): Promise<ProjectedExtension> {
   const { key, extension, moduleRoot } = candidate
@@ -235,31 +207,11 @@ async function projectExtension(
       throw new Error(`skill "${skill.id}" holds more than ${SKILL_FOLDER_MAX_FILES} files.`)
     return { skill, files: listed.map((path) => ({ path, rest: path.slice(prefix.length), digest: files[path]! })) }
   })
-  // Refused at install; one that a later Studio's own provider takes the id
-  // of is left out alone, and the rest of the extension is still handed out.
-  const usableProviders = extension.contributes.providers.filter((provider) => {
-    if (!protectedProviderIds?.has(provider.id)) return true
-    // not-copy: A projection warning goes only to the server's log, so no person reads this.
-    warn?.(
-      `Extension "${key}": its provider "${provider.id}" takes the id of one of BuildDog’s own, so it is left out.`,
-    )
-    return false
-  })
   const mcpServers = extension.contributes.mcpServers.map((server) => projectedServer(key, moduleRoot, server))
   const contentDigest = candidate.standing.contentDigest
   const runsLocal = mcpServers.some((server) => server.transport === 'stdio')
   // not-copy: A projection that fails is only written to the server's log, so no person reads this.
   if (runsLocal && !contentDigest) throw new Error('its files were not verified.')
-  const providers = usableProviders.map((provider): ProjectedProvider => ({
-    id: extensionProviderId(key, provider.id),
-    localId: provider.id,
-    name: provider.name,
-    baseUrl: provider.baseUrl,
-    ...(provider.chatCompletionsPath ? { chatCompletionsPath: provider.chatCompletionsPath } : {}),
-    ...(provider.modelsPath ? { modelsPath: provider.modelsPath } : {}),
-    models: provider.models.map((model) => ({ id: model.id, ...(model.name ? { name: model.name } : {}) })),
-    ...(provider.apiKey ? { apiKey: { label: provider.apiKey.label } } : {}),
-  }))
   const generation = createHash('sha256')
     .update(
       JSON.stringify({
@@ -317,7 +269,6 @@ async function projectExtension(
       dir: join(folder, 'skills', extensionSkillName(key, skill.id)),
     })),
     mcpServers,
-    providers,
     ...(runsLocal && contentDigest
       ? { runsFrom: { moduleRoot, contentDigest, ...(candidate.development ? { development: true as const } : {}) } }
       : {}),
@@ -403,8 +354,7 @@ function completeOnly(state: AgentContributionState): AgentContributionState {
   const extensions: Record<string, ProjectedExtension> = {}
   for (const [key, projected] of Object.entries(state.extensions)) {
     if (!isRecord(projected) || projected.key !== key) continue
-    if (!Array.isArray(projected.skills) || !Array.isArray(projected.mcpServers) || !Array.isArray(projected.providers))
-      continue
+    if (!Array.isArray(projected.skills) || !Array.isArray(projected.mcpServers)) continue
     if (projected.pluginDir !== null && !existsSync(join(projected.pluginDir, COMPLETE_MARK))) continue
     extensions[key] = projected
   }
@@ -415,8 +365,8 @@ const readers = new Map<string, () => AgentContributionState>()
 
 /**
  * What the extensions on this data folder hand agents and chats now. The
- * state is parsed again only when it changed, so a launch or a provider
- * lookup costs a stat and a look for each extension's completion mark.
+ * state is parsed again only when it changed, so a launch or a chat costs a
+ * stat and a look for each extension's completion mark.
  */
 export function readAgentContributions(dataDir: string): AgentContributionState {
   const root = rootOf(dataDir)
@@ -511,13 +461,6 @@ export function projectedSkills(dataDir: string): Array<ProjectedSkill & { plugi
     extension.pluginDir
       ? extension.skills.map((skill) => ({ ...skill, pluginDir: extension.pluginDir!, version: extension.generation }))
       : [],
-  )
-}
-
-/** Every model provider the extensions add to chats. */
-export function projectedProviders(dataDir: string): Array<ProjectedProvider & { extension: string }> {
-  return projectedExtensions(dataDir).flatMap((extension) =>
-    extension.providers.map((provider) => ({ ...provider, extension: extension.name })),
   )
 }
 

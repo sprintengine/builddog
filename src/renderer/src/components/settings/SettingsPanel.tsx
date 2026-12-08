@@ -48,7 +48,6 @@ import { KeyboardShortcutsTab } from './KeyboardShortcutsTab'
 import { RemoteTailnetSettingsTab } from './RemoteTailnetSettingsTab'
 import { TextGenerationSettingsSection } from './TextGenerationSettingsSection'
 import { ModulesSettingsTab } from './ModulesSettingsTab'
-import { ProviderSettingsTab } from './ProviderSettingsTab'
 import { MachinesSettingsTab } from './MachinesSettingsTab'
 import { SettledChatsSettingsTab } from './SettledChatsSettingsTab'
 import { requestEnvironmentChatOpen } from '../workspace/otherMachines/environmentChatOpenRequest'
@@ -95,7 +94,6 @@ import {
   AppearanceSettingsIcon,
   ShortcutsSettingsIcon,
   AgentsSettingsIcon,
-  ProvidersSettingsIcon,
   GithubSettingsIcon,
   TrackersSettingsIcon,
   KnowledgeSettingsIcon,
@@ -163,7 +161,6 @@ type SettingsTabId =
   | 'github'
   | 'trackers'
   | 'agents'
-  | 'providers'
   | 'machines'
   | 'worktrees'
   | 'knowledge'
@@ -189,7 +186,6 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   // 2026-09-28): the Settled shelf moved here.
   { id: 'settled-chats', label: appCopy.settings.settingsPanel.settledChats, icon: SettledChatsSettingsIcon },
   { id: 'agents', label: appCopy.settings.settingsPanel.agents, icon: AgentsSettingsIcon },
-  { id: 'providers', label: appCopy.settings.settingsPanel.providers, icon: ProvidersSettingsIcon },
   // Windows only: this PC and its WSL distributions, each a machine a
   // workspace can run on (shared/execution-host.ts). Elsewhere there is one.
   { id: 'machines', label: appCopy.settings.settingsPanel.machines, icon: MachinesSettingsIcon },
@@ -219,7 +215,7 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
 // sections render after these under the trailing 'extensions' group.
 const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
   { label: 'app', ids: ['general', 'appearance', 'shortcuts', 'settled-chats'] },
-  { label: 'agents', ids: ['agents', 'providers', 'machines', 'worktrees'] },
+  { label: 'agents', ids: ['agents', 'machines', 'worktrees'] },
   { label: 'workspace', ids: ['github', 'trackers', 'knowledge', 'design-system', 'modules'] },
   { label: 'companion', ids: ['remote', 'log'] },
 ]
@@ -249,7 +245,6 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
     value === 'github' ||
     value === 'trackers' ||
     value === 'agents' ||
-    value === 'providers' ||
     value === 'machines' ||
     value === 'worktrees' ||
     value === 'knowledge' ||
@@ -260,7 +255,7 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
 }
 
 // This module used to declare `INPUT_CLASS` and `ROW_INPUT_CLASS` — and so did
-// `ProviderSettingsTab` (a copy of the first) and `ProjectKnowledgeList` (a
+// the Providers page that stood here (a copy of the first) and `ProjectKnowledgeList` (a
 // DIFFERENT field under the second's name: `--bg-surface` and full-width against
 // this one's `--bg-app` and content-sized). All four are `ui/Input` now: the
 // well recipe is the kit's `variant="well"`, and the settings inset is its `md`
@@ -1491,7 +1486,6 @@ export default function SettingsPanel({
         </div>
       ) : null}
 
-      {activeSettingsTab === 'providers' ? <ProviderSettingsTab /> : null}
       {activeSettingsTab === 'machines' ? (
         <MachinesSettingsTab
           onShowAgentClis={(id) => {

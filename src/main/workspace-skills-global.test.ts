@@ -28,11 +28,7 @@ async function writeSkill(root: string, harnessDir: string, dirName: string, des
 
 function bundledPlugins() {
   // The bundled manifests, so the claude harness resolves the way it does in the app.
-  const registry = createPluginRegistry(
-    createAppPluginRegistryOptions(join(process.cwd(), 'resources', 'plugins'), () =>
-      join(process.cwd(), '.does-not-exist'),
-    ),
-  )
+  const registry = createPluginRegistry(createAppPluginRegistryOptions(join(process.cwd(), 'resources', 'plugins')))
   registry.loadSync()
   return registry.list()
 }

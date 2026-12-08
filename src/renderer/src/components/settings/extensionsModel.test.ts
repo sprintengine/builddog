@@ -60,7 +60,6 @@ function view(
         settings: [],
         skills: [],
         mcpServers: [],
-        providers: [],
       },
     },
     ...rest,

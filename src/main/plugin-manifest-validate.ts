@@ -11,7 +11,9 @@ import { isRecord } from '../shared/records'
 import { copy } from '../shared/copy'
 
 const VARIABLE_TYPES = ['string', 'enum', 'boolean', 'number'] as const
-const PROVIDER_TYPES: ConversationProviderType[] = ['model-provider', 'agent-harness']
+// A provider manifest is an agent runtime's. The protocol's type still names
+// `model-provider`, which no manifest may declare any more.
+const PROVIDER_TYPES: ConversationProviderType[] = ['agent-harness']
 const PROVIDER_ADAPTER_KINDS: ConversationProviderAdapterKind[] = ['declarative', 'trusted-executable']
 const PROVIDER_AUTH_TYPES = ['api-key'] as const
 const CLI_ONLY_FIELDS = [
@@ -73,9 +75,6 @@ function validateProviderManifestStructure(
   if ('adapter' in value && value.adapter !== undefined) {
     validateProviderAdapter(value.adapter, issues)
   }
-  if ('openaiCompatible' in value && value.openaiCompatible !== undefined) {
-    validateOpenAiCompatible(value.openaiCompatible, issues)
-  }
   if ('signature' in value && value.signature !== undefined) {
     validateSignature(value.signature, issues)
   }
@@ -131,54 +130,6 @@ function validateProviderAdapter(value: unknown, issues: PluginManifestValidatio
   }
   if ('entry' in value && value.entry !== undefined) {
     issues.push({ path: 'adapter.entry', message: copy.main.pluginManifestValidate.adapterEntryIsOnlyValid })
-  }
-}
-
-function validateOpenAiCompatible(value: unknown, issues: PluginManifestValidationIssue[]): void {
-  if (!isRecord(value)) {
-    issues.push({ path: 'openaiCompatible', message: copy.main.pluginManifestValidate.openaiCompatibleMustBeAnObject })
-    return
-  }
-  if (typeof value.baseUrl !== 'string' || !value.baseUrl.trim()) {
-    issues.push({
-      path: 'openaiCompatible.baseUrl',
-      message: copy.main.pluginManifestValidate.openaiCompatibleBaseUrlIsRequired,
-    })
-  } else {
-    try {
-      const url = new URL(value.baseUrl)
-      if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-        issues.push({
-          path: 'openaiCompatible.baseUrl',
-          message: copy.main.pluginManifestValidate.openaiCompatibleBaseUrlMustUseHttp,
-        })
-      }
-    } catch {
-      issues.push({
-        path: 'openaiCompatible.baseUrl',
-        message: copy.main.pluginManifestValidate.openaiCompatibleBaseUrlMustBeA,
-      })
-    }
-  }
-  if ('chatCompletionsPath' in value && value.chatCompletionsPath !== undefined) {
-    if (
-      typeof value.chatCompletionsPath !== 'string' ||
-      !value.chatCompletionsPath.startsWith('/') ||
-      value.chatCompletionsPath.includes('..')
-    ) {
-      issues.push({
-        path: 'openaiCompatible.chatCompletionsPath',
-        message: copy.main.pluginManifestValidate.openaiCompatibleChatCompletionsPath,
-      })
-    }
-  }
-  if ('modelsPath' in value && value.modelsPath !== undefined) {
-    if (typeof value.modelsPath !== 'string' || !value.modelsPath.startsWith('/') || value.modelsPath.includes('..')) {
-      issues.push({
-        path: 'openaiCompatible.modelsPath',
-        message: copy.main.pluginManifestValidate.openaiCompatibleModelsPathMustBeAn,
-      })
-    }
   }
 }
 

@@ -3376,7 +3376,6 @@ test('automation', async () => {
           settings: [],
           skills: [],
           mcpServers: [],
-          providers: [],
         },
       },
       approval:

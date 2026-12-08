@@ -9,8 +9,6 @@ export type ReconcileInstalledInput = {
   moduleRoot: string
   /** What was discovered for this change already; read now when absent. */
   modules?: readonly InstalledModule[]
-  /** Ids a provider may not take: Studio's own providers' and agent CLIs'. */
-  protectedProviderIds?: () => ReadonlySet<string>
   warn?: (message: string) => void
 }
 
@@ -28,7 +26,6 @@ export async function reconcileInstalledAgentContributions(input: ReconcileInsta
     dataDir: input.dataDir,
     extensions: modules,
     enabled: (key) => overrides[key] !== false,
-    ...(input.protectedProviderIds ? { protectedProviderIds: input.protectedProviderIds() } : {}),
     ...(input.warn ? { warn: input.warn } : {}),
   })
 }

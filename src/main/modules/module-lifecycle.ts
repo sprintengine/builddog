@@ -146,8 +146,6 @@ export type ModuleLifecycleDeps = {
   run: () => ExtensionRunView
   /** The registry a window resolved, kept for the agents' `module.*` tools. */
   registry: Pick<ModuleRegistryMirror, 'write'>
-  /** Ids an extension's provider may not take: Studio's own providers' and agent CLIs'. */
-  protectedProviderIds?: () => ReadonlySet<string>
   /** Something worth a line in the log. */
   warn?: (message: string) => void
   /** The catalogue's own seams and its notices (catalogue/extension-catalogue.ts). */
@@ -293,7 +291,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
         return null
       }
     })),
-    ...(await agentContributionIssues(extension, folder, deps.protectedProviderIds?.())),
+    ...(await agentContributionIssues(extension, folder)),
   ]
   const failed = (error: unknown) => ({
     ok: false as const,
@@ -309,7 +307,6 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
         dataDir: deps.dataDir,
         moduleRoot: deps.moduleRoot(),
         ...(modules ? { modules } : {}),
-        ...(deps.protectedProviderIds ? { protectedProviderIds: deps.protectedProviderIds } : {}),
         ...(deps.warn ? { warn: deps.warn } : {}),
       })
     } catch (error) {
@@ -349,7 +346,6 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       // and whether the person approved it as it is.
       const before = await installedOnly()
       const result = await installModuleFolder(path, deps.moduleRoot(), context, {
-        ...(deps.protectedProviderIds ? { protectedProviderIds: deps.protectedProviderIds() } : {}),
         ...options,
       })
       if (!result.ok)

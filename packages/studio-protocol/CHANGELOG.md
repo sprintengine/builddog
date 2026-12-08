@@ -34,6 +34,19 @@
   lists only where it could start a chat. A folder that is not there, or
   cannot be read, is `not_found`.
 
+### Removed (model providers from extensions)
+
+- `ExtensionContributionsView.providers` and
+  `ExtensionProviderContributionView`. An extension no longer adds a model
+  provider, so there is nothing to list in an install review. No version
+  moved: a window and its BuildDog are one build here, and a reader treats a
+  missing list as empty.
+- Nothing else changed. `StudioProviderType` still names `model-provider` and
+  `StudioProviderAdapterKind` is as it was, so an older BuildDog's list still
+  parses, and `providers.setSecret`, `.clearSecret` and
+  `.secretStatus` stay for the agent CLIs' own keys. A BuildDog from now on
+  lists no provider of that kind.
+
 ### Added (the surfaces that a chat's agent draws)
 
 - Capability `agent-surfaces`, the push `agentSurfaces.surface` and the method

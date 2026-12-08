@@ -1,10 +1,10 @@
 // What an extension hands the person's agents and chats without running any
-// code of its own in Studio: skills (folders an agent reads), MCP server
+// code of its own in Studio: skills (folders an agent reads) and MCP server
 // definitions (a local command an agent starts, or a hosted server it
-// reaches) and model providers (an OpenAI-compatible endpoint a chat talks
-// to). The rules here are shared by the manifest validator, the install review
-// and the host that projects them, so the three cannot disagree. Pure (no Node
-// or DOM APIs).
+// reaches). The rules here are shared by the manifest validator, the install
+// review and the host that projects them, so the three cannot disagree. The
+// provider path rule stays for `contributes.providers`, which is still
+// accepted and no longer read. Pure (no Node or DOM APIs).
 
 /** The token a local MCP server's command, arguments and environment use for the extension's installed folder. */
 export const EXTENSION_PATH_TOKEN = '${extensionPath}'
@@ -109,11 +109,6 @@ export function mcpServerUrlProblem(value: string): string | null {
     : agentEndpointUrlProblem(value)
 }
 
-/** The origin a provider's key is sent to: its base URL's scheme, host and port. */
-export function providerOrigin(baseUrl: string): string {
-  return new URL(baseUrl).origin
-}
-
 /**
  * Why `path` is not a provider endpoint path, or null: one leading slash and
  * nothing that could move the request off the base URL's origin (a second
@@ -126,29 +121,6 @@ export function providerPathProblem(path: string): string | null {
   if (path.split(/[/?#]/).some((segment) => segment === '..' || segment === '.'))
     return 'must not hold . or .. segments.'
   return null
-}
-
-/**
- * Where a provider request goes: `path` after `baseUrl`'s own path, so a base
- * of `https://host/openai/v1` and a path of `/chat/completions` make
- * `https://host/openai/v1/chat/completions`. Held to the base URL's origin.
- */
-export function providerEndpoint(baseUrl: string, path: string): URL {
-  const base = new URL(baseUrl)
-  const problem = providerPathProblem(path)
-  if (problem) throw new Error(`The provider path ${path} ${problem}`)
-  const url = new URL(`${base.pathname.replace(/\/+$/, '')}${path}`, base.origin)
-  if (url.origin !== base.origin) throw new Error(`The provider path ${path} leaves ${base.origin}.`)
-  return url
-}
-
-/**
- * The id Studio knows an extension's provider by, and stores its key under:
- * `<publisher>.<id>/<providerId>`, so no two extensions' providers, and no
- * extension's and a built-in's, can share one.
- */
-export function extensionProviderId(installKey: string, providerId: string): string {
-  return `${installKey}/${providerId}`
 }
 
 /**

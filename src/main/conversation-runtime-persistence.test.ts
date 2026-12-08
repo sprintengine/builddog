@@ -80,7 +80,6 @@ async function withRuntime(
     getProviderById: () => undefined,
     secretStore: {
       getStatus: async () => ({ ok: false, message: 'unused' }),
-      resolveSecret: async () => ({ ok: false, message: 'unused' }),
     },
     // Long enough that only boundaries and explicit flushes write in these tests.
     eventLog: { flushDelayMs: 60_000 },

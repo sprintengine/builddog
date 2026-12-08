@@ -108,7 +108,7 @@ extension.json does not list is refused.
 The approval binds the folder's real path and its access (permissions, tier,
 worker, background, MCP tools and their access, the BuildDog actions its
 commands run, custom editors, hooks, local MCP servers' command, arguments and
-environment, providers' key origins). A save keeps it; a save that asks for
+environment). A save keeps it; a save that asks for
 more waits for the person again; asking for less keeps it. Removing the folder
 forgets it. Only the person approves: an agent BuildDog launched is refused
 when it tries, and must not look for another way.

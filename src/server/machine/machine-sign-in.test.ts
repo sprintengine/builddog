@@ -79,7 +79,7 @@ test('a sign-in names a CLI, GitHub, or a chat provider whose CLI it is', () => 
   // A chat's CLI with no flow here is still named, so its command can be told.
   assert.equal(signInCli('opencode'), 'opencode')
   assert.equal(signInCli('claude-agent'), 'claude-code')
-  assert.equal(signInCli('openrouter'), null)
+  assert.equal(signInCli('not-a-chat-runtime'), null)
 })
 
 test('a device code: the link and the code, and it finishes on its own', async () => {

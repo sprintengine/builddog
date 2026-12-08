@@ -570,22 +570,45 @@ link is. None of this has a wire capability: a window and its
 BuildDog are one build. The host capabilities `pull-requests`,
 `usage-limits` and `shape-tokens` answer `studio.supports`.
 
-### Skills, MCP servers and model providers from extensions (no compatibility)
+### Skills and MCP servers from extensions (no compatibility)
 
-An extension's `contributes.skills`, `.mcpServers` and `.providers` replace the
-plugin bundle and the provider folder (`~/.builddog/plugins`), which are
-gone with nothing reading what they left (owner ruling: there are no users
-yet). What they hand agents is projected on the BuildDog the extension is
-installed on and reaches the agents and chats that BuildDog runs, so a client
-never runs another machine's servers. What crosses the wire is small: the
-`ExtensionContributionsView` carries the three lists, so a client's install
-review shows a local server's command line and environment and a provider's
-key origin; a provider's `source` is `bundled` or `extension`, and an
-extension's provider id, `<publisher>.<id>/<provider id>`, goes through
-`providers.*` as it is. There is no capability for it: a window and its BuildDog
-are one build. An approval grows when an update adds a local MCP server or
-changes its command, arguments, environment or the files it runs, and when it
-adds a provider or moves one to another origin.
+An extension's `contributes.skills` and `.mcpServers` replace the plugin bundle
+and the provider folder (`~/.builddog/plugins`), which are gone with nothing
+reading what they left (owner ruling: there are no users yet). What they hand
+agents is projected on the BuildDog the extension is installed on and reaches
+the agents and chats that BuildDog runs, so a client never runs another
+machine's servers. What crosses the wire is small: the
+`ExtensionContributionsView` carries the two lists, so a client's install
+review shows a local server's command line and environment. There is no
+capability for it: a window and its BuildDog are one build. An approval grows
+when an update adds a local MCP server or changes its command, arguments,
+environment or the files it runs.
+
+Removed (2026-12-08): model providers that BuildDog called itself with an API
+key. That is the two built-in ones, an extension's `contributes.providers`, and
+the Settings page where their keys were entered. Chats run on agent runtimes
+only. What this means for a peer:
+
+- An extension that still declares `contributes.providers` validates, installs
+  and loads as before. The field is checked for its shape and then ignored, so
+  nothing is projected and no approval is asked for it. A fingerprint keeps an
+  empty `providers:` line, so an approval given before still matches for an
+  extension that declared none.
+- `ExtensionContributionsView` no longer carries `providers`. A reader that
+  expects the list treats a missing one as empty, as the install review always
+  did.
+- No method left. `providers.list` and `providers.models` answer as they did,
+  and `providers.secretStatus`, `.setSecret` and `.clearSecret` stay, because
+  an agent CLI's own key (the Z.AI runtime's) goes through them. The types
+  keep their members (`StudioProviderType` still names `model-provider`,
+  `credentialSource` still names `api-key`), so nothing a peer parses changed
+  and no version moved. A BuildDog from now on lists no provider of that kind.
+- An older BuildDog on a paired machine may still list one. A newer window
+  shows it with the models it was listed with and offers no place to enter its
+  key; the key is entered on that machine.
+- A chat that was saved with one of the removed providers opens to the state a
+  chat has when its provider is not installed, and offers another model.
+  `providers.models` for it answers `ok: false` in words.
 
 No MCP value an extension supplies (command, arguments, environment values,
 URL) may name a variable or a file of the person's machine (`${NAME}`,

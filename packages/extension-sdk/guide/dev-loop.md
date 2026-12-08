@@ -90,7 +90,7 @@ run them only on code you trust.
 - **`inspect <dir>`**: what it contributes and the access it asks for, which
   is what the person is asked to approve: `needsApproval`, `access`
   (`permissions`, `worker`, `background`, `mcpTools`, `hooks`,
-  `commandsRunningActions`, `localMcpServers`, `providers`), `contributes`,
+  `commandsRunningActions`, `localMcpServers`), `contributes`,
   `files`, `contentHash`. Show it to the person before asking them to approve.
 - **`test [dir]`**: every `*.test.ts` (`.tsx`, `.mts`, `.js`, `.jsx`,
   `.mjs`) under the folder, leaving out `node_modules`, `dist` and dotted
