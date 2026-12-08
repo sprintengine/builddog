@@ -844,9 +844,11 @@ carries and the read-only one does not, is the owner's own: its grant is an
 owner's with every scope but `access:manage`, so it reaches what the
 desktop's own window reaches there, terminals, files and settings included,
 and is shown what an owner's browser tab is shown, unredacted. Its
-connection also has the window's limits (512 requests in flight and 512
-streams, where another client has 8 reads, 32 commands and 32 streams),
-because another desktop's window draws the same interface over it. A device with
+connection also has the window's limits on requests (512 in flight, where
+another client has 8 reads and 32 commands), because another desktop's window
+draws the same interface over it. Every client has the same limit on streams,
+512 (2026-12-08): a window follows every chat it shows, and a phone or a
+read-only pairing with more than 32 chats to follow was refused. A device with
 a shell is trusted as the owner. The pairing controls (`access:manage`) are
 simply not offered to it, and the methods marked `window` or `shell` stay
 with the desktop itself; neither is a boundary against a device that can

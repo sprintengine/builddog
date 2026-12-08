@@ -125,12 +125,16 @@ const MAX_BULK_BYTES = 48 * 1024 * 1024
 const MAX_LOGICAL_FRAME_BYTES = 32 * 1024 * 1024
 const MAX_IN_FLIGHT_READS = 8
 const MAX_IN_FLIGHT_COMMANDS = 32
-const MAX_SUBSCRIPTIONS = 32
+// A window follows every chat it shows, whichever machine it is a window of,
+// so every client has the same bound on streams, and it is there to stop a
+// runaway, not to pace a view. Another machine's window once had 32, and a
+// person with more chats than that on the far machine was told that too many
+// streams were open (owner ruling 2026-12-08).
+const MAX_SUBSCRIPTIONS = 512
 // Studio's own window asks what its IPC asked, which never answered busy: a
-// transcript checks every file it links, and a window follows every chat it
-// shows. Its bounds are there to stop a runaway, not to pace a view.
+// transcript checks every file it links. Its bounds on requests are there to
+// stop a runaway too.
 const OWN_WINDOW_MAX_IN_FLIGHT = 512
-const OWN_WINDOW_MAX_SUBSCRIPTIONS = 512
 // A terminal's output queued behind a slow reader past this is dropped and the
 // pane is sent its screen again instead: the connection is not given up for one
 // terminal that printed faster than it could be read.
@@ -287,7 +291,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     context.ownWindow = own
     maxReads = own ? OWN_WINDOW_MAX_IN_FLIGHT : MAX_IN_FLIGHT_READS
     maxCommands = own ? OWN_WINDOW_MAX_IN_FLIGHT : MAX_IN_FLIGHT_COMMANDS
-    maxSubscriptions = own ? OWN_WINDOW_MAX_SUBSCRIPTIONS : MAX_SUBSCRIPTIONS
+    maxSubscriptions = MAX_SUBSCRIPTIONS
   }
   // What a client is shown of an event; a window of Studio's own is shown it as IPC shows it.
   const redact = <T>(value: T): T => (ownWindow ? value : backend.redact(value))
