@@ -2499,7 +2499,7 @@ test('turns racing to start the Claude child stage one skills plugin and spawn o
     await adapter.startSession(f.turn('turn_1'))
     const first = adapter.sendTurn(f.turn('turn_1'))
     const second = adapter.sendTurn(f.turn('turn_2'))
-    await Promise.all([drain(await first), drain(await second)])
+    await Promise.all([Promise.resolve(first).then(drain), Promise.resolve(second).then(drain)])
     assert.equal(queries.length, 1)
     assert.equal((await readdir(stagedPluginsDirectory(f.tempDir))).length, 1)
   } finally {
