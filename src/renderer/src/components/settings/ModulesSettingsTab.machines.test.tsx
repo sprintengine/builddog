@@ -299,11 +299,48 @@ test('a connection to build-box that is not its owner’s lists its extensions a
   await mount(<ModulesSettingsTab />)
   await pickBuildBox()
   expect(document.body.textContent).toContain('Tasks')
-  expect(button('Review Tasks')).toBeTruthy()
+  expect(button('Review Tasks')).toBeUndefined()
+  // Its switch is shut, and pressing it changes nothing there or on this computer.
+  const notes = document.querySelector('[role="switch"][aria-label*="Notes"]') as HTMLButtonElement
+  expect(notes.disabled).toBe(true)
+  await click(notes)
+  expect(writes('extension.setEnabled')).toEqual([])
+  expect(ownCalls).toEqual([])
+  expect(useWorkspaceStore.getState().appSettings.modules['local.notes']).toBeUndefined()
   await click(button('Install'))
   expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
     'From a catalogue',
   ])
+})
+
+test('moving from build-box to another machine never lists this computer’s extensions under it', async () => {
+  const api = (window as unknown as { api: Record<string, unknown> }).api
+  api.environmentsList = async () => [
+    ...ENVIRONMENTS,
+    {
+      ...ENVIRONMENTS[1],
+      environmentId: 'env-gpu-box',
+      displayName: 'gpu-box',
+      routes: [{ kind: 'ssh', machine: 'gpu-box' }],
+      machine: { kind: 'ssh', host: 'gpu-box' },
+    },
+  ]
+  let answerOwn: (() => void) | null = null
+  const MINE = extension('local.mine', 'Mine')
+  await mount(<ModulesSettingsTab />)
+  await pickBuildBox()
+  // This computer's list is slow from now on, so that it answers after gpu-box's.
+  api.listThirdPartyModules = () =>
+    new Promise((resolve) => {
+      answerOwn = () => resolve({ machine: 'mac-mini', modules: [MINE], rejected: [] })
+    })
+  await click(document.querySelector('[data-machine-trigger="true"]'))
+  await click(document.querySelector('[data-machine-route="ssh:gpu-box"]'))
+  expect(document.querySelector('[data-machine-trigger="true"]')?.textContent).toContain('gpu-box')
+  await act(async () => answerOwn?.())
+  await settle()
+  expect(document.body.textContent).toContain('Notes')
+  expect(document.body.textContent).not.toContain('Mine')
 })
 
 test('an extension that an agent installed on build-box asks the person here, naming build-box', async () => {

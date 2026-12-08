@@ -110,13 +110,16 @@ export function useThirdPartyExtensions(
     }
     try {
       const result = await extensionsApi.listThirdPartyModules()
+      // This computer's list is dropped when the page has moved to another machine meanwhile.
+      if (shown.current !== far) return
       setMachine(windowStudioIsAnotherMachine() ? result.machine : '')
       setModules(result.modules)
       setRejected(result.rejected)
     } catch (error) {
-      setMessage({ tone: 'error', text: errorMessage(error, 'Couldn’t list installed extensions.') })
+      if (shown.current === far)
+        setMessage({ tone: 'error', text: errorMessage(error, 'Couldn’t list installed extensions.') })
     } finally {
-      setLoaded(true)
+      if (shown.current === far) setLoaded(true)
     }
   }, [far])
 
@@ -266,6 +269,8 @@ export function useThirdPartyExtensions(
   // A browser tab switching only its own copy would leave the Studio's as it was.
   const setEnabled = useCallback(
     async (moduleId: string, enabled: boolean): Promise<boolean> => {
+      // Another machine's switch is never this window's: without the owner's grant there, nothing changes.
+      if (far && !catalogueLifecycle) return false
       if (switches || !catalogueLifecycle) {
         onSetEnabled(moduleId, enabled)
         return true

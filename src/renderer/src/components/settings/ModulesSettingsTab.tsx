@@ -457,6 +457,7 @@ export function ModulesSettingsTab(): JSX.Element {
         setDetailsFor((current) => (open ? rowId(module) : current === rowId(module) ? null : current))
       }
       farSettings={extensions.farSettings}
+      manages={far === null || extensions.manages}
     />
   )
 
