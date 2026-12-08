@@ -281,8 +281,11 @@ export function TimelineMinimap({ navigation }: { navigation: TurnNavigation }):
         // edge on the right (the margin takes back the strip's inset, and the
         // padding keeps the ticks where they were) and four times the resting
         // width on the left. At rest it covers only its ticks, so whatever is
-        // beside them can still be reached.
-        className={`${pointerEvents} relative box-border cursor-pointer py-3 transition-[height,width] duration-150 ease-out ${open ? '-mr-3 w-[4.75rem] pr-3' : 'w-4'}`}
+        // beside them can still be reached. The width is not animated: the
+        // strip is a hit area and draws nothing, and a width that grew while
+        // its margin had already moved left the pointer outside it for a frame,
+        // which folded the strip again.
+        className={`${pointerEvents} relative box-border cursor-pointer py-3 transition-[height] duration-150 ease-out ${open ? '-mr-3 w-[4.75rem] pr-3' : 'w-4'}`}
         style={{ height: `calc(min(${(count - 1) * spacing}px, calc(100% - 6rem)) + 1.5rem)` }}
         onMouseDown={() => {
           pressedOnStripRef.current = true
