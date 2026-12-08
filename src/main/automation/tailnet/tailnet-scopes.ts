@@ -228,9 +228,9 @@ export function localOnlyGatewayToolReason(toolName: string): string | null {
  *
  * A local-only tool never reaches this function: it is refused first.
  */
-export function requiredScopeForTool(toolName: string, isMutation: boolean): TailnetScope {
+export function requiredScopeForTool(toolName: string, isMutation: boolean): Exclude<TailnetScope, 'machine:operate'> {
   if (toolName.startsWith('conversation.')) return isMutation ? 'conversation:operate' : 'conversation:read'
-  return `${toolFamily(toolName)}:${isMutation ? 'operate' : 'read'}` as TailnetScope
+  return `${toolFamily(toolName)}:${isMutation ? 'operate' : 'read'}` as Exclude<TailnetScope, 'machine:operate'>
 }
 
 function toolFamily(toolName: string): 'workspace' | 'backlog' {

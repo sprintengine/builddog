@@ -159,8 +159,9 @@ export type StudioRpcService = {
    * Serve a paired device's socket from the tailnet listener
    * (`/tailnet/v1/studio`): the phone, or another desktop's window. Its
    * authenticator is the device's, whose grant is read from the device store
-   * at every request; it is a client of this server, and audited. A grant that
-   * is not an owner's names folders only inside the ones Studio knows.
+   * at every request; it is a client of this server, and audited. A device
+   * that is the owner's own (an owner's grant, `machine:operate`) is shown
+   * what an owner's web tab is shown: Studio's own view, unredacted.
    */
   connectDevice(
     stream: Duplex,
@@ -705,6 +706,8 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       const connection = hub().attach(stream, {
         authenticator,
         ownWindow: false,
+        ownViewFor: (grant) => grant.owner,
+        pairedDevice: true,
         audited: true,
         ...(workBudget ? { workBudget } : {}),
       })

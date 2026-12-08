@@ -74,6 +74,7 @@ import {
   type StudioEnvironment,
   type StudioEnvironmentReadiness,
   type StudioEnvironmentWork,
+  type StudioGrant,
   type StudioLaunchTokenChange,
   type StudioProtocolWindow,
   type StudioWelcomeFrame,
@@ -283,6 +284,10 @@ export type StudioRpcAttachOptions = {
   authenticator: StudioAuthenticator
   /** One of Studio's own windows: shown conversations as its IPC shows them, and not audited. */
   ownWindow: boolean
+  /** Decided from the grant at hello in place of `ownWindow`: a paired device that is the owner's own (`StudioRpcConnectionOptions`). */
+  ownViewFor?: (grant: StudioGrant) => boolean
+  /** A paired device's: it offers none of the shell's reserved toolsets. */
+  pairedDevice?: boolean
   /**
    * The desktop's own shell, over a port main holds both ends of: it may
    * offer the built-in toolsets (`browser`, `canvas`), whatever its hello says.
@@ -523,6 +528,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         backend: options.backend,
         chat,
         ownWindow: attachOptions.ownWindow,
+        ...(attachOptions.ownViewFor ? { ownViewFor: attachOptions.ownViewFor } : {}),
+        ...(attachOptions.pairedDevice ? { pairedDevice: true } : {}),
         shell: attachOptions.shell === true,
         ...(attachOptions.audited === undefined ? {} : { audited: attachOptions.audited }),
         ...(attachOptions.browser ? { browser: true } : {}),

@@ -71,6 +71,12 @@ export const SCOPE_ROWS: readonly ScopeRow[] = [
     code: 'conversation:operate',
     description: appCopy.remote.scopePickerModel.sendMessagesStopTurnsAnswer,
   },
+  {
+    scope: 'machine:operate',
+    title: appCopy.remote.scopePickerModel.operateThisMachine,
+    code: 'machine:operate',
+    description: appCopy.remote.scopePickerModel.everythingItsOwnWindowDoes,
+  },
 ]
 
 export type ScopePreset = 'read-only' | 'standard'
@@ -80,9 +86,10 @@ export const READ_ONLY_SCOPES: readonly TailnetScope[] = TAILNET_SCOPES.filter((
 
 /**
  * Standard: every scope, both conversation scopes included (owner ruling
- * 2026-09-10). This surface shows every row, and the person un-ticks what they
- * do not want; a default that silently left a scope out is what once left
- * paired machines unable to see each other's chats.
+ * 2026-09-10), and `machine:operate`, so a machine paired the standard way is
+ * used as the owner's own. This surface shows every row, and the person
+ * un-ticks what they do not want; a default that silently left a scope out is
+ * what once left paired machines unable to see each other's chats.
  */
 export const STANDARD_SCOPES: readonly TailnetScope[] = TAILNET_SCOPES
 

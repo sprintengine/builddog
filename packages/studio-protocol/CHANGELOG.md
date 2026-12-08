@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (the owner's own device)
+
+- Tailnet scope `machine:operate`, the seventh in `TAILNET_SCOPES`. A device
+  that holds it is the owner's own: its Studio grant is an owner's with every
+  scope but `access:manage`, and it is shown Studio's own view, unredacted.
+  The standard pairing carries it and the read-only one does not. An older
+  Studio drops the name and serves the device on its other scopes.
+
 ### Added (who may let others in)
 
 - Scope and permission `access:manage`, which `tailnet.*`, `mesh.*`,

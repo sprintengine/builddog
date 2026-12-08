@@ -3889,6 +3889,9 @@ export const en = {
       readChatTranscriptsToolDetails: 'Read chat transcripts, tool details and diffs.',
       operateConversations: 'Operate conversations',
       sendMessagesStopTurnsAnswer: 'Send messages, stop turns, answer approvals and questions.',
+      operateThisMachine: 'Operate this machine',
+      everythingItsOwnWindowDoes:
+        'Everything this machine’s own window does, terminals, files and settings included. Only this machine pairs other devices.',
     },
   },
   settings: {

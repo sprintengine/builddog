@@ -263,6 +263,7 @@ test('RemoteTailnetSettingsTab', async () => {
       'backlog:operate',
       'conversation:read',
       'conversation:operate',
+      'machine:operate',
     ])
     unmount()
   })
@@ -296,11 +297,11 @@ test('RemoteTailnetSettingsTab', async () => {
     // Every row, named for what it reveals.
     assert.match(text, /View conversations/)
     assert.match(text, /Operate conversations/)
-    assert.doesNotMatch(text, /terminals/, 'no terminal rows')
-    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]').length, 6)
+    assert.match(text, /Operate this machine/)
+    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]').length, 7)
     // Standard is the default preset, every scope included (owner ruling
     // 2026-09-10) — so every box is ticked when the dialog opens.
-    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]:checked').length, 6)
+    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]:checked').length, 7)
 
     const create = [...dom.window.document.body.querySelectorAll('button')].find(
       (button) => (button.textContent ?? '').trim() === 'Create link',
@@ -315,6 +316,7 @@ test('RemoteTailnetSettingsTab', async () => {
       'backlog:operate',
       'conversation:read',
       'conversation:operate',
+      'machine:operate',
     ])
     unmount()
   })

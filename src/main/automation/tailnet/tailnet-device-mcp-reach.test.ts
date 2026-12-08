@@ -232,14 +232,16 @@ function builtInTools(): McpToolRegistration[] {
   return factories.flatMap((factory) => factory(unused))
 }
 
-/** The device scopes that, each on its own, reach a tool; local-only when no grant does. */
+/** The family scopes that, each on its own, reach a tool; local-only when no grant does. */
 function reachOfTool(name: string, tools: McpToolRegistration[]): typeof LOCAL | TailnetScope[] {
   const access = tailnetToolAccess(
     name,
     isStudioGatewayMutation(name, () => tools),
   )
   if ('localOnly' in access && access.localOnly) return LOCAL
-  return TAILNET_SCOPES.filter((scope) => authorizeStudioAccess(tailnetDevicePrincipal([scope]), access).ok)
+  return TAILNET_SCOPES.filter(
+    (scope) => scope !== 'machine:operate' && authorizeStudioAccess(tailnetDevicePrincipal([scope]), access).ok,
+  )
 }
 
 test('every built-in tool has a device decision, and the table names no other', () => {
@@ -252,6 +254,19 @@ test('each tool is reached by exactly the scopes its row names, and a local-only
   const tools = builtInTools()
   for (const [name, expected] of Object.entries(DEVICE_TOOLS))
     assert.deepEqual(reachOfTool(name, tools), expected === LOCAL ? LOCAL : [...expected], name)
+})
+
+test('the owner’s own device (machine:operate) reaches every tool that a family scope reaches', () => {
+  const tools = builtInTools()
+  const owners = tailnetDevicePrincipal(['machine:operate'])
+  for (const [name, expected] of Object.entries(DEVICE_TOOLS)) {
+    if (expected === LOCAL) continue
+    const access = tailnetToolAccess(
+      name,
+      isStudioGatewayMutation(name, () => tools),
+    )
+    assert.ok(authorizeStudioAccess(owners, access).ok, name)
+  }
 })
 
 // ── The listener itself, over /mcp and /stream ──────────────────────────────

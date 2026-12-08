@@ -779,9 +779,18 @@ ticket from `POST /tailnet/v1/ws-ticket` (good once, for thirty seconds, for
 the device whose token bought it), whose `hello` presents that ticket. The
 device's grant is its pairing's scopes as they stand at each request
 (`conversation:operate` carries `conversation:create`, either `workspace`
-scope carries `workspaces:read`), never an owner's; a removed pairing closes
-the connection. One device may hold at most 32 sockets at once, these and its
-tool streams at `/tailnet/v1/stream` counted together
+scope carries `workspaces:read`); a removed pairing closes the connection. A
+device paired with `machine:operate` (2026-12-08), which the standard pairing
+carries and the read-only one does not, is the owner's own: its grant is an
+owner's with every scope but `access:manage`, so it reaches what the
+desktop's own window reaches there, terminals, files and settings included,
+and is shown what an owner's browser tab is shown, unredacted. It never
+pairs, approves or revokes anything, and the methods marked `window` or
+`shell` stay with the desktop itself. A pairing that gains or loses it is sent
+`bye resync_required` and reconnects as what it now is. Without it a device's
+grant is never an owner's. An older BuildDog drops the name from the pairing
+and serves the device on its other scopes. One device may hold at most 32
+sockets at once, these and its tool streams at `/tailnet/v1/stream` counted together
 (`MAX_SOCKETS_PER_DEVICE` in `tailnet-gateway-server.ts`): a paired desktop
 holds one per window that reads this machine and its server one more, and a
 window lets its socket go after five idle minutes. A 33rd socket of either
