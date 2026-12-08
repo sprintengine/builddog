@@ -121,7 +121,6 @@ test('WorkspaceSidebar.folderTabDrop', async () => {
       onSetSidebarCollapsed: noop,
       sidebarWidth: 260,
       onSetSidebarWidth: noop,
-      authState: { authenticated: false },
       authMessage: null,
       accountOpen: false,
       setAccountOpen: noop,

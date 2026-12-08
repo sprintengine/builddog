@@ -52,7 +52,6 @@ import {
   findBuiltinSkill,
   resolveSkillById,
 } from './builtin-skills'
-import { SprintEngineAuthBridge } from './auth-service'
 import { createMainDiagnostics } from './main-diagnostics'
 import { listKnownWorkspaceRoots, uniqueResolvedRoots } from './workspace-roots'
 import {
@@ -216,7 +215,6 @@ export function createAppServices(
   // Learn the default WSL distribution's name once, in the background, so a WSL
   // launch built later can name it with `-d` (Windows only; a no-op elsewhere).
   primeDefaultWslDistro()
-  const sprintengineAuth = new SprintEngineAuthBridge()
   // What the agents are set up with (MCP sync, the built-in skills, the config
   // import): the shell's own uses, for the launches it prepares.
   const agentServices = createStudioAgentServices()
@@ -1558,7 +1556,6 @@ export function createAppServices(
     githubTokenStore,
     logMainPerfEvent,
     mcpConfigService,
-    sprintengineAuth,
     agentLaunchSettings,
     hosts,
     editorRevealBroker,

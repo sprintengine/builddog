@@ -54,7 +54,6 @@ import type { TextGenerationWritingStyle } from '../../../shared/text-generation
 import type { CommandId } from '../commands/commandRegistry'
 import type { CatalogueView } from '../components/workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import type { ExtensionsFilter } from '../components/extensions/extensionsPageModel'
-import { createAuthSlice } from './slices/authSlice'
 import {
   createSettingsSlice,
   isChatListView,
@@ -168,7 +167,6 @@ export interface WorkspaceStore
   primaryWorkspaceWindowId: WorkspaceWindowId
   workspaceRegistryEmptyState: WorkspaceRegistryEmptyState | null
   appSettings: AppSettings
-  authState: SprintEngineAuthState
   sidebarCollapsed: boolean
   setSidebarCollapsed: (collapsed: boolean) => void
   // Which shape the chat rail lists conversations in: the project tree,
@@ -294,7 +292,6 @@ export interface WorkspaceStore
   speaksForWorkspace: (id: WorkspaceId) => boolean
   reconcileWorkspaceAgentLaunchFlags: (sessions: TerminalSessionSnapshot[]) => void
   projectLaunchedAgentSessions: (sessions: TerminalSessionSnapshot[]) => LaunchedAgentProjection[]
-  setAuthState: (authState: SprintEngineAuthState) => void
   setCliRuntime: (cli: AgentCli, update: Partial<CliRuntimeSettings>) => void
   setHostSettings: (
     hostId: import('../../../shared/execution-host').ExecutionHostId,
@@ -1060,7 +1057,6 @@ type WorkspaceStoreHook = UseBoundStore<
 export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
   persist(
     immer((set, get) => ({
-      ...createAuthSlice(set),
       ...createSettingsSlice(set),
       ...createLayoutSlice(set),
       ...createAgentsSlice(set),

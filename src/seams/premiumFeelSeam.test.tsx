@@ -958,7 +958,6 @@ test('premiumFeelSeam', async () => {
                 onSetSidebarCollapsed: () => {},
                 sidebarWidth: 260,
                 onSetSidebarWidth: () => {},
-                authState: { authenticated: false },
                 authMessage: null,
                 accountOpen: false,
                 setAccountOpen: () => {},

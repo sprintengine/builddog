@@ -7,7 +7,6 @@ import { registerAgentNotificationsIpc } from './ipc/agent-notifications-ipc'
 import { registerAgentBrowserToolsIpc } from './ipc/agent-browser-tools-ipc'
 import { registerBrowserTabAutoCloseIpc } from './ipc/browser-tab-auto-close-ipc'
 import { registerKeepAwakeIpc } from './ipc/keep-awake-ipc'
-import { registerAuthIpc } from './ipc/auth-ipc'
 import { registerStudioWindowTicketIpc, type StudioWindowTicketIssuer } from './ipc/studio-window-ticket-ipc'
 import { registerAppMenuIpc } from './app-menu'
 import { registerClipboardIpc } from './ipc/clipboard-ipc'
@@ -136,7 +135,6 @@ export function registerCoreIpc(
       })
     },
   })
-  registerAuthIpc(ipcMain, services.sprintengineAuth)
   // Revealing a file and opening one in another app stay this computer's
   // (shell channels); reading and changing files is the Studio protocol's.
   const filesystemReadHandlers = createFilesystemReadHandlers({ opener: shell })

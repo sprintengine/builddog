@@ -3,7 +3,6 @@ import { windowOfRecord } from '../shared/workspace-sync'
 import { shellTrash } from './cards/shell-trash'
 import { buildStamp as mainBuildStamp } from 'virtual:sprintengine-build-stamp'
 import { withoutDeepLinks } from '../shared/deep-link-scheme'
-import { parseAuthCallbackFromArgv } from './auth-service'
 import { registerAppLifecycle } from './app-lifecycle'
 import { createAppServices } from './app-services'
 import { ensureExtensionFolders } from './extension-folders'
@@ -188,9 +187,6 @@ registerAppLifecycle({
   },
   quitConfirmation: services.quitConfirmation,
   agentKeepAwake: services.agentKeepAwake,
-  handleAuthCallback: (argv) => {
-    void parseAuthCallbackFromArgv(services.sprintengineAuth, argv)
-  },
   chatWindows: {
     holderOf: (chatId) => {
       const { state } = services.workspaceSyncService.getSnapshot()

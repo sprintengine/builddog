@@ -560,7 +560,7 @@ status mark.
 
 ### Settings rail (24-grid, one per category)
 
-`GeneralSettingsIcon` (sliders), `ProfileSettingsIcon` (person),
+`GeneralSettingsIcon` (sliders),
 `AppearanceSettingsIcon` (half-filled disc), `ShortcutsSettingsIcon`
 (keyboard), `AgentsSettingsIcon` (robot), `ProvidersSettingsIcon` (plug),
 `GithubSettingsIcon` (branch),

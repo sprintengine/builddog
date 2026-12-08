@@ -3371,36 +3371,6 @@ export const en = {
       openLog: 'Open log',
       quit: 'Quit',
     },
-    // src/main/desktop-identity.ts
-    desktopIdentity: {
-      identityDiscoveryIsMissing: (field: unknown) => `Identity discovery is missing "${field}".`,
-      identityDiscoveryIsNotA: (field: unknown, value: unknown) =>
-        `Identity discovery "${field}" is not a URL: ${value}`,
-      identityDiscoveryMustBeHttps: (field: unknown, value: unknown) =>
-        `Identity discovery "${field}" must be https: ${value}`,
-      identityDiscoveryReturnedNoDocument: 'Identity discovery returned no document.',
-      identityDiscoverySchemaIsNot: (schemaVersion: unknown) =>
-        `Identity discovery schema ${schemaVersion} is not understood by this build.`,
-      identityDiscoveryNamesAnUnknown: (provider: unknown) =>
-        `Identity discovery names an unknown provider: ${provider}`,
-      identityDiscoveryIsMissingClientIds: 'Identity discovery is missing "clientIds".',
-      identityDiscoveryHasNoClerk: (clientName: unknown) =>
-        `Identity discovery has no Clerk client id for "${clientName}".`,
-      identityDiscoveryScopesDoNot: 'Identity discovery scopes do not include offline_access.',
-      sPRINTENGINEIDENTITYPROVIDERMustBe: (provider: unknown) =>
-        `SPRINTENGINE_IDENTITY_PROVIDER must be "multiauth" or "clerk", not "${provider}".`,
-      sPRINTENGINEIDENTITYPROVIDERClerk: 'SPRINTENGINE_IDENTITY_PROVIDER=clerk needs SPRINTENGINE_CLERK_CLIENT_ID.',
-      clerkTokenResponseWasNot: 'Clerk token response was not an object.',
-      clerkTokenResponseHasNo: 'Clerk token response has no access_token.',
-      clerkTokenResponseHasNo2: 'Clerk token response has no refresh_token; was offline_access granted?',
-      clerkTokenResponseHasNo3: 'Clerk token response has no usable expires_in.',
-      clerkTokenResponseHasAn: (tokenType: unknown) =>
-        `Clerk token response has an unsupported token_type: ${tokenType}`,
-      accountServiceTokenResponseWas: 'Account service token response was not an object.',
-      accountServiceTokenResponseHas: 'Account service token response has no accessToken.',
-      accountServiceTokenResponseHas2: 'Account service token response has no refreshToken.',
-      accountServiceTokenResponseHas3: 'Account service token response has no usable expiresIn.',
-    },
     editorReveal: {
       // src/main/editor-reveal/path-policy.ts
       pathPolicy: {
@@ -6101,20 +6071,6 @@ export const en = {
       couldNotFindOnYour: (product: string, tool: string) =>
         `${product} could not find ${tool} on your PATH to run the update.`,
     },
-    // src/main/account-client.ts
-    accountClient: {
-      identityDiscoveryFailed: (reason: unknown) => `Identity discovery failed: ${reason}`,
-      identityDiscoveryReturned: (status: unknown) => `Identity discovery returned ${status}.`,
-      noDesktopRefreshTokenIs: (provider: unknown) => `No desktop refresh token is available for ${provider}.`,
-      noDesktopSessionIsStored: 'No desktop session is stored.',
-      theAccountServiceReturnedAn: 'The account service returned an unreadable account profile.',
-      noDesktopAccessTokenIs: 'No desktop access token is available.',
-      didNotAnswerWithinS: (host: unknown, seconds: unknown) => `${host} did not answer within ${seconds} s.`,
-      theDesktopSessionChangedWhile: 'The desktop session changed while a token request was in flight.',
-      noStoredIdentity: 'no stored identity',
-      clerkTokenRequestFailed: (status: unknown) => `Clerk token request failed (${status}).`,
-      accountServiceRequestFailed: 'Account service request failed.',
-    },
     // src/main/agent-config-import.ts
     agentConfigImport: {
       workspaceRootDoesNotExist: 'Workspace root does not exist.',
@@ -6291,31 +6247,6 @@ export const en = {
       onlyPNGJPEGWebPAnd: 'Only PNG, JPEG, WebP, and GIF images can be attached.',
       thatImageCouldNotBe: 'That image could not be read.',
       thatImageIsTooLarge: 'That image is too large to attach.',
-    },
-    // src/main/auth-service.ts
-    authService: {
-      checkingAccount: 'Checking account.',
-      couldNotBeReachedShowing: (service: unknown) => `${service} could not be reached. Showing your last sign-in.`,
-      completeSignInInYour: 'Complete sign-in in your browser.',
-      unsupportedSignInCallbackURL: 'Unsupported sign-in callback URL.',
-      desktopSignInStateDid: 'Desktop sign-in state did not match.',
-      signInWasRefused: (oauthError: unknown) => `Sign-in was refused: ${oauthError}`,
-      desktopSignInCallbackCarried: 'Desktop sign-in callback carried no authorization code.',
-      desktopSignInExpiredStart: 'Desktop sign-in expired. Start sign-in again.',
-      accountServiceHealthReturned: (status: unknown) => `Account service health returned ${status}.`,
-      couldNotStartTheSign: (url: unknown, reason: unknown) =>
-        `Could not start the sign-in callback listener on ${url}: ${reason}`,
-      couldNotOpenSignIn: (reason: string) => `Could not open sign-in: ${reason}`,
-      couldNotSayWhichSignIn: (service: string, reason: string) =>
-        `${service} could not say which sign-in to use. ${reason}`,
-      isNotReachableAt: (service: string, url: string, reason: string) =>
-        `${service} is not reachable at ${url}. ${reason}`,
-      notFound: 'Not found.',
-      signInCompleteTitle: 'SprintEngine sign-in complete',
-      signInComplete: 'Sign-in is complete. You can return to BuildDog.',
-      signInFailedTitle: 'SprintEngine sign-in failed',
-      signInFailed: (reason: string) => `Sign-in failed: ${reason}`,
-      theSprintEngineAccountService: 'The SprintEngine account service',
     },
     // src/main/child-process-metrics.ts
     childProcessMetrics: {
@@ -12398,7 +12329,6 @@ export const en = {
     settingsPanel: {
       general: 'General',
       log: 'Log',
-      profile: 'Profile',
       appearance: 'Appearance',
       shortcuts: 'Shortcuts',
       settledChats: 'Settled chats',
@@ -12456,11 +12386,6 @@ export const en = {
       done: 'Done',
       settings: 'Settings',
       closeSettings: 'Close settings',
-      notSignedIn: 'Not signed in',
-      signIn: 'Sign in',
-      organization: 'Organization',
-      refreshAccount: 'Refresh account',
-      signOut: 'Sign out',
       authenticatedAs: <T>(login: T) => ['Authenticated as ', login] as const,
       notAuthenticatedRun: <T>(command: T) => ['Not authenticated — ', command] as const,
       notInstalledRun: <T>(command: T, thenAuthenticate: boolean) =>
@@ -12468,8 +12393,6 @@ export const en = {
           ? (['Not installed — ', command, ', then authenticate'] as const)
           : (['Not installed — ', command] as const),
       notInstalledNoBinaryOnPath: <T>(binary: T) => ['Not installed — no ', binary, ' on PATH'] as const,
-      openingSignIn: 'Opening sign-in.',
-      checkingAccount: 'Checking account.',
       pasteATokenBeforeSaving: 'Paste a token before saving.',
       savedBuildDogCanNowRead: 'Saved. BuildDog can now read private GitHub repositories.',
       couldNotSaveTheGitHub: 'Could not save the GitHub token.',
@@ -12477,7 +12400,6 @@ export const en = {
         'Saved token cleared. GitHub imports are still using a token from the environment.',
       gitHubTokenCleared: 'GitHub token cleared.',
       couldNotClearTheGitHub: 'Could not clear the GitHub token.',
-      yourAccount: 'Your account',
       checking2: 'Checking',
       saved: 'Saved',
       environment: 'Environment',
@@ -19938,13 +19860,9 @@ export const en = {
     },
     // src/renderer/src/components/workspace/SidebarAccountBar.tsx
     sidebarAccountBar: {
-      notSignedIn: 'Not signed in',
-      tryAgain: 'Try again',
       remote: 'Remote',
       sessions: 'Sessions',
       processes: 'Processes',
-      signOut: 'Sign out',
-      signIn: 'Sign in',
       account: 'Account',
       settings: 'Settings',
       usage: 'Usage',
@@ -20182,7 +20100,6 @@ export const en = {
       extensions: 'Extensions',
       newChatUnavailable: 'New chat unavailable',
       theSoloLayoutTemplateIs: "Couldn't create the chat because the default layout failed to load. Reload the window.",
-      signInFailed: 'Sign-in failed',
       moveToNewWindowFailed: 'Move to new window failed',
       couldNotOpenExtensionLink: 'Couldn’t open that extension link',
       stoppedWithAnError: (name: unknown) => `${name} stopped with an error`,
@@ -20213,7 +20130,6 @@ export const en = {
         `${title} in ${remoteWorkspaceName}${value}`,
       noOtherChatsAreWaiting: 'No other chats are waiting on you',
       noChatsAreWaitingOn: 'No chats are waiting on you',
-      signInDidNotOpen: 'Sign-in did not open',
       stopTheSessionIn: (label: unknown) => `Stop the session in ${label}?`,
       stopAllSessionsIn: (length: unknown, label: unknown) => `Stop all ${length} sessions in ${label}?`,
       stopAll: 'Stop all',
@@ -20238,8 +20154,6 @@ export const en = {
       agentWorktreeFailed: 'Agent worktree failed',
       terminal: 'Terminal',
       editor: 'Editor',
-      openingSignIn: 'Opening sign-in.',
-      checkingAccount: 'Checking account.',
     },
     // src/renderer/src/components/workspace/workspaceManagerHelpers.ts
     workspaceManagerHelpers: {

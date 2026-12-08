@@ -684,20 +684,6 @@ export function GeneralSettingsIcon({ className }: IconProps) {
   )
 }
 
-export function ProfileSettingsIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="8.4" r="3.5" stroke="currentColor" strokeWidth={iconStroke} />
-      <path
-        d="M5.6 19c0-3.3 2.9-5.4 6.4-5.4s6.4 2.1 6.4 5.4"
-        stroke="currentColor"
-        strokeWidth={iconStroke}
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
 export function AppearanceSettingsIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">

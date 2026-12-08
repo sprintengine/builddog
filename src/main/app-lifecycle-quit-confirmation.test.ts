@@ -145,7 +145,6 @@ function register(
         prepareForInstall = prepare
       },
     } as unknown as Parameters<typeof registerAppLifecycle>[0]['updateService'],
-    handleAuthCallback: () => undefined,
   })
   const beforeQuit = () => {
     let prevented = false

@@ -55,10 +55,6 @@ const ENVIRONMENTS = shell(
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const SSH_SETUP = shell('It sets up an SSH machine from this computer.')
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
-const ACCOUNT = shell(
-  "This install's account sign-in: its tokens in this computer's keychain, through the system browser.",
-)
-// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const DIAGNOSTICS = shell("This app's own logs and processes.")
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const CHAT_LINK = shell("A chat link from the operating system, opened in one of this app's windows.")
@@ -263,12 +259,6 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'environments:ssh:suggestions': SSH_SETUP('invoke'),
   'environments:ssh:update': SSH_SETUP('invoke'),
   'environments:ssh:upgrade-server': SSH_SETUP('invoke'),
-  'auth:callback-error': ACCOUNT('push'),
-  'auth:get-state': ACCOUNT('invoke'),
-  'auth:login': ACCOUNT('invoke'),
-  'auth:logout': ACCOUNT('invoke'),
-  'auth:refresh-account': ACCOUNT('invoke'),
-  'auth:state-changed': ACCOUNT('push'),
   'diagnostics:get-process-metrics': DIAGNOSTICS('invoke'),
   'diagnostics:log': DIAGNOSTICS('invoke'),
   'diagnostics:open-logs-folder': DIAGNOSTICS('invoke'),

@@ -3,8 +3,7 @@
   "include": [
     "drift",
     "../../src/renderer/src/env.d.ts",
-    "../../src/preload/index.d.ts",
-    "../../src/shared/build-defines.d.ts"
+    "../../src/preload/index.d.ts"
   ],
   "compilerOptions": {
     "composite": false,

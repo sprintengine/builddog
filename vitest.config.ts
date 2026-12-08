@@ -3,7 +3,6 @@ import { defineConfig } from 'vitest/config'
 // Suites that assert on scheduler timing, so sharing a CPU with the rest makes
 // them flake. They run in their own project, one file at a time, after the rest.
 const SERIAL = [
-  'src/main/account-client.test.ts',
   'src/main/agent-state-service.test.ts',
   'src/main/automation/automation.test.ts',
   'src/main/automation/tailnet-mesh-reachability.test.ts',

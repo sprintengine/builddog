@@ -3,21 +3,12 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
-import type { SprintEngineAuthState } from '../../../../shared/electron-api'
 import SidebarAccountBar from './SidebarAccountBar'
 import type { RailBadge } from './AppRail'
 
 // The Settings gear at the foot of the app rail wears the updates waiting in
 // Settings (owner ruling 2026-09-25): the rail's own corner count, named, and
 // nothing at all when there are none.
-
-const SIGNED_OUT: SprintEngineAuthState = {
-  authenticated: false,
-  user: null,
-  selectedOrganization: null,
-  status: 'signed_out',
-  message: null,
-}
 
 let root: Root
 let host: HTMLDivElement
@@ -39,13 +30,8 @@ async function render(settingsBadge: RailBadge | null): Promise<void> {
     root.render(
       <SidebarAccountBar
         collapsed
-        authState={SIGNED_OUT}
-        authMessage={null}
         accountOpen={false}
         setAccountOpen={() => {}}
-        startLogin={() => {}}
-        refreshAuthState={() => {}}
-        logout={() => {}}
         openSettings={() => {}}
         settingsOpen={false}
         settingsBadge={settingsBadge}

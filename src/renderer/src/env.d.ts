@@ -22,7 +22,6 @@ import type {
   GitWorktreeEntry as SharedGitWorktreeEntry,
   GitWorktreeOperationResult as SharedGitWorktreeOperationResult,
   KnowledgeRootStatus as SharedKnowledgeRootStatus,
-  SprintEngineAuthState as SharedSprintEngineAuthState,
   SessionActivity as SharedSessionActivity,
   AgentPhase as SharedAgentPhase,
   AgentStateSource as SharedAgentStateSource,
@@ -57,7 +56,6 @@ declare global {
   type GitWorktreeOperationResult<T> = SharedGitWorktreeOperationResult<T>
   type WorkspaceFolderCheckResult = SharedWorkspaceFolderCheckResult
   type WindowState = SharedWindowState
-  type SprintEngineAuthState = SharedSprintEngineAuthState
 
   interface Window {
     api: ElectronApi
