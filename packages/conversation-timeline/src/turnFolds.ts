@@ -20,7 +20,13 @@ import { stepWentWrong } from './stepOutcome.js'
  */
 export function stepShownToUser(tool: TranscriptToolEntry): boolean {
   if (tool.outputStatus === 'error') return false
-  return tool.name === 'GenerateImage' || isPluginOffer(tool) || isFileView(tool) || isWorkflowCall(tool)
+  return (
+    tool.name === 'GenerateImage' ||
+    isPluginOffer(tool) ||
+    isFileView(tool) ||
+    agentSurfaceCall(tool) !== null ||
+    isWorkflowCall(tool)
+  )
 }
 
 /**
@@ -56,6 +62,19 @@ export function isPluginOffer(tool: Pick<TranscriptToolEntry, 'name' | 'serverNa
 export function isFileView(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
   const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
   return studio && /(?:^|__|[./])file[._]view$/u.test(tool.name)
+}
+
+/**
+ * Studio's `surface.show` or `surface.ask`, under any runtime's spelling of
+ * it, as `isPluginOffer` reads one: a surface that the agent drew in its chat
+ * for the person. Null for any other call, and for `surface.update`,
+ * `surface.close` and `surface.check`, which change or check a surface and
+ * stay steps of the work.
+ */
+export function agentSurfaceCall(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): 'show' | 'ask' | null {
+  const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
+  const drawn = studio ? /(?:^|__|[./])surface[._](show|ask)$/u.exec(tool.name) : null
+  return drawn ? (drawn[1] as 'show' | 'ask') : null
 }
 
 /** The agents a turn spawned, drawn as cards outside its runs' folds. */

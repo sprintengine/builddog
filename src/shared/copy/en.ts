@@ -1655,6 +1655,8 @@ export const en = {
         ended: 'This surface is no longer served here.',
         unreadable: 'The surface held something that this window could not read.',
         tryAgain: 'Try again',
+        needsNewerStudio:
+          'The copy of BuildDog that this chat runs on is older than this window and cannot draw surfaces in a chat. Update it to see them here.',
       },
       // src/renderer/src/components/panels/agentChat/fileView/FileViewCard.tsx
       fileView: {

@@ -1,5 +1,6 @@
 import { test, expect } from 'vitest'
 import {
+  agentSurfaceCall,
   latestReplyTurnId,
   stepShownToUser,
   turnAgentLanes,
@@ -95,4 +96,21 @@ test('files Studio showed stand outside the runs of steps, under any runtime’s
   expect(stepShownToUser(view('file_view', 'sprintengine-studio'))).toBe(true)
   expect(stepShownToUser(view('mcp__other__file_view'))).toBe(false)
   expect(stepShownToUser({ ...view('mcp__sprintengine-studio__file_view'), outputStatus: 'error' })).toBe(false)
+})
+
+test('a surface that the agent drew stands outside the runs of steps, and a change of one stays a step', () => {
+  const call = (name: string, serverName?: string): TranscriptToolEntry => ({
+    ...tools[0],
+    id: name,
+    name,
+    ...(serverName ? { serverName } : {}),
+  })
+  expect(agentSurfaceCall(call('mcp__sprintengine-studio__surface_show'))).toBe('show')
+  expect(agentSurfaceCall(call('sprintengine-studio.surface_ask'))).toBe('ask')
+  expect(agentSurfaceCall(call('surface_ask', 'sprintengine-studio'))).toBe('ask')
+  expect(agentSurfaceCall(call('mcp__other__surface_show'))).toBe(null)
+  expect(stepShownToUser(call('mcp__sprintengine-studio__surface_show'))).toBe(true)
+  expect(stepShownToUser(call('mcp__sprintengine-studio__surface_update'))).toBe(false)
+  expect(stepShownToUser(call('mcp__sprintengine-studio__surface_check'))).toBe(false)
+  expect(stepShownToUser({ ...call('mcp__sprintengine-studio__surface_ask'), outputStatus: 'error' })).toBe(false)
 })
