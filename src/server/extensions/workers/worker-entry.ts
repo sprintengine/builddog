@@ -355,7 +355,10 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
         for (const [id, server] of batch) panels.set(id, server)
       })
       registrations.push(accepted)
-      accepted.catch((error: unknown) => report('studio.registerPanels was refused', error))
+      accepted.catch((error: unknown) =>
+        // not-copy: This worker entry cannot read the catalogue, and the text only reaches the extension's log.
+        report('studio.registerPanels was refused', error),
+      )
     },
     // Several handlers may serve one point; they run in the order they were
     // registered. What it answers takes them back out.
@@ -638,6 +641,7 @@ process.on('message', (raw: unknown) => {
       try {
         panels.get(message.panel)?.unsubscribe(message.viewer)
       } catch (error) {
+        // not-copy: This worker entry cannot read the catalogue, and the text only reaches the extension's log.
         report(`panel ${message.panel} failed to let a viewer go`, error)
       }
       return

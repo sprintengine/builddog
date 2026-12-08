@@ -23,11 +23,10 @@ export type ExtensionIdea = {
 export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
   {
     id: 'surface-panel',
-    surface: 'Panel',
+    surface: copy.workspace.agentComposer.extensionIdeas.panel,
     title: copy.workspace.agentComposer.extensionIdeas.sharedReleaseChecklist,
     description: copy.workspace.agentComposer.extensionIdeas.aChecklistEveryWindowSees,
-    prompt:
-      'A release checklist as a surface panel, so that my desktop window, a paired window and a browser tab all see the same ticks, with a drawer for the notes of each step.',
+    prompt: copy.workspace.agentComposer.extensionIdeas.aReleaseChecklistPanel,
   },
   {
     id: 'top-bar-item',

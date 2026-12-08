@@ -136,13 +136,13 @@ function placeOf(
   if (named === undefined) {
     return shown
       ? { workspaceId: shown, revealed: true }
-      : { refuse: refuse('no_workspace', 'This BuildDog window is not showing a workspace.') }
+      : { refuse: refuse('no_workspace', copy.modules.extensionOpenPlan.thisBuildDogWindowIsNot) }
   }
   if (shown === named && request.place !== 'held') return { workspaceId: named, revealed: true }
   const holds = context.holds?.(named) ?? shown === named
-  if (!holds) return { refuse: refuse('no_workspace', 'This BuildDog window does not hold that workspace.') }
+  if (!holds) return { refuse: refuse('no_workspace', copy.modules.extensionOpenPlan.doesNotHoldThatWorkspace) }
   if (request.place === 'held') return { workspaceId: named, revealed: shown === named }
-  return { refuse: refuse('not_shown', 'This BuildDog window holds that workspace but shows another.') }
+  return { refuse: refuse('not_shown', copy.modules.extensionOpenPlan.holdsThatWorkspaceButShowsAnother) }
 }
 
 function refuse(code: 'no_workspace' | 'not_found' | 'not_shown', message: string): ExtensionOpenPlan {

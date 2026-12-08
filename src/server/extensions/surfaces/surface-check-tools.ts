@@ -25,6 +25,9 @@ import { devModuleIdOf, type ExtensionDevBackend } from '../../../main/automatio
 import { tailnetStudioClientId } from '../../../main/automation/tailnet/tailnet-studio-endpoint'
 import type { WorkerSurfaceInvoker } from '../workers/worker-protocol'
 import type { SurfaceInvokers } from './surface-hub'
+import { copy } from '../../../shared/copy'
+
+const words = copy.server.extensions.surfaceCheckTools
 
 // `extension.dev.panel`: one of a development folder's surface panels
 // (`"ui": "surface"`), opened as a headless viewer on the server that runs
@@ -103,10 +106,7 @@ export function refusedFolderPath(
   context: McpConnectionContext | undefined,
 ): McpToolResult | null {
   return isGuestDevice(context) && args.path !== undefined
-    ? toolError(
-        'not_permitted',
-        'Development folders are paths on the machine BuildDog runs on; a paired device names one by its "moduleId".',
-      )
+    ? toolError('not_permitted', words.folderPathForGuests)
     : null
 }
 
@@ -152,36 +152,35 @@ type Step = {
 
 function stepsOf(value: unknown): Step[] | string {
   if (value === undefined) return []
-  if (!Array.isArray(value) || value.length > MAX_STEPS) return `"steps" is a list of at most ${MAX_STEPS} steps.`
+  if (!Array.isArray(value) || value.length > MAX_STEPS) return words.stepsTooMany(MAX_STEPS)
   const steps: Step[] = []
   for (const [at, raw] of value.entries()) {
     const where = `steps[${at}]`
-    if (!isRecord(raw)) return `${where} is an object.`
-    if (!STEP_ACTIONS.includes(raw.action as StepAction)) return `${where}.action is one of ${STEP_ACTIONS.join(', ')}.`
+    if (!isRecord(raw)) return words.stepIsObject(where)
+    if (!STEP_ACTIONS.includes(raw.action as StepAction)) return words.stepAction(where, STEP_ACTIONS.join(', '))
     const target = targetOf(raw.target)
-    if (!target) return `${where}.target names a component by type, role, text, label or testId.`
+    if (!target) return words.stepTarget(where)
     const step: Step = { action: raw.action as StepAction, target }
     if (raw.text !== undefined) {
-      if (typeof raw.text !== 'string' || raw.text.length > 2000) return `${where}.text is at most 2,000 characters.`
+      if (typeof raw.text !== 'string' || raw.text.length > 2000) return words.stepText(where)
       step.text = raw.text
     }
     if (raw.value !== undefined) {
-      if (typeof raw.value !== 'string' || raw.value.length > 500) return `${where}.value is a string.`
+      if (typeof raw.value !== 'string' || raw.value.length > 500) return words.stepValue(where)
       step.value = raw.value
     }
     if (raw.toLaneId !== undefined) {
-      if (typeof raw.toLaneId !== 'string') return `${where}.toLaneId is a lane's id.`
+      if (typeof raw.toLaneId !== 'string') return words.stepLane(where)
       step.toLaneId = raw.toLaneId
     }
     if (raw.index !== undefined) {
-      if (typeof raw.index !== 'number' || !Number.isInteger(raw.index) || raw.index < 0)
-        return `${where}.index is a place in the lane, counting from 0.`
+      if (typeof raw.index !== 'number' || !Number.isInteger(raw.index) || raw.index < 0) return words.stepIndex(where)
       step.index = raw.index
     }
-    if (step.action === 'type' && step.text === undefined) return `${where}: "type" needs "text".`
+    if (step.action === 'type' && step.text === undefined) return words.stepNeedsText(where)
     if ((step.action === 'select' || step.action === 'choose') && step.value === undefined)
-      return `${where}: "${step.action}" needs "value".`
-    if (step.action === 'move' && step.index === undefined) return `${where}: "move" needs "index".`
+      return words.stepNeedsValue(where, step.action)
+    if (step.action === 'move' && step.index === undefined) return words.stepNeedsIndex(where)
     steps.push(step)
   }
   return steps
@@ -261,10 +260,7 @@ export function outlinePanel(tree: PanelTreeNode | null): string[] {
     for (const child of node.children) if (typeof child !== 'string') walk(child, depth + 1)
   }
   walk(tree, 0)
-  if (full)
-    lines.push(
-      `… the outline stops at ${MAX_OUTLINE_LINES} components or ${MAX_OUTLINE_CHARS.toLocaleString('en')} characters; the rest is left out.`,
-    )
+  if (full) lines.push(words.outlineStops(MAX_OUTLINE_LINES, MAX_OUTLINE_CHARS.toLocaleString('en')))
   return lines
 }
 
@@ -355,8 +351,7 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
       const backend = deps.backend()
       const lifecycle = backend?.lifecycle()
       const hub = backend?.surfaces?.()
-      if (!backend || !lifecycle || !hub)
-        return toolError('unavailable', 'This BuildDog’s extensions have not loaded yet; try again in a moment.')
+      if (!backend || !lifecycle || !hub) return toolError('unavailable', words.notLoaded)
       const moduleId = await devModuleIdOf(lifecycle, args)
       if (typeof moduleId !== 'string') return moduleId
       const steps = stepsOf(args.steps)
@@ -368,9 +363,8 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
       const bound = context?.metadata.workspaceId ?? null
       const named = args.workspaceId
       if (named !== undefined && named !== null && typeof named !== 'string')
-        return toolError('invalid_arguments', '"workspaceId" is a workspace’s id, or null for none.')
-      if (bound && named !== undefined && named !== bound)
-        return toolError('forbidden', 'This connection is bound to its own workspace; drop `workspaceId`.')
+        return toolError('invalid_arguments', words.workspaceIdShape)
+      if (bound && named !== undefined && named !== bound) return toolError('forbidden', words.boundWorkspace)
       const workspaceId = bound ?? (named as string | null | undefined) ?? null
 
       const openable = await openableExtension(lifecycle, moduleId)
@@ -381,16 +375,13 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
       if (!panel)
         return toolError(
           'not_found',
-          panelId
-            ? `${moduleId} has no surface panel "${panelId}" ("ui": "surface" in its extension.json).`
-            : `${moduleId} has no surface panel ("ui": "surface" in its extension.json).`,
+          panelId ? words.noSurfacePanelNamed(moduleId, panelId) : words.noSurfacePanel(moduleId),
         )
 
       // Who acts: the caller, as `bindDevToolsToCaller` set it for this call, read once for the viewer's life.
       const extensionInvoker = currentInvoker()
       const surfaceInvoker = surfaceInvokerOfCaller(extensionInvoker, context)
-      if (!surfaceInvoker)
-        return toolError('not_permitted', 'BuildDog cannot tell which client this connection is, so it opens no panel.')
+      if (!surfaceInvoker) return toolError('not_permitted', words.unknownClient)
       const invokers: SurfaceInvokers = { surface: surfaceInvoker, extension: extensionInvoker }
 
       let reader: ReturnType<ReaderModule['createSurfaceReader']>
@@ -407,10 +398,7 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
           openFile: (file) => opened.push(`file ${file.path}`),
         })
       } catch (error) {
-        return toolError(
-          'unavailable',
-          `BuildDog’s surface reader could not be loaded here: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        return toolError('unavailable', words.readerNotLoaded(error instanceof Error ? error.message : String(error)))
       }
 
       const connectionId = `extension-dev-panel:${randomUUID()}`
@@ -450,7 +438,7 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
       const redraw = (): void => {
         const view = reader.view()
         if (!view.ok) {
-          errors.push(`BuildDog would not draw this panel: ${view.error}`)
+          errors.push(words.wouldNotDraw(view.error))
           window.draw(null)
           return
         }
@@ -545,21 +533,15 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
         if (viewer === null)
           return toolError(
             'panel_unavailable',
-            unavailable.at(-1) ??
-              `${moduleId}'s panel "${panel.id}" sent nothing within ${firstDrawMs / 1000} s. Read extension.dev.events for its worker's log.`,
+            unavailable.at(-1) ?? words.sentNothing(moduleId, panel.id, firstDrawMs / 1000),
           )
         // Then a moment with nothing new. A panel that never has one is still drawn as it is now, with a warning,
         // and each step waits only until the panel has answered it.
         if (!(await settled(stepAnswerMs))) {
           if (viewer === null)
-            return toolError(
-              'panel_unavailable',
-              unavailable.at(-1) ?? `${moduleId}'s panel "${panel.id}" stopped answering.`,
-            )
+            return toolError('panel_unavailable', unavailable.at(-1) ?? words.stoppedAnswering(moduleId, panel.id))
           restless = true
-          warnings.add(
-            `The panel never went quiet: it kept sending changes for ${stepAnswerMs / 1000} s after it was drawn, so this is one moment of it, and each step waited only until the panel answered it.`,
-          )
+          warnings.add(words.neverQuiet(stepAnswerMs / 1000))
         }
         const done: string[] = []
         for (const [at, step] of steps.entries()) {

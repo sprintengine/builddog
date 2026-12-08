@@ -2458,7 +2458,7 @@ export function createExtensionReadTools(backends: ExtensionReadBackends): McpTo
       // The bundled half of the answer is still exact; say what is missing
       // rather than pretending no third-party module is installed.
       thirdPartyUnavailable =
-        error instanceof Error ? error.message : 'The installed extension folder could not be read.'
+        error instanceof Error ? error.message : copy.main.automation.automationTools.theInstalledExtensionFolderCould
     }
     const installedById = new Map((installed?.modules ?? []).map((module) => [module.manifest.id, module] as const))
     const records: ModuleRecord[] = snapshot.modules.map((entry) => {
@@ -2504,10 +2504,10 @@ export function createExtensionReadTools(backends: ExtensionReadBackends): McpTo
     },
     handler: async (args) => {
       if (args.source !== undefined && args.source !== 'bundled' && args.source !== 'third-party') {
-        return failure('invalid_arguments', '"source" must be "bundled" or "third-party" when provided.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.sourceMustBeBundledOr)
       }
       if (args.enabled !== undefined && typeof args.enabled !== 'boolean') {
-        return failure('invalid_arguments', '"enabled" must be a boolean when provided.')
+        return failure('invalid_arguments', copy.main.automation.automationTools.enabledMustBeABoolean)
       }
       const collected = await collectModuleRecords()
       if ('content' in collected) return collected
@@ -2548,11 +2548,11 @@ export function createExtensionReadTools(backends: ExtensionReadBackends): McpTo
           return failure(
             'module_not_in_build',
             isDevOnlyModule(id) && collected.snapshot.channel === 'production'
-              ? `Extension "${id}" ships only in development builds; this build does not contain it, so it is absent rather than disabled.`
-              : `Extension "${id}" is a known module id but is not part of this ${collected.snapshot.channel} build.`,
+              ? copy.main.automation.automationTools.extensionShipsOnlyInDevelopment(id)
+              : copy.main.automation.automationTools.extensionIsAKnownModule(id, collected.snapshot.channel),
           )
         }
-        return failure('unknown_module', `Extension "${id}" is not installed in the running app.`)
+        return failure('unknown_module', copy.main.automation.automationTools.extensionIsNotInstalledIn(id))
       }
       const contributedTools = backends
         .listModuleContributedTools()

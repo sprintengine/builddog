@@ -8,6 +8,9 @@
 import type { ExtensionOpenRequest, ExtensionOpener } from '../../shared/extension-open'
 import type { ExtensionPanelOpenAnswer, ExtensionPanelOpenOrder } from '../module-host/main-host'
 import type { ModuleLifecycle } from './module-lifecycle'
+import { copy } from '../../shared/copy'
+
+const words = copy.main.modules.extensionPanelOpen
 
 type Refusal = { ok: false; code: string; message: string }
 
@@ -22,12 +25,11 @@ export async function openableExtension(
   moduleId: string,
 ): Promise<{ ok: true; contributes: InstalledContributions } | Refusal> {
   const view = (await lifecycle.installed()).modules.find((module) => module.manifest.id === moduleId)
-  if (!view || view.development?.waiting) return refusal('not_found', `${moduleId} is not installed here.`)
-  if (view.killed) return refusal('extension_unavailable', `BuildDog’s kill list switched ${moduleId} off.`)
-  if (view.approval.state === 'pending')
-    return refusal('approval_required', `${moduleId} waits for the person to approve it in BuildDog’s window.`)
+  if (!view || view.development?.waiting) return refusal('not_found', words.notInstalled(moduleId))
+  if (view.killed) return refusal('extension_unavailable', words.killed(moduleId))
+  if (view.approval.state === 'pending') return refusal('approval_required', words.waitsForApproval(moduleId))
   if (lifecycle.list().some((module) => module.id === moduleId && !module.enabled))
-    return refusal('extension_unavailable', `${moduleId} is switched off.`)
+    return refusal('extension_unavailable', words.switchedOff(moduleId))
   return { ok: true, contributes: view.extension.contributes }
 }
 
@@ -39,7 +41,7 @@ export function panelToOpen(
 ): { ok: true; panel: { id: string; title: string } } | Refusal {
   const panel = panelId ? panels.find((candidate) => candidate.id === panelId) : panels[0]
   if (panel) return { ok: true, panel }
-  return refusal('not_found', panelId ? `${moduleId} has no panel "${panelId}".` : `${moduleId} has no panel to show.`)
+  return refusal('not_found', panelId ? words.noPanelNamed(moduleId, panelId) : words.noPanel(moduleId))
 }
 
 /**
@@ -56,8 +58,7 @@ export async function openExtensionPanel(
   order: ExtensionPanelOpenOrder,
 ): Promise<ExtensionPanelOpenAnswer> {
   const lifecycle = deps.lifecycle()
-  if (!lifecycle)
-    return refusal('unavailable', 'This BuildDog’s extensions have not loaded yet; try again in a moment.')
+  if (!lifecycle) return refusal('unavailable', words.notLoaded)
   const { moduleId } = order
   const openable = await openableExtension(lifecycle, moduleId)
   if (!openable.ok) return openable
@@ -65,9 +66,7 @@ export async function openExtensionPanel(
   if (!found.ok)
     return refusal(
       'invalid_params',
-      order.panel
-        ? `Extension "${moduleId}" has no panel "${order.panel}" in its extension.json.`
-        : `Extension "${moduleId}" has no panel in its extension.json to open.`,
+      order.panel ? words.notInManifestNamed(moduleId, order.panel) : words.notInManifest(moduleId),
     )
   if (!deps.opener) return { ok: true, revealed: false, panel: found.panel.id }
   const request: ExtensionOpenRequest = {

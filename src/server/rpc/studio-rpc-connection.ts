@@ -1358,7 +1358,11 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeSurfacePanel(id: string, params: StudioTopicParams<'surfaces.panel'>): void {
     const surfaces = options.modules?.surfaces() ?? null
     if (!surfaces) {
-      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve surfaces.panel.')
+      subscriptionFailed(
+        id,
+        'unavailable',
+        copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe2('surfaces.panel'),
+      )
       return
     }
     const subscription: Subscription = { id, topic: 'surfaces.panel', key: null, replay: null, handle: null }

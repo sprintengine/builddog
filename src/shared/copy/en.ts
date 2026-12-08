@@ -1546,6 +1546,7 @@ export const en = {
           `No conversation "${agentId}" in workspace "${workspaceId}" was started by this module.`,
         workspaceIdIsRequired: '"workspaceId" is required.',
         mustBeAStringWhen: (key: unknown) => `"${key}" must be a string when provided.`,
+        effortMustNameALevel: '"effort" must name one of the CLI\'s effort levels, such as "high".',
         skillsMustBeAList: '"skills" must be a list of skill ids.',
         attachmentsMustBeAList: '"attachments" must be a list of images.',
         permissionPresetMustBeNoneManual: '"permissionPreset" must be "none", "manual", "auto" or "bypass".',
@@ -1815,6 +1816,19 @@ export const en = {
           `BuildDog ran its own "${action}": "${method}" did not run: ${message ?? 'it refused'}.`,
         ranItsOwnAfterFailure: (action: string, method: string, message: string) =>
           `BuildDog ran its own "${action}": "${method}" failed: ${message}.`,
+      },
+      // src/main/modules/extension-panel-open.ts
+      extensionPanelOpen: {
+        notInstalled: (moduleId: string) => `${moduleId} is not installed here.`,
+        killed: (moduleId: string) => `BuildDog’s kill list switched ${moduleId} off.`,
+        waitsForApproval: (moduleId: string) => `${moduleId} waits for the person to approve it in BuildDog’s window.`,
+        switchedOff: (moduleId: string) => `${moduleId} is switched off.`,
+        noPanelNamed: (moduleId: string, panelId: string) => `${moduleId} has no panel "${panelId}".`,
+        noPanel: (moduleId: string) => `${moduleId} has no panel to show.`,
+        notLoaded: 'This BuildDog’s extensions have not loaded yet; try again in a moment.',
+        notInManifestNamed: (moduleId: string, panelId: string) =>
+          `Extension "${moduleId}" has no panel "${panelId}" in its extension.json.`,
+        notInManifest: (moduleId: string) => `Extension "${moduleId}" has no panel in its extension.json to open.`,
       },
       // src/main/modules/extension-surface-entries.ts
       extensionSurfaceEntries: {
@@ -4089,6 +4103,8 @@ export const en = {
         thePayloadsFailedIsTrue: 'The payload’s failed is true or false.',
         thePayloadsIsAString: (key: unknown) => `The payload’s ${key} is a string or null.`,
         thePayloadsReceivedAtIsA: 'The payload’s receivedAt is a number.',
+        panelRunsAsThePerson: (narrower: string) =>
+          `${narrower.charAt(0).toUpperCase()}${narrower.slice(1)}. A panel runs as the person, so this caller cannot hand it an argument: open it without "args".`,
         developmentFoldersArePathsOn:
           'Development folders are paths on the machine BuildDog runs on; a paired device cannot use them.',
         aPictureRunsTheSurfaces: (ceiling: unknown) =>
@@ -4423,15 +4439,16 @@ export const en = {
         moduleIdIsTheExtensionsInstall: '"moduleId" is the extension’s install key.',
         nameAPanelOrA: 'Name a panel or a file to edit, not both.',
         editorIsTheFileAs: '"editor" is the file, as an absolute path on this machine.',
-        isNotInstalledHere: (moduleId: unknown) => `${moduleId} is not installed here.`,
-        buildDogsKillListSwitchedOff: (moduleId: unknown) => `BuildDog’s kill list switched ${moduleId} off.`,
-        waitsForThePersonTo: (moduleId: unknown) =>
-          `${moduleId} waits for the person to approve it in BuildDog’s window.`,
-        isSwitchedOff: (moduleId: unknown) => `${moduleId} is switched off.`,
         hasNoCustomEditorFor: (moduleId: unknown, name: unknown) => `${moduleId} has no custom editor for ${name}.`,
-        hasNoPanel: (moduleId: unknown, panelId: unknown) => `${moduleId} has no panel "${panelId}".`,
-        hasNoPanelToShow: (moduleId: unknown) => `${moduleId} has no panel to show.`,
         noBuildDogWindowIsOpen: 'No BuildDog window is open on this machine.',
+        argsOnlyForPanels: '"args" is handed to a panel; a custom editor takes none.',
+        boundWorkspace: 'This connection is bound to its own workspace; drop `workspaceId`.',
+        openedTooOften: (moduleId: string, seconds: number) =>
+          `${moduleId}'s panels were opened too often. Try again in ${seconds} s.`,
+        openWaiting:
+          'The panel is open in this workspace’s pane on the machine that this agent runs on, but it is not in front of the person now. A window on another machine cannot show it.',
+        openNowhere:
+          'Nothing was opened, because no BuildDog window on the machine that this agent runs on can show this workspace now. A panel cannot be shown in a window on another machine.',
       },
       // src/main/automation/extension-shot-tool.ts
       extensionShotTool: {
@@ -6843,6 +6860,7 @@ export const en = {
         'Chats can use its model providers; a key you enter for one is sent only to the address shown below.',
       itsCodeRunsIsolatedBut: (where: string) =>
         `Its code runs isolated, but it asks to change the files in your workspaces, and a project’s files can run code: approving it gives it full access to your account on ${where}.`,
+      thisComputer: 'this computer',
       itOnlyCarriesContentAnd: 'It only carries content, and runs nothing.',
       itAddsCommandsMenuItems:
         'It adds commands, menu items and buttons to BuildDog that run BuildDog’s own actions. It runs no code of its own.',
@@ -7095,6 +7113,8 @@ export const en = {
     // src/renderer/src/modules/extension-open-plan.ts
     extensionOpenPlan: {
       thisBuildDogWindowIsNot: 'This BuildDog window is not showing a workspace.',
+      doesNotHoldThatWorkspace: 'This BuildDog window does not hold that workspace.',
+      holdsThatWorkspaceButShowsAnother: 'This BuildDog window holds that workspace but shows another.',
       theCustomEditorOfIs: (editor: unknown, moduleId: unknown) =>
         `The custom editor "${editor}" of ${moduleId} is not loaded in this BuildDog window, or does not open this file.`,
       noCustomEditorOfIs: (moduleId: unknown) =>
@@ -15255,6 +15275,39 @@ export const en = {
       // src/main/automation/automation-tools.ts: why `extension.list` and `extension.status` cannot answer yet,
       // on any server: a window has not reported its registry, or the server has not loaded its extensions.
       registryNotResolved: 'This BuildDog has not resolved its extensions yet. Try again in a moment.',
+      // src/server/extensions/surfaces/surface-check-tools.ts: what `extension.dev.panel` answers an agent.
+      surfaceCheckTools: {
+        folderPathForGuests:
+          'Development folders are paths on the machine BuildDog runs on; a paired device names one by its "moduleId".',
+        stepsTooMany: (most: number) => `"steps" is a list of at most ${most} steps.`,
+        stepIsObject: (where: string) => `${where} is an object.`,
+        stepAction: (where: string, actions: string) => `${where}.action is one of ${actions}.`,
+        stepTarget: (where: string) => `${where}.target names a component by type, role, text, label or testId.`,
+        stepText: (where: string) => `${where}.text is at most 2,000 characters.`,
+        stepValue: (where: string) => `${where}.value is a string.`,
+        stepLane: (where: string) => `${where}.toLaneId is a lane's id.`,
+        stepIndex: (where: string) => `${where}.index is a place in the lane, counting from 0.`,
+        stepNeedsText: (where: string) => `${where}: "type" needs "text".`,
+        stepNeedsValue: (where: string, action: string) => `${where}: "${action}" needs "value".`,
+        stepNeedsIndex: (where: string) => `${where}: "move" needs "index".`,
+        outlineStops: (components: number, characters: string) =>
+          `… the outline stops at ${components} components or ${characters} characters; the rest is left out.`,
+        notLoaded: 'This BuildDog’s extensions have not loaded yet; try again in a moment.',
+        workspaceIdShape: '"workspaceId" is a workspace’s id, or null for none.',
+        boundWorkspace: 'This connection is bound to its own workspace; drop `workspaceId`.',
+        noSurfacePanelNamed: (moduleId: string, panelId: string) =>
+          `${moduleId} has no surface panel "${panelId}" ("ui": "surface" in its extension.json).`,
+        noSurfacePanel: (moduleId: string) =>
+          `${moduleId} has no surface panel ("ui": "surface" in its extension.json).`,
+        unknownClient: 'BuildDog cannot tell which client this connection is, so it opens no panel.',
+        readerNotLoaded: (error: string) => `BuildDog’s surface reader could not be loaded here: ${error}`,
+        wouldNotDraw: (error: string) => `BuildDog would not draw this panel: ${error}`,
+        sentNothing: (moduleId: string, panelId: string, seconds: number) =>
+          `${moduleId}'s panel "${panelId}" sent nothing within ${seconds} s. Read extension.dev.events for its worker's log.`,
+        stoppedAnswering: (moduleId: string, panelId: string) => `${moduleId}'s panel "${panelId}" stopped answering.`,
+        neverQuiet: (seconds: number) =>
+          `The panel never went quiet: it kept sending changes for ${seconds} s after it was drawn, so this is one moment of it, and each step waited only until the panel answered it.`,
+      },
       // src/server/extensions/workers/worker-manager.ts and src/server/extensions/surfaces/surface-hub.ts:
       // why a surface panel was refused, or why a client cannot draw it now.
       surfaces: {
@@ -18063,6 +18116,8 @@ export const en = {
         splitABacklogItemInto: 'Split a Backlog item into smaller ones.',
         sketchPad: 'Sketch pad',
         drawDiagramsOnThisDesktop: 'Draw quick diagrams in this desktop’s window.',
+        aReleaseChecklistPanel:
+          'A release checklist as a surface panel, so that my desktop window, a paired window and a browser tab all see the same ticks, with a drawer for the notes of each step.',
         aSketchPadPanel:
           'A desktop-only panel that draws its own page: a sketch pad where I draw quick diagrams with the mouse and save each one in the project.',
         sharedReleaseChecklist: 'Shared release checklist',

@@ -222,10 +222,7 @@ function heldOpen(
       const narrower = args.args === undefined ? null : narrowerThanThePerson(invoker)
       if (narrower)
         return Promise.resolve(
-          toolError(
-            'not_permitted',
-            `${narrower.charAt(0).toUpperCase()}${narrower.slice(1)}. A panel runs as the person, so this caller cannot hand it an argument: open it without "args".`,
-          ),
+          toolError('not_permitted', copy.main.automation.extensionDevTools.panelRunsAsThePerson(narrower)),
         )
       return tool.handler(args, context)
     },

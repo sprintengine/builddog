@@ -559,7 +559,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       }
     }
     if (input.effort !== undefined && !input.effort.trim()) {
-      return failure('invalid_input', '"effort" must name one of the CLI\'s effort levels, such as "high".')
+      return failure('invalid_input', copy.main.moduleHost.moduleConversationService.effortMustNameALevel)
     }
     if (input.skills !== undefined && !isStringList(input.skills)) {
       return failure('invalid_input', copy.main.moduleHost.moduleConversationService.skillsMustBeAList)

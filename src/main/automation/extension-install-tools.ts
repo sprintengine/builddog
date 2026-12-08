@@ -270,12 +270,12 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
           return toolError('invalid_arguments', copy.main.automation.extensionInstallTools.editorIsTheFileAs)
         const panelArgs = args.args
         if (panelArgs !== undefined && file)
-          return toolError('invalid_arguments', '"args" is handed to a panel; a custom editor takes none.')
+          return toolError('invalid_arguments', copy.main.automation.extensionInstallTools.argsOnlyForPanels)
         // The agent's own workspace: an open lands where the agent works.
         const bound = context?.metadata.workspaceId
         const named = stringArg(args, 'workspaceId', 200)
         if (bound && named && named !== bound)
-          return toolError('forbidden', 'This connection is bound to its own workspace; drop `workspaceId`.')
+          return toolError('forbidden', copy.main.automation.extensionInstallTools.boundWorkspace)
         const workspaceId = bound ?? named ?? undefined
         const lifecycle = lifecycleOf(deps)
         if (isResult(lifecycle)) return lifecycle
@@ -303,7 +303,7 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
           if (!spent.ok)
             return refused(
               'rate_limited',
-              `${moduleId}'s panels were opened too often. Try again in ${Math.ceil(spent.retryAfterMs / 1000)} s.`,
+              copy.main.automation.extensionInstallTools.openedTooOften(moduleId, Math.ceil(spent.retryAfterMs / 1000)),
               { retryAfterMs: spent.retryAfterMs },
             )
           if (panelArgs !== undefined) {
@@ -326,13 +326,9 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
             ...(request.panel ? { panel: request.panel } : { editor: request.editor, file: request.file }),
             revealed: how === 'revealed',
             ...(how === 'waiting'
-              ? {
-                  note: 'The panel is open in this workspace’s pane on the machine that this agent runs on, but it is not in front of the person now. A window on another machine cannot show it.',
-                }
+              ? { note: copy.main.automation.extensionInstallTools.openWaiting }
               : how === 'nowhere'
-                ? {
-                    note: 'Nothing was opened, because no BuildDog window on the machine that this agent runs on can show this workspace now. A panel cannot be shown in a window on another machine.',
-                  }
+                ? { note: copy.main.automation.extensionInstallTools.openNowhere }
                 : {}),
           })
         if (!deps.openInWindow) {
