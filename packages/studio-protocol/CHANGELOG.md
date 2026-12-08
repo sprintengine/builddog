@@ -13,6 +13,9 @@
 - `webFolders.browse` answers an owner's browser that paired over the
   tailnet as it answers one on the Studio's loopback. Previews stay with a
   browser on that loopback, where they open.
+- `projectlessChats.root` and `.createFolder` answer an owner's browser tab
+  as they answer the desktop's window. A connection held to the folders the
+  Studio knows is still refused them `unavailable`.
 
 ### Changed (discovery)
 

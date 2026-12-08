@@ -13,11 +13,11 @@ import type { StudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
 // only a desktop window knows (its Settled chats settings, its module chats'
 // run states) is not taken from a browser, whose settings start at the
 // defaults and which loads no module, so its push is answered and not
-// applied, as the web build's stand-ins did; a browser on the tailnet
-// makes a workspace only on a folder Studio already has one for; and New
-// chat's "No project" is the desktop's, refused to a browser as the tunnel
-// refused it: a tab is not told where on this disk those chats live, and makes
-// no folder there.
+// applied, as the web build's stand-ins did; and a connection held to the
+// folders Studio knows makes a workspace only on a folder Studio already has
+// one for, and is refused New chat's "No project", whose folders are in
+// Studio's own store. An owner's browser tab is not held to them, and starts
+// a chat with no project as the desktop's window does.
 
 type Asking = { grant: StudioGrant; context: StudioRequestContext }
 
@@ -43,11 +43,12 @@ export type StudioWorkspaceSyncHandlerOptions<A extends Asking = Asking> = {
 }
 
 const UNKNOWN_FOLDER = 'A browser on the tailnet starts a chat only in a folder BuildDog already has.'
-const NO_PROJECT_DESKTOP_ONLY = 'A chat without a project is started from the desktop app.'
+const NO_PROJECT_KNOWN_FOLDERS =
+  'A chat without a project is not started from a connection held to the folders BuildDog knows.'
 
 const unserved = (method: StudioWorkspaceSyncMethod) =>
   ({ ok: false, error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` } }) as const
-const desktopOnly = (message: string) => ({ ok: false, error: { code: 'unavailable', message } }) as const
+const notHere = (message: string) => ({ ok: false, error: { code: 'unavailable', message } }) as const
 const refused = (message: string) => ({ ok: false, error: { code: 'invalid_params', message } }) as const
 const ok = <R>(result: R): Answer<R> => ({ ok: true, result })
 
@@ -92,14 +93,14 @@ export function createStudioWorkspaceSyncHandlers<A extends Asking>(
     'workspaceBackup.write': ({ commandId, payload }, asking) =>
       write('workspaceBackup.write', asking, commandId, async () => ok(await sync!.backupWrite(payload))),
     'projectlessChats.root': async (_params, asking) =>
-      asking.context.browser
-        ? desktopOnly(NO_PROJECT_DESKTOP_ONLY)
+      asking.context.knownFoldersOnly
+        ? notHere(NO_PROJECT_KNOWN_FOLDERS)
         : sync
           ? ok({ path: await sync.projectlessRoot() })
           : unserved('projectlessChats.root'),
     'projectlessChats.createFolder': ({ commandId, prompt }, asking) =>
-      asking.context.browser
-        ? Promise.resolve(desktopOnly(NO_PROJECT_DESKTOP_ONLY))
+      asking.context.knownFoldersOnly
+        ? Promise.resolve(notHere(NO_PROJECT_KNOWN_FOLDERS))
         : write('projectlessChats.createFolder', asking, commandId, async () =>
             ok({ path: await sync!.createProjectlessFolder(prompt ?? null) }),
           ),
