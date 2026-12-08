@@ -834,7 +834,7 @@ const ChatRow = memo(function ChatRow({
           chatModelName(thread),
           activity.text,
           project,
-          project && row.worktree ? "in a worktree" : null,
+          project && row.worktree ? appCopy.phone.conversations.conversationsScreen.inAWorktree2 : null,
           desktop,
           machine ? `on ${machine.label}` : null,
           pr ? pr.spokenInRow : null,
@@ -998,11 +998,11 @@ function ProjectHeader({
 
 // The surface reaches no screen reader; the hint is where it is spoken.
 const ACCESSIBILITY_HINT: Record<ChatRowState, string> = {
-  "needs-input": "Waiting for your answer.",
-  finished: "Finished while you were away.",
-  failed: "This chat's last turn failed.",
-  working: "Working now.",
-  idle: "Opens the chat.",
+  "needs-input": appCopy.phone.conversations.conversationsScreen.waitingForYourAnswer,
+  finished: appCopy.phone.conversations.conversationsScreen.finishedWhileYouWereAway,
+  failed: appCopy.phone.conversations.conversationsScreen.thisChatsLastTurnFailed,
+  working: appCopy.phone.conversations.conversationsScreen.workingNow,
+  idle: appCopy.phone.conversations.conversationsScreen.opensTheChat,
 };
 
 const createStyles = ({ colors }: Theme) =>

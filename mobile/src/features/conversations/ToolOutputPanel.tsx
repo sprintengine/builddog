@@ -51,15 +51,15 @@ export const ToolOutputPanel = memo(function ToolOutputPanel({
   const { view, clipped } = useMemo(() => toolOutputView(tool, detail), [tool, detail]);
   const note =
     state.kind === "running"
-      ? "Showing the output as it arrives; the whole of it loads when the step finishes."
+      ? appCopy.phone.conversations.toolOutputPanel.showingTheOutputAsIt
       : state.kind === "loading"
-      ? "Loading the full output…"
+      ? appCopy.phone.conversations.toolOutputPanel.loadingTheFullOutput
       : state.kind === "failed"
-        ? `Couldn't load the full output: ${state.message}`
+        ? appCopy.phone.conversations.toolOutputPanel.couldNotLoadTheFullOutput(state.message)
         : state.kind === "offline" && !detail
-          ? "The full output loads when the desktop is connected."
+          ? appCopy.phone.conversations.toolOutputPanel.theFullOutputLoadsWhen
           : clipped
-            ? "The desktop kept the start and the end of this output; the middle was cut."
+            ? appCopy.phone.conversations.toolOutputPanel.theDesktopKeptTheStart
             : "";
   let body: ReactNode;
   switch (view.kind) {
@@ -362,7 +362,7 @@ const EditBlock = memo(function EditBlock({ edit, subject }: { edit: EditView; s
   const rows = all ? edit.rows : edit.rows.slice(0, EDIT_PREVIEW_ROWS);
   const name = edit.path && edit.path !== subject ? edit.path : "";
   const summary = [
-    edit.newFile ? "New file" : edit.contentsOnly ? "Whole file written" : "",
+    edit.newFile ? appCopy.phone.conversations.toolOutputPanel.newFile : edit.contentsOnly ? appCopy.phone.conversations.toolOutputPanel.wholeFileWritten : "",
     edit.added ? `+${edit.added}` : "",
     edit.removed ? `−${edit.removed}` : "",
   ].filter(Boolean);

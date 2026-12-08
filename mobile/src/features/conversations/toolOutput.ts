@@ -241,7 +241,10 @@ export function clipLines(output: string, mode: "head" | "tail", limit: number):
     for (let index = 0; index < total - shown.length; index++) offset += lines[index].length + 1;
   const cut = shown.map((line) =>
     line.length > MAX_LINE_CHARS
-      ? `${line.slice(0, MAX_LINE_CHARS).replace(PARTIAL_ESCAPE, "")} … ${(line.length - MAX_LINE_CHARS).toLocaleString("en-US")} more characters`
+      ? copy.phone.conversations.toolOutput.lineMoreCharacters(
+          line.slice(0, MAX_LINE_CHARS).replace(PARTIAL_ESCAPE, ""),
+          (line.length - MAX_LINE_CHARS).toLocaleString("en-US"),
+        )
       : line,
   );
   return { text: cut.join("\n"), total, hidden: total - shown.length, offset };
@@ -249,8 +252,8 @@ export function clipLines(output: string, mode: "head" | "tail", limit: number):
 
 /** "Show all 342 lines", or how many are drawn of a longer whole. */
 export function showAllLabel(clip: ClippedText): string {
-  if (clip.total <= EXPANDED_LINES) return `Show all ${clip.total.toLocaleString("en-US")} lines`;
-  return `Show ${EXPANDED_LINES.toLocaleString("en-US")} of ${clip.total.toLocaleString("en-US")} lines`;
+  if (clip.total <= EXPANDED_LINES) return copy.phone.conversations.toolOutput.showAllLines(clip.total.toLocaleString("en-US"));
+  return copy.phone.conversations.toolOutput.showSomeLines(EXPANDED_LINES.toLocaleString("en-US"), clip.total.toLocaleString("en-US"));
 }
 
 /**
@@ -526,7 +529,7 @@ export function toolOutputView(tool: ToolSummary, detail: ToolDetail | null): To
       const pattern = read(input, "pattern", "query", "glob");
       const where = read(input, "path", "directory");
       const heading = kind === "search" ? [pattern, where && `in ${where}`].filter(Boolean).join(" ") : [pattern, where].filter(Boolean).join(" in ") || where;
-      return { view: { kind: "matches", heading, output, empty: kind === "search" ? "No matches" : "Nothing listed" }, clipped };
+      return { view: { kind: "matches", heading, output, empty: kind === "search" ? copy.phone.conversations.toolOutput.noMatches : copy.phone.conversations.toolOutput.nothingListed }, clipped };
     }
     case "web":
       return { view: { kind: "web", heading: read(input, "url", "query"), output }, clipped };

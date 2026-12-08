@@ -202,13 +202,13 @@ const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
 // What the header says about the link while it is not live. Live says nothing:
 // the chat's own content is the evidence.
 const CONNECTION_WORDS: Record<ConversationConnectionState, string> = {
-  connecting: "Connecting…",
-  synchronizing: "Catching up…",
+  connecting: appCopy.phone.conversations.conversationScreen.connecting,
+  synchronizing: appCopy.phone.conversations.conversationScreen.catchingUp,
   live: "",
-  offline: "Offline",
-  unavailable: "Unavailable",
-  blocked: "No access",
-  revoked: "Revoked",
+  offline: appCopy.phone.conversations.conversationScreen.offline,
+  unavailable: appCopy.phone.conversations.conversationScreen.unavailable,
+  blocked: appCopy.phone.conversations.conversationScreen.noAccess,
+  revoked: appCopy.phone.conversations.conversationScreen.revoked,
 };
 
 export function ConversationScreen({
@@ -1002,8 +1002,8 @@ export function ConversationScreen({
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
   const chatTitle = parent
-    ? chat.listedTitle || thread.title || "Subagent"
-    : chat.listedTitle || listedThread.chatTitle || workspaceTitle || thread.title || "Conversation";
+    ? chat.listedTitle || thread.title || appCopy.phone.conversations.conversationScreen.subagent
+    : chat.listedTitle || listedThread.chatTitle || workspaceTitle || thread.title || appCopy.phone.conversations.conversationScreen.conversation;
   // What the agent touched: the chat page's rows, the subagents it started
   // with Studio among them.
   const subagents = useMemo(() => subagentCounts(chat.lanes, chat.subagents), [chat.lanes, chat.subagents]);
@@ -1073,6 +1073,7 @@ export function ConversationScreen({
   });
   const followUp = followUpAction({ turnBusy: chat.turnBusy, steerable, behavior: followUpBehavior, alternate: false });
   const followUpLabel = followUpSendLabel({ action: followUp, steerable, behavior: followUpBehavior });
+  // not-copy: Claude is the name of the agent, which stays the same in every language.
   const agentName = /claude/i.test(activeThread.models?.cli ?? activeThread.providerId ?? "")
     ? "Claude"
     : appCopy.phone.conversations.conversationScreen.theAgent;
@@ -1093,7 +1094,7 @@ export function ConversationScreen({
           label: activeThread.models?.cliLabel || chatCli || appCopy.phone.conversations.conversationScreen.chat,
           modelName: shortModelLabel(activeThread),
         });
-  const pickerLabel = changing === "model" ? "Switching…" : (model?.label ?? shortModelLabel(activeThread));
+  const pickerLabel = changing === "model" ? appCopy.phone.conversations.conversationScreen.switching : (model?.label ?? shortModelLabel(activeThread));
   // Offered where the model or the access is the desktop's to say; it opens
   // where either can change.
   const modelSheetOffered = !!(model || preset);
@@ -1333,7 +1334,7 @@ export function ConversationScreen({
             key: "model",
             label: appCopy.phone.conversations.conversationScreen.model,
             meta: pickerLabel,
-            ...(model && !model.editable ? { sub: "Set when the chat started" } : {}),
+            ...(model && !model.editable ? { sub: appCopy.phone.conversations.conversationScreen.setWhenTheChatStarted } : {}),
             ...(openModelSheet ? { onPress: openModelSheet } : {}),
           },
         ]
@@ -1367,6 +1368,7 @@ export function ConversationScreen({
   const usageViews = chat.usageLimits
     .filter((plan) => plan.windows.length)
     .map((plan) => ({
+      // not-copy: Claude and Codex are the names of the providers, which stay the same in every language.
       plan: [plan.provider === "claude" ? "Claude" : plan.provider === "codex" ? "Codex" : plan.provider, plan.plan]
         .filter(Boolean)
         .join(" · "),
@@ -2236,7 +2238,7 @@ export function ConversationScreen({
             ? [
                 {
                   label: appCopy.phone.conversations.conversationScreen.markUnread,
-                  sub: `Shows its latest reply as new again, here and on ${session?.desktopName ?? "the desktop"}.`,
+                  sub: appCopy.phone.conversations.conversationScreen.markUnreadSub(session?.desktopName),
                   onPress: markUnread,
                 },
               ]
@@ -2245,7 +2247,7 @@ export function ConversationScreen({
             ? [
                 {
                   label: appCopy.phone.conversations.conversationScreen.settle,
-                  sub: `Moves it to Settled on ${session?.desktopName ?? "the desktop"}, and off the list.`,
+                  sub: appCopy.phone.conversations.conversationScreen.settleSub(session?.desktopName),
                   onPress: settle,
                 },
               ]
@@ -2354,7 +2356,7 @@ const ConversationItem = memo(function ConversationItem({
   const { live, onNotice } = source;
   // Held, so the reply's Markdown is not parsed again for a new handler.
   const onLinkBlocked = useCallback(
-    () => onNotice("This link cannot be opened from a conversation."),
+    () => onNotice(appCopy.phone.conversations.conversationScreen.thisLinkCannotBeOpened),
     [onNotice],
   );
   if (row.kind === "message") {
@@ -2382,7 +2384,7 @@ const ConversationItem = memo(function ConversationItem({
           <AttachedFileCards files={row.files} />
         </View>
       ) : (
-        bubble(row.text || (images.length ? "" : "Image attachment"))
+        bubble(row.text || (images.length ? "" : appCopy.phone.conversations.conversationScreen.imageAttachment))
       );
     }
     if (row.failure)
@@ -2698,9 +2700,9 @@ const JumpToLatest = memo(function JumpToLatest({
 });
 
 const PLAN_STATUS: Record<"approved" | "denied" | "cancelled", string> = {
-  approved: "Approved",
-  denied: "Denied",
-  cancelled: "Not answered",
+  approved: appCopy.phone.conversations.conversationScreen.approved,
+  denied: appCopy.phone.conversations.conversationScreen.denied,
+  cancelled: appCopy.phone.conversations.conversationScreen.notAnswered,
 };
 /**
  * A plan's place in the conversation: its title and opening lines, fading
@@ -3320,7 +3322,7 @@ function WorkingElapsed({ since, style }: { since: number; style: object }) {
 
 /** The model as the header names it beside the CLI's logo: "Opus 5.5", or "Default model". */
 function shortModelLabel(thread: ConversationThread): string {
-  if (!thread.modelId || thread.modelId === DEFAULT_MODEL_ID) return "Default model";
+  if (!thread.modelId || thread.modelId === DEFAULT_MODEL_ID) return appCopy.phone.conversations.conversationScreen.defaultModel;
   return modelLabel(thread);
 }
 
@@ -3340,7 +3342,7 @@ function placeFacts(input: {
     // that lists its host; the paired one is then how it is reached.
     input.runsOn ? { label: appCopy.phone.conversations.conversationScreen.runsOn, value: input.runsOn } : null,
     input.machine
-      ? { label: input.runsOn ? appCopy.phone.conversations.conversationScreen.reachedThrough : appCopy.phone.conversations.conversationScreen.machine, value: `${input.machine} · paired over Tailscale` }
+      ? { label: input.runsOn ? appCopy.phone.conversations.conversationScreen.reachedThrough : appCopy.phone.conversations.conversationScreen.machine, value: appCopy.phone.conversations.conversationScreen.pairedOverTailscale(input.machine) }
       : null,
     host ? { label: appCopy.phone.conversations.conversationScreen.address, value: host } : null,
     input.agent ? { label: appCopy.phone.conversations.conversationScreen.agent, value: input.agent } : null,

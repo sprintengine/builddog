@@ -2,15 +2,16 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { Appearance, useColorScheme, type ColorSchemeName } from "react-native";
 
 import { themes, type Theme, type ThemeName } from "./tokens";
+import { copy } from "../../../src/shared/copy";
 
 export type ThemePreference = "system" | ThemeName;
 
 export const themePreferences: readonly ThemePreference[] = ["system", "light", "dark"];
 
 export const themePreferenceLabel: Record<ThemePreference, string> = {
-  system: "System",
-  light: "Light",
-  dark: "Dark",
+  system: copy.phone.theme.themeProvider.system,
+  light: copy.phone.theme.themeProvider.light,
+  dark: copy.phone.theme.themeProvider.dark,
 };
 
 export interface ThemePreferenceStore {

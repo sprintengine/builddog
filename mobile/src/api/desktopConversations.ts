@@ -741,9 +741,9 @@ function openStream(input: {
   const ended = (error: unknown) => {
     if (closed) return;
     const { code, message } = refusalOf(error);
-    if (code === "unauthorized" || code === "revoked") return stop("revoked", "This phone is no longer paired with the desktop.");
+    if (code === "unauthorized" || code === "revoked") return stop("revoked", copy.phone.api.desktopConversations.thisPhoneIsNoLonger);
     if (code === "peer_mismatch") return stop("blocked", message);
-    if (code === "scope_required") return stop("blocked", "This device no longer has access to this conversation.");
+    if (code === "scope_required") return stop("blocked", copy.phone.api.desktopConversations.thisDeviceNoLongerHas);
     // A version mismatch is final until one side updates: said, with which
     // side, and not tried again.
     const failure = presentStudioFailure(error);

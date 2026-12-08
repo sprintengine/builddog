@@ -10,6 +10,8 @@
 // serves no Studio protocol, which the phone's connection says in words.
 
 /** What a gateway declared, as stored on the session. Absent means a Studio that declared nothing. */
+import { copy } from "../../../src/shared/copy";
+
 export interface TailnetTransportDeclaration {
   transportVersion: number | null;
 }
@@ -25,7 +27,7 @@ export function readTransportDeclaration(body: unknown): TailnetTransportDeclara
 
 /** The transport line on the desktop's detail screen. */
 export function describeTransport(session: { tailnetTransportVersion?: number }): string {
-  return typeof session.tailnetTransportVersion === "number" ? `tailnet v${session.tailnetTransportVersion}` : "tailnet, version not declared";
+  return typeof session.tailnetTransportVersion === "number" ? copy.phone.api.tailnetTransport.tailnetVersion(session.tailnetTransportVersion) : copy.phone.api.tailnetTransport.tailnetVersionNotDeclared;
 }
 
 /**
@@ -96,9 +98,9 @@ export function withEnvironmentId<T extends { environmentId?: string }>(session:
 export type TailnetPeerRefusal = { code: "peer_unverified" | "peer_mismatch"; message: string };
 
 export const PEER_UNVERIFIED_SENTENCE =
-  "The desktop could not confirm through Tailscale that this is the paired phone. It will try again; check that Tailscale is running on both devices.";
+  copy.phone.api.tailnetTransport.theDesktopCouldNotConfirm;
 export const PEER_MISMATCH_SENTENCE =
-  "The desktop paired this phone as a different Tailscale device, so it no longer accepts it from this one. Pair again to continue.";
+  copy.phone.api.tailnetTransport.theDesktopPairedThisPhone;
 
 export function readPeerRefusal(status: number, body: unknown): TailnetPeerRefusal | null {
   if (status !== 401 || !body || typeof body !== "object" || Array.isArray(body)) return null;

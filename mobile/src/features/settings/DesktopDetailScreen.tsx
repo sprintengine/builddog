@@ -155,11 +155,11 @@ function Field({ label, value, mono = false, first = false }: { label: string; v
 function describeScopes(scopes: readonly string[]): string {
   const words: string[] = [];
   // Operate implies read within a family, as the gateway rules it.
-  if (scopes.includes("conversation:operate")) words.push("chats");
-  else if (scopes.includes("conversation:read")) words.push("chats (reading)");
-  if (scopes.includes("workspace:read") || scopes.includes("workspace:operate")) words.push("desktop state");
-  if (scopes.includes("workspace:operate")) words.push("backlog");
-  return words.length > 0 ? words.join(", ") : "no scopes";
+  if (scopes.includes("conversation:operate")) words.push(copy.phone.settings.desktopDetailScreen.chats);
+  else if (scopes.includes("conversation:read")) words.push(copy.phone.settings.desktopDetailScreen.chatsReading);
+  if (scopes.includes("workspace:read") || scopes.includes("workspace:operate")) words.push(copy.phone.settings.desktopDetailScreen.desktopState);
+  if (scopes.includes("workspace:operate")) words.push(copy.phone.settings.desktopDetailScreen.backlog);
+  return words.length > 0 ? words.join(", ") : copy.phone.settings.desktopDetailScreen.noScopes;
 }
 
 const createStyles = ({ colors }: Theme) =>

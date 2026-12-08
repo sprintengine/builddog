@@ -57,7 +57,7 @@ export function parsePairingPayload(payload: string): PairingParseResult {
 }
 
 const NOT_A_PAIRING_LINK =
-  "That is not a BuildDog pairing link. Scan the square in BuildDog → Settings → Remote, or paste its sprintengine-tailnet:// link.";
+  copy.phone.pairing.pairingPayload.thatIsNotABuildDog;
 
 /**
  * Is this URL the desktop handing us a pairing, as opposed to an auth callback,

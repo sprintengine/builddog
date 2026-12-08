@@ -228,9 +228,9 @@ export function UnifiedDiff({ patch, bottomInset }: { patch: string; bottomInset
 
 const SIGN: Record<Exclude<DiffDisplayRow["kind"], "hunk">, string> = { add: "+", del: "−", ctx: " ", note: " " };
 const SPOKEN: Record<Exclude<DiffDisplayRow["kind"], "hunk">, string> = {
-  add: "Added",
-  del: "Removed",
-  ctx: "Unchanged",
+  add: copy.phone.conversations.conversationFileDiffScreen.added,
+  del: copy.phone.conversations.conversationFileDiffScreen.removed,
+  ctx: copy.phone.conversations.conversationFileDiffScreen.unchanged,
   note: "",
 };
 

@@ -63,7 +63,7 @@ export type DesktopStudioOptions = {
 };
 
 /** The words a desktop from before the Studio protocol earns. */
-export const DESKTOP_STUDIO_OUTDATED = "Update BuildDog on the desktop to use this here.";
+export const DESKTOP_STUDIO_OUTDATED = copy.phone.api.desktopStudio.updateBuildDogOnTheDesktop;
 
 /**
  * A ticket for one connection, refused in the runtime's terms: `unauthorized`
@@ -131,6 +131,7 @@ export function desktopStudio(target: DesktopTarget, options: DesktopStudioOptio
   const fetchImpl = options.fetchImpl ?? fetch;
   let connected: StudioClient | null = null;
   const opening = connect({
+    // not-copy: this is the name that the phone gives itself in the Studio handshake, and the desktop shows a paired phone under the name it was paired with.
     client: { name: "BuildDog phone" },
     onStateChange: (state, error) => {
       // Each connection's welcome says again what this pairing may use there.
@@ -231,7 +232,7 @@ export function studioFailure(error: unknown): { errorCode: ApiErrorCode; messag
   const code = error instanceof StudioError ? error.code : null;
   const failure = presentStudioFailure(error);
   const message =
-    isStudioVersionFailure(failure.kind) || (error instanceof Error && error.message) ? failure.message : "The desktop could not answer.";
+    isStudioVersionFailure(failure.kind) || (error instanceof Error && error.message) ? failure.message : copy.phone.api.desktopStudio.theDesktopCouldNotAnswer;
   switch (failure.kind) {
     case "server-outdated":
       // A desktop whose Studio predates what was asked: said about the desktop.

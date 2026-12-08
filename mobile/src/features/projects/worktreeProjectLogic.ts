@@ -15,6 +15,8 @@
 // recorded root too should a desktop send it.
 
 /** The directory every worktree container sits under, as the desktop names it. */
+import { copy } from "../../../../src/shared/copy";
+
 export const WORKTREE_CONTAINER_DIR = ".sprintengine-worktrees";
 
 /**
@@ -62,7 +64,7 @@ const STUDIO_HOME_DIR_NAMES: readonly string[] = [".builddog", ".sprintengine"];
 const PROJECTLESS_CHATS_DIR = "chats";
 
 /** What the root is called wherever a project's name would be. The desktop's `PROJECTLESS_CHATS_LABEL`. */
-export const PROJECTLESS_CHATS_LABEL = "No project";
+export const PROJECTLESS_CHATS_LABEL = copy.phone.projects.worktreeProjectLogic.noProject;
 
 function isProjectlessChatsRoot(path: string): boolean {
   const segments = trimPath(path.trim()).split(/[\\/]+/u);

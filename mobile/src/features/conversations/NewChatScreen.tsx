@@ -855,7 +855,7 @@ export function NewChatScreen({
               accessibilityLabel: [
                 `Agent and model, ${provider && selection.model !== null ? `${provider.label} ${modelText}` : modelText}`,
                 windowLabel ? `${windowLabel} context` : null,
-                pickedEffort && provider ? `${effortLabel(provider.levels, pickedEffort)} effort` : null,
+                pickedEffort && provider ? appCopy.phone.conversations.newChatScreen.effort(effortLabel(provider.levels, pickedEffort)) : null,
               ]
                 .filter(Boolean)
                 .join(", "),

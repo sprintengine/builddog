@@ -10,9 +10,9 @@ import { useLiveConversation, type LiveConversationKey } from "./liveConversatio
 import { copy } from "../../../../src/shared/copy";
 
 const STATUS: Record<"approved" | "denied" | "cancelled", string> = {
-  approved: "You approved this plan.",
-  denied: "You denied this plan.",
-  cancelled: "The turn ended before this plan was answered.",
+  approved: copy.phone.conversations.conversationPlanScreen.youApprovedThisPlan,
+  denied: copy.phone.conversations.conversationPlanScreen.youDeniedThisPlan,
+  cancelled: copy.phone.conversations.conversationPlanScreen.theTurnEndedBeforeThis,
 };
 
 /**

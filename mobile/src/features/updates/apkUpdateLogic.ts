@@ -335,7 +335,7 @@ export function appUpdateView(state: {
   received: number;
   total: number;
 }): AppUpdateView | null {
-  const name = state.versionName ? `update ${state.versionName}` : "the update";
+  const name = appCopy.phone.updates.apkUpdateLogic.updateName(state.versionName);
   switch (state.phase) {
     case "none":
       return null;

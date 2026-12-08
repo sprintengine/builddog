@@ -148,7 +148,7 @@ export function splitSentUploads(uploadIds: readonly string[]): { photos: string
 /** What a message still on its way says in place of words it has none of. */
 export function attachmentsOnlyText(uploadIds: readonly string[]): string {
   const { photos, files } = splitSentUploads(uploadIds);
-  if (!files.length) return "Images";
-  if (!photos.length) return files.length === 1 ? files[0]!.name : "Files";
-  return "Attachments";
+  if (!files.length) return appCopy.phone.conversations.chatFiles.images;
+  if (!photos.length) return files.length === 1 ? files[0]!.name : appCopy.phone.conversations.chatFiles.files;
+  return appCopy.phone.conversations.chatFiles.attachments;
 }

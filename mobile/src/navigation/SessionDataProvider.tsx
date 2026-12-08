@@ -207,7 +207,7 @@ export function SessionDataProvider({
       return;
     }
     setSnapshotState("error");
-    setSnapshotError(result.message ?? "The desktop did not answer.");
+    setSnapshotError(result.message ?? appCopy.phone.navigation.sessionDataProvider.theDesktopDidNotAnswer2);
   }, []);
 
   useEffect(() => {
@@ -391,7 +391,7 @@ export function SessionDataProvider({
           ...(input.criticality ? { criticality: input.criticality } : {}),
         });
         if (!result.ok) {
-          throw new Error(formatCommandError(result.errorCode, result.message, "Desktop rejected the backlog update."));
+          throw new Error(formatCommandError(result.errorCode, result.message, appCopy.phone.navigation.sessionDataProvider.desktopRejectedTheBacklogUpdate));
         }
       });
 
@@ -562,7 +562,7 @@ interface CommandFeedback {
 // grant widens on the desktop (Settings) or by pairing again, so the copy points
 // there instead of surfacing the desktop's raw scope refusal.
 const REPAIR_REQUIRED_MESSAGE =
-  "This device isn't paired for that action. Re-pair it with your desktop to enable it.";
+  appCopy.phone.navigation.sessionDataProvider.thisDeviceIsntPairedFor;
 
 function formatCommandError(code: string | undefined, message: string | undefined, fallback: string): string {
   // `unauthorized` means the device's grant does not cover this change. The

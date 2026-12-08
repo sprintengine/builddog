@@ -28,6 +28,7 @@ import {
   type ChatActionsPage,
   type PhoneThisChat,
 } from "./ChatActionsSheet";
+import { copy } from "../../../../src/shared/copy";
 
 /** A machine's glyph in its colour, then its name in the caller's text ink. */
 export function MachineMarkLabel({
@@ -252,7 +253,7 @@ export function ComposerOptionsSheet({
         <ChatActionsPageView model={thisChat} onBack={back} onDone={onClose} onPage={toPage} page={page} />
       </BottomSheet>
     );
-  const title = rows.some((row) => row.kind !== "attach") || thisChat || knowledge ? "Options" : "Attach";
+  const title = rows.some((row) => row.kind !== "attach") || thisChat || knowledge ? copy.phone.conversations.chatMarkViews.options : copy.phone.conversations.chatMarkViews.attach;
   return (
     <BottomSheet onClose={onClose} onDismiss={onDismiss} title={title} visible={visible}>
       {knowledge ? (

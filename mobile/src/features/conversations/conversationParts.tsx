@@ -689,7 +689,7 @@ export function SubagentStartRow({
   return (
     <Pressable
       accessibilityRole={onOpen ? "button" : "text"}
-      accessibilityLabel={[words, status?.text, onOpen ? "Open it" : null].filter(Boolean).join(". ")}
+      accessibilityLabel={[words, status?.text, onOpen ? copy.phone.conversations.conversationParts.openIt : null].filter(Boolean).join(". ")}
       disabled={!onOpen}
       onPress={onOpen}
       style={({ pressed }) => [styles.step, pressed ? styles.pressed : null]}
@@ -744,7 +744,7 @@ export function SubagentChatRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[name, status.text, subagent.readOnly ? "Read-only" : null, task || null]
+      accessibilityLabel={[name, status.text, subagent.readOnly ? copy.phone.conversations.conversationParts.readOnly : null, task || null]
         .filter(Boolean)
         .join(", ")}
       onPress={onOpen}
@@ -782,7 +782,7 @@ export function SubagentChatRow({
         ) : null}
         {subagent.readOnly || subagent.error ? (
           <Text numberOfLines={1} style={[styles.now, subagent.error ? styles.errorInk : null]}>
-            {[subagent.readOnly ? "Read-only" : null, subagent.error ?? null].filter(Boolean).join(" · ")}
+            {[subagent.readOnly ? copy.phone.conversations.conversationParts.readOnly : null, subagent.error ?? null].filter(Boolean).join(" · ")}
           </Text>
         ) : null}
       </View>

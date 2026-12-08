@@ -50,6 +50,7 @@ export function RootNavigator() {
   }, []);
   useEffect(() => {
     if (!appLink || !isNavigationReady || rootRoute !== "tabs") return;
+    // not-copy: this is a route name that the navigator matches, and no person reads it.
     if (appLink.kind === "conversation") navigationRef.navigate("App", { screen: "ConversationLink", params: appLink.link });
     else
       navigationRef.navigate("App", {
@@ -79,9 +80,11 @@ export function RootNavigator() {
       return;
     }
     if (rootRoute === "tabs") {
+      // not-copy: this is a route name that the navigator matches, and no person reads it.
       navigationRef.navigate("App", { screen: "Pairing" });
       return;
     }
+    // not-copy: this is a route name that the navigator matches, and no person reads it.
     navigationRef.navigate("Gate", { screen: "Pairing" });
   }, [isNavigationReady, navigationRef, pendingPairingLink, rootRoute]);
 

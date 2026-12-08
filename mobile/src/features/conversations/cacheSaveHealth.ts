@@ -13,8 +13,10 @@
  * takes the line away again. It is said once for a run of failures:
  * dismissed, it stays away until the writes have recovered and failed again.
  */
+import { copy } from "../../../../src/shared/copy";
+
 export const CACHE_SAVE_NOTICE =
-  "This chat could not be saved on the phone. Opening it again loads it from the desktop.";
+  copy.phone.conversations.cacheSaveHealth.thisChatCouldNotBe;
 
 export interface CacheSaveHealthLimits {
   /** Failed writes in a row before the notice is shown. */

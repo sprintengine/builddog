@@ -7230,6 +7230,20 @@ export const en = {
         ifItStartedItIs: 'If it started, it is under Chats.',
         didnTSayWhichChat: (machine: unknown) => `${machine} didn't say which chat it started.`,
         findItUnderChats: 'Find it under Chats.',
+        theDesktop: 'The desktop',
+        thisPhoneMayNotStart: (machine: unknown) => `This phone may not start chats on ${machine}.`,
+        pairAgainWithChatControl: 'Pair again with chat control to start one here.',
+        thatProjectIsNoLonger: (machine: unknown) => `That project is no longer open on ${machine}.`,
+        openItInBuildDogThere: 'Open it in BuildDog there, then try again.',
+        thatProjectHasNoFolder: (machine: unknown) =>
+          `That project has no folder on ${machine}, so there is nowhere to start the chat.`,
+        hasNoCLIChosenYet: (machine: unknown) => `${machine} has no CLI chosen yet.`,
+        pickOneUnderAgentAnd: 'Pick one under Agent and model.',
+        thatCLICannotRunAs: (machine: unknown) => `That CLI cannot run as a chat on ${machine}.`,
+        pickAnotherUnderAgentAnd: 'Pick another under Agent and model.',
+        couldNotMakeAWorktree: (machine: unknown) => `${machine} could not make a worktree for the chat.`,
+        doesNotOfferThatEffort: (machine: unknown) => `${machine} does not offer that effort for this CLI.`,
+        couldNotStartTheChat: (machine: unknown) => `${machine} could not start the chat.`,
       },
       // mobile/src/api/desktopConversations.ts
       desktopConversations: {
@@ -7243,6 +7257,8 @@ export const en = {
         theDesktopEndedTheConversations: "The desktop ended the conversation's stream.",
         reconnectBeforeUsingThisAction: 'Reconnect before using this action.',
         reconnectBeforeRequesting: 'Reconnect before requesting conversation details.',
+        thisPhoneIsNoLonger: 'This phone is no longer paired with the desktop.',
+        thisDeviceNoLongerHas: 'This device no longer has access to this conversation.',
       },
       // mobile/src/api/pullRequests.ts
       pullRequests: {
@@ -7254,6 +7270,26 @@ export const en = {
         scheduledAgent: 'Scheduled agent',
         theDesktopDidNotConfirm: 'The desktop did not confirm the schedule.',
         theDesktopDidNotAnswer: 'The desktop did not answer in time.',
+        sun: 'Sun',
+        mon: 'Mon',
+        tue: 'Tue',
+        wed: 'Wed',
+        thu: 'Thu',
+        fri: 'Fri',
+        sat: 'Sat',
+        jan: 'Jan',
+        feb: 'Feb',
+        mar: 'Mar',
+        apr: 'Apr',
+        may: 'May',
+        jun: 'Jun',
+        jul: 'Jul',
+        aug: 'Aug',
+        sep: 'Sep',
+        oct: 'Oct',
+        nov: 'Nov',
+        dec: 'Dec',
+        theRunDidNotStart: 'The run did not start.',
       },
       // mobile/src/api/tailnetControlClient.ts
       tailnetControlClient: {
@@ -7279,10 +7315,21 @@ export const en = {
         theDesktopDidNotAnswer: 'The desktop did not answer. Is Tailscale up on both devices?',
         thisPhoneIsNoLonger: 'This phone is no longer paired with the desktop.',
         theDesktopAnswered: (status: unknown) => `The desktop answered ${status}.`,
+        updateBuildDogOnTheDesktop: 'Update BuildDog on the desktop to use this here.',
+        theDesktopCouldNotAnswer: 'The desktop could not answer.',
       },
       // mobile/src/api/tailnetWorkspaces.ts
       tailnetWorkspaces: {
         theDesktopDidNotAnswer: 'The desktop did not answer in time.',
+      },
+      // mobile/src/api/tailnetTransport.ts
+      tailnetTransport: {
+        tailnetVersion: (version: number) => `tailnet v${version}`,
+        tailnetVersionNotDeclared: 'tailnet, version not declared',
+        theDesktopCouldNotConfirm:
+          'The desktop could not confirm through Tailscale that this is the paired phone. It will try again; check that Tailscale is running on both devices.',
+        theDesktopPairedThisPhone:
+          'The desktop paired this phone as a different Tailscale device, so it no longer accepts it from this one. Pair again to continue.',
       },
     },
     backlog: {
@@ -7323,6 +7370,28 @@ export const en = {
         hasNoneYetAddThem: (projectName: unknown) =>
           `${projectName} has none yet. Add them under backlog/ on the desktop, or switch project.`,
         addItemsUnderBacklogOn: "Add items under backlog/ on the desktop and they'll show here.",
+        idea: 'Idea',
+        ready: 'Ready',
+        inProgress: 'In progress',
+        needsInput: 'Needs input',
+        completed: 'Completed',
+        archived: 'Archived',
+        active: 'Active',
+        allItems: 'All items',
+        epics: 'Epics',
+        quickWins: 'Quick wins',
+        strategicBets: 'Strategic bets',
+        deferCandidates: 'Defer candidates',
+        unestimated: 'Unestimated',
+        best: 'Best',
+        recentlyUpdated: 'Recently updated',
+        recentlyCreated: 'Recently created',
+        status: 'Status',
+        priority: 'Priority',
+        largestFirst: 'Largest first',
+        smallestFirst: 'Smallest first',
+        none: 'None',
+        byEpic: 'By epic',
       },
       // mobile/src/features/backlog/BacklogRow.tsx
       backlogRow: {
@@ -7359,12 +7428,23 @@ export const en = {
         refreshing: 'Refreshing…',
         tryAgain: 'Try again',
         refresh: 'Refresh',
+        theDesktop: 'The desktop',
       },
       // mobile/src/features/canvas/canvasLogic.ts
       canvasLogic: {
         thisBoardSProjectIs: (machine: unknown) =>
           `This board's project is gone from ${machine}. Update BuildDog there, or continue from a chat on ${machine}.`,
         didNotAnswer: (machine: unknown) => `${machine} did not answer.`,
+        deletedProject: 'Deleted project',
+        isntSharingBoardsRightNow: (machine: unknown) =>
+          `${machine} isn't sharing boards right now. Open BuildDog there and try again.`,
+        thisPhoneMayNotRead: (machine: unknown) =>
+          `This phone may not read ${machine}'s projects, so not its boards. Pair again with project access.`,
+        sentNoPictureOfThis: (machine: unknown) => `${machine} sent no picture of this board.`,
+        didNotListItsBoards: (machine: unknown) => `${machine} did not list its boards.`,
+        couldNotDrawThisBoard: (machine: unknown) => `${machine} could not draw this board.`,
+        empty: 'Empty',
+        elements: (count: number) => `${count} ${count === 1 ? 'element' : 'elements'}`,
       },
       // mobile/src/features/canvas/CanvasesScreen.tsx
       canvasesScreen: {
@@ -7405,6 +7485,8 @@ export const en = {
         documentView: {
           thisDocumentIsEmpty: 'This document is empty.',
           source: (title: unknown) => `${title} source`,
+          notOpenedDocumentsOnlyOpen: 'Not opened — documents only open web and email links.',
+          notOpenedThePreviewSandbox: 'Not opened — the preview sandbox does not follow links.',
         },
         // mobile/src/components/document/MarkdownDocument.tsx
         markdownDocument: {
@@ -7438,6 +7520,19 @@ export const en = {
             theDrawingCouldNotBe: 'The drawing could not be read',
             theRendererStopped: 'The renderer stopped',
           },
+          // mobile/src/components/document/rich/diagramSource.ts
+          diagramSource: {
+            diagramsInAReplyDo: 'Diagrams in a reply do not load images or styles from elsewhere',
+            shownAsSourceTheDiagram: 'Shown as source: the diagram is empty',
+            shownAsSourceTheDiagram2: 'Shown as source: the diagram is too long to draw on the phone',
+            shownAsSourceTheDiagram3: 'Shown as source: the diagram could not be drawn',
+            shownAsSourceTheFormula: 'Shown as source: the formula could not be typeset',
+          },
+          // mobile/src/components/document/rich/visualFrame.ts
+          visualFrame: {
+            theVisualDidNotDraw: 'the visual did not draw',
+            visual: 'Visual',
+          },
         },
         // mobile/src/components/document/SourceBlock.tsx
         sourceBlock: {
@@ -7452,6 +7547,18 @@ export const en = {
         // mobile/src/components/glyphs/AgentGlyph.tsx
         agentGlyph: {
           agentWorking: 'Agent working',
+          // mobile/src/components/glyphs/agentGlyph/characters.tsx
+          characters: {
+            robot: 'Robot',
+            bubble: 'Bubble',
+            octopus: 'Octopus',
+            owl: 'Owl',
+            ghost: 'Ghost',
+            pumpkin: 'Pumpkin',
+            blackCat: 'Black cat',
+            elf: 'Elf',
+            santa: 'Santa',
+          },
         },
         preview: {
           // mobile/src/components/glyphs/__preview__/GlyphSheet.tsx
@@ -7498,6 +7605,52 @@ export const en = {
           size: (value: unknown) => `Size ${value}`,
           sizeUnestimated: 'Size unestimated',
           noPrioritySet: 'No priority set',
+          extraSmall: 'Extra small',
+          small: 'Small',
+          medium: 'Medium',
+          large: 'Large',
+          extraLarge: 'Extra large',
+          low: 'Low',
+          normal: 'Normal',
+          high: 'High',
+          critical: 'Critical',
+        },
+        // mobile/src/components/glyphs/BacklogTypeGlyph.tsx
+        backlogTypeGlyph: {
+          epic: 'Epic',
+          feature: 'Feature',
+          bug: 'Bug',
+          mockup: 'Mockup',
+          spike: 'Spike',
+        },
+        // mobile/src/components/glyphs/lifecycleTone.ts
+        lifecycleTone: {
+          toDo: 'To do',
+          idea: 'Idea',
+          ready: 'Ready',
+          inProgress: 'In progress',
+          paused: 'Paused',
+          inReview: 'In review',
+          needsInput: 'Needs input',
+          recorded: 'Recorded',
+          done: 'Done',
+          canceled: 'Canceled',
+          approvedAutomatically: 'Approved automatically',
+          completeNotMerged: 'Complete · not merged',
+          merged: 'Merged',
+          archived: 'Archived',
+          failed: 'Failed',
+        },
+        // mobile/src/components/glyphs/machineMarks.ts
+        machineMarks: {
+          laptop: 'Laptop',
+          desktop: 'Desktop',
+          mini: 'Mini',
+          tower: 'Tower',
+          server: 'Server',
+          cloudVM: 'Cloud VM',
+          container: 'Container',
+          board: 'Board',
         },
       },
       // mobile/src/components/ScreenHeader.tsx
@@ -7523,6 +7676,12 @@ export const en = {
       // mobile/src/components/Toast.tsx
       toast: {
         dismiss: 'Dismiss',
+      },
+      // mobile/src/components/formatTimestamp.ts
+      formatTimestamp: {
+        unavailable: 'Unavailable',
+        unknown: 'Unknown',
+        justNow: 'just now',
       },
     },
     conversations: {
@@ -7550,6 +7709,9 @@ export const en = {
       chatFiles: {
         chooseAFileSmallerThan: (megabytes: unknown) => `Choose a file smaller than ${megabytes}.`,
         thatFileIsEmpty: 'That file is empty.',
+        images: 'Images',
+        files: 'Files',
+        attachments: 'Attachments',
       },
       // mobile/src/features/conversations/ChatLinkScreen.tsx
       chatLinkScreen: {
@@ -7583,6 +7745,10 @@ export const en = {
         drawnOnADesktopBoard: 'To see this board, open Canvas on the desktop.',
         backToTheChat: 'Back to the chat',
         back: 'Back',
+        working: (count: number) => `${count} working`,
+        allDone: 'All done',
+        agentHere: 'Agent here',
+        drawing: 'Drawing',
       },
       // mobile/src/features/conversations/ChatsContext.tsx
       chatsContext: {
@@ -7613,6 +7779,24 @@ export const en = {
         schedule: 'Schedule',
         chooseAnImageSmallerThan: (round: unknown) => `Choose an image smaller than ${round} MB.`,
         chooseAJPEGPNGGIF: 'Choose a JPEG, PNG, GIF, or WebP image.',
+        mostOneMessageTakes: (max: number, files: boolean) =>
+          `${max} ${files ? 'attachments' : 'pictures'} is the most one message takes.`,
+        conversation: 'Conversation',
+        terminalAgent: 'Terminal agent',
+        terminal: 'Terminal',
+        choosePhotos: 'Choose photos',
+        takeAPhoto: 'Take a photo',
+        chooseAFile: 'Choose a file',
+        aScheduledRunStartsFrom: 'A scheduled run starts from words alone.',
+        addingTheLastAttachment: 'Adding the last attachment…',
+        addingTheLastPicture: 'Adding the last picture…',
+        waitForTheLastAttachment: 'Wait for the last attachment.',
+        eachRunStartsFromWords: 'Each run starts from words alone: remove the attachments to schedule it.',
+        options: 'Options',
+        attachOrSchedule: 'Attach or schedule',
+        attachAPhotoOrFile: 'Attach a photo or file',
+        attachAFile: 'Attach a file',
+        attachAPhoto: 'Attach a photo',
       },
       // mobile/src/features/conversations/ComposerStrip.tsx
       composerStrip: {
@@ -7723,6 +7907,8 @@ export const en = {
         noSubagentsYet: 'No subagents yet',
         olderSubagentsAreInEarlier: 'Older subagents are in earlier turns. Load them in the chat.',
         updateTheDesktopToSee: 'Update the desktop to see subagents started with BuildDog.',
+        working: 'Working',
+        finished: 'Finished',
       },
       // mobile/src/features/conversations/ConversationChangesScreen.tsx
       conversationChangesScreen: {
@@ -7758,12 +7944,18 @@ export const en = {
         thisChatIsntConnectedTo:
           "This chat isn't connected to the desktop right now. The diff loads when it reconnects.",
         binaryFileCantBeShown: "Binary file, can't be shown as text.",
+        added: 'Added',
+        removed: 'Removed',
+        unchanged: 'Unchanged',
       },
       // mobile/src/features/conversations/ConversationImage.tsx
       conversationImage: {
         opensThePictureFullScreen: 'Opens the picture full screen.',
         loadingImage: 'Loading image',
         closePicture: 'Close picture',
+        thisImageIsNoLonger: 'This image is no longer on the desktop.',
+        thisImageIsTooLarge: 'This image is too large to show.',
+        thisImageCouldNotBe: 'This image could not be loaded.',
       },
       // mobile/src/features/conversations/conversationImageLogic.ts
       conversationImageLogic: {
@@ -7792,10 +7984,68 @@ export const en = {
           `This phone may not use chats on ${machine || 'This desktop'}. Pair again with chat control.`,
         thisPhoneMayReadChats: (machine: string) =>
           `This phone may read chats on ${machine || 'This desktop'} but not start them. Pair again with chat control.`,
+        default: 'Default',
+        other: 'Other',
+        sun: 'Sun',
+        mon: 'Mon',
+        tue: 'Tue',
+        wed: 'Wed',
+        thu: 'Thu',
+        fri: 'Fri',
+        sat: 'Sat',
+        jan: 'Jan',
+        feb: 'Feb',
+        mar: 'Mar',
+        apr: 'Apr',
+        may: 'May',
+        jun: 'Jun',
+        jul: 'Jul',
+        aug: 'Aug',
+        sep: 'Sep',
+        oct: 'Oct',
+        nov: 'Nov',
+        dec: 'Dec',
+        today: 'Today',
+        yesterday: 'Yesterday',
+        previous7Days: 'Previous 7 days',
+        previous30Days: 'Previous 30 days',
+        older: 'Older',
       },
       // mobile/src/features/conversations/conversationLogic.ts
       conversationLogic: {
         default: (value: unknown) => `${value} default`,
+        readFiles: (count: number) => `read ${count} ${count === 1 ? 'file' : 'files'}`,
+        editedFiles: (count: number) => `edited ${count} ${count === 1 ? 'file' : 'files'}`,
+        wroteFiles: (count: number) => `wrote ${count} ${count === 1 ? 'file' : 'files'}`,
+        searches: (count: number) => `${count} ${count === 1 ? 'search' : 'searches'}`,
+        listedFolders: (count: number) => `listed ${count} ${count === 1 ? 'folder' : 'folders'}`,
+        ranCommands: (count: number) => `ran ${count} ${count === 1 ? 'command' : 'commands'}`,
+        fetchedPages: (count: number) => `fetched ${count} ${count === 1 ? 'page' : 'pages'}`,
+        toolCalls: (count: number) => `${count} ${count === 1 ? 'tool call' : 'tool calls'}`,
+        agents: (count: number) => `${count} ${count === 1 ? 'agent' : 'agents'}`,
+        updatedThePlan: 'updated the plan',
+        fromTokens: (tokens: string) => `from ${tokens} tokens`,
+        automatically: 'automatically',
+        couldntAuthenticate: 'Couldn’t authenticate',
+        rateLimited: 'Rate limited',
+        serviceOverloaded: 'Service overloaded',
+        serverError: 'Server error',
+        billingProblem: 'Billing problem',
+        couldntConnect: 'Couldn’t connect',
+        requestFailed: (status: unknown) => `Request failed (${status})`,
+        failed: 'Failed',
+        declined: 'Declined',
+        stopped: 'Stopped',
+        noSteps: 'No steps',
+        automaticallyBeforeTheCacheExpired: 'automatically, before the cache expired',
+        atTheAgentsRequest: 'at the agent’s request',
+        onRequest: 'on request',
+        contextCompacted: 'Context compacted',
+        tokensLeftBehind: (tokens: string) => `${tokens} tokens left behind`,
+        handedOffToANew: 'Handed off to a new session',
+        defaultModel: 'default model',
+        noFlag: 'No flag',
+        defaultModel2: 'Default model',
       },
       // mobile/src/features/conversations/conversationParts.tsx
       conversationParts: {
@@ -7813,6 +8063,8 @@ export const en = {
         failureDetailsOf: (title: unknown) => `${title}. Details`,
         toolDetailUnavailable: 'Tool detail unavailable.',
         failedCount: (count: number) => `${count} failed`,
+        openIt: 'Open it',
+        readOnly: 'Read-only',
       },
       // mobile/src/features/conversations/ConversationPlanScreen.tsx
       conversationPlanScreen: {
@@ -7820,6 +8072,9 @@ export const en = {
         thisLinkCannotBeOpened: 'This link cannot be opened from a conversation.',
         thisPlanIsInAn: 'This plan is in an earlier part of the chat.',
         openTheChatToRead: 'Open the chat to read its plan.',
+        youApprovedThisPlan: 'You approved this plan.',
+        youDeniedThisPlan: 'You denied this plan.',
+        theTurnEndedBeforeThis: 'The turn ended before this plan was answered.',
       },
       // mobile/src/features/conversations/ConversationScreen.tsx
       conversationScreen: {
@@ -7932,6 +8187,26 @@ export const en = {
         yourInputIsNeeded: 'Your input is needed',
         permissionNeeded: 'Permission needed',
         theAgent: 'The agent',
+        markUnreadSub: (desktop: string | null | undefined) =>
+          `Shows its latest reply as new again, here and on ${desktop ?? 'the desktop'}.`,
+        settleSub: (desktop: string | null | undefined) =>
+          `Moves it to Settled on ${desktop ?? 'the desktop'}, and off the list.`,
+        connecting: 'Connecting…',
+        catchingUp: 'Catching up…',
+        offline: 'Offline',
+        unavailable: 'Unavailable',
+        noAccess: 'No access',
+        revoked: 'Revoked',
+        subagent: 'Subagent',
+        conversation: 'Conversation',
+        switching: 'Switching…',
+        setWhenTheChatStarted: 'Set when the chat started',
+        thisLinkCannotBeOpened: 'This link cannot be opened from a conversation.',
+        approved: 'Approved',
+        denied: 'Denied',
+        notAnswered: 'Not answered',
+        defaultModel: 'Default model',
+        pairedOverTailscale: (machine: unknown) => `${machine} · paired over Tailscale`,
       },
       // mobile/src/features/conversations/conversationListLogic.ts
       chatListStale: {
@@ -7976,6 +8251,12 @@ export const en = {
         noChatsMatch: (query: string) => `No chats match “${query}”.`,
         noChatsYetStartOne: 'No chats yet. Start one with New.',
         noChatsYetStartOne2: 'No chats yet. Start one in BuildDog on your desktop and it appears here.',
+        inAWorktree2: 'in a worktree',
+        waitingForYourAnswer: 'Waiting for your answer.',
+        finishedWhileYouWereAway: 'Finished while you were away.',
+        thisChatsLastTurnFailed: "This chat's last turn failed.",
+        workingNow: 'Working now.',
+        opensTheChat: 'Opens the chat.',
       },
       // mobile/src/features/conversations/followUp.ts
       followUp: {
@@ -8002,10 +8283,15 @@ export const en = {
         skipsEveryPromptTrustedRepos: 'Skips every prompt. Trusted repos only.',
         noFlag: 'No flag',
         noFlagTheCLIS: "No flag; the CLI's own settings decide.",
+        bypass: 'Bypass',
       },
       // mobile/src/features/conversations/modelPickerLogic.ts
       modelPickerLogic: {
         standard: 'Standard',
+        desktopDefault: 'Desktop default',
+        auto: 'Auto',
+        modelIsSetOnceThe: 'model is set once the chat starts',
+        notListed: 'Not listed',
       },
       // mobile/src/features/conversations/ModelPickerSheet.tsx
       modelPickerSheet: {
@@ -8066,6 +8352,7 @@ export const en = {
         scheduledOn: (desktop: string, schedule: string | undefined) =>
           `Scheduled on ${desktop} · ${schedule ?? 'on its schedule'}`,
         fromLabel: 'from',
+        effort: (effort: unknown) => `${effort} effort`,
       },
       // mobile/src/features/conversations/ParentLink.tsx
       parentLink: {
@@ -8075,6 +8362,8 @@ export const en = {
       photoLaunch: {
         chatStartedOnButDidn: (machine: unknown, name: unknown, reason: unknown) =>
           `Chat started on ${machine}, but ${name} didn't upload: ${reason} Send again to retry in the same chat.`,
+        theDesktop: 'The desktop',
+        thePictureDidNotUpload: 'The picture did not upload.',
       },
       // mobile/src/features/conversations/promptCache.ts
       promptCache: {
@@ -8086,6 +8375,8 @@ export const en = {
         theNextMessageReSends: (tokens: unknown) =>
           `The next message re-sends ${tokens} uncached, a compaction included. Compacting shrinks later messages.`,
         compactsByItselfLine: (minutes: unknown) => `Auto-compacts before prompt cache expires · expires in ${minutes}`,
+        underAMinute: 'under a minute',
+        theWholeConversation: 'the whole conversation',
       },
       // mobile/src/features/conversations/questionStepLogic.ts
       questionStepLogic: {
@@ -8149,6 +8440,13 @@ export const en = {
         thisEvening: 'This evening',
         tomorrow: 'Tomorrow',
         nextWeek: 'Next week',
+        sun: 'Sun',
+        mon: 'Mon',
+        tue: 'Tue',
+        wed: 'Wed',
+        thu: 'Thu',
+        fri: 'Fri',
+        sat: 'Sat',
       },
       // mobile/src/features/conversations/subagentLogic.ts
       subagentLogic: {
@@ -8166,6 +8464,31 @@ export const en = {
         waitingOnYou: 'Waiting on you',
         working: 'Working',
         workingFor: (elapsed: string) => `Working · ${elapsed}`,
+        subagent: 'Subagent',
+        mainChat: 'Main chat',
+        parentAgent: 'Parent agent',
+        startedASubagent: 'Started a subagent',
+        readOnly: 'Read-only',
+        agent: 'Agent',
+        workingInBackground: 'Working in background',
+        aReadOnlyHelperThat: 'A read-only helper that searches the code and reports back.',
+        aReadOnlyHelperThat2: 'A read-only helper that works out an approach before anything changes.',
+        aHelperThatTakesOn:
+          'A helper that takes on part of the task in parallel, with the same tools as the main agent.',
+        thisDesktopCannotPassA: 'This desktop cannot pass a message to a subagent from here.',
+        theChatIsAtRest: 'The chat is at rest, and has not said whether it can pass a message on.',
+        thisChatHasNoWay: 'This chat has no way to pass a message to a subagent.',
+        itsHarnessSaysItCannot: 'Its harness says it cannot be continued.',
+        itHasNotStartedYet: 'It has not started yet, so a message has nowhere to go.',
+        itsHarnessGaveNoWay: 'Its harness gave no way to reach this one.',
+        itWasDeclinedBeforeIt: 'It was declined before it ran.',
+        itWasStoppedAndA: 'It was stopped, and a stopped agent cannot be continued.',
+        itFailedAndNothingSays: 'It failed, and nothing says it can be continued.',
+        howItEndedWasNever: 'How it ended was never recorded, so nothing says it can be continued.',
+        typedAgent: (type: string) => `${type} agent`,
+        subagentsWorking: (running: number) => `${running} ${running === 1 ? 'subagent' : 'subagents'} working`,
+        subagentsWorkingInBackground: (running: number) =>
+          `${running} ${running === 1 ? 'subagent' : 'subagents'} working in background`,
       },
       // mobile/src/features/conversations/ToolOutputPanel.tsx
       toolOutputPanel: {
@@ -8187,6 +8510,13 @@ export const en = {
         theFileCouldNotBe: 'The file could not be read.',
         showLess: 'Show less',
         showAllLines: (count: number) => `Show all ${count} lines`,
+        couldNotLoadTheFullOutput: (message: string) => `Couldn't load the full output: ${message}`,
+        showingTheOutputAsIt: 'Showing the output as it arrives; the whole of it loads when the step finishes.',
+        loadingTheFullOutput: 'Loading the full output…',
+        theFullOutputLoadsWhen: 'The full output loads when the desktop is connected.',
+        theDesktopKeptTheStart: 'The desktop kept the start and the end of this output; the middle was cut.',
+        newFile: 'New file',
+        wholeFileWritten: 'Whole file written',
       },
       // mobile/src/features/conversations/usePhoneConversation.ts
       usePhoneConversation: {
@@ -8204,6 +8534,22 @@ export const en = {
         conversationIsNotConnected: 'Conversation is not connected.',
         couldNotLoadOlderMessages: 'Could not load older messages.',
         couldNotReadItIn: 'Could not read it in full.',
+        thisMessageIsTooLarge: 'This message is too large for the desktop.',
+        theDesktopIsBusyTry: 'The desktop is busy. Try again in a moment.',
+        thisPhoneCanReadThis: 'This phone can read this conversation but not send to it.',
+        thatModelIsNotIn: "That model is not in this chat's list on the desktop.",
+        thisDesktopDoesNotSupport: 'This desktop does not support that. Update BuildDog there.',
+        theDesktopDisconnectedBefore:
+          'The desktop disconnected before answering. If the agent is still working, stop it again.',
+        theDesktopDidNotTake: 'The desktop did not take that.',
+        theDesktopCouldNotPass: 'The desktop could not pass this on.',
+        theDesktopCouldNotStop: 'The desktop could not stop this agent.',
+        desktopRefusedThisAction: 'Desktop refused this action.',
+        theDesktopRefusedTheModel: 'The desktop refused the model.',
+        theDesktopDisconnectedBefore2: 'The desktop disconnected before confirming the model.',
+        theDesktopRefusedThePermission: 'The desktop refused the permission change.',
+        theDesktopDisconnectedBefore3: 'The desktop disconnected before confirming the permission change.',
+        theDesktopCouldNotAnswer: 'The desktop could not answer that. Try again.',
       },
       // mobile/src/features/conversations/photoPicks.ts
       photoPicks: {
@@ -8233,10 +8579,78 @@ export const en = {
         stoppedBeforeItFinished: 'Stopped before it finished.',
         theChangeShowsInFull: 'The change shows in full once it is read from the desktop.',
         unchangedLines: (count: number) => `${count} unchanged ${count === 1 ? 'line' : 'lines'}`,
+        noMatches: 'No matches',
+        nothingListed: 'Nothing listed',
+        lineMoreCharacters: (line: string, more: string) => `${line} … ${more} more characters`,
+        showAllLines: (total: string) => `Show all ${total} lines`,
+        showSomeLines: (shown: string, total: string) => `Show ${shown} of ${total} lines`,
       },
       // mobile/src/features/conversations/chatMarks.ts
       chatMarks: {
         pullRequestStrip: (merged: boolean, number: number) => `${merged ? 'Merged' : 'Open'} PR #${number}`,
+        open: 'open',
+        merged: 'merged',
+        closedWithoutMerging: 'closed without merging',
+        moreOnThisChat: (others: unknown) => `${others} more on this chat.`,
+        opensItInTheBrowser: 'Opens it in the browser.',
+      },
+      // mobile/src/features/conversations/chatPanelLogic.ts
+      chatPanelLogic: {
+        running: (count: number) => `${count} running`,
+        running2: 'Running',
+        starting: 'Starting',
+        stopped: 'Stopped',
+        noneRunning: 'None running',
+        limitReached: 'Limit reached',
+        inUse: 'In use',
+      },
+      // mobile/src/features/conversations/ChatMarkViews.tsx
+      chatMarkViews: {
+        options: 'Options',
+        attach: 'Attach',
+      },
+      // mobile/src/features/conversations/cacheSaveHealth.ts
+      cacheSaveHealth: {
+        thisChatCouldNotBe: 'This chat could not be saved on the phone. Opening it again loads it from the desktop.',
+      },
+      // mobile/src/features/conversations/chatGrouping.ts
+      chatGrouping: {
+        recent: 'Recent',
+        project: 'Project',
+        date: 'Date',
+      },
+      // mobile/src/features/conversations/queuedSends.ts
+      queuedSends: {
+        notSent: 'Not sent',
+        waitingForTheAgentsTurn: "Waiting for the agent's turn to end",
+        pendingDelivery: 'Pending delivery…',
+        queuedOnTheDesktopSends: 'Queued on the desktop · sends when this turn ends',
+        queuingOnTheDesktop: 'Queuing on the desktop…',
+        queuedGoesToTheDesktop: 'Queued · goes to the desktop when connected',
+        queuedOnThisPhoneSends: 'Queued on this phone · sends when this turn ends',
+        queuedOnThisPhoneSends2: 'Queued on this phone · sends when connected',
+        thatMessageIsAlreadyOn: "That message is already on its way into the chat, so it can't be taken back.",
+        notSentWritten: (written: string) => `Not sent · written ${written}`,
+        notSentBecause: (failure: string) => `Not sent: ${failure}`,
+      },
+      // mobile/src/features/conversations/quoteLogic.ts
+      quoteLogic: {
+        selectTheWordsToQuote: 'Select the words to quote first.',
+        thatPassageIsTooLong: 'That passage is too long to quote. Select less of it.',
+      },
+      // mobile/src/features/conversations/sendRules.ts
+      sendRules: {
+        thisRequestEndedWithThe:
+          'This request ended with the session it belonged to (the server running the chat restarted). Send a message to carry on.',
+        aMessageSteeredIntoThe: 'A message steered into the turn carries its words alone.',
+        thisMessageIsTooLarge: 'This message is too large to send to the desktop.',
+        thisMessageIsCharacters: (length: string, limit: string) =>
+          `This message is ${length} characters; the desktop accepts at most ${limit}.`,
+      },
+      // mobile/src/features/conversations/sentPhotos.ts
+      sentPhotos: {
+        image: 'Image',
+        imageNumber: (number: number) => `Image ${number}`,
       },
     },
     dictation: {
@@ -8246,6 +8660,23 @@ export const en = {
         dictateInsteadOfTyping: 'Dictate instead of typing.',
         stopDictating: 'Stop dictating',
         dictate: 'Dictate',
+      },
+      // mobile/src/features/dictation/dictationLogic.ts
+      dictationLogic: {
+        startingTheMicrophone: 'Starting the microphone…',
+        listening: (source: string | null) => `Listening${source ? ` ${source}` : ''}…`,
+        onThisPhone: 'on this phone',
+        byApple: 'by Apple',
+        byGoogle: 'by Google',
+        didntCatchThatTapThe: 'Didn’t catch that. Tap the mic and speak.',
+        dictationIsOffOnThis: 'Dictation is off on this iPhone. Turn it on in Settings › General › Keyboard.',
+        thisPhoneHasNoSpeech: 'This phone has no speech recogniser. Install or update the Google app to dictate.',
+        dictationNeedsAConnectionOn: 'Dictation needs a connection on this phone. Try again when it has one.',
+        theMicrophoneIsInUse: 'The microphone is in use by something else.',
+        dictationIsStillFinishingTry: 'Dictation is still finishing. Try again in a moment.',
+        dictationStoppedTryAgain: 'Dictation stopped. Try again.',
+        allowTheMicrophoneAndSpeech: 'Allow the microphone and speech recognition for BuildDog in Settings to dictate.',
+        allowTheMicrophone: 'Allow the microphone for BuildDog in Settings to dictate.',
       },
     },
     diff: {
@@ -8271,6 +8702,7 @@ export const en = {
       fleetLogic: {
         sessionExpired: 'Session expired',
         revokedThisDevice: 'Revoked this device',
+        pairAgain: 'Pair again',
       },
     },
     navigation: {
@@ -8281,6 +8713,9 @@ export const en = {
         backlogItemUpdatedOnDesktop: 'Backlog item updated on desktop.',
         reconnectToADesktopSession: 'Reconnect to a desktop session before submitting commands.',
         failed: (label: string) => `${label} failed.`,
+        theDesktopDidNotAnswer2: 'The desktop did not answer.',
+        desktopRejectedTheBacklogUpdate: 'Desktop rejected the backlog update.',
+        thisDeviceIsntPairedFor: "This device isn't paired for that action. Re-pair it with your desktop to enable it.",
       },
     },
     notices: {
@@ -8312,6 +8747,8 @@ export const en = {
         thePairingLinkHasNo: 'The pairing link has no endpoint.',
         thePairingLinkHasNo2: 'The pairing link has no pairing code.',
         thePairingLinkSEndpoint: "The pairing link's endpoint isn't a valid host and port.",
+        thatIsNotABuildDog:
+          'That is not a BuildDog pairing link. Scan the square in BuildDog → Settings → Remote, or paste its sprintengine-tailnet:// link.',
       },
       // mobile/src/features/pairing/PairingScanner.tsx
       pairingScanner: {
@@ -8337,6 +8774,7 @@ export const en = {
         pairsDirectlyWithADesktop: "Pairs directly with a desktop on your tailnet. Confirm only if it's yours.",
         tailnetEndpoint: 'Tailnet endpoint',
         confirmDesktop: 'Confirm desktop',
+        theDesktopRefusedTheTailnet: 'The desktop refused the tailnet pairing.',
       },
       // mobile/src/features/pairing/WelcomeScreen.tsx
       welcomeScreen: {
@@ -8362,6 +8800,12 @@ export const en = {
         switchesTheWholeAppTo: 'Switches the whole app to this project',
         unstar: (name: unknown) => `Unstar ${name}`,
         star: (name: unknown) => `Star ${name}`,
+        noProject: 'No project',
+        notOnThePairedDesktop: 'Not on the paired desktop',
+      },
+      // mobile/src/features/projects/worktreeProjectLogic.ts
+      worktreeProjectLogic: {
+        noProject: 'No project',
       },
     },
     pullRequests: {
@@ -8417,6 +8861,16 @@ export const en = {
         open: 'Open',
         noChecks: 'No checks',
         allPassed: (total: number) => `All ${total} passed`,
+        approved: 'Approved',
+        changesRequested: 'Changes requested',
+        reviewRequired: 'Review required',
+        askingForChanges: (changesRequested: number) => `${changesRequested} asking for changes`,
+        noReviewsYet: 'No reviews yet',
+        noCommentsYet: 'No comments yet',
+        n1CommentOrReview: '1 comment or review',
+        commentsAndReviews: (total: number) => `${total} comments and reviews`,
+        approvals: (approved: number) => `${approved} ${approved === 1 ? 'approval' : 'approvals'}`,
+        commented: (commented: number) => `${commented} commented`,
       },
     },
     scheduled: {
@@ -8468,6 +8922,13 @@ export const en = {
         remove: (clock: unknown, meridiem: unknown) => `Remove ${clock} ${meridiem}`,
         cronSchedule: 'Cron schedule',
         yourTime: 'Your time · ',
+        monday: 'Monday',
+        tuesday: 'Tuesday',
+        wednesday: 'Wednesday',
+        thursday: 'Thursday',
+        friday: 'Friday',
+        saturday: 'Saturday',
+        sunday: 'Sunday',
       },
       // mobile/src/features/scheduled/ScheduledAgentsScreen.tsx
       scheduledAgentsScreen: {
@@ -8487,6 +8948,11 @@ export const en = {
         closeScheduleKeepsChats: 'This stops the schedule for good. The chats it started are kept.',
         theDesktopDidNotAnswer: 'The desktop did not answer.',
         theDesktopRefusedIt: 'The desktop refused it.',
+        startedItsChatIsIn: 'Started — its chat is in your list.',
+        pausedARunAlreadyGoing: 'Paused. A run already going carries on.',
+        resumedItRunsAtIts: 'Resumed. It runs at its next time.',
+        closedItWillNotRun: 'Closed. It will not run again.',
+        paused: 'Paused',
       },
       // mobile/src/features/scheduled/sendTime.ts
       sendTime: {
@@ -8498,6 +8964,35 @@ export const en = {
         thisEvening: 'This evening',
         tomorrowMorning: 'Tomorrow morning',
         mondayMorning: 'Monday morning',
+        sun: 'Sun',
+        mon: 'Mon',
+        tue: 'Tue',
+        wed: 'Wed',
+        thu: 'Thu',
+        fri: 'Fri',
+        sat: 'Sat',
+        jan: 'Jan',
+        feb: 'Feb',
+        mar: 'Mar',
+        apr: 'Apr',
+        may: 'May',
+        jun: 'Jun',
+        jul: 'Jul',
+        aug: 'Aug',
+        sep: 'Sep',
+        oct: 'Oct',
+        nov: 'Nov',
+        dec: 'Dec',
+        today: 'Today',
+        tomorrow: 'Tomorrow',
+        inUnderAMinute: 'in under a minute',
+      },
+      // mobile/src/features/scheduled/scheduledMessages.ts
+      scheduledMessages: {
+        sending: 'Sending…',
+        sendsWhenThisTurnEnds: 'Sends when this turn ends',
+        couldntSend: (reason: string) => `Couldn't send: ${reason || 'the chat refused it'}.`,
+        sends: (when: string) => `Sends ${when}`,
       },
     },
     session: {
@@ -8530,6 +9025,9 @@ export const en = {
       chatGroupingScreen: {
         backToSettings: 'Back to settings',
         groupChats: 'Group chats',
+        listChatsNewestFirst: 'List chats newest first',
+        groupChatsByProject: 'Group chats by project',
+        groupChatsByDate: 'Group chats by date',
       },
       // mobile/src/features/settings/DesktopBrowserTabs.tsx
       desktopBrowserTabs: {
@@ -8561,6 +9059,11 @@ export const en = {
         forgetThisDesktop: 'Forget this desktop',
         removesThisDesktopFromThis:
           'This removes the desktop from this phone only. To end the pairing on the desktop too, revoke this phone there.',
+        desktopState: 'desktop state',
+        noScopes: 'no scopes',
+        chats: 'chats',
+        chatsReading: 'chats (reading)',
+        backlog: 'backlog',
       },
       // mobile/src/features/settings/DesktopsScreen.tsx
       desktopsScreen: {
@@ -8593,6 +9096,8 @@ export const en = {
           'A message you send while the agent works goes into its current turn. Long-press send to queue it instead.',
         steerOff:
           'A message you send while the agent works waits until the turn ends. Long-press send to steer it in now.',
+        buildDog: (version: string, build: string | null) =>
+          build ? `BuildDog ${version} (${build})` : `BuildDog ${version}`,
       },
     },
     updates: {
@@ -8619,6 +9124,7 @@ export const en = {
         install: (name: unknown) => `Install ${name}`,
         openingTheInstaller: 'Opening the installer',
         oneTimeReinstallNeeded: 'One-time reinstall needed',
+        updateName: (version: string | null) => (version ? `update ${version}` : 'the update'),
       },
       // mobile/src/features/updates/useAppUpdate.tsx
       useAppUpdate: {
@@ -8657,6 +9163,14 @@ export const en = {
       sessionStore: {
         themeNotPersisted: 'Secure storage is unavailable; the theme preference was not persisted.',
         agentCharactersNotPersisted: 'Secure storage is unavailable; the agent characters setting was not persisted.',
+      },
+    },
+    theme: {
+      // mobile/src/theme/ThemeProvider.tsx
+      themeProvider: {
+        system: 'System',
+        light: 'Light',
+        dark: 'Dark',
       },
     },
   },

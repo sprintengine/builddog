@@ -128,7 +128,7 @@ export function SettingsScreen({
           icon={<AppearanceIcon size={iconSize.md} />}
           onPress={onOpenAppearance}
           title={appCopy.phone.settings.settingsScreen.appearance}
-          value={preference === "system" ? "System" : themePreferenceLabel[resolvedTheme.name]}
+          value={preference === "system" ? themePreferenceLabel.system : themePreferenceLabel[resolvedTheme.name]}
         />
         <SettingsRow
           accessibilityHint={appCopy.phone.settings.settingsScreen.newestFirstByProjectOr}
@@ -163,7 +163,7 @@ function versionLine(): string {
   const expo = appConfig.expo as { version?: string; ios?: { buildNumber?: string }; android?: { versionCode?: number } };
   const version = expo.version ?? "—";
   const build = expo.ios?.buildNumber ?? (expo.android?.versionCode !== undefined ? String(expo.android.versionCode) : null);
-  return build ? `BuildDog ${version} (${build})` : `BuildDog ${version}`;
+  return appCopy.phone.settings.settingsScreen.buildDog(version, build);
 }
 
 const createStyles = ({ colors }: Theme) =>

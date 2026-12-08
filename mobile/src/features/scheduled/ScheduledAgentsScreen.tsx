@@ -36,10 +36,10 @@ type DesktopSchedules = {
 };
 
 const ACTION_DONE: Record<ScheduledAgentAction, string> = {
-  run: "Started — its chat is in your list.",
-  pause: "Paused. A run already going carries on.",
-  resume: "Resumed. It runs at its next time.",
-  delete: "Closed. It will not run again.",
+  run: copy.phone.scheduled.scheduledAgentsScreen.startedItsChatIsIn,
+  pause: copy.phone.scheduled.scheduledAgentsScreen.pausedARunAlreadyGoing,
+  resume: copy.phone.scheduled.scheduledAgentsScreen.resumedItRunsAtIts,
+  delete: copy.phone.scheduled.scheduledAgentsScreen.closedItWillNotRun,
 };
 
 /**
@@ -168,7 +168,7 @@ export function ScheduledAgentsScreen({
               <Card variant="list">
                 {desktop.read!.agents.map((agent, index) => {
                   const pausedAll = desktop.read!.pausedAll !== null;
-                  const next = agent.paused || pausedAll ? "Paused" : nextRunWords(agent.nextRunAt, now);
+                  const next = agent.paused || pausedAll ? copy.phone.scheduled.scheduledAgentsScreen.paused : nextRunWords(agent.nextRunAt, now);
                   const operable = canOperateSchedules(desktop.session);
                   return (
                     <CardRow

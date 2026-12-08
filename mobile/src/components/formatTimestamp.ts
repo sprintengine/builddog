@@ -10,19 +10,21 @@
  * *broken* ("Unknown"). Neither is "recently" — that claims a fact the snapshot
  * does not carry. A future timestamp (clock skew) reads as "just now".
  */
+import { copy } from "../../../src/shared/copy";
+
 export function formatTimestamp(value?: string | null, now: number = Date.now()): string {
   if (!value) {
-    return "Unavailable";
+    return copy.phone.components.formatTimestamp.unavailable;
   }
 
   const ms = new Date(value).getTime();
   if (Number.isNaN(ms)) {
-    return "Unknown";
+    return copy.phone.components.formatTimestamp.unknown;
   }
 
   const seconds = Math.max(0, Math.round((now - ms) / 1000));
   if (seconds < 45) {
-    return "just now";
+    return copy.phone.components.formatTimestamp.justNow;
   }
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) {

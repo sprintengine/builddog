@@ -42,26 +42,26 @@ export function checksSummaryWords(checks: PullRequestDetail["checks"]): {
 export function reviewSummaryWords(detail: Pick<PullRequestDetail, "reviewDecision" | "reviews">): string {
   const decision =
     detail.reviewDecision === "approved"
-      ? "Approved"
+      ? copy.phone.pullRequests.pullRequestView.approved
       : detail.reviewDecision === "changes-requested"
-        ? "Changes requested"
+        ? copy.phone.pullRequests.pullRequestView.changesRequested
         : detail.reviewDecision === "review-required"
-          ? "Review required"
+          ? copy.phone.pullRequests.pullRequestView.reviewRequired
           : null;
   const { approved, changesRequested, commented } = detail.reviews;
   const counts = [
-    approved ? `${approved} ${approved === 1 ? "approval" : "approvals"}` : null,
-    changesRequested ? `${changesRequested} asking for changes` : null,
-    commented ? `${commented} commented` : null,
+    approved ? copy.phone.pullRequests.pullRequestView.approvals(approved) : null,
+    changesRequested ? copy.phone.pullRequests.pullRequestView.askingForChanges(changesRequested) : null,
+    commented ? copy.phone.pullRequests.pullRequestView.commented(commented) : null,
   ].filter(Boolean);
-  if (!decision && !counts.length) return "No reviews yet";
+  if (!decision && !counts.length) return copy.phone.pullRequests.pullRequestView.noReviewsYet;
   return [decision, counts.join(", ")].filter(Boolean).join(" · ");
 }
 
 /** "3 comments and reviews", "1 comment or review", "No comments yet". */
 export function remarksSummaryWords(remarks: PullRequestDetail["remarks"]): string {
-  if (remarks.total === 0) return "No comments yet";
-  return remarks.total === 1 ? "1 comment or review" : `${remarks.total} comments and reviews`;
+  if (remarks.total === 0) return copy.phone.pullRequests.pullRequestView.noCommentsYet;
+  return remarks.total === 1 ? copy.phone.pullRequests.pullRequestView.n1CommentOrReview : copy.phone.pullRequests.pullRequestView.commentsAndReviews(remarks.total);
 }
 
 /** The base and head as the header's subtitle: "main ← feature". */

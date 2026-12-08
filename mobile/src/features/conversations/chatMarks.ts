@@ -85,10 +85,10 @@ export const PULL_REQUEST_TONE: Record<ConversationPullRequestState, keyof Theme
 
 /** The word for a state, as a spoken label says it. */
 export const PULL_REQUEST_STATE_WORDS: Record<ConversationPullRequestState, string> = {
-  open: "open",
-  merged: "merged",
+  open: copy.phone.conversations.chatMarks.open,
+  merged: copy.phone.conversations.chatMarks.merged,
   // "closed" alone reads as resolved; the cross is drawing that it did NOT land.
-  closed: "closed without merging",
+  closed: copy.phone.conversations.chatMarks.closedWithoutMerging,
 };
 
 /** A pull request as a chat wears it: the drawing, its number, and where a tap goes. */
@@ -136,8 +136,8 @@ export function pullRequestMark(
     spokenInRow: `pull request #${primary.number} ${PULL_REQUEST_STATE_WORDS[primary.state]}`,
     accessibilityLabel: [
       `Pull request #${primary.number}, ${PULL_REQUEST_STATE_WORDS[primary.state]}${title ? `: ${title}` : ""}.`,
-      others > 0 ? `${others} more on this chat.` : null,
-      "Opens it in the browser.",
+      others > 0 ? copy.phone.conversations.chatMarks.moreOnThisChat(others) : null,
+      copy.phone.conversations.chatMarks.opensItInTheBrowser,
     ]
       .filter(Boolean)
       .join(" "),

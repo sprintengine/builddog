@@ -4,6 +4,7 @@ import { Path, Rect } from "react-native-svg";
 import { useTheme } from "../../theme/ThemeProvider";
 import type { ThemeColors } from "../../theme/tokens";
 import { GlyphFrame, iconSize, type GlyphProps } from "./Glyph";
+import { copy } from "../../../../src/shared/copy";
 
 // Port of ../multicode/src/renderer/src/components/backlog/BacklogTypeGlyph.tsx.
 // Shape-coded glyph for a Backlog item's *type*, the companion to the lifecycle
@@ -17,11 +18,11 @@ import { GlyphFrame, iconSize, type GlyphProps } from "./Glyph";
 export type BacklogType = "epic" | "feature" | "bug" | "mockup" | "spike";
 
 export const BACKLOG_TYPE_LABEL: Record<BacklogType, string> = {
-  epic: "Epic",
-  feature: "Feature",
-  bug: "Bug",
-  mockup: "Mockup",
-  spike: "Spike",
+  epic: copy.phone.components.glyphs.backlogTypeGlyph.epic,
+  feature: copy.phone.components.glyphs.backlogTypeGlyph.feature,
+  bug: copy.phone.components.glyphs.backlogTypeGlyph.bug,
+  mockup: copy.phone.components.glyphs.backlogTypeGlyph.mockup,
+  spike: copy.phone.components.glyphs.backlogTypeGlyph.spike,
 };
 
 interface BacklogTypeGlyphProps extends GlyphProps {

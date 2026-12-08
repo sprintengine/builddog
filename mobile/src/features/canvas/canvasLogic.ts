@@ -15,7 +15,7 @@ import { copy } from "../../../../src/shared/copy";
 // of a board on a paired machine).
 
 /** What a row of every board calls a project nothing remembers. The desktop's `CANVAS_DELETED_PROJECT_LABEL`. */
-export const CANVAS_DELETED_PROJECT_LABEL = "Deleted project";
+export const CANVAS_DELETED_PROJECT_LABEL = copy.phone.canvas.canvasLogic.deletedProject;
 
 export function canvasProjectLabel(project: string | null): string {
   return project ?? CANVAS_DELETED_PROJECT_LABEL;
@@ -27,6 +27,7 @@ export function canvasProjectLabel(project: string | null): string {
  * else by its path, so the chat picks up the same file wherever it runs.
  */
 export function canvasContinuePrompt(name: string, board: string): string {
+  // not-copy: this is the prompt that starts the new chat, which the agent reads as its input.
   return `I want to keep working on the Canvas board "${name}". Pass ${board} as \`board\` to every canvas tool, because a bare name could mean another board. Open it with canvas.open, read it with canvas.describe, then ask me what to change.`;
 }
 
@@ -38,18 +39,18 @@ export function canvasRefusalWords(
 ): string {
   // A Studio that runs no canvas service (a server with no desktop open) serves no boards.
   if (failure.code === "unavailable" && /does not serve canvas/u.test(failure.message))
-    return `${machine} isn't sharing boards right now. Open BuildDog there and try again.`;
+    return copy.phone.canvas.canvasLogic.isntSharingBoardsRightNow(machine);
   if (failure.errorCode === "unauthorized")
-    return `This phone may not read ${machine}'s projects, so not its boards. Pair again with project access.`;
-  if (failure.code === "no_picture") return `${machine} sent no picture of this board.`;
+    return copy.phone.canvas.canvasLogic.thisPhoneMayNotRead(machine);
+  if (failure.code === "no_picture") return copy.phone.canvas.canvasLogic.sentNoPictureOfThis(machine);
   if (failure.message) return failure.message;
-  return what === "list" ? `${machine} did not list its boards.` : `${machine} could not draw this board.`;
+  return what === "list" ? copy.phone.canvas.canvasLogic.didNotListItsBoards(machine) : copy.phone.canvas.canvasLogic.couldNotDrawThisBoard(machine);
 }
 
 /** The line under a board's name: its project, how much is on it, and when it last changed. */
 export function canvasBoardMeta(board: PhoneCanvasBoard): string {
   const count =
-    board.elementCount < 0 ? null : board.elementCount === 0 ? "Empty" : `${board.elementCount} ${board.elementCount === 1 ? "element" : "elements"}`;
+    board.elementCount < 0 ? null : board.elementCount === 0 ? copy.phone.canvas.canvasLogic.empty : copy.phone.canvas.canvasLogic.elements(board.elementCount);
   return [canvasProjectLabel(board.project), count].filter(Boolean).join(" · ");
 }
 

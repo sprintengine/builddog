@@ -125,10 +125,10 @@ export function nextRunWords(nextRunAt: number | null, now: number): string | nu
   if (remaining < day) return `in ${Math.round(remaining / hour)}h`;
   const at = new Date(nextRunAt);
   if (remaining < 7 * day) {
-    const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][at.getDay()];
+    const weekday = [copy.phone.api.scheduledAgents.sun, copy.phone.api.scheduledAgents.mon, copy.phone.api.scheduledAgents.tue, copy.phone.api.scheduledAgents.wed, copy.phone.api.scheduledAgents.thu, copy.phone.api.scheduledAgents.fri, copy.phone.api.scheduledAgents.sat][at.getDay()];
     return `${weekday} ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
   }
-  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][at.getMonth()];
+  const month = [copy.phone.api.scheduledAgents.jan, copy.phone.api.scheduledAgents.feb, copy.phone.api.scheduledAgents.mar, copy.phone.api.scheduledAgents.apr, copy.phone.api.scheduledAgents.may, copy.phone.api.scheduledAgents.jun, copy.phone.api.scheduledAgents.jul, copy.phone.api.scheduledAgents.aug, copy.phone.api.scheduledAgents.sep, copy.phone.api.scheduledAgents.oct, copy.phone.api.scheduledAgents.nov, copy.phone.api.scheduledAgents.dec][at.getMonth()];
   return `${at.getDate()} ${month}`;
 }
 
@@ -157,7 +157,7 @@ export function readScheduledAgent(value: unknown): PhoneScheduledAgent | null {
     lastRun && lastRun.ok === false && lastRunAt !== null && seenAt < lastRunAt
       ? typeof lastRun.message === "string" && lastRun.message
         ? lastRun.message
-        : "The run did not start."
+        : copy.phone.api.scheduledAgents.theRunDidNotStart
       : null;
   return {
     id: value.id,

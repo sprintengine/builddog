@@ -34,7 +34,7 @@ export function ProjectControl({ compact = false }: { compact?: boolean }) {
   const { currentProject, session } = useSessionData();
   const [isOpen, setIsOpen] = useState(false);
 
-  const projectName = currentProject?.name ?? "No project";
+  const projectName = currentProject?.name ?? appCopy.phone.projects.projectControl.noProject;
   const desktopName = session?.desktopName ?? null;
 
   // Home names the project in its first card, so its header carries only the
@@ -213,7 +213,7 @@ function ProjectRow({
   // An unavailable row is a starred project this desktop's snapshot does not
   // carry (repo moved, or a different desktop is paired). The star survives and
   // can still be removed — the row is only unselectable, never silently dropped.
-  const meta = row.available && row.project ? projectMetaLine(row.project) : "Not on the paired desktop";
+  const meta = row.available && row.project ? projectMetaLine(row.project) : appCopy.phone.projects.projectControl.notOnThePairedDesktop;
 
   const copy = (
     <>

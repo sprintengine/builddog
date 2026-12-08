@@ -67,7 +67,7 @@ export function formatTokenCount(count: number): string {
 // "8m", or "under a minute" where the minutes have nothing to say.
 function minutes(ms: number): string {
   const whole = Math.floor(Math.max(0, ms) / 60_000);
-  if (whole < 1) return "under a minute";
+  if (whole < 1) return copy.phone.conversations.promptCache.underAMinute;
   if (whole < 60) return `${whole}m`;
   const hours = Math.floor(whole / 60);
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
@@ -81,7 +81,7 @@ export function promptCacheCopy(
   const tokens =
     state.recacheTokens !== null
       ? `~${formatTokenCount(state.recacheTokens)} tokens`
-      : "the whole conversation";
+      : copy.phone.conversations.promptCache.theWholeConversation;
   if (state.kind === "expiring")
     return {
       label: copy.phone.conversations.promptCache.cacheExpiresIn(minutes(state.remainingMs)),

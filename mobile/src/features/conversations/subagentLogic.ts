@@ -56,7 +56,7 @@ export function chatSubagentStatus(
 
 /** What a subagent chat is called on its row and its screen. */
 export function chatSubagentName(subagent: Pick<ConversationSubagent, "title" | "task">): string {
-  return subagent.title.trim() || subagent.task.trim() || "Subagent";
+  return subagent.title.trim() || subagent.task.trim() || copy.phone.conversations.subagentLogic.subagent;
 }
 
 const PHASES: Record<ConversationSubagentStatus, ConversationThread["phase"]> = {
@@ -106,7 +106,7 @@ export type SubagentParent =
 
 /** "Main chat" for the chat at the top, "Parent agent" for one between, as the desktop's card says. */
 export function parentRelation(parent: SubagentParent): string {
-  return parent.kind === "chat" && parent.main ? "Main chat" : "Parent agent";
+  return parent.kind === "chat" && parent.main ? copy.phone.conversations.subagentLogic.mainChat : copy.phone.conversations.subagentLogic.parentAgent;
 }
 
 /**
@@ -204,6 +204,7 @@ export function stepsBackTo<Route>(routes: readonly Route[], matches: (route: Ro
   return null;
 }
 
+// not-copy: this table holds the product names of the agent harnesses, which are names rather than words.
 const HARNESS_NAMES: Readonly<Record<string, string>> = {
   "claude-code": "Claude Code",
   codex: "Codex",
@@ -253,7 +254,7 @@ export function subagentStartFacts(
   }
   const named = typeof input.cli === "string" && input.cli ? input.cli : null;
   const model = typeof input.cliModel === "string" ? input.cliModel.replace(/\[.*$/u, "") : null;
-  const words = ["Started a subagent", named ? harnessName(named) : null, model, input.readOnly === true ? "Read-only" : null]
+  const words = [copy.phone.conversations.subagentLogic.startedASubagent, named ? harnessName(named) : null, model, input.readOnly === true ? copy.phone.conversations.subagentLogic.readOnly : null]
     .filter(Boolean)
     .join(" · ");
   return { subagentId, cli: named ?? chatCli, words };
@@ -268,7 +269,7 @@ export function subagentStartFacts(
 /** "Explore agent", or "Agent" when the call named no type. */
 export function laneLabel(lane: Pick<AgentLane, 'subagentType'>): string {
   const type = lane.subagentType?.trim()
-  return type ? `${type} agent` : 'Agent'
+  return type ? copy.phone.conversations.subagentLogic.typedAgent(type) : copy.phone.conversations.subagentLogic.agent
 }
 
 export type AgentGlyphState = 'working' | 'done' | 'failed' | 'stopped' | 'unknown'
@@ -408,8 +409,8 @@ export function summarizeAgents(lanes: AgentLane[]): {
 /** The working line's words: "2 subagents working" while they run, else "Working". */
 export function workingLabel(lanes: AgentLane[]): string {
   const running = lanes.filter((lane) => lane.status === 'running').length
-  if (!running) return 'Working'
-  return `${running} ${running === 1 ? 'subagent' : 'subagents'} working`
+  if (!running) return copy.phone.conversations.subagentLogic.working
+  return copy.phone.conversations.subagentLogic.subagentsWorking(running)
 }
 
 /**
@@ -421,16 +422,16 @@ export function workingLabel(lanes: AgentLane[]): string {
  */
 export function backgroundWorkLabel(lanes: AgentLane[], listedAgents = 0): string {
   const running = Math.max(lanes.filter((lane) => lane.status === 'running').length, listedAgents)
-  if (!running) return 'Working in background'
-  return `${running} ${running === 1 ? 'subagent' : 'subagents'} working in background`
+  if (!running) return copy.phone.conversations.subagentLogic.workingInBackground
+  return copy.phone.conversations.subagentLogic.subagentsWorkingInBackground(running)
 }
 
 // Said for the agents every Claude session has, when the session has not
 // described them itself.
 const BUILT_IN_AGENT_TYPES: Record<string, string> = {
-  Explore: 'A read-only helper that searches the code and reports back.',
-  Plan: 'A read-only helper that works out an approach before anything changes.',
-  'general-purpose': 'A helper that takes on part of the task in parallel, with the same tools as the main agent.',
+  Explore: copy.phone.conversations.subagentLogic.aReadOnlyHelperThat,
+  Plan: copy.phone.conversations.subagentLogic.aReadOnlyHelperThat2,
+  'general-purpose': copy.phone.conversations.subagentLogic.aHelperThatTakesOn,
 }
 /** What an agent of this type is for, in a sentence, when anything says. */
 export function agentTypeDescription(type: string | undefined, described: Record<string, string>): string | undefined {
@@ -472,23 +473,23 @@ export function agentMessageOffer(
   lane: Pick<AgentLane, 'status' | 'outcome' | 'agent'>,
   chat: { messagesAgents: boolean; chatCanMessage: boolean | undefined },
 ): { kind: 'box' } | { kind: 'bar'; why: string } {
-  if (!chat.messagesAgents) return { kind: 'bar', why: 'This desktop cannot pass a message to a subagent from here.' }
+  if (!chat.messagesAgents) return { kind: 'bar', why: copy.phone.conversations.subagentLogic.thisDesktopCannotPassA }
   if (chat.chatCanMessage === undefined)
-    return { kind: 'bar', why: 'The chat is at rest, and has not said whether it can pass a message on.' }
-  if (!chat.chatCanMessage) return { kind: 'bar', why: 'This chat has no way to pass a message to a subagent.' }
-  if (lane.agent?.canContinue === false) return { kind: 'bar', why: 'Its harness says it cannot be continued.' }
+    return { kind: 'bar', why: copy.phone.conversations.subagentLogic.theChatIsAtRest }
+  if (!chat.chatCanMessage) return { kind: 'bar', why: copy.phone.conversations.subagentLogic.thisChatHasNoWay }
+  if (lane.agent?.canContinue === false) return { kind: 'bar', why: copy.phone.conversations.subagentLogic.itsHarnessSaysItCannot }
   if (!lane.agent?.taskId)
     return {
       kind: 'bar',
       why:
         lane.status === 'running'
-          ? 'It has not started yet, so a message has nowhere to go.'
-          : 'Its harness gave no way to reach this one.',
+          ? copy.phone.conversations.subagentLogic.itHasNotStartedYet
+          : copy.phone.conversations.subagentLogic.itsHarnessGaveNoWay,
     }
-  if (lane.outcome === 'declined') return { kind: 'bar', why: 'It was declined before it ran.' }
+  if (lane.outcome === 'declined') return { kind: 'bar', why: copy.phone.conversations.subagentLogic.itWasDeclinedBeforeIt }
   const state = lane.agent.state
   if (state === 'running' || state === 'completed') return { kind: 'box' }
-  if (state === 'stopped') return { kind: 'bar', why: 'It was stopped, and a stopped agent cannot be continued.' }
-  if (state === 'failed') return { kind: 'bar', why: 'It failed, and nothing says it can be continued.' }
-  return { kind: 'bar', why: 'How it ended was never recorded, so nothing says it can be continued.' }
+  if (state === 'stopped') return { kind: 'bar', why: copy.phone.conversations.subagentLogic.itWasStoppedAndA }
+  if (state === 'failed') return { kind: 'bar', why: copy.phone.conversations.subagentLogic.itFailedAndNothingSays }
+  return { kind: 'bar', why: copy.phone.conversations.subagentLogic.howItEndedWasNever }
 }

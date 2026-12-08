@@ -93,7 +93,7 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
     setIsPairing(false);
 
     if (!pairResult.ok || !pairResult.data) {
-      setErrorMessage(pairResult.message ?? "The desktop refused the tailnet pairing.");
+      setErrorMessage(pairResult.message ?? appCopy.phone.pairing.pairingScreen.theDesktopRefusedTheTailnet);
       return;
     }
 
