@@ -1335,6 +1335,8 @@ export const en = {
         working: 'Working',
         // A sub-agent its parent resumed: one row, saying which task it is on.
         round: (round: number) => `Round ${round}`,
+        // A sub-agent that a usage limit stopped, with when Studio resumes it.
+        waitsForLimit: (clock: unknown) => `Waits for the usage limit until ${clock}`,
       },
       // src/renderer/src/components/panels/agentChat/ChatViewErrorBoundary.tsx
       chatViewErrorBoundary: {

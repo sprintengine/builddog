@@ -811,6 +811,12 @@ export type ConversationSubagent = ConversationWireKey &
     roundStartedAt?: number
     /** Why it failed, when it says. */
     error?: string
+    /**
+     * When the desktop resumes it, for one that a usage limit stopped and
+     * whose resume is scheduled. Absent when none is, and from a desktop that
+     * predates resuming sub-agents after a limit.
+     */
+    resumeAt?: number
   }
 
 /**
@@ -902,6 +908,7 @@ function subagent(value: unknown): ConversationSubagent | null {
     ...(capabilities ? { capabilities } : {}),
     ...(clock(value.endedAt) ? { endedAt: value.endedAt } : {}),
     ...(text(value.error) && value.error ? { error: value.error } : {}),
+    ...(clock(value.resumeAt) ? { resumeAt: value.resumeAt } : {}),
     ...(typeof value.round === 'number' &&
     Number.isInteger(value.round) &&
     value.round > 1 &&

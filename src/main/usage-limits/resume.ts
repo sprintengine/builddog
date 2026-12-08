@@ -14,6 +14,8 @@ import type {
 } from '../../shared/usage-limit-resume'
 import { USAGE_LIMIT_PROVIDERS, type UsageLimitHit, type UsageLimitProvider } from '../../shared/usage-limits'
 import { STUDIO_NOTICE_PREFIX } from '../../shared/studio-notice'
+import { readSubagentStatus } from '../../shared/conversation/subagents'
+import { usageLimitProviderOfConversation } from '../../shared/usage-limits'
 import type { UsageRateLimitAnswer } from './store'
 
 // A chat a usage limit stopped picks up again when the limit resets.
@@ -54,6 +56,27 @@ import type { UsageRateLimitAnswer } from './store'
 // The resumes follow the limit hits as they happen, not the chats' records:
 // a chat whose turn failed records that it failed, but not which window ran
 // out or when it resets, which is what the resume waits for.
+//
+// Sub-agents are covered in two ways.
+//
+// - A sub-agent that the app runs itself (`subagent.start`) is a chat of its
+//   own, so a limit that stops it gives it a resume like any chat's. The
+//   resume is sent as a new round of its task (`beforeSubagentResume`), so
+//   that its result reaches its parent as a sub-agent's result always does.
+//   One whose parent gave it another task after the limit stopped it is not
+//   resumed: that task is its next step.
+// - A sub-agent that lives inside an agent CLI (the CLI's own agent tool)
+//   cannot be resumed by the app, only by its parent. The app sees such a
+//   sub-agent only as the lane that the parent's stream reports
+//   (`subagent_status`): who it is, whether it is running, finished, failed or
+//   stopped, and the CLI's words for why. Those words are never read for a
+//   cause. A lane counts as stopped by the limit only when a structured signal
+//   says so: it failed during the parent's turn that the limit then stopped,
+//   or it failed while the usage readings said that its provider was out of
+//   the plan's usage. The parent's own resume then names these sub-agents, so
+//   that the parent gets one message, not two. When the limit did not stop the
+//   parent itself, the parent gets one message at the reset that names them
+//   and asks it to continue them.
 
 const FORMAT_VERSION = 1
 
@@ -84,12 +107,43 @@ const MAX_ID_LENGTH = 200
 /** A refusal's words, as the notice keeps them. */
 const MAX_FAILURE_LENGTH = 300
 
+/** The most sub-agents of an agent CLI that one resume names. */
+const MAX_NAMED_SUBAGENTS = 12
+/** A sub-agent's name as a resume says it, at most this long. */
+const MAX_SUBAGENT_NAME_LENGTH = 120
+/** The lanes of one chat that are remembered, the newest kept. */
+const MAX_LANES_PER_CHAT = 64
+
 /**
  * The turn a resume sends. Studio's own words: the chat records it as Studio's
  * (the send's origin), and the words open with Studio's name for the agent,
- * which reads nothing else.
+ * which reads nothing else. Like every prompt sent to an agent, the words live
+ * here and not in the copy catalog (src/shared/copy/en.ts says why).
  */
-export const USAGE_LIMIT_RESUME_MESSAGE = `${STUDIO_NOTICE_PREFIX} Continue where you left off — your usage limit has reset.`
+export const USAGE_LIMIT_RESUME_MESSAGE = `${STUDIO_NOTICE_PREFIX} Continue where you left off, because your usage limit has reset. Your last turn stopped part way through, and a command may have stopped half way, so first check what is already done.`
+
+/**
+ * What a resume says: to a chat that the limit stopped itself, or only to the
+ * parent of sub-agents of its CLI that the limit stopped. The sub-agents are
+ * named one to a line, so that the agent can tell which of its own are meant.
+ */
+export function usageLimitResumeMessage(input: { stopped: boolean; subagents: readonly string[] }): string {
+  const named = namedSubagents(input.subagents)
+  if (!named) return USAGE_LIMIT_RESUME_MESSAGE
+  if (input.stopped) return `${USAGE_LIMIT_RESUME_MESSAGE}\n\n${named}`
+  return `${STUDIO_NOTICE_PREFIX} Your usage limit has reset.\n\n${named}`
+}
+
+function namedSubagents(names: readonly string[]): string | null {
+  if (names.length === 0) return null
+  const lines = names.slice(0, MAX_NAMED_SUBAGENTS).map((name) => `- ${name}`)
+  if (names.length > MAX_NAMED_SUBAGENTS) lines.push(`- and ${names.length - MAX_NAMED_SUBAGENTS} more`)
+  return [
+    'These sub-agents that you started did not finish while the limit was in force:',
+    ...lines,
+    'Check what each one did, then continue the ones that did not finish.',
+  ].join('\n')
+}
 
 type PendingResume = UsageLimitResumeChat & {
   provider: UsageLimitProvider
@@ -105,7 +159,16 @@ type PendingResume = UsageLimitResumeChat & {
   failure?: string
   /** How many times Retry sent it again; each send needs a command id of its own. */
   attempt?: number
+  /** The chat that started this one, for a sub-agent that the app runs. */
+  parentAgentId?: string
+  /** The sub-agents of the chat's CLI that the limit stopped, by name, for its resume to name. */
+  cliSubagents?: string[]
+  /** False when the limit did not stop the chat's own turn, only sub-agents of its CLI. */
+  stopped?: false
 }
+
+/** A sub-agent of a chat's CLI, as the chat's stream reports it. */
+type Lane = { name: string; status: 'running' | 'completed' | 'failed' | 'stopped'; at: number }
 
 type ResumedHit = UsageLimitResumeChat & { hitAt: number; at: number }
 
@@ -113,6 +176,15 @@ export type UsageLimitResumeStorage = {
   /** The file's text, or null when there is none. */
   read(): Promise<string | null>
   write(body: string): Promise<void>
+}
+
+/** A chat as its record has it, for what a resume checks. */
+export type UsageLimitResumeChatRecord = {
+  settled: boolean
+  /** The parent, for a sub-agent that the app runs. */
+  subagentOf?: string
+  /** When its parent last gave it a task, for a sub-agent given another since the limit stopped it. */
+  roundStartedAt?: number
 }
 
 export type UsageLimitResumeSendResult = { ok: boolean; code?: string; message?: string; retryAfterMs?: number }
@@ -130,7 +202,12 @@ export type UsageLimitResumerDeps = {
    * last wrote to it is its sessions' (`lastUserMessageAt`, the chat's own and
    * the person's only), not the record's, which is its workspace's.
    */
-  chat: (chat: UsageLimitResumeChat) => { settled: boolean } | null
+  chat: (chat: UsageLimitResumeChat) => UsageLimitResumeChatRecord | null
+  /**
+   * A sub-agent that the app runs is about to be resumed: its next round
+   * starts, so that its end and its result are its parent's news again.
+   */
+  beforeSubagentResume?: (chat: UsageLimitResumeChat, task: string) => void
   /** Send a turn through the chat's normal send path, resuming its session when none is live. */
   send: (chat: UsageLimitResumeChat, message: string, commandId: string) => Promise<UsageLimitResumeSendResult>
   now?: () => number
@@ -175,6 +252,11 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
 
   let autoResume = false
   const pending = new Map<string, PendingResume>()
+  // The sub-agents of each chat's CLI, by the tool call that started each, and
+  // when the chat's open turn began: what a limit hit reads to name the
+  // sub-agents it stopped. Kept in memory only, since a restart ends them all.
+  const lanes = new Map<string, Map<string, Lane>>()
+  const turns = new Map<string, { startedAt: number; open: boolean }>()
   let resumed: ResumedHit[] = []
   const listeners = new Set<(state: UsageLimitResumeState) => void>()
   const unsubscribers: Array<() => void> = []
@@ -277,6 +359,15 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     // wrong, or the limit is one this does not know the end of.
     if (resetsAt !== null && resetsAt <= at) resetsAt = null
     const windowId = hit.windowId ?? limit.windowId
+    const key = chatKey(chat)
+    const record = deps.chat(chat)
+    // The sub-agents of its CLI that failed in the turn that the limit has
+    // just stopped, and any that an earlier notice for this chat named.
+    const turn = turns.get(key)
+    const failedInTurn = [...(lanes.get(key)?.values() ?? [])]
+      .filter((lane) => lane.status === 'failed' && turn !== undefined && lane.at >= turn.startedAt)
+      .map((lane) => lane.name)
+    const cliSubagents = unique([...(pending.get(key)?.cliSubagents ?? []), ...failedInTurn])
     const entry: PendingResume = {
       ...chat,
       provider: hit.provider,
@@ -285,13 +376,84 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
       hitAt: hit.at,
       createdAt: at,
       fireAt: autoResume && resetsAt !== null ? fireTimeFor(resetsAt) : null,
+      ...(record?.subagentOf ? { parentAgentId: record.subagentOf } : {}),
+      ...(cliSubagents.length ? { cliSubagents } : {}),
     }
     // One per chat: the latest limit that stopped it is the one to wait for.
-    pending.set(chatKey(chat), entry)
+    pending.set(key, entry)
     changed()
   }
 
+  /**
+   * A sub-agent of a chat's CLI failed while the provider was out of its
+   * plan's usage, by the usage readings, not by the CLI's words. The chat's
+   * own notice names it; a chat that the limit did not stop gets a notice of
+   * its own, whose resume only names the sub-agents.
+   */
+  function onLaneFailedInLimit(chat: UsageLimitResumeChat, name: string, provider: UsageLimitProvider): void {
+    const key = chatKey(chat)
+    const existing = pending.get(key)
+    if (existing) {
+      if (existing.cliSubagents?.includes(name)) return
+      existing.cliSubagents = [...(existing.cliSubagents ?? []), name]
+      changed()
+      return
+    }
+    if (deps.chat(chat) === null) return
+    const at = now()
+    const limit = deps.rateLimit(provider, at)
+    const resetsAt = limit.resetsAt !== null && limit.resetsAt > at ? limit.resetsAt : null
+    pending.set(key, {
+      ...chat,
+      provider,
+      limit: deps.limitKind?.(provider, limit.windowId) ?? null,
+      resetsAt,
+      hitAt: at,
+      createdAt: at,
+      fireAt: autoResume && resetsAt !== null ? fireTimeFor(resetsAt) : null,
+      cliSubagents: [name],
+      stopped: false,
+    })
+    changed()
+  }
+
+  /** Follow a chat's turns and the sub-agents of its CLI, for what a limit hit names. */
+  function followTurnsAndLanes(event: ConversationEvent): void {
+    const key = chatKey(event)
+    if (event.type === 'user_message' || event.type === 'turn_started') {
+      const turn = turns.get(key)
+      if (!turn?.open) turns.set(key, { startedAt: event.createdAt, open: true })
+      return
+    }
+    if ((event.type === 'turn_completed' || event.type === 'turn_failed') && event.payload?.steered !== true) {
+      const turn = turns.get(key)
+      if (turn) turn.open = false
+      return
+    }
+    if (event.type === 'session_closed') {
+      lanes.delete(key)
+      turns.delete(key)
+      return
+    }
+    if (event.type !== 'subagent_status') return
+    const status = readSubagentStatus(event.payload)
+    if (!status) return
+    let chatLanes = lanes.get(key)
+    if (!chatLanes) lanes.set(key, (chatLanes = new Map()))
+    const before = chatLanes.get(status.toolUseId)
+    const name =
+      subagentName(status.description ?? status.subagentType) ?? before?.name ?? 'a sub-agent with no description'
+    chatLanes.delete(status.toolUseId)
+    chatLanes.set(status.toolUseId, { name, status: status.status, at: event.createdAt })
+    while (chatLanes.size > MAX_LANES_PER_CHAT) chatLanes.delete(chatLanes.keys().next().value!)
+    if (status.status !== 'failed' || before?.status === 'failed') return
+    const provider = usageLimitProviderOfConversation(event.providerId)
+    if (!provider || !deps.rateLimit(provider, event.createdAt).limited) return
+    onLaneFailedInLimit({ workspaceId: event.workspaceId, agentId: event.agentId }, name, provider)
+  }
+
   function onConversationEvent(event: ConversationEvent): void {
+    followTurnsAndLanes(event)
     if (event.type !== 'user_message') return
     // Studio's own message (this resume going in, a launched agent's notice)
     // is not the person taking the chat's next step.
@@ -344,6 +506,9 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     const record = deps.chat(entry)
     if (!record) return drop('the chat was deleted')
     if (record.settled) return drop('the chat was put to rest')
+    // A sub-agent whose parent gave it another task since: that is its next step.
+    if (record.roundStartedAt !== undefined && record.roundStartedAt > entry.hitAt)
+      return drop('its parent gave it another task since')
     // This chat's own sessions: another chat in its workspace being written to
     // is not this one's next step.
     const sessions = deps
@@ -370,7 +535,18 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     pending.delete(key)
     rememberResumed(entry, at)
     changed()
+    if (record.subagentOf) {
+      try {
+        deps.beforeSubagentResume?.(entry, resumeMessageOf(entry))
+      } catch (error) {
+        log(`A sub-agent's next round did not start: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
     void send(entry)
+  }
+
+  function resumeMessageOf(entry: PendingResume): string {
+    return usageLimitResumeMessage({ stopped: entry.stopped !== false, subagents: entry.cliSubagents ?? [] })
   }
 
   async function send(entry: PendingResume): Promise<void> {
@@ -379,7 +555,7 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     try {
       result = await deps.send(
         { workspaceId: entry.workspaceId, agentId: entry.agentId },
-        USAGE_LIMIT_RESUME_MESSAGE,
+        resumeMessageOf(entry),
         // A retry is a new command: the first one's receipt answers its own id
         // with its refusal.
         `usage-limit-resume:${entry.hitAt}${entry.attempt ? `:${entry.attempt}` : ''}`,
@@ -570,8 +746,25 @@ function readPending(raw: unknown): PendingResume[] {
       ...(typeof raw.attempt === 'number' && Number.isInteger(raw.attempt) && raw.attempt > 0
         ? { attempt: raw.attempt }
         : {}),
+      ...(id(raw.parentAgentId) ? { parentAgentId: raw.parentAgentId } : {}),
+      ...(Array.isArray(raw.cliSubagents) && raw.cliSubagents.length
+        ? { cliSubagents: unique(raw.cliSubagents.flatMap((name) => subagentName(name) ?? [])) }
+        : {}),
+      ...(raw.stopped === false ? { stopped: false as const } : {}),
     },
   ]
+}
+
+/** A sub-agent's name as a resume says it: one line, bounded; null for none. */
+function subagentName(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const flat = value.replace(/\s+/gu, ' ').trim()
+  if (!flat) return null
+  return flat.length > MAX_SUBAGENT_NAME_LENGTH ? `${flat.slice(0, MAX_SUBAGENT_NAME_LENGTH - 1).trimEnd()}…` : flat
+}
+
+function unique(names: readonly string[]): string[] {
+  return [...new Set(names)]
 }
 
 /** A refusal in a few words, one line, as the notice shows it. */

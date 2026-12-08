@@ -154,7 +154,9 @@ card in `mobile/src/features/conversations/ShownStepCards.tsx`. Wire: `fileViews
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
 and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. A finished one is given another
-task in its same CLI session with `subagent.resume`, and its row counts the rounds. Doc: `docs/conversations.md`
+task in its same CLI session with `subagent.resume`, and its row counts the rounds. One that a usage limit stopped is
+resumed as a new round when the limit resets (`src/main/usage-limits/resume.ts`, wired in `src/server/core/studio-core.ts`),
+and its row says until when it waits. Doc: `docs/conversations.md`
 ("Subagents as full chats"). Tests: `src/main/automation/subagent-tools.test.ts`,
 `src/server/core/subagent-resume.test.ts` (a resume end to end, through the host and the runtime).
 
@@ -165,7 +167,9 @@ Tests: `src/main/automation/plugin-tools.test.ts`, `mobile/src/features/conversa
 
 **Scheduled messages and usage-limit resumes**: `src/main/scheduled-messages/scheduled-messages.ts`,
 `src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`; what extensions read of them in
-`src/main/module-host/module-usage-limits.ts`.
+`src/main/module-host/module-usage-limits.ts`. A resume covers the chat, a sub-agent that the app runs, and the
+sub-agents of an agent CLI that the limit stopped, which its parent's resume names. Tests:
+`src/main/usage-limits/resume.test.ts`.
 
 **Schedule on the composer's "+"** (quick times, recent repeats, Custom…; a message sent later in a chat, a New chat
 started later): `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.tsx`, the times in

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { conversationWorkingRoot, defaultAgent } from '../../shared/agent-state'
+import { cliForConversationProvider } from '../../shared/conversation-harness'
 import { isMintedAgentId } from '../../shared/agent-ids'
 import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
 import { isMachinePath } from '../../shared/machine-paths'
@@ -1495,11 +1496,103 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     createHost: (hostOptions) => createConversationHost(hostOptions),
+    beforeSubagentResume: (chat, task) => resumeSubagentRound(chat, task),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Usage limits', message })
     },
   })
   void usageLimitResumes.start()
+
+  // A sub-agent that the app runs and that Studio resumes goes on as a new
+  // round of its task, as `subagent.resume` sends one: its end is cleared, and
+  // its parent hears this round's end. The notice that its parent was owed
+  // about the stop (a failure, or a stop that a restart caused) is dropped,
+  // since the round's own end replaces it.
+  function resumeSubagentRound(chat: { workspaceId: string; agentId: string }, task: string): void {
+    const agent = workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId]
+    const parentId = agent?.subagentOf?.agentId
+    if (!agent || !parentId) return
+    const firstLine = task.split('\n', 1)[0]!.trim()
+    subagents.beginRound(chat, firstLine.length > 200 ? `${firstLine.slice(0, 199).trimEnd()}…` : firstLine)
+    const notices = agentTerminals?.launchNotices
+    if (!notices) return
+    const listed = conversations.listSessions({ workspaceId: chat.workspaceId, agentId: chat.agentId })
+    const session = listed.ok ? listed.sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
+    notices.dismiss(session?.sessionId ?? chat.agentId, chat)
+    const providerId = agent.conversation?.providerId ?? session?.providerId
+    const cli = cliForConversationProvider(providerId)
+    // Linked again under the session it has now. A parent whose session is
+    // not open yet (after a restart) keeps the link that the notices brought
+    // back, which finds the sub-agent by its chat.
+    notices.link({
+      parent: { workspaceId: chat.workspaceId, agentId: parentId },
+      child: {
+        ...chat,
+        sessionId: session?.sessionId ?? chat.agentId,
+        transport: 'conversation',
+        name: agent.name,
+        subagent: true,
+        ...(cli ? { cli } : {}),
+      },
+    })
+  }
+
+  // A sub-agent's record says when Studio resumes it, so that its row says so
+  // wherever it is drawn: this window's panel reads the record, and a paired
+  // machine reads the row that the conversation host builds from it. When the
+  // resume is first scheduled, the notice telling its parent that it failed
+  // is dropped: the parent hears from it when the resumed round ends.
+  const subagentsWithResume = new Set<string>()
+  for (const record of workspaceRegistry.getRecords())
+    for (const [agentId, agent] of Object.entries(record.agents))
+      if (agent?.subagentEnd?.resumeAt !== undefined) subagentsWithResume.add(`${record.id}\0${agentId}`)
+  // Its own writes announce a change of the records, which calls it again:
+  // that call waits for this one to finish, and then runs once.
+  let syncingSubagentResumes: 'idle' | 'busy' | 'again' = 'idle'
+  function syncSubagentResumes(): void {
+    if (syncingSubagentResumes !== 'idle') {
+      syncingSubagentResumes = 'again'
+      return
+    }
+    do {
+      syncingSubagentResumes = 'busy'
+      syncSubagentResumesOnce()
+    } while ((syncingSubagentResumes as string) === 'again')
+    syncingSubagentResumes = 'idle'
+  }
+  function syncSubagentResumesOnce(): void {
+    const scheduled = new Map<string, number>()
+    for (const notice of usageLimitResumes.state().notices)
+      if (notice.resumeAt !== null) scheduled.set(`${notice.workspaceId}\0${notice.agentId}`, notice.resumeAt)
+    for (const key of new Set([...scheduled.keys(), ...subagentsWithResume])) {
+      const [workspaceId, agentId] = key.split('\0') as [string, string]
+      const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
+      const end = agent?.subagentOf ? agent.subagentEnd : undefined
+      if (!end) {
+        subagentsWithResume.delete(key)
+        continue
+      }
+      const resumeAt = scheduled.get(key)
+      if (end.resumeAt === resumeAt) continue
+      const { resumeAt: _was, ...rest } = end
+      workspaceSyncService.updateWorkspaceAgent(
+        workspaceId,
+        agentId,
+        { subagentEnd: resumeAt !== undefined ? { ...rest, resumeAt } : rest },
+        'system',
+      )
+      if (resumeAt === undefined) {
+        subagentsWithResume.delete(key)
+        continue
+      }
+      if (end.resumeAt === undefined) agentTerminals?.launchNotices.dismiss(agentId, { workspaceId, agentId })
+      subagentsWithResume.add(key)
+    }
+  }
+  usageLimitResumes.onChanged(() => syncSubagentResumes())
+  workspaceSyncService.subscribeEvents((event) => {
+    if (event.type === 'workspace.agents_updated') syncSubagentResumes()
+  })
   const stopFollowingResumes = [
     // A timer stands still while the computer sleeps; waking reads the clock again.
     powerActivity.onResume(() => usageLimitResumes.wake()),

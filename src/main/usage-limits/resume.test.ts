@@ -18,6 +18,8 @@ import type { UsageLimitHit, UsageLimitProvider } from '../../shared/usage-limit
 import {
   createUsageLimitResumer,
   USAGE_LIMIT_RESUME_MESSAGE,
+  usageLimitResumeMessage,
+  type UsageLimitResumeChatRecord,
   type UsageLimitResumeSendResult,
   type UsageLimitResumeStorage,
 } from './resume'
@@ -51,7 +53,8 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
   const hitListeners = new Set<(hit: UsageLimitHit) => void>()
   const eventListeners = new Set<(event: ConversationEvent) => void>()
   const sessions: ConversationSessionSummary[] = []
-  const records = new Map<string, { settled: boolean }>()
+  const records = new Map<string, UsageLimitResumeChatRecord>()
+  const rounds: Array<{ chat: typeof CHAT; task: string; at: number }> = []
   const sent: Array<{ chat: typeof CHAT; message: string; commandId: string }> = []
   const limits = new Map<UsageLimitProvider, UsageRateLimitAnswer>()
   const storage = options.storage ?? memoryStorage()
@@ -73,6 +76,9 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
       return () => eventListeners.delete(listener)
     },
     chat: (chat) => records.get(`${chat.workspaceId}/${chat.agentId}`) ?? null,
+    beforeSubagentResume: (chat, task) => {
+      rounds.push({ chat: { workspaceId: chat.workspaceId, agentId: chat.agentId }, task, at: now })
+    },
     send: async (chat, message, commandId) => {
       sent.push({ chat, message, commandId })
       // The runtime records the message as it goes in, as a real send does:
@@ -149,6 +155,7 @@ function harness(options: { storage?: UsageLimitResumeStorage; now?: number } = 
     storage,
     sessions,
     records,
+    rounds,
     sent,
     limits,
     logs,
@@ -220,6 +227,8 @@ test('Resume at reset schedules the resume a minute and a bit after the reset, a
   await h.advance(2 * MINUTE)
   assert.deepEqual(h.sent, [{ chat: CHAT, message: USAGE_LIMIT_RESUME_MESSAGE, commandId: `usage-limit-resume:${T0}` }])
   assert.match(USAGE_LIMIT_RESUME_MESSAGE, /^\[BuildDog\] Continue where you left off/)
+  // A turn may have stopped half way through a command: the agent is asked to look first.
+  assert.match(USAGE_LIMIT_RESUME_MESSAGE, /check what is already done/)
   // Sent: the notice is gone, and Studio's own message did not count as the person's.
   assert.equal(notice(h), null)
 })
@@ -663,4 +672,124 @@ test('a hit heard while the file is being read neither overwrites it nor goes un
   assert.deepEqual(body.pending.map((entry) => entry.agentId).sort(), [CHAT.agentId, OTHER.agentId])
   // Heard before the setting was known, it is scheduled once it is.
   assert.ok(notice(second)?.resumeAt, 'the new hit is scheduled')
+})
+
+// ── Sub-agents ────────────────────────────────────────────────────────────
+
+const PARENT = { workspaceId: 'ws-1', agentId: 'parent-1' }
+const CHILD = { workspaceId: 'ws-1', agentId: 'child-1' }
+
+function laneEvent(
+  chat: typeof CHAT,
+  at: number,
+  toolUseId: string,
+  status: string,
+  description?: string,
+): ConversationEvent {
+  return {
+    id: `lane-${toolUseId}-${status}-${at}`,
+    sessionId: `s-${chat.agentId}`,
+    ...chat,
+    providerId: 'claude-agent',
+    modelId: 'default',
+    type: 'subagent_status',
+    createdAt: at,
+    payload: { toolUseId, status, ...(description ? { description } : {}) },
+  }
+}
+
+test('a sub-agent that the app runs is resumed as a new round of its task, which starts before the send', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.hit(CHILD)
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  assert.deepEqual(
+    h.rounds.map((round) => round.chat),
+    [CHILD],
+  )
+  assert.equal(h.rounds[0]!.task, h.sent[0]!.message)
+})
+
+test('a sub-agent whose parent gave it another task after the limit stopped it is not resumed', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, { settled: false, subagentOf: PARENT.agentId })
+  h.hit(CHILD)
+  h.records.set(`${CHILD.workspaceId}/${CHILD.agentId}`, {
+    settled: false,
+    subagentOf: PARENT.agentId,
+    roundStartedAt: T0 + HOUR,
+  })
+  await h.advance(3 * HOUR)
+  assert.equal(h.sent.length, 0)
+  assert.deepEqual(h.rounds, [])
+})
+
+test('the parent gets one message that names the sub-agents of its CLI that failed in the turn the limit stopped', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
+  h.emit(userMessage(PARENT, T0 - MINUTE))
+  h.emit(laneEvent(PARENT, T0 - MINUTE, 'tool-a', 'running', 'Review the diff'))
+  h.emit(laneEvent(PARENT, T0 - MINUTE, 'tool-b', 'running', 'Run the tests'))
+  h.emit(laneEvent(PARENT, T0 - MINUTE, 'tool-c', 'running', 'Read the docs'))
+  h.emit(laneEvent(PARENT, T0 - 30_000, 'tool-a', 'failed', 'Review the diff'))
+  h.emit(laneEvent(PARENT, T0 - 30_000, 'tool-b', 'failed', 'Run the tests'))
+  h.emit(laneEvent(PARENT, T0 - 30_000, 'tool-c', 'completed', 'Read the docs'))
+  h.hit(PARENT)
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  assert.equal(
+    h.sent[0]!.message,
+    usageLimitResumeMessage({ stopped: true, subagents: ['Review the diff', 'Run the tests'] }),
+  )
+  assert.match(h.sent[0]!.message, /- Review the diff\n- Run the tests/)
+  assert.doesNotMatch(h.sent[0]!.message, /Read the docs/)
+})
+
+test('sub-agents of a CLI that failed while the provider was limited get their parent one message at the reset', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
+  h.limits.set('claude', { limited: true, resetsAt: T0 + 2 * HOUR, windowId: 'five_hour' })
+  // The parent's turn ended long ago; its background agent fails on the limit.
+  h.emit(laneEvent(PARENT, T0 - HOUR, 'tool-a', 'running', 'Index the repository'))
+  h.emit(laneEvent(PARENT, T0, 'tool-a', 'failed', 'Index the repository'))
+  // Then the parent itself is stopped by the same limit: still one message.
+  h.hit(PARENT)
+  assert.equal(h.resumer.state().notices.length, 1)
+  h.limits.delete('claude')
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  assert.equal(h.sent[0]!.message, usageLimitResumeMessage({ stopped: true, subagents: ['Index the repository'] }))
+})
+
+test('when the limit stopped only sub-agents of the CLI, the parent is asked to continue them, not its own turn', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
+  h.limits.set('claude', { limited: true, resetsAt: T0 + 2 * HOUR, windowId: 'five_hour' })
+  h.emit(laneEvent(PARENT, T0, 'tool-a', 'running', 'Index the repository'))
+  h.emit(laneEvent(PARENT, T0, 'tool-a', 'failed', 'Index the repository'))
+  h.limits.delete('claude')
+  await h.advance(2 * HOUR + 2 * MINUTE)
+  assert.equal(h.sent.length, 1)
+  assert.match(h.sent[0]!.message, /^\[BuildDog\] Your usage limit has reset\.\n\n/)
+  assert.doesNotMatch(h.sent[0]!.message, /Continue where you left off/)
+  assert.match(h.sent[0]!.message, /- Index the repository/)
+})
+
+test('a sub-agent of a CLI that failed while nothing was limited is not taken for one that the limit stopped', async () => {
+  const h = await started()
+  h.resumer.update({ kind: 'auto', enabled: true })
+  h.addChat(PARENT)
+  h.emit(laneEvent(PARENT, T0, 'tool-a', 'running', 'Index the repository'))
+  h.emit(laneEvent(PARENT, T0, 'tool-a', 'failed', 'Index the repository'))
+  assert.equal(h.resumer.state().notices.length, 0)
+  await h.advance(3 * HOUR)
+  assert.equal(h.sent.length, 0)
 })
