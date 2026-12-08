@@ -40,6 +40,7 @@ import {
   type AgentPermissionResolver,
   type AgentStarterResolver,
 } from './launch-permission-cap'
+import { copy } from '../../shared/copy'
 
 /**
  * Starting a chat is a mutation: audited, and on the tailnet it needs
@@ -172,7 +173,7 @@ function lifecycleActor(context: McpConnectionContext | undefined): WorkspaceReg
 const NO_OTHER_ENVIRONMENTS = {
   ok: false as const,
   code: 'unknown_environment',
-  message: 'This process reaches no other machine.',
+  message: copy.main.automation.conversationTools.thisProcessReachesNoOther,
 }
 
 /** The environment `conversation.create`'s `environment` names: its id, or a chat address's or link's. */

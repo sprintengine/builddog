@@ -4,6 +4,7 @@ import { isAbsolute, resolve } from 'path'
 import { MobileControlCommandError } from './command-error'
 import { isPathInsideOrEqual } from '../../path-containment'
 import { isWorkspaceIdToken, resolveWorkspaceIdToRoot } from './workspace-id'
+import { copy } from '../../../shared/copy'
 
 export async function validateMobileWorkspacePath(input: {
   workspacePath: string
@@ -23,20 +24,20 @@ export async function validateMobileWorkspacePath(input: {
       input.workspaceRootCandidates ?? input.allowedWorkspaceRoots,
     )
     if (!resolvedRoot) {
-      throw new MobileControlCommandError('path_not_allowed', 'Workspace is not available on this desktop.', false)
+      throw new MobileControlCommandError('path_not_allowed', copy.main.mobile.control.workspace.workspaceIsNotAvailableOn, false)
     }
     requestedPath = resolvedRoot
   }
 
   if (!isAbsolute(requestedPath)) {
-    throw new MobileControlCommandError('path_not_allowed', 'Workspace path must be absolute.', false)
+    throw new MobileControlCommandError('path_not_allowed', copy.main.mobile.control.workspace.workspacePathMustBeAbsolute, false)
   }
 
   const workspacePath = resolve(requestedPath)
   if (!isAllowedWorkspace(input.allowedWorkspaceRoots, workspacePath)) {
     throw new MobileControlCommandError(
       'path_not_allowed',
-      'Workspace path is outside the allowed workspace roots.',
+      copy.main.mobile.control.workspace.workspacePathIsOutsideThe,
       false,
     )
   }
@@ -45,11 +46,11 @@ export async function validateMobileWorkspacePath(input: {
     await access(workspacePath, constants.R_OK | constants.W_OK)
     const workspaceStats = await stat(workspacePath)
     if (!workspaceStats.isDirectory()) {
-      throw new MobileControlCommandError('path_not_allowed', 'Workspace path must be a directory.', false)
+      throw new MobileControlCommandError('path_not_allowed', copy.main.mobile.control.workspace.workspacePathMustBeA, false)
     }
   } catch (error) {
     if (error instanceof MobileControlCommandError) throw error
-    throw new MobileControlCommandError('path_not_allowed', 'Workspace path is not accessible.', false)
+    throw new MobileControlCommandError('path_not_allowed', copy.main.mobile.control.workspace.workspacePathIsNotAccessible, false)
   }
 
   return workspacePath

@@ -167,12 +167,14 @@ export function createWebSocketFrameDecoder(
           return {
             kind: 'error',
             code: WEBSOCKET_CLOSE_PROTOCOL_ERROR,
+            // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
             reason: 'Reserved frame bits are set but no extension was negotiated.',
           }
         }
         if (!masked && role === 'server') {
           // RFC 6455 §5.1: a client MUST mask. An unmasked client frame is a
           // protocol violation the spec requires the server to fail on.
+          // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
           return { kind: 'error', code: WEBSOCKET_CLOSE_PROTOCOL_ERROR, reason: 'Client frames must be masked.' }
         }
         if (length === 126) {
@@ -186,6 +188,7 @@ export function createWebSocketFrameDecoder(
             return {
               kind: 'error',
               code: WEBSOCKET_CLOSE_MESSAGE_TOO_BIG,
+              // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
               reason: `Frame exceeds the ${maxMessageBytes}-byte limit.`,
             }
           }
@@ -263,6 +266,7 @@ export function createWebSocketFrameDecoder(
           return {
             kind: 'error',
             code: WEBSOCKET_CLOSE_MESSAGE_TOO_BIG,
+            // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
             reason: `Frame exceeds the ${maxMessageBytes}-byte limit.`,
           }
         }
@@ -270,6 +274,7 @@ export function createWebSocketFrameDecoder(
           return {
             kind: 'error',
             code: WEBSOCKET_CLOSE_PROTOCOL_ERROR,
+            // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
             reason: 'Control frame exceeds the 125-byte limit.',
           }
         }

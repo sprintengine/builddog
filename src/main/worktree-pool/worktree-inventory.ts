@@ -32,6 +32,7 @@ import {
   type SlotGitRunner,
 } from './slot-git'
 import type { WorktreePoolService } from './worktree-pool-service'
+import { copy } from '../../shared/copy'
 
 /**
  * Every worktree of every project, for Settings ▸ Worktrees: the pool's slots
@@ -184,7 +185,13 @@ export function createWorktreeInventory(deps: WorktreeInventoryDeps) {
           snapshots.find((snapshot) => comparablePath(snapshot.repoRoot) === comparablePath(repoRoot)) ?? null
         const listed = await listWorktrees(repoRoot)
         if (!listed) {
-          return { repoRoot, defaultRef: null, pool, worktrees: [], error: 'git could not list its worktrees.' }
+          return {
+            repoRoot,
+            defaultRef: null,
+            pool,
+            worktrees: [],
+            error: copy.main.worktreePool.worktreeInventory.gitCouldNotListIts,
+          }
         }
         const defaultRef = await resolvePoolBaseRef(git, repoRoot)
         const resolved = defaultRef
@@ -231,54 +238,59 @@ export function createWorktreeInventory(deps: WorktreeInventoryDeps) {
     const { repoRoot, path } = input
     await deps.pool?.load()
     if (deps.pool?.ownsPath(path)) {
-      return { ok: false, message: 'It is in the worktree pool; remove it as a pool worktree.' }
+      return { ok: false, message: copy.main.worktreePool.worktreeInventory.itIsInTheWorktree }
     }
     const live = ((await deps.livePaths?.()) ?? []).filter(Boolean)
     const worktreeSpellings = await pathSpellings(path)
     for (const each of live) {
       if (insideAny(await pathSpellings(each), worktreeSpellings)) {
-        return { ok: false, message: 'A terminal or a chat is working in it. Close it first.' }
+        return { ok: false, message: copy.main.worktreePool.worktreeInventory.aTerminalOrAChat }
       }
     }
-    if (!(await pathExists(path))) return { ok: false, message: 'Its folder is gone already; prune it instead.' }
+    if (!(await pathExists(path)))
+      return { ok: false, message: copy.main.worktreePool.worktreeInventory.itsFolderIsGoneAlready }
     const status = await readSlotStatus(git, path)
-    if (!status.ok) return { ok: false, message: `Could not read its status: ${status.message}` }
+    if (!status.ok)
+      return { ok: false, message: copy.main.worktreePool.worktreeInventory.couldNotReadItsStatus(status.message) }
     if (status.status.changedPaths > 0) {
-      return { ok: false, message: 'It has uncommitted changes. Commit, stash or discard them first.' }
+      return { ok: false, message: copy.main.worktreePool.worktreeInventory.itHasUncommittedChangesCommit }
     }
     const oid = status.status.oid
     if (status.status.branch === null && oid && !(await commitIsReachable(git, path, oid))) {
-      return { ok: false, message: 'It holds commits no branch has. Put them on a branch first.' }
+      return { ok: false, message: copy.main.worktreePool.worktreeInventory.itHoldsCommitsNoBranch }
     }
     const hidden = await hiddenEditPaths(path, git)
     if (!hidden.ok) return { ok: false, message: hidden.message }
     if (hidden.paths.length > 0) {
       return {
         ok: false,
-        message: `It has edits git status does not show (${hidden.paths.slice(0, 3).join(', ')}), so it is kept.`,
+        message: copy.main.worktreePool.worktreeInventory.itHasEditsGitStatus(hidden.paths.slice(0, 3).join(', ')),
       }
     }
     const ignored = await ignoredPathsAtRisk(repoRoot, path, git, { knownWorkspaceIds: deps.knownWorkspaceIds ?? null })
-    if (!ignored.ok) return { ok: false, message: 'Could not check its ignored files, so it is kept.' }
+    if (!ignored.ok) return { ok: false, message: copy.main.worktreePool.worktreeInventory.couldNotCheckItsIgnored }
     if (ignored.paths.length > 0) {
       const files = ignored.paths.filter((entry) => !isChatTranscriptPath(entry))
       if (files.length === 0) {
         return {
           ok: false,
-          message: 'It holds the history of a chat that is not settled. Settle or delete the chat to let it go.',
+          message: copy.main.worktreePool.worktreeInventory.itHoldsTheHistoryOf,
         }
       }
-      const more = files.length > 3 ? ` and ${files.length - 3} more` : ''
       return {
         ok: false,
-        message: `It has ignored files that may be someone’s work (${files.slice(0, 3).join(', ')}${more}), so it is kept.`,
+        message: copy.main.worktreePool.worktreeInventory.itHasIgnoredFilesThat(
+          files.slice(0, 3).join(', '),
+          files.length - 3,
+        ),
       }
     }
-    if (!deps.removeWorktree) return { ok: false, message: 'Removing worktrees is not available here.' }
+    if (!deps.removeWorktree)
+      return { ok: false, message: copy.main.worktreePool.worktreeInventory.removingWorktreesIsNotAvailable }
     const removed = await deps.removeWorktree({ repoRoot, path })
     return removed.ok
       ? { ok: true, message: null }
-      : { ok: false, message: removed.message ?? 'Git did not remove it.' }
+      : { ok: false, message: removed.message ?? copy.main.worktreePool.worktreeInventory.gitDidNotRemoveIt }
   }
 
   return { read, removeOther }

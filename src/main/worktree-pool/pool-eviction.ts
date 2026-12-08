@@ -11,6 +11,7 @@ import { commitIsReachable, readSlotStatus } from './slot-git'
 import { blockedMessage } from '../worktree-leases'
 import { type PoolContext, type PoolRuntime, holdIdle, tail } from './pool-context'
 import { hold, forgetRegistration, reservePath } from './pool-slot-steps'
+import { copy } from '../../shared/copy'
 
 /** Evicting idle slots (worktree-pool-service.ts), and measuring them against the disk limit. */
 
@@ -336,7 +337,7 @@ export async function clearIgnored(
 ): Promise<WorktreePoolActionResult> {
   const notReady: WorktreePoolActionResult = {
     ok: false,
-    message: 'Only a worktree that is ready to reuse can be cleared.',
+    message: copy.main.worktreePool.poolEviction.onlyAWorktreeThatIs,
   }
   if (pool.busy.has(slot.id) || slot.state !== 'idle') return notReady
   const pathHold = await holdIdle(ctx, slot.path, 'the pool is clearing this worktree’s ignored files')
@@ -344,7 +345,9 @@ export async function clearIgnored(
     return {
       ok: false,
       message:
-        'blockedBy' in pathHold ? blockedMessage(pathHold) : 'Something is running or starting in that worktree.',
+        'blockedBy' in pathHold
+          ? blockedMessage(pathHold)
+          : copy.main.worktreePool.poolEviction.somethingIsRunningOrStarting,
     }
   }
   let marked = false
@@ -362,7 +365,8 @@ export async function clearIgnored(
     // the ignored set for this run (a pathspec exclusion does not stop `clean`
     // removing an ignored folder).
     const cleaned = await ctx.git(slot.path, ['clean', '-fdX', '--quiet', '-e', '!/.sprintengine/'])
-    if (!cleaned.ok) return { ok: false, message: cleaned.message ?? 'git clean failed.' }
+    if (!cleaned.ok)
+      return { ok: false, message: cleaned.message ?? copy.main.worktreePool.poolEviction.gitCleanFailed }
     ctx.log(`${slot.path}: ignored files cleared`)
     await ctx.withPool(pool, async () => {
       slot.kept = null
@@ -374,5 +378,5 @@ export async function clearIgnored(
     pathHold.release()
   }
   await measureSlot(ctx, pool, slot)
-  return { ok: true, message: 'Cleared. The next agent in it runs the install from the start.' }
+  return { ok: true, message: copy.main.worktreePool.poolEviction.clearedTheNextAgentIn }
 }

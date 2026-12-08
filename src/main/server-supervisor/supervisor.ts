@@ -7,6 +7,7 @@ import {
   type SupervisorToServer,
 } from '../../server/bootstrap/envelope'
 import { errorMessage } from '../../shared/errors'
+import { copy } from '../../shared/copy'
 
 // The shell's side of the Studio server process (phase 6 spec, section 7.1).
 // It forks the server, hands it the envelope, waits for `ready`, pings it,
@@ -330,7 +331,7 @@ export function createServerSupervisor(deps: SupervisorDeps): ServerSupervisor {
     if (exit.code !== null && exit.code !== 0 && !serverExitRetryable(exit)) {
       setState({
         kind: 'failed',
-        reason: health.lastFatal ?? why ?? `The BuildDog server exited with code ${exit.code}.`,
+        reason: health.lastFatal ?? why ?? copy.main.serverSupervisor.supervisor.theBuildDogServerExitedWith(exit.code),
         exit,
       })
       return
@@ -343,8 +344,8 @@ export function createServerSupervisor(deps: SupervisorDeps): ServerSupervisor {
         kind: 'failed',
         reason:
           failedBoots >= timing.failedBootsToGiveUp
-            ? `The BuildDog server failed to start ${failedBoots} times.${health.lastFatal ? ` ${health.lastFatal}` : ''}`
-            : `The BuildDog server stopped ${crashes.length} times in two minutes.`,
+            ? copy.main.serverSupervisor.supervisor.theBuildDogServerFailedTo(failedBoots, health.lastFatal)
+            : copy.main.serverSupervisor.supervisor.theBuildDogServerStoppedTimes(crashes.length),
         exit,
       })
       return

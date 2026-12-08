@@ -11,6 +11,7 @@ import type {
   RepositoryCloneResult,
 } from '../shared/electron-api'
 import { isValidBranchName, providerLabel, validateCloneUrl, type CloneUrlValidation } from '../shared/git-clone-url'
+import { copy } from '../shared/copy'
 
 const execFileAsync = promisify(execFile)
 
@@ -199,24 +200,23 @@ export function describeCloneFailure(stderr: string, source: Extract<CloneUrlVal
   const where = source.provider === 'git' ? source.host : providerLabel(source.provider)
   const signIn =
     source.provider === 'github'
-      ? `Add a token in Settings → Version control, or run \`gh auth login --hostname ${source.host}\`.`
-      : `Sign in with your Git credential manager, or use the repository's SSH URL.`
+      ? copy.main.gitClone.signInWithAToken(source.host)
+      : copy.main.gitClone.signInWithCredentialManager
 
   if (/Remote branch (\S+) not found/i.test(text)) {
-    const branch = text.match(/Remote branch (\S+) not found/i)?.[1] ?? 'that branch'
-    return `${where} has no branch named ${branch}. Clear the branch to clone the default one.`
+    return copy.main.gitClone.hasNoBranchNamed(where, text.match(/Remote branch (\S+) not found/i)?.[1])
   }
   if (/Permission denied \(publickey/i.test(text)) {
-    return `${source.host} refused your SSH key. Load it with \`ssh-add\`, add it to your ${where} account, or use the https URL.`
+    return copy.main.gitClone.refusedYourSshKey(source.host, where)
   }
   if (/Host key verification failed/i.test(text)) {
-    return `${source.host} is not a known SSH host yet. Run \`ssh -T git@${source.host}\` once in a terminal to trust it, then try again.`
+    return copy.main.gitClone.isNotAKnownSshHost(source.host)
   }
   if (/Could not resolve host|Name or service not known|nodename nor servname/i.test(text)) {
-    return `Could not reach ${source.host}. Check the address and your network or VPN.`
+    return copy.main.gitClone.couldNotReachHost(source.host)
   }
   if (/SSL certificate problem|server certificate verification failed|unable to get local issuer/i.test(text)) {
-    return `${source.host}'s certificate is not trusted on this machine (a self-signed or internal certificate). Add it to your system's trusted certificates, or use SSH.`
+    return copy.main.gitClone.certificateIsNotTrusted(source.host)
   }
   if (
     /Authentication failed|could not read Username|could not read Password|terminal prompts disabled|HTTP Basic: Access denied|invalid credentials|\b401\b/i.test(
@@ -225,18 +225,18 @@ export function describeCloneFailure(stderr: string, source: Extract<CloneUrlVal
   ) {
     // GitHub, and most hosts, answer a repository that does not exist exactly
     // as they answer a private one, so the message cannot say which it is.
-    return `${where} asked for a sign-in for ${source.path}: it is private, or it does not exist. ${signIn}`
+    return copy.main.gitClone.askedForASignIn(where, source.path, signIn)
   }
   if (/Repository not found|not found|does not appear to be a git repository|\b404\b|access rights/i.test(text)) {
     return ssh
-      ? `${where} has no repository at ${source.path} that your SSH key can read. Check the URL and that your key has access.`
-      : `${where} has no repository at ${source.path} — or it is private and you are not signed in. ${signIn}`
+      ? copy.main.gitClone.noRepositoryYourKeyCanRead(where, source.path)
+      : copy.main.gitClone.noRepositoryOrPrivate(where, source.path, signIn)
   }
   if (/Connection (?:timed out|refused)|Operation timed out|Failed to connect/i.test(text)) {
-    return `${source.host} did not answer. Check the address, the port and your network or VPN.`
+    return copy.main.gitClone.didNotAnswer(source.host)
   }
   const tail = lines.filter((line) => !line.startsWith('hint:')).slice(-3)
-  return tail.join(' ').replace(/^fatal:\s*/i, '') || 'git clone failed.'
+  return tail.join(' ').replace(/^fatal:\s*/i, '') || copy.main.gitClone.gitCloneFailed
 }
 
 /** The host git names in a credential request: the host, and the port when the URL has one. */
@@ -393,11 +393,11 @@ export async function cloneRepository(
     /[/\\]/.test(folderName) ||
     folderName.includes('\0')
   ) {
-    return { ok: false, reason: 'invalid', message: 'Enter a valid folder name for the clone.' }
+    return { ok: false, reason: 'invalid', message: copy.main.gitClone.enterAValidFolderName }
   }
   const branch = input.branch?.trim() || null
   if (branch && !isValidBranchName(branch)) {
-    return { ok: false, reason: 'invalid', message: `"${branch}" is not a branch name git accepts.` }
+    return { ok: false, reason: 'invalid', message: copy.main.gitClone.isNotABranchName(branch) }
   }
 
   const env: NodeJS.ProcessEnv = {
@@ -419,13 +419,13 @@ export async function cloneRepository(
         ok: false,
         reason: 'exists',
         existingPath: target,
-        message: `${folderName} is already a clone of ${source.path}.`,
+        message: copy.main.gitClone.isAlreadyACloneOf(folderName, source.path),
       }
     }
     return {
       ok: false,
       reason: 'exists',
-      message: `${folderName} already exists in that folder. Choose another folder name.`,
+      message: copy.main.gitClone.alreadyExistsInThatFolder(folderName),
     }
   }
 
@@ -438,7 +438,7 @@ export async function cloneRepository(
     return {
       ok: false,
       reason: 'failed',
-      message: error instanceof Error ? error.message : 'Could not create the parent folder.',
+      message: error instanceof Error ? error.message : copy.main.gitClone.couldNotCreateTheParent,
     }
   }
 
@@ -473,7 +473,7 @@ export async function cloneRepository(
     return {
       ok: false,
       reason: 'failed',
-      message: code === 'ENOENT' ? 'Git is not installed on this machine.' : String((error as Error)?.message ?? error),
+      message: code === 'ENOENT' ? copy.main.gitClone.gitIsNotInstalledOn : String((error as Error)?.message ?? error),
     }
   } finally {
     progress.stop()
@@ -486,11 +486,11 @@ export async function cloneRepository(
     if (state === 'empty') await emptyDirectory(target)
     else await rm(target, { recursive: true, force: true }).catch(() => {})
     return outcome.stopped === 'cancelled'
-      ? { ok: false, reason: 'cancelled', message: 'Clone cancelled.' }
+      ? { ok: false, reason: 'cancelled', message: copy.main.gitClone.cloneCancelled }
       : {
           ok: false,
           reason: 'failed',
-          message: `${source.host} stopped sending data. Check your connection, then try again.`,
+          message: copy.main.gitClone.stoppedSendingDataCheckYour(source.host),
         }
   }
   if (outcome.code === 0) return { ok: true, path: target }

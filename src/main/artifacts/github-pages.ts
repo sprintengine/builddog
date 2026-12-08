@@ -1,4 +1,5 @@
 import { normalizeSiteUrl, type ArtifactsRepository } from '../../shared/artifacts'
+import { copy } from '../../shared/copy'
 
 // GitHub Pages, through `gh api` on the repository's own host (github.com or
 // a GitHub Enterprise Server), the way the app reads GitHub everywhere: gh's
@@ -97,7 +98,7 @@ export async function readPages(gh: GhApi, repository: ArtifactsRepository): Pro
     const site = siteOf(answer.json)
     return site
       ? { state: 'on', site }
-      : { state: 'error', message: 'GitHub answered about Pages without a site address.' }
+      : { state: 'error', message: copy.main.artifacts.githubPages.gitHubAnsweredAboutPagesWithout }
   }
   if (answer.status === 404 && !answer.notInstalled) return { state: 'off' }
   return { state: 'error', message: describePagesFailure(repository, answer) }
@@ -138,7 +139,7 @@ export function ensurePages(
     if (after.state === 'on') return { ok: true as const, site: after.site, turnedOn: answer.ok }
     return {
       ok: false as const,
-      message: after.state === 'error' ? after.message : 'GitHub did not turn Pages on. Try again in a moment.',
+      message: after.state === 'error' ? after.message : copy.main.artifacts.githubPages.gitHubDidNotTurnPages,
     }
   })().finally(() => enabling.delete(key))
   enabling.set(key, work)

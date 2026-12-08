@@ -109,6 +109,7 @@ import type {
 import type { CardAction, CardSurfaceView } from '../../shared/hosted-card-feed'
 import { refuseCardActions } from '../../shared/hosted-card-feed'
 import { scanPlugins, skillDirName } from '../../shared/skills'
+import { copy as appCopy } from '../../shared/copy'
 
 /**
  * The whole-card rules — one chat and it goes last, a clone before any install,
@@ -179,7 +180,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
     index,
     verb: action.verb,
     status: 'skipped' as CardActionStatus,
-    message: 'Did not run.',
+    message: appCopy.main.cards.runCard.didNotRun,
   }))
 
   const refusal = refuseCardActions(actions)
@@ -281,12 +282,12 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
     // of them never reaches the probe.
     const known = await deps.listAgentCliIds()
     if (!known.includes(action.cli)) {
-      return { status: 'failed', message: `${action.cli} is not an agent CLI this build knows.` }
+      return { status: 'failed', message: appCopy.main.cards.runCard.isNotAnAgentCLI(action.cli) }
     }
     const detected = await deps.detectCli(action.cli)
     if (detected.installed) {
       requiredCli = action.cli
-      return { status: 'already', message: `${action.cli} is already installed.` }
+      return { status: 'already', message: appCopy.main.cards.runCard.isAlreadyInstalled(action.cli) }
     }
     // Deliberately a refusal and not an install. Installing a CLI runs a shell
     // command on the person's machine, and `CliInstallMethodInfo` says in its
@@ -308,7 +309,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
     // CLIs are listed at all: the Extensions door's Agent CLIs view is gone.
     return {
       status: 'failed',
-      message: `${action.cli} is not installed. Install it from Settings → Agents, then press Go again.`,
+      message: appCopy.main.cards.runCard.isNotInstalledInstallIt(action.cli),
     }
   }
 
@@ -341,14 +342,14 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
     if (!existing) {
       return {
         status: 'failed',
-        message: `${action.id} is not a server this build can install. MCP servers arrive inside plugins now.`,
+        message: appCopy.main.cards.runCard.isNotAServerThis(action.id),
       }
     }
     const next = { ...servers, [existing.id]: existing }
     const synced = await deps.syncMcp({ workspaceRoot, settings: { syncEnabled, servers: next } })
     if (!synced.ok) return { status: 'failed', message: synced.message }
     servers = next
-    return { status: 'already', message: `${existing.name} was already installed, and this project now has it.` }
+    return { status: 'already', message: appCopy.main.cards.runCard.wasAlreadyInstalledAndThis(existing.name) }
   }
 
   async function installSkill(
@@ -361,11 +362,11 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
     const scan = await deps.getSkillScan({ sourceId: action.source })
     if (!scan.ok) return { status: 'failed', message: scan.message }
     const skill = scan.scan.skills.find((candidate) => candidate.id === action.id)
-    if (!skill) return { status: 'failed', message: `${action.id} is not in ${action.source}.` }
+    if (!skill) return { status: 'failed', message: appCopy.main.cards.runCard.isNotIn(action.id, action.source) }
     const dirName = skillDirName(skill.id)
     const copies = await deps.installedSkillCopies(workspaceRoot)
     if ((copies.get(dirName) ?? []).some((copy) => copy.sourceId === action.source)) {
-      return { status: 'already', message: `${skill.name} is already installed.` }
+      return { status: 'already', message: appCopy.main.cards.runCard.isAlreadyInstalled2(skill.name) }
     }
     const installed = await deps.installSkill({
       sourceId: action.source,
@@ -373,7 +374,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
       workspaceRoot,
     })
     if (!installed.ok) return { status: 'failed', message: installed.message }
-    return { status: 'done', message: `${skill.name} installed.` }
+    return { status: 'done', message: appCopy.main.cards.runCard.installed(skill.name) }
   }
 
   async function installPlugin(
@@ -382,12 +383,12 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
     if (!workspaceRoot) return { status: 'failed', message: noWorkspace('a plugin') }
     const receipts = await deps.listInstalledPlugins({ workspaceRoot })
     if (receipts.ok && receipts.plugins.some((row) => row.sourceId === action.source && row.pluginId === action.id)) {
-      return { status: 'already', message: `${action.id} is already installed.` }
+      return { status: 'already', message: appCopy.main.cards.runCard.isAlreadyInstalled3(action.id) }
     }
     const scan = await deps.getSkillScan({ sourceId: action.source })
     if (!scan.ok) return { status: 'failed', message: scan.message }
     const plugin = scanPlugins(scan.scan).find((candidate) => candidate.id === action.id)
-    if (!plugin) return { status: 'failed', message: `${action.id} is not in ${action.source}.` }
+    if (!plugin) return { status: 'failed', message: appCopy.main.cards.runCard.isNotIn(action.id, action.source) }
     // `acknowledgedHooks` is not passed, and never will be from here. A plugin
     // that declares hooks runs shell commands on this machine, and the skills
     // service refuses one until a person has seen them. R4 is about the card's
@@ -402,7 +403,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
       return {
         status: 'failed',
         message: installed.needsHookAcknowledgement
-          ? `${plugin.name} runs hook commands, so it installs from Extensions → Plugins where you can read them first.`
+          ? appCopy.main.cards.runCard.runsHookCommandsSoIt(plugin.name)
           : installed.message,
       }
     }
@@ -422,12 +423,12 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
       servers = next
       for (const server of fresh) added[server.id] = server
     }
-    return { status: 'done', message: `${plugin.name} installed.` }
+    return { status: 'done', message: appCopy.main.cards.runCard.installed(plugin.name) }
   }
 
   function openChat(action: Extract<CardAction, { verb: 'open.chat' }>): Omit<CardActionOutcome, 'index' | 'verb'> {
     const prompt = action.prompt.trim()
-    if (prompt.length === 0) return { status: 'failed', message: 'This card has no prompt to send.' }
+    if (prompt.length === 0) return { status: 'failed', message: appCopy.main.cards.runCard.thisCardHasNoPrompt }
     // The executor boundary for the argv hole described at the top of this
     // file. The shared parser refuses a leading `-` too, and deliberately so:
     // this value has been to the renderer and back since that parse, and the
@@ -437,8 +438,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
     if (prompt.startsWith('-')) {
       return {
         status: 'failed',
-        message:
-          'This card’s prompt begins with a dash, which an agent CLI would read as an option, so it was not sent.',
+        message: appCopy.main.cards.runCard.thisCardsPromptBeginsWith,
       }
     }
     // Names, not paths: `skills` are installed skill directory names, and the
@@ -473,7 +473,10 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
       reasoning: input.reasoning ?? null,
       permissionPreset: input.permissionPreset ?? null,
     }
-    return { status: 'done', message: action.send ? 'Chat opened, prompt sent.' : 'Chat opened.' }
+    return {
+      status: 'done',
+      message: action.send ? appCopy.main.cards.runCard.chatOpenedPromptSent : appCopy.main.cards.runCard.chatOpened,
+    }
   }
 
   function openSurface(
@@ -483,10 +486,10 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
     // this value ends up selecting a door and a value from outside that set
     // would open nothing at all.
     if (!SURFACE_VIEWS.includes(action.view)) {
-      return { status: 'failed', message: `${action.view} is not a view this build knows.` }
+      return { status: 'failed', message: appCopy.main.cards.runCard.isNotAViewThis(action.view) }
     }
     surface = { view: action.view, installed: action.installed === true }
-    return { status: 'done', message: `Opened ${action.view}.` }
+    return { status: 'done', message: appCopy.main.cards.runCard.opened(action.view) }
   }
 
   async function cloneRepo(
@@ -497,7 +500,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
     // place before it becomes a path and a URL.
     const repo = action.repo.trim()
     if (!REPO_NAME.test(repo) || repo.split('/').some((segment) => segment === '.' || segment === '..')) {
-      return { status: 'failed', message: `${action.repo} is not a repository name.` }
+      return { status: 'failed', message: appCopy.main.cards.runCard.isNotARepositoryName(action.repo) }
     }
     const [, repoName = ''] = repo.split('/')
     const folderName = (action.folderName ?? repoName).trim()
@@ -508,11 +511,11 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
       /[/\\]/.test(folderName) ||
       folderName.includes('\0')
     ) {
-      return { status: 'failed', message: 'That card asks to clone into a folder name this app will not use.' }
+      return { status: 'failed', message: appCopy.main.cards.runCard.thatCardAsksToClone }
     }
     const parentDir = input.cloneParentDir?.trim() ?? ''
     if (parentDir.length === 0) {
-      return { status: 'failed', message: 'There is nowhere to clone into yet — open a project first.' }
+      return { status: 'failed', message: appCopy.main.cards.runCard.thereIsNowhereToClone }
     }
     const target = deps.joinPath(parentDir, folderName)
     // A second Go finds the clone it made the first time and adopts it as the
@@ -529,11 +532,11 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
       if (origin?.toLowerCase() !== repo.toLowerCase()) {
         return {
           status: 'failed',
-          message: `${folderName} is already a folder here and it is not ${repo}, so nothing was cloned or opened.`,
+          message: appCopy.main.cards.runCard.isAlreadyAFolderHere(folderName, repo),
         }
       }
       workspaceRoot = target
-      return { status: 'already', message: `${folderName} is already here.` }
+      return { status: 'already', message: appCopy.main.cards.runCard.isAlreadyHere(folderName) }
     }
     // The URL is built, never carried. A card names `owner/name`; the host is
     // this line.
@@ -545,7 +548,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
     if (!cloned.ok) return { status: 'failed', message: cloned.message }
     // Everything after this in the same card runs in the clone.
     workspaceRoot = cloned.path
-    return { status: 'done', message: `Cloned ${repo}.` }
+    return { status: 'done', message: appCopy.main.cards.runCard.cloned(repo) }
   }
 }
 
@@ -560,5 +563,6 @@ function noWorkspace(what: string): string {
  * the type says cannot exist.
  */
 function exhausted(action: never): never {
+  // not-copy: the type check rules this out, so only a programming mistake can reach it.
   throw new Error(`Unhandled card action: ${JSON.stringify(action)}`)
 }

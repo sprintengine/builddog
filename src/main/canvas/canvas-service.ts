@@ -60,6 +60,7 @@ import { checkCanvasExport, writeCanvasExport } from './canvas-export'
 import { canvasReaderKey } from './canvas-service-types'
 import type { CanvasActor, CanvasService } from './canvas-service-types'
 import { errorMessage } from '../../shared/errors'
+import { copy } from '../../shared/copy'
 
 /** Main → renderer pushes. The invoke channels live in `ipc/canvas-ipc.ts`. */
 export const CANVAS_SCENE_CHANNEL = 'canvas:scene'
@@ -1270,7 +1271,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
         // fight for the element.
         const error = {
           code: 'interrupted' as const,
-          message: 'The person edited the same elements while this ran. Read the board again and retry.',
+          message: copy.main.canvas.canvasService.thePersonEditedTheSame,
         }
         finishAction(entry, 'interrupted', { summary: 'interrupted', error: error.message })
         return { ok: false, error }
@@ -1545,7 +1546,11 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
           tempIds: result.tempIds,
           warnings: withFontWarning(result.warnings),
         },
-        summary: `created ${result.created.length}, updated ${result.updated.length}, deleted ${result.deleted.length}`,
+        summary: copy.main.canvas.canvasService.createdUpdatedDeleted(
+          result.created.length,
+          result.updated.length,
+          result.deleted.length,
+        ),
       })
     })
     if (!applied.ok) return applied
@@ -1584,7 +1589,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
         // because the elements are freehand strokes is a result the agent has
         // to see, or it will believe the board is straight.
         value: withFontWarning(response.value.warnings ?? []),
-        summary: `${request.op} over ${request.elementIds.length} element(s)`,
+        summary: copy.main.canvas.canvasService.overElementS(request.op, request.elementIds.length),
       })
     })
     if (!applied.ok) return applied
@@ -1640,7 +1645,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
           tempIds: {},
           warnings: withFontWarning([]),
         } satisfies CanvasEditResult,
-        summary: `${mode} import of ${imported.length} element(s)`,
+        summary: copy.main.canvas.canvasService.importOfElementS(mode, imported.length),
       })
     })
     if (!applied.ok) return applied

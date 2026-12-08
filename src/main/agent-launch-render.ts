@@ -11,6 +11,7 @@ import {
   renderPluginResume,
   renderPluginTypedPromptEnv,
 } from './plugin-render'
+import { copy } from '../shared/copy'
 
 export function pluginIdForCli(cli: AgentCli): string {
   return cli
@@ -497,7 +498,7 @@ export function cliCredentialLaunchBlock(input: {
 }): { message: string } | null {
   if (!input.auth || input.secretConfigured) return null
   return {
-    message: `${input.displayName} needs an API key before it can start. Add it in Settings → Agents.`,
+    message: copy.main.agentLaunchRender.needsAnAPIKeyBefore(input.displayName),
   }
 }
 

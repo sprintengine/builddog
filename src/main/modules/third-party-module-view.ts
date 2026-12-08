@@ -115,8 +115,8 @@ function mainEntryLaunchView(
       hasMainEntry,
       expectedToLoad: false,
       message: standing.tampered
-        ? 'Its files do not match the digests extension.sig signs (tampered), so it will not run.'
-        : 'Its signature is invalid, so it will not run.',
+        ? copy.main.modules.thirdPartyModuleView.itsFilesDoNotMatch
+        : copy.main.modules.thirdPartyModuleView.itsSignatureIsInvalidSo,
     }
   }
   if (!isExtensionRunnable(standing)) {
@@ -127,9 +127,9 @@ function mainEntryLaunchView(
       message:
         standing.approval.state === 'unavailable'
           ? module.development
-            ? 'Its folder cannot be read as a development folder (too many files, or unreadable), so there is nothing to approve.'
-            : 'It holds files an extension cannot ship, so there is nothing to approve. Install it again.'
-          : 'It waits for your approval before it runs.',
+            ? copy.main.modules.thirdPartyModuleView.itsFolderCannotBeRead
+            : copy.main.modules.thirdPartyModuleView.itHoldsFilesAnExtension
+          : copy.main.modules.thirdPartyModuleView.itWaitsForYourApproval,
     }
   }
 
@@ -138,7 +138,7 @@ function mainEntryLaunchView(
       status: 'runs_without_worker',
       hasMainEntry,
       expectedToLoad: false,
-      message: 'It has no worker; nothing runs in the background.',
+      message: copy.main.modules.thirdPartyModuleView.itHasNoWorkerNothing,
     }
   }
 
@@ -169,8 +169,8 @@ function mainEntryLaunchView(
     ...(worker?.state === 'waiting' && worker.message ? { waiting: worker.message } : {}),
     message: expectedToLoad
       ? worker?.state === 'running'
-        ? 'Its worker runs.'
-        : 'Its worker starts when something uses it.'
-      : 'Its worker is switched off until you switch it on.',
+        ? copy.main.modules.thirdPartyModuleView.itsWorkerRuns
+        : copy.main.modules.thirdPartyModuleView.itsWorkerStartsWhenSomething
+      : copy.main.modules.thirdPartyModuleView.itsWorkerIsSwitchedOff,
   }
 }

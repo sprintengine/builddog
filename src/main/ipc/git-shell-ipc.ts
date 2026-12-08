@@ -5,6 +5,7 @@ import { app, BrowserWindow, dialog, type IpcMain } from 'electron'
 
 import { suggestedPatchFileName } from '../git-patch'
 import { getGitRepoWatch } from '../../server/git/checkout-watch'
+import { copy } from '../../shared/copy'
 
 // What a window asks of this computer about git: saving a patch through the
 // system's save dialog, modal to the window that asked. A shell channel: the
@@ -26,9 +27,9 @@ export function registerGitShellIpc(ipcMain: IpcMain): void {
     // hurried Enter accepts.
     const suggestion = bareFileName(defaultFileName) ?? suggestedPatchFileName(repoRoot)
     const options = {
-      title: 'Create patch',
+      title: copy.main.ipc.gitShellIpc.createPatch,
       defaultPath: join(repoRoot, suggestion),
-      filters: [{ name: 'Patch', extensions: ['patch', 'diff'] }],
+      filters: [{ name: copy.main.ipc.gitShellIpc.patch, extensions: ['patch', 'diff'] }],
     }
     const result = owner ? await dialog.showSaveDialog(owner, options) : await dialog.showSaveDialog(options)
     if (result.canceled || !result.filePath) return { ok: true, path: null, message: null }

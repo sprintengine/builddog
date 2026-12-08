@@ -38,6 +38,7 @@ export type HostRunner = (
 
 /** `value` as one word for a POSIX shell: single-quoted, with each `'` closed, escaped and reopened. */
 export function shellQuote(value: string): string {
+  // not-copy: Callers quote paths and names that cannot hold a NUL byte, so only a programming mistake reaches this.
   if (value.includes('\0')) throw new Error('A shell word cannot carry a NUL byte.')
   return `'${value.replace(/'/gu, `'\\''`)}'`
 }

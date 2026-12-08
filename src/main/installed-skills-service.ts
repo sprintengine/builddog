@@ -20,6 +20,7 @@ import { parseCodexConfigTables } from './mcp-config-readers/codex'
 import { resolveClaudeConfigDir } from './claude-config-dir'
 import { isWslDriveMountPath, wslToWindowsPath } from '../shared/host-paths'
 import type { WslHome } from './wsl-home'
+import { copy } from '../shared/copy'
 
 type Root = { path: string; scope: InstalledSkill['scope']; origin: string; managed?: boolean }
 /** `path.win32` or `path.posix`: the helpers below take either, so tests can speak Windows. */
@@ -134,14 +135,14 @@ export function createInstalledSkillsService(options: Options) {
     const plugin = options.listPlugins().find((entry) => entry.id === input.pluginId)
     const integration = plugin?.skillIntegration
     if (!integration || integration.support === 'unsupported')
-      throw new Error('This CLI does not declare skill support.')
+      throw new Error(copy.main.installedSkillsService.thisCLIDoesNotDeclare)
     // A CLI that runs inside WSL reads its user folders from the Linux home,
     // not from the Windows profile this process sees. The project folder is
     // the same files either way: the launch `cd`s into it through /mnt.
     let wsl: WslHome | null = null
     if (input.pathStyle === 'wsl') {
       wsl = options.probeWsl ? await options.probeWsl(distroOfHostId(input.hostId)).catch(() => null) : null
-      if (!wsl) diagnostics.push('Could not read the WSL home folder, so skills installed inside WSL are not listed.')
+      if (!wsl) diagnostics.push(copy.main.installedSkillsService.couldNotReadTheWslHomeFolder)
     }
     const home = wsl?.home ?? hostHome
     const env = wsl?.env ?? hostEnv
@@ -189,12 +190,18 @@ export function createInstalledSkillsService(options: Options) {
             : join(home, `.${harness}`)
     add(join(cliHome, 'skills'), 'global')
     if (harness === 'codex' || harness === 'opencode' || harness === 'gemini') {
-      for (const folder of projectFolders) add(join(folder, '.agents/skills'), 'project', 'Shared skills')
-      add(join(home, '.agents/skills'), 'global', 'Shared skills')
+      for (const folder of projectFolders)
+        add(join(folder, '.agents/skills'), 'project', copy.main.installedSkillsService.sharedSkills)
+      add(join(home, '.agents/skills'), 'global', copy.main.installedSkillsService.sharedSkills)
     }
     if (harness === 'opencode' || harness === 'grok') {
-      for (const folder of projectFolders) add(join(folder, '.claude/skills'), 'project', 'Shared with Claude Code')
-      add(join(resolveClaudeConfigDir(home, env), 'skills'), 'global', 'Shared with Claude Code')
+      for (const folder of projectFolders)
+        add(join(folder, '.claude/skills'), 'project', copy.main.installedSkillsService.sharedWithClaudeCode)
+      add(
+        join(resolveClaudeConfigDir(home, env), 'skills'),
+        'global',
+        copy.main.installedSkillsService.sharedWithClaudeCode,
+      )
     }
     if (harness === 'grok' || harness === 'gemini') {
       const directory = harness === 'grok' ? 'plugins' : 'extensions'
@@ -205,7 +212,7 @@ export function createInstalledSkillsService(options: Options) {
         try {
           for (const name of await readdir(join(folder, directory))) {
             if (name.startsWith('.') || name === 'cache' || name === 'marketplaces') continue
-            add(join(folder, directory, name, 'skills'), scope, `Plugin: ${name}`, true)
+            add(join(folder, directory, name, 'skills'), scope, copy.main.installedSkillsService.plugin(name), true)
           }
         } catch (error) {
           if (!missing(error)) diagnostics.push(`${folder}: ${message(error)}`)
@@ -219,15 +226,15 @@ export function createInstalledSkillsService(options: Options) {
         if (Array.isArray(paths))
           for (const path of paths) {
             if (typeof path === 'string' && (isAbsolute(path) || (wsl && path.startsWith('/'))))
-              add(hostPath(path), 'global', 'Configured skills folder')
+              add(hostPath(path), 'global', copy.main.installedSkillsService.configuredSkillsFolder)
           }
       } catch (error) {
         if (!missing(error)) diagnostics.push(`${cliHome}/config.toml: ${message(error)}`)
       }
     }
     if (harness === 'codex') {
-      add(join(cliHome, 'skills/.system'), 'global', 'Built into Codex', true)
-      add(hostPath('/etc/codex/skills'), 'global', 'Managed by administrator', true)
+      add(join(cliHome, 'skills/.system'), 'global', copy.main.installedSkillsService.builtIntoCodex, true)
+      add(hostPath('/etc/codex/skills'), 'global', copy.main.installedSkillsService.managedByAdministrator, true)
       // Only configured plugins contribute cache roots. Never advertise every
       // downloaded catalogue plugin as an installed skill.
       for (const config of [
@@ -279,7 +286,8 @@ export function createInstalledSkillsService(options: Options) {
       for (const root of claudeReceiptRoots(data, projectFolders, { hostPath }))
         add(root.path, root.scope, root.origin, true)
     } catch (error) {
-      if (!missing(error)) diagnostics.push(`Cannot read plugin installations: ${message(error)}`)
+      if (!missing(error))
+        diagnostics.push(copy.main.installedSkillsService.cannotReadPluginInstallations(message(error)))
     }
     return roots
   }
@@ -301,7 +309,7 @@ export function createInstalledSkillsService(options: Options) {
         typeof input.pluginId !== 'string' ||
         (input.workspaceRoot !== null && (typeof input.workspaceRoot !== 'string' || !isAbsolute(input.workspaceRoot)))
       ) {
-        return { ok: false, message: 'Choose an agent CLI and an absolute project folder.' }
+        return { ok: false, message: copy.main.installedSkillsService.chooseAnAgentCLIAnd }
       }
       const diagnostics: string[] = []
       const [roots, artwork] = await Promise.all([
@@ -348,8 +356,8 @@ export function createInstalledSkillsService(options: Options) {
                 ...(!removable
                   ? {
                       removalNote: root.managed
-                        ? 'Managed by its plugin or administrator.'
-                        : 'This skills folder links to shared storage. Manage it at the source.',
+                        ? copy.main.installedSkillsService.managedByItsPluginOrAdministrator
+                        : copy.main.installedSkillsService.linksToSharedStorage,
                     }
                   : {}),
               })
@@ -376,14 +384,15 @@ export function createInstalledSkillsService(options: Options) {
   async function remove(input: InstalledSkillRemoveInput): Promise<InstalledSkillRemoveResult> {
     const seen = observed.get(input?.installationId)
     if (!seen || seen.context !== contextKey(input))
-      return { ok: false, message: 'Refresh the skill inventory before removing this installation.' }
+      return { ok: false, message: copy.main.installedSkillsService.refreshTheSkillInventoryBefore }
     try {
       const current = await list(input)
       if (!current.ok) return current
       const skill = current.skills.find((row) => row.id === input.installationId)
       if (!skill || (await fingerprint(seen.path)) !== seen.fingerprint)
-        return { ok: false, message: 'This installation changed. Refresh and review it again.' }
-      if (!skill.removable) return { ok: false, message: skill.removalNote || 'This skill is managed.' }
+        return { ok: false, message: copy.main.installedSkillsService.thisInstallationChangedRefreshAnd }
+      if (!skill.removable)
+        return { ok: false, message: skill.removalNote || copy.main.installedSkillsService.thisSkillIsManaged }
       await options.trashItem(seen.path)
       observed.delete(input.installationId)
       return { ok: true }

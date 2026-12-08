@@ -30,6 +30,7 @@ import { safeStorageProtects } from './platform/safe-storage-protects'
 import { DEFAULT_MULTIAUTH_BASE_URL } from './service-endpoints'
 import { readStudioEnv } from '../shared/studio-env'
 import { broadcastToAllWindows } from './window-broadcast'
+import { copy } from '../shared/copy'
 
 // `MULTIAUTH_BASE_URL` names the studio's ACCOUNT SERVICE: where the account
 // profile comes from. It is not, by definition, the identity
@@ -183,7 +184,7 @@ export class SprintEngineAuthBridge {
       else console.info(`[auth] ${event}`, data ?? {})
     },
   })
-  private state: SprintEngineAuthState = signedOutAuthState('Checking account.')
+  private state: SprintEngineAuthState = signedOutAuthState(copy.main.authService.checkingAccount)
   private pendingLogin: PendingDesktopLogin | null = null
   private callbackServer: DesktopCallbackServer | null = null
   // The account profile (name, email, remote photo URL) from the last
@@ -196,7 +197,7 @@ export class SprintEngineAuthBridge {
   })
 
   async initialize(): Promise<SprintEngineAuthState> {
-    this.setState({ ...this.state, status: 'checking', message: 'Checking account.' })
+    this.setState({ ...this.state, status: 'checking', message: copy.main.authService.checkingAccount })
 
     try {
       await this.client.resumeStoredSession()
@@ -212,7 +213,7 @@ export class SprintEngineAuthBridge {
               ...account,
               authenticated: true,
               status: 'signed_in',
-              message: `${ACCOUNT_SERVICE_LABEL} could not be reached. Showing your last sign-in.`,
+              message: copy.main.authService.couldNotBeReachedShowing(ACCOUNT_SERVICE_LABEL),
             }
           : signedOutAuthState(null),
       )
@@ -278,13 +279,13 @@ export class SprintEngineAuthBridge {
     } catch (error) {
       this.pendingLogin = null
       await this.closeCallbackServer()
-      const message = `Could not open sign-in: ${getErrorMessage(error)}`
+      const message = copy.main.authService.couldNotOpenSignIn(getErrorMessage(error))
       this.setState({ ...this.state, status: 'error', message })
       console.error('[auth] login-open-failed', { authorizationUrl, message })
       throw new Error(message)
     }
 
-    this.setState({ ...this.state, message: 'Complete sign-in in your browser.' })
+    this.setState({ ...this.state, message: copy.main.authService.completeSignInInYour })
     console.info('[auth] login-started', {
       provider: identity.provider,
       authorizationUrl,
@@ -297,13 +298,13 @@ export class SprintEngineAuthBridge {
   async handleCallback(callbackUrl: string): Promise<SprintEngineAuthState> {
     const url = new URL(callbackUrl)
     if (!isSupportedAuthCallbackUrl(url)) {
-      throw new Error('Unsupported sign-in callback URL.')
+      throw new Error(copy.main.authService.unsupportedSignInCallbackURL)
     }
 
     const state = url.searchParams.get('state')
     const pending = this.pendingLogin
     if (!state || !pending || pending.state !== state) {
-      throw new Error('Desktop sign-in state did not match.')
+      throw new Error(copy.main.authService.desktopSignInStateDid)
     }
 
     // The issuer's refusal, carried back on the redirect. Only acted on for
@@ -313,17 +314,19 @@ export class SprintEngineAuthBridge {
     if (oauthError) {
       this.pendingLogin = null
       const description = url.searchParams.get('error_description')
-      throw new Error(description ? `${oauthError}: ${description}` : `Sign-in was refused: ${oauthError}`)
+      throw new Error(
+        description ? `${oauthError}: ${description}` : copy.main.authService.signInWasRefused(oauthError),
+      )
     }
 
     const code = url.searchParams.get('code')
     if (!code) {
-      throw new Error('Desktop sign-in callback carried no authorization code.')
+      throw new Error(copy.main.authService.desktopSignInCallbackCarried)
     }
 
     if (Date.now() - pending.createdAt > 10 * 60 * 1000) {
       this.pendingLogin = null
-      throw new Error('Desktop sign-in expired. Start sign-in again.')
+      throw new Error(copy.main.authService.desktopSignInExpiredStart)
     }
 
     await this.client.exchangeCode({
@@ -431,7 +434,7 @@ export class SprintEngineAuthBridge {
     try {
       return await this.client.resolveIdentityForLogin()
     } catch (error) {
-      const message = `${ACCOUNT_SERVICE_LABEL} could not say which sign-in to use. ${getErrorMessage(error)}`
+      const message = copy.main.authService.couldNotSayWhichSignIn(ACCOUNT_SERVICE_LABEL, getErrorMessage(error))
       this.pendingLogin = null
       this.setState({ ...this.state, status: 'error', message })
       console.error('[auth] identity-discovery-failed', { message })
@@ -451,10 +454,14 @@ export class SprintEngineAuthBridge {
       }).finally(() => clearTimeout(timeout))
 
       if (!response.ok) {
-        throw new Error(`Account service health returned ${response.status}.`)
+        throw new Error(copy.main.authService.accountServiceHealthReturned(response.status))
       }
     } catch (error) {
-      const message = `${ACCOUNT_SERVICE_LABEL} is not reachable at ${MULTIAUTH_BASE_URL}. ${getErrorMessage(error)}`
+      const message = copy.main.authService.isNotReachableAt(
+        ACCOUNT_SERVICE_LABEL,
+        MULTIAUTH_BASE_URL,
+        getErrorMessage(error),
+      )
       this.pendingLogin = null
       this.setState({ ...this.state, status: 'error', message })
       console.error('[auth] login-preflight-failed', { healthUrl, message })
@@ -550,7 +557,7 @@ async function startDesktopCallbackServer(
 
       if (request.method !== 'GET' || callbackUrl.pathname !== '/callback') {
         response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
-        response.end('Not found.')
+        response.end(copy.main.authService.notFound)
         return
       }
 
@@ -575,9 +582,7 @@ async function startDesktopCallbackServer(
       resolve()
     })
   }).catch((error) => {
-    throw new Error(
-      `Could not start the sign-in callback listener on ${LOOPBACK_REDIRECT_URI}: ${getErrorMessage(error)}`,
-    )
+    throw new Error(copy.main.authService.couldNotStartTheSign(LOOPBACK_REDIRECT_URI, getErrorMessage(error)))
   })
 
   return {
@@ -613,7 +618,7 @@ function isSupportedAuthCallbackUrl(url: URL): boolean {
 }
 
 function callbackSuccessHtml(): string {
-  return '<!doctype html><meta charset="utf-8"><title>SprintEngine sign-in complete</title><body style="font:14px system-ui,sans-serif;background:#101012;color:#f4f4f5;padding:32px">Sign-in is complete. You can return to BuildDog.</body>'
+  return `<!doctype html><meta charset="utf-8"><title>${copy.main.authService.signInCompleteTitle}</title><body style="font:14px system-ui,sans-serif;background:#101012;color:#f4f4f5;padding:32px">${copy.main.authService.signInComplete}</body>`
 }
 
 function callbackErrorHtml(message: string): string {
@@ -628,7 +633,7 @@ function callbackErrorHtml(message: string): string {
         "'": '&#39;',
       })[char] ?? char,
   )
-  return `<!doctype html><meta charset="utf-8"><title>SprintEngine sign-in failed</title><body style="font:14px system-ui,sans-serif;background:#101012;color:#f4f4f5;padding:32px">Sign-in failed: ${escaped}</body>`
+  return `<!doctype html><meta charset="utf-8"><title>${copy.main.authService.signInFailedTitle}</title><body style="font:14px system-ui,sans-serif;background:#101012;color:#f4f4f5;padding:32px">${copy.main.authService.signInFailed(escaped)}</body>`
 }
 
 function toSessionUser(user: AccountProfile['user'], photoUrl: string | null): SessionUser {

@@ -102,6 +102,7 @@ import {
   type SkillSyncCopyResult,
 } from './sync'
 import { readStudioEnv } from '../../shared/studio-env'
+import { copy } from '../../shared/copy'
 
 // How many entry documents a scan reads to fill in names and descriptions. The
 // listing is what makes a source browsable, so this runs at scan time and the
@@ -344,8 +345,7 @@ export function createSkillsService(
         skillSourceLog('source-add', { repo: input.repo ?? '', outcome: 'not-a-repository' })
         return {
           ok: false,
-          message:
-            'Enter a repository: owner/name on GitHub, or the https or ssh address of any git repository, like the one its Clone button gives.',
+          message: copy.main.skills.index.enterARepositoryOwnerName,
         }
       }
       const repoName = skillRepoName(ref)
@@ -359,7 +359,7 @@ export function createSkillsService(
       const existing = await store.getSource(id)
       if (existing && input.replace !== true && !mergedIntoBuiltin) {
         skillSourceLog('source-add', { id, outcome: 'already-in-list' })
-        return { ok: false, message: `${repoName} is already one of your sources.` }
+        return { ok: false, message: copy.main.skills.index.isAlreadyOneOfYour(repoName) }
       }
       try {
         const context = await repoContext()
@@ -390,7 +390,7 @@ export function createSkillsService(
      */
     async addLocalSource(input) {
       const path = input.path?.trim() ?? ''
-      if (!path) return { ok: false, message: 'Choose a folder to add as a source.' }
+      if (!path) return { ok: false, message: copy.main.skills.index.chooseAFolderToAdd }
       // A file passes existsSync and then scans as a folder holding nothing, so
       // the honest answer to "this is not a folder" would have been "No skills
       // here" — a source that reads as empty rather than as refused.
@@ -398,15 +398,15 @@ export function createSkillsService(
       try {
         entry = statSync(path)
       } catch {
-        return { ok: false, message: `${path} does not exist.` }
+        return { ok: false, message: copy.main.skills.index.doesNotExist(path) }
       }
-      if (!entry.isDirectory()) return { ok: false, message: 'That is a file, not a folder.' }
+      if (!entry.isDirectory()) return { ok: false, message: copy.main.skills.index.thatIsAFileNot }
       const id = `${LOCAL_SKILL_SOURCE_ID_PREFIX}${path}`
       // Re-adding a folder already in the list re-scans it, which is what
       // someone who picks it twice means; `replace: false` is the caller that
       // wants to be told instead.
       if (input.replace !== true && (await store.getSource(id))) {
-        return { ok: false, message: `${path} is already one of your sources.` }
+        return { ok: false, message: copy.main.skills.index.isAlreadyOneOfYour2(path) }
       }
       try {
         const scan = await scanLocalSkillSource(path)
@@ -433,7 +433,7 @@ export function createSkillsService(
       const id = input.sourceId ?? ''
       if (!isRemovableSkillSource(id)) {
         skillSourceLog('source-remove', { id, outcome: 'refused-always-present' })
-        return { ok: false, message: 'This source is part of BuildDog and cannot be removed.' }
+        return { ok: false, message: copy.main.skills.index.thisSourceIsPartOf }
       }
       // The store now refuses to write over a file it could not read (a
       // permission error, a busy volume) and says so by throwing. Here that is
@@ -448,7 +448,7 @@ export function createSkillsService(
         return { ok: false, message }
       }
       skillSourceLog('source-remove', { id, outcome: removed ? 'removed' : 'not-in-list' })
-      return removed ? { ok: true, sourceId: id } : { ok: false, message: 'That source is not in your list.' }
+      return removed ? { ok: true, sourceId: id } : { ok: false, message: copy.main.skills.index.thatSourceIsNotIn }
     },
 
     /**
@@ -461,13 +461,13 @@ export function createSkillsService(
      */
     async getScan(input) {
       const source = await store.getSource(input.sourceId ?? '')
-      if (!source) return { ok: false, message: 'That source is not in your list.' }
+      if (!source) return { ok: false, message: copy.main.skills.index.thatSourceIsNotIn }
       const scan = await scanFor(source.id, { seed: false })
       if (scan) return { ok: true, source, scan }
       if (source.kind === 'local') {
         const root = localRootFor(source.id)
         if (!root || !existsSync(root)) {
-          return { ok: false, message: `${source.path ?? source.name} is no longer on this machine.` }
+          return { ok: false, message: copy.main.skills.index.isNoLongerOnThis(source.path ?? source.name) }
         }
         try {
           const rescanned = await scanLocalSkillSource(root)
@@ -480,10 +480,10 @@ export function createSkillsService(
         }
       }
       if (source.kind !== 'github') {
-        return { ok: false, message: `${source.name} is not available in this build.` }
+        return { ok: false, message: copy.main.skills.index.isNotAvailableInThis(source.name) }
       }
       const ref = parseSkillRepoRef(source.repo)
-      if (!ref) return { ok: false, message: `${source.repo} is not a repository that can be read.` }
+      if (!ref) return { ok: false, message: copy.main.skills.index.isNotARepositoryThat(source.repo) }
       try {
         const context = await repoContext()
         const scanned = await scanGithubSource(ref, source.id, context, await store.getScan(source.id))
@@ -510,7 +510,7 @@ export function createSkillsService(
         // Reading returns text. Decoding an image or archive as UTF-8 would
         // hand back convincing mojibake, so a file that is not text says so.
         if (!isUtf8Text(bytes)) {
-          return { ok: false, message: `${found.file.path} is not a text file.` }
+          return { ok: false, message: copy.main.skills.index.isNotATextFile(found.file.path) }
         }
         return { ok: true, path: found.file.path, content: bytes.toString('utf8') }
       } catch (error) {
@@ -526,10 +526,10 @@ export function createSkillsService(
       const scope = input.scope ?? (workspaceRoot ? 'workspace' : 'global')
       if (scope === 'workspace') {
         if (!workspaceRoot) {
-          return { ok: false, message: 'Open a project folder to install a skill into that project only.' }
+          return { ok: false, message: copy.main.skills.index.openAProjectFolderTo }
         }
         if (!existsSync(workspaceRoot)) {
-          return { ok: false, message: 'That workspace folder no longer exists.' }
+          return { ok: false, message: copy.main.skills.index.thatWorkspaceFolderNoLonger }
         }
       }
       const located = await locateSkill(input.sourceId ?? '', input.skillId ?? '')
@@ -558,7 +558,7 @@ export function createSkillsService(
     async uninstall(input) {
       const workspaceRoot = input.workspaceRoot?.trim() ?? ''
       if (workspaceRoot && !existsSync(workspaceRoot)) {
-        return { ok: false, message: 'That workspace folder no longer exists.' }
+        return { ok: false, message: copy.main.skills.index.thatWorkspaceFolderNoLonger }
       }
       // Both copies go: the workspace's, and the one every project reads. A
       // Remove that left either behind would leave an agent reading the skill.
@@ -573,7 +573,7 @@ export function createSkillsService(
       // A row whose skill is already gone is a stale row, and saying so beats
       // reporting a removal that removed nothing.
       if (removedPaths.length === 0) {
-        return { ok: false, message: `${dirName} is not installed.` }
+        return { ok: false, message: copy.main.skills.index.isNotInstalled(dirName) }
       }
       if (workspaceRoot) await pruneSkillFromPluginReceipts(installs, workspaceRoot, dirName)
       return { ok: true, dirName, removedPaths }
@@ -590,14 +590,14 @@ export function createSkillsService(
      */
     async syncSource(input) {
       const source = await store.getSource(input.sourceId ?? '')
-      if (!source) return { ok: false, message: 'That source is not in your list.' }
+      if (!source) return { ok: false, message: copy.main.skills.index.thatSourceIsNotIn }
       if (source.kind === 'local') return syncLocalSource(source, input)
       if (source.kind !== 'github') {
-        return { ok: false, message: `${source.name} ships with BuildDog and refreshes with the app.` }
+        return { ok: false, message: copy.main.skills.index.shipsWithBuildDogAndRefreshes(source.name) }
       }
       const ref = parseSkillRepoRef(source.repo)
       if (!ref) {
-        return { ok: false, message: `${source.repo} is not a repository that can be re-read.` }
+        return { ok: false, message: copy.main.skills.index.isNotARepositoryThat2(source.repo) }
       }
 
       const previous = await store.getScan(source.id)
@@ -687,7 +687,7 @@ export function createSkillsService(
   async function syncLocalSource(source: SkillSource, input: SkillSyncSourceInput): Promise<SkillSyncSourceOutcome> {
     const root = localRootFor(source.id)
     if (!root || !existsSync(root)) {
-      return { ok: false, message: `${source.path ?? source.name} is no longer on this machine.` }
+      return { ok: false, message: copy.main.skills.index.isNoLongerOnThis(source.path ?? source.name) }
     }
     const previous = await store.getScan(source.id)
     let scan: ScanResult
@@ -730,10 +730,10 @@ export function createSkillsService(
    */
   async function scanLinkedPluginNow(input: SkillPluginScanLinkedInput): Promise<SkillPluginScanLinkedOutcome> {
     const source = await store.getSource(input.sourceId ?? '')
-    if (!source) return { ok: false, message: 'That source is not in your list.' }
+    if (!source) return { ok: false, message: copy.main.skills.index.thatSourceIsNotIn }
     const scan = await scanFor(source.id)
     const plugin = scanPlugins(scan ?? { plugins: [] }).find((candidate) => candidate.id === input.pluginId)
-    if (!scan || !plugin) return { ok: false, message: 'That plugin is not in this source.' }
+    if (!scan || !plugin) return { ok: false, message: copy.main.skills.index.thatPluginIsNotIn }
     if (plugin.origin.kind !== 'linked') return { ok: true, source, scan, plugin }
     // A plugin the follow already read is re-read here anyway, and that is the
     // point: the follow lists components from the tree without fetching a
@@ -743,7 +743,7 @@ export function createSkillsService(
     if (plugin.origin.repo === '') {
       return {
         ok: false,
-        message: `${plugin.name} is hosted at ${plugin.origin.url}, which this app does not read from.`,
+        message: copy.main.skills.index.isHostedAtWhichThis(plugin.name, plugin.origin.url),
       }
     }
     const repo = plugin.origin.repo
@@ -813,15 +813,15 @@ export function createSkillsService(
     if (!workspaceRoot) {
       return {
         ok: false,
-        message: 'Open a workspace to install a plugin — plugins install into a workspace, not the app.',
+        message: copy.main.skills.index.openAWorkspaceToInstall,
       }
     }
-    if (!existsSync(workspaceRoot)) return { ok: false, message: 'That workspace folder no longer exists.' }
+    if (!existsSync(workspaceRoot)) return { ok: false, message: copy.main.skills.index.thatWorkspaceFolderNoLonger }
     const source = await store.getSource(input.sourceId ?? '')
-    if (!source) return { ok: false, message: 'That source is not in your list.' }
+    if (!source) return { ok: false, message: copy.main.skills.index.thatSourceIsNotIn }
     let scan = await scanFor(source.id)
     let plugin = scanPlugins(scan ?? { plugins: [] }).find((candidate) => candidate.id === input.pluginId)
-    if (!scan || !plugin) return { ok: false, message: 'That plugin is not in this source.' }
+    if (!scan || !plugin) return { ok: false, message: copy.main.skills.index.thatPluginIsNotIn }
     // Read it now when the scan did not, could not, or only partly could — and
     // when the marketplace pinned nothing, because "no pin" means the ref's head
     // at the moment you install, not the commit a scan happened to resolve
@@ -852,7 +852,7 @@ export function createSkillsService(
       return {
         ok: false,
         needsHookAcknowledgement: true,
-        message: `${plugin.name} runs ${plugin.components.hooks.length} hook command${plugin.components.hooks.length === 1 ? '' : 's'} on your machine. Review them, then install.`,
+        message: copy.main.skills.index.runsHookCommands(plugin.name, plugin.components.hooks.length),
       }
     }
     const toInstall = selected.plugin
@@ -967,7 +967,7 @@ export function createSkillsService(
     if (origin.kind === 'registry') {
       return {
         ok: false,
-        message: `${plugin.name} declares an MCP server that runs from the plugin's own directory, which a marketplace-registry entry does not ship.`,
+        message: copy.main.skills.index.declaresAnMCPServerThat(plugin.name),
       }
     }
     const dir = origin.path
@@ -991,7 +991,7 @@ export function createSkillsService(
       }
     }
     if (bytesRepo === '' || splitSkillRepo(bytesRepo) === null) {
-      return { ok: false, message: `${plugin.name} is not in a repository this app can read its files from.` }
+      return { ok: false, message: copy.main.skills.index.isNotInARepository(plugin.name) }
     }
     try {
       const { reader } = await repoContext()
@@ -1019,14 +1019,14 @@ export function createSkillsService(
   async function uninstallPluginNow(input: SkillPluginUninstallInput): Promise<SkillPluginUninstallOutcome> {
     const workspaceRoot = input.workspaceRoot?.trim() ?? ''
     if (!workspaceRoot || !existsSync(workspaceRoot)) {
-      return { ok: false, message: 'That workspace folder no longer exists.' }
+      return { ok: false, message: copy.main.skills.index.thatWorkspaceFolderNoLonger }
     }
     const record = await installs.get(workspaceRoot, input.sourceId ?? '', input.pluginId ?? '')
-    if (!record) return { ok: false, message: 'That plugin is not installed in this workspace.' }
+    if (!record) return { ok: false, message: copy.main.skills.index.thatPluginIsNotInstalled }
     const mcpServerId = input.mcpServerId?.trim() ?? ''
     if (mcpServerId !== '') {
       if (!record.mcpServerIds.includes(mcpServerId)) {
-        return { ok: false, message: `${mcpServerId} is not installed from this plugin.` }
+        return { ok: false, message: copy.main.skills.index.isNotInstalledFromThis(mcpServerId) }
       }
       const mcpServerIds = record.mcpServerIds.filter((id) => id !== mcpServerId)
       if (mcpServerIds.length === 0 && record.skillDirNames.length === 0) {
@@ -1101,10 +1101,10 @@ export function createSkillsService(
     skillId: string,
   ): Promise<{ ok: true; source: SkillSource; skill: ScannedSkill } | { ok: false; message: string }> {
     const source = await store.getSource(sourceId)
-    if (!source) return { ok: false, message: 'That source is not in your list.' }
+    if (!source) return { ok: false, message: copy.main.skills.index.thatSourceIsNotIn }
     const scan = await scanFor(source.id)
     const skill = scan?.skills.find((candidate) => candidate.id === skillId)
-    if (!skill) return { ok: false, message: 'That skill is not in this source.' }
+    if (!skill) return { ok: false, message: copy.main.skills.index.thatSkillIsNotIn }
     return { ok: true, source, skill }
   }
 
@@ -1120,7 +1120,7 @@ export function createSkillsService(
     // Only files the scan already listed are readable, so a crafted path can
     // never reach outside the skill.
     const file = located.skill.files.find((candidate) => candidate.path === path)
-    if (!file) return { ok: false, message: 'That file is not part of this skill.' }
+    if (!file) return { ok: false, message: copy.main.skills.index.thatFileIsNotPart }
     return { ok: true, source: located.source, skill: located.skill, file }
   }
 
@@ -1133,7 +1133,7 @@ export function createSkillsService(
       return requiredBytes(await reader.readFile(source.repo, source.commitSha, repoPath), source.repo, repoPath)
     }
     const root = localRootFor(source.id)
-    if (!root) throw new SkillFetchError(`${source.name} is not available in this build.`)
+    if (!root) throw new SkillFetchError(copy.main.skills.index.isNotAvailableInThis(source.name))
     return readFileInside(root, join(root, ...skill.id.split('/').filter(Boolean), ...file.path.split('/')))
   }
 
@@ -1356,7 +1356,7 @@ function linkedPluginReaderOver(context: RepoContext): LinkedPluginRepoReader {
  */
 function requiredBytes(bytes: Buffer | null, repo: string, path: string): Buffer {
   if (bytes) return bytes
-  throw new SkillFetchError(`${path} is no longer in ${repo}.`)
+  throw new SkillFetchError(copy.main.skills.index.isNoLongerIn(path, repo))
 }
 
 /**

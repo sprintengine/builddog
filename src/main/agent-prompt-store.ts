@@ -117,6 +117,7 @@ export function createAgentPromptStore(options: {
     options.logDiagnostic?.({
       level: 'warning',
       title,
+      // not-copy: this only goes to the diagnostics log file, which no window shows.
       message: 'Agent prompt store operation failed.',
       details: error instanceof Error ? error.message : String(error),
     })

@@ -85,6 +85,7 @@ import type {
 } from '../../server/rpc/studio-rpc-types'
 import type { GatewayAuditStore } from '../automation/gateway-audit'
 import { createStudioLocalAppStore, type StudioLocalAppStore } from './studio-local-app-store'
+import { copy } from '../../shared/copy'
 
 // The Studio RPC inside the running app: the owner socket in <userData>/run,
 // the paired local apps it admits, and the Settings front door that pairs and
@@ -407,7 +408,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
           ? { ok: true, grant }
           : {
               ok: false,
-              message: 'This app is not paired with BuildDog, or its pairing was revoked. Pair it again in Settings.',
+              message: copy.main.studioRpc.studioRpcService.thisAppIsNotPaired,
             }
       },
       grantFor: (clientId) => apps.grantFor(clientId),
@@ -478,8 +479,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
   // start (another Studio serves this profile) would write the same store
   // under it, and its codes could never be redeemed here.
   function assertServing(): void {
-    if (!server?.isRunning())
-      throw new Error('This BuildDog is not serving the local app socket, so it cannot pair or revoke apps.')
+    if (!server?.isRunning()) throw new Error(copy.main.studioRpc.studioRpcService.thisBuildDogIsNotServing)
   }
 
   // The access family: the gateway's half as the caller gives it, and the

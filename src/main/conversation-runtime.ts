@@ -536,18 +536,14 @@ const CHECKPOINT_EXPIRY_INTERVAL_MS = 24 * 60 * 60 * 1000
 
 // How a refusal names a request of each kind, when an answer meant for one
 // reaches another.
-const REQUEST_KIND_NAMES: Record<string, string> = {
-  tool: 'a tool permission',
-  question: 'a question',
-  plan: 'a plan',
-}
+const REQUEST_KIND_NAMES = copy.main.conversationRuntime.requestKindNames
 
 /** The answer to a command id already used for a different command. */
 function commandIdConflict(): ConversationSessionActionResult {
   return {
     ok: false,
     code: 'command_id_conflict',
-    message: 'That command id was already used for a different command. Send this one under a new id.',
+    message: copy.main.conversationRuntime.thatCommandIdWasAlready,
   }
 }
 
@@ -560,7 +556,11 @@ function commandIdConflict(): ConversationSessionActionResult {
 const sideQuestionKey = (sessionId: string, requestId: string) => `${sessionId}\u0000${requestId}`
 
 function sessionNotFound(): ConversationSessionActionResult {
-  return { ok: false, code: CONVERSATION_SESSION_NOT_FOUND, message: 'Conversation session is invalid.' }
+  return {
+    ok: false,
+    code: CONVERSATION_SESSION_NOT_FOUND,
+    message: copy.main.conversationRuntime.conversationSessionIsInvalid,
+  }
 }
 
 /**
@@ -885,12 +885,12 @@ export class ConversationRuntime {
 
   async startSession(input: ConversationStartSessionInput): Promise<ConversationStartSessionResult> {
     if (!input.workspaceRoot?.trim() || !input.workspaceId?.trim() || !input.agentId?.trim())
-      return { ok: false, message: 'Conversation identity is required.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationIdentityIsRequired }
     const path = this.transcriptPath(input.workspaceRoot, input.workspaceId, input.agentId)
     // A rewind writes the marker the next start forks from; a start that read
     // the cursor before it would resume the whole session and undo the rewind.
     if (this.deletingTranscripts.has(path) || this.startingTranscripts.has(path) || this.rewindingTranscripts.has(path))
-      return { ok: false, message: 'Conversation lifecycle operation is already in progress.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationLifecycleOperationIs }
     const inherited = input.mcpServers === undefined ? this.forkedMcpServers.get(path) : undefined
     if (inherited) input = { ...input, mcpServers: inherited }
     const cliRuntimes = chatCliRuntimes(input.cliRuntimes)
@@ -1059,7 +1059,10 @@ export class ConversationRuntime {
       const provider = validation.adapter.displayName ?? input.providerId
       return {
         ok: false,
-        message: `A ${provider} chat cannot be started with MCP servers of its own, so it cannot run with ${input.mcpServers.map((server) => `"${server.name || server.id}"`).join(', ')}. Choose a CLI whose chats can: Claude Code, Codex, or an ACP agent.`,
+        message: copy.main.conversationRuntime.aChatCannotBeStarted(
+          provider,
+          input.mcpServers.map((server) => `"${server.name || server.id}"`).join(', '),
+        ),
       }
     }
     for (const stale of previous) {
@@ -1071,7 +1074,8 @@ export class ConversationRuntime {
     const now = this.now()
     const stateful = validation.adapter.sessions === 'stateful'
     const fileScope = await this.checkpoints.fileScope(input.workspaceRoot)
-    if (this.revertingScopes.has(fileScope)) return { ok: false, message: 'Workspace files are being reverted.' }
+    if (this.revertingScopes.has(fileScope))
+      return { ok: false, message: copy.main.conversationRuntime.workspaceFilesAreBeingReverted }
     const session: RuntimeSession = {
       sessionId,
       workspaceId: input.workspaceId.trim(),
@@ -1147,7 +1151,8 @@ export class ConversationRuntime {
     // nothing adopts a session still waiting on it. One that is not there, or
     // not reachable, never fails the start; the chat says so instead.
     const knowledge = await this.chatKnowledge(session, validation.adapter)
-    if (this.revertingScopes.has(fileScope)) return { ok: false, message: 'Workspace files are being reverted.' }
+    if (this.revertingScopes.has(fileScope))
+      return { ok: false, message: copy.main.conversationRuntime.workspaceFilesAreBeingReverted }
     // What the session was told is what its steps are matched against: a
     // knowledge base set since is the next session's.
     if (knowledge.match) session.knowledge = knowledge.match
@@ -1244,7 +1249,7 @@ export class ConversationRuntime {
           this.eventForSession(session, 'subagent_status', {
             ...agent,
             status: 'stopped',
-            error: 'The agent stopped when the conversation closed.',
+            error: copy.main.conversationRuntime.theAgentStoppedWhenThe,
           }),
           {},
         )
@@ -1255,7 +1260,10 @@ export class ConversationRuntime {
     } catch (error) {
       this.sessions.delete(sessionId)
       validation.adapter.disposeChildProcess?.(sessionId)
-      return { ok: false, message: error instanceof Error ? error.message : 'Conversation could not start.' }
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.conversationCouldNotStart,
+      }
     }
   }
 
@@ -1331,25 +1339,26 @@ export class ConversationRuntime {
     const session = this.sessions.get(input.sessionId)
     if (!session) return sessionNotFound()
     if (this.revertingScopes.has(session.fileScope))
-      return { ok: false, message: 'Workspace files are being reverted.' }
+      return { ok: false, message: copy.main.conversationRuntime.workspaceFilesAreBeingReverted }
     if (this.deletingTranscripts.has(this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)))
-      return { ok: false, message: 'Conversation is being deleted.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationIsBeingDeleted }
     if (this.rewindingTranscripts.has(this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)))
-      return { ok: false, message: 'Conversation is going back to an earlier message.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationIsGoingBackTo }
     // A message queued behind the turn a handoff stopped goes out the moment
     // that turn ends; sent now, it would respawn the chat's child beside the
     // terminal opening the same CLI session.
     if (this.terminalHandoffs.has(session.sessionId))
-      return { ok: false, message: 'This conversation is moving to a terminal, so the message was not sent.' }
+      return { ok: false, message: copy.main.conversationRuntime.thisConversationIsMovingTo }
     const chat = `${session.workspaceId}\0${session.agentId}`
     if (readConversationMessageOrigin(input.origin)) {
       if (this.handedToTerminal.has(chat))
         return {
           ok: false,
-          message: 'This conversation continues in a terminal, so BuildDog did not send it this message.',
+          message: copy.main.conversationRuntime.thisConversationContinuesInA,
         }
     } else this.handedToTerminal.delete(chat)
-    if (session.status === 'stopped') return { ok: false, message: 'Conversation session is stopped.' }
+    if (session.status === 'stopped')
+      return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsStopped }
     if (isSessionBusy(session) && !input.steer) return busyRefusal(session)
     // One message, whatever separators the text that typed it used.
     //
@@ -1368,10 +1377,10 @@ export class ConversationRuntime {
     // Read again here: a send reaches this from the IPC, the Studio protocol
     // and the backend wire, and only the first parses it on the way in.
     const files = input.files === undefined ? [] : parseConversationAttachedFiles(input.files)
-    if (files === null) return { ok: false, message: 'Attached files must be absolute paths, at most 50.' }
+    if (files === null) return { ok: false, message: copy.main.conversationRuntime.attachedFilesMustBeAbsolute }
     // A turn needs some payload: text, an image, a mention, a skill or a file.
     if (!message && attachments.length === 0 && !input.mentions?.length && !input.skills?.length && !files.length)
-      return { ok: false, message: 'Conversation turn message is required.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationTurnMessageIsRequired }
     // A resting session's folder is held from here until its turn is under
     // way (`activeTurnId`, which puts it among the live folders): a return or
     // removal of the folder waits for the start, and the start for one under
@@ -1473,7 +1482,7 @@ export class ConversationRuntime {
     }
 
     const adapter = this.getAdapterForProviderId(session.providerId)
-    if (!adapter) return { ok: false, message: 'Conversation provider is unavailable.' }
+    if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
     const steerRefused = isSessionBusy(session) ? steerRefusal(session, adapter) : null
     if (steerRefused) return steerBusy(steerRefused)
 
@@ -1484,7 +1493,7 @@ export class ConversationRuntime {
     // A provider without the mode would ignore it and run the turn with its
     // tools live.
     if (!runsTurnMode(session.capabilities, mode))
-      return { ok: false, message: `This provider does not support ${mode} mode.` }
+      return { ok: false, message: copy.main.conversationRuntime.thisProviderDoesNotSupport(mode) }
 
     // A message that opens with a slash command is run by the CLI, which reads
     // everything after the name as its arguments: skill text would push the
@@ -1517,7 +1526,10 @@ export class ConversationRuntime {
         tools: session.capabilities?.tools === true,
       })
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'Attached skills could not be loaded.' }
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.attachedSkillsCouldNotBe,
+      }
     }
     // Resolving a skill may await disk or installation; another send can take
     // the session while that happens, so acquire the turn only after rechecking.
@@ -1527,7 +1539,7 @@ export class ConversationRuntime {
       this.revertingScopes.has(session.fileScope) ||
       this.deletingTranscripts.has(this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)) ||
       this.rewindingTranscripts.has(this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId))
-    if (gone()) return { ok: false, message: 'Conversation is no longer available.' }
+    if (gone()) return { ok: false, message: copy.main.conversationRuntime.conversationIsNoLongerAvailable }
     // A steer is sent only over a turn that is still open; a send made as a
     // steer over a turn that has since ended is an ordinary send.
     if (isSessionBusy(session) && !input.steer) return busyRefusal(session)
@@ -1543,7 +1555,7 @@ export class ConversationRuntime {
         workspaceRoot: session.workspaceRoot,
       })
       if (!prepared.ok) return { ok: false, message: prepared.message }
-      if (gone()) return { ok: false, message: 'Conversation is no longer available.' }
+      if (gone()) return { ok: false, message: copy.main.conversationRuntime.conversationIsNoLongerAvailable }
     }
     // The resolver keeps one of each skill, so a skill attached again is sent once.
     if (opensWithCommand) {
@@ -1675,7 +1687,7 @@ export class ConversationRuntime {
           // Stopped while its message waited to be written (a Stop, the
           // session ending): that stop has already settled the session.
           if (session.activeTurnId !== turnId || session.canceledTurnIds.has(turnId))
-            return { ok: false, message: 'The message was not sent: the conversation was stopped first.' }
+            return { ok: false, message: copy.main.conversationRuntime.theMessageWasNotSent }
           // The log refused it: the turn never began, and the session is as it was.
           session.activeTurnId = null
           session.pendingRequestId = null
@@ -1687,7 +1699,7 @@ export class ConversationRuntime {
           session.workingStretch = before.workingStretch
           session.resting = before.resting
           session.updatedAt = this.now()
-          return { ok: false, message: 'The message was not sent: the conversation could not be saved to disk.' }
+          return { ok: false, message: copy.main.conversationRuntime.theMessageWasNotSent2 }
         }
         // The model sees prior completed turns plus this message, so it has memory.
         // Stateful providers own their history natively — replaying ours would
@@ -1759,7 +1771,7 @@ export class ConversationRuntime {
             this.eventForSession(currentSession, 'turn_failed', {
               turnId: ownTurnId,
               reason: 'provider',
-              message: "The agent's stream ended before the turn finished.",
+              message: copy.main.conversationRuntime.theAgentsStreamEndedBefore,
             }),
             { turnId: ownTurnId },
           )
@@ -1950,7 +1962,7 @@ export class ConversationRuntime {
       .catch(() => undefined)
       .then(async (): Promise<ProviderTurn | ConversationSessionActionResult> => {
         if (session.status === 'stopped' || this.sessions.get(session.sessionId) !== session)
-          return { ok: false, message: 'Conversation is no longer available.' }
+          return { ok: false, message: copy.main.conversationRuntime.conversationIsNoLongerAvailable }
         const refused = steerRefusal(session, adapter)
         if (refused) return steerBusy(refused)
         // Checked again where the steer is handed to the agent, with nothing
@@ -2027,7 +2039,10 @@ export class ConversationRuntime {
     try {
       outcome = await handover
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'The message could not be delivered.' }
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.theMessageCouldNotBe,
+      }
     }
     if ('ok' in outcome) return outcome
     return outcome.ended
@@ -2131,7 +2146,7 @@ export class ConversationRuntime {
   /** Append and publish an event outside any session's emissions, or fail saying the log did not take it. */
   private async commitOrThrow(root: string, path: string, event: ConversationEvent): Promise<void> {
     if (this.publish(event, await this.eventLog.append(path, event, root).catch(() => 'failed' as const))) return
-    throw new Error('The conversation could not be saved to disk.')
+    throw new Error(copy.main.conversationRuntime.theConversationCouldNotBe)
   }
 
   private notify(event: ConversationEvent): void {
@@ -2155,20 +2170,23 @@ export class ConversationRuntime {
     const requestIsPending =
       session.pendingRequestId === input.requestId || session.pendingApprovalRequestIds.has(input.requestId)
     if (!session.activeTurnId || !requestIsPending) {
-      return { ok: false, message: 'Conversation approval request is invalid.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationApprovalRequestIsInvalid }
     }
     if (session.answeredApprovals.has(input.requestId))
-      return { ok: false, message: 'This request has already been answered.' }
+      return { ok: false, message: copy.main.conversationRuntime.thisRequestHasAlreadyBeen }
     if (input.requestKind) {
       const asked = session.approvalRequests.get(input.requestId)?.requestKind ?? 'tool'
       if (asked !== input.requestKind)
         return {
           ok: false,
-          message: `This request is ${REQUEST_KIND_NAMES[asked] ?? 'another kind of request'}, not ${REQUEST_KIND_NAMES[input.requestKind]}.`,
+          message: copy.main.conversationRuntime.thisRequestIsNot(
+            REQUEST_KIND_NAMES[asked],
+            REQUEST_KIND_NAMES[input.requestKind],
+          ),
         }
     }
     const adapter = this.getAdapterForProviderId(session.providerId)
-    if (!adapter) return { ok: false, message: 'Conversation provider is unavailable.' }
+    if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
 
     // Held to the caller's limit before anything of the answer is kept (a
     // rule it saves), and again where the agent is handed it.
@@ -2181,7 +2199,7 @@ export class ConversationRuntime {
       const request = session.approvalRequests.get(input.requestId)
       if (!request || (request.requestKind && request.requestKind !== 'tool')) {
         session.answeredApprovals.delete(input.requestId)
-        return { ok: false, message: 'This request can only be allowed once.' }
+        return { ok: false, message: copy.main.conversationRuntime.thisRequestCanOnlyBe }
       }
       try {
         remembered = await this.approvalRules.remember(
@@ -2192,7 +2210,10 @@ export class ConversationRuntime {
         )
       } catch (error) {
         session.answeredApprovals.delete(input.requestId)
-        return { ok: false, message: error instanceof Error ? error.message : 'Permission rule could not be saved.' }
+        return {
+          ok: false,
+          message: error instanceof Error ? error.message : copy.main.conversationRuntime.permissionRuleCouldNotBe,
+        }
       }
     }
 
@@ -2283,11 +2304,12 @@ export class ConversationRuntime {
     session: RuntimeSession,
     input: ConversationSetPermissionInput,
   ): Promise<ConversationSessionActionResult> {
-    if (session.status === 'stopped') return { ok: false, message: 'Conversation session is stopped.' }
+    if (session.status === 'stopped')
+      return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsStopped }
     const adapter = this.getAdapterForProviderId(session.providerId)
-    if (!adapter) return { ok: false, message: 'Conversation provider is unavailable.' }
+    if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
     if (!adapter.setPermissionPreset) {
-      return { ok: false, message: 'This conversation provider cannot change tool permissions mid-conversation.' }
+      return { ok: false, message: copy.main.conversationRuntime.thisConversationProviderCannotChange }
     }
     const ceiling = this.subagentPresetCeiling?.({
       workspaceId: session.workspaceId,
@@ -2295,7 +2317,7 @@ export class ConversationRuntime {
       current: session.permissionPreset,
     })
     if (ceiling && isLooserCliPermissionPreset(input.permissionPreset, ceiling))
-      return { ok: false, message: 'A subagent cannot run with more permission than its parent.' }
+      return { ok: false, message: copy.main.conversationRuntime.aSubagentCannotRunWith }
     const applied = await adapter.setPermissionPreset({
       ...session,
       permissionPreset: input.permissionPreset,
@@ -2356,10 +2378,11 @@ export class ConversationRuntime {
   /** Reconnect, switch or sign in to one of a live chat's MCP servers, through its provider. */
   async mcpServerAction(input: ConversationMcpServerActionInput): Promise<ConversationMcpServerActionResult> {
     const session = this.sessions.get(input.sessionId)
-    if (!session || session.status === 'stopped') return { ok: false, message: 'Conversation session is not running.' }
+    if (!session || session.status === 'stopped')
+      return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsNotRunning }
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter?.mcpServerAction || !session.capabilities?.mcpServerActions?.includes(input.action))
-      return { ok: false, message: 'This chat cannot do that to its MCP servers.' }
+      return { ok: false, message: copy.main.conversationRuntime.thisChatCannotDoThat }
     return adapter.mcpServerAction({ ...session, serverId: input.serverId, action: input.action })
   }
 
@@ -2382,13 +2405,14 @@ export class ConversationRuntime {
     input: ConversationSetModelInput,
   ): Promise<ConversationSessionActionResult> {
     const modelId = input.modelId.trim()
-    if (!modelId) return { ok: false, message: 'Conversation model is invalid.' }
-    if (session.status === 'stopped') return { ok: false, message: 'Conversation session is stopped.' }
+    if (!modelId) return { ok: false, message: copy.main.conversationRuntime.conversationModelIsInvalid }
+    if (session.status === 'stopped')
+      return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsStopped }
     if (modelId === session.modelId) return { ok: true, session: this.toSummary(session) }
     const adapter = this.getAdapterForProviderId(session.providerId)
-    if (!adapter) return { ok: false, message: 'Conversation provider is unavailable.' }
+    if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
     if (!adapter.setModel || session.capabilities?.liveModelSwitch !== true) {
-      return { ok: false, message: 'This conversation provider cannot change models mid-conversation.' }
+      return { ok: false, message: copy.main.conversationRuntime.thisConversationProviderCannotChange2 }
     }
     // Checked again where the switch is handed to the agent, after the model
     // changes queued before it.
@@ -2423,9 +2447,9 @@ export class ConversationRuntime {
       if (session.backgroundTasks && (await adapter?.stopBackgroundTasks?.(session.sessionId)))
         return { ok: true, session: this.toSummary(session) }
       if (abandoned) return { ok: true, session: this.toSummary(session) }
-      return { ok: false, message: 'Conversation session has no active turn.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationSessionHasNoActive }
     }
-    if (!adapter) return { ok: false, message: 'Conversation provider is unavailable.' }
+    if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
 
     const turnId = session.activeTurnId
     if (turnId) this.cancelActiveTurn(session)
@@ -2436,7 +2460,7 @@ export class ConversationRuntime {
         this.eventForSession(session, 'turn_failed', {
           turnId,
           reason: 'interrupted',
-          message: 'Conversation interrupted.',
+          message: copy.main.conversationRuntime.conversationInterrupted,
         }),
         { allowCanceledTurnId: turnId },
       )
@@ -2458,12 +2482,13 @@ export class ConversationRuntime {
   async stopSubagent(input: ConversationStopSubagentInput): Promise<ConversationSessionActionResult> {
     const session = this.sessions.get(input.sessionId)
     if (!session) return sessionNotFound()
-    if (session.status === 'stopped') return { ok: false, message: 'Conversation session is stopped.' }
+    if (session.status === 'stopped')
+      return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsStopped }
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter?.stopSubagent || session.capabilities?.stopSubagent !== true)
-      return { ok: false, message: 'This chat cannot stop one agent by itself.' }
+      return { ok: false, message: copy.main.conversationRuntime.thisChatCannotStopOne }
     if (!(await adapter.stopSubagent(session.sessionId, input.toolUseId)))
-      return { ok: false, message: 'That agent is not running any more.' }
+      return { ok: false, message: copy.main.conversationRuntime.thatAgentIsNotRunning }
     return { ok: true, session: this.toSummary(session) }
   }
 
@@ -2476,14 +2501,15 @@ export class ConversationRuntime {
   async messageSubagent(input: ConversationMessageSubagentInput): Promise<ConversationSessionActionResult> {
     const session = this.sessions.get(input.sessionId)
     if (!session) return sessionNotFound()
-    if (session.status === 'stopped') return { ok: false, message: 'Conversation session is stopped.' }
+    if (session.status === 'stopped')
+      return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsStopped }
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter?.expectSubagentMessage || session.capabilities?.messageSubagent !== true)
-      return { ok: false, message: 'This chat cannot pass a message to one agent.' }
+      return { ok: false, message: copy.main.conversationRuntime.thisChatCannotPassA }
     const taskId = [...session.subagentLanes].find(([, toolUseId]) => toolUseId === input.toolUseId)?.[0]
-    if (!taskId) return { ok: false, message: 'That agent cannot be reached any more.' }
+    if (!taskId) return { ok: false, message: copy.main.conversationRuntime.thatAgentCannotBeReached }
     const words = plainLineBreaks(input.message).trim()
-    if (!words) return { ok: false, message: 'Conversation turn message is required.' }
+    if (!words) return { ok: false, message: copy.main.conversationRuntime.conversationTurnMessageIsRequired }
     adapter.expectSubagentMessage(session.sessionId, taskId)
     return this.sendTurn({
       sessionId: session.sessionId,
@@ -2510,16 +2536,22 @@ export class ConversationRuntime {
   async askSideQuestion(input: ConversationSideQuestionInput): Promise<ConversationSideQuestionResult> {
     const session = this.sessions.get(input.sessionId)
     if (!session) return sessionNotFound() as ConversationSideQuestionResult
-    if (session.status === 'stopped') return { ok: false, message: 'Conversation session is stopped.' }
+    if (session.status === 'stopped')
+      return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsStopped }
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter?.askSideQuestion || session.capabilities?.sideQuestion !== true)
-      return { ok: false, message: 'This chat cannot answer a side question.' }
+      return { ok: false, message: copy.main.conversationRuntime.thisChatCannotAnswerA }
     const key = sideQuestionKey(input.sessionId, input.requestId)
-    if (this.sideQuestions.has(key)) return { ok: false, message: 'That side question is already being answered.' }
+    if (this.sideQuestions.has(key))
+      return { ok: false, message: copy.main.conversationRuntime.thatSideQuestionIsAlready }
     const abort = new AbortController()
     this.sideQuestions.set(key, abort)
     session.sideQuestionsOpen = (session.sideQuestionsOpen ?? 0) + 1
-    const cancelled = { ok: false, cancelled: true, message: 'Side question canceled.' } as const
+    const cancelled = {
+      ok: false,
+      cancelled: true,
+      message: copy.main.conversationRuntime.sideQuestionCanceled,
+    } as const
     try {
       const result = await adapter.askSideQuestion(session.sessionId, {
         question: input.question,
@@ -2531,7 +2563,10 @@ export class ConversationRuntime {
       return result
     } catch (error) {
       if (abort.signal.aborted) return cancelled
-      return { ok: false, message: error instanceof Error ? error.message : 'The side question was not answered.' }
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.theSideQuestionWasNot,
+      }
     } finally {
       this.sideQuestions.delete(key)
       session.sideQuestionsOpen = Math.max(0, (session.sideQuestionsOpen ?? 1) - 1)
@@ -2565,7 +2600,7 @@ export class ConversationRuntime {
     input: ConversationCancelSideQuestionInput,
   ): Promise<{ ok: true } | { ok: false; message: string }> {
     const abort = this.sideQuestions.get(sideQuestionKey(input.sessionId, input.requestId))
-    if (!abort) return { ok: false, message: 'That side question is not being answered.' }
+    if (!abort) return { ok: false, message: copy.main.conversationRuntime.thatSideQuestionIsNot }
     abort.abort()
     return { ok: true }
   }
@@ -2578,17 +2613,18 @@ export class ConversationRuntime {
    */
   async readContextBreakdown(input: ConversationContextBreakdownInput): Promise<ConversationContextBreakdownResult> {
     const session = this.sessions.get(input.sessionId)
-    if (!session) return { ok: false, reason: 'failed', message: 'Conversation session not found.' }
+    if (!session)
+      return { ok: false, reason: 'failed', message: copy.main.conversationRuntime.conversationSessionNotFound }
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter?.readContextBreakdown || session.capabilities?.contextBreakdown !== true)
-      return { ok: false, reason: 'unsupported', message: "This chat's agent does not report context usage." }
+      return { ok: false, reason: 'unsupported', message: copy.main.conversationRuntime.thisChatsAgentDoesNot }
     try {
       return await adapter.readContextBreakdown(session.sessionId)
     } catch (error) {
       return {
         ok: false,
         reason: 'failed',
-        message: error instanceof Error ? error.message : 'The breakdown could not be read.',
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.theBreakdownCouldNotBe,
       }
     }
   }
@@ -2609,7 +2645,7 @@ export class ConversationRuntime {
       chatWaitKey('start', this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)),
     )
     const adapter = this.getAdapterForProviderId(session.providerId)
-    if (!adapter) return { ok: false, message: 'Conversation provider is unavailable.' }
+    if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
 
     const turnId = session.activeTurnId
     if (turnId) {
@@ -2619,7 +2655,7 @@ export class ConversationRuntime {
         this.eventForSession(session, 'turn_failed', {
           turnId,
           reason: 'interrupted',
-          message: 'Conversation stopped.',
+          message: copy.main.conversationRuntime.conversationStopped,
         }),
         { allowCanceledTurnId: turnId },
       )
@@ -2704,15 +2740,14 @@ export class ConversationRuntime {
     sessionId: string
   }): Promise<{ ok: true; target: ConversationTerminalHandoffTarget } | { ok: false; message: string }> {
     const session = this.sessions.get(input.sessionId)
-    if (!session) return { ok: false, message: 'Conversation session is invalid.' }
+    if (!session) return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsInvalid }
     // One handoff at a time: a second would open a second terminal on the session.
     if (this.terminalHandoffs.has(session.sessionId))
-      return { ok: false, message: 'This chat is already moving to a terminal.' }
-    if (!session.stateful)
-      return { ok: false, message: 'This chat has no CLI session behind it for a terminal to resume.' }
+      return { ok: false, message: copy.main.conversationRuntime.thisChatIsAlreadyMoving }
+    if (!session.stateful) return { ok: false, message: copy.main.conversationRuntime.thisChatHasNoCLI }
     // Still opening, it has no settled CLI session to hand over yet.
     if (session.status === 'starting')
-      return { ok: false, message: 'The chat is still starting. Try again in a moment.' }
+      return { ok: false, message: copy.main.conversationRuntime.theChatIsStillStarting }
     const cursor = await this.readResumeCursor(
       session.workspaceRoot,
       session.workspaceId,
@@ -2723,16 +2758,15 @@ export class ConversationRuntime {
     // reaches the CLI: its first turn names the session, and the turn after
     // Edit from here names the fork. Until then there is nothing to hand over.
     if (isSessionBusy(session) && (!cursor?.sessionId || cursor.at))
-      return { ok: false, message: 'The agent has not opened its CLI session yet. Try again in a moment.' }
-    if (!cursor?.sessionId) return { ok: false, message: 'This chat has no CLI session yet. Send it a message first.' }
+      return { ok: false, message: copy.main.conversationRuntime.theAgentHasNotOpened }
+    if (!cursor?.sessionId) return { ok: false, message: copy.main.conversationRuntime.thisChatHasNoCLI2 }
     // A fork's CLI session is made by its first turn. Until then the id is
     // the chat it was forked from, and a terminal resuming it would carry
     // that chat on instead of this one.
     if (cursor.forked && cursor.at)
       return {
         ok: false,
-        message:
-          'This chat was forked from another and has no CLI session of its own yet. Send it a message first, so a terminal resumes the fork and not the chat it came from.',
+        message: copy.main.conversationRuntime.thisChatWasForkedFrom,
       }
     // After Edit from here the chat's next turn forks the CLI session at an
     // earlier point. A terminal resuming the id would load the turns the
@@ -2740,8 +2774,7 @@ export class ConversationRuntime {
     if (cursor.at)
       return {
         ok: false,
-        message:
-          'This chat was taken back to an earlier message. Send it a message first, so a terminal resumes it from where it now stands.',
+        message: copy.main.conversationRuntime.thisChatWasTakenBack,
       }
     return {
       ok: true,
@@ -2770,7 +2803,7 @@ export class ConversationRuntime {
     sessionId: string
   }): Promise<{ ok: true; stopped: { turn: boolean; agents: number } } | { ok: false; message: string }> {
     const session = this.sessions.get(input.sessionId)
-    if (!session) return { ok: false, message: 'Conversation session is invalid.' }
+    if (!session) return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsInvalid }
     this.terminalHandoffs.add(session.sessionId)
     const turn = isSessionBusy(session)
     if (session.activeTurnId) {
@@ -2787,7 +2820,7 @@ export class ConversationRuntime {
         this.eventForSession(session, 'subagent_status', {
           ...agent,
           status: 'stopped',
-          error: 'The agent stopped when the conversation moved to a terminal.',
+          error: copy.main.conversationRuntime.theAgentStoppedWhenThe2,
         }),
       )
     return { ok: true, stopped: { turn, agents: agents.length } }
@@ -3052,23 +3085,25 @@ export class ConversationRuntime {
   private async validateStartInput(
     input: ConversationStartSessionInput,
   ): Promise<{ ok: true; adapter: ConversationProviderAdapter } | { ok: false; message: string }> {
-    if (!input.workspaceRoot?.trim()) return { ok: false, message: 'Workspace root is required.' }
+    if (!input.workspaceRoot?.trim())
+      return { ok: false, message: copy.main.conversationRuntime.workspaceRootIsRequired }
     try {
       const stats = await this.stat(input.workspaceRoot)
-      if (!stats.isDirectory()) return { ok: false, message: 'Workspace path is unavailable.' }
+      if (!stats.isDirectory()) return { ok: false, message: copy.main.conversationRuntime.workspacePathIsUnavailable }
     } catch {
-      return { ok: false, message: 'Workspace path is unavailable.' }
+      return { ok: false, message: copy.main.conversationRuntime.workspacePathIsUnavailable }
     }
 
     const providerId = input.providerId.trim()
     const registryProvider = this.getProviderById(providerId)
     const adapter = this.getAdapterForProviderId(providerId)
-    if (!adapter && !registryProvider) return { ok: false, message: 'Conversation provider is not installed.' }
+    if (!adapter && !registryProvider)
+      return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsNotInstalled }
 
     if (registryProvider?.adapter.execution === 'blocked') {
       return {
         ok: false,
-        message: registryProvider.adapter.trustError ?? 'Conversation provider adapter is not trusted for execution.',
+        message: registryProvider.adapter.trustError ?? copy.main.conversationRuntime.conversationProviderAdapterIsNot,
       }
     }
 
@@ -3082,20 +3117,21 @@ export class ConversationRuntime {
     const supportsDynamicModels =
       Boolean(registryProvider?.manifest.openaiCompatible?.modelsPath) ||
       registryProvider?.manifest.providerType === 'agent-harness'
-    if (!input.modelId.trim()) return { ok: false, message: 'Conversation model is invalid.' }
+    if (!input.modelId.trim()) return { ok: false, message: copy.main.conversationRuntime.conversationModelIsInvalid }
     if (!supportsDynamicModels) {
       const models = registryProvider?.manifest.models.map((model) => model.id) ?? adapter?.listModels() ?? []
-      if (!models.includes(input.modelId.trim())) return { ok: false, message: 'Conversation model is invalid.' }
+      if (!models.includes(input.modelId.trim()))
+        return { ok: false, message: copy.main.conversationRuntime.conversationModelIsInvalid }
     }
 
     if (registryProvider?.manifest.auth) {
       const secretStatus = await this.secretStore.getStatus(providerId)
       if (!secretStatus.ok) return { ok: false, message: secretStatus.message }
       if (!secretStatus.status.configured)
-        return { ok: false, message: 'Conversation provider secret is not configured.' }
+        return { ok: false, message: copy.main.conversationRuntime.conversationProviderSecretIsNot }
     }
 
-    if (!adapter) return { ok: false, message: 'Conversation provider adapter is unavailable.' }
+    if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderAdapterIs }
 
     return { ok: true, adapter }
   }
@@ -3160,7 +3196,7 @@ export class ConversationRuntime {
     providerId: string,
   ): Promise<{ ok: true; value: string } | { ok: false; message: string }> {
     if (!this.secretStore.resolveSecret) {
-      return { ok: false, message: 'Conversation provider secret resolver is unavailable.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationProviderSecretResolverIs }
     }
     return this.secretStore.resolveSecret(providerId)
   }
@@ -3618,7 +3654,10 @@ export class ConversationRuntime {
       try {
         receipts = await this.loadReceipts(session.workspaceRoot, path)
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Command receipts are unavailable.' }
+        return {
+          ok: false,
+          message: error instanceof Error ? error.message : copy.main.conversationRuntime.commandReceiptsAreUnavailable,
+        }
       }
       const prior = receipts.get(command.id)
       if (prior) return conflict(prior.fingerprint) ? commandIdConflict() : this.answerFromReceipt(session, prior)
@@ -3634,7 +3673,10 @@ export class ConversationRuntime {
       try {
         answer = JSON.parse(JSON.stringify(await action(command))) as ConversationSessionActionResult
       } catch (error) {
-        answer = { ok: false, message: error instanceof Error ? error.message : 'Conversation command failed.' }
+        answer = {
+          ok: false,
+          message: error instanceof Error ? error.message : copy.main.conversationRuntime.conversationCommandFailed,
+        }
       }
       // A `busy` refusal ran nothing, and is no answer to keep: a retry under
       // the same id, once the turn in its way is over, runs the command. Nor
@@ -3989,7 +4031,7 @@ export class ConversationRuntime {
       !input.agentId?.trim() ||
       !input.toolUseId?.trim()
     ) {
-      return { ok: false, code: 'invalid_input', message: 'Conversation and tool identity are required.' }
+      return { ok: false, code: 'invalid_input', message: copy.main.conversationRuntime.conversationAndToolIdentityAre }
     }
     const path = this.toolDetailPath(input)
     // A detail asked for mid-stream includes every chunk published so far,
@@ -4014,17 +4056,24 @@ export class ConversationRuntime {
       typeof input.id !== 'string' ||
       !input.id
     )
-      return { ok: false, code: 'invalid_input', message: 'Conversation and event identity are required.' }
+      return {
+        ok: false,
+        code: 'invalid_input',
+        message: copy.main.conversationRuntime.conversationAndEventIdentityAre,
+      }
     const path = this.transcriptPath(input.workspaceRoot, input.workspaceId, input.agentId)
     try {
       await this.eventLog.flush(path)
       const event = await this.transcripts.eventAt(input.workspaceRoot, path, input.seq, input.id)
-      return event ? { ok: true, event } : { ok: false, code: 'not_found', message: 'This chat has no such event.' }
+      return event
+        ? { ok: true, event }
+        : { ok: false, code: 'not_found', message: copy.main.conversationRuntime.thisChatHasNoSuch }
     } catch (error) {
       return {
         ok: false,
         code: 'unavailable',
-        message: error instanceof Error ? error.message : 'Conversation transcript is unavailable.',
+        message:
+          error instanceof Error ? error.message : copy.main.conversationRuntime.conversationTranscriptIsUnavailable,
       }
     }
   }
@@ -4113,20 +4162,20 @@ export class ConversationRuntime {
 
   async renameThread(input: ConversationRenameInput, titleSource: 'user' | 'generated' = 'user') {
     if (this.deletingTranscripts.has(this.transcriptPath(input.workspaceRoot, input.workspaceId, input.agentId)))
-      return { ok: false as const, message: 'Conversation is being deleted.' }
+      return { ok: false as const, message: copy.main.conversationRuntime.conversationIsBeingDeleted }
     const title = input.title.trim().slice(0, 200)
-    if (!title) return { ok: false as const, message: 'A conversation title is required.' }
+    if (!title) return { ok: false as const, message: copy.main.conversationRuntime.aConversationTitleIsRequired }
     try {
       const threads = await this.threadIndex.list(input)
       const thread = threads.find((entry) => entry.agentId === input.agentId)
-      if (!thread) return { ok: false as const, message: 'Conversation was not found.' }
+      if (!thread) return { ok: false as const, message: copy.main.conversationRuntime.conversationWasNotFound }
       if (titleSource === 'generated' && thread.titleSource === 'user') return { ok: true as const }
       const path = this.transcriptPath(input.workspaceRoot, input.workspaceId, input.agentId)
       const pending = (this.emissionTails.get(path) ?? Promise.resolve())
         .catch(() => undefined)
         .then(async () => {
           const previous = (await this.transcripts.tail(input.workspaceRoot, path, { events: 1 })).at(-1)
-          if (!previous) throw new Error('Conversation was not found.')
+          if (!previous) throw new Error(copy.main.conversationRuntime.conversationWasNotFound)
           // The source event is authoritative even if another rename raced the index lookup.
           if (
             titleSource === 'generated' &&
@@ -4159,15 +4208,15 @@ export class ConversationRuntime {
 
   async deleteTranscript(input: ConversationTranscriptInput): Promise<ConversationTranscriptResult> {
     if (!input.workspaceRoot?.trim() || !input.workspaceId?.trim() || !input.agentId?.trim())
-      return { ok: false, message: 'Conversation identity is required.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationIdentityIsRequired }
     const path = this.transcriptPath(input.workspaceRoot, input.workspaceId, input.agentId)
     const fileScope = await this.checkpoints.fileScope(input.workspaceRoot)
     // A start or revert of this chat still waiting for its folder gives way.
     const { start, revert } = this.abandonChatStarts(path)
     if (this.revertingScopes.has(fileScope) && !revert)
-      return { ok: false, message: 'Workspace files are being reverted.' }
+      return { ok: false, message: copy.main.conversationRuntime.workspaceFilesAreBeingReverted }
     if (this.deletingTranscripts.has(path) || (this.startingTranscripts.has(path) && !start))
-      return { ok: false, message: 'Conversation lifecycle operation is already in progress.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationLifecycleOperationIs }
     const matching = Array.from(this.sessions.values()).filter(
       (session) =>
         session.workspaceRoot === input.workspaceRoot &&
@@ -4175,7 +4224,7 @@ export class ConversationRuntime {
         session.agentId === input.agentId,
     )
     if (matching.some((session) => isSessionBusy(session) || session.status === 'starting'))
-      return { ok: false, message: 'Stop the active conversation turn before deleting it.' }
+      return { ok: false, message: copy.main.conversationRuntime.stopTheActiveConversationTurn }
     this.deletingTranscripts.add(path)
     try {
       for (const session of matching)
@@ -4426,7 +4475,7 @@ export class ConversationRuntime {
     options: { all?: boolean; closeOpenTurns?: boolean; maxBytes?: number } = {},
   ): Promise<ConversationTranscriptResult> {
     if (!input.workspaceRoot?.trim() || !input.workspaceId?.trim() || !input.agentId?.trim()) {
-      return { ok: false, message: 'Conversation transcript request is invalid.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationTranscriptRequestIs }
     }
     const filePath = this.transcriptPath(input.workspaceRoot, input.workspaceId, input.agentId)
     // Buffered deltas first, so a reload mid-stream sees everything emitted.
@@ -4438,7 +4487,11 @@ export class ConversationRuntime {
         bytes: options.maxBytes,
       })
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'Conversation transcript is unavailable.' }
+      return {
+        ok: false,
+        message:
+          error instanceof Error ? error.message : copy.main.conversationRuntime.conversationTranscriptIsUnavailable,
+      }
     }
     const live = Array.from(this.sessions.values()).some(
       (session) =>
@@ -4536,7 +4589,11 @@ export class ConversationRuntime {
       const result = await this.transcripts.sync(key.workspaceRoot, path, input)
       return { ok: true, ...result }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'Conversation transcript is unavailable.' }
+      return {
+        ok: false,
+        message:
+          error instanceof Error ? error.message : copy.main.conversationRuntime.conversationTranscriptIsUnavailable,
+      }
     }
   }
 
@@ -4549,7 +4606,11 @@ export class ConversationRuntime {
     try {
       return { ok: true, page: await this.transcripts.before(key.workspaceRoot, path, beforeCursor, turnLimit) }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'Conversation transcript is unavailable.' }
+      return {
+        ok: false,
+        message:
+          error instanceof Error ? error.message : copy.main.conversationRuntime.conversationTranscriptIsUnavailable,
+      }
     }
   }
 
@@ -4584,7 +4645,7 @@ export class ConversationRuntime {
 
   async recoverTranscript(input: ConversationTranscriptInput): Promise<void> {
     if (this.deletingTranscripts.has(this.transcriptPath(input.workspaceRoot, input.workspaceId, input.agentId)))
-      throw new Error('Conversation is being deleted.')
+      throw new Error(copy.main.conversationRuntime.conversationIsBeingDeleted)
     await this.initializeSequence(input)
   }
 
@@ -4699,7 +4760,7 @@ export class ConversationRuntime {
     } catch (error) {
       return {
         ok: false as const,
-        message: error instanceof Error ? error.message : 'Permission rules are unavailable.',
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.permissionRulesAreUnavailable,
       }
     }
   }
@@ -4710,7 +4771,7 @@ export class ConversationRuntime {
     } catch (error) {
       return {
         ok: false as const,
-        message: error instanceof Error ? error.message : 'Permission rule could not be revoked.',
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.permissionRuleCouldNotBe2,
       }
     }
   }
@@ -4719,10 +4780,10 @@ export class ConversationRuntime {
     const scope = await this.checkpoints.fileScope(input.key.workspaceRoot)
     const path = this.transcriptPath(input.key.workspaceRoot, input.key.workspaceId, input.key.agentId)
     if (this.revertingScopes.has(scope) || this.deletingTranscripts.has(path) || this.startingTranscripts.has(path))
-      return { ok: false, message: 'A workspace lifecycle operation is already in progress.' }
+      return { ok: false, message: copy.main.conversationRuntime.aWorkspaceLifecycleOperationIs }
     const sharingFiles = Array.from(this.sessions.values()).filter((session) => session.fileScope === scope)
     if (sharingFiles.some((session) => isSessionBusy(session) || session.status === 'starting'))
-      return { ok: false, message: 'Stop the running turn before reverting files.' }
+      return { ok: false, message: copy.main.conversationRuntime.stopTheRunningTurnBefore }
     this.revertingScopes.add(scope)
     let folderHold: WorktreeHold | null = null
     try {
@@ -4791,8 +4852,9 @@ export class ConversationRuntime {
   async rewindToTurn(input: ConversationRewindInput): Promise<ConversationRewindResult> {
     const { key, turnSeq } = input
     if (!key?.workspaceRoot?.trim() || !key.workspaceId?.trim() || !key.agentId?.trim())
-      return { ok: false, message: 'Conversation identity is required.' }
-    if (!Number.isSafeInteger(turnSeq) || turnSeq < 1) return { ok: false, message: 'The message to edit is invalid.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationIdentityIsRequired }
+    if (!Number.isSafeInteger(turnSeq) || turnSeq < 1)
+      return { ok: false, message: copy.main.conversationRuntime.theMessageToEditIs }
     const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
     const scope = await this.checkpoints.fileScope(key.workspaceRoot)
     // A start or revert of this chat still waiting for its folder gives way.
@@ -4803,7 +4865,7 @@ export class ConversationRuntime {
       (this.startingTranscripts.has(path) && !abandoned.start) ||
       this.rewindingTranscripts.has(path)
     )
-      return { ok: false, message: 'A workspace lifecycle operation is already in progress.' }
+      return { ok: false, message: copy.main.conversationRuntime.aWorkspaceLifecycleOperationIs }
     const live = Array.from(this.sessions.values()).filter(
       (session) =>
         session.workspaceRoot === key.workspaceRoot &&
@@ -4812,7 +4874,7 @@ export class ConversationRuntime {
         session.status !== 'stopped',
     )
     if (live.some((session) => isSessionBusy(session) || session.status === 'starting'))
-      return { ok: false, message: 'Stop the running turn before editing an earlier message.' }
+      return { ok: false, message: copy.main.conversationRuntime.stopTheRunningTurnBefore2 }
     this.rewindingTranscripts.add(path)
     try {
       await this.initializeSequence(key)
@@ -4822,7 +4884,7 @@ export class ConversationRuntime {
       const providerId = live[0]?.providerId ?? target.event.providerId
       const adapter = this.getAdapterForProviderId(providerId)
       if (!adapter?.rewind || adapter.capabilities?.rewind !== true)
-        return { ok: false, message: 'This agent cannot go back to an earlier message.' }
+        return { ok: false, message: copy.main.conversationRuntime.thisAgentCannotGoBack }
       // A live session drops its child now; without one, the next session
       // starts from the cursor the event below records.
       for (const session of live) {
@@ -4864,7 +4926,10 @@ export class ConversationRuntime {
       await pending
       return { ok: true }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'The conversation could not go back.' }
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.theConversationCouldNotGo,
+      }
     } finally {
       this.rewindingTranscripts.delete(path)
     }
@@ -4888,7 +4953,7 @@ export class ConversationRuntime {
   async handoffConversation(input: ConversationHandoffInput): Promise<ConversationHandoffResult> {
     const { key } = input
     if (!key?.workspaceRoot?.trim() || !key.workspaceId?.trim() || !key.agentId?.trim())
-      return { ok: false, message: 'Conversation identity is required.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationIdentityIsRequired }
     const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
     const scope = await this.checkpoints.fileScope(key.workspaceRoot)
     // A start or revert of this chat still waiting for its folder gives way.
@@ -4899,7 +4964,7 @@ export class ConversationRuntime {
       (this.startingTranscripts.has(path) && !abandoned.start) ||
       this.rewindingTranscripts.has(path)
     )
-      return { ok: false, message: 'A workspace lifecycle operation is already in progress.' }
+      return { ok: false, message: copy.main.conversationRuntime.aWorkspaceLifecycleOperationIs }
     const live = Array.from(this.sessions.values()).filter(
       (session) =>
         session.workspaceRoot === key.workspaceRoot &&
@@ -4918,10 +4983,10 @@ export class ConversationRuntime {
       const modelId = live[0]?.modelId ?? stored.at(-1)?.modelId ?? ''
       const adapter = this.getAdapterForProviderId(providerId)
       if (!adapter?.handoff || adapter.capabilities?.handoff !== true)
-        return { ok: false, message: 'This agent cannot hand a chat off to a new session.' }
+        return { ok: false, message: copy.main.conversationRuntime.thisAgentCannotHandA }
       const cursor = await this.readResumeCursor(key.workspaceRoot, key.workspaceId, key.agentId, providerId)
       if (cursor?.handoffPath && !cursor.sessionId)
-        return { ok: false, message: 'This chat is handed off already: your next message starts the new session.' }
+        return { ok: false, message: copy.main.conversationRuntime.thisChatIsHandedOff }
       const at = this.now()
       // Loaded when a chat is handed off, not with the runtime: it reads
       // replies with the export's Markdown parser, which a server checks for
@@ -4930,7 +4995,7 @@ export class ConversationRuntime {
       const written = writeHandoffMarkdown(
         stored,
         {
-          title: latestConversationTitle(stored) ?? 'Chat',
+          title: latestConversationTitle(stored) ?? copy.main.conversationRuntime.chat,
           project: basename(key.workspaceRoot) || null,
           engine: adapter.displayName ?? null,
           model: modelId || null,
@@ -4942,7 +5007,7 @@ export class ConversationRuntime {
         // when it does not open on the transcript's first event.
         { truncated: (stored[0]?.seq ?? 1) > 1, maxBytes: MAX_CONVERSATION_METADATA_BYTES },
       )
-      if (written.messages === 0) return { ok: false, message: 'This chat has no messages to hand off yet.' }
+      if (written.messages === 0) return { ok: false, message: copy.main.conversationRuntime.thisChatHasNoMessages }
       const file = this.handoffFilePath(key, at)
       await writeConversationStorage(key.workspaceRoot, file, written.markdown)
       // Only now, with the file on disk, does the session go.
@@ -4986,7 +5051,7 @@ export class ConversationRuntime {
     } catch (error) {
       return {
         ok: false,
-        message: error instanceof Error ? error.message : 'The conversation could not be handed off.',
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.theConversationCouldNotBe2,
       }
     } finally {
       this.rewindingTranscripts.delete(path)
@@ -5125,12 +5190,11 @@ export class ConversationRuntime {
     )
     const { target, cursor, uncharted, fromSeq, handoff } = walk
     if (target?.type !== 'user_message')
-      return { ok: false, message: 'That message is no longer in this conversation.' }
+      return { ok: false, message: copy.main.conversationRuntime.thatMessageIsNoLonger }
     if (!cursor && uncharted)
       return {
         ok: false,
-        message:
-          'There is no record of where the agent stood before this message, so the conversation cannot go back to it.',
+        message: copy.main.conversationRuntime.thereIsNoRecordOf,
       }
     return { ok: true, event: target, cursor, fromSeq, ...(handoff ? { handoffPath: handoff } : {}) }
   }
@@ -5154,14 +5218,14 @@ export class ConversationRuntime {
     const { key } = input
     const newAgentId = typeof input.newAgentId === 'string' ? input.newAgentId.trim() : ''
     if (!key?.workspaceRoot?.trim() || !key.workspaceId?.trim() || !key.agentId?.trim() || !newAgentId)
-      return { ok: false, message: 'Conversation identity is required.' }
-    if (newAgentId === key.agentId) return { ok: false, message: 'A fork needs a chat of its own.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationIdentityIsRequired }
+    if (newAgentId === key.agentId) return { ok: false, message: copy.main.conversationRuntime.aForkNeedsAChat }
     if (
       input.side === 'user'
         ? !Number.isSafeInteger(input.turnSeq) || input.turnSeq < 1
         : input.side !== 'assistant' || typeof input.turnId !== 'string' || !input.turnId
     )
-      return { ok: false, message: 'The message to fork from is invalid.' }
+      return { ok: false, message: copy.main.conversationRuntime.theMessageToForkFrom }
     const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
     const forkPath = this.transcriptPath(key.workspaceRoot, key.workspaceId, newAgentId)
     const scope = await this.checkpoints.fileScope(key.workspaceRoot)
@@ -5174,10 +5238,10 @@ export class ConversationRuntime {
           this.rewindingTranscripts.has(busy),
       )
     )
-      return { ok: false, message: 'A workspace lifecycle operation is already in progress.' }
+      return { ok: false, message: copy.main.conversationRuntime.aWorkspaceLifecycleOperationIs }
     const live = this.liveSessionFor(path)
     if (live && (isSessionBusy(live) || live.status === 'starting'))
-      return { ok: false, message: 'Stop the running turn before forking from an earlier message.' }
+      return { ok: false, message: copy.main.conversationRuntime.stopTheRunningTurnBefore3 }
     // The fork's transcript is held the way a start holds it, so nothing
     // starts a session on it while it is being written.
     this.startingTranscripts.add(forkPath)
@@ -5188,14 +5252,15 @@ export class ConversationRuntime {
         this.liveSessionFor(forkPath) ||
         (await this.transcripts.tail(key.workspaceRoot, forkPath, { events: 1 })).length
       )
-        return { ok: false, message: 'The chat to fork into already has a conversation.' }
+        return { ok: false, message: copy.main.conversationRuntime.theChatToForkInto }
       const stored = await this.transcripts.tail(key.workspaceRoot, path, { compact: true })
       const providerId = live?.providerId ?? stored.at(-1)?.providerId ?? ''
       const modelId = live?.modelId ?? stored.at(-1)?.modelId ?? ''
       const plan = planFork(stored, input, providerId)
       if (!plan.ok) return plan
       const adapter = this.getAdapterForProviderId(providerId)
-      if (!adapter || adapter.capabilities?.fork !== true) return { ok: false, message: 'This agent cannot be forked.' }
+      if (!adapter || adapter.capabilities?.fork !== true)
+        return { ok: false, message: copy.main.conversationRuntime.thisAgentCannotBeForked }
 
       let cursor: ConversationProviderCursor | null = null
       if (adapter.sessions === 'stateful') {
@@ -5258,7 +5323,7 @@ export class ConversationRuntime {
       if ((await Promise.all(appended)).includes('failed')) {
         await this.eventLog.close(forkPath)
         await this.history.remove(forkPath, key.workspaceRoot).catch(() => undefined)
-        return { ok: false, message: 'The fork could not be saved to disk.' }
+        return { ok: false, message: copy.main.conversationRuntime.theForkCouldNotBe }
       }
       this.sequences.set(forkPath, events.length)
       await this.eventLog.close(forkPath)
@@ -5267,7 +5332,10 @@ export class ConversationRuntime {
       this.runInBackground(this.threadIndex.refresh(forkKey).catch(() => undefined))
       return { ok: true }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'The conversation could not be forked.' }
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.theConversationCouldNotBe3,
+      }
     } finally {
       this.startingTranscripts.delete(forkPath)
     }
@@ -5285,17 +5353,17 @@ export class ConversationRuntime {
   async importTranscript(input: ConversationImportTranscriptInput): Promise<ConversationImportTranscriptResult> {
     const { key } = input
     if (!key?.workspaceRoot?.trim() || !key.workspaceId?.trim() || !key.agentId?.trim())
-      return { ok: false, message: 'Conversation identity is required.' }
+      return { ok: false, message: copy.main.conversationRuntime.conversationIdentityIsRequired }
     const providerSessionId = input.providerSessionId?.trim()
     if (!providerSessionId || !input.providerId?.trim())
-      return { ok: false, message: 'The session to import is required.' }
+      return { ok: false, message: copy.main.conversationRuntime.theSessionToImportIs }
     const path = this.transcriptPath(key.workspaceRoot, key.workspaceId, key.agentId)
     if (this.deletingTranscripts.has(path) || this.startingTranscripts.has(path) || this.liveSessionFor(path))
-      return { ok: false, message: 'The chat to import into is in use.' }
+      return { ok: false, message: copy.main.conversationRuntime.theChatToImportInto }
     this.startingTranscripts.add(path)
     try {
       if ((await this.transcripts.tail(key.workspaceRoot, path, { events: 1 })).length)
-        return { ok: false, message: 'The chat to import into already has a conversation.' }
+        return { ok: false, message: copy.main.conversationRuntime.theChatToImportInto2 }
       const envelope = {
         sessionId: 'imported',
         workspaceId: key.workspaceId,
@@ -5329,7 +5397,7 @@ export class ConversationRuntime {
       if ((await Promise.all(appended)).includes('failed')) {
         await this.eventLog.close(path)
         await this.history.remove(path, key.workspaceRoot).catch(() => undefined)
-        return { ok: false, message: 'The imported conversation could not be saved to disk.' }
+        return { ok: false, message: copy.main.conversationRuntime.theImportedConversationCouldNot }
       }
       this.sequences.set(path, events.length)
       await this.eventLog.close(path)
@@ -5340,7 +5408,10 @@ export class ConversationRuntime {
       this.runInBackground(this.threadIndex.refresh(key).catch(() => undefined))
       return { ok: true }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'The conversation could not be imported.' }
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : copy.main.conversationRuntime.theConversationCouldNotBe4,
+      }
     } finally {
       this.startingTranscripts.delete(path)
     }
@@ -5591,8 +5662,8 @@ function busyRefusal(session: RuntimeSession): ConversationSessionActionResult {
     code: 'busy',
     retryAfterMs: TURN_BUSY_RETRY_MS,
     message: session.pendingRequestId
-      ? 'Conversation turn is awaiting approval.'
-      : 'Conversation turn is already in progress.',
+      ? copy.main.conversationRuntime.conversationTurnIsAwaitingApproval
+      : copy.main.conversationRuntime.conversationTurnIsAlreadyIn,
   }
 }
 
@@ -5605,7 +5676,7 @@ function staleRefusal(): ConversationSessionActionResult {
   return {
     ok: false,
     code: 'stale',
-    message: 'This message was written a while ago and was not sent. Send it again to send it now.',
+    message: copy.main.conversationRuntime.thisMessageWasWrittenA,
   }
 }
 
@@ -5701,7 +5772,7 @@ function syntheticTurnClosures(events: ConversationEvent[], after: number): Conv
     modelId: source.modelId,
     type: 'turn_failed',
     createdAt: source.createdAt,
-    payload: { turnId, reason: 'interrupted', message: 'The app closed while this turn was streaming.' },
+    payload: { turnId, reason: 'interrupted', message: copy.main.conversationRuntime.theAppClosedWhileThis },
   }))
 }
 
@@ -5867,7 +5938,7 @@ function planFork(
   let fromSeq: number
   if (input.side === 'user') {
     cut = visible.findIndex((event) => event.type === 'user_message' && event.seq === input.turnSeq)
-    if (cut === -1) return { ok: false, message: 'That message is no longer in this conversation.' }
+    if (cut === -1) return { ok: false, message: copy.main.conversationRuntime.thatMessageIsNoLonger }
     fromSeq = input.turnSeq
   } else {
     const end = visible.findLastIndex((event) => isTurnEnd(event) && turnOf(event) === input.turnId)
@@ -5875,8 +5946,8 @@ function planFork(
       return {
         ok: false,
         message: visible.some((event) => turnOf(event) === input.turnId)
-          ? 'Only a reply that has finished can be forked from.'
-          : 'That reply is no longer in this conversation.',
+          ? copy.main.conversationRuntime.onlyAReplyThatHas
+          : copy.main.conversationRuntime.thatReplyIsNoLonger,
       }
     cut = end + 1
     const opened = visible.find((event) => event.type === 'user_message' && turnOf(event) === input.turnId)

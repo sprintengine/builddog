@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { extname } from 'node:path'
+import { copy } from '../../shared/copy'
 
 // Cloudflare Pages, spoken to directly: no CI, no Wrangler, nothing installed.
 // A deployment is a whole snapshot of the site, uploaded the way Pages' Direct
@@ -148,7 +149,9 @@ export async function listCloudflareAccounts(input: {
   } catch (error) {
     return {
       ok: false,
-      message: `Could not reach Cloudflare (${error instanceof Error ? error.message : 'the request failed'}).`,
+      message: copy.main.artifacts.cloudflarePagesClient.couldNotReachCloudflare(
+        error instanceof Error ? error.message : undefined,
+      ),
     }
   }
   const envelope = envelopeOf(await response.json().catch(() => ({})))
@@ -185,7 +188,7 @@ export function createCloudflarePagesClient(input: {
   ): Promise<{ ok: true; result: unknown } | { ok: false; status: number; message: string }> {
     const bearer = options.bearer ?? (await input.token())
     if (!bearer)
-      return { ok: false, status: 0, message: 'No Cloudflare API token is saved. Add one on Settings ▸ Artifacts.' }
+      return { ok: false, status: 0, message: copy.main.artifacts.cloudflarePagesClient.noCloudflareAPITokenIs }
     const headers: Record<string, string> = { Authorization: `Bearer ${bearer}` }
     let body: string | FormData | undefined
     if (options.json !== undefined) {
@@ -198,8 +201,12 @@ export function createCloudflarePagesClient(input: {
     try {
       response = await fetchImpl(`${base}/${path}`, { method, headers, ...(body !== undefined ? { body } : {}) })
     } catch (error) {
-      const reason = error instanceof Error ? error.message : 'the request failed'
-      return { ok: false, status: 0, message: `Could not reach Cloudflare to ${what} (${reason}).` }
+      const reason = error instanceof Error ? error.message : undefined
+      return {
+        ok: false,
+        status: 0,
+        message: copy.main.artifacts.cloudflarePagesClient.couldNotReachCloudflareTo(what, reason),
+      }
     }
     const envelope = envelopeOf(await response.json().catch(() => ({})))
     if (!response.ok || envelope.success === false) {
@@ -234,7 +241,7 @@ export function createCloudflarePagesClient(input: {
         return {
           ok: false,
           status: 404,
-          message: `The account has no Pages project named "${input.projectName}".`,
+          message: copy.main.artifacts.cloudflarePagesClient.theAccountHasNoPages(input.projectName),
         }
       }
       return answered
@@ -281,7 +288,7 @@ export function createCloudflarePagesClient(input: {
         const status = (envelopeOf(user.result) as Record<string, unknown>).status
         return status === 'active'
           ? { ok: true }
-          : { ok: false, message: `The API token is ${String(status ?? 'not active')}.` }
+          : { ok: false, message: copy.main.artifacts.cloudflarePagesClient.theApiTokenIs(status) }
       }
       // An account-owned token is checked against its account instead.
       const owned = await call('GET', `accounts/${account}/tokens/verify`, 'check the API token')
@@ -289,7 +296,7 @@ export function createCloudflarePagesClient(input: {
         const status = (envelopeOf(owned.result) as Record<string, unknown>).status
         return status === 'active'
           ? { ok: true }
-          : { ok: false, message: `The API token is ${String(status ?? 'not active')}.` }
+          : { ok: false, message: copy.main.artifacts.cloudflarePagesClient.theApiTokenIs(status) }
       }
       return { ok: false, message: user.message }
     },
@@ -297,18 +304,26 @@ export function createCloudflarePagesClient(input: {
     project,
 
     async deploy(files, options) {
-      if (files.length === 0) return { ok: false, message: 'There is nothing to upload.' }
+      if (files.length === 0)
+        return { ok: false, message: copy.main.artifacts.cloudflarePagesClient.thereIsNothingToUpload }
       if (files.length > MAX_FILES)
-        return { ok: false, message: `Pages takes at most ${MAX_FILES} files; the site has ${files.length}.` }
+        return {
+          ok: false,
+          message: copy.main.artifacts.cloudflarePagesClient.pagesTakesAtMostFiles(MAX_FILES, files.length),
+        }
       const tooBig = files.find((file) => file.bytes.length > MAX_FILE_BYTES)
-      if (tooBig) return { ok: false, message: `${tooBig.path} is over Pages' limit of 25 MB a file.` }
+      if (tooBig)
+        return { ok: false, message: copy.main.artifacts.cloudflarePagesClient.isOverPagesLimitOf(tooBig.path) }
 
       const found = await project()
       if (!found.ok) return { ok: false, message: found.message }
       if (found.project.sourceType) {
         return {
           ok: false,
-          message: `The Pages project "${input.projectName}" deploys from its own ${found.project.sourceType} connection, which takes no direct upload. Use a project created with Direct Upload.`,
+          message: copy.main.artifacts.cloudflarePagesClient.thePagesProjectDeploysFrom(
+            input.projectName,
+            found.project.sourceType,
+          ),
         }
       }
 
@@ -319,7 +334,8 @@ export function createCloudflarePagesClient(input: {
       )
       if (!tokenAnswer.ok) return { ok: false, message: tokenAnswer.message }
       const jwt = (envelopeOf(tokenAnswer.result) as Record<string, unknown>).jwt
-      if (typeof jwt !== 'string' || !jwt) return { ok: false, message: 'Cloudflare did not hand out an upload token.' }
+      if (typeof jwt !== 'string' || !jwt)
+        return { ok: false, message: copy.main.artifacts.cloudflarePagesClient.cloudflareDidNotHandOut }
 
       const manifest: Record<string, string> = {}
       const byHash = new Map<string, CloudflarePagesFile>()

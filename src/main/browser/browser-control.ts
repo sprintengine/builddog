@@ -5,6 +5,7 @@ import type { WebContents } from 'electron'
 import type { BrowserPointerEvent } from '../../shared/browser'
 import type { BrowserDownload } from './browser-manager'
 import { sendPageInput } from './guest-input'
+import { copy } from '../../shared/copy'
 
 // The agent's hands on a browser tab (browser-pane epic, child 6). One
 // in-process DevTools-protocol session per tab, shared with the appearance
@@ -1131,7 +1132,7 @@ const acting = new AsyncLocalStorage<ActToken>()
 class AbandonedError extends Error {}
 
 function stopIfAbandoned(): void {
-  if (acting.getStore()?.abandoned) throw new AbandonedError('The action was abandoned when the page opened a dialog.')
+  if (acting.getStore()?.abandoned) throw new AbandonedError(copy.main.browser.browserControl.theActionWasAbandonedWhen)
 }
 
 function withDeadline<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {

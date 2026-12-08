@@ -30,6 +30,7 @@ import {
 import { resolveInstalledSkillHarnesses } from './skill-harness-targets'
 import { consumeTrustToken, issueTrustToken, type TrustGrant } from './trust-tokens'
 import { readMarketplaceUpdateStates } from './update-detection'
+import { copy } from '../../shared/copy'
 
 // The marketplace as a Studio serves it (`marketplace.*`, extensions.ts in the
 // Studio protocol): its registry, each installed entry against it, reviewing
@@ -137,10 +138,11 @@ export function createStudioMarketplace(deps: StudioMarketplaceDeps): StudioMark
 
   async function registryEntry(id: string): Promise<MarketplacePluginEntry | { message: string }> {
     const answer = await registry().read()
-    if (!answer.ok) return { message: answer.message || 'The marketplace could not be read.' }
+    if (!answer.ok)
+      return { message: answer.message || copy.main.marketplace.studioMarketplace.theMarketplaceCouldNotBe }
     return (
       answer.marketplace.plugins.find((plugin) => plugin.id === id) ?? {
-        message: `${id} is not in the marketplace.`,
+        message: copy.main.marketplace.studioMarketplace.isNotInTheMarketplace(id),
       }
     )
   }
@@ -153,7 +155,7 @@ export function createStudioMarketplace(deps: StudioMarketplaceDeps): StudioMark
     run: (input: MarketplacePluginLifecycleInstallInput) => Promise<MarketplacePluginRegistryInstallResult>,
   ): Promise<MarketplacePluginRegistryInstallResult> {
     const id = input.id.trim()
-    if (!id) return { ok: false, message: 'An extension id is required.' }
+    if (!id) return { ok: false, message: copy.main.marketplace.studioMarketplace.anExtensionIdIsRequired }
     const envelope = installEnvelope(input, deps.openWorkspaceRoots())
     if (!envelope.ok) return { ok: false, message: envelope.message }
     let grant: TrustGrant | null = null
@@ -261,7 +263,7 @@ export function installEnvelope(
   const trimmed = input.workspaceRoot?.trim()
   if (trimmed) {
     if (!openWorkspaceRoots.includes(resolve(trimmed))) {
-      return { ok: false, message: 'Open this workspace in BuildDog, then install again.' }
+      return { ok: false, message: copy.main.marketplace.studioMarketplace.openThisWorkspaceInBuildDog }
     }
     value.workspaceRoot = trimmed
   }

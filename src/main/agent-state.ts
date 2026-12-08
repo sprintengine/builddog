@@ -2228,8 +2228,11 @@ export async function installAgentStateReporter(
     hostId?: string
   },
 ): Promise<AgentStateInstallResult> {
+  // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
   if (!workspaceRoot?.trim()) return { ok: false, message: 'Workspace root is required.' }
+  // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
   if (!options.socketPath?.trim()) return { ok: false, message: 'Agent-state socket path is required.' }
+  // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
   if (!options.sourceScriptPath || !existsSync(options.sourceScriptPath)) {
     return { ok: false, message: 'Agent-state reporter script is missing from this build.' }
   }
@@ -2359,6 +2362,7 @@ export async function installAgentStateReporter(
   } catch (error) {
     return {
       ok: false,
+      // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
       message: error instanceof Error ? error.message : 'Failed to install agent-state reporter.',
     }
   }

@@ -39,6 +39,7 @@ import { access, constants as fsConstants } from 'node:fs/promises'
 import { cliProbeEnv } from './cli-probe-env'
 import { windowsPowerShellPath } from './command-on-path'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
+import { copy } from '../shared/copy'
 
 // Exit code our probe scripts use to signal "binary not found on PATH" so we
 // can distinguish a missing CLI from a CLI that exists but whose --version
@@ -530,7 +531,7 @@ export function parseBatchProbeOutput(stdout: string, count: number): BatchProbe
   for (let index = 0; index < count; index += 1) {
     const lines = blocks.get(index)
     if (!lines) {
-      answers.push({ error: 'The probe printed no answer for this CLI.' })
+      answers.push({ error: copy.main.cliRuntimeInstall.theProbePrintedNoAnswer })
       continue
     }
     if (lines.includes(BATCH_NOT_FOUND)) {
@@ -597,7 +598,7 @@ async function runBatchGroup(
   try {
     const outcome = await run(buildBatchProbeDescriptor({ requests: items }), env, BATCH_TIMEOUT_MS)
     if (outcome.timedOut) {
-      return items.map(() => ({ error: `The CLI check timed out after ${BATCH_TIMEOUT_MS / 1000} s.` }))
+      return items.map(() => ({ error: copy.main.cliRuntimeInstall.theCLICheckTimedOut(BATCH_TIMEOUT_MS / 1000) }))
     }
     const answers = parseBatchProbeOutput(outcome.stdout, items.length)
     if (outcome.code !== 0 && answers.every((answer) => 'error' in answer)) {
@@ -631,7 +632,9 @@ export async function detectCliBatch(
     const manifest = getPluginManifest(cli)
     const hostId = runtimeHostId(runtime)
     if (!manifest) {
-      results[index] = detectResult(cli, cli, hostId, { error: `No plugin manifest found for "${cli}".` })
+      results[index] = detectResult(cli, cli, hostId, {
+        error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli),
+      })
       return
     }
     const target = resolveInstallPlatform(platform, hostId)
@@ -700,7 +703,10 @@ export async function detectCliBatch(
       }
       indexes.forEach((index, position) => {
         results[index] =
-          answers[position] ?? detectResult(requests[index].cli, requests[index].cli, hostId, { error: 'No answer.' })
+          answers[position] ??
+          detectResult(requests[index].cli, requests[index].cli, hostId, {
+            error: copy.main.cliRuntimeInstall.noAnswer,
+          })
       })
     }),
   ])
@@ -715,7 +721,7 @@ export type CliProbeRequest =
 /** What the helper's `cli.detect` is asked about one CLI. */
 export function cliProbeRequest(cli: AgentCli, runtime?: Partial<CliRuntimeSettings>): CliProbeRequest {
   const manifest = getPluginManifest(cli)
-  if (!manifest) return { cli, binary: cli, error: `No plugin manifest found for "${cli}".` }
+  if (!manifest) return { cli, binary: cli, error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli) }
   return { cli, binary: resolveBinary(manifest, runtime), versionArgs: manifest.detect?.versionArgs ?? ['--version'] }
 }
 
@@ -756,7 +762,7 @@ export async function detectCli(
       version: null,
       resolvedPath: null,
       hostId,
-      error: `No plugin manifest found for "${cli}".`,
+      error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli),
     }
   }
   const binary = resolveBinary(manifest, runtime)
@@ -791,7 +797,7 @@ export async function detectCli(
         version: null,
         resolvedPath: null,
         hostId,
-        error: 'No login shell answered with a PATH to look the binary up on.',
+        error: copy.main.cliRuntimeInstall.noLoginShellAnsweredWith,
       }
     }
     return {
@@ -876,7 +882,7 @@ export function createCliExecutableResolver(deps: {
 const cliExecutables = createCliExecutableResolver({
   async lookup(cli, runtime) {
     const manifest = getPluginManifest(cli)
-    if (!manifest) return { path: null, error: `No plugin manifest found for "${cli}".` }
+    if (!manifest) return { path: null, error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli) }
     const target = resolveInstallPlatform(process.platform, runtimeHostId(runtime))
     if (isHostPosixTarget(target)) {
       // The same lookup the version probe makes, without running the binary.
@@ -885,7 +891,7 @@ const cliExecutables = createCliExecutableResolver({
       const path = await findExecutable(resolveBinary(manifest, runtime), searchDirectories(loginPath, env.PATH))
       return {
         path,
-        error: path || loginPath !== null ? null : 'No login shell answered with a PATH to look the binary up on.',
+        error: path || loginPath !== null ? null : copy.main.cliRuntimeInstall.noLoginShellAnsweredWith,
       }
     }
     const detection = await detectCli(cli, runtime)
@@ -970,7 +976,7 @@ export async function installCli(
       version: null,
       resolvedPath: null,
       log: '',
-      error: `No plugin manifest found for "${input.cli}".`,
+      error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(input.cli),
     }
   }
   const target = resolveInstallPlatform(process.platform, runtime?.hostId)
@@ -984,7 +990,7 @@ export async function installCli(
       version: null,
       resolvedPath: null,
       log: '',
-      error: `No install method "${input.methodId}" for ${input.cli} on ${target}.`,
+      error: copy.main.cliRuntimeInstall.noInstallMethodForOn(input.methodId, input.cli, target),
     }
   }
 
@@ -1029,7 +1035,7 @@ export async function installCli(
     version: detected.version,
     resolvedPath: detected.resolvedPath,
     log,
-    error: ok ? null : (runError ?? (detected.installed ? null : 'CLI not found on PATH after install.')),
+    error: ok ? null : (runError ?? (detected.installed ? null : copy.main.cliRuntimeInstall.cLINotFoundOnPATH)),
     ...(ok ? {} : { failure: cliRunFailure(input.cli, `${runError ?? ''}\n${log}`) }),
   }
 }
@@ -1102,7 +1108,7 @@ async function runCliUpdate(
     version: detected.version,
     resolvedPath: detected.resolvedPath,
     log,
-    error: ok ? null : (runError ?? (detected.installed ? null : 'CLI not found on PATH after update.')),
+    error: ok ? null : (runError ?? (detected.installed ? null : copy.main.cliRuntimeInstall.cLINotFoundOnPATH2)),
     outcome: ok ? 'updated' : 'failed',
     command,
   }
@@ -1128,7 +1134,7 @@ export async function updateCli(
       version: null,
       resolvedPath: null,
       log: '',
-      error: `No plugin manifest found for "${cli}".`,
+      error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli),
       outcome: 'failed',
     }
   }
@@ -1142,7 +1148,7 @@ export async function updateCli(
       version: null,
       resolvedPath: null,
       log: '',
-      error: before.error ?? `${manifest.displayName} is not installed here, so there is nothing to update.`,
+      error: before.error ?? copy.main.cliRuntimeInstall.isNotInstalledHereSo(manifest.displayName),
       outcome: 'failed',
       ...(before.error ? {} : { failure: { kind: 'cli_missing' as const, retryable: false, cli } }),
     }
@@ -1202,8 +1208,8 @@ export function settleUpdate(
     outcome: 'unchanged',
     error:
       stillBehind !== null && stillBehind < 0
-        ? `${displayName} is still at ${at} after the update, and ${latest} is out. Where it was installed from may not have the new version yet.`
-        : `${displayName} is still at ${at} after the update. It may already be the newest version there is.`,
+        ? copy.main.cliRuntimeInstall.isStillAtAfterThe(displayName, at, latest)
+        : copy.main.cliRuntimeInstall.isStillAtAfterThe2(displayName, at),
     failure: { kind: 'cli_outdated', retryable: true, cli: result.cli },
   }
 }
@@ -1318,7 +1324,7 @@ async function updateCliThroughShell(
       version: null,
       resolvedPath: null,
       log: '',
-      error: `No plugin manifest found for "${cli}".`,
+      error: copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli),
     }
   }
   const target = resolveInstallPlatform(process.platform, runtime?.hostId)
@@ -1336,7 +1342,7 @@ async function updateCliThroughShell(
         version: detected.version,
         resolvedPath: detected.resolvedPath,
         log: '',
-        error: `${manifest.displayName} at ${detected.resolvedPath} was installed with WinGet. Update it with WinGet, the way it was installed.`,
+        error: copy.main.cliRuntimeInstall.atWasInstalledWithWinGet(manifest.displayName, detected.resolvedPath),
       }
   }
 
@@ -1399,7 +1405,7 @@ async function updateCliThroughShell(
       version: detectedBefore.version,
       resolvedPath: resolvedBefore,
       log: '',
-      error: `${manifest.displayName} at ${resolvedBefore} was installed with ${manager}. Update it with ${manager}, the way it was installed.`,
+      error: copy.main.cliRuntimeInstall.atWasInstalledWithUpdate(manifest.displayName, resolvedBefore, manager),
     }
   }
 
@@ -1416,7 +1422,7 @@ async function updateCliThroughShell(
       version: null,
       resolvedPath: null,
       log: '',
-      error: `No update path for ${cli} on ${target}: the manifest declares no update spec and no install methods.`,
+      error: copy.main.cliRuntimeInstall.noUpdatePathForOn(cli, target),
     }
   }
   return installCli({ cli, methodId: method.id }, runtime, onData)

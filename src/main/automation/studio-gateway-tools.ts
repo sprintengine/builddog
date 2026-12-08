@@ -106,6 +106,7 @@ export function createStudioGatewayTools(options: {
   const coreNames = new Set<string>()
   const requireUnique = (name: string): void => {
     if (coreNames.has(name)) {
+      // not-copy: only a programming mistake, two registrations of one tool name in the code, raises this.
       throw new Error(`Duplicate BuildDog MCP tool registration: ${name}`)
     }
     coreNames.add(name)

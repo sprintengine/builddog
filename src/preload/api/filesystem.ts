@@ -37,6 +37,7 @@ export const filesystemApi = {
   readAttachedFile: (path: string): Promise<AttachedFileBytes> => ipcRenderer.invoke('attached-files:read', path),
   // A desktop window reads a dropped file's own path; only a browser uploads.
   uploadFiles: async (): Promise<string[]> => {
+    // not-copy: only desktop code that wrongly calls the web client's upload can raise this
     throw new Error('Uploading is the web client’s; a desktop window reads a dropped file by its path.')
   },
   logDiagnostic: (input: DiagnosticLogInput): Promise<DiagnosticLogEntry> =>

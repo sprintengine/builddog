@@ -10,6 +10,7 @@ import {
   DESIGN_SYSTEM_BUNDLE_DIRECTORY_NAME,
   type DesignSystemScaffoldResult,
 } from '../../shared/design-system/bundle-scaffold'
+import { copy } from '../../shared/copy'
 
 // Scaffolds the design-system bundle layout for a new bundle: stamps the
 // governance templates (USAGE.md, AGENTS.md,
@@ -106,7 +107,7 @@ export async function scaffoldDesignSystemBundle(
   input: ScaffoldDesignSystemBundleInput,
 ): Promise<DesignSystemScaffoldResult> {
   if (!input.workspaceRoot.trim()) {
-    return { ok: false, message: 'No workspace root provided.' }
+    return { ok: false, message: copy.main.designSystem.bundleScaffold.noWorkspaceRootProvided }
   }
   const bundleDir = join(input.workspaceRoot, DESIGN_SYSTEM_BUNDLE_DIRECTORY_NAME)
   return stampBundleInto({ ...input, bundleDir })
@@ -134,7 +135,7 @@ async function stampBundleInto(
       if (!(await pathExists(join(input.templatesDir, file)))) {
         return {
           ok: false,
-          message: `Design-system template missing: ${file} (looked in ${input.templatesDir})`,
+          message: copy.main.designSystem.bundleScaffold.designSystemTemplateMissingLooked(file, input.templatesDir),
         }
       }
     }
@@ -143,7 +144,7 @@ async function stampBundleInto(
     if (scriptNames.length === 0) {
       return {
         ok: false,
-        message: `Design-system script templates missing (looked in ${scriptsDir})`,
+        message: copy.main.designSystem.bundleScaffold.designSystemScriptTemplatesMissing(scriptsDir),
       }
     }
 
@@ -170,7 +171,9 @@ async function stampBundleInto(
   } catch (error) {
     return {
       ok: false,
-      message: `Could not scaffold the design-system bundle: ${error instanceof Error ? error.message : String(error)}`,
+      message: copy.main.designSystem.bundleScaffold.couldNotScaffoldTheDesign(
+        error instanceof Error ? error.message : String(error),
+      ),
     }
   }
 }
@@ -197,8 +200,8 @@ export async function seedDesignSystemBundle(input: {
   summary: string
   templatesDir: string
 }): Promise<DesignSystemScaffoldResult> {
-  if (!input.targetDir.trim()) return { ok: false, message: 'No folder chosen.' }
-  if (!input.name.trim()) return { ok: false, message: 'A design system needs a name.' }
+  if (!input.targetDir.trim()) return { ok: false, message: copy.main.designSystem.bundleScaffold.noFolderChosen }
+  if (!input.name.trim()) return { ok: false, message: copy.main.designSystem.bundleScaffold.aDesignSystemNeedsA }
 
   // Never write over an existing bundle: the same rule the scaffold has always
   // had, for the same reason — the folder may be someone's work.
@@ -230,13 +233,13 @@ export async function seedDesignSystemBundle(input: {
         summary: input.summary,
         templatesDir: input.templatesDir,
       })
-      if (!stamped.ok) throw new Error(stamped.message ?? 'scaffold failed')
+      if (!stamped.ok) throw new Error(stamped.message ?? copy.main.designSystem.bundleScaffold.scaffoldFailed)
       return stamped
     }
 
     const sourceManifestPath = join(input.sourceDir, DESIGN_SYSTEM_MANIFEST_FILENAME)
     if (!(await pathExists(sourceManifestPath))) {
-      return { ok: false, message: `That folder is not a design system: ${input.sourceDir}` }
+      return { ok: false, message: copy.main.designSystem.bundleScaffold.thatFolderIsNotA(input.sourceDir) }
     }
     await mkdir(input.targetDir, { recursive: true })
     createdPaths.push(input.targetDir)
@@ -253,7 +256,9 @@ export async function seedDesignSystemBundle(input: {
     }
     return {
       ok: false,
-      message: `Could not create the design system: ${error instanceof Error ? error.message : String(error)}`,
+      message: copy.main.designSystem.bundleScaffold.couldNotCreateTheDesign(
+        error instanceof Error ? error.message : String(error),
+      ),
     }
   }
 }

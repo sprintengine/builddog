@@ -17,6 +17,7 @@ import {
   type TailnetScope,
 } from '../../../shared/tailnet'
 import { isRecord } from '../../../shared/records'
+import { copy } from '../../../shared/copy'
 
 // Possession-based device pairing for the tailnet listener (epic Decision 3).
 //
@@ -462,7 +463,7 @@ export function createTailnetDeviceStore(options: {
         return {
           ok: false,
           code: 'pairing_not_offered',
-          message: 'No pairing is being offered. Generate a pairing code in Settings first.',
+          message: copy.main.automation.tailnet.tailnetDevices.noPairingIsBeingOffered,
         }
       }
       if (pairing.expiresAtMs <= now().getTime()) {
@@ -470,7 +471,7 @@ export function createTailnetDeviceStore(options: {
         return {
           ok: false,
           code: 'pairing_expired',
-          message: 'That pairing code has expired. Generate a new one in Settings.',
+          message: copy.main.automation.tailnet.tailnetDevices.thatPairingCodeHasExpired,
         }
       }
       const presented = typeof input.token === 'string' ? input.token : ''
@@ -478,14 +479,18 @@ export function createTailnetDeviceStore(options: {
         // A wrong code does not burn the outstanding pairing: that would let any
         // unauthenticated caller on the tailnet cancel a pairing the user is
         // mid-way through by guessing once.
-        return { ok: false, code: 'pairing_invalid', message: 'That pairing code is not valid.' }
+        return {
+          ok: false,
+          code: 'pairing_invalid',
+          message: copy.main.automation.tailnet.tailnetDevices.thatPairingCodeIsNot,
+        }
       }
       const name = typeof input.deviceName === 'string' ? input.deviceName.trim().slice(0, 120) : ''
       if (!name) {
         return {
           ok: false,
           code: 'invalid_device_name',
-          message: 'A device name is required so the pairing is identifiable in Settings.',
+          message: copy.main.automation.tailnet.tailnetDevices.aDeviceNameIsRequired,
         }
       }
       const { scopes, origin } = pairing
@@ -548,7 +553,7 @@ export function createTailnetDeviceStore(options: {
 
     updateDeviceScopes(deviceId, scopes): TailnetDevice {
       const device = devices.find((candidate) => candidate.id === deviceId)
-      if (!device) throw new Error(`No paired device with id ${deviceId}.`)
+      if (!device) throw new Error(copy.main.automation.tailnet.tailnetDevices.noPairedDeviceWithId(deviceId))
       // Normalised, so a caller cannot store a scope outside the vocabulary or
       // the same grant twice, and a widened device compares equal to a freshly
       // minted one holding the same set.
@@ -607,7 +612,7 @@ export function createTailnetDeviceStore(options: {
         return {
           ok: false,
           code: 'invalid_device_name',
-          message: 'A device name is required so the request is identifiable when it is answered.',
+          message: copy.main.automation.tailnet.tailnetDevices.aDeviceNameIsRequired2,
         }
       }
       const collectHash = typeof input.collectHash === 'string' ? input.collectHash.trim() : ''
@@ -618,7 +623,7 @@ export function createTailnetDeviceStore(options: {
         return {
           ok: false,
           code: 'invalid_collect_hash',
-          message: 'A collect hash is required, so the token can only be collected by the machine that asked.',
+          message: copy.main.automation.tailnet.tailnetDevices.aCollectHashIsRequired,
         }
       }
       const nowMs = now().getTime()
@@ -629,7 +634,7 @@ export function createTailnetDeviceStore(options: {
         return {
           ok: false,
           code: 'denied_recently',
-          message: 'That request was declined. Wait a minute before asking again.',
+          message: copy.main.automation.tailnet.tailnetDevices.thatRequestWasDeclinedWait,
         }
       }
       const oauth = input.oauth ? readOAuthView(input.oauth) : null
@@ -656,7 +661,7 @@ export function createTailnetDeviceStore(options: {
         return {
           ok: false,
           code: 'too_many_requests',
-          message: 'There is already a pairing request waiting to be answered on that machine.',
+          message: copy.main.automation.tailnet.tailnetDevices.thereIsAlreadyAPairing,
         }
       }
       const request: TailnetPairRequestWithCode = {
@@ -715,15 +720,14 @@ export function createTailnetDeviceStore(options: {
         return {
           ok: false,
           code: 'request_not_found',
-          message: 'That pairing request is no longer waiting to be answered.',
+          message: copy.main.automation.tailnet.tailnetDevices.thatPairingRequestIsNo,
         }
       }
       if (entry.request.oauth && input.via !== 'window') {
         return {
           ok: false,
           code: 'approve_in_window',
-          message:
-            'An MCP client signing in is approved in the BuildDog window, not by a tool: an agent able to approve one could open the sign-in page, read its code and let itself in.',
+          message: copy.main.automation.tailnet.tailnetDevices.anMCPClientSigningIn,
         }
       }
       // The typed code. Digits only, so "481 972" read off a screen with a
@@ -733,7 +737,7 @@ export function createTailnetDeviceStore(options: {
         return {
           ok: false,
           code: 'code_required',
-          message: 'Type the six-digit code shown on the asking machine to allow it.',
+          message: copy.main.automation.tailnet.tailnetDevices.typeTheSixDigitCode,
         }
       }
       if (!secretsMatch(typed, entry.request.comparisonCode)) {
@@ -748,7 +752,7 @@ export function createTailnetDeviceStore(options: {
           return {
             ok: false,
             code: 'code_mismatch',
-            message: 'That code did not match. The request has been declined; ask again from the other machine.',
+            message: copy.main.automation.tailnet.tailnetDevices.thatCodeDidNotMatch,
             attemptsLeft: 0,
             declined: true,
           }
@@ -758,8 +762,8 @@ export function createTailnetDeviceStore(options: {
           code: 'code_mismatch',
           message:
             attemptsLeft === 1
-              ? 'That code did not match. One more try before the request is declined.'
-              : `That code did not match. ${attemptsLeft} tries left.`,
+              ? copy.main.automation.tailnet.tailnetDevices.thatCodeDidNotMatch2
+              : copy.main.automation.tailnet.tailnetDevices.thatCodeDidNotMatch3(attemptsLeft),
           attemptsLeft,
           declined: false,
         }

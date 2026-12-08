@@ -38,6 +38,7 @@ import {
   type AttachedFileBytes,
   type AttachedFilePreview,
 } from '../shared/attached-files'
+import { copy } from '../shared/copy'
 
 const FILE_NAME = 'attached-files.json'
 /** Paths remembered across restarts, the most recently attached kept. */
@@ -295,35 +296,32 @@ export function createAttachedFiles(deps: AttachedFilesDeps) {
      * as `open` is, and no larger than that machine takes.
      */
     async read(path: unknown): Promise<AttachedFileBytes> {
-      if (!isAttachablePath(path)) return { ok: false, message: 'That is not a file attached here.' }
+      if (!isAttachablePath(path)) return { ok: false, message: copy.main.attachedFiles.thatIsNotAFile }
       const name = fileName(path)
-      if (!deps.registry.has(path)) return { ok: false, message: `${name} was not attached here.` }
+      if (!deps.registry.has(path)) return { ok: false, message: copy.main.attachedFiles.wasNotAttachedHere(name) }
       const info = await stat(path).catch(() => null)
-      if (!info?.isFile()) return { ok: false, message: `${name} is not a file this computer still has.` }
+      if (!info?.isFile()) return { ok: false, message: copy.main.attachedFiles.isNotAFileThis(name) }
       if (info.size > MAX_ATTACHED_FILE_READ_BYTES)
-        return { ok: false, message: `${name} is larger than 25 MB, more than the other machine takes.` }
+        return { ok: false, message: copy.main.attachedFiles.isLargerThan25MB(name) }
       const bytes = await readFile(path).catch(() => null)
       return bytes
         ? { ok: true, name, dataBase64: bytes.toString('base64') }
-        : { ok: false, message: `${name} could not be read.` }
+        : { ok: false, message: copy.main.attachedFiles.couldNotBeRead(name) }
     },
 
     /** Opens an attached file in its default app; throws, in words, when it may not or did not. */
     async open(path: unknown): Promise<void> {
-      if (!isAttachablePath(path)) throw new Error('That is not a file this app can open.')
+      if (!isAttachablePath(path)) throw new Error(copy.main.attachedFiles.thatIsNotAFile2)
       const name = fileName(path)
       if (!deps.registry.has(path)) {
-        throw new Error(`${name} was not attached here, so it can only be shown in ${fileManagerName(deps.platform)}.`)
+        throw new Error(copy.main.attachedFiles.wasNotAttachedHereSo(name, fileManagerName(deps.platform)))
       }
-      const refuse = () =>
-        new Error(
-          `${name} is not a kind of file this app opens, so it is only shown in ${fileManagerName(deps.platform)}.`,
-        )
+      const refuse = () => new Error(copy.main.attachedFiles.isNotAKindOf(name, fileManagerName(deps.platform)))
       if (!opensInDefaultApp(path, deps.platform)) throw refuse()
       const info = await stat(path).catch(() => null)
-      if (!info) throw new Error(`${name} is no longer there.`)
+      if (!info) throw new Error(copy.main.attachedFiles.isNoLongerThere(name))
       const documentPackage = info.isDirectory() && opensAsDocumentPackage(path, deps.platform)
-      if (!info.isFile() && !documentPackage) throw new Error(`${name} is not a file.`)
+      if (!info.isFile() && !documentPackage) throw new Error(copy.main.attachedFiles.isNotAFile(name))
       // A link opens what it points at, so that is what is judged.
       const target = await realpath(path).catch(() => path)
       if (!opensInDefaultApp(target, deps.platform)) throw refuse()

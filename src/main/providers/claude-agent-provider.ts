@@ -163,6 +163,7 @@ import type {
   ConversationToolHooks,
   ConversationKnowledgeBaseInput,
 } from './conversation-provider-adapter'
+import { copy } from '../../shared/copy'
 
 /** How long Claude Code waits on Studio's PreToolUse hook, in seconds: four times the hooks' whole budget. */
 export const CLAUDE_PRE_TOOL_HOOK_TIMEOUT_S = (EXTENSION_HOOK_TOOL_BUDGET_MS / 1000) * 4
@@ -799,7 +800,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const events = stopped.map((agent) =>
       eventFor(state, 'subagent_status', {
         ...subagentStatusFields(agent, 'stopped'),
-        error: 'The agent stopped when its Claude Code process ended.',
+        error: copy.main.providers.claudeAgentProvider.theAgentStoppedWhenIts,
       }),
     )
     for (const event of events) {
@@ -1123,7 +1124,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   // would belong to no session: invisible to the idle sweep and to quit.
   function assertSpawnWanted(state: SessionState, generation: number): void {
     if (state.spawnGeneration !== generation || sessions.get(state.sessionId) !== state)
-      throw new Error('The conversation was closed before Claude Code started.')
+      throw new Error(copy.main.providers.claudeAgentProvider.theConversationWasClosedBefore)
   }
 
   async function spawnQuery(state: SessionState): Promise<void> {
@@ -1445,7 +1446,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     await registerMcpServers(q, mcpServers.control)
     // Stopped or replaced while the servers connected: the turn that asked
     // for this child has nothing to send its message to.
-    if (state.query !== q) throw new Error('The conversation was closed before Claude Code started.')
+    if (state.query !== q) throw new Error(copy.main.providers.claudeAgentProvider.theConversationWasClosedBefore)
   }
 
   // What the installed extensions hand chats follows them into a live child
@@ -1726,7 +1727,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // continuation turn so its approval card reaches the UI instead of being
     // auto-denied; deny only when there is no session channel to carry it.
     const turn = openTurn(state) ?? ensureContinuationTurn(state)
-    if (!turn) return { behavior: 'deny', message: 'Conversation turn is not active.' }
+    if (!turn) return { behavior: 'deny', message: copy.main.providers.claudeAgentProvider.conversationTurnIsNotActive }
     turn.approvalSequence += 1
     const requestId = turn.approvalSequence === 1 ? turn.requestId : `${turn.requestId}_${turn.approvalSequence}`
 
@@ -1752,9 +1753,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // ask rule, anything in plan or ask mode): no mode answers it for them.
       ...(bypassable ? {} : { mustAsk: true }),
       summary: questions
-        ? (questions[0]?.question ?? 'The agent has a question.')
+        ? (questions[0]?.question ?? copy.main.providers.claudeAgentProvider.theAgentHasAQuestion)
         : plan !== null
-          ? 'The agent proposed a plan.'
+          ? copy.main.providers.claudeAgentProvider.theAgentProposedAPlan
           : summarizeToolInput(toolName, toolInput),
       kind: questions ? 'question' : plan !== null ? 'plan' : 'tool',
       ...(questions ? { questions } : {}),
@@ -1803,10 +1804,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         message:
           planTransitionError ??
           (questions
-            ? 'The user dismissed the question without answering.'
+            ? copy.main.providers.claudeAgentProvider.theUserDismissedTheQuestion
             : plan !== null
-              ? 'The user rejected this plan. Revise it and keep planning.'
-              : 'The user denied this tool use in BuildDog.'),
+              ? copy.main.providers.claudeAgentProvider.theUserRejectedThisPlan
+              : copy.main.providers.claudeAgentProvider.theUserDeniedThisTool),
       }
     }
     if (questions) {
@@ -1981,7 +1982,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         yield eventFor(state, 'turn_failed', {
           turnId: input.turnId,
           reason: 'spawn',
-          message: error instanceof Error ? error.message : 'Claude Code could not be started.',
+          message:
+            error instanceof Error ? error.message : copy.main.providers.claudeAgentProvider.claudeCodeCouldNotBe,
           ...failurePayload(error),
         })
         return
@@ -2078,18 +2080,19 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // rather than when the agent finishes, and the agent works on.
     async steer(input: MockAdapterSteerInput): Promise<ConversationProviderSteerResult> {
       const state = sessions.get(input.sessionId)
-      if (!state) return { ok: false, message: 'Conversation session is not registered with the Claude provider.' }
+      if (!state)
+        return { ok: false, message: copy.main.providers.claudeAgentProvider.conversationSessionIsNotRegistered }
       const steerable = () => {
         const turn = openTurn(state)
         return Boolean(turn && turn.turnId === input.turnId && state.query && state.inputQueue)
       }
-      if (!steerable()) return { ok: false, message: 'The agent is not working on that turn any more.' }
+      if (!steerable()) return { ok: false, message: copy.main.providers.claudeAgentProvider.theAgentIsNotWorking }
       await moveWaitedOnAgentsToBackground(state)
       // The turn can end while the agents move: steered into then, the message
       // would start a turn of its own that nobody asked for, so it is refused,
       // and waits in the composer's queue for the next turn as any refused
       // steer does.
-      if (!steerable()) return { ok: false, message: 'The agent is not working on that turn any more.' }
+      if (!steerable()) return { ok: false, message: copy.main.providers.claudeAgentProvider.theAgentIsNotWorking }
       // Where the session stands as the message goes in: what "Edit from
       // here" on it goes back to.
       const sessionId = state.providerSessionId
@@ -2130,7 +2133,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
             eventFor(state, 'turn_failed', {
               turnId,
               reason: 'provider',
-              message: 'Claude Code stopped while this was waiting for an answer. Send a message to carry on.',
+              message: copy.main.providers.claudeAgentProvider.claudeCodeStoppedWhileThis,
               ...providerCursorPayload(state),
             }),
           )
@@ -2163,7 +2166,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // would end with it.
     async setPermissionPreset(input: MockAdapterPermissionInput): Promise<ConversationProviderPermissionResult> {
       const state = sessions.get(input.sessionId)
-      if (!state) return { ok: false, message: 'Conversation session is not registered with the Claude provider.' }
+      if (!state)
+        return { ok: false, message: copy.main.providers.claudeAgentProvider.conversationSessionIsNotRegistered }
       state.permissionPreset = input.permissionPreset
       if (input.permissionMode) state.permissionMode = input.permissionMode
       else delete state.permissionMode
@@ -2240,14 +2244,19 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // its own, and only a running one can reconnect or sign in to one.
     async mcpServerAction(input) {
       const state = sessions.get(input.sessionId)
-      if (!state) return { ok: false, message: 'Conversation session is not registered with the Claude provider.' }
+      if (!state)
+        return { ok: false, message: copy.main.providers.claudeAgentProvider.conversationSessionIsNotRegistered }
       try {
         await ensureQuery(state)
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Claude Code could not be started.' }
+        return {
+          ok: false,
+          message:
+            error instanceof Error ? error.message : copy.main.providers.claudeAgentProvider.claudeCodeCouldNotBe,
+        }
       }
       const q = state.query
-      if (!q) return { ok: false, message: 'Claude Code is not running for this chat.' }
+      if (!q) return { ok: false, message: copy.main.providers.claudeAgentProvider.claudeCodeIsNotRunning }
       try {
         if (input.action === 'reconnect') await q.reconnectMcpServer(input.serverId)
         else if (input.action === 'enable' || input.action === 'disable')
@@ -2261,7 +2270,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           if (typeof authenticate !== 'function')
             return {
               ok: false,
-              message: 'This Claude Code cannot sign in to MCP servers from here. Run /mcp in its terminal.',
+              message: copy.main.providers.claudeAgentProvider.thisClaudeCodeCannotSign,
             }
           const answer = (await authenticate.call(q, input.serverId)) as { authUrl?: unknown } | null
           watchSignIn(state, input.serverId)
@@ -2270,7 +2279,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           return { ok: true, ...(authUrl ? { authUrl } : {}) }
         }
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Claude Code refused that.' }
+        return {
+          ok: false,
+          message:
+            error instanceof Error ? error.message : copy.main.providers.claudeAgentProvider.claudeCodeRefusedThat,
+        }
       }
       await refreshMcpServers(state)
       return { ok: true }
@@ -2278,7 +2291,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
 
     async setModel(input: MockAdapterModelInput): Promise<ConversationProviderPermissionResult> {
       const state = sessions.get(input.sessionId)
-      if (!state) return { ok: false, message: 'Conversation session is not registered with the Claude provider.' }
+      if (!state)
+        return { ok: false, message: copy.main.providers.claudeAgentProvider.conversationSessionIsNotRegistered }
       state.modelId = input.nextModelId
       state.lastActivityAt = now()
       const notice = state.turn
@@ -2319,10 +2333,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // it came from stays untouched on disk.
     async rewind(input: MockAdapterRewindInput): Promise<ConversationProviderPermissionResult> {
       const state = sessions.get(input.sessionId)
-      if (!state) return { ok: false, message: 'Conversation session is not registered with the Claude provider.' }
-      if (state.turn) return { ok: false, message: 'Stop the running turn before editing an earlier message.' }
+      if (!state)
+        return { ok: false, message: copy.main.providers.claudeAgentProvider.conversationSessionIsNotRegistered }
+      if (state.turn) return { ok: false, message: copy.main.providers.claudeAgentProvider.stopTheRunningTurnBefore }
       if (input.cursor && !input.cursor.at)
-        return { ok: false, message: 'Claude Code did not record where this conversation stood before that message.' }
+        return { ok: false, message: copy.main.providers.claudeAgentProvider.claudeCodeDidNotRecord }
       disposeChild(state)
       state.providerSessionId = input.cursor?.sessionId ?? null
       state.resumeAt = input.cursor?.at ?? null
@@ -2343,12 +2358,13 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // handoff resumes it there.
     async handoff(input: MockAdapterHandoffInput): Promise<ConversationProviderPermissionResult> {
       const state = sessions.get(input.sessionId)
-      if (!state) return { ok: false, message: 'Conversation session is not registered with the Claude provider.' }
-      if (state.turn) return { ok: false, message: 'Stop the running turn before handing the chat off.' }
+      if (!state)
+        return { ok: false, message: copy.main.providers.claudeAgentProvider.conversationSessionIsNotRegistered }
+      if (state.turn) return { ok: false, message: copy.main.providers.claudeAgentProvider.stopTheRunningTurnBefore2 }
       if (backgroundWorkRunning(state))
         return {
           ok: false,
-          message: 'Work this chat started is still running. Hand the chat off once it has finished.',
+          message: copy.main.providers.claudeAgentProvider.workThisChatStartedIs,
         }
       disposeChild(state)
       state.providerSessionId = null
@@ -2372,8 +2388,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       if (input.exact && !input.cursor) return { ok: true, cursor: null }
       return {
         ok: false,
-        message:
-          'Claude Code did not record where this conversation stood at that point, so it cannot be forked there.',
+        message: copy.main.providers.claudeAgentProvider.claudeCodeDidNotRecord2,
       }
     },
 
@@ -2451,14 +2466,18 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       input: ConversationProviderSideQuestionInput,
     ): Promise<ConversationSideQuestionResult> {
       const state = sessions.get(sessionId)
-      if (!state) return { ok: false, message: 'Conversation session is invalid.' }
+      if (!state) return { ok: false, message: copy.main.providers.claudeAgentProvider.conversationSessionIsInvalid }
       try {
         if (!state.query) await ensureQuery(state)
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Claude Code could not be started.' }
+        return {
+          ok: false,
+          message:
+            error instanceof Error ? error.message : copy.main.providers.claudeAgentProvider.claudeCodeCouldNotBe,
+        }
       }
       const q = state.query as SideQuestionQuery | null
-      if (!q) return { ok: false, message: 'Claude Code is not running for this chat.' }
+      if (!q) return { ok: false, message: copy.main.providers.claudeAgentProvider.claudeCodeIsNotRunning }
       if (typeof q.askSideQuestion !== 'function') return { ok: false, message: SIDE_QUESTION_UNSUPPORTED }
       state.lastActivityAt = now()
       try {
@@ -2469,9 +2488,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
             : {}),
         })
         const text = typeof answer?.response === 'string' ? answer.response.trim() : ''
-        return text ? { ok: true, answer: text } : { ok: false, message: 'Claude Code gave no answer to that.' }
+        return text
+          ? { ok: true, answer: text }
+          : { ok: false, message: copy.main.providers.claudeAgentProvider.claudeCodeGaveNoAnswer }
       } catch (error) {
-        if (state.query !== q) return { ok: false, message: 'Claude Code stopped before it answered.' }
+        if (state.query !== q)
+          return { ok: false, message: copy.main.providers.claudeAgentProvider.claudeCodeStoppedBeforeIt }
         const message = error instanceof Error ? error.message : String(error)
         return { ok: false, message: /unsupported|not supported/i.test(message) ? SIDE_QUESTION_UNSUPPORTED : message }
       } finally {
@@ -2489,7 +2511,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // makes, so opening the breakdown spends nothing of the person's plan.
     async readContextBreakdown(sessionId: string): Promise<ConversationContextBreakdownResult> {
       const state = sessions.get(sessionId)
-      if (!state) return { ok: false, reason: 'failed', message: 'Conversation session is invalid.' }
+      if (!state)
+        return {
+          ok: false,
+          reason: 'failed',
+          message: copy.main.providers.claudeAgentProvider.conversationSessionIsInvalid,
+        }
       const q = state.query
       if (!q) {
         return state.lastContextBreakdown
@@ -2505,13 +2532,17 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         const message = error instanceof Error ? error.message : String(error)
         if (/unsupported|not supported|unknown (control )?request/iu.test(message))
           return { ok: false, reason: 'unsupported', message: CONTEXT_BREAKDOWN_UNSUPPORTED }
-        return { ok: false, reason: 'failed', message: `Claude Code could not read its context window: ${message}` }
+        return {
+          ok: false,
+          reason: 'failed',
+          message: copy.main.providers.claudeAgentProvider.claudeCodeCouldNotRead(message),
+        }
       }
       if (answer === TIMED_OUT)
-        return { ok: false, reason: 'failed', message: 'Claude Code did not report context usage in time.' }
+        return { ok: false, reason: 'failed', message: copy.main.providers.claudeAgentProvider.claudeCodeDidNotReport }
       const breakdown = contextBreakdownFromSdk(answer, { estimated: true, measuredAt: now() })
       if (!breakdown)
-        return { ok: false, reason: 'failed', message: 'Claude Code’s reading of its window was not one.' }
+        return { ok: false, reason: 'failed', message: copy.main.providers.claudeAgentProvider.claudeCodesReadingOfIts }
       state.lastContextBreakdown = breakdown
       return { ok: true, breakdown }
     },
@@ -2556,10 +2587,12 @@ async function stageAttachedSkills(tempDir: string, workspaceRoot: string, skill
     await mkdir(join(dir, '.claude-plugin'))
     await writeFile(
       join(dir, '.claude-plugin', 'plugin.json'),
+      // not-copy: the manifest of a temporary plugin that only Claude Code reads, and nobody is shown its description.
       JSON.stringify({ name: ATTACHED_SKILLS_PLUGIN, description: 'Skills attached to this conversation.' }),
     )
     for (const id of skillIds) {
-      if (!/^[\w.-]+$/.test(id) || id === '.' || id === '..') throw new Error(`Attached skill ${id} is invalid.`)
+      if (!/^[\w.-]+$/.test(id) || id === '.' || id === '..')
+        throw new Error(copy.main.providers.claudeAgentProvider.attachedSkillIsInvalid(id))
       const source = await attachedSkillSource(workspaceRoot, id)
       await cp(source, join(dir, 'skills', id), { recursive: true })
       const staged = join(dir, 'skills', id, 'SKILL.md')
@@ -2600,7 +2633,7 @@ async function attachedSkillSource(workspaceRoot: string, id: string): Promise<s
   }
   const dir = join(workspaceRoot, '.claude', 'skills', id)
   if (!(await skillDirStaysInRoot(workspaceRoot, dir)))
-    throw new Error(`Attached skill ${id} is reached through a linked folder.`)
+    throw new Error(copy.main.providers.claudeAgentProvider.attachedSkillIsReachedThrough(id))
   return realpath(dir)
 }
 
@@ -3093,10 +3126,11 @@ async function defaultResolveExecutable(cliRuntimes?: ConversationCliRuntimeOver
   const runtime = cliRuntimes?.['claude-code']
   const found = await resolveCliExecutable('claude-code', runtime)
   if (!found.path) {
-    throw new AgentFailureError(
-      'Claude Code CLI is not installed. Install it (or set a command override in Settings) to use Claude conversation agents.',
-      { kind: 'cli_missing', retryable: false, cli: 'claude-code' },
-    )
+    throw new AgentFailureError(copy.main.providers.claudeAgentProvider.claudeCodeCLIIsNot, {
+      kind: 'cli_missing',
+      retryable: false,
+      cli: 'claude-code',
+    })
   }
   return found.path
 }
@@ -3931,7 +3965,7 @@ export function mapSdkMessage(
             turnId,
             reason: typeof message.subtype === 'string' && message.subtype !== 'success' ? message.subtype : 'provider',
             message: missingForkPoint
-              ? 'Claude Code could not go back to that earlier message because its session no longer has it, so this message was not answered. Send it again to continue from the latest point of the conversation; the agent will still remember the messages after the one you edited.'
+              ? copy.main.providers.claudeAgentProvider.claudeCodeCouldNotGo
               : [reported || 'Claude Code reported an error for this turn.', refusalExplanation]
                   .filter(Boolean)
                   .join('\n\n'),

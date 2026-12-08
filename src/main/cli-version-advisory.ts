@@ -330,6 +330,7 @@ export function outdatedClis(advisories: CliVersionAdvisoryMap): CliVersionAdvis
 }
 
 async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
+  // not-copy: the registry lookup swallows this error and reads it as no version, so no person reads it.
   if (typeof globalThis.fetch !== 'function') throw new Error('fetch is not available in this runtime.')
   return globalThis.fetch(url, init)
 }

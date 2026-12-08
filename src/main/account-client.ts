@@ -18,6 +18,7 @@ import {
   type TokenSet,
 } from './desktop-identity'
 import { getErrorMessage } from './error-message'
+import { copy } from '../shared/copy'
 
 // The desktop's client for the studio's ACCOUNT SERVICE (`MULTIAUTH_BASE_URL`):
 // the account profile and — through whichever identity provider the service
@@ -176,7 +177,7 @@ export class SprintEngineAccountClient {
         signal: controller.signal,
       })
     } catch (error) {
-      throw new IdentityDiscoveryError(`Identity discovery failed: ${getErrorMessage(error)}`)
+      throw new IdentityDiscoveryError(copy.main.accountClient.identityDiscoveryFailed(getErrorMessage(error)))
     } finally {
       clearTimeout(timeout)
     }
@@ -186,7 +187,7 @@ export class SprintEngineAccountClient {
       return { provider: MULTIAUTH_IDENTITY_PROVIDER }
     }
     if (!response.ok) {
-      throw new IdentityDiscoveryError(`Identity discovery returned ${response.status}.`)
+      throw new IdentityDiscoveryError(copy.main.accountClient.identityDiscoveryReturned(response.status))
     }
 
     return parseIdentityDiscovery(await response.json().catch(() => null), this.clientId)
@@ -225,7 +226,7 @@ export class SprintEngineAccountClient {
     const promise = (async () => {
       const refreshToken = await this.refreshTokenStores[identity.provider].readRefreshToken()
       if (!refreshToken) {
-        throw new Error(`No desktop refresh token is available for ${identity.provider}.`)
+        throw new Error(copy.main.accountClient.noDesktopRefreshTokenIs(identity.provider))
       }
 
       const tokenSet =
@@ -294,7 +295,7 @@ export class SprintEngineAccountClient {
       throw new Error(
         Object.entries(failures)
           .map(([provider, reason]) => `${provider}: ${reason}`)
-          .join('; ') || 'No desktop session is stored.',
+          .join('; ') || copy.main.accountClient.noDesktopSessionIsStored,
       )
     })().finally(() => {
       this.resumeInFlight = null
@@ -339,6 +340,7 @@ export class SprintEngineAccountClient {
 
   async selectOrganization(organizationId: string): Promise<{ organizationId: string }> {
     if (!organizationId.trim()) {
+      // not-copy: callers pass an organization id from the account's own list, so only a programming mistake can raise this.
       throw new Error('organizationId is required.')
     }
 
@@ -354,7 +356,7 @@ export class SprintEngineAccountClient {
     const payload = await this.request<unknown>('/api/auth/me', { method: 'GET' })
     const profile = parseAccountProfile(payload)
     if (!profile) {
-      throw new Error('The account service returned an unreadable account profile.')
+      throw new Error(copy.main.accountClient.theAccountServiceReturnedAn)
     }
     return profile
   }
@@ -365,7 +367,7 @@ export class SprintEngineAccountClient {
   async getAccessToken(): Promise<string> {
     await this.ensureFreshAccessToken()
     if (!this.accessToken) {
-      throw new Error('No desktop access token is available.')
+      throw new Error(copy.main.accountClient.noDesktopAccessTokenIs)
     }
     return this.accessToken
   }
@@ -520,7 +522,7 @@ export class SprintEngineAccountClient {
     const expired = new Promise<never>((_, reject) => {
       deadline.signal.addEventListener(
         'abort',
-        () => reject(new Error(`${new URL(url).host} did not answer within ${seconds} s.`)),
+        () => reject(new Error(copy.main.accountClient.didNotAnswerWithinS(new URL(url).host, seconds))),
         { once: true },
       )
     })
@@ -539,7 +541,7 @@ export class SprintEngineAccountClient {
 
   private async installSession(identity: IdentityConfig, tokenSet: TokenSet, generation: number): Promise<void> {
     if (generation !== this.sessionGeneration) {
-      throw new Error('The desktop session changed while a token request was in flight.')
+      throw new Error(copy.main.accountClient.theDesktopSessionChangedWhile)
     }
     this.identity = identity
     this.accessToken = tokenSet.accessToken

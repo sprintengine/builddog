@@ -65,6 +65,7 @@ import {
   resolveLaunchMcpServers,
 } from '../mcp-config-service'
 import { recordIntegrationWrite } from './ledger'
+import { copy } from '../../shared/copy'
 
 /** Which per-launch channels a CLI's manifest says it takes (`launchIntegration.route`). */
 export type LaunchIntegrationRoute = PluginLaunchIntegrationSpec['route']
@@ -338,7 +339,7 @@ export async function buildCursorLaunchIntegration(input: CursorLaunchInput): Pr
     // Last, so a half-written directory is never taken for a finished one.
     await writeFileAtomic(
       join(staging, '.cursor-plugin', 'plugin.json'),
-      `${JSON.stringify({ name: CURSOR_PLUGIN_DIR_NAME, description: 'BuildDog, for this launch.', version: '1.0.0' }, null, 2)}\n`,
+      `${JSON.stringify({ name: CURSOR_PLUGIN_DIR_NAME, description: copy.main.integrations.launchIntegration.buildDogForThisLaunch, version: '1.0.0' }, null, 2)}\n`,
       { mode: 0o600, exactMode: true },
     )
     await rm(root, { recursive: true, force: true })

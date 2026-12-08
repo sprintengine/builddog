@@ -208,7 +208,7 @@ async function resolveTarget(
   const named = chatRefOf(args)
   if (!named.ok) return named
   if (args.agentId !== undefined && (typeof args.agentId !== 'string' || !ID.test(args.agentId.trim())))
-    return { ok: false, code: 'invalid_arguments', message: '"agentId" must be an agent id when provided.' }
+    return { ok: false, code: 'invalid_arguments', message: copy.server.conversationChatTools.agentIdMustBeAnAgent }
   const found = await chats.find(named.ref)
   if (!found.ok) return found
   const { chat } = found
@@ -216,19 +216,27 @@ async function resolveTarget(
   let agentId = typeof args.agentId === 'string' ? args.agentId.trim() : (named.agentId ?? undefined)
   if (agentId === undefined) {
     if (agents.length === 0)
-      return { ok: false, code: 'unknown_agent', message: `Chat "${workspaceId}" has no chat agent.` }
+      return {
+        ok: false,
+        code: 'unknown_agent',
+        message: copy.server.conversationChatTools.chatHasNoChatAgent(workspaceId),
+      }
     if (agents.length > 1)
       return {
         ok: false,
         code: 'ambiguous',
-        message: `Chat "${workspaceId}" has ${agents.length} chat agents (${agents.join(', ')}); name one as "agentId".`,
+        message: copy.server.conversationChatTools.chatHasChatAgentsName(workspaceId, agents.length, agents.join(', ')),
       }
     agentId = agents[0]!
   } else if (!agents.includes(agentId)) {
-    return { ok: false, code: 'unknown_agent', message: `Chat "${workspaceId}" has no chat agent "${agentId}".` }
+    return {
+      ok: false,
+      code: 'unknown_agent',
+      message: copy.server.conversationChatTools.chatHasNoChatAgentNamed(workspaceId, agentId),
+    }
   }
   const key = chat.keyOf(agentId)
-  if (!key) return { ok: false, code: 'unavailable', message: 'The chat has no folder there.' }
+  if (!key) return { ok: false, code: 'unavailable', message: copy.server.conversationChatTools.theChatHasNoFolder }
   return { ok: true, target: { route: chat.route, key, workspaceId, agentId, title: chat.title } }
 }
 

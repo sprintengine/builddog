@@ -32,6 +32,7 @@ import {
 import { deferredPromptSubmitDelayMs, sanitizeTypedPrompt } from '../deferred-prompt-delivery'
 import type { TourChangedFile } from './tour-git'
 import type { TourStore } from './tour-store'
+import { copy } from '../../shared/copy'
 
 // The diff-tour service: the one owner of every tour, whoever is touching it.
 //
@@ -421,15 +422,16 @@ export function createTourService(deps: TourServiceDeps) {
     callerAgentId?: string,
   ): Promise<{ ok: true; moved: boolean; reason: string } | { ok: false; code: string; message: string }> {
     const tour = await find(workspaceId, tourId)
-    if (!tour) return { ok: false, code: 'not_found', message: `No tour "${tourId}" in this workspace.` }
-    if (tour.closed) return { ok: false, code: 'closed', message: 'That tour was closed.' }
+    if (!tour)
+      return { ok: false, code: 'not_found', message: copy.main.tours.tourService.noTourInThisWorkspace(tourId) }
+    if (tour.closed) return { ok: false, code: 'closed', message: copy.main.tours.tourService.thatTourWasClosed }
     const refusal = notAuthor(tour, callerAgentId)
     if (refusal) return { ok: false, code: 'forbidden', message: refusal }
     if (!tour.steps.some((step) => step.id === stepId)) {
       return {
         ok: false,
         code: 'unknown_step',
-        message: `No step "${stepId}". Steps: ${tour.steps.map((s) => s.id).join(', ')}.`,
+        message: copy.main.tours.tourService.noStepSteps(stepId, tour.steps.map((s) => s.id).join(', ')),
       }
     }
     tour.pointer = { stepId, at: deps.now() }
@@ -474,7 +476,7 @@ export function createTourService(deps: TourServiceDeps) {
 
   async function close(workspaceId: string, tourId: string, callerAgentId?: string): Promise<TourResult<Tour>> {
     const tour = await find(workspaceId, tourId)
-    if (!tour) return { ok: false, message: `No tour "${tourId}" in this workspace.` }
+    if (!tour) return { ok: false, message: copy.main.tours.tourService.noTourInThisWorkspace(tourId) }
     const refusal = notAuthor(tour, callerAgentId)
     if (refusal) return { ok: false, message: refusal }
     if (!tour.closed) {
@@ -494,7 +496,7 @@ export function createTourService(deps: TourServiceDeps) {
    */
   async function read(workspaceId: string, tourId: string): Promise<TourResult<LiveTour>> {
     const tour = await find(workspaceId, tourId)
-    if (!tour) return { ok: false, message: `No tour "${tourId}" in this workspace.` }
+    if (!tour) return { ok: false, message: copy.main.tours.tourService.noTourInThisWorkspace(tourId) }
     if (tour.revisions.head !== 'worktree') {
       return {
         ok: true,
@@ -650,10 +652,9 @@ export function createTourService(deps: TourServiceDeps) {
     if (!live.ok) return live
     const tour = tours.get(tourId)!
     const index = live.value.steps.findIndex((step) => step.id === stepId)
-    if (index < 0 || !question.trim()) return { ok: false, message: 'Nothing to ask.' }
+    if (index < 0 || !question.trim()) return { ok: false, message: copy.main.tours.tourService.nothingToAsk }
     const session = authorSession(tour)
-    if (!session)
-      return { ok: false, message: 'The agent that wrote this tour is no longer running.', authorGone: true }
+    if (!session) return { ok: false, message: copy.main.tours.tourService.theAgentThatWroteThis, authorGone: true }
     const text = tourAskText({ tour, step: live.value.steps[index], index, of: live.value.steps.length, question })
     const entry: TourAsk = { id: deps.newId(), stepId, text, state: 'queued', at: deps.now() }
     if (isReady(session) && !hasSentAsk(tour.workspaceId, session.agentId ?? '')) {
@@ -684,11 +685,11 @@ export function createTourService(deps: TourServiceDeps) {
     stepId: string,
     question: string,
   ): Promise<TourResult<{ agentId: string }>> {
-    if (!deps.launchAgent) return { ok: false, message: 'Agents cannot be launched from here.' }
+    if (!deps.launchAgent) return { ok: false, message: copy.main.tours.tourService.agentsCannotBeLaunchedFrom }
     const live = await read(workspaceId, tourId)
     if (!live.ok) return live
     const step = live.value.steps.find((candidate) => candidate.id === stepId)
-    if (!step) return { ok: false, message: 'That step is no longer in the tour.' }
+    if (!step) return { ok: false, message: copy.main.tours.tourService.thatStepIsNoLonger }
     const launched = await deps.launchAgent({
       workspaceId,
       ...(live.value.author.cliId ? { cli: live.value.author.cliId } : {}),

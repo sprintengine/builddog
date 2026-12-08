@@ -42,6 +42,7 @@ import type {
 import { normalizeExecutionHostId, workspaceHostIdOf } from '../shared/execution-host'
 import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../shared/launch-settings'
 import type { ConversationTerminalHandoffTarget } from './conversation-runtime'
+import { copy } from '../shared/copy'
 
 export type ConversationTerminalHandoffDeps = {
   runtime: {
@@ -90,7 +91,7 @@ export function createConversationTerminalHandoff(deps: ConversationTerminalHand
     if (live) return { ok: true, sessionId: live.sessionId, started: false }
     const start = deps.chatStart?.(input.workspaceId, input.agentId)
     if (!start || !deps.runtime.startSession)
-      return { ok: false, message: 'This chat has no CLI session yet. Send it a message first.' }
+      return { ok: false, message: copy.main.conversationTerminalHandoff.thisChatHasNoCLI }
     // Refused before anything starts: for an ACP agent a start spawns it.
     const cli = cliForConversationProvider(start.providerId)
     if (!cli || !deps.cliResumesSessions(cli)) return { ok: false, message: CANNOT_RESUME }

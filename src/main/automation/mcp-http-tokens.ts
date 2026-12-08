@@ -5,6 +5,7 @@ import { isRecord } from '../../shared/records'
 import { MCP_HTTP_CLIENT_NAME_MAX, MCP_HTTP_MAX_CLIENTS, type McpHttpClientView } from '../../shared/mcp-http'
 import { writeFileAtomically } from '../config-file-write'
 import { hashSecret, secretsMatch } from './tailnet/secret-hash'
+import { copy } from '../../shared/copy'
 
 // The bearer tokens the loopback HTTP endpoint takes, one per client the
 // person made one for, and the port it listens on.
@@ -89,11 +90,11 @@ export function createMcpHttpTokenStore(options: {
     list: () => clients.map(view),
     create(rawName) {
       const name = rawName.trim().replace(/\s+/gu, ' ')
-      if (!name) return { ok: false, message: 'Name the client the token is for.' }
+      if (!name) return { ok: false, message: copy.main.automation.mcpHttpTokens.nameTheClientTheToken }
       if (name.length > MCP_HTTP_CLIENT_NAME_MAX)
-        return { ok: false, message: `A name is at most ${MCP_HTTP_CLIENT_NAME_MAX} characters.` }
+        return { ok: false, message: copy.main.automation.mcpHttpTokens.aNameIsAtMost(MCP_HTTP_CLIENT_NAME_MAX) }
       if (clients.length >= MCP_HTTP_MAX_CLIENTS)
-        return { ok: false, message: `At most ${MCP_HTTP_MAX_CLIENTS} tokens; revoke one first.` }
+        return { ok: false, message: copy.main.automation.mcpHttpTokens.atMostTokensRevokeOne(MCP_HTTP_MAX_CLIENTS) }
       const token = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`
       const client: StoredClient = {
         id: randomUUID(),

@@ -10,6 +10,7 @@ import {
   type UsageLimitStatus,
 } from '../../shared/usage-limits'
 import type { UsageWindowUpdate } from './store'
+import { copy } from '../../shared/copy'
 
 // What each agent reports about its usage limits, read into window updates.
 // Structural on purpose, like the adapters these are called from: the SDK's
@@ -317,7 +318,7 @@ function codexBucketUpdates(bucket: Record<string, unknown>): UsageWindowUpdate[
       const resetsAt = usageEpochMs(individual.resetsAt)
       updates.push({
         id: `${limitId}:individual`,
-        label: 'Monthly credit limit',
+        label: copy.main.usageLimits.sources.monthlyCreditLimit,
         usedPercent,
         ...(resetsAt !== null ? { resetsAt } : {}),
         // As the windows above: spent, it is what refuses every turn until

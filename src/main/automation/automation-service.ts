@@ -26,6 +26,7 @@ import { isStudioGatewayMutation } from './studio-gateway-tools'
 import { createTailnetMeshService, type TailnetMeshService } from './tailnet/tailnet-mesh-service'
 import { createTailnetRemoteService, type TailnetRemoteService } from './tailnet/tailnet-service'
 import type { TailnetStudioHost } from './tailnet/tailnet-studio-endpoint'
+import { copy } from '../../shared/copy'
 
 // Owns the always-on Studio MCP gateway lifecycle, local socket endpoint, and
 // discovery files external clients read to find it. The old enabled setting is
@@ -388,7 +389,11 @@ export function createAutomationService(options: AutomationServiceOptions) {
     const status = getMcpHttpStatus()
     if (!status.url) {
       httpTokenStore().revoke(created.client.id)
-      return { ok: false, message: httpError ?? 'The HTTP endpoint did not start.', status: getMcpHttpStatus() }
+      return {
+        ok: false,
+        message: httpError ?? copy.main.automation.automationService.theHTTPEndpointDidNot,
+        status: getMcpHttpStatus(),
+      }
     }
     return { ok: true, status, client: created.client, token: created.token, url: status.url }
   }

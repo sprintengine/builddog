@@ -29,6 +29,7 @@ import {
   type UsageScanRoots,
   type UsageStudioDir,
 } from './usage-scan'
+import { copy } from '../../shared/copy'
 
 // Token usage of every agent session on this machine, for modules
 // (SDK `getUsageService`, permission `usage:read`, checked by the host's gate) and for the app's own
@@ -251,7 +252,7 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   async function query(_moduleId: string, input: UsageQuery): Promise<UsageQueryResult> {
     const invalid = invalidQuery(input)
     if (invalid) return { ok: false, code: 'invalid_input', message: invalid }
-    if (disposed) return { ok: false, code: 'unavailable', message: 'The app is shutting down.' }
+    if (disposed) return { ok: false, code: 'unavailable', message: copy.main.usage.usageService.theAppIsShuttingDown }
     await ready()
     return {
       ok: true,
@@ -303,7 +304,7 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   async function report(request: UsageReportRequest): Promise<UsageReportResult> {
     const invalid = invalidWindow(request)
     if (invalid) return { ok: false, message: invalid }
-    if (disposed) return { ok: false, message: 'The app is shutting down.' }
+    if (disposed) return { ok: false, message: copy.main.usage.usageService.theAppIsShuttingDown }
     const { rows, pricing: prices } = await localRows(request)
     const { from, to } = request
     return {
@@ -506,7 +507,9 @@ function runInWorker(
       },
     )
     worker.on('error', (error) => finish(() => reject(error)))
-    worker.on('exit', (code) => finish(() => reject(new Error(`The usage scan worker stopped (exit code ${code}).`))))
+    worker.on('exit', (code) =>
+      finish(() => reject(new Error(copy.main.usage.usageService.theUsageScanWorkerStopped(code)))),
+    )
     worker.postMessage({ type: 'scan', roots, previous })
   })
 }

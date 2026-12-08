@@ -22,6 +22,7 @@ import {
   type ScheduledMessagesState,
   type ScheduledMessageUpdate,
 } from '../../shared/scheduled-messages'
+import { copy } from '../../shared/copy'
 
 // Messages a person scheduled into an open chat, sent when their time comes.
 //
@@ -554,12 +555,14 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     const carried = carrying && carriesOf(carrying) ? carrying : undefined
     // Pictures, files, skills or mentions are a message without words, as a
     // send takes one.
-    if (!text && !carried) return { ok: false, reason: 'A queued message needs words.' }
+    if (!text && !carried)
+      return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.aQueuedMessageNeedsWords }
     // The same command again is the same message: still held, or gone
     // already. Either way it is not held again.
     const known = heldFrom(source)
     if (known !== null) return { ok: true, id: known, repeat: true }
-    if (!deps.chatExists(chat)) return { ok: false, reason: 'The chat is not on this machine any more.' }
+    if (!deps.chatExists(chat))
+      return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.theChatIsNotOn }
     const at = now()
     // Only one that has not gone yet takes more: one on its way has been read,
     // and one refused waits on the person. And only while the two together
@@ -581,9 +584,12 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
       id = joined.id
     } else {
       if (text.length > MAX_SCHEDULED_MESSAGE_LENGTH)
-        return { ok: false, reason: `A queued message holds at most ${MAX_SCHEDULED_MESSAGE_LENGTH} characters.` }
+        return {
+          ok: false,
+          reason: copy.main.scheduledMessages.scheduledMessages.aQueuedMessageHoldsAt(MAX_SCHEDULED_MESSAGE_LENGTH),
+        }
       if (messages.filter((entry) => entry.queued && sameChat(entry, chat)).length >= MAX_HELD_PER_CHAT)
-        return { ok: false, reason: 'This chat already holds as many queued messages as it can.' }
+        return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.thisChatAlreadyHoldsAs }
       id = newId()
       messages = [
         ...messages,
@@ -620,13 +626,18 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     const gone = heldSources.get(source)
     if (gone !== undefined) return { ok: true, id: gone }
     const text = input.trim()
-    if (!text) return { ok: false, reason: 'A scheduled message needs words.' }
+    if (!text) return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.aScheduledMessageNeedsWords }
     if (text.length > MAX_SCHEDULED_MESSAGE_LENGTH)
-      return { ok: false, reason: `A scheduled message holds at most ${MAX_SCHEDULED_MESSAGE_LENGTH} characters.` }
-    if (!isTime(sendAt)) return { ok: false, reason: 'A scheduled message needs a time to go.' }
-    if (!deps.chatExists(chat)) return { ok: false, reason: 'The chat is not on this machine any more.' }
+      return {
+        ok: false,
+        reason: copy.main.scheduledMessages.scheduledMessages.aScheduledMessageHoldsAt(MAX_SCHEDULED_MESSAGE_LENGTH),
+      }
+    if (!isTime(sendAt))
+      return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.aScheduledMessageNeedsA }
+    if (!deps.chatExists(chat))
+      return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.theChatIsNotOn }
     if (messages.filter((entry) => !entry.queued && sameChat(entry, chat)).length >= MAX_SCHEDULED_FROM_AFAR_PER_CHAT)
-      return { ok: false, reason: 'This chat already has as many scheduled messages as it can.' }
+      return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.thisChatAlreadyHasAs }
     const id = newId()
     messages = [
       ...messages,

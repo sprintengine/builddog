@@ -331,6 +331,7 @@ function readStoredScheduledAgent(
   now: number,
 ): { ok: true; agent: ScheduledAgent } | { ok: false; message: string } {
   if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id)
+    // not-copy: this reason only goes into the warning that the store logs when it skips an entry.
     return { ok: false, message: 'A scheduled agent names its id.' }
   const validated = validateScheduledAgentDraft(entry, now, { stored: true })
   if (!validated.ok) return { ok: false, message: validated.message }

@@ -1,6 +1,8 @@
 // The tailnet listener's route table, in its own module so both the gateway
 // server and the remote client can name a path without importing each other.
 
+import { copy } from '../../../shared/copy'
+
 const TAILNET_ROUTE_PREFIX = '/tailnet/v1'
 export const TAILNET_HEALTH_PATH = `${TAILNET_ROUTE_PREFIX}/health`
 export const TAILNET_PAIR_PATH = `${TAILNET_ROUTE_PREFIX}/pair`
@@ -123,11 +125,11 @@ export function checkTailnetTransportVersion(seen: unknown): TailnetTransportRef
   }
   // A peer that states nothing readable gets its own sentence: "speaks version
   // undefined" would read as a bug here rather than as a fact about that machine.
-  const seenClause = Number.isInteger(seen)
-    ? `That machine speaks transport version ${seen as number}`
-    : 'That machine did not state a transport version this build could read'
   return {
     code: 'unsupported_transport_version',
-    message: `${seenClause}; this build speaks ${supportedTransportVersions()}. Update whichever of the two is older.`,
+    message: copy.main.automation.tailnet.tailnetRoutes.transportVersionMismatch(
+      Number.isInteger(seen) ? (seen as number) : null,
+      supportedTransportVersions(),
+    ),
   }
 }

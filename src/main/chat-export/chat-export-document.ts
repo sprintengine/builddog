@@ -19,6 +19,7 @@ import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { parseExportMarkdown } from './chat-export-markdown-parse'
 import { quotesToReadableMarkdown } from '../../shared/chat-quotes'
+import { copy } from '../../shared/copy'
 
 // A chat as an export reads it: the one model the Markdown, Word and PDF
 // writers all write from, so the three never disagree about what the chat
@@ -164,7 +165,7 @@ export function buildChatExportDocument(source: ChatExportSource, meta: ChatExpo
     undefined,
   )
   return {
-    title: meta.title.trim() || 'Chat',
+    title: meta.title.trim() || copy.main.chatExport.chatExportDocument.chat,
     project: meta.project,
     engine: meta.engine,
     model: modelId && modelId !== 'default' ? modelId : null,
@@ -286,9 +287,12 @@ function assistantParts(
     parts.push({
       kind: 'note',
       tone: 'error',
-      text: reason ? `The turn failed: ${firstLine(reason)}` : 'The turn failed',
+      text: reason
+        ? copy.main.chatExport.chatExportDocument.theTurnFailed(firstLine(reason))
+        : copy.main.chatExport.chatExportDocument.theTurnFailed2,
     })
-  } else if (entry.status === 'interrupted') parts.push({ kind: 'note', text: 'Interrupted' })
+  } else if (entry.status === 'interrupted')
+    parts.push({ kind: 'note', text: copy.main.chatExport.chatExportDocument.interrupted })
   return parts
 }
 
@@ -376,7 +380,7 @@ function decisionParts(row: ConversationDecisionRow): ExportPart[] {
         text:
           entry.status === 'approved' && answer
             ? `${question.question} — ${answer}`
-            : `${question.question} — dismissed without answering`,
+            : copy.main.chatExport.chatExportDocument.dismissedWithoutAnswering(question.question),
       }
     })
   }

@@ -17,6 +17,7 @@ import { usageAgentLabel } from '../../shared/usage-report'
 import { runChatExport, type ChatExportDeps } from './chat-export-service'
 import { renderChatExportPdf } from './chat-export-pdf'
 import { CHAT_EXPORT_EXTENSIONS } from './chat-export-filename'
+import { copy } from '../../shared/copy'
 
 // Export chat's Electron half: the save dialog, the clipboard, the disk and
 // the print window, bound for `runChatExport`.
@@ -49,8 +50,8 @@ export function createElectronChatExportDeps(options: {
       if (testFolder) return join(testFolder, defaultPath.split(/[\\/]/u).at(-1)!)
       const win = BrowserWindow.fromWebContents(options.sender)
       const dialogOptions: SaveDialogOptions = {
-        title: 'Export chat',
-        buttonLabel: 'Export',
+        title: copy.main.chatExport.chatExportElectron.exportChat,
+        buttonLabel: copy.main.chatExport.chatExportElectron.export,
         defaultPath,
         filters: FILTERS[format],
         properties: ['createDirectory', 'showOverwriteConfirmation'],
@@ -98,6 +99,7 @@ async function testSaveFolder(): Promise<string | null> {
   const folder = process.env[TEST_SAVE_DIR_ENV]
   if (!folder || app.isPackaged) return null
   const target = await stat(folder).catch(() => null)
+  // not-copy: only the end-to-end tests set this variable, and only they can hit this error.
   if (!target?.isDirectory()) throw new Error(`${TEST_SAVE_DIR_ENV} must point to an existing directory: ${folder}`)
   return folder
 }

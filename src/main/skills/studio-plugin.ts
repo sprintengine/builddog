@@ -67,6 +67,7 @@ import { readSkillProvenance } from './install'
 import { skillDirStaysInRoot } from './skill-dir-containment'
 import { CLAUDE_SETTINGS_RELATIVE_PATH } from './install-plugin'
 import { isRecord } from '../../shared/records'
+import { copy } from '../../shared/copy'
 
 // The plugin's id — the directory it lives in, and the name in its manifest.
 // Declared in shared/ because the catalogues need it too (they must not offer
@@ -278,26 +279,29 @@ export async function readStudioPluginTemplate(
   try {
     raw = await readFile(manifestPath, 'utf8')
   } catch {
-    return { ok: false, message: `The BuildDog plugin is missing from this build (${manifestPath}).` }
+    return { ok: false, message: copy.main.skills.studioPlugin.theBuildDogPluginIsMissing(manifestPath) }
   }
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch (error) {
-    return { ok: false, message: `The BuildDog plugin manifest is not valid JSON: ${describe(error)}` }
+    return {
+      ok: false,
+      message: copy.main.skills.studioPlugin.theBuildDogPluginManifestIsNotValidJSON(describe(error)),
+    }
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return { ok: false, message: 'The BuildDog plugin manifest is not a JSON object.' }
+    return { ok: false, message: copy.main.skills.studioPlugin.theBuildDogPluginManifestIsNotAJSONObject }
   }
   const manifest = parsed as Record<string, unknown>
   if (manifest.name !== STUDIO_PLUGIN_ID) {
     return {
       ok: false,
-      message: `The BuildDog plugin manifest names "${String(manifest.name)}"; it must name "${STUDIO_PLUGIN_ID}".`,
+      message: copy.main.skills.studioPlugin.theBuildDogPluginManifestNames(String(manifest.name), STUDIO_PLUGIN_ID),
     }
   }
   const version = typeof manifest.version === 'string' ? manifest.version : ''
-  if (version === '') return { ok: false, message: 'The BuildDog plugin manifest declares no version.' }
+  if (version === '') return { ok: false, message: copy.main.skills.studioPlugin.theBuildDogPluginManifestDeclares }
   return {
     ok: true,
     template: {
@@ -363,7 +367,7 @@ export async function materialiseStudioPluginInto(input: {
     return { ok: true, root: destination }
   } catch (error) {
     await rm(staging, { recursive: true, force: true }).catch(() => undefined)
-    return { ok: false, message: `The BuildDog plugin could not be written: ${describe(error)}` }
+    return { ok: false, message: copy.main.skills.studioPlugin.theBuildDogPluginCouldNot(describe(error)) }
   }
 }
 
@@ -590,8 +594,9 @@ export type StudioPluginInstallResult =
 
 export async function installStudioPlugin(options: StudioPluginInstallOptions): Promise<StudioPluginInstallResult> {
   const workspaceRoot = options.workspaceRoot.trim()
-  if (workspaceRoot === '') return { ok: false, message: 'Workspace root is required.' }
-  if (!existsSync(workspaceRoot)) return { ok: false, message: 'That workspace folder no longer exists.' }
+  if (workspaceRoot === '') return { ok: false, message: copy.main.skills.studioPlugin.workspaceRootIsRequired }
+  if (!existsSync(workspaceRoot))
+    return { ok: false, message: copy.main.skills.studioPlugin.thatWorkspaceFolderNoLonger }
 
   const read = await readStudioPluginTemplate(options.templateRoot)
   if (!read.ok) return read
@@ -610,7 +615,7 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
   // launcher, so nothing is copied beside it; the check stays because a build
   // without the reporter has nothing for that hook to run.
   if (options.registerWithClaude && !existsSync(options.agentStateReporterSourcePath)) {
-    return { ok: false, message: 'The agent-state reporter is missing from this build.' }
+    return { ok: false, message: copy.main.skills.studioPlugin.theAgentStateReporterIs }
   }
   const launcher = options.launcher ?? usableLocalLauncherRef(homedir())
   const ledgerBase = { hostId: hostIdForPath(workspaceRoot), repo: workspaceRoot }
@@ -621,7 +626,7 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
       await mkdir(dirname(options.tokens.agentStateReporterPath), { recursive: true })
       await copyFile(options.agentStateReporterSourcePath, options.tokens.agentStateReporterPath)
     } catch (error) {
-      return { ok: false, message: `The agent-state reporter could not be copied: ${describe(error)}` }
+      return { ok: false, message: copy.main.skills.studioPlugin.theAgentStateReporterCould(describe(error)) }
     }
   }
 
@@ -1045,17 +1050,17 @@ async function readJsonObject(
     raw = await readFile(path, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true, value: {}, raw: '' }
-    return { ok: false, message: `${path} could not be read: ${describe(error)}` }
+    return { ok: false, message: copy.main.skills.studioPlugin.couldNotBeRead(path, describe(error)) }
   }
   if (raw.trim() === '') return { ok: true, value: {}, raw }
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed)) return { ok: false, message: `${path} is not a JSON object, so it was left alone.` }
+    if (!isRecord(parsed)) return { ok: false, message: copy.main.skills.studioPlugin.isNotAJSONObject(path) }
     return { ok: true, value: parsed, raw }
   } catch (error) {
     // A file that does not parse is someone's work in progress; writing over it
     // would destroy whatever they were typing.
-    return { ok: false, message: `${path} is not valid JSON, so it was left alone: ${describe(error)}` }
+    return { ok: false, message: copy.main.skills.studioPlugin.isNotValidJSONSo(path, describe(error)) }
   }
 }
 
@@ -1077,7 +1082,7 @@ async function writeJsonObject(
     await rename(temp, path)
     return { ok: true }
   } catch (error) {
-    return { ok: false, message: `${path} could not be written: ${describe(error)}` }
+    return { ok: false, message: copy.main.skills.studioPlugin.couldNotBeWritten(path, describe(error)) }
   }
 }
 

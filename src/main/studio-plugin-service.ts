@@ -240,6 +240,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
         otherAgentStateSpecs: options.listAgentStateSpecs?.() ?? [],
       })
       if (removed.length > 0) {
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         options.logDiagnostic?.({
           level: 'info',
           title: 'Workspace tidied',
@@ -268,6 +269,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       ...(plugin.excludeFile ? [plugin.excludeFile] : []),
     ]
     if (retired.length > 0) {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       options.logDiagnostic?.({
         level: 'info',
         title: 'Workspace tidied',

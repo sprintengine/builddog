@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 
 import type { StudioUpdates, StudioUpdateSide, StudioUpdateStart } from '../../server/update/studio-updates'
 import { writeFileAtomicSync } from '../../server/platform/atomic-file'
+import { copy } from '../../shared/copy'
 
 // A desktop's Studio updates itself: its app updater checks, downloads, then
 // runs the app's ordered shutdown (which drains the turns that are running)
@@ -212,18 +213,18 @@ export function desktopStudioUpdates(
       if (!before.downloaded && before.status !== 'downloading') {
         const checked = await within(updater.checkForUpdates(true), options.checkWaitMs ?? UPDATE_CHECK_WAIT_MS)
         if (checked === 'late')
-          return { ok: false, message: 'BuildDog could not check for an update in time. Try again in a moment.' }
+          return { ok: false, message: copy.main.studioRpc.desktopUpdates.buildDogCouldNotCheckFor }
         if (!checked.ok) return { ok: false, message: checked.message }
         const after = updater.getState()
         if (!after.downloaded && after.status !== 'available' && after.status !== 'downloading')
-          return { ok: false, message: `This BuildDog is up to date: it runs ${after.version}.` }
+          return { ok: false, message: copy.main.studioRpc.desktopUpdates.thisBuildDogIsUpTo(after.version) }
       }
       const target = updater.getState().updateVersion
       // A desktop installs what its channel offers; another version is not a choice it has.
       if (input.targetVersion !== undefined && input.targetVersion !== target)
         return {
           ok: false,
-          message: `This BuildDog's update channel offers ${target ?? 'no update'}, not ${input.targetVersion}.`,
+          message: copy.main.studioRpc.desktopUpdates.thisBuildDogsUpdateChannelOffers(target, input.targetVersion),
         }
       const accepted = accept(input.commandId, target)
       begin()

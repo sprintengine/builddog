@@ -43,6 +43,7 @@ import {
   validateBaseRef,
   validateBranchName,
 } from './git-worktree-validation'
+import { copy } from '../shared/copy'
 
 export { listGitWorktrees } from './git-worktree-list'
 export { getGitStatus } from './git-status'
@@ -400,14 +401,14 @@ export async function seedWorktreeIncludedFiles(
     if (code && code !== 'ENOENT') {
       return {
         ok: false,
-        message: `Unable to read .worktreeinclude: ${includeFilePath}`,
+        message: copy.main.git.unableToReadWorktreeinclude(includeFilePath),
       }
     }
 
     return {
       ok: true,
       data: result,
-      message: 'No .worktreeinclude file found.',
+      message: copy.main.git.noWorktreeincludeFileFound,
     }
   }
 
@@ -418,14 +419,14 @@ export async function seedWorktreeIncludedFiles(
 
   for (const entry of entries) {
     if (isAbsolute(entry) || entry.split(/[\\/]/).includes('..')) {
-      result.skipped.push({ path: entry, reason: 'Only repository-relative include paths are allowed.' })
+      result.skipped.push({ path: entry, reason: copy.main.git.onlyRepositoryRelativeIncludePaths })
       continue
     }
 
     if (/[*?[\]{}]/.test(entry)) {
       result.skipped.push({
         path: entry,
-        reason: 'Glob patterns are not supported; list explicit files or directories.',
+        reason: copy.main.git.globPatternsAreNotSupported,
       })
       continue
     }
@@ -437,7 +438,7 @@ export async function seedWorktreeIncludedFiles(
       !normalizeComparablePath(sourcePath).startsWith(`${normalizeComparablePath(repoRoot)}/`) ||
       !normalizeComparablePath(destinationPath).startsWith(`${normalizeComparablePath(worktreePath)}/`)
     ) {
-      result.skipped.push({ path: entry, reason: 'Include path must stay inside the repository and target worktree.' })
+      result.skipped.push({ path: entry, reason: copy.main.git.includePathMustStayInside })
       continue
     }
 
@@ -453,12 +454,12 @@ export async function seedWorktreeIncludedFiles(
       !(await realFolderInside(repoRoot, sourcePath)) ||
       !(await realFolderInside(worktreePath, destinationPath))
     ) {
-      result.skipped.push({ path: entry, reason: 'Include path must not pass through a linked folder.' })
+      result.skipped.push({ path: entry, reason: copy.main.git.includePathMustNotPass })
       continue
     }
 
     if (!(await pathExists(sourcePath))) {
-      result.skipped.push({ path: entry, reason: 'Source path does not exist.' })
+      result.skipped.push({ path: entry, reason: copy.main.git.sourcePathDoesNotExist })
       continue
     }
 
@@ -520,7 +521,7 @@ export async function createGitWorktree(
   if (await pathExists(destination.data.destinationPath)) {
     return {
       ok: false,
-      message: `Worktree destination already exists: ${destination.data.destinationPath}`,
+      message: copy.main.git.worktreeDestinationAlreadyExists(destination.data.destinationPath),
     }
   }
 
@@ -544,7 +545,7 @@ export async function createGitWorktree(
       message:
         (await explainBranchConflict(root.data, branch.data, addResult)) ??
         addResult.message ??
-        'Unable to create Git worktree.',
+        copy.main.git.unableToCreateGitWorktree,
       stdout: addResult.stdout,
       stderr: addResult.stderr,
     }
@@ -613,7 +614,7 @@ async function finishAddedWorktree(
   if (!createdWorktree) {
     return {
       ok: false,
-      message: `Git created the worktree, but it was not reported by "git worktree list": ${worktreePath}`,
+      message: copy.main.git.gitCreatedTheWorktreeBut(worktreePath),
       stdout: addResult.stdout,
       stderr: addResult.stderr,
     }
@@ -777,7 +778,7 @@ async function restoreGitWorktreeOnce(input: GitWorktreeRestoreInput): Promise<G
   const notOurs = {
     ok: false as const,
     definitive: true as const,
-    message: `${input.path} is not one of the app's worktrees, so it is not recreated.`,
+    message: copy.main.git.isNotOneOfThe(input.path),
   }
   const derivedRoot = typeof input.path === 'string' ? containedWorktreeRepoRoot(input.path) : null
   if (!derivedRoot) return notOurs
@@ -786,7 +787,7 @@ async function restoreGitWorktreeOnce(input: GitWorktreeRestoreInput): Promise<G
   if (!root.ok) {
     return {
       ok: false,
-      message: `The project this worktree was cut from is no longer a git repository: ${input.repoRoot}`,
+      message: copy.main.git.theProjectThisWorktreeWas(input.repoRoot),
     }
   }
 
@@ -840,7 +841,7 @@ async function restoreGitWorktreeOnce(input: GitWorktreeRestoreInput): Promise<G
     if (atPath.branch === branch.data) return { ok: true, data: atPath, message: null }
     return {
       ok: false,
-      message: `Another worktree is at ${worktreePath} now, on ${atPath.branch ?? 'a detached HEAD'}, so this one cannot be recreated there.`,
+      message: copy.main.git.anotherWorktreeIsAt(worktreePath, atPath.branch),
     }
   }
   if (atPath) {
@@ -862,14 +863,14 @@ async function restoreGitWorktreeOnce(input: GitWorktreeRestoreInput): Promise<G
     if (atPath) {
       return {
         ok: false,
-        message: `Git still lists a worktree at ${worktreePath} whose folder is gone. Prune worktrees from the Worktree manager, then open the chat again.`,
+        message: copy.main.git.gitStillListsAWorktree(worktreePath),
       }
     }
   }
   if (await pathExists(worktreePath)) {
     return {
       ok: false,
-      message: `Something else is at ${worktreePath} now, so the worktree cannot be recreated there.`,
+      message: copy.main.git.somethingElseIsAtNow(worktreePath),
     }
   }
 
@@ -877,20 +878,20 @@ async function restoreGitWorktreeOnce(input: GitWorktreeRestoreInput): Promise<G
   // missing branch and a git that did not answer, and only the first is final.
   const heads = await runGitCommand(root.data, ['for-each-ref', '--format=%(refname)', `refs/heads/${branch.data}`])
   if (!heads.ok) {
-    return { ok: false, message: heads.message ?? `Could not look up branch "${branch.data}".` }
+    return { ok: false, message: heads.message ?? copy.main.git.couldNotLookUpBranch(branch.data) }
   }
   if (!heads.stdout.split(/\r?\n/).some((line) => line.trim() === `refs/heads/${branch.data}`)) {
     return {
       ok: false,
       definitive: true,
-      message: `Branch "${branch.data}" no longer exists, so the worktree cannot be recreated.`,
+      message: copy.main.git.branchNoLongerExistsSo(branch.data),
     }
   }
   const holder = listed.data.worktrees.find((worktree) => worktree.branch === branch.data)
   if (holder) {
     return {
       ok: false,
-      message: `Branch "${branch.data}" is checked out at ${holder.path}, so it cannot be checked out here as well.`,
+      message: copy.main.git.branchIsCheckedOutAt(branch.data, holder.path),
     }
   }
 
@@ -915,7 +916,7 @@ async function restoreGitWorktreeOnce(input: GitWorktreeRestoreInput): Promise<G
     }
     return {
       ok: false,
-      message: addResult.message ?? 'Unable to recreate the Git worktree.',
+      message: addResult.message ?? copy.main.git.unableToRecreateTheGit,
       stdout: addResult.stdout,
       stderr: addResult.stderr,
     }
@@ -968,14 +969,14 @@ export async function removeGitWorktree(
   if (!registeredWorktree) {
     return {
       ok: false,
-      message: `Worktree is not registered for this repository: ${worktreePath}`,
+      message: copy.main.git.worktreeIsNotRegisteredFor(worktreePath),
     }
   }
 
   if (!(await pathExists(worktreePath))) {
     return {
       ok: false,
-      message: `Worktree path is missing: ${worktreePath}. Run worktree prune to clean up stale Git metadata.`,
+      message: copy.main.git.worktreePathIsMissingRun(worktreePath),
     }
   }
 
@@ -984,7 +985,7 @@ export async function removeGitWorktree(
     if (!statusResult.ok) {
       return {
         ok: false,
-        message: statusResult.message ?? 'Unable to check whether the worktree is clean.',
+        message: statusResult.message ?? copy.main.git.unableToCheckWhetherThe,
         stdout: statusResult.stdout,
         stderr: statusResult.stderr,
       }
@@ -993,7 +994,7 @@ export async function removeGitWorktree(
     if (statusResult.stdout.length > 0) {
       return {
         ok: false,
-        message: `Worktree has uncommitted changes: ${worktreePath}. Commit, stash, discard changes, or retry with force.`,
+        message: copy.main.git.worktreeHasUncommittedChangesCommit(worktreePath),
         stdout: statusResult.stdout,
         stderr: statusResult.stderr,
       }
@@ -1003,7 +1004,7 @@ export async function removeGitWorktree(
   // Never while a chat, session or terminal is starting in it: until it is
   // live it shows nowhere a person (or the caller) could have looked. A
   // running one is the caller's to judge, as it always was.
-  const hold = await worktreeLeases.tryExclusive(worktreePath, 'this worktree is being removed')
+  const hold = await worktreeLeases.tryExclusive(worktreePath, copy.main.git.thisWorktreeIsBeingRemoved)
   if ('blockedBy' in hold) return { ok: false, message: blockedMessage(hold) }
   try {
     // The in-use lock this profile put on its own agent worktree is the app's
@@ -1073,11 +1074,11 @@ export async function unlockAgentGitWorktree(
   const worktree = listed.data.worktrees.find(
     (candidate) => normalizeComparablePath(candidate.path) === normalizeComparablePath(worktreePath),
   )
-  if (!worktree?.locked) return { ok: false, message: `Worktree is not locked: ${worktreePath}` }
+  if (!worktree?.locked) return { ok: false, message: copy.main.git.worktreeIsNotLocked(worktreePath) }
   if (!worktree.agentLock) {
     return {
       ok: false,
-      message: 'This lock was not placed by BuildDog. Unlock it with git worktree unlock.',
+      message: copy.main.git.thisLockWasNotPlaced,
     }
   }
   const result = await unlockWorktree(root.data, worktree.path)
@@ -1087,7 +1088,7 @@ export async function unlockAgentGitWorktree(
 export async function getGitFileBase(repoRoot: string, filePath: string): Promise<GitFileBaseResult> {
   const absolutePath = toRepoAbsolutePath(repoRoot, filePath)
   if (!isInsideRepo(repoRoot, absolutePath) && dirname(absolutePath) !== repoRoot) {
-    return { ok: false, message: 'File is outside the Git repository.' }
+    return { ok: false, message: copy.main.git.fileIsOutsideTheGit }
   }
 
   try {
@@ -1116,7 +1117,7 @@ export async function getGitFileAtStage(
 ): Promise<GitFileStageResult> {
   const absolutePath = toRepoAbsolutePath(repoRoot, filePath)
   if (!isInsideRepo(repoRoot, absolutePath) && dirname(absolutePath) !== repoRoot) {
-    return { ok: false, message: 'File is outside the Git repository.' }
+    return { ok: false, message: copy.main.git.fileIsOutsideTheGit }
   }
 
   const relativePath = getRelativeGitPath(repoRoot, absolutePath)
@@ -1195,7 +1196,7 @@ export async function resolveGitConflict(
 ): Promise<GitCommandResult> {
   const normalized = normalizeConflictFilePath(repoRoot, filePath)
   if (!normalized) {
-    return { ok: false, stdout: '', stderr: '', message: 'File is outside the Git repository.' }
+    return { ok: false, stdout: '', stderr: '', message: copy.main.git.fileIsOutsideTheGit }
   }
 
   await writeFile(toFilesystemPath(normalized.absolutePath), content, 'utf8')

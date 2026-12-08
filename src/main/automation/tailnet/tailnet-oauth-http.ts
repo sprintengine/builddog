@@ -24,6 +24,7 @@ import {
   TAILNET_OAUTH_TOKEN_PATH,
   TAILNET_OAUTH_WAIT_PATH,
 } from './tailnet-routes'
+import { copy } from '../../../shared/copy'
 
 // The HTTP face of Studio's OAuth authorization server, for the MCP endpoint
 // (the state it keeps is `tailnet-oauth.ts`). Served on the tailnet listener,
@@ -764,7 +765,7 @@ function waitingPage(pending: OAuthPendingAuthorization, comparisonCode: string,
   })()
   const minutes = Math.max(1, Math.round((Date.parse(expiresAt) - Date.now()) / 60_000))
   return {
-    title: 'Approve in BuildDog',
+    title: copy.main.automation.tailnet.tailnetOauthHttp.approveInBuildDog,
     body:
       `<h1>Approve this sign-in in BuildDog</h1>` +
       `<p><strong>${escapeHtml(pending.clientName)}</strong> is asking for access to this BuildDog. ` +

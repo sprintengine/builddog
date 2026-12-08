@@ -30,6 +30,7 @@
 // by a later install once nothing names its original path.
 
 import { WSL_NODE_VERSION } from './wsl-node-runtime'
+import { copy } from '../../shared/copy'
 
 /** The data root, relative to the remote home. One layout for WSL and SSH. */
 export const REMOTE_DATA_REL = '.local/share/sprintengine-studio'
@@ -44,11 +45,13 @@ const TOKEN = /^[A-Za-z0-9._+-]+$/u
 const HEX = /^[a-f0-9]+$/u
 
 export function plainToken(value: string, what: string): string {
+  // not-copy: The values checked here are names that the app makes itself, such as its version, a stage id or its data directory's name, so only a programming mistake fails this check.
   if (!TOKEN.test(value)) throw new Error(`${what} is not a plain token: ${JSON.stringify(value)}`)
   return value
 }
 
 export function hexToken(value: string, what: string): string {
+  // not-copy: The values checked here are digests that the app computes itself, so only a programming mistake fails this check.
   if (!HEX.test(value)) throw new Error(`${what} is not hex.`)
   return value
 }
@@ -246,7 +249,7 @@ const INSTALL_DIR = /^\/[A-Za-z0-9._/-]+$/u
 export function remoteBase(installDir?: string | null): string {
   if (!installDir) return `"$HOME/${REMOTE_DATA_REL}"`
   if (!INSTALL_DIR.test(installDir) || installDir.split('/').includes('..'))
-    throw new Error(`The install directory must be an absolute path of plain characters: ${JSON.stringify(installDir)}`)
+    throw new Error(copy.main.hosts.remoteInstall.theInstallDirectoryMustBe(JSON.stringify(installDir)))
   return `'${installDir.replace(/\/+$/u, '')}'`
 }
 

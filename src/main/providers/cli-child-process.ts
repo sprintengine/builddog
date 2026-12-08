@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { win32 } from 'node:path'
 import { resolveWindowsProgramOnPathSync, windowsPowerShellPath } from '../command-on-path'
 import { killProcessTree } from '../process-tree-kill'
+import { copy } from '../../shared/copy'
 
 type CliSpawnTarget = { file: string; args: string[]; windowsVerbatimArguments?: boolean }
 
@@ -62,7 +63,7 @@ export function cliSpawnTarget(
     const line = [command, ...args]
       .map((value) => {
         if (/["%\r\n]/.test(value))
-          throw new Error(`Cannot start ${command} safely: an argument contains a quote, percent sign or line break.`)
+          throw new Error(copy.main.providers.cliChildProcess.cannotStartSafelyAnArgument(command))
         return `"${value}"`
       })
       .join(' ')

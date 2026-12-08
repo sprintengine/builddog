@@ -8,6 +8,7 @@ import type {
   MockAdapterSessionInput,
   MockAdapterTurnInput,
 } from './conversation-provider-adapter'
+import { copy } from '../../shared/copy'
 
 export type ProviderSecretResolver = (
   providerId: string,
@@ -211,7 +212,8 @@ function resolveEndpoint(
   provider: LoadedConversationProvider,
 ): { ok: true; url: string } | { ok: false; message: string } {
   const config = provider.manifest.openaiCompatible
-  if (!config) return { ok: false, message: 'OpenAI-compatible provider config is missing.' }
+  if (!config)
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.openAICompatibleProviderConfigIs }
   return originBoundUrl(config.baseUrl, config.chatCompletionsPath ?? '/v1/chat/completions')
 }
 
@@ -224,12 +226,12 @@ function originBoundUrl(baseUrl: string, path: string): { ok: true; url: string 
   try {
     const base = new URL(baseUrl)
     if (base.protocol !== 'https:' && base.protocol !== 'http:') {
-      return { ok: false, message: 'Provider endpoint must use http or https.' }
+      return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerEndpointMustUseHttp }
     }
     const url = providerEndpoint(baseUrl, path)
     return { ok: true, url: url.toString() }
   } catch {
-    return { ok: false, message: `Provider endpoint ${path} is not on ${baseUrl}.` }
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerEndpointIsNotOn(path, baseUrl) }
   }
 }
 
@@ -260,12 +262,15 @@ export async function listOpenAiCompatibleModels(input: {
   fetch?: typeof fetch
 }): Promise<{ ok: true; models: ConversationProviderModel[] } | { ok: false; message: string }> {
   const provider = input.getProviderById(input.providerId)
-  if (!provider) return { ok: false, message: 'Conversation provider is not installed.' }
+  if (!provider)
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.conversationProviderIsNotInstalled }
   const config = provider.manifest.openaiCompatible
-  if (!config?.modelsPath) return { ok: false, message: 'Provider does not expose a model catalog.' }
+  if (!config?.modelsPath)
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerDoesNotExposeA }
 
   const endpoint = originBoundUrl(config.baseUrl, config.modelsPath)
-  if (!endpoint.ok) return { ok: false, message: 'Provider models endpoint URL is invalid.' }
+  if (!endpoint.ok)
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerModelsEndpointURLIs }
   const url = endpoint.url
 
   const headers: Record<string, string> = { Accept: 'application/json', ...ATTRIBUTION_HEADERS }
@@ -276,18 +281,23 @@ export async function listOpenAiCompatibleModels(input: {
 
   try {
     const response = await (input.fetch ?? fetch)(url, { method: 'GET', headers, redirect: 'error' })
-    if (!response.ok) return { ok: false, message: `Model catalog request failed (${response.status}).` }
+    if (!response.ok)
+      return {
+        ok: false,
+        message: copy.main.providers.openaiCompatibleProvider.modelCatalogRequestFailed(response.status),
+      }
     let payload: unknown
     try {
       payload = await response.json()
     } catch {
-      return { ok: false, message: 'Provider returned a malformed model catalog.' }
+      return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerReturnedAMalformedModel }
     }
     const models = parseModelsPayload(payload)
-    if (!models) return { ok: false, message: 'Provider returned a malformed model catalog.' }
+    if (!models)
+      return { ok: false, message: copy.main.providers.openaiCompatibleProvider.providerReturnedAMalformedModel }
     return { ok: true, models }
   } catch {
-    return { ok: false, message: 'Model catalog endpoint could not be reached.' }
+    return { ok: false, message: copy.main.providers.openaiCompatibleProvider.modelCatalogEndpointCouldNot }
   }
 }
 

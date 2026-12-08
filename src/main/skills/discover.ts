@@ -430,6 +430,7 @@ function isPresent<T>(value: T | null): value is T {
 }
 
 async function defaultFetch(url: string, init: RequestInit): Promise<Response> {
+  // not-copy: Electron always provides fetch, so only a broken runtime could raise this.
   if (typeof globalThis.fetch !== 'function') throw new Error('fetch is not available.')
   return globalThis.fetch(url, init)
 }

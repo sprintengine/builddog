@@ -30,6 +30,7 @@ import type { WorkspaceRegistryRecord } from '../../shared/workspace-registry'
 import { gatewayConversation } from '../../server/tools/client-tool-gateway'
 import { createDraftRuns } from '../ipc/text-generation-draft'
 import type { DraftInputOutcome } from '../pull-request-create'
+import { copy } from '../../shared/copy'
 
 // The chat's "Create PR" on the machine that holds the chat (owner ruling
 // 2026-10-18: apart from the machine's mark, a remote chat looks and behaves
@@ -116,11 +117,25 @@ export function chatCheckoutFromRegistry(
   return (key) => {
     const record = getRecord(key.workspaceId)
     if (!record)
-      return { ok: false, code: 'unknown_workspace', message: `Workspace "${key.workspaceId}" is not known here.` }
+      return {
+        ok: false,
+        code: 'unknown_workspace',
+        message: copy.main.automation.conversationPullRequestTools.workspaceIsNotKnownHere(key.workspaceId),
+      }
     const agent = record.agents[key.agentId]
-    if (!agent) return { ok: false, code: 'unknown_conversation', message: 'That chat is not known here.' }
+    if (!agent)
+      return {
+        ok: false,
+        code: 'unknown_conversation',
+        message: copy.main.automation.conversationPullRequestTools.thatChatIsNotKnown,
+      }
     const root = conversationWorkingRoot(agent, record.folderPath)
-    if (!root) return { ok: false, code: 'workspace_without_folder', message: 'That chat has no folder here.' }
+    if (!root)
+      return {
+        ok: false,
+        code: 'workspace_without_folder',
+        message: copy.main.automation.conversationPullRequestTools.thatChatHasNoFolder,
+      }
     return { ok: true, root }
   }
 }
@@ -245,8 +260,7 @@ export function createConversationPullRequests(deps: ConversationPullRequestTool
         return {
           ok: false,
           code: 'text_generation_off',
-          message:
-            'Text generation is off on this machine (Settings → Agents → Text generation), so write the title and description yourself.',
+          message: copy.main.automation.conversationPullRequestTools.textGenerationIsOffOn,
         }
       const result = await drafts.run(
         draftId === null ? null : draftKey(caller, key, draftId),
@@ -297,7 +311,10 @@ export function createConversationPullRequests(deps: ConversationPullRequestTool
         ...(linked.ok
           ? {}
           : {
-              recordMessage: `The pull request is open (${outcome.url}), but it could not be recorded: ${linked.message}`,
+              recordMessage: copy.main.automation.conversationPullRequestTools.thePullRequestIsOpen(
+                outcome.url,
+                linked.message,
+              ),
             }),
       }
     },

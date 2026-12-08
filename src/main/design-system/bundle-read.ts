@@ -40,6 +40,7 @@ import type {
   DesignSystemTokenFamiliesView,
   DesignSystemTokenView,
 } from '../../shared/design-system/bundle-view'
+import { copy } from '../../shared/copy'
 
 // The Design door's reader (items 2002/2003). Reads a bundle directory and
 // returns everything the door draws, in ONE call — see bundle-view.ts for why.
@@ -288,7 +289,7 @@ export async function readDesignSystemBundle(bundleDir: string): Promise<DesignS
     // Absent, `realpath` says ENOENT; a link out of the bundle is no manifest of it either.
     const real = await realpath(join(bundleDir, DESIGN_SYSTEM_MANIFEST_FILENAME))
     if (!isPathInsideOrEqual(await realpath(bundleDir), real))
-      throw Object.assign(new Error('The manifest is a link out of the bundle.'), { code: 'ENOENT' })
+      throw Object.assign(new Error(copy.main.designSystem.bundleRead.theManifestIsALink), { code: 'ENOENT' })
     manifestContents = await readConfinedFile(real, 'utf-8')
   } catch (error) {
     const code = codeOf(error)

@@ -71,6 +71,7 @@ import { VISUALS_INSTRUCTION } from './visuals-guidance'
 import { studioPlatform } from '../../server/platform/platform'
 import { usageLimitsStore } from '../usage-limits/store'
 import { codexBillingOf, codexRateLimitUpdates, isCodexUsageLimitError } from '../usage-limits/sources'
+import { copy } from '../../shared/copy'
 
 export const CODEX_CONVERSATION_PROVIDER_ID = 'codex-agent'
 type RecordValue = Record<string, unknown>
@@ -732,7 +733,7 @@ export function createCodexConversationProvider(
       toolKind: 'mcp',
       input: { server, message: params.message },
       cwd: state.input.workspaceRoot,
-      summary: text(params.message) || `Allow ${app} to continue?`,
+      summary: text(params.message) || copy.main.providers.codexConversationProvider.allowToContinue(app),
       mustAsk: true,
       suppressAlwaysAllowRule: true,
     })
@@ -789,7 +790,7 @@ export function createCodexConversationProvider(
             (isCommand
               ? text(params.command ?? item.command)
               : isPatch
-                ? 'Apply the proposed file changes?'
+                ? copy.main.providers.codexConversationProvider.applyTheProposedFileChanges
                 : text(questions[0]?.question)),
           ...(isQuestion
             ? {
@@ -1263,7 +1264,8 @@ export function createCodexConversationProvider(
         cli: 'codex',
         cwd,
         commands: [],
-        error: error instanceof Error ? error.message : 'Codex could not list its skills.',
+        error:
+          error instanceof Error ? error.message : copy.main.providers.codexConversationProvider.codexCouldNotListIts,
       })
     }
   }
@@ -1348,7 +1350,7 @@ export function createCodexConversationProvider(
       // Only a chat that has the gateway has the worktree pool's tools, and
       // only one in a git checkout has a repository to lease a worktree of.
       const leasesWorktrees = Boolean(gateway) && (await isInGitCheckout(state.input.workspaceRoot))
-      if (state.closed) throw new Error('Codex conversation was closed.')
+      if (state.closed) throw new Error(copy.main.providers.codexConversationProvider.codexConversationWasClosed)
       // The app's gateway beside the session's own servers. The app-server is
       // issued its own gateway token as it starts (its environment names the
       // chat), and Codex starts a server with only the variables its entry
@@ -1405,7 +1407,7 @@ export function createCodexConversationProvider(
         transport.notify('initialized', {})
         const account = record(await transport.request('account/read', { refreshToken: false }))
         if (account.requiresOpenaiAuth === true && !account.account)
-          throw new Error('Codex is not logged in. Run codex login in a terminal, then retry.')
+          throw new Error(copy.main.providers.codexConversationProvider.codexIsNotLoggedIn)
         noteCodexAccount(state, transport, account)
         const policy = codexPermissionPolicy(state.input.permissionPreset, state.input.permissionMode)
         const threadParams = {
@@ -1481,7 +1483,7 @@ export function createCodexConversationProvider(
           }
         } else result = record(await transport.request('thread/start', threadParams))
         const id = text(record(result.thread).id)
-        if (!id) throw new Error('Codex did not return a conversation identity.')
+        if (!id) throw new Error(copy.main.providers.codexConversationProvider.codexDidNotReturnA)
         state.threadId = id
         state.forkFrom = null
         void publishSkills(state)
@@ -1601,7 +1603,7 @@ export function createCodexConversationProvider(
     },
     async *sendTurn(input: MockAdapterTurnInput) {
       const state = sessions.get(input.sessionId)
-      if (!state) throw new Error('Codex conversation is not active.')
+      if (!state) throw new Error(copy.main.providers.codexConversationProvider.codexConversationIsNotActive)
       // A stopped turn Codex has not confirmed yet is over from the person's
       // side: wait for it (the watchdog bounds the wait) rather than refuse.
       if (state.turn?.cancelled) await state.turn.ended
@@ -1610,8 +1612,9 @@ export function createCodexConversationProvider(
       // `turn/start` in the turn it is running, and this turn carries the rest
       // of its events.
       if (state.turn?.selfStarted) finish(state)
-      if (state.turn) throw new Error('Codex is already running a turn.')
-      if (input.mode === 'plan') throw new Error('This Codex connection does not support plan mode.')
+      if (state.turn) throw new Error(copy.main.providers.codexConversationProvider.codexIsAlreadyRunningA)
+      if (input.mode === 'plan')
+        throw new Error(copy.main.providers.codexConversationProvider.thisCodexConnectionDoesNot)
       const compact = codexCompactRequest(input.message, input.attachments?.length ?? 0)
       const goal = compact ? null : codexGoalRequest(input.message, input.attachments?.length ?? 0)
       const turn = newTurn(input.turnId, input.message, { compact: compact !== null, goal: goal !== null })
@@ -1721,7 +1724,8 @@ export function createCodexConversationProvider(
     resolveApproval(input) {
       const state = sessions.get(input.sessionId),
         pending = state?.pending.get(input.requestId)
-      if (!state || !pending || !state.transport) throw new Error('This Codex approval is no longer pending.')
+      if (!state || !pending || !state.transport)
+        throw new Error(copy.main.providers.codexConversationProvider.thisCodexApprovalIsNo)
       if (pending.kind === 'question') {
         const answers: Record<string, { answers: string[] }> = {}
         for (const question of pending.questions ?? [])
@@ -1783,7 +1787,8 @@ export function createCodexConversationProvider(
     // idle reaper. Mid-turn that waits for the next message.
     async setPermissionPreset(input) {
       const state = sessions.get(input.sessionId)
-      if (!state) return { ok: false, message: 'Codex conversation is not active.' }
+      if (!state)
+        return { ok: false, message: copy.main.providers.codexConversationProvider.codexConversationIsNotActive }
       const previous = state.input.permissionPreset ?? 'none'
       state.input = { ...state.input, permissionPreset: input.permissionPreset, permissionMode: input.permissionMode }
       if (input.permissionPreset === 'none' && previous !== 'none') state.resetPolicy = true
@@ -1800,11 +1805,13 @@ export function createCodexConversationProvider(
     // one on or off is its `config.toml`'s, not a running thread's.
     async mcpServerAction(input) {
       const state = sessions.get(input.sessionId)
-      if (!state) return { ok: false, message: 'Codex conversation is not active.' }
+      if (!state)
+        return { ok: false, message: copy.main.providers.codexConversationProvider.codexConversationIsNotActive }
       try {
         await ensureConnected(state)
         const transport = state.transport
-        if (!transport) return { ok: false, message: 'Codex is not running for this chat.' }
+        if (!transport)
+          return { ok: false, message: copy.main.providers.codexConversationProvider.codexIsNotRunningFor }
         if (input.action === 'reconnect') await transport.request('config/mcpServer/reload', undefined)
         else if (input.action === 'sign-in') {
           const answer = record(
@@ -1816,16 +1823,21 @@ export function createCodexConversationProvider(
           watchSignIn(state, input.serverId)
           const authUrl = text(answer.authorizationUrl)
           return { ok: true, ...(/^https?:\/\//u.test(authUrl) ? { authUrl } : {}) }
-        } else return { ok: false, message: 'Codex switches its MCP servers on and off in its config.toml.' }
+        } else return { ok: false, message: copy.main.providers.codexConversationProvider.codexSwitchesItsMCPServers }
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Codex refused that.' }
+        return {
+          ok: false,
+          message:
+            error instanceof Error ? error.message : copy.main.providers.codexConversationProvider.codexRefusedThat,
+        }
       }
       await refreshMcpServers(state)
       return { ok: true }
     },
     async setModel(input) {
       const state = sessions.get(input.sessionId)
-      if (!state) return { ok: false, message: 'Codex conversation is not active.' }
+      if (!state)
+        return { ok: false, message: copy.main.providers.codexConversationProvider.codexConversationIsNotActive }
       state.input = { ...state.input, modelId: input.nextModelId }
       return state.turn
         ? {
@@ -1900,7 +1912,7 @@ async function resolveExecutable(input: Pick<MockAdapterSessionInput, 'cliRuntim
   const runtime = input.cliRuntimes?.codex
   const found = await resolveCliExecutable('codex', runtime)
   if (!found.path) {
-    throw new AgentFailureError('Codex CLI is not installed. Install it or configure its command in Settings.', {
+    throw new AgentFailureError(copy.main.providers.codexConversationProvider.codexCLIIsNotInstalled, {
       kind: 'cli_missing',
       retryable: false,
       cli: 'codex',
@@ -2179,7 +2191,7 @@ export function codexMcpServerArgs(
   const args = servers.flatMap((server) => {
     if (server.id.includes('.') || !server.id.trim()) {
       throw new Error(
-        `Codex cannot be given the MCP server "${server.name || server.id}": its id "${server.id}" is not a Codex config key.`,
+        copy.main.providers.codexConversationProvider.codexCannotBeGivenThe(server.name || server.id, server.id),
       )
     }
     const fields = codexMcpServerFields(server, carrier, { inlineEnv: inlineEnvIds.has(server.id) })

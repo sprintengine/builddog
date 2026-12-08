@@ -25,6 +25,7 @@ import { redactConversationValue } from '../conversation-tool-details'
 import type { ConversationLaunchRequest, ConversationLaunchResult } from '../conversation-launch-service'
 import { createProjectlessChatFolder } from '../projectless-chat-folders'
 import type { ConversationLifecycle } from '../automation/conversation-lifecycle'
+import { copy } from '../../shared/copy'
 
 // The conversations the Studio RPC serves, in main: the conversation host the
 // tailnet lane wraps (list, follow, reads and commands, with its session
@@ -106,7 +107,11 @@ function uploadStager(
       (candidate) => candidate.workspaceId === key.workspaceId && candidate.agentId === key.agentId,
     )
     if (!thread)
-      return { ok: false, code: 'not_found', message: 'No eligible conversation on this machine has that id.' }
+      return {
+        ok: false,
+        code: 'not_found',
+        message: copy.main.studioRpc.studioConversationBackend.noEligibleConversationOnThis,
+      }
     const chat = { workspaceId: thread.workspaceId, agentId: thread.agentId }
     const made: Array<{ id: string; dispose: () => void }> = []
     const undo = () => {
@@ -167,7 +172,11 @@ function uploadStager(
 /** One picture of a chat, read as the tailnet's picture route reads it. */
 function pictureReader(host: ConversationGatewayHost): StudioFollowedBackend['picture'] {
   if (!host.toolImagePath && !host.sentImage) return undefined
-  const gone = { ok: false as const, code: 'not_found' as const, message: 'That picture is not in this conversation.' }
+  const gone = {
+    ok: false as const,
+    code: 'not_found' as const,
+    message: copy.main.studioRpc.studioConversationBackend.thatPictureIsNotIn,
+  }
   return async (key, ref) => {
     if ('attachment' in ref) {
       const sent = host.sentImage ? await host.sentImage(key, ref.attachment) : null
@@ -274,7 +283,11 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
           projectlessFolder = await (deps.makeProjectlessFolder ?? createProjectlessChatFolder)(request.prompt ?? null)
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error)
-          return { ok: false, code: 'launch_failed', message: `The chat's folder could not be made: ${message}` }
+          return {
+            ok: false,
+            code: 'launch_failed',
+            message: copy.main.studioRpc.studioConversationBackend.theChatsFolderCouldNot(message),
+          }
         }
       }
       // A folder no workspace names yet must be one on this machine: said
@@ -282,7 +295,11 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
       if (request.folder !== undefined) {
         const found = await stat(request.folder).catch(() => null)
         if (!found?.isDirectory())
-          return { ok: false, code: 'folder_missing', message: `There is no folder ${request.folder} on this machine.` }
+          return {
+            ok: false,
+            code: 'folder_missing',
+            message: copy.main.studioRpc.studioConversationBackend.thereIsNoFolderOn(request.folder),
+          }
       }
       const launched = await deps.launch({
         startedBy,

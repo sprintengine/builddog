@@ -6,6 +6,7 @@ import { isRecord } from '../../../shared/records'
 import { normalizeTailnetScopes, type TailnetScope } from '../../../shared/tailnet'
 import { hashSecret, secretsMatch } from './secret-hash'
 import { DEFAULT_PAIR_REQUEST_TTL_MS, displayText, type TailnetDeviceStore } from './tailnet-devices'
+import { copy } from '../../../shared/copy'
 
 // OAuth 2.1 for the tailnet MCP endpoint: the authorization server's state.
 //
@@ -403,7 +404,11 @@ export function createTailnetOAuthStore(options: {
       if (input.redirectUri !== record.redirectUri)
         return invalidGrant('redirect_uri does not match the one the code was issued for.')
       if (input.resource !== null && input.resource !== record.resource)
-        return { ok: false, error: 'invalid_target', description: 'resource does not match the one signed in for.' }
+        return {
+          ok: false,
+          error: 'invalid_target',
+          description: copy.main.automation.tailnet.tailnetOauth.resourceDoesNotMatchThe,
+        }
       if (!pkceMatches(input.codeVerifier, record.codeChallenge))
         return invalidGrant('code_verifier does not match the code_challenge.')
       if (!options.devices.listDevices().some((device) => device.id === record.deviceId))
@@ -471,7 +476,11 @@ export function createTailnetOAuthStore(options: {
       }
       if (input.clientId !== grant.clientId) return invalidGrant('That refresh token was issued to a different client.')
       if (input.resource !== null && input.resource !== grant.resource)
-        return { ok: false, error: 'invalid_target', description: 'resource does not match the one signed in for.' }
+        return {
+          ok: false,
+          error: 'invalid_target',
+          description: copy.main.automation.tailnet.tailnetOauth.resourceDoesNotMatchThe,
+        }
       const refused = input.admit?.(grant.deviceId)
       if (refused) return refused
       const previousHash = grant.refreshHash
@@ -564,12 +573,16 @@ export function readRegistration(
   if (!isRecord(value)) return invalidClientMetadata('The registration must be a JSON object.')
   const uris = value.redirect_uris
   if (!Array.isArray(uris) || uris.length === 0)
-    return { ok: false, error: 'invalid_redirect_uri', description: 'redirect_uris must list at least one URI.' }
+    return {
+      ok: false,
+      error: 'invalid_redirect_uri',
+      description: copy.main.automation.tailnet.tailnetOauth.redirectUrisMustListAt,
+    }
   if (uris.length > MAX_REDIRECT_URIS)
     return {
       ok: false,
       error: 'invalid_redirect_uri',
-      description: `At most ${MAX_REDIRECT_URIS} redirect URIs may be registered.`,
+      description: copy.main.automation.tailnet.tailnetOauth.atMostRedirectURIsMay(MAX_REDIRECT_URIS),
     }
   const redirectUris: string[] = []
   for (const uri of uris) {
@@ -578,8 +591,7 @@ export function readRegistration(
       return {
         ok: false,
         error: 'invalid_redirect_uri',
-        description:
-          'Every redirect URI must be http on a loopback address (localhost, 127.0.0.1 or [::1]), with no fragment. BuildDog is on your tailnet only, so it signs in clients running on a machine there.',
+        description: copy.main.automation.tailnet.tailnetOauth.everyRedirectURIMustBe,
       }
     redirectUris.push(uri as string)
   }

@@ -317,7 +317,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       return {
         ok: false,
         code: 'invalid_pairing_link',
-        message: "That is not a pairing link. Copy the whole link from the other machine's Settings → Remote.",
+        message: copy.server.tailnetMesh.thatIsNotAPairing,
       }
     }
     const name =
@@ -326,7 +326,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       return {
         ok: false,
         code: 'device_name_required',
-        message: 'This machine has no name to pair under. Name it and try again.',
+        message: copy.server.tailnetMesh.thisMachineHasNoName,
       }
     }
     const paired = await pairWithMachine({
@@ -461,8 +461,8 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         announceRequest(request, outcome.status, {
           detail:
             outcome.status === 'denied'
-              ? `${request.view.machineName} declined the request.`
-              : 'The request lapsed before anyone answered it.',
+              ? copy.server.tailnetMesh.declinedTheRequest(request.view.machineName)
+              : copy.server.tailnetMesh.theRequestLapsedBeforeAnyone,
         })
         return
       }
@@ -508,7 +508,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
   }): Promise<MeshRequestPairingResult> {
     const endpoint = parseTailnetEndpoint(typeof input.endpoint === 'string' ? input.endpoint : '')
     if (!endpoint) {
-      return { ok: false, code: 'invalid_endpoint', message: 'That is not a machine address this can dial.' }
+      return { ok: false, code: 'invalid_endpoint', message: copy.server.tailnetMesh.thatIsNotAMachine }
     }
     const name =
       typeof input.deviceName === 'string' && input.deviceName.trim() ? input.deviceName.trim() : deviceName()
@@ -516,7 +516,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       return {
         ok: false,
         code: 'device_name_required',
-        message: 'This machine has no name to pair under. Name it and try again.',
+        message: copy.server.tailnetMesh.thisMachineHasNoName,
       }
     }
     // One request per machine at a time, from here: the far end refuses a
@@ -527,7 +527,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         return {
           ok: false,
           code: 'already_waiting',
-          message: `A request to ${pending.view.machineName} is already waiting to be answered.`,
+          message: copy.server.tailnetMesh.aRequestToIsAlready(pending.view.machineName),
         }
       }
     }
@@ -550,7 +550,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         return {
           ok: false,
           code: 'reverse_unavailable',
-          message: 'This machine cannot be driven back: it has no listener to grant.',
+          message: copy.server.tailnetMesh.thisMachineCannotBeDriven,
         }
       }
       const minted = options.mintReverseDevice({ machineName, scopes: reverseScopes, peer: peerIdentity })
@@ -558,8 +558,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         return {
           ok: false,
           code: 'reverse_unavailable',
-          message:
-            'Turn on Remote here first, or ask without letting that machine drive this one. A grant to a listener that is not running would point at nothing.',
+          message: copy.server.tailnetMesh.turnOnRemoteHereFirst,
         }
       }
       reverse = {
@@ -812,7 +811,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     timeoutMs?: number
   }): Promise<MeshUsageResult> {
     const connection = connectionFor(input.connectionId)
-    if (!connection) return { ok: false, status: 'error', message: 'That machine is not paired here.' }
+    if (!connection) return { ok: false, status: 'error', message: copy.server.tailnetMesh.thatMachineIsNotPaired }
     const identity = await readRemoteIdentity({
       endpoint: endpointOf(connection),
       token: connection.deviceToken,
@@ -835,7 +834,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       return {
         ok: false,
         status: 'unauthorized',
-        message: `This pairing may not read ${connection.machineName}'s workspaces, and so not its usage.`,
+        message: copy.server.tailnetMesh.thisPairingMayNotRead(connection.machineName),
       }
     const args = input.args as UsageWireArgs
     try {
@@ -852,7 +851,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         return {
           ok: false,
           status: 'unsupported',
-          message: `Update BuildDog on ${connection.machineName} to include its usage.`,
+          message: copy.server.tailnetMesh.updateBuildDogOnToInclude(connection.machineName),
         }
       if (refused.kind === 'unauthorized') return { ok: false, status: 'unauthorized', message: refused.message }
       if (refused.kind === 'unavailable') return { ok: false, status: 'offline', message: refused.message }
@@ -867,7 +866,8 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
   // device token kept here, good once and from its origin alone.
   async function windowTicket(connectionId: unknown, origin: string): Promise<EnvironmentTicketResult> {
     const connection = connectionFor(connectionId)
-    if (!connection) return { ok: false, code: 'unknown_route', message: 'That machine is not paired here.' }
+    if (!connection)
+      return { ok: false, code: 'unknown_route', message: copy.server.tailnetMesh.thatMachineIsNotPaired }
     try {
       return { ok: true, ...(await peerStudioTicket(peerTarget(connection), origin)) }
     } catch (error) {

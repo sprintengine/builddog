@@ -20,6 +20,7 @@
 
 import { getGitStatus } from './git-status'
 import { getRelativeGitPath, runGitCommand, toPathspec } from './git-utils'
+import { copy } from '../shared/copy'
 
 export type GitPatchResult = {
   ok: boolean
@@ -83,7 +84,7 @@ export async function createGitPatch(
   const chunks: string[] = []
   if (tracked.length > 0) {
     const result = await runGitCommand(repoRoot, gitPatchArgs(tracked, cached))
-    if (!result.ok) return { ok: false, patch: '', message: result.message ?? 'Could not read the diff.' }
+    if (!result.ok) return { ok: false, patch: '', message: result.message ?? copy.main.gitPatch.couldNotReadTheDiff }
     if (result.stdout.trim()) chunks.push(result.stdout.replace(/\n*$/, '\n'))
   }
 
@@ -101,7 +102,7 @@ export async function createGitPatch(
     return {
       ok: true,
       patch: '',
-      message: cached ? 'Nothing staged in the selected files.' : 'No changes in the selected files.',
+      message: cached ? copy.main.gitPatch.nothingStagedInTheSelected : copy.main.gitPatch.noChangesInTheSelected,
     }
   }
   return { ok: true, patch: chunks.join(''), message: null }

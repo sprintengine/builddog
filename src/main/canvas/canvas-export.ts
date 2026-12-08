@@ -5,6 +5,7 @@ import { CANVAS_FILE_EXTENSION } from '../../shared/canvas/paths'
 import { canvasFail, canvasOk, type CanvasExportImages, type CanvasResult } from '../../shared/canvas/types'
 import { errorMessage } from '../../shared/errors'
 import type { CanvasFs } from './canvas-service'
+import { copy } from '../../shared/copy'
 
 // Writing an export: a board's file and the pictures the tab rendered of it,
 // into a folder the person picked on this machine. Shared by the canvas
@@ -72,7 +73,7 @@ export async function writeCanvasExport(
     try {
       if (typeof output.contents === 'string') await fs.writeFile(temp, output.contents)
       else if (fs.writeBytes) await fs.writeBytes(temp, output.contents)
-      else throw new Error('this filesystem cannot write binary files')
+      else throw new Error(copy.main.canvas.canvasExport.thisFilesystemCannotWriteBinary)
       await fs.rename(temp, output.file)
     } catch (error) {
       await fs.unlink(temp).catch(() => {})

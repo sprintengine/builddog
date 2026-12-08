@@ -3,6 +3,7 @@ import { mkdir, readFile, unlink, writeFile } from 'fs/promises'
 
 import { studioPlatform } from '../server/platform/platform'
 import { openSecret, sealSecret, type SecretCipher } from '../server/platform/secret-cipher'
+import { copy } from '../shared/copy'
 
 export type GitHubTokenStatus = {
   configured: boolean
@@ -68,7 +69,7 @@ export class GitHubTokenStore {
 
   async writeToken(token: string): Promise<GitHubTokenStatus> {
     const trimmed = token.trim()
-    if (!trimmed) throw new Error('GitHub token is required.')
+    if (!trimmed) throw new Error(copy.main.githubTokenStore.gitHubTokenIsRequired)
 
     this.inMemoryToken = trimmed
     if (this.cipher.available()) {

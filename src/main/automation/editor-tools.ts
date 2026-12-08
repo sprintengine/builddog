@@ -28,6 +28,7 @@ import {
   type PathPolicyFs,
   type ResolvedAgentPath,
 } from '../editor-reveal/path-policy'
+import { copy } from '../../shared/copy'
 
 // The editor.* family: an agent puts files, or a diff, in front of the person at
 // the lines it means — instead of pasting paths into its reply and hoping.
@@ -563,7 +564,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
             displayPath: relative,
             status: 'refused',
             reason: 'outside_workspace',
-            message: 'A link to a file outside the workspace is not shown.',
+            message: copy.main.automation.editorTools.aLinkToAFile,
           })
         }
         if (requestedPaths) {
@@ -596,7 +597,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
           displayPath: relative ?? raw,
           status: 'refused',
           reason: 'not_found',
-          message: 'Not among the changed files in this view.',
+          message: copy.main.automation.editorTools.notAmongTheChangedFiles,
         })
       }
       if (picked.length === 0) {
@@ -623,7 +624,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
           displayPath: relative ?? focus.path,
           status: 'refused',
           reason: 'not_found',
-          message: '`focus` is not among the files shown; the view opened on the first one.',
+          message: copy.main.automation.editorTools.focusIsNotAmongThe,
         })
       }
     }

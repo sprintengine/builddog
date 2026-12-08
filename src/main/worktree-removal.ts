@@ -202,6 +202,7 @@ async function unlinkLink(path: string, fs: TreeFs): Promise<void> {
 
 /** Git's own refusal, worded as it prints one. */
 function refusal(message: string): GitCommandResult {
+  // not-copy: This reproduces git's own refusal word for word, so that callers which read git's output, such as the submodule check, read it the same way.
   return { ok: false, stdout: '', stderr: `fatal: ${message}`, message: `fatal: ${message}` }
 }
 

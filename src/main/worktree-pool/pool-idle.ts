@@ -14,6 +14,7 @@ import type { PoolContext, PoolRuntime } from './pool-context'
 import { isOurLock, lockReasonOf, slotWork } from './pool-slot-steps'
 import { evictSlot } from './pool-eviction'
 import { recheckHeld, returnSlot } from './pool-return'
+import { copy } from '../../shared/copy'
 
 /**
  * Giving back a leased slot whose chat still exists (worktree-pool-service.ts).
@@ -258,11 +259,19 @@ export async function judgeIdle(
       ...chats.map(({ chat }) => chat.lastActiveAt ?? 0),
     )
     if (now - touched < idleMs) {
-      return { ok: false, reason: `used ${span(now - touched)} ago`, readyInMs: idleMs - (now - touched) }
+      return {
+        ok: false,
+        reason: copy.main.worktreePool.poolIdle.usedAgo(span(now - touched)),
+        readyInMs: idleMs - (now - touched),
+      }
     }
     const gitUsedAt = await worktreeLastUsedAt(slot.path, ctx.git)
     if (gitUsedAt !== null && now - gitUsedAt < idleMs) {
-      return { ok: false, reason: `git used it ${span(now - gitUsedAt)} ago`, readyInMs: idleMs - (now - gitUsedAt) }
+      return {
+        ok: false,
+        reason: copy.main.worktreePool.poolIdle.gitUsedItAgo(span(now - gitUsedAt)),
+        readyInMs: idleMs - (now - gitUsedAt),
+      }
     }
   }
 

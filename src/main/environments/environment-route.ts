@@ -1,5 +1,6 @@
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
+import { copy } from '../../shared/copy'
 
 // How a client on this computer reaches an environment's Studio that only
 // main can reach: a WSL distribution's or an
@@ -110,7 +111,7 @@ export function createLoopbackRoute(options: {
 
   return {
     async port() {
-      if (closed) throw new Error('This machine’s route has been closed.')
+      if (closed) throw new Error(copy.main.environments.environmentRoute.thisMachinesRouteHasBeen)
       return listen()
     },
     async close() {

@@ -37,6 +37,7 @@ import type {
   ModuleGitHubService,
 } from '../../shared/modules/brokers'
 import { brokerRequest, redactSecret, type BrokerFetch, type BrokerHttpResponse } from './broker-http'
+import { copy } from '../../shared/copy'
 
 export type ModuleGitHubDeps = {
   /** The app's GitHub token store; an empty string means nobody is signed in. */
@@ -194,12 +195,12 @@ export function buildGitHubPath(
   params: Record<string, string | number | boolean> = {},
 ): { ok: true; path: string; query: Array<[string, string]> } | { ok: false; message: string } {
   if (typeof route !== 'string' || !route.startsWith('/')) {
-    return { ok: false, message: 'A route is a "/"-prefixed GitHub REST path such as "/repos/{owner}/{repo}".' }
+    return { ok: false, message: copy.main.moduleHost.moduleGithub.aRouteIsAPrefixed }
   }
   if (route.startsWith('//') || route.includes('://') || !TEMPLATE_PATTERN.test(route)) {
     return {
       ok: false,
-      message: 'A route may hold only path characters and {placeholders}; put query parameters in params.',
+      message: copy.main.moduleHost.moduleGithub.aRouteMayHoldOnly,
     }
   }
   const templateSegments = route.split('/').slice(1)
@@ -209,9 +210,10 @@ export function buildGitHubPath(
         segment === '.' || segment === '..' || (segment === '' && index < templateSegments.length - 1),
     )
   ) {
-    return { ok: false, message: 'A route may not hold empty, "." or ".." segments.' }
+    return { ok: false, message: copy.main.moduleHost.moduleGithub.aRouteMayNotHold }
   }
-  if (typeof params !== 'object' || params === null) return { ok: false, message: 'params must be an object.' }
+  if (typeof params !== 'object' || params === null)
+    return { ok: false, message: copy.main.moduleHost.moduleGithub.paramsMustBeAnObject }
 
   const used = new Set<string>()
   let unfilled: string | null = null
@@ -224,18 +226,18 @@ export function buildGitHubPath(
     used.add(name)
     return encodeURIComponent(String(value))
   })
-  if (unfilled !== null) return { ok: false, message: `The route's {${unfilled}} has no value in params.` }
-  if (/[{}]/.test(path)) return { ok: false, message: 'A route placeholder is written {name}.' }
+  if (unfilled !== null) return { ok: false, message: copy.main.moduleHost.moduleGithub.theRoutesHasNoValue(unfilled) }
+  if (/[{}]/.test(path)) return { ok: false, message: copy.main.moduleHost.moduleGithub.aRoutePlaceholderIsWritten }
   // A value of "." or ".." encodes to itself and would climb the path.
   if (path.split('/').some((segment) => segment === '.' || segment === '..')) {
-    return { ok: false, message: 'A route parameter may not be "." or "..".' }
+    return { ok: false, message: copy.main.moduleHost.moduleGithub.aRouteParameterMayNot }
   }
 
   const query: Array<[string, string]> = []
   for (const [name, value] of Object.entries(params)) {
     if (used.has(name) || value === undefined || value === null) continue
     if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
-      return { ok: false, message: `Parameter "${name}" must be a string, number or boolean.` }
+      return { ok: false, message: copy.main.moduleHost.moduleGithub.parameterMustBeAString(name) }
     }
     query.push([name, String(value)])
   }

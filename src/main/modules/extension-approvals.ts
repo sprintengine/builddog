@@ -9,6 +9,7 @@ import type { ModuleFileDigests } from '../../shared/modules/manifest'
 import type { ExtensionManifest } from '../../shared/modules/third-party-manifest'
 import type { StudioDatabase } from '../../server/db/database'
 import { createRecordTable, type RecordTable } from '../../server/db/record-table'
+import { copy } from '../../shared/copy'
 
 // What the person approved an extension for, on this machine.
 //
@@ -385,7 +386,7 @@ export function writeExtensionApproval(
 ): Promise<ApprovalWriteResult> {
   const entry = kept.get(resolve(dataDir))
   if (!entry)
-    return Promise.resolve({ ok: false, message: 'No BuildDog server here keeps approvals for this data folder.' })
+    return Promise.resolve({ ok: false, message: copy.main.modules.extensionApprovals.noBuildDogServerHereKeeps })
   // One at a time, each from what the one before left, so two at once cannot
   // lose one; held in memory only once it is committed.
   const run = entry.writes.then(async (): Promise<ApprovalWriteResult> => {
@@ -395,7 +396,7 @@ export function writeExtensionApproval(
     const saved = await entry.table.save(
       [...next.keys()].sort().map((name) => ({ id: name, body: JSON.stringify(next.get(name)) })),
     )
-    if (!saved) return { ok: false, message: 'The approval could not be saved.' }
+    if (!saved) return { ok: false, message: copy.main.modules.extensionApprovals.theApprovalCouldNotBe }
     entry.approvals.clear()
     for (const [name, value] of next) entry.approvals.set(name, value)
     return { ok: true }

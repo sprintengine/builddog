@@ -6,6 +6,7 @@ import type { TourFileSnapshot } from '../../shared/tours/tour-anchor'
 import type { TourFileStatus, TourRevisions } from '../../shared/tours/tour-types'
 import { readFileAtRev } from '../branch-steps'
 import { runGitCommand } from '../git-run'
+import { copy } from '../../shared/copy'
 
 // What a tour reads from git: which files its changes cover, and each file's
 // two sides and `-U0` hunks.
@@ -90,14 +91,14 @@ export async function listTourFiles(
   const base = ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--name-status', '-z', '-M']
   if (revisions.head !== 'worktree') {
     const result = await runGitCommand(repoRoot, [...base, revisions.base, revisions.head, '--'])
-    if (!result.ok) return { ok: false, message: result.message ?? 'git diff failed.' }
+    if (!result.ok) return { ok: false, message: result.message ?? copy.main.tours.tourGit.gitDiffFailed }
     return { ok: true, files: parseNameStatus(result.stdout) }
   }
   const [tracked, untracked] = await Promise.all([
     runGitCommand(repoRoot, [...base, revisions.base, '--']),
     runGitCommand(repoRoot, ['ls-files', '--others', '--exclude-standard', '-z']),
   ])
-  if (!tracked.ok) return { ok: false, message: tracked.message ?? 'git diff failed.' }
+  if (!tracked.ok) return { ok: false, message: tracked.message ?? copy.main.tours.tourGit.gitDiffFailed }
   const files = parseNameStatus(tracked.stdout)
   if (untracked.ok) {
     const known = new Set(files.map((file) => file.path))

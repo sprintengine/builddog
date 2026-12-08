@@ -197,7 +197,7 @@ export const ACP_PROFILES: AcpProfile[] = [
       bypass: { argv: ['--force', 'acp'] },
     },
     unsupported: conversationPermissionPresetRefusals('cursor'),
-    authHint: 'Run agent login in a terminal.',
+    authHint: copy.server.acpConversationProvider.runAgentLoginInA,
     authenticate: 'cursor_login',
     images: true,
     planMode: true,
@@ -213,7 +213,7 @@ export const ACP_PROFILES: AcpProfile[] = [
       // A wildcard allow is what `--auto` does for the TUI.
       bypass: { env: opencodeRules({ '*': 'allow' }) },
     },
-    authHint: 'Run opencode auth login in a terminal and configure a working model.',
+    authHint: copy.server.acpConversationProvider.runOpencodeAuthLoginIn,
     images: true,
     planMode: true,
   },
@@ -241,7 +241,7 @@ export const ACP_PROFILES: AcpProfile[] = [
     // Grok's `/auto` hands its approvals to the classifier Auto already starts
     // it in, so only a stricter mode refuses it; `/always-approve` is bypass.
     permissionCommands: { '/always-approve': 'bypass', '/auto': 'auto' },
-    authHint: 'Run grok login in a terminal.',
+    authHint: copy.server.acpConversationProvider.runGrokLoginInA,
     images: false,
     planMode: false,
   },
@@ -270,7 +270,7 @@ export const ACP_PROFILES: AcpProfile[] = [
       bypass: { mode: 'auto' },
     },
     unsupported: conversationPermissionPresetRefusals('kimi-code'),
-    authHint: 'Run kimi login in a terminal.',
+    authHint: copy.server.acpConversationProvider.runKimiLoginInA,
     images: true,
     planMode: true,
     questions: true,
@@ -851,10 +851,11 @@ export async function confinedAcpPath(cwd: string, requested: string, writing = 
     current = resolve(current, parts[index])
     try {
       const entry = await lstat(current)
-      if (entry.isSymbolicLink()) throw new Error('Symbolic links are not available through conversation file access.')
-      if (index < parts.length - 1 && !entry.isDirectory()) throw new Error('File parent is not a directory.')
+      if (entry.isSymbolicLink()) throw new Error(copy.server.acpConversationProvider.symbolicLinksAreNotAvailable)
+      if (index < parts.length - 1 && !entry.isDirectory())
+        throw new Error(copy.server.acpConversationProvider.fileParentIsNotA)
       if (index === parts.length - 1 && !entry.isFile())
-        throw new Error('Only regular files are available through conversation file access.')
+        throw new Error(copy.server.acpConversationProvider.onlyRegularFilesAreAvailable)
     } catch (error) {
       if (writing && index === parts.length - 1 && (error as NodeJS.ErrnoException).code === 'ENOENT') break
       throw error
@@ -868,7 +869,7 @@ async function detectAcpCommand(profile: AcpProfile, cliRuntimes?: ConversationC
   const runtime = cliRuntimes?.[profile.cli]
   const found = await resolveCliExecutable(profile.cli, runtime)
   if (!found.path) {
-    throw new Error(`${profile.displayName} CLI was not found. Install it or configure its command in Settings.`)
+    throw new Error(copy.server.acpConversationProvider.cLIWasNotFoundInstall(profile.displayName))
   }
   return found.path
 }
@@ -932,7 +933,9 @@ export async function probeAcpConversationCommands(
   child.stdin.on('error', () => undefined)
   const failed = new Promise<never>((_, reject) => {
     child.on('error', reject)
-    child.on('close', () => reject(new Error(`${profile.displayName} exited before answering.`)))
+    child.on('close', () =>
+      reject(new Error(copy.server.acpConversationProvider.exitedBeforeAnswering(profile.displayName))),
+    )
   })
   failed.catch(() => undefined)
   // Nothing is asked of this client before a session exists; refuse anything that is.
@@ -960,7 +963,7 @@ export async function probeAcpConversationCommands(
       failed,
       new Promise<never>((_, reject) => {
         timer = setTimeout(
-          () => reject(new Error(`${profile.displayName} did not answer.`)),
+          () => reject(new Error(copy.server.acpConversationProvider.didNotAnswer(profile.displayName))),
           options.timeoutMs ?? 10_000,
         )
       }),
@@ -1009,7 +1012,9 @@ export async function probeAcpModels(
   child.stdin.on('error', () => undefined)
   const failed = new Promise<never>((_, reject) => {
     child.on('error', reject)
-    child.on('close', () => reject(new Error(`${profile.displayName} exited before answering.`)))
+    child.on('close', () =>
+      reject(new Error(copy.server.acpConversationProvider.exitedBeforeAnswering(profile.displayName))),
+    )
   })
   failed.catch(() => undefined)
   const refuse = async (): Promise<never> => {
@@ -1040,7 +1045,10 @@ export async function probeAcpModels(
   )
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${profile.displayName} did not answer.`)), options.timeoutMs ?? 30_000)
+    timer = setTimeout(
+      () => reject(new Error(copy.server.acpConversationProvider.didNotAnswer(profile.displayName))),
+      options.timeoutMs ?? 30_000,
+    )
   })
   timeout.catch(() => undefined)
   const answer = <T>(request: Promise<T>) => Promise.race([request, failed, timeout])
@@ -1445,10 +1453,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     // Worded as a refusal of the preset, so the runtime can start the chat
     // again with no preset rather than leave it unable to answer.
     if (desired === presetMode && !state.modes.includes(desired))
-      throw new Error(
-        `The ${desired} session mode this permission preset runs in is not supported by this ${profile.displayName} build.`,
-      )
-    if (!state.modes.includes(desired)) throw new Error('This mode is unavailable from the ACP agent.')
+      throw new Error(copy.server.acpConversationProvider.theSessionModeThisPermission(desired, profile.displayName))
+    if (!state.modes.includes(desired)) throw new Error(copy.server.acpConversationProvider.thisModeIsUnavailableFrom)
     if (state.modeConfigId)
       await state.connection!.setSessionConfigOption({
         sessionId: state.nativeId!,
@@ -1472,9 +1478,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       ))
         env[key] = mergeJsonEnvValue(env[key], value)
       const gateway = await options.resolveStudioMcpServer?.().catch(() => null)
-      if (state.closed) throw new Error('Conversation was stopped during startup.')
+      if (state.closed) throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
       const sdk = await import('@agentclientprotocol/sdk/unstable')
-      if (state.closed) throw new Error('Conversation was stopped during startup.')
+      if (state.closed) throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
       // The child is issued its own gateway token, bound to this chat, in its
       // environment, and taken back when it ends. The gateway entry the
       // session is opened with carries the same value (openSession).
@@ -1536,7 +1542,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             frameBytes = first < 0 ? frameBytes + chunk.length : chunk.length - chunk.lastIndexOf(10) - 1
             if (oversized) {
               dispose(state)
-              throw new Error('ACP protocol frame exceeds the size limit.')
+              throw new Error(copy.server.acpConversationProvider.aCPProtocolFrameExceedsThe)
             }
             controller.enqueue(chunk)
           },
@@ -1555,7 +1561,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             if (params.sessionId === state.nativeId || state.loading) update(state, params.update)
           },
           readTextFile: async (params) => {
-            if (!state.turn || params.sessionId !== state.nativeId) throw new Error('No active conversation turn.')
+            if (!state.turn || params.sessionId !== state.nativeId)
+              throw new Error(copy.server.acpConversationProvider.noActiveConversationTurn)
             // A read inside the knowledge base's folder is held to that
             // folder, as any other is held to the workspace.
             const root = acpReadRoot(state.input.workspaceRoot!, state.input.knowledgeBase?.folder, params.path)
@@ -1563,9 +1570,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             const file = await openConfinedExistingFile(root, path)
             try {
               if ((await file.stat()).size > 2 * 1024 * 1024)
-                throw new Error('File exceeds the conversation read limit.')
+                throw new Error(copy.server.acpConversationProvider.fileExceedsTheConversationRead)
               const content = (await readBoundedConversationFile(file, 2 * 1024 * 1024)).toString('utf8')
-              if (content.includes('\0')) throw new Error('Binary files are not supported.')
+              if (content.includes('\0'))
+                throw new Error(copy.server.acpConversationProvider.binaryFilesAreNotSupported)
               const lines = content.split('\n'),
                 start = Math.max(0, (params.line ?? 1) - 1)
               return {
@@ -1579,11 +1587,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             }
           },
           writeTextFile: async (params) => {
-            if (!state.turn || params.sessionId !== state.nativeId) throw new Error('No active conversation turn.')
+            if (!state.turn || params.sessionId !== state.nativeId)
+              throw new Error(copy.server.acpConversationProvider.noActiveConversationTurn)
             if (state.turn.mode === 'ask' || state.turn.mode === 'plan')
-              throw new Error('This conversation mode is read-only.')
+              throw new Error(copy.server.acpConversationProvider.thisConversationModeIsRead)
             if (Buffer.byteLength(params.content) > 2 * 1024 * 1024)
-              throw new Error('File exceeds the conversation write limit.')
+              throw new Error(copy.server.acpConversationProvider.fileExceedsTheConversationWrite)
             const path = await confinedAcpPath(state.input.workspaceRoot!, params.path, true)
             // Creating through an unanchored parent path can escape after a
             // directory swap, even with O_NOFOLLOW. Native CLI tools may create
@@ -1594,9 +1603,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             const openExisting = (access: 'read' | 'write') =>
               openConfinedExistingFile(state.input.workspaceRoot!, path, access).catch((error) => {
                 if ((error as NodeJS.ErrnoException).code === 'ENOENT')
-                  throw new Error(
-                    'Conversation file callbacks can edit existing files only. Use the native CLI file tool to create a file.',
-                  )
+                  throw new Error(copy.server.acpConversationProvider.conversationFileCallbacksCanEdit)
                 throw error
               })
             const current = await openExisting('read')
@@ -1623,7 +1630,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
               },
               options: [{ optionId: 'once', name: 'Allow once', kind: 'allow_once' }],
             })
-            if (decision.outcome.outcome !== 'selected') throw new Error('File write was not approved.')
+            if (decision.outcome.outcome !== 'selected')
+              throw new Error(copy.server.acpConversationProvider.fileWriteWasNotApproved)
             await state.input.onBeforeTool?.('Write')
             await confinedAcpPath(state.input.workspaceRoot!, params.path, true)
             const file = await openExisting('write')
@@ -1646,7 +1654,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             terminal: false,
           },
         })
-        if (hello.protocolVersion !== sdk.PROTOCOL_VERSION) throw new Error('ACP protocol version is incompatible.')
+        if (hello.protocolVersion !== sdk.PROTOCOL_VERSION)
+          throw new Error(copy.server.acpConversationProvider.aCPProtocolVersionIsIncompatible)
         const tooOld = acpAgentTooOld(profile, hello.agentInfo?.version)
         if (tooOld) throw new AcpAgentVersionError(tooOld)
         // Grok lists its commands in the handshake, before any session.
@@ -1673,7 +1682,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           state.loading = false
         }
         if (state.closed || state.child !== child || child.exitCode !== null)
-          throw new Error('Conversation was stopped during startup.')
+          throw new Error(copy.server.acpConversationProvider.conversationWasStoppedDuringStartup)
         state.connection = connection
       }
       const openSession = async (connection: AcpConnection) => {
@@ -1754,7 +1763,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           initialize(),
           spawnFailed,
           new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error('ACP startup timed out.')), options.startupTimeoutMs ?? 30_000)
+            timer = setTimeout(
+              () => reject(new Error(copy.server.acpConversationProvider.aCPStartupTimedOut)),
+              options.startupTimeoutMs ?? 30_000,
+            )
           }),
         ])
       } catch (error) {
@@ -1762,7 +1774,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         if (child.pid === undefined) {
           if (!options.detect) forgetAcpCommand(profile)
           throw new Error(
-            `${profile.displayName} could not be started from ${command}: ${spawnError?.message ?? 'the process did not start.'}`,
+            copy.server.acpConversationProvider.couldNotBeStartedFrom(
+              profile.displayName,
+              command,
+              spawnError?.message,
+            ),
           )
         }
         // Not a sign-in problem, so without the sign-in hint.
@@ -1847,12 +1863,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     },
     async sendTurn(input) {
       const state = sessions.get(input.sessionId)
-      if (!state || state.closed) throw new Error('ACP session is unavailable.')
+      if (!state || state.closed) throw new Error(copy.server.acpConversationProvider.aCPSessionIsUnavailable)
       // A stopped turn the agent is still winding down is over from the
       // person's side: wait for it (the watchdog bounds the wait).
       if (state.turn && state.cancelled) await state.turnEnded
-      if (state.closed) throw new Error('ACP session is unavailable.')
-      if (state.turn) throw new Error('ACP turn is already active.')
+      if (state.closed) throw new Error(copy.server.acpConversationProvider.aCPSessionIsUnavailable)
+      if (state.turn) throw new Error(copy.server.acpConversationProvider.aCPTurnIsAlreadyActive)
       const queue = new Queue()
       let turnEnded = () => {}
       state.turnEnded = new Promise<void>((resolve) => {
@@ -1912,12 +1928,13 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           const prompt: PromptRequest['prompt'] = [
             {
               type: 'text',
+              // not-copy: this is the prompt that seeds the agent with the earlier conversation, which only the agent reads.
               text: prior ? `Previous conversation:\n${prior}\n\nUser: ${message}` : message,
             },
           ]
           const seeding = Boolean(prior)
           if (input.attachments?.length && !state.capabilities.images)
-            throw new Error('This ACP agent does not support images.')
+            throw new Error(copy.server.acpConversationProvider.thisACPAgentDoesNot)
           for (const attachment of input.attachments ?? [])
             prompt.push({ type: 'image', data: attachment.dataBase64, mimeType: attachment.mediaType })
           // A Stop that landed while the model, the mode or the checkpoint was
@@ -2073,7 +2090,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     // one (initialize applies `input.modelId`).
     async setModel(input) {
       const state = sessions.get(input.sessionId)
-      if (!state) return { ok: false, message: 'ACP session is unavailable.' }
+      if (!state) return { ok: false, message: copy.server.acpConversationProvider.aCPSessionIsUnavailable }
       state.input = { ...state.input, modelId: input.nextModelId }
       return state.turn
         ? {
@@ -2088,7 +2105,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     // in, and the runtime answers what it still asks by the new mode.
     async setPermissionPreset(input) {
       const state = sessions.get(input.sessionId)
-      if (!state) return { ok: false, message: 'ACP session is unavailable.' }
+      if (!state) return { ok: false, message: copy.server.acpConversationProvider.aCPSessionIsUnavailable }
       const refused = presetRefusal(profile, input.permissionPreset)
       if (refused) return { ok: false, message: profile.unsupportedIsFinal ?? refused }
       const before = { preset: state.input.permissionPreset, mode: state.input.permissionMode }
@@ -2289,9 +2306,7 @@ async function selectModel(agent: string, modelId: string, write: () => Promise<
     await write()
   } catch (error) {
     if ((error as { code?: unknown } | null)?.code === -32602)
-      throw new AcpModelSelectionError(
-        `${agent} did not accept the model "${modelId}". Choose another model, then send your message again.`,
-      )
+      throw new AcpModelSelectionError(copy.server.acpConversationProvider.didNotAcceptTheModel(agent, modelId))
     throw error
   }
 }
@@ -2328,7 +2343,11 @@ export function acpMcpServers(
     }
     if (!capabilities?.[server.transport]) {
       throw new AcpMcpServerUnsupportedError(
-        `${agentName} does not connect to ${server.transport.toUpperCase()} MCP servers, so it cannot run with "${server.name || server.id}". Choose a CLI whose chats can, such as Claude Code or Codex.`,
+        copy.server.acpConversationProvider.doesNotConnectToMCP(
+          agentName,
+          server.transport.toUpperCase(),
+          server.name || server.id,
+        ),
       )
     }
     const headers = Object.entries(server.headers ?? {}).map(([name, value]) => ({ name, value }))

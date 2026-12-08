@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 
 import type { ContainerImagePlan } from '../../../shared/containers'
+import { copy } from '../../../shared/copy'
 import { LOGINS_ROOT } from './container-logins'
 
 // Studio's image for a container (docs/design/container-chats.md): written
@@ -116,9 +117,7 @@ export function imageForSetUp(
     else without.add(entry.displayName)
   }
   if (unknown.length > 0)
-    throw new Error(
-      `BuildDog could not tell whether ${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} set up on this computer, so it cannot work out a container's image. Try again in a moment.`,
-    )
+    throw new Error(copy.main.environments.container.containerImage.couldNotTellWhetherSetUp(unknown))
   return imageFor([...clis], [...without])
 }
 

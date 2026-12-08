@@ -17,6 +17,7 @@ import type {
   ConversationWorkspaceKey,
 } from '../shared/conversation-index'
 import { quotesToInlineText } from '../shared/chat-quotes'
+import { copy } from '../shared/copy'
 
 // A chat's list of agents, their rows for the chat list, and search over what
 // people said and agents replied, out of the data folder's database.
@@ -92,7 +93,7 @@ export class ConversationIndex {
   }
   /** Refresh one completed turn without folding any other agent's log. */
   async refresh(key: ConversationKey): Promise<ConversationThread | null> {
-    if (!key.agentId.trim()) throw new Error('Conversation identity is required.')
+    if (!key.agentId.trim()) throw new Error(copy.main.conversationIndex.conversationIdentityIsRequired)
     requireWorkspace(key)
     return this.serialized(key, async () => {
       const path = conversationIndexTranscriptPath(key)
@@ -180,7 +181,7 @@ export class ConversationIndex {
   }
   /** Caller must reject active sessions and obtain explicit confirmation before deleting. */
   async delete(key: ConversationKey): Promise<void> {
-    if (!key.agentId.trim()) throw new Error('Conversation identity is required.')
+    if (!key.agentId.trim()) throw new Error(copy.main.conversationIndex.conversationIdentityIsRequired)
     requireWorkspace(key)
     await this.serialized(key, async () => {
       const path = conversationIndexTranscriptPath(key)
@@ -287,7 +288,8 @@ export class ConversationIndex {
 type Doc = { agent_id: string; turn_id: string; kind: string; seq: number; origin: string; body: string }
 
 function requireWorkspace(key: ConversationWorkspaceKey): void {
-  if (!key.workspaceRoot.trim() || !key.workspaceId.trim()) throw new Error('Workspace identity is required.')
+  if (!key.workspaceRoot.trim() || !key.workspaceId.trim())
+    throw new Error(copy.main.conversationIndex.workspaceIdentityIsRequired)
 }
 
 /** A chat's name in the database: its store's and its own (`<store>/<chat>`). */
@@ -335,7 +337,7 @@ const record = (value: unknown): Record<string, unknown> =>
 function foldEvent(fold: ThreadFold, event: ConversationEvent): void {
   const thread = (fold.thread ??= {
     agentId: event.agentId,
-    title: 'New conversation',
+    title: copy.main.conversationIndex.newConversation,
     titleSource: 'first-message',
     createdAt: event.createdAt,
     updatedAt: event.createdAt,

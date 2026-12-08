@@ -141,6 +141,7 @@ import { noteStatusLineRateLimits } from './usage-limits/store'
 import { deliverTerminalEvent, type TerminalViewer } from '../server/terminals/terminal-viewer'
 import { readTerminalOutputTail, type TerminalOutputTail } from './terminal-output-tail'
 import { worktreeLeases, type WorktreeLeases } from './worktree-leases'
+import { copy } from '../shared/copy'
 
 // The native pty module, loaded the first time a terminal starts rather than
 // when this file is: the Studio server runs this runtime in every process it
@@ -1249,7 +1250,7 @@ async function resumeTerminal(viewer: TerminalViewer, payload: TerminalSpawnPayl
       return {
         ok: false,
         sessionId: payload.sessionId,
-        message: `Agent CLI "${resumeCli}" cannot report agent status (its plugin declares no lifecycle-hook support), so this session cannot be resumed as an agent. Its frozen view is kept.`,
+        message: copy.main.terminalRuntime.agentCLICannotBeResumed(resumeCli),
         exitCode: 1,
       } satisfies TerminalSpawnResult
     }
@@ -1539,6 +1540,7 @@ export function reapStaleTerminals(
       kind: session.kind,
       unseenMs,
     })
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     logReapDiagnostic?.({
       level: 'info',
       title: 'Terminal reaper',
@@ -1606,6 +1608,7 @@ function recordGuardHoldSkip(
       cli: session?.cli ?? null,
       workspaceId: session?.workspaceId ?? null,
     })
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     logReapDiagnostic?.({
       level: 'info',
       title: 'Terminal reaper',
@@ -1690,6 +1693,7 @@ export function runIdleAgentReapSweep(
         continue
       }
       reapSkipLogState.set(candidate.sessionId, { hold: explanation.hold, loggedAt: now })
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       logReapDiagnostic({
         level: 'info',
         title: 'Terminal reaper',
@@ -1716,6 +1720,7 @@ export function runIdleAgentReapSweep(
         continue
       }
       reapSkipLogState.set(sessionId, { hold: 'recency_floor', loggedAt: now })
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       logReapDiagnostic({
         level: 'info',
         title: 'Terminal reaper',
@@ -1769,6 +1774,7 @@ export function runIdleAgentReapSweep(
       kind: session.kind,
       idleMs,
     })
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     logReapDiagnostic?.({
       level: 'info',
       title: 'Terminal reaper',
@@ -2886,6 +2892,7 @@ function reportUndeliveredPrompt(
     text,
     reason,
   }
+  // not-copy: This entry goes only to the diagnostics log on disk; the window says it in its own words from the undelivered-prompt event.
   logReapDiagnostic?.({
     level: 'warning',
     title: 'First message not sent',
@@ -3103,7 +3110,7 @@ async function spawnTerminal(
   let folderHold: Awaited<ReturnType<WorktreeLeases['acquireShared']>>
   try {
     folderHold = await leases.acquireShared(payload.cwd, {
-      reason: 'a terminal is starting in it',
+      reason: copy.main.terminalRuntime.aTerminalIsStartingIn,
       signal: stop.signal,
     })
   } finally {
@@ -3221,7 +3228,7 @@ async function spawnTerminalNow(
     return {
       ok: false,
       sessionId,
-      message: 'This agent terminal did not say which CLI to launch, so nothing was started.',
+      message: copy.main.terminalRuntime.thisAgentTerminalDidNot,
       exitCode: 1,
     } satisfies TerminalSpawnResult
   }
@@ -3237,7 +3244,7 @@ async function spawnTerminalNow(
     return {
       ok: false,
       sessionId,
-      message: `Agent CLI "${cli}" cannot report agent status (its plugin declares no lifecycle-hook support), so it is not selectable as an agent.`,
+      message: copy.main.terminalRuntime.agentCLICannotBeSelected(cli),
       exitCode: 1,
     } satisfies TerminalSpawnResult
   }
@@ -3566,11 +3573,11 @@ async function spawnTerminalNow(
     // the distribution by its Studio server, and the terminal runs them from there.
     if (hostFiles && hostFiles.length > 0) {
       const label = host.summary().label
-      if (!host.writeLaunchFiles) throw new Error(`${label} cannot take this terminal's startup script.`)
+      if (!host.writeLaunchFiles) throw new Error(copy.main.terminalRuntime.cannotTakeThisTerminalsStartup(label))
       try {
         await host.writeLaunchFiles(hostFiles)
       } catch (error) {
-        throw new Error(`Couldn't write this terminal's startup script into ${label}: ${getErrorMessage(error)}`)
+        throw new Error(copy.main.terminalRuntime.couldntWriteThisTerminalsStartup(label, getErrorMessage(error)))
       }
     }
     // Install the authoritative-agent-state reporter into the workspace before

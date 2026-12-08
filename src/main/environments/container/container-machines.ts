@@ -218,14 +218,14 @@ export class ContainerMachines {
   async create(request: ContainerCreateRequest): Promise<ContainerCreateResult> {
     const where = this.deps.hostLabel(request.host)
     const label = request.label.trim().slice(0, 60)
-    if (!label) return { ok: false, message: 'Give the container a name.' }
+    if (!label) return { ok: false, message: copy.main.environments.container.containerMachines.giveTheContainerAName }
     if (this.deps.machines.list().some((entry) => entry.label === label))
-      return { ok: false, message: `${label} is already one of your machines. Give the container another name.` }
+      return { ok: false, message: copy.main.environments.container.containerMachines.isAlreadyOneOfYour(label) }
     const address = request.clone?.trim() ? cloneAddress(request.clone) : null
     if (request.clone?.trim() && !address)
       return {
         ok: false,
-        message: `${request.clone.trim()} is not a repository address. Use https://…, git@host:owner/repo, or owner/repo for GitHub.`,
+        message: copy.main.environments.container.containerMachines.isNotARepositoryAddress(request.clone.trim()),
       }
     if (this.serverMissing()) return { ok: false, message: copy.server.noServerInBuild.container }
     const planned = await this.plannedImage()
@@ -281,13 +281,16 @@ export class ContainerMachines {
         // can be deleted once Docker answers, never dropped while it may run.
         return {
           ok: false,
-          message: `Docker on ${where} did not answer in time. The container may have been started; it is listed in Settings › Machines, where it can be deleted.`,
+          message: copy.main.environments.container.containerMachines.dockerOnDidNotAnswer(where),
         }
       }
       if (started.code !== 0) {
         const removed = await this.deps.machines.forget(id)
         recorded = !removed.ok
-        return { ok: false, message: `The container did not start on ${where}: ${lastLine(started)}` }
+        return {
+          ok: false,
+          message: copy.main.environments.container.containerMachines.theContainerDidNotStart(where, lastLine(started)),
+        }
       }
       // The host's logins volume ready for every CLI: its folders, its first files, the home's links.
       const unprepared = await this.prepareLogins(request.host, name, context)
@@ -331,7 +334,8 @@ export class ContainerMachines {
   async rebuild(id: string): Promise<{ ok: true } | { ok: false; message: string }> {
     const saved = this.deps.machines.get(id)
     const container = saved?.container
-    if (!saved || !container) return { ok: false, message: 'That container is no longer one of your machines.' }
+    if (!saved || !container)
+      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
     const planned = await this.plannedImage()
     if (!planned.ok) return { ok: false, message: planned.message }
     const image = planned.image
@@ -363,14 +367,22 @@ export class ContainerMachines {
           ok: false,
           message:
             said === 'not-ours'
-              ? `${container.name} on ${where} is not a container BuildDog made, so it was left alone.`
+              ? copy.main.environments.container.containerMachines.onIsNotAContainer(container.name, where)
               : said === 'no-image'
-                ? `The new image is not on ${where}, so ${saved.label} was left as it is.`
-                : `${saved.label} was not made again on ${where}: ${lastLine(replaced) || 'Docker said nothing.'} Its repositories and logins are kept on their volumes; Rebuild again once Docker answers.`,
+                ? copy.main.environments.container.containerMachines.theNewImageIsNot(where, saved.label)
+                : copy.main.environments.container.containerMachines.notMadeAgainOn(
+                    saved.label,
+                    where,
+                    lastLine(replaced),
+                  ),
         }
       }
       const unprepared = await this.prepareLogins(container.host, container.name, context)
-      if (unprepared) return { ok: false, message: `${unprepared} Rebuild again to retry.` }
+      if (unprepared)
+        return {
+          ok: false,
+          message: copy.main.environments.container.containerMachines.rebuildAgainToRetry(unprepared),
+        }
       // Only now is it on the new image: a failure above leaves Rebuild offered.
       this.deps.machines.updateContainer(id, { image: image.tag, agents: image.agents.map((agent) => agent.cli) })
       step(`Starting BuildDog's server in the container…`)
@@ -385,12 +397,13 @@ export class ContainerMachines {
   /** Clone a repository into a container, with the container's own credentials. */
   async clone(id: string, typed: string): Promise<{ ok: true; folder: string } | { ok: false; message: string }> {
     const container = this.deps.machines.get(id)?.container
-    if (!container) return { ok: false, message: 'That container is no longer one of your machines.' }
+    if (!container)
+      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
     const address = cloneAddress(typed)
     if (!address)
       return {
         ok: false,
-        message: `${typed.trim()} is not a repository address. Use https://…, git@host:owner/repo, or owner/repo for GitHub.`,
+        message: copy.main.environments.container.containerMachines.isNotARepositoryAddress(typed.trim()),
       }
     const result = await this.run(
       container.host,
@@ -400,9 +413,14 @@ export class ContainerMachines {
     const ok = /^@@clone ok (\S+)$/mu.exec(result.stdout)
     if (ok) return { ok: true, folder: ok[1]! }
     const exists = /^@@clone exists (\S+)$/mu.exec(result.stdout)
-    if (exists) return { ok: false, message: `${exists[1]} is already there in the container.` }
-    if (result.code === null) return { ok: false, message: 'The clone did not finish in time.' }
-    return { ok: false, message: `git clone did not work: ${lastLine(result) || 'it said nothing.'}` }
+    if (exists)
+      return { ok: false, message: copy.main.environments.container.containerMachines.isAlreadyThereInThe(exists[1]) }
+    if (result.code === null)
+      return { ok: false, message: copy.main.environments.container.containerMachines.theCloneDidNotFinish }
+    return {
+      ok: false,
+      message: copy.main.environments.container.containerMachines.gitCloneDidNotWork(lastLine(result)),
+    }
   }
 
   /**
@@ -412,7 +430,8 @@ export class ContainerMachines {
    */
   async unpushed(id: string): Promise<ContainerUnpushed> {
     const container = this.deps.machines.get(id)?.container
-    if (!container) return { ok: false, message: 'That container is no longer one of your machines.' }
+    if (!container)
+      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
     const where = this.deps.hostLabel(container.host)
     try {
       const result = await this.run(
@@ -424,7 +443,10 @@ export class ContainerMachines {
       if (!work)
         return {
           ok: false,
-          message: `BuildDog could not look inside the container on ${where}${lastLine(result) ? `: ${lastLine(result)}` : '.'}`,
+          message: copy.main.environments.container.containerMachines.buildDogCouldNotLookInside(
+            where,
+            lastLine(result),
+          ),
         }
       return { ok: true, ...work, chatsRunning: await this.chatsRunning(id) }
     } catch (error) {

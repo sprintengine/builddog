@@ -12,6 +12,7 @@ import {
   type NodeDownloadDeps,
   type RemoteNodeTarget,
 } from '../../hosts/wsl-node-runtime'
+import { copy } from '../../../shared/copy'
 
 const gzipAsync = promisify(gzip)
 
@@ -77,7 +78,7 @@ export async function extractTarEntry(archivePath: string, wanted: string): Prom
       entry = { name, left: size, pad: (512 - (size % 512)) % 512, type, parts: [] }
     }
   }
-  throw new Error(`The archive has no ${wanted}.`)
+  throw new Error(copy.main.environments.ssh.sshInstall.theArchiveHasNo(wanted))
 }
 
 export type NodeBinary = { binary: Buffer; digest: string; target: RemoteNodeTarget }

@@ -25,6 +25,7 @@ import type {
 } from '../../shared/canvas/types'
 import { canvasReaderKey } from '../canvas/canvas-service-types'
 import type { CanvasActor, CanvasService } from '../canvas/canvas-service-types'
+import { copy } from '../../shared/copy'
 
 // The `canvas.*` gateway tools (canvas-pane epic, package F): an agent's hands
 // on the SAME board the person draws on — a `.excalidraw` file in the app's
@@ -1014,7 +1015,13 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
             height: shot.value.height,
             mimeType: shot.value.mimeType,
             capturedElements: captured,
-            caption: `${name}: ${shot.value.width}x${shot.value.height} ${shot.value.mimeType}, ${captured} element(s).`,
+            caption: copy.main.automation.canvasTools.xElementS(
+              name,
+              shot.value.width,
+              shot.value.height,
+              shot.value.mimeType,
+              captured,
+            ),
           },
           { data: shot.value.data, mimeType: shot.value.mimeType },
         )

@@ -37,6 +37,7 @@ import {
   isExportableHref,
   messageHeading,
 } from './chat-export-format'
+import { copy } from '../../shared/copy'
 import { exportPalette, type ExportPalette } from './chat-export-tokens'
 import { fitImage, readExportImageInfo } from './chat-export-image'
 
@@ -265,7 +266,14 @@ class DocxWriter {
             style: 'ExportStep',
             children: [
               new TextRun(node.text),
-              ...(node.failed ? [new TextRun({ text: ` · ${node.failed} failed`, color: this.colors.danger })] : []),
+              ...(node.failed
+                ? [
+                    new TextRun({
+                      text: ` · ${copy.main.chatExport.chatExportFormat.failedSteps(node.failed)}`,
+                      color: this.colors.danger,
+                    }),
+                  ]
+                : []),
             ],
           }),
         ]

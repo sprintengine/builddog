@@ -82,6 +82,7 @@ export function createTextGenerationSettingsStore(deps: TextGenerationSettingsSt
         }
         // In memory it still applies, so the choice takes effect now; it just
         // will not survive a restart, which is what the warning says.
+        // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
         deps.logDiagnostic?.({
           level: 'warning',
           title: 'Chat title setting not saved',

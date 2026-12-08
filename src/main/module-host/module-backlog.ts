@@ -51,6 +51,7 @@ import {
   withBacklogWorkspaceLock,
 } from '../backlog-service'
 import { readConfinedFile } from '../confined-file'
+import { copy } from '../../shared/copy'
 
 /** A workspace as this service needs it: its id, name and project folder. */
 export type ModuleBacklogWorkspace = { id: string; name: string; folderPath: string | null }
@@ -113,7 +114,7 @@ function nodeBacklogFsIn(folder: string | null): BacklogFilesystemAdapter {
     ...nodeBacklogFs,
     async readfile(path) {
       const real = await realPathInBacklogFolder(folder, path)
-      if (!real) throw new Error('This file is a link to a file outside the Backlog folder.')
+      if (!real) throw new Error(copy.main.moduleHost.moduleBacklog.thisFileIsALink)
       return readConfinedFile(real, 'utf-8', { maxBytes: BACKLOG_ITEM_MAX_BYTES })
     },
   }

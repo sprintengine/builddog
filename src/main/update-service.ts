@@ -93,6 +93,7 @@ type DownloadProgressLike = {
 // The public releases repo, named once in package.json `build.publish` and
 // checked against it at build time. See src/shared/releases-repo.ts.
 import { RELEASES_URL } from '../shared/releases-repo'
+import { copy } from '../shared/copy'
 
 type UpdaterModule = { autoUpdater: AppUpdater; CancellationToken: typeof CancellationToken }
 
@@ -465,7 +466,7 @@ export class SprintEngineUpdateService {
     // The install under way is this channel's update, and the app is already
     // on its way out; switching now would change nothing but the saved choice.
     if (this.installing) {
-      return { ok: false, state: this.getState(), message: 'An update is being installed.' }
+      return { ok: false, state: this.getState(), message: copy.main.updateService.anUpdateIsBeingInstalled }
     }
     this.channelStore?.set(track)
     this.track = track
@@ -503,7 +504,7 @@ export class SprintEngineUpdateService {
     if (!isAppPackaged()) {
       this.updateState({
         status: 'error',
-        errorMessage: 'Update checks are only available in packaged builds.',
+        errorMessage: copy.main.updateService.updateChecksAreOnlyAvailable,
         failedStep: 'check',
         lastCheckedAt: new Date().toISOString(),
       })
@@ -551,7 +552,7 @@ export class SprintEngineUpdateService {
         state: this.getState(),
         message:
           info.version && info.version !== getAppVersion()
-            ? `BuildDog ${info.version} is available.`
+            ? copy.main.updateService.buildDogIsAvailable(info.version)
             : getStatusMessage(this.state.status),
       }
     } catch (error) {
@@ -635,7 +636,7 @@ export class SprintEngineUpdateService {
       return Promise.resolve({
         ok: false,
         state: this.getState(),
-        message: 'No downloaded update is ready to install.',
+        message: copy.main.updateService.noDownloadedUpdateIsReady,
       })
     }
     this.installing = this.install(autoUpdater)
@@ -733,6 +734,7 @@ export class SprintEngineUpdateService {
         )
       })
     } catch (error) {
+      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
       void this.writeDiagnosticLog({
         level: 'warning',
         source: 'update',
@@ -748,7 +750,7 @@ export class SprintEngineUpdateService {
     if (!this.state.downloaded) {
       this.installing = null
       this.platform.relaunchApp()
-      return { ok: false, state: this.getState(), message: 'No downloaded update is ready to install.' }
+      return { ok: false, state: this.getState(), message: copy.main.updateService.noDownloadedUpdateIsReady }
     }
 
     this.progressWindow?.update(updateInstallProgress({ stage: 'starting-installer' }))
@@ -770,7 +772,7 @@ export class SprintEngineUpdateService {
       // Silent, then relaunch. macOS ignores both: Squirrel swaps the bundle
       // and relaunches on its own. The AppImage updater swaps the file.
       autoUpdater.quitAndInstall(true, true)
-      return { ok: true, state: this.getState(), message: 'Restarting to install update.' }
+      return { ok: true, state: this.getState(), message: copy.main.updateService.restartingToInstallUpdate }
     }
 
     // Windows: the app starts the installer, so electron-updater's own
@@ -796,7 +798,7 @@ export class SprintEngineUpdateService {
     this.progressWindow?.update(updateInstallProgress({ stage: 'handing-over', platform: 'win32', version: toVersion }))
     this.logStep('info', 'Handing over to the installer', 'Quitting; the installer restarts BuildDog.')
     this.platform.quitApp()
-    return { ok: true, state: this.getState(), message: 'Restarting to install update.' }
+    return { ok: true, state: this.getState(), message: copy.main.updateService.restartingToInstallUpdate }
   }
 
   /**

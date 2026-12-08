@@ -5,6 +5,7 @@ import type {
   ConversationSessionSummary,
 } from '../shared/conversation-runtime'
 import { bracketedTerminalPaste } from '../shared/terminal-paste'
+import { copy } from '../shared/copy'
 
 /**
  * The one main-process path that drives an agent session.
@@ -338,7 +339,7 @@ export class AgentControlPlane {
       return {
         ok: false,
         reason: 'invalid_target',
-        message: 'Agent target is empty. Name a session id, agent, cwd:, or cli:.',
+        message: copy.main.agentControlPlane.agentTargetIsEmptyName,
       }
     }
 
@@ -356,13 +357,17 @@ export class AgentControlPlane {
     const candidates = isAgentTarget(parsed) ? preferLivePerAgent(matches) : preferLive(matches)
 
     if (candidates.length === 0) {
-      return { ok: false, reason: 'not_found', message: `No agent session matches ${describeTarget(parsed)}.` }
+      return {
+        ok: false,
+        reason: 'not_found',
+        message: copy.main.agentControlPlane.noAgentSessionMatches(describeTarget(parsed)),
+      }
     }
     if (candidates.length > 1) {
       return {
         ok: false,
         reason: 'ambiguous',
-        message: `${candidates.length} agent sessions match ${describeTarget(parsed)}. Name one by session id.`,
+        message: copy.main.agentControlPlane.agentSessionsMatchNameOne(candidates.length, describeTarget(parsed)),
         matches: candidates.map((session) => session.sessionId),
       }
     }
@@ -392,7 +397,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId: session.sessionId,
         reason: 'not_alive',
-        message: `Agent session ${session.sessionId} is no longer running.`,
+        message: copy.main.agentControlPlane.agentSessionIsNoLonger(session.sessionId),
       }
     }
     if (!text) {
@@ -400,7 +405,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId: session.sessionId,
         reason: 'invalid_target',
-        message: 'Agent send needs text to deliver.',
+        message: copy.main.agentControlPlane.agentSendNeedsTextTo,
       }
     }
 
@@ -414,7 +419,7 @@ export class AgentControlPlane {
           ok: false,
           sessionId: session.sessionId,
           reason: 'unsupported',
-          message: 'A conversation session cannot pre-fill text without sending it as a turn.',
+          message: copy.main.agentControlPlane.aConversationSessionCannotPre,
         }
       }
       return this.enqueue(session.sessionId, () =>
@@ -438,7 +443,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId: session.sessionId,
         reason: 'unsupported',
-        message: 'A conversation session has no deferred submit; send the message as a turn instead.',
+        message: copy.main.agentControlPlane.aConversationSessionHasNo,
       }
     }
     if (!session.alive) {
@@ -446,7 +451,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId: session.sessionId,
         reason: 'not_alive',
-        message: `Agent session ${session.sessionId} is no longer running.`,
+        message: copy.main.agentControlPlane.agentSessionIsNoLonger(session.sessionId),
       }
     }
     return this.enqueue<ControlPlaneSendResult>(session.sessionId, async () => {
@@ -466,7 +471,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId: session.sessionId,
         reason: 'not_alive',
-        message: `Agent session ${session.sessionId} is no longer running.`,
+        message: copy.main.agentControlPlane.agentSessionIsNoLonger(session.sessionId),
       }
     }
 
@@ -480,7 +485,7 @@ export class AgentControlPlane {
             ok: false,
             sessionId: session.sessionId,
             reason: 'write_failed',
-            message: result.message ?? 'Conversation interrupt failed.',
+            message: result.message ?? copy.main.agentControlPlane.conversationInterruptFailed,
           }
         }
         return { ok: true, sessionId: session.sessionId, transport: 'conversation', submitted: false }
@@ -515,7 +520,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId: session.sessionId,
         reason: 'unsupported',
-        message: 'A conversation session takes messages, not raw terminal writes.',
+        message: copy.main.agentControlPlane.aConversationSessionTakesMessages,
       }
     }
     if (!session.alive) {
@@ -523,7 +528,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId: session.sessionId,
         reason: 'not_alive',
-        message: `Agent session ${session.sessionId} is no longer running.`,
+        message: copy.main.agentControlPlane.agentSessionIsNoLonger(session.sessionId),
       }
     }
     return this.enqueue<ControlPlaneSendResult>(session.sessionId, async () => {
@@ -567,7 +572,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId: session.sessionId,
         reason: 'unsupported',
-        message: 'A conversation session has no terminal scrollback; read its transcript instead.',
+        message: copy.main.agentControlPlane.aConversationSessionHasNo2,
       }
     }
 
@@ -577,7 +582,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId: session.sessionId,
         reason: 'not_found',
-        message: `Agent session ${session.sessionId} has no retained output.`,
+        message: copy.main.agentControlPlane.agentSessionHasNoRetained(session.sessionId),
       }
     }
     return { ok: true, sessionId: session.sessionId, text: tailLines(text, options.lines) }
@@ -598,7 +603,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId: session.sessionId,
         reason: 'unsupported',
-        message: 'Waiting on output is a terminal-transport operation.',
+        message: copy.main.agentControlPlane.waitingOnOutputIsA,
       }
     }
     if (options.idleMs === undefined && !options.pattern) {
@@ -606,7 +611,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId: session.sessionId,
         reason: 'invalid_target',
-        message: 'Agent wait needs an idle window or a pattern.',
+        message: copy.main.agentControlPlane.agentWaitNeedsAnIdle,
       }
     }
 
@@ -622,7 +627,7 @@ export class AgentControlPlane {
           ok: false,
           sessionId: session.sessionId,
           reason: 'not_found',
-          message: `Agent session ${session.sessionId} disappeared while waiting.`,
+          message: copy.main.agentControlPlane.agentSessionDisappearedWhileWaiting(session.sessionId),
         }
       }
 
@@ -641,7 +646,7 @@ export class AgentControlPlane {
           ok: false,
           sessionId: session.sessionId,
           reason: 'not_alive',
-          message: `Agent session ${session.sessionId} stopped before the wait was satisfied.`,
+          message: copy.main.agentControlPlane.agentSessionStoppedBeforeThe(session.sessionId),
         }
       }
 
@@ -650,7 +655,7 @@ export class AgentControlPlane {
           ok: false,
           sessionId: session.sessionId,
           reason: 'timeout',
-          message: `Agent session ${session.sessionId} did not satisfy the wait within ${timeoutMs}ms.`,
+          message: copy.main.agentControlPlane.agentSessionDidNotSatisfy(session.sessionId, timeoutMs),
         }
       }
       await this.delay(pollIntervalMs)
@@ -710,7 +715,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId,
         reason: 'not_alive',
-        message: `Agent session ${sessionId} is no longer running.`,
+        message: copy.main.agentControlPlane.agentSessionIsNoLonger(sessionId),
       }
     }
     const blocked = options.precondition?.()
@@ -720,7 +725,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId,
         reason: 'user_typing',
-        message: `Agent session ${sessionId} was typed into after its last turn ended; the automated send stood down.`,
+        message: copy.main.agentControlPlane.agentSessionWasTypedInto(sessionId),
       }
     }
 
@@ -767,7 +772,7 @@ export class AgentControlPlane {
         // now", which a caller retries, not a failed write. An extension's
         // refusal is the send's, in its words.
         reason: result.code === 'busy' ? 'busy' : result.code === 'refused_by_extension' ? 'refused' : 'write_failed',
-        message: result.message ?? 'Conversation turn was rejected.',
+        message: result.message ?? copy.main.agentControlPlane.conversationTurnWasRejected,
       }
     }
     return { ok: true, sessionId: session.sessionId, transport: 'conversation', submitted: true }
@@ -787,14 +792,19 @@ export class AgentControlPlane {
     for (;;) {
       const session = this.findSession(sessionId)
       if (!session) {
-        return { ok: false, sessionId, reason: 'not_found', message: `Agent session ${sessionId} disappeared.` }
+        return {
+          ok: false,
+          sessionId,
+          reason: 'not_found',
+          message: copy.main.agentControlPlane.agentSessionDisappeared(sessionId),
+        }
       }
       if (!session.alive) {
         return {
           ok: false,
           sessionId,
           reason: 'not_alive',
-          message: `Agent session ${sessionId} is no longer running.`,
+          message: copy.main.agentControlPlane.agentSessionIsNoLonger(sessionId),
         }
       }
 
@@ -810,13 +820,13 @@ export class AgentControlPlane {
               ok: false,
               sessionId,
               reason: 'user_typing',
-              message: `Agent session ${sessionId} is being typed into; the automated send stood down.`,
+              message: copy.main.agentControlPlane.agentSessionIsBeingTyped(sessionId),
             }
           : {
               ok: false,
               sessionId,
               reason: 'busy',
-              message: `Agent session ${sessionId} was still busy after ${timeoutMs}ms.`,
+              message: copy.main.agentControlPlane.agentSessionWasStillBusy(sessionId, timeoutMs),
             }
       }
       await this.delay(DEFAULT_POLL_INTERVAL_MS)
@@ -879,7 +889,7 @@ export class AgentControlPlane {
         ok: false,
         sessionId,
         reason: 'not_alive',
-        message: `Agent session ${sessionId} is no longer running.`,
+        message: copy.main.agentControlPlane.agentSessionIsNoLonger(sessionId),
       }
     }
     try {
@@ -909,7 +919,7 @@ export class AgentControlPlane {
       ok: false,
       sessionId,
       reason: 'unsupported',
-      message: 'This host runs no conversation transport.',
+      message: copy.main.agentControlPlane.thisHostRunsNoConversation,
     }
   }
 

@@ -44,6 +44,7 @@ import {
 import { readSelfDnsName } from './tailscale-serve'
 import { TAILNET_MCP_PATH } from './tailnet-routes'
 import { readStudioEnvironmentId } from '../../../server/environment/environment-id'
+import { copy } from '../../../shared/copy'
 
 // Lifecycle for tailnet remote control: settings, paired devices, and the
 // listener itself.
@@ -539,7 +540,12 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
             ? { enabled: true, state: 'on', origin: published.origin, message: null }
             : { enabled: true, state: 'error', origin: null, message: published.message }
         } catch (error) {
-          https = { enabled: true, state: 'error', origin: null, message: `HTTPS could not start: ${message(error)}` }
+          https = {
+            enabled: true,
+            state: 'error',
+            origin: null,
+            message: copy.main.automation.tailnet.tailnetService.hTTPSCouldNotStart(message(error)),
+          }
         }
         if (https.state !== 'on') await current.closeServeListener().catch(() => {})
         if (server === current) emit({ kind: 'listener', running: true })

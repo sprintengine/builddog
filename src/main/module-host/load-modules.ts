@@ -18,6 +18,7 @@ import {
   type SidecarSpec,
 } from './main-host'
 import { errorMessage } from '../../shared/errors'
+import { copy } from '../../shared/copy'
 
 export type CapabilityModule = {
   manifest: CapabilityManifest
@@ -101,7 +102,7 @@ async function settleRegistration(id: string, pending: PromiseLike<unknown>, tim
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
-      () => reject(new Error(`Extension "${id}" did not finish starting within ${timeoutMs / 1000}s.`)),
+      () => reject(new Error(copy.main.moduleHost.loadModules.extensionDidNotFinishStarting(id, timeoutMs / 1000))),
       timeoutMs,
     )
   })
@@ -241,7 +242,7 @@ export function loadMainModules(options: {
     if (byId.get(loadError.id)?.manifest.source !== 'third-party') return
     kernel.emitNotification(loadError.id, {
       severity: 'error',
-      title: `Extension "${loadError.id}" failed to load`,
+      title: copy.main.moduleHost.loadModules.extensionFailedToLoad(loadError.id),
       body: sanitizeNotificationText(loadError.message, 'Module startup failed.'),
     })
   }

@@ -75,6 +75,7 @@ import {
   resolveAgentSpawnPermission,
   type AgentLaunchSettings,
 } from '../shared/launch-settings'
+import { copy } from '../shared/copy'
 
 /** A workspace as the chat launch needs to see it. */
 export type ConversationLaunchWorkspace = {
@@ -438,7 +439,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     worktreeName: string | undefined,
   ): Promise<{ ok: true; plan: NewChatWorktreePlan } | { ok: false; message: string }> {
     if (!deps.getRepoRoot || !deps.createWorktree) {
-      return { ok: false, message: 'This BuildDog cannot make worktrees for the chats it starts.' }
+      return { ok: false, message: copy.main.conversationLaunchService.thisBuildDogCannotMakeWorktrees }
     }
     const projectFolder = workspaceProjectRootOf(workspace) ?? folderPath
     // The machine the chat runs on makes its worktree too: a worktree made by
@@ -448,14 +449,14 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     if (!repoRoot) {
       return {
         ok: false,
-        message: `${projectFolder} is not a git repository, so a worktree cannot be created. Start the chat without one.`,
+        message: copy.main.conversationLaunchService.isNotAGitRepository(projectFolder),
       }
     }
     const suffix = newWorktreeSuffix()
     const name = worktreeName ? `${worktreeName}-${suffix.toLowerCase()}` : newChatWorktreeName(suffix)
     const { worktreeBranchPrefix } = effectiveAgentLaunchSettings(deps.getLaunchSettings())
     const paths = agentWorktreePaths(repoRoot, name, worktreeBranchPrefix)
-    if (!paths) return { ok: false, message: `"${name}" does not reduce to a usable worktree name.` }
+    if (!paths) return { ok: false, message: copy.main.conversationLaunchService.doesNotReduceToA(name) }
     return { ok: true, plan: { repoRoot, projectFolder, hostId, ...paths } }
   }
 
@@ -480,7 +481,8 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       ok: false as const,
       message: error instanceof Error ? error.message : String(error),
     }))
-    if (!made.ok) return { ok: false, message: `The chat's worktree could not be made: ${made.message}` }
+    if (!made.ok)
+      return { ok: false, message: copy.main.conversationLaunchService.theChatsWorktreeCouldNot(made.message) }
     return {
       ok: true,
       folderPath: made.path,
@@ -502,20 +504,22 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     { ok: true; worktree: { folderPath: string; marker: WorkspaceWorktree } | null } | { ok: false; message: string }
   > {
     if (!deps.getRepoRoot || !deps.listWorktrees) {
-      return { ok: false, message: 'This BuildDog cannot start a chat in an existing worktree.' }
+      return { ok: false, message: copy.main.conversationLaunchService.thisBuildDogCannotStartA }
     }
     const projectFolder = workspaceProjectRootOf(workspace) ?? folderPath
     const hostId = workspace.hostId ?? null
     const repoRoot = await deps.getRepoRoot(projectFolder, hostId).catch(() => null)
-    if (!repoRoot) return { ok: false, message: `${projectFolder} is not a git repository, so it has no worktrees.` }
+    if (!repoRoot)
+      return { ok: false, message: copy.main.conversationLaunchService.isNotAGitRepository2(projectFolder) }
     const worktrees = await deps.listWorktrees(repoRoot, hostId).catch(() => null)
-    if (!worktrees) return { ok: false, message: `The worktrees of ${projectFolder} could not be read.` }
+    if (!worktrees)
+      return { ok: false, message: copy.main.conversationLaunchService.theWorktreesOfCouldNot(projectFolder) }
     const wanted = trimTrailingSeparators(requestedPath)
     const index = worktrees.findIndex((entry) => trimTrailingSeparators(entry.path) === wanted)
     if (index < 0) {
       return {
         ok: false,
-        message: `${requestedPath} is not a worktree of ${projectFolder}. Pick one of the worktrees it lists.`,
+        message: copy.main.conversationLaunchService.isNotAWorktreeOf(requestedPath, projectFolder),
       }
     }
     if (index === 0) return { ok: true, worktree: null }
@@ -548,7 +552,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       return {
         ok: false,
         code: 'unknown_workspace',
-        message: `Workspace "${request.workspaceId ?? ''}" is not known to the running app.`,
+        message: copy.main.conversationLaunchService.workspaceIsNotKnownTo(request.workspaceId ?? ''),
       }
     }
     const workspaceRoot = workspace.folderPath?.trim()
@@ -556,7 +560,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       return {
         ok: false,
         code: 'workspace_folder_missing',
-        message: `Workspace "${workspace.id}" has no project folder, so there is nowhere to start the chat.`,
+        message: copy.main.conversationLaunchService.workspaceHasNoProjectFolder(workspace.id),
       }
     }
     // A folder on an SSH machine (`ssh://…`) is that machine's Studio's: its
@@ -566,7 +570,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       return {
         ok: false,
         code: 'unavailable',
-        message: 'That folder is on an SSH machine: its chats start on that machine’s BuildDog, not on this computer.',
+        message: copy.main.conversationLaunchService.thatFolderIsOnAn,
       }
     }
     // A chat agent in a WSL distribution is that distribution's own chat, made
@@ -578,14 +582,14 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       return {
         ok: false,
         code: 'unavailable',
-        message: `That chat's terminals run in ${executionHostLabel(host, 'win32')}, and a chat agent there runs on that distribution's own BuildDog server. Start the chat there from New chat, or start a terminal agent here.`,
+        message: copy.main.conversationLaunchService.thatChatsTerminalsRunIn(executionHostLabel(host, 'win32')),
       }
     }
 
     const settings = effectiveAgentLaunchSettings(deps.getLaunchSettings())
     const cli = request.cli?.trim() || settings.lastSelectedCli || ''
     if (!cli) {
-      return { ok: false, code: 'no_cli_selected', message: 'No CLI was requested and no last-selected CLI is set.' }
+      return { ok: false, code: 'no_cli_selected', message: copy.main.conversationLaunchService.noCLIWasRequestedAnd }
     }
     // Never another CLI in its place: the caller picked this one on its own
     // launcher, and a chat on a different CLI would not be what it showed.
@@ -594,7 +598,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       return {
         ok: false,
         code: 'cli_not_conversational',
-        message: `"${cli}" cannot run as a chat agent here. Pick another CLI, or start it as a terminal agent.`,
+        message: copy.main.conversationLaunchService.cannotRunAsAChat(cli),
       }
     }
     // Never a chat that silently runs without a connector it was asked for.
@@ -615,7 +619,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       return {
         ok: false,
         code: 'unsupported_effort',
-        message: `"${cli}" has no effort level "${requestedEffort}". Its levels are ${effortLevels.join(', ')}.`,
+        message: copy.main.conversationLaunchService.hasNoEffortLevelIts(cli, requestedEffort, effortLevels.join(', ')),
       }
     }
     const reasoningEffort = requestedEffort && effortLevels.length > 0 ? requestedEffort : undefined
@@ -623,7 +627,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       return {
         ok: false,
         code: 'invalid_arguments',
-        message: 'A worktree is cut only for a new chat: ask for "newChat" with it.',
+        message: copy.main.conversationLaunchService.aWorktreeIsCutOnly,
       }
     }
     const existingWorktreePath = request.existingWorktreePath?.trim() || undefined
@@ -631,14 +635,14 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       return {
         ok: false,
         code: 'invalid_arguments',
-        message: 'A chat starts in an existing worktree only as a new chat: ask for "newChat" with it.',
+        message: copy.main.conversationLaunchService.aChatStartsInAn,
       }
     }
     if (existingWorktreePath && request.newWorktree === true) {
       return {
         ok: false,
         code: 'invalid_arguments',
-        message: 'Ask for a new worktree or name an existing one, not both.',
+        message: copy.main.conversationLaunchService.askForANewWorktree,
       }
     }
     const modelId = request.cliModel?.trim() || CONVERSATION_DEFAULT_MODEL_ID
@@ -651,7 +655,11 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     const subagentOf = newChat ? undefined : request.subagentOf
     const turnMode = request.mode === 'plan' || request.mode === 'ask' ? request.mode : undefined
     if (turnMode && !deps.runsTurnMode?.(providerId, turnMode)) {
-      return { ok: false, code: 'unsupported_mode', message: `A ${cli} chat cannot run in ${turnMode} mode.` }
+      return {
+        ok: false,
+        code: 'unsupported_mode',
+        message: copy.main.conversationLaunchService.aChatCannotRunIn(cli, turnMode),
+      }
     }
     const allowedTools = [...new Set((request.allowedTools ?? []).map((tool) => tool.trim()).filter(Boolean))]
     // A new chat's own worktree, last of the checks and before anything is
@@ -759,7 +767,11 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
           }))
         if (installed.ok) continue
         if (installed.status === 'unknown-skill') {
-          return { ok: false, code: 'unknown_skill', message: `No skill "${skillId}" is available to attach.` }
+          return {
+            ok: false,
+            code: 'unknown_skill',
+            message: copy.main.conversationLaunchService.noSkillIsAvailableTo(skillId),
+          }
         }
         deps.warn?.(
           `Skill "${skillId}" could not be installed for a chat in "${workspace.id}": ${installed.message ?? installed.status}`,
@@ -847,7 +859,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
         return {
           ok: false,
           code: 'agent_write_failed',
-          message: `The chat's first message could not be saved, so the chat was not made: ${written}`,
+          message: copy.main.conversationLaunchService.theChatsFirstMessageCould(written),
         }
     }
     // Let go of the first message of a launch refused from here on: no chat holds it.
@@ -908,7 +920,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
         return {
           ok: false,
           code: 'agent_write_failed',
-          message: written.message ?? `The chat could not be added to workspace "${workspace.id}".`,
+          message: written.message ?? copy.main.conversationLaunchService.theChatCouldNotBe(workspace.id),
         }
       }
     }
@@ -947,7 +959,8 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       })
       .catch((error: unknown): ConversationStartSessionResult => ({
         ok: false,
-        message: error instanceof Error ? error.message : 'The conversation could not start.',
+        message:
+          error instanceof Error ? error.message : copy.main.conversationLaunchService.theConversationCouldNotStart,
       }))
     if (!started.ok) {
       unkeep()

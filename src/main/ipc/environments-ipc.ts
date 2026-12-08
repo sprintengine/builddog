@@ -6,6 +6,7 @@ import { studioWindowOrigin } from '../../shared/studio-connection'
 import type { DesktopEnvironments } from '../environments/desktop-environments'
 import { assertAppSender } from './ipc-sender'
 import { createWindowDocuments } from './studio-window-ticket-ipc'
+import { copy } from '../../shared/copy'
 
 // The window's way to the machines this desktop knows:
 // the one list every surface draws, a push when it reads differently, Retry,
@@ -56,9 +57,10 @@ export function registerEnvironmentsIpc(
     async (event: IpcMainInvokeEvent, payload: unknown): Promise<EnvironmentTicketResult> => {
       assertAppSender(event)
       const origin = studioWindowOrigin(event.senderFrame?.url ?? '')
-      if (!origin) return { ok: false, code: 'unauthorized', message: 'This window has no origin BuildDog can admit.' }
+      if (!origin)
+        return { ok: false, code: 'unauthorized', message: copy.main.ipc.environmentsIpc.thisWindowHasNoOrigin }
       const route = parseEnvironmentRoute((payload as { route?: unknown } | null)?.route)
-      if (!route) return { ok: false, code: 'unknown_route', message: 'That is not a machine this desktop knows.' }
+      if (!route) return { ok: false, code: 'unknown_route', message: copy.main.ipc.environmentsIpc.thatIsNotAMachine }
       return deps.ticket(route, origin, documents.keyOf(event.sender))
     },
   )

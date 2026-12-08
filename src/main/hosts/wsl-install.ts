@@ -49,6 +49,7 @@ import {
   serverTreeName,
 } from './remote-install'
 import { WSL_NODE_VERSION, type WslNodePackage } from './wsl-node-runtime'
+import { copy } from '../../shared/copy'
 
 export { COMMITTED_MARKER, commitFailure, FAIL_MARKER, PRUNE_GLOBS, serverTreeName } from './remote-install'
 
@@ -149,7 +150,7 @@ export function tarArgs(kind: 'app', stageId: string): string[]
 export function tarArgs(kind: 'node' | 'app', stageId: string, pkg?: WslNodePackage): string[] {
   const dest = stageRel(stageId)
   if (kind === 'app') return ['tar', '-xzf', '-', '-C', dest]
-  if (!pkg) throw new Error('A Node install needs its package.')
+  if (!pkg) throw new Error(copy.main.hosts.wslInstall.aNodeInstallNeedsIts)
   // Only the binary: the rest of the archive (npm, headers) is two hundred
   // megabytes the helper never uses.
   return [
@@ -280,7 +281,8 @@ function header(name: string, size: number, type: '0' | '5', mode: number): Buff
   let prefix = ''
   if (Buffer.byteLength(path) > 100) {
     const cut = path.lastIndexOf('/', 154)
-    if (cut <= 0 || Buffer.byteLength(path.slice(cut + 1)) > 100) throw new Error(`Path too long for tar: ${name}`)
+    if (cut <= 0 || Buffer.byteLength(path.slice(cut + 1)) > 100)
+      throw new Error(copy.main.hosts.wslInstall.pathTooLongForTar(name))
     prefix = path.slice(0, cut)
     path = path.slice(cut + 1)
   }

@@ -15,6 +15,7 @@ import {
 } from '../../shared/folder-open-targets'
 import { errorMessage } from '../../shared/errors'
 import { isMachinePath, parseMachinePath } from '../../shared/machine-paths'
+import { copy } from '../../shared/copy'
 
 /**
  * How a target is launched. `reveal` is the OS file manager and goes through
@@ -243,7 +244,7 @@ const TARGET_NAMES: Record<FolderOpenTargetId, string> = {
   rubymine: 'RubyMine',
   rustrover: 'RustRover',
   datagrip: 'DataGrip',
-  finder: 'the file manager',
+  finder: copy.main.ipc.folderOpenIpc.theFileManager,
 }
 
 // A launcher that has not exited by this point started the editor: the editor
@@ -375,12 +376,13 @@ export function registerFolderOpenIpc(ipcMain: IpcMain, deps: FolderOpenIpcDepen
   ipcMain.handle('fs:open-folder-in-target', async (_, request: FolderOpenRequest): Promise<FolderOpenResult> => {
     const target = request?.target
     if (!isFolderOpenTargetId(target)) {
+      // not-copy: The window offers only targets from the typed list, so only a broken caller sends an unknown one.
       return { ok: false, target: null, reason: 'unknown_target', message: `Unknown open target: ${String(target)}.` }
     }
 
     const folderPath = typeof request?.path === 'string' ? request.path : ''
     if (!folderPath.trim()) {
-      return { ok: false, target, reason: 'path_unavailable', message: 'No folder was given to open.' }
+      return { ok: false, target, reason: 'path_unavailable', message: copy.main.ipc.folderOpenIpc.noFolderWasGivenTo }
     }
     // A folder on an SSH machine is not on this disk, and never reaches it:
     // the editor, installed here, opens it over SSH from its Remote - SSH link.
@@ -395,7 +397,12 @@ export function registerFolderOpenIpc(ipcMain: IpcMain, deps: FolderOpenIpcDepen
     // editor can be uninstalled between the menu opening and the click.
     const launcher = await deps.resolveLauncher(target)
     if (!launcher) {
-      return { ok: false, target, reason: 'target_unavailable', message: `${TARGET_NAMES[target]} is not installed.` }
+      return {
+        ok: false,
+        target,
+        reason: 'target_unavailable',
+        message: copy.main.ipc.folderOpenIpc.isNotInstalled(TARGET_NAMES[target]),
+      }
     }
 
     if (launcher.kind === 'reveal') {
@@ -412,7 +419,7 @@ export function registerFolderOpenIpc(ipcMain: IpcMain, deps: FolderOpenIpcDepen
         ok: false,
         target,
         reason: 'launch_failed',
-        message: `${TARGET_NAMES[target]} is opened through its command-line shim here, which cannot be given a folder path containing & | < > ^ % ! or ". Open the folder from ${TARGET_NAMES[target]} instead.`,
+        message: copy.main.ipc.folderOpenIpc.isOpenedThroughItsCommand(TARGET_NAMES[target]),
       }
     }
 
@@ -439,19 +446,24 @@ async function openOverSsh(
   const onMachine = parseMachinePath(spelled)
   const destination = onMachine ? (deps.sshDestination?.(onMachine.id) ?? null) : null
   if (!onMachine || destination === null)
-    return { ok: false, target, reason: 'path_unavailable', message: 'That SSH machine is not saved on this computer.' }
+    return { ok: false, target, reason: 'path_unavailable', message: copy.main.ipc.folderOpenIpc.thatSSHMachineIsNot }
   const remotePath = onMachine.path
   if (!folderOpenTargetOpensOverSsh(target) || !deps.openExternal)
     return {
       ok: false,
       target,
       reason: 'target_unavailable',
-      message: `${TARGET_NAMES[target]} cannot open a folder on an SSH machine.`,
+      message: copy.main.ipc.folderOpenIpc.cannotOpenAFolderOn(TARGET_NAMES[target]),
     }
   const link = sshRemoteFolderUrl(target, destination, remotePath)
   if (!link.ok) return { ok: false, target, reason: 'path_unavailable', message: link.message }
   if (!(await deps.resolveLauncher(target)))
-    return { ok: false, target, reason: 'target_unavailable', message: `${TARGET_NAMES[target]} is not installed.` }
+    return {
+      ok: false,
+      target,
+      reason: 'target_unavailable',
+      message: copy.main.ipc.folderOpenIpc.isNotInstalled(TARGET_NAMES[target]),
+    }
   try {
     await deps.openExternal(link.url)
     return { ok: true, target }
@@ -624,7 +636,11 @@ function runLauncher(command: string, args: string[], settleMs: number): Promise
     settleTimer = setTimeout(() => settle({ ok: true }), settleMs)
     child.on('error', (error) => settle({ ok: false, message: errorMessage(error) }))
     child.on('close', (code) => {
-      settle(code === 0 ? { ok: true } : { ok: false, message: `${command} exited with code ${String(code)}.` })
+      settle(
+        code === 0
+          ? { ok: true }
+          : { ok: false, message: copy.main.ipc.folderOpenIpc.exitedWithCode(command, String(code)) },
+      )
     })
     child.unref()
   })

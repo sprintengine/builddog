@@ -10,6 +10,7 @@ import { appDocumentUrl, guardPrivilegedWindow } from './privileged-window-navig
 import { allowAppWindowPermissionCheck, allowAppWindowPermissionRequest } from './app-window-permissions'
 import { zoomWithWheel } from './app-menu'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
+import { copy } from '../shared/copy'
 
 /** The one document every window made here may show; see privileged-window-navigation.ts. */
 function appDocument(): URL {
@@ -373,7 +374,7 @@ export function createDiagnosticsWindow(): BrowserWindow {
     minWidth: 600,
     minHeight: 400,
     show: false,
-    title: `${STUDIO_PRODUCT_NAME} Diagnostics`,
+    title: copy.main.windowFactory.diagnostics(STUDIO_PRODUCT_NAME),
     backgroundColor: getWindowCanvasColor(),
     autoHideMenuBar: true,
     webPreferences: {

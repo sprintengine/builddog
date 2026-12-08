@@ -138,6 +138,7 @@ export function createTerminalSnapshotSidecarStore(options: {
   const sidecarPath = (sessionId: string) => join(sidecarDir(), `${sessionId}.json`)
 
   const warn = (title: string, error: unknown): void => {
+    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
     options.logDiagnostic?.({
       level: 'warning',
       title,

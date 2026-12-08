@@ -4,6 +4,7 @@ import { dirname, join } from 'path'
 import type { GitCommandResult } from '../git'
 import { runGitCommand, type GitRunOptions } from '../git-run'
 import { branchNamespaceParents, isReservedFirstComponent, remoteShadowedBy } from '../../shared/worktree-branch'
+import { copy } from '../../shared/copy'
 
 /**
  * The git a pool slot needs, and nothing a slot does not. Every call goes
@@ -91,7 +92,7 @@ export async function readSlotStatus(
   slotPath: string,
 ): Promise<{ ok: true; status: SlotStatus } | { ok: false; message: string }> {
   const result = await run(slotPath, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all'])
-  if (!result.ok) return { ok: false, message: result.message ?? 'git status failed' }
+  if (!result.ok) return { ok: false, message: result.message ?? copy.main.worktreePool.slotGit.gitStatusFailed }
   return { ok: true, status: parseSlotStatus(result.stdout) }
 }
 

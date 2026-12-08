@@ -30,6 +30,7 @@ import { open, unlink } from 'fs/promises'
 import path from 'path'
 import { windowsPowerShellPath } from './command-on-path'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
+import { copy } from '../shared/copy'
 
 /**
  * electron-builder's registry id for this app: the installer writes
@@ -141,7 +142,7 @@ export function nsisUpdateArgs(options: {
   waitForPid?: number | null
 }): string[] {
   if (!isValidNsisInstallDir(options.installDir)) {
-    throw new Error(`Cannot pass "${options.installDir}" to the installer as its folder.`)
+    throw new Error(copy.main.windowsUpdateInstall.cannotPassToTheInstaller(options.installDir))
   }
   const args = ['--updated']
   if (options.silent) args.push('/S')
@@ -260,8 +261,8 @@ export function elevatedLaunchOutcome(exitCode: number | null, stderr = ''): Ele
   return {
     outcome: 'failed',
     message: detail
-      ? `Windows could not start the installer as an administrator: ${detail}`
-      : `Windows could not start the installer as an administrator (exit code ${exitCode ?? 'none'}).`,
+      ? copy.main.windowsUpdateInstall.windowsCouldNotStartThe(detail)
+      : copy.main.windowsUpdateInstall.windowsCouldNotStartTheExitCode(exitCode),
   }
 }
 

@@ -1,4 +1,5 @@
 import type { KeyboardInputEvent, WebContents } from 'electron'
+import { copy } from '../../shared/copy'
 
 // The agent's keys and text for a tab, kept inside the tab's page.
 //
@@ -60,7 +61,7 @@ const SAME_NAMED_KEYS = new Set(['Enter', 'Tab', 'Escape', 'Backspace', 'Delete'
 function acceleratorFor(key: string): string {
   if (Object.hasOwn(ACCELERATOR_NAMES, key)) return ACCELERATOR_NAMES[key]
   if (SAME_NAMED_KEYS.has(key) || [...key].length === 1) return key
-  throw new Error(`"${key}" has no key code the page's own input takes.`)
+  throw new Error(copy.main.browser.guestInput.hasNoKeyCodeThe(key))
 }
 
 /**
@@ -83,7 +84,7 @@ export function toKeyboardInputEvents(params: Record<string, unknown>): Keyboard
     case 'char':
       return chars
     default:
-      throw new Error(`"${String(params.type)}" is not a key event type.`)
+      throw new Error(copy.main.browser.guestInput.isNotAKeyEvent(String(params.type)))
   }
 }
 

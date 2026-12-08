@@ -50,6 +50,7 @@ import { isWindowsPath, toWslPath, wslToWindowsPath } from '../shared/host-paths
 import { wslDistroArgs, wslDistroForPath, wslSessionPidFileCommand, wslSessionPidKey } from './hosts/wsl-distro'
 import type { HostLaunchFile, HostLaunchTarget } from './hosts/execution-host'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
+import { copy } from '../shared/copy'
 
 export type ShellLaunchConfig = {
   command: string
@@ -1026,7 +1027,7 @@ function assertExistingDirectory(dirPath: string): void {
     // Fall through to the clearer terminal-specific error below.
   }
 
-  throw new Error(`Terminal working directory does not exist: ${dirPath}`)
+  throw new Error(copy.main.terminalLaunch.terminalWorkingDirectoryDoesNot(dirPath))
 }
 
 function getPosixShellPath(): string {

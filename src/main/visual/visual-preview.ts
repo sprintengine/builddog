@@ -11,6 +11,7 @@ import {
   VISUAL_TOO_LARGE,
   type VisualTheme,
 } from '../../shared/visual-document'
+import { copy } from '../../shared/copy'
 
 // An agent's look at a ```visual block before it posts it: the block is built
 // into the same sealed document the chat builds (`sealed-visual-document.ts`),
@@ -202,7 +203,7 @@ export async function previewVisual(
     }
     surface = opened
     const parts = asVisualParts(await surface.run(visualPartsScript(source)))
-    if (!parts) return { ok: false, code: 'render_failed', message: 'The visual could not be read.' }
+    if (!parts) return { ok: false, code: 'render_failed', message: copy.main.visual.visualPreview.theVisualCouldNotBe }
     const built = assembleScriptedVisualDocument(parts, theme)
     if ('error' in built) return { ok: false, code: 'empty', message: `${built.error}.` }
     const state = readFrameState(await surface.run(frameScript(built.url, background)))
@@ -234,12 +235,12 @@ export async function previewVisual(
       return {
         ok: false,
         code: 'timed_out',
-        message: `The preview did not finish within ${Math.round(totalTimeoutMs / 1000)} seconds.`,
+        message: copy.main.visual.visualPreview.thePreviewDidNotFinish(Math.round(totalTimeoutMs / 1000)),
       }
     return {
       ok: false,
       code: 'render_failed',
-      message: `The preview failed: ${error instanceof Error ? error.message : String(error)}`,
+      message: copy.main.visual.visualPreview.thePreviewFailed(error instanceof Error ? error.message : String(error)),
     }
   } finally {
     finished = true

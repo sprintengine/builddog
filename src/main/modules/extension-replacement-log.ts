@@ -4,6 +4,7 @@ import type { ExtensionContributionsResult } from '../../shared/modules/manifest
 import { extensionDevEvents, type ExtensionDevEvents } from '../../server/extensions/dev/dev-events'
 import type { InstalledModule } from './user-module-registry'
 import type { ExtensionInvoker } from '../module-host/extension-invocation'
+import { copy } from '../../shared/copy'
 
 // What Studio says in an extension's own log (`builddog-extension dev
 // logs <key>`) about the Studio actions it declares it `replaces`. The window
@@ -95,7 +96,7 @@ export function noteReplacementLosers(
         kind: 'log',
         source: 'studio',
         level: 'warn',
-        message: `"${loser.command}" does not run in place of BuildDog's "${action}": ${winner!.key}, installed first, replaces it. Yours runs only while that one does not.`,
+        message: copy.main.modules.extensionReplacementLog.doesNotRunInPlace(loser.command, action, winner!.key),
       })
     }
   }
@@ -151,7 +152,11 @@ export async function watchReplacementCall<T extends { ok: boolean; message?: st
       kind: 'log',
       source: 'studio',
       level: 'warn',
-      message: `BuildDog ran its own "${action}": "${request.method}" ${why.replace(/[.\s]+$/u, '')}.`,
+      message: copy.main.modules.extensionReplacementLog.buildDogRanItsOwn(
+        action,
+        request.method,
+        why.replace(/[.\s]+$/u, ''),
+      ),
     })
   }
   const timer = setTimeout(

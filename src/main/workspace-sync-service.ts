@@ -32,6 +32,7 @@ import { isRemovalRecorded, type WorkspaceRegistryActor } from '../shared/worksp
 import type { AgentState, Workspace, WorkspaceId } from '../shared/workspace'
 import { isRecord } from '../shared/records'
 import { isConversationHighlightColor } from '../../packages/conversation-protocol/src/public'
+import { copy } from '../shared/copy'
 
 const MAX_REPLAY_EVENTS = 500
 
@@ -193,7 +194,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
       return {
         ok: false,
         reason: 'registry_commit_failed',
-        message: `Workspace "${prepared.workspace.id}" was accepted but is not readable from the registry.`,
+        message: copy.main.workspaceSyncService.workspaceWasAcceptedButIs(prepared.workspace.id),
       }
     }
     return { ok: true, result: { ...prepared, workspace: committed } }

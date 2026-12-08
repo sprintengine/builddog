@@ -11,6 +11,7 @@ import { isMachinePath } from '../../shared/machine-paths'
 import { isProjectlessChatsRoot } from '../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../shared/worktree-paths'
 import { OWN_SETTLE_GRACE_MS } from './conversation-lifecycle'
+import { copy } from '../../shared/copy'
 
 // Moving a chat to another folder, and with it to the project that folder is
 // in. The case it is for: a chat started with no project whose agent made one
@@ -140,22 +141,33 @@ export function createConversationMove(deps: ConversationMoveDeps) {
   ): Promise<ConversationMoveResult> {
     const record = deps.getRecord(workspaceId)
     if (!record)
-      return { ok: false, code: 'unknown_workspace', message: `There is no chat "${workspaceId}" on this machine.` }
+      return {
+        ok: false,
+        code: 'unknown_workspace',
+        message: copy.main.automation.conversationMove.thereIsNoChatOn(workspaceId),
+      }
     const refused = refusal(record)
     if (refused) return refused
     const trimmed = folder.trim()
     if (!trimmed || !isAbsolute(trimmed) || isMachinePath(trimmed))
-      return { ok: false, code: 'invalid_arguments', message: '"folder" must be an absolute path on this machine.' }
+      return {
+        ok: false,
+        code: 'invalid_arguments',
+        message: copy.main.automation.conversationMove.folderMustBeAnAbsolute,
+      }
     const folderPath = resolve(trimmed)
     if (isProjectlessChatsRoot(folderPath))
       return {
         ok: false,
         code: 'invalid_arguments',
-        message:
-          'That is the folder every chat with no project is made in, not a project. Name the project’s own folder.',
+        message: copy.main.automation.conversationMove.thatIsTheFolderEvery,
       }
     if (!(await deps.isFolder(folderPath)))
-      return { ok: false, code: 'not_a_folder', message: `There is no folder at ${folderPath} on this machine.` }
+      return {
+        ok: false,
+        code: 'not_a_folder',
+        message: copy.main.automation.conversationMove.thereIsNoFolderAt(folderPath),
+      }
     const done = { ok: true as const, workspaceId, folderPath, project: projectOf(folderPath) }
     const here = record.folderPath?.trim() ? comparablePath(record.folderPath) === comparablePath(folderPath) : false
     if (here) {
@@ -175,7 +187,7 @@ export function createConversationMove(deps: ConversationMoveDeps) {
       return {
         ok: false,
         code: 'working',
-        message: 'An agent in this chat is still working. Move it once it has finished.',
+        message: copy.main.automation.conversationMove.anAgentInThisChat,
       }
     dropPending(workspaceId)
     return carryOut(record, folderPath, actor)
@@ -195,7 +207,9 @@ export function createConversationMove(deps: ConversationMoveDeps) {
       return {
         ok: false,
         code: 'move_failed',
-        message: `The chat's history could not be moved, so the chat stays where it was: ${error instanceof Error ? error.message : String(error)}`,
+        message: copy.main.automation.conversationMove.theChatsHistoryCouldNot(
+          error instanceof Error ? error.message : String(error),
+        ),
       }
     }
     const written = deps.updateWorkspaceFields(
@@ -301,7 +315,7 @@ export async function moveConversationStorage(
   const to = workspaceStorePath(toFolder, 'conversations', segment)
   if (from === to) return
   if (!(await isDirectory(from))) return
-  if (await isDirectory(to)) throw new Error('the new project already holds a history for this chat')
+  if (await isDirectory(to)) throw new Error(copy.main.automation.conversationMove.theNewProjectAlreadyHolds)
   const target = join(await ensureWorkspaceStoreDir(toFolder, 'conversations'), segment)
   try {
     await rename(from, target)

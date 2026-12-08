@@ -12,6 +12,7 @@ import { isPathInsideOrEqual } from '../path-containment'
 import { parseSkillFrontmatter, SKILL_ENTRY_FILE, type ScanResult } from '../../shared/skills'
 import { scanSkillTree, SKILL_MARKETPLACE_MANIFEST_PATH, type SkillTreeEntry } from './scan'
 import { scanPluginTree } from './scan-plugins'
+import { copy } from '../../shared/copy'
 
 // Bounded so a mis-pointed root cannot walk a whole disk. Depth alone is not
 // the bound that matters: a home directory is wide long before it is deep, and
@@ -43,7 +44,7 @@ const ENTRY_READ_CONCURRENCY = 16
 export async function readFileInside(root: string, path: string): Promise<Buffer> {
   const [realRoot, real] = await Promise.all([realpath(root), realpath(path)])
   if (!isPathInsideOrEqual(realRoot, real))
-    throw Object.assign(new Error(`${path} is a link out of ${root}.`), { code: 'EACCES' })
+    throw Object.assign(new Error(copy.main.skills.localSource.isALinkOutOf(path, root)), { code: 'EACCES' })
   return readFile(real)
 }
 

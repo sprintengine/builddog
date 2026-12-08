@@ -45,7 +45,7 @@ export function parseProviderInput(
   input: unknown,
 ): { ok: true; input: ConversationSecretStatusInput } | { ok: false; message: string } {
   if (!isRecord(input) || typeof input.providerId !== 'string') {
-    return { ok: false, message: 'providerId is required.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.providerIdIsRequired }
   }
   return { ok: true, input: { providerId: input.providerId } }
 }
@@ -68,7 +68,7 @@ export function parseSecretSetInput(
   const parsed = parseProviderInput(input)
   if (!parsed.ok) return parsed
   if (!isRecord(input) || typeof input.value !== 'string') {
-    return { ok: false, message: 'Secret value is required.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.secretValueIsRequired }
   }
   return { ok: true, input: { providerId: parsed.input.providerId, value: input.value } }
 }
@@ -76,16 +76,19 @@ export function parseSecretSetInput(
 export function parseStartSessionInput(
   input: unknown,
 ): { ok: true; input: ConversationStartSessionInput } | { ok: false; message: string } {
-  if (!isRecord(input)) return { ok: false, message: 'Start session input must be an object.' }
+  if (!isRecord(input)) return { ok: false, message: copy.server.conversationIpcInputs.startSessionInputMustBe }
   const { workspaceRoot, workspaceId, agentId, providerId, modelId, cliRuntimes, permissionPreset, allowedTools } =
     input
-  if (typeof workspaceRoot !== 'string') return { ok: false, message: 'workspaceRoot is required.' }
-  if (typeof workspaceId !== 'string') return { ok: false, message: 'workspaceId is required.' }
-  if (typeof agentId !== 'string') return { ok: false, message: 'agentId is required.' }
-  if (typeof providerId !== 'string') return { ok: false, message: 'providerId is required.' }
-  if (typeof modelId !== 'string') return { ok: false, message: 'modelId is required.' }
+  if (typeof workspaceRoot !== 'string')
+    return { ok: false, message: copy.server.conversationIpcInputs.workspaceRootIsRequired }
+  if (typeof workspaceId !== 'string')
+    return { ok: false, message: copy.server.conversationIpcInputs.workspaceIdIsRequired }
+  if (typeof agentId !== 'string') return { ok: false, message: copy.server.conversationIpcInputs.agentIdIsRequired }
+  if (typeof providerId !== 'string')
+    return { ok: false, message: copy.server.conversationIpcInputs.providerIdIsRequired }
+  if (typeof modelId !== 'string') return { ok: false, message: copy.server.conversationIpcInputs.modelIdIsRequired }
   if (cliRuntimes !== undefined && !isRecord(cliRuntimes)) {
-    return { ok: false, message: 'cliRuntimes must be an object when present.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.cliRuntimesMustBeAnObject }
   }
   const preset = permissionPreset === undefined ? undefined : parseCliPermissionPreset(permissionPreset)
   if (preset === null) return { ok: false, message: PERMISSION_PRESET_ERROR }
@@ -96,7 +99,7 @@ export function parseStartSessionInput(
     allowedTools !== undefined &&
     (!Array.isArray(allowedTools) || allowedTools.some((tool) => typeof tool !== 'string'))
   ) {
-    return { ok: false, message: 'allowedTools must be an array of tool names.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.allowedToolsMustBeAnArray }
   }
   return {
     ok: true,
@@ -132,17 +135,18 @@ function base64ByteLength(base64: string): number {
 export function parseImageAttachments(
   raw: unknown,
 ): { ok: true; attachments: ConversationImageAttachment[] } | { ok: false; message: string } {
-  if (!Array.isArray(raw)) return { ok: false, message: 'attachments must be an array when present.' }
+  if (!Array.isArray(raw)) return { ok: false, message: copy.server.conversationIpcInputs.attachmentsMustBeAnArray }
   if (raw.length > MAX_ATTACHMENTS_PER_TURN) {
-    return { ok: false, message: `A turn can carry at most ${MAX_ATTACHMENTS_PER_TURN} attachments.` }
+    return { ok: false, message: copy.server.conversationIpcInputs.aTurnCanCarryAt(MAX_ATTACHMENTS_PER_TURN) }
   }
   const attachments: ConversationImageAttachment[] = []
   for (const entry of raw) {
-    if (!isRecord(entry)) return { ok: false, message: 'Each attachment must be an object.' }
+    if (!isRecord(entry)) return { ok: false, message: copy.server.conversationIpcInputs.eachAttachmentMustBeAn }
     const { id, mediaType, dataBase64, name, byteLength } = entry
-    if (typeof id !== 'string' || !id.trim()) return { ok: false, message: 'Attachment id is required.' }
+    if (typeof id !== 'string' || !id.trim())
+      return { ok: false, message: copy.server.conversationIpcInputs.attachmentIdIsRequired }
     if (typeof mediaType !== 'string' || !ALLOWED_IMAGE_MEDIA_TYPES.has(mediaType)) {
-      return { ok: false, message: 'Attachments must be PNG, JPEG, WebP, or GIF images.' }
+      return { ok: false, message: copy.server.conversationIpcInputs.attachmentsMustBePNGJPEG }
     }
     if (
       typeof dataBase64 !== 'string' ||
@@ -150,18 +154,18 @@ export function parseImageAttachments(
       !BASE64_PATTERN.test(dataBase64) ||
       dataBase64.length % 4 !== 0
     ) {
-      return { ok: false, message: 'Attachment image data must be base64-encoded.' }
+      return { ok: false, message: copy.server.conversationIpcInputs.attachmentImageDataMustBe }
     }
     if (name !== undefined && typeof name !== 'string') {
-      return { ok: false, message: 'Attachment name must be a string when present.' }
+      return { ok: false, message: copy.server.conversationIpcInputs.attachmentNameMustBeA }
     }
     // Trust the decoded length over the client-supplied byteLength for the guard.
     const decodedBytes = base64ByteLength(dataBase64)
     if (decodedBytes > MAX_ATTACHMENT_BYTES) {
-      return { ok: false, message: 'Each attached image must be 5 MB or smaller.' }
+      return { ok: false, message: copy.server.conversationIpcInputs.eachAttachedImageMustBe }
     }
     if (byteLength !== undefined && typeof byteLength !== 'number') {
-      return { ok: false, message: 'Attachment byteLength must be a number when present.' }
+      return { ok: false, message: copy.server.conversationIpcInputs.attachmentByteLengthMustBeA }
     }
     attachments.push({
       id,
@@ -179,31 +183,32 @@ export function parseSendTurnInput(
 ): { ok: true; input: ConversationSendTurnInput } | { ok: false; message: string } {
   const session = parseSessionIdInput(input)
   if (!session.ok) return session
-  if (!isRecord(input) || typeof input.message !== 'string') return { ok: false, message: 'message is required.' }
+  if (!isRecord(input) || typeof input.message !== 'string')
+    return { ok: false, message: copy.server.conversationIpcInputs.messageIsRequired }
   if ('localTurnId' in input && input.localTurnId !== undefined && typeof input.localTurnId !== 'string') {
-    return { ok: false, message: 'localTurnId must be a string when present.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.localTurnIdMustBeAString }
   }
   if (
     input.reasoningEffort !== undefined &&
     (typeof input.reasoningEffort !== 'string' || !/^[a-z0-9_-]{1,40}$/i.test(input.reasoningEffort))
   )
-    return { ok: false, message: 'Invalid reasoning effort.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.invalidReasoningEffort }
   if (input.mode !== undefined && !['default', 'plan', 'ask'].includes(String(input.mode)))
-    return { ok: false, message: 'Invalid conversation mode.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.invalidConversationMode }
   if (input.steer !== undefined && typeof input.steer !== 'boolean')
-    return { ok: false, message: 'steer must be a boolean when present.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.steerMustBeABoolean }
   if (
     input.composedAt !== undefined &&
     !(typeof input.composedAt === 'number' && Number.isSafeInteger(input.composedAt) && input.composedAt >= 0)
   )
-    return { ok: false, message: 'composedAt must be when the message was written, in epoch ms.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.composedAtMustBeWhenThe }
   if (input.confirmedStale !== undefined && typeof input.confirmedStale !== 'boolean')
-    return { ok: false, message: 'confirmedStale must be a boolean when present.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.confirmedStaleMustBeABoolean }
   let attachments: ConversationImageAttachment[] | undefined
   const mentions = input.mentions === undefined ? undefined : parseConversationMentions(input.mentions)
-  if (mentions === null) return { ok: false, message: 'Mention references are invalid.' }
+  if (mentions === null) return { ok: false, message: copy.server.conversationIpcInputs.mentionReferencesAreInvalid }
   const files = input.files === undefined ? undefined : parseConversationAttachedFiles(input.files)
-  if (files === null) return { ok: false, message: 'Attached files must be absolute paths, at most 50.' }
+  if (files === null) return { ok: false, message: copy.server.conversationIpcInputs.attachedFilesMustBeAbsolute }
   if (
     input.skills !== undefined &&
     (!Array.isArray(input.skills) ||
@@ -215,7 +220,7 @@ export function parseSendTurnInput(
           (skill.sourcePath !== undefined && typeof skill.sourcePath !== 'string'),
       ))
   )
-    return { ok: false, message: 'skills must contain skill identities and optional source paths.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.skillsMustContainSkillIdentities }
   if ('attachments' in input && input.attachments !== undefined) {
     const parsed = parseImageAttachments(input.attachments)
     if (!parsed.ok) return parsed
@@ -243,13 +248,14 @@ export function parseSendTurnInput(
 export function parseSessionIdInput(
   input: unknown,
 ): { ok: true; input: ConversationInterruptInput } | { ok: false; message: string } {
-  if (!isRecord(input) || typeof input.sessionId !== 'string') return { ok: false, message: 'sessionId is required.' }
+  if (!isRecord(input) || typeof input.sessionId !== 'string')
+    return { ok: false, message: copy.server.conversationIpcInputs.sessionIdIsRequired }
   if (
     input.commandId !== undefined &&
     (typeof input.commandId !== 'string' ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.commandId))
   )
-    return { ok: false, message: 'commandId must be a UUID.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.commandIdMustBeAUUID }
   return {
     ok: true,
     input: {
@@ -281,7 +287,8 @@ export function parseSetModelInput(
   const session = parseSessionIdInput(input)
   if (!session.ok) return session
   const modelId = isRecord(input) && typeof input.modelId === 'string' ? input.modelId.trim() : ''
-  if (!modelId || modelId.length > 200) return { ok: false, message: 'modelId is required.' }
+  if (!modelId || modelId.length > 200)
+    return { ok: false, message: copy.server.conversationIpcInputs.modelIdIsRequired }
   return { ok: true, input: { ...session.input, modelId } }
 }
 
@@ -293,10 +300,11 @@ export function parseMcpServerActionInput(
   const session = parseSessionIdInput(input)
   if (!session.ok) return session
   const serverId = isRecord(input) && typeof input.serverId === 'string' ? input.serverId.trim() : ''
-  if (!serverId || serverId.length > 200) return { ok: false, message: 'serverId is required.' }
+  if (!serverId || serverId.length > 200)
+    return { ok: false, message: copy.server.conversationIpcInputs.serverIdIsRequired }
   const action = isRecord(input) ? input.action : undefined
   if (!MCP_SERVER_ACTIONS.includes(action as ConversationMcpServerAction))
-    return { ok: false, message: 'action must be reconnect, enable, disable or sign-in.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.actionMustBeReconnectEnable }
   return {
     ok: true,
     input: { sessionId: session.input.sessionId, serverId, action: action as ConversationMcpServerAction },
@@ -309,7 +317,8 @@ export function parseStopSubagentInput(
   const session = parseSessionIdInput(input)
   if (!session.ok) return session
   const toolUseId = isRecord(input) && typeof input.toolUseId === 'string' ? input.toolUseId.trim() : ''
-  if (!toolUseId || toolUseId.length > 200) return { ok: false, message: 'toolUseId is required.' }
+  if (!toolUseId || toolUseId.length > 200)
+    return { ok: false, message: copy.server.conversationIpcInputs.toolUseIdIsRequired }
   return { ok: true, input: { sessionId: session.input.sessionId, toolUseId } }
 }
 
@@ -322,8 +331,9 @@ export function parseMessageSubagentInput(
   const lane = parseStopSubagentInput(input)
   if (!lane.ok) return lane
   const message = isRecord(input) && typeof input.message === 'string' ? input.message : ''
-  if (!message.trim()) return { ok: false, message: 'message is required.' }
-  if (message.length > SUBAGENT_MESSAGE_MAX_CHARS) return { ok: false, message: 'That message is too long.' }
+  if (!message.trim()) return { ok: false, message: copy.server.conversationIpcInputs.messageIsRequired }
+  if (message.length > SUBAGENT_MESSAGE_MAX_CHARS)
+    return { ok: false, message: copy.server.conversationIpcInputs.thatMessageIsTooLong }
   return { ok: true, input: { ...lane.input, message } }
 }
 
@@ -345,14 +355,15 @@ export function parseSideQuestionInput(
   if (!session.ok) return session
   const record = input as Record<string, unknown>
   const requestId = parseSideQuestionRequestId(record)
-  if (!requestId) return { ok: false, message: 'requestId is required.' }
+  if (!requestId) return { ok: false, message: copy.server.conversationIpcInputs.requestIdIsRequired }
   const question = typeof record.question === 'string' ? record.question.trim() : ''
-  if (!question) return { ok: false, message: 'A side question needs a question.' }
-  if (question.length > SIDE_QUESTION_MAX_CHARS) return { ok: false, message: 'That side question is too long.' }
+  if (!question) return { ok: false, message: copy.server.conversationIpcInputs.aSideQuestionNeedsA }
+  if (question.length > SIDE_QUESTION_MAX_CHARS)
+    return { ok: false, message: copy.server.conversationIpcInputs.thatSideQuestionIsToo }
   const history: ConversationSideQuestionExchange[] = []
   if (record.history !== undefined) {
     if (!Array.isArray(record.history) || record.history.length > SIDE_QUESTION_HISTORY_MAX)
-      return { ok: false, message: 'history is invalid.' }
+      return { ok: false, message: copy.server.conversationIpcInputs.historyIsInvalid }
     for (const entry of record.history) {
       if (
         !isRecord(entry) ||
@@ -361,7 +372,7 @@ export function parseSideQuestionInput(
         entry.question.length > SIDE_QUESTION_MAX_CHARS ||
         entry.answer.length > SIDE_ANSWER_MAX_CHARS
       )
-        return { ok: false, message: 'history is invalid.' }
+        return { ok: false, message: copy.server.conversationIpcInputs.historyIsInvalid }
       history.push({ question: entry.question, answer: entry.answer })
     }
   }
@@ -377,7 +388,7 @@ export function parseCancelSideQuestionInput(
   const session = parseSessionIdInput(input)
   if (!session.ok) return session
   const requestId = parseSideQuestionRequestId(input as Record<string, unknown>)
-  if (!requestId) return { ok: false, message: 'requestId is required.' }
+  if (!requestId) return { ok: false, message: copy.server.conversationIpcInputs.requestIdIsRequired }
   return { ok: true, input: { sessionId: session.input.sessionId, requestId } }
 }
 
@@ -386,14 +397,16 @@ export function parseRespondToRequestInput(
 ): { ok: true; input: ConversationRespondToRequestInput } | { ok: false; message: string } {
   const session = parseSessionIdInput(input)
   if (!session.ok) return session
-  if (!isRecord(input) || typeof input.requestId !== 'string') return { ok: false, message: 'requestId is required.' }
-  if (typeof input.approved !== 'boolean') return { ok: false, message: 'approved is required.' }
+  if (!isRecord(input) || typeof input.requestId !== 'string')
+    return { ok: false, message: copy.server.conversationIpcInputs.requestIdIsRequired }
+  if (typeof input.approved !== 'boolean')
+    return { ok: false, message: copy.server.conversationIpcInputs.approvedIsRequired }
   if (input.decision !== undefined && !isConversationApprovalDecision(input.decision))
-    return { ok: false, message: 'Permission decision is invalid.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.permissionDecisionIsInvalid }
   let answers: Record<string, string> | undefined
   if ('answers' in input && input.answers !== undefined) {
     if (!isRecord(input.answers) || Object.values(input.answers).some((value) => typeof value !== 'string')) {
-      return { ok: false, message: 'answers must map question text to answer strings.' }
+      return { ok: false, message: copy.server.conversationIpcInputs.answersMustMapQuestionText }
     }
     answers = input.answers as Record<string, string>
   }

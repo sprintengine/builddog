@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { BrowserWindow, session } from 'electron'
 
 import { chatExportPrintOptions } from './chat-export-html'
+import { copy } from '../../shared/copy'
 
 // A chat's PDF: its page (chat-export-html.ts) printed by the app's own
 // Chromium, in a window nobody sees.
@@ -84,7 +85,10 @@ export async function renderChatExportPdf(html: string, paper: 'A4' | 'Letter'):
     await Promise.race([
       window.loadURL(pageUrl),
       new Promise((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error('The page for the PDF did not load.')), LOAD_TIMEOUT_MS)
+        timer = setTimeout(
+          () => reject(new Error(copy.main.chatExport.chatExportPdf.thePageForThePDF)),
+          LOAD_TIMEOUT_MS,
+        )
       }),
     ]).finally(() => clearTimeout(timer))
     return await contents.printToPDF(chatExportPrintOptions(paper))

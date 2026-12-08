@@ -39,6 +39,7 @@ import type { LeaseBase, WorktreePoolLeaseInput, WorktreePoolLeaseResult } from 
 import { hold, holdAfterFailure, forgetSlotsGoneFromDisk, reservationAt } from './pool-slot-steps'
 import { findLease } from './pool-return'
 import { makeRoom } from './pool-idle'
+import { copy } from '../../shared/copy'
 
 /** Leasing a slot (worktree-pool-service.ts): the base it forks from, the reset that moves it there, and the lease itself. */
 
@@ -422,15 +423,21 @@ async function branchExists(ctx: PoolContext, repoRoot: string, branch: string):
 
 export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Promise<WorktreePoolLeaseResult> {
   const started = ctx.now()
-  if (ctx.stopped) return { ok: false, reason: 'disabled', message: 'The worktree pool is shutting down.' }
-  if (!(await ctx.getSettings()).enabled) return { ok: false, reason: 'disabled', message: 'The worktree pool is off.' }
+  if (ctx.stopped)
+    return { ok: false, reason: 'disabled', message: copy.main.worktreePool.poolLease.theWorktreePoolIsShutting }
+  if (!(await ctx.getSettings()).enabled)
+    return { ok: false, reason: 'disabled', message: copy.main.worktreePool.poolLease.theWorktreePoolIsOff }
   // A caller that named the branch (git.ts, from `agentWorktreePaths`) is
   // taken at its word; a name alone (`worktree.lease`) goes under the prefix.
   let branch = input.branch
   if (!branch) {
     const slug = slugifyWorktreeName(input.name)
     if (!slug) {
-      return { ok: false, reason: 'invalid-name', message: `"${input.name}" does not reduce to a usable branch name.` }
+      return {
+        ok: false,
+        reason: 'invalid-name',
+        message: copy.main.worktreePool.poolLease.doesNotReduceToA(input.name),
+      }
     }
     branch = worktreeBranchName(ctx.branchPrefix(), slug)
   }
@@ -440,16 +447,21 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
   const declined = unsupportedHost(input.repoRoot, input.hostId)
   if (declined) return { ok: false, reason: 'unsupported', message: declined }
   const repo = await ctx.resolveRepo(input.repoRoot)
-  if (!repo) return { ok: false, reason: 'not-a-repo', message: 'Not a git repository with a main checkout.' }
+  if (!repo) return { ok: false, reason: 'not-a-repo', message: copy.main.worktreePool.poolLease.notAGitRepositoryWith }
   const unsupported = unsupportedHost(repo.repoRoot, input.hostId)
   if (unsupported) return { ok: false, reason: 'unsupported', message: unsupported }
   const pool = await ctx.poolFor(repo.repoRoot, true)
-  if (!pool) return { ok: false, reason: 'not-a-repo', message: 'Not a git repository.' }
+  if (!pool) return { ok: false, reason: 'not-a-repo', message: copy.main.worktreePool.poolLease.notAGitRepository }
   if (!(await ctx.ready(pool))) {
-    return { ok: false, reason: 'other-instance', message: 'Another BuildDog is using this repository’s pool.' }
+    return {
+      ok: false,
+      reason: 'other-instance',
+      message: copy.main.worktreePool.poolLease.anotherBuildDogIsUsingThisPool,
+    }
   }
   const format = await ctx.git(pool.record.repoRoot, ['check-ref-format', '--branch', branch])
-  if (!format.ok) return { ok: false, reason: 'invalid-name', message: `"${branch}" is not a valid branch name.` }
+  if (!format.ok)
+    return { ok: false, reason: 'invalid-name', message: copy.main.worktreePool.poolLease.isNotAValidBranch(branch) }
   const shadowing = await branchShadowing(ctx.git, pool.record.repoRoot, branch)
   if (shadowing) return { ok: false, reason: 'invalid-name', message: shadowing }
   const blocker = await branchBlockedBy(ctx.git, pool.record.repoRoot, branch)
@@ -458,12 +470,13 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
     return {
       ok: false,
       reason: 'branch-exists',
-      message: `Branch "${branch}" already exists. Choose a different worktree name.`,
+      message: copy.main.worktreePool.poolLease.branchAlreadyExistsChooseA(branch),
     }
   }
   await forgetSlotsGoneFromDisk(ctx, pool)
   const local = await localBase(ctx, pool)
-  if (!local) return { ok: false, reason: 'no-base', message: 'This repository has no default branch to fork from.' }
+  if (!local)
+    return { ok: false, reason: 'no-base', message: copy.main.worktreePool.poolLease.thisRepositoryHasNoDefault }
   // The fetch and the slot's preparation overlap: the slot is made (or
   // reset) at where `origin/<default>` stands now while the fetch runs, and
   // moved on to the fetched commit only if the fetch moved the ref. A new
@@ -515,24 +528,29 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
           const soonest = room.ok ? null : room.soonest
           const minutes = soonest ? Math.max(1, Math.ceil(soonest.inMs / 60_000)) : null
           const retryInMs = minutes !== null ? minutes * 60_000 : undefined
-          const when =
-            soonest && minutes !== null
-              ? ` ${soonest.slot} may come free in ${minutes} minute${minutes === 1 ? '' : 's'}, if nothing else holds it.`
-              : ''
           return {
             ok: false,
             reason: 'full',
             message:
               held.length > 0
-                ? `The pool already has ${maxSlots} worktrees, and none can be given back now. ${held.join('; ')}.${when} Commit and push what is done, close what you are not using, or raise the limit in Settings ▸ Worktrees.`
-                : `The pool already has ${maxSlots} worktrees.`,
+                ? copy.main.worktreePool.poolLease.thePoolIsFull(
+                    maxSlots,
+                    held.join('; '),
+                    soonest && minutes !== null ? { slot: soonest.slot, minutes } : null,
+                  )
+                : copy.main.worktreePool.poolLease.thePoolAlreadyHasWorktrees(maxSlots),
             ...(retryInMs !== undefined ? { retryInMs } : {}),
             base: await fetching,
           }
         }
       }
       if (made === 'error') {
-        return { ok: false, reason: 'error', message: 'Could not create a pool worktree.', base: await fetching }
+        return {
+          ok: false,
+          reason: 'error',
+          message: copy.main.worktreePool.poolLease.couldNotCreateAPool,
+          base: await fetching,
+        }
       }
       slot = made
       created = true
@@ -566,7 +584,8 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
       // along, with the same checks, so the fork is the freshly fetched
       // default branch.
       if (base.sha !== slot.baseSha && !(await moveSlot(ctx, pool, slot, base.sha))) {
-        if (created) return { ok: false, reason: 'error', message: 'Could not move a new pool worktree.', base }
+        if (created)
+          return { ok: false, reason: 'error', message: copy.main.worktreePool.poolLease.couldNotMoveANew, base }
         continue
       }
       // Both talk to a remote, and the new chat waits on them: each has the
@@ -612,7 +631,7 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
         return {
           ok: false,
           reason: exists ? 'branch-exists' : 'error',
-          message: switched.message ?? `Could not create ${branch}.`,
+          message: switched.message ?? copy.main.worktreePool.poolLease.couldNotCreate(branch),
         }
       }
       await ctx.recordBranch(pool.record.repoRoot, branch)
@@ -661,7 +680,12 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
       pathHold?.release()
     }
   }
-  return { ok: false, reason: 'error', message: 'No pool worktree passed its checks.', base: await fetching }
+  return {
+    ok: false,
+    reason: 'error',
+    message: copy.main.worktreePool.poolLease.noPoolWorktreePassedIts,
+    base: await fetching,
+  }
 }
 
 /** What {@link catchUp} did with a leased slot. */
@@ -694,7 +718,9 @@ export async function catchUp(ctx: PoolContext, leaseId: string): Promise<CatchU
   if (!(await ctx.ready(pool))) return { kind: 'busy' }
   // The owner's own step in its tree, as a turn's start is: held shared, so a
   // return or removal never runs under it, and it waits for one that does.
-  const pathHold = await ctx.leases.acquireShared(slot.path, { reason: 'the pool is catching this worktree up' })
+  const pathHold = await ctx.leases.acquireShared(slot.path, {
+    reason: copy.main.worktreePool.poolLease.thePoolIsCatchingThis,
+  })
   if ('busy' in pathHold) return { kind: 'failed', message: pathHold.busy }
   try {
     return await catchUpHolding(ctx, pool, slot, leaseId)
@@ -711,7 +737,7 @@ async function catchUpHolding(
   leaseId: string,
 ): Promise<CatchUpOutcome> {
   const local = await localBase(ctx, pool)
-  if (!local) return { kind: 'failed', message: 'The repository has no default branch to catch up to.' }
+  if (!local) return { kind: 'failed', message: copy.main.worktreePool.poolLease.theRepositoryHasNoDefault }
   const base = await ensureBase(ctx, pool, local)
   const taken = await ctx.withPool(pool, async () => {
     if (slot.state !== 'leased' || slot.lease?.leaseId !== leaseId || pool.busy.has(slot.id)) return false
@@ -726,7 +752,11 @@ async function catchUpHolding(
     if (branch !== slot.lease?.branch || oid !== slot.baseSha || changedPaths > 0) return { kind: 'worked-in' }
     if (oid === base.sha) return { kind: 'current', ref: base.ref, sha: base.sha, note: base.note }
     const merged = await ctx.git(slot.path, ['merge', '--ff-only', '--quiet', base.sha])
-    if (!merged.ok) return { kind: 'failed', message: merged.message ?? `Could not fast-forward to ${base.ref}.` }
+    if (!merged.ok)
+      return {
+        kind: 'failed',
+        message: merged.message ?? copy.main.worktreePool.poolLease.couldNotFastForwardTo(base.ref),
+      }
     if (await hasFile(slot.path, '.gitmodules')) {
       const modules = await ctx.git(slot.path, ['submodule', 'update', '--init', '--recursive'], {
         timeoutMs: GIT_NETWORK_TIMEOUT_MS,
@@ -786,7 +816,7 @@ export async function reclaim(
   )
   if (!pool) return null
   if (!(await ctx.ready(pool))) {
-    return { ok: false, message: 'Another BuildDog is using this repository’s worktree pool.' }
+    return { ok: false, message: copy.main.worktreePool.poolLease.anotherBuildDogIsUsingThisWorktreePool }
   }
   const branch = input.branch
   const began = await ctx.withPool(pool, async () => {
@@ -815,8 +845,12 @@ export async function reclaim(
     return {
       ok: false,
       message: status.ok
-        ? `The worktree this chat used at ${input.path} is on ${status.status.branch ?? 'a detached HEAD'} now, not ${branch}.`
-        : `Could not read the worktree this chat used at ${input.path}: ${status.message}`,
+        ? copy.main.worktreePool.poolLease.theWorktreeThisChatUsedIsOnAnotherBranch(
+            input.path,
+            status.status.branch,
+            branch,
+          )
+        : copy.main.worktreePool.poolLease.couldNotReadTheWorktree(input.path, status.message),
     }
   }
   if (began.kind === 'refused') {
@@ -869,8 +903,11 @@ export async function reclaim(
       ok: false,
       message:
         other.state === 'held'
-          ? `The worktree this chat used is held in the worktree pool with changes in it. Commit, stash or discard them in the Worktree manager, then open the chat again.`
-          : `The worktree this chat used at ${input.path} has since been given to another agent${other.lease ? ` (${other.lease.branch})` : ''}.`,
+          ? copy.main.worktreePool.poolLease.theWorktreeThisChatUsedIsHeld
+          : copy.main.worktreePool.poolLease.theWorktreeThisChatUsedWasGivenAway(
+              input.path,
+              other.lease ? other.lease.branch : null,
+            ),
     }
   }
   const slot = began.slot
@@ -887,7 +924,7 @@ export async function reclaim(
       return {
         ok: false,
         definitive: true,
-        message: `Branch "${branch}" no longer exists, so the worktree cannot be recreated.`,
+        message: copy.main.worktreePool.poolLease.branchNoLongerExistsSo(branch),
       }
     }
     const gitDir = await readSlotGitDir(ctx.git, slot.path)
@@ -904,7 +941,7 @@ export async function reclaim(
       )
       return {
         ok: false,
-        message: 'The worktree this chat used changed while it was in the pool; it is held in the Worktree manager.',
+        message: copy.main.worktreePool.poolLease.theWorktreeThisChatUsedChanged,
       }
     }
     // Commits made on the idle slot's detached HEAD since the pool left it
@@ -915,7 +952,7 @@ export async function reclaim(
       await hold(ctx, pool, slot, 'unexpected-head', 'found while giving it back to its chat: commits no branch has')
       return {
         ok: false,
-        message: 'The worktree this chat used changed while it was in the pool; it is held in the Worktree manager.',
+        message: copy.main.worktreePool.poolLease.theWorktreeThisChatUsedChanged,
       }
     }
     // Another agent may have used the slot since, and left ignored files
@@ -930,8 +967,10 @@ export async function reclaim(
           ok: false,
           message:
             inTheWay === null
-              ? 'Could not check the worktree this chat used for ignored files its branch would overwrite.'
-              : `The worktree this chat used has ignored files its branch would overwrite (${inTheWay.slice(0, 3).join(', ')}). Clear its ignored files in Settings ▸ Worktrees, then open the chat again.`,
+              ? copy.main.worktreePool.poolLease.couldNotCheckTheWorktree
+              : copy.main.worktreePool.poolLease.theWorktreeThisChatUsedHasIgnoredFiles(
+                  inTheWay.slice(0, 3).join(', '),
+                ),
         }
       }
     }
@@ -941,7 +980,7 @@ export async function reclaim(
     if (!switched.ok) {
       await ctx.git(pool.record.repoRoot, ['worktree', 'unlock', slot.path])
       await putBack()
-      return { ok: false, message: switched.message ?? `Could not check out ${branch} again.` }
+      return { ok: false, message: switched.message ?? copy.main.worktreePool.poolLease.couldNotCheckOutAgain(branch) }
     }
     await ctx.withPool(pool, async () => {
       slot.state = 'leased'
@@ -993,7 +1032,7 @@ async function recreateAtReservedPath(
     return {
       ok: false,
       definitive: true,
-      message: `Branch "${branch}" no longer exists, so the worktree cannot be recreated.`,
+      message: copy.main.worktreePool.poolLease.branchNoLongerExistsSo(branch),
     }
   }
   const id = input.path.split(/[\\/]/u).filter(Boolean).pop() ?? input.path
@@ -1042,7 +1081,7 @@ async function recreateAtReservedPath(
         pool.record.slots = pool.record.slots.filter((candidate) => candidate !== made)
         await ctx.persist(pool)
       })
-      return { ok: false, message: added.message ?? `Could not check out ${branch} again.` }
+      return { ok: false, message: added.message ?? copy.main.worktreePool.poolLease.couldNotCheckOutAgain(branch) }
     }
     await writeSlotMarker(ctx.git, made.path).catch((error: unknown) =>
       ctx.log(`${made.path}: could not mark it as a slot (${messageOf(error)})`),

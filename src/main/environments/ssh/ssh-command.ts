@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { copy } from '../../../shared/copy'
 
 // How Studio runs the system `ssh` for an SSH machine (phase 8 spec, 5.1).
 //
@@ -52,7 +53,7 @@ export type DestinationCheck = { ok: true; destination: SshDestination } | { ok:
 export function parseDestination(input: string): DestinationCheck {
   const text = input.trim()
   const refuse = (why: string): DestinationCheck => ({ ok: false, message: `"${text}" ${why}` })
-  if (!text) return { ok: false, message: 'Type an SSH host or an alias from your SSH config.' }
+  if (!text) return { ok: false, message: copy.main.environments.ssh.sshCommand.typeAnSSHHostOr }
   if (text.length > 300) return refuse('is too long to be a host.')
   if (text.startsWith('-')) return refuse('starts with "-", which ssh would read as an option.')
   if (CONTROL.test(text)) return refuse('has control characters in it.')
@@ -249,7 +250,7 @@ export function resolveDestination(
     child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')))
     child.on('error', (error) => {
       clearTimeout(timer)
-      resolve({ ok: false, message: `BuildDog couldn't run ssh (${error.message}). Is OpenSSH installed?` })
+      resolve({ ok: false, message: copy.main.environments.ssh.sshCommand.buildDogCouldntRunSshIs(error.message) })
     })
     child.on('close', (code) => {
       clearTimeout(timer)
@@ -258,7 +259,10 @@ export function resolveDestination(
       else
         resolve({
           ok: false,
-          message: `${destination.display} isn't in your SSH config and isn't a host name${stderr.trim() ? ` (${stderr.trim().split('\n').at(-1)})` : ''}.`,
+          message: copy.main.environments.ssh.sshCommand.isntInYourSSHConfig(
+            destination.display,
+            stderr.trim().split('\n').at(-1) ?? '',
+          ),
         })
     })
   })
@@ -330,17 +334,17 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
     if (options.batch)
       return {
         code: 'needs-sign-in',
-        message: `${label} isn't a known host yet. Connect to check its fingerprint.`,
+        message: copy.main.environments.ssh.sshCommand.isntAKnownHostYet(label),
       }
-    return { code: 'host-key-refused', message: `${label}'s host key was not trusted, so BuildDog did not connect.` }
+    return { code: 'host-key-refused', message: copy.main.environments.ssh.sshCommand.sHostKeyWasNot(label) }
   }
   if (/Permission denied \(([^)]*)\)/u.test(text)) {
     const methods = /Permission denied \(([^)]*)\)/u.exec(text)![1]!
     if (options.batch && /password|keyboard-interactive/u.test(methods))
-      return { code: 'needs-sign-in', message: `${label} needs you to sign in.` }
+      return { code: 'needs-sign-in', message: copy.main.environments.ssh.sshCommand.needsYouToSignIn(label) }
     return {
       code: 'permission-denied',
-      message: `${label} turned the sign-in down (it accepts: ${methods.split(',').join(', ')}). Check the user name and that your key or password is the right one.`,
+      message: copy.main.environments.ssh.sshCommand.turnedTheSignInDown(label, methods.split(',').join(', ')),
     }
   }
   // A jump host forwards with stdio (`-W`): its refusals come back as a
@@ -348,38 +352,38 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
   if (/channel \d+: open failed|UNKNOWN port 65535/u.test(text))
     return {
       code: 'jump-failed',
-      message: `The jump host on the way to ${label} did not let BuildDog through: ${last}`,
+      message: copy.main.environments.ssh.sshCommand.theJumpHostOnThe(label, last),
     }
   if (/Could not resolve hostname|Name or service not known|nodename nor servname provided/u.test(text))
     return {
       code: 'name-not-resolved',
-      message: `${label}'s address could not be found. Check the host name, or your network or VPN.`,
+      message: copy.main.environments.ssh.sshCommand.sAddressCouldNotBe(label),
     }
   if (/Connection refused/u.test(text))
     return {
       code: 'connection-refused',
-      message: `${label} refused the connection. Is SSH running there, on that port?`,
+      message: copy.main.environments.ssh.sshCommand.refusedTheConnectionIsSSH(label),
     }
   if (/Connection timed out|Operation timed out|Timeout, server .* not responding/u.test(text))
     return {
       code: 'timed-out',
-      message: `${label} did not answer in time. It may be off, asleep, or behind a network you are not on.`,
+      message: copy.main.environments.ssh.sshCommand.didNotAnswerInTime(label),
     }
   if (/No route to host|Network is unreachable/u.test(text))
-    return { code: 'unreachable', message: `${label} can't be reached from this network.` }
+    return { code: 'unreachable', message: copy.main.environments.ssh.sshCommand.cantBeReachedFromThis(label) }
   if (/Cannot execute command-line and remote command/u.test(text))
     return {
       code: 'remote-command',
-      message: `${label}'s SSH config runs a command of its own (RemoteCommand) that BuildDog could not turn off.`,
+      message: copy.main.environments.ssh.sshCommand.sSSHConfigRunsA(label),
     }
   if (/stdio forwarding failed/u.test(text))
     return {
       code: 'stdio-forwarding',
-      message: `${label} does not allow forwarding to a socket (AllowStreamLocalForwarding).`,
+      message: copy.main.environments.ssh.sshCommand.doesNotAllowForwardingTo(label),
     }
   if (/Connection closed|Connection reset|Broken pipe|closed by remote host/u.test(text))
-    return { code: 'closed', message: `The connection to ${label} was lost.` }
-  return { code: 'unknown', message: `BuildDog could not reach ${label}${last ? `: ${last}` : '.'}` }
+    return { code: 'closed', message: copy.main.environments.ssh.sshCommand.theConnectionToWasLost(label) }
+  return { code: 'unknown', message: copy.main.environments.ssh.sshCommand.buildDogCouldNotReach(label, last) }
 }
 
 /** What a spawned session needs from the askpass broker (askpass.ts), kept structural here. */

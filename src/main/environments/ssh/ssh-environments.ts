@@ -61,6 +61,7 @@ import {
 } from '../container/docker-host'
 import { ensureNodeBinary, serverTreeDigest } from './ssh-install'
 import type { SessionProcess } from './ssh-session'
+import { copy } from '../../../shared/copy'
 
 // The desktop's SSH machines (phase 8): what the person saved, one state
 // machine each, and the askpass broker their sessions ask through. Main owns
@@ -225,7 +226,7 @@ export class SshEnvironments {
   private machineFor(key: string): SshEnvironment {
     const id = key.startsWith('ssh:') ? key.slice(4) : key
     const machine = this.machine(id)
-    if (!machine) throw new Error('That SSH machine is no longer saved in Settings › Machines.')
+    if (!machine) throw new Error(copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo)
     return machine
   }
 
@@ -269,7 +270,7 @@ export class SshEnvironments {
     if (host.kind === 'local') return this.deps.localRunner ?? localHostRunner()
     return (script, options = {}) => {
       const entry = this.get(host.machine)
-      if (!entry || entry.container) throw new Error('That SSH machine is no longer saved in Settings › Machines.')
+      if (!entry || entry.container) throw new Error(copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo)
       // `sh -s`, the script on stdin (sshScriptBody); what the caller writes after it waits for `holdUntil`.
       const child = spawnSshSession({
         ssh: this.ssh(),
@@ -314,7 +315,7 @@ export class SshEnvironments {
   private destinationOf(id: string): SshDestination {
     const saved = this.get(id)
     const parsed = saved ? parseDestination(saved.destination) : null
-    if (!parsed?.ok) throw new Error('That SSH machine is no longer saved in Settings › Machines.')
+    if (!parsed?.ok) throw new Error(copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo)
     return parsed.destination
   }
 
@@ -468,7 +469,7 @@ export class SshEnvironments {
         return {
           ...saved,
           state: preparing ? 'starting' : 'failed',
-          stateText: preparing ?? 'Its making was cut short. Delete it, and make it again.',
+          stateText: preparing ?? copy.main.environments.ssh.sshEnvironments.itsMakingWasCutShort,
           working: Boolean(preparing),
           action: null,
           server: null,
@@ -479,7 +480,7 @@ export class SshEnvironments {
       return {
         ...saved,
         state: view?.state ?? 'idle',
-        stateText: view?.stateText ?? 'Not connected',
+        stateText: view?.stateText ?? copy.main.environments.ssh.sshEnvironments.notConnected,
         working: view?.working ?? false,
         action: view ? view.action : 'connect',
         server: view?.server ?? null,
@@ -529,7 +530,7 @@ export class SshEnvironments {
     const resolved = await this.resolve(input.destination)
     if (!resolved.ok) return resolved
     if (this.saved.some((entry) => entry.destination === resolved.destination))
-      return { ok: false, message: `${resolved.destination} is already one of your machines.` }
+      return { ok: false, message: copy.main.environments.ssh.sshEnvironments.isAlreadyOneOfYour(resolved.destination) }
     const label = (input.label?.trim() || resolved.destination).slice(0, 80)
     const entry: SavedSshEnvironment = {
       id: randomBytes(8).toString('hex'),
@@ -552,11 +553,11 @@ export class SshEnvironments {
 
   update(id: string, patch: Partial<SshEnvironmentSettings> & { label?: string }): SshEnvironmentResult {
     const entry = this.get(id)
-    if (!entry) return { ok: false, message: 'That SSH machine is no longer saved.' }
+    if (!entry) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
     if (patch.installDir !== undefined && patch.installDir !== null && !/^\/[A-Za-z0-9._/-]+$/u.test(patch.installDir))
       return {
         ok: false,
-        message: 'The install directory must be an absolute path of plain characters (no spaces or quotes).',
+        message: copy.main.environments.ssh.sshEnvironments.theInstallDirectoryMustBe,
       }
     if (patch.label !== undefined) entry.label = patch.label.trim().slice(0, 80) || entry.label
     const { label: _label, ...settings } = patch
@@ -567,7 +568,7 @@ export class SshEnvironments {
 
   async connect(id: string): Promise<SshEnvironmentResult> {
     const machine = this.machine(id)
-    if (!machine) return { ok: false, message: 'That SSH machine is no longer saved.' }
+    if (!machine) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
     // The person asked: ssh may ask them things, so the broker listens first.
     try {
       await this.askpass()
@@ -585,7 +586,7 @@ export class SshEnvironments {
 
   async stopServer(id: string): Promise<SshEnvironmentResult> {
     const machine = this.machine(id)
-    if (!machine) return { ok: false, message: 'That SSH machine is no longer saved.' }
+    if (!machine) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
     try {
       await this.askpass()
       await machine.stopServer()
@@ -598,7 +599,7 @@ export class SshEnvironments {
   /** The person said yes to updating an older server started outside this app (decision R31). */
   async upgradeServer(id: string): Promise<SshEnvironmentResult> {
     const machine = this.machine(id)
-    if (!machine) return { ok: false, message: 'That SSH machine is no longer saved.' }
+    if (!machine) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
     try {
       await this.askpass()
       await machine.upgradeOnce()
@@ -636,21 +637,26 @@ export class SshEnvironments {
       return {
         ok: false,
         code: 'unknown_route',
-        message: 'That SSH machine is no longer saved in Settings › Machines.',
+        message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo,
       }
     if (!this.connection(id) && !(await this.connectQuietly(id, 20_000)))
       return {
         ok: false,
         code: 'unavailable',
-        message: `${saved.label} is not connected. Connect it in Settings › Machines.`,
+        message: copy.main.environments.ssh.sshEnvironments.isNotConnectedConnectIt(saved.label),
       }
     const connection = this.connection(id)
-    if (!connection) return { ok: false, code: 'unavailable', message: `${saved.label} is not connected.` }
+    if (!connection)
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: copy.main.environments.ssh.sshEnvironments.isNotConnected(saved.label),
+      }
     if (capability && !connection.owner.supports(capability))
       return {
         ok: false,
         code: 'outdated',
-        message: `The BuildDog server on ${saved.label} is older than this app. Update it in Settings › Machines.`,
+        message: copy.main.environments.ssh.sshEnvironments.theBuildDogServerOnIs(saved.label),
       }
     return { ok: true, saved, connection }
   }
@@ -694,7 +700,10 @@ export class SshEnvironments {
       return {
         ok: false,
         code: 'unavailable',
-        message: `${owner.saved.label} did not give this window a ticket: ${error instanceof Error ? error.message : String(error)}`,
+        message: copy.main.environments.ssh.sshEnvironments.didNotGiveThisWindow(
+          owner.saved.label,
+          error instanceof Error ? error.message : String(error),
+        ),
       }
     }
   }
@@ -728,7 +737,8 @@ export class SshEnvironments {
       route = createLoopbackRoute({
         open: async () => {
           const connection = this.connection(id)
-          if (!connection) throw new Error(`${this.get(id)?.label ?? 'That SSH machine'} is not connected.`)
+          if (!connection)
+            throw new Error(copy.main.environments.ssh.sshEnvironments.machineIsNotConnected(this.get(id)?.label))
           return connection.open('ws')
         },
         log: this.log,
@@ -746,15 +756,16 @@ export class SshEnvironments {
    */
   async signIn(id: string, providerId: string): Promise<SshEnvironmentResult> {
     const saved = this.get(id)
-    if (!saved) return { ok: false, message: 'That SSH machine is no longer saved in Settings › Machines.' }
+    if (!saved) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo }
     const cli = signInCli(providerId)
-    if (!cli) return { ok: false, message: 'This chat has no CLI to sign in.' }
+    if (!cli) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thisChatHasNoCLI }
     const over = signInOverSsh(cli, saved)
     if (!SIGN_IN_FLOWS[cli]) return { ok: false, message: over }
     if (!this.connection(id) && !(await this.connectQuietly(id, 20_000)))
-      return { ok: false, message: `${saved.label} is not connected. Connect it in Settings › Machines.` }
+      return { ok: false, message: copy.main.environments.ssh.sshEnvironments.isNotConnectedConnectIt(saved.label) }
     const connection = this.connection(id)
-    if (!connection) return { ok: false, message: `${saved.label} is not connected.` }
+    if (!connection)
+      return { ok: false, message: copy.main.environments.ssh.sshEnvironments.isNotConnected(saved.label) }
     try {
       await this.askpass()
     } catch (error) {
@@ -762,7 +773,10 @@ export class SshEnvironments {
     }
     const owner = connection.owner
     if (!owner.supports(STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY))
-      return { ok: false, message: `The BuildDog server on ${saved.label} cannot sign a CLI in this way. ${over}` }
+      return {
+        ok: false,
+        message: copy.main.environments.ssh.sshEnvironments.theBuildDogServerOnCannot(saved.label, over),
+      }
     // Each step under its own command id, so a step is carried out once.
     const step = (): string => randomUUID()
     const started = await owner.request('providers.signInStart', { commandId: step(), providerId })
@@ -776,7 +790,10 @@ export class SshEnvironments {
         (done) => done,
         (error: unknown) => ({
           ok: false as const,
-          message: `The connection to ${saved.label} was lost during sign-in${error instanceof Error && error.message ? ` (${error.message})` : ''}.`,
+          message: copy.main.environments.ssh.sshEnvironments.theConnectionToWasLost(
+            saved.label,
+            error instanceof Error ? error.message : '',
+          ),
         }),
       )
       .finally(() => finished.abort())
@@ -784,7 +801,7 @@ export class SshEnvironments {
       {
         kind: 'sign-in',
         label: saved.label,
-        text: `Sign in to ${SIGN_IN_FLOWS[cli]!.name} on ${saved.label}.`,
+        text: copy.main.environments.ssh.sshEnvironments.signInToOn(SIGN_IN_FLOWS[cli]!.name, saved.label),
         signIn: { cli, url: started.url, code: started.code, paste: started.paste },
       },
       finished.signal,
@@ -792,7 +809,13 @@ export class SshEnvironments {
     if (finished.signal.aborted) return waiting
     if (answer === null || (started.paste && !answer.trim())) {
       await cancel()
-      return { ok: false, message: answer === null ? 'Sign-in cancelled.' : 'No code was pasted, so sign-in stopped.' }
+      return {
+        ok: false,
+        message:
+          answer === null
+            ? copy.main.environments.ssh.sshEnvironments.signInCancelled
+            : copy.main.environments.ssh.sshEnvironments.noCodeWasPastedSo,
+      }
     }
     if (started.paste) {
       const pasted = await owner
@@ -800,7 +823,7 @@ export class SshEnvironments {
         .catch(() => ({ ok: false }))
       if (!pasted.ok) {
         await cancel()
-        return { ok: false, message: 'That code could not be sent to the sign-in. Try signing in again.' }
+        return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatCodeCouldNotBe }
       }
     }
     return waiting
@@ -864,7 +887,10 @@ export class SshEnvironments {
         return {
           ok: false,
           containers: hosted.map((entry) => entry.id),
-          message: `${saved!.label} has ${hosted.length === 1 ? 'a container' : `${hosted.length} containers`} BuildDog made (${hosted.map((entry) => entry.label).join(', ')}). Delete ${hosted.length === 1 ? 'it' : 'them'} first, or forget only ${hosted.length === 1 ? 'its record' : 'their records'} if ${saved!.label} is gone.`,
+          message: copy.main.environments.ssh.sshEnvironments.hasContainersBuildDogMade(
+            saved!.label,
+            hosted.map((entry) => entry.label),
+          ),
         }
       for (const entry of hosted) this.dropRecord(entry.id)
     }
@@ -922,7 +948,7 @@ export class SshEnvironments {
 
   diagnostics(id: string): { ok: true; text: string } | { ok: false; message: string } {
     const saved = this.get(id)
-    if (!saved) return { ok: false, message: 'That SSH machine is no longer saved.' }
+    if (!saved) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
     const view = this.machines.get(id)?.summary()
     const probe = view?.diagnostics.probe ?? null
     const lines = [

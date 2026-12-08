@@ -19,6 +19,7 @@ import { isPathInsideOrEqual } from './path-containment'
 import { integrationLedger } from './integrations/ledger'
 import { gitTracksPath } from './skills/studio-plugin'
 import { studioPlatform } from '../server/platform/platform'
+import { copy } from '../shared/copy'
 
 // The marker a managed copy carries. Exported because the attach path
 // (src/main/agent-skill-installer.ts) reads and writes the same file, and two
@@ -67,7 +68,7 @@ export const BUILTIN_SKILLS: BuiltinSkill[] = [
     id: 'backlog',
     name: 'Backlog',
     version: '1.3.0',
-    description: 'Take, work, survey, or triage Backlog items with truthful lifecycle status.',
+    description: copy.main.builtinSkills.takeWorkSurveyOrTriage,
     targetPolicy: ALL_NATIVE_TARGET_POLICY,
   },
 ]
@@ -230,7 +231,7 @@ function skillDestination(workspaceRoot: string, skillId: string, harness: Skill
   const workspace = resolve(workspaceRoot)
   const destination = resolve(workspace, SKILL_HARNESS_DIR[harness], 'skills', skillId)
   if (!isPathInsideOrEqual(workspace, destination)) {
-    throw new Error('Skill destination must stay inside the workspace.')
+    throw new Error(copy.main.builtinSkills.skillDestinationMustStayInside)
   }
   return destination
 }
@@ -429,13 +430,29 @@ export function createBuiltinSkillManager(options: BuiltinSkillManagerOptions = 
     options: SkillTargetOptions = {},
   ): Promise<BuiltinSkillStatus> {
     const skill = getSkill(skillId)
-    if (!skill) return { ok: false, status: 'unknown-skill', skillId, message: `Unknown built-in skill: ${skillId}` }
+    if (!skill)
+      return {
+        ok: false,
+        status: 'unknown-skill',
+        skillId,
+        message: copy.main.builtinSkills.unknownBuiltInSkill(skillId),
+      }
     if (!workspaceRoot)
-      return { ok: false, status: 'missing-workspace', skillId, message: 'Workspace root is required.' }
+      return {
+        ok: false,
+        status: 'missing-workspace',
+        skillId,
+        message: copy.main.builtinSkills.workspaceRootIsRequired,
+      }
 
     const sourcePath = getSourcePath(skill.id)
     if (!(await pathExists(sourcePath))) {
-      return { ok: false, status: 'missing-source', skillId, message: `Built-in skill source is missing: ${skill.id}` }
+      return {
+        ok: false,
+        status: 'missing-source',
+        skillId,
+        message: copy.main.builtinSkills.builtInSkillSourceIs(skill.id),
+      }
     }
 
     const sourceHash = await hashSkillDirectory(sourcePath)
@@ -470,7 +487,7 @@ export function createBuiltinSkillManager(options: BuiltinSkillManagerOptions = 
         status: 'local',
         skill,
         destinationPath,
-        message: 'A local skill exists but is not managed here.',
+        message: copy.main.builtinSkills.aLocalSkillExistsBut,
         targets,
       }
     }
@@ -498,7 +515,7 @@ export function createBuiltinSkillManager(options: BuiltinSkillManagerOptions = 
         ok: false,
         status: skipped.every((target) => target.status === 'local') ? 'local' : 'modified',
         skillId,
-        message: 'The workspace skill has local changes. It will not be overwritten.',
+        message: copy.main.builtinSkills.theWorkspaceSkillHasLocal,
       }
     }
 
@@ -683,7 +700,7 @@ export async function ensureSkillInstalled(
   options: { cli?: string } & SkillLaunchHost = {},
 ): Promise<EnsureSkillInstalledResult> {
   if (!resolveSkillById(skillId)) {
-    return { ok: false, status: 'unknown-skill', message: `Unknown skill: ${skillId}` }
+    return { ok: false, status: 'unknown-skill', message: copy.main.builtinSkills.unknownSkill(skillId) }
   }
   const { cli, ...launch } = options
   if (bundledSkillDeliveredAtLaunch(cli, skillId, launch)) {
@@ -727,7 +744,7 @@ export async function getSkillStatus(
   options: { cli?: string } & SkillLaunchHost = {},
 ): Promise<ModuleSkillStatusResult> {
   if (!resolveSkillById(skillId)) {
-    return { ok: false, status: 'unknown-skill', message: `Unknown skill: ${skillId}` }
+    return { ok: false, status: 'unknown-skill', message: copy.main.builtinSkills.unknownSkill(skillId) }
   }
   const { cli, ...launch } = options
   if (bundledSkillDeliveredAtLaunch(cli, skillId, launch)) {

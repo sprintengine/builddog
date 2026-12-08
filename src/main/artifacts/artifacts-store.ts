@@ -7,6 +7,7 @@ import type { ArtifactsCheck, ArtifactsRepository } from '../../shared/artifacts
 import type { GitCommandResult } from '../git'
 import { tokenCredentialGit } from '../git-clone'
 import type { GitRunOptions } from '../git-run'
+import { copy } from '../../shared/copy'
 
 // Where the artifacts site's source is kept while Studio changes it: a clone
 // of a git repository, or (for a Cloudflare project with no repository) a
@@ -291,7 +292,7 @@ export function createGitStore(input: {
             if (!isRefusedPush(pushed) || attempt >= PUSH_ATTEMPTS) {
               throw new StoreError(
                 isRefusedPush(pushed)
-                  ? `${label} kept moving while this was published (${PUSH_ATTEMPTS} tries). Try again in a moment.`
+                  ? copy.main.artifacts.artifactsStore.keptMovingWhileThisWas(label, PUSH_ATTEMPTS)
                   : describeGitFailure(label, 'take the push', pushed),
               )
             }
@@ -312,19 +313,23 @@ export function createGitStore(input: {
           ({ ok: false, stdout: '', stderr: String(error), message: String(error) }) as GitCommandResult,
       )
       if (!listed.ok) {
-        checks.push({ label: 'Repository', status: 'fail', detail: describeGitFailure(label, 'be read', listed) })
+        checks.push({
+          label: copy.main.artifacts.artifactsStore.repository,
+          status: 'fail',
+          detail: describeGitFailure(label, 'be read', listed),
+        })
         return checks
       }
       const hasMain = /\trefs\/heads\/main$/m.test(listed.stdout)
       const hasBranches = listed.stdout.trim() !== ''
       checks.push({
-        label: 'Repository',
+        label: copy.main.artifacts.artifactsStore.repository,
         status: 'pass',
         detail: hasMain
-          ? `${label} is reachable, with a main branch.`
+          ? copy.main.artifacts.artifactsStore.isReachableWithAMain(label)
           : hasBranches
-            ? `${label} is reachable. It has no main branch yet: the first publish starts one, and its other branches are left alone.`
-            : `${label} is reachable; it is empty, and the first publish sets it up.`,
+            ? copy.main.artifacts.artifactsStore.isReachableItHasNo(label)
+            : copy.main.artifacts.artifactsStore.isReachableItIsEmpty(label),
       })
       // A dry-run push of a throwaway commit: the host checks the right to
       // push, and nothing is sent or created.
@@ -352,11 +357,23 @@ export function createGitStore(input: {
         })
         checks.push(
           pushed.ok
-            ? { label: 'Push', status: 'pass', detail: 'This machine may push to it (checked without pushing).' }
-            : { label: 'Push', status: 'fail', detail: describeGitFailure(label, 'take a push', pushed) },
+            ? {
+                label: copy.main.artifacts.artifactsStore.push,
+                status: 'pass',
+                detail: copy.main.artifacts.artifactsStore.thisMachineMayPushTo,
+              }
+            : {
+                label: copy.main.artifacts.artifactsStore.push,
+                status: 'fail',
+                detail: describeGitFailure(label, 'take a push', pushed),
+              },
         )
       } catch (error) {
-        checks.push({ label: 'Push', status: 'fail', detail: error instanceof Error ? error.message : String(error) })
+        checks.push({
+          label: copy.main.artifacts.artifactsStore.push,
+          status: 'fail',
+          detail: error instanceof Error ? error.message : String(error),
+        })
       } finally {
         await rm(probe, { recursive: true, force: true })
       }
@@ -392,7 +409,7 @@ export function createLocalStore(input: {
     await mkdir(dir, { recursive: true })
   }
   return {
-    label: 'this machine',
+    label: copy.main.artifacts.artifactsStore.thisMachine,
     dir,
     exclusive: serialized,
     read(work) {
@@ -438,9 +455,9 @@ export function createLocalStore(input: {
     async test() {
       return [
         {
-          label: 'Source',
+          label: copy.main.artifacts.artifactsStore.source,
           status: 'warn',
-          detail: 'Kept on this machine only, with no history: add a repository to keep it elsewhere too.',
+          detail: copy.main.artifacts.artifactsStore.keptOnThisMachineOnly,
         },
       ]
     },

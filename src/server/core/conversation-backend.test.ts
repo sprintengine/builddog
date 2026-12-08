@@ -19,6 +19,7 @@ const MAY_NAME_THE_RUNTIME: Record<string, string> = {
   'src/server/core/conversation-backend.ts': 'picks the backend out of it',
   'src/server/core/studio-core.ts': 'constructs the one runtime and hands out its backend',
   'src/main/conversation-service.ts': 'builds a stand-alone runtime only when it is handed none (the IPC’s tests)',
+  'src/shared/copy/en.ts': 'names the section that holds the words the runtime shows, which is not the runtime',
 }
 
 function sourceFiles(directory: string): string[] {

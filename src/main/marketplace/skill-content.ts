@@ -12,6 +12,7 @@ import { lstat, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { MarketplacePluginSkillFile } from '../../shared/marketplace'
+import { copy } from '../../shared/copy'
 
 /**
  * Folder digest formula, shared with the publishing tool that builds the
@@ -46,9 +47,9 @@ export async function verifyBundledSkillFolder(
   files: readonly MarketplacePluginSkillFile[],
   contentDigest: string,
 ): Promise<SkillFolderVerification> {
-  if (files.length === 0) return { ok: false, message: 'Digest listing is empty.' }
+  if (files.length === 0) return { ok: false, message: copy.main.marketplace.skillContent.digestListingIsEmpty }
   if (skillContentDigest(files) !== contentDigest) {
-    return { ok: false, message: 'Digest listing does not reproduce the recorded contentDigest.' }
+    return { ok: false, message: copy.main.marketplace.skillContent.digestListingDoesNotReproduce }
   }
   const sizeByPath = new Map(files.map((file) => [file.path, file.size]))
 
@@ -95,7 +96,7 @@ export async function verifyBundledSkillFolder(
   if (extra.length > 0) {
     return {
       ok: false,
-      message: `Bundled content has files the digest listing does not: ${extra.slice(0, 3).join(', ')}.`,
+      message: copy.main.marketplace.skillContent.bundledContentHasFilesThe(extra.slice(0, 3).join(', ')),
     }
   }
   const foundSet = new Set(found)
@@ -103,10 +104,12 @@ export async function verifyBundledSkillFolder(
   if (missing.length > 0) {
     return {
       ok: false,
-      message: `Bundled content is missing listed files: ${missing
-        .slice(0, 3)
-        .map((file) => file.path)
-        .join(', ')}.`,
+      message: copy.main.marketplace.skillContent.bundledContentIsMissingListed(
+        missing
+          .slice(0, 3)
+          .map((file) => file.path)
+          .join(', '),
+      ),
     }
   }
 
@@ -114,7 +117,7 @@ export async function verifyBundledSkillFolder(
     const bytes = await readFile(join(folderPath, file.path))
     const digest = createHash('sha256').update(bytes).digest('hex')
     if (digest !== file.sha256) {
-      return { ok: false, message: `Bundled file ${file.path} does not match its recorded digest.` }
+      return { ok: false, message: copy.main.marketplace.skillContent.bundledFileDoesNotMatch(file.path) }
     }
   }
   return { ok: true }

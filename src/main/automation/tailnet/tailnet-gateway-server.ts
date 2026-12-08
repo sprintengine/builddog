@@ -77,6 +77,7 @@ import {
   WEBSOCKET_CLOSE_GOING_AWAY,
   WEBSOCKET_CLOSE_REVOKED,
 } from './websocket-frames'
+import { copy as appCopy } from '../../../shared/copy'
 
 // The opt-in tailnet listener: the same ~60-tool gateway surface the local
 // socket serves, reachable from another machine on the tailnet.
@@ -375,7 +376,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     // misconfigured address can never produce even a momentarily-open port.
     if (!isAllowedTailnetBindAddress(options.bindAddress)) {
       throw new Error(
-        `Refusing to bind the tailnet gateway to ${options.bindAddress || '(empty)'}: only a Tailscale address (100.64.0.0/10 or fd7a:115c:a1e0::/48) or loopback is allowed.`,
+        appCopy.main.automation.tailnet.tailnetGatewayServer.refusingToBindTheTailnet(options.bindAddress),
       )
     }
     const next = createListener('tailnet')
@@ -406,7 +407,12 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     const next = createServer((request, response) => {
       void handleRequest(request, response, via).catch((error) => {
         options.log?.(`tailnet gateway request failed: ${message(error)}`)
-        writeJson(response, 500, { error: { code: 'internal_error', message: 'The request could not be completed.' } })
+        writeJson(response, 500, {
+          error: {
+            code: 'internal_error',
+            message: appCopy.main.automation.tailnet.tailnetGatewayServer.theRequestCouldNotBe,
+          },
+        })
       })
     })
     next.on('upgrade', (request, socket, head) => {
@@ -436,7 +442,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
   }
 
   async function openServeListener(): Promise<number> {
-    if (!server) throw new Error('The tailnet listener is not running.')
+    if (!server) throw new Error(appCopy.main.automation.tailnet.tailnetGatewayServer.theTailnetListenerIsNot)
     const bound = serveServer?.address()
     if (bound && typeof bound === 'object') return bound.port
     const behindServe = createListener('serve')
@@ -517,7 +523,10 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       const servedPath = pathOf(request.url)
       if (!oauthHttp || !oauthHttp.originFor(request, 'serve')) {
         writeJson(response, 421, {
-          error: { code: 'host_not_allowed', message: 'This BuildDog does not answer to that host name here.' },
+          error: {
+            code: 'host_not_allowed',
+            message: appCopy.main.automation.tailnet.tailnetGatewayServer.thisBuildDogDoesNotAnswer,
+          },
         })
         return
       }
@@ -525,8 +534,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         writeJson(response, 404, {
           error: {
             code: 'not_served_over_https',
-            message:
-              'Over HTTPS this BuildDog serves MCP sign-in and the MCP endpoint only. Paired apps use its tailnet address.',
+            message: appCopy.main.automation.tailnet.tailnetGatewayServer.overHTTPSThisBuildDogServes,
           },
         })
         return
@@ -536,7 +544,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       writeJson(response, 403, {
         error: {
           code: 'origin_not_allowed',
-          message: 'Browser-originated requests are not accepted on this transport.',
+          message: appCopy.main.automation.tailnet.tailnetGatewayServer.browserOriginatedRequestsAreNot,
         },
       })
       return
@@ -623,7 +631,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       writeJson(response, 405, {
         error: {
           code: 'method_not_allowed',
-          message: 'This MCP endpoint takes one JSON-RPC message per POST and opens no event stream.',
+          message: appCopy.main.automation.tailnet.tailnetGatewayServer.thisMCPEndpointTakesOne,
         },
       })
       return
@@ -651,14 +659,20 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     options.onActivity?.({ kind: 'request', device, peerNode, peerAddress })
     if (!route) {
       writeJson(response, 404, {
-        error: { code: 'not_found', message: `No tailnet gateway route for ${method} ${path}.` },
+        error: {
+          code: 'not_found',
+          message: appCopy.main.automation.tailnet.tailnetGatewayServer.noTailnetGatewayRouteFor(method, path),
+        },
       })
       return
     }
     const decision = authorizeStudioAccess(tailnetDevicePrincipal(device.scopes), TAILNET_ROUTE_ACCESS[route])
     if (!decision.ok) {
       writeJson(response, 403, {
-        error: { code: 'tailnet_scope_required', message: 'This device may not use that on this machine.' },
+        error: {
+          code: 'tailnet_scope_required',
+          message: appCopy.main.automation.tailnet.tailnetGatewayServer.thisDeviceMayNotUse,
+        },
       })
       return
     }
@@ -706,7 +720,10 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       const origin = body && typeof body === 'object' ? (body as Record<string, unknown>).origin : undefined
       if (origin !== undefined && (typeof origin !== 'string' || !isDesktopWindowOrigin(origin))) {
         writeJson(response, 400, {
-          error: { code: 'origin_not_allowed', message: 'A ticket names a desktop window’s origin, or none.' },
+          error: {
+            code: 'origin_not_allowed',
+            message: appCopy.main.automation.tailnet.tailnetGatewayServer.aTicketNamesADesktop,
+          },
         })
         return
       }
@@ -741,7 +758,11 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         writeJson(response, 400, {
           error: {
             code: 'stateless_transport',
-            message: `${CONNECT_METHOD} needs a connection to attach to. Open a WebSocket at ${TAILNET_STREAM_PATH} with a ticket from ${TAILNET_WS_TICKET_PATH} and declare it there.`,
+            message: appCopy.main.automation.tailnet.tailnetGatewayServer.needsAConnectionToAttach(
+              CONNECT_METHOD,
+              TAILNET_STREAM_PATH,
+              TAILNET_WS_TICKET_PATH,
+            ),
           },
         })
         return
@@ -1082,8 +1103,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         ok: false,
         presented: true,
         code: 'oauth_required_here',
-        message:
-          'Over HTTPS the MCP endpoint takes OAuth sign-ins only. A paired device uses this BuildDog’s tailnet address.',
+        message: appCopy.main.automation.tailnet.tailnetGatewayServer.overHTTPSTheMCPEndpoint,
       }
     }
     if (looksLikePairingSecret(token)) {
@@ -1097,7 +1117,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
               ok: false,
               presented: true,
               code: 'token_expired',
-              message: 'The access token has expired. Refresh it, or sign in again.',
+              message: appCopy.main.automation.tailnet.tailnetGatewayServer.theAccessTokenHasExpired,
             }
           : { ok: false, presented: true }
       }
@@ -1106,7 +1126,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
           ok: false,
           presented: true,
           code: 'wrong_resource',
-          message: `An OAuth access token opens the MCP endpoint (POST ${TAILNET_MCP_PATH}) only.`,
+          message: appCopy.main.automation.tailnet.tailnetGatewayServer.anOAuthAccessTokenOpens(TAILNET_MCP_PATH),
         }
       }
       if (!oauthHttp?.resources().has(check.resource)) {
@@ -1114,7 +1134,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
           ok: false,
           presented: true,
           code: 'wrong_resource',
-          message: 'That access token was issued for an address this BuildDog no longer answers to. Sign in again.',
+          message: appCopy.main.automation.tailnet.tailnetGatewayServer.thatAccessTokenWasIssued,
         }
       }
       const device = options.devices.listDevices().find((entry) => entry.id === check.deviceId)
@@ -1575,7 +1595,10 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
           // destroys the request stream, so the response has to be on the wire
           // before that happens or the client sees a reset with no reason.
           writeJson(response, 413, {
-            error: { code: 'body_too_large', message: `Request body exceeds the ${maxBytes}-byte limit.` },
+            error: {
+              code: 'body_too_large',
+              message: appCopy.main.automation.tailnet.tailnetGatewayServer.requestBodyExceedsTheByte(maxBytes),
+            },
           })
           // A client that hangs up first never lets the answer finish.
           await new Promise<void>((resolve) => {
@@ -1595,7 +1618,12 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     try {
       return JSON.parse(Buffer.concat(chunks).toString('utf8'))
     } catch {
-      writeJson(response, 400, { error: { code: 'invalid_json', message: 'Request body is not valid JSON.' } })
+      writeJson(response, 400, {
+        error: {
+          code: 'invalid_json',
+          message: appCopy.main.automation.tailnet.tailnetGatewayServer.requestBodyIsNotValid,
+        },
+      })
       return undefined
     }
   }
@@ -1764,12 +1792,12 @@ function serveRefusal(request: IncomingMessage): { code: string; message: string
   if (headerOf(request, 'tailscale-funnel-request') !== null)
     return {
       code: 'funnel_not_allowed',
-      message: 'This BuildDog is not served over Tailscale Funnel. Reach it from your tailnet.',
+      message: appCopy.main.automation.tailnet.tailnetGatewayServer.thisBuildDogIsNotServed,
     }
   if (!forwardedPeerAddress(request))
     return {
       code: 'tailnet_peer_required',
-      message: 'Only a machine on this tailnet is served here.',
+      message: appCopy.main.automation.tailnet.tailnetGatewayServer.onlyAMachineOnThis,
     }
   return null
 }

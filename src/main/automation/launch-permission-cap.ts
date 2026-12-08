@@ -9,6 +9,7 @@ import {
 import type { AgentStarter } from '../../shared/agent-state'
 import { parseCliPermissionModeId, type CliPermissionModeSpec } from '../../shared/cli-permission-mode'
 import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
+import { copy } from '../../shared/copy'
 
 // What an agent whose own preset cannot be found or read is held to.
 const STRICTEST_PRESET: CliPermissionPreset = CLI_PERMISSION_PRESETS[0]
@@ -139,14 +140,18 @@ export function resolveNamedPermissionMode(
     return {
       ok: false,
       code: 'unknown_permission_mode',
-      message: `Agent CLI "${cli}" has no "${named}" permission mode. Pass one of: ${modes.map((own) => own.id).join(', ')}.`,
+      message: copy.main.automation.launchPermissionCap.agentCLIHasNoPermission(
+        cli,
+        named,
+        modes.map((own) => own.id).join(', '),
+      ),
     }
   }
   if (preset !== undefined && preset !== mode.level) {
     return {
       ok: false,
       code: 'invalid_arguments',
-      message: `The "${named}" mode runs at the "${mode.level}" preset, not "${preset}": name one or the other.`,
+      message: copy.main.automation.launchPermissionCap.theModeRunsAtThe(named, mode.level, preset),
     }
   }
   const permissionMode = parseCliPermissionModeId(mode.id)

@@ -97,6 +97,7 @@ import type { ConversationLaunchRequest, ConversationLaunchResult } from '../con
 import { clampToInvoker } from './extension-invocation'
 import type { UsageLimitResumer } from '../usage-limits/resume'
 import { usageLimitCliOf } from './module-usage-limits'
+import { copy } from '../../shared/copy'
 
 /** A workspace as the service reads it: its folder and its agent records. */
 export type ModuleConversationWorkspace = {
@@ -1015,7 +1016,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       },
 
       subscribe(ref, cb) {
-        if (!isRef(ref)) throw new Error('A conversation ref names its workspaceId and agentId.')
+        if (!isRef(ref)) throw new Error(copy.main.moduleHost.moduleConversationService.aConversationRefNamesIts)
         // Attached whether or not the chat is known yet: at startup a saved
         // chat's workspace may not be loaded, and a subscribe made then would
         // otherwise be refused for a chat that is the module's. Nothing leaks
@@ -1037,11 +1038,12 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       },
 
       follow(ref, options, onFrame) {
-        if (!isRef(ref)) throw new Error('A conversation ref names its workspaceId and agentId.')
+        if (!isRef(ref)) throw new Error(copy.main.moduleHost.moduleConversationService.aConversationRefNamesIts)
         const cursor = followCursor(options)
         if (typeof cursor === 'string') throw new Error(cursor)
         const owned = findOwned(moduleId, ref)
-        if (owned && !owned.workingRoot) throw new Error(`Workspace "${ref.workspaceId}" has no project folder.`)
+        if (owned && !owned.workingRoot)
+          throw new Error(copy.main.moduleHost.moduleConversationService.workspaceHasNoProjectFolder(ref.workspaceId))
         const followed = { workspaceId: ref.workspaceId, agentId: ref.agentId }
         let open = true
         const deliver = (frame: ModuleConversationStreamFrame) => {
@@ -1062,7 +1064,10 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
         const start = (chat: OwnedChat) => {
           if (!chat.workingRoot) {
             close()
-            deliver({ type: 'error', message: `Workspace "${ref.workspaceId}" has no project folder.` })
+            deliver({
+              type: 'error',
+              message: copy.main.moduleHost.moduleConversationService.workspaceHasNoProjectFolder(ref.workspaceId),
+            })
             return
           }
           handle = deps.follow(
@@ -1076,7 +1081,10 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
               // the stream with a sentence.
               if (!findOwned(moduleId, followed)) {
                 close()
-                deliver({ type: 'error', message: 'This conversation is no longer readable by this module.' })
+                deliver({
+                  type: 'error',
+                  message: copy.main.moduleHost.moduleConversationService.thisConversationIsNoLonger,
+                })
                 return
               }
               deliver(redactFrame(frame))

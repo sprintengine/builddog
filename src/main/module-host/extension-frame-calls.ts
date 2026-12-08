@@ -38,6 +38,7 @@ import { moduleEventPayloadProblem } from '../../shared/modules/events'
 import { extensionDevEvents } from '../../server/extensions/dev/dev-events'
 import { PanelAtomsRefusal, readPanelAtoms, writePanelAtoms } from './extension-panel-atoms'
 import { FRAME_LOG_LIMIT, FRAME_LOG_WINDOW_MS } from '../../server/extensions/frames/frame-bootstrap'
+import { copy } from '../../shared/copy'
 
 /** One frame call, as the router hands it over. */
 export type ExtensionFrameCallRequest = {
@@ -354,14 +355,17 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
   function admission(request: ExtensionFrameCallRequest): { code: string; message: string } | null {
     const requirement = extensionFrameMethod(request.method)
     if (!requirement)
-      return { code: 'unknown_method', message: `"${request.method}" is not a host method a frame may call.` }
+      return {
+        code: 'unknown_method',
+        message: copy.main.moduleHost.extensionFrameCalls.isNotAHostMethod(request.method),
+      }
     const held = deps.grantOf(request.moduleId, request.frame)
     // A document built before the extension's access grew uses none of it:
     // the client draws the surface again from the extension as it is now.
     if (held?.outdated)
       return {
         code: 'frame_outdated',
-        message: `This surface of extension "${request.moduleId}" was drawn before it changed; it is drawn again.`,
+        message: copy.main.moduleHost.extensionFrameCalls.thisSurfaceOfExtensionWas(request.moduleId),
       }
     const decision = gateExtensionHostCall({
       extensionId: request.moduleId,
@@ -384,7 +388,7 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
     if (!isExtensionFrameEventName(event))
       return {
         code: 'invalid_params',
-        message: `"event" names one of BuildDog's events: ${EXTENSION_FRAME_EVENTS.join(', ')}.`,
+        message: copy.main.moduleHost.extensionFrameCalls.eventNamesOneOfBuildDogs(EXTENSION_FRAME_EVENTS.join(', ')),
       }
     const spec = EXTENSION_EVENT_SPECS[event]
     const decision = gateExtensionHostCall({
@@ -403,7 +407,7 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
       return {
         ok: false,
         code: 'unknown_method',
-        message: `"${request.method}" is not a host method a frame may call.`,
+        message: copy.main.moduleHost.extensionFrameCalls.isNotAHostMethod(request.method),
       }
     const refusal = admission(request)
     if (refusal) return { ok: false, ...refusal }

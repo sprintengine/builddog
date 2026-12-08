@@ -41,6 +41,7 @@ import { isSkillRepoSegment, splitSkillRepo, type SkillRepoLocation, type SkillR
 import { withGitExecutable } from '../git-executable'
 import type { SkillRepoReader } from './repo-reader'
 import type { SkillTreeEntry } from './scan'
+import { copy } from '../../shared/copy'
 
 const DEFAULT_HOST = 'github.com'
 // Sixteen, not eight: every `cat-file` now waits in this line too (it can fetch
@@ -184,12 +185,12 @@ function parseRepo(repo: string, defaultHost: string): ParsedRepo {
 }
 
 function refused(repo: string): GitRepoReadError {
-  return new GitRepoReadError('unreadable', `"${repo}" is not a repository address this app can read.`)
+  return new GitRepoReadError('unreadable', copy.main.skills.gitRepoReader.isNotARepositoryAddress(repo))
 }
 
 function checkedHost(host: string): string {
   if (!HOST_PATTERN.test(host) || host === '..') {
-    throw new GitRepoReadError('unreadable', `"${host}" is not a valid git host.`)
+    throw new GitRepoReadError('unreadable', copy.main.skills.gitRepoReader.isNotAValidGit(host))
   }
   return host
 }
@@ -331,11 +332,11 @@ function startGit(file: string, args: string[], env: NodeJS.ProcessEnv, options:
     child.on('close', (code, signal) => {
       settle(() => {
         if (timedOut) {
-          reject(new GitProcessError('git took too long and was stopped.', stderrText, true, false))
+          reject(new GitProcessError(copy.main.skills.gitRepoReader.gitTookTooLongAnd, stderrText, true, false))
           return
         }
         if (overflow) {
-          reject(new GitProcessError('git produced more output than this reader accepts.', stderrText, false, true))
+          reject(new GitProcessError(copy.main.skills.gitRepoReader.gitProducedMoreOutputThan, stderrText, false, true))
           return
         }
         if (code === 0) {
@@ -432,20 +433,24 @@ function classifyGitFailure(error: unknown, what: string): GitRepoReadError {
   if (detail?.overflow === true) {
     return new GitRepoReadError(
       'unreadable',
-      `This repository's file listing is larger than ${DEFAULT_SKILL_MAX_LISTING_BYTES} bytes.`,
+      copy.main.skills.gitRepoReader.thisRepositorysFileListingIs(DEFAULT_SKILL_MAX_LISTING_BYTES),
       stderr,
     )
   }
   if (detail?.timedOut === true || detail?.killed === true || /ETIMEDOUT/i.test(text)) {
-    return new GitRepoReadError('timeout', `${what} took too long and was stopped.`, stderr)
+    return new GitRepoReadError('timeout', copy.main.skills.gitRepoReader.tookTooLongAndWas(what), stderr)
   }
   if (GIT_RATE_LIMITED.test(text)) {
-    return new GitRepoReadError('rate-limited', `The git host is refusing requests for now. ${firstLine(text)}`, stderr)
+    return new GitRepoReadError(
+      'rate-limited',
+      copy.main.skills.gitRepoReader.theGitHostIsRefusing(firstLine(text)),
+      stderr,
+    )
   }
   if (!GIT_REFUSAL.test(text) && GIT_OFFLINE.test(text)) {
-    return new GitRepoReadError('offline', `Could not reach the git host. ${firstLine(text)}`, stderr)
+    return new GitRepoReadError('offline', copy.main.skills.gitRepoReader.couldNotReachTheGit(firstLine(text)), stderr)
   }
-  return new GitRepoReadError('unreadable', `${what} failed. ${firstLine(text)}`, stderr)
+  return new GitRepoReadError('unreadable', copy.main.skills.gitRepoReader.failed(what, firstLine(text)), stderr)
 }
 
 // ── Waiting in line ──────────────────────────────────────────────────────────
@@ -755,7 +760,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
   const checkedSha = (repo: string, sha: string): string => {
     const value = sha.trim().toLowerCase()
     if (!SHA_PATTERN.test(value)) {
-      throw new GitRepoReadError('unreadable', `"${sha}" is not a commit SHA for ${repo}.`)
+      throw new GitRepoReadError('unreadable', copy.main.skills.gitRepoReader.isNotACommitSHA(sha, repo))
     }
     return value
   }
@@ -858,16 +863,12 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
       noPartialClone.add(repoHost)
       throw new GitRepoReadError(
         'unreadable',
-        `${repoHost} does not support partial clone, so reading ${repo} would download the whole repository.`,
+        copy.main.skills.gitRepoReader.doesNotSupportPartialClone(repoHost, repo),
         text,
       )
     }
     if (UNADVERTISED.test(text)) {
-      throw new GitRepoReadError(
-        'unreadable',
-        `${repoHost} will not serve ${repo} at a commit no branch or tag points at.`,
-        text,
-      )
+      throw new GitRepoReadError('unreadable', copy.main.skills.gitRepoReader.willNotServeAtA(repoHost, repo), text)
     }
   }
 
@@ -891,7 +892,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
     if (noPartialClone.has(parsed.host)) {
       throw new GitRepoReadError(
         'unreadable',
-        `${parsed.host} does not support partial clone, so reading ${repo} would download the whole repository.`,
+        copy.main.skills.gitRepoReader.doesNotSupportPartialClone2(parsed.host, repo),
       )
     }
     // GitHub serves an unadvertised commit by full SHA (`uploadpack.allowAnySHA1InWant`),
@@ -913,7 +914,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
     }
     checkFetchOutput(repo, parsed.host, fetched.stderr)
     if (!(await hasCommit(dir, sha))) {
-      throw new GitRepoReadError('unreadable', `${repo} does not contain the commit ${sha}.`)
+      throw new GitRepoReadError('unreadable', copy.main.skills.gitRepoReader.doesNotContainTheCommit(repo, sha))
     }
     present.add(key)
     return dir
@@ -934,7 +935,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
       if (entries.length > DEFAULT_SKILL_MAX_TREE_ENTRIES) {
         throw new GitRepoReadError(
           'unreadable',
-          `${repo} lists more than ${DEFAULT_SKILL_MAX_TREE_ENTRIES} files, which is too large to scan.`,
+          copy.main.skills.gitRepoReader.listsMoreThanFilesWhich(repo, DEFAULT_SKILL_MAX_TREE_ENTRIES),
         )
       }
     }
@@ -951,7 +952,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
       // about a commit no ref points at — it would answer "no branch or tag".
       if (SHA_AS_REF.test(wanted)) return wanted.toLowerCase()
       if (wanted !== '' && !REF_PATTERN.test(wanted)) {
-        throw new GitRepoReadError('unreadable', `"${ref}" is not a valid ref for ${repo}.`)
+        throw new GitRepoReadError('unreadable', copy.main.skills.gitRepoReader.isNotAValidRef(ref, repo))
       }
       // Ask for every shape the one name could be in a single round trip, then
       // pick in the order the API's `commits/{ref}` endpoint resolves them: a
@@ -981,7 +982,9 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
       }
       throw new GitRepoReadError(
         'unreadable',
-        wanted === '' ? `${repo} has no default branch to read.` : `${repo} has no branch or tag named "${wanted}".`,
+        wanted === ''
+          ? copy.main.skills.gitRepoReader.hasNoDefaultBranchTo(repo)
+          : copy.main.skills.gitRepoReader.hasNoBranchOrTag(repo, wanted),
       )
     },
 
@@ -1028,7 +1031,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
       // request per LINE, so a path with a newline in it would be asked as two
       // and answered "missing" — a wrong answer where an error is honest.
       if (path.length === 0 || /[\0\r\n]/.test(path) || path.startsWith('/')) {
-        throw new GitRepoReadError('unreadable', `"${path}" is not a path in ${repo}.`)
+        throw new GitRepoReadError('unreadable', copy.main.skills.gitRepoReader.isNotAPathIn(path, repo))
       }
       const dir = await withRepoLock(cloneDir(parsed), () => ensureCommit(repo, parsed, commit))
       const target = `${commit}:${path}`
@@ -1055,17 +1058,21 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
       if (line.endsWith(' missing') || line === '') return null
       const match = BATCH_CHECK_OK.exec(line)
       if (!match) {
-        throw new GitRepoReadError('unreadable', `${what} failed. git answered "${line}".`, checked.stderr)
+        throw new GitRepoReadError(
+          'unreadable',
+          copy.main.skills.gitRepoReader.failedGitAnswered(what, line),
+          checked.stderr,
+        )
       }
       const [, oid, type, size] = match
       if (type !== 'blob') {
-        throw new GitRepoReadError('unreadable', `"${path}" in ${repo} is a ${type}, not a file.`)
+        throw new GitRepoReadError('unreadable', copy.main.skills.gitRepoReader.inIsANotA(path, repo, type))
       }
       const bytes = Number.parseInt(size, 10)
       if (Number.isFinite(bytes) && bytes > DEFAULT_SKILL_MAX_FILE_BYTES) {
         throw new GitRepoReadError(
           'unreadable',
-          `A file in this repository is larger than ${DEFAULT_SKILL_MAX_FILE_BYTES} bytes.`,
+          copy.main.skills.gitRepoReader.aFileInThisRepository(DEFAULT_SKILL_MAX_FILE_BYTES),
         )
       }
       // By the object id, so this reads the blob `--batch-check` just measured

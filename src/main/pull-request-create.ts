@@ -41,6 +41,7 @@ import { sharedGhRunner, type GhRunner } from './github/gh'
 import { gitPushTarget, originDefaultBranch } from './git-push-target'
 import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
 import { runGitCommand } from './git-utils'
+import { copy } from '../shared/copy'
 
 export type DraftInputOutcome = { ok: true; input: PullRequestTextInput } | { ok: false; message: string }
 
@@ -286,7 +287,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
   async function draftInput(cwd: string): Promise<DraftInputOutcome> {
     const { facts, gitRoot } = await readFacts(cwd)
     if (!gitRoot || !facts.branch || !facts.defaultBranch) {
-      return { ok: false, message: 'This folder is not a checkout on a branch.' }
+      return { ok: false, message: copy.main.pullRequestCreate.thisFolderIsNotA }
     }
     const base = (await out(gitRoot, [
       'rev-parse',
@@ -333,7 +334,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
   async function pushLocked(cwd: string, pin?: PullRequestCheckoutPin): Promise<PushForPullRequestOutcome> {
     const { facts, gitRoot, headSha } = await readFacts(cwd)
     const ready = createPullRequestReadiness(facts)
-    if (!gitRoot || !facts.branch) return { ok: false, message: 'This folder is not a checkout on a branch.' }
+    if (!gitRoot || !facts.branch) return { ok: false, message: copy.main.pullRequestCreate.thisFolderIsNotA }
     const moved = movedFrom(pin, facts.branch, headSha)
     if (moved) return { ok: false, message: moved }
     if (!ready.ready) return { ok: false, message: readinessMessage(ready) }
@@ -444,9 +445,9 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
     const title = text.title.trim()
     const { facts, gitRoot, remote, headSha } = await readFacts(cwd, { fresh: true })
     const noun = pullRequestNoun(remote?.forge ?? null)
-    if (!title) return { ok: false, message: `A ${noun} needs a title.` }
+    if (!title) return { ok: false, message: copy.main.pullRequestCreate.aNeedsATitle(noun) }
     if (!gitRoot || !facts.branch || !facts.defaultBranch || !remote) {
-      return { ok: false, message: `This checkout has no branch and remote to open a ${noun} from.` }
+      return { ok: false, message: copy.main.pullRequestCreate.thisCheckoutHasNoBranch(noun) }
     }
     const moved = movedFrom(pin, facts.branch, headSha)
     if (moved) return { ok: false, message: moved }
@@ -477,7 +478,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
         platform,
       )
       if (!page) {
-        return { ok: false, message: reason ?? `${capitalized(noun)}s on this forge cannot be opened from here yet.` }
+        return { ok: false, message: reason ?? copy.main.pullRequestCreate.sOnThisForgeCannot(capitalized(noun)) }
       }
       return {
         ok: true,
@@ -512,16 +513,19 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
       )
       lookups.delete(`${gitRoot}\0${facts.branch}`)
       if (!result.found) {
-        return { ok: false, message: 'The GitHub CLI (gh) is not installed. Install it and run `gh auth login`.' }
+        return { ok: false, message: copy.main.pullRequestCreate.theGitHubCLIGhIs }
       }
-      if (result.timedOut) return { ok: false, message: 'gh did not answer in time.' }
+      if (result.timedOut) return { ok: false, message: copy.main.pullRequestCreate.ghDidNotAnswerIn }
       const output = `${result.stdout}\n${result.stderr}`
       const url = firstPullRequestUrl(output)
       if (result.code === 0 && url) return { ok: true, kind: 'created', url }
       // The branch already has one, whoever opened it: shown, not claimed.
       // Only gh's own refusal says so, not the words in a title it echoed.
       if (url && result.code !== 0 && GH_ALREADY_EXISTS.test(output)) return { ok: true, kind: 'existing', url }
-      return { ok: false, message: lastLines(result.stderr || result.stdout) || `gh exited ${result.code}.` }
+      return {
+        ok: false,
+        message: lastLines(result.stderr || result.stdout) || copy.main.pullRequestCreate.ghExited(result.code),
+      }
     } finally {
       await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
     }

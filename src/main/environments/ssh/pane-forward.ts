@@ -4,6 +4,7 @@ import { connect as connectTcp, createServer, isIP, type Server, type Socket } f
 import type { Duplex } from 'node:stream'
 
 import type { SshPaneTraffic } from '../../../shared/ssh-environments'
+import { copy } from '../../../shared/copy'
 
 // The browser pane's way to an SSH machine's network (phase 8 spec, 6.8;
 // decisions R75, R76): an HTTP proxy on this computer's loopback that the
@@ -188,7 +189,7 @@ export class SshPaneForward {
     const address = server.address()
     if (!address || typeof address !== 'object' || address.address !== LOOPBACK_HOST) {
       server.close()
-      throw new Error('The pane forward did not bind loopback.')
+      throw new Error(copy.main.environments.ssh.paneForward.thePaneForwardDidNot)
     }
     this.server = server
     this.boundPort = address.port
@@ -223,15 +224,21 @@ export class SshPaneForward {
   private async reach(host: string, port: number): Promise<Duplex> {
     const traffic = this.deps.traffic()
     if (traffic === 'off')
-      throw Object.assign(new Error(`Browser traffic for ${this.deps.label} is turned off.`), { code: 'refused' })
+      throw Object.assign(
+        new Error(copy.main.environments.ssh.paneForward.browserTrafficForIsTurned(this.deps.label)),
+        { code: 'refused' },
+      )
     if (traffic === 'loopback' && !isLoopbackTarget(host)) {
       const direct = this.deps.openDirect ?? openDirect
       return direct(host, port)
     }
     if (!this.deps.connected() && !(await this.deps.waitConnected(RECONNECT_WAIT_MS)))
-      throw Object.assign(new Error(`${this.deps.label} is reconnecting. This tab's network goes through it.`), {
-        code: 'reconnecting',
-      })
+      throw Object.assign(
+        new Error(copy.main.environments.ssh.paneForward.isReconnectingThisTabsNetwork(this.deps.label)),
+        {
+          code: 'reconnecting',
+        },
+      )
     return this.deps.openRemote(host, port)
   }
 
@@ -452,7 +459,9 @@ function openDirect(host: string, port: number): Promise<Duplex> {
     const socket = connectTcp({ host, port })
     const timer = setTimeout(() => {
       socket.destroy()
-      reject(Object.assign(new Error('The connection timed out.'), { code: 'timeout' }))
+      reject(
+        Object.assign(new Error(copy.main.environments.ssh.paneForward.theConnectionTimedOut), { code: 'timeout' }),
+      )
     }, 10_000)
     socket.once('connect', () => {
       clearTimeout(timer)

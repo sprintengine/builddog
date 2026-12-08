@@ -20,6 +20,7 @@ import {
   artifactsSetupQuestion,
   type ArtifactsSetupConsent,
 } from './artifacts-setup-consent'
+import { copy } from '../../shared/copy'
 
 // The `artifacts.*` tools: an agent publishes an HTML page (a mockup, a
 // prototype, a report) so the person can open it from any device, and finds,
@@ -503,7 +504,7 @@ function createSetupTool(setup: ArtifactsSetupToolDeps | undefined): McpToolRegi
             return toolSuccess({
               ok: false,
               needsAccount: true,
-              message: `${account.message} Ask the person which, then call again with its "accountId".`,
+              message: copy.main.artifacts.artifactsTools.askThePersonWhichThen(account.message),
               accounts: account.accounts,
             })
           }

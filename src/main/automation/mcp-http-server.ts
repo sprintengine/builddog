@@ -17,6 +17,7 @@ import {
   type McpClientToolHooks,
   type McpToolCallEvent,
 } from './mcp-dispatch'
+import { copy } from '../../shared/copy'
 
 // The Studio MCP gateway over loopback HTTP, for an MCP client that takes a
 // URL rather than a command (MCP's streamable HTTP transport). The same
@@ -100,14 +101,14 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
     const path = (request.url ?? '').split('?')[0]
     if (path !== MCP_HTTP_PATH)
       return writeJson(response, 404, {
-        error: { code: 'not_found', message: `The MCP endpoint is ${MCP_HTTP_PATH}.` },
+        error: { code: 'not_found', message: copy.main.automation.mcpHttpServer.theMCPEndpointIs(MCP_HTTP_PATH) },
       })
     const client = bearerOf(request)
     const authenticated = client ? options.authenticate(client) : null
     if (!authenticated) {
       response.setHeader('WWW-Authenticate', 'Bearer')
       return writeJson(response, 401, {
-        error: { code: 'unauthorized', message: 'A bearer token from BuildDog Settings ▸ MCPs is required.' },
+        error: { code: 'unauthorized', message: copy.main.automation.mcpHttpServer.aBearerTokenFromBuildDog },
       })
     }
     const sessionId = headerOf(request, SESSION_HEADER)
@@ -120,11 +121,16 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST, DELETE')
       return writeJson(response, 405, {
-        error: { code: 'method_not_allowed', message: 'This endpoint answers POSTed JSON-RPC and opens no stream.' },
+        error: {
+          code: 'method_not_allowed',
+          message: copy.main.automation.mcpHttpServer.thisEndpointAnswersPOSTedJSON,
+        },
       })
     }
     if (!/^application\/json\b/iu.test(headerOf(request, 'content-type') ?? ''))
-      return writeJson(response, 415, { error: { code: 'unsupported_media_type', message: 'Send application/json.' } })
+      return writeJson(response, 415, {
+        error: { code: 'unsupported_media_type', message: copy.main.automation.mcpHttpServer.sendApplicationJson },
+      })
     const body = await readJsonBody(request, response)
     if (body === undefined) return
     if (Array.isArray(body))
@@ -149,7 +155,9 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
     if (sessionId) {
       session = sessions.get(sessionId)
       if (!session || session.clientId !== authenticated.id)
-        return writeJson(response, 404, { error: { code: 'unknown_session', message: 'Initialize a new session.' } })
+        return writeJson(response, 404, {
+          error: { code: 'unknown_session', message: copy.main.automation.mcpHttpServer.initializeANewSession },
+        })
       session.lastUsedAt = now()
     }
     const context: McpConnectionContext = session?.context ?? { metadata: { kind: 'external-local' } }
@@ -204,7 +212,10 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
     const next = createServer((request, response) => {
       handle(request, response).catch((error: unknown) => {
         options.log?.(`MCP HTTP request failed: ${errorText(error)}`)
-        if (!response.headersSent) writeJson(response, 500, { error: { code: 'internal', message: 'Request failed.' } })
+        if (!response.headersSent)
+          writeJson(response, 500, {
+            error: { code: 'internal', message: copy.main.automation.mcpHttpServer.requestFailed },
+          })
       })
     })
     return new Promise((resolve, reject) => {
@@ -260,13 +271,14 @@ export function gateRequest(
   const host = headerOf(request, 'host')?.toLowerCase()
   const hostAllowed =
     port !== null && host !== undefined && [...LOOPBACK_HOSTNAMES].some((name) => host === `${name}:${port}`)
-  if (!hostAllowed) return { status: 421, code: 'host_not_allowed', message: 'Address this server as 127.0.0.1.' }
+  if (!hostAllowed)
+    return { status: 421, code: 'host_not_allowed', message: copy.main.automation.mcpHttpServer.addressThisServerAs127 }
   const origin = headerOf(request, 'origin')
   if (origin === undefined) return null
   const normalized = normalizeOrigin(origin)
   const originHost = normalized ? new URL(normalized).hostname : null
   if (!originHost || !LOOPBACK_HOSTNAMES.has(originHost.startsWith('[') ? originHost : originHost.toLowerCase()))
-    return { status: 403, code: 'origin_not_allowed', message: 'Only a page on this machine may call this server.' }
+    return { status: 403, code: 'origin_not_allowed', message: copy.main.automation.mcpHttpServer.onlyAPageOnThis }
   return null
 }
 
@@ -317,7 +329,10 @@ async function readJsonBody(request: IncomingMessage, response: ServerResponse):
 
 function tooLarge(): Record<string, unknown> {
   return {
-    error: { code: 'body_too_large', message: `Request body exceeds the ${MAX_MCP_HTTP_BODY_BYTES}-byte limit.` },
+    error: {
+      code: 'body_too_large',
+      message: copy.main.automation.mcpHttpServer.requestBodyExceedsTheByte(MAX_MCP_HTTP_BODY_BYTES),
+    },
   }
 }
 

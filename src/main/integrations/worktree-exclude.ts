@@ -32,6 +32,7 @@ import type { GitCommandResult } from '../git'
 import { runGitCommand } from '../git-utils'
 import { runGitWorktreeListPorcelain } from '../git-worktree-list'
 import { hostIdForPath, recordIntegrationWrite } from './ledger'
+import { copy } from '../../shared/copy'
 
 type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
 
@@ -135,7 +136,7 @@ export async function excludeFromWorktree(
 ): Promise<WorktreeExcludeResult> {
   const gitDirRaw = await gitOut(runGit, worktreePath, ['rev-parse', '--absolute-git-dir'])
   const commonRaw = await gitOut(runGit, worktreePath, ['rev-parse', '--git-common-dir'])
-  if (!gitDirRaw || !commonRaw) throw new Error('git could not resolve the worktree’s git directories.')
+  if (!gitDirRaw || !commonRaw) throw new Error(copy.main.integrations.worktreeExclude.gitCouldNotResolveThe)
   const gitDir = resolve(gitDirRaw)
   const commonDir = resolve(absoluteFrom(worktreePath, commonRaw))
   const sharedExclude = join(commonDir, 'info', 'exclude')
@@ -167,7 +168,7 @@ export async function excludeFromWorktree(
   const enabled = (await gitOut(runGit, worktreePath, ['config', '--get', 'extensions.worktreeConfig'])) === 'true'
   if (!enabled) {
     const set = await runGit(worktreePath, ['config', 'extensions.worktreeConfig', 'true'])
-    if (!set.ok) throw new Error(set.message ?? 'git could not turn on per-worktree configuration.')
+    if (!set.ok) throw new Error(set.message ?? copy.main.integrations.worktreeExclude.gitCouldNotTurnOn)
   }
 
   // The excludes file the worktree would read without us: remembered from our
@@ -189,7 +190,7 @@ export async function excludeFromWorktree(
     ),
   )
   const setFile = await runGit(worktreePath, ['config', '--worktree', 'core.excludesFile', file.split('\\').join('/')])
-  if (!setFile.ok) throw new Error(setFile.message ?? 'git could not set the worktree’s excludes file.')
+  if (!setFile.ok) throw new Error(setFile.message ?? copy.main.integrations.worktreeExclude.gitCouldNotSetThe)
 
   recordIntegrationWrite({
     kind: 'git-exclude',

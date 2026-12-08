@@ -278,6 +278,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
       })
       tidied.add(chainKey)
       if (removed.length > 0) {
+        // not-copy: this only goes to the diagnostics log file, which no window shows.
         options.logDiagnostic?.({
           level: 'info',
           title: 'Workspace tidied',

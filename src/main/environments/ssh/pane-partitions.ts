@@ -2,6 +2,7 @@ import { parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/
 import type { SshPaneTraffic } from '../../../shared/ssh-environments'
 import { isLoopbackTarget, SshPaneForward } from './pane-forward'
 import type { SshServerConnection } from './ssh-environment'
+import { copy } from '../../../shared/copy'
 
 // Which browser partition a workspace's pane tabs use, and the forward behind
 // an SSH machine's (phase 8 spec, 6.8; decisions R75, R76).
@@ -141,9 +142,12 @@ export class PanePartitions {
         openRemote: async (host, port) => {
           const connection = this.deps.current(machine.id)
           if (!connection)
-            throw Object.assign(new Error(`${machine.label} is reconnecting. This tab's network goes through it.`), {
-              code: 'reconnecting',
-            })
+            throw Object.assign(
+              new Error(copy.main.environments.ssh.panePartitions.isReconnectingThisTabsNetwork(machine.label)),
+              {
+                code: 'reconnecting',
+              },
+            )
           return connection.openTcp(host, port)
         },
         connected: () => this.deps.current(machine.id) !== null,

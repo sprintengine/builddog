@@ -10,6 +10,7 @@
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { AppUpdateInstallOutcome } from '../shared/electron-api'
+import { copy } from '../shared/copy'
 
 const FILE_NAME = 'update-install.json'
 
@@ -55,10 +56,10 @@ export function installOutcomeFromNote(
       version: note.toVersion,
       fromVersion: note.fromVersion,
       message: note.failureReason
-        ? `${note.failureReason} BuildDog is still on ${note.fromVersion}.`
+        ? copy.main.updateInstallNote.buildDogIsStillOn(note.failureReason, note.fromVersion)
         : note.requiresAdmin
-          ? `The installer did not finish, so BuildDog is still on ${note.fromVersion}. Installing into ${note.installDir ?? 'this folder'} needs administrator permission.`
-          : `The installer did not finish, so BuildDog is still on ${note.fromVersion}.`,
+          ? copy.main.updateInstallNote.theInstallerDidNotFinishNeedsAdministrator(note.fromVersion, note.installDir)
+          : copy.main.updateInstallNote.theInstallerDidNotFinish(note.fromVersion),
     }
   }
   // A third version: something else installed over it since. Not this note's news.

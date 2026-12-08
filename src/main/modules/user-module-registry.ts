@@ -27,6 +27,7 @@ import { readStudioEnv } from '../../shared/studio-env'
 import { agentContributionIssues } from '../../server/extensions/agent-contributions/install-checks'
 import { isReservedInstallKey } from '../../../packages/extension-sdk/src/catalogue'
 import { studioHomeDir } from '../studio-home'
+import { copy } from '../../shared/copy'
 
 // Discovery and install of extensions under
 // ~/.builddog/extensions/<publisher>.<id>/extension.json, and of the
@@ -132,7 +133,7 @@ function validateInstalledManifestSource(
       ok: false,
       rejection: {
         path: manifestPath,
-        issues: [{ path: '', message: `"${folderName}" is not an install key (<publisher>.<id>).` }],
+        issues: [{ path: '', message: copy.main.modules.userModuleRegistry.isNotAnInstallKey(folderName) }],
       },
     }
   }
@@ -150,9 +151,7 @@ function validateInstalledManifestSource(
       ok: false,
       rejection: {
         path: manifestPath,
-        issues: [
-          { path: '', message: `"${folderName}" is not a key BuildDog installs an extension from a folder under.` },
-        ],
+        issues: [{ path: '', message: copy.main.modules.userModuleRegistry.isNotAKeyBuildDog(folderName) }],
       },
     }
   }
@@ -163,7 +162,12 @@ function validateInstalledManifestSource(
       ok: false,
       rejection: {
         path: manifestPath,
-        issues: [{ path: 'id', message: `"${result.manifest.id}" must match its folder "${folderName}".` }],
+        issues: [
+          {
+            path: 'id',
+            message: copy.main.modules.userModuleRegistry.mustMatchItsFolder(result.manifest.id, folderName),
+          },
+        ],
       },
     }
   }
@@ -183,7 +187,13 @@ function missingManifest(manifestPath: string, error: unknown): LoadedManifest {
     rejection: {
       path: manifestPath,
       issues: [
-        { path: '', message: error instanceof Error ? error.message : `${EXTENSION_MANIFEST_FILENAME} not found` },
+        {
+          path: '',
+          message:
+            error instanceof Error
+              ? error.message
+              : copy.main.modules.userModuleRegistry.notFound(EXTENSION_MANIFEST_FILENAME),
+        },
       ],
     },
   }
@@ -313,7 +323,9 @@ export function withDevelopmentFolders(
     if (first) {
       rejected.push({
         path: join(folder, EXTENSION_MANIFEST_FILENAME),
-        issues: [{ path: 'id', message: `"${key}" is already the development folder ${first}; remove one of them.` }],
+        issues: [
+          { path: 'id', message: copy.main.modules.userModuleRegistry.isAlreadyTheDevelopmentFolder(key, first) },
+        ],
       })
       return
     }
@@ -350,7 +362,7 @@ export function loadDevelopmentManifest(folder: string): LoadedManifest {
         ok: false,
         rejection: {
           path: manifestPath,
-          issues: [{ path: '', message: 'extension.json is a symbolic link; BuildDog reads regular files only.' }],
+          issues: [{ path: '', message: copy.main.modules.userModuleRegistry.extensionJsonIsASymbolic }],
         },
       }
     source = readFileSync(manifestPath, 'utf8')
@@ -364,7 +376,7 @@ export function loadDevelopmentManifest(folder: string): LoadedManifest {
       ok: false,
       rejection: {
         path: manifestPath,
-        issues: [{ path: 'id', message: `"${result.manifest.id}" is an id only BuildDog’s own catalogue installs.` }],
+        issues: [{ path: 'id', message: copy.main.modules.userModuleRegistry.isAnIdOnlyBuildDogs(result.manifest.id) }],
       },
     }
   const readable = studioReadsManifest(result.manifest)
@@ -451,16 +463,21 @@ export async function installModuleFolder(
   } catch (error) {
     const rejection = {
       path: manifestPath,
-      issues: [{ path: '', message: error instanceof Error ? error.message : 'extension.json not found' }],
+      issues: [
+        {
+          path: '',
+          message: error instanceof Error ? error.message : copy.main.modules.userModuleRegistry.extensionJsonNotFound,
+        },
+      ],
     }
-    return { ok: false, rejected: rejection, message: 'No extension.json found in the selected folder.' }
+    return { ok: false, rejected: rejection, message: copy.main.modules.userModuleRegistry.noExtensionJsonFoundIn }
   }
   const result = parseExtensionManifest(source)
   if (!result.ok) {
     return {
       ok: false,
       rejected: { path: manifestPath, issues: result.issues },
-      message: 'The extension’s extension.json is invalid.',
+      message: copy.main.modules.userModuleRegistry.theExtensionsExtensionJsonIs,
     }
   }
   const extension = result.manifest
@@ -493,7 +510,7 @@ export async function installModuleFolder(
     return {
       ok: false,
       rejected: { path: manifestPath, issues: contentIssues },
-      message: 'A file the extension’s extension.json names is not one BuildDog can use.',
+      message: copy.main.modules.userModuleRegistry.aFileTheExtensionsExtension,
     }
   }
   // What it hands agents, checked as the projection will use it.
@@ -538,8 +555,8 @@ export async function installModuleFolder(
         ok: false,
         rejected: { path: manifestPath, issues },
         message: standing.tampered
-          ? `Extension "${extension.id}" has been changed since it was signed: its files do not match extension.sig.`
-          : `Extension "${extension.id}" has an invalid signature.`,
+          ? copy.main.modules.userModuleRegistry.extensionHasBeenChangedSince(extension.id)
+          : copy.main.modules.userModuleRegistry.extensionHasAnInvalidSignature(extension.id),
       }
     }
     if (standing.killed) {
@@ -566,7 +583,7 @@ export async function installModuleFolder(
     return {
       ok: false,
       rejected: { path: destination, issues: [{ path: '', message }] },
-      message: `Could not install extension "${extension.id}": ${message}`,
+      message: copy.main.modules.userModuleRegistry.couldNotInstallExtension(extension.id, message),
     }
   }
   return { ok: true, id: key, extension, standing, strippedLinks: strippedLinks.sort() }

@@ -19,6 +19,7 @@ import { isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission
 import type { ModuleMethodCallOutcome, ModuleMethodCallRequest } from '../module-host/main-host'
 import type { ModuleLifecycle } from '../modules/module-lifecycle'
 import { extensionDevEvents, type ExtensionDevEvents } from '../../server/extensions/dev/dev-events'
+import { copy } from '../../shared/copy'
 
 // The extension dev loop, as tools on the Studio's gateway: what
 // `builddog-extension dev …` calls over the local socket, and what an
@@ -457,7 +458,8 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
             backend.runHook(moduleId, point, args.event, currentInvoker()),
             new Promise((_, reject) =>
               setTimeout(
-                () => reject(new Error(`The hook did not answer within ${HOOK_TIMEOUT_MS / 1000}s.`)),
+                () =>
+                  reject(new Error(copy.main.automation.extensionDevTools.theHookDidNotAnswer(HOOK_TIMEOUT_MS / 1000))),
                 HOOK_TIMEOUT_MS,
               ).unref?.(),
             ),

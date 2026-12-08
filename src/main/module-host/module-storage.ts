@@ -3,6 +3,7 @@ import { mkdirSync } from 'fs'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises'
 import { isAbsolute, join } from 'path'
 import { workspaceStorePath, workspaceStoreReady } from '../workspace-store'
+import { copy } from '../../shared/copy'
 
 // Per-module, per-workspace JSON storage for capability modules (SDK
 // getModuleStorage). The host owns file placement so modules stop inventing
@@ -138,7 +139,7 @@ export function createModuleStorageRegistry(options: {
     | { ok: true; dir: string; workspaceRoot: string | null }
     | { ok: false; code: ModuleStorageErrorCode; message: string } => {
     if (UNSAFE_SEGMENT.test(moduleId) || moduleId.trim().length === 0) {
-      return { ok: false, code: 'io_error', message: `Module id "${moduleId}" is not usable as a storage folder.` }
+      return { ok: false, code: 'io_error', message: copy.main.moduleHost.moduleStorage.moduleIdIsNotUsable(moduleId) }
     }
     const workspaceRoot = scope?.workspaceRoot
     if (workspaceRoot !== undefined) {
@@ -146,7 +147,7 @@ export function createModuleStorageRegistry(options: {
         return {
           ok: false,
           code: 'invalid_workspace_root',
-          message: 'workspaceRoot must be an absolute path (resolve it via the workspace context).',
+          message: copy.main.moduleHost.moduleStorage.workspaceRootMustBeAnAbsolute,
         }
       }
       try {
@@ -395,7 +396,8 @@ export function createModuleStorageRegistry(options: {
     },
 
     watch(moduleId, input, listener) {
-      if (typeof listener !== 'function') throw new Error('watch needs a listener function.')
+      if (typeof listener !== 'function')
+        throw new Error(copy.main.moduleHost.moduleStorage.watchNeedsAListenerFunction)
       const dir = resolveDir(moduleId, input)
       if (!dir.ok) throw new Error(dir.message)
       const watcher: ModuleStorageWatcher = { dir: dir.dir, listener, seen: null }
@@ -419,7 +421,7 @@ export function createModuleStorageRegistry(options: {
 
     dataDir(moduleId) {
       if (UNSAFE_SEGMENT.test(moduleId) || moduleId.trim().length === 0) {
-        throw new Error(`Module id "${moduleId}" is not usable as a data folder.`)
+        throw new Error(copy.main.moduleHost.moduleStorage.moduleIdIsNotUsable2(moduleId))
       }
       const dir = join(options.userDataDir(), MODULE_DATA_DIRECTORY, moduleId)
       mkdirSync(dir, { recursive: true })

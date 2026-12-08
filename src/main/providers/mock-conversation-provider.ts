@@ -50,7 +50,9 @@ export function createMockConversationProvider(
             name: 'Agent',
             tool: 'Agent',
             kind: inferConversationToolKind('Agent'),
+            // not-copy: the mock provider is a test double, and only tests read what it says.
             input: { description: 'Mock sub-agent', prompt: 'Look around', run_in_background: true },
+            // not-copy: the mock provider is a test double, and only tests read what it says.
             summary: 'Mock sub-agent',
           }),
           event(input, 'tool_output', {
@@ -67,6 +69,7 @@ export function createMockConversationProvider(
             status: 'running',
             background: true,
             subagentType: 'general-purpose',
+            // not-copy: the mock provider is a test double, and only tests read what it says.
             description: 'Mock sub-agent',
           }),
           event(input, 'turn_completed', { turnId: input.turnId }),
@@ -115,11 +118,13 @@ export function createMockConversationProvider(
       }
       return [
         event(input, 'turn_started', { turnId: input.turnId }),
+        // not-copy: the mock provider is a test double, and only tests read what it says.
         event(input, 'content_delta', { turnId: input.turnId, text: `Mock response for: ${input.message}` }),
         event(input, 'approval_requested', {
           turnId: input.turnId,
           requestId: input.requestId,
           action: 'mock_approval',
+          // not-copy: the mock provider is a test double, and only tests read what it says.
           summary: 'Mock provider requests approval to complete the turn.',
         }),
       ]

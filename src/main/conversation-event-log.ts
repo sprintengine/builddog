@@ -138,7 +138,8 @@ export class ConversationEventLog {
       options.write ??
       (history
         ? (filePath, storageRoot, rows, receipts) => history.append(filePath, storageRoot, rows, receipts)
-        : () => Promise.reject(new Error('This chat log keeps nothing: it was given no database.')))
+        : // not-copy: only a log that was built without a database, which is a programming mistake, raises this.
+          () => Promise.reject(new Error('This chat log keeps nothing: it was given no database.')))
     this.onError = options.onError ?? (() => undefined)
     this.onStall =
       options.onStall ??
@@ -413,6 +414,7 @@ function serializeRun(run: DeltaRun): string {
 
 function numberOf(event: ConversationEvent): number {
   if (typeof event.seq !== 'number' || !Number.isSafeInteger(event.seq))
+    // not-copy: an invariant, since every event that reaches the log has been numbered first.
     throw new Error('A conversation event reached the log without its sequence number.')
   return event.seq
 }
@@ -436,6 +438,7 @@ function turnIdOf(event: ConversationEvent): string | null {
 function receiptRow(record: ConversationLogRecord): ChatReceiptRow {
   const line = (record as { receipt?: unknown }).receipt as ChatReceiptRow | undefined
   if (!line || typeof line.id !== 'string' || typeof line.at !== 'number')
+    // not-copy: an invariant, since only records that the log wrote as receipts reach this reader.
     throw new Error('A record the conversation log keeps is a command receipt.')
   return line
 }

@@ -30,6 +30,7 @@ export function createModuleRegistryMirror(
     write(value) {
       const normalized = normalizeModuleRegistrySnapshot(value)
       if (!normalized) {
+        // not-copy: The server's snapshot handler drops this result, so no person reads it.
         return { ok: false, message: 'Malformed module registry snapshot; the cached registry is unchanged.' }
       }
       snapshot = normalized

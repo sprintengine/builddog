@@ -21,6 +21,7 @@ import { isAbsolute, join } from 'node:path'
 
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { spawnCliHostChild } from './cli-host-child'
+import { copy } from '../../shared/copy'
 
 /** How long the probe may run before the failure goes out without its cause. */
 export const CODEX_CONFIG_PROBE_TIMEOUT_MS = 5_000
@@ -76,7 +77,7 @@ export function parseCodexConfigError(output: string): CodexConfigCause | null {
   const reason = lines.map((line) => line.trim()).find((line) => line !== '' && !/^(?:\d+\s*)?\|/u.test(line))
   return {
     path,
-    reason: reason ?? 'TOML parse error',
+    reason: reason ?? copy.main.providers.codexConfigFailure.tOMLParseError,
     line: Number(toml[1]),
     source: quoted?.[1]?.trim() || null,
   }

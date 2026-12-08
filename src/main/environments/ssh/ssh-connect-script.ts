@@ -18,6 +18,7 @@ import {
   studioCompatibility,
   type StudioProtocolWindow,
 } from '../../../../packages/studio-protocol/src/public'
+import { copy } from '../../../shared/copy'
 
 // The one script every SSH session runs (phase 8 spec, 5.2): a probe of what
 // the machine is, then `@@SPRINTENGINE_SEND`, then one decision line from the
@@ -93,6 +94,7 @@ function fetchLines(): string[] {
 
 export function buildConnectScript(input: ConnectScriptInput): string {
   const dataName = plainToken(input.dataName, 'The data directory name')
+  // not-copy: The data directory name is one that BuildDog chose, so only a programming mistake reaches this.
   if (!/^data(-[A-Za-z0-9._-]+)?$/u.test(dataName)) throw new Error(`Not a data directory name: ${dataName}`)
   const tree = serverTreeName(input.appVersion)
   const channel = input.channel === 'nightly' ? 'nightly' : 'latest'
@@ -368,20 +370,24 @@ export function assessProbe(
   const notes: string[] = []
   const label = input.label
   if (probe.proto !== PROBE_PROTO)
-    return { supported: false, reason: `BuildDog couldn't read ${label}'s setup.`, notes }
+    return {
+      supported: false,
+      reason: copy.main.environments.ssh.sshConnectScript.buildDogCouldntReadSSetup(label),
+      notes,
+    }
   let os: 'linux' | 'darwin'
   if (probe.os === 'Linux') os = 'linux'
   else if (probe.os === 'Darwin') os = 'darwin'
   else if (/^(MINGW|MSYS|CYGWIN|Windows)/iu.test(probe.os) || !probe.os)
     return {
       supported: false,
-      reason: `Can't run here: ${label} runs Windows. BuildDog servers run on Linux and macOS; on a Windows PC, use WSL.`,
+      reason: copy.main.environments.ssh.sshConnectScript.cantRunHereRunsWindows(label),
       notes,
     }
   else
     return {
       supported: false,
-      reason: `Can't run here: ${label} runs ${probe.os}, and BuildDog servers run on Linux and macOS.`,
+      reason: copy.main.environments.ssh.sshConnectScript.cantRunHereRunsAnd(label, probe.os),
       notes,
     }
   const arch =
@@ -393,14 +399,14 @@ export function assessProbe(
   if (!arch)
     return {
       supported: false,
-      reason: `Can't run here: ${label} is a ${probe.machine} machine, and BuildDog runs on x64 and arm64.`,
+      reason: copy.main.environments.ssh.sshConnectScript.cantRunHereIsA(label, probe.machine),
       notes,
     }
   if (os === 'linux') {
     if (probe.libc === 'musl')
       return {
         supported: false,
-        reason: `Can't run here: ${label} uses musl (as Alpine does), and BuildDog's runtime needs glibc. Use a glibc distribution.`,
+        reason: copy.main.environments.ssh.sshConnectScript.cantRunHereUsesMusl(label),
         notes,
       }
     const glibc = /^glibc-(\d+)\.(\d+)/u.exec(probe.libc)
@@ -409,7 +415,12 @@ export function assessProbe(
       if (major < GLIBC_FLOOR[0] || (major === GLIBC_FLOOR[0] && minor < GLIBC_FLOOR[1]))
         return {
           supported: false,
-          reason: `Can't run here: ${label} has glibc ${major}.${minor}, and BuildDog's runtime needs ${GLIBC_FLOOR.join('.')} or later.`,
+          reason: copy.main.environments.ssh.sshConnectScript.cantRunHereHasGlibc(
+            label,
+            major,
+            minor,
+            GLIBC_FLOOR.join('.'),
+          ),
           notes,
         }
     }
@@ -426,15 +437,15 @@ export function assessProbe(
   if (!probe.writable)
     return {
       supported: false,
-      reason: `Can't install on ${label}: ${probe.baseExisting || probe.base} is not writable by you.`,
+      reason: copy.main.environments.ssh.sshConnectScript.cantInstallOnIsNot(label, probe.baseExisting || probe.base),
       notes,
     }
   if (!probe.exec)
     return {
       supported: false,
       reason: input.installDir
-        ? `Can't run programs from ${input.installDir} on ${label} (it is mounted noexec). Choose a directory on another mount.`
-        : `Can't run programs from your home on ${label} (it is mounted noexec). Choose an install directory on another mount in this machine's settings.`,
+        ? copy.main.environments.ssh.sshConnectScript.cantRunProgramsFromOn(input.installDir, label)
+        : copy.main.environments.ssh.sshConnectScript.cantRunProgramsFromYour(label),
       notes,
     }
   const needs = {
@@ -563,13 +574,13 @@ export function locateServer(
   if (otherHost)
     return {
       action: 'blocked',
-      reason: `A BuildDog server is already running for this home on ${otherHost}. One server serves one home.`,
+      reason: copy.main.environments.ssh.sshConnectScript.aBuildDogServerIsAlready(otherHost),
       offerUpgrade: false,
     }
   if (!record)
     return {
       action: 'blocked',
-      reason: `${label} runs a BuildDog server that was started another way, and this app can only reach one a desktop started. Stop it on ${label} to let BuildDog start its own.`,
+      reason: copy.main.environments.ssh.sshConnectScript.runsABuildDogServerThat(label),
       offerUpgrade: false,
     }
   const version = typeof record.version === 'string' ? record.version : '?'
@@ -585,26 +596,26 @@ export function locateServer(
   if (compatibility === 'client-outdated')
     return {
       action: 'blocked',
-      reason: `${label} runs BuildDog server ${version}, which needs a newer BuildDog than this app (${app.version}). Update this app to use it.`,
+      reason: copy.main.environments.ssh.sshConnectScript.runsBuildDogServerWhichNeeds(label, version, app.version),
       offerUpgrade: false,
     }
   // A version this app cannot place is never replaced: it may be the newer one.
   if (order === null)
     return {
       action: 'blocked',
-      reason: `${label} runs a BuildDog server whose version (${version}) this app (${app.version}) cannot compare with its own, so BuildDog left it alone.`,
+      reason: copy.main.environments.ssh.sshConnectScript.runsABuildDogServerWhose(label, version, app.version),
       offerUpgrade: false,
     }
   if (order > 0)
     return {
       action: 'blocked',
-      reason: `${label} runs BuildDog server ${version}; this app is ${app.version}. Update this app to use it.`,
+      reason: copy.main.environments.ssh.sshConnectScript.runsBuildDogServerThisApp(label, version, app.version),
       offerUpgrade: false,
     }
   if (origin === 'bootstrap') return upgrade()
   return {
     action: 'blocked',
-    reason: `${label} runs BuildDog server ${version}, started outside this app, which this app (${app.version}) cannot use. Update it to connect.`,
+    reason: copy.main.environments.ssh.sshConnectScript.runsBuildDogServerStartedOutside(label, version, app.version),
     offerUpgrade: true,
   }
 }

@@ -18,6 +18,7 @@ import { foreignPackageManager, npmGlobalPrefix, type CliInstallFs } from './cli
 import type { PluginManifest } from '../shared/plugin-manifest'
 import type { CliUpdateCommand } from '../shared/electron-api'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
+import { copy } from '../shared/copy'
 
 /** What put the CLI where it is, as far as its path says. */
 export type CliUpdateSource =
@@ -161,7 +162,7 @@ export function planCliUpdate(input: CliUpdatePlanInput): CliUpdatePlan {
         kind: 'manual',
         source: 'homebrew',
         command: commandLine('brew', args),
-        reason: `${name} was installed with Homebrew, but ${STUDIO_PRODUCT_NAME} could not find the brew that installed it.`,
+        reason: copy.main.cliUpdatePlan.wasInstalledWithHomebrewBut(name, STUDIO_PRODUCT_NAME),
       }
     }
     return run('homebrew', { path: brew }, args, { display: 'brew' })
@@ -209,7 +210,7 @@ export function planCliUpdate(input: CliUpdatePlanInput): CliUpdatePlan {
     kind: 'manual',
     source: 'unknown',
     command: native?.installer ?? null,
-    reason: `${STUDIO_PRODUCT_NAME} cannot tell how ${name} at ${resolvedPath} was installed, so it does not update it.`,
+    reason: copy.main.cliUpdatePlan.cannotTellHowAtWas(STUDIO_PRODUCT_NAME, name, resolvedPath),
   }
 }
 
@@ -218,7 +219,7 @@ function foreignManagerPlan(manager: string, npm: string | null, name: string): 
     kind: 'manual',
     source,
     command,
-    reason: `${name} was installed with ${manager}. Update it with ${manager}, the way it was installed.`,
+    reason: copy.main.cliUpdatePlan.wasInstalledWithUpdateIt(name, manager),
   })
   switch (manager) {
     case 'Volta':

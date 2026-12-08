@@ -21,6 +21,7 @@ import { PanePartitions, sshMachineOfRoute } from './pane-partitions'
 import { SshEnvironments } from './ssh-environments'
 import { broadcastToAllWindows } from '../../window-broadcast'
 import { prefixedId } from '../../../shared/random-id'
+import { copy } from '../../../shared/copy'
 
 // The desktop's SSH machines (phase 8), composed in main: the saved machines
 // and their sessions, their IPC, the pane's partitions behind their forwards,
@@ -83,7 +84,9 @@ export function createDesktopSsh(deps: {
   const agentImage = async (): Promise<ContainerImage> => {
     const installed = await detectAgentCliAvailability().catch((error: unknown) => {
       throw new Error(
-        `BuildDog could not tell which agents are set up on this computer (${error instanceof Error ? error.message : String(error)}), so it cannot work out a container's image. Try again in a moment.`,
+        copy.main.environments.ssh.desktopSsh.buildDogCouldNotTellWhich(
+          error instanceof Error ? error.message : String(error),
+        ),
       )
     })
     return imageForSetUp(listPluginRegistryEntries(), installed)
@@ -162,7 +165,9 @@ export function createDesktopSsh(deps: {
 function serveSshToServer(server: ShellServerLink, environments: SshEnvironments): void {
   server.rpc.handle(SHELL_METHODS.sshOpen, async (params) => {
     const { key, purpose } = (params ?? {}) as { key?: unknown; purpose?: unknown }
+    // not-copy: The desktop's own server always sends a machine key, so only a broken caller reaches this.
     if (typeof key !== 'string' || !/^ssh:[A-Za-z0-9_-]+$/u.test(key)) throw new Error('That is not an SSH machine.')
+    // not-copy: The desktop's own server always asks for the studio stream, so only a broken caller reaches this.
     if (purpose !== 'studio') throw new Error('That is not a stream the server opens.')
     const { stream, label } = await environments.openStream(key, purpose)
     const { port1, port2 } = new MessageChannelMain()
@@ -170,7 +175,7 @@ function serveSshToServer(server: ShellServerLink, environments: SshEnvironments
     if (!server.attachSshPort?.(clientId, port2)) {
       stream.destroy()
       port1.close()
-      throw new Error('BuildDog server is restarting.')
+      throw new Error(copy.main.environments.ssh.desktopSsh.buildDogServerIsRestarting)
     }
     splicePort(port1, stream)
     return { clientId, label }

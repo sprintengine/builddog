@@ -48,6 +48,7 @@ import {
 } from '../shared/extension-scaffold'
 import { installedStudioPlatform } from '../server/platform/platform'
 import { defaultUserModuleRoot } from './modules/user-module-registry'
+import { copy } from '../shared/copy'
 
 /** The SDK version a scaffolded project depends on: this build's own. */
 export const SCAFFOLD_SDK_VERSION: string = sdkPackage.version
@@ -214,37 +215,40 @@ export function createExtensionScaffoldHandlers(overrides: Partial<ExtensionScaf
       start: { templateId?: string; parts?: readonly string[] } = {},
     ): Promise<ExtensionScaffoldCreateResult> {
       if (!input || typeof input !== 'object')
-        return { ok: false, code: 'invalid_input', message: 'Nothing to create.' }
+        return { ok: false, code: 'invalid_input', message: copy.main.extensionScaffold.nothingToCreate }
       const { id, ideaMarkdown } = input
-      if (!isString(id)) return { ok: false, code: 'invalid_id', message: 'Name the extension.' }
+      if (!isString(id)) return { ok: false, code: 'invalid_id', message: copy.main.extensionScaffold.nameTheExtension }
       const idProblem = extensionIdProblem(id)
       if (idProblem) return { ok: false, code: 'invalid_id', message: idProblem }
       const where = place(input)
-      if (!where) return { ok: false, code: 'no_parent', message: 'Choose the folder the extension goes in.' }
+      if (!where)
+        return { ok: false, code: 'no_parent', message: copy.main.extensionScaffold.chooseTheFolderTheExtension }
       if (ideaMarkdown !== undefined && (!isString(ideaMarkdown) || ideaMarkdown.length > MAX_IDEA_CHARS)) {
-        return { ok: false, code: 'invalid_input', message: `The brief is longer than ${MAX_IDEA_CHARS} characters.` }
+        return {
+          ok: false,
+          code: 'invalid_input',
+          message: copy.main.extensionScaffold.theBriefIsLongerThan(MAX_IDEA_CHARS),
+        }
       }
 
       const { parent, folder } = where
       const state = stateOf(where, id)
       if (state === 'no_parent') {
-        return { ok: false, code: 'no_parent', message: `${parent} is not a folder any more. Choose another folder.` }
+        return { ok: false, code: 'no_parent', message: copy.main.extensionScaffold.isNotAFolderAny(parent) }
       }
       if (state === 'extension') return { ok: true, folder, existing: true }
       if (state === 'taken') {
         return {
           ok: false,
           code: 'dir_not_empty',
-          message: `${folder} already has files in it. ${
-            input.folder !== undefined ? 'Choose an empty folder.' : 'Choose another name.'
-          }`,
+          message: copy.main.extensionScaffold.alreadyHasFilesIn(folder, input.folder !== undefined),
         }
       }
       if (state === 'installed') {
         return {
           ok: false,
           code: 'installed',
-          message: `An extension named ${id} is already installed on this computer. Choose another name.`,
+          message: copy.main.extensionScaffold.anExtensionNamedIsAlready(id),
         }
       }
 
@@ -253,7 +257,7 @@ export function createExtensionScaffoldHandlers(overrides: Partial<ExtensionScaf
           mkdirSync(parent, { recursive: true })
         } catch (caught) {
           const reason = caught instanceof Error ? caught.message : String(caught)
-          return { ok: false, code: 'io_error', message: `${parent} could not be made: ${reason}` }
+          return { ok: false, code: 'io_error', message: copy.main.extensionScaffold.couldNotBeMade(parent, reason) }
         }
       }
 

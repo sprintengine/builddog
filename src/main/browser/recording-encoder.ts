@@ -17,6 +17,7 @@ import {
   type BrowserRecordingStarted,
 } from '../../shared/browser'
 import type { RecordingEncoder, RecordingEncoderStarted, RecordingFailure } from './browser-recorder'
+import { copy } from '../../shared/copy'
 
 // The desktop's recording encoder: the window that hosts a tab records it.
 //
@@ -177,7 +178,7 @@ export function createHostRecordingEncoder(deps: {
     if (!recording.answerStart) {
       // Its start was already answered (stopped as it began). A window that
       // then could not capture has nothing more to send, so it ends here.
-      if (payload.ok !== true) end(recording, { error: 'The recording was stopped as it began.' })
+      if (payload.ok !== true) end(recording, { error: copy.main.browser.recordingEncoder.theRecordingWasStoppedAs })
       return
     }
     const answer = recording.answerStart
@@ -263,14 +264,14 @@ export function createHostRecordingEncoder(deps: {
       const recording = running.get(recordingId)
       if (!recording) return
       if (recording.host.isDestroyed()) {
-        end(recording, { error: 'The window hosting the tab closed.' })
+        end(recording, { error: copy.main.browser.recordingEncoder.theWindowHostingTheTab })
         return
       }
       // Still waiting for its turn on the window: the window was never asked,
       // so a stop sent there would find nothing, and the start would go out
       // after it and capture a recording nobody is waiting for. It ends here.
       if (!recording.sent) {
-        end(recording, { error: 'The recording was stopped as it began.' })
+        end(recording, { error: copy.main.browser.recordingEncoder.theRecordingWasStoppedAs })
         return
       }
       // A start still waiting is answered now; the window stops whatever began.

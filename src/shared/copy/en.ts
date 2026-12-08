@@ -968,6 +968,3415 @@ export const en = {
       },
     },
   },
+  main: {
+    marketplace: {
+      // src/main/marketplace/skill-content.ts
+      skillContent: {
+        digestListingIsEmpty: 'Digest listing is empty.',
+        digestListingDoesNotReproduce: 'Digest listing does not reproduce the recorded contentDigest.',
+        bundledContentHasFilesThe: (files: unknown) =>
+          `Bundled content has files the digest listing does not: ${files}.`,
+        bundledContentIsMissingListed: (files: unknown) => `Bundled content is missing listed files: ${files}.`,
+        bundledFileDoesNotMatch: (path: unknown) => `Bundled file ${path} does not match its recorded digest.`,
+      },
+      // src/main/marketplace/studio-marketplace.ts
+      studioMarketplace: {
+        theMarketplaceCouldNotBe: 'The marketplace could not be read.',
+        isNotInTheMarketplace: (id: unknown) => `${id} is not in the marketplace.`,
+        anExtensionIdIsRequired: 'An extension id is required.',
+        openThisWorkspaceInBuildDog: 'Open this workspace in BuildDog, then install again.',
+      },
+      // src/main/marketplace/plugin-download.ts
+      pluginDownload: {
+        skillHasAnUnusableBundled: (name: unknown) => `Skill “${name}” has an unusable bundled folder path.`,
+        skillResolvesOutsideItsBundled: (name: unknown) =>
+          `Skill “${name}” resolves outside its bundled payload directory.`,
+        bundledContentForSkillFailed: (name: unknown, message: unknown) =>
+          `Bundled content for skill “${name}” failed integrity verification: ${message} Reinstalling or updating BuildDog restores the packaged catalogue.`,
+        thisClaudeCodePluginBundles:
+          'This Claude Code plugin bundles no skills. BuildDog installs plugin skills only; its commands run inside Claude Code sessions.',
+        theBundledSkillContentChanged:
+          'The bundled skill content changed since it was verified (the app or its catalogue updated). Review and trust the plugin again.',
+        notInstallableOfflineYet:
+          'This plugin isn’t installable offline yet — its skill content isn’t bundled with this version of BuildDog. It may become installable after an app update refreshes the catalogue.',
+      },
+      // src/main/marketplace/plugin-lifecycle.ts
+      pluginLifecycle: {
+        theTrustApprovalIsFor: 'The trust approval is for a different extension.',
+        isNotAClaudeCode: (name: unknown) => `${name} is not a Claude Code plugin, so there is nothing to install.`,
+        claudeCodePluginRequiresTrust: 'Claude Code plugin requires trust approval before install.',
+        grantTrustInTheMarketplace: 'Grant trust in the marketplace trust gate before installing this plugin.',
+        workspaceRootIsRequiredTo: 'Workspace root is required to install Claude Code plugin skills.',
+        aSkillFolderNamedAlready: (dir: unknown, harnessDir: unknown) =>
+          `A skill folder named "${dir}" already exists in ${harnessDir}/skills and is not owned by this plugin. Remove or rename it, then install again.`,
+        couldNotSnapshotPreviousMarketplace: (message: unknown) =>
+          `Could not snapshot previous marketplace plugin install: ${message}`,
+        partialCopyRolledBack: 'Partial copy rolled back.',
+        couldNotCopyPluginSkill: (dir: unknown, error: unknown) => `Could not copy plugin skill "${dir}": ${error}`,
+        installedFor: (harnesses: unknown) => `Installed for ${harnesses}.`,
+        couldNotRemovePreviousMarketplace: (message: unknown) =>
+          `Could not remove previous marketplace plugin components: ${message}`,
+        couldNotWriteMarketplacePlugin: (error: unknown) =>
+          `Could not write marketplace plugin install receipt: ${error}`,
+        pluginIdIsRequired: 'Plugin id is required.',
+        marketplacePluginIsNotInstalled: (pluginId: unknown) => `Marketplace plugin ${pluginId} is not installed.`,
+        workspaceRootIsRequiredTo2: 'Workspace root is required to uninstall skill components.',
+        thisExtensionChangedAfterYou:
+          'This extension changed after you reviewed it, so nothing was installed. Review it again.',
+        installedContentDoesNotMatch: 'Installed content does not match the reviewed content.',
+        rollbackAfterFailedMarketplace: (installMessage: unknown, rollbackMessage: unknown) =>
+          `${installMessage} Rollback after failed marketplace install also failed: ${rollbackMessage}`,
+        restoreOfPreviousMarketplaceInstall: (installMessage: unknown, restoreMessage: unknown) =>
+          `${installMessage} Restore of previous marketplace install also failed: ${restoreMessage}`,
+        marketplacePluginRegistryEntryIs: 'Marketplace plugin registry entry is invalid.',
+        marketplacePluginInstallReceiptStore: (error: unknown) =>
+          `Marketplace plugin install receipt store is invalid: ${error}`,
+        schemaVersionMustBeAndPlugins: (schemaVersion: unknown) =>
+          `schemaVersion must be ${schemaVersion} and plugins must be an object.`,
+        pluginsPluginIdIsNot: (pluginId: unknown) => `plugins.${pluginId}: plugin id is not safe.`,
+        receiptMustBeAnObject: (path: unknown) => `${path}: receipt must be an object.`,
+        idIdIsRequiredAnd: (path: unknown) => `${path}.id: id is required and must be a safe identifier.`,
+        displayNameDisplayNameIsRequired: (path: unknown) => `${path}.displayName: displayName is required.`,
+        versionVersionMustBeA: (path: unknown) => `${path}.version: version must be a non-negative integer.`,
+        sourceUrlSourceUrlMustBeA: (path: unknown) => `${path}.sourceUrl: sourceUrl must be a string.`,
+        classificationClassificationMustBe: (path: unknown) =>
+          `${path}.classification: classification must be verified, community, or unsigned.`,
+        installedAtInstalledAtIsRequired: (path: unknown) => `${path}.installedAt: installedAt is required.`,
+        componentsComponentsMustBeAn: (path: unknown) => `${path}.components: components must be an array.`,
+        componentMustBeAnObject: (path: unknown) => `${path}: component must be an object.`,
+        kindUnsupportedComponentKind: (path: unknown) => `${path}.kind: unsupported component kind.`,
+        idComponentIdMustBe: (path: unknown) => `${path}.id: component id must be safe.`,
+        installedDirNameInstalledDirectory: (path: unknown) =>
+          `${path}.installedDirName: installed directory name must be safe.`,
+        mustBeAnArray: (path: unknown) => `${path}: must be an array.`,
+        valueMustBeASafe: (path: unknown, index: unknown) => `${path}[${index}]: value must be a safe string.`,
+      },
+      // src/main/marketplace/plugin-verify.ts
+      pluginVerify: {
+        marketplacePluginRegistryEntryIs: 'Marketplace plugin registry entry is invalid.',
+      },
+      // src/main/marketplace/registry-client.ts
+      registryClient: {
+        marketplaceRegistryReturned304Not:
+          'Marketplace registry returned 304 Not Modified, but no usable cache exists.',
+        marketplaceRegistryReturnedInvalid: 'Marketplace registry returned invalid marketplace.json.',
+        packagedMarketplaceRegistrySeedIs: 'Packaged marketplace registry seed is invalid.',
+        showingPackagedMarketplaceRegistry: (failureMessage: unknown) =>
+          `${failureMessage} Showing packaged marketplace registry seed.`,
+        marketplaceRegistryURLMustUse: 'Marketplace registry URL must use HTTPS.',
+        marketplaceRegistryURLIsInvalid: 'Marketplace registry URL is invalid.',
+        registryIsOffline: (detail: string) => `Marketplace registry is offline. ${detail}`,
+        registryFetchFailedWithHTTP: (status: number) => `Marketplace registry fetch failed with HTTP ${status}.`,
+        registryResponseCouldNotBeRead: (detail: string) =>
+          `Marketplace registry response could not be read. ${detail}`,
+      },
+    },
+    mcpConfigReaders: {
+      // src/main/mcp-config-readers/claude-code.ts
+      claudeCode: {
+        expectedAJSONObjectAt: 'Expected a JSON object at the root of the MCP config.',
+      },
+      // src/main/mcp-config-readers/codex.ts
+      codex: {
+        unterminatedTOMLValueForKey: (key: unknown) => `Unterminated TOML value for key "${key}".`,
+        unbalancedTOMLValue: 'Unbalanced TOML value.',
+        invalidTOMLArrayValue: 'Invalid TOML array value.',
+        invalidTOMLInlineTableValue: 'Invalid TOML inline table value.',
+      },
+      // src/main/mcp-config-readers/opencode.ts
+      opencode: {
+        expectedAJSONObjectAt: 'Expected a JSON object at the root of the MCP config.',
+      },
+      // src/main/mcp-config-readers/reader.ts
+      reader: {
+        noMCPConfigFileHere: 'No MCP config file here.',
+      },
+      // src/main/mcp-config-readers/resolve-servers.ts
+      resolveServers: {
+        noMCPConfigReaderFor: (format: unknown, pluginId: unknown) =>
+          `No MCP config reader for format "${format}", declared by plugin "${pluginId}".`,
+      },
+    },
+    // src/main/mcp-config-service.ts
+    mcpConfigService: {
+      workspaceRootDoesNotExist: 'Workspace root does not exist.',
+      pluginHasNoMCPConfig: (pluginId: unknown) =>
+        `Plugin "${pluginId}" has no MCP config writer; BuildDog-launched agents require an mcpConfig block for the app-owned gateway.`,
+      pluginDoesNotDeclareAn: (pluginId: unknown) =>
+        `Plugin "${pluginId}" does not declare an mcpConfig block; skipping MCP sync for this CLI.`,
+      pluginDoesNotSupportManaged: (pluginId: unknown) =>
+        `Plugin "${pluginId}" does not support managed MCP servers; BuildDog-launched agents require MCP support via capabilities.mcpServers.`,
+      pluginDoesNotDeclareMCP: (pluginId: unknown) =>
+        `Plugin "${pluginId}" does not declare MCP server support; skipping MCP sync for this CLI.`,
+      isMissingACommand: (name: unknown) => `${name} is missing a command.`,
+      commandWasNotFound: (name: unknown, command: unknown) => `${name} command was not found: ${command}`,
+      isMissingAURL: (name: unknown) => `${name} is missing a URL.`,
+      expectsEnvironmentVariable: (name: unknown, envVar: unknown) => `${name} expects environment variable ${envVar}.`,
+      mCPSyncWriterForFormat: (format: unknown, id: unknown) =>
+        `MCP sync writer for format "${format}" is not implemented yet; BuildDog-launched agents require a workspace stdio MCP config writer for plugin "${id}".`,
+      mCPSyncWriterForFormat2: (format: unknown, id: unknown) =>
+        `MCP sync writer for format "${format}" is not implemented yet; declared in plugin "${id}".`,
+      claudeUserScopedMCPSync: (name: unknown) =>
+        `Claude user-scoped MCP sync is not implemented yet for ${name}; use workspace scope or claude mcp add.`,
+      isNotValidJSONFix: (path: unknown) => `${path} is not valid JSON. Fix it before syncing Claude MCPs.`,
+      doesNotContainTheManaged: (mcpJsonPath: unknown) =>
+        `${mcpJsonPath} does not contain the managed BuildDog MCP entry that was just written; refusing to pre-approve the server id.`,
+      couldNotVerifyBeforeApproving: (mcpJsonPath: unknown, detail: unknown) =>
+        `Could not verify ${mcpJsonPath} before approving the BuildDog MCP server: ${detail}`,
+      isNotValidJSONFix2: (settingsPath: unknown) =>
+        `${settingsPath} is not valid JSON. Fix it before syncing the required BuildDog MCP server.`,
+      openCodeMCPConfigSupportsLocal: (name: unknown) =>
+        `OpenCode MCP config supports local (stdio) and remote (HTTP) servers only; SSE server ${name} cannot be synced. Use an HTTP endpoint instead.`,
+      opencodeJsonIsNotValid: `opencode.json is not valid JSON. Fix it before syncing OpenCode MCPs.`,
+      cannotSyncMCPConfigFor: (client: unknown, directory: unknown) =>
+        `Cannot sync MCP config for ${client}: expected ${directory} to be a directory, but it is a file. Rename or remove that file, or disable MCP sync for this CLI.`,
+      cannotSyncMCPConfigFor2: (client: unknown, path: unknown) =>
+        `Cannot sync MCP config for ${client}: expected ${path} to be a config file, but it is a directory. Rename or remove that directory, or disable MCP sync for this CLI.`,
+      cannotWriteMcpConfigFor: (client: string, path: string, detail: string | null) =>
+        `Cannot write MCP config for ${client} at ${path}: ${detail ?? 'Unknown filesystem error.'}`,
+      cannotSyncMcpConfigAt: (client: string, path: string, detail: string | null) =>
+        `Cannot sync MCP config for ${client} at ${path}: ${detail ?? 'Unknown filesystem error.'}`,
+    },
+    mobile: {
+      control: {
+        // src/main/mobile/control/backlog.ts
+        backlog: {
+          backlogItemPathsMustBe: 'Backlog item paths must be relative markdown paths under backlog/.',
+        },
+        // src/main/mobile/control/pull-request.ts
+        pullRequest: {
+          thatIsNotAGitHub: 'That is not a GitHub pull request address.',
+          gitHubsCommandLineToolGh: "GitHub's command line tool (gh) is not installed on this desktop.",
+          gitHubsRateLimitIsSpent: "GitHub's rate limit is spent for now. Try again later.",
+          gitHubDidNotAnswerIn: 'GitHub did not answer in time.',
+          gitHubAnsweredWithSomethingThis: 'GitHub answered with something this desktop could not read.',
+          thisDesktopCouldNotRead:
+            'This desktop could not read the pull request from GitHub. Check that gh is signed in there.',
+          thisPullRequestDoesNot: (path: unknown) => `This pull request does not change ${path}.`,
+        },
+        // src/main/mobile/control/workspace.ts
+        workspace: {
+          workspaceIsNotAvailableOn: 'Workspace is not available on this desktop.',
+          workspacePathMustBeAbsolute: 'Workspace path must be absolute.',
+          workspacePathIsOutsideThe: 'Workspace path is outside the allowed workspace roots.',
+          workspacePathMustBeA: 'Workspace path must be a directory.',
+          workspacePathIsNotAccessible: 'Workspace path is not accessible.',
+        },
+      },
+    },
+    modelDiscovery: {
+      // src/main/model-discovery/agent-sdk-probe.ts
+      agentSdkProbe: {
+        modelsCannotBeListedUnder: (displayName: unknown) => `${displayName} models cannot be listed under WSL yet.`,
+        wasFoundButItsPath: (displayName: unknown) => `${displayName} was found, but its path could not be resolved.`,
+        didNotListItsModels: (displayName: unknown, seconds: unknown) =>
+          `${displayName} did not list its models within ${seconds} s.`,
+        answeredWithoutAModelList: (displayName: unknown) => `${displayName} answered without a model list.`,
+        didNotListItsModels2: (displayName: unknown, detail: unknown) =>
+          `${displayName} did not list its models: ${detail}`,
+      },
+      // src/main/model-discovery/service.ts
+      service: {
+        didNotListItsModels: (displayName: unknown, seconds: unknown) =>
+          `${displayName} did not list its models within ${seconds} s.`,
+        couldNotTellWhetherIs: (displayName: unknown) =>
+          `Could not tell whether ${displayName} is installed, so its models were not checked.`,
+        listedNoModels: (displayName: unknown) => `${displayName} listed no models.`,
+      },
+    },
+    moduleHost: {
+      // src/main/module-host/broker-http.ts
+      brokerHttp: {
+        theRequestToFailed: (label: unknown) => `The request to ${label} failed.`,
+        answeredWithARedirectWhich: (label: unknown) =>
+          `${label} answered with a redirect, which the host does not follow.`,
+        readingTheAnswerFromFailed: (label: unknown) => `Reading the answer from ${label} failed.`,
+        theRequestToTimedOut: (label: unknown, timeoutMs: unknown) =>
+          `The request to ${label} timed out after ${timeoutMs}ms.`,
+        theAnswerFromIsLarger: (label: unknown, limit: unknown) =>
+          `The answer from ${label} is larger than ${limit}, so it was not read.`,
+      },
+      // src/main/module-host/extension-frame-calls.ts
+      extensionFrameCalls: {
+        isNotAHostMethod: (method: unknown) => `"${method}" is not a host method a frame may call.`,
+        thisSurfaceOfExtensionWas: (moduleId: unknown) =>
+          `This surface of extension "${moduleId}" was drawn before it changed; it is drawn again.`,
+        eventNamesOneOfBuildDogs: (events: unknown) => `"event" names one of BuildDog's events: ${events}.`,
+      },
+      // src/main/module-host/extension-host-gate.ts
+      extensionHostGate: {
+        isNotAHostMethod: (method: unknown) => `"${method}" is not a host method an extension may call.`,
+        extensionIsNotApprovedAs: (extensionId: unknown, method: unknown) =>
+          `Extension "${extensionId}" is not approved as it is now, so BuildDog refused "${method}". Approve it in Settings → Extensions.`,
+        extensionWasNotApprovedFor: (extensionId: unknown, extension: unknown, method: unknown) =>
+          `Extension "${extensionId}" was not approved for "${extension}", which "${method}" needs.`,
+        actsWithTheSignIn: (method: unknown, label: unknown) =>
+          `"${method}" acts with the sign-in of the person at this machine, so only they can set it off; ${label} cannot.`,
+        reachesThisMachinesTerminalsWhich: (method: unknown, label: unknown) =>
+          `"${method}" reaches this machine's terminals, which no browser reaches, so ${label} cannot set it off.`,
+        reachesThisMachinesTerminalsSo: (method: unknown, label: unknown) =>
+          `"${method}" reaches this machine's terminals, so only the person at this machine can set it off; ${label} cannot.`,
+        ofExtensionNeedsWhichDoes: (method: unknown, extensionId: unknown, needed: unknown, label: unknown) =>
+          `"${method}" of extension "${extensionId}" needs "${needed}", which ${label} does not hold.`,
+      },
+      // src/main/module-host/load-modules.ts
+      loadModules: {
+        extensionDidNotFinishStarting: (id: unknown, seconds: unknown) =>
+          `Extension "${id}" did not finish starting within ${seconds}s.`,
+        extensionFailedToLoad: (id: unknown) => `Extension "${id}" failed to load`,
+      },
+      // src/main/module-host/main-host.ts
+      mainHost: {
+        extensionMethodAnsweredAResult: (moduleId: unknown, method: unknown, problem: unknown) =>
+          `Extension "${moduleId}" method "${method}" answered a result that is not JSON: ${problem}`,
+        extensionMethodAnsweredNeitherOk: (moduleId: unknown, method: unknown) =>
+          `Extension "${moduleId}" method "${method}" answered neither { ok: true, result } nor { ok: false, code, message }.`,
+        extensionDeclaresItsMethodsAs: (moduleId: unknown) =>
+          `Extension "${moduleId}" declares its methods as an object of name to method.`,
+        extensionMethodIsNotA: (moduleId: unknown, name: unknown) =>
+          `Extension "${moduleId}" method "${name}" is not a method name: a lower-case letter, then letters, digits, dots and dashes, at most 100.`,
+        extensionAlreadyDeclares: (moduleId: unknown, name: unknown) =>
+          `Extension "${moduleId}" already declares "${name}".`,
+        extensionMethodMustSayIts: (moduleId: unknown, name: unknown) =>
+          `Extension "${moduleId}" method "${name}" must say its access: "read" or "operate".`,
+        extensionMethodHasNoParams: (moduleId: unknown, name: unknown) =>
+          `Extension "${moduleId}" method "${name}" has no params validator; every method reads its params.`,
+        extensionMethodHasNoHandler: (moduleId: unknown, name: unknown) =>
+          `Extension "${moduleId}" method "${name}" has no handler.`,
+        extensionIsNotRunningOn: (moduleId: unknown) =>
+          `Extension "${moduleId}" is not running on this BuildDog: it is not installed, is switched off, or did not load.`,
+        extensionDeclaresNoMethod: (moduleId: unknown, method: unknown) =>
+          `Extension "${moduleId}" declares no method "${method}".`,
+        extensionRefusedTheParamsOf: (moduleId: unknown, method: unknown) =>
+          `Extension "${moduleId}" refused the params of "${method}".`,
+        extension: (sourceModuleId: unknown, message: unknown) => `Extension "${sourceModuleId}" ${message}`,
+        extensionEmittedAPayloadThat: (sourceModuleId: unknown, topic: unknown, problem: unknown) =>
+          `Extension "${sourceModuleId}" emitted a "${topic}" payload that cannot be sent to a client: ${problem}.`,
+        sidecarWasRegisteredWithoutA: (id: unknown) =>
+          `Sidecar "${id}" was registered without a lifecycle and cannot be started.`,
+        sidecarFailedToStart: (id: unknown) => `Sidecar "${id}" failed to start`,
+        serviceIsNotAvailableTo: (key: unknown) => `Service "${key}" is not available to third-party modules.`,
+        extensionCannotChangeService: (moduleId: unknown, key: unknown) =>
+          `Extension "${moduleId}" cannot change service "${key}".`,
+        extensionCalledServiceAsModule: (moduleId: unknown, key: unknown, claimedModuleId: unknown) =>
+          `Extension "${moduleId}" called service "${key}" as module "${claimedModuleId}": a module reaches it only as itself.`,
+        extensionAssetPathMustBe: (moduleId: unknown, relativePath: unknown) =>
+          `Extension "${moduleId}" asset path must be a module-relative file path, got "${relativePath}".`,
+        extensionHasNoVerifiedFiles: (moduleId: unknown, relativePath: unknown) =>
+          `Extension "${moduleId}" has no verified files on disk, so "${relativePath}" has no path.`,
+        isNotAmongModuleS: (relativePath: unknown, moduleId: unknown) =>
+          `"${relativePath}" is not among module "${moduleId}"'s verified files.`,
+        extensionAssetResolvesOutsideThe: (moduleId: unknown, relativePath: unknown) =>
+          `Extension "${moduleId}" asset "${relativePath}" resolves outside the module.`,
+        extensionAssetChangedAfterIt: (moduleId: unknown, relativePath: unknown) =>
+          `Extension "${moduleId}" asset "${relativePath}" changed after it was verified.`,
+        moduleRegisteredHooksInBuildDogs: (moduleId: unknown) =>
+          `Module "${moduleId}" registered hooks in BuildDog's own process: only an extension's worker serves hooks.`,
+        moduleListenedForBuildDogsEvents: (moduleId: unknown) =>
+          `Module "${moduleId}" listened for BuildDog's events in BuildDog's own process: only an extension's worker hears them.`,
+        mCPToolFromExtensionIs: (name: unknown, moduleId: unknown) =>
+          `MCP tool "${name}" from extension "${moduleId}" is not declared in its extension.json (contributes.mcpTools).`,
+        extensionAskedForItsData: (moduleId: unknown) =>
+          `Extension "${moduleId}" asked for its data directory, and no storage service is provided.`,
+        workspaceGitInformationIsNot: 'Workspace git information is not available here.',
+        theWorkspacesGitInformationCould: "The workspace's git information could not be read.",
+        serviceIsAlreadyProvidedModule: (key: unknown, moduleId: unknown) =>
+          `Service "${key}" is already provided; module "${moduleId}" tried to provide it again.`,
+        extensionRequiresServiceWhichNo: (moduleId: unknown, key: unknown) =>
+          `Extension "${moduleId}" requires service "${key}", which no enabled module provides.`,
+        sidecarIsAlreadyRegisteredBy: (id: unknown, moduleId: unknown) =>
+          `Sidecar "${id}" is already registered by module "${moduleId}".`,
+        isNotOneOfBuildDogs: (action: unknown) => `"${action}" is not one of BuildDog's actions an extension may run.`,
+        extensionAskedToRunFor: (moduleId: unknown, action: unknown) =>
+          `Extension "${moduleId}" asked to run "${action}" for work no BuildDog window set off, so there is no window to run it in.`,
+        extensionDeclaresMethodAs: (moduleId: string, method: string, access: string) =>
+          `Extension "${moduleId}" declares "${method}" as ${access === 'operate' ? 'an operate' : 'a read'} method: call it with extension.${access}.`,
+      },
+      // src/main/module-host/module-backlog.ts
+      moduleBacklog: {
+        thisFileIsALink: 'This file is a link to a file outside the Backlog folder.',
+      },
+      // src/main/module-host/module-conversation-service.ts
+      moduleConversationService: {
+        aConversationRefNamesIts: 'A conversation ref names its workspaceId and agentId.',
+        workspaceHasNoProjectFolder: (workspaceId: unknown) => `Workspace "${workspaceId}" has no project folder.`,
+        thisConversationIsNoLonger: 'This conversation is no longer readable by this module.',
+      },
+      // src/main/module-host/module-github.ts
+      moduleGithub: {
+        aRouteIsAPrefixed: 'A route is a "/"-prefixed GitHub REST path such as "/repos/{owner}/{repo}".',
+        aRouteMayHoldOnly: 'A route may hold only path characters and {placeholders}; put query parameters in params.',
+        aRouteMayNotHold: 'A route may not hold empty, "." or ".." segments.',
+        paramsMustBeAnObject: 'params must be an object.',
+        theRoutesHasNoValue: (unfilled: unknown) => `The route's {${unfilled}} has no value in params.`,
+        aRoutePlaceholderIsWritten: 'A route placeholder is written {name}.',
+        aRouteParameterMayNot: 'A route parameter may not be "." or "..".',
+        parameterMustBeAString: (name: unknown) => `Parameter "${name}" must be a string, number or boolean.`,
+      },
+      // src/main/module-host/module-secrets.ts
+      moduleSecrets: {
+        moduleIdIsNotA: (moduleId: unknown) => `Module id "${moduleId}" is not a valid id.`,
+        secretNeedsAStringValue: (name: unknown) => `Secret "${name}" needs a string value.`,
+        secretNeedsANonEmpty: (name: unknown, limit: unknown) =>
+          `Secret "${name}" needs a non-empty value of at most ${limit} characters without line breaks or control characters.`,
+        fetchWithSecretNeedsAnInitWith: 'fetchWithSecret needs an init with a placement.',
+        methodIsNotOneFetchWithSecret: (method: unknown) => `Method "${method}" is not one fetchWithSecret sends.`,
+        headersMustBeAnObject: 'headers must be an object.',
+        isNotAValidHeader: (name: unknown) => `"${name}" is not a valid header name.`,
+        headerNeedsAStringValue: (name: unknown) => `Header "${name}" needs a string value without line breaks.`,
+        bodyMustBeAString: 'body must be a string.',
+        aRequestCarriesNoBody: (method: unknown) => `A ${method} request carries no body.`,
+        fetchWithSecretNeedsAPlacementHeader: 'fetchWithSecret needs a placement: { header } or { query }.',
+        placementHeaderMustBeA: 'placement.header must be a valid header name.',
+        placementSchemeMustBeBearer: 'placement.scheme must be "Bearer", "token", "Basic" or "".',
+        placementQueryMustNameA: 'placement.query must name a query parameter.',
+      },
+      // src/main/module-host/module-storage.ts
+      moduleStorage: {
+        moduleIdIsNotUsable: (moduleId: unknown) => `Module id "${moduleId}" is not usable as a storage folder.`,
+        workspaceRootMustBeAnAbsolute: 'workspaceRoot must be an absolute path (resolve it via the workspace context).',
+        watchNeedsAListenerFunction: 'watch needs a listener function.',
+        moduleIdIsNotUsable2: (moduleId: unknown) => `Module id "${moduleId}" is not usable as a data folder.`,
+      },
+    },
+    modules: {
+      // src/main/modules/agent-runtime-module.ts
+      agentRuntimeModule: {
+        terminalsAgentLaunchAndThe:
+          'Terminals, agent launch, and the session runtime that every other capability builds on. Always on.',
+        noOpenWorkspace: (workspaceId: unknown) => `No open workspace "${workspaceId}".`,
+      },
+      // src/main/modules/entry-containment.ts
+      entryContainment: {
+        mustResolveInsideTheModule: (field: unknown) => `${field} must resolve inside the module root.`,
+        mustBeANonEmpty: (field: unknown) => `${field} must be a non-empty path.`,
+        mustBeAnAbsolutePath: (field: unknown) => `${field} must be an absolute path for a module with no module root.`,
+      },
+      // src/main/modules/extension-approvals.ts
+      extensionApprovals: {
+        noBuildDogServerHereKeeps: 'No BuildDog server here keeps approvals for this data folder.',
+        theApprovalCouldNotBe: 'The approval could not be saved.',
+      },
+      // src/main/modules/extension-content.ts
+      extensionContent: {
+        isNotAmongTheExtensions: (path: unknown) => `${path} is not among the extension’s verified files.`,
+        isNotInsideTheExtension: (path: unknown) => `${path} is not inside the extension.`,
+        isNotAFile: (path: unknown) => `${path} is not a file.`,
+        isLargerThanKiB: (path: unknown, kib: unknown) => `${path} is larger than ${kib} KiB.`,
+        changedAfterTheExtensionWas: (path: unknown) =>
+          `${path} changed after the extension was verified, so it was not used.`,
+        couldNotBeRead: (path: unknown) => `${path} could not be read.`,
+        extensionMayNotRunAs: (key: unknown) => `Extension "${key}" may not run as it is now.`,
+        extensionHasNoSyntax: (key: unknown, id: unknown) => `Extension "${key}" has no syntax "${id}".`,
+        namesWhichIsMissingOr: (path: unknown) => `names ${path}, which is missing or too large.`,
+        namesWhichIsMissingOr2: (configuration: unknown) => `names ${configuration}, which is missing or too large.`,
+      },
+      // src/main/modules/extension-dev-folders.ts
+      extensionDevFolders: {
+        isNotAnAbsolutePath: (path: unknown) =>
+          `${path} is not an absolute path. Name the folder as an absolute path on the machine BuildDog runs on.`,
+        isNotAFolder: (path: unknown) => `${path} is not a folder.`,
+        isNotAFolderOn: (path: unknown) => `${path} is not a folder on the machine BuildDog runs on.`,
+        isInsideWhichBuildDogKeeps: (path: unknown, inside: unknown) =>
+          `${path} is inside ${inside}, which BuildDog keeps for itself. Develop the extension in a folder of your own.`,
+      },
+      // src/main/modules/extension-replacement-log.ts
+      extensionReplacementLog: {
+        doesNotRunInPlace: (command: unknown, action: unknown, key: unknown) =>
+          `"${command}" does not run in place of BuildDog's "${action}": ${key}, installed first, replaces it. Yours runs only while that one does not.`,
+        buildDogRanItsOwn: (action: unknown, method: unknown, why: unknown) =>
+          `BuildDog ran its own "${action}": "${method}" ${why}.`,
+      },
+      // src/main/modules/extension-surface-entries.ts
+      extensionSurfaceEntries: {
+        itsSurfacesAreHeldBack: 'Its surfaces are held back until you approve the extension.',
+        theSurfaceEntryIsMissing: (path: unknown) => `The surface entry ${path} is missing.`,
+        theSurfaceEntryIsNot: (path: unknown) => `The surface entry ${path} is not among the verified files.`,
+        extensionHasNo: (key: unknown, point: unknown, id: unknown) => `Extension "${key}" has no ${point} "${id}".`,
+        extensionDrawsNothingNow: (key: unknown) => `Extension "${key}" draws nothing now.`,
+      },
+      // src/main/modules/module-lifecycle.ts
+      moduleLifecycle: {
+        extensionIsNotAvailableHere: (moduleId: unknown) =>
+          `Extension "${moduleId}" is not available here: it is not installed, or switched off.`,
+        extensionIsNotInstalled: (moduleId: unknown) => `Extension "${moduleId}" is not installed.`,
+        extensionDeclaresNoSetting: (moduleId: unknown, key: unknown) =>
+          `Extension "${moduleId}" declares no setting "${key}".`,
+        extensionIsNotAvailableHere2: (moduleId: unknown) =>
+          `Extension "${moduleId}" is not available here: it is not installed, not approved as it is now, or switched off.`,
+        itHoldsNoExtensionBuildDog: 'It holds no extension BuildDog can read.',
+        buildDogHoldsAtMostDevelopment: (limit: unknown) =>
+          `BuildDog holds at most ${limit} development folders; remove one first.`,
+        holdsNoExtensionBuildDogCan: (folder: unknown) => `${folder} holds no extension BuildDog can load.`,
+        developmentFolderLoaded: (folder: unknown) => `Development folder ${folder} loaded.`,
+        thatIsNotADevelopment: 'That is not a development folder registered here.',
+        developmentFolderRemoved: (folder: unknown) => `Development folder ${folder} removed.`,
+        removedButCouldNotForget: (folder: unknown, problems: unknown) =>
+          `Removed ${folder}, but could not forget its approval (${problems}).`,
+        removedButCouldNotForget2: (folder: unknown, unforgotten: unknown) =>
+          `Removed ${folder}, but could not forget ${unforgotten}.`,
+        thatIsNotAModule: 'That is not a module id.',
+        theChoiceCouldNotBe: 'The choice could not be saved.',
+        extensionDoesNotMatchThe: (moduleId: unknown) =>
+          `Extension "${moduleId}" does not match the file digests extension.sig signs and cannot be approved.`,
+        extensionHasAnInvalidSignature: (moduleId: unknown) =>
+          `Extension "${moduleId}" has an invalid signature and cannot be approved.`,
+        extensionHoldsFilesAnExtension: (moduleId: unknown) =>
+          `Extension "${moduleId}" holds files an extension cannot ship, so approving it could not cover what runs. Install it again.`,
+        extensionChangedSinceYouReviewed: (moduleId: unknown) =>
+          `Extension "${moduleId}" changed since you reviewed it. Review what it asks for now, and approve that.`,
+        extensionIsNotInstalledA: (moduleId: unknown) =>
+          `Extension "${moduleId}" is not installed. A development folder is taken out with Remove, not uninstalled.`,
+        removedButCouldNotForget3: (moduleId: unknown, message: unknown) =>
+          `Removed "${moduleId}" but could not forget its approval: ${message}`,
+        removedButCouldNotForget4: (moduleId: unknown, unforgotten: unknown) =>
+          `Removed "${moduleId}" but could not forget ${unforgotten}.`,
+        thatExtensionsFolderIsNot: 'That extension’s folder is not inside the extensions folder, so it was left alone.',
+      },
+      // src/main/modules/module-signature.ts
+      moduleSignature: {
+        couldNotBeRead: 'could not be read.',
+      },
+      // src/main/modules/scheduled-agents-switch.ts
+      scheduledAgentsSwitch: {
+        startAChatAgentWith: 'Start a chat agent with a prompt on a schedule.',
+        startsEachScheduledAgentsChat: 'Starts each scheduled agent’s chat when its schedule comes round.',
+      },
+      // src/main/modules/third-party-module-view.ts
+      thirdPartyModuleView: {
+        itsFilesDoNotMatch: 'Its files do not match the digests extension.sig signs (tampered), so it will not run.',
+        itsSignatureIsInvalidSo: 'Its signature is invalid, so it will not run.',
+        itsFolderCannotBeRead:
+          'Its folder cannot be read as a development folder (too many files, or unreadable), so there is nothing to approve.',
+        itHoldsFilesAnExtension:
+          'It holds files an extension cannot ship, so there is nothing to approve. Install it again.',
+        itWaitsForYourApproval: 'It waits for your approval before it runs.',
+        itHasNoWorkerNothing: 'It has no worker; nothing runs in the background.',
+        itsWorkerRuns: 'Its worker runs.',
+        itsWorkerStartsWhenSomething: 'Its worker starts when something uses it.',
+        itsWorkerIsSwitchedOff: 'Its worker is switched off until you switch it on.',
+      },
+      // src/main/modules/user-module-registry.ts
+      userModuleRegistry: {
+        isNotAnInstallKey: (folderName: unknown) => `"${folderName}" is not an install key (<publisher>.<id>).`,
+        isNotAKeyBuildDog: (folderName: unknown) =>
+          `"${folderName}" is not a key BuildDog installs an extension from a folder under.`,
+        mustMatchItsFolder: (id: unknown, folderName: unknown) => `"${id}" must match its folder "${folderName}".`,
+        notFound: (filename: unknown) => `${filename} not found`,
+        isAlreadyTheDevelopmentFolder: (key: unknown, first: unknown) =>
+          `"${key}" is already the development folder ${first}; remove one of them.`,
+        extensionJsonIsASymbolic: 'extension.json is a symbolic link; BuildDog reads regular files only.',
+        isAnIdOnlyBuildDogs: (id: unknown) => `"${id}" is an id only BuildDog’s own catalogue installs.`,
+        extensionJsonNotFound: 'extension.json not found',
+        noExtensionJsonFoundIn: 'No extension.json found in the selected folder.',
+        theExtensionsExtensionJsonIs: 'The extension’s extension.json is invalid.',
+        aFileTheExtensionsExtension: 'A file the extension’s extension.json names is not one BuildDog can use.',
+        extensionHasBeenChangedSince: (id: unknown) =>
+          `Extension "${id}" has been changed since it was signed: its files do not match extension.sig.`,
+        extensionHasAnInvalidSignature: (id: unknown) => `Extension "${id}" has an invalid signature.`,
+        couldNotInstallExtension: (id: unknown, message: unknown) => `Could not install extension "${id}": ${message}`,
+      },
+    },
+    // src/main/new-project.ts
+    newProject: {
+      noGitHubTokenIsConfigured: 'No GitHub token is configured.',
+      gitHubRejectedTheSavedToken: 'GitHub rejected the saved token. Check it in Settings → Version control.',
+      gitHubReturnedHTTP: (status: unknown) => `GitHub returned HTTP ${status}.`,
+      gitHubReturnedAnUnexpectedResponse: 'GitHub returned an unexpected response shape.',
+      couldNotReachGitHub: 'Could not reach GitHub.',
+      gitHubWouldNotSayWho: (status: unknown) => `GitHub would not say who the token belongs to (HTTP ${status}).`,
+      gitHubReturnedAnUnexpectedResponse2: 'GitHub returned an unexpected response.',
+      gitHubDidNotCreate: (target: unknown, name: unknown, detail: unknown) =>
+        `GitHub did not create ${target}/${name}: ${detail}`,
+      gitHubReturnedAnUnexpectedResponse3: 'GitHub returned an unexpected response for the new repository.',
+      chooseWhereToMakeThe: 'Choose where to make the project.',
+      alreadyExistsInThatFolder: (name: unknown) => `${name} already exists in that folder. Choose another name.`,
+      couldNotCreateTheProject: 'Could not create the project folder.',
+    },
+    // src/main/plugin-manifest-validate.ts
+    pluginManifestValidate: {
+      manifestMustBeAnObject: 'Manifest must be an object.',
+      providerTypeMustBeOneOf: (types: unknown) => `providerType must be one of: ${types}.`,
+      isOnlyValidOnCLI: (field: unknown) => `${field} is only valid on CLI manifests.`,
+      adapterMustBeAnObject: 'adapter must be an object when present.',
+      adapterKindMustBeOne: (kinds: unknown) => `adapter.kind must be one of: ${kinds}.`,
+      adapterEntryMustBeA: 'adapter.entry must be a safe relative path inside the provider package.',
+      adapterSha256MustBeA: 'adapter.sha256 must be a hex-encoded sha256 digest of the adapter entry.',
+      adapterEntryIsOnlyValid: 'adapter.entry is only valid for trusted-executable adapters.',
+      openaiCompatibleMustBeAnObject: 'openaiCompatible must be an object when present.',
+      openaiCompatibleBaseUrlIsRequired: 'openaiCompatible.baseUrl is required.',
+      openaiCompatibleBaseUrlMustUseHttp: 'openaiCompatible.baseUrl must use http or https.',
+      openaiCompatibleBaseUrlMustBeA: 'openaiCompatible.baseUrl must be a valid URL.',
+      openaiCompatibleChatCompletionsPath: 'openaiCompatible.chatCompletionsPath must be an absolute URL path.',
+      openaiCompatibleModelsPathMustBeAn: 'openaiCompatible.modelsPath must be an absolute URL path.',
+      signatureMustBeAnObject: 'signature must be an object when present.',
+      signatureAlgorithmMustBeEd25519: 'signature.algorithm must be "ed25519".',
+      signaturePublicKeyMustBeBase64: 'signature.publicKey must be base64.',
+      signatureSignatureMustBeBase64: 'signature.signature must be base64.',
+      modelsMustBeAnArray: 'models must be an array.',
+      modelsMustContainAtLeast: 'models must contain at least one model.',
+      providerModelMustBeAn: 'Provider model must be an object.',
+      authMustBeAnObject: 'auth must be an object when present.',
+      authTypeMustBeOne: (types: unknown) => `auth.type must be one of: ${types}.`,
+      variablesMustBeAnObject: 'variables must be an object.',
+      variableDeclarationMustBeAn: 'Variable declaration must be an object.',
+      typeMustBeOneOf: (types: unknown) => `type must be one of: ${types}.`,
+      labelMustBeAString: 'label must be a string.',
+      enumVariablesRequireANon: 'enum variables require a non-empty options array.',
+      enumOptionsMustBeStrings: 'enum options must be strings.',
+      isRequiredAndMustBe: (path: unknown) => `${path} is required and must be a non-empty string.`,
+      doesNotMatchTheRequired: (path: unknown, pattern: unknown) =>
+        `${path} does not match the required pattern ${pattern}.`,
+      isRequiredAndMustBe2: (key: unknown) => `${key} is required and must be a number.`,
+    },
+    scheduledAgents: {
+      // src/main/scheduled-agents/service.ts
+      service: {
+        itIsWaiting: (waiting: string | undefined) => `It is waiting: ${waiting ?? 'this machine cannot run it yet'}.`,
+        noScheduledAgent: (id: unknown) => `No scheduled agent "${id}".`,
+        itsLastRunIsStill: 'Its last run is still working.',
+        buildDogIsQuittingSoThe: 'BuildDog is quitting, so the run did not start.',
+        thatScheduledAgentIsAlready: 'That scheduled agent is already starting a run.',
+        pauseThemUntilATime: 'Pause them until a time, or until they are resumed.',
+        thatTimeHasAlreadyPassed: 'That time has already passed.',
+      },
+      // src/main/scheduled-agents/runner.ts
+      runner: {
+        isNotAGitRepository: (folderPath: unknown) =>
+          `${folderPath} is not a git repository, so the run's worktree could not be made.`,
+        doesNotMakeAUsable: (base: unknown) => `"${base}" does not make a usable worktree name.`,
+        theRunsWorktreeCouldNot: (message: unknown) => `The run's worktree could not be made: ${message}`,
+      },
+    },
+    skills: {
+      // src/main/skills/index.ts
+      index: {
+        runsHookCommands: (plugin: string, count: number) =>
+          `${plugin} runs ${count} hook command${count === 1 ? '' : 's'} on your machine. Review them, then install.`,
+        enterARepositoryOwnerName:
+          'Enter a repository: owner/name on GitHub, or the https or ssh address of any git repository, like the one its Clone button gives.',
+        isAlreadyOneOfYour: (repoName: unknown) => `${repoName} is already one of your sources.`,
+        chooseAFolderToAdd: 'Choose a folder to add as a source.',
+        doesNotExist: (path: unknown) => `${path} does not exist.`,
+        thatIsAFileNot: 'That is a file, not a folder.',
+        isAlreadyOneOfYour2: (path: unknown) => `${path} is already one of your sources.`,
+        thisSourceIsPartOf: 'This source is part of BuildDog and cannot be removed.',
+        thatSourceIsNotIn: 'That source is not in your list.',
+        isNoLongerOnThis: (source: unknown) => `${source} is no longer on this machine.`,
+        isNotAvailableInThis: (name: unknown) => `${name} is not available in this build.`,
+        isNotARepositoryThat: (repo: unknown) => `${repo} is not a repository that can be read.`,
+        isNotATextFile: (path: unknown) => `${path} is not a text file.`,
+        openAProjectFolderTo: 'Open a project folder to install a skill into that project only.',
+        thatWorkspaceFolderNoLonger: 'That workspace folder no longer exists.',
+        isNotInstalled: (dirName: unknown) => `${dirName} is not installed.`,
+        shipsWithBuildDogAndRefreshes: (name: unknown) => `${name} ships with BuildDog and refreshes with the app.`,
+        isNotARepositoryThat2: (repo: unknown) => `${repo} is not a repository that can be re-read.`,
+        thatPluginIsNotIn: 'That plugin is not in this source.',
+        isHostedAtWhichThis: (name: unknown, url: unknown) =>
+          `${name} is hosted at ${url}, which this app does not read from.`,
+        openAWorkspaceToInstall:
+          'Open a workspace to install a plugin — plugins install into a workspace, not the app.',
+        declaresAnMCPServerThat: (name: unknown) =>
+          `${name} declares an MCP server that runs from the plugin's own directory, which a marketplace-registry entry does not ship.`,
+        isNotInARepository: (name: unknown) => `${name} is not in a repository this app can read its files from.`,
+        thatPluginIsNotInstalled: 'That plugin is not installed in this workspace.',
+        isNotInstalledFromThis: (mcpServerId: unknown) => `${mcpServerId} is not installed from this plugin.`,
+        thatSkillIsNotIn: 'That skill is not in this source.',
+        thatFileIsNotPart: 'That file is not part of this skill.',
+        isNoLongerIn: (path: unknown, repo: unknown) => `${path} is no longer in ${repo}.`,
+      },
+      // src/main/skills/install-plugin.ts
+      installPlugin: {
+        hasNothingTheAgentClisCanUse: (plugin: string, detail: string) =>
+          `${plugin} has nothing the agent CLIs on this machine can use. ${detail}`,
+        itDeclaresNoSkills: 'It declares no skills.',
+        itsPartsAreNotInstalled: (parts: string) =>
+          `Its ${parts} are not installed: Claude Code loads those only from a plugin \`claude plugin install\` put in its own cache.`,
+        itsPartsAreClaudeCodeFormat: (parts: string) =>
+          `Its ${parts} are Claude Code-format and have no equivalent here.`,
+        itsPartsHaveNoEquivalentHere: (parts: string) => `Its ${parts} have no equivalent here.`,
+        commands: 'commands',
+        agents: 'agents',
+        hooks: 'hooks',
+        lspServers: 'LSP servers',
+        isNotASkillIn: (id: unknown, name: unknown) => `${id} is not a skill in ${name}.`,
+        isNotAnMCPServer: (id: unknown, name: unknown) => `${id} is not an MCP server in ${name}.`,
+        selectASkillOrMCP: (name: unknown) => `Select a skill or MCP server in ${name} to install.`,
+        hasNotBeenReadWhole: (name: unknown, reason: unknown) =>
+          `${name} has not been read whole, so it cannot be installed. ${reason}`,
+        isBuiltInTheApp: (name: unknown) =>
+          `${name} is built in: the app installs and updates it in every workspace it opens, so it cannot be installed from a catalogue.`,
+        declaresAnMCPServerThat: (name: unknown, origin: unknown) =>
+          `${name} declares an MCP server that runs from the plugin's own directory, and that directory's files could not be read from ${origin}.`,
+        noSkillCouldBeCopied: 'No skill could be copied.',
+        couldNotBeRead: (settingsPath: unknown, error: unknown) => `${settingsPath} could not be read: ${error}`,
+        isNotAJSONObject: (settingsPath: unknown) => `${settingsPath} is not a JSON object, so it was left alone.`,
+        isNotValidJSONSo: (settingsPath: unknown, error: unknown) =>
+          `${settingsPath} is not valid JSON, so it was left alone: ${error}`,
+        couldNotBeWritten: (settingsPath: unknown, error: unknown) => `${settingsPath} could not be written: ${error}`,
+      },
+      // src/main/skills/git-repo-reader.ts
+      gitRepoReader: {
+        isNotARepositoryAddress: (repo: unknown) => `"${repo}" is not a repository address this app can read.`,
+        isNotAValidGit: (host: unknown) => `"${host}" is not a valid git host.`,
+        gitTookTooLongAnd: 'git took too long and was stopped.',
+        gitProducedMoreOutputThan: 'git produced more output than this reader accepts.',
+        thisRepositorysFileListingIs: (maxBytes: unknown) =>
+          `This repository's file listing is larger than ${maxBytes} bytes.`,
+        tookTooLongAndWas: (what: unknown) => `${what} took too long and was stopped.`,
+        theGitHostIsRefusing: (text: unknown) => `The git host is refusing requests for now. ${text}`,
+        couldNotReachTheGit: (text: unknown) => `Could not reach the git host. ${text}`,
+        failed: (what: unknown, text: unknown) => `${what} failed. ${text}`,
+        isNotACommitSHA: (sha: unknown, repo: unknown) => `"${sha}" is not a commit SHA for ${repo}.`,
+        doesNotSupportPartialClone: (repoHost: unknown, repo: unknown) =>
+          `${repoHost} does not support partial clone, so reading ${repo} would download the whole repository.`,
+        willNotServeAtA: (repoHost: unknown, repo: unknown) =>
+          `${repoHost} will not serve ${repo} at a commit no branch or tag points at.`,
+        doesNotSupportPartialClone2: (host: unknown, repo: unknown) =>
+          `${host} does not support partial clone, so reading ${repo} would download the whole repository.`,
+        doesNotContainTheCommit: (repo: unknown, sha: unknown) => `${repo} does not contain the commit ${sha}.`,
+        listsMoreThanFilesWhich: (repo: unknown, maxEntries: unknown) =>
+          `${repo} lists more than ${maxEntries} files, which is too large to scan.`,
+        isNotAValidRef: (ref: unknown, repo: unknown) => `"${ref}" is not a valid ref for ${repo}.`,
+        hasNoDefaultBranchTo: (repo: unknown) => `${repo} has no default branch to read.`,
+        hasNoBranchOrTag: (repo: unknown, wanted: unknown) => `${repo} has no branch or tag named "${wanted}".`,
+        isNotAPathIn: (path: unknown, repo: unknown) => `"${path}" is not a path in ${repo}.`,
+        failedGitAnswered: (what: unknown, line: unknown) => `${what} failed. git answered "${line}".`,
+        inIsANotA: (path: unknown, repo: unknown, type: unknown) => `"${path}" in ${repo} is a ${type}, not a file.`,
+        aFileInThisRepository: (maxBytes: unknown) => `A file in this repository is larger than ${maxBytes} bytes.`,
+      },
+      // src/main/skills/github-tree.ts
+      githubTree: {
+        readingARepositoryOnNeeds: (host: unknown) =>
+          `Reading a repository on ${host} needs git, which is not installed on this machine. Install git and try again.`,
+        gitHubDidNotReturnA: (owner: unknown, repo: unknown) => `GitHub did not return a commit for ${owner}/${repo}.`,
+        gitHubDidNotReportA: (owner: unknown, repo: unknown) =>
+          `GitHub did not report a default branch for ${owner}/${repo}.`,
+        isTooLargeForGitHub: (owner: unknown, repo: unknown) =>
+          `${owner}/${repo} is too large for GitHub to list in one request, so it cannot be scanned completely.`,
+        gitHubReturnedNoFileListing: (owner: unknown, repo: unknown) =>
+          `GitHub returned no file listing for ${owner}/${repo}.`,
+        listsMoreThanFilesWhich: (owner: unknown, repo: unknown, maxEntries: unknown) =>
+          `${owner}/${repo} lists more than ${maxEntries} files, which is too large to scan.`,
+        gitHubReturnedAResponseThat: 'GitHub returned a response that could not be read as JSON.',
+        couldNotReachGitHub: (reason: unknown) => `Could not reach GitHub. ${reason}`,
+        skillSourceURLIsInvalid: 'Skill source URL is invalid.',
+        skillSourceURLMustUse: 'Skill source URL must use HTTPS.',
+        skillSourceHostIsNot: (hostname: unknown) => `Skill source host "${hostname}" is not on the allowlist.`,
+      },
+      // src/main/skills/install.ts
+      install: {
+        skillDoesNotHaveA: (id: unknown) => `Skill "${id}" does not have a usable directory name.`,
+        noAgentCLIOnThis: 'No agent CLI on this machine reads workspace skills.',
+        skillListsNoFilesTo: (id: unknown) => `Skill "${id}" lists no files to install.`,
+        skillContainsMoreThanFiles: (id: unknown, maxFiles: unknown) =>
+          `Skill "${id}" contains more than ${maxFiles} files.`,
+        skillResolvesOutsideTheWorkspace: (id: unknown) => `Skill "${id}" resolves outside the workspace.`,
+        skillContainsAFilePath: (id: unknown, path: unknown) =>
+          `Skill "${id}" contains a file path that escapes its own directory: ${path}`,
+        skillWasNotInstalledIs: (id: unknown, path: unknown) =>
+          `Skill "${id}" was not installed: ${path} is reached through a linked folder.`,
+        wasInstalledFromAnotherSource: (path: unknown, id: unknown) =>
+          `${path} was installed from another source, so "${id}" was not installed. Remove that folder first.`,
+        skillIsLargerThanBytes: (id: unknown, maxTotalBytes: unknown) =>
+          `Skill "${id}" is larger than ${maxTotalBytes} bytes.`,
+        isReachedThroughALinked: (path: unknown) => `${path} is reached through a linked folder.`,
+        containsNoFilesToInstall: (dirName: unknown) => `${dirName} contains no files to install.`,
+        isNotASkillDirectory: (dirName: unknown) => `"${dirName}" is not a skill directory name.`,
+      },
+      // src/main/skills/local-source.ts
+      localSource: {
+        isALinkOutOf: (path: unknown, root: unknown) => `${path} is a link out of ${root}.`,
+      },
+      // src/main/skills/plugin-directory.ts
+      pluginDirectory: {
+        pluginDoesNotHaveA: (pluginId: unknown) => `Plugin "${pluginId}" does not have a usable directory name.`,
+        pluginResolvesOutsideTheWorkspaces: (pluginId: unknown) =>
+          `Plugin "${pluginId}" resolves outside the workspace's store.`,
+        pluginListsNoFilesTo: (pluginId: unknown) => `Plugin "${pluginId}" lists no files to install.`,
+        pluginContainsMoreThanFiles: (pluginId: unknown, maxFiles: unknown) =>
+          `Plugin "${pluginId}" contains more than ${maxFiles} files.`,
+        pluginContainsAFilePath: (pluginId: unknown, path: unknown) =>
+          `Plugin "${pluginId}" contains a file path that escapes its own directory: ${path}`,
+        alreadyHoldsFromAnotherSource: (destination: unknown, standingPluginId: unknown, pluginId: unknown) =>
+          `${destination} already holds ${standingPluginId} from another source, so ${pluginId} was not installed. Remove that plugin first.`,
+        alreadyExistsAndWasNot: (destination: unknown, pluginId: unknown) =>
+          `${destination} already exists and was not written by BuildDog, so ${pluginId} was not installed.`,
+        pluginIsLargerThanBytes: (pluginId: unknown, maxTotalBytes: unknown) =>
+          `Plugin "${pluginId}" is larger than ${maxTotalBytes} bytes.`,
+        isNotAPluginDirectory: (pluginId: unknown) => `"${pluginId}" is not a plugin directory name.`,
+      },
+      // src/main/skills/source-updates.ts
+      sourceUpdates: {
+        isNotARepositoryThat: (repo: unknown) => `${repo} is not a repository that can be checked.`,
+      },
+      // src/main/skills/studio-plugin.ts
+      studioPlugin: {
+        theBuildDogPluginIsMissing: (manifestPath: unknown) =>
+          `The BuildDog plugin is missing from this build (${manifestPath}).`,
+        theBuildDogPluginManifestNames: (name: unknown, pluginId: unknown) =>
+          `The BuildDog plugin manifest names "${name}"; it must name "${pluginId}".`,
+        theBuildDogPluginManifestDeclares: 'The BuildDog plugin manifest declares no version.',
+        theBuildDogPluginCouldNot: (error: unknown) => `The BuildDog plugin could not be written: ${error}`,
+        workspaceRootIsRequired: 'Workspace root is required.',
+        thatWorkspaceFolderNoLonger: 'That workspace folder no longer exists.',
+        theAgentStateReporterIs: 'The agent-state reporter is missing from this build.',
+        theAgentStateReporterCould: (error: unknown) => `The agent-state reporter could not be copied: ${error}`,
+        couldNotBeRead: (path: unknown, error: unknown) => `${path} could not be read: ${error}`,
+        isNotAJSONObject: (path: unknown) => `${path} is not a JSON object, so it was left alone.`,
+        isNotValidJSONSo: (path: unknown, error: unknown) =>
+          `${path} is not valid JSON, so it was left alone: ${error}`,
+        couldNotBeWritten: (path: unknown, error: unknown) => `${path} could not be written: ${error}`,
+        theBuildDogPluginManifestIsNotValidJSON: (error: unknown) =>
+          `The BuildDog plugin manifest is not valid JSON: ${error}`,
+        theBuildDogPluginManifestIsNotAJSONObject: 'The BuildDog plugin manifest is not a JSON object.',
+      },
+    },
+    // src/main/conversation-sign-in.ts
+    conversationSignIn: {
+      couldNotReachToSignIn: (hostId: string) =>
+        `Couldn't reach ${hostId.replace(/^wsl:/u, 'WSL: ')} to sign in there.`,
+      thisProviderHasNoSign: 'This provider has no sign-in to run.',
+      cLIIsNotInstalledInstall: (name: unknown) =>
+        `${name} CLI is not installed. Install it (or set a command override in Settings) to sign in.`,
+    },
+    designSystem: {
+      // src/main/design-system/bundle-lint-run.ts
+      bundleLintRun: {
+        lintCouldNotRun: (exitCode: number | null | undefined, output: string) =>
+          `The design-system lint could not run (exit ${exitCode ?? 'none'}): ${output || 'no output'}`,
+        theBundleIsMissingIts:
+          'The bundle is missing its lint script (scripts/lint.mjs); it is not a complete design-system bundle.',
+      },
+      // src/main/design-system/attach.ts
+      attach: {
+        notAFolder: (path: unknown) => `Not a folder: ${path}`,
+        theFolderIsNotA: (manifest: unknown, reason: unknown) =>
+          `The folder is not a design-system bundle (${manifest} is missing or invalid): ${reason}`,
+        theBundleContainsASymlink: (escapingLink: unknown) =>
+          `The bundle contains a symlink that points outside the bundle (${escapingLink}). Attach refuses bundles with escaping symlinks — nothing was copied.`,
+        theTargetWorkspaceFolderDoes: (workspaceRoot: unknown) =>
+          `The target workspace folder does not exist: ${workspaceRoot}`,
+        alreadyExistsInThisProject: (folder: unknown) =>
+          `${folder}/ already exists in this project. Attach never overwrites or merges — move it aside first if you want to replace it.`,
+        couldNotStampAttachProvenance: (reason: unknown) => `Could not stamp attach provenance: ${reason}`,
+        appearedInThisProjectWhile: (folder: unknown) =>
+          `${folder}/ appeared in this project while attaching. Attach never overwrites or merges.`,
+        couldNotCopyTheBundle: (reason: unknown) => `Could not copy the bundle into the project: ${reason}`,
+        theAttachedCopyFailedRead: (reason: unknown) => `The attached copy failed read-back verification: ${reason}`,
+        theWorkspaceFolderDoesNot: (workspaceRoot: unknown) => `The workspace folder does not exist: ${workspaceRoot}`,
+        couldNotRemove: (folder: unknown, reason: unknown) => `Could not remove ${folder}/: ${reason}`,
+      },
+      // src/main/design-system/bundle-read.ts
+      bundleRead: {
+        theManifestIsALink: 'The manifest is a link out of the bundle.',
+      },
+      // src/main/design-system/bundle-scaffold.ts
+      bundleScaffold: {
+        noWorkspaceRootProvided: 'No workspace root provided.',
+        designSystemTemplateMissingLooked: (file: unknown, templatesDir: unknown) =>
+          `Design-system template missing: ${file} (looked in ${templatesDir})`,
+        designSystemScriptTemplatesMissing: (scriptsDir: unknown) =>
+          `Design-system script templates missing (looked in ${scriptsDir})`,
+        couldNotScaffoldTheDesign: (reason: unknown) => `Could not scaffold the design-system bundle: ${reason}`,
+        noFolderChosen: 'No folder chosen.',
+        aDesignSystemNeedsA: 'A design system needs a name.',
+        scaffoldFailed: 'scaffold failed',
+        thatFolderIsNotA: (sourceDir: unknown) => `That folder is not a design system: ${sourceDir}`,
+        couldNotCreateTheDesign: (reason: unknown) => `Could not create the design system: ${reason}`,
+      },
+      // src/main/design-system/library-registry.ts
+      libraryRegistry: {
+        thatFolderIsNoLonger: (path: unknown) => `That folder is no longer there: ${path}`,
+        couldNotOpen: (path: unknown) => `Could not open ${path}`,
+        thatFolderHasNoSo: (manifest: unknown) => `That folder has no ${manifest}, so it is not a design system.`,
+        couldNotReadIn: (manifest: unknown, path: unknown) => `Could not read ${manifest} in ${path}`,
+        noDesignSystemIsRegistered: (id: unknown) => `No design system is registered under ${id}.`,
+        couldNotRead: (path: unknown) => `Could not read ${path}.`,
+        noFolderProvided: 'No folder provided.',
+        couldNotRead2: (folderPath: unknown) => `Could not read ${folderPath}.`,
+      },
+    },
+    // src/main/plugin-registry.ts
+    pluginRegistry: {
+      couldNotReadPluginJson: (err: unknown) => `Could not read plugin.json: ${err}`,
+      pluginIdDoesNotMatch: (id: unknown, entry: unknown) =>
+        `Plugin id "${id}" does not match its containing directory "${entry}".`,
+      pluginJsonIsNotValid: (err: unknown) => `plugin.json is not valid JSON: ${err}`,
+    },
+    // src/main/plugin-render.ts
+    pluginRender: {
+      noFlag: 'No flag',
+    },
+    environments: {
+      container: {
+        // src/main/environments/container/container-image.ts
+        containerImage: {
+          couldNotTellWhetherSetUp: (agents: string[]) =>
+            `BuildDog could not tell whether ${agents.join(', ')} ${agents.length === 1 ? 'is' : 'are'} set up on this computer, so it cannot work out a container's image. Try again in a moment.`,
+        },
+        // src/main/environments/container/container-machines.ts
+        containerMachines: {
+          notMadeAgainOn: (label: string, where: string, said: string) =>
+            `${label} was not made again on ${where}: ${said || 'Docker said nothing.'} Its repositories and logins are kept on their volumes; Rebuild again once Docker answers.`,
+          gitCloneDidNotWork: (said: string) => `git clone did not work: ${said || 'it said nothing.'}`,
+          giveTheContainerAName: 'Give the container a name.',
+          isAlreadyOneOfYour: (label: unknown) =>
+            `${label} is already one of your machines. Give the container another name.`,
+          isNotARepositoryAddress: (address: unknown) =>
+            `${address} is not a repository address. Use https://…, git@host:owner/repo, or owner/repo for GitHub.`,
+          dockerOnDidNotAnswer: (where: unknown) =>
+            `Docker on ${where} did not answer in time. The container may have been started; it is listed in Settings › Machines, where it can be deleted.`,
+          theContainerDidNotStart: (where: unknown, said: unknown) =>
+            `The container did not start on ${where}: ${said}`,
+          thatContainerIsNoLonger: 'That container is no longer one of your machines.',
+          onIsNotAContainer: (name: unknown, where: unknown) =>
+            `${name} on ${where} is not a container BuildDog made, so it was left alone.`,
+          theNewImageIsNot: (where: unknown, label: unknown) =>
+            `The new image is not on ${where}, so ${label} was left as it is.`,
+          rebuildAgainToRetry: (unprepared: unknown) => `${unprepared} Rebuild again to retry.`,
+          isAlreadyThereInThe: (folder: unknown) => `${folder} is already there in the container.`,
+          theCloneDidNotFinish: 'The clone did not finish in time.',
+          buildDogCouldNotLookInside: (where: unknown, said: string) =>
+            `BuildDog could not look inside the container on ${where}${said ? `: ${said}` : '.'}`,
+        },
+        // src/main/environments/container/container-scripts.ts
+        containerScripts: {
+          notADockerContextName: (context: unknown) => `Not a Docker context name: ${context}`,
+          isNotAContainerBuildDog: (name: unknown) => `${name} is not a container BuildDog made, so it was left alone.`,
+          dockerIsNotRunningOn: (where: unknown, name: unknown, after: unknown) =>
+            `Docker is not running on ${where}, so ${name} is still there. ${after}`,
+          didNotAnswerInTime: (where: unknown, name: unknown, after: unknown) =>
+            `${where} did not answer in time, so ${name} is still there. ${after}`,
+          couldNotBeRemovedOn: (name: unknown, where: unknown, said: string | undefined, after: unknown) =>
+            `${name} could not be removed on ${where}${said ? `: ${said}` : '.'} ${after}`,
+          deleteItAgainOnceDocker: 'Delete it again once Docker answers there, or forget only its record.',
+        },
+      },
+      ssh: {
+        // src/main/environments/ssh/relay-client.ts
+        relayClient: {
+          relayEndedBeforeReady: (output: string) => `The relay ended before it was ready. ${output}`,
+          theRelaySaidItWas: 'The relay said it was ready in words this app does not read.',
+          theRelayDidNotSay: 'The relay did not say it was ready in time.',
+        },
+        // src/main/environments/ssh/ssh-environments.ts
+        sshEnvironments: {
+          machineIsNotConnected: (label: string | undefined) => `${label ?? 'That SSH machine'} is not connected.`,
+          hasContainersBuildDogMade: (label: string, containers: string[]) =>
+            `${label} has ${containers.length === 1 ? 'a container' : `${containers.length} containers`} BuildDog made (${containers.join(', ')}). Delete ${containers.length === 1 ? 'it' : 'them'} first, or forget only ${containers.length === 1 ? 'its record' : 'their records'} if ${label} is gone.`,
+          thatSSHMachineIsNo: 'That SSH machine is no longer saved in Settings › Machines.',
+          itsMakingWasCutShort: 'Its making was cut short. Delete it, and make it again.',
+          notConnected: 'Not connected',
+          isAlreadyOneOfYour: (destination: unknown) => `${destination} is already one of your machines.`,
+          thatSSHMachineIsNo2: 'That SSH machine is no longer saved.',
+          theInstallDirectoryMustBe:
+            'The install directory must be an absolute path of plain characters (no spaces or quotes).',
+          isNotConnectedConnectIt: (label: unknown) => `${label} is not connected. Connect it in Settings › Machines.`,
+          isNotConnected: (label: unknown) => `${label} is not connected.`,
+          theBuildDogServerOnIs: (label: unknown) =>
+            `The BuildDog server on ${label} is older than this app. Update it in Settings › Machines.`,
+          didNotGiveThisWindow: (label: unknown, reason: unknown) =>
+            `${label} did not give this window a ticket: ${reason}`,
+          thisChatHasNoCLI: 'This chat has no CLI to sign in.',
+          theBuildDogServerOnCannot: (label: unknown, over: unknown) =>
+            `The BuildDog server on ${label} cannot sign a CLI in this way. ${over}`,
+          theConnectionToWasLost: (label: unknown, reason: string) =>
+            `The connection to ${label} was lost during sign-in${reason ? ` (${reason})` : ''}.`,
+          signInToOn: (name: unknown, label: unknown) => `Sign in to ${name} on ${label}.`,
+          signInCancelled: 'Sign-in cancelled.',
+          noCodeWasPastedSo: 'No code was pasted, so sign-in stopped.',
+          thatCodeCouldNotBe: 'That code could not be sent to the sign-in. Try signing in again.',
+        },
+        // src/main/environments/ssh/ssh-environment.ts
+        sshEnvironment: {
+          minutesAgo: (minutes: number) =>
+            minutes <= 0 ? 'just now' : minutes === 1 ? '1 min ago' : `${minutes} min ago`,
+          didNotFinishConnectingIn: (label: string, minutes: number, seconds: number) =>
+            `${label} did not finish connecting in ${minutes >= 2 ? `${minutes} minutes` : minutes === 1 ? 'a minute' : `${seconds} seconds`}; see its diagnostics.`,
+          disconnectedFrom: (label: string, lastReached: string | null, reason: string) =>
+            `Disconnected from ${label}${lastReached ? ` — last reached ${lastReached}` : ''}. ${reason}`,
+          notAnsweringKeepsTrying: (notAnswering: string) => `${notAnswering} BuildDog keeps trying.`,
+          reconnectingTo: (label: string, lastReached: string | null) =>
+            lastReached !== null
+              ? `Reconnecting to ${label} — last reached ${lastReached}`
+              : `Reconnecting to ${label}…`,
+          couldNotReadSetupLoginPrinted: (label: string, printed: string) =>
+            `BuildDog couldn't read ${label}'s setup${printed ? ` (its login printed: ${printed})` : ''}.`,
+          theProbe: 'the probe',
+          theInstall: 'the install',
+          theStop: 'the stop',
+          notConnected: 'Not connected',
+          wasDisconnectedInSettingsMachines: (label: unknown) =>
+            `${label} was disconnected in Settings › Machines. Connect it there to use it again.`,
+          needsYouToSignIn: (label: unknown) => `${label} needs you to sign in.`,
+          connectingTo: (label: unknown) => `Connecting to ${label}…`,
+          thisAttemptWasGivenUp: 'This attempt was given up on.',
+          stillNeedsAnInstallAfter: (label: unknown) =>
+            `${label} still needs an install after two; see its diagnostics.`,
+          updatingTheBuildDogServerOn: (label: unknown) => `Updating the BuildDog server on ${label}…`,
+          updatingTheBuildDogServerOn2: (label: unknown, from: unknown, version: unknown) =>
+            `Updating the BuildDog server on ${label} from ${from} to ${version}…`,
+          startingTheBuildDogServerOn: (label: unknown) => `Starting the BuildDog server on ${label}…`,
+          buildDogCouldntReadSSetup: (label: unknown) => `BuildDog couldn't read ${label}'s setup.`,
+          checking: (label: unknown) => `Checking ${label}…`,
+          installingBuildDogServerOnMB: (version: unknown, label: unknown, megabytes: unknown) =>
+            `Installing BuildDog server ${version} on ${label} (${megabytes} MB)…`,
+          updatingTheBuildDogServerOn3: (label: unknown) => `Updating the BuildDog server on ${label} failed.`,
+          theBuildDogServerOnDid: (label: unknown) => `The BuildDog server on ${label} did not start.`,
+          theBuildDogServerOnCould: (label: unknown, reason: unknown) =>
+            `The BuildDog server on ${label} could not be reached (${reason}).`,
+          noBuildDogServerIsRunning: (label: unknown) =>
+            `No BuildDog server is running on ${label} after it was started; see its log there.`,
+          theBuildDogServerOnDid2: (label: unknown) => `The BuildDog server on ${label} did not answer.`,
+          connected: 'Connected',
+          theBuildDogServerOnWas: (label: unknown) => `The BuildDog server on ${label} was stopped.`,
+          stoppingTheBuildDogServerOn: (label: unknown) => `Stopping the BuildDog server on ${label}…`,
+          theBuildDogServerForThis: (otherHost: unknown, label: unknown) =>
+            `The BuildDog server for this home runs on ${otherHost}, not ${label}, so it can only be stopped there.`,
+          theBuildDogServerOnWas2: (label: unknown) =>
+            `The BuildDog server on ${label} was started outside this app, so this app leaves it running.`,
+          theBuildDogServerOnIs: (label: unknown) => `The BuildDog server on ${label} is stopped.`,
+        },
+        // src/main/environments/ssh/ssh-session.ts
+        sshSession: {
+          theRemoteAskedForADecision: 'the remote asked for a decision',
+          theSessionEndedBefore: (what: unknown) => `The session ended before ${what}.`,
+          timedOutWaitingFor: (what: unknown) => `Timed out waiting for ${what}.`,
+          theSessionEndedBeforeThe: 'The session ended before the relay started.',
+          theRelayDidNotStart: 'The relay did not start in time.',
+        },
+        // src/main/environments/ssh/desktop-ssh.ts
+        desktopSsh: {
+          buildDogCouldNotTellWhich: (reason: unknown) =>
+            `BuildDog could not tell which agents are set up on this computer (${reason}), so it cannot work out a container's image. Try again in a moment.`,
+          buildDogServerIsRestarting: 'BuildDog server is restarting.',
+        },
+        // src/main/environments/ssh/pane-forward.ts
+        paneForward: {
+          thePaneForwardDidNot: 'The pane forward did not bind loopback.',
+          browserTrafficForIsTurned: (label: unknown) => `Browser traffic for ${label} is turned off.`,
+          isReconnectingThisTabsNetwork: (label: unknown) =>
+            `${label} is reconnecting. This tab's network goes through it.`,
+          theConnectionTimedOut: 'The connection timed out.',
+        },
+        // src/main/environments/ssh/pane-partitions.ts
+        panePartitions: {
+          isReconnectingThisTabsNetwork: (label: unknown) =>
+            `${label} is reconnecting. This tab's network goes through it.`,
+        },
+        // src/main/environments/ssh/ssh-command.ts
+        sshCommand: {
+          typeAnSSHHostOr: 'Type an SSH host or an alias from your SSH config.',
+          buildDogCouldntRunSshIs: (message: unknown) =>
+            `BuildDog couldn't run ssh (${message}). Is OpenSSH installed?`,
+          isntInYourSSHConfig: (display: unknown, said: string) =>
+            `${display} isn't in your SSH config and isn't a host name${said ? ` (${said})` : ''}.`,
+          isntAKnownHostYet: (label: unknown) => `${label} isn't a known host yet. Connect to check its fingerprint.`,
+          sHostKeyWasNot: (label: unknown) => `${label}'s host key was not trusted, so BuildDog did not connect.`,
+          needsYouToSignIn: (label: unknown) => `${label} needs you to sign in.`,
+          turnedTheSignInDown: (label: unknown, methods: unknown) =>
+            `${label} turned the sign-in down (it accepts: ${methods}). Check the user name and that your key or password is the right one.`,
+          theJumpHostOnThe: (label: unknown, last: unknown) =>
+            `The jump host on the way to ${label} did not let BuildDog through: ${last}`,
+          sAddressCouldNotBe: (label: unknown) =>
+            `${label}'s address could not be found. Check the host name, or your network or VPN.`,
+          refusedTheConnectionIsSSH: (label: unknown) =>
+            `${label} refused the connection. Is SSH running there, on that port?`,
+          didNotAnswerInTime: (label: unknown) =>
+            `${label} did not answer in time. It may be off, asleep, or behind a network you are not on.`,
+          cantBeReachedFromThis: (label: unknown) => `${label} can't be reached from this network.`,
+          sSSHConfigRunsA: (label: unknown) =>
+            `${label}'s SSH config runs a command of its own (RemoteCommand) that BuildDog could not turn off.`,
+          doesNotAllowForwardingTo: (label: unknown) =>
+            `${label} does not allow forwarding to a socket (AllowStreamLocalForwarding).`,
+          theConnectionToWasLost: (label: unknown) => `The connection to ${label} was lost.`,
+          buildDogCouldNotReach: (label: unknown, said: string) =>
+            `BuildDog could not reach ${label}${said ? `: ${said}` : '.'}`,
+        },
+        // src/main/environments/ssh/ssh-connect-script.ts
+        sshConnectScript: {
+          buildDogCouldntReadSSetup: (label: unknown) => `BuildDog couldn't read ${label}'s setup.`,
+          cantRunHereRunsWindows: (label: unknown) =>
+            `Can't run here: ${label} runs Windows. BuildDog servers run on Linux and macOS; on a Windows PC, use WSL.`,
+          cantRunHereRunsAnd: (label: unknown, os: unknown) =>
+            `Can't run here: ${label} runs ${os}, and BuildDog servers run on Linux and macOS.`,
+          cantRunHereIsA: (label: unknown, machine: unknown) =>
+            `Can't run here: ${label} is a ${machine} machine, and BuildDog runs on x64 and arm64.`,
+          cantRunHereUsesMusl: (label: unknown) =>
+            `Can't run here: ${label} uses musl (as Alpine does), and BuildDog's runtime needs glibc. Use a glibc distribution.`,
+          cantRunHereHasGlibc: (label: unknown, major: unknown, minor: unknown, floor: unknown) =>
+            `Can't run here: ${label} has glibc ${major}.${minor}, and BuildDog's runtime needs ${floor} or later.`,
+          cantInstallOnIsNot: (label: unknown, folder: unknown) =>
+            `Can't install on ${label}: ${folder} is not writable by you.`,
+          cantRunProgramsFromOn: (installDir: unknown, label: unknown) =>
+            `Can't run programs from ${installDir} on ${label} (it is mounted noexec). Choose a directory on another mount.`,
+          cantRunProgramsFromYour: (label: unknown) =>
+            `Can't run programs from your home on ${label} (it is mounted noexec). Choose an install directory on another mount in this machine's settings.`,
+          aBuildDogServerIsAlready: (otherHost: unknown) =>
+            `A BuildDog server is already running for this home on ${otherHost}. One server serves one home.`,
+          runsABuildDogServerThat: (label: unknown) =>
+            `${label} runs a BuildDog server that was started another way, and this app can only reach one a desktop started. Stop it on ${label} to let BuildDog start its own.`,
+          runsBuildDogServerWhichNeeds: (label: unknown, version: unknown, appVersion: unknown) =>
+            `${label} runs BuildDog server ${version}, which needs a newer BuildDog than this app (${appVersion}). Update this app to use it.`,
+          runsABuildDogServerWhose: (label: unknown, version: unknown, appVersion: unknown) =>
+            `${label} runs a BuildDog server whose version (${version}) this app (${appVersion}) cannot compare with its own, so BuildDog left it alone.`,
+          runsBuildDogServerThisApp: (label: unknown, version: unknown, appVersion: unknown) =>
+            `${label} runs BuildDog server ${version}; this app is ${appVersion}. Update this app to use it.`,
+          runsBuildDogServerStartedOutside: (label: unknown, version: unknown, appVersion: unknown) =>
+            `${label} runs BuildDog server ${version}, started outside this app, which this app (${appVersion}) cannot use. Update it to connect.`,
+        },
+        // src/main/environments/ssh/ssh-install.ts
+        sshInstall: {
+          theArchiveHasNo: (wanted: unknown) => `The archive has no ${wanted}.`,
+        },
+      },
+      // src/main/environments/desktop-environments.ts
+      desktopEnvironments: {
+        alwaysAvailable: 'Always available',
+      },
+      // src/main/environments/environment-client.ts
+      environmentClient: {
+        thatMachineCannotBeReached: 'That machine cannot be reached from this computer.',
+      },
+      // src/main/environments/environment-route.ts
+      environmentRoute: {
+        thisMachinesRouteHasBeen: 'This machine’s route has been closed.',
+      },
+    },
+    // src/main/projectless-chat-folders.ts
+    projectlessChatFolders: {
+      couldNotMakeAFolder: 'Could not make a folder for the chat.',
+    },
+    providers: {
+      // src/main/providers/claude-agent-provider.ts
+      claudeAgentProvider: {
+        theAgentStoppedWhenIts: 'The agent stopped when its Claude Code process ended.',
+        theConversationWasClosedBefore: 'The conversation was closed before Claude Code started.',
+        conversationTurnIsNotActive: 'Conversation turn is not active.',
+        theAgentHasAQuestion: 'The agent has a question.',
+        theAgentProposedAPlan: 'The agent proposed a plan.',
+        theUserDismissedTheQuestion: 'The user dismissed the question without answering.',
+        theUserRejectedThisPlan: 'The user rejected this plan. Revise it and keep planning.',
+        theUserDeniedThisTool: 'The user denied this tool use in BuildDog.',
+        claudeCodeCouldNotBe: 'Claude Code could not be started.',
+        conversationSessionIsNotRegistered: 'Conversation session is not registered with the Claude provider.',
+        theAgentIsNotWorking: 'The agent is not working on that turn any more.',
+        claudeCodeStoppedWhileThis:
+          'Claude Code stopped while this was waiting for an answer. Send a message to carry on.',
+        claudeCodeIsNotRunning: 'Claude Code is not running for this chat.',
+        thisClaudeCodeCannotSign: 'This Claude Code cannot sign in to MCP servers from here. Run /mcp in its terminal.',
+        claudeCodeRefusedThat: 'Claude Code refused that.',
+        stopTheRunningTurnBefore: 'Stop the running turn before editing an earlier message.',
+        claudeCodeDidNotRecord: 'Claude Code did not record where this conversation stood before that message.',
+        stopTheRunningTurnBefore2: 'Stop the running turn before handing the chat off.',
+        workThisChatStartedIs: 'Work this chat started is still running. Hand the chat off once it has finished.',
+        claudeCodeDidNotRecord2:
+          'Claude Code did not record where this conversation stood at that point, so it cannot be forked there.',
+        conversationSessionIsInvalid: 'Conversation session is invalid.',
+        claudeCodeGaveNoAnswer: 'Claude Code gave no answer to that.',
+        claudeCodeStoppedBeforeIt: 'Claude Code stopped before it answered.',
+        claudeCodeCouldNotRead: (message: unknown) => `Claude Code could not read its context window: ${message}`,
+        claudeCodeDidNotReport: 'Claude Code did not report context usage in time.',
+        claudeCodesReadingOfIts: 'Claude Code’s reading of its window was not one.',
+        attachedSkillIsInvalid: (id: unknown) => `Attached skill ${id} is invalid.`,
+        attachedSkillIsReachedThrough: (id: unknown) => `Attached skill ${id} is reached through a linked folder.`,
+        claudeCodeCLIIsNot:
+          'Claude Code CLI is not installed. Install it (or set a command override in Settings) to use Claude conversation agents.',
+        claudeCodeCouldNotGo:
+          'Claude Code could not go back to that earlier message because its session no longer has it, so this message was not answered. Send it again to continue from the latest point of the conversation; the agent will still remember the messages after the one you edited.',
+      },
+      // src/main/providers/cli-child-process.ts
+      cliChildProcess: {
+        cannotStartSafelyAnArgument: (command: unknown) =>
+          `Cannot start ${command} safely: an argument contains a quote, percent sign or line break.`,
+      },
+      // src/main/providers/codex-config-failure.ts
+      codexConfigFailure: {
+        tOMLParseError: 'TOML parse error',
+      },
+      // src/main/providers/codex-conversation-provider.ts
+      codexConversationProvider: {
+        allowToContinue: (app: unknown) => `Allow ${app} to continue?`,
+        applyTheProposedFileChanges: 'Apply the proposed file changes?',
+        codexCouldNotListIts: 'Codex could not list its skills.',
+        codexConversationWasClosed: 'Codex conversation was closed.',
+        codexIsNotLoggedIn: 'Codex is not logged in. Run codex login in a terminal, then retry.',
+        codexDidNotReturnA: 'Codex did not return a conversation identity.',
+        codexConversationIsNotActive: 'Codex conversation is not active.',
+        codexIsAlreadyRunningA: 'Codex is already running a turn.',
+        thisCodexConnectionDoesNot: 'This Codex connection does not support plan mode.',
+        thisCodexApprovalIsNo: 'This Codex approval is no longer pending.',
+        codexIsNotRunningFor: 'Codex is not running for this chat.',
+        codexSwitchesItsMCPServers: 'Codex switches its MCP servers on and off in its config.toml.',
+        codexRefusedThat: 'Codex refused that.',
+        codexCLIIsNotInstalled: 'Codex CLI is not installed. Install it or configure its command in Settings.',
+        codexCannotBeGivenThe: (server: unknown, id: unknown) =>
+          `Codex cannot be given the MCP server "${server}": its id "${id}" is not a Codex config key.`,
+      },
+      // src/main/providers/codex-json-rpc.ts
+      codexJsonRpc: {
+        codexConnectionIsClosed: 'Codex connection is closed.',
+        codexCouldNotBeStarted: (command: unknown, message: unknown) =>
+          `Codex could not be started from ${command}: ${message}`,
+        codexRequestFailed: 'Codex request failed.',
+        codexEventHandlingFailed: 'Codex event handling failed.',
+        codexProtocolFrameExceedsThe: 'Codex protocol frame exceeds the size limit.',
+        codexTimedOut: (method: unknown) => `Codex ${method} timed out.`,
+        codexConnectionClosed: 'Codex connection closed.',
+      },
+      // src/main/providers/openai-compatible-provider.ts
+      openaiCompatibleProvider: {
+        openAICompatibleProviderConfigIs: 'OpenAI-compatible provider config is missing.',
+        providerEndpointMustUseHttp: 'Provider endpoint must use http or https.',
+        providerEndpointIsNotOn: (path: unknown, baseUrl: unknown) => `Provider endpoint ${path} is not on ${baseUrl}.`,
+        conversationProviderIsNotInstalled: 'Conversation provider is not installed.',
+        providerDoesNotExposeA: 'Provider does not expose a model catalog.',
+        providerModelsEndpointURLIs: 'Provider models endpoint URL is invalid.',
+        modelCatalogRequestFailed: (status: unknown) => `Model catalog request failed (${status}).`,
+        providerReturnedAMalformedModel: 'Provider returned a malformed model catalog.',
+        modelCatalogEndpointCouldNot: 'Model catalog endpoint could not be reached.',
+      },
+    },
+    // src/main/pull-request-create.ts
+    pullRequestCreate: {
+      thisFolderIsNotA: 'This folder is not a checkout on a branch.',
+      aNeedsATitle: (noun: unknown) => `A ${noun} needs a title.`,
+      thisCheckoutHasNoBranch: (noun: unknown) => `This checkout has no branch and remote to open a ${noun} from.`,
+      sOnThisForgeCannot: (noun: unknown) => `${noun}s on this forge cannot be opened from here yet.`,
+      theGitHubCLIGhIs: 'The GitHub CLI (gh) is not installed. Install it and run `gh auth login`.',
+      ghDidNotAnswerIn: 'gh did not answer in time.',
+      ghExited: (code: unknown) => `gh exited ${code}.`,
+    },
+    // src/main/quit-confirmation-electron.ts
+    quitConfirmationElectron: {
+      quit: (productName: unknown) => `Quit ${productName}?`,
+      dontAskAgain: "Don't ask again",
+    },
+    // src/main/quit-confirmation-store.ts
+    quitConfirmationStore: {
+      quitConfirmationSettingNotPersisted: 'Quit confirmation setting not persisted',
+      theAskBeforeQuittingSetting:
+        'The "Ask before quitting" setting could not be written to disk; it applies for this session but will not survive a restart.',
+    },
+    // src/main/ripgrep-binary.ts
+    ripgrepBinary: {
+      searchCantRunRipgrepIsnt: (platform: unknown, arch: unknown, error: unknown) =>
+        `Search can't run: ripgrep isn't installed for ${platform}-${arch} (${error}).`,
+      searchCantRunRipgrepIs: (path: unknown) => `Search can't run: ripgrep is missing from this install (${path}).`,
+      searchCantRunRipgrepAt: (binaryPath: unknown, code: unknown) =>
+        `Search can't run: ripgrep at ${binaryPath} could not be started (${code}).`,
+    },
+    scheduledMessages: {
+      // src/main/scheduled-messages/scheduled-messages.ts
+      scheduledMessages: {
+        aQueuedMessageNeedsWords: 'A queued message needs words.',
+        theChatIsNotOn: 'The chat is not on this machine any more.',
+        aQueuedMessageHoldsAt: (maxLength: unknown) => `A queued message holds at most ${maxLength} characters.`,
+        thisChatAlreadyHoldsAs: 'This chat already holds as many queued messages as it can.',
+        aScheduledMessageNeedsWords: 'A scheduled message needs words.',
+        aScheduledMessageHoldsAt: (maxLength: unknown) => `A scheduled message holds at most ${maxLength} characters.`,
+        aScheduledMessageNeedsA: 'A scheduled message needs a time to go.',
+        thisChatAlreadyHasAs: 'This chat already has as many scheduled messages as it can.',
+      },
+    },
+    // src/main/secret-store.ts
+    secretStore: {
+      conversationProviderSecretIsNot: 'Conversation provider secret is not configured.',
+      providerSecretValueIsRequired: 'Provider secret value is required.',
+      couldNotStoreProviderSecret: 'Could not store provider secret.',
+      providerIdIsInvalid: 'Provider id is invalid.',
+      conversationProviderIsNotInstalled: 'Conversation provider is not installed.',
+      conversationProviderDoesNotDeclare: 'Conversation provider does not declare a secret.',
+    },
+    serverSupervisor: {
+      // src/main/server-supervisor/desktop-server-host.ts
+      desktopServerHost: {
+        buildDogServerIsNotRunning: 'BuildDog server is not running yet.',
+        buildDogServerIsRestarting: 'BuildDog server is restarting.',
+        noFolderToMoveTo: 'No folder to move to the Trash.',
+        buildDogServerStoppedSoThis: (reason: unknown) =>
+          `BuildDog server stopped, so this window cannot reach its chats. ${reason}`,
+        buildDogServerIsNotRunning2: 'BuildDog server is not running yet, so this window cannot reach its chats yet.',
+      },
+      // src/main/server-supervisor/supervisor.ts
+      supervisor: {
+        theBuildDogServerExitedWith: (code: unknown) => `The BuildDog server exited with code ${code}.`,
+        theBuildDogServerFailedTo: (failedBoots: unknown, lastFatal: string | null) =>
+          `The BuildDog server failed to start ${failedBoots} times.${lastFatal ? ` ${lastFatal}` : ''}`,
+        theBuildDogServerStoppedTimes: (crashesCount: unknown) =>
+          `The BuildDog server stopped ${crashesCount} times in two minutes.`,
+      },
+    },
+    // src/main/settled-chat-deletion.ts
+    settledChatDeletion: {
+      itIsGone: 'It is gone.',
+      itsHistoryWasNotDeleted: (message: unknown) => `Its history was not deleted: ${message}`,
+      itsHistoryFolderWasNot: (message: unknown) => `Its history folder was not deleted: ${message}`,
+    },
+    // src/main/settled-chat-worktrees.ts
+    settledChatWorktrees: {
+      itHasChangesSoThe: 'It has changes, so the pool holds it for you in Settings ▸ Worktrees.',
+      anotherBuildDogIsUsingIts: 'Another BuildDog is using its pool.',
+      somethingStillRunsInIt: 'Something still runs in it; the next cleanup returns it.',
+    },
+    // src/main/settled-chats-settings-store.ts
+    settledChatsSettingsStore: {
+      settledChatsSettingsNotSaved: 'Settled chats settings not saved',
+      theSettledChatsSettingsCould:
+        'The Settled chats settings could not be written to disk. They apply for this session but will not survive a restart.',
+    },
+    // src/main/cli-update-plan.ts
+    cliUpdatePlan: {
+      wasInstalledWithHomebrewBut: (name: unknown, product: unknown) =>
+        `${name} was installed with Homebrew, but ${product} could not find the brew that installed it.`,
+      cannotTellHowAtWas: (product: unknown, name: unknown, resolvedPath: unknown) =>
+        `${product} cannot tell how ${name} at ${resolvedPath} was installed, so it does not update it.`,
+      wasInstalledWithUpdateIt: (name: unknown, manager: unknown) =>
+        `${name} was installed with ${manager}. Update it with ${manager}, the way it was installed.`,
+    },
+    // src/main/commit-message-draft.ts
+    commitMessageDraft: {
+      gitCouldNotReadThe: 'Git could not read the staged changes.',
+      nothingIsStagedToCommit: 'Nothing is staged to commit.',
+    },
+    // src/main/companion-agent-service.ts
+    companionAgentService: {
+      companionAgentIsDisposed: 'Companion agent is disposed.',
+      decisionMustBeOnceOr: '"decision" must be "once" or "deny".',
+      noApprovalRequestIsWaiting: (requestId: unknown) =>
+        `No approval request "${requestId}" is waiting on this companion.`,
+      companionSessionCouldNotStart: (message: unknown) => `Companion session could not start: ${message}`,
+      companionSessionIsNotSpawned: 'Companion session is not spawned.',
+      toolsMustBeNoneAsk: '"tools" must be "none", "ask" or "auto".',
+      companionChatMessageIsRequired: 'Companion chat message is required.',
+      companionChatTurnFailed: (message: unknown) => `Companion chat turn failed: ${message}`,
+      extensionCannotRunACompanion: (moduleId: unknown) =>
+        `Extension "${moduleId}" cannot run a companion task with tools: 'auto' while it serves an agent's tool call that asks before acting.`,
+      extensionMustBeApprovedFor: (moduleId: unknown) =>
+        `Extension "${moduleId}" must be approved for "conversation:bypass" to run a companion task with tools: 'auto', which approves every tool call without asking.`,
+      extensionMustBeApprovedFor2: (moduleId: unknown) =>
+        `Extension "${moduleId}" must be approved for "conversation:own" to allow a tool call; without it a companion's approvals can only be denied.`,
+    },
+    // src/main/confined-file.ts
+    confinedFile: {
+      onlyFilesCanBeRead: 'Only files can be read or written here.',
+      cannotCopyAFileOver: 'Cannot copy a file over itself.',
+      alreadyExists: (destination: unknown) => `${destination} already exists.`,
+    },
+    // src/main/conversation-approval-rules.ts
+    conversationApprovalRules: {
+      thisRequestCanOnlyBe: 'This request can only be allowed once.',
+      persistentConversationPermissionsAre: 'Persistent conversation permissions are unavailable.',
+    },
+    // src/main/conversation-attachment-store.ts
+    conversationAttachmentStore: {
+      thatAttachmentReferenceIsNot: 'That attachment reference is not valid.',
+      thatAttachmentIsNotAvailable: 'That attachment is not available.',
+      thatAttachmentIsNoLonger: 'That attachment is no longer on this machine.',
+      thatAttachmentCouldNotBe: 'That attachment could not be read.',
+    },
+    // src/main/conversation-checkout-changes.ts
+    conversationCheckoutChanges: {
+      thatCommitIsNotOne: 'That commit is not one of this branch’s.',
+      thatFileIsNotAmong: 'That file is not among these changes.',
+    },
+    // src/main/conversation-checkpoints.ts
+    conversationCheckpoints: {
+      checkpointsPausedCapturingInThis: 'Checkpoints paused: capturing in this repository keeps failing or is slow.',
+      fileIsNotPartOf: 'File is not part of this turn.',
+      binaryCheckpointFilesCannotBe: 'Binary checkpoint files cannot be displayed as text.',
+      thereIsNoRevertTo: 'There is no revert to undo for this turn.',
+      theFilesToRestoreChanged:
+        'The files to restore changed since they were shown. Review the new list and confirm again.',
+      cannotRemoveDirectoryDuringRevert: (path: unknown) => `Cannot remove directory ${path} during revert.`,
+      turnSequenceIsInvalid: 'Turn sequence is invalid.',
+      checkpointFileExceedsThe2: 'Checkpoint file exceeds the 2 MB text preview limit.',
+      checkpointPathEscapesTheWork: 'Checkpoint path escapes the work tree.',
+    },
+    conversationCommands: {
+      // src/main/conversation-commands/claude.ts
+      claude: {
+        claudeCodeCommandsCannotBe: 'Claude Code commands cannot be listed on a WSL machine yet.',
+        claudeCodeDidNotList: (seconds: unknown) => `Claude Code did not list its commands within ${seconds} s.`,
+      },
+      // src/main/conversation-commands/codex.ts
+      codex: {
+        summariseTheConversationToFree: 'Summarise the conversation to free context',
+        setAGoalCodexKeeps: 'Set a goal Codex keeps working toward',
+        objectivePauseResumeClear: '[objective | pause | resume | clear]',
+        aCodexGoalIsWords: 'A Codex goal is words only: send /goal without images.',
+      },
+      // src/main/conversation-commands/probe.ts
+      probe: {
+        theCommandListCouldNot: 'The command list could not be read.',
+      },
+    },
+    // src/main/conversation-file-access.ts
+    conversationFileAccess: {
+      filePathIsOutsideThe: 'File path is outside the conversation workspace.',
+      workspaceDirectoryChanged: 'Workspace directory changed.',
+      symbolicLinksAreNotAvailable: 'Symbolic links are not available through conversation file access.',
+      onlyExistingRegularFilesAre: 'Only existing regular files are available through conversation file access.',
+      fileParentIsNotA: 'File parent is not a directory.',
+      filePathChangedWhileOpening: 'File path changed while opening it. Retry after filesystem changes have stopped.',
+      fileExceedsTheConversationRead: 'File exceeds the conversation read limit.',
+      fileChangedWhileReadingIt: 'File changed while reading it. Retry after filesystem changes have stopped.',
+    },
+    conversationImport: {
+      // src/main/conversation-import/conversation-import-service.ts
+      conversationImportService: {
+        noAccessTo: (folders: unknown) => `no access to ${folders}`,
+        savedSessionsCouldNotBe: 'Saved sessions could not be read.',
+        theSessionIsNoLonger: 'The session is no longer on disk.',
+        sessionsCannotBeImported: (source: unknown) => `${source} sessions cannot be imported.`,
+        theSessionCouldNotBe: 'The session could not be read.',
+        theSessionHoldsNoMessages: 'The session holds no messages to import.',
+        theConversationCouldNotBe: 'The conversation could not be imported.',
+      },
+    },
+    // src/main/conversation-index.ts
+    conversationIndex: {
+      conversationIdentityIsRequired: 'Conversation identity is required.',
+      workspaceIdentityIsRequired: 'Workspace identity is required.',
+      newConversation: 'New conversation',
+    },
+    // src/main/conversation-launch-service.ts
+    conversationLaunchService: {
+      thisBuildDogCannotMakeWorktrees: 'This BuildDog cannot make worktrees for the chats it starts.',
+      isNotAGitRepository: (projectFolder: unknown) =>
+        `${projectFolder} is not a git repository, so a worktree cannot be created. Start the chat without one.`,
+      doesNotReduceToA: (name: unknown) => `"${name}" does not reduce to a usable worktree name.`,
+      theChatsWorktreeCouldNot: (message: unknown) => `The chat's worktree could not be made: ${message}`,
+      thisBuildDogCannotStartA: 'This BuildDog cannot start a chat in an existing worktree.',
+      isNotAGitRepository2: (projectFolder: unknown) =>
+        `${projectFolder} is not a git repository, so it has no worktrees.`,
+      theWorktreesOfCouldNot: (projectFolder: unknown) => `The worktrees of ${projectFolder} could not be read.`,
+      isNotAWorktreeOf: (requestedPath: unknown, projectFolder: unknown) =>
+        `${requestedPath} is not a worktree of ${projectFolder}. Pick one of the worktrees it lists.`,
+      workspaceIsNotKnownTo: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known to the running app.`,
+      workspaceHasNoProjectFolder: (workspaceId: unknown) =>
+        `Workspace "${workspaceId}" has no project folder, so there is nowhere to start the chat.`,
+      thatFolderIsOnAn:
+        'That folder is on an SSH machine: its chats start on that machine’s BuildDog, not on this computer.',
+      noCLIWasRequestedAnd: 'No CLI was requested and no last-selected CLI is set.',
+      cannotRunAsAChat: (cli: unknown) =>
+        `"${cli}" cannot run as a chat agent here. Pick another CLI, or start it as a terminal agent.`,
+      hasNoEffortLevelIts: (cli: unknown, requestedEffort: unknown, levels: unknown) =>
+        `"${cli}" has no effort level "${requestedEffort}". Its levels are ${levels}.`,
+      aWorktreeIsCutOnly: 'A worktree is cut only for a new chat: ask for "newChat" with it.',
+      aChatStartsInAn: 'A chat starts in an existing worktree only as a new chat: ask for "newChat" with it.',
+      askForANewWorktree: 'Ask for a new worktree or name an existing one, not both.',
+      aChatCannotRunIn: (cli: unknown, turnMode: unknown) => `A ${cli} chat cannot run in ${turnMode} mode.`,
+      noSkillIsAvailableTo: (skillId: unknown) => `No skill "${skillId}" is available to attach.`,
+      theChatsFirstMessageCould: (reason: unknown) =>
+        `The chat's first message could not be saved, so the chat was not made: ${reason}`,
+      theChatCouldNotBe: (workspaceId: unknown) => `The chat could not be added to workspace "${workspaceId}".`,
+      theConversationCouldNotStart: 'The conversation could not start.',
+      thatChatsTerminalsRunIn: (host: string) =>
+        `That chat's terminals run in ${host}, and a chat agent there runs on that distribution's own BuildDog server. Start the chat there from New chat, or start a terminal agent here.`,
+    },
+    // src/main/conversation-mentions.ts
+    conversationMentions: {
+      mentionReferencesAreInvalid: 'Mention references are invalid.',
+      mentionPathsMustBeWorkspace: 'Mention paths must be workspace-relative.',
+      mentionPathIsOutsideThe: 'Mention path is outside the workspace.',
+      mentionPathsCannotTraverseSymbolic: 'Mention paths cannot traverse symbolic links.',
+      theMentionedFileOrFolder: 'The mentioned file or folder is no longer available.',
+      theMentionedPathIsNo: 'The mentioned path is no longer a file.',
+      mentionExceedsThe64KB: (path: unknown) => `Mention ${path} exceeds the 64 KB per-file context limit.`,
+      mentionedFilesExceedThe256: 'Mentioned files exceed the 256 KB total context limit.',
+      mentionIsBinaryAndCannot: (path: unknown) => `Mention ${path} is binary and cannot be attached as text.`,
+    },
+    // src/main/conversation-persistence.ts
+    conversationPersistence: {
+      conversationStorageRootChanged: 'Conversation storage root changed.',
+      conversationStorageParentIsNot: 'Conversation storage parent is not a real directory.',
+      conversationStorageChangedDuring: 'Conversation storage changed during access.',
+      conversationStorageFileChangedDuring: 'Conversation storage file changed during creation.',
+      conversationMetadataExceedsThe: 'Conversation metadata exceeds the storage limit.',
+      conversationStorageTargetIsNot: 'Conversation storage target is not a private regular file.',
+      conversationStorageTargetChanged: 'Conversation storage target changed during write.',
+      conversationTemporaryFileChanged: 'Conversation temporary file changed during write.',
+      conversationStorageCannotBeA: 'Conversation storage cannot be a symbolic link.',
+      conversationStorageIsNotA: 'Conversation storage is not a regular file or directory.',
+    },
+    // src/main/conversation-plan-store.ts
+    conversationPlanStore: {
+      thePlanIsEmpty: 'The plan is empty.',
+      thePlanIsTooLarge: 'The plan is too large.',
+      plansCannotBeKeptOn: 'Plans cannot be kept on this machine.',
+      thePlanCouldNotBe: 'The plan could not be saved.',
+    },
+    // src/main/cli-runtimes.ts
+    cliRuntimes: {
+      alreadyBeingUpdatedOrInstalled: (updating: boolean) =>
+        `It is already being ${updating ? 'updated' : 'installed'} on this machine. Try again once that has finished.`,
+    },
+    // src/main/conversation-session-api.ts
+    conversationSessionApi: {
+      conversationCouldNotSynchronize: 'Conversation could not synchronize.',
+    },
+    // src/main/conversation-skills.ts
+    conversationSkills: {
+      thisConversationProviderDoesNot: 'This conversation provider does not support attached skills.',
+      attachedSkillIdentityIsInvalid: 'Attached skill identity is invalid.',
+      couldNotAttach: (id: unknown, message: unknown) => `Could not attach ${id}: ${message}`,
+      skillCouldNotBeInstalled: (id: unknown, cli: unknown) =>
+        `Skill ${id} could not be installed where ${cli} reads skills.`,
+      skillCouldNotBeInstalled2: (id: unknown) => `Skill ${id} could not be installed for this conversation.`,
+      skillMustBeInstalledBefore: (id: unknown) =>
+        `Skill ${id} must be installed before its instructions can be attached.`,
+      skillIsNotAvailableIn: (id: unknown) => `Skill ${id} is not available in this workspace.`,
+      skillIsReachedThroughA: (id: unknown) =>
+        `Skill ${id} is reached through a link, so its instructions were not attached.`,
+      skillSourceIsNotAn: (id: unknown) => `Skill ${id} source is not an installed workspace skill.`,
+      skillExceedsThe24KB: (id: unknown) => `Skill ${id} exceeds the 24 KB instructions limit.`,
+      skillExceedsThe64KB: (id: unknown) => `Skill ${id} exceeds the 64 KB total instructions budget.`,
+    },
+    // src/main/conversation-terminal-handoff.ts
+    conversationTerminalHandoff: {
+      thisChatHasNoCLI: 'This chat has no CLI session yet. Send it a message first.',
+    },
+    // src/main/conversation-tool-details.ts
+    conversationToolDetails: {
+      toolDetailIsUnavailable: 'Tool detail is unavailable.',
+    },
+    // src/main/data-folder-set-aside.ts
+    dataFolderSetAside: {
+      buildDogCannotStart: 'BuildDog cannot start',
+      buildDogCannotStartOnIts: 'BuildDog cannot start on its data folder.',
+      openLog: 'Open log',
+      quit: 'Quit',
+    },
+    // src/main/desktop-identity.ts
+    desktopIdentity: {
+      identityDiscoveryIsMissing: (field: unknown) => `Identity discovery is missing "${field}".`,
+      identityDiscoveryIsNotA: (field: unknown, value: unknown) =>
+        `Identity discovery "${field}" is not a URL: ${value}`,
+      identityDiscoveryMustBeHttps: (field: unknown, value: unknown) =>
+        `Identity discovery "${field}" must be https: ${value}`,
+      identityDiscoveryReturnedNoDocument: 'Identity discovery returned no document.',
+      identityDiscoverySchemaIsNot: (schemaVersion: unknown) =>
+        `Identity discovery schema ${schemaVersion} is not understood by this build.`,
+      identityDiscoveryNamesAnUnknown: (provider: unknown) =>
+        `Identity discovery names an unknown provider: ${provider}`,
+      identityDiscoveryIsMissingClientIds: 'Identity discovery is missing "clientIds".',
+      identityDiscoveryHasNoClerk: (clientName: unknown) =>
+        `Identity discovery has no Clerk client id for "${clientName}".`,
+      identityDiscoveryScopesDoNot: 'Identity discovery scopes do not include offline_access.',
+      sPRINTENGINEIDENTITYPROVIDERMustBe: (provider: unknown) =>
+        `SPRINTENGINE_IDENTITY_PROVIDER must be "multiauth" or "clerk", not "${provider}".`,
+      sPRINTENGINEIDENTITYPROVIDERClerk: 'SPRINTENGINE_IDENTITY_PROVIDER=clerk needs SPRINTENGINE_CLERK_CLIENT_ID.',
+      clerkTokenResponseWasNot: 'Clerk token response was not an object.',
+      clerkTokenResponseHasNo: 'Clerk token response has no access_token.',
+      clerkTokenResponseHasNo2: 'Clerk token response has no refresh_token; was offline_access granted?',
+      clerkTokenResponseHasNo3: 'Clerk token response has no usable expires_in.',
+      clerkTokenResponseHasAn: (tokenType: unknown) =>
+        `Clerk token response has an unsupported token_type: ${tokenType}`,
+      accountServiceTokenResponseWas: 'Account service token response was not an object.',
+      accountServiceTokenResponseHas: 'Account service token response has no accessToken.',
+      accountServiceTokenResponseHas2: 'Account service token response has no refreshToken.',
+      accountServiceTokenResponseHas3: 'Account service token response has no usable expiresIn.',
+    },
+    editorReveal: {
+      // src/main/editor-reveal/path-policy.ts
+      pathPolicy: {
+        giveTheAbsoluteLinuxPath: (input: unknown) =>
+          `"${input}": give the absolute Linux path; the WSL home is not known here.`,
+        isRelativeAndThisConnection: (input: unknown) =>
+          `"${input}" is relative and this connection has no working directory.`,
+        theWSLDistributionThisAgent: (input: unknown) =>
+          `"${input}": the WSL distribution this agent runs in is not known.`,
+        aPairedDeviceCannotShow:
+          'A paired device cannot show a file with a second name elsewhere on this disk (a hard link).',
+        credentialStoresAndAppData: 'Credential stores and app data are never shown.',
+        noFileAtThatPath: 'No file at that path.',
+        thatPathLeadsToA: 'That path leads to a credential store or app data, which are never shown.',
+        thatPathIsAFolder: 'That path is a folder, not a file.',
+        theFileIsLargerThan: 'The file is larger than the editor opens (5 MB).',
+        aPairedDeviceCanOnly: 'A paired device can only show files inside the workspace.',
+        theFileCouldNotBe: 'The file could not be read.',
+        theFileIsBinaryThe: 'The file is binary; the editor shows text.',
+      },
+    },
+    extensionFrames: {
+      // src/main/extension-frames/components-shot-exchange.ts
+      componentsShotExchange: {
+        buildDogDidNotDrawThe: (error: unknown) => `BuildDog did not draw the scenario’s view: ${error}`,
+      },
+      // src/main/extension-frames/extension-shot.ts
+      extensionShot: {
+        thisDesktopIsNotConnected: 'This desktop is not connected to its BuildDog yet; try again in a moment.',
+        isNotADevelopmentFolders: (moduleId: unknown) =>
+          `${moduleId} is not a development folder's extension here. Shots are taken of development folders only; installed extensions are refused.`,
+        theSurfacesDocumentIsToo: 'The surface’s document is too large to picture here (over 1.5 MiB).',
+        theSurfaceDrewNothingTo: 'The surface drew nothing to capture.',
+        hasNoComponentsPanelA: (moduleId: unknown, id: unknown) =>
+          `${moduleId} has no components panel ${id}: a scenario is drawn for one only.`,
+        theScenarioDrewNothingTo: 'The scenario drew nothing to capture.',
+        theComponentsViewDidNot: 'The components view did not finish drawing.',
+      },
+    },
+    // src/main/extension-scaffold.ts
+    extensionScaffold: {
+      alreadyHasFilesIn: (folder: string, folderChosen: boolean) =>
+        `${folder} already has files in it. ${folderChosen ? 'Choose an empty folder.' : 'Choose another name.'}`,
+      nothingToCreate: 'Nothing to create.',
+      nameTheExtension: 'Name the extension.',
+      chooseTheFolderTheExtension: 'Choose the folder the extension goes in.',
+      theBriefIsLongerThan: (maxChars: unknown) => `The brief is longer than ${maxChars} characters.`,
+      isNotAFolderAny: (parent: unknown) => `${parent} is not a folder any more. Choose another folder.`,
+      anExtensionNamedIsAlready: (id: unknown) =>
+        `An extension named ${id} is already installed on this computer. Choose another name.`,
+      couldNotBeMade: (parent: unknown, reason: unknown) => `${parent} could not be made: ${reason}`,
+    },
+    // src/main/filesystem-search.ts
+    filesystemSearch: {
+      ripgrepExitedWithCode: (code: number | null) => `ripgrep exited with code ${code ?? 'unknown'}.`,
+      searchRootIsNotA: 'Search root is not a directory.',
+    },
+    // src/main/forge-pull-request.ts
+    forgePullRequest: {
+      teaCouldNotListLogins: (detail: string) => `tea could not list its logins: ${detail}`,
+      cliExited: (cli: string, code: number) => `${cli} exited ${code}.`,
+      glabDidNotAnswerIn: 'glab did not answer in time.',
+      glabIsNotSignedIn: (host: unknown) =>
+        `glab is not signed in to ${host}: run \`glab auth login --hostname ${host}\` to open merge requests from here.`,
+      teaDidNotAnswerIn: 'tea did not answer in time.',
+      thisTeaXChangedIts: (major: unknown) =>
+        `This tea (${major}.x) changed its commands, and BuildDog opens pull requests with tea 0.x so far.`,
+      teaHasNoLoginFor: (host: unknown, origin: unknown) =>
+        `tea has no login for ${host}: run \`tea login add --url ${origin}\` to open pull requests from here.`,
+      buildDogHasNoCLITo: 'BuildDog has no CLI to drive for this forge.',
+      theBranchIsPushedTo: (cli: unknown, noun: unknown) =>
+        `The branch is pushed to a repository on another host, which ${cli} cannot open a ${noun} from.`,
+      didNotAnswerInTime: (cli: unknown, noun: unknown) =>
+        `${cli} did not answer in time, so the ${noun} may or may not be open.`,
+      openedTheWithoutSayingIts: (cli: unknown, noun: unknown) =>
+        `${cli} opened the ${noun} without saying its address.`,
+      couldNotOpenThe: (cli: unknown, noun: unknown, detail: unknown) => `${cli} could not open the ${noun}: ${detail}`,
+      installGlab: 'Install glab and run `glab auth login` to open merge requests from here.',
+      installTea: 'Install tea and run `tea login add` to open pull requests from here.',
+    },
+    // src/main/git-branch-actions.ts
+    gitBranchActions: {
+      pullFailedChangesStashed: (message: string | null) =>
+        `${message ?? 'Git pull failed.'}\n\nYour local changes were saved in the Git stash and were not reapplied because pull did not finish cleanly.`,
+      stashReapplyDidNotFinish: (message: string | null) =>
+        `${message ?? 'Git reapplied the stash with conflicts.'}\n\nPull completed, but reapplying your stashed changes did not finish cleanly. Resolve conflicts in the working tree; Git keeps the stash entry when pop conflicts.`,
+      refNamesCannotStartWithDash: (kind: 'branch' | 'tag') =>
+        `${kind === 'branch' ? 'Branch' : 'Tag'} names cannot start with a dash.`,
+      cannotFindBranchOrCommit: (target: unknown) => `Cannot find branch or commit "${target}".`,
+      enterACommitMessage: 'Enter a commit message.',
+      cannotPushWhileHEADIs: 'Cannot push while HEAD is detached. Check out a branch first.',
+      branchHasNoUpstreamSet: (currentBranch: unknown) =>
+        `Branch "${currentBranch}" has no upstream. Set an upstream branch first, for example: git push --set-upstream origin ${currentBranch}`,
+      chooseABranch: 'Choose a branch.',
+      invalidCommitHash: 'Invalid commit hash.',
+      enterAName: (kind: unknown) => `Enter a ${kind} name.`,
+      chooseABranchOrCommit: 'Choose a branch or commit to merge.',
+      mergeTargetsCannotStartWith: 'Merge targets cannot start with a dash.',
+      stoppedOnConflictsInResolve: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert', files: number) =>
+        `${{ merge: 'The merge', rebase: 'The rebase', 'cherry-pick': 'The cherry-pick', revert: 'The revert' }[operation]} stopped on conflicts in ${files === 1 ? '1 file' : `${files} files`}. Resolve them, then Continue, or Abort to go back.`,
+      commitStashOrDiscardYour: 'Commit, stash, or discard your tracked changes before checking out a commit.',
+      commitStashOrDiscardYour2: 'Commit, stash, or discard your tracked changes before creating a branch here.',
+      cannotWhileHeadIsDetached: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'reset') =>
+        `Cannot ${operation} while HEAD is detached. Check out a branch first.`,
+      commitStashOrDiscardBefore: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert') =>
+        `Commit, stash, or discard your tracked changes ${{ merge: 'before merging', rebase: 'before rebasing', 'cherry-pick': 'before cherry-picking', revert: 'before reverting a commit' }[operation]}.`,
+      autoStashBeforePull: 'BuildDog auto-stash before pull',
+      chooseADifferentBranchToMerge: 'Choose a different branch or commit to merge.',
+      chooseADifferentBranchToRebaseOnto: 'Choose a different branch or commit to rebase onto.',
+      cherryPickingAMergeCommit:
+        'This is a merge commit; cherry-picking it needs a mainline parent (git cherry-pick -m). Use the Git terminal.',
+      revertingAMergeCommit:
+        'This is a merge commit; reverting it needs a mainline parent (git revert -m). Use the Git terminal.',
+      chooseAResetMode: 'Choose a reset mode: soft, mixed, or hard.',
+      cannotDeleteTheBranchYouAreOn: 'Cannot delete the branch you are on. Switch to another branch first.',
+      noContinuableOperation: 'No continuable Git operation in progress.',
+      noAbortableOperation: 'No abortable Git operation in progress.',
+    },
+    // src/main/git-stash.ts
+    gitStash: {
+      appliedWithConflicts: (message: string | null) =>
+        `${message ?? 'Git applied the stash with conflicts.'}\n\nThe changes were applied with conflicts, and Git kept the stash entry. Resolve the conflicts, then drop the entry — popping it again would re-apply the same changes.`,
+      noLocalChangesToStash: 'No local changes to stash.',
+      chooseAStashEntry: 'Choose a stash entry.',
+      theStashListChangedSince: 'The stash list changed since it was loaded. It has been refreshed; try again.',
+    },
+    // src/main/git.ts
+    git: {
+      anotherWorktreeIsAt: (worktreePath: string, branch: string | null) =>
+        `Another worktree is at ${worktreePath} now, on ${branch ?? 'a detached HEAD'}, so this one cannot be recreated there.`,
+      unableToReadWorktreeinclude: (includeFilePath: unknown) => `Unable to read .worktreeinclude: ${includeFilePath}`,
+      noWorktreeincludeFileFound: 'No .worktreeinclude file found.',
+      onlyRepositoryRelativeIncludePaths: 'Only repository-relative include paths are allowed.',
+      globPatternsAreNotSupported: 'Glob patterns are not supported; list explicit files or directories.',
+      includePathMustStayInside: 'Include path must stay inside the repository and target worktree.',
+      includePathMustNotPass: 'Include path must not pass through a linked folder.',
+      sourcePathDoesNotExist: 'Source path does not exist.',
+      worktreeDestinationAlreadyExists: (destinationPath: unknown) =>
+        `Worktree destination already exists: ${destinationPath}`,
+      unableToCreateGitWorktree: 'Unable to create Git worktree.',
+      gitCreatedTheWorktreeBut: (worktreePath: unknown) =>
+        `Git created the worktree, but it was not reported by "git worktree list": ${worktreePath}`,
+      isNotOneOfThe: (path: unknown) => `${path} is not one of the app's worktrees, so it is not recreated.`,
+      theProjectThisWorktreeWas: (repoRoot: unknown) =>
+        `The project this worktree was cut from is no longer a git repository: ${repoRoot}`,
+      gitStillListsAWorktree: (worktreePath: unknown) =>
+        `Git still lists a worktree at ${worktreePath} whose folder is gone. Prune worktrees from the Worktree manager, then open the chat again.`,
+      somethingElseIsAtNow: (worktreePath: unknown) =>
+        `Something else is at ${worktreePath} now, so the worktree cannot be recreated there.`,
+      couldNotLookUpBranch: (branch: unknown) => `Could not look up branch "${branch}".`,
+      branchNoLongerExistsSo: (branch: unknown) =>
+        `Branch "${branch}" no longer exists, so the worktree cannot be recreated.`,
+      branchIsCheckedOutAt: (branch: unknown, path: unknown) =>
+        `Branch "${branch}" is checked out at ${path}, so it cannot be checked out here as well.`,
+      unableToRecreateTheGit: 'Unable to recreate the Git worktree.',
+      worktreeIsNotRegisteredFor: (worktreePath: unknown) =>
+        `Worktree is not registered for this repository: ${worktreePath}`,
+      worktreePathIsMissingRun: (worktreePath: unknown) =>
+        `Worktree path is missing: ${worktreePath}. Run worktree prune to clean up stale Git metadata.`,
+      unableToCheckWhetherThe: 'Unable to check whether the worktree is clean.',
+      worktreeHasUncommittedChangesCommit: (worktreePath: unknown) =>
+        `Worktree has uncommitted changes: ${worktreePath}. Commit, stash, discard changes, or retry with force.`,
+      worktreeIsNotLocked: (worktreePath: unknown) => `Worktree is not locked: ${worktreePath}`,
+      thisLockWasNotPlaced: 'This lock was not placed by BuildDog. Unlock it with git worktree unlock.',
+      fileIsOutsideTheGit: 'File is outside the Git repository.',
+      thisWorktreeIsBeingRemoved: 'this worktree is being removed',
+    },
+    hosts: {
+      // src/main/hosts/wsl-process.ts
+      wslProcess: {
+        distributionNotInstalled: (output: string) =>
+          `Couldn't set up WSL: this distribution is not installed. ${output}`,
+        nodeDoesNotRun: (output: string, code: number | null) =>
+          `Couldn't set up WSL: Node.js does not run in this distribution (${output || `exit ${code}`}). BuildDog needs glibc 2.28 or later there.`,
+        serverDidNotStart: (output: string, code: number | null) =>
+          `The BuildDog server in WSL did not start (${output || `exit ${code ?? 'unknown'}`}).`,
+        couldntSetUpWSLWSL: 'Couldn\'t set up WSL: WSL is not installed on this PC. Install it with "wsl --install".',
+      },
+      // src/main/hosts/wsl-tree-install.ts
+      wslTreeInstall: {
+        unpackingFailed: (isNode: boolean, distro: string, detail: string, code: number | null) =>
+          `Couldn't set up WSL: unpacking ${isNode ? 'Node.js' : 'the BuildDog server'} in ${distro} failed (${detail || `exit ${code}`}).`,
+        installingFailed: (distro: string, reason: string, code: number | null) =>
+          `Couldn't set up WSL: installing into ${distro} failed (${reason || `exit ${code}`}).`,
+        unsupportedProcessor: (distro: string, arch: string) =>
+          `Couldn't set up WSL: ${distro} runs on ${arch || 'an unknown processor'}, and BuildDog ships Node.js for x86_64 and arm64 only.`,
+        couldntSetUpWSLCould: (dataDir: unknown, distro: unknown, output: unknown) =>
+          `Couldn't set up WSL: could not prepare ~/${dataDir} in ${distro} (${output}).`,
+        couldntSetUpWSLNode: (nodeVersion: unknown, distro: unknown, reason: unknown) =>
+          `Couldn't set up WSL: Node.js ${nodeVersion} does not run in ${distro} (${reason}). It needs glibc 2.28 or later.`,
+        couldntSetUpWSLThe: (distro: unknown, reason: unknown) =>
+          `Couldn't set up WSL: the BuildDog server does not load in ${distro} (${reason}).`,
+      },
+      // src/main/hosts/remote-install.ts
+      remoteInstall: {
+        theInstallDirectoryMustBe: (installDir: unknown) =>
+          `The install directory must be an absolute path of plain characters: ${installDir}`,
+      },
+      // src/main/hosts/wsl-host.ts
+      wslHost: {
+        thisDistributionIsNotInstalled: 'This distribution is not installed.',
+        wSLReportsItAs: (state: unknown) => `WSL reports it as ${state}.`,
+        thisProcessCannotReachThe: (distro: unknown) => `This process cannot reach the BuildDog server in ${distro}.`,
+        wSLTerminalsStartWhereBuildDogs: (distro: unknown) =>
+          `WSL terminals start where BuildDog's server runs; this process cannot start one in ${distro}.`,
+        theBuildDogServerInCould: (distro: unknown) =>
+          `The BuildDog server in ${distro} could not open the socket its terminal agents report to, so a terminal agent there would not show what it is doing.`,
+        theBuildDogServerInCould2: (distro: unknown) =>
+          `The BuildDog server in ${distro} could not make the private directory a terminal's startup script is written to, so nothing can be started there.`,
+        theBuildDogServerInIs: (distro: unknown) => `The BuildDog server in ${distro} is not ready for a terminal.`,
+        isNotInsideTheLaunch: (path: unknown, distro: unknown) =>
+          `${path} is not inside the launch directory in ${distro}.`,
+        cannotBeWatchedInside: (nativePath: unknown, distro: unknown) =>
+          `${nativePath} cannot be watched inside ${distro}.`,
+        theBuildDogServerInGave: (distro: unknown) => `The BuildDog server in ${distro} gave no answer.`,
+        thisProcessCannotRunA: (distro: unknown) => `This process cannot run a program in ${distro}.`,
+        thisProcessCannotRunGit: (distro: unknown) => `This process cannot run git in ${distro}.`,
+        whatGitWasToRead: (distro: unknown) => `What git was to read is too large to send into ${distro}.`,
+      },
+      // src/main/hosts/wsl-install.ts
+      wslInstall: {
+        aNodeInstallNeedsIts: 'A Node install needs its package.',
+        pathTooLongForTar: (name: unknown) => `Path too long for tar: ${name}`,
+      },
+      // src/main/hosts/wsl-node-runtime.ts
+      wslNodeRuntime: {
+        theDownloadTookTooLong: 'the download took too long',
+        theDownloadStoppedReceivingData: 'the download stopped receiving data',
+        couldntSetUpNoNetwork: (subject: unknown, error: unknown) =>
+          `Couldn't set up ${subject}: no network to download Node.js (${error}). It is needed once, on first use.`,
+        couldntSetUpDownloadingNode: (subject: unknown, status: unknown, statusText: unknown) =>
+          `Couldn't set up ${subject}: downloading Node.js failed (${status} ${statusText}).`,
+        couldntSetUpTheNode: (subject: unknown, error: unknown) =>
+          `Couldn't set up ${subject}: the Node.js download was interrupted (${error}).`,
+        downloadDidNotMatchChecksum: (subject: string, digest: string) =>
+          `Couldn't set up ${subject}: the Node.js download did not match its checksum (got ${digest}…). Something between this computer and nodejs.org changed it.`,
+      },
+    },
+    // src/main/filesystem-workspace.ts
+    filesystemWorkspace: {
+      timedOutCheckingWorkspaceFolder: (targetPath: unknown) => `Timed out checking workspace folder: ${targetPath}`,
+      workspaceFolderIsReady: (targetPath: unknown) => `Workspace folder is ready: ${targetPath}`,
+      workspaceFolderIsNotAccessible: (targetPath: unknown) => `Workspace folder is not accessible: ${targetPath}`,
+      workspaceFolderDoesNotExist: (targetPath: unknown) => `Workspace folder does not exist: ${targetPath}`,
+      workspaceFolderPathIsEmpty: 'Workspace folder path is empty.',
+      workspaceFolderIsReady2: (trimmedPath: unknown) => `Workspace folder is ready: ${trimmedPath}`,
+    },
+    automation: {
+      tailnet: {
+        // src/main/automation/tailnet/tailnet-routes.ts
+        tailnetRoutes: {
+          transportVersionMismatch: (seen: number | null, supported: string) =>
+            `${seen !== null ? `That machine speaks transport version ${seen}` : 'That machine did not state a transport version this build could read'}; this build speaks ${supported}. Update whichever of the two is older.`,
+        },
+        // src/main/automation/tailnet/tailnet-gateway-server.ts
+        tailnetGatewayServer: {
+          refusingToBindTheTailnet: (address: string) =>
+            `Refusing to bind the tailnet gateway to ${address || '(empty)'}: only a Tailscale address (100.64.0.0/10 or fd7a:115c:a1e0::/48) or loopback is allowed.`,
+          theRequestCouldNotBe: 'The request could not be completed.',
+          theTailnetListenerIsNot: 'The tailnet listener is not running.',
+          thisBuildDogDoesNotAnswer: 'This BuildDog does not answer to that host name here.',
+          overHTTPSThisBuildDogServes:
+            'Over HTTPS this BuildDog serves MCP sign-in and the MCP endpoint only. Paired apps use its tailnet address.',
+          browserOriginatedRequestsAreNot: 'Browser-originated requests are not accepted on this transport.',
+          thisMCPEndpointTakesOne: 'This MCP endpoint takes one JSON-RPC message per POST and opens no event stream.',
+          noTailnetGatewayRouteFor: (method: unknown, path: unknown) =>
+            `No tailnet gateway route for ${method} ${path}.`,
+          thisDeviceMayNotUse: 'This device may not use that on this machine.',
+          aTicketNamesADesktop: 'A ticket names a desktop window’s origin, or none.',
+          needsAConnectionToAttach: (method: unknown, streamPath: unknown, ticketPath: unknown) =>
+            `${method} needs a connection to attach to. Open a WebSocket at ${streamPath} with a ticket from ${ticketPath} and declare it there.`,
+          overHTTPSTheMCPEndpoint:
+            'Over HTTPS the MCP endpoint takes OAuth sign-ins only. A paired device uses this BuildDog’s tailnet address.',
+          theAccessTokenHasExpired: 'The access token has expired. Refresh it, or sign in again.',
+          anOAuthAccessTokenOpens: (path: unknown) =>
+            `An OAuth access token opens the MCP endpoint (POST ${path}) only.`,
+          thatAccessTokenWasIssued:
+            'That access token was issued for an address this BuildDog no longer answers to. Sign in again.',
+          requestBodyExceedsTheByte: (maxBytes: unknown) => `Request body exceeds the ${maxBytes}-byte limit.`,
+          requestBodyIsNotValid: 'Request body is not valid JSON.',
+          thisBuildDogIsNotServed: 'This BuildDog is not served over Tailscale Funnel. Reach it from your tailnet.',
+          onlyAMachineOnThis: 'Only a machine on this tailnet is served here.',
+        },
+        // src/main/automation/tailnet/tailnet-conversation-images.ts
+        tailnetConversationImages: {
+          thatPictureIsNoLonger: 'That picture is no longer on this machine.',
+          thatFileIsNotA: 'That file is not a PNG, JPEG, WebP or GIF picture.',
+          thatPictureIsOverThe: (megabytes: unknown) => `That picture is over the ${megabytes}MB this machine serves.`,
+        },
+        // src/main/automation/tailnet/tailnet-devices.ts
+        tailnetDevices: {
+          noPairingIsBeingOffered: 'No pairing is being offered. Generate a pairing code in Settings first.',
+          thatPairingCodeHasExpired: 'That pairing code has expired. Generate a new one in Settings.',
+          thatPairingCodeIsNot: 'That pairing code is not valid.',
+          aDeviceNameIsRequired: 'A device name is required so the pairing is identifiable in Settings.',
+          noPairedDeviceWithId: (deviceId: unknown) => `No paired device with id ${deviceId}.`,
+          aDeviceNameIsRequired2: 'A device name is required so the request is identifiable when it is answered.',
+          aCollectHashIsRequired:
+            'A collect hash is required, so the token can only be collected by the machine that asked.',
+          thatRequestWasDeclinedWait: 'That request was declined. Wait a minute before asking again.',
+          thereIsAlreadyAPairing: 'There is already a pairing request waiting to be answered on that machine.',
+          thatPairingRequestIsNo: 'That pairing request is no longer waiting to be answered.',
+          anMCPClientSigningIn:
+            'An MCP client signing in is approved in the BuildDog window, not by a tool: an agent able to approve one could open the sign-in page, read its code and let itself in.',
+          typeTheSixDigitCode: 'Type the six-digit code shown on the asking machine to allow it.',
+          thatCodeDidNotMatch:
+            'That code did not match. The request has been declined; ask again from the other machine.',
+          thatCodeDidNotMatch2: 'That code did not match. One more try before the request is declined.',
+          thatCodeDidNotMatch3: (attemptsLeft: unknown) => `That code did not match. ${attemptsLeft} tries left.`,
+        },
+        // src/main/automation/tailnet/tailnet-gateway-https.ts
+        tailnetGatewayHttps: {
+          tailscaleFunnelIsOnFor: (servePort: unknown) =>
+            `Tailscale funnel is on for HTTPS port ${servePort} of this machine, which would put BuildDog on the internet. Turn funnel off there (tailscale funnel --https=${servePort} off) to use HTTPS.`,
+          tailscaleAlreadyServesSomethingOn: (servePort: unknown) =>
+            `Tailscale already serves something on HTTPS port ${servePort} of this machine, so BuildDog leaves it alone. Turn that off (tailscale serve --https=${servePort} off) to use HTTPS here.`,
+        },
+        // src/main/automation/tailnet/tailnet-oauth-http.ts
+        tailnetOauthHttp: {
+          approveInBuildDog: 'Approve in BuildDog',
+        },
+        // src/main/automation/tailnet/tailnet-oauth.ts
+        tailnetOauth: {
+          resourceDoesNotMatchThe: 'resource does not match the one signed in for.',
+          redirectUrisMustListAt: 'redirect_uris must list at least one URI.',
+          atMostRedirectURIsMay: (max: unknown) => `At most ${max} redirect URIs may be registered.`,
+          everyRedirectURIMustBe:
+            'Every redirect URI must be http on a loopback address (localhost, 127.0.0.1 or [::1]), with no fragment. BuildDog is on your tailnet only, so it signs in clients running on a machine there.',
+        },
+        // src/main/automation/tailnet/tailnet-peer-studio.ts
+        tailnetPeerStudio: {
+          didNotAnswer: (machineName: unknown) => `${machineName} did not answer.`,
+          noLongerKnowsThisPairing: (machineName: unknown) => `${machineName} no longer knows this pairing.`,
+          answered: (machineName: unknown, status: unknown) => `${machineName} answered ${status}.`,
+          didNotAnswerInTime: (machineName: unknown) => `${machineName} did not answer in time.`,
+        },
+        // src/main/automation/tailnet/tailnet-peers.ts
+        tailnetPeers: {
+          tailscaleReportedAStatusThis: (error: unknown) =>
+            `Tailscale reported a status this build could not read (${error}).`,
+          tailscaleReportedAStatusThis2: 'Tailscale reported a status this build could not read.',
+        },
+        // src/main/automation/tailnet/tailnet-remote-client.ts
+        tailnetRemoteClient: {
+          theAnswerWasLargerThan: 'the answer was larger than this transport carries',
+          noAnswerWithinS: (seconds: unknown) => `no answer within ${seconds}s`,
+          couldNotReach: (endpoint: unknown, error: unknown) => `Could not reach ${endpoint}: ${error}.`,
+          pairingWasRefusedHTTP: (status: unknown) => `Pairing was refused (HTTP ${status}).`,
+          theRequestWasRefusedHTTP: (status: unknown) => `The request was refused (HTTP ${status}).`,
+          theMachineAnsweredOddlyHTTP: (status: unknown) => `The machine answered oddly (HTTP ${status}).`,
+          thatMachineAnsweredHTTP: (status: unknown) => `That machine answered HTTP ${status}.`,
+        },
+        // src/main/automation/tailnet/tailnet-service.ts
+        tailnetService: {
+          hTTPSCouldNotStart: (error: unknown) => `HTTPS could not start: ${error}`,
+        },
+        // src/main/automation/tailnet/tailnet-settings.ts
+        tailnetSettings: {
+          couldNotRead: (fileName: unknown, error: unknown) => `Could not read ${fileName}: ${error}`,
+          isMalformedTailnetRemoteControl: (fileName: unknown) =>
+            `${fileName} is malformed; tailnet remote control stays off.`,
+          isNotValidJSONTailnet: (fileName: unknown, error: unknown) =>
+            `${fileName} is not valid JSON (${error}); tailnet remote control stays off.`,
+        },
+        // src/main/automation/tailnet/tailnet-studio-endpoint.ts
+        tailnetStudioEndpoint: {
+          thisConnectionsTicketIsSpent: 'This connection’s ticket is spent or wrong. Reconnect.',
+          thisDeviceIsNoLonger: 'This device is no longer paired with this machine. Pair it again.',
+        },
+      },
+      // src/main/automation/mcp-dispatch.ts
+      mcpDispatch: {
+        wasNotRunItDoesNotTake: (tool: string, count: number, undeclared: string, declared: string) =>
+          `${tool} was not run: it does not take the ${count === 1 ? 'argument' : 'arguments'} ${undeclared}. ${declared ? `It takes ${declared}.` : 'It takes no arguments.'}`,
+        unknownTool: (name: unknown) => `Unknown tool "${name}".`,
+        methodIsNotSupported: (method: unknown) => `Method "${method}" is not supported.`,
+        thisConnectionAlreadyBelongsTo:
+          'This connection already belongs to another agent and cannot take a second launch’s token.',
+      },
+      // src/main/automation/visual-tools.ts
+      visualTools: {
+        visualCaption: (title: string, width: number, height: number, clipped: boolean, errors: number) =>
+          `${title}: ${width}x${height}${clipped ? ' (clipped)' : ''}, ${errors} console error(s).`,
+      },
+      // src/main/automation/conversation-pull-request-tools.ts
+      conversationPullRequestTools: {
+        workspaceIsNotKnownHere: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known here.`,
+        thatChatIsNotKnown: 'That chat is not known here.',
+        thatChatHasNoFolder: 'That chat has no folder here.',
+        textGenerationIsOffOn:
+          'Text generation is off on this machine (Settings → Agents → Text generation), so write the title and description yourself.',
+        thePullRequestIsOpen: (url: unknown, message: unknown) =>
+          `The pull request is open (${url}), but it could not be recorded: ${message}`,
+      },
+      // src/main/automation/conversation-self-compact.ts
+      conversationSelfCompact: {
+        onlyAnAgentOfThis: 'Only an agent of this app compacts its own chat, and this call came from none.',
+        yourConversationIsNotA:
+          'Your conversation is not a chat here (an agent in a terminal, or a chat that has ended), so BuildDog cannot compact it. Run your CLI’s own compaction instead, if it has one.',
+        thisChatRunsWhichHas: (cli: unknown) =>
+          `This chat runs ${cli}, which has no compaction BuildDog can run. Only Claude Code and Codex chats compact.`,
+        theCompactionCouldNotBe: 'The compaction could not be sent.',
+      },
+      // src/main/automation/conversation-tools.ts
+      conversationTools: {
+        thisProcessReachesNoOther: 'This process reaches no other machine.',
+      },
+      // src/main/automation/editor-tools.ts
+      editorTools: {
+        aLinkToAFile: 'A link to a file outside the workspace is not shown.',
+        notAmongTheChangedFiles: 'Not among the changed files in this view.',
+        focusIsNotAmongThe: '`focus` is not among the files shown; the view opened on the first one.',
+      },
+      // src/main/automation/extension-dev-tools.ts
+      extensionDevTools: {
+        theHookDidNotAnswer: (seconds: unknown) => `The hook did not answer within ${seconds}s.`,
+      },
+      // src/main/automation/launch-permission-cap.ts
+      launchPermissionCap: {
+        agentCLIHasNoPermission: (cli: unknown, named: unknown, modes: unknown) =>
+          `Agent CLI "${cli}" has no "${named}" permission mode. Pass one of: ${modes}.`,
+        theModeRunsAtThe: (named: unknown, level: unknown, preset: unknown) =>
+          `The "${named}" mode runs at the "${level}" preset, not "${preset}": name one or the other.`,
+      },
+      // src/main/automation/mcp-http-server.ts
+      mcpHttpServer: {
+        theMCPEndpointIs: (path: unknown) => `The MCP endpoint is ${path}.`,
+        aBearerTokenFromBuildDog: 'A bearer token from BuildDog Settings ▸ MCPs is required.',
+        thisEndpointAnswersPOSTedJSON: 'This endpoint answers POSTed JSON-RPC and opens no stream.',
+        sendApplicationJson: 'Send application/json.',
+        initializeANewSession: 'Initialize a new session.',
+        requestFailed: 'Request failed.',
+        addressThisServerAs127: 'Address this server as 127.0.0.1.',
+        onlyAPageOnThis: 'Only a page on this machine may call this server.',
+        requestBodyExceedsTheByte: (maxBytes: unknown) => `Request body exceeds the ${maxBytes}-byte limit.`,
+      },
+      // src/main/automation/mcp-http-tokens.ts
+      mcpHttpTokens: {
+        nameTheClientTheToken: 'Name the client the token is for.',
+        aNameIsAtMost: (max: unknown) => `A name is at most ${max} characters.`,
+        atMostTokensRevokeOne: (max: unknown) => `At most ${max} tokens; revoke one first.`,
+      },
+      // src/main/automation/automation-service.ts
+      automationService: {
+        theHTTPEndpointDidNot: 'The HTTP endpoint did not start.',
+      },
+      // src/main/automation/automation-settings.ts
+      automationSettings: {
+        couldNotRead: (fileName: unknown, reason: unknown) => `Could not read ${fileName}: ${reason}`,
+        isMalformedExpectedEnabledBoolean: (fileName: unknown) =>
+          `${fileName} is malformed (expected {"enabled": boolean}); the BuildDog MCP remains on.`,
+        isNotValidJSONThe: (fileName: unknown, reason: unknown) =>
+          `${fileName} is not valid JSON (${reason}); the BuildDog MCP remains on.`,
+      },
+      // src/main/automation/automation-tools.ts
+      automationTools: {
+        theAppQuitBeforeThe: 'The app quit before the agent started.',
+        theAgentCouldNotBe: 'The agent could not be started.',
+        extensionHasAnInvalidSignature: (id: unknown) =>
+          `Extension "${id}" has an invalid signature and will not load.`,
+        extensionIsInstalledAndApproved: (id: unknown) =>
+          `Extension "${id}" is installed and approved but registered nothing in the running app.`,
+        extensionIsInstalledButWaits: (id: unknown) =>
+          `Extension "${id}" is installed but waits for your approval (Settings → Extensions).`,
+      },
+      // src/main/automation/canvas-tools.ts
+      canvasTools: {
+        xElementS: (name: unknown, width: unknown, height: unknown, mimeType: unknown, captured: unknown) =>
+          `${name}: ${width}x${height} ${mimeType}, ${captured} element(s).`,
+      },
+      // src/main/automation/conversation-lifecycle.ts
+      conversationLifecycle: {
+        thereIsNoChatOn: (workspaceId: unknown) => `There is no chat "${workspaceId}" on this machine.`,
+        thisChatChangedSinceThat: 'This chat changed since that was decided. Look at it again.',
+        anAgentInThisChat:
+          'An agent in this chat is still working, or waiting on an answer. Settle it once it has finished.',
+        thisChatIsNotOne: 'This chat is not one the rest sweep settles now.',
+        noAgentInThisChat: 'No agent in this chat has finished anything yet, so there is nothing to mark unread.',
+        aChatSleepsUntilA: 'A chat sleeps until a time that is still ahead.',
+        thisChatIsSettledBring: 'This chat is settled. Bring it back before snoozing it.',
+        anAgentInThisChat2: 'An agent in this chat is still working. Snooze it once it has finished.',
+        aChatsNameIsBetween: (maxLength: unknown) => `A chat's name is between 1 and ${maxLength} characters.`,
+        thisMachineCannotRenameIts: 'This machine cannot rename its chats from elsewhere.',
+      },
+      // src/main/automation/conversation-move.ts
+      conversationMove: {
+        thereIsNoChatOn: (workspaceId: unknown) => `There is no chat "${workspaceId}" on this machine.`,
+        folderMustBeAnAbsolute: '"folder" must be an absolute path on this machine.',
+        thatIsTheFolderEvery:
+          'That is the folder every chat with no project is made in, not a project. Name the project’s own folder.',
+        thereIsNoFolderAt: (folderPath: unknown) => `There is no folder at ${folderPath} on this machine.`,
+        anAgentInThisChat: 'An agent in this chat is still working. Move it once it has finished.',
+        theChatsHistoryCouldNot: (reason: unknown) =>
+          `The chat's history could not be moved, so the chat stays where it was: ${reason}`,
+        theNewProjectAlreadyHolds: 'the new project already holds a history for this chat',
+      },
+    },
+    // src/main/git-clone.ts
+    gitClone: {
+      enterAValidFolderName: 'Enter a valid folder name for the clone.',
+      isNotABranchName: (branch: unknown) => `"${branch}" is not a branch name git accepts.`,
+      isAlreadyACloneOf: (folderName: unknown, path: unknown) => `${folderName} is already a clone of ${path}.`,
+      alreadyExistsInThatFolder: (folderName: unknown) =>
+        `${folderName} already exists in that folder. Choose another folder name.`,
+      couldNotCreateTheParent: 'Could not create the parent folder.',
+      gitIsNotInstalledOn: 'Git is not installed on this machine.',
+      cloneCancelled: 'Clone cancelled.',
+      stoppedSendingDataCheckYour: (host: unknown) =>
+        `${host} stopped sending data. Check your connection, then try again.`,
+      signInWithAToken: (host: string) =>
+        `Add a token in Settings → Version control, or run \`gh auth login --hostname ${host}\`.`,
+      signInWithCredentialManager: "Sign in with your Git credential manager, or use the repository's SSH URL.",
+      hasNoBranchNamed: (where: string, branch: string | undefined) =>
+        `${where} has no branch named ${branch ?? 'that branch'}. Clear the branch to clone the default one.`,
+      refusedYourSshKey: (host: string, where: string) =>
+        `${host} refused your SSH key. Load it with \`ssh-add\`, add it to your ${where} account, or use the https URL.`,
+      isNotAKnownSshHost: (host: string) =>
+        `${host} is not a known SSH host yet. Run \`ssh -T git@${host}\` once in a terminal to trust it, then try again.`,
+      couldNotReachHost: (host: string) => `Could not reach ${host}. Check the address and your network or VPN.`,
+      certificateIsNotTrusted: (host: string) =>
+        `${host}'s certificate is not trusted on this machine (a self-signed or internal certificate). Add it to your system's trusted certificates, or use SSH.`,
+      askedForASignIn: (where: string, path: string, signIn: string) =>
+        `${where} asked for a sign-in for ${path}: it is private, or it does not exist. ${signIn}`,
+      noRepositoryYourKeyCanRead: (where: string, path: string) =>
+        `${where} has no repository at ${path} that your SSH key can read. Check the URL and that your key has access.`,
+      noRepositoryOrPrivate: (where: string, path: string, signIn: string) =>
+        `${where} has no repository at ${path} — or it is private and you are not signed in. ${signIn}`,
+      didNotAnswer: (host: string) => `${host} did not answer. Check the address, the port and your network or VPN.`,
+      gitCloneFailed: 'git clone failed.',
+    },
+    // src/main/git-hunks.ts
+    gitHunks: {
+      couldNotReadTheDiff: 'Could not read the diff.',
+      thatFileIsNotIn: 'That file is not in this repository.',
+      aBinaryFileCannotBe: 'A binary file cannot be included one change at a time — include the whole file.',
+      onlyAnUnstagedChangeCan: 'Only an unstaged change can be included.',
+      onlyAnIncludedChangeCan: 'Only an included change can be taken out.',
+      thatChangeIsNoLongerThere: 'That change is no longer there — the file moved under the diff. It has been re-read.',
+      thatChangeAppearsMoreThanOnce:
+        'That change appears more than once in this file and could not be told apart. Include the whole file instead.',
+    },
+    // src/main/git-patch.ts
+    gitPatch: {
+      couldNotReadTheDiff: 'Could not read the diff.',
+      nothingStagedInTheSelected: 'Nothing staged in the selected files.',
+      noChangesInTheSelected: 'No changes in the selected files.',
+    },
+    // src/main/git-push-target.ts
+    gitPushTarget: {
+      gitIsSetToPush: (named: unknown, key: unknown) =>
+        `Git is set to push this branch to “${named}” (${key}), which is not a remote name or address. Change the setting, then push again.`,
+      gitIsSetToPush2: (named: unknown, key: unknown) =>
+        `Git is set to push this branch to “${named}” (${key}), and this checkout has no remote of that name. Add the remote or change the setting, then push again.`,
+    },
+    // src/main/git-run.ts
+    gitRun: {
+      gitDidNotFinishWithin: (subcommand: unknown, seconds: unknown) =>
+        `git ${subcommand} did not finish within ${seconds} s and was stopped.`,
+      gitExitedWithCode: (code: unknown) => `git exited with code ${code}.`,
+      gitWasStopped: 'git was stopped.',
+      gitCommandFailed: 'Git command failed.',
+    },
+    // src/main/git-worktree-list.ts
+    gitWorktreeList: {
+      unableToListGitWorktrees: 'Unable to list Git worktrees.',
+    },
+    // src/main/git-worktree-validation.ts
+    gitWorktreeValidation: {
+      chooseAFolderInsideA: 'Choose a folder inside a Git repository before managing worktrees.',
+      worktreeDestinationMustBeInside: 'Worktree destination must be inside the configured worktree container.',
+      enterABranchNameFor: 'Enter a branch name for the worktree.',
+      branchNamesCannotStartWith: 'Branch names cannot start with a dash.',
+      branchNameIsNotValid: (trimmedBranch: unknown) => `Branch name "${trimmedBranch}" is not valid for Git.`,
+      chooseABaseRefFor: 'Choose a base ref for the worktree.',
+      baseRefsCannotStartWith: 'Base refs cannot start with a dash.',
+      baseRefDoesNotResolve: (trimmedBaseRef: unknown) => `Base ref "${trimmedBaseRef}" does not resolve to a commit.`,
+      gitWorktreeCommandFailed: 'Git worktree command failed.',
+    },
+    // src/main/github-repos.ts
+    githubRepos: {
+      noGitHubTokenIsConfigured: 'No GitHub token is configured.',
+      gitHubRejectedTheSavedToken: 'GitHub rejected the saved token. Check it in Settings → Version control.',
+      gitHubReturnedHTTP: (status: unknown) => `GitHub returned HTTP ${status}.`,
+      gitHubReturnedAnUnexpectedResponse: 'GitHub returned an unexpected response shape.',
+      couldNotReachGitHub: 'Could not reach GitHub.',
+    },
+    // src/main/github-token-store.ts
+    githubTokenStore: {
+      gitHubTokenIsRequired: 'GitHub token is required.',
+    },
+    hostedFeed: {
+      // src/main/hosted-feed/card-feed-client.ts
+      cardFeedClient: {
+        gitHubAnswered304NotModified: 'GitHub answered 304 Not Modified, but there is no cached copy.',
+        noCardFeedIsAvailable: 'No card feed is available.',
+        theCardFeedURLMust: 'The card feed URL must use HTTPS.',
+        theCardFeedURLIs: 'The card feed URL is invalid.',
+        waitingBeforeTryingGitHubAgain: 'Waiting before trying GitHub again.',
+        couldntReachGitHub: (detail: string) => `Couldn't reach GitHub. ${detail}`,
+        gitHubAnsweredHTTP: (status: number) => `GitHub answered HTTP ${status}.`,
+        theFeedCouldNotBeRead: (detail: string) => `The card feed could not be read. ${detail}`,
+      },
+      // src/main/hosted-feed/sources-feed-client.ts
+      sourcesFeedClient: {
+        gitHubAnswered304NotModified: 'GitHub answered 304 Not Modified, but there is no cached copy.',
+        noSourcesFeedIsAvailable: 'No sources feed is available.',
+        theSourcesFeedURLMust: 'The sources feed URL must use HTTPS.',
+        theSourcesFeedURLIs: 'The sources feed URL is invalid.',
+        waitingBeforeTryingGitHubAgain: 'Waiting before trying GitHub again.',
+        couldntReachGitHub: (detail: string) => `Couldn't reach GitHub. ${detail}`,
+        gitHubAnsweredHTTP: (status: number) => `GitHub answered HTTP ${status}.`,
+        theFeedCouldNotBeRead: (detail: string) => `The sources feed could not be read. ${detail}`,
+      },
+    },
+    // src/main/installed-skills-service.ts
+    installedSkillsService: {
+      thisCLIDoesNotDeclare: 'This CLI does not declare skill support.',
+      chooseAnAgentCLIAnd: 'Choose an agent CLI and an absolute project folder.',
+      refreshTheSkillInventoryBefore: 'Refresh the skill inventory before removing this installation.',
+      thisInstallationChangedRefreshAnd: 'This installation changed. Refresh and review it again.',
+      thisSkillIsManaged: 'This skill is managed.',
+      couldNotReadTheWslHomeFolder:
+        'Could not read the WSL home folder, so skills installed inside WSL are not listed.',
+      sharedSkills: 'Shared skills',
+      sharedWithClaudeCode: 'Shared with Claude Code',
+      plugin: (name: string) => `Plugin: ${name}`,
+      configuredSkillsFolder: 'Configured skills folder',
+      builtIntoCodex: 'Built into Codex',
+      managedByAdministrator: 'Managed by administrator',
+      cannotReadPluginInstallations: (detail: string) => `Cannot read plugin installations: ${detail}`,
+      managedByItsPluginOrAdministrator: 'Managed by its plugin or administrator.',
+      linksToSharedStorage: 'This skills folder links to shared storage. Manage it at the source.',
+    },
+    integrations: {
+      // src/main/integrations/launch-integration.ts
+      launchIntegration: {
+        buildDogForThisLaunch: 'BuildDog, for this launch.',
+      },
+      // src/main/integrations/launcher.ts
+      launcher: {
+        aLauncherPointerPathCannot: 'A launcher pointer path cannot contain a line break.',
+      },
+      // src/main/integrations/remove-integrations.ts
+      removeIntegrations: {
+        gitCouldNotListThe: 'git could not list the worktrees.',
+        gitCouldNotUnlockThe: 'git could not unlock the worktree.',
+        tailscaleCouldNotBeAsked: 'Tailscale could not be asked from here.',
+        tailscaleDidNotAnswerSo: 'Tailscale did not answer, so the share was left as it is.',
+        agentStateHooks: (cli: string | undefined) => `Agent-state hooks${cli ? ` (${cli})` : ''}`,
+        statusLine: (cli: string | undefined) => `Status line${cli ? ` (${cli})` : ''}`,
+        copiedHookScript: 'Copied hook script',
+        mcpServerEntry: (cli: string | undefined) => `BuildDog MCP server entry${cli ? ` (${cli})` : ''}`,
+        mcpServerApproval: 'BuildDog MCP server approval',
+        pluginCopy: 'BuildDog plugin copy',
+        pluginSetting: (name: string) => `BuildDog plugin setting (${name})`,
+        marketplaceInPluginList: 'BuildDog marketplace in Claude Code’s plugin list',
+        skill: (name: string) => `BuildDog skill ${name}`,
+        worktreeGitExcludes: 'Worktree git excludes',
+        gitExcludeLines: 'Git exclude lines',
+        worktreeLock: 'Worktree lock',
+        tailnetShareOf: (port: string) => `Tailnet share of localhost:${port}`,
+        linkHandler: (scheme: string) => `${scheme}:// link handler`,
+        launcher: 'BuildDog launcher',
+        filesInTheDistribution: 'BuildDog’s files in the distribution',
+        alreadyGone: 'Already gone.',
+        notOursByPath: 'That path is not one BuildDog writes, so it was left alone.',
+        repositoryHasItCommitted: 'The repository has it committed, so it was left for the project to remove.',
+        repositoryHasThisEntryCommitted:
+          'The repository has this entry committed, so it was left for the project to change.',
+        fileIsNotValidJson: 'The file is not valid JSON, so it was left as it is.',
+        fileIsNotAJsonObject: 'The file is not a JSON object, so it was left as it is.',
+        notALauncherFolder: 'That is not a BuildDog launcher folder, so it was left alone.',
+        otherFilesAreInTheFolder: 'Files that are not BuildDog’s are in the folder, so it was kept.',
+        theRepositoryIsGone: 'The repository is gone.',
+        theWorktreeIsGone: 'The worktree is gone.',
+        alreadyUnlocked: 'Already unlocked.',
+        theLockIsNotThisProfiles: 'The lock is not this profile’s.',
+        thePortNowServesSomethingElse: 'The port now serves something else, so it was left alone.',
+        noLongerBuildDogsCopy: 'It is no longer BuildDog’s copy.',
+        anotherBuildDogsCopyNow: 'It is another BuildDog’s copy now, so it was left alone.',
+        changedSinceCopied: 'It was changed since BuildDog copied it, so it was kept.',
+        noLongerTheLinkHandler: 'It is no longer BuildDog’s link handler, so it was left alone.',
+        couldNotBeReadOrNotOurs: 'The file could not be read or is not ours, so it was left as it is.',
+        repositoryHasThisSettingCommitted:
+          'The repository has this setting committed, so it was left for the project to change.',
+        onlyTheAppCanUnregister: 'Only the app itself can unregister the link handler.',
+        keptBecauseAnEntryAbove: 'Kept, because an entry above that runs it could not be removed.',
+        keptBecauseAnEntryLeftInPlace: 'Kept, because an entry left in place still runs it.',
+      },
+      // src/main/integrations/worktree-exclude.ts
+      worktreeExclude: {
+        gitCouldNotResolveThe: 'git could not resolve the worktree’s git directories.',
+        gitCouldNotTurnOn: 'git could not turn on per-worktree configuration.',
+        gitCouldNotSetThe: 'git could not set the worktree’s excludes file.',
+      },
+    },
+    chatExport: {
+      // src/main/chat-export/chat-export-format.ts
+      chatExportFormat: {
+        failedSteps: (count: number) => `${count} failed`,
+        project: 'Project',
+        agent: 'Agent',
+        date: 'Date',
+      },
+      // src/main/chat-export/chat-export-document.ts
+      chatExportDocument: {
+        chat: 'Chat',
+        theTurnFailed: (reason: unknown) => `The turn failed: ${reason}`,
+        theTurnFailed2: 'The turn failed',
+        interrupted: 'Interrupted',
+        dismissedWithoutAnswering: (question: unknown) => `${question} — dismissed without answering`,
+      },
+      // src/main/chat-export/chat-export-electron.ts
+      chatExportElectron: {
+        exportChat: 'Export chat',
+        export: 'Export',
+      },
+      // src/main/chat-export/chat-export-pdf.ts
+      chatExportPdf: {
+        thePageForThePDF: 'The page for the PDF did not load.',
+      },
+      // src/main/chat-export/chat-export-service.ts
+      chatExportService: {
+        thisChatHasNoMessages: 'This chat has no messages to export yet.',
+        theFileCouldNotBe: 'The file could not be written.',
+      },
+      // src/main/chat-export/chat-export-source.ts
+      chatExportSource: {
+        thisChatCouldNotBe: 'This chat could not be found.',
+      },
+    },
+    ipc: {
+      // src/main/ipc/browser-ipc.ts
+      browserIpc: {
+        theCaptureRequestWasIncomplete: 'The capture request was incomplete.',
+        thisBrowserTabIsGone: 'This browser tab is gone.',
+      },
+      // src/main/ipc/canvas-export-dialog.ts
+      canvasExportDialog: {
+        exportBoardToFolder: 'Export board to folder',
+        export: 'Export',
+      },
+      // src/main/ipc/chat-export-ipc.ts
+      chatExportIpc: {
+        thatIsNotAFormat: 'That is not a format a chat exports as.',
+        thatChatsTranscriptCouldNot: "That chat's transcript could not be read.",
+        theChatCouldNotBe: 'The chat could not be exported.',
+      },
+      // src/main/ipc/environments-ipc.ts
+      environmentsIpc: {
+        thisWindowHasNoOrigin: 'This window has no origin BuildDog can admit.',
+        thatIsNotAMachine: 'That is not a machine this desktop knows.',
+      },
+      // src/main/ipc/external-url.ts
+      externalUrl: {
+        noLinkToOpen: 'No link to open.',
+        notAValidLink: (url: unknown) => `Not a valid link: ${url}`,
+        cannotOpenLinksFromThe: (protocol: unknown) => `Cannot open ${protocol} links from the terminal.`,
+      },
+      // src/main/ipc/folder-open-ipc.ts
+      folderOpenIpc: {
+        noFolderWasGivenTo: 'No folder was given to open.',
+        isNotInstalled: (app: unknown) => `${app} is not installed.`,
+        isOpenedThroughItsCommand: (app: unknown) =>
+          `${app} is opened through its command-line shim here, which cannot be given a folder path containing & | < > ^ % ! or ". Open the folder from ${app} instead.`,
+        thatSSHMachineIsNot: 'That SSH machine is not saved on this computer.',
+        cannotOpenAFolderOn: (app: unknown) => `${app} cannot open a folder on an SSH machine.`,
+        exitedWithCode: (command: unknown, code: unknown) => `${command} exited with code ${code}.`,
+        theFileManager: 'the file manager',
+      },
+      // src/main/ipc/git-shell-ipc.ts
+      gitShellIpc: {
+        createPatch: 'Create patch',
+        patch: 'Patch',
+      },
+      // src/main/ipc/menu-dialog-ipc.ts
+      menuDialogIpc: {
+        openFolder: 'Open Folder',
+        chooseProjectIcon: 'Choose Project Icon',
+        openFile: 'Open File',
+        images: 'Images',
+      },
+      // src/main/ipc/ssh-environments-ipc.ts
+      sshEnvironmentsIpc: {
+        thatSSHMachineIsNot: 'That SSH machine is not one of yours.',
+        typeAHost: 'Type a host.',
+        whichChatToSignIn: 'Which chat to sign in was not said.',
+        thatIsNotAMachine: 'That is not a machine Docker can run on.',
+        giveTheContainerAName: 'Give the container a name.',
+        typeTheRepositoryToClone: 'Type the repository to clone.',
+      },
+      // src/main/ipc/studio-window-ticket-ipc.ts
+      studioWindowTicketIpc: {
+        thisWindowHasNoOrigin: 'This window has no origin BuildDog can admit.',
+        thisWindowChangedWhileIt: 'This window changed while it was connecting to BuildDog.',
+      },
+      // src/main/ipc/third-party-module-ipc.ts
+      thirdPartyModuleIpc: {
+        extensionIsNotInstalled: (id: unknown) => `Extension "${id}" is not installed.`,
+      },
+      // src/main/ipc/tours-ipc.ts
+      toursIpc: {
+        noSuchTour: 'No such tour.',
+        nothingToAsk: 'Nothing to ask.',
+      },
+      // src/main/ipc/window-ipc.ts
+      windowIpc: {
+        couldNotOpenLink: 'Could not open link.',
+      },
+    },
+    // src/main/keep-awake-store.ts
+    keepAwakeStore: {
+      keepAwakeSettingNotPersisted: 'Keep-awake setting not persisted',
+      theKeepTheComputerAwake:
+        'The "Keep the computer awake while agents work" setting could not be written to disk; it applies for this session but will not survive a restart.',
+    },
+    // src/main/knowledge-root.ts
+    knowledgeRoot: {
+      openAWorkspaceFolderBefore: 'Open a workspace folder before setting a knowledge folder.',
+      knowledgePathMustBeA: 'Knowledge path must be a non-empty relative path.',
+      configuredKnowledgePathIsNot: 'Configured knowledge path is not a folder.',
+      configuredKnowledgeFolderIsMissing: 'Configured knowledge folder is missing.',
+    },
+    // src/main/launch-settings-store.ts
+    launchSettingsStore: {
+      agentLaunchSettingsNotPersisted: 'Agent launch settings not persisted',
+      theLaunchSettingsCouldNot:
+        'The launch settings could not be written to disk; in-memory values still apply until the app restarts.',
+    },
+    // src/main/conversation-runtime.ts
+    conversationRuntime: {
+      thatCommandIdWasAlready:
+        'That command id was already used for a different command. Send this one under a new id.',
+      conversationSessionIsInvalid: 'Conversation session is invalid.',
+      conversationIdentityIsRequired: 'Conversation identity is required.',
+      conversationLifecycleOperationIs: 'Conversation lifecycle operation is already in progress.',
+      aChatCannotBeStarted: (provider: unknown, servers: unknown) =>
+        `A ${provider} chat cannot be started with MCP servers of its own, so it cannot run with ${servers}. Choose a CLI whose chats can: Claude Code, Codex, or an ACP agent.`,
+      workspaceFilesAreBeingReverted: 'Workspace files are being reverted.',
+      theAgentStoppedWhenThe: 'The agent stopped when the conversation closed.',
+      conversationCouldNotStart: 'Conversation could not start.',
+      conversationIsBeingDeleted: 'Conversation is being deleted.',
+      conversationIsGoingBackTo: 'Conversation is going back to an earlier message.',
+      thisConversationIsMovingTo: 'This conversation is moving to a terminal, so the message was not sent.',
+      thisConversationContinuesInA:
+        'This conversation continues in a terminal, so BuildDog did not send it this message.',
+      conversationSessionIsStopped: 'Conversation session is stopped.',
+      attachedFilesMustBeAbsolute: 'Attached files must be absolute paths, at most 50.',
+      conversationTurnMessageIsRequired: 'Conversation turn message is required.',
+      conversationProviderIsUnavailable: 'Conversation provider is unavailable.',
+      thisProviderDoesNotSupport: (mode: unknown) => `This provider does not support ${mode} mode.`,
+      attachedSkillsCouldNotBe: 'Attached skills could not be loaded.',
+      conversationIsNoLongerAvailable: 'Conversation is no longer available.',
+      theMessageWasNotSent: 'The message was not sent: the conversation was stopped first.',
+      theMessageWasNotSent2: 'The message was not sent: the conversation could not be saved to disk.',
+      theAgentsStreamEndedBefore: "The agent's stream ended before the turn finished.",
+      theMessageCouldNotBe: 'The message could not be delivered.',
+      theConversationCouldNotBe: 'The conversation could not be saved to disk.',
+      conversationApprovalRequestIsInvalid: 'Conversation approval request is invalid.',
+      thisRequestHasAlreadyBeen: 'This request has already been answered.',
+      thisRequestCanOnlyBe: 'This request can only be allowed once.',
+      permissionRuleCouldNotBe: 'Permission rule could not be saved.',
+      thisConversationProviderCannotChange:
+        'This conversation provider cannot change tool permissions mid-conversation.',
+      aSubagentCannotRunWith: 'A subagent cannot run with more permission than its parent.',
+      conversationSessionIsNotRunning: 'Conversation session is not running.',
+      thisChatCannotDoThat: 'This chat cannot do that to its MCP servers.',
+      conversationModelIsInvalid: 'Conversation model is invalid.',
+      thisConversationProviderCannotChange2: 'This conversation provider cannot change models mid-conversation.',
+      conversationSessionHasNoActive: 'Conversation session has no active turn.',
+      conversationInterrupted: 'Conversation interrupted.',
+      thisChatCannotStopOne: 'This chat cannot stop one agent by itself.',
+      thatAgentIsNotRunning: 'That agent is not running any more.',
+      thisChatCannotPassA: 'This chat cannot pass a message to one agent.',
+      thatAgentCannotBeReached: 'That agent cannot be reached any more.',
+      thisChatCannotAnswerA: 'This chat cannot answer a side question.',
+      thatSideQuestionIsAlready: 'That side question is already being answered.',
+      sideQuestionCanceled: 'Side question canceled.',
+      theSideQuestionWasNot: 'The side question was not answered.',
+      thatSideQuestionIsNot: 'That side question is not being answered.',
+      conversationSessionNotFound: 'Conversation session not found.',
+      thisChatsAgentDoesNot: "This chat's agent does not report context usage.",
+      theBreakdownCouldNotBe: 'The breakdown could not be read.',
+      conversationStopped: 'Conversation stopped.',
+      thisChatIsAlreadyMoving: 'This chat is already moving to a terminal.',
+      thisChatHasNoCLI: 'This chat has no CLI session behind it for a terminal to resume.',
+      theChatIsStillStarting: 'The chat is still starting. Try again in a moment.',
+      theAgentHasNotOpened: 'The agent has not opened its CLI session yet. Try again in a moment.',
+      thisChatHasNoCLI2: 'This chat has no CLI session yet. Send it a message first.',
+      thisChatWasForkedFrom:
+        'This chat was forked from another and has no CLI session of its own yet. Send it a message first, so a terminal resumes the fork and not the chat it came from.',
+      thisChatWasTakenBack:
+        'This chat was taken back to an earlier message. Send it a message first, so a terminal resumes it from where it now stands.',
+      theAgentStoppedWhenThe2: 'The agent stopped when the conversation moved to a terminal.',
+      workspaceRootIsRequired: 'Workspace root is required.',
+      workspacePathIsUnavailable: 'Workspace path is unavailable.',
+      conversationProviderIsNotInstalled: 'Conversation provider is not installed.',
+      conversationProviderAdapterIsNot: 'Conversation provider adapter is not trusted for execution.',
+      conversationProviderSecretIsNot: 'Conversation provider secret is not configured.',
+      conversationProviderAdapterIs: 'Conversation provider adapter is unavailable.',
+      conversationProviderSecretResolverIs: 'Conversation provider secret resolver is unavailable.',
+      commandReceiptsAreUnavailable: 'Command receipts are unavailable.',
+      conversationCommandFailed: 'Conversation command failed.',
+      conversationAndToolIdentityAre: 'Conversation and tool identity are required.',
+      conversationAndEventIdentityAre: 'Conversation and event identity are required.',
+      thisChatHasNoSuch: 'This chat has no such event.',
+      conversationTranscriptIsUnavailable: 'Conversation transcript is unavailable.',
+      aConversationTitleIsRequired: 'A conversation title is required.',
+      conversationWasNotFound: 'Conversation was not found.',
+      stopTheActiveConversationTurn: 'Stop the active conversation turn before deleting it.',
+      conversationTranscriptRequestIs: 'Conversation transcript request is invalid.',
+      permissionRulesAreUnavailable: 'Permission rules are unavailable.',
+      permissionRuleCouldNotBe2: 'Permission rule could not be revoked.',
+      aWorkspaceLifecycleOperationIs: 'A workspace lifecycle operation is already in progress.',
+      stopTheRunningTurnBefore: 'Stop the running turn before reverting files.',
+      theMessageToEditIs: 'The message to edit is invalid.',
+      stopTheRunningTurnBefore2: 'Stop the running turn before editing an earlier message.',
+      thisAgentCannotGoBack: 'This agent cannot go back to an earlier message.',
+      theConversationCouldNotGo: 'The conversation could not go back.',
+      thisAgentCannotHandA: 'This agent cannot hand a chat off to a new session.',
+      thisChatIsHandedOff: 'This chat is handed off already: your next message starts the new session.',
+      chat: 'Chat',
+      thisChatHasNoMessages: 'This chat has no messages to hand off yet.',
+      theConversationCouldNotBe2: 'The conversation could not be handed off.',
+      thatMessageIsNoLonger: 'That message is no longer in this conversation.',
+      thereIsNoRecordOf:
+        'There is no record of where the agent stood before this message, so the conversation cannot go back to it.',
+      aForkNeedsAChat: 'A fork needs a chat of its own.',
+      theMessageToForkFrom: 'The message to fork from is invalid.',
+      stopTheRunningTurnBefore3: 'Stop the running turn before forking from an earlier message.',
+      theChatToForkInto: 'The chat to fork into already has a conversation.',
+      thisAgentCannotBeForked: 'This agent cannot be forked.',
+      theForkCouldNotBe: 'The fork could not be saved to disk.',
+      theConversationCouldNotBe3: 'The conversation could not be forked.',
+      theSessionToImportIs: 'The session to import is required.',
+      theChatToImportInto: 'The chat to import into is in use.',
+      theChatToImportInto2: 'The chat to import into already has a conversation.',
+      theImportedConversationCouldNot: 'The imported conversation could not be saved to disk.',
+      theConversationCouldNotBe4: 'The conversation could not be imported.',
+      conversationTurnIsAwaitingApproval: 'Conversation turn is awaiting approval.',
+      conversationTurnIsAlreadyIn: 'Conversation turn is already in progress.',
+      thisMessageWasWrittenA: 'This message was written a while ago and was not sent. Send it again to send it now.',
+      theAppClosedWhileThis: 'The app closed while this turn was streaming.',
+      onlyAReplyThatHas: 'Only a reply that has finished can be forked from.',
+      thatReplyIsNoLonger: 'That reply is no longer in this conversation.',
+      requestKindNames: {
+        tool: 'a tool permission',
+        question: 'a question',
+        plan: 'a plan',
+      } as Record<string, string>,
+      thisRequestIsNot: (asked: string | undefined, answered: string | undefined) =>
+        `This request is ${asked ?? 'another kind of request'}, not ${answered}.`,
+    },
+    // src/main/studio-mcp-sync.ts
+    studioMcpSync: {
+      alwaysOnLocalControlSurface: 'Always-on local control surface for BuildDog.',
+    },
+    studioRpc: {
+      // src/main/studio-rpc/desktop-updates.ts
+      desktopUpdates: {
+        buildDogCouldNotCheckFor: 'BuildDog could not check for an update in time. Try again in a moment.',
+        thisBuildDogIsUpTo: (version: unknown) => `This BuildDog is up to date: it runs ${version}.`,
+        thisBuildDogsUpdateChannelOffers: (target: string | null, targetVersion: string) =>
+          `This BuildDog's update channel offers ${target ?? 'no update'}, not ${targetVersion}.`,
+      },
+      // src/main/studio-rpc/studio-chat-backend.ts
+      studioChatBackend: {
+        isUnavailableHere: (what: unknown) => `${what} is unavailable here.`,
+        changingModelsMidConversationIs: 'Changing models mid-conversation is unavailable.',
+        checkpointsAreUnavailable: 'Checkpoints are unavailable.',
+        editingAnEarlierMessageIs: 'Editing an earlier message is unavailable.',
+        handingAChatOffIs: 'Handing a chat off is unavailable.',
+        attachmentsAreUnavailable: 'Attachments are unavailable.',
+        plansAreUnavailable: 'Plans are unavailable.',
+        aCommandListIsAsked: 'A command list is asked for with a chat CLI and an absolute folder.',
+        readingWhatFillsAChats: 'Reading what fills a chat’s context window is unavailable.',
+      },
+      // src/main/studio-rpc/studio-conversation-backend.ts
+      studioConversationBackend: {
+        noEligibleConversationOnThis: 'No eligible conversation on this machine has that id.',
+        thatPictureIsNotIn: 'That picture is not in this conversation.',
+        theChatsFolderCouldNot: (message: unknown) => `The chat's folder could not be made: ${message}`,
+        thereIsNoFolderOn: (folder: unknown) => `There is no folder ${folder} on this machine.`,
+      },
+      // src/main/studio-rpc/studio-local-app-store.ts
+      studioLocalAppStore: {
+        nameTheAppSoIt: 'Name the app, so it can be told apart in Settings and in the audit.',
+        giveTheAppAtLeast: 'Give the app at least one thing it may do.',
+        chooseTheLoosestPermissionPreset: 'Choose the loosest permission preset its chats may run on.',
+        tooManyPairingCodesAre: 'Too many pairing codes are waiting. Cancel one first.',
+        appsArePairedAlreadyRevoke: (maxApps: unknown) => `${maxApps} apps are paired already. Revoke one first.`,
+        thatPairingCodeIsNot: 'That pairing code is not valid. Mint a new one in BuildDog’s Settings.',
+        thePairingCouldNotBe: (error: unknown) => `The pairing could not be saved: ${error}`,
+      },
+      // src/main/studio-rpc/studio-rpc-service.ts
+      studioRpcService: {
+        thisAppIsNotPaired:
+          'This app is not paired with BuildDog, or its pairing was revoked. Pair it again in Settings.',
+        thisBuildDogIsNotServing:
+          'This BuildDog is not serving the local app socket, so it cannot pair or revoke apps.',
+      },
+    },
+    // src/main/tailnet-notifications.ts
+    tailnetNotifications: {
+      wantsAccessToBuildDog: (deviceName: unknown) => `${deviceName} wants access to BuildDog`,
+      anMCPClientIsSigning:
+        'An MCP client is signing in. Open BuildDog and enter the code its sign-in page shows to allow it.',
+      pairRequestFrom: (who: unknown) => `Pair request from ${who}`,
+      openBuildDogToEnterIts: 'Open BuildDog to enter its code and allow it. It expires in five minutes.',
+      pairedWith: (machine: unknown) => `Paired with ${machine}`,
+      bothWaysItsWorkspacesAnd: 'Both ways. Its workspaces and chats are in the Mesh, and it can open this device.',
+      itsWorkspacesAndChatsAre: 'Its workspaces and chats are in the Mesh.',
+      declined: (machine: unknown) => `${machine} declined`,
+      someoneThereSaidNoAsk: 'Someone there said no. Ask again when it suits.',
+      didNotAnswerInTime: (machine: unknown) => `${machine} did not answer in time`,
+      askAgainWhenSomeoneIs: 'Ask again when someone is at it.',
+      pairingWithDidNotComplete: (machine: unknown) => `Pairing with ${machine} did not complete`,
+      revokedThisDevice: (machineName: unknown) => `${machineName} revoked this device`,
+      itsPairingWasTakenBack:
+        'Its pairing was taken back over there. Pair again from Settings → Remote when you want it back.',
+    },
+    // src/main/terminal-launch.ts
+    terminalLaunch: {
+      terminalWorkingDirectoryDoesNot: (dirPath: unknown) => `Terminal working directory does not exist: ${dirPath}`,
+    },
+    // src/main/terminal-runtime.ts
+    terminalRuntime: {
+      aTerminalIsStartingIn: 'a terminal is starting in it',
+      thisAgentTerminalDidNot: 'This agent terminal did not say which CLI to launch, so nothing was started.',
+      cannotTakeThisTerminalsStartup: (label: unknown) => `${label} cannot take this terminal's startup script.`,
+      couldntWriteThisTerminalsStartup: (label: unknown, error: unknown) =>
+        `Couldn't write this terminal's startup script into ${label}: ${error}`,
+      agentCLICannotBeResumed: (cli: unknown) =>
+        `Agent CLI "${cli}" cannot report agent status (its plugin declares no lifecycle-hook support), so this session cannot be resumed as an agent. Its frozen view is kept.`,
+      agentCLICannotBeSelected: (cli: unknown) =>
+        `Agent CLI "${cli}" cannot report agent status (its plugin declares no lifecycle-hook support), so it is not selectable as an agent.`,
+    },
+    textGeneration: {
+      // src/main/text-generation/text-generation-service.ts
+      textGenerationService: {
+        hasNoTextGenerationBackend: (cli: unknown) => `${cli} has no text generation backend.`,
+        noModelWasChosenFor: 'No model was chosen for text generation.',
+        wasStopped: (cli: unknown) => `${cli} was stopped.`,
+        didNotAnswerInTime: (cli: unknown) => `${cli} did not answer in time.`,
+        answeredWithAnError: (cli: unknown, reason: unknown) => `${cli} answered with an error: ${reason}`,
+        returnedNoUsableAnswer: (cli: unknown) => `${cli} returned no usable answer.`,
+        noPluginManifestFoundFor: (cli: unknown) => `No plugin manifest found for "${cli}".`,
+        theAvailabilityProbeFailed: 'the availability probe failed',
+        couldNotBeProbed: (cli: unknown, error: unknown) => `${cli} could not be probed: ${error}`,
+        isNotInstalledOnThis: (cli: unknown) => `${cli} is not installed on this machine.`,
+        couldNotBeStarted: (cli: unknown, spawnError: unknown) => `${cli} could not be started: ${spawnError}`,
+        printedFarMoreThanAn: (cli: unknown) => `${cli} printed far more than an answer, and was stopped.`,
+        exitedWith: (cli: unknown, code: unknown, reason: unknown) => `${cli} exited ${code}: ${reason}`,
+        exited: (cli: unknown, code: unknown) => `${cli} exited ${code}.`,
+      },
+    },
+    tours: {
+      // src/main/tours/tour-git.ts
+      tourGit: {
+        gitDiffFailed: 'git diff failed.',
+      },
+      // src/main/tours/tour-service.ts
+      tourService: {
+        noTourInThisWorkspace: (tourId: unknown) => `No tour "${tourId}" in this workspace.`,
+        thatTourWasClosed: 'That tour was closed.',
+        noStepSteps: (stepId: unknown, steps: unknown) => `No step "${stepId}". Steps: ${steps}.`,
+        nothingToAsk: 'Nothing to ask.',
+        theAgentThatWroteThis: 'The agent that wrote this tour is no longer running.',
+        agentsCannotBeLaunchedFrom: 'Agents cannot be launched from here.',
+        thatStepIsNoLonger: 'That step is no longer in the tour.',
+      },
+    },
+    // src/main/update-install-note.ts
+    updateInstallNote: {
+      buildDogIsStillOn: (failureReason: unknown, fromVersion: unknown) =>
+        `${failureReason} BuildDog is still on ${fromVersion}.`,
+      theInstallerDidNotFinish: (fromVersion: unknown) =>
+        `The installer did not finish, so BuildDog is still on ${fromVersion}.`,
+      theInstallerDidNotFinishNeedsAdministrator: (fromVersion: string, installDir: string | null) =>
+        `The installer did not finish, so BuildDog is still on ${fromVersion}. Installing into ${installDir ?? 'this folder'} needs administrator permission.`,
+    },
+    // src/main/update-service.ts
+    updateService: {
+      anUpdateIsBeingInstalled: 'An update is being installed.',
+      updateChecksAreOnlyAvailable: 'Update checks are only available in packaged builds.',
+      buildDogIsAvailable: (version: unknown) => `BuildDog ${version} is available.`,
+      noDownloadedUpdateIsReady: 'No downloaded update is ready to install.',
+      restartingToInstallUpdate: 'Restarting to install update.',
+    },
+    usageLimits: {
+      // src/main/usage-limits/sources.ts
+      sources: {
+        monthlyCreditLimit: 'Monthly credit limit',
+      },
+    },
+    usage: {
+      // src/main/usage/usage-mesh.ts
+      usageMesh: {
+        couldNotBeReadOn: 'Could not be read on that machine.',
+        answeredWithUsageThisBuild: (machineName: unknown) =>
+          `${machineName} answered with usage this build cannot read. Update BuildDog on both machines.`,
+      },
+      // src/main/usage/usage-service.ts
+      usageService: {
+        theAppIsShuttingDown: 'The app is shutting down.',
+        theUsageScanWorkerStopped: (code: unknown) => `The usage scan worker stopped (exit code ${code}).`,
+      },
+    },
+    visual: {
+      // src/main/visual/visual-preview.ts
+      visualPreview: {
+        theVisualCouldNotBe: 'The visual could not be read.',
+        thePreviewDidNotFinish: (seconds: unknown) => `The preview did not finish within ${seconds} seconds.`,
+        thePreviewFailed: (error: unknown) => `The preview failed: ${error}`,
+      },
+    },
+    // src/main/window-factory.ts
+    windowFactory: {
+      diagnostics: (productName: unknown) => `${productName} Diagnostics`,
+    },
+    // src/main/windows-update-install.ts
+    windowsUpdateInstall: {
+      cannotPassToTheInstaller: (installDir: unknown) => `Cannot pass "${installDir}" to the installer as its folder.`,
+      windowsCouldNotStartThe: (detail: unknown) =>
+        `Windows could not start the installer as an administrator: ${detail}`,
+      windowsCouldNotStartTheExitCode: (exitCode: number | null) =>
+        `Windows could not start the installer as an administrator (exit code ${exitCode ?? 'none'}).`,
+    },
+    // src/main/workspace-git-info.ts
+    workspaceGitInfo: {
+      theWorkspaceHasNoFolder: 'The workspace has no folder.',
+      theWorkspacesFolderIsOn: "The workspace's folder is on another machine.",
+      theWorkspacesFolderIsNot: "The workspace's folder is not in a git repository.",
+      gitCouldNotReadTheWorkspace: (reason: string | null) =>
+        `git could not read the workspace: ${reason ?? 'unknown error'}`,
+    },
+    // src/main/workspace-registry-service.ts
+    workspaceRegistryService: {
+      noViewWaitsOn: (route: unknown) => `No view waits on "${route}".`,
+      noViewIsOfA: (route: unknown) => `No view is of a chat on "${route}".`,
+      noWindowHolds: (chat: unknown) => `No window holds "${chat}".`,
+      aNewerLayoutOfIs: (chat: unknown) =>
+        `A newer layout of "${chat}" is already applied; this window is behind and converges on it.`,
+      workspaceWasRemovedTheEdit: (workspaceId: unknown) =>
+        `Workspace "${workspaceId}" was removed; the edit was not applied.`,
+      workspaceIsNotInThe: (workspaceId: unknown) => `Workspace "${workspaceId}" is not in the registry.`,
+      workspaceModeWasRetiredThe: (mode: unknown) =>
+        `Workspace mode "${mode}" was retired; the workspace was not added to the registry.`,
+    },
+    // src/main/workspace-skills-service.ts
+    workspaceSkillsService: {
+      workspaceRootDoesNotExist: 'Workspace root does not exist.',
+      noSkillsDirectoryHereYet: 'No skills directory here yet.',
+    },
+    // src/main/workspace-store.ts
+    workspaceStore: {
+      aWorkspaceStoreIsKept: (root: unknown) =>
+        `A workspace store is kept for a folder on this computer, not for ${root}.`,
+    },
+    // src/main/workspace-sync-service.ts
+    workspaceSyncService: {
+      workspaceWasAcceptedButIs: (id: unknown) =>
+        `Workspace "${id}" was accepted but is not readable from the registry.`,
+    },
+    worktreePool: {
+      // src/main/worktree-pool/chat-folder-guard.ts
+      chatFolderGuard: {
+        noProjectIsRecordedFor: (folder: unknown) =>
+          `No project is recorded for ${folder}, so its worktree cannot come back.`,
+        thisChatsWorktreeCouldNot: (message: unknown) => `This chat’s worktree could not be brought back: ${message}`,
+      },
+      // src/main/worktree-pool/pool-eviction.ts
+      poolEviction: {
+        onlyAWorktreeThatIs: 'Only a worktree that is ready to reuse can be cleared.',
+        somethingIsRunningOrStarting: 'Something is running or starting in that worktree.',
+        gitCleanFailed: 'git clean failed.',
+        clearedTheNextAgentIn: 'Cleared. The next agent in it runs the install from the start.',
+      },
+      // src/main/worktree-pool/pool-held-actions.ts
+      poolHeldActions: {
+        thatWorktreeIsNotHeld: 'That worktree is not held.',
+        thatWorktreeIsBusy: 'That worktree is busy.',
+        somethingIsRunningOrStarting: 'Something is running or starting in that worktree.',
+        keptAsAnOrdinaryWorktree: 'Kept as an ordinary worktree. It is no longer part of the pool.',
+        aIsInProgressFinish: (operation: unknown) =>
+          `A ${operation} is in progress. Finish it in a terminal, or discard.`,
+        couldNotCreateABranch: 'Could not create a branch.',
+        gitAddFailed: 'git add failed.',
+        gitCommitFailed: 'git commit failed.',
+        gitStashFailed: 'git stash failed.',
+        couldNotAbortThe: (operation: unknown) => `Could not abort the ${operation}.`,
+        gitResetFailed: 'git reset failed.',
+        gitCleanFailed: 'git clean failed.',
+        doneButTheWorktreeIs: (reason: unknown) => `Done, but the worktree is still held (${reason}).`,
+        returnedToThePool: 'Returned to the pool.',
+      },
+      // src/main/worktree-pool/pool-idle.ts
+      poolIdle: {
+        usedAgo: (span: unknown) => `used ${span} ago`,
+        gitUsedItAgo: (span: unknown) => `git used it ${span} ago`,
+      },
+      // src/main/worktree-pool/pool-lease.ts
+      poolLease: {
+        theWorktreePoolIsShutting: 'The worktree pool is shutting down.',
+        theWorktreePoolIsOff: 'The worktree pool is off.',
+        doesNotReduceToA: (name: unknown) => `"${name}" does not reduce to a usable branch name.`,
+        notAGitRepositoryWith: 'Not a git repository with a main checkout.',
+        notAGitRepository: 'Not a git repository.',
+        isNotAValidBranch: (branch: unknown) => `"${branch}" is not a valid branch name.`,
+        branchAlreadyExistsChooseA: (branch: unknown) =>
+          `Branch "${branch}" already exists. Choose a different worktree name.`,
+        thisRepositoryHasNoDefault: 'This repository has no default branch to fork from.',
+        couldNotCreateAPool: 'Could not create a pool worktree.',
+        couldNotMoveANew: 'Could not move a new pool worktree.',
+        couldNotCreate: (branch: unknown) => `Could not create ${branch}.`,
+        noPoolWorktreePassedIts: 'No pool worktree passed its checks.',
+        thePoolIsCatchingThis: 'the pool is catching this worktree up',
+        theRepositoryHasNoDefault: 'The repository has no default branch to catch up to.',
+        couldNotFastForwardTo: (ref: unknown) => `Could not fast-forward to ${ref}.`,
+        couldNotReadTheWorktree: (path: unknown, message: unknown) =>
+          `Could not read the worktree this chat used at ${path}: ${message}`,
+        branchNoLongerExistsSo: (branch: unknown) =>
+          `Branch "${branch}" no longer exists, so the worktree cannot be recreated.`,
+        couldNotCheckTheWorktree:
+          'Could not check the worktree this chat used for ignored files its branch would overwrite.',
+        couldNotCheckOutAgain: (branch: unknown) => `Could not check out ${branch} again.`,
+        anotherBuildDogIsUsingThisPool: 'Another BuildDog is using this repository’s pool.',
+        anotherBuildDogIsUsingThisWorktreePool: 'Another BuildDog is using this repository’s worktree pool.',
+        thePoolIsFull: (maxSlots: number, held: string, soonest: { slot: string; minutes: number } | null) =>
+          `The pool already has ${maxSlots} worktrees, and none can be given back now. ${held}.${soonest ? ` ${soonest.slot} may come free in ${soonest.minutes} minute${soonest.minutes === 1 ? '' : 's'}, if nothing else holds it.` : ''} Commit and push what is done, close what you are not using, or raise the limit in Settings ▸ Worktrees.`,
+        thePoolAlreadyHasWorktrees: (maxSlots: number) => `The pool already has ${maxSlots} worktrees.`,
+        theWorktreeThisChatUsedIsOnAnotherBranch: (path: string, current: string | null, branch: string) =>
+          `The worktree this chat used at ${path} is on ${current ?? 'a detached HEAD'} now, not ${branch}.`,
+        theWorktreeThisChatUsedIsHeld:
+          'The worktree this chat used is held in the worktree pool with changes in it. Commit, stash or discard them in the Worktree manager, then open the chat again.',
+        theWorktreeThisChatUsedWasGivenAway: (path: string, branch: string | null) =>
+          `The worktree this chat used at ${path} has since been given to another agent${branch !== null ? ` (${branch})` : ''}.`,
+        theWorktreeThisChatUsedChanged:
+          'The worktree this chat used changed while it was in the pool; it is held in the Worktree manager.',
+        theWorktreeThisChatUsedHasIgnoredFiles: (paths: string) =>
+          `The worktree this chat used has ignored files its branch would overwrite (${paths}). Clear its ignored files in Settings ▸ Worktrees, then open the chat again.`,
+      },
+      // src/main/worktree-pool/pool-recovery.ts
+      poolRecovery: {
+        theAppStoppedDuringAn: 'the app stopped during an action on this slot',
+        foundInThePoolContainer: 'found in the pool container without a record',
+      },
+      // src/main/worktree-pool/pool-return.ts
+      poolReturn: {
+        nobodyOnRecordCanCome: 'nobody on record can come back to it',
+        itChangedWhileItWas: 'it changed while it was checked',
+        leasedRecentlyNotRecordedIn: 'leased recently; not recorded in use yet',
+      },
+      // src/main/worktree-pool/slot-git.ts
+      slotGit: {
+        gitStatusFailed: 'git status failed',
+      },
+      // src/main/worktree-pool/worktree-inventory.ts
+      worktreeInventory: {
+        gitCouldNotListIts: 'git could not list its worktrees.',
+        itIsInTheWorktree: 'It is in the worktree pool; remove it as a pool worktree.',
+        aTerminalOrAChat: 'A terminal or a chat is working in it. Close it first.',
+        itsFolderIsGoneAlready: 'Its folder is gone already; prune it instead.',
+        couldNotReadItsStatus: (message: unknown) => `Could not read its status: ${message}`,
+        itHasUncommittedChangesCommit: 'It has uncommitted changes. Commit, stash or discard them first.',
+        itHoldsCommitsNoBranch: 'It holds commits no branch has. Put them on a branch first.',
+        itHasEditsGitStatus: (paths: unknown) => `It has edits git status does not show (${paths}), so it is kept.`,
+        couldNotCheckItsIgnored: 'Could not check its ignored files, so it is kept.',
+        itHoldsTheHistoryOf:
+          'It holds the history of a chat that is not settled. Settle or delete the chat to let it go.',
+        removingWorktreesIsNotAvailable: 'Removing worktrees is not available here.',
+        gitDidNotRemoveIt: 'Git did not remove it.',
+        itHasIgnoredFilesThat: (shown: string, more: number) =>
+          `It has ignored files that may be someone’s work (${shown}${more > 0 ? ` and ${more} more` : ''}), so it is kept.`,
+      },
+      // src/main/worktree-pool/worktree-pool-service.ts
+      worktreePoolService: {
+        movedTo: (ref: unknown) => `Moved to ${ref}.`,
+        leftAsItIsIt: 'Left as it is: it has been worked in.',
+        noSuchLease: 'No such lease.',
+        anotherBuildDogIsUsingThis: 'Another BuildDog is using this pool.',
+        thisRepositoryHasNoWorktree: 'This repository has no worktree pool.',
+        noSuchWorktreeInThe: 'No such worktree in the pool.',
+        removed: 'Removed.',
+        returnedToThePool: 'Returned to the pool.',
+        heldItHasChangesA: 'Held: it has changes a person should look at.',
+        somethingIsRunningOrStarting: 'Something is running or starting in it; the next sweep returns it.',
+      },
+    },
+    // src/main/worktree-submodule-removal.ts
+    worktreeSubmoduleRemoval: {
+      couldNotInspectAStored: (dir: unknown) => `could not inspect a stored submodule at ${dir}`,
+      tooManyStoredSubmoduleFolders: 'too many stored submodule folders to inspect',
+      couldNotRead: (dir: unknown) => `could not read ${dir}`,
+      aSubmoduleHasCommitsNo: (dir: unknown) => `a submodule has commits no remote-tracking branch holds (${dir})`,
+      filesInSubmoduleFolderWhich: (sub: unknown) => `files in submodule folder ${sub}, which is not checked out`,
+      changedPaths: (count: number) => `${count} changed path(s)`,
+      submoduleChangedPaths: (sub: string, count: number) => `submodule ${sub}: ${count} changed path(s)`,
+      submoduleDetail: (sub: string, detail: string) => `submodule ${sub}: ${detail}`,
+    },
+    artifacts: {
+      // src/main/artifacts/artifacts-hosts.ts
+      artifactsHosts: {
+        rebuiltThisMachinesCopy: (siteUrl: string, artifacts: number) =>
+          `Rebuilt this machine’s copy of the site from ${siteUrl} (${artifacts} artifact${artifacts === 1 ? '' : 's'}).`,
+        tookArtifactsPublishedElsewhere: (count: number, siteUrl: string) =>
+          `Took ${count} artifact${count === 1 ? '' : 's'} published elsewhere from ${siteUrl}.`,
+        uploadedTheSite: (uploaded: number, files: number) =>
+          `Uploaded the site: ${uploaded} new file${uploaded === 1 ? '' : 's'} of ${files}.`,
+        githubPagesCouldNotBuild:
+          'GitHub Pages could not build the site; its error is under the repository’s Actions (the “pages build and deployment” run).',
+        githubPagesStillBuilding: (siteUrl: string) =>
+          `GitHub Pages is still building the site for the first time; it will be at ${siteUrl} in a few minutes.`,
+        behindCloudflareAccess: (siteUrl: string, settingsPage: string) =>
+          `${siteUrl} is behind Cloudflare Access, so BuildDog cannot read it back to bring this machine’s copy of the site up to date, and something was published to it from elsewhere since this machine last did. Publish from the machine that did, or set a source repository under Advanced on ${settingsPage} so every machine shares one copy.`,
+        couldNotReadSiteToBringCopyUp: (siteUrl: string, reason: string) =>
+          `Could not read ${siteUrl} to bring this machine’s copy of the site up to date: ${reason}`,
+        pages: 'Pages',
+        turnedOnGitHubPagesFor: (repository: unknown) => `Turned on GitHub Pages for ${repository}, from main.`,
+        gitHubPagesIsOnBut: (branch: unknown) =>
+          `GitHub Pages is on but builds ${branch}; set it to deploy from main, / (root), in the repository’s Settings ▸ Pages.`,
+        foundGitHubPagesOnServing: 'Found GitHub Pages on, serving main.',
+        build: 'Build',
+        gitHubPagesBuiltTheSite: 'GitHub Pages built the site.',
+        site: 'Site',
+        gitHubPages: (repository: unknown) => `GitHub Pages (${repository})`,
+        copy: 'Copy',
+        upload: 'Upload',
+        aDryRunOfThe: (files: unknown, uploaded: unknown) =>
+          `A dry run of the upload went through: ${files} files, ${uploaded} of them new. Nothing was deployed.`,
+        cloudflarePages: (projectName: unknown) => `Cloudflare Pages (${projectName})`,
+        nowhereToPublishYet: (settingsPage: string, setupTool: string) =>
+          `Artifacts have nowhere to be published yet. The person chooses GitHub Pages or Cloudflare Pages on ${settingsPage}, or you can offer to set it up with ${setupTool} (a GitHub repository, or a Cloudflare API token, from the person); BuildDog asks the person to confirm before anything is changed.`,
+        savedToButNotLive: (storeLabel: string, reason: string) => `Saved to ${storeLabel}, but not live: ${reason}`,
+        savedButNotLiveOnCloudflare: (storeLabel: string | null, reason: string) =>
+          `${storeLabel !== null ? `Saved to ${storeLabel}` : 'Saved on this machine'}, but not live on Cloudflare Pages yet: ${reason} The next publish or update uploads it again.`,
+      },
+      // src/main/artifacts/artifact-bundle.ts
+      artifactBundle: {
+        isOutsideTheFoldersThis: (path: unknown) =>
+          `${path} is outside the folders this chat may publish from (its project, its worktree), so nothing was published.`,
+        theFolderHoldsMoreThan: (files: unknown) => `The folder holds more than ${files} files; publish a smaller one.`,
+        isNotAFileIn: (entry: unknown, folder: unknown) => `"${entry}" is not a file in ${folder}.`,
+        theFolderHasPagesAnd: (count: unknown) =>
+          `The folder has ${count} pages and no index.html; say which to open with "entry".`,
+        theFolderHasNoHTML: 'The folder has no HTML page to publish.',
+        isNotAnAbsolutePath: (path: unknown) => `"${path}" is not an absolute path.`,
+        nothingIsAt: (target: unknown) => `Nothing is at ${target}.`,
+        isNotAnHTMLPage: (target: unknown) => `${target} is not an HTML page (.html or .htm).`,
+        isNotAStylesheetAn: (sheet: unknown) => `"${sheet}" is not a stylesheet (an absolute path to a .css file).`,
+        thePageReachesMoreThan: (files: unknown) => `The page reaches more than ${files} files; publish a smaller one.`,
+        isOverMB: (source: unknown, megabytes: unknown) => `${source} is over ${megabytes} MB.`,
+        thePageAndWhatIt: (megabytes: unknown) => `The page and what it references come to over ${megabytes} MB.`,
+      },
+      // src/main/artifacts/artifacts-service.ts
+      artifactsService: {
+        thumbnailIsAnAbsolutePath: '"thumbnail" is an absolute path to a PNG, JPEG or WebP picture.',
+        theThumbnailIsOver5: 'The thumbnail is over 5 MB.',
+        theThumbnailIsOutsideThe:
+          'The thumbnail is outside the folders this chat may publish from (its project, its worktree).',
+        wouldBeWrittenOutsideThe: (path: unknown) => `${path} would be written outside the artifact.`,
+        setUpTheArtifactsSite: 'Set up the artifacts site',
+        isNotAnArtifactSlug: (slug: unknown) => `"${slug}" is not an artifact slug.`,
+        publishV: (slug: unknown, version: unknown, title: unknown) => `Publish ${slug} v${version}: ${title}`,
+        nothingWasPublished: 'Nothing was published.',
+        refreshTheArtifactsSite: `Refresh the artifacts site`,
+        update: (slug: unknown, changes: unknown) => `Update ${slug}: ${changes}`,
+        nothingWasChanged: 'Nothing was changed.',
+        remove: (slug: unknown, title: unknown) => `Remove ${slug}: ${title}`,
+        thereIsNoArtifactArtifacts: (slug: unknown) => `There is no artifact "${slug}". artifacts.list names them.`,
+      },
+      // src/main/artifacts/artifacts-setup-consent.ts
+      artifactsSetupConsent: {
+        publishArtifactsWithGitHubPages: 'Publish artifacts with GitHub Pages?',
+        setUpGitHubPages: 'Set up GitHub Pages',
+        dontAllow: 'Don’t allow',
+        publishArtifactsWithCloudflarePages: 'Publish artifacts with Cloudflare Pages?',
+        setUpCloudflarePages: 'Set up Cloudflare Pages',
+        repositoryOnHost: (repository: string, host: string | undefined) =>
+          host ? `${repository} on ${host}` : repository,
+        gitHubPagesDetail: (agentName: string | null, repository: string) =>
+          [
+            `${agentName ?? 'An agent'} asks to set this up.`,
+            '',
+            `Repository: ${repository}`,
+            '',
+            'BuildDog will push the gallery to its main branch, turn on GitHub Pages for it if it is off, and publish agents’ pages there from now on.',
+            'A Pages site is public on the internet, even for a private repository, unless your organization limits it to members.',
+            '',
+            'You can change this on Settings ▸ Artifacts at any time.',
+          ].join('\n'),
+        cloudflarePagesDetail: (
+          agentName: string | null,
+          account: string | null,
+          project: string,
+          sourceRepository: string | null,
+        ) =>
+          [
+            `${agentName ?? 'An agent'} asks to set this up.`,
+            '',
+            `Account: ${account ?? 'the one the token can see'}`,
+            `Project: ${project} (made if there is none)`,
+            ...(sourceRepository ? [`Source repository: ${sourceRepository}`] : []),
+            '',
+            'BuildDog will keep the API token the agent was given in this computer’s secure storage, upload the gallery to the project, and publish agents’ pages there from now on.',
+            '',
+            'You can change this on Settings ▸ Artifacts at any time.',
+          ].join('\n'),
+      },
+      // src/main/artifacts/artifacts-setup.ts
+      artifactsSetup: {
+        setUpTheArtifactsSite: 'Set up the artifacts site',
+        site: 'Site',
+        gallery: 'Gallery',
+        theGalleryIsOnMain: 'The gallery is on main.',
+        aPIToken: 'API token',
+        account: 'Account',
+        theTokenCannotSeeThat: 'The token cannot see that account. Pick one it can.',
+        theTokenCanSeeAccounts: (count: unknown) => `The token can see ${count} accounts. Pick the one to publish to.`,
+        foundAccount: (name: unknown) => `Found account ${name}.`,
+        project: 'Project',
+        createdProject: (name: unknown) => `Created project ${name}.`,
+        foundProject: (name: unknown) => `Found project ${name}.`,
+        gitHubPagesServesARepository:
+          'GitHub Pages serves a repository on github.com or a GitHub Enterprise Server; give its address.',
+        gitHubPagesIsSetUpThroughCli: 'GitHub Pages is set up through the GitHub CLI, which this build cannot reach.',
+        notACloudflareApiToken:
+          'That does not look like a Cloudflare API token. Paste the token itself, as Cloudflare showed it.',
+        pasteAnApiToken: 'Paste an API token with the Cloudflare Pages Edit permission.',
+        tokenCanSeeNoAccount:
+          'This token can see no Cloudflare account, so there is nowhere to publish. Make a token with Account › Cloudflare Pages › Edit on the account to use (Create a token, on this page).',
+        pagesProjectNameRule: 'A Pages project name is lowercase letters, digits and hyphens, at most 58 characters.',
+        projectDeploysFromItsOwnConnection: (name: string, sourceType: unknown, defaultName: boolean) =>
+          `A Pages project named ${name} already exists and deploys from its own ${sourceType} connection, so it takes no upload from BuildDog. ${defaultName ? 'Give another project name under Advanced.' : 'Choose another project name under Advanced.'}`,
+        projectHoldsASiteNotPublishedHere: (name: string, defaultName: boolean) =>
+          `A Pages project named ${name} already holds a site BuildDog did not publish, which publishing would replace. ${defaultName ? 'Give another project name under Advanced.' : 'Choose another project name under Advanced.'}`,
+        cloudflarePagesProject: (name: string) => `Cloudflare Pages project ${name}`,
+        chooseGitHubOrCloudflarePages: 'Choose GitHub Pages or Cloudflare Pages.',
+        settingUpArtifactsFailed: (reason: string) => `Setting up artifacts failed: ${reason}`,
+        theSettingCouldNotBeSaved: (code: string | null) =>
+          `The setting could not be saved (${code ?? 'an error'}). Try again.`,
+      },
+      // src/main/artifacts/artifacts-store.ts
+      artifactsStore: {
+        keptMovingWhileThisWas: (label: unknown, attempts: unknown) =>
+          `${label} kept moving while this was published (${attempts} tries). Try again in a moment.`,
+        repository: 'Repository',
+        isReachableWithAMain: (label: unknown) => `${label} is reachable, with a main branch.`,
+        isReachableItHasNo: (label: unknown) =>
+          `${label} is reachable. It has no main branch yet: the first publish starts one, and its other branches are left alone.`,
+        isReachableItIsEmpty: (label: unknown) =>
+          `${label} is reachable; it is empty, and the first publish sets it up.`,
+        push: 'Push',
+        thisMachineMayPushTo: 'This machine may push to it (checked without pushing).',
+        thisMachine: 'this machine',
+        source: 'Source',
+        keptOnThisMachineOnly: 'Kept on this machine only, with no history: add a repository to keep it elsewhere too.',
+      },
+      // src/main/artifacts/artifacts-tools.ts
+      artifactsTools: {
+        askThePersonWhichThen: (message: unknown) =>
+          `${message} Ask the person which, then call again with its "accountId".`,
+      },
+      // src/main/artifacts/cloudflare-live-copy.ts
+      cloudflareLiveCopy: {
+        isNotASiteAddress: (siteUrl: unknown) => `${siteUrl} is not a site address.`,
+        couldNotReach: (base: unknown, reason: unknown) => `Could not reach ${base} (${reason}).`,
+        answeredHTTP: (base: unknown, file: unknown, status: unknown) => `${base}${file} answered HTTP ${status}.`,
+        couldNotBeReadFrom: (path: unknown, base: unknown) => `${path} could not be read from ${base}.`,
+      },
+      // src/main/artifacts/cloudflare-pages-client.ts
+      cloudflarePagesClient: {
+        noCloudflareAPITokenIs: 'No Cloudflare API token is saved. Add one on Settings ▸ Artifacts.',
+        couldNotReachCloudflareTo: (what: unknown, reason: string | undefined) =>
+          `Could not reach Cloudflare to ${what} (${reason ?? 'the request failed'}).`,
+        theAccountHasNoPages: (projectName: unknown) => `The account has no Pages project named "${projectName}".`,
+        thereIsNothingToUpload: 'There is nothing to upload.',
+        pagesTakesAtMostFiles: (max: unknown, count: unknown) =>
+          `Pages takes at most ${max} files; the site has ${count}.`,
+        isOverPagesLimitOf: (path: unknown) => `${path} is over Pages' limit of 25 MB a file.`,
+        thePagesProjectDeploysFrom: (projectName: unknown, sourceType: unknown) =>
+          `The Pages project "${projectName}" deploys from its own ${sourceType} connection, which takes no direct upload. Use a project created with Direct Upload.`,
+        cloudflareDidNotHandOut: 'Cloudflare did not hand out an upload token.',
+        couldNotReachCloudflare: (reason: string | undefined) =>
+          `Could not reach Cloudflare (${reason ?? 'the request failed'}).`,
+        theApiTokenIs: (status: unknown) => `The API token is ${String(status ?? 'not active')}.`,
+      },
+      // src/main/artifacts/github-pages.ts
+      githubPages: {
+        gitHubAnsweredAboutPagesWithout: 'GitHub answered about Pages without a site address.',
+        gitHubDidNotTurnPages: 'GitHub did not turn Pages on. Try again in a moment.',
+      },
+    },
+    // src/main/background-mode-store.ts
+    backgroundModeStore: {
+      backgroundModeSettingNotPersisted: 'Background mode setting not persisted',
+      theBackgroundModeSettingCould:
+        'The background-mode setting could not be written to disk; it applies for this session but will not survive a restart.',
+    },
+    // src/main/background-presence.ts
+    backgroundPresence: {
+      backgroundTrayStatusUnavailable: 'Background tray status unavailable',
+      theTrayCouldNotRead: (error: unknown) => `The tray could not read what is running: ${error}`,
+      backgroundTrayUnavailable: 'Background tray unavailable',
+      buildDogIsRunningInThe:
+        'BuildDog is running in the background but could not create a tray icon; reopen it from the app or the dock.',
+      runningInTheBackground: 'Running in the background',
+      theLastWindowClosedAgents:
+        'The last window closed; agents, the automations engine and the BuildDog gateway keep running.',
+    },
+    // src/main/backlog-service.ts
+    backlogService: {
+      couldNotReadTheLegacy: (error: unknown) => `Could not read the legacy Backlog sidecar: ${error}`,
+      couldNotMigrateBacklogItem: (relativePath: unknown, error: unknown) =>
+        `Could not migrate Backlog item ${relativePath}: ${error}`,
+      couldNotRemoveTheLegacy: (error: unknown) => `Could not remove the legacy Backlog sidecar: ${error}`,
+      couldNotReadBacklogMetadata: (error: unknown) => `Could not read Backlog metadata: ${error}`,
+      couldNotParseBacklogMetadata: (error: unknown) => `Could not parse Backlog metadata: ${error}`,
+      aBacklogFolderMustBe: 'A backlog folder must be an absolute path.',
+      thatBacklogFolderDoesNot: 'That backlog folder does not exist.',
+      aBacklogFolderMustBe2: 'A backlog folder must be a folder.',
+      aBacklogFolderCannotBe: 'A backlog folder cannot be the workspace itself, or a folder containing it.',
+      backlogItemPathEscapedThe: 'Backlog item path escaped the backlog root.',
+      backlogItem: (normalized: unknown, message: unknown) => `Backlog item ${normalized}: ${message}`,
+      backlogItemDoesNotExist: (normalized: unknown) => `Backlog item ${normalized} does not exist in this workspace.`,
+      enterATitleForThe: 'Enter a title for the new Backlog item.',
+      unknownBacklogIntegrityRepair: 'Unknown Backlog integrity repair operation.',
+      backlogItemDoesNotExist2: (relativePath: unknown) =>
+        `Backlog item ${relativePath} does not exist in this workspace.`,
+      backlogItemContainsNoEmbedded: (relativePath: unknown) =>
+        `Backlog item ${relativePath} contains no embedded NUL bytes.`,
+      backlogItemHasNoValid: (relativePath: unknown) =>
+        `Backlog item ${relativePath} has no valid numeric id to reallocate.`,
+      backlogIdIsNoLonger: (previousNumericId: unknown) => `Backlog id ${previousNumericId} is no longer duplicated.`,
+      enterATitleForThe2: 'Enter a title for the new epic.',
+      enterAValidBacklogItem: 'Enter a valid Backlog item status.',
+      enterAValidBacklogItem2: 'Enter a valid Backlog item type.',
+      enterAValidBacklogItem3: 'Enter a valid Backlog item difficulty.',
+      enterAValidBacklogItem4: 'Enter a valid Backlog item criticality.',
+      enterAValidBacklogItem5: 'Enter a valid Backlog item risk.',
+      enterAValidEpicSlug: 'Enter a valid epic slug.',
+      enterAValidEpicColour: 'Enter a valid epic colour.',
+      enterAValidBacklogPrerequisite: 'Enter a valid Backlog prerequisite list.',
+      enterValidBacklogPrerequisiteSlugs: 'Enter valid Backlog prerequisite slugs.',
+      enterTrueOrFalseFor: 'Enter true or false for the epic ordering mark.',
+      enterAValidBacklogMockup: 'Enter a valid Backlog mockup list.',
+      enterValidBacklogMockupPaths: 'Enter valid Backlog mockup paths (workspace-relative, no “..”).',
+      enterAValidBacklogHighlight: 'Enter a valid Backlog highlight star value.',
+      enterAValidBacklogHighlight2: 'Enter a valid Backlog highlight color.',
+      enterAValidBacklogItem6: 'Enter a valid Backlog item link.',
+      backlogLinkTargetPathsMust: 'Backlog link target paths must stay project-relative.',
+      chooseABacklogLinkTo: 'Choose a Backlog link to remove.',
+      backlogModuleMetadataRequiresA: 'Backlog module metadata requires a module id.',
+      couldNotReadBacklogItem: (detail: unknown) => `Could not read Backlog item: ${detail}`,
+      couldNotWriteBacklogItem: (error: unknown) => `Could not write Backlog item: ${error}`,
+      backlogWorkspaceRootMustBe: 'Backlog workspace root must be an absolute path.',
+      backlogWorkspaceRootIsNot: (error: unknown) => `Backlog workspace root is not accessible: ${error}`,
+      backlogWorkspaceRootMustBe2: 'Backlog workspace root must be an existing folder.',
+      couldNotWriteBacklogMetadata: (error: unknown) => `Could not write Backlog metadata: ${error}`,
+      backlogItemPathsMustBe: 'Backlog item paths must be relative paths under backlog/.',
+    },
+    browser: {
+      // src/main/browser/browser-control.ts
+      browserControl: {
+        theActionWasAbandonedWhen: 'The action was abandoned when the page opened a dialog.',
+      },
+      // src/main/browser/browser-manager.ts
+      browserManager: {
+        thePageDidNotAnswer: 'The page did not answer the capture in time.',
+        thisBrowserTabIsGone: 'This browser tab is gone.',
+        theWorkspaceFolderIsNot: 'The workspace folder is not available.',
+        thePageHadNothingTo: 'The page had nothing to capture.',
+        theElementIsOutsideThe: 'The element is outside the visible page.',
+        theCaptureFailed: 'The capture failed.',
+        couldNotClearCookies: 'Could not clear cookies.',
+        couldNotClearTheCache: 'Could not clear the cache.',
+      },
+      // src/main/browser/guest-context-menu.ts
+      guestContextMenu: {
+        noGuessesFound: 'No Guesses Found',
+        copyImage: 'Copy Image',
+        copyLink: 'Copy Link',
+        copyEmailAddress: 'Copy Email Address',
+      },
+      // src/main/browser/guest-input.ts
+      guestInput: {
+        hasNoKeyCodeThe: (key: unknown) => `"${key}" has no key code the page's own input takes.`,
+        isNotAKeyEvent: (type: unknown) => `"${type}" is not a key event type.`,
+      },
+      // src/main/browser/recording-encoder.ts
+      recordingEncoder: {
+        theRecordingWasStoppedAs: 'The recording was stopped as it began.',
+        theWindowHostingTheTab: 'The window hosting the tab closed.',
+      },
+    },
+    // src/main/builtin-skills.ts
+    builtinSkills: {
+      takeWorkSurveyOrTriage: 'Take, work, survey, or triage Backlog items with truthful lifecycle status.',
+      skillDestinationMustStayInside: 'Skill destination must stay inside the workspace.',
+      unknownBuiltInSkill: (skillId: unknown) => `Unknown built-in skill: ${skillId}`,
+      workspaceRootIsRequired: 'Workspace root is required.',
+      builtInSkillSourceIs: (id: unknown) => `Built-in skill source is missing: ${id}`,
+      aLocalSkillExistsBut: 'A local skill exists but is not managed here.',
+      theWorkspaceSkillHasLocal: 'The workspace skill has local changes. It will not be overwritten.',
+      unknownSkill: (skillId: unknown) => `Unknown skill: ${skillId}`,
+    },
+    canvas: {
+      // src/main/canvas/canvas-export.ts
+      canvasExport: {
+        thisFilesystemCannotWriteBinary: 'this filesystem cannot write binary files',
+      },
+      // src/main/canvas/canvas-node-fs.ts
+      canvasNodeFs: {
+        isALinkThatLeads: (at: unknown) => `${at} is a link that leads nowhere.`,
+      },
+      // src/main/canvas/canvas-service.ts
+      canvasService: {
+        thePersonEditedTheSame: 'The person edited the same elements while this ran. Read the board again and retry.',
+        createdUpdatedDeleted: (created: unknown, updated: unknown, deleted: unknown) =>
+          `created ${created}, updated ${updated}, deleted ${deleted}`,
+        overElementS: (op: unknown, count: unknown) => `${op} over ${count} element(s)`,
+        importOfElementS: (mode: unknown, importedCount: unknown) => `${mode} import of ${importedCount} element(s)`,
+      },
+      // src/main/canvas/canvas-worker-window.ts
+      canvasWorkerWindow: {
+        theCanvasWorkerWindowClosed: 'The canvas worker window closed before it was ready.',
+        theCanvasWorkerDidNot: 'The canvas worker did not report ready.',
+        theCanvasWorkerWindowIs: 'The canvas worker window is gone.',
+      },
+      // src/main/canvas/protocol-canvas-fs.ts
+      protocolCanvasFs: {
+        changedWhileItWasBeing: (path: unknown) => `${path} changed while it was being written.`,
+        aBuildDogsFilesAreWritten: (from: unknown) =>
+          `A BuildDog's files are written in place; ${from} cannot be renamed over the protocol.`,
+        changedWhileItWasBeing2: (path: unknown) => `${path} changed while it was being removed.`,
+      },
+    },
+    // src/main/capability-watcher.ts
+    capabilityWatcher: {
+      changesHereArePickedUp: (error: unknown) => `${error} Changes here are picked up when the window regains focus.`,
+    },
+    cards: {
+      // src/main/cards/run-card.ts
+      runCard: {
+        didNotRun: 'Did not run.',
+        isNotAnAgentCLI: (cli: unknown) => `${cli} is not an agent CLI this build knows.`,
+        isAlreadyInstalled: (cli: unknown) => `${cli} is already installed.`,
+        isNotInstalledInstallIt: (cli: unknown) =>
+          `${cli} is not installed. Install it from Settings → Agents, then press Go again.`,
+        isNotAServerThis: (id: unknown) =>
+          `${id} is not a server this build can install. MCP servers arrive inside plugins now.`,
+        wasAlreadyInstalledAndThis: (name: unknown) => `${name} was already installed, and this project now has it.`,
+        isNotIn: (id: unknown, source: unknown) => `${id} is not in ${source}.`,
+        isAlreadyInstalled2: (name: unknown) => `${name} is already installed.`,
+        installed: (name: unknown) => `${name} installed.`,
+        isAlreadyInstalled3: (id: unknown) => `${id} is already installed.`,
+        runsHookCommandsSoIt: (name: unknown) =>
+          `${name} runs hook commands, so it installs from Extensions → Plugins where you can read them first.`,
+        thisCardHasNoPrompt: 'This card has no prompt to send.',
+        thisCardsPromptBeginsWith:
+          'This card’s prompt begins with a dash, which an agent CLI would read as an option, so it was not sent.',
+        chatOpenedPromptSent: 'Chat opened, prompt sent.',
+        chatOpened: 'Chat opened.',
+        isNotAViewThis: (view: unknown) => `${view} is not a view this build knows.`,
+        opened: (view: unknown) => `Opened ${view}.`,
+        isNotARepositoryName: (repo: unknown) => `${repo} is not a repository name.`,
+        thatCardAsksToClone: 'That card asks to clone into a folder name this app will not use.',
+        thereIsNowhereToClone: 'There is nowhere to clone into yet — open a project first.',
+        isAlreadyAFolderHere: (folderName: unknown, repo: unknown) =>
+          `${folderName} is already a folder here and it is not ${repo}, so nothing was cloned or opened.`,
+        isAlreadyHere: (folderName: unknown) => `${folderName} is already here.`,
+        cloned: (repo: unknown) => `Cloned ${repo}.`,
+      },
+    },
+    // src/main/claude-project-commands.ts
+    claudeProjectCommands: {
+      theSlashCommandsInThis: 'The slash commands in this project’s .claude/commands.',
+    },
+    // src/main/cli-runtime-install.ts
+    cliRuntimeInstall: {
+      theProbePrintedNoAnswer: 'The probe printed no answer for this CLI.',
+      theCLICheckTimedOut: (seconds: unknown) => `The CLI check timed out after ${seconds} s.`,
+      noPluginManifestFoundFor: (cli: unknown) => `No plugin manifest found for "${cli}".`,
+      noAnswer: 'No answer.',
+      noLoginShellAnsweredWith: 'No login shell answered with a PATH to look the binary up on.',
+      noInstallMethodForOn: (methodId: unknown, cli: unknown, target: unknown) =>
+        `No install method "${methodId}" for ${cli} on ${target}.`,
+      cLINotFoundOnPATH: 'CLI not found on PATH after install.',
+      cLINotFoundOnPATH2: 'CLI not found on PATH after update.',
+      isNotInstalledHereSo: (displayName: unknown) =>
+        `${displayName} is not installed here, so there is nothing to update.`,
+      isStillAtAfterThe: (displayName: unknown, at: unknown, latest: unknown) =>
+        `${displayName} is still at ${at} after the update, and ${latest} is out. Where it was installed from may not have the new version yet.`,
+      isStillAtAfterThe2: (displayName: unknown, at: unknown) =>
+        `${displayName} is still at ${at} after the update. It may already be the newest version there is.`,
+      atWasInstalledWithWinGet: (displayName: unknown, resolvedPath: unknown) =>
+        `${displayName} at ${resolvedPath} was installed with WinGet. Update it with WinGet, the way it was installed.`,
+      atWasInstalledWithUpdate: (displayName: unknown, resolvedBefore: unknown, manager: unknown) =>
+        `${displayName} at ${resolvedBefore} was installed with ${manager}. Update it with ${manager}, the way it was installed.`,
+      noUpdatePathForOn: (cli: unknown, target: unknown) =>
+        `No update path for ${cli} on ${target}: the manifest declares no update spec and no install methods.`,
+    },
+    // src/main/account-client.ts
+    accountClient: {
+      identityDiscoveryFailed: (reason: unknown) => `Identity discovery failed: ${reason}`,
+      identityDiscoveryReturned: (status: unknown) => `Identity discovery returned ${status}.`,
+      noDesktopRefreshTokenIs: (provider: unknown) => `No desktop refresh token is available for ${provider}.`,
+      noDesktopSessionIsStored: 'No desktop session is stored.',
+      theAccountServiceReturnedAn: 'The account service returned an unreadable account profile.',
+      noDesktopAccessTokenIs: 'No desktop access token is available.',
+      didNotAnswerWithinS: (host: unknown, seconds: unknown) => `${host} did not answer within ${seconds} s.`,
+      theDesktopSessionChangedWhile: 'The desktop session changed while a token request was in flight.',
+    },
+    // src/main/agent-config-import.ts
+    agentConfigImport: {
+      workspaceRootDoesNotExist: 'Workspace root does not exist.',
+      selectedMCPServerWasNot: (key: unknown) => `Selected MCP server was not found: ${key}`,
+      selectedSkillWasNotFound: (key: unknown) => `Selected skill was not found: ${key}`,
+      cannotAdoptCustomSkillThrough: (skillId: unknown) =>
+        `Cannot adopt custom skill "${skillId}" through the built-in skill sync path.`,
+      unknownError: 'Unknown error.',
+      duplicateMcpServerInMultipleConfigs: (id: string) =>
+        `Duplicate MCP server "${id}" was found in multiple agent configs; using the first config and merging clients.`,
+      duplicateMcpServerInSource: (id: string, source: unknown) =>
+        `Duplicate MCP server "${id}" was found in ${source}; using the first detected config.`,
+      existsButIsNotAFile: (source: string) => `${source} exists but is not a file; skipping MCP import from it.`,
+      couldNotBeReadAsMcpConfig: (source: string, kind: unknown, reason: string) =>
+        `${source} could not be read as ${kind} MCP config: ${reason}`,
+      existsButIsNotADirectory: (source: string) =>
+        `${source} exists but is not a directory; skipping skill import from it.`,
+      couldNotBeListed: (source: string, reason: string) => `${source} could not be listed: ${reason}`,
+    },
+    // src/main/agent-control-plane.ts
+    agentControlPlane: {
+      agentTargetIsEmptyName: 'Agent target is empty. Name a session id, agent, cwd:, or cli:.',
+      noAgentSessionMatches: (target: unknown) => `No agent session matches ${target}.`,
+      agentSessionsMatchNameOne: (count: unknown, target: unknown) =>
+        `${count} agent sessions match ${target}. Name one by session id.`,
+      agentSessionIsNoLonger: (sessionId: unknown) => `Agent session ${sessionId} is no longer running.`,
+      agentSendNeedsTextTo: 'Agent send needs text to deliver.',
+      aConversationSessionCannotPre: 'A conversation session cannot pre-fill text without sending it as a turn.',
+      aConversationSessionHasNo: 'A conversation session has no deferred submit; send the message as a turn instead.',
+      conversationInterruptFailed: 'Conversation interrupt failed.',
+      aConversationSessionTakesMessages: 'A conversation session takes messages, not raw terminal writes.',
+      aConversationSessionHasNo2: 'A conversation session has no terminal scrollback; read its transcript instead.',
+      agentSessionHasNoRetained: (sessionId: unknown) => `Agent session ${sessionId} has no retained output.`,
+      waitingOnOutputIsA: 'Waiting on output is a terminal-transport operation.',
+      agentWaitNeedsAnIdle: 'Agent wait needs an idle window or a pattern.',
+      agentSessionDisappearedWhileWaiting: (sessionId: unknown) =>
+        `Agent session ${sessionId} disappeared while waiting.`,
+      agentSessionStoppedBeforeThe: (sessionId: unknown) =>
+        `Agent session ${sessionId} stopped before the wait was satisfied.`,
+      agentSessionDidNotSatisfy: (sessionId: unknown, timeoutMs: unknown) =>
+        `Agent session ${sessionId} did not satisfy the wait within ${timeoutMs}ms.`,
+      agentSessionWasTypedInto: (sessionId: unknown) =>
+        `Agent session ${sessionId} was typed into after its last turn ended; the automated send stood down.`,
+      conversationTurnWasRejected: 'Conversation turn was rejected.',
+      agentSessionDisappeared: (sessionId: unknown) => `Agent session ${sessionId} disappeared.`,
+      agentSessionIsBeingTyped: (sessionId: unknown) =>
+        `Agent session ${sessionId} is being typed into; the automated send stood down.`,
+      agentSessionWasStillBusy: (sessionId: unknown, timeoutMs: unknown) =>
+        `Agent session ${sessionId} was still busy after ${timeoutMs}ms.`,
+      thisHostRunsNoConversation: 'This host runs no conversation transport.',
+    },
+    // src/main/agent-integration-home.ts
+    agentIntegrationHome: {
+      theSkillForTheOne: (skillId: unknown) => `The ${skillId} skill, for the one BuildDog launch that invokes it.`,
+    },
+    // src/main/agent-launch-render.ts
+    agentLaunchRender: {
+      needsAnAPIKeyBefore: (displayName: unknown) =>
+        `${displayName} needs an API key before it can start. Add it in Settings → Agents.`,
+    },
+    // src/main/agent-launch-service.ts
+    agentLaunchService: {
+      workspaceDoesNotExistIn: (workspaceId: unknown) =>
+        `Workspace "${workspaceId}" does not exist in the main-process registry.`,
+      agentLaunchSupportsStandard: (workspaceId: unknown, mode: unknown) =>
+        `Agent launch supports standard workspaces; "${workspaceId}" is a ${mode} workspace.`,
+      noCLIWasRequestedAnd: 'No CLI was requested and no last-selected CLI is configured.',
+      agentCLICannotReportAgent: (cli: unknown) =>
+        `Agent CLI "${cli}" cannot report agent status (its plugin declares no lifecycle-hook support), so it is not selectable as an agent. Pick another CLI.`,
+      agentCLIHasNoSetting: (cli: unknown, permissionPreset: unknown, presets: unknown) =>
+        `Agent CLI "${cli}" has no setting for the "${permissionPreset}" permission preset in a terminal. Pass one of: ${presets}.`,
+      agentCLICannotResumeA: (cli: unknown) => `Agent CLI "${cli}" cannot resume a session in a terminal.`,
+      workspaceHasNoProjectFolder: (workspaceId: unknown) =>
+        `Workspace "${workspaceId}" has no project folder, so there is nowhere to launch the agent.`,
+      workspaceIsOnAnSSH: (workspaceId: unknown) =>
+        `Workspace "${workspaceId}" is on an SSH machine, and agents in a terminal run on this computer. Start a chat there instead.`,
+      agentCouldNotBeStarted: (agentId: unknown, workspaceId: unknown) =>
+        `Agent "${agentId}" could not be started in workspace "${workspaceId}".`,
+    },
+    // src/main/agent-skill-installer.ts
+    agentSkillInstaller: {
+      nothingToAttachIsNot: (skillId: unknown) =>
+        `Nothing to attach: ${skillId} is not a built-in skill and is not installed for this workspace or every project.`,
+      workspaceRootDoesNotExist: 'Workspace root does not exist.',
+      isNotAUsableSkill: (skillId: unknown) => `"${skillId}" is not a usable skill directory name.`,
+    },
+    // src/main/agent-worktree-cleanup.ts
+    agentWorktreeCleanup: {
+      notLockedByThisProfile: 'not locked by this profile; left to a manual cleanup',
+      gitCouldNotForgetIt: 'git could not forget it',
+      couldNotReadWhenGit: 'could not read when git last used it',
+      gitUsedItWithinThe: 'git used it within the last hour',
+      couldNotReadWhenIt: 'could not read when it was last used',
+      usedWithinTheLastDay: 'used within the last day',
+      gitStatusFailed: 'git status failed',
+      couldNotCountCommits: 'could not count commits',
+      gitWorktreeUnlockFailed: 'git worktree unlock failed',
+      gitWorktreeRemoveFailed: 'git worktree remove failed',
+      givenBackToTheWorktree: (detail: string | undefined) =>
+        detail ? `given back to the worktree pool: ${detail}` : 'given back to the worktree pool',
+      somethingStillRunsInIt: 'something still runs in it',
+      worktreePoolSlot: (detail: string | undefined) =>
+        detail ? `worktree pool slot: ${detail}` : 'worktree pool slot',
+      itsFolderWasAlreadyGone: 'its folder was already gone; git no longer holds its branch',
+    },
+    // src/main/agent-worktree-keep-checks.ts
+    agentWorktreeKeepChecks: {
+      gitLsFilesFailed: 'git ls-files failed',
+      gitStatusIgnoredFailed: 'git status --ignored failed',
+    },
+    // src/main/app-menu.ts
+    appMenu: {
+      file: 'File',
+      settings: 'Settings',
+      closeWindow: 'Close Window',
+      quit: (productName: unknown) => `Quit ${productName}`,
+      edit: 'Edit',
+      view: 'View',
+      toggleFileExplorer: 'Toggle File Explorer',
+      toggleCodeEditor: 'Toggle Code Editor',
+      toggleGitPanel: 'Toggle Git Panel',
+      toggleWorkspacePane: 'Toggle Workspace Pane',
+      performanceDiagnostics: 'Performance Diagnostics',
+      actualSize: 'Actual Size',
+      zoomIn: 'Zoom In',
+      zoomOut: 'Zoom Out',
+      window: 'Window',
+      help: 'Help',
+      checkForUpdates: 'Check For Updates',
+      about: (productName: unknown) => `About ${productName}`,
+    },
+    // src/main/app-services.ts
+    appServices: {
+      chat: 'Chat',
+      sSHMachinesAreNotTurned: 'SSH machines are not turned on in this app.',
+      thisWindowReachesThatMachine: 'This window reaches that machine through this one.',
+      theBuildDogServerDidNot: (reason: unknown) => `The BuildDog server did not start the chat: ${reason}`,
+    },
+    // src/main/attached-files.ts
+    attachedFiles: {
+      thatIsNotAFile: 'That is not a file attached here.',
+      wasNotAttachedHere: (name: unknown) => `${name} was not attached here.`,
+      isNotAFileThis: (name: unknown) => `${name} is not a file this computer still has.`,
+      isLargerThan25MB: (name: unknown) => `${name} is larger than 25 MB, more than the other machine takes.`,
+      couldNotBeRead: (name: unknown) => `${name} could not be read.`,
+      thatIsNotAFile2: 'That is not a file this app can open.',
+      wasNotAttachedHereSo: (name: unknown, fileManager: unknown) =>
+        `${name} was not attached here, so it can only be shown in ${fileManager}.`,
+      isNotAKindOf: (name: unknown, fileManager: unknown) =>
+        `${name} is not a kind of file this app opens, so it is only shown in ${fileManager}.`,
+      isNoLongerThere: (name: unknown) => `${name} is no longer there.`,
+      isNotAFile: (name: unknown) => `${name} is not a file.`,
+    },
+    // src/main/attachment-image-file.ts
+    attachmentImageFile: {
+      buildDogsFolderForImagesIs: 'BuildDog’s folder for images is not this user’s own, so the image was not saved.',
+      onlyPNGJPEGWebPAnd: 'Only PNG, JPEG, WebP, and GIF images can be attached.',
+      thatImageCouldNotBe: 'That image could not be read.',
+      thatImageIsTooLarge: 'That image is too large to attach.',
+    },
+    // src/main/auth-service.ts
+    authService: {
+      checkingAccount: 'Checking account.',
+      couldNotBeReachedShowing: (service: unknown) => `${service} could not be reached. Showing your last sign-in.`,
+      completeSignInInYour: 'Complete sign-in in your browser.',
+      unsupportedSignInCallbackURL: 'Unsupported sign-in callback URL.',
+      desktopSignInStateDid: 'Desktop sign-in state did not match.',
+      signInWasRefused: (oauthError: unknown) => `Sign-in was refused: ${oauthError}`,
+      desktopSignInCallbackCarried: 'Desktop sign-in callback carried no authorization code.',
+      desktopSignInExpiredStart: 'Desktop sign-in expired. Start sign-in again.',
+      accountServiceHealthReturned: (status: unknown) => `Account service health returned ${status}.`,
+      couldNotStartTheSign: (url: unknown, reason: unknown) =>
+        `Could not start the sign-in callback listener on ${url}: ${reason}`,
+      couldNotOpenSignIn: (reason: string) => `Could not open sign-in: ${reason}`,
+      couldNotSayWhichSignIn: (service: string, reason: string) =>
+        `${service} could not say which sign-in to use. ${reason}`,
+      isNotReachableAt: (service: string, url: string, reason: string) =>
+        `${service} is not reachable at ${url}. ${reason}`,
+      notFound: 'Not found.',
+      signInCompleteTitle: 'SprintEngine sign-in complete',
+      signInComplete: 'Sign-in is complete. You can return to BuildDog.',
+      signInFailedTitle: 'SprintEngine sign-in failed',
+      signInFailed: (reason: string) => `Sign-in failed: ${reason}`,
+    },
+  },
   modules: {
     // src/shared/modules/permissions.ts: a permission's short title, for one this file does not hold inline.
     permissions: {
@@ -6942,6 +10351,19 @@ export const en = {
     // src/main/automation/tailnet/tailnet-mesh-service.ts: asking a paired machine's BuildDog.
     tailnetMesh: {
       notPaired: 'That machine is not paired here.',
+      thatIsNotAPairing: "That is not a pairing link. Copy the whole link from the other machine's Settings → Remote.",
+      thisMachineHasNoName: 'This machine has no name to pair under. Name it and try again.',
+      declinedTheRequest: (machineName: unknown) => `${machineName} declined the request.`,
+      theRequestLapsedBeforeAnyone: 'The request lapsed before anyone answered it.',
+      thatIsNotAMachine: 'That is not a machine address this can dial.',
+      aRequestToIsAlready: (machineName: unknown) => `A request to ${machineName} is already waiting to be answered.`,
+      thisMachineCannotBeDriven: 'This machine cannot be driven back: it has no listener to grant.',
+      turnOnRemoteHereFirst:
+        'Turn on Remote here first, or ask without letting that machine drive this one. A grant to a listener that is not running would point at nothing.',
+      thatMachineIsNotPaired: 'That machine is not paired here.',
+      thisPairingMayNotRead: (machineName: unknown) =>
+        `This pairing may not read ${machineName}'s workspaces, and so not its usage.`,
+      updateBuildDogOnToInclude: (machineName: unknown) => `Update BuildDog on ${machineName} to include its usage.`,
     },
     // src/main/environments/ssh/ssh-environment.ts, src/server/wsl/wsl-environment-manager.ts and
     // src/main/environments/container/container-machines.ts: a build without the server that
@@ -6974,10 +10396,54 @@ export const en = {
         `Antigravity ${found} is older than ${minimum}, the first version that BuildDog's chats work with. Run agy update in a terminal, then send your message again.`,
       antigravityPresetRefused:
         "Antigravity chats can't run in Manual or Auto yet. Choose No flag, which runs agy in its own mode, or Bypass.",
+      couldNotBeStartedFrom: (agent: string, command: string, reason: string | undefined) =>
+        `${agent} could not be started from ${command}: ${reason ?? 'the process did not start.'}`,
+      runAgentLoginInA: 'Run agent login in a terminal.',
+      runOpencodeAuthLoginIn: 'Run opencode auth login in a terminal and configure a working model.',
+      runGrokLoginInA: 'Run grok login in a terminal.',
+      runKimiLoginInA: 'Run kimi login in a terminal.',
+      symbolicLinksAreNotAvailable: 'Symbolic links are not available through conversation file access.',
+      fileParentIsNotA: 'File parent is not a directory.',
+      onlyRegularFilesAreAvailable: 'Only regular files are available through conversation file access.',
+      cLIWasNotFoundInstall: (displayName: unknown) =>
+        `${displayName} CLI was not found. Install it or configure its command in Settings.`,
+      exitedBeforeAnswering: (displayName: unknown) => `${displayName} exited before answering.`,
+      didNotAnswer: (displayName: unknown) => `${displayName} did not answer.`,
+      theSessionModeThisPermission: (desired: unknown, displayName: unknown) =>
+        `The ${desired} session mode this permission preset runs in is not supported by this ${displayName} build.`,
+      thisModeIsUnavailableFrom: 'This mode is unavailable from the ACP agent.',
+      conversationWasStoppedDuringStartup: 'Conversation was stopped during startup.',
+      aCPProtocolFrameExceedsThe: 'ACP protocol frame exceeds the size limit.',
+      noActiveConversationTurn: 'No active conversation turn.',
+      fileExceedsTheConversationRead: 'File exceeds the conversation read limit.',
+      binaryFilesAreNotSupported: 'Binary files are not supported.',
+      thisConversationModeIsRead: 'This conversation mode is read-only.',
+      fileExceedsTheConversationWrite: 'File exceeds the conversation write limit.',
+      conversationFileCallbacksCanEdit:
+        'Conversation file callbacks can edit existing files only. Use the native CLI file tool to create a file.',
+      fileWriteWasNotApproved: 'File write was not approved.',
+      aCPProtocolVersionIsIncompatible: 'ACP protocol version is incompatible.',
+      aCPStartupTimedOut: 'ACP startup timed out.',
+      aCPSessionIsUnavailable: 'ACP session is unavailable.',
+      aCPTurnIsAlreadyActive: 'ACP turn is already active.',
+      thisACPAgentDoesNot: 'This ACP agent does not support images.',
+      didNotAcceptTheModel: (agent: unknown, modelId: unknown) =>
+        `${agent} did not accept the model "${modelId}". Choose another model, then send your message again.`,
+      doesNotConnectToMCP: (agentName: unknown, transport: unknown, server: unknown) =>
+        `${agentName} does not connect to ${transport} MCP servers, so it cannot run with "${server}". Choose a CLI whose chats can, such as Claude Code or Codex.`,
     },
     // src/main/model-discovery/probes.ts: why a CLI's model list could not be read.
     modelProbes: {
       antigravityPrintedNoModels: 'Antigravity did not print a model list.',
+      codexDidNotPrintIts: 'Codex did not print its model list as JSON.',
+      codexPrintedJSONWithoutA: 'Codex printed JSON without a models list.',
+      cursorDidNotPrintA: 'Cursor did not print a model list.',
+      grokDidNotPrintA: 'Grok did not print a model list.',
+      openCodePrintedNoModels: 'OpenCode printed no models.',
+      didNotAnswerWithinS: (displayName: unknown, command: unknown, seconds: unknown) =>
+        `${displayName} did not answer \`${command}\` within ${seconds} s.`,
+      exitedWithCode: (command: unknown, code: unknown, detail: string | null | undefined) =>
+        `\`${command}\` exited with code ${code}${detail ? `: ${detail}` : '.'}`,
     },
     // src/main/agent-state.ts: why an agent-state hook was not installed.
     agentStateInstall: {
@@ -6989,10 +10455,62 @@ export const en = {
     filesystemRead: {
       imageTooLargeToAttach: (size: string, limit: string) =>
         `it is ${size}, and an image can be attached only up to ${limit}.`,
+      openingAFileOnScreen: 'Opening a file on screen is the desktop window’s, not the BuildDog server’s.',
+      onlyFilesCanBeRead: 'Only files can be read.',
+      fileIsTooLargeTo: (size: unknown, limit: unknown) =>
+        `File is too large to open in BuildDog (${size}; limit ${limit}).`,
+      fileAppearsToBeBinary: 'File appears to be binary and cannot be opened as text.',
+      imagesOnAnotherComputerAre: 'Images on another computer are not previewed.',
+      unsupportedImageFileType: 'Unsupported image file type.',
+      imageIsTooLargeTo: (size: unknown, limit: unknown) =>
+        `Image is too large to preview in BuildDog (${size}; limit ${limit}).`,
+      onlyHTMLFilesCanBe: 'Only HTML files can be opened in the browser.',
+      onlyFilesCanBeOpened: 'Only files can be opened in the browser.',
     },
     // src/main/conversation-ipc-inputs.ts
     conversationIpcInputs: {
       cwdMustBeAbsolute: 'cwd is the absolute folder a chat runs in.',
+      providerIdIsRequired: 'providerId is required.',
+      secretValueIsRequired: 'Secret value is required.',
+      startSessionInputMustBe: 'Start session input must be an object.',
+      workspaceRootIsRequired: 'workspaceRoot is required.',
+      workspaceIdIsRequired: 'workspaceId is required.',
+      agentIdIsRequired: 'agentId is required.',
+      modelIdIsRequired: 'modelId is required.',
+      cliRuntimesMustBeAnObject: 'cliRuntimes must be an object when present.',
+      allowedToolsMustBeAnArray: 'allowedTools must be an array of tool names.',
+      attachmentsMustBeAnArray: 'attachments must be an array when present.',
+      aTurnCanCarryAt: (max: unknown) => `A turn can carry at most ${max} attachments.`,
+      eachAttachmentMustBeAn: 'Each attachment must be an object.',
+      attachmentIdIsRequired: 'Attachment id is required.',
+      attachmentsMustBePNGJPEG: 'Attachments must be PNG, JPEG, WebP, or GIF images.',
+      attachmentImageDataMustBe: 'Attachment image data must be base64-encoded.',
+      attachmentNameMustBeA: 'Attachment name must be a string when present.',
+      eachAttachedImageMustBe: 'Each attached image must be 5 MB or smaller.',
+      attachmentByteLengthMustBeA: 'Attachment byteLength must be a number when present.',
+      messageIsRequired: 'message is required.',
+      localTurnIdMustBeAString: 'localTurnId must be a string when present.',
+      invalidReasoningEffort: 'Invalid reasoning effort.',
+      invalidConversationMode: 'Invalid conversation mode.',
+      steerMustBeABoolean: 'steer must be a boolean when present.',
+      composedAtMustBeWhenThe: 'composedAt must be when the message was written, in epoch ms.',
+      confirmedStaleMustBeABoolean: 'confirmedStale must be a boolean when present.',
+      mentionReferencesAreInvalid: 'Mention references are invalid.',
+      attachedFilesMustBeAbsolute: 'Attached files must be absolute paths, at most 50.',
+      skillsMustContainSkillIdentities: 'skills must contain skill identities and optional source paths.',
+      sessionIdIsRequired: 'sessionId is required.',
+      commandIdMustBeAUUID: 'commandId must be a UUID.',
+      serverIdIsRequired: 'serverId is required.',
+      actionMustBeReconnectEnable: 'action must be reconnect, enable, disable or sign-in.',
+      toolUseIdIsRequired: 'toolUseId is required.',
+      thatMessageIsTooLong: 'That message is too long.',
+      requestIdIsRequired: 'requestId is required.',
+      aSideQuestionNeedsA: 'A side question needs a question.',
+      thatSideQuestionIsToo: 'That side question is too long.',
+      historyIsInvalid: 'history is invalid.',
+      approvedIsRequired: 'approved is required.',
+      permissionDecisionIsInvalid: 'Permission decision is invalid.',
+      answersMustMapQuestionText: 'answers must map question text to answer strings.',
     },
     // src/server/agent-setup/knowledge-bases.ts
     knowledgeBases: {
@@ -7018,6 +10536,13 @@ export const en = {
     conversationChatTools: {
       agentMayNotDriveLooserChat: (ceiling: string, detail: string) =>
         `This agent runs on the "${ceiling}" permission preset, and an agent may only message chats that run at its level or stricter. ${detail}`.trim(),
+      agentIdMustBeAnAgent: '"agentId" must be an agent id when provided.',
+      chatHasNoChatAgent: (workspaceId: unknown) => `Chat "${workspaceId}" has no chat agent.`,
+      chatHasChatAgentsName: (workspaceId: unknown, count: unknown, agentList: unknown) =>
+        `Chat "${workspaceId}" has ${count} chat agents (${agentList}); name one as "agentId".`,
+      theChatHasNoFolder: 'The chat has no folder there.',
+      chatHasNoChatAgentNamed: (workspaceId: unknown, agentId: unknown) =>
+        `Chat "${workspaceId}" has no chat agent "${agentId}".`,
     },
     extensions: {
       // src/server/extensions/extension-open-bridge.ts

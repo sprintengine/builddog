@@ -17,6 +17,7 @@ import type { WorktreePoolSweepEntry, WorktreePoolReturnInput } from './worktree
 import { lockReasonOf, isOurLock, hold, holdAfterFailure, forgetSlotsGoneFromDisk, slotWork } from './pool-slot-steps'
 import { evictOverLimit, measureSlot, enforceDiskLimit } from './pool-eviction'
 import { freeWithoutRecord, giveBack, judgeIdle, readIdleFacts, type IdleFacts } from './pool-idle'
+import { copy } from '../../shared/copy'
 
 /** Returning a slot (worktree-pool-service.ts): one lease at a time, or every leased slot nothing uses any more. */
 
@@ -410,20 +411,24 @@ export async function returnUnused(
           ? {
               ...base,
               verdict: 'returned',
-              detail: verdict.keeper ? givenBackHow : 'nobody on record can come back to it',
+              detail: verdict.keeper ? givenBackHow : copy.main.worktreePool.poolReturn.nobodyOnRecordCanCome,
             }
           : outcome === 'held'
             ? { ...base, verdict: 'held', detail: after?.held?.detail ?? after?.held?.reason }
             : {
                 ...base,
                 verdict: 'in-use',
-                detail: outcome === 'skipped' ? 'busy' : 'it changed while it was checked',
+                detail: outcome === 'skipped' ? 'busy' : copy.main.worktreePool.poolReturn.itChangedWhileItWas,
               },
       )
       continue
     }
     if (!lease.claimed && ctx.now() - lease.leasedAt < UNCLAIMED_LEASE_MS) {
-      entries.push({ ...base, verdict: 'unclaimed', detail: 'leased recently; not recorded in use yet' })
+      entries.push({
+        ...base,
+        verdict: 'unclaimed',
+        detail: copy.main.worktreePool.poolReturn.leasedRecentlyNotRecordedIn,
+      })
       continue
     }
     if (input.dryRun) {

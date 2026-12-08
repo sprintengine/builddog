@@ -16,6 +16,7 @@ import { repoRootFromWorktreePath } from '../shared/worktree-paths'
 import { insideAny, pathSpellings } from './agent-worktree-keep-checks'
 import { conversationStorageSegment } from './conversation-index'
 import { workspaceStorePath } from './workspace-store'
+import { copy } from '../shared/copy'
 
 /**
  * Deleting a settled chat for good: the one way to be rid of a chat now that
@@ -270,19 +271,25 @@ export function createSettledChatDeletion(deps: SettledChatDeletionDeps) {
 
   async function deleteOne(workspaceId: string): Promise<SettledChatDeletionOutcome> {
     const { plan: checked, chat, worktrees } = await planOne(workspaceId, deps.listChats())
-    if (checked.refused || !chat) return { workspaceId, ok: false, message: checked.refused ?? 'It is gone.' }
+    if (checked.refused || !chat)
+      return { workspaceId, ok: false, message: checked.refused ?? copy.main.settledChatDeletion.itIsGone }
     const { transcripts, folders } = await transcriptsOf(chat, deps)
     for (const transcript of transcripts) {
       const deleted = await deps.conversations.deleteTranscript({ ...transcript, workspaceId })
       // Stopped before the record goes, so the chat can be deleted again once the cause is gone.
-      if (!deleted.ok) return { workspaceId, ok: false, message: `Its history was not deleted: ${deleted.message}` }
+      if (!deleted.ok)
+        return {
+          workspaceId,
+          ok: false,
+          message: copy.main.settledChatDeletion.itsHistoryWasNotDeleted(deleted.message),
+        }
     }
     for (const folder of folders) {
       try {
         await deps.removeConversationStorage(folder.root, folder.path)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        return { workspaceId, ok: false, message: `Its history folder was not deleted: ${message}` }
+        return { workspaceId, ok: false, message: copy.main.settledChatDeletion.itsHistoryFolderWasNot(message) }
       }
     }
     const removed = deps.removeChat(workspaceId)

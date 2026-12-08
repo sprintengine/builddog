@@ -21,6 +21,7 @@ import { worktreeBranchPrefix } from '../worktree-branch-prefix'
 import type { ExecutionHostId } from '../../shared/execution-host'
 import type { ScheduledAgent, ScheduledAgentLastRun } from '../../shared/scheduled-agents'
 import type { WorkspaceWorktree } from '../../shared/workspace'
+import { copy } from '../../shared/copy'
 
 export type ScheduledAgentRunnerDeps = {
   launchConversation: (request: ConversationLaunchRequest) => Promise<ConversationLaunchResult>
@@ -158,12 +159,12 @@ async function makeRunWorktree(
   if (!repoRoot) {
     return {
       ok: false,
-      message: `${agent.folderPath} is not a git repository, so the run's worktree could not be made.`,
+      message: copy.main.scheduledAgents.runner.isNotAGitRepository(agent.folderPath),
     }
   }
   const base = agent.worktree?.name.trim() || 'scheduled'
   const paths = agentWorktreePaths(repoRoot, `${base}-${runStamp(at)}`, worktreeBranchPrefix())
-  if (!paths) return { ok: false, message: `"${base}" does not make a usable worktree name.` }
+  if (!paths) return { ok: false, message: copy.main.scheduledAgents.runner.doesNotMakeAUsable(base) }
   const created = await deps.createWorktree({
     repoRoot,
     containerPath: paths.containerPath,
@@ -173,7 +174,7 @@ async function makeRunWorktree(
   })
   return created.ok
     ? { ...created, repoRoot }
-    : { ok: false, message: `The run's worktree could not be made: ${created.message}` }
+    : { ok: false, message: copy.main.scheduledAgents.runner.theRunsWorktreeCouldNot(created.message) }
 }
 
 function runStamp(at: number): string {

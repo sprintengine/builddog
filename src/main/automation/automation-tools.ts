@@ -94,6 +94,7 @@ import { installProjection } from './conversation-tools'
 import type { TerminalOutputTail } from '../terminal-output-tail'
 import { terminalPlainText } from './terminal-plain-text'
 import type { MachineSchedule, MachineScheduleAction, MachineSchedules } from '../../shared/machine-schedules'
+import { copy } from '../../shared/copy'
 
 // The automation tool surface: agent.launch / agent.status, the terminals,
 // the backlog, scheduled agents and the extensions this desktop runs. (The
@@ -794,7 +795,11 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       const ended = await installing.settled.catch(() => installing.current())
       // The app is quitting: nothing starts on the way out.
       if (!ended) {
-        record.outcome = { started: false, code: 'app_quitting', message: 'The app quit before the agent started.' }
+        record.outcome = {
+          started: false,
+          code: 'app_quitting',
+          message: copy.main.automation.automationTools.theAppQuitBeforeThe,
+        }
         return
       }
       record.starting = true
@@ -806,7 +811,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
         record.outcome = {
           started: false,
           code: error?.code ?? 'launch_failed',
-          message: error?.message ?? 'The agent could not be started.',
+          message: error?.message ?? copy.main.automation.automationTools.theAgentCouldNotBe,
         }
         return
       }
@@ -2706,17 +2711,18 @@ function installedOnlyModuleReport(view: ThirdPartyModuleView): Record<string, u
   const runs = view.approval.state === 'approved' || view.approval.state === 'not-needed'
   const absence =
     view.signature === 'invalid'
-      ? { reason: 'invalid_signature', message: `Extension "${id}" has an invalid signature and will not load.` }
+      ? {
+          reason: 'invalid_signature',
+          message: copy.main.automation.automationTools.extensionHasAnInvalidSignature(id),
+        }
       : runs
         ? {
             reason: 'not_loaded',
-            message:
-              view.launch.message ??
-              `Extension "${id}" is installed and approved but registered nothing in the running app.`,
+            message: view.launch.message ?? copy.main.automation.automationTools.extensionIsInstalledAndApproved(id),
           }
         : {
             reason: 'unapproved',
-            message: `Extension "${id}" is installed but waits for your approval (Settings → Extensions).`,
+            message: copy.main.automation.automationTools.extensionIsInstalledButWaits(id),
           }
   return {
     id,

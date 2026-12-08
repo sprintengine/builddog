@@ -38,6 +38,7 @@ import type {
 } from '../../shared/modules/brokers'
 import { openSecret, sealSecret, type SecretCipher } from '../../server/platform/secret-cipher'
 import { brokerRequest, brokerTimeout, redactSecret, type BrokerFetch } from './broker-http'
+import { copy } from '../../shared/copy'
 
 export type ModuleSecretsDeps = {
   /** The app's data directory; secrets live under `module-secrets/` in it. */
@@ -82,7 +83,8 @@ function secretsDir(userDataDir: string): string {
 }
 
 function secretsPath(userDataDir: string, moduleId: string): string {
-  if (!moduleId || UNSAFE_SEGMENT.test(moduleId)) throw new TypeError(`Module id "${moduleId}" is not a valid id.`)
+  if (!moduleId || UNSAFE_SEGMENT.test(moduleId))
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.moduleIdIsNotA(moduleId))
   return join(secretsDir(userDataDir), `${encodeURIComponent(moduleId)}.bin`)
 }
 
@@ -165,6 +167,7 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
       await unlink(path).catch(() => {})
       return
     }
+    // not-copy: Every write first checks that encryption is available, so only a programming mistake can raise this.
     if (!deps.cipher) throw new Error('No cipher.')
     await mkdir(secretsDir(deps.userDataDir), { recursive: true })
     const temporary = `${path}.${process.pid}.${Date.now()}.tmp`
@@ -194,12 +197,11 @@ export function createModuleSecretsRegistry(deps: ModuleSecretsDeps): ModuleSecr
       async set(name, value, options) {
         const badName = invalidName(name)
         if (badName) return badName
-        if (typeof value !== 'string') throw new TypeError(`Secret "${name}" needs a string value.`)
+        if (typeof value !== 'string')
+          throw new TypeError(copy.main.moduleHost.moduleSecrets.secretNeedsAStringValue(name))
         const trimmed = value.trim()
         if (!trimmed || trimmed.length > SECRET_VALUE_LIMIT || HEADER_VALUE_UNSAFE.test(trimmed)) {
-          throw new TypeError(
-            `Secret "${name}" needs a non-empty value of at most ${SECRET_VALUE_LIMIT} characters without line breaks or control characters.`,
-          )
+          throw new TypeError(copy.main.moduleHost.moduleSecrets.secretNeedsANonEmpty(name, SECRET_VALUE_LIMIT))
         }
         const requested: unknown = options?.allowedOrigins
         if (!Array.isArray(requested) || requested.length === 0 || requested.length > MAX_ALLOWED_ORIGINS) {
@@ -364,48 +366,53 @@ type NormalizedInit = {
 }
 
 function normalizeInit(init: ModuleSecretFetchInit): NormalizedInit {
-  if (typeof init !== 'object' || init === null) throw new TypeError('fetchWithSecret needs an init with a placement.')
+  if (typeof init !== 'object' || init === null)
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.fetchWithSecretNeedsAnInitWith)
   const method = (init.method ?? 'GET').toUpperCase()
-  if (!METHODS.has(method)) throw new TypeError(`Method "${init.method}" is not one fetchWithSecret sends.`)
+  if (!METHODS.has(method))
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.methodIsNotOneFetchWithSecret(init.method))
 
   const headers: Record<string, string> = {}
   if (init.headers !== undefined) {
-    if (typeof init.headers !== 'object' || init.headers === null) throw new TypeError('headers must be an object.')
+    if (typeof init.headers !== 'object' || init.headers === null)
+      throw new TypeError(copy.main.moduleHost.moduleSecrets.headersMustBeAnObject)
     for (const [name, value] of Object.entries(init.headers)) {
-      if (!HEADER_NAME_PATTERN.test(name)) throw new TypeError(`"${name}" is not a valid header name.`)
+      if (!HEADER_NAME_PATTERN.test(name))
+        throw new TypeError(copy.main.moduleHost.moduleSecrets.isNotAValidHeader(name))
       if (typeof value !== 'string' || HEADER_VALUE_UNSAFE.test(value)) {
-        throw new TypeError(`Header "${name}" needs a string value without line breaks.`)
+        throw new TypeError(copy.main.moduleHost.moduleSecrets.headerNeedsAStringValue(name))
       }
       headers[name] = value
     }
   }
 
-  if (init.body !== undefined && typeof init.body !== 'string') throw new TypeError('body must be a string.')
+  if (init.body !== undefined && typeof init.body !== 'string')
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.bodyMustBeAString)
   if (init.body !== undefined && (method === 'GET' || method === 'HEAD')) {
-    throw new TypeError(`A ${method} request carries no body.`)
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.aRequestCarriesNoBody(method))
   }
 
   const placement = init.placement as NormalizedInit['placement'] | undefined
   if (typeof placement !== 'object' || placement === null) {
-    throw new TypeError('fetchWithSecret needs a placement: { header } or { query }.')
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.fetchWithSecretNeedsAPlacementHeader)
   }
   let normalizedPlacement: NormalizedInit['placement']
   if ('header' in placement) {
     if (typeof placement.header !== 'string' || !HEADER_NAME_PATTERN.test(placement.header)) {
-      throw new TypeError('placement.header must be a valid header name.')
+      throw new TypeError(copy.main.moduleHost.moduleSecrets.placementHeaderMustBeA)
     }
     const scheme = placement.scheme ?? ''
     if (scheme !== '' && scheme !== 'Bearer' && scheme !== 'token' && scheme !== 'Basic') {
-      throw new TypeError('placement.scheme must be "Bearer", "token", "Basic" or "".')
+      throw new TypeError(copy.main.moduleHost.moduleSecrets.placementSchemeMustBeBearer)
     }
     normalizedPlacement = { header: placement.header, scheme }
   } else if ('query' in placement) {
     if (typeof placement.query !== 'string' || placement.query.trim() === '') {
-      throw new TypeError('placement.query must name a query parameter.')
+      throw new TypeError(copy.main.moduleHost.moduleSecrets.placementQueryMustNameA)
     }
     normalizedPlacement = { query: placement.query }
   } else {
-    throw new TypeError('fetchWithSecret needs a placement: { header } or { query }.')
+    throw new TypeError(copy.main.moduleHost.moduleSecrets.fetchWithSecretNeedsAPlacementHeader)
   }
 
   return {
