@@ -110,7 +110,7 @@ const layout = Stack({
             Link({ text: 'Open', href: bind('url') }),
             IconButton({
               icon: 'delete',
-              label: 'Remove',
+              label: call('formatString', { value: 'Remove ${title}' }),
               onPress: action('entry.remove', { context: { id: bind('id') } }),
             }),
           ],
@@ -203,6 +203,10 @@ What each piece does:
 - **`bind(path)`** reads the data at a JSON Pointer. A path with a leading `/`
   starts at the root. A path without one is relative to the item of the list
   that the component is drawn in: `bind('title')` is this entry's title.
+- **`call('formatString', { value })`** puts data into a text: each
+  `${path}` in it is read as `bind` reads a path, so `${title}` inside a list's
+  item is that item's title. Name each row's controls this way ("Remove
+  Notes on surfaces"), so that a screen reader and a test can tell them apart.
 - **`each(path, key, item)`** draws `item` once for each entry of the list at
   `path`. `key` is a path, relative to the item, whose value (a text or a
   number) names it. It is required: an item keeps its own state when the list
@@ -259,7 +263,11 @@ panel in that workspace sees it.
 - A model stays in the worker's memory for as long as the worker runs.
   `panel.forget(workspaceId)` drops the model of a workspace that nobody
   views, such as one that was removed. Keep what must outlive the worker in
-  storage, as the example does.
+  storage, as the example does: the global store (`getModuleStorage` with no
+  `workspaceRoot`), under a key that names the workspace
+  (`reading.<workspaceId>`). A handler knows the workspace's id, which fits a
+  storage key as it is. The store for each workspace (`workspaceRoot`) is
+  keyed by the workspace's folder, for code that holds the folder.
 
 ## Each viewer's view
 
@@ -299,10 +307,12 @@ the value into the shared model, and every viewer sees it.
 
 The viewer's own write stays until the worker writes that path. So when the
 handler refuses such an action, or applies it without changing the value, the
-viewer goes on showing what the person chose. Refuse a change of a bound value
-only when its item is gone, and then remove the item. When a change can be
-refused for other reasons, leave the value unbound, show it with words or a
-Badge, and change it with a Button or a MenuItem.
+viewer goes on showing what the person chose. So refuse a change of a bound
+value only when its item is gone from the list. The list's update that took
+the item away replaced the viewer's own write with what the worker holds, so
+the refusal leaves nothing wrong on screen. When a change can be refused for
+other reasons, leave the value unbound, show it with words or a Badge, and
+change it with a Button or a MenuItem.
 
 ## Actions and refusals
 
@@ -331,7 +341,7 @@ handler:
 
 | When | The sentence |
 | --- | --- |
-| The viewer may only look: a device paired to read the chats, without `extension:operate` | "Phone may look at this panel but not change it." (with the device's name) |
+| The viewer may only look: a device paired to read the chats, without `extension:operate` | "Laptop may look at this panel but not change it." (with the device's name) |
 | The panel has no handler for the action | "This panel cannot do that." |
 | The handler throws, or its promise rejects | "The extension could not do this." |
 | The handler takes longer than 30 seconds | "The extension took too long to do this." |
@@ -546,18 +556,18 @@ test('a second entry with the same address is refused in words', async () => {
 test('a device that may only look is refused', async () => {
   const fake = createFakeMainHost({ manifest })
   activate(fake.host)
-  const phone = await openSurface(fake, {
+  const laptop = await openSurface(fake, {
     panelId: 'reading',
-    invoker: { clientId: 'phone-1', deviceName: 'Phone', grants: ['extension:read'] },
+    invoker: { clientId: 'laptop-1', deviceName: 'Laptop', grants: ['extension:read'] },
   })
-  await phone.type({ label: 'Title' }, 'Mine')
-  await phone.type({ label: 'Address' }, 'https://example.com/b')
-  await phone.press({ role: 'button', text: 'Add' })
+  await laptop.type({ label: 'Title' }, 'Mine')
+  await laptop.type({ label: 'Address' }, 'https://example.com/b')
+  await laptop.press({ role: 'button', text: 'Add' })
   assert.deepEqual(
-    phone.refusals.map((each) => each.sentence),
-    ['Phone may look at this panel but not change it.'],
+    laptop.refusals.map((each) => each.sentence),
+    ['Laptop may look at this panel but not change it.'],
   )
-  await phone.close()
+  await laptop.close()
 })
 ```
 
@@ -573,6 +583,22 @@ validates it for the fake host. What the viewer offers:
 - **To read:** `find` and `findAll` (by `type`, `role`, `text` or `label`),
   `valueOf`, `rowsOf`, `expandedOf`, `tree()`, and `read(path)`, the viewer's
   copy of the data with its `/view`.
+
+A target is what `find` answered, or a query: `{ type, role, text, label,
+testId }`, each matched exactly or by a RegExp, and every field given must
+match. `text` is the text that an element draws (a Text's, a Button's, a
+Heading's, with its children's). `label` is a control's `label`, even a
+hidden one, or else its `title` (a card's, a list item's, an empty state's).
+`find` answers the first match as `{ type, key, props, text }`, or `null`;
+`findAll` answers every match. An act throws with a sentence when nothing
+matches, or when the control is disabled (a failing check disables a Button),
+so `assert.equal(view.find({ role: 'button', text: 'Add' })?.props.disabled,
+true)` checks a disabled button. The acts take the target first:
+`type(target, text, { replace?, submit? })` types into an Input (`submit`
+then presses Enter, which runs its `onSubmit`), `submit(target)` presses
+Enter alone, `toggle(target)` flips a Checkbox or a Switch, `select(target,
+value)`, `slide(target, value)`, `move(card, { toLaneId, index })` and
+`choose(menu, itemLabel)`. `valueOf(target)` is a control's value as drawn.
 - **What happened:** `refusals` (each `{ edit, sentence }`), `errors` (what the
   reader refused, which a test expects to be empty), `warnings`, `openedUrls`,
   `openedChats`, `openedFiles`, `pendingEdits`, `received`, `sent` and
@@ -586,7 +612,15 @@ result at once. Another viewer needs `settled()` before it reads what came
 down. A press that a test makes counts as the person's, so `openUrl`,
 `openChat` and `openFile` run and are recorded. `openSurface` also takes the
 panel itself (what `definePanel` answers) instead of the fake host, and
-`workspaceId`, `args`, `invoker`, `locale` and `timeZone`.
+`workspaceId`, `args`, `invoker`, `locale` and `timeZone`. Without a
+`workspaceId`, it opens the panel in the fake host's first workspace, `ws-app`.
+
+`createFakeMainHost` takes `manifest` and, among others, `workspaces` (each
+`{ id, name, folderPath, mode: 'standard' }`; the default is `ws-app` alone)
+and `storage`, what the store holds when the worker starts:
+`{ global: { key: value } }`. Its `services.storage.peek(key)` reads the
+global store back, and `undeclared` lists what the worker used without
+declaring it, which a test expects to be empty.
 
 ### Check scenarios
 
