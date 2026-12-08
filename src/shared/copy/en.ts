@@ -986,6 +986,7 @@ export const en = {
       loading: 'Opening the panel',
       noStudio: 'This window does not reach the machine that this panel belongs to.',
       unreadable: 'The panel sent something that this window could not read.',
+      chatNotHere: 'That chat is not open in this window, so it cannot be brought to the front.',
       tryAgain: 'Try again',
     },
     // src/renderer/src/components/extensions/extensionOpener.ts: the question before a panel opens a web address.

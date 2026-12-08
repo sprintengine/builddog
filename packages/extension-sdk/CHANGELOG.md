@@ -16,6 +16,9 @@
   the viewer's own view, which a viewer that may only look can run too.
   Their model can be read and not written, and while one runs for such a
   viewer, every write to that workspace's shared model is refused.
+- A panel's `openChat` brings the chat forward in the window where the person
+  pressed, also when another machine runs the extension. When that window does
+  not hold the chat, the panel says so in a sentence.
 - The catalogue's functions gain `equals` and `includes`, which compare
   values on the client and change nothing.
 - `openSurface` in `@builddog/extension-sdk/testing` opens one in a headless

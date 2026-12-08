@@ -412,6 +412,10 @@ IconButton, a ListItem, a Link or a MenuItem. An edit, a close, a move or a
 selection never opens anything. A Link with an `href` and no `onPress` opens
 its address when it is pressed.
 
+`openChat` brings the chat to the front in the window where the person
+pressed, whichever machine runs your extension. When that window does not hold
+the chat, nothing moves, and the panel says so in a sentence where it is drawn.
+
 ## Drawers, dialogs and the chosen item
 
 A Dialog's and a Drawer's `open` is bound to a path under `/view`, and so is a

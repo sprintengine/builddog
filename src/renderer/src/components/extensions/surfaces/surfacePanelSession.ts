@@ -68,7 +68,8 @@ export type SurfacePanelSessionOptions = {
   panel: StudioSurfacePanelRef
   /** The window's own handlers, which the reader calls only from a granted press. */
   openUrl(url: string): void
-  openChat(id: string): void
+  /** Brings a chat of this window to the front, and answers whether it could: when it could not, the panel says so. */
+  openChat(id: string): boolean
   openFile(file: SurfaceFileTarget): void
   locale?: string
   timeZone?: string
@@ -117,7 +118,16 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
       })
     },
     openUrl: (url) => options.openUrl(url),
-    openChat: (id) => options.openChat(id),
+    openChat: (id) => {
+      let shown = false
+      try {
+        shown = options.openChat(id)
+      } catch {
+        shown = false
+      }
+      // A press that opens nothing would look broken, so the panel says why.
+      if (!shown && !closed) change({ refused: copy.extensions.surfacePanel.chatNotHere })
+    },
     openFile: (file) => options.openFile(file),
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
