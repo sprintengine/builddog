@@ -387,6 +387,7 @@ function applyDeclaredConnectionMetadata(
       deviceId: established.deviceId,
       deviceName: established.deviceName,
       peerNode: established.peerNode,
+      ...(established.ownersDevice === undefined ? {} : { ownersDevice: established.ownersDevice }),
       // What the transport proved stays proven; a declaration cannot add proof.
       ...(established.verified === undefined ? {} : { verified: established.verified }),
     },

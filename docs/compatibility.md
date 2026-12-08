@@ -1838,7 +1838,12 @@ refused over it:
   are served on the local socket, to the agents and MCP clients on this machine;
   a paired device's `tools/list` no longer names them, and a call to one is
   refused as `tailnet_local_only`, the refusal the `tailnet.*` family already
-  had. `tools/list` is read on every connection and never pinned, so a shorter
+  had. Since 2026-12-08 a device paired with `machine:operate`, the owner's
+  own, is served every tool but the `tailnet.*` family and the ones that act
+  for a calling agent's own chat (`pull_request.*`, `local_server.*`, `file.*`,
+  `plugin.*`, `worktree.*`, `subagent.*` and `conversation.compact`). It is not
+  held to this machine's projects or to its own workspaces, and it reaches a
+  chat on an SSH machine or in a WSL distribution through this computer. `tools/list` is read on every connection and never pinned, so a shorter
   list is a shape every peer already reads.
 - **A change-feed kind**, `terminals`. No `changed` frame names it, and the
   `hello` frame's `revisions` map no longer has its key. That map is keyed by

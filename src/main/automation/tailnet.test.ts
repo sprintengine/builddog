@@ -44,6 +44,13 @@ import {
 import { SUPPORTED_MCP_PROTOCOL_VERSIONS } from '../../shared/mcp/protocol'
 import { STUDIO_MCP_SERVER_NAME } from '../../shared/product-identity'
 import { TAILNET_SCOPES, type TailnetRemoteStatus, type TailnetScope } from '../../shared/tailnet'
+
+/**
+ * Every family scope, without `machine:operate`: a device that is a guest of
+ * this machine, which is what most of these tests hold to its limits. The
+ * owner's own device is tailnet-device-mcp-reach.test.ts's.
+ */
+const FAMILY_SCOPES = TAILNET_SCOPES.filter((scope) => scope !== 'machine:operate')
 import { toolSuccess, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
 import { test } from 'vitest'
 
@@ -193,7 +200,7 @@ test('tailnet', async () => {
     harness: Harness,
     options: { scopes?: TailnetScope[]; name?: string } = {},
   ): Promise<{ deviceId: string; deviceToken: string }> {
-    const offer = harness.devices.offerPairing({ scopes: options.scopes ?? [...TAILNET_SCOPES] })
+    const offer = harness.devices.offerPairing({ scopes: options.scopes ?? [...FAMILY_SCOPES] })
     const answer = await call(harness.port, 'POST', TAILNET_PAIR_PATH, {
       body: { pairingToken: offer.token, deviceName: options.name ?? 'laptop' },
     })
@@ -904,7 +911,7 @@ test('tailnet', async () => {
     try {
       // Every scope the vocabulary has — this is the most-trusted device that
       // can exist, and it still may not see the family.
-      const device = await pairDevice(harness, { scopes: [...TAILNET_SCOPES] })
+      const device = await pairDevice(harness, { scopes: [...FAMILY_SCOPES] })
       const listed = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
         body: rpc(1, 'tools/list'),
@@ -995,7 +1002,7 @@ test('tailnet', async () => {
     }))
     const harness = await startHarness({ tools: [...testTools(calls), ...stubs] })
     try {
-      const device = await pairDevice(harness, { scopes: [...TAILNET_SCOPES] })
+      const device = await pairDevice(harness, { scopes: [...FAMILY_SCOPES] })
       const listed = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
         body: rpc(1, 'tools/list'),
@@ -1545,8 +1552,8 @@ test('tailnet', async () => {
         const listed = byId.get(2) as { result: { tools: Array<{ name: string }> } }
         assert.deepEqual(
           listed.result.tools.map((tool) => tool.name).sort(),
-          ['backlog.list', 'backlog.update', 'workspace.checkout', 'workspace.list'],
-          'the remote client sees every tool a local one does, less the local-only ones',
+          ['agent.launch', 'backlog.list', 'backlog.update', 'workspace.checkout', 'workspace.list'],
+          'paired the standard way, the remote client sees every tool a local one does, less handing out access',
         )
         const read = byId.get(3) as { result: { structuredContent: { tool: string } } }
         assert.equal(read.result.structuredContent.tool, 'backlog.list')

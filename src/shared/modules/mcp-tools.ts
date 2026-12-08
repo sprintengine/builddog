@@ -56,6 +56,12 @@ export type McpConnectionMetadata = {
   /** Tailscale node name of the calling peer; absent when whois could not resolve it. */
   peerNode?: string
   /**
+   * The paired device is the owner's own (`machine:operate`): set by the
+   * tailnet transport from the pairing as it stands at each request, never by
+   * the client. Such a device is held to what an owner on this machine is.
+   */
+  ownersDevice?: boolean
+  /**
    * Whether the identity above was PROVEN rather than declared: true when the
    * connection presented the launch token Studio issued that agent's launch,
    * or when the tailnet transport established the paired device. A module
@@ -67,6 +73,16 @@ export type McpConnectionMetadata = {
 
 export type McpConnectionContext = {
   metadata: McpConnectionMetadata
+}
+
+/**
+ * Whether the caller is a paired device that is not the owner's own: the
+ * caller that a tool holds to this machine's projects, or refuses outright
+ * for work on this machine's disk. The owner's own device is held to what the
+ * owner is.
+ */
+export function isGuestDevice(context: McpConnectionContext | undefined): boolean {
+  return context?.metadata?.kind === 'remote-tailnet' && context.metadata.ownersDevice !== true
 }
 
 // ── Tool names ───────────────────────────────────────────────────────────────
