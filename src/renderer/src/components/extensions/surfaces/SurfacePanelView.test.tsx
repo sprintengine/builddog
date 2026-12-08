@@ -75,6 +75,7 @@ function studioOver(panel: ReturnType<typeof tasksPanel>) {
   const owner: SurfaceInvoker = { clientId: 'owner', grants: ['extension:read', 'extension:operate'] }
   let listener: ((payload: StudioSurfacePush) => void) | null = null
   const subscriptions: unknown[] = []
+  const actions: Array<{ viewer: string; commandId: unknown }> = []
   let made = 0
   let current = ''
   const subscribeViewer = (workspaceId: string | null) => {
@@ -95,7 +96,8 @@ function studioOver(panel: ReturnType<typeof tasksPanel>) {
       subscribeViewer(params.workspaceId)
       return () => panel.server.unsubscribe(current)
     },
-    async request(method: string, params: { viewer: string; up: never }) {
+    async request(method: string, params: { viewer: string; up: never; commandId?: unknown }) {
+      if (method === 'surfaces.act') actions.push({ viewer: params.viewer, commandId: params.commandId })
       if (method === 'surfaces.act' && params.viewer === current)
         await panel.server.receive(params.viewer, params.up, owner)
       return {}
@@ -113,6 +115,7 @@ function studioOver(panel: ReturnType<typeof tasksPanel>) {
     /** An envelope as a hostile Studio might send it, under any viewer id. */
     send: (payload: StudioSurfacePush) => listener?.(payload),
     subscriptions,
+    actions,
   }
 }
 
@@ -163,6 +166,45 @@ test('a surface panel is drawn, refused and started again through the code that 
   await settle(panel)
   expect(host.textContent).toContain('Alpha')
   expect(host.textContent).not.toContain('switched off')
+})
+
+test('a press is sent with its own command id even where randomUUID is missing, as in a tab over plain HTTP', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const randomUUID = Object.getOwnPropertyDescriptor(globalThis.crypto, 'randomUUID')
+  Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true })
+  const panel = tasksPanel()
+  const studio = studioOver(panel)
+  const session = createSurfacePanelSession({
+    client: studio.client,
+    panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null },
+    openUrl: () => undefined,
+    openChat: () => undefined,
+    openFile: () => undefined,
+  })
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root: Root = createRoot(host)
+  act(() => root.render(<SurfacePanelView session={session} openLink={() => undefined} locale="en" />))
+  cleanup = () => {
+    act(() => root.unmount())
+    session.close()
+    host.remove()
+    if (randomUUID) Object.defineProperty(globalThis.crypto, 'randomUUID', randomUUID)
+    else delete (globalThis.crypto as { randomUUID?: unknown }).randomUUID
+  }
+  expect(globalThis.crypto.randomUUID).toBeUndefined()
+  await settle(panel)
+
+  const archive = () => [...host.querySelectorAll('button')].find((button) => button.textContent === 'Archive')!
+  act(() => click(archive()))
+  await settle(panel)
+  act(() => click(archive()))
+  await settle(panel)
+  expect(host.textContent).toContain('Nothing is done yet.')
+  const [first, second] = studio.actions.map((sent) => sent.commandId)
+  expect(first).toMatch(/^[0-9a-f]{24}$/)
+  expect(second).toMatch(/^[0-9a-f]{24}$/)
+  expect(second).not.toBe(first)
 })
 
 test('a panel that stopped is tried again by subscribing afresh with the newest args, and a new viewer must start with a snapshot', async () => {

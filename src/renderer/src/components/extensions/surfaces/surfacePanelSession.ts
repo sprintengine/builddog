@@ -13,6 +13,7 @@ import {
   type SurfaceView,
 } from '../../../../../../packages/surface-reader/src/index'
 import { copy } from '../../../../../shared/copy'
+import { randomId } from '../../../../../shared/random-id'
 
 // One surface panel as a client draws it, over the Studio that runs its
 // extension: the `surfaces.panel` subscription, the surface reader that
@@ -97,9 +98,10 @@ export function createSurfacePanelSession(options: SurfacePanelSessionOptions): 
         change({ refused: copy.extensions.surfacePanel.actionTooLarge })
         return
       }
-      // Answered in an envelope; a refusal of the request itself has nothing to tell the person. Its command id
-      // is its own, so an action sent again after a lost connection reaches the panel once.
-      const commandId = globalThis.crypto.randomUUID()
+      // Answered in an envelope; a refusal of the request itself has nothing to tell the person. The command
+      // id names the action in the server's audit. It comes from `getRandomValues`, since a browser tab that
+      // reaches its server over plain HTTP is not a secure context and has no `randomUUID`.
+      const commandId = randomId()
       void options.client.request('surfaces.act', { viewer: to, up, commandId }).catch((error: unknown) => {
         options.warn?.(`an action was not sent: ${error instanceof Error ? error.message : String(error)}`)
       })
