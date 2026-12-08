@@ -49,11 +49,7 @@ import { createStudioCore, StudioDataDirBusyError, StudioDataDirUnusableError } 
 import { studioBridgeScriptPath } from '../platform/studio-paths'
 import { createStudioGateway, type StudioGateway } from '../core/studio-gateway'
 import { WORKTREE_QUIT_WAIT_MS } from '../core/studio-worktree-pool'
-import { createExtensionTools } from '../../main/automation/extension-tools'
-import { createExtensionInstallTools } from '../../main/automation/extension-install-tools'
-import { createExtensionDevTools } from '../../main/automation/extension-dev-tools'
 import { createPluginTools } from '../../main/automation/plugin-tools'
-import { resolveScaffoldRoots } from '../../main/extension-scaffold'
 import { createStudioRpc } from '../core/studio-rpc'
 import { mirroredStudioUpdates, type StudioUpdateStart } from '../update/studio-updates'
 import type { StudioBrowserTab } from '../../../packages/studio-protocol/src/public'
@@ -457,34 +453,18 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           getScheduledAgents: () => modules.scheduledAgents(),
           ...withDefinedMachineSchedules(machineSchedulesOf(core)),
           ...launchSettingsGatewayDeps(agentLaunchSettings),
-          // The registry the windows report (`extension.reportRegistry`), and
-          // the extensions installed here, as `extension.installed` lists them.
-          getModuleRegistrySnapshot: () => modules.registry.read(),
-          listInstalledThirdPartyModules: async () =>
-            (await modules.hub.lifecycle()?.installed()) ?? { machine: '', modules: [], rejected: [] },
-          listModuleContributedTools: () =>
-            modules.mcpTools().map((tool) => ({ moduleId: tool.moduleId, toolName: tool.registration.name })),
           readMarketplaceRegistry: (input) => extensions.marketplace.read(input),
         }),
       ),
       // `artifacts.*`: publishing agents' pages from this machine's disk, over
       // the service Settings ▸ Artifacts sets up.
       ...artifacts.tools,
-      // `extension.*` and `plugin.*`: a project made on this machine by the
-      // scaffold a window's New chat door uses, and the plugin sources the
-      // Extensions door lists, both this Studio's own.
-      ...createExtensionTools({
-        scaffold: extensions.scaffold,
-        guideRoot: () => resolveScaffoldRoots().guideRoot,
-      }),
-      // The extension dev loop, over this server's kernel.
-      ...createExtensionDevTools({ backend: () => modules.devBackend() }),
-      // Installing, updating and opening from outside the window; a panel or
-      // an editor is shown by the shell's window, asked over the control channel.
-      ...createExtensionInstallTools({
-        backend: () => modules.devBackend(),
-        openInWindow: extensionOpener,
-      }),
+      // `extension.*`: what every server that hosts extensions offers its
+      // agents (extension-agent-tools.ts). Here a panel or an editor that
+      // `extension.open` names is shown by the shell's window, asked over the
+      // control channel. `plugin.*`: the plugin sources that the Extensions
+      // door lists, this Studio's own.
+      ...modules.agentTools,
       ...createPluginTools({
         listSources: () => core.agents.skills.skills.listSources(),
         getScan: (input) => core.agents.skills.skills.getScan(input),

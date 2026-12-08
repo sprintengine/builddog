@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { DistributionTerminalHost } from './wsl/distribution-terminal-host'
 import type { DistributionMachine } from './wsl/distribution-machine'
 import { STUDIO_MCP_SERVER_ID, STUDIO_MCP_SERVER_NAME } from '../shared/product-identity'
+import type { McpToolRegistration } from '../shared/modules/mcp-tools'
 import { resolveSocketPath } from '../main/automation/automation-service'
 import {
   createStudioCore,
@@ -46,7 +47,8 @@ import type { SignIns } from './machine/machine-sign-in'
 // Every kind of server runs it: one started from a shell, a WSL
 // distribution's and an SSH machine's. Each hosts its own extensions, kept in
 // its own data directory (`EXTENSIONS_FOLDER`) and approved by its owner over
-// the owner-only lifecycle methods.
+// the owner-only lifecycle methods, and offers its agents the app's own
+// `extension.*` tools over them.
 
 export type StudioServerOptions = {
   dataDir: string
@@ -338,6 +340,9 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
         ? {
             resolveModuleTools: () => hosted.mcpTools(),
             isModuleEnabled: (moduleId: string) => hosted.isEnabled(moduleId),
+            // The app's own `extension.*` tools, over the extensions and the
+            // development folders of this server's machine.
+            appTools: (coreTools: McpToolRegistration[]) => [...coreTools, ...hosted.agentTools],
           }
         : {}),
     })

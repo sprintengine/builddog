@@ -6,6 +6,8 @@ import type { AppNotification } from '../../../shared/workspace'
 import { setAppCommandRunner } from '../commands/appCommandRunner'
 import { getExtensionPanels, getExtensionSurface } from './extension-surfaces'
 import { resolveModuleEnablement } from '../../../shared/modules/resolve'
+import { extensionContributedSurfaces } from '../../../shared/modules/registry-snapshot'
+import { collectModuleSurfaces } from './registry-snapshot'
 import { createRendererHost, type ModuleMethodCall, type RendererKernel } from './renderer-host'
 import {
   contributionsForRefresh,
@@ -722,4 +724,26 @@ test('a status item always names its extension', async () => {
   const { createElement } = await import('react')
   const html = renderToStaticMarkup(createElement(item.Component))
   assert.match(html, /aria-label="Offline, Studio is offline, from Ext status"/)
+})
+
+test('a server with no window reports what an extension contributes under the ids that a window registers it with', async () => {
+  const kernel = createRendererHost()
+  const contributes = {
+    doors: [{ id: 'board', title: 'Board', entry: 'dist/door.js' }],
+    settingsSections: [{ id: 'prefs', title: 'Notes', entry: 'dist/panel.js' }],
+    settings: [{ key: 'greeting', title: 'Greeting', type: 'string' as const }],
+    commands: [
+      { id: 'notes.open', title: 'Open Backlog', action: 'panel.backlog.toggle' as const },
+      { id: 'notes.tidy', title: 'Tidy' },
+    ],
+    menus: [{ where: 'backlog.item' as const, command: 'notes.tidy' }],
+    topBarItems: [{ id: 'open-board', title: 'Open the board', door: 'board' }],
+    statusBarItems: [{ id: 'count', text: '3' }],
+  }
+  await loadThirdPartyRendererEntries(kernel, served([{ key: 'acme.mirror', contributes }]))
+  const registered = collectModuleSurfaces(kernel)['acme.mirror']
+  const reported = extensionContributedSurfaces('acme.mirror', { ...extension('mirror').contributes, ...contributes })
+  const sorted = (surfaces: typeof reported) =>
+    Object.fromEntries(Object.entries(surfaces).map(([kind, ids]) => [kind, [...ids].sort()]))
+  assert.deepEqual(sorted(reported), sorted(registered!))
 })
