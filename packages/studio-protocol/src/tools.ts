@@ -71,6 +71,8 @@ export const STUDIO_RESERVED_TOOLSET_NAMES: readonly string[] = [
   'tailnet',
   'workspace',
   'worktree',
+  // A family Studio's tools used until 2026-12-08. It stays reserved so that
+  // no app's tool answers to a name that an old chat or a saved approval holds.
   'artifacts',
   'extension',
   'plugin',

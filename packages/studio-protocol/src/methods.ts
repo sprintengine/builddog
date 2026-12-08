@@ -191,12 +191,6 @@ import {
   type StudioSurfacesTopicMap,
 } from './surfaces.js'
 import {
-  STUDIO_ARTIFACTS_METHODS,
-  STUDIO_ARTIFACTS_TOPICS,
-  type StudioArtifactsMethodMap,
-  type StudioArtifactsTopicMap,
-} from './artifacts.js'
-import {
   STUDIO_ACCESS_METHODS,
   STUDIO_ACCESS_TOPICS,
   type StudioAccessMethodMap,
@@ -373,7 +367,6 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioExtensionsMethodMap &
   StudioSurfacesMethodMap &
   StudioAgentSurfacesMethodMap &
-  StudioArtifactsMethodMap &
   StudioAccessMethodMap &
   StudioWebDevicesMethodMap &
   StudioWebTabMethodMap &
@@ -919,7 +912,6 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_EXTENSIONS_METHODS,
   ...STUDIO_SURFACES_METHODS,
   ...STUDIO_AGENT_SURFACES_METHODS,
-  ...STUDIO_ARTIFACTS_METHODS,
   ...STUDIO_ACCESS_METHODS,
   ...STUDIO_WEB_DEVICES_METHODS,
   ...STUDIO_WEB_TAB_METHODS,
@@ -991,7 +983,6 @@ export type StudioTopicMap = {
   StudioExtensionsTopicMap &
   StudioSurfacesTopicMap &
   StudioAgentSurfacesTopicMap &
-  StudioArtifactsTopicMap &
   StudioAccessTopicMap &
   StudioWebDevicesTopicMap &
   StudioWebTabTopicMap &
@@ -1047,7 +1038,6 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_EXTENSIONS_TOPICS,
   ...STUDIO_SURFACES_TOPICS,
   ...STUDIO_AGENT_SURFACES_TOPICS,
-  ...STUDIO_ARTIFACTS_TOPICS,
   ...STUDIO_ACCESS_TOPICS,
   ...STUDIO_WEB_DEVICES_TOPICS,
   ...STUDIO_WEB_TAB_TOPICS,

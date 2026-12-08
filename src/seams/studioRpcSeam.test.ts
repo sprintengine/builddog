@@ -26,7 +26,6 @@ import {
   STUDIO_CHAT_LIFECYCLE_METHODS,
   STUDIO_CANVAS_METHODS,
   STUDIO_EXTENSIONS_METHODS,
-  STUDIO_ARTIFACTS_METHODS,
   STUDIO_ACCESS_METHODS,
   STUDIO_WEB_DEVICES_METHODS,
   STUDIO_TAILNET_METHODS,
@@ -47,7 +46,6 @@ import {
   type StudioWorktreesMethod,
   type StudioWorkspaceSyncMethod,
   type StudioExtensionsMethodMap,
-  type StudioArtifactsMethodMap,
   type StudioTailnetMethodMap,
   type StudioAccessMethodMap,
   type StudioWebDevicesMethodMap,
@@ -625,11 +623,6 @@ test('every method the server serves has its call in the SDK, under the same sco
     // And what it is extended with, which its Extensions door, Settings and New chat use, by name.
     ...(Object.fromEntries(Object.keys(STUDIO_EXTENSIONS_METHODS).map((method) => [method, 'request'])) as Record<
       keyof StudioExtensionsMethodMap,
-      string
-    >),
-    // And where it publishes its agents' pages, which its Settings ▸ Artifacts uses, by name.
-    ...(Object.fromEntries(Object.keys(STUDIO_ARTIFACTS_METHODS).map((method) => [method, 'request'])) as Record<
-      keyof StudioArtifactsMethodMap,
       string
     >),
     // And who may reach its agents from its machine, which its Settings uses, by name.

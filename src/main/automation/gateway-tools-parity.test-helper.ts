@@ -27,7 +27,6 @@ import { createTailnetTools } from './tailnet/tailnet-tools'
 import { createTourTools } from './tour-tools'
 import { createVisualTools } from './visual-tools'
 import { createWorktreePoolTools } from '../worktree-pool/worktree-pool-tools'
-import { createArtifactsTools } from '../artifacts/artifacts-tools'
 import { createExtensionAgentTools } from '../../server/extensions/extension-agent-tools'
 import { createExtensionShotTool } from './extension-shot-tool'
 import { createPluginTools } from './plugin-tools'
@@ -58,7 +57,6 @@ export function desktopToolParts(): Parameters<typeof desktopGatewayTools>[0] & 
     tour: createTourTools(stub),
     visual: [...createVisualTools(stub), createExtensionShotTool(stub)],
     automation: createAutomationTools(stub),
-    artifacts: createArtifactsTools(stub),
     // As every server that hosts extensions composes them; the desktop's has a window to open a panel in.
     extension: createExtensionAgentTools({
       backend: () => null,

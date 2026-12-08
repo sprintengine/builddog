@@ -76,10 +76,6 @@ function legacyLocalOnly(toolName: string): boolean {
     LEGACY_TERMINAL_LAUNCH_TOOLS.has(toolName) ||
     toolName.startsWith('pull_request.') ||
     toolName.startsWith('local_server.') ||
-    toolName === 'artifacts.setup' ||
-    toolName === 'artifacts.publish' ||
-    toolName === 'artifacts.update' ||
-    toolName === 'artifacts.delete' ||
     toolName.startsWith('extension.') ||
     toolName.startsWith('plugin.') ||
     toolName.startsWith('worktree.') ||
@@ -201,8 +197,6 @@ test('every tool, local-only or served, is judged for every set of scopes as bef
     ...Object.values(gatewayToolsList).flatMap((list) => list.map((tool) => tool.name)),
     // Names no registration holds today, across every family and prefix rule.
     'tailnet.mint_admin',
-    'artifacts.publish',
-    'artifacts.list',
     'conversation.wait',
     'agent.launch',
     'terminal.write',

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Removed (artifacts)
+
+- The capability `artifacts` (`STUDIO_ARTIFACTS_CAPABILITY`), the methods
+  `artifacts.settings`, `artifacts.setUp` and `artifacts.answerSetupQuestion`,
+  the stream `artifacts.setupQuestions`, and the types of `artifacts.ts` and
+  `artifacts-types.ts`. Studio no longer publishes its agents' pages, so there
+  is nothing to set up. A Studio from now on leaves the capability out of its
+  welcome, answers the methods `unknown_method` and a subscription to the
+  stream `unknown_topic`, and the connection carries on. The agents' tools
+  `artifacts.setup`, `.publish`, `.update`, `.list`, `.get`, `.search` and
+  `.delete` are gone from the gateway, which answers a call to one as it
+  answers any tool it does not have. `artifacts` stays among
+  `STUDIO_RESERVED_TOOLSET_NAMES`, so that no app's tool takes a name that an
+  old chat or a saved approval holds.
+
 ### Added (the surfaces that a chat's agent draws)
 
 - Capability `agent-surfaces`, the push `agentSurfaces.surface` and the method

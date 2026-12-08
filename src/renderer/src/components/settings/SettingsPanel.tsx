@@ -54,7 +54,6 @@ import { SettledChatsSettingsTab } from './SettledChatsSettingsTab'
 import { requestEnvironmentChatOpen } from '../workspace/otherMachines/environmentChatOpenRequest'
 import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSessionsModel'
 import { WorktreesSettingsTab } from './WorktreesSettingsTab'
-import { ArtifactsSettingsTab } from './ArtifactsSettingsTab'
 import { LogSettingsTab } from './LogSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
 import { AgentSyncSection } from './AgentSyncSection'
@@ -108,7 +107,6 @@ import {
   MachinesSettingsIcon,
   SettledChatsSettingsIcon,
   WorktreesSettingsIcon,
-  ArtifactsSettingsIcon,
   LogSettingsIcon,
   ChevronLeftIcon,
 } from '../AppIcons'
@@ -172,7 +170,6 @@ type SettingsTabId =
   | 'providers'
   | 'machines'
   | 'worktrees'
-  | 'artifacts'
   | 'knowledge'
   | 'design-system'
   | 'remote'
@@ -205,7 +202,6 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   // 2026-10-05): where each is, who has it, what it costs on disk.
   { id: 'worktrees', label: appCopy.settings.settingsPanel.worktrees, icon: WorktreesSettingsIcon },
   // Where agents publish the pages they make, to open from any device.
-  { id: 'artifacts', label: appCopy.settings.settingsPanel.artifacts, icon: ArtifactsSettingsIcon },
   // Covers both groups on the page (the VCS itself, then the hosting provider),
   // so the label is the subject rather than one of the two rows. The tab *id*
   // stays 'github' — it is a persisted deep-link target (menus, module routes).
@@ -228,7 +224,7 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
 // sections render after these under the trailing 'extensions' group.
 const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
   { label: 'app', ids: ['general', 'profile', 'appearance', 'shortcuts', 'settled-chats'] },
-  { label: 'agents', ids: ['agents', 'providers', 'machines', 'worktrees', 'artifacts'] },
+  { label: 'agents', ids: ['agents', 'providers', 'machines', 'worktrees'] },
   { label: 'workspace', ids: ['github', 'trackers', 'knowledge', 'design-system', 'modules'] },
   { label: 'companion', ids: ['remote', 'log'] },
 ]
@@ -262,7 +258,6 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
     value === 'providers' ||
     value === 'machines' ||
     value === 'worktrees' ||
-    value === 'artifacts' ||
     value === 'knowledge' ||
     value === 'design-system' ||
     value === 'remote' ||
@@ -1629,8 +1624,6 @@ export default function SettingsPanel({
       ) : null}
 
       {activeSettingsTab === 'worktrees' ? <WorktreesSettingsTab onOpenChat={openSettledChat} /> : null}
-
-      {activeSettingsTab === 'artifacts' ? <ArtifactsSettingsTab /> : null}
 
       {activeSettingsTab === 'modules' ? <ModulesSettingsTab /> : null}
 

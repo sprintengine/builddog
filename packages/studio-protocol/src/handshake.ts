@@ -384,15 +384,6 @@ export const STUDIO_CHAT_LIFECYCLE_CAPABILITY = 'chat-lifecycle' as const
 export const STUDIO_EXTENSIONS_CAPABILITY = 'extensions' as const
 
 /**
- * Where a Studio publishes its agents' pages (`artifacts.ts`): Settings ▸
- * Artifacts read and set up (`artifacts.settings`, `artifacts.setUp`), and the
- * question put to the person before an agent's set-up changes anything
- * (`artifacts.setupQuestions`, `artifacts.answerSetupQuestion`). Offered where
- * the Studio publishes them (a desktop's).
- */
-export const STUDIO_ARTIFACTS_CAPABILITY = 'artifacts' as const
-
-/**
  * Who may reach this Studio's agents from this machine (`access.ts`): the
  * agents' gateway as it stands (`gateway.status`), the tokens its loopback
  * HTTP endpoint admits (`mcpHttp.*`), and the apps paired with its owner
@@ -619,7 +610,6 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CANVAS_BOARDS_CAPABILITY,
   STUDIO_CHAT_EXPORT_CAPABILITY,
   STUDIO_EXTENSIONS_CAPABILITY,
-  STUDIO_ARTIFACTS_CAPABILITY,
   STUDIO_ACCESS_CAPABILITY,
   STUDIO_WORKSPACE_SYNC_CAPABILITY,
   STUDIO_WEB_DEVICES_CAPABILITY,

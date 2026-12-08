@@ -639,11 +639,6 @@ export function isAgentLaunchingGatewayTool(server: string, tool: string): boole
 // same, in Auto as in Manual, and that no remembered grant covers. Matched as
 // the launching tools are.
 const ALWAYS_ASK_GATEWAY_TOOLS = new Set([
-  // Each puts this machine's files somewhere anyone with the address can read
-  // them, or changes where they go.
-  'artifacts.publish',
-  'artifacts.update',
-  'artifacts.setup',
   // Each changes which other machines can reach this one: opening the
   // listener, letting a machine in, or putting one out.
   'tailnet.set_enabled',

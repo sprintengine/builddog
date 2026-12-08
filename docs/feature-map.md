@@ -735,8 +735,6 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 `mobile/src/components/glyphs/skillMark.regression.test.js`, `src/shared/skill-plugin-artwork.test.ts`,
 `src/server/core/studio-skill-artwork.test.ts`, `packages/conversation-protocol/test/skill-artwork.test.ts`.
 
-**Artifacts** (published pages): `src/main/artifacts/`. Doc: `docs/design/artifacts.md`.
-
 ## The app around it
 
 **Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):

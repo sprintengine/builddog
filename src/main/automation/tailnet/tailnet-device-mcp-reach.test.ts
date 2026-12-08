@@ -17,7 +17,6 @@ import type { EnvironmentClients } from '../../../shared/environment-clients'
 import type { McpToolRegistration } from '../../../shared/modules/mcp-tools'
 import { TAILNET_SCOPES, tailnetDevicePrincipal, type TailnetScope } from '../../../shared/tailnet'
 import type { WorkspaceSyncSnapshot } from '../../../shared/workspace-sync'
-import { createArtifactsTools } from '../../artifacts/artifacts-tools'
 import { readBacklogItem } from '../../backlog-service'
 import type { ConversationLaunchRequest } from '../../conversation-launch-service'
 import { createWorktreePoolTools } from '../../worktree-pool/worktree-pool-tools'
@@ -85,9 +84,6 @@ const DEVICE_TOOLS: Readonly<Record<string, typeof LOCAL | readonly TailnetScope
   'extension.list': READ,
   'extension.status': READ,
   'marketplace.list': READ,
-  'artifacts.list': READ,
-  'artifacts.search': READ,
-  'artifacts.get': READ,
 
   // The projects' backlogs, on the pairing's own backlog scopes; a
   // `projectRoot` only inside a project open here.
@@ -185,10 +181,6 @@ const DEVICE_TOOLS: Readonly<Record<string, typeof LOCAL | readonly TailnetScope
   'extension.guide': LOCAL,
   'plugin.search': LOCAL,
   'plugin.offer': LOCAL,
-  'artifacts.setup': LOCAL,
-  'artifacts.publish': LOCAL,
-  'artifacts.update': LOCAL,
-  'artifacts.delete': LOCAL,
   'worktree.lease': LOCAL,
   'worktree.release': LOCAL,
   'pull_request.link': LOCAL,
@@ -225,7 +217,6 @@ function builtInTools(): McpToolRegistration[] {
     createSubagentTools,
     createExtensionTools,
     createPluginTools,
-    createArtifactsTools,
     createWorktreePoolTools,
     createPullRequestTools,
     createLocalServerTools,
@@ -284,7 +275,7 @@ test('the owner’s own device (machine:operate) reaches every tool but handing 
     else assert.ok(decision.ok, name)
   }
   // The browser pane and the terminals, which no guest reaches.
-  for (const name of ['browser.snapshot', 'terminal.create', 'agent.launch', 'artifacts.publish'])
+  for (const name of ['browser.snapshot', 'terminal.create', 'agent.launch'])
     assert.ok(authorizeStudioAccess(owners, tailnetToolAccess(name, true, true)).ok, name)
 })
 

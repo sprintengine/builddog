@@ -3939,10 +3939,6 @@ export const en = {
             `"${toolName}" acts on a pull request as the calling agent's conversation's, and a paired device is not an agent. Run it from an agent on that machine.`,
           recordsALocalServerAs: (toolName: unknown) =>
             `"${toolName}" records a local server as the calling agent's conversation's, and a paired device is not an agent. Run it from an agent on that machine.`,
-          changesWhereThisMachinePublishes: (toolName: unknown) =>
-            `"${toolName}" changes where this machine publishes, and asks the person at it to confirm; it is served only on its local socket. Run it from an agent on that machine.`,
-          publishesFilesFromThisMachines: (toolName: unknown) =>
-            `"${toolName}" publishes files from this machine's disk with its credentials, and is served only on its local socket. Run it from an agent on that machine.`,
           makesAndExplainsAnExtension: (toolName: unknown) =>
             `"${toolName}" makes and explains an extension project on this machine's disk, for an agent working there. Run it from an agent on that machine.`,
           offersThePersonAtThis: (toolName: unknown) =>
@@ -5763,323 +5759,6 @@ export const en = {
       couldNotReadTheHistory: (dir: unknown) => `could not read the history of the submodule stored at ${dir}`,
       couldNotReadTheStatus: (sub: unknown) => `could not read the status of submodule ${sub}`,
       couldNotReadItsIndex: 'could not read its index',
-    },
-    artifacts: {
-      // src/main/artifacts/artifacts-hosts.ts
-      artifactsHosts: {
-        rebuiltThisMachinesCopy: (siteUrl: string, artifacts: number) =>
-          `Rebuilt this machine’s copy of the site from ${siteUrl} (${artifacts} artifact${artifacts === 1 ? '' : 's'}).`,
-        tookArtifactsPublishedElsewhere: (count: number, siteUrl: string) =>
-          `Took ${count} artifact${count === 1 ? '' : 's'} published elsewhere from ${siteUrl}.`,
-        uploadedTheSite: (uploaded: number, files: number) =>
-          `Uploaded the site: ${uploaded} new file${uploaded === 1 ? '' : 's'} of ${files}.`,
-        githubPagesCouldNotBuild:
-          'GitHub Pages could not build the site; its error is under the repository’s Actions (the “pages build and deployment” run).',
-        githubPagesStillBuilding: (siteUrl: string) =>
-          `GitHub Pages is still building the site for the first time; it will be at ${siteUrl} in a few minutes.`,
-        behindCloudflareAccess: (siteUrl: string, settingsPage: string) =>
-          `${siteUrl} is behind Cloudflare Access, so BuildDog cannot read it back to bring this machine’s copy of the site up to date, and something was published to it from elsewhere since this machine last did. Publish from the machine that did, or set a source repository under Advanced on ${settingsPage} so every machine shares one copy.`,
-        couldNotReadSiteToBringCopyUp: (siteUrl: string, reason: string) =>
-          `Could not read ${siteUrl} to bring this machine’s copy of the site up to date: ${reason}`,
-        pages: 'Pages',
-        turnedOnGitHubPagesFor: (repository: unknown) => `Turned on GitHub Pages for ${repository}, from main.`,
-        gitHubPagesIsOnBut: (branch: unknown) =>
-          `GitHub Pages is on but builds ${branch}; set it to deploy from main, / (root), in the repository’s Settings ▸ Pages.`,
-        foundGitHubPagesOnServing: 'Found GitHub Pages on, serving main.',
-        build: 'Build',
-        gitHubPagesBuiltTheSite: 'GitHub Pages built the site.',
-        site: 'Site',
-        gitHubPages: (repository: unknown) => `GitHub Pages (${repository})`,
-        copy: 'Copy',
-        upload: 'Upload',
-        aDryRunOfThe: (files: unknown, uploaded: unknown) =>
-          `A dry run of the upload went through: ${files} files, ${uploaded} of them new. Nothing was deployed.`,
-        cloudflarePages: (projectName: unknown) => `Cloudflare Pages (${projectName})`,
-        nowhereToPublishYet: (settingsPage: string, setupTool: string) =>
-          `Artifacts have nowhere to be published yet. The person chooses GitHub Pages or Cloudflare Pages on ${settingsPage}, or you can offer to set it up with ${setupTool} (a GitHub repository, or a Cloudflare API token, from the person); BuildDog asks the person to confirm before anything is changed.`,
-        savedToButNotLive: (storeLabel: string, reason: string) => `Saved to ${storeLabel}, but not live: ${reason}`,
-        savedButNotLiveOnCloudflare: (storeLabel: string | null, reason: string) =>
-          `${storeLabel !== null ? `Saved to ${storeLabel}` : 'Saved on this machine'}, but not live on Cloudflare Pages yet: ${reason} The next publish or update uploads it again.`,
-      },
-      // src/main/artifacts/artifact-bundle.ts
-      artifactBundle: {
-        isOutsideTheFoldersThis: (path: unknown) =>
-          `${path} is outside the folders this chat may publish from (its project, its worktree), so nothing was published.`,
-        theFolderHoldsMoreThan: (files: unknown) => `The folder holds more than ${files} files; publish a smaller one.`,
-        isNotAFileIn: (entry: unknown, folder: unknown) => `"${entry}" is not a file in ${folder}.`,
-        theFolderHasPagesAnd: (count: unknown) =>
-          `The folder has ${count} pages and no index.html; say which to open with "entry".`,
-        theFolderHasNoHTML: 'The folder has no HTML page to publish.',
-        isNotAnAbsolutePath: (path: unknown) => `"${path}" is not an absolute path.`,
-        nothingIsAt: (target: unknown) => `Nothing is at ${target}.`,
-        isNotAnHTMLPage: (target: unknown) => `${target} is not an HTML page (.html or .htm).`,
-        isNotAStylesheetAn: (sheet: unknown) => `"${sheet}" is not a stylesheet (an absolute path to a .css file).`,
-        thePageReachesMoreThan: (files: unknown) => `The page reaches more than ${files} files; publish a smaller one.`,
-        isOverMB: (source: unknown, megabytes: unknown) => `${source} is over ${megabytes} MB.`,
-        thePageAndWhatIt: (megabytes: unknown) => `The page and what it references come to over ${megabytes} MB.`,
-        inIsASymbolicLink: (raw: unknown, folder: unknown) =>
-          `${raw} (in ${folder}) is a symbolic link; links are not followed, so it is left out.`,
-        inIsAHiddenFile: (raw: unknown, folder: unknown) => `${raw} (in ${folder}) is a hidden file; it is left out.`,
-        itLoadsFromTheNetwork: (hosts: unknown) =>
-          `It loads from the network (${hosts}); those files are not published with it.`,
-        inIsRootRelativeAnd: (raw: string, file: string) =>
-          `${raw} (in ${file}) is root-relative and will not load from the published site.`,
-        inIsNotOnDisk: (raw: string, file: string) => `${raw} (in ${file}) is not on disk; it is left out.`,
-      },
-      // src/main/artifacts/artifacts-service.ts
-      artifactsService: {
-        thumbnailIsAnAbsolutePath: '"thumbnail" is an absolute path to a PNG, JPEG or WebP picture.',
-        theThumbnailIsOver5: 'The thumbnail is over 5 MB.',
-        theThumbnailIsOutsideThe:
-          'The thumbnail is outside the folders this chat may publish from (its project, its worktree).',
-        wouldBeWrittenOutsideThe: (path: unknown) => `${path} would be written outside the artifact.`,
-        setUpTheArtifactsSite: 'Set up the artifacts site',
-        isNotAnArtifactSlug: (slug: unknown) => `"${slug}" is not an artifact slug.`,
-        publishV: (slug: unknown, version: unknown, title: unknown) => `Publish ${slug} v${version}: ${title}`,
-        nothingWasPublished: 'Nothing was published.',
-        refreshTheArtifactsSite: `Refresh the artifacts site`,
-        update: (slug: unknown, changes: unknown) => `Update ${slug}: ${changes}`,
-        nothingWasChanged: 'Nothing was changed.',
-        remove: (slug: unknown, title: unknown) => `Remove ${slug}: ${title}`,
-        thereIsNoArtifactArtifacts: (slug: unknown) => `There is no artifact "${slug}". artifacts.list names them.`,
-        pushedToMainGitHubPages: 'Pushed to main; GitHub Pages usually shows it within a minute or two.',
-        uploadedToCloudflarePages: 'Uploaded to Cloudflare Pages.',
-        aNewThumbnailComesWith: 'A new thumbnail comes with a new version: pass "path" as well.',
-        removedFromTheSiteIt: (commit: unknown) =>
-          `Removed from the site; it stays in the repository’s history (${commit} and before).`,
-        couldNotReachThisIs: (label: unknown) =>
-          `Could not reach ${label}; this is the list as this machine last saw it.`,
-        couldNotReachThisIs2: (label: unknown) =>
-          `Could not reach ${label}; this is the record as this machine last saw it.`,
-        cloudflarePagesProject: (projectName: string | undefined) =>
-          `Cloudflare Pages project ${projectName || 'studio-artifacts'}`,
-      },
-      // src/main/artifacts/artifacts-setup-consent.ts
-      artifactsSetupConsent: {
-        publishArtifactsWithGitHubPages: 'Publish artifacts with GitHub Pages?',
-        setUpGitHubPages: 'Set up GitHub Pages',
-        dontAllow: 'Don’t allow',
-        publishArtifactsWithCloudflarePages: 'Publish artifacts with Cloudflare Pages?',
-        setUpCloudflarePages: 'Set up Cloudflare Pages',
-        repositoryOnHost: (repository: string, host: string | undefined) =>
-          host ? `${repository} on ${host}` : repository,
-        gitHubPagesDetail: (agentName: string | null, repository: string) =>
-          [
-            `${agentName ?? 'An agent'} asks to set this up.`,
-            '',
-            `Repository: ${repository}`,
-            '',
-            'BuildDog will push the gallery to its main branch, turn on GitHub Pages for it if it is off, and publish agents’ pages there from now on.',
-            'A Pages site is public on the internet, even for a private repository, unless your organization limits it to members.',
-            '',
-            'You can change this on Settings ▸ Artifacts at any time.',
-          ].join('\n'),
-        cloudflarePagesDetail: (
-          agentName: string | null,
-          account: string | null,
-          project: string,
-          sourceRepository: string | null,
-        ) =>
-          [
-            `${agentName ?? 'An agent'} asks to set this up.`,
-            '',
-            `Account: ${account ?? 'the one the token can see'}`,
-            `Project: ${project} (made if there is none)`,
-            ...(sourceRepository ? [`Source repository: ${sourceRepository}`] : []),
-            '',
-            'BuildDog will keep the API token the agent was given in this computer’s secure storage, upload the gallery to the project, and publish agents’ pages there from now on.',
-            '',
-            'You can change this on Settings ▸ Artifacts at any time.',
-          ].join('\n'),
-      },
-      // src/main/artifacts/artifacts-setup.ts
-      artifactsSetup: {
-        setUpTheArtifactsSite: 'Set up the artifacts site',
-        site: 'Site',
-        gallery: 'Gallery',
-        theGalleryIsOnMain: 'The gallery is on main.',
-        aPIToken: 'API token',
-        account: 'Account',
-        theTokenCannotSeeThat: 'The token cannot see that account. Pick one it can.',
-        theTokenCanSeeAccounts: (count: unknown) => `The token can see ${count} accounts. Pick the one to publish to.`,
-        foundAccount: (name: unknown) => `Found account ${name}.`,
-        project: 'Project',
-        createdProject: (name: unknown) => `Created project ${name}.`,
-        foundProject: (name: unknown) => `Found project ${name}.`,
-        gitHubPagesServesARepository:
-          'GitHub Pages serves a repository on github.com or a GitHub Enterprise Server; give its address.',
-        gitHubPagesIsSetUpThroughCli: 'GitHub Pages is set up through the GitHub CLI, which this build cannot reach.',
-        notACloudflareApiToken:
-          'That does not look like a Cloudflare API token. Paste the token itself, as Cloudflare showed it.',
-        pasteAnApiToken: 'Paste an API token with the Cloudflare Pages Edit permission.',
-        tokenCanSeeNoAccount:
-          'This token can see no Cloudflare account, so there is nowhere to publish. Make a token with Account › Cloudflare Pages › Edit on the account to use (Create a token, on this page).',
-        pagesProjectNameRule: 'A Pages project name is lowercase letters, digits and hyphens, at most 58 characters.',
-        projectDeploysFromItsOwnConnection: (name: string, sourceType: unknown, defaultName: boolean) =>
-          `A Pages project named ${name} already exists and deploys from its own ${sourceType} connection, so it takes no upload from BuildDog. ${defaultName ? 'Give another project name under Advanced.' : 'Choose another project name under Advanced.'}`,
-        projectHoldsASiteNotPublishedHere: (name: string, defaultName: boolean) =>
-          `A Pages project named ${name} already holds a site BuildDog did not publish, which publishing would replace. ${defaultName ? 'Give another project name under Advanced.' : 'Choose another project name under Advanced.'}`,
-        cloudflarePagesProject: (name: string) => `Cloudflare Pages project ${name}`,
-        chooseGitHubOrCloudflarePages: 'Choose GitHub Pages or Cloudflare Pages.',
-        settingUpArtifactsFailed: (reason: string) => `Setting up artifacts failed: ${reason}`,
-        theSettingCouldNotBeSaved: (code: string | null) =>
-          `The setting could not be saved (${code ?? 'an error'}). Try again.`,
-      },
-      // src/main/artifacts/artifacts-store.ts
-      artifactsStore: {
-        keptMovingWhileThisWas: (label: unknown, attempts: unknown) =>
-          `${label} kept moving while this was published (${attempts} tries). Try again in a moment.`,
-        repository: 'Repository',
-        isReachableWithAMain: (label: unknown) => `${label} is reachable, with a main branch.`,
-        isReachableItHasNo: (label: unknown) =>
-          `${label} is reachable. It has no main branch yet: the first publish starts one, and its other branches are left alone.`,
-        isReachableItIsEmpty: (label: unknown) =>
-          `${label} is reachable; it is empty, and the first publish sets it up.`,
-        push: 'Push',
-        thisMachineMayPushTo: 'This machine may push to it (checked without pushing).',
-        thisMachine: 'this machine',
-        source: 'Source',
-        keptOnThisMachineOnly: 'Kept on this machine only, with no history: add a repository to keep it elsewhere too.',
-        gitHasNoNameAndEmail: (label: string) =>
-          `git has no name and email to commit to ${label} with. Set them once with \`git config --global user.name "…"\` and \`git config --global user.email "…"\`.`,
-        refusedToItDoesNotExist: (label: string, what: string) =>
-          `${label} refused to ${what}: it does not exist, or this machine is not signed in with access to it. Sign in to the host with \`gh auth login --hostname <host>\` (or add a token in Settings ▸ Version control for github.com), with an account that can push to it.`,
-        gitCouldNot: (what: string, label: string, said: string) =>
-          `git could not ${what} ${label}: ${said || 'it failed without saying why.'}`,
-        refusedThisMachinesSSHKey: (label: unknown) =>
-          `${label} refused this machine’s SSH key. Load it with \`ssh-add\` and check it has write access, or use the https address.`,
-        couldNotReachToCheck: (label: unknown, what: unknown) =>
-          `Could not reach ${label} to ${what}. Check the network and try again.`,
-        fetchFrom: 'fetch from',
-        checkOut: 'check out',
-        commitTo: 'commit to',
-        takeThePush: 'take the push',
-        beRead: 'be read',
-        prepareACheckFor: 'prepare a check for',
-        takeAPush: 'take a push',
-      },
-      // src/main/artifacts/artifacts-tools.ts
-      artifactsTools: {
-        askThePersonWhichThen: (message: unknown) =>
-          `${message} Ask the person which, then call again with its "accountId".`,
-        isAString: (key: unknown) => `"${key}" is a string.`,
-        isAtMostCharacters: (key: unknown, max: unknown) => `"${key}" is at most ${max} characters.`,
-        holdsANULCharacter: (key: unknown) => `"${key}" holds a NUL character.`,
-        isAnAbsolutePathOn: (key: unknown) => `"${key}" is an absolute path on this machine.`,
-        isAListOfAt: (key: unknown, maxItems: unknown) => `"${key}" is a list of at most ${maxItems} strings.`,
-        eachOfIsAString: (key: unknown, maxLength: unknown) =>
-          `Each of "${key}" is a string of at most ${maxLength} characters.`,
-        commitIsACommitHash: '"commit" is a commit hash.',
-        entryIsAPageInside: '"entry" is a page inside the published folder, relative to it.',
-        eachOfStylesheetsIsAn: 'Each of "stylesheets" is an absolute path to a .css file.',
-        titleIsNotBlank: '"title" is not blank.',
-        slugIsAnArtifactsSlug: '"slug" is an artifact’s slug, as artifacts.list or artifacts.publish answered it.',
-        itFailed: 'It failed.',
-        onlyAnAgentBuildDogStarted:
-          'Only an agent BuildDog started publishes a page here, and only from its own chat’s folders.',
-        pathIsRequiredThePage: '"path" is required: the page, or its folder.',
-        titleIsRequired: '"title" is required.',
-        queryIsTheWordsTo: '"query" is the words to look for.',
-        limitIsAWholeNumber: '"limit" is a whole number from 1 to 200.',
-        setArtifactsUpOn: (ARTIFACTS_SETTINGS_PAGE: unknown) => `Set artifacts up on ${ARTIFACTS_SETTINGS_PAGE}.`,
-        repositoryUrl: (message: unknown) => `"repositoryUrl": ${message}`,
-        sourceRepositoryUrl: (message: unknown) => `"sourceRepositoryUrl": ${message}`,
-        providerIsGithubPagesOr: '"provider" is "github-pages" or "cloudflare-pages".',
-        thePersonIsAlreadyBeing: 'The person is already being asked about setting artifacts up. Wait for that answer.',
-        thePersonDidNotConfirm: (ARTIFACTS_SETTINGS_PAGE: unknown) =>
-          `The person did not confirm setting artifacts up, so nothing was changed. They can set it up on ${ARTIFACTS_SETTINGS_PAGE}.`,
-      },
-      // src/main/artifacts/cloudflare-live-copy.ts
-      cloudflareLiveCopy: {
-        isNotASiteAddress: (siteUrl: unknown) => `${siteUrl} is not a site address.`,
-        couldNotReach: (base: unknown, reason: unknown) => `Could not reach ${base} (${reason}).`,
-        answeredHTTP: (base: unknown, file: unknown, status: unknown) => `${base}${file} answered HTTP ${status}.`,
-        couldNotBeReadFrom: (path: unknown, base: unknown) => `${path} could not be read from ${base}.`,
-        fileCouldNotBeReadFrom: (path: string, base: string, answer: { error: string } | { status: number }) =>
-          `${path} could not be read from ${base}${'error' in answer ? ` (${answer.error})` : ` (HTTP ${answer.status})`}.`,
-        fromIsNotTheFile: (path: unknown, base: unknown) =>
-          `${path} from ${base} is not the file the site lists; it changed while it was read. Try again.`,
-      },
-      // src/main/artifacts/cloudflare-pages-client.ts
-      cloudflarePagesClient: {
-        noCloudflareAPITokenIs: 'No Cloudflare API token is saved. Add one on Settings ▸ Artifacts.',
-        couldNotReachCloudflareTo: (what: unknown, reason: string | undefined) =>
-          `Could not reach Cloudflare to ${what} (${reason ?? 'the request failed'}).`,
-        theAccountHasNoPages: (projectName: unknown) => `The account has no Pages project named "${projectName}".`,
-        thereIsNothingToUpload: 'There is nothing to upload.',
-        pagesTakesAtMostFiles: (max: unknown, count: unknown) =>
-          `Pages takes at most ${max} files; the site has ${count}.`,
-        isOverPagesLimitOf: (path: unknown) => `${path} is over Pages' limit of 25 MB a file.`,
-        thePagesProjectDeploysFrom: (projectName: unknown, sourceType: unknown) =>
-          `The Pages project "${projectName}" deploys from its own ${sourceType} connection, which takes no direct upload. Use a project created with Direct Upload.`,
-        cloudflareDidNotHandOut: 'Cloudflare did not hand out an upload token.',
-        couldNotReachCloudflare: (reason: string | undefined) =>
-          `Could not reach Cloudflare (${reason ?? 'the request failed'}).`,
-        theApiTokenIs: (status: unknown) => `The API token is ${String(status ?? 'not active')}.`,
-        cloudflareRefusedTheAPIToken: (what: string, said: string) =>
-          `Cloudflare refused the API token to ${what}${said ? `: ${said}` : ''}. Check it is current and has Cloudflare Pages Edit permission on this account.`,
-        cloudflareCouldNotHTTP: (what: string, status: number, said: string) =>
-          `Cloudflare could not ${what} (HTTP ${status}${said ? `: ${said}` : ''}).`,
-        listTheAccountsItCan: 'list the accounts it can use',
-        findThePagesProject: (projectName: unknown) => `find the Pages project "${projectName}"`,
-        makeThePagesProject: (projectName: unknown) => `make the Pages project "${projectName}"`,
-        readTheProjectSDeployments: (projectName: unknown) => `read the project "${projectName}"'s deployments`,
-        checkTheAPIToken: 'check the API token',
-        startAnUpload: 'start an upload',
-        compareTheSiteWithWhat: 'compare the site with what Pages has',
-        uploadTheFiles: 'upload the files',
-        keepTheUploadedFiles: 'keep the uploaded files',
-        createTheDeployment: 'create the deployment',
-      },
-      // src/main/artifacts/github-pages.ts
-      githubPages: {
-        gitHubAnsweredAboutPagesWithout: 'GitHub answered about Pages without a site address.',
-        gitHubDidNotTurnPages: 'GitHub did not turn Pages on. Try again in a moment.',
-        notAvailableForAPrivateRepository: (owner: string, repository: string) =>
-          `GitHub Pages is not available for a private repository on the plan ${owner} is on. Make ${repository} public (its Pages site would be public anyway), move to a plan that allows it, or choose Cloudflare Pages.`,
-        signInMayNotChangeSettings: (host: string, repository: string) =>
-          `The sign-in gh uses for ${host} may not change ${repository}'s settings: turning on Pages needs admin rights on the repository. With a classic token, run \`gh auth refresh --hostname ${host} --scopes repo\`; with a fine-grained token, give it Pages (write) and Administration (read) on this repository.`,
-        buildDogTurnsOnGitHubPages: (host: unknown) =>
-          `BuildDog turns on GitHub Pages through the GitHub CLI, which is not installed. Install gh, then sign in with \`gh auth login --hostname ${host}\`.`,
-        thisMachineIsNotSigned: (host: unknown) =>
-          `This machine is not signed in to ${host}. Run \`gh auth login --hostname ${host}\`, then try again.`,
-        hasNoRepositoryThatThis: (host: unknown, repository: unknown) =>
-          `${host} has no repository ${repository} that this machine's sign-in can see. Check the address, or sign in with an account that can: \`gh auth login --hostname ${host}\`.`,
-        gitHubAnsweredAboutPages: (status: number | null, repository: string, text: string) =>
-          `GitHub answered${status ? ` HTTP ${status}` : ''} about Pages for ${repository}: ${text || 'no reason given'}.`,
-      },
-      // src/main/artifacts/artifact-site.ts
-      artifactSite: {
-        readme: (siteUrl: string, repository: string) =>
-          [
-            '# Artifacts',
-            '',
-            'Pages, mockups and prototypes published by agents in BuildDog, to open from any device.',
-            '',
-            `**Open the gallery: ${siteUrl}**`,
-            '',
-            'Each artifact has a stable address, `a/<slug>/`, which opens its latest version with a',
-            'header for picking an earlier one. Every version stays where it was published.',
-            '',
-            '## Layout',
-            '',
-            '| Path | What it is |',
-            '| --- | --- |',
-            '| `index.html` | The gallery: search, tags, projects, grid or list. |',
-            '| `artifacts.json` | Every artifact, newest first. The gallery reads it. |',
-            '| `a/<slug>/meta.json` | One artifact: title, tags, source commit, every version. |',
-            '| `a/<slug>/v<n>/` | One version: the page and the files it references, as laid out on disk. |',
-            '| `a/<slug>/thumbnail.png` | A picture of the latest version. |',
-            '| `assets/` | The gallery’s stylesheet and scripts. |',
-            '| `site-files.json` | Every file of the site with its SHA-256, for rebuilding a copy elsewhere. |',
-            '',
-            'The site is static and served from `main` as it is: there is no build step.',
-            'BuildDog writes this repository with git, one commit per change, so the history',
-            'is the record of what was published, changed or removed, and when.',
-            '',
-            `Source: \`${repository}\``,
-          ].join('\n'),
-      },
     },
     // src/main/background-mode-store.ts
     backgroundModeStore: {
@@ -11855,56 +11534,6 @@ export const en = {
       development: 'Development',
       unknown: 'Unknown',
     },
-    // src/renderer/src/components/settings/ArtifactsSettingsTab.tsx
-    artifactsSettingsTab: {
-      off: 'Off',
-      gitHubPages: 'GitHub Pages',
-      cloudflarePages: 'Cloudflare Pages',
-      artifacts: 'Artifacts',
-      setUpArtifactsInThe: 'Set up artifacts in the desktop app on the publishing machine.',
-      host: 'Host',
-      whereArtifactsAreHosted: 'Where artifacts are hosted',
-      saved: 'Saved.',
-      theGalleryIsAt: 'The gallery is at',
-      repository: 'Repository',
-      theSiteIsPublicEven:
-        'Anyone can open the site, even when the repository is private, unless GitHub Enterprise Cloud limits it. Private repositories need a paid plan.',
-      aPIToken: 'API token',
-      needsCloudflarePagesEditPermission: 'The token needs the Cloudflare Pages Edit permission.',
-      keptForThisSession: 'Secure storage is unavailable, so BuildDog keeps the token for this session only.',
-      createAToken: 'Create a token',
-      pagesEditToken: 'Pages Edit token',
-      cancel: 'Cancel',
-      saved2: 'Saved',
-      replace: 'Replace',
-      account: 'Account',
-      cloudflareAccount: 'Cloudflare account',
-      chooseAnAccount: 'Choose an account',
-      project: 'Project',
-      sourceRepository: 'Source repository',
-      gitGithubComAcmeArtifacts: 'git@github.com:acme/artifacts.git',
-      studioKeepsTheSiteSource:
-        'BuildDog keeps the site’s source and history in this repository. Without one, the source stays on this computer.',
-      theSiteIsPublicTo:
-        'The site is public. To require sign-in, add a self-hosted app in Zero Trust ▸ Access ▸ Applications for',
-      pagesDev: '.pages.dev',
-      andAnyCustomDomainThat: ' (and any custom domain) that allows your email.',
-      whatTheSetUpFound: 'What the set-up found',
-      steps: 'Steps',
-      testing: 'Testing…',
-      test: 'Test',
-      settingUp: 'Setting up…',
-      save: 'Save',
-      httpsGithubComAcmeArtifacts: 'https://github.com/acme/artifacts',
-      hideAdvanced: 'Hide advanced',
-      advanced: 'Advanced',
-      toDo: 'To do',
-      failed: 'Failed',
-      setUpTheGalleryIs: (siteUrl: unknown) => `Set up. The gallery is at ${siteUrl}.`,
-      readyToPublishWithSomething: 'Ready to publish, with something left to do.',
-      readyToPublishTheSetting: 'Ready to publish. The setting is not saved until you Save.',
-      ok: 'OK',
-    },
     // src/renderer/src/components/settings/AutomationServerSettings.tsx
     automationServerSettings: {
       automation: 'Automation',
@@ -12773,7 +12402,6 @@ export const en = {
       providers: 'Providers',
       machines: 'Machines',
       worktrees: 'Worktrees',
-      artifacts: 'Artifacts',
       versionControl: 'Version control',
       ticketTrackers: 'Ticket trackers',
       knowledge: 'Knowledge',
@@ -13513,16 +13141,6 @@ export const en = {
       deepPastelNightMauveAccent: 'Deep pastel night, mauve accent',
       catppuccinLatte: 'Catppuccin Latte',
       softPastelDayMauveAccent: 'Soft pastel day, mauve accent',
-    },
-    // src/shared/artifacts.ts
-    artifacts: {
-      useTheRepositorysHttpsOr: 'Use the repository’s https or ssh address.',
-      leaveTheSignInOut:
-        'Leave the sign-in out of the address. BuildDog uses the credentials this machine already has for the host (gh, or git’s own).',
-      enterTheRepositorysAddress:
-        'Enter the repository’s address, such as https://github.com/acme/artifacts, git@github.com:acme/artifacts.git, or acme/artifacts on github.com.',
-      settingsArtifacts: 'Settings ▸ Artifacts',
-      buildDogArtifacts: 'BuildDog artifacts',
     },
     // src/shared/background-mode.ts
     backgroundMode: {
@@ -14650,10 +14268,6 @@ export const en = {
     // src/renderer/src/studio/agentSkills.double.ts
     agentSkillsDouble: {
       nothingHere: 'Nothing here.',
-    },
-    // src/renderer/src/studio/artifacts.ts
-    artifacts: {
-      thisStudioDoesNotPublish: 'This copy of BuildDog does not publish artifacts.',
     },
     // src/renderer/src/studio/chatStores.double.ts
     chatStoresDouble: {
@@ -15926,10 +15540,6 @@ export const en = {
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
         thatFolderIsNotOne: 'That folder is not one BuildDog knows.',
       },
-      // src/server/rpc/studio-artifacts.ts
-      studioArtifacts: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-      },
       // src/server/rpc/studio-canvas.ts
       studioCanvas: {
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
@@ -16486,18 +16096,6 @@ export const en = {
       agentSettingsDomain: {
         onlyACheckoutOnThis: 'Only a checkout on this computer can be read.',
         theDraftWasStopped: 'The draft was stopped.',
-      },
-    },
-    artifacts: {
-      // src/server/artifacts/artifacts-domain.ts
-      artifactsDomain: {
-        ghIsNotInstalled: 'gh is not installed',
-        ghFailed: 'gh failed',
-        askThePersonForA: 'Ask the person for a Cloudflare API token with the Cloudflare Pages Edit permission.',
-        theTokenCanSeeNo:
-          'The token can see no Cloudflare account; the person makes one with Cloudflare Pages Edit on an account.',
-        theTokenCannotSeeThat: 'The token cannot see that account.',
-        theTokenCanSeeAccounts: (count: number) => `The token can see ${count} accounts.`,
       },
     },
     backlog: {

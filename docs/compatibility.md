@@ -1607,6 +1607,22 @@ reach these only this way: their window IPC is gone. The agents'
 `artifacts.*` tools are the server's own in both modes, over the same
 service; the shell is asked only for a page's picture and, with no window
 showing, a native question.
+Removed (2026-12-08): the `artifacts` capability, `artifacts.settings`,
+`artifacts.setUp`, `artifacts.answerSetupQuestion` and the
+`artifacts.setupQuestions` stream, with the agents' `artifacts.*` tools and
+the publishing behind them. BuildDog no longer publishes its agents' pages. A
+BuildDog from now on leaves the capability out of its welcome, answers the
+methods `unknown_method` and a subscription to the stream `unknown_topic`, and
+the connection carries on. Only a desktop's own window ever called them, and a
+window and its BuildDog are one build, so no paired desktop or phone asked. An
+older window left open asks for the capability first and finds none. An agent
+that calls one of the tools is answered as for any tool the gateway does not
+have, and a chat that holds such calls still opens: they are drawn as any tool
+call is. The toolset name `artifacts` stays reserved, so no app's tool takes
+it. Pages that were published stay where they are, and so do the files the
+feature kept in the data folder (`artifacts/`, `artifacts.json`,
+`artifacts-settings.json`, `artifacts-cloudflare-token.bin`): nothing reads
+them, and they remain among the entries a data folder is known by.
 
 `access` (2026-11-13) is who may reach a BuildDog's agents from its machine: the
 gateway's status (`gateway.status`), the tokens its loopback HTTP endpoint

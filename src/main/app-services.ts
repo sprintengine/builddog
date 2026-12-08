@@ -1290,7 +1290,7 @@ export function createAppServices(
   // server. It offers what only a screen can serve (phase 6, 6.3, decision
   // R78): the browser and the canvas, the editor and tours, and previews. The
   // terminal and agent tools are the server's own, as the terminals are, and
-  // so are `artifacts.*`, `extension.*` and `plugin.*`.
+  // so are `extension.*` and `plugin.*`.
   const desktopShell = createDesktopShellTools({
     transport: server.shellTransport(),
     version: app.getVersion(),

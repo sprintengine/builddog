@@ -108,15 +108,6 @@ const CHAT_TO_CHAT_TOOLS: ReadonlySet<string> = new Set([
  * device has no conversation to record it under or chat to wake.
  * The `local_server.*` family is the same, for a server the agent started.
  *
- * Publishing, changing or removing an artifact reads a page from this
- * machine's disk at a path the caller names and writes it to the person's
- * artifacts site with this machine's credentials, so a paired device could
- * use it to send any file it can name off the machine. Those three stay local;
- * `artifacts.setup` changes where this machine publishes and waits for the
- * person at it to confirm, so it stays local as well. `artifacts.list`,
- * `search` and `get` only read the site, and are served on the read scope
- * like any other read.
- *
  * The `visual.*` family draws an agent's markup, scripts and all, in a hidden
  * window on this machine; it is for an agent writing a reply here.
  *
@@ -191,12 +182,6 @@ export function localOnlyGatewayToolReason(toolName: string, ownersDevice = fals
   }
   if (toolName.startsWith('local_server.')) {
     return copy.main.automation.tailnet.tailnetScopes.recordsALocalServerAs(toolName)
-  }
-  if (toolName === 'artifacts.setup') {
-    return copy.main.automation.tailnet.tailnetScopes.changesWhereThisMachinePublishes(toolName)
-  }
-  if (toolName === 'artifacts.publish' || toolName === 'artifacts.update' || toolName === 'artifacts.delete') {
-    return copy.main.automation.tailnet.tailnetScopes.publishesFilesFromThisMachines(toolName)
   }
   if (toolName.startsWith('extension.') && !EXTENSION_READ_TOOLS.has(toolName)) {
     return copy.main.automation.tailnet.tailnetScopes.makesAndExplainsAnExtension(toolName)

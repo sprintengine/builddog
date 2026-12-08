@@ -55,7 +55,6 @@ import type { StudioFiles } from './studio-files'
 import type { StudioPullRequests } from '../pull-requests/pull-request-domain'
 import type { StudioLocalServers } from '../local-servers/local-server-domain'
 import type { StudioExtensions } from '../extensions/extensions-domain'
-import type { StudioArtifacts } from '../artifacts/artifacts-domain'
 import type { StudioWebDevicesDomain } from './studio-web-devices'
 import type { StudioWebTabDomain } from './studio-web-tab'
 import type { StudioModules } from './studio-modules'
@@ -201,8 +200,6 @@ export type StudioRpcConnectionOptions = {
   terminals?: StudioTerminals
   /** The marketplace and the feeds: the `cardFeed.changed` stream. */
   extensions?: StudioExtensions
-  /** Where the Studio publishes its agents' pages: the `artifacts.setupQuestions` stream. */
-  artifacts?: StudioArtifacts
   /** Who may reach the agents from this machine: the `localApps.changed` stream. */
   access?: StudioAccessDomain
   /** The web listener's paired browsers: the `webDevices.changed` stream. */
@@ -1735,16 +1732,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       ),
     'cardFeed.changed': (id) =>
       subscribeFeed(id, 'cardFeed.changed', options.extensions?.feeds.onCardFeedChanged ?? null),
-    // The questions open now, then the whole list again on each change: a
-    // window that connects or reconnects mid-question is shown it.
-    'artifacts.setupQuestions': (id) => {
-      const artifacts = options.artifacts
-      subscribeFeed(
-        id,
-        'artifacts.setupQuestions',
-        artifacts ? (deliver) => artifacts.onSetupQuestions((questions) => deliver({ questions })) : null,
-      )
-    },
     // The paired apps whole, then again on every change: a window that
     // reconnects is shown them as they stand.
     'localApps.changed': (id) => {

@@ -6,7 +6,6 @@ import ReactDOM from 'react-dom/client'
 import './assets/index.css'
 import { ConfirmDialogProvider } from './components/ui'
 import { SshPromptDialogHost } from './components/environments/SshPromptDialog'
-import { ArtifactsSetupQuestionHost } from './components/settings/ArtifactsSetupQuestion'
 import { DevFolderApprovalHost } from './components/settings/DevFolderApprovalHost'
 import AuxWindowApp from './components/auxWindows/AuxWindowApp'
 import WorkspaceManager from './components/workspace/WorkspaceManager'
@@ -209,7 +208,6 @@ if (isDiagnosticsWindow) {
         <ConfirmDialogProvider>
           <WorkspaceManager />
           <SshPromptDialogHost />
-          <ArtifactsSetupQuestionHost />
           <DevFolderApprovalHost />
         </ConfirmDialogProvider>
       </RootErrorBoundary>,
