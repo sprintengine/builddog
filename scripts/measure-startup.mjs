@@ -20,11 +20,13 @@
 
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+
+import { rendererLaunch } from './perf/launch-size.mjs'
 
 const require = createRequire(import.meta.url)
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -53,54 +55,19 @@ function fail(message) {
 }
 
 /**
- * The renderer's entry chunk, read out of `out/renderer/index.html` rather than
- * guessed from a filename.
- *
- * This used to take "the largest `index-*.js`", which was true while the shell
- * was the only HTML entry. The canvas worker made it a third one, and with it
- * came LAZY chunks that are also called `index-*.js` — the Mermaid importer is
- * ~1 MB of one — so the old rule was one growth spurt away from reporting a
- * chunk the shell never loads. `index.html` lists exactly what boot fetches:
- * its one entry `<script type="module">` and every `<link rel="modulepreload">`
- * Rollup emitted beside it. `eagerTotalKb` is that whole set, reported beside
- * the timings for context; the compile timing below stays on the entry alone,
- * because that is the one file it makes sense to compile in isolation.
+ * The renderer's entry chunk and the size of its whole boot graph, as
+ * scripts/perf/launch-size.mjs reads them out of `out/renderer/index.html`.
+ * `eagerTotalKb` is that whole set, reported beside the timings for context;
+ * the compile timing below stays on the entry alone, because that is the one
+ * file it makes sense to compile in isolation.
  */
 function eagerChunk() {
-  let html
   try {
-    html = readFileSync(join(ROOT, 'out/renderer/index.html'), 'utf8')
-  } catch {
-    fail('out/renderer/index.html not found — run `npx electron-vite build` first.')
+    const launch = rendererLaunch(join(ROOT, 'out/renderer'))
+    return { ...launch.entry, eagerTotalKb: Math.round(launch.eagerBytes / 1024) }
+  } catch (error) {
+    fail(error.message)
   }
-  const refs = []
-  for (const tag of html.match(/<script\b[^>]*>/gi) ?? []) {
-    if (!/\btype\s*=\s*["']module["']/i.test(tag)) continue
-    const src = tag.match(/\bsrc\s*=\s*["']([^"']+)["']/i)
-    if (src) refs.push({ ref: src[1], entry: true })
-  }
-  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
-    if (!/\brel\s*=\s*["']modulepreload["']/i.test(tag)) continue
-    const href = tag.match(/\bhref\s*=\s*["']([^"']+)["']/i)
-    if (href) refs.push({ ref: href[1], entry: false })
-  }
-  if (refs.length === 0) fail('out/renderer/index.html loads no module script.')
-
-  let total = 0
-  let entry = null
-  for (const { ref, entry: isEntry } of refs) {
-    const path = join(ROOT, 'out/renderer', ref.replace(/^\.?\//, '').split('?')[0])
-    let size
-    try {
-      size = statSync(path).size
-    } catch {
-      fail(`${ref} is loaded by index.html but is not in the build output.`)
-    }
-    total += size
-    if (isEntry && !entry) entry = { file: ref.replace(/^.*\//, ''), path, size }
-  }
-  if (!entry) fail('out/renderer/index.html names no entry script.')
-  return { ...entry, eagerTotalKb: Math.round(total / 1024) }
 }
 
 async function reportStartup() {
