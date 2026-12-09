@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.0.0-beta.1
 
 ### Removed: model providers from extensions
 
@@ -19,8 +19,6 @@
   exported. `providerPathProblem` and `agentEndpointUrlProblem` stay.
 - The permission `providers:read` is unchanged: it is about the agent runtimes
   that a chat can run on (`listChatRuntimes`), not about model providers.
-
-## 4.0.0-beta.1
 
 ### Surface panels
 
