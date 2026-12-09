@@ -11195,6 +11195,7 @@ export const en = {
       actionTooLarge: 'That was too much to send to the panel at once.',
       tooLarge: 'The panel sent more than this phone draws at once.',
       ended: 'This panel is no longer served here.',
+      away: 'The desktop is out of reach. The panel comes back when the desktop answers again.',
       unreadable: 'The panel sent something that this phone could not read.',
       chatNotHere: 'That chat could not be opened on this phone.',
       loading: 'Opening the panel',
