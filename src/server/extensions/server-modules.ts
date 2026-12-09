@@ -238,6 +238,8 @@ export function createServerModules(deps: {
     removing: (moduleId) => core.extensionTerminals.closeAll(moduleId),
     moduleRoot,
     machine: deps.machine,
+    // Its reads look extensions up in the same discovery that the workers and the watchers use.
+    discovery,
     applyEnablement,
     // Every client following `extension.changed` lists and loads them again,
     // and a worker whose approval is gone or changed stops.

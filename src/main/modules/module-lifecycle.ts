@@ -47,7 +47,13 @@ import {
   installModuleFolder,
   loadDevelopmentManifest,
   type InstalledModule,
+  type UserModuleListResult,
 } from './user-module-registry'
+import {
+  createExtensionDiscovery,
+  discoveryStamp,
+  type ExtensionDiscovery,
+} from '../../server/extensions/extension-discovery'
 import { MAX_DEV_FOLDERS, readDevFoldersSync, resolveDevFolder, writeDevFolders } from './extension-dev-folders'
 import { contentFileIssues } from './extension-content'
 import { resolveContainedPath } from './entry-containment'
@@ -77,13 +83,21 @@ import {
 //   extensions add again, and the server, which stops a worker whose
 //   approval is gone or changed since it started. Installing a new version of an approved extension keeps
 //   the approval when it asks for no more access; otherwise it waits.
-// - Listing the installed extensions (`extension.installed`) reads the disk, the
-//   approvals and the receipts now, with what this server run loaded; what
-//   the approved extensions add to a client (`extension.contributions`) is read
-//   per request, so an uninstall applies at once.
+// - Listing the installed extensions (`extension.installed`), what the
+//   approved extensions add to a client (`extension.contributions`), their
+//   settings, their content and their frames all look an extension up in the
+//   server's discovery (extension-discovery.ts), which digests every file once
+//   per change and not once per request. The next read digests the files
+//   again after a change made here, after a watcher hears the folders
+//   change, and when a file's size or times, the approvals, the kill list,
+//   the development folders or the install records are not what they were
+//   when it was read. The changes themselves read the disk fresh, so an
+//   uninstall still applies at once.
 // - A surface's frame document (`extension.frame`) is built per request from
 //   its entry, read and checked against its verified bytes then, and kept by
-//   hash for the web listener to serve (server/extensions/frames).
+//   hash for the web listener to serve (server/extensions/frames), so a file
+//   that changed since discovery read it is refused, never served under the
+//   digest that was approved.
 // - The registry a window resolved (`extension.reportRegistry`) is kept in
 //   memory for the agents' tools.
 // Every change runs one at a time: two switches arriving together must not
@@ -140,6 +154,12 @@ export type ModuleLifecycleDeps = {
   applyEnablement: (overrides: Record<string, boolean>) => Promise<{ ok: true } | { ok: false; message: string }>
   /** What is installed or approved changed: tell the windows. */
   changed: () => void
+  /**
+   * The extensions as they stand, which the reads look an extension up in:
+   * the server's own discovery, which its workers and its watchers share
+   * (server-modules.ts). Without it the lifecycle keeps one of its own.
+   */
+  discovery?: ExtensionDiscovery
   /** An extension's settings values changed, here or in another process holding the same data folder. */
   settingsChanged?: (moduleId: string) => void
   /** What this server run did with its extensions: their workers and their tools. */
@@ -269,8 +289,31 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     const heard = deps.settingsChanged
     moduleAppStateMirrorFor(deps.dataDir).subscribeAll((moduleId) => heard(moduleId))
   }
-  const installed = async (moduleId: string) =>
-    (await discoverUserModules(deps.moduleRoot(), standingContext())).modules.find((module) => module.key === moduleId)
+  // The reads look an extension up here, so a read digests no file when
+  // nothing changed. What discovery was read against is checked on every
+  // read (discoveryStamp: the standing context, which the reads always read,
+  // and a stat of every file in the extensions folder and the development
+  // folders, which reads no file): when any of it differs, everything is
+  // read again. The stamp is taken before the files are digested, so a file
+  // changed meanwhile is read again the next time.
+  const discovery = deps.discovery ?? createExtensionDiscovery({ moduleRoot: deps.moduleRoot, dataDir: deps.dataDir })
+  const stampNow = () => discoveryStamp(deps.moduleRoot(), standingContext())
+  let judgedAgainst: string | null = null
+  const discovered = (): UserModuleListResult => {
+    const now = stampNow()
+    if (now !== judgedAgainst) {
+      discovery.invalidate()
+      judgedAgainst = now
+    }
+    return discovery.current()
+  }
+  // A change made here is read fresh by the next read, before the windows hear of it.
+  const changed = () => {
+    judgedAgainst = stampNow()
+    discovery.invalidate()
+    deps.changed()
+  }
+  const installed = async (moduleId: string) => discovered().modules.find((module) => module.key === moduleId)
   // The installed extensions alone, as if no development folder were
   // registered: what an install updates and an uninstall removes.
   const installedOnly = async () =>
@@ -391,7 +434,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
         if (granted.ok) approval = { state: 'approved', fingerprint: result.standing.approval.fingerprint }
       }
       await project()
-      deps.changed()
+      changed()
       return { ok: true as const, moduleId: result.id, approval, strippedLinks: result.strippedLinks }
     } catch (error) {
       return failed(error)
@@ -403,7 +446,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     ...(deps.warn ? { warn: deps.warn } : {}),
     installChecked: (dir, options) => oneAtATime(() => installFolder(dir, options)),
     installed: async () => {
-      const { modules, waiting = [] } = await discoverUserModules(deps.moduleRoot(), standingContext())
+      const { modules, waiting = [] } = discovered()
       const overrides = readModuleOverridesSync(deps.dataDir)
       return [...modules, ...waiting].map((module) => ({
         key: module.key,
@@ -424,7 +467,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
         }
         await project()
       })
-      deps.changed()
+      changed()
     },
   })
 
@@ -446,7 +489,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     },
 
     async installed() {
-      const { modules, rejected, waiting = [] } = await discoverUserModules(deps.moduleRoot(), standingContext())
+      const { modules, rejected, waiting = [] } = discovered()
       const run = deps.run()
       const overrides = readModuleOverridesSync(deps.dataDir)
       return {
@@ -465,7 +508,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     },
 
     async contributions() {
-      const { modules } = await discoverUserModules(deps.moduleRoot(), standingContext())
+      const { modules } = discovered()
       // When each was installed, so a window lets the first of two that
       // replace one Studio action take it over; the other hears so in its log.
       const result = withInstallOrder(
@@ -546,9 +589,9 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
 
     async devFolders() {
       const folders = readDevFoldersSync(deps.dataDir)
-      const discovered = await discoverUserModules(deps.moduleRoot(), standingContext())
-      const { rejected } = discovered
-      const modules = developmentModules(discovered)
+      const found = discovered()
+      const { rejected } = found
+      const modules = developmentModules(found)
       return folders.map((path) => {
         const module = modules.find((candidate) => candidate.moduleRoot === path)
         if (module)
@@ -629,7 +672,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
               message: copy.main.modules.moduleLifecycle.developmentFolderLoaded(folder),
             })
           await project()
-          deps.changed()
+          changed()
           return {
             ok: true,
             moduleId: module.key,
@@ -695,7 +738,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
               message: copy.main.modules.moduleLifecycle.developmentFolderRemoved(folder),
             })
           await project()
-          deps.changed()
+          changed()
           if (revoked.length > 0)
             return {
               ok: false,
@@ -782,7 +825,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           const written = await writeExtensionApproval(deps.dataDir, moduleId, approvalRecordFor(target, fingerprint))
           if (!written.ok) return { ok: false, message: written.message }
           await project()
-          deps.changed()
+          changed()
           return { ok: true }
         } catch (error) {
           return failed(error)
@@ -813,7 +856,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           const unforgotten = await forgetModules(deps.dataDir, [moduleId])
           await catalogue.forget(moduleId)
           await project()
-          deps.changed()
+          changed()
           if (!revoked.ok)
             return {
               ok: false,
