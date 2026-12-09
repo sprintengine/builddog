@@ -10,6 +10,7 @@ import { CardButton } from '../../ui/CardButton'
 import { LinkButton } from '../../ui/LinkButton'
 import { RowButton } from '../../ui/RowButton'
 import { SetupCard, SetupGlyphTile, SetupNote, SetupRow, SetupTick } from '../parts'
+import { SETUP_NEW_CHAT_WORKTREE_KEY, rememberSetupNewChatWorktree } from '../setupBehave'
 import { useSetupContinue, useSetupNavigation, useSetupState, type SetupStep } from '../setupStep'
 import { lastUsedPhrase } from './importedChats'
 import { useSetupImportScan } from './useSetupImportScan'
@@ -45,13 +46,19 @@ function ProjectsBody() {
   const [added, setAdded] = useSetupState<SetupChosenFolder[]>('projects.added', [])
   const [ticked, setTicked] = useSetupState<string[]>('projects.found', [])
   const [showFound, setShowFound] = useSetupState('projects.showFound', false)
+  // The behaviour step's answer to "every chat gets its own copy of the code".
+  // That setting is kept for each project, and these projects did not exist then.
+  const [newChatWorktree] = useSetupState<boolean | null>(SETUP_NEW_CHAT_WORKTREE_KEY, null)
   const [addError, setAddError] = useState<string | null>(null)
   const scan = useSetupImportScan()
   const found = scan.status === 'ready' ? scan.folders : []
   const now = Date.now()
 
   useSetupContinue(() => {
-    addProjectFolders([...cloned.map((folder) => folder.path), ...added.map((folder) => folder.path), ...ticked])
+    const paths = [...cloned.map((folder) => folder.path), ...added.map((folder) => folder.path), ...ticked]
+    addProjectFolders(paths)
+    // A project with no entry starts with the switch on, so only "off" needs writing.
+    if (newChatWorktree === false) rememberSetupNewChatWorktree(paths, false)
   })
 
   const tickFound = (path: string, on: boolean) =>
