@@ -425,6 +425,7 @@ export async function runExtensionsLeg(input: {
       if (!held || !phone.panels?.watchAway) throw new Error('the phone holds no counter to be cut off from')
       const heard: Array<string | null> = []
       const stop = phone.panels.watchAway((away) => heard.push(away))
+      const cutRun = held.run()
       try {
         phone.cut()
         await eventually(() => typeof heard.at(-1) === 'string', 'the phone saying that the desktop is out of reach')
@@ -440,7 +441,13 @@ export async function runExtensionsLeg(input: {
         phone.heal()
         stop()
       }
-      await held.until(counterShows(shown()), 'the counter still drawn after the desktop came back')
+      // The desktop gives the panel a new viewer on the new connection, and drops a press that names the
+      // old one. The connection is back before that viewer's snapshot is, so the press waits for the snapshot.
+      await held.until(
+        (each) => counterShows(shown())(each) && each.run() !== cutRun,
+        'the counter drawn from a new snapshot after the desktop came back',
+        30_000,
+      )
       await held.controls.press({ role: 'button', text: 'Add one' })
       count += 1
       await everyone(shown(), 'the phone’s press after it came back answered by the worker')
