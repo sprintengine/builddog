@@ -289,8 +289,8 @@ const surfaceObject = (title: string, entryDoc: string): ObjectNode => ({
 
 /**
  * How a panel is drawn: `surface` (Studio's controls, from the layout and
- * data that its worker sends, in the desktop window, a paired window and a
- * browser tab, and not yet on the phone) or `html` (its own page in a
+ * data that its worker sends, in the desktop window, a paired window, a
+ * browser tab and the phone) or `html` (its own page in a
  * frame, in the desktop's own window only).
  */
 export const EXTENSION_PANEL_UIS = ['html', 'surface'] as const
@@ -309,7 +309,7 @@ const panelObject = (): ObjectNode => {
       },
       ui: {
         node: { kind: 'string', max: 16, enum: EXTENSION_PANEL_UIS },
-        doc: 'How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window and a browser tab draw a surface panel, and the phone does not yet. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which runs only in the desktop’s own window and is not shown by a browser tab, a paired window or the phone.',
+        doc: 'How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window, a browser tab and the phone draw a surface panel. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which runs only in the desktop’s own window and is not shown by a browser tab, a paired window or the phone.',
         since: V1,
         example: 'surface',
       },

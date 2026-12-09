@@ -76,8 +76,8 @@ answers the least tier a manifest needs.
 - **`panels`** are tabs in a workspace's pane, offered by the pane's + menu. A
   panel with `"ui": "surface"` has no `entry`: the worker (`main`) defines it
   with `definePanel` and hands it to `studio.registerPanels`. The desktop
-  window, a paired window and a browser tab draw it with BuildDog's own
-  controls, and the phone does not yet (the `panels` topic). A panel with
+  window, a paired window, a browser tab and the phone draw it with
+  BuildDog's own controls (the `panels` topic). A panel with
   `"ui": "html"`, the default for a panel that names an `entry`, draws its own
   page in a frame, which only the desktop's own window shows.
 - **`doors`**, **`settingsSections`** and **`customEditors`** are frames, as
@@ -302,7 +302,7 @@ markers.
 | `contributes.panels[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.panels[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
 | `contributes.panels[].entry` | string |  | 0.13.0 |  | For a panel with `ui` `html`: what the panel draws, as a tab in a workspace’s pane of the desktop’s own window. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. A panel with `ui` `surface` has none. |
-| `contributes.panels[].ui` | `html` \| `surface` |  | 0.13.0 |  | How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window and a browser tab draw a surface panel, and the phone does not yet. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which runs only in the desktop’s own window and is not shown by a browser tab, a paired window or the phone. |
+| `contributes.panels[].ui` | `html` \| `surface` |  | 0.13.0 |  | How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window, a browser tab and the phone draw a surface panel. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which runs only in the desktop’s own window and is not shown by a browser tab, a paired window or the phone. |
 | `contributes.doors` | object[] (at most 8) |  | 0.13.0 | ui | Full-window surfaces, opened from the Extensions page. |
 | `contributes.doors[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.doors[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |

@@ -5,7 +5,7 @@
 // Node module reached from the client runtime, the conversation timeline or
 // the protocols they speak fails `npm run typecheck` here, not on the phone.
 // The surface reader, and the parts of the components catalogue it reads, are
-// held to the same rule, since the phone will draw extensions' panels too.
+// held to the same rule, since the phone draws extensions' panels too.
 {
   "include": [
     "packages/client-runtime/portable/globals.d.ts",

@@ -39,6 +39,11 @@ interface MarkdownDocumentProps {
   tone?: "default" | "muted";
   /** Passages quotes mark in this reply, lit where they are drawn. Only a chat's variant draws them. */
   marks?: readonly QuoteMark[];
+  /**
+   * Takes an openable link instead of the system: an extension's panel asks
+   * the person before a web address opens.
+   */
+  onLinkPress?: (url: string) => void;
 }
 
 // Stable instance: the library's default is constructed inside a default
@@ -184,6 +189,7 @@ export function MarkdownDocument({
   streaming = false,
   tone = "default",
   marks,
+  onLinkPress: takeLink,
 }: MarkdownDocumentProps) {
   // They differ only in their values' literal types; all hand the same keys to the library.
   const factory = (
@@ -196,12 +202,14 @@ export function MarkdownDocument({
   const onLinkPress = useCallback(
     (url: string) => {
       if (openableSchemes.test(url)) {
-        return true;
+        if (!takeLink) return true;
+        takeLink(url);
+        return false;
       }
       onLinkBlocked(url);
       return false;
     },
-    [onLinkBlocked],
+    [onLinkBlocked, takeLink],
   );
 
   const renderer = useMemo(

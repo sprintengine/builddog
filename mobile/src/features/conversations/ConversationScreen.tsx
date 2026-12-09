@@ -195,6 +195,8 @@ import { phoneMcpPill } from "./chatMcpLogic";
 import { mcpServersReportedBy } from "../../../../packages/conversation-timeline/src/public";
 import { skillIntoDraft, skillsPillCount, type SkillsRead } from "./chatSkillsLogic";
 import { rememberSkillUse } from "../../storage/skillUses";
+import type { PhonePanel } from "../panels/panelLogic";
+import { useSurfacePanels } from "../panels/useSurfacePanels";
 
 /** No turn to open: one list, so what is worked out from it is not worked out again. */
 const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
@@ -225,6 +227,7 @@ export function ConversationScreen({
   onOpenPullRequest,
   onOpenCanvas,
   onOpenCanvases,
+  onOpenPanel,
   opening,
   onOpeningTaken,
   initialSheet,
@@ -272,6 +275,8 @@ export function ConversationScreen({
   onOpenCanvas?: (board: string) => void;
   /** The boards on this chat's desktop, from this chat's project. */
   onOpenCanvases?: (projectName: string | null) => void;
+  /** An extension's surface panel on this chat's desktop, kept for this chat's workspace. */
+  onOpenPanel?: (panel: PhonePanel) => void;
 }) {
   const { sessions, markDeviceRevoked } = useSessionData();
   const {
@@ -508,6 +513,8 @@ export function ConversationScreen({
   const [workspaceTitle, setWorkspaceTitle] = useState<string | null>(null);
   // The chat's page, which its title opens.
   const [pageOpen, setPageOpen] = useState(false);
+  // The panels of the desktop's extensions, read as the chat's page opens.
+  const panels = useSurfacePanels(onOpenPanel ? session : undefined, pageOpen);
   // The branch the chat's checkout is on, and its worktree's name when the
   // folder is one, for the chat's page. A nicety like the project: the chat
   // never waits on it.
@@ -2230,6 +2237,7 @@ export function ConversationScreen({
           onOpenCanvas && activity.canvas?.ref ? () => onOpenCanvas(activity.canvas!.ref!) : undefined
         }
         onOpenCanvases={onOpenCanvases ? () => onOpenCanvases(project) : undefined}
+        panels={onOpenPanel ? panels.map((panel) => ({ key: panel.key, title: panel.title, onPress: () => onOpenPanel(panel) })) : []}
         onOpenAgents={onOpenAgents && hasSubagents ? onOpenAgents : undefined}
         subagents={subagents}
         parent={parent && onOpenParent ? { relation: parentRelation({ kind: "chat", ...parent }), name: parent.name, onPress: onOpenParent } : undefined}

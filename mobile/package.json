@@ -19,6 +19,7 @@
     "build:renderer": "node scripts/build-rich-renderer.mjs"
   },
   "dependencies": {
+    "@a2ui/web_core": "0.17.0",
     "@react-navigation/bottom-tabs": "^7.22.0",
     "@react-navigation/native": "^7.3.8",
     "@react-navigation/native-stack": "^7.21.1",
