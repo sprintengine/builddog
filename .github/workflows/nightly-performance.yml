@@ -1,0 +1,237 @@
+name: Nightly performance
+
+# Every night, the head of main is measured and compared with the commit that
+# the night before measured. It runs on main by schedule and by hand, never on
+# a pull request, and it blocks nothing. What it finds goes to the run's
+# summary, to an artifact that keeps the figures, and to one open issue
+# labelled `performance`, which it opens on the first bad night, comments on
+# while the nights stay bad, and closes on the first clean night.
+#
+# Two kinds of figure are measured:
+#   - counts, on tonight's commit alone: the JavaScript that a launch loads
+#     (scripts/perf/check-launch-size.mjs) and the bytes and calls that a chat
+#     costs on the wire (scripts/measure-wire.mjs), each held to a ceiling;
+#   - timings, from the startup and time-to-typeable harnesses, with last
+#     night's commit and tonight's built side by side on the same runner and
+#     launched in alternating rounds (scripts/perf/ab.mjs), because a timing
+#     from one runner cannot be compared with a timing from another.
+#
+# The report (scripts/perf/nightly-report.mjs) is the only judge. A measuring
+# step that fails carries on to the report, which reads the files that the
+# steps left. A regression is reported in the issue, and the run stays green
+# because it did its work. A run that did not do its work, because a file is
+# missing or a suite has no timings, is reported as INCOMPLETE in the issue
+# and fails the run, so that a broken nightly can never pass for a clean one.
+#
+# The floors that decide when a timing counts as slower have not yet been
+# measured on a hosted runner, so a slower timing is reported as possible, not
+# certain, apart from the counts. Dispatching the workflow with `calibrate`
+# measures tonight's commit against itself and writes only the spread to the
+# run's summary, with no counts and no issue. The floors in
+# scripts/perf/compare.mjs are set from a few of those runs, and then
+# TIMINGS_CALIBRATED in scripts/perf/nightly-report.mjs is turned on.
+on:
+  schedule:
+    # 03:17 UTC, off the top of the hour when scheduled runs queue longest.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      calibrate:
+        description: "Measure tonight's commit against itself and report only the spread of the timings"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+# One night at a time. A second run waits rather than cancelling the first, so
+# that a dispatch never throws away a night's measurement halfway through.
+concurrency:
+  group: nightly-performance
+  cancel-in-progress: false
+
+jobs:
+  # Decides, on a cheap runner, whether to measure and against which commit.
+  #
+  # The repository's visibility is read through the API, because a scheduled
+  # run's event carries no repository: `github.event.repository.private`, which
+  # ci.yml tests, is empty here. While the repository is private the measuring
+  # job is skipped, since hosted macOS minutes bill at ten times the rate there.
+  #
+  # Last night's commit is the commit that the last successful run of this
+  # workflow on main measured, which is that run's head commit. An incomplete
+  # run fails, so it is never the baseline. When there is no such run, or its
+  # commit has left main's history, the baseline is main as it stood 24 hours
+  # ago, along its first parents.
+  resolve:
+    name: Resolve the commits
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      public: ${{ steps.resolve.outputs.public }}
+      tonight: ${{ steps.resolve.outputs.tonight }}
+      last_night: ${{ steps.resolve.outputs.last_night }}
+      skip_timings: ${{ steps.resolve.outputs.skip_timings }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Find tonight's and last night's commits
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          private=$(gh api "repos/${REPOSITORY}" --jq '.private')
+          tonight=$(git rev-parse HEAD)
+          previous=$(gh api "repos/${REPOSITORY}/actions/workflows/nightly-performance.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""')
+          if [ -n "$previous" ] && git merge-base --is-ancestor "$previous" "$tonight" 2>/dev/null; then
+            last_night=$previous
+            echo "Last night's commit is ${previous}, which the last successful run measured."
+          else
+            last_night=$(git rev-list -n 1 --first-parent --before='24 hours ago' "$tonight")
+            echo "No successful run on main measured a commit that is still in its history, so last night's commit is main as it stood 24 hours ago: ${last_night:-none}."
+          fi
+          skip_timings=''
+          if [ -z "$last_night" ]; then
+            skip_timings='there is no earlier commit on main to compare with.'
+          elif [ "$last_night" = "$tonight" ]; then
+            skip_timings="last night measured the same commit, ${tonight}, so there is nothing new to compare."
+          fi
+          {
+            echo "public=$([ "$private" = false ] && echo true || echo false)"
+            echo "tonight=$tonight"
+            echo "last_night=$last_night"
+            echo "skip_timings=$skip_timings"
+          } >> "$GITHUB_OUTPUT"
+
+  measure:
+    name: Measure (macOS)
+    needs: resolve
+    if: ${{ needs.resolve.outputs.public == 'true' }}
+    runs-on: macos-latest
+    # Two installs and two builds take about ten minutes, the counts about two,
+    # and the comparison about fifteen; the rest is room for a slow runner.
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      issues: write
+    env:
+      TONIGHT: ${{ needs.resolve.outputs.tonight }}
+      LAST_NIGHT: ${{ needs.resolve.outputs.last_night }}
+      SKIP_TIMINGS: ${{ needs.resolve.outputs.skip_timings }}
+      REPORTS: ${{ github.workspace }}/reports
+
+    steps:
+      - name: Checkout tonight's commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.tonight }}
+          path: tonight
+
+      - name: Checkout last night's commit
+        if: ${{ !inputs.calibrate && needs.resolve.outputs.skip_timings == '' }}
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.last_night }}
+          path: last-night
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: tonight/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            tonight/package-lock.json
+            last-night/package-lock.json
+
+      - name: Make the reports folder
+        run: mkdir -p "$REPORTS"
+
+      # The timings launch Electron, which a hosted macOS runner can show
+      # without a display server. The typeable harness drives it through
+      # Playwright's Electron driver, which is the playwright-core package that
+      # npm ci installs; it needs no browser of its own.
+      - name: Install and build tonight's commit
+        continue-on-error: true
+        working-directory: tonight
+        run: npm ci && npx electron-vite build
+
+      # Each measuring step may fail and the run goes on: the report judges the
+      # files that the steps leave, and a missing one makes the night
+      # INCOMPLETE. The counts are written before they are checked, so a count
+      # over its ceiling still leaves its file.
+      - name: Count what a launch loads
+        if: ${{ !inputs.calibrate }}
+        continue-on-error: true
+        working-directory: tonight
+        run: npm run measure:launch-size -- --check --json "$REPORTS/launch-size.json"
+
+      - name: Count what a chat costs on the wire
+        if: ${{ !inputs.calibrate }}
+        continue-on-error: true
+        working-directory: tonight
+        run: npm run measure:wire -- --check --json "$REPORTS/wire.json"
+
+      - name: Install and build last night's commit
+        if: ${{ !inputs.calibrate && needs.resolve.outputs.skip_timings == '' }}
+        continue-on-error: true
+        working-directory: last-night
+        run: npm ci && npx electron-vite build
+
+      # Side A is last night and side B is tonight, so "slower" means that
+      # tonight is slower. Tonight's copy of the harness measures both.
+      - name: Compare the timings
+        if: ${{ !inputs.calibrate && needs.resolve.outputs.skip_timings == '' }}
+        continue-on-error: true
+        working-directory: tonight
+        run: npm run measure:ab -- ../last-night . --suite startup,typeable --out "$REPORTS/ab"
+
+      # The same comparison with tonight's commit on both sides. Every metric
+      # should read the same, and the spread is what the floors must sit above.
+      - name: Compare tonight's commit with itself
+        if: ${{ inputs.calibrate }}
+        continue-on-error: true
+        working-directory: tonight
+        run: npm run measure:ab -- . . --suite startup,typeable --out "$REPORTS/ab"
+
+      - name: Report the calibration
+        if: ${{ !cancelled() && inputs.calibrate }}
+        working-directory: tonight
+        run: node scripts/perf/nightly-report.mjs --calibrate --tonight "$TONIGHT" --ab "$REPORTS/ab"
+
+      - name: Report
+        if: ${{ !cancelled() && !inputs.calibrate }}
+        working-directory: tonight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          node scripts/perf/nightly-report.mjs \
+            --tonight "$TONIGHT" \
+            --last-night "$LAST_NIGHT" \
+            --skip-timings "$SKIP_TIMINGS" \
+            --launch-size "$REPORTS/launch-size.json" \
+            --wire "$REPORTS/wire.json" \
+            --ab "$REPORTS/ab" \
+            --run-url "$RUN_URL" \
+            --out "$REPORTS/nightly.json"
+
+      # Every figure that the night measured, kept for a trend later.
+      - name: Upload the figures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-performance-${{ needs.resolve.outputs.tonight }}
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 90

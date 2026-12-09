@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { test } from 'vitest'
 
 import { processLaunch, rendererBootScripts, rendererLaunch, staticImports } from './launch-size.mjs'
 
@@ -33,13 +33,12 @@ test('index.html yields its module entry and its modulepreload chunks, and nothi
   assert.deepEqual(rendererBootScripts('<html></html>'), [])
 })
 
-test('the renderer launch adds up every script that index.html loads', (t) => {
+test('the renderer launch adds up every script that index.html loads', () => {
   const dir = scratch({
     'index.html': INDEX_HTML,
     'assets/index-AAAA.js': 'x'.repeat(100),
     'assets/vendor-BBBB.js': 'y'.repeat(40),
   })
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
   const launch = rendererLaunch(dir)
   assert.equal(launch.entry.file, 'index-AAAA.js')
   assert.equal(launch.entry.size, 100)
@@ -47,9 +46,8 @@ test('the renderer launch adds up every script that index.html loads', (t) => {
   assert.equal(launch.chunks, 2)
 })
 
-test('a script that index.html names but the build lacks is an error that names it', (t) => {
+test('a script that index.html names but the build lacks is an error that names it', () => {
   const dir = scratch({ 'index.html': INDEX_HTML, 'assets/index-AAAA.js': 'x' })
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
   assert.throws(() => rendererLaunch(dir), /vendor-BBBB\.js is loaded by index\.html/)
 })
 
@@ -75,7 +73,7 @@ test('only the top-level relative imports count as static', () => {
   ])
 })
 
-test('a process launch follows static imports through the graph and counts each chunk once', (t) => {
+test('a process launch follows static imports through the graph and counts each chunk once', () => {
   const files = {
     'index.js':
       'const require_a = require("./a.js");\nconst require_b = require("./b.js");\n' +
@@ -86,7 +84,6 @@ test('a process launch follows static imports through the graph and counts each 
     'lazy.js': 'z'.repeat(1000),
   }
   const dir = scratch(files)
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
   const launch = processLaunch(dir, 'index.js')
   const eager = ['index.js', 'a.js', 'b.js', 'shared.js']
   assert.deepEqual(launch.files, eager)
@@ -96,9 +93,8 @@ test('a process launch follows static imports through the graph and counts each 
   )
 })
 
-test('a static import of a chunk that the build lacks is an error that names it', (t) => {
+test('a static import of a chunk that the build lacks is an error that names it', () => {
   const dir = scratch({ 'index.js': 'const require_gone = require("./gone.js");\n' })
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
   assert.throws(() => processLaunch(dir, 'index.js'), /gone\.js is imported at start/)
   assert.throws(() => processLaunch(dir, 'missing-entry.js'), /run `npx electron-vite build` first/)
 })

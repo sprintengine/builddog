@@ -2,14 +2,25 @@
 // Says whether checkout B is slower than checkout A by measuring both in
 // alternating rounds on this machine.
 //
-//   node scripts/perf/ab.mjs <checkoutA> <checkoutB> [--rounds 5] [--runs 3]
+//   node scripts/perf/ab.mjs <checkoutA> <checkoutB> [--rounds 4] [--runs 3]
 //        [--suite startup,typeable] [--out <dir>] [--fail-on-slower]
 //   node scripts/perf/ab.mjs compare <fileA> <fileB> [--fail-on-slower]
 //
 // Each checkout must already be built (`npx electron-vite build` inside it).
 // The measuring is done by this checkout's own copy of measure-startup.mjs and
 // measure-time-to-typeable.mjs, pointed at the other checkout with `--root`, so
-// that an older commit that lacks these scripts can still be side A.
+// that an older commit that lacks these scripts can still be side A. The two
+// scripts take different options for the metrics file that they share:
+// measure-startup.mjs writes it with `--metrics`, because its `--json` keeps an
+// older and fuller shape, and measure-time-to-typeable.mjs writes it with
+// `--json`. The runner passes each script its own option.
+//
+// Before the measured rounds, every suite runs once on each side with a single
+// launch, and that result is thrown away. The first launches after a build pay
+// costs that later ones do not, such as a cold disk cache, and without the
+// warm-up those costs fell on whichever side went first: on a busy machine the
+// first side came out faster in four runs out of four, and twice a commit was
+// called slower than itself.
 //
 // One round runs every suite once on each side, and each of those runs gives
 // one sample: the median of its `--runs` launches. The order flips every round
@@ -31,7 +42,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { cpus, loadavg, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import {
   compareFiles,
@@ -50,10 +61,15 @@ const BUILD_COMMAND = 'npx electron-vite build'
 const BUSY_LOAD_PER_CORE = 0.7
 
 const USAGE = `usage:
-  node scripts/perf/ab.mjs <checkoutA> <checkoutB> [--rounds 5] [--runs 3] [--suite startup,typeable] [--out <dir>] [--fail-on-slower]
-  node scripts/perf/ab.mjs compare <fileA> <fileB> [--fail-on-slower]`
+  node scripts/perf/ab.mjs <checkoutA> <checkoutB> [--rounds 4] [--runs 3] [--suite startup,typeable] [--out <dir>] [--fail-on-slower]
+  node scripts/perf/ab.mjs compare <fileA> <fileB> [--fail-on-slower]
 
-const SUITES = {
+Each round measures every suite once on each side, after one launch of each
+side that is not counted. The startup suite writes its metrics file with
+measure-startup.mjs --metrics, and the typeable suite with
+measure-time-to-typeable.mjs --json.`
+
+export const SUITES = {
   startup: {
     script: join(HARNESS, 'scripts/measure-startup.mjs'),
     args: (runs, file) => ['--runs', String(runs), '--metrics', file],
@@ -69,8 +85,8 @@ function fail(message) {
   process.exit(1)
 }
 
-function parseArgs(argv) {
-  const parsed = { positional: [], rounds: 5, runs: 3, suite: ['startup', 'typeable'], out: null, failOnSlower: false }
+export function parseArgs(argv) {
+  const parsed = { positional: [], rounds: 4, runs: 3, suite: ['startup', 'typeable'], out: null, failOnSlower: false }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--rounds') parsed.rounds = Number(argv[++i])
@@ -103,8 +119,9 @@ function checkBuilt(label, checkout) {
 }
 
 // One run of one suite against one checkout. Its output is kept back and shown
-// only when the run fails, so the progress lines stay readable.
-function runSuite(suite, checkout, runs, file) {
+// only when the run fails, so the progress lines stay readable. The rounds
+// take it as a parameter, so that their tests can stand in for the launches.
+export function runSuite(suite, checkout, runs, file) {
   const { script, args } = SUITES[suite]
   return new Promise((resolvePromise) => {
     const child = spawn(process.execPath, [script, '--root', checkout, ...args(runs, file)], {
@@ -154,6 +171,7 @@ async function runAb(args) {
       `samples to ${outDir}`,
   )
   try {
+    await warmUp(args, sides, scratch)
     await measureRounds(args, sides, scratch)
   } finally {
     rmSync(scratch, { recursive: true, force: true })
@@ -178,7 +196,26 @@ async function runAb(args) {
   }
 }
 
-async function measureRounds(args, sides, scratch) {
+// One launch of every suite on each side, in the order of the first round,
+// whose results are discarded. A side that cannot even do this stops the run
+// here, before the measured rounds spend their time.
+export async function warmUp(args, sides, scratch, run = runSuite) {
+  for (const label of ['A', 'B']) {
+    for (const suite of args.suite) {
+      const file = join(scratch, `warm-up-${label}-${suite}.json`)
+      const started = Date.now()
+      const { code, output } = await run(suite, sides[label].checkout, 1, file)
+      if (!existsSync(file)) {
+        console.error(output.trimEnd().split('\n').slice(-20).join('\n'))
+        fail(`the warm-up of side ${label}, ${suite} wrote no metrics (exit code ${code}).`)
+      }
+      rmSync(file, { force: true })
+      console.log(`  warm-up ${label} ${suite}: ${((Date.now() - started) / 1000).toFixed(0)} s, not counted`)
+    }
+  }
+}
+
+export async function measureRounds(args, sides, scratch, run = runSuite) {
   let step = 0
   for (let round = 0; round < args.rounds; round += 1) {
     const order = round % 2 === 0 ? ['A', 'B'] : ['B', 'A']
@@ -190,7 +227,7 @@ async function measureRounds(args, sides, scratch) {
         const load = loadavg()[0]
         side.loads.push(load)
         const started = Date.now()
-        const { code, output } = await runSuite(suite, side.checkout, args.runs, file)
+        const { code, output } = await run(suite, side.checkout, args.runs, file)
         const seconds = ((Date.now() - started) / 1000).toFixed(0)
         if (!existsSync(file)) {
           console.error(output.trimEnd().split('\n').slice(-20).join('\n'))
@@ -235,12 +272,15 @@ function runCompare(args) {
   report(compareFiles(fileA, fileB), args.failOnSlower)
 }
 
-const argv = process.argv.slice(2)
-if (argv.length === 0 || argv.includes('--help')) {
-  console.log(USAGE)
-  process.exit(argv.length === 0 ? 1 : 0)
+async function main(argv) {
+  if (argv.length === 0 || argv.includes('--help')) {
+    console.log(USAGE)
+    process.exit(argv.length === 0 ? 1 : 0)
+  }
+  const args = parseArgs(argv)
+  if (args.positional[0] === 'compare') runCompare(args)
+  else if (args.positional.length === 2) await runAb(args)
+  else fail(`give two checkouts to measure, or compare two files.\n${USAGE}`)
 }
-const args = parseArgs(argv)
-if (args.positional[0] === 'compare') runCompare(args)
-else if (args.positional.length === 2) await runAb(args)
-else fail(`give two checkouts to measure, or compare two files.\n${USAGE}`)
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2))
