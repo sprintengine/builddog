@@ -84,6 +84,8 @@ export function TurnMeta({ entry, modelSwitched = false }: { entry: AssistantEnt
 // since what it was sent was `/compact`, but nobody asked for it.
 export function compactionLabel(entry: CompactionEntry): string {
   const words = copy.panels.agentChat.turnMeta
+  // `/clear` summarises nothing: the agent has none of what is above the line.
+  if (entry.cleared) return words.contextCleared
   const tokens =
     entry.preTokens === undefined
       ? undefined

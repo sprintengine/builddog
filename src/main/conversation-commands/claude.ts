@@ -13,68 +13,19 @@ import { copy } from '../../shared/copy'
 export const CLAUDE_COMMANDS_CLI = 'claude-code'
 
 /**
- * Commands Claude Code lists that a chat must not offer. The list was read off
- * Claude Code 2.1.284's own answer for a chat's options (67 rows), and each
- * entry is dropped for what it does to a chat, not for how it is spelled:
- * - `clear` (typed also as `reset` or `new`): starts a new CLI conversation.
- *   The chat would keep showing a history the model no longer has, and every
- *   "Edit from here" point would name the conversation it left.
- * - `resume`, `exit`, `quit`: leave the conversation the chat follows. Claude
- *   Code keeps them out of a headless list today; listed in case it stops.
- * - `model`, `effort`: the composer's model and effort controls own these. Set
- *   inside the CLI they would change behind a picker that still names the old
- *   value, and the next respawn would put the picker's value back.
- * - `workflow-launch-exec`, and any name starting with `_`: the CLI's plumbing
- *   for sessions a server launched, not something a person types.
- * The terminal-bound commands are dropped too (see `TERMINAL_ONLY`), as are
- * rows that only say where a command went (`(removed) …`, `Renamed to /…`).
+ * Whether a name Claude Code lists is one a person types. A chat offers every
+ * command the CLI lists and runs each as the CLI does (owner, 2026-12-09: no
+ * list of commands a chat hides; one that does nothing in a chat is the
+ * person's to find out). The one thing left out is the CLI's own plumbing,
+ * which it names with a leading underscore (`__remote-workflow`): those are
+ * sent by a server that launched the session, never typed.
  */
-const NOT_FOR_CHAT = new Set([
-  'clear',
-  'reset',
-  'new',
-  'resume',
-  'exit',
-  'quit',
-  'model',
-  'effort',
-  'workflow-launch-exec',
-])
-
-/**
- * Commands whose effect is on the CLI's own terminal screen (a prompt-bar
- * colour, a focus view, a status line), which a chat does not have. A live
- * session names these itself in its init (`terminal_slash_commands`) and that
- * list wins; a probe gets no init, so it uses the names Claude Code 2.1.336
- * reported there, less the two a chat can run (see `RUNS_IN_CHAT`), plus the
- * two it marks the same way but keeps out of a headless list (`exit`,
- * `statusline`).
- */
-const TERMINAL_ONLY = ['color', 'focus', 'statusline', 'exit']
-
-/**
- * Commands Claude Code marks as terminal-bound that do their work in a chat
- * all the same, each sent to Claude Code 2.1.336 with no terminal to see what
- * came back:
- * - `doctor`: Claude checks the installation as an ordinary turn and reports
- *   what it found.
- * - `reload-plugins`: answers with what it reloaded, and a chat is where a
- *   plugin installed from the app is first tried.
- * The other two answered with nothing a chat can use: `color` sets a colour
- * that only a terminal draws, and `focus` says it is not available.
- */
-const RUNS_IN_CHAT = new Set(['doctor', 'reload-plugins'])
-
-// A row that only points somewhere else: `/agents` reads "(removed) Ask Claude
-// to…", `/extra-usage` reads "Renamed to /usage-credits".
-const REDIRECT_DESCRIPTION = /^\s*(?:\(removed\)|renamed to \/)/i
+function typedByPeople(name: string): boolean {
+  return !name.startsWith('_')
+}
 
 /** A SlashCommand row as the CLI sends it; newer CLIs add `builtin`. */
 type SlashCommandRow = Partial<SlashCommand> & { builtin?: unknown }
-
-function offeredInChat(name: string, terminal: ReadonlySet<string>): boolean {
-  return !name.startsWith('_') && !NOT_FOR_CHAT.has(name) && (!terminal.has(name) || RUNS_IN_CHAT.has(name))
-}
 
 /**
  * The composer's rows from Claude Code's `supportedCommands()` (or a
@@ -91,19 +42,17 @@ function offeredInChat(name: string, terminal: ReadonlySet<string>): boolean {
  */
 export function mapClaudeCommands(
   rows: readonly unknown[],
-  context: { skills?: readonly string[] | null; terminal?: readonly string[] | null } = {},
+  context: { skills?: readonly string[] | null } = {},
 ): ConversationCommand[] {
   const skills = new Set(context.skills ?? [])
-  const terminal = new Set(context.terminal ?? TERMINAL_ONLY)
   const byName = new Map<string, { command: ConversationCommand; builtin: boolean }>()
   for (const raw of rows) {
     if (!raw || typeof raw !== 'object') continue
     const row = raw as SlashCommandRow
     const name = typeof row.name === 'string' ? row.name.trim().replace(/^\//, '') : ''
     // The composer inserts `/name ` and the CLI reads up to the first space.
-    if (!name || /\s/.test(name) || !offeredInChat(name, terminal)) continue
+    if (!name || /\s/.test(name) || !typedByPeople(name)) continue
     const description = typeof row.description === 'string' ? row.description.trim() : ''
-    if (REDIRECT_DESCRIPTION.test(description)) continue
     const builtin = row.builtin === true
     // Rows can share a name, and the CLI runs the one it marks as its own.
     const existing = byName.get(name)
@@ -132,16 +81,15 @@ export function mapClaudeCommands(
  * skill added since the probe) is added after them with its name alone.
  */
 export function claudeCommandsFromInit(
-  init: { slash_commands?: unknown; terminal_slash_commands?: unknown; skills?: unknown },
+  init: { slash_commands?: unknown; skills?: unknown },
   known: readonly ConversationCommand[],
 ): ConversationCommand[] | null {
   if (!Array.isArray(init.slash_commands)) return null
-  const terminal = new Set(strings(init.terminal_slash_commands) ?? TERMINAL_ONLY)
   const skills = new Set(strings(init.skills) ?? [])
   const names = new Set(
     strings(init.slash_commands)
       ?.map((name) => name.trim().replace(/^\//, ''))
-      .filter((name) => name && !/\s/.test(name) && offeredInChat(name, terminal)),
+      .filter((name) => name && !/\s/.test(name) && typedByPeople(name)),
   )
   const kept = known.filter((command) => names.has(command.name))
   const keptNames = new Set(kept.map((command) => command.name))
@@ -149,11 +97,6 @@ export function claudeCommandsFromInit(
     .filter((name) => !keptNames.has(name))
     .map((name) => ({ name, source: skills.has(name) ? 'skill' : 'custom' }))
   return [...kept, ...added]
-}
-
-/** The terminal-bound names a live session's init reports, or null when it reports none. */
-export function initTerminalCommands(init: { terminal_slash_commands?: unknown }): string[] | null {
-  return strings(init.terminal_slash_commands)
 }
 
 /** The skill names a live session's init reports, or null when it reports none. */

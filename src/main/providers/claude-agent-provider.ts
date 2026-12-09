@@ -92,7 +92,6 @@ import {
   CLAUDE_COMMANDS_CLI,
   claudeCommandsFromInit,
   initSkillNames,
-  initTerminalCommands,
   mapClaudeCommands,
   sameCommandNames,
 } from '../conversation-commands/claude'
@@ -271,6 +270,9 @@ type TrackedSubagent = {
 // foreground one is the turn's own work and is not listed.
 type TrackedTask = { task: ConversationBackgroundTask; background: boolean }
 
+/** The names Claude Code runs `/clear` under. */
+const CLEAR_COMMAND_NAMES: ReadonlySet<string> = new Set(['clear', 'reset', 'new'])
+
 type ActiveTurn = {
   turnId: string
   requestId: string
@@ -448,12 +450,14 @@ type SessionState = {
   // skills and which are bound to the terminal, so a later `commands_changed`
   // push is read the same way. Null until an init has said.
   commandSkills: string[] | null
-  terminalCommands: string[] | null
   // The exchange has already shown a local command's output (the CLI reports
   // it more than one way), and whether it compacted, whose divider already
   // says what `/compact` printed. Both reset when the exchange ends.
   commandOutputShown: boolean
   compactedInExchange: boolean
+  // The message in hand is the CLI's own `/clear`: the new session its next
+  // init names is the cleared one, and the transcript marks where.
+  clearing: boolean
   // How the session bills, once its init or its account has said (see
   // mapSdkMessage's state and `reportAccount`).
   usageBilling?: 'subscription' | 'api' | null
@@ -1011,7 +1015,6 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     if (message.subtype !== 'init' && message.subtype !== 'commands_changed') return
     if (message.subtype === 'init') {
       state.commandSkills = initSkillNames(message) ?? state.commandSkills
-      state.terminalCommands = initTerminalCommands(message) ?? state.terminalCommands
     }
     if (state.skillIds?.length || !state.workspaceRoot) return
     const known = conversationCommandsFor(CLAUDE_COMMANDS_CLI, state.workspaceRoot)
@@ -1019,7 +1022,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       message.subtype === 'init'
         ? claudeCommandsFromInit(message, known.commands)
         : Array.isArray(message.commands)
-          ? mapClaudeCommands(message.commands, { skills: state.commandSkills, terminal: state.terminalCommands })
+          ? mapClaudeCommands(message.commands, { skills: state.commandSkills })
           : null
     if (!next) return
     // An init repeats the same names every exchange; only a change is news.
@@ -1841,6 +1844,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       cost: true,
       contextMeter: false,
       liveModelSwitch: true,
+      // Claude Code runs the commands it lists when they open a message, its
+      // own `/model`, `/effort` and `/clear` among them.
+      agentCommands: true,
       mcpServerActions: ['reconnect', 'enable', 'disable', 'sign-in'],
       atMentions: true,
       steer: true,
@@ -1917,9 +1923,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         workflowPoll: null,
         monitorCalls: new Map(),
         commandSkills: null,
-        terminalCommands: null,
         commandOutputShown: false,
         compactedInExchange: false,
+        clearing: false,
       }
       sessions.set(input.sessionId, state)
       return [
@@ -2047,8 +2053,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // ahead of prose only: Claude Code runs a message as a slash command
       // when it starts with `/`, and read after a note it would be prose. The
       // skills stay loaded for the command either way.
-      const opensWithCommand =
-        leadingCommandFor(input.message, { cli: CLAUDE_COMMANDS_CLI, cwd: state.workspaceRoot }) !== null
+      const leadingCommand = leadingCommandFor(input.message, { cli: CLAUDE_COMMANDS_CLI, cwd: state.workspaceRoot })
+      const opensWithCommand = leadingCommand !== null
+      state.clearing = leadingCommand !== null && CLEAR_COMMAND_NAMES.has(leadingCommand)
       // Skills that wait for background work are not loaded yet, so the note
       // does not name them.
       const skillsLoaded = !skillsWaiting
@@ -3242,6 +3249,7 @@ export function mapSdkMessage(
     promptCacheTtl?: PromptCacheTtl | null
     commandOutputShown?: boolean
     compactedInExchange?: boolean
+    clearing?: boolean
     // The permission mode the child last said it runs in (its init's and its
     // status messages' `permissionMode`), and the one its first init named:
     // Claude can enter plan mode on its own (EnterPlanMode), which no mode the
@@ -3405,6 +3413,15 @@ export function mapSdkMessage(
   }
 
   if (messageSessionId && messageSessionId !== state.providerSessionId) {
+    // `/clear` leaves the session for a new, empty one. The history above
+    // stays on screen, so the transcript says where the agent's memory of it
+    // ends, as it does for a compaction.
+    if (state.clearing && state.providerSessionId) {
+      state.contextPromptTokens = 0
+      state.contextOutputTokens = 0
+      events.push(eventFor(state, 'context_compacted', { ...(turnId ? { turnId } : {}), cleared: true }))
+    }
+    state.clearing = false
     state.providerSessionId = messageSessionId
     events.push(
       eventFor(state, 'session_updated', {

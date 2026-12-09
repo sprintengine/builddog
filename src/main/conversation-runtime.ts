@@ -1793,6 +1793,7 @@ export class ConversationRuntime {
         if (ownsTurn(currentSession)) {
           this.applyTurnState(currentSession, emitted, requestId)
           currentSession.activeTurnAbort = null
+          if (emitted.completed && !emitted.failed) await this.followAgentModelCommand(currentSession, message)
           // Record only a cleanly completed turn (no failure) into history, so a
           // failed turn leaves history untouched and a retry re-sends without
           // duplicating the user message. Stateful providers keep their own.
@@ -2410,6 +2411,30 @@ export class ConversationRuntime {
       .then(() => this.applyModel(session, input))
     session.modelChangeTail = pending
     return pending
+  }
+
+  /**
+   * The agent ran its own `/model <name>` (a chat whose agent runs the
+   * commands it lists, `agentCommands`): the chat's recorded model follows, so
+   * every client's picker names the model the agent is on, and a child
+   * started later starts on it too. Only for a name the CLI's own model list
+   * has, as the picker would have sent it; any other name is the agent's to
+   * answer and the record stays as it was. Never fails the turn it follows.
+   */
+  private async followAgentModelCommand(session: RuntimeSession, message: string): Promise<void> {
+    if (session.capabilities?.agentCommands !== true || session.capabilities.liveModelSwitch !== true) return
+    const wanted = /^\/model\s+(\S+)\s*$/u.exec(message.trim())?.[1]?.toLowerCase()
+    if (!wanted) return
+    try {
+      const cli = cliForConversationProvider(session.providerId)
+      const { readDiscoveredCliModelCatalogs } = await import('./model-discovery/service')
+      const listed = (cli ? (await readDiscoveredCliModelCatalogs())[cli]?.models : null) ?? []
+      const modelId = listed.find((model) => model.id.toLowerCase() === wanted)?.id
+      if (modelId && modelId !== session.modelId)
+        await this.applyModel(session, { sessionId: session.sessionId, modelId })
+    } catch {
+      // The agent changed its model either way; only the record is behind.
+    }
   }
 
   private async applyModel(

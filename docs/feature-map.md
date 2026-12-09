@@ -30,6 +30,10 @@ Doc: `docs/conversations.md`. Tests: `src/main/conversation-runtime.test.ts`,
 
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
 `composerControls.tsx`, `composerContextPicker.tsx`; the slash commands in `src/main/conversation-commands/`.
+The slash list offers every command that the agent reports, with none held back by name. Where the agent
+lists its own model, effort or clear command, the message is sent to the agent as typed, the model and
+effort controls follow what it set (`followAgentModelCommand` in `src/main/conversation-runtime.ts`,
+`agentEffortCommand` in `composerAppCommands.ts`), and a cleared context draws a line in the chat.
 Its draft, and how each conversation was left, are kept on this device by the chat's address
 (`src/renderer/src/components/panels/agentChat/draftStore.ts`, `conversationViewState.ts`, keyed in
 `chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).

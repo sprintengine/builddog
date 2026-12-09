@@ -410,6 +410,8 @@ export function describeToolGroup(tools: RowTool[]): {
 
 /** "Context compacted · automatically · 182k → 24k". */
 export function compactionLabel(row: Extract<ConversationRow, { kind: "compaction" }>): string {
+  // `/clear` summarises nothing: the agent has none of what is above the line.
+  if (row.cleared) return copy.phone.conversations.conversationLogic.contextCleared;
   const tokens =
     row.preTokens === undefined
       ? undefined

@@ -178,6 +178,16 @@ test('a compaction gives the context back: the window holds what the summary lef
   expect(unread?.contextUsed).toBeUndefined()
 })
 
+test('a cleared context is a compaction entry marked as cleared', () => {
+  const projection = projectConversation([
+    event('user_message', 0, { turnId: 't1', text: '/clear' }),
+    event('turn_started', 1, { turnId: 't1' }),
+    event('context_compacted', 2, { turnId: 't1', cleared: true }),
+    event('turn_completed', 3, { turnId: 't1' }),
+  ])
+  expect(projection.entries.find((entry) => entry.kind === 'compaction')).toMatchObject({ cleared: true })
+})
+
 test('a compaction sits between its turn’s message and reply, or after the turn it followed', () => {
   const projection = projectConversation([
     event('user_message', 0, { turnId: 't1', text: 'First' }),

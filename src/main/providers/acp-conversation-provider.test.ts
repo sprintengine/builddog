@@ -1669,7 +1669,7 @@ test('acpAgentModels reads the model option before the older models state, and c
   expect(acpAgentModels({ configOptions: [] })).toBeUndefined()
 })
 
-test('ACP publishes the command list the agent sends outside a turn, filtered for chat, without touching turn state', async () => {
+test('ACP publishes the command list the agent sends outside a turn, all of it, without touching turn state', async () => {
   const published: ConversationCommandCatalog[] = []
   const stop = onConversationCommandsChanged((catalog) => published.push(catalog))
   const f = await fixture(false, undefined, { STRAY: '1' })
@@ -1677,11 +1677,13 @@ test('ACP publishes the command list the agent sends outside a turn, filtered fo
     // The handshake's list, then the session's, which replaces it.
     const own = published.filter((catalog) => catalog.cwd === f.root && catalog.cli === 'test')
     expect(own[0]?.commands.map((command) => command.name)).toEqual(['handshake'])
-    await expect.poll(() => conversationCommandsFor('test', f.root).commands.length).toBe(3)
+    await expect.poll(() => conversationCommandsFor('test', f.root).commands.length).toBe(5)
     expect(conversationCommandsFor('test', f.root).commands).toEqual([
       { name: 'review', description: 'Review changes', argumentHint: '[commit|branch]', source: 'cli' },
       { name: 'triage', description: 'Sort the open issues.', source: 'skill' },
       { name: 'changelog', description: 'Draft a changelog entry.', source: 'custom' },
+      { name: 'always-approve', description: 'Toggle approvals', argumentHint: 'on|off', source: 'cli' },
+      { name: 'exit', description: 'Leave', source: 'cli' },
     ])
     // Text the agent streamed outside a turn is not carried into the next one.
     const events = await turn(f, 'first')
@@ -1697,7 +1699,7 @@ test('ACP publishes the command list the agent sends outside a turn, filtered fo
 test('ACP replaces the published command list when the agent sends a new one', async () => {
   const f = await fixture()
   try {
-    await expect.poll(() => conversationCommandsFor('test', f.root).commands.length).toBe(3)
+    await expect.poll(() => conversationCommandsFor('test', f.root).commands.length).toBe(5)
     const events = await turn(f, '/refresh')
     expect(events.at(-1)?.type).toBe('turn_completed')
     expect(conversationCommandsFor('test', f.root).commands).toEqual([
