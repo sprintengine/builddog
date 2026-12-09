@@ -10,6 +10,7 @@ import {
   ASAR_BUDGET_BYTES,
   checkAsar,
   checkUnpacked,
+  checkUnpackedRequires,
   fileEntries,
   filesUnder,
   findAsars,
@@ -162,6 +163,22 @@ test('archive bytes no entry points to, or too few, fail', () => {
   const entries = [entry('out/main/index.js', { size: 30 }), entry('node_modules/node-pty/pty.node', { size: 40, unpacked: true })]
   assert.match(checkUnpacked({ entries, dataBytes: 70, unpackedOnDisk: [] })[0], /holds 70 bytes of file data, but its packed files account for 30/u)
   assert.match(checkUnpacked({ entries, dataBytes: 20, unpackedOnDisk: [] })[0], /cut short/u)
+})
+
+test('an unpacked script whose required chunk is unpacked with it passes', () => {
+  const files = {
+    'out/main/extension-worker.js': 'const runtime = require("./rolldown-runtime-abc.js");\nrequire("node:fs")',
+    'out/main/rolldown-runtime-abc.js': 'exports.x = 1',
+    'node_modules/node-pty/lib/index.js': 'require("./missing.js")',
+  }
+  assert.deepEqual(checkUnpackedRequires({ unpackedOnDisk: Object.keys(files), read: (path) => files[path] }), [])
+})
+
+test('an unpacked script that requires a chunk left in the archive fails', () => {
+  const files = { 'out/main/extension-worker.js': 'const runtime = require("./rolldown-runtime-abc.js");' }
+  const problems = checkUnpackedRequires({ unpackedOnDisk: Object.keys(files), read: (path) => files[path] })
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /^out\/main\/extension-worker\.js is unpacked and requires out\/main\/rolldown-runtime-abc\.js, /u)
 })
 
 test('a long list of duplicates is cut to ten names', () => {
