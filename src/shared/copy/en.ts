@@ -13036,18 +13036,63 @@ export const en = {
     agents: {
       headline: ['Pick your', 'agents.'],
       sentence: 'Add the agents that you want to work with now, or later from Settings.',
+      // The rows, and the installs that setupAgents.ts runs.
+      looking: 'Looking for the agents that BuildDog can run…',
+      listFailed: (reason: string | null) =>
+        reason ? `The list of agents could not be loaded: ${reason}` : 'The list of agents could not be loaded.',
+      checkFailed: (reason: string | null) =>
+        reason
+          ? `BuildDog could not check which agents are on this computer: ${reason}`
+          : 'BuildDog could not check which agents are on this computer.',
+      versionInstalled: (version: string) => `Version ${version} is installed`,
+      installed: 'Installed',
+      notInstalled: 'Not installed',
+      checking: 'Checking whether it is installed…',
+      couldNotCheck: 'BuildDog could not check whether it is installed',
+      installing: 'Installing…',
+      installingName: (name: string) => `Installing ${name}`,
+      didNotInstall: 'The install did not finish',
+      install: 'Install',
+      installName: (name: string) => `Install ${name}`,
+      default: 'Default',
+      makeDefault: 'Make default',
+      makeNameDefault: (name: string) => `Make ${name} the default`,
+      showMore: (count: number) => `Show ${count} more`,
+      noneInstalled: 'A chat needs at least one agent. Install one here, or later from Settings.',
+      noInstaller: (name: string) => `BuildDog has no way to install ${name} on this computer.`,
+      methodUnavailable: (name: string, method: string, reason: string | null) =>
+        reason
+          ? `${name} could not be installed with ${method}, because ${reason}.`
+          : `${name} could not be installed with ${method} on this computer.`,
+      installFailed: (name: string, reason: string | null) =>
+        reason ? `${name} could not be installed: ${reason}` : `${name} could not be installed.`,
     },
 
     // src/renderer/src/components/setup/steps/look.tsx
     look: {
       headline: ['Make it', 'yours.'],
       sentence: 'Pick a theme. You can change it at any time.',
+      themes: 'Themes',
     },
 
     // src/renderer/src/components/setup/steps/behave.tsx
     behave: {
       headline: ['How should', 'agents behave?'],
       sentence: 'Three habits that people set once. The usual choice is already picked.',
+      followUpQuestion: 'When you send a message while an agent is working',
+      queue: 'It waits its turn',
+      queueDescription: 'The agent finishes what it is doing, then reads your message.',
+      steer: 'It steers the agent',
+      steerDescription: 'The agent reads your message straight away and changes course.',
+      permissionQuestion: 'Before an agent runs a command or edits a file',
+      manual: 'Ask me',
+      manualDescription: 'You approve each one.',
+      auto: 'Decide for me',
+      autoDescription: 'It asks only when something looks risky.',
+      bypass: 'Never ask',
+      bypassDescription: 'For a machine that you can throw away.',
+      worktree: 'Give every chat its own copy of the code',
+      worktreeDescription: 'Agents work in separate git worktrees, so they never trip over each other.',
     },
 
     // src/renderer/src/components/setup/steps/projects.tsx

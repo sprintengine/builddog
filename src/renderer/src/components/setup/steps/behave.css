@@ -1,0 +1,88 @@
+/* The behaviour step of first-run setup (steps/behave.tsx): the small loop on
+ * each answer to "what does a message do while an agent works". A bar of work
+ * runs across, and the message (orange) arrives above it. Waiting its turn, it
+ * drops in at the end of the work; steering, it drops in straight away. Only
+ * the picked answer moves. */
+
+.setup-behave-demo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: calc(var(--sem-space-3xl) + var(--sem-space-md));
+  margin-bottom: var(--sem-space-sm);
+}
+
+.setup-behave-demo i,
+.setup-behave-demo b {
+  position: absolute;
+  top: calc(var(--sem-space-lg) + 1px);
+  height: var(--sem-space-sm);
+  border-radius: var(--sem-radius-chip);
+}
+
+.setup-behave-demo i {
+  left: 0;
+  right: 0;
+  background: var(--border-default);
+}
+
+.setup-behave-demo b {
+  left: 30%;
+  width: calc(var(--sem-space-3xl) + var(--sem-space-3xs));
+  background: var(--brand-orange);
+}
+
+.setup-option[aria-checked='true'] .setup-behave-demo[data-behavior='queue'] b {
+  animation: setup-behave-wait 2.6s infinite;
+}
+
+.setup-option[aria-checked='true'] .setup-behave-demo[data-behavior='steer'] b {
+  animation: setup-behave-steer 2.6s infinite;
+}
+
+@keyframes setup-behave-wait {
+  0%,
+  15% {
+    left: 30%;
+    top: 0;
+    opacity: 0;
+  }
+  25%,
+  70% {
+    left: 30%;
+    top: 0;
+    opacity: 1;
+  }
+  85%,
+  100% {
+    left: calc(100% - var(--sem-space-3xl) - var(--sem-space-3xs));
+    top: calc(var(--sem-space-lg) + 1px);
+    opacity: 1;
+  }
+}
+
+@keyframes setup-behave-steer {
+  0%,
+  15% {
+    left: 30%;
+    top: 0;
+    opacity: 0;
+  }
+  25% {
+    left: 30%;
+    top: 0;
+    opacity: 1;
+  }
+  40%,
+  100% {
+    left: 30%;
+    top: calc(var(--sem-space-lg) + 1px);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-option[aria-checked='true'] .setup-behave-demo b {
+    animation: none;
+  }
+}

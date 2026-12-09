@@ -1,0 +1,17 @@
+/* The agents step of first-run setup (steps/agents.tsx). Colours come from
+ * the setup surface's brand variables (assets/setup.css). */
+
+.setup-agents-default {
+  flex: none;
+  padding: var(--sem-space-3xs) var(--sem-space-sm);
+  border-radius: var(--sem-radius-pill);
+  background: var(--brand-ink);
+  color: var(--brand-cream);
+  font-size: var(--sem-font-size-micro);
+  font-weight: var(--sem-font-weight-emphasis);
+}
+
+.setup-agents-more {
+  font-weight: var(--sem-font-weight-regular);
+  color: var(--text-muted);
+}

@@ -59,7 +59,7 @@ export type CliInstallProgress = {
 // The method a row installs when nobody picked one: the recommended one that can
 // actually run, else anything that can, else the first — so the caller can still
 // report WHY it cannot run rather than silently finding nothing.
-function preferredMethodId(methods: CliInstallMethodInfo[]): string {
+export function preferredMethodId(methods: CliInstallMethodInfo[]): string {
   const preferred =
     methods.find((method) => method.recommended && method.available) ??
     methods.find((method) => method.available) ??

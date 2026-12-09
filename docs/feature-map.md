@@ -799,7 +799,9 @@ are `copy.setup`, one block for each step. Whether it shows is `shouldShowFirstR
 `src/renderer/src/store/onboardingState.ts`, over the `firstRunSetupDone` setting. When it ends, `WorkspaceManager`
 opens one new chat with the sidebar hidden until that chat's first message. Desktop only: setup is about this
 computer, so a browser tab, the phone and a second window never show it. Tests:
-`src/renderer/src/store/firstRunSetup.test.ts`.
+`src/renderer/src/store/firstRunSetup.test.ts`. The agents step's installs run in `src/renderer/src/components/setup/setupAgents.ts`, so that one keeps
+going after Continue; the look and behaviour steps' helpers are `setupThemes.ts` and `setupBehave.ts` beside it. Tests:
+`src/renderer/src/components/setup/setupAgents.test.ts`, `src/renderer/src/components/setup/setupThemesAndBehave.test.ts`.
 
 **Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):
 `src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
