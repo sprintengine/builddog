@@ -80,6 +80,28 @@ export const ALLOWED_PACKAGES = new Set([
   'fflate',
   'nanoid',
   'undici-types',
+  // The server's extension host reads an extension's source as written:
+  // es-module-lexer finds its imports and sucrase strips its types. The server
+  // looks for both when it starts (RUNTIME_PACKAGES in studio-server.ts).
+  'es-module-lexer',
+  'sucrase',
+  // sucrase's
+  '@jridgewell/gen-mapping',
+  '@jridgewell/resolve-uri',
+  '@jridgewell/sourcemap-codec',
+  '@jridgewell/trace-mapping',
+  'any-promise',
+  'commander',
+  'fdir',
+  'lines-and-columns',
+  'mz',
+  'object-assign',
+  'picomatch',
+  'pirates',
+  'thenify',
+  'thenify-all',
+  'tinyglobby',
+  'ts-interface-checker',
 ])
 
 // ripgrep's binary comes in one optional package per platform, and npm
@@ -88,10 +110,11 @@ const ALLOWED_PATTERNS = [/^@vscode\/ripgrep-[a-z0-9-]+$/u]
 
 // 48 MiB on macOS arm64 when this was written: out/ is 40 MB of it, and the
 // node_modules above are about 10 MB. docx and its dependencies took it to
-// 52 MiB. The budget leaves room for the app to grow
-// and none for one of the renderer's packages, the smallest of which by
-// itself would not fit (excalidraw's 46 MB, mermaid's 75 MB, Monaco's 104 MB).
-export const ASAR_BUDGET_BYTES = 64 * 1024 * 1024
+// 52 MiB. By December 2026 the app's own growth had taken Linux to 62 MiB, and
+// sucrase with es-module-lexer took it to 66 MiB. The budget leaves room for
+// the app to grow and none for one of the renderer's larger packages
+// (mermaid's 75 MB, Monaco's 104 MB).
+export const ASAR_BUDGET_BYTES = 72 * 1024 * 1024
 
 export function isAllowedPackage(name, allowed = ALLOWED_PACKAGES, patterns = ALLOWED_PATTERNS) {
   return allowed.has(name) || patterns.some((pattern) => pattern.test(name))
