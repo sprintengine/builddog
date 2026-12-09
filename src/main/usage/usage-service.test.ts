@@ -268,3 +268,26 @@ test('a session whose log its agent deleted is still counted, until it moved or 
   assert.deepEqual(cache.entries.map((kept) => kept.key).sort(), ['claude-code:deleted', 'claude-code:elsewhere/moved'])
   await usage.dispose()
 })
+
+test('a Claude Code session read again without its deleted subagent logs keeps what they spent', async () => {
+  let round = 0
+  const usage = service(async (_roots, _previous, onEntry) => {
+    round += 1
+    // The main log and its subagents' logs, then the main log alone, grown by an hour.
+    if (round === 1) onEntry({ ...entry('s1', 0), buckets: [[H0, 'm', '', 30, 0, 0, 0, 4, 0]] })
+    if (round === 2)
+      onEntry({
+        ...entry('s1', 0, '2'),
+        buckets: [
+          [H0, 'm', '', 10, 0, 0, 0, 1, 0],
+          [H0 + HOUR, 'm', '', 5, 0, 0, 0, 1, 0],
+        ],
+      })
+    return { sources: [], groups: 1, changed: 1, removed: [] }
+  })
+  await usage.refresh()
+  await usage.refresh()
+  const result = await usage.registry.query('insights', { from: H0, to: H0 + 2 * HOUR })
+  assert.deepEqual(result.ok ? [result.rows[0]?.tokens.input, result.rows[0]?.requests] : null, [35, 5])
+  await usage.dispose()
+})

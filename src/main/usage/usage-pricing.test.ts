@@ -206,3 +206,28 @@ test('the live list keeps the one-hour cache write and the price past a prompt s
     'a speed the list does not price pays the standard price',
   )
 })
+
+test('a long prompt at a speed priced only for a short one is raised by what the speed adds', () => {
+  const table = parseLiteLlmPrices({
+    'gpt-half-long': {
+      input_cost_per_token: 5e-6,
+      output_cost_per_token: 30e-6,
+      input_cost_per_token_above_272k_tokens: 10e-6,
+      output_cost_per_token_above_272k_tokens: 45e-6,
+      input_cost_per_token_priority: 12.5e-6,
+      output_cost_per_token_priority: 75e-6,
+    },
+    // One provider lists a long-context price for the name and the other does not: it is still one price.
+    'vendor-a/shared-long': {
+      input_cost_per_token: 1e-6,
+      output_cost_per_token: 2e-6,
+      input_cost_per_token_above_200k_tokens: 2e-6,
+      output_cost_per_token_above_200k_tokens: 3e-6,
+    },
+    'vendor-b/shared-long': { input_cost_per_token: 1e-6, output_cost_per_token: 2e-6 },
+  })
+  const fast = ratesForRow(table.get('gpt-half-long')!, 'fast', 272)
+  assert.ok(Math.abs(fast.input - 25e-6) < 1e-12)
+  assert.ok(Math.abs(fast.output - 112.5e-6) < 1e-12)
+  assert.equal(table.get('shared-long')?.input, 1e-6)
+})

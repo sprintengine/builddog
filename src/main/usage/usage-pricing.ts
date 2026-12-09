@@ -162,11 +162,14 @@ const LONG_CONTEXT_FIELD = /^input_cost_per_token_above_(\d+)k_tokens$/
 /**
  * Rates for a row: the long-context price when its requests' prompts ran past
  * the size the list charges more from (`over`, in thousands of tokens), and
- * within that the premium speed's when the list prices one. A premium speed
- * the list does not price is costed at the standard price, which
- * under-reports it, rather than as unpriced: the tokens were billed at least
- * that, and the model's row should not lose its cost over a tier the price
- * list has not caught up with.
+ * within that the premium speed's when the list prices one. A long prompt at a
+ * premium speed that the list prices only for a short prompt takes the
+ * long-context price raised by what the speed adds to the list price, so it
+ * never costs less than the short prompt did. A premium speed the list does
+ * not price at all is costed at the standard price, which under-reports it,
+ * rather than as unpriced: the tokens were billed at least that, and the
+ * model's row should not lose its cost over a tier the price list has not
+ * caught up with.
  */
 export function ratesForRow(
   rates: ModelRates,
@@ -174,7 +177,11 @@ export function ratesForRow(
   over: number | undefined,
 ): TokenRates {
   const size: SpeedRates = (over ? rates.above?.find((tier) => over >= tier.over) : undefined) ?? rates
-  return (speed && size[speed]) || size
+  if (!speed) return size
+  const premium = size[speed]
+  if (premium) return premium
+  const listed = rates[speed]
+  return listed && rates.input > 0 ? scaled(size, listed.input / rates.input) : size
 }
 
 const finite = (value: unknown): number | null =>
@@ -219,8 +226,13 @@ export function parseLiteLlmPrices(document: unknown): Map<string, ModelRates> {
   return table
 }
 
-// Both were built by the same code from the same fields, so their members are in the same order.
-const sameRates = (a: ModelRates, b: ModelRates): boolean => a === b || JSON.stringify(a) === JSON.stringify(b)
+// Two providers list one name at the same price when their list prices agree
+// at each speed. Only one of them listing a long-context price does not make
+// the name ambiguous: the first listed is kept, as it was before those prices
+// were read. Both were built by the same code from the same fields, so their
+// members are in the same order.
+const sameRates = (a: ModelRates, b: ModelRates): boolean =>
+  a === b || JSON.stringify({ ...a, above: undefined }) === JSON.stringify({ ...b, above: undefined })
 
 const rec = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null

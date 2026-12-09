@@ -211,7 +211,8 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
     for (const [key, entry] of entries) previous[key] = entry.fp
     let changed = 0
     const result = await runScan(roots(), previous, (entry) => {
-      entries.set(entry.key, entry)
+      const known = entries.get(entry.key)
+      entries.set(entry.key, known ? withDeletedParts(known, entry) : entry)
       changed += 1
     })
     // A log that is gone takes its session out of the count, except where the
@@ -440,6 +441,33 @@ export function appUsageService(deps: Pick<UsageServiceDeps, 'dataDir' | 'getWor
     getWorkspaces: deps.getWorkspaces,
     workerPath: join(__dirname, 'usage-scan-worker.js'),
   })
+}
+
+/**
+ * A Claude Code session read again, with what its last read counted and this
+ * one no longer finds. Claude Code deletes a session's subagent logs each by
+ * its own age, ahead of the main log, and the session is then read again from
+ * what is left; its logs only ever grow otherwise, so in each hour the larger
+ * of each count is the truer one.
+ */
+function withDeletedParts(known: UsageCacheEntry, next: UsageCacheEntry): UsageCacheEntry {
+  if (next.src !== 'claude-code' || known.src !== 'claude-code') return next
+  const keyOf = (bucket: UsageCacheEntry['buckets'][number]): string =>
+    JSON.stringify([bucket[0], bucket[1], bucket[2], bucket[9] ?? null, bucket[11] ?? 0])
+  const buckets = new Map(next.buckets.map((bucket) => [keyOf(bucket), bucket]))
+  for (const old of known.buckets) {
+    const bucket = buckets.get(keyOf(old))
+    if (!bucket) {
+      buckets.set(keyOf(old), old)
+      continue
+    }
+    for (const index of [3, 4, 5, 6, 7, 8] as const) bucket[index] = Math.max(bucket[index], old[index])
+    if (old[10]) {
+      bucket[9] ??= null
+      bucket[10] = Math.max(bucket[10] ?? 0, old[10])
+    }
+  }
+  return { ...next, buckets: [...buckets.values()] }
 }
 
 /** Why a report's window cannot be read, or null when it can. */
