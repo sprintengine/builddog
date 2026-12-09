@@ -84,7 +84,7 @@ test('an unexpected package fails and is named', () => {
 test('an archive over its budget fails', () => {
   const problems = checkAsar({ packages: ['ignore'], size: ASAR_BUDGET_BYTES + 1 })
   assert.equal(problems.length, 1)
-  assert.match(problems[0], /over its 64\.0 MiB budget/)
+  assert.match(problems[0], /over its 72\.0 MiB budget/)
   assert.deepEqual(checkAsar({ packages: [], size: 2048 }, { budget: 1024 }).length, 1)
 })
 
