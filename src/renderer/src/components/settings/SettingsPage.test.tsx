@@ -146,3 +146,69 @@ test('the Chats row leaves the page and shows the chats', async () => {
   expect(useWorkspaceStore.getState().activeGlobalSurface).toBeNull()
   expect(useWorkspaceStore.getState().settingsOverlay.initialTab, 'the next plain open starts on General').toBeNull()
 })
+
+function typeInSearch(text: string): void {
+  const field = host.querySelector<HTMLInputElement>('input[type="search"]')
+  if (!field) throw new Error('no search field')
+  const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
+  setValue?.call(field, text)
+  field.dispatchEvent(new window.Event('input', { bubbles: true }))
+}
+
+function dimmedSections(): string[] {
+  return [...host.querySelectorAll('[role="tab"]')]
+    .filter((tab) => tab.className.includes('opacity-35'))
+    .map((tab) => tab.id.replace('settings-tab-', ''))
+}
+
+test('searching moves to the section of the best match, dims the others and lights the setting', async () => {
+  await openPage('general')
+  await act(async () => typeInSearch('window mat'))
+  await settle()
+  expect(selectedSection()).toBe('appearance')
+  // Every section is still there; only Appearance holds something found.
+  expect(host.querySelectorAll('[role="tab"]').length).toBeGreaterThan(10)
+  expect(dimmedSections()).not.toContain('appearance')
+  expect(dimmedSections()).toContain('general')
+  expect(host.querySelectorAll('.settings-spotlight-dim')).toHaveLength(1)
+
+  // Emptying the field puts everything back.
+  await act(async () => typeInSearch(''))
+  await settle()
+  expect(dimmedSections()).toEqual([])
+  expect(host.querySelector('.settings-spotlight-dim')).toBeNull()
+  expect(selectedSection()).toBe('appearance')
+})
+
+test('a section found by its name is shown whole', async () => {
+  await openPage('appearance')
+  await act(async () => typeInSearch('general'))
+  await settle()
+  expect(selectedSection()).toBe('general')
+  expect(dimmedSections()).not.toContain('general')
+  expect(host.querySelector('.settings-spotlight-dim')).toBeNull()
+})
+
+test('the arrow keys step through the sections that hold something found', async () => {
+  await openPage('general')
+  await act(async () => typeInSearch('chat'))
+  await settle()
+  expect(selectedSection()).toBe('appearance')
+  expect(dimmedSections()).not.toContain('general')
+
+  const field = host.querySelector<HTMLInputElement>('input[type="search"]')
+  await act(async () => {
+    field?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))
+  })
+  await settle()
+  expect(selectedSection()).toBe('general')
+  expect(host.querySelectorAll('.settings-spotlight-dim')).toHaveLength(1)
+})
+
+test('a search with no match says so', async () => {
+  await openPage('general')
+  await act(async () => typeInSearch('zzzz'))
+  await settle()
+  expect(host.querySelector('[role="status"]')?.textContent).toBe('No settings found')
+  expect(dimmedSections()).toContain('general')
+})

@@ -12362,6 +12362,12 @@ export const en = {
       secureStorageIsUnavailableSo: 'Secure storage is unavailable, so this is kept for the current session only.',
     },
     // src/renderer/src/components/settings/settingsRegistry.ts
+    // src/renderer/src/components/settings/SettingsSearchField.tsx
+    settingsSearch: {
+      search: 'Search',
+      searchSettings: 'Search settings',
+      noSettingsFound: 'No settings found',
+    },
     settingsRegistry: {
       keepRunningWhenTheLast: 'Keep running when the last window closes',
       pauseIdleTerminalsAfter: 'Pause idle terminals after',

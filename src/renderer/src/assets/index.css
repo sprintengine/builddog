@@ -1428,6 +1428,30 @@ samp,
   background-color: var(--sem-color-find-match-current);
 }
 
+/* What a Settings search found (settings/settingsSearch.ts), shown by
+   contrast alone (owner, 2026-12-09: no coloured ring, no glow). The page
+   drops back behind a layer of its own ground, cut away over each found row,
+   so the found rows keep their full ink and everything else stays readable
+   but quiet. The layer takes no pointer. */
+.settings-spotlight-dim {
+  position: absolute;
+  inset: 0;
+  background-color: color-mix(in oklab, var(--bg-surface) 72%, transparent);
+  animation: settings-spotlight-in var(--motion-normal) var(--motion-ease);
+}
+
+@keyframes settings-spotlight-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-spotlight-dim {
+    animation: none;
+  }
+}
+
 /* Quoted passages (agentChat/quoteHighlights.tsx), painted the same way: the
    gold tint behind a passage a quote in the draft cites, half as strong for a
    quote already sent. Tint alone, no underline, so a link or emphasis inside
