@@ -140,6 +140,16 @@ function getManagedNpmPrefixDir(platform: NodeJS.Platform = process.platform): s
   return join(studioHomeDir(), 'node')
 }
 
+/**
+ * Where the app keeps the command-line tools that it installs itself: the bin
+ * folder of the npm prefix above, which every probe, terminal and agent already
+ * has on its PATH. A `gh` that setup downloads lands here too.
+ */
+export function managedToolBinDir(platform: NodeJS.Platform = process.platform): string {
+  const prefixDir = getManagedNpmPrefixDir(platform)
+  return platform === 'win32' ? prefixDir : join(prefixDir, 'bin')
+}
+
 /** Directory holding the managed `node`/`npm` shims. */
 export function getManagedRuntimeShimDir(platform: NodeJS.Platform = process.platform): string {
   if (platform === 'win32') {

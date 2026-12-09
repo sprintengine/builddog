@@ -818,6 +818,18 @@ list is `src/renderer/src/components/setup/packSetupModel.ts`, and the plugins s
 in `src/renderer/src/components/setup/popularPlugins.ts`. Tests:
 `src/renderer/src/components/setup/packSetupModel.test.ts`.
 
+**Setup's clone step** (opened from the projects step): `src/renderer/src/components/setup/steps/clone.tsx`, with its
+logic in `src/renderer/src/components/setup/cloneRepositories.ts`. A row for GitHub (`gh`), GitLab (`glab`) and Gitea,
+Forgejo and Codeberg (`tea`) reads the Version control probe, installs the tool (`versionControl.install`,
+`src/main/forge-cli-install.ts`: Homebrew where it is, else GitHub's checksummed release of `gh` in the app's own
+tool folder) and signs in through the browser (`providers.signIn*`, the flows in
+`src/server/machine/machine-sign-in.ts`, which the desktop's own server serves too). The repositories come a page at a
+time from `versionControl.listRepositories` (`src/main/forge-repositories.ts`), and the ticked ones are cloned with
+`github.clone` and handed to the projects step as `clonedProjects`. The window's calls are
+`src/renderer/src/studio/forgeSetup.ts`. Tests: `src/renderer/src/components/setup/cloneRepositories.test.ts`,
+`src/main/forge-cli-install.test.ts`, `src/main/forge-repositories.test.ts`,
+`src/server/machine/machine-sign-in.test.ts`.
+
 **Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):
 `src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
 `settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's

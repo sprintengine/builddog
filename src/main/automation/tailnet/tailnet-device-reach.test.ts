@@ -640,6 +640,8 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'github.newProject',
           'versionControl.probeProviders',
           'versionControl.probeHostGh',
+          'versionControl.install',
+          'versionControl.listRepositories',
           'git.checkoutChanged',
           'git.changelistsChanged',
           'github.cloneProgress',
