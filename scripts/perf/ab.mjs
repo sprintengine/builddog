@@ -163,8 +163,8 @@ async function runAb(args) {
   const scratch = mkdtempSync(join(tmpdir(), 'builddog-ab-run-'))
 
   const sides = {
-    A: { checkout: checkoutA, samples: {}, units: {}, loads: [] },
-    B: { checkout: checkoutB, samples: {}, units: {}, loads: [] },
+    A: { checkout: checkoutA, samples: {}, units: {}, loads: [], failures: [] },
+    B: { checkout: checkoutB, samples: {}, units: {}, loads: [], failures: [] },
   }
   console.log(
     `[measure-ab] ${args.rounds} round(s) of ${args.suite.join(', ')}, ${args.runs} launch(es) for each sample, ` +
@@ -183,7 +183,16 @@ async function runAb(args) {
       commit: gitCommit(side.checkout),
       samples: side.samples,
       units: side.units,
-      extra: { ab: { side: label, suite: args.suite, rounds: args.rounds, runs: args.runs, loads: side.loads } },
+      extra: {
+        ab: {
+          side: label,
+          suite: args.suite,
+          rounds: args.rounds,
+          runs: args.runs,
+          loads: side.loads,
+          failures: side.failures,
+        },
+      },
     })
     writeMetricsFile(join(outDir, `${label.toLowerCase()}.json`), files[label])
   }
@@ -209,6 +218,7 @@ export async function warmUp(args, sides, scratch, run = runSuite) {
         console.error(output.trimEnd().split('\n').slice(-20).join('\n'))
         fail(`the warm-up of side ${label}, ${suite} wrote no metrics (exit code ${code}).`)
       }
+      recordFailure(sides[label], 'warm-up', suite, code, output)
       rmSync(file, { force: true })
       console.log(`  warm-up ${label} ${suite}: ${((Date.now() - started) / 1000).toFixed(0)} s, not counted`)
     }
@@ -240,11 +250,22 @@ export async function measureRounds(args, sides, scratch, run = runSuite) {
         }
         // The typeable script writes its timings before its handoff check, so a
         // failed check still gives a sample; it is reported rather than dropped.
+        recordFailure(side, round + 1, suite, code, output)
         const note = code === 0 ? '' : ` (exited ${code} after writing its timings: ${lastLine(output)})`
         console.log(`  round ${round + 1} ${label} ${suite}: ${seconds} s, load ${load.toFixed(1)}${note}`)
       }
     }
   }
+}
+
+// A run that wrote its timings and then exited with an error failed a check of
+// its own: the typeable suite's handoff check, which fails on a lost keystroke
+// or on a box and a panel that do not match. The timings are kept as a sample,
+// and the failure goes into the side's output file with the check's own words,
+// so that the nightly report can name it rather than leave it in a log.
+function recordFailure(side, round, suite, code, output) {
+  if (code === 0) return
+  ;(side.failures ??= []).push({ round, suite, code, message: lastLine(output).replace(/^\[[\w-]+\]\s*/, '') })
 }
 
 function lastLine(output) {

@@ -18,14 +18,18 @@ name: Nightly performance
 #
 # The report (scripts/perf/nightly-report.mjs) is the only judge. A measuring
 # step that fails carries on to the report, which reads the files that the
-# steps left. A regression is reported in the issue, and the run stays green
-# because it did its work. A run that did not do its work, because a file is
-# missing or a suite has no timings, is reported as INCOMPLETE in the issue
-# and fails the run, so that a broken nightly can never pass for a clean one.
+# steps left. A regression, which is a count above its ceiling or a failed
+# check of the typeable suite on tonight's commit, is reported in the issue,
+# and the run stays green because it did its work. A run that did not do its
+# work, because a file is missing, a suite has no timings or a timing from last
+# night is missing tonight, is reported as INCOMPLETE in the issue and fails
+# the run, so that a broken nightly can never pass for a clean one.
 #
 # The floors that decide when a timing counts as slower have not yet been
-# measured on a hosted runner, so a slower timing is reported as possible, not
-# certain, apart from the counts. Dispatching the workflow with `calibrate`
+# measured on a hosted runner, so a slower timing is only possible. It goes to
+# the run's summary and nowhere else: it opens no issue, adds no comment, and
+# does not keep an open issue from being closed on a night that is otherwise
+# clean. Dispatching the workflow with `calibrate`
 # measures tonight's commit against itself and writes only the spread to the
 # run's summary, with no counts and no issue. The floors in
 # scripts/perf/compare.mjs are set from a few of those runs, and then
@@ -81,6 +85,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Find tonight's and last night's commits
@@ -120,7 +125,8 @@ jobs:
     if: ${{ needs.resolve.outputs.public == 'true' }}
     runs-on: macos-latest
     # Two installs and two builds take about ten minutes, the counts about two,
-    # and the comparison about fifteen; the rest is room for a slow runner.
+    # and the comparison about fifteen. The comparison has a timeout of its own,
+    # so that a comparison which hangs still leaves time for the report.
     timeout-minutes: 75
     permissions:
       contents: read
@@ -135,6 +141,7 @@ jobs:
       - name: Checkout tonight's commit
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           ref: ${{ needs.resolve.outputs.tonight }}
           path: tonight
 
@@ -142,6 +149,7 @@ jobs:
         if: ${{ !inputs.calibrate && needs.resolve.outputs.skip_timings == '' }}
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           ref: ${{ needs.resolve.outputs.last_night }}
           path: last-night
 
@@ -192,6 +200,7 @@ jobs:
       # tonight is slower. Tonight's copy of the harness measures both.
       - name: Compare the timings
         if: ${{ !inputs.calibrate && needs.resolve.outputs.skip_timings == '' }}
+        timeout-minutes: 35
         continue-on-error: true
         working-directory: tonight
         run: npm run measure:ab -- ../last-night . --suite startup,typeable --out "$REPORTS/ab"
@@ -200,6 +209,7 @@ jobs:
       # should read the same, and the spread is what the floors must sit above.
       - name: Compare tonight's commit with itself
         if: ${{ inputs.calibrate }}
+        timeout-minutes: 35
         continue-on-error: true
         working-directory: tonight
         run: npm run measure:ab -- . . --suite startup,typeable --out "$REPORTS/ab"

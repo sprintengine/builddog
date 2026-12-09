@@ -11,19 +11,24 @@
 //        [--dry-run] [--open-issue <number>]
 //   node scripts/perf/nightly-report.mjs --calibrate --tonight <sha> --ab <dir> [--summary <file>]
 //
-// Tonight is a regression when a count is above its ceiling. That is certain,
-// because a count is the same on every run. A timing that the A/B comparison
-// of last night's commit (side A) against tonight's (side B) calls slower is
-// only a possible regression until the comparison's floors in compare.mjs have
-// been set from calibration runs on the hosted runner, and it is reported
-// apart from the counts and in those words. Once they have been, set
-// TIMINGS_CALIBRATED below to true, and a slower timing counts as certain too.
+// Tonight is a regression when a count is above its ceiling, or when tonight's
+// side of the A/B comparison failed the typeable suite's handoff check (a lost
+// keystroke, or a box and a panel that do not match). Both are certain: a
+// count is the same on every run, and a check that fails has failed. A timing
+// that the comparison of last night's commit (side A) against tonight's
+// (side B) calls slower is only possible until the comparison's floors in
+// compare.mjs have been set from calibration runs on the hosted runner. Until
+// then it goes to the job summary only: it opens no issue, adds no comment,
+// and does not keep an open issue from being closed on a night that is
+// otherwise clean. Once the floors are set, turn TIMINGS_CALIBRATED below on,
+// and a slower timing becomes a regression that is reported in the issue.
 //
-// Tonight is incomplete when a measuring step left no metrics
-// file, left one that cannot be read, or left a file with no figures in it, or
-// when a suite of the comparison has no timings on one side. An incomplete run
-// is never reported as a pass: the issue is opened or updated with what is
-// missing, and the script exits 1 so that the run fails as well.
+// Tonight is incomplete when a measuring step left no metrics file, left one
+// that cannot be read, or left a file with no figures in it, when a suite of
+// the comparison has no timings on one side, or when a timing that last
+// night's side has is missing from tonight's. An incomplete run is never
+// reported as a pass: the issue is opened or updated with what is missing,
+// and the script exits 1 so that the run fails as well.
 //
 // A regression alone exits 0. The run did its work, and the issue is how it is
 // reported. The timings compare one night with the next, so a slowdown is
@@ -124,12 +129,18 @@ export function judge({
   }
 
   let timings = null
+  let failedChecks = []
   if (skipTimings) {
     timings = { skipped: skipTimings, results: [] }
   } else if (!ab || ab.error) {
     problems.push(`The timings are missing: ${ab?.error ?? 'the comparison did not run'}.`)
   } else {
     problems.push(...timingProblems(ab, ['A (last night)', 'B (tonight)']))
+    for (const name of Object.keys(ab.a.metrics)) {
+      if (!ab.b.metrics[name])
+        problems.push(`The timing ${name} was measured on last night's commit but not on tonight's.`)
+    }
+    failedChecks = ab.b.ab?.failures ?? []
     timings = { skipped: null, results: compareFiles(ab.a, ab.b), rounds: ab.a.ab?.rounds ?? null }
   }
 
@@ -137,9 +148,21 @@ export function judge({
   const slower = timings ? timings.results.filter((result) => result.verdict === 'slower') : []
   let status = 'clean'
   if (problems.length > 0) status = 'incomplete'
-  else if (overCounts.length > 0 || (timingsCalibrated && slower.length > 0)) status = 'regression'
+  else if (overCounts.length > 0 || failedChecks.length > 0 || (timingsCalibrated && slower.length > 0))
+    status = 'regression'
   else if (slower.length > 0) status = 'possible regression'
-  return { status, tonight, lastNight, problems, counts: countRows, overCounts, timings, slower, timingsCalibrated }
+  return {
+    status,
+    tonight,
+    lastNight,
+    problems,
+    counts: countRows,
+    overCounts,
+    failedChecks,
+    timings,
+    slower,
+    timingsCalibrated,
+  }
 }
 
 /** What is missing from a pair of comparison files, in words. */
@@ -191,7 +214,12 @@ const HEADINGS = {
 
 const UNCALIBRATED_NOTE =
   "The comparison's floors have not yet been set from calibration runs on the hosted runner, " +
-  'so a timing called slower here is possible, not certain. Check it before acting on it.'
+  'so a timing called slower here is possible, not certain, and it is reported here only, not in the issue.'
+
+function failedCheck(failure) {
+  const round = failure.round === 'warm-up' ? 'in the warm-up' : `in round ${failure.round}`
+  return `The ${failure.suite} suite's check failed on tonight's commit ${round}: ${failure.message}`
+}
 
 function timingVerdict(result, calibrated) {
   return result.verdict === 'slower' && !calibrated ? 'possibly slower' : result.verdict
@@ -216,6 +244,11 @@ export function summaryMarkdown(report, context = {}) {
   if (report.problems.length > 0) {
     lines.push('This run did not do all of its work, so it cannot be read as a pass:', '')
     for (const problem of report.problems) lines.push(`- ${problem}`)
+    lines.push('')
+  }
+  if (report.failedChecks.length > 0) {
+    lines.push('Checks that failed. These are certain:', '')
+    for (const failure of report.failedChecks) lines.push(`- ${failedCheck(failure)}`)
     lines.push('')
   }
 
@@ -263,13 +296,13 @@ export function issueBody(report, context = {}) {
     )
     for (const problem of report.problems) lines.push(`- ${problem}`)
     lines.push('')
-  } else if (report.status === 'regression') {
-    lines.push(`The nightly performance run found a regression on ${short(report.tonight)}.`, '')
   } else {
-    lines.push(
-      `The nightly performance run found a possible regression in the timings on ${short(report.tonight)}.`,
-      '',
-    )
+    lines.push(`The nightly performance run found a regression on ${short(report.tonight)}.`, '')
+  }
+  if (report.failedChecks.length > 0) {
+    lines.push('Checks that failed. These are certain:', '')
+    for (const failure of report.failedChecks) lines.push(`- ${failedCheck(failure)}`)
+    lines.push('')
   }
   if (report.overCounts.length > 0) {
     lines.push('Counts above their ceilings. These are certain, because a count is the same on every run:', '')
@@ -282,17 +315,12 @@ export function issueBody(report, context = {}) {
     }
     lines.push('')
   }
-  if (report.slower.length > 0) {
-    lines.push(
-      report.timingsCalibrated
-        ? 'Timings that the comparison called slower:'
-        : `Timings that the comparison called slower. ${UNCALIBRATED_NOTE}`,
-      '',
-    )
-    const word = report.timingsCalibrated ? 'is slower' : 'is possibly slower'
+  // A possibly slower timing is left to the job summary until the floors are calibrated.
+  if (report.timingsCalibrated && report.slower.length > 0) {
+    lines.push('Timings that the comparison called slower:', '')
     for (const result of report.slower) {
       lines.push(
-        `- ${result.name} ${word}: ${amount(result.medianA, result.unit)} last night and ` +
+        `- ${result.name} is slower: ${amount(result.medianA, result.unit)} last night and ` +
           `${amount(result.medianB, result.unit)} tonight (${signed(result.difference, result.unit)}).`,
       )
     }
@@ -306,8 +334,11 @@ export function issueBody(report, context = {}) {
 
 export function closeBody(report, context = {}) {
   const lines = [
-    `The nightly performance run on ${short(report.tonight)} was clean: every count is within its ceiling, ` +
-      'and no timing was slower than the night before.',
+    report.status === 'clean'
+      ? `The nightly performance run on ${short(report.tonight)} was clean: every count is within its ceiling, ` +
+        'every check passed, and no timing was slower than the night before.'
+      : `The nightly performance run on ${short(report.tonight)} found nothing certain: every count is within its ` +
+        "ceiling and every check passed. Some timings may be slower, and they are in the run's summary.",
     '',
     'The timings compare one night with the next, so a slowdown that was reported here is not reported again ' +
       'on later nights, whether or not it was fixed.',
@@ -321,7 +352,7 @@ export function closeBody(report, context = {}) {
  * the open issue, if there is one.
  */
 export function issuePlan(report, openIssue, context = {}) {
-  if (report.status === 'clean') {
+  if (report.status === 'clean' || report.status === 'possible regression') {
     return openIssue ? { action: 'close', issue: openIssue, body: closeBody(report, context) } : { action: 'none' }
   }
   const body = issueBody(report, context)
@@ -512,7 +543,7 @@ function carryOut(plan, repository) {
 }
 
 function describePlan(plan) {
-  if (plan.action === 'none') return 'No issue is open and tonight is clean, so nothing would be posted.'
+  if (plan.action === 'none') return 'No issue is open and tonight found nothing certain, so nothing would be posted.'
   if (plan.action === 'open') return `Would open an issue titled "${plan.title}", labelled ${plan.label}, saying:`
   if (plan.action === 'comment') return `Would comment on issue ${plan.issue}, saying:`
   return `Would comment on issue ${plan.issue} and close it, saying:`

@@ -89,24 +89,49 @@ test('a count without a ceiling is a regression too', () => {
   assert.match(issuePlan(report, null, CONTEXT).body, /launch\.main\.eager_bytes is 100 bytes and has no ceiling/)
 })
 
-test('until the floors are calibrated, a slower timing is a possible regression, apart from the counts', () => {
+test('until the floors are calibrated, a possibly slower timing goes to the summary and never to the issue', () => {
   const ab = abFiles({ later: BOOT.map((value) => value + 200) })
-  const report = judge({ tonight: TONIGHT, lastNight: LAST_NIGHT, counts: counts({ wireValue: 12 }), ab })
-  assert.equal(report.status, 'regression')
-  assert.match(summaryMarkdown(report, CONTEXT), /\| possibly slower \|/)
-  const plan = issuePlan(report, 3, CONTEXT)
+  const withCount = judge({ tonight: TONIGHT, lastNight: LAST_NIGHT, counts: counts({ wireValue: 12 }), ab })
+  assert.equal(withCount.status, 'regression')
+  assert.match(summaryMarkdown(withCount, CONTEXT), /\| possibly slower \|/)
+  const plan = issuePlan(withCount, 3, CONTEXT)
   assert.equal(plan.action, 'comment')
-  assert.equal(plan.issue, 3)
   assert.match(plan.body, /Counts above their ceilings\. These are certain[^]*wire\.list_50\.calls went above/)
-  assert.match(
-    plan.body,
-    /startup\.time_to_app_ms is possibly slower: 808\.5 ms last night and 1,008\.5 ms tonight \(\+200 ms\)/,
-  )
+  assert.doesNotMatch(plan.body, /time_to_app_ms/)
 
   const timingsOnly = judge({ tonight: TONIGHT, lastNight: LAST_NIGHT, counts: counts(), ab })
   assert.equal(timingsOnly.status, 'possible regression')
   assert.match(summaryMarkdown(timingsOnly, CONTEXT), /POSSIBLE REGRESSION in the timings/)
-  assert.equal(issuePlan(timingsOnly, null, CONTEXT).action, 'open')
+  assert.deepEqual(issuePlan(timingsOnly, null, CONTEXT), { action: 'none' })
+  const close = issuePlan(timingsOnly, 5, CONTEXT)
+  assert.equal(close.action, 'close')
+  assert.equal(close.issue, 5)
+  assert.match(close.body, /found nothing certain/)
+})
+
+test('a timing that last night measured and tonight lacks makes the night incomplete, naming it', () => {
+  const ab = abFiles()
+  ab.a.metrics['startup.reveal_ms'] = { value: 30, unit: 'ms' }
+  ab.a.samples['startup.reveal_ms'] = [30, 31, 29, 30]
+  const report = judge({ tonight: TONIGHT, lastNight: LAST_NIGHT, counts: counts(), ab })
+  assert.equal(report.status, 'incomplete')
+  assert.match(report.problems.join(' '), /startup\.reveal_ms was measured on last night's commit but not on tonight's/)
+})
+
+test("a failed check on tonight's side is a certain regression that is named in the issue", () => {
+  const ab = abFiles()
+  ab.b.ab.failures = [
+    { round: 2, suite: 'typeable', code: 1, message: 'keystrokes were lost: the composer holds "ref"' },
+  ]
+  const report = judge({ tonight: TONIGHT, lastNight: LAST_NIGHT, counts: counts(), ab })
+  assert.equal(report.status, 'regression')
+  const plan = issuePlan(report, null, CONTEXT)
+  assert.equal(plan.action, 'open')
+  assert.match(
+    plan.body,
+    /Checks that failed\. These are certain:[^]*The typeable suite's check failed on tonight's commit in round 2: keystrokes were lost/,
+  )
+  assert.match(summaryMarkdown(report, CONTEXT), /Checks that failed/)
 })
 
 test('once the floors are calibrated, a slower timing is a regression', () => {
