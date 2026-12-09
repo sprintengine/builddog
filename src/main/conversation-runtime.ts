@@ -184,6 +184,8 @@ import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../sh
 import { workspaceStorePath } from './workspace-store'
 import {
   ConversationEventLog,
+  isMergeableDelta,
+  joinsDeltaRun,
   type ConversationAppendOutcome,
   type ConversationEventLogOptions,
   type ConversationLogRecord,
@@ -649,6 +651,9 @@ export class ConversationRuntime {
   private readonly sideQuestions = new Map<string, AbortController>()
   private readonly sequenceInitializations = new Map<string, Promise<boolean>>()
   private readonly listeners = new Set<ConversationRuntimeListener>()
+  // The text deltas of one log batch that have been published but not yet
+  // handed to listeners, merged into one delta (`notify`).
+  private liveDeltaRun: ConversationEvent | null = null
   private readonly idleListeners = new Set<(summary: ConversationSessionSummary) => void>()
   private readonly sequences = new Map<string, number>()
   // Logs a write was refused to this run, whose open turn is closed when the
@@ -2162,7 +2167,44 @@ export class ConversationRuntime {
     throw new Error(copy.main.conversationRuntime.theConversationCouldNotBe)
   }
 
+  /**
+   * Hand an event to listeners. The log writes streamed text in batches, one
+   * for each flush window, and the deltas of a batch are published together
+   * once it lands. A run of them goes out as one delta, as the log stores it:
+   * the first delta's id and time, the last one's sequence number, and all of
+   * their text. So a client gets one frame for each window rather than one
+   * for each piece, and a reader of the log gets the same event back.
+   *
+   * Anything else published hands the held run out first, so the order of
+   * events is kept. Otherwise the run goes out in a microtask, which runs
+   * after the rest of the batch's publications (they were all queued when the
+   * batch landed) and before the next batch can land. A run therefore never
+   * spans two stored records.
+   */
   private notify(event: ConversationEvent): void {
+    const run = this.liveDeltaRun
+    if (run && event.seq === run.seq! + 1 && joinsDeltaRun(run, event)) {
+      run.payload = { ...run.payload, text: String(run.payload!.text) + String(event.payload!.text) }
+      run.seq = event.seq
+      return
+    }
+    this.flushLiveDeltaRun()
+    if (typeof event.seq === 'number' && isMergeableDelta(event)) {
+      this.liveDeltaRun = { ...event }
+      queueMicrotask(() => this.flushLiveDeltaRun())
+      return
+    }
+    this.deliver(event)
+  }
+
+  private flushLiveDeltaRun(): void {
+    const run = this.liveDeltaRun
+    if (!run) return
+    this.liveDeltaRun = null
+    this.deliver(run)
+  }
+
+  private deliver(event: ConversationEvent): void {
     for (const listener of this.listeners) {
       try {
         listener(event)
@@ -4536,9 +4578,11 @@ export class ConversationRuntime {
     await this.eventLog.flush(filePath)
     let bounded: ConversationEvent[]
     try {
+      // A merged run of deltas as one event, as it was published live.
       bounded = await this.transcripts.tail(input.workspaceRoot, filePath, {
         events: options.all ? undefined : MAX_TRANSCRIPT_REPLAY_EVENTS,
         bytes: options.maxBytes,
+        compact: true,
       })
     } catch (error) {
       return {
