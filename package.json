@@ -116,7 +116,8 @@
     ],
     "asarUnpack": [
       "node_modules/@vscode/ripgrep-*/bin/**",
-      "out/main/extension-worker.js"
+      "out/main/extension-worker.js",
+      "out/main/rolldown-runtime-*.js"
     ],
     "extraResources": [
       {
