@@ -484,6 +484,15 @@ export class ExtensionWorkers implements KernelWorkerPort {
     for (const id of moduleIds) this.reloading.add(id)
   }
 
+  /**
+   * The kernel has loaded them again. A mark that no `detach` read is dropped: an extension that was not loaded
+   * before (first approved, or switched on) has nothing to detach, and its mark would otherwise wait for the next
+   * switch-off and tell it as a reload.
+   */
+  didReload(moduleIds: readonly string[]): void {
+    for (const id of moduleIds) this.reloading.delete(id)
+  }
+
   /** Let go of an extension: its worker stops, and its tools leave the gateway. */
   async detach(moduleId: string): Promise<void> {
     const entry = this.entries.get(moduleId)

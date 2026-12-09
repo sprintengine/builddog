@@ -171,20 +171,6 @@ export const KNOWN_GAPS: Partial<Record<`${ClientId}:${ScenarioId}`, KnownGap>> 
     closedBy: 'a contract that starts a chat by provider as well as by CLI, or a fake CLI runtime in the gate',
     expect: /cannot run as a chat/u,
   },
-  'ssh:switch': {
-    reason:
-      'the first time an extension is switched off after it was installed, a panel that is open is told that the extension changed and that its worker stopped to start again, though it stays off: the reload that followed its approval marked it as about to load again (worker-manager.ts `willReload`) when it had no worker to stop, and the mark waits for the next stop. Everything else in the row is checked first and holds',
-    closedBy:
-      'a reload that marks only the extensions whose workers it is about to stop, or a mark that the load clears',
-    expect: /switched off, the open panel said .*changed, so its worker stopped to start again/u,
-  },
-  'wsl:switch': {
-    reason:
-      'the first time an extension is switched off after it was installed, a panel that is open is told that the extension changed and that its worker stopped to start again, though it stays off: the reload that followed its approval marked it as about to load again (worker-manager.ts `willReload`) when it had no worker to stop, and the mark waits for the next stop. Everything else in the row is checked first and holds',
-    closedBy:
-      'a reload that marks only the extensions whose workers it is about to stop, or a mark that the load clears',
-    expect: /switched off, the open panel said .*changed, so its worker stopped to start again/u,
-  },
 }
 
 /** What the gate cannot run on a hosted runner, and how a person checks it by hand. */
