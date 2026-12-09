@@ -15,7 +15,7 @@ Pick the smallest surface and the lowest tier that do the job.
 | An item in a file's menu in the Files tree | `menus[]` `where: "file"` | as above | file-action |
 | An action on one of your own log rows | `menus[]` `where: "notification"` | as above | — |
 | A button in the top bar | `topBarItems[]` with a `command` or a `door` | `declarative` | top-bar-item |
-| A tab in a workspace's pane: lists, forms, tables, trees, boards, drawers and dialogs, drawn in the desktop window, a paired window and a browser tab, and not yet on the phone | `panels[]` with `"ui": "surface"` and no `entry`; the worker defines it with `definePanel` and hands it to `registerPanels` (the `panels` topic) | `worker` | surface-panel |
+| A tab in a workspace's pane: lists, forms, tables, trees, boards, drawers and dialogs, drawn in the desktop window, a paired window, a browser tab and the phone | `panels[]` with `"ui": "surface"` and no `entry`; the worker defines it with `definePanel` and hands it to `registerPanels` (the `panels` topic) | `worker` | surface-panel |
 | A tab that draws its own page, in the desktop's own window only | `panels[]` with `"ui": "html"` and an `entry` (the end of the `panels` topic) | `ui` | panel, blank |
 | A page of its own, with a row on the Extensions page, in the desktop's own window only | `doors[]` with an `entry` | `ui` | door |
 | Options in Settings beyond what declared `settings` draw, in the desktop's own window only | `settingsSections[]` with an `entry` | `ui` | settings-section |

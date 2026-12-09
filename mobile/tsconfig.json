@@ -3,7 +3,10 @@
   "compilerOptions": {
     "strict": true,
     "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    // The surface reader in `packages/` imports the A2UI package, which is
+    // installed in the phone's own `node_modules`, not above `packages/`.
+    "paths": { "@a2ui/web_core": ["./node_modules/@a2ui/web_core"] }
   },
   // The shared client runtime and the conversation timeline are checked under
   // React Native's types too, although the app imports only the runtime's

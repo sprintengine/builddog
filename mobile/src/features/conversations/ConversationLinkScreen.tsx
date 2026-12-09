@@ -16,7 +16,7 @@ export function ConversationLinkScreen({
   ...navigation
 }: Pick<
   Parameters<typeof ConversationScreen>[0],
-  "onOpenAgents" | "onOpenAgent" | "onOpenSubagent" | "onOpenPlan" | "onOpenChanges" | "onOpenChat"
+  "onOpenAgents" | "onOpenAgent" | "onOpenSubagent" | "onOpenPlan" | "onOpenChanges" | "onOpenChat" | "onOpenPanel"
 > & {
   target: ConversationLink;
   onBack: () => void;

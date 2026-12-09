@@ -148,8 +148,9 @@ const str = (options: {
   checkSays?: string
 }): Parser => {
   // A JSON Schema pattern has no flags, and it is read with Unicode semantics, so a pattern here has only `u`:
-  // with any other flag the document would not say what the checker does.
-  if (options.pattern && options.pattern.flags !== 'u')
+  // with any other flag the document would not say what the checker does. A build may rewrite a `u` pattern
+  // into one with the same meaning and no flag, as the phone's Babel does, so only a flag other than `u` fails.
+  if (options.pattern && /[^u]/u.test(options.pattern.flags))
     throw new Error(`The pattern ${options.pattern.source} has flags that a schema cannot carry.`)
   return parser(
     {

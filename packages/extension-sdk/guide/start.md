@@ -81,8 +81,8 @@ IDEA.md                       what the person wants: read it first
    `surfaces` topic) and change the template toward it. Delete what the idea
    does not need. For a panel, write a surface panel: read the `panels` topic,
    and the `components` topic for the controls. BuildDog draws it with its own
-   controls, in light and dark, in the desktop window, a paired window and a
-   browser tab (the phone does not draw it yet), and there is no HTML, CSS or
+   controls, in light and dark, in the desktop window, a paired window, a
+   browser tab and the phone, and there is no HTML, CSS or
    theme to get right. The `surface-panel` template is a small task board:
    keep its worker, and change its panel, its model and its actions toward
    what the person asked for.
