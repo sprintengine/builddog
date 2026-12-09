@@ -208,8 +208,9 @@ export interface ConversationApi {
   /**
    * The skills the chat's CLI says it runs in the chat's folder on the desktop:
    * the skill rows of its `/` list (`conversation.listCommands`), for the
-   * Skills pill's sheet. Asked when the sheet opens, since asking may start
-   * the CLI over there.
+   * Skills pill's sheet, and with them the list's command rows, for the
+   * Actions page. Asked when either opens, since asking may start the CLI
+   * over there.
    */
   skills(key: { workspaceId: string; agentId: string }): Promise<ConversationSkillsRead>;
 }
@@ -226,7 +227,21 @@ export type ConversationSkill = {
 };
 
 /** The chat's skills, or why they could not be read, in the desktop's words. */
-export type ConversationSkillsRead = { ok: true; skills: ConversationSkill[] } | { ok: false; message: string };
+export type ConversationSkillsRead =
+  | { ok: true; skills: ConversationSkill[]; commands: ConversationAgentCommand[] }
+  | { ok: false; message: string };
+
+/**
+ * A command the chat's agent CLI runs that is not a skill (its own, or one of
+ * the person's custom commands), as the Actions page lists it.
+ */
+export type ConversationAgentCommand = {
+  name: string;
+  description?: string;
+  argumentHint?: string;
+  insertText?: string;
+  source: "cli" | "custom";
+};
 
 /** A file a chat showed: the chat, and the path its `file.view` answer named. */
 export type ConversationFileViewRef = { workspaceId: string; agentId: string; path: string };
@@ -320,9 +335,20 @@ async function skills(
           ...(pluginArtwork ? { pluginArtwork } : {}),
         };
       });
+    const commands: ConversationAgentCommand[] = [];
+    for (const command of listed.commands) {
+      if (command.source !== "cli" && command.source !== "custom") continue;
+      commands.push({
+        name: command.name,
+        ...(command.description ? { description: command.description } : {}),
+        ...(command.argumentHint ? { argumentHint: command.argumentHint } : {}),
+        ...(command.insertText !== undefined ? { insertText: command.insertText } : {}),
+        source: command.source,
+      });
+    }
     // A list the CLI could not give is a failure only when nothing is known.
-    if (!found.length && listed.error) return { ok: false, message: listed.error };
-    return { ok: true, skills: found };
+    if (!found.length && !commands.length && listed.error) return { ok: false, message: listed.error };
+    return { ok: true, skills: found, commands };
   } catch (error) {
     return { ok: false, message: refusalOf(error).message };
   }

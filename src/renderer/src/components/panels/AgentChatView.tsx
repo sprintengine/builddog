@@ -291,6 +291,7 @@ import {
   type ChatPillScheduled,
 } from './agentChat/chatPills'
 import { ChatActionsCard, chatActionsMenuSection, type ChatActionsModel } from './agentChat/chatActions'
+import type { ConversationCommand } from '../../../../shared/conversation/commands'
 import {
   ChatSkillsCard,
   chatSkillEntries,
@@ -302,8 +303,10 @@ import {
 import { ChatMcpCard, McpComposerButton, useChatMcpServers } from './agentChat/chatMcp'
 import { mcpServersReportedBy } from '../../../../../packages/conversation-timeline/src/public'
 import {
+  chatActionCommands,
   chatActionsOffered,
   chatCompacts,
+  commandIntoDraft,
   contextUsedPercent,
   insertChatSkill,
   recentChatSkills,
@@ -4864,6 +4867,7 @@ function ConversationChatBodyAt({
     canRestoreFiles: (_seq: number): boolean => false,
     sideQuestion: () => {},
     terminal: () => {},
+    command: (_command: ConversationCommand) => {},
   })
   chatActionsLive.current = {
     compact: () => void sendTurnRef.current('/compact'),
@@ -4872,7 +4876,31 @@ function ConversationChatBodyAt({
     canRestoreFiles: (seq) => capabilities?.checkpoints === true && !isSubagent && checkpointSeqs.has(seq),
     sideQuestion: () => void openSideQuestionRef.current(),
     terminal: () => resumeInTerminalRef.current(),
+    // A command from the card opens the message, as one typed after `/` does,
+    // and waits there for its arguments or for Enter.
+    command: (command) => {
+      const next = commandIntoDraft(draft, command)
+      setDraft(next.draft)
+      pendingCaretRef.current = next.caret
+      setComposerCaret(next.caret)
+      detachRecall()
+      setCommandHint(
+        command.argumentHint ? { command: command.name, hint: command.argumentHint, draft: next.draft } : null,
+      )
+      composerRef.current?.focus()
+    },
   }
+  // The agent's own commands, under the card's actions: the `/` list's rows
+  // that are neither skills (the Skills card's) nor the app's own.
+  const reportedCommands = conversationCommands.commands
+  const chatActionCommandList = useMemo(
+    () => chatActionCommands(reportedCommands, chatActionIds),
+    // The ids are read through their key, which moves only when they do.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reportedCommands, chatActionIdsKey],
+  )
+  const commandsLoading = conversationCommands.loading
+  const refreshCommandsForActions = conversationCommands.refreshIfStale
   const [actionsCardOpen, setActionsCardOpen] = useState(false)
   // The Skills and MCP cards (below) stand in the same place: one card at a time.
   const [skillsCardOpen, setSkillsCardOpen] = useState(false)
@@ -4884,6 +4912,9 @@ function ConversationChatBodyAt({
         ? {
             offered: chatActionIdsKey.split(',') as ChatActionsModel['offered'],
             entries: shapeEntries,
+            commands: chatActionCommandList,
+            commandsLoading,
+            onCommand: (command) => chatActionsLive.current.command(command),
             running: projection.activeTurn,
             contextPercent: chatContextPercent,
             compactDisabled: composerDisabled,
@@ -4898,10 +4929,22 @@ function ConversationChatBodyAt({
               setSkillsCardOpen(false)
               setMcpCardOpen(false)
               setActionsCardOpen(true)
+              // The list is the agent's to give, so it is asked for again when old.
+              refreshCommandsForActions()
             },
           }
         : null,
-    [chatActionIdsKey, shapeEntries, projection.activeTurn, chatContextPercent, composerDisabled, restoreDraft],
+    [
+      chatActionIdsKey,
+      shapeEntries,
+      chatActionCommandList,
+      commandsLoading,
+      refreshCommandsForActions,
+      projection.activeTurn,
+      chatContextPercent,
+      composerDisabled,
+      restoreDraft,
+    ],
   )
   const chatActionsSection = useMemo(() => chatActionsMenuSection(chatActionsModel), [chatActionsModel])
   // A chat that loses its actions (the pairing drops to following) takes the

@@ -3,6 +3,7 @@ import { JSDOM } from 'jsdom'
 import React from 'react'
 
 import {
+  chatActionCommands,
   chatActionsOffered,
   type ChatActionCapabilities,
 } from '../../../../../../packages/conversation-timeline/src/public'
@@ -11,6 +12,7 @@ import type { TranscriptEntry } from './conversationProjection'
 import type { ChatActionsModel } from './chatActions'
 import type { ConversationTransport } from './conversationTransport'
 import type { ForkFromHereTarget } from './forkFromHere'
+import type { ConversationCommand } from '../../../../../shared/conversation/commands'
 import { installStudioLoopback } from '../../../../../../tests/studio-chat-loopback'
 
 // The "+" menu's "This chat" group and the Actions card, per runtime: each
@@ -46,9 +48,13 @@ type Calls = {
   rewinds: ConversationRewindInput[]
   allActions: number
   menuAt: string[]
+  commands: string[]
 }
 
-async function mount(runtime: keyof typeof RUNTIMES, options: { running?: boolean; terminal?: boolean } = {}) {
+async function mount(
+  runtime: keyof typeof RUNTIMES,
+  options: { running?: boolean; terminal?: boolean; commands?: ConversationCommand[] } = {},
+) {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost', pretendToBeVisual: true })
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const globals = {
@@ -78,16 +84,19 @@ async function mount(runtime: keyof typeof RUNTIMES, options: { running?: boolea
   const { ConversationTransportProvider, useConversationTransport } = await import('./conversationTransport')
   const { ConfirmDialogProvider } = await import('../../ui/ConfirmDialog')
 
-  const calls: Calls = { compact: 0, handoff: 0, forks: [], rewinds: [], allActions: 0, menuAt: [] }
+  const calls: Calls = { compact: 0, handoff: 0, forks: [], rewinds: [], allActions: 0, menuAt: [], commands: [] }
   const { cli, capabilities } = RUNTIMES[runtime]
+  const offered = chatActionsOffered({
+    cli,
+    capabilities,
+    operate: true,
+    carries: { terminal: options.terminal ?? false },
+  })
   const model: ChatActionsModel = {
-    offered: chatActionsOffered({
-      cli,
-      capabilities,
-      operate: true,
-      carries: { terminal: options.terminal ?? false },
-    }),
+    offered,
     entries,
+    commands: chatActionCommands(options.commands ?? [], offered),
+    onCommand: (command) => void calls.commands.push(command.name),
     running: options.running ?? false,
     contextPercent: 68,
     compactDisabled: false,
@@ -376,4 +385,59 @@ test('the card’s Compact runs it and closes the card', async () => {
   await view.click(view.doc.querySelector('[data-chat-action-row="compact"]'))
   expect(view.calls.compact).toBe(1)
   expect(view.doc.querySelector('[data-chat-actions-card]')).toBeNull()
+})
+
+const AGENT_COMMANDS = [
+  { name: 'usage', description: 'Show plan usage', source: 'cli' as const },
+  { name: 'compact', description: 'Summarise the conversation', source: 'cli' as const },
+  { name: 'deploy', description: 'Ship the site', source: 'custom' as const },
+  { name: 'ship', description: 'A skill', source: 'skill' as const },
+  { name: 'context', source: 'cli' as const },
+]
+const commandRows = (doc: Document) =>
+  Array.from(doc.querySelectorAll<HTMLElement>('[data-chat-command-row]')).map((row) => row.dataset.chatCommandRow)
+
+test('the card lists the agent’s own commands under the actions, without skills or a second Compact', async () => {
+  const view = await mount('Claude Code', { commands: AGENT_COMMANDS })
+  await view.openCard()
+  expect(view.cardRows()).toEqual(['compact', 'handoff', 'fork', 'rewind', 'sideQuestion'])
+  expect(commandRows(view.doc)).toEqual(['context', 'deploy', 'usage'])
+  expect(view.doc.querySelector('[data-chat-command-row="usage"]')?.textContent).toBe('/usageShow plan usage')
+})
+
+test('picking a command hands it to the composer and closes the card', async () => {
+  const view = await mount('Claude Code', { commands: AGENT_COMMANDS })
+  await view.openCard()
+  await view.click(view.doc.querySelector('[data-chat-command-row="deploy"]'))
+  expect(view.calls.commands).toEqual(['deploy'])
+  expect(view.doc.querySelector('[data-chat-actions-card]')).toBeNull()
+})
+
+test('the card’s search narrows the actions and the commands together', async () => {
+  const view = await mount('Claude Code', { commands: AGENT_COMMANDS })
+  await view.openCard()
+  const search = view.doc.querySelector<HTMLInputElement>('[data-chat-actions-search]')!
+  expect(view.doc.activeElement).toBe(search)
+  const { act } = await import('react')
+  const type = async (value: string) =>
+    act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(search), 'value')!.set!
+      setter.call(search, value)
+      search.dispatchEvent(new view.doc.defaultView!.Event('input', { bubbles: true }))
+    })
+  await type('site')
+  expect(view.cardRows()).toEqual([])
+  expect(commandRows(view.doc)).toEqual(['deploy'])
+  await type('fork')
+  expect(view.cardRows()).toEqual(['fork'])
+  expect(commandRows(view.doc)).toEqual([])
+  await type('zzz')
+  expect(view.doc.querySelector('[data-chat-actions-card] [role="status"]')?.textContent).toBe('Nothing matches “zzz”.')
+})
+
+test('a chat whose agent lists no commands keeps its title and has no search', async () => {
+  const view = await mount('Codex')
+  await view.openCard()
+  expect(view.doc.querySelector('[data-chat-actions-search]')).toBeNull()
+  expect(view.doc.querySelector('[data-chat-actions-card]')?.textContent).toContain('Actions')
 })

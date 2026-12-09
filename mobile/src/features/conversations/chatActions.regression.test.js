@@ -13,6 +13,7 @@ const {
   messageCarriesUploads,
   messageTimeLabel,
   messagePressAction,
+  actionsPageRows,
 } = require(
   path.join(buildRoot, "src/features/conversations/chatActionsLogic.js"),
 );
@@ -121,4 +122,20 @@ test("a message with pictures or files is told apart, so the phone leaves its re
     assert.equal(messagePressAction(withFile, page), "explain");
     assert.equal(messagePressAction(plain, page), page);
   }
+});
+
+test("the Actions page narrows its actions and the agent's commands by one search", () => {
+  const names = { compact: "Compact", handoff: "Hand off", fork: "Fork from…", rewind: "Rewind to…" };
+  const commands = [
+    { name: "usage", description: "Show plan usage" },
+    { name: "deploy", description: "Ship the site" },
+  ];
+  const rows = (query) => {
+    const found = actionsPageRows(["compact", "fork"], commands, query, names);
+    return [found.actions, found.commands.map((command) => command.name)];
+  };
+  assert.deepEqual(rows(""), [["compact", "fork"], ["usage", "deploy"]]);
+  assert.deepEqual(rows("/usa"), [[], ["usage"]]);
+  assert.deepEqual(rows("site"), [[], ["deploy"]]);
+  assert.deepEqual(rows("fork"), [["fork"], []]);
 });

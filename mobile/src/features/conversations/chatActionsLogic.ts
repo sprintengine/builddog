@@ -10,15 +10,17 @@
 import {
   CHAT_ACTIONS,
   CHAT_MENU_ACTIONS,
+  chatActionMatches,
   chatActionMessages,
   chatActionsOffered,
   type ChatActionCapabilities,
   type ChatActionId,
   type ChatActionMessage,
+  type ChatCommand,
   type TranscriptEntry,
 } from "../../../../packages/conversation-timeline/src/public";
 
-export { CHAT_ACTIONS, CHAT_MENU_ACTIONS, type ChatActionId, type ChatActionMessage };
+export { CHAT_ACTIONS, CHAT_MENU_ACTIONS, type ChatActionId, type ChatActionMessage, type ChatCommand };
 
 /** What the desktop serves for a chat's actions, from its welcome and this pairing's grant (`chatOffers.ts`). */
 export type PhoneChatActionOffers = {
@@ -132,4 +134,21 @@ export function messageTimeLabel(createdAt: number | undefined, now: number, yes
     sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" },
   );
   return `${day}, ${clock}`;
+}
+
+/**
+ * What the Actions page lists for a search: the actions whose name holds it,
+ * then the agent's commands whose name or description does. `names` are the
+ * actions' words, from the copy file.
+ */
+export function actionsPageRows<Command extends ChatCommand>(
+  offered: readonly ChatActionId[],
+  commands: readonly Command[],
+  query: string,
+  names: Record<ChatActionId, string>,
+): { actions: ChatActionId[]; commands: Command[] } {
+  return {
+    actions: offered.filter((id) => chatActionMatches(query, names[id])),
+    commands: commands.filter((command) => chatActionMatches(query, command.name, command.description)),
+  };
 }

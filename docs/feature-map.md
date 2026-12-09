@@ -93,7 +93,9 @@ reads too. The desktop's board is `src/renderer/src/components/panels/agentChat/
 **Actions for a chat** (the "+" menu's This chat group: Compact, Hand off, Fork from…, Rewind to…, and the
 Actions card behind "All actions for this chat…"): `src/renderer/src/components/panels/agentChat/chatActions.tsx`,
 on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each runs its older door's code
-(`editFromHere.tsx`, `forkFromHere.tsx`, and the chat view's compact and hand-off). Which actions a chat has is
+(`editFromHere.tsx`, `forkFromHere.tsx`, and the chat view's compact and hand-off). Under them the card lists the
+commands the chat's agent CLI runs (the rows of its `/` list that are not skills), searchable, each put in the box
+when picked. Which actions and which commands a chat has is
 `packages/conversation-timeline/src/chatActions.ts`, which the phone reads too
 (`mobile/src/features/conversations/chatActionsLogic.ts`, `ChatActionsSheet.tsx`, pages of its "+" sheet). Tests:
 `src/renderer/src/components/panels/agentChat/chatActions.test.tsx`, `AgentChatView.paired.test.tsx`,
