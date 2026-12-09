@@ -58,3 +58,26 @@ export function markdownRuns(
   }
   return runs;
 }
+
+/**
+ * What every Markdown parser here is made with. `typographer` supplies the
+ * curly quotes and dashes the type ramp expects; `html: false` keeps embedded
+ * markup inert; `linkify` makes an address written out in full a link, so one
+ * an agent pastes into a reply opens when it is tapped.
+ */
+export const MARKDOWN_OPTIONS = { typographer: true, html: false, linkify: true } as const;
+
+/** A markdown-it instance, as far as its link finder goes. */
+export type LinkFindingParser = {
+  linkify: { set(options: { fuzzyLink: boolean; fuzzyEmail: boolean }): unknown };
+};
+
+/**
+ * Only an address that names its scheme (`https://…`, `mailto:…`) becomes a
+ * link. Guessing from a bare name would link every `README.md` and
+ * `package.json` a reply mentions, since those end like web addresses do.
+ */
+export function linkOnlyWholeAddresses<Parser extends LinkFindingParser>(parser: Parser): Parser {
+  parser.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
+  return parser;
+}
