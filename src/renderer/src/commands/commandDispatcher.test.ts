@@ -715,3 +715,51 @@ test('commandDispatcher', async () => {
 
   console.log('command dispatcher module command tests passed')
 })
+
+test('a key that no binding starts with falls through without checking any command', () => {
+  // Every command reports each availability check, so the count shows whether
+  // the dispatcher looked at any of them.
+  let availabilityChecks = 0
+  const commands: CommandContribution[] = COMMAND_REGISTRY.map((command) => ({
+    ...command,
+    availabilityPredicate: () => {
+      availabilityChecks += 1
+      return true
+    },
+  }))
+  let suppressionChecks = 0
+  const context = {
+    activeScopes: ['global', 'workspace'] as const,
+    platform: 'linux' as const,
+    commands,
+    moduleContext: {} as never,
+    isSuppressedTarget: () => {
+      suppressionChecks += 1
+      return false
+    },
+  }
+  const dispatcher = new RendererCommandDispatcher()
+
+  const typed = dispatcher.resolve({ key: 'a', code: 'KeyA' }, { ...context, now: 0 })
+  assert.equal(typed.kind, 'unmatched')
+  assert.equal(availabilityChecks, 0, 'a plain letter checks no command')
+  assert.equal(suppressionChecks, 0, 'a plain letter does not inspect its target')
+
+  const shortcut = dispatcher.resolve({ key: 'k', code: 'KeyK', ctrlKey: true }, { ...context, now: 10 })
+  assert.equal(shortcut.kind === 'matched' ? shortcut.commandId : null, 'commandPalette.open')
+  assert.ok(availabilityChecks > 0, 'a bound key still checks its command')
+})
+
+test('the parsed bindings are rebuilt when the overrides change', () => {
+  const dispatcher = new RendererCommandDispatcher()
+  const pressF9 = { key: 'F9', code: 'F9', ctrlKey: true, altKey: true, shiftKey: true }
+  const pressF8 = { key: 'F8', code: 'F8', ctrlKey: true, altKey: true, shiftKey: true }
+  const base = { activeScopes: ['global'] as const, platform: 'linux' as const, commands: COMMAND_REGISTRY }
+
+  const first = { ...base, keybindingOverrides: { 'commandPalette.open': ['Primary+Alt+Shift+F9'] } }
+  assert.equal(dispatcher.resolve(pressF9, { ...first, now: 0 }).kind, 'matched')
+
+  const second = { ...base, keybindingOverrides: { 'commandPalette.open': ['Primary+Alt+Shift+F8'] } }
+  assert.equal(dispatcher.resolve(pressF9, { ...second, now: 10 }).kind, 'unmatched', 'the old binding is gone')
+  assert.equal(dispatcher.resolve(pressF8, { ...second, now: 20 }).kind, 'matched', 'the new binding fires')
+})

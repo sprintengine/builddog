@@ -22,15 +22,15 @@
       "unit": "count"
     },
     "wire.stream_turn.frames": {
-      "value": 305,
+      "value": 80,
       "unit": "count"
     },
     "wire.stream_turn.delta_frames": {
-      "value": 300,
+      "value": 75,
       "unit": "count"
     },
     "wire.stream_turn.bytes": {
-      "value": 102434,
+      "value": 30217,
       "unit": "bytes"
     },
     "wire.stream_turn.text_bytes": {
@@ -38,7 +38,7 @@
       "unit": "bytes"
     },
     "wire.stream_turn.envelope_bytes": {
-      "value": 97844,
+      "value": 25627,
       "unit": "bytes"
     },
     "wire.stream_turn.unchanged_frames": {
@@ -46,7 +46,7 @@
       "unit": "count"
     },
     "wire.paired.session_list_calls_per_turn": {
-      "value": 42,
+      "value": 2,
       "unit": "count"
     },
     "wire.paired.lifecycle_pushes_per_turn": {
@@ -58,7 +58,7 @@
       "unit": "count"
     },
     "wire.phone.list_calls_per_minute": {
-      "value": 4,
+      "value": 0,
       "unit": "count"
     }
   }

@@ -20,6 +20,8 @@ import type {
 } from "../../../packages/conversation-protocol/src/public";
 import {
   STUDIO_COMMAND_METHODS,
+  STUDIO_CONVERSATIONS_CAPABILITY,
+  studioGrantAllowsTopic,
   type StudioCommandMethod,
   type StudioMethod,
 } from "../../../packages/studio-protocol/src/public";
@@ -32,6 +34,8 @@ import { queuedSendStale, turnEndedSince } from "../features/conversations/queue
 import {
   DESKTOP_STUDIO_OUTDATED,
   desktopStudio,
+  onDesktopStudioBack,
+  onDesktopWelcome,
   watchDesktopStudio,
   type DesktopStudioOptions,
   type DesktopTarget,
@@ -293,6 +297,64 @@ function refusalOf(error: unknown): { code?: string; message: string; retryAfter
 
 /** Refused because the connection that carried it is gone for good: the request never reached an answer. */
 const unanswered = (code: string | undefined) => code === "closed" || code === "environment_changed";
+
+/**
+ * Hear the desktop say that its chat list may read differently now
+ * (`conversations.changed`), while the returned stop is not called. A push
+ * about the workspace list alone is not passed on. The subscription comes
+ * back with the connection by itself, and nothing said while the socket was
+ * down is replayed, so a connection that is back after a drop is heard as a
+ * change too. A desktop from before the push refuses the topic, and a pairing
+ * that may not read chats is not subscribed: both are heard only through the
+ * list's own slow re-read.
+ *
+ * A desktop that cannot be reached when the watch starts, or whose client
+ * closes for good later, is subscribed again when a connection to it next
+ * opens. The list's next read makes that connection, and its welcome is
+ * heard here.
+ */
+export function watchDesktopChatList(target: DesktopTarget, onChanged: () => void, options: DesktopStudioOptions = {}): () => void {
+  let stopped = false;
+  // The client that this watch is subscribed on, while it lasts.
+  let attached: StudioClient | null = null;
+  let unsubscribe: (() => void) | null = null;
+  let stopBack: (() => void) | null = null;
+  const attach = () =>
+    void desktopStudio(target, options).then(
+      (client) => {
+        if (stopped || attached === client) return;
+        attached = client;
+        const forget = () => {
+          if (attached === client) attached = null;
+        };
+        client.closed.then(forget, forget);
+        if (!client.supports(STUDIO_CONVERSATIONS_CAPABILITY) || !studioGrantAllowsTopic(client.welcome.grant, "conversations.changed")) return;
+        unsubscribe = client.subscribe(
+          "conversations.changed",
+          {},
+          {
+            onPayload: (change) => {
+              if (!stopped && change.what === "conversations") onChanged();
+            },
+          },
+        );
+        stopBack ??= onDesktopStudioBack(target, () => {
+          if (!stopped) onChanged();
+        });
+      },
+      () => undefined,
+    );
+  attach();
+  const stopWelcome = onDesktopWelcome(target, () => {
+    if (!stopped && !attached) attach();
+  });
+  return () => {
+    stopped = true;
+    unsubscribe?.();
+    stopBack?.();
+    stopWelcome();
+  };
+}
 
 export function createDesktopConversationsApi(
   target: DesktopTarget,

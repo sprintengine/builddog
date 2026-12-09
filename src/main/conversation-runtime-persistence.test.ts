@@ -127,7 +127,7 @@ function seqsOf(rows: readonly ChatRow[]): number[] {
   })
 }
 
-test('streamed deltas reach listeners only once written, and a batch of them is one record', async () => {
+test('streamed deltas reach listeners only once written, and a batch of them is one record and one event', async () => {
   await withRuntime(['Hel', 'lo ', 'there'], async ({ runtime, workspaceRoot, provider, delivered, start }) => {
     const sessionId = await start()
     const turn = runtime.sendTurn({ sessionId, message: 'hi' })
@@ -145,10 +145,14 @@ test('streamed deltas reach listeners only once written, and a batch of them is 
     )
     await runtime.flushTranscripts()
     const deltas = delivered.filter((event) => event.type === 'content_delta')
-    assert.equal(deltas.length, 3, 'every token is published once its batch lands')
+    assert.equal(deltas.length, 1, 'the batch is published as one delta once it lands')
     const written = (await readLines(workspaceRoot)).filter((line) => line.type === 'content_delta')
     assert.equal(written.length, 1, 'the batch is one record')
     assert.equal((written[0].payload as { text: string }).text, 'Hello there')
+    const parts = written[0].parts as unknown[][]
+    assert.equal(deltas[0].payload?.text, 'Hello there')
+    assert.equal(deltas[0].id, parts[0][0], "the published delta keeps the first piece's id")
+    assert.equal(deltas[0].seq, parts.at(-1)![3], "and takes the last piece's sequence number")
     provider.release()
     await turn
     const after = await readLines(workspaceRoot)
@@ -239,7 +243,7 @@ test('a reload mid-stream replays exactly the events delivered live', async () =
     )
     assert.deepEqual(
       replayed.filter((event) => event.type === 'content_delta').map((event) => event.payload?.text),
-      ['a', 'b', 'c'],
+      ['abc'],
     )
     provider.release()
     await turn
@@ -262,6 +266,166 @@ test('after a completed turn the transcript rebuilds the full message', async ()
       .join('')
     assert.equal(text, 'The whole answer.')
   })
+})
+
+test('held text is handed out before the event published after it, and only a run of one message merges', async () => {
+  await withRuntime([], async ({ runtime, delivered }) => {
+    const internal = runtime as unknown as { notify: (event: ConversationEvent) => void }
+    const envelope = { sessionId: 's', workspaceId: 'workspace', agentId: 'agent', providerId: 'p', modelId: 'm' }
+    const delta = (seq: number, text: string, turnId = 'turn-1', type: ConversationEventType = 'content_delta') =>
+      ({ ...envelope, id: `e${seq}`, seq, createdAt: seq, type, payload: { turnId, text } }) as ConversationEvent
+    const shown = () => delivered.map((event) => [event.type, event.id, event.seq, event.payload?.text])
+
+    internal.notify(delta(1, 'Let me '))
+    internal.notify(delta(2, 'look.'))
+    assert.deepEqual(shown(), [], 'a run is held while its batch is still being published')
+    internal.notify({
+      ...envelope,
+      id: 'e3',
+      seq: 3,
+      createdAt: 3,
+      type: 'tool_started',
+      payload: { turnId: 'turn-1' },
+    })
+    assert.deepEqual(
+      shown(),
+      [
+        ['content_delta', 'e1', 2, 'Let me look.'],
+        ['tool_started', 'e3', 3, undefined],
+      ],
+      'the held text goes out first, as one delta with the first id and the last sequence',
+    )
+
+    delivered.length = 0
+    internal.notify(delta(4, 'Thinking', 'turn-1', 'reasoning_delta'))
+    internal.notify(delta(5, 'Done'))
+    internal.notify(delta(6, ' now.', 'turn-2'))
+    internal.notify(delta(8, ' Later.', 'turn-2'))
+    internal.notify(delta(9, ' And more.', 'turn-2'))
+    await Promise.resolve()
+    assert.deepEqual(shown(), [
+      ['reasoning_delta', 'e4', 4, 'Thinking'],
+      ['content_delta', 'e5', 5, 'Done'],
+      ['content_delta', 'e6', 6, ' now.'],
+      ['content_delta', 'e8', 9, ' Later. And more.'],
+    ])
+  })
+})
+
+test('text streamed around a step reaches listeners in order, and the log reads back what was published', async () => {
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-persistence-'))
+  const adapter: ConversationProviderAdapter = {
+    ...streamingProvider([]).adapter,
+    sendTurn: (input) =>
+      (async function* () {
+        yield runtimeEvent(input, 'turn_started', { turnId: input.turnId })
+        yield runtimeEvent(input, 'content_delta', { turnId: input.turnId, text: 'Let me ' })
+        yield runtimeEvent(input, 'content_delta', { turnId: input.turnId, text: 'look.' })
+        const toolUseId = `${input.turnId}-read`
+        yield runtimeEvent(input, 'tool_started', { turnId: input.turnId, toolUseId, name: 'Read', input: {} })
+        yield runtimeEvent(input, 'tool_output', { turnId: input.turnId, toolUseId, output: 'ok', isError: false })
+        yield runtimeEvent(input, 'content_delta', { turnId: input.turnId, text: 'Done' })
+        yield runtimeEvent(input, 'content_delta', { turnId: input.turnId, text: ' now.' })
+        yield runtimeEvent(input, 'turn_completed', { turnId: input.turnId })
+      })(),
+  }
+  const runtime = new ConversationRuntime({
+    database: testChatDatabase(),
+    adapters: [adapter],
+    getProviderById: () => undefined,
+    // Only the step and the end write, so each run of text shares a batch with the event after it.
+    eventLog: { flushDelayMs: 60_000 },
+  })
+  const delivered: ConversationEvent[] = []
+  runtime.onEvent((event) => delivered.push(event))
+  try {
+    const started = await runtime.startSession({
+      workspaceRoot,
+      workspaceId: 'workspace',
+      agentId: 'agent',
+      providerId: 'streaming-provider',
+      modelId: 'model',
+    })
+    assert.ok(started.ok)
+    await runtime.sendTurn({ sessionId: started.session.sessionId, message: 'hi' })
+    const turn = delivered.slice(delivered.findIndex((event) => event.type === 'turn_started'))
+    assert.deepEqual(
+      turn.map((event) => [event.type, event.payload?.text]),
+      [
+        ['turn_started', undefined],
+        ['content_delta', 'Let me look.'],
+        ['tool_started', undefined],
+        ['tool_output', undefined],
+        ['content_delta', 'Done now.'],
+        ['turn_completed', undefined],
+      ],
+    )
+    const replay = await runtime.readTranscript({ workspaceRoot, workspaceId: 'workspace', agentId: 'agent' })
+    assert.ok(replay.ok)
+    const numbered = (events: ConversationEvent[]) => events.map((event) => [event.id, event.seq, event.type])
+    assert.deepEqual(numbered(replay.events), numbered(delivered), 'the log hands back the events that were published')
+  } finally {
+    await runtime.shutdown()
+    await rm(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('a delta published live never carries text from two stored records', async () => {
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-persistence-'))
+  const tokens = Array.from({ length: 40 }, (_, index) => `t${index} `)
+  const adapter: ConversationProviderAdapter = {
+    ...streamingProvider([]).adapter,
+    sendTurn: (input) =>
+      (async function* () {
+        yield runtimeEvent(input, 'turn_started', { turnId: input.turnId })
+        for (const [index, text] of tokens.entries()) {
+          yield runtimeEvent(input, 'content_delta', { turnId: input.turnId, text })
+          // Pieces in bursts and gaps, so that batches of many sizes land back to back.
+          if (index % 3 === 0) await new Promise((resolve) => setTimeout(resolve, 2))
+        }
+        yield runtimeEvent(input, 'turn_completed', { turnId: input.turnId })
+      })(),
+  }
+  const logs = createChatLogs({ database: testChatDatabase() })
+  const records: Array<{ seq: number; id: string; text: string }> = []
+  const runtime = new ConversationRuntime({
+    database: testChatDatabase(),
+    adapters: [adapter],
+    getProviderById: () => undefined,
+    eventLog: {
+      flushDelayMs: 1,
+      write: async (path, root, rows, receipts) => {
+        await logs.append(path, root, rows, receipts)
+        for (const row of rows) {
+          if (row.type !== 'content_delta') continue
+          const event = JSON.parse(row.body) as ConversationEvent
+          records.push({ seq: row.seq, id: event.id, text: String(event.payload?.text) })
+        }
+      },
+    },
+  })
+  const published: Array<{ seq: number; id: string; text: string }> = []
+  runtime.onEvent((event) => {
+    if (event.type === 'content_delta')
+      published.push({ seq: event.seq!, id: event.id, text: String(event.payload?.text) })
+  })
+  try {
+    const started = await runtime.startSession({
+      workspaceRoot,
+      workspaceId: 'workspace',
+      agentId: 'agent',
+      providerId: 'streaming-provider',
+      modelId: 'model',
+    })
+    assert.ok(started.ok)
+    await runtime.sendTurn({ sessionId: started.session.sessionId, message: 'hi' })
+    assert.ok(records.length > 1, 'the answer was written in several batches')
+    assert.deepEqual(published, records, 'each published delta is one stored record, whole')
+    assert.equal(published.map((delta) => delta.text).join(''), tokens.join(''))
+  } finally {
+    await runtime.shutdown()
+    await rm(workspaceRoot, { recursive: true, force: true })
+  }
 })
 
 test('after a write the disk refused, a restart numbers above every event a client was given', async () => {

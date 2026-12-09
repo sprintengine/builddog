@@ -74,21 +74,33 @@ export function rendererLaunch(rendererDir) {
  * runs: the relative `require` calls and `import` statements that stand at the
  * top level of the chunk.
  *
- * The main build emits CommonJS, and a static import comes out as a line such
- * as `const require_copy = require("./copy-CkRMtph1.js");` at the head of the
- * chunk. A dynamic `import()` comes out as
- * `Promise.resolve().then(() => require("./app-main-….js"))` inside the code, so
- * it never starts a line and is not counted. Neither is a package from
- * `node_modules` or a Node built-in, because only `./` and `../` paths are
- * followed. An ES module's `import … from "./x.js"` lines are read too, so that
- * a switch of the output format does not quietly drop the figure to the entry
- * alone.
+ * The main build emits CommonJS, and a static import comes out as a statement
+ * such as `const require_copy = require("./copy-CkRMtph1.js");` at the head of
+ * the chunk. The build is minified, so the statements share one line, as in
+ * `const e=require("./a.js"),t=require("./b.js");let n=require("electron");`.
+ * A statement is read where it starts a line or follows a `;` or a `}`, and a
+ * declaration is followed through every declarator that is a `require` call.
+ * A dynamic `import()` comes out as
+ * `Promise.resolve().then(() => require("./app-main-….js"))` inside the code,
+ * so its `require` never starts a statement and is not counted. Neither is a
+ * package from `node_modules` or a Node built-in, because only `./` and `../`
+ * paths are followed. An ES module's `import … from "./x.js"` statements are
+ * read too, so that a switch of the output format does not quietly drop the
+ * figure to the entry alone.
  */
 export function staticImports(source) {
   const found = []
-  const pattern =
-    /^(?:(?:const|let|var)\s+[\w$]+\s*=\s*require\(\s*|require\(\s*|import\s+(?:[^'"]*?\s+from\s+)?)(["'])(\.{1,2}\/[^"']+)\1/gm
-  for (const match of source.matchAll(pattern)) found.push(match[2])
+  const statement =
+    /(?:^|[;}])(?:(?:const|let|var)\s+[\w$]+\s*=\s*require\(\s*|require\(\s*|import\s*(?:[^'"]*?from\s*)?)(["'])([^"']+)\1/gm
+  const nextDeclarator = /\s*\)\s*,\s*[\w$]+\s*=\s*require\(\s*(["'])([^"']+)\1/y
+  const relative = (specifier) => /^\.{1,2}\//.test(specifier)
+  for (const match of source.matchAll(statement)) {
+    if (relative(match[2])) found.push(match[2])
+    nextDeclarator.lastIndex = match.index + match[0].length
+    for (let next = nextDeclarator.exec(source); next; next = nextDeclarator.exec(source)) {
+      if (relative(next[2])) found.push(next[2])
+    }
+  }
   return found
 }
 

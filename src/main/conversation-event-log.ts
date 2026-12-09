@@ -22,8 +22,10 @@ import type { ConversationEvent } from '../shared/conversation-runtime'
  *  - Consecutive deltas of one kind in one turn are merged into a single
  *    record. A merged record keeps the first delta's envelope and carries
  *    `parts` — each original delta's id, timestamp, length and sequence — so
- *    {@link expandCoalescedDeltas} can hand a reader the exact events that were
- *    published live.
+ *    that a catch-up can start in the middle of a run. The runtime publishes
+ *    each such record live as one delta too ({@link joinsDeltaRun}), with the
+ *    first delta's id and time and the last one's sequence, so what a reader
+ *    reads back is what was published.
  *  - A partial tool output replaces the one before it for the same tool while
  *    both are still queued: each carries the latest preview, so the earlier one
  *    is dead weight. Its append resolves `superseded` and the runtime does not
@@ -389,7 +391,24 @@ function deltaText(event: ConversationEvent): string | null {
 }
 
 function canExtend(run: DeltaRun, event: ConversationEvent): boolean {
-  const head = run.event
+  return sameDeltaRun(run.event, event)
+}
+
+/**
+ * Whether the delta `event` continues the run that the delta `head` began, as
+ * this log merges runs into one record: both carry only their text and turn,
+ * and they are of one kind, one chat and one turn.
+ */
+export function joinsDeltaRun(head: ConversationEvent, event: ConversationEvent): boolean {
+  return isMergeableDelta(head) && isMergeableDelta(event) && sameDeltaRun(head, event)
+}
+
+/** A delta that this log would merge with its neighbours of the same run. */
+export function isMergeableDelta(event: ConversationEvent): boolean {
+  return isDelta(event) && deltaText(event) !== null
+}
+
+function sameDeltaRun(head: ConversationEvent, event: ConversationEvent): boolean {
   return (
     head.type === event.type &&
     head.sessionId === event.sessionId &&

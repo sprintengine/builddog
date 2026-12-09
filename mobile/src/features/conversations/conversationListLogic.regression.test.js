@@ -1,8 +1,10 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const {
+  CHAT_LIST_CHANGE_SETTLE_MS,
   CHAT_LIST_SLOW_POLL_MAX_MS,
   CHAT_LIST_SLOW_POLL_MS,
+  createChatListFollow,
   chatListFailureKind,
   chatListPollDue,
   chatListSlowPollMs,
@@ -608,4 +610,114 @@ test("a list read that never answers lands as not answering once its bound passe
   const hung = new Promise(() => {});
   await assert.rejects(chatListWithin(hung, 5), (error) => chatListFailureKind(error) === "not-answering");
   assert.equal(await chatListWithin(Promise.resolve("listed"), 1000), "listed", "an answer in time is the answer");
+});
+
+// The list's reads while it is in front: one for each burst of changes that a
+// desktop says, never two at once, and a slow safety net. Timers are Node's
+// mock, so each case moves the clock by hand.
+function follower(t, safetyMs = 120_000) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const reads = { started: 0, open: 0, most: 0, finish: [] };
+  const wait = { ms: safetyMs };
+  const follow = createChatListFollow({
+    read: () => {
+      reads.started += 1;
+      reads.open += 1;
+      reads.most = Math.max(reads.most, reads.open);
+      return new Promise((resolve) =>
+        reads.finish.push(() => {
+          reads.open -= 1;
+          resolve();
+        }),
+      );
+    },
+    safetyMs: () => wait.ms,
+  });
+  const land = async () => {
+    for (const finish of reads.finish.splice(0)) finish();
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  return { follow, reads, wait, land, tick: (ms) => t.mock.timers.tick(ms) };
+}
+
+test("a burst of changes that a desktop says is one read, after the burst settles", async (t) => {
+  const { follow, reads, land, tick } = follower(t);
+  for (let i = 0; i < 5; i++) {
+    follow.changed();
+    tick(100);
+  }
+  assert.equal(reads.started, 0, "not yet: the burst is still settling");
+  tick(CHAT_LIST_CHANGE_SETTLE_MS);
+  assert.equal(reads.started, 1);
+  await land();
+  tick(CHAT_LIST_CHANGE_SETTLE_MS * 10);
+  assert.equal(reads.started, 1, "nothing more was said");
+  follow.stop();
+});
+
+test("a change heard while a read is out is read once more when it lands, never at the same time", async (t) => {
+  const { follow, reads, land, tick } = follower(t);
+  follow.changed();
+  tick(CHAT_LIST_CHANGE_SETTLE_MS);
+  assert.equal(reads.started, 1);
+  for (let i = 0; i < 3; i++) follow.changed();
+  tick(CHAT_LIST_CHANGE_SETTLE_MS * 5);
+  assert.equal(reads.started, 1, "no read starts beside the one that is out");
+  await land();
+  tick(CHAT_LIST_CHANGE_SETTLE_MS);
+  assert.equal(reads.started, 2, "the changes heard meanwhile are one more read");
+  await land();
+  assert.equal(reads.most, 1);
+  follow.stop();
+});
+
+test("with nothing said, the safety net reads after its wait, which every read starts again", async (t) => {
+  const { follow, reads, wait, land, tick } = follower(t);
+  tick(119_000);
+  assert.equal(reads.started, 0);
+  tick(1_000);
+  assert.equal(reads.started, 1, "two minutes with no read");
+  await land();
+  // A change read partway through puts the next safety read two minutes after it.
+  tick(60_000);
+  follow.changed();
+  tick(CHAT_LIST_CHANGE_SETTLE_MS);
+  assert.equal(reads.started, 2);
+  await land();
+  tick(119_000);
+  assert.equal(reads.started, 2);
+  // How long it waits is asked afresh: the list's agents have stopped since.
+  wait.ms = CHAT_LIST_SLOW_POLL_MS;
+  tick(1_000);
+  assert.equal(reads.started, 3);
+  await land();
+  tick(CHAT_LIST_SLOW_POLL_MS - 1);
+  assert.equal(reads.started, 3);
+  tick(1);
+  assert.equal(reads.started, 4);
+  await land();
+  follow.stop();
+  tick(CHAT_LIST_SLOW_POLL_MS * 2);
+  follow.changed();
+  tick(CHAT_LIST_CHANGE_SETTLE_MS);
+  assert.equal(reads.started, 4, "nothing once stopped");
+});
+
+test("a read that fails still lets the next one start", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let started = 0;
+  const follow = createChatListFollow({
+    read: async () => {
+      started += 1;
+      throw new Error("not answering");
+    },
+    safetyMs: () => 120_000,
+  });
+  follow.changed();
+  t.mock.timers.tick(CHAT_LIST_CHANGE_SETTLE_MS);
+  await new Promise((resolve) => setImmediate(resolve));
+  follow.changed();
+  t.mock.timers.tick(CHAT_LIST_CHANGE_SETTLE_MS);
+  assert.equal(started, 2);
+  follow.stop();
 });
