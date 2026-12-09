@@ -766,7 +766,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     for (const raw of list) {
       const one = readSurfaceMessage(raw)
       if (!one.ok) return one
-      read.push({ kind: one.kind, body: one.body, raw })
+      read.push({ kind: one.kind, body: one.body, raw: one.message })
     }
     const problem = transactionProblem(read)
     if (problem) return { ok: false, error: problem }

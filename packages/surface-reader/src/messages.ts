@@ -4,7 +4,12 @@
 // version, the catalogue, which surface a message is for, and its size.
 
 import type { SurfaceComponent } from '../../extension-sdk/src/components/types.js'
-import { COMPONENT_CATALOG, COMPONENT_LIMITS, isComponentName } from '../../extension-sdk/src/components/catalog.js'
+import {
+  COMPONENT_CATALOG,
+  COMPONENT_CATALOG_VERSION,
+  COMPONENT_LIMITS,
+  isComponentName,
+} from '../../extension-sdk/src/components/catalog.js'
 import {
   COMPONENT_CATALOG_ID,
   SURFACE_FUNCTIONS,
@@ -337,10 +342,22 @@ function closeProblem(components: unknown): string | null {
   return null
 }
 
-/** A message's kind and its body, or why it cannot be read at all. */
+/** The version of BuildDog's catalogue that an id names, or null for an id that is not one of BuildDog's. */
+function catalogVersionOf(id: unknown): number | null {
+  if (typeof id !== 'string') return null
+  const match = /^builddog\/catalog\/([1-9]\d{0,5})$/u.exec(id)
+  return match ? Number(match[1]) : null
+}
+
+/**
+ * A message's kind, its body, and the message to hand to the A2UI reader; or
+ * why it cannot be read at all.
+ */
 export function readSurfaceMessage(
   raw: unknown,
-): { ok: true; kind: Kind; body: Record<string, unknown> } | { ok: false; error: string } {
+):
+  | { ok: true; kind: Kind; body: Record<string, unknown>; message: Record<string, unknown> }
+  | { ok: false; error: string } {
   if (!isPlainObject(raw)) return { ok: false, error: 'A surface message is a JSON object.' }
   if (raw.version !== SURFACE_PROTOCOL_VERSION) {
     const named = typeof raw.version === 'string' ? `version ${JSON.stringify(raw.version.slice(0, 32))}` : 'no version'
@@ -357,15 +374,25 @@ export function readSurfaceMessage(
         'A surface message holds its version and exactly one of createSurface, updateComponents, updateDataModel and deleteSurface.',
     }
   const kind = kinds[0]!
-  const body = raw[kind]
-  if (!isPlainObject(body) || typeof body.surfaceId !== 'string' || body.surfaceId.length === 0)
+  const given = raw[kind]
+  if (!isPlainObject(given) || typeof given.surfaceId !== 'string' || given.surfaceId.length === 0)
     return { ok: false, error: `A ${kind} message names its surface.` }
+  let body: Record<string, unknown> = given
+  let message: Record<string, unknown> = raw
   if (kind === 'createSurface' && body.catalogId !== COMPONENT_CATALOG_ID) {
-    const named = typeof body.catalogId === 'string' ? JSON.stringify(body.catalogId.slice(0, 200)) : 'no catalogue'
-    return {
-      ok: false,
-      error: `This surface is written for ${named}, and BuildDog draws the catalogue ${COMPONENT_CATALOG_ID} only.`,
+    // Each catalogue only adds to the one before it, so a surface written for an older one is drawn as
+    // this one. Only a newer catalogue, which this client does not know, or one that is not BuildDog's, is refused.
+    const written = catalogVersionOf(body.catalogId)
+    if (written === null || written > COMPONENT_CATALOG_VERSION) {
+      const named = typeof body.catalogId === 'string' ? JSON.stringify(body.catalogId.slice(0, 200)) : 'no catalogue'
+      return {
+        ok: false,
+        error: `This surface is written for ${named}, and BuildDog draws the catalogue ${COMPONENT_CATALOG_ID} only.`,
+      }
     }
+    // The A2UI reader finds a catalogue by its id alone, so it is given this one's.
+    body = { ...body, catalogId: COMPONENT_CATALOG_ID }
+    message = { ...raw, [kind]: body }
   }
   // The size comes first, so that nothing after it walks more than the limit allows.
   if (!fitsSurfaceLimits(raw))
@@ -382,5 +409,5 @@ export function readSurfaceMessage(
   if (path) return { ok: false, error: path }
   const expression = expressionProblem(body.components)
   if (expression) return { ok: false, error: expression }
-  return { ok: true, kind, body }
+  return { ok: true, kind, body, message }
 }
