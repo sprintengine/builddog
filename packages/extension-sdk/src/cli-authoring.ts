@@ -22,6 +22,7 @@ import { parse } from 'es-module-lexer/js'
 import type { PanelCheck, PanelCheckAnswer } from './check-panel.js'
 import { CliError } from './cli-output.js'
 import { parseLanguageConfiguration, parseTextMateGrammar } from './content-syntaxes.js'
+import { parseThemeFile } from './content-themes.js'
 import {
   EXTENSION_MANIFEST_FILENAME,
   EXTENSION_SURFACE_POINTS,
@@ -66,6 +67,9 @@ export function declaredExtensionFiles(manifest: ExtensionManifest): Array<{ pat
     if (syntax.configuration)
       files.push({ path: `contributes.syntaxes[${index}].configuration`, file: syntax.configuration })
   })
+  manifest.contributes.themes.forEach((theme, index) =>
+    files.push({ path: `contributes.themes[${index}].path`, file: theme.path }),
+  )
   if (manifest.icon) files.push({ path: 'icon', file: manifest.icon })
   if (manifest.cover) files.push({ path: 'cover', file: manifest.cover })
   manifest.screenshots?.forEach((file, index) => files.push({ path: `screenshots[${index}]`, file }))
@@ -213,6 +217,17 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
             message: `${syntax.configuration}: ${issue.message}`,
           })
     }
+  })
+  manifest.contributes.themes.forEach((theme, index) => {
+    const text = reader(root)(theme.path)
+    if (text === null) return
+    const checked = parseThemeFile(text)
+    if (!checked.ok)
+      for (const issue of checked.issues)
+        issues.push({
+          path: `contributes.themes[${index}].path`,
+          message: `${theme.path}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
+        })
   })
   const surfaces = checkSurfaces(root, manifest)
   for (const surface of surfaces)

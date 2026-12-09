@@ -1,0 +1,14 @@
+{
+  "$schema": "../../extension.schema.json",
+  "manifestVersion": 1,
+  "id": "harbour-theme",
+  "version": "1.0.0",
+  "engines": { "studio": ">=0.13.0" },
+  "tier": "content",
+  "name": "Harbour theme",
+  "description": "A dark colour theme of night-harbour blues with a lamplight accent. Content only: it runs no code.",
+  "license": "MIT",
+  "contributes": {
+    "themes": [{ "id": "harbour", "name": "Harbour", "path": "themes/harbour.json" }]
+  }
+}

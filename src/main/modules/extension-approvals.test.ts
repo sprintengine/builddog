@@ -43,6 +43,7 @@ const NO_CONTRIBUTIONS: ExtensionManifest['contributes'] = {
   hooks: [],
   events: [],
   syntaxes: [],
+  themes: [],
   customEditors: [],
   keybindings: [],
   statusBarItems: [],

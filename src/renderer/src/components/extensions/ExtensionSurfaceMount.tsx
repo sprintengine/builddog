@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } 
 import { copy } from '../../../../shared/copy'
 import { THEME_TOKENS } from '../../../../../packages/extension-sdk/src/index'
 import { desktopExtensionFrameUrl } from '../../../../shared/extension-frames'
+import { isBuiltInTheme } from '../../../../shared/app-theme'
 import { extensionSurfaceId } from '../../../../shared/modules/extension-ids'
 import type { ExtensionSurfacePoint } from '../../../../shared/modules/third-party-manifest'
 import { sanitizeEntryMessage } from '../../../../shared/modules/entry-messages'
@@ -253,7 +254,12 @@ function FrameSurfaceMount({
     const stopEvents = extensionsApi.onExtensionEvents(extensionKey, (event) => bridge.push(event.topic, event.payload))
     // Opened again while it runs, by the worker or an agent: the panel hears what with.
     const stopOpens = point === 'panels' && paneTabId ? onPanelOpenArgs(paneTabId, (args) => bridge.open(args)) : null
-    const theme = document.documentElement.getAttribute('data-theme') ?? undefined
+    // The frame's first paint uses the built-in theme that the server knows by
+    // name. An extension's theme is not one of them, so the frame starts from
+    // the base for its scheme, and the theme message then brings the colours.
+    const shown = document.documentElement.getAttribute('data-theme') ?? undefined
+    const theme =
+      shown && isBuiltInTheme(shown) ? shown : (document.documentElement.getAttribute('data-mode') ?? undefined)
     void extensionsApi
       .extensionFrame({ moduleId: extensionKey, point, id, ...(theme ? { theme } : {}) })
       .then(async (document) => {

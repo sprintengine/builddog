@@ -1,14 +1,12 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { clientSupports } from '../clientCapabilities'
 import { setClockFormat } from '../utils/clockFormat'
 import { applyAppearanceFonts } from '../utils/fonts'
 import { setReplyStreaming } from '../utils/replyStreaming'
 import {
-  colorSchemeForResolvedTheme,
   DEFAULT_CHAT_CONTRAST,
   effectiveWindowMaterial,
-  LIGHT_SURFACE_THEMES,
   normalizeChatContrast,
   resolveAppTheme,
   type AppearanceSettings,
@@ -18,6 +16,8 @@ import {
   type ResolvedAppTheme,
   type WindowMaterial,
 } from '../../../shared/app-theme'
+import { paintFor, rememberPaints, THEME_VARIABLE_NAMES, type ThemePaint } from '../utils/themePaint'
+import { servedThemesVersion, subscribeServedThemes } from '../utils/servedThemes'
 
 export type { ResolvedAppTheme }
 
@@ -38,36 +38,59 @@ function resolveTheme(theme: AppTheme): ResolvedAppTheme {
   return resolveAppTheme(theme, prefersLight(), useWorkspaceStore.getState().appSettings.appearance)
 }
 
-/** The pair `system` resolves to, as one value a hook's dependencies can carry. */
+/**
+ * The pair `system` resolves to, and what the window's server serves of the
+ * extensions' themes, as one value a hook's dependencies can carry: a theme
+ * that arrives, or stops being served, repaints like a change of choice.
+ */
 function useSystemThemes(): string {
-  return useWorkspaceStore(
+  const pair = useWorkspaceStore(
     (s) => `${s.appSettings.appearance.systemLightTheme} ${s.appSettings.appearance.systemDarkTheme}`,
   )
+  const served = useSyncExternalStore(subscribeServedThemes, servedThemesVersion, servedThemesVersion)
+  return `${pair} ${served}`
 }
 
-// Writes the two appearance attributes <html> carries. `data-theme` selects the
-// theme block in index.css; `data-mode` selects the light/dark tier of the
-// design-system bundle that index.css's base and light blocks alias. They must
-// be written together — the bundle's polarity is the inverse of the app's (its
-// bare :root is light, ours is Dark), so a `data-theme` written without a
-// matching `data-mode` resolves every aliased surface to the wrong mode.
+// Paints a theme on <html>, in this order: the previous theme's colours are
+// cleared, the new ones are set as variables, and then `data-theme` and
+// `data-mode` are written. The attributes go last because the terminal, the
+// diagrams, the surfaces and the composer watch them and read the variables
+// when they change. `data-mode` selects the light or dark tier of the
+// design-system bundle, which the stylesheet's two bases alias, and the base
+// that the theme's colours sit on.
 //
-// The boot script in src/renderer/public/boot-theme.js stamps the same pair before any
-// CSS evaluates; it cannot import this module, so it repeats the rule.
-function applyThemeAttributes(resolved: ResolvedAppTheme): void {
-  if (typeof document === 'undefined') return
-  document.documentElement.setAttribute('data-theme', resolved)
-  document.documentElement.setAttribute('data-mode', LIGHT_SURFACE_THEMES.includes(resolved) ? 'light' : 'dark')
+// The boot script in src/renderer/public/boot-theme.js paints the stored copy
+// of the same colours before any CSS evaluates; it cannot import this module,
+// so it repeats the rule.
+export function applyThemeColors(root: HTMLElement, paint: ThemePaint): void {
+  for (const name of THEME_VARIABLE_NAMES) if (!(name in paint.vars)) root.style.removeProperty(name)
+  for (const [name, value] of Object.entries(paint.vars)) root.style.setProperty(name, value)
+  root.setAttribute('data-theme', paint.theme)
+  root.setAttribute('data-mode', paint.scheme)
 }
 
-function applyTheme(resolved: ResolvedAppTheme, mirrorToMain: boolean): void {
+function applyTheme(theme: AppTheme, mirrorToMain: boolean): void {
   if (typeof document === 'undefined') return
-  applyThemeAttributes(resolved)
+  const resolved = resolveTheme(theme)
+  const paint = paintFor(resolved)
+  applyThemeColors(document.documentElement, paint)
   if (!mirrorToMain) return
+  // The copy the boot script paints on the next start: under `system`, one for
+  // each side, so that the OS switching sides while the app is closed still
+  // starts on the right colours.
+  const { systemLightTheme, systemDarkTheme } = useWorkspaceStore.getState().appSettings.appearance
+  rememberPaints(
+    theme === 'system'
+      ? [
+          [systemLightTheme, paintFor(systemLightTheme)],
+          [systemDarkTheme, paintFor(systemDarkTheme)],
+        ]
+      : [[resolved, paint]],
+  )
   // Mirror the resolved light/dark scheme to main so newly-spawned agent CLIs
   // launch matching the app surface (e.g. Claude Code's --settings theme).
   // Best-effort: the API is absent in non-Electron/test contexts.
-  void window.api?.setColorScheme?.(colorSchemeForResolvedTheme(resolved))
+  void window.api?.setColorScheme?.(paint.scheme)
   // An opaque window's background colour is the theme's canvas, so a theme
   // change re-pushes the material with the new colour.
   pushWindowMaterial(useWorkspaceStore.getState().appSettings.appearance.windowMaterial)
@@ -195,14 +218,14 @@ export function useAppTheme({ mirrorToMain = true }: { mirrorToMain?: boolean } 
   }, [interfaceFont, codeFont])
 
   useEffect(() => {
-    applyTheme(resolveTheme(theme), mirrorToMain)
+    applyTheme(theme, mirrorToMain)
 
     if (theme !== 'system') return undefined
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return undefined
     }
     const media = window.matchMedia(LIGHT_MEDIA_QUERY)
-    const onChange = (): void => applyTheme(resolveTheme('system'), mirrorToMain)
+    const onChange = (): void => applyTheme('system', mirrorToMain)
     if (typeof media.addEventListener === 'function') {
       media.addEventListener('change', onChange)
       return () => media.removeEventListener('change', onChange)
@@ -219,7 +242,7 @@ export function useAppTheme({ mirrorToMain = true }: { mirrorToMain?: boolean } 
 // to the hook, so there is one resolution rule rather than a second copy that
 // drifts.
 export function resolvedColorScheme(theme: AppTheme): ColorScheme {
-  return colorSchemeForResolvedTheme(resolveTheme(theme))
+  return paintFor(resolveTheme(theme)).scheme
 }
 
 /** Fires on every OS light/dark switch; returns the unsubscriber. */
@@ -245,17 +268,17 @@ export function subscribeSystemColorScheme(onChange: () => void): () => void {
 export function useResolvedColorScheme(): ColorScheme {
   const theme = useWorkspaceStore((s) => s.appSettings.appearance.theme)
   const systemThemes = useSystemThemes()
-  const [scheme, setScheme] = useState<ColorScheme>(() => colorSchemeForResolvedTheme(resolveTheme(theme)))
+  const [scheme, setScheme] = useState<ColorScheme>(() => paintFor(resolveTheme(theme)).scheme)
 
   useEffect(() => {
-    setScheme(colorSchemeForResolvedTheme(resolveTheme(theme)))
+    setScheme(paintFor(resolveTheme(theme)).scheme)
 
     if (theme !== 'system') return undefined
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return undefined
     }
     const media = window.matchMedia(LIGHT_MEDIA_QUERY)
-    const onChange = (): void => setScheme(colorSchemeForResolvedTheme(resolveTheme('system')))
+    const onChange = (): void => setScheme(paintFor(resolveTheme('system')).scheme)
     if (typeof media.addEventListener === 'function') {
       media.addEventListener('change', onChange)
       return () => media.removeEventListener('change', onChange)

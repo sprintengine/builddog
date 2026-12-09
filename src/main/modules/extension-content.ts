@@ -8,6 +8,7 @@ import {
   parseLanguageConfiguration,
   parseTextMateGrammar,
 } from '../../../packages/extension-sdk/src/content-syntaxes'
+import { parseThemeFile, THEME_MAX_BYTES } from '../../../packages/extension-sdk/src/content-themes'
 import type { ExtensionManifest } from '../../shared/modules/third-party-manifest'
 import { resolveContainedEntry } from './entry-containment'
 import { isExtensionRunnable } from './module-signature'
@@ -17,8 +18,8 @@ import { copy } from '../../shared/copy'
 // What a content extension adds, served to every client the same way a frame
 // is (`extension.content`): the file its extension.json names, read now from
 // its folder, held to the bytes the extension was verified with, and checked
-// again (a grammar's keys, types, depth and size) before any of it leaves the
-// server. A client never reads an extension's folder: it gets the checked
+// again (a grammar's keys, types, depth and size, or a theme's names and
+// colours) before any of it leaves the server. A client never reads an extension's folder: it gets the checked
 // data, never a path. Same gate as a frame: only an extension that may run as
 // it is now. The same checks refuse an install whose files fail them
 // (`contentFileIssues`).
@@ -72,6 +73,16 @@ export async function readExtensionContent(
 ): Promise<ContentAnswer> {
   if (!isExtensionRunnable(installed.standing))
     return { ok: false, message: copy.main.modules.extensionContent.extensionMayNotRunAs(installed.key) }
+  if (request.kind === 'theme') {
+    const theme = installed.extension.contributes.themes.find((candidate) => candidate.id === request.id)
+    if (!theme)
+      return { ok: false, message: copy.main.modules.extensionContent.extensionHasNoTheme(installed.key, request.id) }
+    const file = await readVerifiedText(installed, theme.path, THEME_MAX_BYTES)
+    if (!file.ok) return file
+    const parsed = parseThemeFile(file.text)
+    if (!parsed.ok) return { ok: false, message: firstProblem(theme.path, parsed.issues) }
+    return { ok: true, content: { kind: 'theme', scheme: parsed.theme.scheme, colors: { ...parsed.theme.colors } } }
+  }
   const syntax = installed.extension.contributes.syntaxes.find((candidate) => candidate.id === request.id)
   if (!syntax)
     return { ok: false, message: copy.main.modules.extensionContent.extensionHasNoSyntax(installed.key, request.id) }
@@ -92,8 +103,9 @@ export async function readExtensionContent(
 
 /**
  * What is wrong with the content files a manifest names, read by `read` (a
- * path inside the extension, or null when it is not there): each grammar and
- * language configuration, as Studio will check them when it serves them.
+ * path inside the extension, or null when it is not there): each grammar,
+ * language configuration and theme, as Studio will check them when it serves
+ * them.
  */
 export async function contentFileIssues(
   extension: Pick<ExtensionManifest, 'contributes'>,
@@ -123,6 +135,19 @@ export async function contentFileIssues(
       const parsed = parseLanguageConfiguration(configuration)
       if (!parsed.ok)
         issues.push({ path: `${at}.configuration`, message: firstProblem(syntax.configuration, parsed.issues) })
+    }
+  }
+  for (const [index, theme] of extension.contributes.themes.entries()) {
+    const text = await read(theme.path, THEME_MAX_BYTES)
+    if (text === null)
+      issues.push({
+        path: `contributes.themes[${index}].path`,
+        message: copy.main.modules.extensionContent.namesWhichIsMissingOr(theme.path),
+      })
+    else {
+      const parsed = parseThemeFile(text)
+      if (!parsed.ok)
+        issues.push({ path: `contributes.themes[${index}].path`, message: firstProblem(theme.path, parsed.issues) })
     }
   }
   return issues

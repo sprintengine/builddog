@@ -3370,6 +3370,7 @@ test('automation', async () => {
           hooks: [],
           events: [],
           syntaxes: [],
+          themes: [],
           customEditors: [],
           keybindings: [],
           statusBarItems: [],

@@ -69,6 +69,7 @@ test('extensionsInstalled', async () => {
           hooks: [],
           events: [],
           syntaxes: [],
+          themes: [],
           customEditors: [],
           keybindings: [],
           statusBarItems: [],

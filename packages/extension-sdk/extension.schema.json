@@ -69,7 +69,7 @@
         "ui",
         "worker"
       ],
-      "description": "The most authority it needs, least first: `content` (syntaxes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels, doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels). Each carries what the ones below it do; a contribution above it fails validation.",
+      "description": "The most authority it needs, least first: `content` (syntaxes, themes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels, doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels). Each carries what the ones below it do; a contribution above it fails validation.",
       "x-since": "0.13.0",
       "examples": [
         "ui"
@@ -796,6 +796,57 @@
             ]
           },
           "description": "Syntax highlighting for a language, in chat code blocks and the editor.",
+          "x-since": "0.13.0",
+          "x-tier": "content"
+        },
+        "themes": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "title": "ThemeContribution",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "description": "Id, unique among this extension’s themes.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "harbour"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The theme’s name, as the theme picker shows it.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "Harbour"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Jj][Ss][Oo][Nn])$",
+                "description": "A theme file in JSON, at most 64 KiB: `scheme` (`light` or `dark`) and `colors`, BuildDog’s own colour names with a hex or `rgb()` value each. Seven colours are required; the rest are worked out from them or left to BuildDog.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "themes/harbour.json"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "path"
+            ]
+          },
+          "description": "Colour themes for the whole window, listed in the theme picker beside BuildDog’s own.",
           "x-since": "0.13.0",
           "x-tier": "content"
         },
@@ -1602,12 +1653,6 @@
             ]
           },
           "description": "No longer read. BuildDog used to add these OpenAI-compatible endpoints to chats as model providers, and chats now run on agent runtimes only. The field is still accepted, so a manifest that declares it validates and installs as before, and nothing is added.",
-          "x-since": "0.13.0"
-        },
-        "themes": {
-          "type": "array",
-          "maxItems": 0,
-          "description": "Reserved for app color themes; must be empty.",
           "x-since": "0.13.0"
         },
         "terminalThemes": {

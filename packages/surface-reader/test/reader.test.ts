@@ -387,21 +387,37 @@ test('a failing check disables a button and says why; it passes once the data do
   assert.deepEqual(sent[0]!.action.context, { email: 'dev@example.com' })
 })
 
-test('only protocol 1.0 and this catalogue are read; anything else is refused with a sentence', () => {
+test('only protocol 1.0 and a catalogue this client knows are read; anything else is refused with a sentence', () => {
   const reader = createSurfaceReader({ send: () => {} })
   const older = reader.apply({ version: 'v0.9', createSurface: { surfaceId: 's', catalogId: CATALOG } })
   assert.deepEqual(older, {
     ok: false,
     error: 'This surface message has version "v0.9", and BuildDog reads A2UI version 1.0 only.',
   })
-  const other = reader.apply({ version: '1.0', createSurface: { surfaceId: 's', catalogId: 'builddog/catalog/6' } })
-  assert.deepEqual(other, {
-    ok: false,
-    error:
-      'This surface is written for "builddog/catalog/6", and BuildDog draws the catalogue builddog/catalog/8 only.',
-  })
+  for (const catalogId of ['builddog/catalog/9', 'builddog/catalog/08', 'another/catalog/8']) {
+    const other = reader.apply({ version: '1.0', createSurface: { surfaceId: 's', catalogId } })
+    assert.deepEqual(other, {
+      ok: false,
+      error: `This surface is written for "${catalogId}", and BuildDog draws the catalogue builddog/catalog/8 only.`,
+    })
+  }
   assert.equal(reader.surfaceId, null)
   assert.deepEqual(reader.view(), { ok: true, tree: null, nodes: 0, warnings: [] })
+})
+
+test('a surface written for an older catalogue is drawn, since each catalogue only adds to the one before', () => {
+  // A desktop that is not yet updated sends catalogue 7 to a client that knows 8.
+  const written = create({ label: 'Ship it' })
+  written.createSurface.catalogId = 'builddog/catalog/7'
+  const { reader, sent } = open(
+    written,
+    components({ id: 'root', component: 'Button', text: { '@path': '/label' }, onPress: { event: { name: 'ship' } } }),
+  )
+  assert.equal(reader.surfaceId, 'board')
+  const button = find(tree(reader), 'Button')!
+  assert.deepEqual(texts(button), ['Ship it'])
+  reader.dispatch(callback(button, 'onPress'), [])
+  assert.equal(sent[0]!.action.name, 'ship')
 })
 
 test('a message the catalogue refuses leaves the surface as it was', () => {

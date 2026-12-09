@@ -2,6 +2,19 @@
 
 ## 4.0.0-beta.1
 
+### Themes
+
+- `contributes.themes` lists colour themes, each an `id`, a `name` and the
+  `path` of a JSON file that holds a `scheme` and `colors` in BuildDog's own
+  colour names. It is a `content` contribution, so an extension with only
+  themes installs without an approval prompt. The point was reserved before
+  and is now open.
+- `parseThemeFile`, `validateThemeFile` and `THEME_COLOR_VARIABLES` check a
+  theme the way BuildDog does: only the names on the list, and each value a
+  hex colour or `rgb()` or `rgba()` with numbers. `validate` and `pack`
+  check every theme file that extension.json names.
+- A sample, `examples/harbour-theme`, carries one dark theme.
+
 ### Removed: model providers from extensions
 
 - BuildDog no longer reads `contributes.providers`. It used to add those
@@ -311,8 +324,10 @@
 
 ### Charts, stats, sparklines and steps (catalogue 8)
 
-The catalogue's id is now `builddog/catalog/8`, and a surface written for
-`builddog/catalog/7` is refused with a sentence.
+The catalogue's id is now `builddog/catalog/8`. A surface written for
+`builddog/catalog/7` is still drawn, since catalogue 8 only adds to it. A
+client that knows only catalogue 7 refuses a surface written for 8 with a
+sentence.
 
 - `Chart` draws one to eight series over a list of records, as lines, areas or
   bars, stacked or not. BuildDog draws the axis, the legend and a readout under

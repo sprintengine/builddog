@@ -50,12 +50,12 @@ file.
 `tier` says the most authority the extension needs. Each tier carries what the
 ones below it do; a field or a contribution above the tier fails validation.
 
-| Tier          | What it may carry                                                                                                                                                           |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `content`     | Its name and images, and content BuildDog draws itself: syntaxes, keybindings, status bar items and settings. Nothing that runs, so it installs without an approval prompt. |
-| `declarative` | Commands that run BuildDog's own commands (`action`), menu items and top bar items for them, and the skills and MCP servers it hands agents and chats. No permissions.      |
-| `ui`          | Frames drawn by its own code in the desktop's own window (html panels, doors, settings sections, custom editors), and permissions.                                          |
-| `worker`      | `main`: code that runs in the background, serves surface panels, commands without an `action`, methods and MCP tools.                                                       |
+| Tier          | What it may carry                                                                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`     | Its name and images, and content BuildDog draws itself: syntaxes, themes, keybindings, status bar items and settings. Nothing that runs, so it installs without an approval prompt.     |
+| `declarative` | Commands that run BuildDog's own commands (`action`), menu items and top bar items for them, and the skills and MCP servers it hands agents and chats. No permissions.                      |
+| `ui`          | Frames drawn by its own code in the desktop's own window (html panels, doors, settings sections, custom editors), and permissions.                                                    |
+| `worker`      | `main`: code that runs in the background, serves surface panels, commands without an `action`, methods and MCP tools.                                                                 |
 
 Pick the lowest tier that does the job. The install review says what the tier
 means, and a lower tier asks less of the person. `requiredExtensionTier(manifest)`
@@ -140,6 +140,34 @@ answers the least tier a manifest needs.
   reloads. The worker's own start never counts against a grammar. Code is
   coloured by what each token is (comment, keyword, string, number, function,
   type), in the active theme's colours.
+- **`themes`** are colour themes for the whole window. Each entry gives the
+  theme's `id`, the `name` the theme picker shows, and the `path` of a JSON
+  file (at most 64 KiB) that holds a `scheme`, `light` or `dark`, and
+  `colors`:
+
+  ```json
+  { "scheme": "dark", "colors": { "bgApp": "#14202c", "accent": "#e8a54c" } }
+  ```
+
+  The colour names are BuildDog's own (`THEME_COLOR_VARIABLES` in the SDK
+  lists every one): the surfaces, the inks, the hairlines, the accent, the
+  status tones, the diff and code colours, the scrollbar, the overlay, the
+  terminal and its sixteen colours, and the drawer's shadow. Seven are
+  required: `bgApp`, `bgSurface`, `bgSurfaceRaised`, `textStrong`,
+  `textDefault`, `textMuted` and `accent`. BuildDog works out the hover,
+  selection and hairline colours, the accent's softer fills, the scrollbar
+  and the terminal from those when a theme leaves them out, and gives the
+  status tones and the code colours of its own Dark or Light. Every value is a
+  hex colour or `rgb()` or `rgba()` with numbers (`shadowDrawer` takes a short
+  shadow of lengths in px and such colours), and a name BuildDog does not set
+  is refused, so a typo shows up when the extension is checked. A theme is
+  data and never code: nothing in it can load or run anything. The picker
+  lists a window's extension themes beside BuildDog's own ones, from the
+  BuildDog that serves the window, and a window that chose one keeps painting
+  it from its own copy while that BuildDog is out of reach. When the theme is
+  no longer served, the window paints BuildDog's Dark or Light, for the
+  theme's scheme, until it is served again. The code editor and diagrams take
+  only the scheme.
 - **`keybindings`** bind a key chord to a command: one the extension
   contributes, or one of BuildDog's own command actions (the list under the
   reference), which a content extension may bind with no code. `Mod` is Cmd on
@@ -269,7 +297,7 @@ markers.
 | `version` | string | yes | 0.13.0 |  | The extension’s version, semver. |
 | `engines` | object | yes | 0.13.0 |  | The BuildDog versions it runs on. |
 | `engines.studio` | string | yes | 0.13.0 |  | The oldest BuildDog it runs on, as `>=x.y.z`: at least the newest “since” of any field it uses. |
-| `tier` | `content` \| `declarative` \| `ui` \| `worker` | yes | 0.13.0 |  | The most authority it needs, least first: `content` (syntaxes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels, doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels). Each carries what the ones below it do; a contribution above it fails validation. |
+| `tier` | `content` \| `declarative` \| `ui` \| `worker` | yes | 0.13.0 |  | The most authority it needs, least first: `content` (syntaxes, themes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels, doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels). Each carries what the ones below it do; a contribution above it fails validation. |
 | `name` | string | yes | 0.13.0 |  | Display name. |
 | `description` | string |  | 0.13.0 |  | One or two sentences shown with the name. |
 | `icon` | string |  | 0.13.0 |  | A square image shown beside the name. |
@@ -321,6 +349,10 @@ markers.
 | `contributes.syntaxes[].configuration` | string |  | 0.13.0 |  | A language configuration, at most 64 KiB: `comments`, `brackets`, `autoClosingPairs` and `surroundingPairs`, which the editor reads. |
 | `contributes.syntaxes[].extensions` | string[] (at most 32) |  | 0.13.0 |  | File-name suffixes the editor opens in this language, ignoring case. A longer suffix wins over a shorter one, and one of BuildDog’s own languages that drives completions (TypeScript, JavaScript, JSON, CSS, SCSS, Less, HTML, Markdown) is never replaced. |
 | `contributes.syntaxes[].filenames` | string[] (at most 32) |  | 0.13.0 |  | Exact file names the editor opens in this language, ignoring case; a name wins over any suffix. |
+| `contributes.themes` | object[] (at most 16) |  | 0.13.0 | content | Colour themes for the whole window, listed in the theme picker beside BuildDog’s own. |
+| `contributes.themes[].id` | string | yes | 0.13.0 |  | Id, unique among this extension’s themes. |
+| `contributes.themes[].name` | string | yes | 0.13.0 |  | The theme’s name, as the theme picker shows it. |
+| `contributes.themes[].path` | string | yes | 0.13.0 |  | A theme file in JSON, at most 64 KiB: `scheme` (`light` or `dark`) and `colors`, BuildDog’s own colour names with a hex or `rgb()` value each. Seven colours are required; the rest are worked out from them or left to BuildDog. |
 | `contributes.customEditors` | object[] (at most 16) |  | 0.13.0 | ui | Editors for files of a type, drawn in the file’s tab. Needs the `workspace-files:read` permission, and `workspace-files:write` to save; without it the file opens read only. |
 | `contributes.customEditors[].id` | string | yes | 0.13.0 |  | Id, unique among this extension’s editors. |
 | `contributes.customEditors[].title` | string | yes | 0.13.0 |  | Its name, in the editor’s Open with menu. |
@@ -389,7 +421,7 @@ markers.
 | `contributes.providers[].apiKey` | object |  | 0.13.0 |  | The provider takes an API key, entered in Settings and sent as a bearer token. Never read from an environment variable. |
 | `contributes.providers[].apiKey.label` | string | yes | 0.13.0 |  | What the key is called where the person enters it, in Settings. |
 
-Reserved, and must be empty for now: `contributes.themes`, `contributes.terminalThemes`, `contributes.iconThemes`, `contributes.fonts`, `contributes.snippets`, `contributes.newFiles`, `contributes.sidecars`, `contributes.agentProviders`.
+Reserved, and must be empty for now: `contributes.terminalThemes`, `contributes.iconThemes`, `contributes.fonts`, `contributes.snippets`, `contributes.newFiles`, `contributes.sidecars`, `contributes.agentProviders`.
 
 Icons: `extension`, `chat`, `branch`, `folder`, `schedule`, `spark`, `lock`, `settings`, `check`, `warning`, `copy`, `notes`.
 

@@ -1711,6 +1711,7 @@ export {
   type ExtensionSettingValue,
   type ExtensionStatusBarItemContribution,
   type ExtensionSyntaxContribution,
+  type ExtensionThemeContribution,
   type ExtensionTier,
   type ExtensionTopBarItemContribution,
   type ManifestIssue,
@@ -1817,6 +1818,25 @@ export {
   type LanguageConfigurationResult,
   type TextMateGrammar,
 } from './content-syntaxes.js'
+
+// What a theme file holds (`contributes.themes`), checked the same way by the
+// author's tools, at install, each time Studio serves it and in the window.
+export {
+  REQUIRED_THEME_COLORS,
+  THEME_COLOR_RE,
+  THEME_COLOR_VARIABLES,
+  THEME_MAX_BYTES,
+  THEME_SHADOW_RE,
+  isThemeColorName,
+  isThemeColorValue,
+  parseThemeFile,
+  validateThemeFile,
+  type ThemeColorName,
+  type ThemeColors,
+  type ThemeFile,
+  type ThemeResult,
+  type ThemeScheme,
+} from './content-themes.js'
 
 // What an extension hands agents and chats (skills and MCP servers): the path
 // token, the URL rules, and the names Studio gives each, shared by the

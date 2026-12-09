@@ -148,6 +148,7 @@ function module(
         hooks: [],
         events: [],
         syntaxes: [],
+        themes: [],
         customEditors: [],
         keybindings: [],
         statusBarItems: [],

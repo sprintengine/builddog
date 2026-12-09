@@ -54,6 +54,7 @@ function view(
         hooks: [],
         events: [],
         syntaxes: [],
+        themes: [],
         customEditors: [],
         keybindings: [],
         statusBarItems: [],
