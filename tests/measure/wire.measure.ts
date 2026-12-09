@@ -50,10 +50,11 @@ import { testChatDatabase } from '../studio-database'
 // its own few bytes of framing to each, and nothing is compressed.
 //
 // No figure depends on the wall clock. A streamed delta waits in the chat's
-// log for a flush on a timer, but the runtime still sends each delta as an
-// event of its own, so how many share a flush changes nothing on the wire.
-// The paired desktop's settle before it reads the sessions again does change
-// what it asks for, so that turn runs on fake timers moved by a fixed step.
+// log for a flush on a timer, and the runtime sends the text of each flush as
+// one delta, so how many pieces share a flush changes what crosses the wire.
+// The streamed answer therefore runs on fake timers, with a fixed gap between
+// its pieces. The paired desktop's settle before it reads the sessions again
+// changes what it asks for too, so that turn runs on fake timers as well.
 // The provider's turns are scripted with final tool results only: a running
 // tool's partial output is throttled on the clock, and is left out.
 //
@@ -73,6 +74,12 @@ const LONG_TURNS = 40
 const LONG_STEPS = 30
 // The streamed answer: a few hundred small deltas.
 const STREAM_DELTAS = 300
+/**
+ * How far apart the streamed answer's pieces come: about a hundred a second,
+ * a fast model sending a token or two at a time. The log's flush window
+ * (`DEFAULT_DELTA_FLUSH_MS`, 40 ms) holds four of them.
+ */
+const STREAM_DELTA_GAP_MS = 10
 // The turn on the other machine that a paired desktop watches.
 const PAIRED_STEPS = 20
 /** How far apart the paired turn's events come: a step that takes a second to start and a second to run. */
@@ -586,9 +593,23 @@ test('the bytes and calls a chat costs on the wire', async () => {
   }
 
   // ── One streamed answer, to a client following the chat ──
-  {
+  // Each piece is let out once the one before it is in the chat's log, and
+  // the clock then moves on by the gap, so each flush holds the same pieces
+  // on every run.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+  try {
     const from = phone.tap.out.length
+    const gates: Array<() => void> = []
+    pace = () => new Promise<void>((resolve) => gates.push(resolve))
     const sent = phone.client.conversations.send(long, { message: 'stream an answer', commandId: 'measure-stream' })
+    const steps = scripts.get('stream an answer')!('').length
+    for (let step = 0; step < steps; step++) {
+      await until(() => gates.length > 0, `step ${step} of the streamed answer`)
+      gates.shift()!()
+      if (step < steps - 1) await until(() => gates.length > 0, `step ${step} in the chat's log`)
+      await vi.advanceTimersByTimeAsync(STREAM_DELTA_GAP_MS)
+    }
+    pace = null
     await readUntil(stream, (frame) => frame.type === 'event' && frame.event.type === 'turn_completed')
     await sent
     const end = lineIndex(phone.tap.out, from, (line) => eventOf(line)?.type === 'turn_completed')
@@ -610,12 +631,16 @@ test('the bytes and calls a chat costs on the wire', async () => {
     record('wire.stream_turn.text_bytes', textBytes, 'bytes')
     record('wire.stream_turn.envelope_bytes', bytes - textBytes, 'bytes')
     record('wire.stream_turn.unchanged_frames', unchangedFrames(lines), 'count')
+  } finally {
+    pace = null
+    vi.useRealTimers()
   }
 
   // ── A paired desktop watching a turn of twenty steps on this machine ──
   // The desktop's source of this machine's chats (environmentChats.ts) over
   // its client of this Studio: it reads the sessions again (`session.list`)
-  // after each burst of lifecycle events settles.
+  // after each burst of lifecycle events settles, leaving out the steps and
+  // usage reports that move nothing it reads (`movesSessionList`).
   // Its timers are fake from the start, so none of them runs on the wall clock.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
   {

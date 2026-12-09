@@ -1421,12 +1421,15 @@ samp,
    Custom Highlight API rather than by wrapping matches in elements: the
    transcript is React's to render, and a <mark> spliced into a reply would be
    undone by its next token. Background only, so a match inside a code block
-   keeps its syntax ink. */
-::highlight(chat-find) {
+   keeps its syntax ink. The rules apply only while the root carries the
+   attribute that chatFindHighlight.ts sets when it registers a highlight.
+   Unscoped, the browser would consider them for every element on each
+   scroll. */
+:root[data-chat-find-painted] ::highlight(chat-find) {
   background-color: var(--sem-color-find-match);
 }
 
-::highlight(chat-find-current) {
+:root[data-chat-find-painted] ::highlight(chat-find-current) {
   background-color: var(--sem-color-find-match-current);
 }
 
@@ -1458,16 +1461,17 @@ samp,
    gold tint behind a passage a quote in the draft cites, half as strong for a
    quote already sent. Tint alone, no underline, so a link or emphasis inside
    the passage keeps its own line. The flash is the tint once more over the
-   mark, for the moment "Go to source" lands. */
-::highlight(chat-quote) {
+   mark, for the moment "Go to source" lands. Scoped like find's rules, under
+   the attribute that quoteHighlights.tsx sets while a quote is painted. */
+:root[data-chat-quotes-painted] ::highlight(chat-quote) {
   background-color: var(--sem-color-quote-tint);
 }
 
-::highlight(chat-quote-sent) {
+:root[data-chat-quotes-painted] ::highlight(chat-quote-sent) {
   background-color: var(--sem-color-quote-tint-sent);
 }
 
-::highlight(chat-quote-flash) {
+:root[data-chat-quotes-painted] ::highlight(chat-quote-flash) {
   background-color: var(--sem-color-quote-tint);
 }
 

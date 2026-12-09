@@ -38,6 +38,13 @@ export type ShownQuote = ChatQuote & { sent: boolean }
 export const QUOTE_HIGHLIGHT = 'chat-quote'
 export const QUOTE_SENT_HIGHLIGHT = 'chat-quote-sent'
 export const QUOTE_FLASH_HIGHLIGHT = 'chat-quote-flash'
+/**
+ * Set on the document's root element while any quote highlight is
+ * registered. The quotes' `::highlight()` rules are scoped under it, as Find
+ * in chat's are, so that a scroll in a chat without quotes does not make the
+ * browser consider them for every element.
+ */
+export const QUOTES_PAINTED_ATTRIBUTE = 'data-chat-quotes-painted'
 
 // How long the pointer may be off both the passage and its card before the
 // card goes, and how long it rests on a passage before the card comes: long
@@ -90,9 +97,14 @@ function repaintRegistry(): void {
   set(QUOTE_SENT_HIGHLIGHT, all.sent, -2)
   set(QUOTE_HIGHLIGHT, all.draft, -1)
   set(QUOTE_FLASH_HIGHLIGHT, all.flash, -1)
+  document.documentElement.toggleAttribute(
+    QUOTES_PAINTED_ATTRIBUTE,
+    all.draft.length > 0 || all.sent.length > 0 || all.flash.length > 0,
+  )
 }
 
-function paintQuotes(owner: object, next: Painted): void {
+/** Paint one chat's quote passages, replacing what it painted before. Exported for its tests. */
+export function paintQuotes(owner: object, next: Painted): void {
   if (!next.draft.length && !next.sent.length && !next.flash.length) {
     if (painted.delete(owner)) repaintRegistry()
     return

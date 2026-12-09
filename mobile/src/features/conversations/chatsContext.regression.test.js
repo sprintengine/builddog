@@ -36,6 +36,7 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
   let cursor = 0;
   let provided = null;
   const reads = { list: 0, workspaces: 0 };
+  const watches = new Set();
   const storage = { reads: 0, writes: 0, values: new Map() };
   const react = {
     createContext: () => ({ Provider: "Provider" }),
@@ -113,7 +114,15 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
             },
           };
         if (name.endsWith("/desktopConversations"))
-          return { createDesktopConversationsApi: ({ baseUrl }) => conversationsApi(new URL(baseUrl).hostname.split(".")[0]) };
+          return {
+            createDesktopConversationsApi: ({ baseUrl }) => conversationsApi(new URL(baseUrl).hostname.split(".")[0]),
+            // Each desktop's change feed, as a listener this case can call.
+            watchDesktopChatList: ({ baseUrl }, onChanged) => {
+              const watch = { deviceId: new URL(baseUrl).hostname.split(".")[0], onChanged };
+              watches.add(watch);
+              return () => watches.delete(watch);
+            },
+          };
         // What each desktop's welcome says, read from the case's pairing: its
         // Studio keeps its chats' rest where the case says `chat-lifecycle`.
         if (name.endsWith("/chatOffers")) {
@@ -166,7 +175,7 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
     while (effects.length) effects.shift()();
     return provided;
   };
-  return { render, reads, storage, desk, toasts, value: () => provided };
+  return { render, reads, storage, desk, toasts, watches, value: () => provided };
 }
 
 /**
@@ -625,4 +634,31 @@ test("a poll while a poll is out joins it, so a slow desktop cannot make every p
   await asked;
   await settle(h);
   assert.equal(h.value().chats.length, 6);
+});
+
+test("the list hears every paired desktop say that its chats changed, until it lets go", async () => {
+  const h = await coldStart();
+  let heard = 0;
+  const stop = h.value().followChanges(() => (heard += 1));
+  assert.deepEqual([...h.watches].map((watch) => watch.deviceId).sort(), ["one", "two"]);
+  for (const watch of h.watches) watch.onChanged();
+  assert.equal(heard, 2);
+  stop();
+  assert.equal(h.watches.size, 0);
+});
+
+test("a read for a change waits out a read already under way and reads again, where a poll would join it", async () => {
+  const h = await coldStart();
+  // A poll joins the read that focus started, which may predate the change.
+  let before = h.reads.list;
+  void h.value().revalidate();
+  await h.value().poll();
+  await drain();
+  assert.equal(h.reads.list - before, 2, "one read of each desktop");
+  // A read for a change heard meanwhile reads once more after it lands.
+  before = h.reads.list;
+  void h.value().revalidate();
+  await h.value().pollAfterChange();
+  await drain();
+  assert.equal(h.reads.list - before, 4, "the read under way, then one more of each desktop");
 });

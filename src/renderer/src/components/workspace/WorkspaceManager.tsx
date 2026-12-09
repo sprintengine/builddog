@@ -4381,27 +4381,34 @@ export default function WorkspaceManager() {
   )
 
   useEffect(() => {
-    const dispatcherContext = (event: KeyboardEvent) => ({
-      // The `terminal` scope is per-KEYSTROKE, not per-workspace: it is active
-      // exactly when this key came from inside a terminal surface. Deriving it
-      // from the event rather than from the active tab is what keeps ⌘F inside
-      // a Monaco editor as Monaco's own find — the shell never claims a key it
-      // did not receive from a terminal.
-      activeScopes: isTerminalKeyTarget(event.target)
-        ? [...activeCommandScopes, 'terminal' as const]
-        : activeCommandScopes,
-      commands: commandContributions,
-      disabledCommandIds,
-      keybindingOverrides: keybindingSettings?.overrides,
-      availability: commandAvailability,
-      moduleContext: moduleCommandContext,
-      isSuppressedTarget: isGlobalShortcutSuppressedTarget,
-      platform: (window.api.platform === 'darwin'
-        ? 'darwin'
-        : window.api.platform === 'win32'
-          ? 'windows'
-          : 'linux') as KeybindingPlatform,
-    })
+    const dispatcherContext = (event: KeyboardEvent) => {
+      let activeScopes: readonly CommandScope[] | null = null
+      return {
+        // The `terminal` scope is per-KEYSTROKE, not per-workspace: it is active
+        // exactly when this key came from inside a terminal surface. Deriving it
+        // from the event rather than from the active tab is what keeps ⌘F inside
+        // a Monaco editor as Monaco's own find — the shell never claims a key it
+        // did not receive from a terminal. It is worked out only when it is first
+        // read, so a key that no shortcut starts with never walks up the tree.
+        get activeScopes(): readonly CommandScope[] {
+          activeScopes ??= isTerminalKeyTarget(event.target)
+            ? [...activeCommandScopes, 'terminal' as const]
+            : activeCommandScopes
+          return activeScopes
+        },
+        commands: commandContributions,
+        disabledCommandIds,
+        keybindingOverrides: keybindingSettings?.overrides,
+        availability: commandAvailability,
+        moduleContext: moduleCommandContext,
+        isSuppressedTarget: isGlobalShortcutSuppressedTarget,
+        platform: (window.api.platform === 'darwin'
+          ? 'darwin'
+          : window.api.platform === 'win32'
+            ? 'windows'
+            : 'linux') as KeybindingPlatform,
+      }
+    }
 
     const onKey = (event: KeyboardEvent) => {
       // First-run setup lies over the app, and its keys are its own.
