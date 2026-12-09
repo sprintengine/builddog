@@ -48,6 +48,13 @@ fi
 if [ "${STUDIO_SSH_MACHINES:-}" = on ] && [ ! -e "$profile/ssh-machines-preview.json" ]; then
   printf '{\n  "enabled": true\n}\n' > "$profile/ssh-machines-preview.json"
 fi
+# First-run setup is not what the harness drives: a new profile starts with its
+# settings saying that setup is done, in the copy of them that a window with
+# empty storage reads back (workspace-backup.json).
+if [ ! -e "$profile/workspace-backup.json" ]; then
+  printf '{"version":78,"writtenAt":"%s","data":{"settings":{"state":{"appSettings":{"firstRunSetupDone":true}},"version":78}}}\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$profile/workspace-backup.json"
+fi
 
 # A key of this desktop's own for the stack's SSH machine (the harness installs
 # the public half there), and a Host entry for it. known_hosts is left empty,

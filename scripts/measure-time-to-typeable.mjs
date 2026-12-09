@@ -31,7 +31,7 @@
 // does, so it never touches a running Studio or its profile.
 
 import { createRequire } from 'node:module'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -138,6 +138,17 @@ async function openComposer(page) {
     await page.waitForTimeout(200)
   }
   throw new Error('New chat never showed its composer')
+}
+
+// A fresh profile opens on first-run setup, which is not what this measures.
+// The profile starts out with its settings saying that setup is done, in the
+// data folder's copy of the settings (workspace-backup.json), which a window
+// whose own storage is empty reads its settings back from. Every later launch
+// reads them from the window's own storage, as a person's would.
+function markSetupDone(profileDir) {
+  const envelope = { state: { appSettings: { firstRunSetupDone: true } }, version: 78 }
+  const backup = { version: 78, writtenAt: new Date().toISOString(), data: { settings: envelope } }
+  writeFileSync(join(profileDir, 'workspace-backup.json'), JSON.stringify(backup))
 }
 
 // The first launch of a fresh profile: New chat opens (no chats) and is
@@ -333,6 +344,7 @@ function writeMetrics(samples) {
 
 const profileDir = mkdtempSync(join(tmpdir(), 'sprintengine-typeable-'))
 try {
+  markSetupDone(profileDir)
   await prepare(profileDir)
   const samples = []
   for (let index = 0; index < runs; index += 1) {
