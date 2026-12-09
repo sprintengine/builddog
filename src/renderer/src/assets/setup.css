@@ -64,6 +64,16 @@
   outline: none;
 }
 
+/* Dialogs, popovers, menus and tooltips are drawn on <body>, beside setup, and
+ * their layers sit below it. While setup is open they are lifted above it, so
+ * that what a step sets off can be answered: an SSH machine's host-key and
+ * password questions, a confirmation, Pair's dialog and its menus. */
+body:has(> .setup-surface) {
+  --z-modal: calc(var(--z-toast) + 2);
+  --z-popover: calc(var(--z-toast) + 3);
+  --z-menu: calc(var(--z-toast) + 4);
+}
+
 .setup-ink {
   --accent-primary: var(--brand-ink);
   --accent-primary-hover: color-mix(in srgb, var(--brand-ink) 86%, var(--brand-orange));
