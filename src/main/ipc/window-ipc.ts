@@ -10,6 +10,7 @@ import {
 import { isCanvasWorkerWindow } from '../canvas/canvas-worker-window'
 import { safeWindowExternalUrl } from './external-url'
 import { powerActivity } from '../power-activity'
+import { fitWindowToFirstRunSetup } from '../first-run-setup-window'
 import type {
   AuxWindowKind,
   DiffToChatResult,
@@ -139,6 +140,13 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
   ipcMain.handle('window:get-placement', (event) => {
     const win = getRequestWindow(event)
     return win ? getWindowPlacement(win) : null
+  })
+
+  // First-run setup shows inside this window at a smaller size, and hands the
+  // window back at the size that it had before (first-run-setup-window.ts).
+  ipcMain.handle('window:fit-first-run-setup', (event, setup: unknown) => {
+    const win = getRequestWindow(event)
+    if (win && typeof setup === 'boolean') fitWindowToFirstRunSetup(win, setup)
   })
 
   ipcMain.handle('window:confirm-close', (event) => {
