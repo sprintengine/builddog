@@ -8,6 +8,14 @@
 //   node scripts/measure-startup.mjs --runs 3 --profile reuse
 //   node scripts/measure-startup.mjs --json reports/startup.json
 //   node scripts/measure-startup.mjs --compile-cache      # V8 code-cache verdict
+//   node scripts/measure-startup.mjs --root ../other-checkout --metrics startup-metrics.json
+//
+// `--root` measures another checkout's build with this copy of the harness, so
+// that an older commit that lacks this script can still be measured; it runs
+// that checkout's own Electron where it has one. `--metrics` writes the medians
+// of the phases in the metrics file shape that the perf scripts share
+// (scripts/perf/compare.mjs), as `startup.<phase>_ms`; `--json` keeps its own
+// fuller shape for the readers that already use it.
 //
 // Requires a build (`npx electron-vite build`): this measures the shipped
 // bundle, not the dev server.
@@ -27,21 +35,26 @@ import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 
 import { rendererLaunch } from './perf/launch-size.mjs'
+import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
 
 const require = createRequire(import.meta.url)
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const RUN_TIMEOUT_MS = 60_000
 
 const args = parseArgs(process.argv.slice(2))
+// The checkout whose build is measured; this script's own unless --root names another.
+const APP_ROOT = args.root ? resolve(args.root) : ROOT
 
 function parseArgs(argv) {
-  const parsed = { runs: 5, profile: 'fresh', json: null, compileCache: false }
+  const parsed = { runs: 5, profile: 'fresh', json: null, metrics: null, root: null, compileCache: false }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--compile-cache') parsed.compileCache = true
     else if (arg === '--runs') parsed.runs = Number(argv[++i])
     else if (arg === '--profile') parsed.profile = argv[++i]
     else if (arg === '--json') parsed.json = argv[++i]
+    else if (arg === '--metrics') parsed.metrics = argv[++i]
+    else if (arg === '--root') parsed.root = argv[++i]
     else fail(`unknown argument: ${arg}`)
   }
   if (!Number.isInteger(parsed.runs) || parsed.runs < 1) fail('--runs must be a positive integer')
@@ -63,7 +76,7 @@ function fail(message) {
  */
 function eagerChunk() {
   try {
-    const launch = rendererLaunch(join(ROOT, 'out/renderer'))
+    const launch = rendererLaunch(join(APP_ROOT, 'out/renderer'))
     return { ...launch.entry, eagerTotalKb: Math.round(launch.eagerBytes / 1024) }
   } catch (error) {
     fail(error.message)
@@ -106,6 +119,23 @@ async function reportStartup() {
     writeFileSync(target, `${JSON.stringify({ summary, runs }, null, 2)}\n`)
     console.log(`[measure-startup] wrote ${target}`)
   }
+  if (args.metrics) {
+    const target = resolve(ROOT, args.metrics)
+    writeMetricsFile(target, metricsFile(summary))
+    console.log(`[measure-startup] wrote ${target}`)
+  }
+}
+
+// The median of each span, named `startup.<phase>_ms`. The spans are the
+// phases; the marks are offsets that the spans are made from, so they would
+// only count the same time twice.
+function metricsFile(summary) {
+  const metrics = {}
+  for (const entry of summary.spans) {
+    if (typeof entry.medianMs !== 'number') continue
+    metrics[`startup.${entry.id.replaceAll('-', '_')}_ms`] = { value: entry.medianMs, unit: 'ms' }
+  }
+  return { schema: 1, commit: gitCommit(APP_ROOT), metrics }
 }
 
 // A launch is measured under an ALLOWLISTED environment, not this process's.
@@ -159,11 +189,21 @@ function launchEnv(profileDir) {
   return env
 }
 
+// The measured checkout's own Electron, so that its native modules match the
+// runtime that loads them; this harness's copy when the checkout has none.
+function electronBinary() {
+  try {
+    return createRequire(join(APP_ROOT, 'package.json'))('electron')
+  } catch {
+    return require('electron')
+  }
+}
+
 function launchOnce(profileDir) {
-  const electron = require('electron')
+  const electron = electronBinary()
 
   return new Promise((resolve, reject) => {
-    const child = spawn(electron, [ROOT], {
+    const child = spawn(electron, [APP_ROOT], {
       env: launchEnv(profileDir),
       stdio: ['ignore', 'pipe', 'pipe'],
     })

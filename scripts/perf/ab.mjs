@@ -1,0 +1,246 @@
+#!/usr/bin/env node
+// Says whether checkout B is slower than checkout A by measuring both in
+// alternating rounds on this machine.
+//
+//   node scripts/perf/ab.mjs <checkoutA> <checkoutB> [--rounds 5] [--runs 3]
+//        [--suite startup,typeable] [--out <dir>] [--fail-on-slower]
+//   node scripts/perf/ab.mjs compare <fileA> <fileB> [--fail-on-slower]
+//
+// Each checkout must already be built (`npx electron-vite build` inside it).
+// The measuring is done by this checkout's own copy of measure-startup.mjs and
+// measure-time-to-typeable.mjs, pointed at the other checkout with `--root`, so
+// that an older commit that lacks these scripts can still be side A.
+//
+// One round runs every suite once on each side, and each of those runs gives
+// one sample: the median of its `--runs` launches. The order flips every round
+// (A then B, then B then A), so a machine that slowly warms up or gets busier
+// spreads that drift over both sides instead of loading it onto one. The
+// 1-minute load average is recorded before every run, and a side that started
+// runs on a busy machine is named in a warning under the table.
+//
+// The samples for each side go to `a.json` and `b.json` in `--out` (a new
+// temporary folder by default), in the metrics file shape that the perf
+// scripts share, with the samples kept beside the medians. `compare` reads two
+// such files again later, and refuses a pair that ran different suites or a
+// different number of rounds, because their verdicts would not mean the same.
+//
+// The exit code is 0 unless `--fail-on-slower` is given and a metric is slower,
+// or the measuring itself fails.
+
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpus, loadavg, tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import {
+  compareFiles,
+  formatTable,
+  gitCommit,
+  median,
+  metricsFileFromSamples,
+  readMetricsFile,
+  writeMetricsFile,
+} from './compare.mjs'
+
+const HARNESS = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const BUILD_COMMAND = 'npx electron-vite build'
+// The 1-minute load average for each core above which a run counts as having
+// started on a busy machine.
+const BUSY_LOAD_PER_CORE = 0.7
+
+const USAGE = `usage:
+  node scripts/perf/ab.mjs <checkoutA> <checkoutB> [--rounds 5] [--runs 3] [--suite startup,typeable] [--out <dir>] [--fail-on-slower]
+  node scripts/perf/ab.mjs compare <fileA> <fileB> [--fail-on-slower]`
+
+const SUITES = {
+  startup: {
+    script: join(HARNESS, 'scripts/measure-startup.mjs'),
+    args: (runs, file) => ['--runs', String(runs), '--metrics', file],
+  },
+  typeable: {
+    script: join(HARNESS, 'scripts/measure-time-to-typeable.mjs'),
+    args: (runs, file) => ['--runs', String(runs), '--json', file],
+  },
+}
+
+function fail(message) {
+  console.error(`[measure-ab] ${message}`)
+  process.exit(1)
+}
+
+function parseArgs(argv) {
+  const parsed = { positional: [], rounds: 5, runs: 3, suite: ['startup', 'typeable'], out: null, failOnSlower: false }
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    if (arg === '--rounds') parsed.rounds = Number(argv[++i])
+    else if (arg === '--runs') parsed.runs = Number(argv[++i])
+    else if (arg === '--suite')
+      parsed.suite = String(argv[++i] ?? '')
+        .split(',')
+        .filter(Boolean)
+    else if (arg === '--out') parsed.out = argv[++i]
+    else if (arg === '--fail-on-slower') parsed.failOnSlower = true
+    else if (arg.startsWith('--')) fail(`unknown argument: ${arg}`)
+    else parsed.positional.push(arg)
+  }
+  if (!Number.isInteger(parsed.rounds) || parsed.rounds < 1) fail('--rounds must be a positive integer')
+  if (!Number.isInteger(parsed.runs) || parsed.runs < 1) fail('--runs must be a positive integer')
+  if (parsed.suite.length === 0) fail(`--suite takes one or more of ${Object.keys(SUITES).join(', ')}`)
+  for (const name of parsed.suite) {
+    if (!SUITES[name]) fail(`unknown suite ${name}; the suites are ${Object.keys(SUITES).join(', ')}`)
+  }
+  return parsed
+}
+
+function checkBuilt(label, checkout) {
+  if (!existsSync(checkout)) fail(`checkout ${label} (${checkout}) does not exist.`)
+  for (const file of ['out/main/index.js', 'out/renderer/index.html']) {
+    if (!existsSync(join(checkout, file))) {
+      fail(`checkout ${label} (${checkout}) has no build: ${file} is missing. Run \`${BUILD_COMMAND}\` in it first.`)
+    }
+  }
+}
+
+// One run of one suite against one checkout. Its output is kept back and shown
+// only when the run fails, so the progress lines stay readable.
+function runSuite(suite, checkout, runs, file) {
+  const { script, args } = SUITES[suite]
+  return new Promise((resolvePromise) => {
+    const child = spawn(process.execPath, [script, '--root', checkout, ...args(runs, file)], {
+      cwd: HARNESS,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let output = ''
+    child.stdout.on('data', (data) => (output += data.toString()))
+    child.stderr.on('data', (data) => (output += data.toString()))
+    child.on('close', (code) => resolvePromise({ code, output }))
+    child.on('error', (error) => resolvePromise({ code: -1, output: String(error) }))
+  })
+}
+
+function busyWarning(label, loads) {
+  const cores = cpus().length || 1
+  const busy = loads.filter((load) => load / cores > BUSY_LOAD_PER_CORE)
+  if (busy.length === 0) return null
+  return (
+    `WARNING: side ${label} started ${busy.length} of ${loads.length} run(s) on a busy machine ` +
+    `(1-minute load median ${median(loads).toFixed(1)} on ${cores} cores). Its timings may be inflated; ` +
+    'run it again on a quieter machine before trusting a verdict.'
+  )
+}
+
+function report(results, failOnSlower) {
+  console.log(`\n${formatTable(results)}`)
+  const slower = results.filter((result) => result.verdict === 'slower')
+  if (slower.length > 0) console.log(`\n${slower.length} metric(s) slower: ${slower.map((r) => r.name).join(', ')}`)
+  if (failOnSlower && slower.length > 0) process.exitCode = 1
+}
+
+async function runAb(args) {
+  const [checkoutA, checkoutB] = args.positional.map((path) => resolve(path))
+  checkBuilt('A', checkoutA)
+  checkBuilt('B', checkoutB)
+  const outDir = args.out ? resolve(args.out) : mkdtempSync(join(tmpdir(), 'builddog-ab-'))
+  mkdirSync(outDir, { recursive: true })
+  const scratch = mkdtempSync(join(tmpdir(), 'builddog-ab-run-'))
+
+  const sides = {
+    A: { checkout: checkoutA, samples: {}, units: {}, loads: [] },
+    B: { checkout: checkoutB, samples: {}, units: {}, loads: [] },
+  }
+  console.log(
+    `[measure-ab] ${args.rounds} round(s) of ${args.suite.join(', ')}, ${args.runs} launch(es) for each sample, ` +
+      `samples to ${outDir}`,
+  )
+  try {
+    await measureRounds(args, sides, scratch)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+
+  const files = {}
+  for (const [label, side] of Object.entries(sides)) {
+    files[label] = metricsFileFromSamples({
+      commit: gitCommit(side.checkout),
+      samples: side.samples,
+      units: side.units,
+      extra: { ab: { side: label, suite: args.suite, rounds: args.rounds, runs: args.runs, loads: side.loads } },
+    })
+    writeMetricsFile(join(outDir, `${label.toLowerCase()}.json`), files[label])
+  }
+  console.log(`[measure-ab] wrote ${join(outDir, 'a.json')} and ${join(outDir, 'b.json')}`)
+
+  report(compareFiles(files.A, files.B), args.failOnSlower)
+  for (const [label, side] of Object.entries(sides)) {
+    const warning = busyWarning(label, side.loads)
+    if (warning) console.log(`\n${warning}`)
+  }
+}
+
+async function measureRounds(args, sides, scratch) {
+  let step = 0
+  for (let round = 0; round < args.rounds; round += 1) {
+    const order = round % 2 === 0 ? ['A', 'B'] : ['B', 'A']
+    for (const label of order) {
+      const side = sides[label]
+      for (const suite of args.suite) {
+        step += 1
+        const file = join(scratch, `${step}-${label}-${suite}.json`)
+        const load = loadavg()[0]
+        side.loads.push(load)
+        const started = Date.now()
+        const { code, output } = await runSuite(suite, side.checkout, args.runs, file)
+        const seconds = ((Date.now() - started) / 1000).toFixed(0)
+        if (!existsSync(file)) {
+          console.error(output.trimEnd().split('\n').slice(-20).join('\n'))
+          fail(`round ${round + 1}, side ${label}, ${suite} wrote no metrics (exit code ${code}).`)
+        }
+        const measured = readMetricsFile(file)
+        for (const [name, metric] of Object.entries(measured.metrics)) {
+          ;(side.samples[name] ??= []).push(metric.value)
+          side.units[name] ??= metric.unit
+        }
+        // The typeable script writes its timings before its handoff check, so a
+        // failed check still gives a sample; it is reported rather than dropped.
+        const note = code === 0 ? '' : ` (exited ${code} after writing its timings: ${lastLine(output)})`
+        console.log(`  round ${round + 1} ${label} ${suite}: ${seconds} s, load ${load.toFixed(1)}${note}`)
+      }
+    }
+  }
+}
+
+function lastLine(output) {
+  return output.trimEnd().split('\n').at(-1) ?? ''
+}
+
+function runCompare(args) {
+  if (args.positional.length !== 3) fail(USAGE)
+  const [, pathA, pathB] = args.positional
+  let fileA
+  let fileB
+  try {
+    fileA = readMetricsFile(pathA)
+    fileB = readMetricsFile(pathB)
+  } catch (error) {
+    fail(error.message)
+  }
+  const shape = (file) => JSON.stringify({ suite: [...(file.ab?.suite ?? [])].sort(), rounds: file.ab?.rounds ?? null })
+  if (shape(fileA) !== shape(fileB)) {
+    fail(
+      `the files did not run the same comparison: ${pathA} ran ${shape(fileA)} and ${pathB} ran ${shape(fileB)}. ` +
+        'Compare files that ran the same suites for the same number of rounds.',
+    )
+  }
+  report(compareFiles(fileA, fileB), args.failOnSlower)
+}
+
+const argv = process.argv.slice(2)
+if (argv.length === 0 || argv.includes('--help')) {
+  console.log(USAGE)
+  process.exit(argv.length === 0 ? 1 : 0)
+}
+const args = parseArgs(argv)
+if (args.positional[0] === 'compare') runCompare(args)
+else if (args.positional.length === 2) await runAb(args)
+else fail(`give two checkouts to measure, or compare two files.\n${USAGE}`)

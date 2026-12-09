@@ -4,18 +4,25 @@
 //
 //   node scripts/measure-time-to-typeable.mjs              # 5 measured launches
 //   node scripts/measure-time-to-typeable.mjs --runs 9
+//   node scripts/measure-time-to-typeable.mjs --root ../other-checkout --json typeable.json
+//
+// `--root` measures another checkout's build with this copy of the harness, on
+// that checkout's own Electron where it has one. `--json` writes the medians in
+// the metrics file shape that the perf scripts share (scripts/perf/compare.mjs),
+// before the handoff check runs, so a failed check still leaves the timings.
 //
 // Requires a build (`npx electron-vite build`). Each run of the script makes one
-// throwaway profile with no chats, opens it once so New chat records the box,
-// and then:
+// throwaway profile with no chats, opens it once so that New chat starts a
+// conversation rather than a terminal and records the box, and then:
 //   1. launches it `--runs` times and reports, in ms from the renderer's
 //      navigation start, when the box took typing, when the window was on
 //      screen, and when the real CodeMirror composer was focused;
 //   2. launches it once more and types from the moment the box exists straight
 //      through the takeover, then checks every keystroke reached the composer,
 //      with the caret at the end and focus kept;
-//   3. redraws the box over the live panel holding the same words and counts
-//      the device pixels that differ.
+//   3. redraws the box over the live panel and counts the device pixels that
+//      differ, over the whole panel while both are empty and over the field
+//      while both hold the same words.
 // Exits non-zero if a keystroke is lost or the box and the panel disagree by
 // more than a few pixels of antialiasing.
 //
@@ -26,8 +33,10 @@
 import { createRequire } from 'node:module'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
 
 const require = createRequire(import.meta.url)
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -37,11 +46,25 @@ const TYPED = 'refactor the parser so every token keeps its source span and noth
 const MAX_DIFFERING_PIXELS = 16
 
 let runs = 5
+let jsonPath = null
+let appRoot = ROOT
 for (let i = 2; i < process.argv.length; i += 1) {
   if (process.argv[i] === '--runs') runs = Number(process.argv[++i])
+  else if (process.argv[i] === '--json') jsonPath = process.argv[++i]
+  else if (process.argv[i] === '--root') appRoot = resolve(process.argv[++i])
   else fail(`unknown argument: ${process.argv[i]}`)
 }
 if (!Number.isInteger(runs) || runs < 1) fail('--runs must be a positive integer')
+
+// The measured checkout's own Electron, so that its native modules match the
+// runtime that loads them; this harness's copy when the checkout has none.
+function electronBinary() {
+  try {
+    return createRequire(join(appRoot, 'package.json'))('electron')
+  } catch {
+    return require('electron')
+  }
+}
 
 function fail(message) {
   console.error(`[measure-time-to-typeable] ${message}`)
@@ -71,7 +94,7 @@ async function launch(profileDir) {
   // The boot timeline says when main revealed the window (the splash covers
   // it until then); see src/shared/startup-timeline.ts.
   env.SPRINTENGINE_STARTUP_TIMELINE = '1'
-  const app = await electronDriver.launch({ executablePath: require('electron'), args: [ROOT], env, cwd: ROOT })
+  const app = await electronDriver.launch({ executablePath: electronBinary(), args: [appRoot], env, cwd: appRoot })
   let output = ''
   app.timeline = new Promise((resolve) => {
     const onData = (data) => {
@@ -94,29 +117,31 @@ async function launch(profileDir) {
 
 const REAL_FIELD = '#root [data-composer-field] .cm-content'
 
-// The import offer, if it is shown anyway, waits on "Not now" before New chat
-// opens; this answers it so the rest of the run starts from New chat.
-async function dismissImportOffer(page) {
+// Brings New chat to its composer. The import offer, if it is shown anyway,
+// waits on "Not now" before New chat opens. A fresh profile then opens New
+// chat on Terminal, which draws a shell prompt and no composer field, so the
+// Terminal tag is removed to start a conversation instead. That pick is
+// remembered, so every later launch of the profile opens on the composer, as
+// it does for a person who has started a conversation before.
+async function openComposer(page) {
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
     if (await page.locator('#root [data-composer-field]').count()) return
     const notNow = page.getByRole('button', { name: 'Not now' })
     if (await notNow.count()) await notNow.first().click()
+    const toConversation = page.locator('[aria-label="Start as a conversation instead of terminal"]')
+    if (await toConversation.count()) await toConversation.first().click()
     await page.waitForTimeout(200)
   }
+  throw new Error('New chat never showed its composer')
 }
 
-// The first launch of a fresh profile: New chat opens (no chats), and if it
-// opened on a plain shell — which takes no prompt and so records no box — it
-// is switched to a conversation, which is remembered. The panel records the
-// box after it paints.
+// The first launch of a fresh profile: New chat opens (no chats) and is
+// brought to its composer. The panel records the box after it paints.
 async function prepare(profileDir) {
   const { app, page } = await launch(profileDir)
   try {
-    await dismissImportOffer(page)
-    await page.waitForSelector('#root [data-composer-field]', { timeout: 30_000 })
-    const toConversation = page.locator('[aria-label="Start as a conversation instead of terminal"]')
-    if (await toConversation.count()) await toConversation.first().click()
+    await openComposer(page)
     await page.waitForFunction(() => Boolean(localStorage.getItem('sprintengine-boot-composer')), null, {
       timeout: 10_000,
     })
@@ -197,57 +222,80 @@ async function handoff(profileDir) {
       }
     }, REAL_FIELD)
 
-    // The box redrawn over the live panel, holding the same words, both blurred
-    // so neither caret is in the picture.
+    // The box redrawn over the live panel, everything blurred so that no caret
+    // is in the picture. The panel puts its suggestion cards away once its
+    // field holds words, and the box keeps the empty panel's layout that it was
+    // captured in, so the two are compared twice: the whole panel while both
+    // are empty, and the field alone while both hold the same words.
+    const rectOf = (selector) =>
+      page.evaluate((target) => {
+        const rect = document.querySelector(target).getBoundingClientRect()
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+      }, selector)
     await page.evaluate(() => document.activeElement?.blur())
-    const clip = await page.evaluate(() => {
-      const rect = document.querySelector('#root [data-new-chat-door]').getBoundingClientRect()
-      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
-    })
     await page.waitForTimeout(200)
-    const panelShot = await page.screenshot({ clip })
-    await page.evaluate(async (text) => {
+    const fieldClip = await rectOf('#root [data-composer-field]')
+    const panelWords = await page.screenshot({ clip: fieldClip })
+    await page.click(REAL_FIELD)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await page.evaluate(() => document.activeElement?.blur())
+    await page.waitForTimeout(500)
+    const doorClip = await rectOf('#root [data-new-chat-door]')
+    const panelEmpty = await page.screenshot({ clip: doorClip })
+    await page.evaluate(async () => {
       await new Promise((resolve) => {
         const script = document.createElement('script')
         script.src = './boot-composer.js'
         script.onload = resolve
         document.body.appendChild(script)
       })
+      document.querySelector('[data-static-composer-input]').blur()
+    })
+    await page.waitForTimeout(200)
+    const boxEmpty = await page.screenshot({ clip: doorClip })
+    await page.evaluate((text) => {
       const input = document.querySelector('[data-static-composer-input]')
       input.value = text
       input.blur()
     }, TYPED)
     await page.waitForTimeout(200)
-    const boxShot = await page.screenshot({ clip })
-    const differing = await page.evaluate(
-      async ([a, b]) => {
-        const load = (data) =>
-          new Promise((resolve) => {
-            const image = new Image()
-            image.onload = () => resolve(image)
-            image.src = `data:image/png;base64,${data}`
-          })
-        const [first, second] = await Promise.all([load(a), load(b)])
-        const canvas = document.createElement('canvas')
-        canvas.width = first.width
-        canvas.height = first.height
-        const context = canvas.getContext('2d')
-        context.drawImage(first, 0, 0)
-        const one = context.getImageData(0, 0, canvas.width, canvas.height).data
-        context.clearRect(0, 0, canvas.width, canvas.height)
-        context.drawImage(second, 0, 0)
-        const two = context.getImageData(0, 0, canvas.width, canvas.height).data
-        let count = 0
-        for (let i = 0; i < one.length; i += 4) {
-          const delta =
-            Math.abs(one[i] - two[i]) + Math.abs(one[i + 1] - two[i + 1]) + Math.abs(one[i + 2] - two[i + 2])
-          if (delta > 24) count += 1
-        }
-        return count
-      },
-      [panelShot.toString('base64'), boxShot.toString('base64')],
-    )
-    return { ...result, differing }
+    const boxField = await rectOf('[data-static-composer] [data-composer-field]')
+    const boxWords = await page.screenshot({ clip: { ...fieldClip, x: boxField.x, y: boxField.y } })
+    const differingPixels = (first, second) =>
+      page.evaluate(
+        async ([a, b]) => {
+          const load = (data) =>
+            new Promise((resolve) => {
+              const image = new Image()
+              image.onload = () => resolve(image)
+              image.src = `data:image/png;base64,${data}`
+            })
+          const [first, second] = await Promise.all([load(a), load(b)])
+          const canvas = document.createElement('canvas')
+          canvas.width = first.width
+          canvas.height = first.height
+          const context = canvas.getContext('2d')
+          context.drawImage(first, 0, 0)
+          const one = context.getImageData(0, 0, canvas.width, canvas.height).data
+          context.clearRect(0, 0, canvas.width, canvas.height)
+          context.drawImage(second, 0, 0)
+          const two = context.getImageData(0, 0, canvas.width, canvas.height).data
+          let count = 0
+          for (let i = 0; i < one.length; i += 4) {
+            const delta =
+              Math.abs(one[i] - two[i]) + Math.abs(one[i + 1] - two[i + 1]) + Math.abs(one[i + 2] - two[i + 2])
+            if (delta > 24) count += 1
+          }
+          return count
+        },
+        [first.toString('base64'), second.toString('base64')],
+      )
+    return {
+      ...result,
+      differingEmpty: await differingPixels(panelEmpty, boxEmpty),
+      differingWords: await differingPixels(panelWords, boxWords),
+    }
   } finally {
     await app.close()
   }
@@ -258,6 +306,25 @@ function median(values) {
   if (sorted.length === 0) return null
   const middle = Math.floor(sorted.length / 2)
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+// The metrics file names, in the shape that the perf scripts share.
+const METRIC_NAMES = {
+  boxTypeable: 'typeable.box_ms',
+  onScreen: 'typeable.on_screen_ms',
+  composerFocused: 'typeable.composer_focused_ms',
+  typeableOnScreen: 'typeable.typeable_on_screen_ms',
+}
+
+function writeMetrics(samples) {
+  const metrics = {}
+  for (const [key, name] of Object.entries(METRIC_NAMES)) {
+    const value = median(samples.map((sample) => sample[key]))
+    if (value !== null) metrics[name] = { value, unit: 'ms' }
+  }
+  const target = resolve(ROOT, jsonPath)
+  writeMetricsFile(target, { schema: 1, commit: gitCommit(appRoot), metrics })
+  console.log(`[measure-time-to-typeable] wrote ${target}`)
 }
 
 const profileDir = mkdtempSync(join(tmpdir(), 'sprintengine-typeable-'))
@@ -278,16 +345,23 @@ try {
   ]) {
     console.log(`  ${String(median(samples.map((sample) => sample[key]))).padStart(6)}  ${label}`)
   }
+  if (jsonPath) writeMetrics(samples)
 
   const check = await handoff(profileDir)
   console.log(
     `\n  handoff: ${check.typedIntoBox} of ${TYPED.length} keys typed into the box before the takeover; ` +
       `composer holds ${check.text.length}, caret ${check.caret}, focused ${check.focused}`,
   )
-  console.log(`  pixels: ${check.differing} differ between the box and the live panel`)
+  console.log(
+    `  pixels: ${check.differingEmpty} differ between the empty box and the empty panel, ` +
+      `${check.differingWords} between their fields holding the same words`,
+  )
   if (check.text !== TYPED) fail(`keystrokes were lost: the composer holds ${JSON.stringify(check.text)}`)
   if (!check.focused || check.caret !== TYPED.length) fail('the caret or focus did not move into the composer')
-  if (check.differing > MAX_DIFFERING_PIXELS) fail(`the box and the panel differ by ${check.differing} pixels`)
+  if (check.differingEmpty > MAX_DIFFERING_PIXELS)
+    fail(`the empty box and the empty panel differ by ${check.differingEmpty} pixels`)
+  if (check.differingWords > MAX_DIFFERING_PIXELS)
+    fail(`the fields of the box and the panel differ by ${check.differingWords} pixels`)
 } finally {
   rmSync(profileDir, { recursive: true, force: true })
 }
