@@ -10,7 +10,11 @@
 // hands it a small extension written in TypeScript that imports the SDK the
 // app lends, and waits for the worker to say that it is ready.
 //
-// It runs the packaged binary as Node, the way the app forks a worker. A
+// It runs the packaged binary as Node, the way the app forks a worker, and
+// that binary is the parent too: the worker's channel is V8's structured
+// clone, which two different Node versions do not read from each other, and
+// in the app both ends are the same binary. So this script starts itself again
+// under the packaged binary (`--drive`), and that copy forks the worker. A
 // package built for another machine (the Intel Mac app on an Apple silicon
 // runner without a translator) cannot run here; the worker entry and the lent
 // SDK are then run with this script's own Node, which still proves that the
@@ -166,7 +170,27 @@ export function startWorker({ entry, execPath, runAsNode, sdkRoot, extensionRoot
   })
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/** Run this script again under a packaged binary, which forks the worker itself. Null when the worker came up. */
+function driveWith(binary, start) {
+  const result = spawnSync(binary, [fileURLToPath(import.meta.url), '--drive', JSON.stringify(start)], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    timeout: READY_TIMEOUT_MS + 30_000,
+    encoding: 'utf8',
+  })
+  if (result.status === 0) return null
+  const said = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim()
+  return said || `the app's binary exited with ${result.status ?? result.signal} and said nothing.`
+}
+
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+
+if (isMain && process.argv[2] === '--drive') {
+  // Under the packaged binary: both ends of the worker's channel are this binary.
+  const start = JSON.parse(process.argv[3])
+  const problem = await startWorker({ ...start, execPath: process.execPath, runAsNode: true })
+  if (problem !== null) process.stderr.write(`${problem}\n`)
+  process.exit(problem === null ? 0 : 1)
+} else if (isMain) {
   const dir = resolve(process.argv[2] ?? 'dist')
   const apps = findResources(dir)
   if (apps.length === 0) {
@@ -188,13 +212,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     const binary = appBinary(resources)
     const own = binary !== null && runsAsNode(binary)
-    const problem = await startWorker({
-      entry,
-      execPath: own ? binary : process.execPath,
-      runAsNode: own,
-      sdkRoot,
-      extensionRoot,
-    })
+    const problem = own
+      ? driveWith(binary, { entry, sdkRoot, extensionRoot })
+      : await startWorker({ entry, execPath: process.execPath, runAsNode: false, sdkRoot, extensionRoot })
     const ranWith = own
       ? "the app's own binary"
       : `this script's Node ${process.version} (the app's binary ${binary ? 'does not run on this machine' : 'was not found'})`
