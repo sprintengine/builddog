@@ -3668,7 +3668,7 @@ test("a live session's init publishes the folder's command list when it changed,
     h.emit(success({ user_message_uuids: [h.uuidOf(0)] }))
     await turn.done
     assert.deepEqual(published, [
-      ['compact', 'mcp__docs__summarise'],
+      ['compact', 'mcp__docs__summarise', 'color'],
       ['compact', 'fresh'],
     ])
     // The known row kept its description through the init.

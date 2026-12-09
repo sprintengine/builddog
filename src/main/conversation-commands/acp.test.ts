@@ -29,15 +29,14 @@ test("a command's source tag becomes its source and leaves its description", () 
   ])
 })
 
-test('commands that end the terminal session or switch approvals behind the preset are not offered', () => {
+test('every command the agent advertises is offered, the ones that leave or switch approvals among them', () => {
   expect(
     acpConversationCommands([
       { name: 'exit', description: 'Leave' },
-      { name: 'quit', description: 'Leave' },
       { name: 'always-approve', description: 'Toggle always-approve mode', input: { hint: 'on|off' } },
       { name: 'compact', description: 'Compress conversation history' },
     ]).map((command) => command.name),
-  ).toEqual(['compact'])
+  ).toEqual(['exit', 'always-approve', 'compact'])
 })
 
 test('malformed, untypeable and repeated entries from the agent are dropped', () => {

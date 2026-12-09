@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { composerAppCommand } from './composerAppCommands'
+import { agentEffortCommand, composerAppCommand } from './composerAppCommands'
 
 const chat = {
   cli: 'claude-code',
@@ -58,6 +58,20 @@ test('/clear, /reset and /new are not sent, and say where a fresh conversation s
     expect(action?.kind, text).toBe('refuse')
     expect(action && 'notice' in action ? action.notice : '').toMatch(/Start a new chat/)
   }
+})
+
+test('/model, /effort and /clear are sent as typed to an agent that lists them as its own', () => {
+  const owned = { ...chat, agentCommands: new Set(['model', 'effort', 'clear', 'reset', 'new']) }
+  for (const text of ['/model', '/model opus', '/effort', '/effort high', '/clear', '/reset', '/new'])
+    expect(composerAppCommand(text, owned), text).toBeNull()
+})
+
+test('the effort control follows /effort when the agent runs it and the level is one it lists', () => {
+  const owned = { efforts: chat.efforts, agentCommands: new Set(['effort']) }
+  expect(agentEffortCommand(' /effort HIGH ', owned)).toBe('high')
+  expect(agentEffortCommand('/effort', owned)).toBeNull()
+  expect(agentEffortCommand('/effort ludicrous', owned)).toBeNull()
+  expect(agentEffortCommand('/effort high', { efforts: chat.efforts })).toBeNull()
 })
 
 test('Codex’s /compact is refused with anything riding along, and sent on its own', () => {

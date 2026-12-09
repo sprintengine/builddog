@@ -278,6 +278,9 @@ type CompactionEntry = {
   // The chat's own agent asked for it (`conversation.compact`), and Studio
   // sent `/compact` once its turn ended (`origin.reason` 'agent-compact').
   askedByAgent?: true
+  // The person ran the agent's own `/clear`: nothing was summarised, and the
+  // agent starts again past this point with none of what is above it.
+  cleared?: true
   preTokens?: number
   postTokens?: number
   createdAt: number
@@ -1391,6 +1394,7 @@ export function projectConversation(
           ...(turnId && eventUserTurns.get(turnId)?.origin?.reason === 'agent-compact'
             ? { askedByAgent: true as const }
             : {}),
+          ...(event.payload?.cleared === true ? { cleared: true as const } : {}),
           ...(readNumber(event.payload, 'preTokens') !== undefined
             ? { preTokens: readNumber(event.payload, 'preTokens') }
             : {}),

@@ -251,6 +251,7 @@ test("compaction, command output, turn meta and plans are rows in the order they
   ]);
   assert.deepEqual(value.rows.map((row) => row.kind), ["message", "compaction", "command", "plan", "message", "meta"]);
   assert.equal(compactionLabel(value.rows[1]), "Context compacted · automatically · 182k → 24k");
+  assert.equal(compactionLabel({ ...value.rows[1], cleared: true }), "Context cleared · the agent starts again from here");
   assert.equal(value.rows[2].command, "context");
   assert.equal(value.rows[3].status, "approved");
   assert.equal(value.plans.plan.plan, "# Pair by link\n\nSteps");

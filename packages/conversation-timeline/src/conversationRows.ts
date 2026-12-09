@@ -155,6 +155,8 @@ export type ConversationRow =
       beforeCacheExpiry?: true
       /** The chat's own agent asked for it, to be done once its turn ended. */
       askedByAgent?: true
+      /** The person cleared the agent's context: it has none of what is above. */
+      cleared?: true
       preTokens?: number
       postTokens?: number
     }
@@ -433,6 +435,7 @@ export function deriveConversationRows(
         ...(entry.trigger ? { trigger: entry.trigger } : {}),
         ...(entry.beforeCacheExpiry ? { beforeCacheExpiry: true as const } : {}),
         ...(entry.askedByAgent ? { askedByAgent: true as const } : {}),
+        ...(entry.cleared ? { cleared: true as const } : {}),
         ...(entry.preTokens !== undefined ? { preTokens: entry.preTokens } : {}),
         ...(entry.postTokens !== undefined ? { postTokens: entry.postTokens } : {}),
       })

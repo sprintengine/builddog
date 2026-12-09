@@ -169,30 +169,37 @@ export function studioAppCommands(input: {
 }
 
 /**
- * Studio's own commands that give way to the agent's command of the same
- * name. Only `/model`, and only the agent's own (`source: 'cli'`) in a chat
- * whose agent runs its advertised commands as prompt text (an ACP agent,
- * `agentCommands`): such an agent is asked for it as it offers. A command
- * file or skill the person named `model` never takes it over, and Claude and
- * Codex chats keep Studio's. Studio's `/btw`, `/effort` and `/terminal`
- * answer what a headless CLI cannot, and keep winning.
+ * Studio's own commands, and its refusal of `/clear`, that give way to the
+ * agent's command of the same name (owner, 2026-12-09: a person who types a
+ * command wants the agent's own, and the model picker is there for the rest).
+ * Only the agent's own (`source: 'cli'`), in a chat whose agent runs its
+ * advertised commands as prompt text (`agentCommands`: Claude Code and the
+ * ACP agents). A command file or skill the person named `model` never takes
+ * it over, and an agent that lists none (Codex) keeps Studio's. Studio's
+ * `/btw` and `/terminal` answer what a headless CLI cannot, and keep winning.
  */
-export const AGENT_OWNED_COMMANDS: ReadonlySet<string> = new Set(['model'])
+export const AGENT_OWNED_COMMANDS: ReadonlySet<string> = new Set(['model', 'effort', 'clear', 'reset', 'new'])
 
 const bareName = (command: ConversationCommand) => command.name.replace(/^\//u, '').trim().toLowerCase()
 
 /**
- * The names of AGENT_OWNED_COMMANDS the agent itself offers, in a chat whose
- * agent runs its advertised commands (`agentCommands`); none in any other.
+ * The names of AGENT_OWNED_COMMANDS the agent itself offers, by name or by
+ * alias (`/reset` for `/clear`), in a chat whose agent runs its advertised
+ * commands (`agentCommands`); none in any other.
  */
 export function agentOwnedCommandNames(
   reported: readonly ConversationCommand[],
   agentCommands: boolean,
 ): ReadonlySet<string> {
-  if (!agentCommands) return new Set()
-  return new Set(
-    reported.filter((command) => command.source === 'cli' && AGENT_OWNED_COMMANDS.has(bareName(command))).map(bareName),
-  )
+  const owned = new Set<string>()
+  if (!agentCommands) return owned
+  for (const command of reported) {
+    if (command.source !== 'cli') continue
+    const names = [bareName(command), ...(command.aliases ?? []).map((alias) => alias.toLowerCase())]
+    if (!names.some((name) => AGENT_OWNED_COMMANDS.has(name))) continue
+    for (const name of names) if (AGENT_OWNED_COMMANDS.has(name)) owned.add(name)
+  }
+  return owned
 }
 
 /**

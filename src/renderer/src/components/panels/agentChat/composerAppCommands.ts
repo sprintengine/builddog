@@ -42,7 +42,7 @@ export function composerAppCommand(
   if (!match || !chat.cli) return null
   const name = match[1]!.toLowerCase()
   const argument = match[2]?.trim() ?? ''
-  // An agent that advertises its own `/model` is sent it (AGENT_OWNED_COMMANDS).
+  // An agent that advertises its own `/model`, `/effort` or `/clear` is sent it (AGENT_OWNED_COMMANDS).
   if (AGENT_OWNED_COMMANDS.has(name) && chat.agentCommands?.has(name)) return null
   if (name === 'model') {
     if (!argument) return { kind: 'model' }
@@ -77,4 +77,20 @@ export function composerAppCommand(
   if (chat.cli === 'codex' && name === 'compact' && (argument || chat.attachments > 0))
     return { kind: 'refuse', notice: copy.panels.agentChat.composerAppCommands.codexsCompactTakesNoInstructions }
   return null
+}
+
+/**
+ * The effort a message asks the agent's own `/effort` for, when it is one the
+ * composer's effort control lists; null for any other message. The agent
+ * changes its session itself, and the composer's control has to follow: the
+ * effort rides with every message, so one left behind would put the old
+ * effort back on the next.
+ */
+export function agentEffortCommand(
+  text: string,
+  chat: { efforts: readonly string[]; agentCommands?: ReadonlySet<string> },
+): string | null {
+  if (!chat.agentCommands?.has('effort')) return null
+  const wanted = /^\/effort\s+(\S+)\s*$/iu.exec(text.trim())?.[1]?.toLowerCase()
+  return (wanted && chat.efforts.find((effort) => effort.toLowerCase() === wanted)) || null
 }

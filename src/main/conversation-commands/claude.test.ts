@@ -26,23 +26,13 @@ const FIXTURE = JSON.parse(
 
 const names = (rows: Array<{ name: string }>) => rows.map((row) => row.name)
 
-test('a chat is not offered what would leave, reset or fight its session, or what only a terminal shows', () => {
-  const offered = new Set(names(mapClaudeCommands(FIXTURE.commands, { skills: FIXTURE.skills })))
-  for (const dropped of [
-    'clear',
-    'model',
-    'effort',
-    'color',
-    'focus',
-    '__internal-sync',
-    'workflow-launch-exec',
-    'agents',
-    'extra-usage',
-  ])
-    expect(offered.has(dropped), dropped).toBe(false)
-  for (const kept of ['compact', 'context', 'usage', 'init', 'review', 'mcp', 'release-notes', 'acme:deploy'])
-    expect(offered.has(kept), kept).toBe(true)
-  expect(offered.size).toBe(FIXTURE.commands.length - 9)
+test('a chat is offered every command Claude Code lists, but for the plumbing it names with an underscore', () => {
+  const offered = names(mapClaudeCommands(FIXTURE.commands, { skills: FIXTURE.skills }))
+  // Its own `/clear`, `/model` and `/effort`, the terminal's `/color` and
+  // `/doctor`, and a row that only says where a command went: all the
+  // person's to run and find out.
+  expect(offered).toEqual(FIXTURE.commands.map((row) => row.name).filter((name) => name !== '__internal-sync'))
+  expect(offered).toEqual(expect.arrayContaining(['clear', 'model', 'effort', 'color', 'doctor', 'agents']))
 })
 
 test("Claude Code's own rows read as the CLI's, the others as skills or custom commands", () => {
@@ -98,12 +88,11 @@ test('a name with a slash or whitespace in front or inside is cleaned or dropped
   ])
 })
 
-test('an init keeps the known rows it names, adds the ones it alone names, and drops terminal-bound ones', () => {
+test('an init keeps the known rows it names and adds the ones it alone names', () => {
   const known = mapClaudeCommands(FIXTURE.commands, { skills: FIXTURE.skills })
   const next = claudeCommandsFromInit(
     {
-      slash_commands: ['context', 'compact', 'mcp__docs__summarise', 'fresh-skill', 'statusline', 'clear'],
-      terminal_slash_commands: ['statusline'],
+      slash_commands: ['context', 'compact', 'mcp__docs__summarise', 'fresh-skill', 'statusline', '__sync'],
       skills: ['fresh-skill'],
     },
     known,
@@ -118,27 +107,10 @@ test('an init keeps the known rows it names, adds the ones it alone names, and d
     { name: 'context', description: 'Show how much context is in use', source: 'cli' },
     { name: 'mcp__docs__summarise', source: 'custom' },
     { name: 'fresh-skill', source: 'skill' },
+    // Named by the CLI as terminal-bound, and offered all the same.
+    { name: 'statusline', source: 'custom' },
   ])
   expect(claudeCommandsFromInit({}, known)).toBeNull()
-})
-
-test('a chat is offered the commands that Claude Code calls terminal-bound but that run without one', () => {
-  const terminal = ['doctor', 'color', 'focus', 'reload-plugins']
-  // A probe, which has no init to name them.
-  expect(names(mapClaudeCommands(FIXTURE.commands, { skills: FIXTURE.skills }))).toEqual(
-    expect.arrayContaining(['doctor', 'reload-plugins']),
-  )
-  // A push to a live session, whose init named all four.
-  const pushed = names(mapClaudeCommands(FIXTURE.commands, { skills: FIXTURE.skills, terminal }))
-  expect(pushed).toEqual(expect.arrayContaining(['doctor', 'reload-plugins']))
-  expect(pushed).not.toContain('color')
-  expect(pushed).not.toContain('focus')
-  // A live session's init.
-  const fromInit = claudeCommandsFromInit(
-    { slash_commands: ['compact', ...terminal], terminal_slash_commands: terminal },
-    [],
-  )
-  expect(names(fromInit ?? [])).toEqual(['compact', 'doctor', 'reload-plugins'])
 })
 
 test('the same names in the same order are the same list', () => {

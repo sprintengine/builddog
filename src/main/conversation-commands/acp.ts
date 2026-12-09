@@ -1,17 +1,5 @@
 import type { ConversationCommand } from '../../shared/conversation/commands'
 
-/**
- * Commands an ACP agent advertises that a chat must not offer. Each is dropped
- * for what it does, not for how it is spelled in one CLI:
- * - `exit`, `quit`: end the terminal session. Over ACP the agent process is
- *   Studio's to start and stop, and a chat has no terminal session to leave.
- * - `always-approve`: switches the agent's own approval mode mid-session. In a
- *   chat the approval mode is the permission preset, a launch flag Studio sets
- *   and shows in the composer's permission pill; toggling it from inside would
- *   leave the pill claiming one thing while the agent does another.
- */
-const NOT_FOR_CHAT = new Set(['exit', 'quit', 'always-approve'])
-
 // Cursor tags a command's description with where it came from: `(global)` for
 // the person's own command files, `(builtin skill)` / `(user skill)` for a
 // skill it exposes as a command. The tag becomes the row's source, and is
@@ -22,8 +10,9 @@ const CUSTOM_TAG = /\s*\((?:global|project|user|team|plugin)\)\s*$/i
 
 /**
  * The composer's command list from an ACP `available_commands_update` (or the
- * same list in an `initialize` response's metadata). The payload arrives from
- * the agent process, so every field is checked rather than trusted.
+ * same list in an `initialize` response's metadata): every command the agent
+ * advertises, none hidden (owner, 2026-12-09). The payload arrives from the
+ * agent process, so every field is checked rather than trusted.
  */
 export function acpConversationCommands(available: unknown): ConversationCommand[] {
   if (!Array.isArray(available)) return []
@@ -36,7 +25,7 @@ export function acpConversationCommands(available: unknown): ConversationCommand
     const bare = name.replace(/^\//, '')
     // The composer inserts `/name ` and the agent reads up to the first space,
     // so a name with whitespace in it could never be typed back.
-    if (!bare || /\s/.test(bare) || NOT_FOR_CHAT.has(bare.toLowerCase()) || seen.has(bare)) continue
+    if (!bare || /\s/.test(bare) || seen.has(bare)) continue
     seen.add(bare)
     let text = typeof description === 'string' ? description.trim() : ''
     let source: ConversationCommand['source'] = 'cli'

@@ -63,6 +63,15 @@ test('Studio’s /model stays in a Claude or Codex chat, and over a person’s o
   expect([...agentOwnedCommandNames(agents, true)]).toEqual(['model'])
 })
 
+test('an agent owns the names its own commands answer to, aliases included', () => {
+  const reported = [
+    { name: 'clear', description: 'Start over', source: 'cli' as const, aliases: ['reset', 'new'] },
+    { name: 'effort', description: 'Set effort', source: 'cli' as const },
+    { name: 'doctor', description: 'Check the install', source: 'cli' as const },
+  ]
+  expect([...agentOwnedCommandNames(reported, true)].sort()).toEqual(['clear', 'effort', 'new', 'reset'])
+})
+
 test('a chat with no effort control is not offered /effort', () => {
   expect(studioAppCommands({ model: true, effort: false }).map((entry) => entry.name)).toEqual(['model'])
   expect(studioAppCommands({ model: false, effort: false })).toEqual([])

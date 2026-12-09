@@ -52,6 +52,7 @@ test('the model waits for hover unless the reply switched to it', () => {
 test('a compaction divider says what triggered it and how much context it freed', () => {
   const base = { kind: 'compaction' as const, id: 'c1', createdAt: 0 }
   expect(compactionLabel(base)).toBe('Context compacted')
+  expect(compactionLabel({ ...base, cleared: true })).toBe('Context cleared · the agent starts again from here')
   expect(compactionLabel({ ...base, trigger: 'manual', preTokens: 90_000 })).toBe(
     'Context compacted · on request · from 90k tokens',
   )

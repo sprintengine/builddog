@@ -183,7 +183,7 @@ import type { ScheduleMenuModel } from '../workspace/agentComposer/schedule/Sche
 import { localTimeZone } from '../workspace/agentComposer/schedule/scheduleEditor'
 import { selectUsageLimitSnapshot, usageLimitProviderOf } from '../../store/usageLimitsStore'
 import { agentOwnedCommandNames, studioAppCommands, useConversationCommands } from './agentChat/useConversationCommands'
-import { composerAppCommand } from './agentChat/composerAppCommands'
+import { agentEffortCommand, composerAppCommand } from './agentChat/composerAppCommands'
 import { commandInsertText } from './agentChat/slashCommandMenu'
 import { CHAT_COMPOSER_PLACEHOLDER } from '../workspace/agentComposer/composerPlaceholder'
 import { tokenOpensMessage } from '../../../../shared/conversation/composerTrigger'
@@ -3616,14 +3616,20 @@ function ConversationChatBodyAt({
       .finally(() => setModelChanging(false))
   }
   runAppCommandRef.current = (text, attachmentCount) => {
+    const agentCommands = agentOwnedCommandNames(commandCatalog?.commands ?? [], agentRunsItsCommands)
+    const efforts = capabilities?.reasoningEfforts ?? []
     const action = composerAppCommand(text, {
       cli: chatCli,
       models: chatCliOption?.modelSelection?.options ?? [],
-      efforts: capabilities?.reasoningEfforts ?? [],
+      efforts,
       attachments: attachmentCount,
       sideQuestion: sideQuestionApi !== null,
-      agentCommands: agentOwnedCommandNames(commandCatalog?.commands ?? [], agentRunsItsCommands),
+      agentCommands,
     })
+    // The agent's own `/effort` is sent to it, and the composer's control
+    // follows, so the next message does not put the old effort back.
+    const followedEffort = agentEffortCommand(text, { efforts, agentCommands })
+    if (followedEffort) changeReasoningEffort(followedEffort)
     if (!action) return false
     if (action.kind === 'refuse') {
       setPermissionNotice(action.notice)
