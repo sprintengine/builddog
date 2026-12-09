@@ -9,6 +9,7 @@ import {
 } from './keybindings'
 import type { CommandContribution, CommandScope, ModuleCommandContext } from './types'
 import { defaultKeybindingsHere } from './browserKeymap'
+import { clientSupports } from '../clientCapabilities'
 
 export type CommandDispatcherKeyEvent = {
   key: string
@@ -233,31 +234,85 @@ function commandIsActive(command: CommandContribution, activeScopes: readonly Co
 
 function effectiveKeybindings(
   command: CommandContribution,
-  overrides?: Readonly<Record<string, readonly string[]>>,
+  overrides: Readonly<Record<string, readonly string[]>> | undefined,
+  browserTab: boolean,
 ): readonly string[] {
   const legacyId = LEGACY_COMMAND_ID_ALIASES[command.id]
   const override = overrides?.[command.id] ?? (legacyId ? overrides?.[legacyId] : undefined)
-  return override && override.length > 0 ? override : defaultKeybindingsHere(command.defaultKeybindings ?? [])
+  return override && override.length > 0
+    ? override
+    : defaultKeybindingsHere(command.defaultKeybindings ?? [], browserTab)
 }
 
-function activeBindings(context: CommandDispatcherContext): ActiveBinding[] {
-  const bindings: ActiveBinding[] = []
+// Two signatures match exactly when their keys are equal, so a signature's key
+// can index the bindings whose first stroke it is.
+function signatureKey(signature: StrokeSignature): string {
+  return `${signature.key}|${+signature.primary}${+signature.ctrl}${+signature.meta}${+signature.alt}${+signature.shift}`
+}
+
+type ParsedBinding = Omit<ActiveBinding, 'specificity'>
+
+type BindingIndex = {
+  commands: readonly CommandContribution[]
+  overrides: CommandDispatcherContext['keybindingOverrides']
+  platform: KeybindingPlatform
+  browserTab: boolean
+  // Every parsed binding of every command, keyed by its first stroke. Each list
+  // keeps the order in which the commands and their bindings were declared,
+  // which is the order the precedence sort falls back on.
+  byFirstStroke: Map<string, ParsedBinding[]>
+}
+
+// The parsed bindings for the last set of commands, overrides and platform that
+// a key press was resolved against. The shell passes the same arrays on every
+// key press until the commands or the overrides change, and a change hands over
+// a new array or object, which drops this cache.
+let cachedIndex: BindingIndex | null = null
+
+function bindingIndex(context: CommandDispatcherContext): BindingIndex {
   const commands = context.commands ?? COMMAND_REGISTRY
+  const overrides = context.keybindingOverrides
+  const browserTab = !clientSupports('app-menu')
+  if (
+    cachedIndex &&
+    cachedIndex.commands === commands &&
+    cachedIndex.overrides === overrides &&
+    cachedIndex.platform === context.platform &&
+    cachedIndex.browserTab === browserTab
+  ) {
+    return cachedIndex
+  }
+  const byFirstStroke = new Map<string, ParsedBinding[]>()
   commands.forEach((command, order) => {
-    if (context.disabledCommandIds?.has(command.id)) return
-    if (!commandIsActive(command, context.activeScopes)) return
-    if (!isCommandAvailable(command, context.availability ?? {}, context.moduleContext)) return
-    for (const keybinding of effectiveKeybindings(command, context.keybindingOverrides)) {
+    for (const keybinding of effectiveKeybindings(command, overrides, browserTab)) {
       const parsed = parseKeybinding(keybinding)
       if (!parsed.ok) continue
-      bindings.push({
-        command,
-        strokes: parsed.chord.strokes.map((stroke) => strokeSignature(stroke, context.platform)),
-        specificity: scopeSpecificity(command, context.activeScopes),
-        order,
-      })
+      const strokes = parsed.chord.strokes.map((stroke) => strokeSignature(stroke, context.platform))
+      const key = signatureKey(strokes[0])
+      const list = byFirstStroke.get(key)
+      if (list) list.push({ command, strokes, order })
+      else byFirstStroke.set(key, [{ command, strokes, order }])
     }
   })
+  cachedIndex = { commands, overrides, platform: context.platform, browserTab, byFirstStroke }
+  return cachedIndex
+}
+
+/**
+ * The bindings whose first stroke is `firstStroke` and whose commands are
+ * enabled, in scope and available right now, most specific scope first. Only
+ * the commands bound to that stroke are checked, so a key that no binding
+ * starts with costs one map lookup.
+ */
+function activeBindings(context: CommandDispatcherContext, firstStroke: StrokeSignature): ActiveBinding[] {
+  const bindings: ActiveBinding[] = []
+  for (const binding of bindingIndex(context).byFirstStroke.get(signatureKey(firstStroke)) ?? []) {
+    const { command } = binding
+    if (context.disabledCommandIds?.has(command.id)) continue
+    if (!commandIsActive(command, context.activeScopes)) continue
+    if (!isCommandAvailable(command, context.availability ?? {}, context.moduleContext)) continue
+    bindings.push({ ...binding, specificity: scopeSpecificity(command, context.activeScopes) })
+  }
   return bindings.sort((a, b) => b.specificity - a.specificity || a.order - b.order)
 }
 
@@ -352,7 +407,7 @@ export class RendererCommandDispatcher {
       return { kind: 'unmatched', preventDefault: false }
     }
 
-    const match = activeBindings(context).find((binding) => isModifierTapBinding(binding, signature.key))
+    const match = activeBindings(context, signature).find((binding) => isModifierTapBinding(binding, signature.key))
     if (!match) return { kind: 'unmatched', preventDefault: false }
     return { kind: 'matched', commandId: match.command.id, command: match.command, preventDefault: true }
   }
@@ -360,7 +415,6 @@ export class RendererCommandDispatcher {
   resolve(event: CommandDispatcherKeyEvent, context: CommandDispatcherContext): CommandDispatcherResult {
     if (event.defaultPrevented) return { kind: 'unmatched', preventDefault: false }
     const now = context.now ?? Date.now()
-    const targetSuppressed = context.isSuppressedTarget?.(event.target) === true
     const eventStroke = eventSignature(event, context.platform)
 
     // A modifier pressed on its own is never a stroke by itself: it arms the
@@ -384,16 +438,26 @@ export class RendererCommandDispatcher {
     this.modifierDown = null
     this.modifierTap = null
 
-    if (this.pending && now - this.pending.startedAt <= this.chordTimeoutMs) {
+    const chordPending = this.pending !== null && now - this.pending.startedAt <= this.chordTimeoutMs
+    // The fast path for ordinary typing. When no chord is waiting for its
+    // second stroke and no binding starts with this key, nothing can match, so
+    // the key falls through before the target is inspected or any command's
+    // scope or availability is checked.
+    if (!chordPending && !bindingIndex(context).byFirstStroke.has(signatureKey(eventStroke))) {
+      this.pending = null
+      return { kind: 'unmatched', preventDefault: false }
+    }
+    const targetSuppressed = context.isSuppressedTarget?.(event.target) === true
+
+    if (this.pending && chordPending) {
       const firstStroke = this.pending.firstStroke
       this.pending = null
       // Revalidate against the current context: the chord completes only if a
       // command is still active, enabled, available, and bound to this exact
       // two-stroke sequence right now — not merely when the chord started.
-      const match = activeBindings(context)
+      const match = activeBindings(context, firstStroke)
         .filter((binding) => !targetSuppressed || binding.command.allowInEditableTarget === true)
         .filter((binding) => binding.strokes.length > 1)
-        .filter((binding) => signaturesMatch(binding.strokes[0], firstStroke))
         .find((binding) => signaturesMatch(binding.strokes[1], eventStroke))
       if (match) {
         return { kind: 'matched', commandId: match.command.id, command: match.command, preventDefault: true }
@@ -402,9 +466,9 @@ export class RendererCommandDispatcher {
       this.pending = null
     }
 
-    const candidates = activeBindings(context)
-      .filter((binding) => !targetSuppressed || binding.command.allowInEditableTarget === true)
-      .filter((binding) => signaturesMatch(binding.strokes[0], eventStroke))
+    const candidates = activeBindings(context, eventStroke).filter(
+      (binding) => !targetSuppressed || binding.command.allowInEditableTarget === true,
+    )
 
     const chordCandidates = candidates.filter((binding) => binding.strokes.length > 1)
     if (chordCandidates.length > 0) {
