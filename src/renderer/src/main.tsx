@@ -205,30 +205,28 @@ if (isDiagnosticsWindow) {
   // until the editor runtime it may be asked to show is in hand. A fresh
   // profile also decides here whether it opens on first-run setup, so the
   // window is revealed at setup's size (components/setup/firstRunSetup.ts).
-  void Promise.all([
-    bootThirdPartyRendererModules(),
-    waitForLaunchSettings(),
-    monacoReady,
-    prepareFirstRunSetup().catch((error: unknown) =>
-      console.error('[setup] could not decide on first-run setup', error),
-    ),
-  ]).then(() => {
-    markStartup('renderer.third-party-modules-settled')
-    ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-      <RootErrorBoundary>
-        <ConfirmDialogProvider>
-          <WorkspaceManager />
-          <FirstRunSetupHost />
-          <SshPromptDialogHost />
-          <DevFolderApprovalHost />
-        </ConfirmDialogProvider>
-      </RootErrorBoundary>,
-    )
-    markStartup('renderer.root-rendered')
-    // Only the primary workspace window reveals itself. The diagnostics and aux
-    // branches above share this bundle but are opened by user action long after
-    // boot — a boot-complete from one of them would be answering for a window
-    // the splash was never covering.
-    signalBootComplete()
-  })
+  const firstRunSetupReady = prepareFirstRunSetup().catch((error: unknown) =>
+    console.error('[setup] could not decide on first-run setup', error),
+  )
+  void Promise.all([bootThirdPartyRendererModules(), waitForLaunchSettings(), monacoReady, firstRunSetupReady]).then(
+    () => {
+      markStartup('renderer.third-party-modules-settled')
+      ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+        <RootErrorBoundary>
+          <ConfirmDialogProvider>
+            <WorkspaceManager />
+            <FirstRunSetupHost />
+            <SshPromptDialogHost />
+            <DevFolderApprovalHost />
+          </ConfirmDialogProvider>
+        </RootErrorBoundary>,
+      )
+      markStartup('renderer.root-rendered')
+      // Only the primary workspace window reveals itself. The diagnostics and aux
+      // branches above share this bundle but are opened by user action long after
+      // boot — a boot-complete from one of them would be answering for a window
+      // the splash was never covering.
+      signalBootComplete()
+    },
+  )
 }
