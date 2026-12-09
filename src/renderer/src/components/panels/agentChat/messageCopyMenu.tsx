@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { ContextMenu, MenuItem } from '../../ui'
 import { copyToClipboardWithToast } from '../../../utils/copyToClipboardWithToast'
+import type { ClipboardImage } from '../../../utils/clipboardImage'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 /** What a message's right-click menu copies. Built only when an item is picked. */
@@ -13,6 +14,8 @@ export type MessageCopySource = {
   markdown: () => string
   /** The rendered flavour beside it. */
   html: () => string
+  /** The message's picture, written with the words; a message of pictures alone copies as its picture. */
+  image?: () => Promise<ClipboardImage | null>
 }
 
 /**
@@ -46,19 +49,22 @@ export function useMessageCopyMenu(source: MessageCopySource | null): {
         <MenuItem
           onClick={() => {
             close()
-            void copyToClipboardWithToast(source.markdown, { html: source.html })
+            void copyToClipboardWithToast(source.markdown, { html: source.html, image: source.image })
           }}
         >
           {source.label}
         </MenuItem>
-        <MenuItem
-          onClick={() => {
-            close()
-            void copyToClipboardWithToast(source.markdown)
-          }}
-        >
-          {appCopy.panels.agentChat.messageCopyMenu.copyAsMarkdown}
-        </MenuItem>
+        {/* Pictures alone have no markdown to give. */}
+        {source.markdown().trim() ? (
+          <MenuItem
+            onClick={() => {
+              close()
+              void copyToClipboardWithToast(source.markdown)
+            }}
+          >
+            {appCopy.panels.agentChat.messageCopyMenu.copyAsMarkdown}
+          </MenuItem>
+        ) : null}
       </ContextMenu>
     ) : null
   return { onContextMenu, menu }

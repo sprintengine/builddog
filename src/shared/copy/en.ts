@@ -8442,6 +8442,9 @@ export const en = {
       remove: (value: unknown) => `Remove ${value}`,
       reading: 'Reading ',
       attachedImage2: 'Attached image',
+      copyImage: 'Copy image',
+      imageCopied: 'Image copied',
+      couldNotCopyThatImage: 'Could not copy that image',
     },
     connectorsPanel: {
       // src/renderer/src/components/panels/ConnectorsPanel/ConnectorRow.tsx

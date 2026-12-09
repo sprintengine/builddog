@@ -1,5 +1,6 @@
 import { showToast } from '../store/toastStore'
 import { copy as appCopy } from '../../../shared/copy'
+import { writeClipboardImage, type ClipboardImage } from './clipboardImage'
 
 /** What to copy: the text itself, or a function that builds it at click time. */
 export type ClipboardTextSource = string | (() => string | Promise<string>)
@@ -20,6 +21,13 @@ export type CopyToClipboardOptions = {
    * did.
    */
   success?: 'toast' | 'silent'
+  /**
+   * A picture written with the text, so a message copied whole pastes into
+   * another chat with its picture. Resolved only when the copy happens; null
+   * is a message with no picture to give. With a picture the text may be
+   * empty: a message that is only a picture copies as the picture.
+   */
+  image?: () => Promise<ClipboardImage | null> | ClipboardImage | null
 }
 
 // Plain text goes through the main-process bridge when the app has one: an
@@ -80,7 +88,13 @@ export async function copyToClipboardWithToast(
     // reports like one, not an unhandled rejection behind a click.
     const text = typeof source === 'function' ? await source() : source
     const html = typeof options.html === 'function' ? options.html() : options.html
-    if (html === undefined || !(await writeRichText(text, html))) await writePlainText(text)
+    const image = options.image ? await options.image() : null
+    const pictured = image ? await writeClipboardImage(image, { text, html }) : false
+    // A picture that could not be written leaves the words, which is what the
+    // copy gave before it carried pictures; with no words there is nothing.
+    // not-copy: Caught by this function, which reports a failed copy in the toast's own words.
+    if (!pictured && image && !text) throw new Error('nothing was copied')
+    if (!pictured && (html === undefined || !(await writeRichText(text, html)))) await writePlainText(text)
     if (options.success !== 'silent') showToast({ tone: 'good', title: appCopy.utils.copyToClipboardWithToast.copied })
     return true
   } catch {

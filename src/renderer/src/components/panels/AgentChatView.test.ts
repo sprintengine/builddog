@@ -1479,7 +1479,8 @@ test('AgentChatView', async () => {
   const imageOnlyBubble = renderToStaticMarkup(
     createElement(UserTimelineRow, { entry: { kind: 'user', id: 'u2', text: '', attachments: staged } }),
   )
-  assert.ok(!imageOnlyBubble.includes('<p'), 'an image-only turn renders no empty paragraph')
+  // `<p>` itself: the copy glyph under the bubble draws with `<path>`.
+  assert.ok(!/<p[\s>]/u.test(imageOnlyBubble), 'an image-only turn renders no empty paragraph')
   assert.ok(
     renderToStaticMarkup(createElement(UserTimelineRow, { entry: { kind: 'user', id: 'u3', text: 'plain' } })).includes(
       'plain',

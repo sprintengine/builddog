@@ -110,6 +110,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'app-menu:update-accelerators': DESKTOP('invoke'),
   'app:show-menubar-menu': DESKTOP('invoke'),
   'clipboard:read-text': DESKTOP('invoke'),
+  'clipboard:write-image': DESKTOP('invoke'),
   'clipboard:write-rich': DESKTOP('invoke'),
   'clipboard:write-text': DESKTOP('invoke'),
   // Export chat's writing: the chat itself is read from its Studio (`conversation.exportPage`).

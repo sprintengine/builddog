@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckIcon, CopyIcon } from '../AppIcons'
-import { copyToClipboardWithToast, type ClipboardTextSource } from '../../utils/copyToClipboardWithToast'
+import {
+  copyToClipboardWithToast,
+  type ClipboardTextSource,
+  type CopyToClipboardOptions,
+} from '../../utils/copyToClipboardWithToast'
 import { IconButton, type GhostTone } from './Buttons'
 import { Tooltip } from './Tooltip'
 import { copy } from '../../../../shared/copy'
@@ -25,6 +29,10 @@ export type CopyGlyphButtonProps = {
    *  Shift-click writes the plain text alone — the markdown, for a paste into
    *  a rich editor that should show the source — and the tooltip says so. */
   html?: string | (() => string)
+  /** A picture written with the text: a message's own, so it pastes into
+   *  another chat with it. A Shift-click, which asks for the markdown alone,
+   *  leaves it out. */
+  image?: CopyToClipboardOptions['image']
   /** The accessible name and the tooltip — "Copy code", "Copy message". It never
    *  changes: the confirmation is announced, not renamed onto the button. */
   label: string
@@ -53,6 +61,7 @@ export type CopyGlyphButtonProps = {
 export function CopyGlyphButton({
   text,
   html,
+  image,
   label,
   size = 'sm',
   tone,
@@ -78,7 +87,11 @@ export function CopyGlyphButton({
       // the clipboard already holds this, and restarting the timer would hold
       // the check for as long as someone keeps clicking.
       if (copied) return
-      const ok = await copyToClipboardWithToast(text, { html: event.shiftKey ? undefined : html, success: 'silent' })
+      const ok = await copyToClipboardWithToast(text, {
+        html: event.shiftKey ? undefined : html,
+        image: event.shiftKey ? undefined : image,
+        success: 'silent',
+      })
       if (!ok || !mountedRef.current) return
       setCopied(true)
       onCopied?.()
@@ -88,7 +101,7 @@ export function CopyGlyphButton({
         setCopied(false)
       }, COPY_CONFIRM_MS)
     },
-    [copied, html, onCopied, text],
+    [copied, html, image, onCopied, text],
   )
 
   const glyphSize = size === 'xs' ? 'size-icon-xs' : 'size-icon-sm'

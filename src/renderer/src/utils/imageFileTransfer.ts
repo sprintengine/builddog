@@ -143,6 +143,19 @@ export function sortFiles(files: Iterable<File>, { attachImages, attachByPath }:
 }
 
 /**
+ * Whether a paste is pictures with words beside them: a message copied whole
+ * from a chat, or a document's selection. The pictures attach and the words
+ * are left to the field's own paste, so neither is lost. A picture file copied
+ * from the file manager is not one: its words are only its name, and it has a
+ * path on disk, which a picture that exists only on the clipboard has not.
+ */
+export function pasteCarriesWordsWithPictures(pasted: DroppedFiles, text: string): boolean {
+  if (!text.trim() || pasted.images.length === 0) return false
+  if (pasted.files.length > 0 || pasted.paths.length > 0 || pasted.pathless.length > 0) return false
+  return pasted.images.every((image) => !window.api.getPathForFile(image))
+}
+
+/**
  * Paths for dropped files that have none on this machine. A browser sends them
  * to the server, which answers where it saved each (`file-uploads`); a shell
  * that cannot, or an upload that fails, answers the reason instead.

@@ -86,6 +86,27 @@ function loadedImage(
     : 'missing'
 }
 
+/**
+ * A message's first picture, for a copy of the message: the one it holds in
+ * memory, else the first the transcript stored, read back from the store.
+ * Null when the message has none, or its picture can no longer be read.
+ */
+export async function firstMessageImage(
+  transport: ConversationTransport,
+  message: {
+    attachments?: readonly ConversationImageAttachment[]
+    storedAttachments?: readonly ConversationStoredImageAttachment[]
+  },
+): Promise<ConversationImageAttachment | null> {
+  const held = message.attachments?.[0]
+  if (held) return held
+  const stored = message.storedAttachments?.[0]
+  const read = stored ? readStored(transport, stored.ref) : undefined
+  if (!stored || !read) return null
+  const image = loadedImage(stored, await read)
+  return image === 'missing' ? null : image
+}
+
 export function StoredAttachmentThumbnail({
   attachment,
   className,

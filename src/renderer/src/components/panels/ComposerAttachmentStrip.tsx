@@ -4,7 +4,7 @@
 // and must not import the whole chat panel for one strip, the same split
 // utils/imageFileTransfer already makes for the DataTransfer plumbing.
 
-import { memo } from 'react'
+import { memo, useState } from 'react'
 
 import type { ConversationImageAttachment } from '../../../../shared/conversation-runtime'
 import { showToast } from '../../store/toastStore'
@@ -12,6 +12,8 @@ import { showToast } from '../../store/toastStore'
 // lazily-loaded launch surface's path and should pull in two primitives, not the
 // whole kit.
 import { IconButton, MediaButton } from '../ui/Buttons'
+import { ContextMenu, MenuItem } from '../ui/ContextMenu'
+import { writeClipboardImage } from '../../utils/clipboardImage'
 import { ComposerFileChip } from './agentChat/ComposerFileChip'
 import { copy } from '../../../../shared/copy'
 
@@ -64,9 +66,20 @@ export async function openAttachmentImage(attachment: ConversationImageAttachmen
   }
 }
 
+/** Puts the picture on the clipboard, and says whether it landed: nothing else on screen would. */
+export async function copyAttachmentImage(attachment: ConversationImageAttachment): Promise<void> {
+  const copied = await writeClipboardImage(attachment)
+  showToast(
+    copied
+      ? { tone: 'good', title: copy.panels.composerAttachmentStrip.imageCopied }
+      : { tone: 'error', title: copy.panels.composerAttachmentStrip.couldNotCopyThatImage },
+  )
+}
+
 // One thumbnail, everywhere an attachment is shown: staged on the composer and
 // sent in a bubble. It is a button because it does something — the two surfaces
-// only disagree about how big the square is. Memoized: the composer re-renders
+// only disagree about how big the square is. A right-click copies the picture,
+// so it can be pasted into another chat. Memoized: the composer re-renders
 // on every keystroke, and a staged picture has not changed.
 export const AttachmentThumbnail = memo(function AttachmentThumbnail({
   attachment,
@@ -76,14 +89,35 @@ export const AttachmentThumbnail = memo(function AttachmentThumbnail({
   className: string
 }) {
   const label = attachmentImageLabel(attachment)
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
   return (
-    <MediaButton
-      onClick={() => void openAttachmentImage(attachment)}
-      aria-label={copy.panels.composerAttachmentStrip.open(label)}
-      className={className}
-    >
-      <img src={attachmentPreviewUrl(attachment)} alt={label} className="h-full w-full object-cover" />
-    </MediaButton>
+    <>
+      <MediaButton
+        onClick={() => void openAttachmentImage(attachment)}
+        onContextMenu={(event) => {
+          // The picture's own menu, not the message's around it.
+          event.preventDefault()
+          event.stopPropagation()
+          setMenuAt({ x: event.clientX, y: event.clientY })
+        }}
+        aria-label={copy.panels.composerAttachmentStrip.open(label)}
+        className={className}
+      >
+        <img src={attachmentPreviewUrl(attachment)} alt={label} className="h-full w-full object-cover" />
+      </MediaButton>
+      {menuAt ? (
+        <ContextMenu x={menuAt.x} y={menuAt.y} ariaLabel={label} onClose={() => setMenuAt(null)}>
+          <MenuItem
+            onClick={() => {
+              setMenuAt(null)
+              void copyAttachmentImage(attachment)
+            }}
+          >
+            {copy.panels.composerAttachmentStrip.copyImage}
+          </MenuItem>
+        </ContextMenu>
+      ) : null}
+    </>
   )
 })
 

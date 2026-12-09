@@ -61,6 +61,7 @@ import {
   quotePromptPath,
   readPastedImagePaths,
   sortDroppedFiles,
+  pasteCarriesWordsWithPictures,
   sortFiles,
   type DroppedFiles,
 } from '../../utils/imageFileTransfer'
@@ -5827,7 +5828,10 @@ function ConversationChatBodyAt({
                           ? sortFiles(filesFromDataTransfer(event.clipboardData), fileSorting)
                           : null
                       if (pasted && (pasted.images.length > 0 || pasted.files.length > 0)) {
-                        event.preventDefault()
+                        // A message copied from a chat brings its words with
+                        // its picture: the field's own paste types them.
+                        const words = event.clipboardData?.getData('text/plain') ?? ''
+                        if (!pasteCarriesWordsWithPictures(pasted, words)) event.preventDefault()
                         takeFiles(pasted)
                         return
                       }
