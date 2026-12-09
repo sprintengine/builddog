@@ -1126,7 +1126,9 @@ test('a reconnect mid-turn with its cursor gets exactly the missed events while 
     const sending = f.runtime.sendTurn({ sessionId: f.sessionId, message: 'stream' })
     await provider.turnStarted
     for (let index = 0; index < 5; index++) provider.push(`before-${index} `)
-    await waitFor(() => first.some((frame) => frame.type === 'event' && frame.event.payload?.text === 'before-4 '))
+    await waitFor(() =>
+      first.some((frame) => frame.type === 'event' && String(frame.event.payload?.text).endsWith('before-4 ')),
+    )
     const synchronized = first.find((frame) => frame.type === 'synchronized')
     assert.ok(synchronized?.type === 'synchronized' && synchronized.generation)
     const cursor = Math.max(...frameSeqs(first))
@@ -1134,9 +1136,10 @@ test('a reconnect mid-turn with its cursor gets exactly the missed events while 
 
     // Offline: more deltas land and are published to nobody.
     for (let index = 0; index < 5; index++) provider.push(`missed-${index} `)
-    const watcher: number[] = []
-    const stopWatching = f.runtime.onEvent((value) => watcher.push(value.seq!))
-    await waitFor(() => watcher.length >= 5)
+    // Published deltas may be merged, so this waits for the text rather than a count of events.
+    let watched = ''
+    const stopWatching = f.runtime.onEvent((value) => (watched += String(value.payload?.text ?? '')))
+    await waitFor(() => watched.includes('missed-4 '))
 
     const rejoined: ConversationSessionFrame[] = []
     const again = api.subscribe({ key: f.key, afterSeq: cursor, generation: synchronized.generation }, (frame) =>
