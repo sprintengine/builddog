@@ -7,7 +7,7 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { locateQuote } from "../../shared/quotes/chat-quotes";
 import { monoFontFamily } from "../../theme/fonts";
 import { radius, space, type Theme, fontWeight } from "../../theme/tokens";
-import { markdownRuns } from "./markdownRuns";
+import { linkOnlyWholeAddresses, markdownRuns, MARKDOWN_OPTIONS, type LinkFindingParser } from "./markdownRuns";
 import { ReplyContext, ReplyFence, ReplyMathBlock } from "./rich/ReplyBlocks";
 import { installReplyMarkup, type ReplyMarkdownIt } from "./rich/replyMarkup";
 import { SourceBlock } from "./SourceBlock";
@@ -47,14 +47,13 @@ interface MarkdownDocumentProps {
 }
 
 // Stable instance: the library's default is constructed inside a default
-// parameter, so it re-parses the whole document on every render.
-// `typographer` supplies the curly quotes and em-dashes the type ramp expects;
-// `html: false` keeps embedded markup inert — HTML bodies go to HtmlDocument's
-// sandbox instead of being spliced into the native tree.
-const markdownParser = MarkdownIt({ typographer: true, html: false, linkify: false });
+// parameter, so it re-parses the whole document on every render. Its options
+// are `MARKDOWN_OPTIONS`; HTML bodies go to HtmlDocument's sandbox instead of
+// being spliced into the native tree.
+const markdownParser = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS) as unknown as LinkFindingParser) as unknown as ReturnType<typeof MarkdownIt>;
 // An agent's reply: the same, and its display math, inline math and each
 // fence's completeness besides.
-const replyParser = MarkdownIt({ typographer: true, html: false, linkify: false });
+const replyParser = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS) as unknown as LinkFindingParser) as unknown as ReturnType<typeof MarkdownIt>;
 installReplyMarkup(replyParser as unknown as ReplyMarkdownIt);
 
 const openableSchemes = /^(https?|mailto):/i;
@@ -351,6 +350,15 @@ const createMarkdown = (theme: Theme) => {
   });
 
   const rules: RenderRules = {
+    // Every run of words can be selected and copied: a path, a command or an
+    // address in a reply is often the thing the reader came for. One run is
+    // one paragraph, heading, list item or table cell, which is as far as a
+    // selection reaches.
+    textgroup: (node, children, _parent, styles) => (
+      <Text key={node.key} selectable style={styles.textgroup}>
+        {children}
+      </Text>
+    ),
     // A single newline inside a paragraph is a *soft* break: it reflows as a
     // space, the way every other markdown renderer treats it. The library emits
     // a literal newline, which shatters hard-wrapped documents — and every

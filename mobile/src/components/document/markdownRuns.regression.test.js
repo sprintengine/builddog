@@ -5,10 +5,12 @@ const test = require("node:test");
 const MarkdownIt = require("markdown-it");
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { markdownRuns, RUNS_FROM_LENGTH } = require(path.join(buildRoot, "src/components/document/markdownRuns.js"));
+const { markdownRuns, RUNS_FROM_LENGTH, MARKDOWN_OPTIONS, linkOnlyWholeAddresses } = require(
+  path.join(buildRoot, "src/components/document/markdownRuns.js"),
+);
 
 // The parser MarkdownDocument hands the library.
-const md = MarkdownIt({ typographer: true, html: false, linkify: false });
+const md = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS));
 
 // What the library draws from: every token but its line numbers, which a run
 // counts from its own first line.
@@ -107,4 +109,24 @@ test("a reply that defines a reference link is drawn whole, and line endings are
   assert.deepEqual(drawnInRuns(markdownRuns(crlf, md, { perRun: 1, fromLength: 0 })), drawnWhole(crlf));
   assert.deepEqual(markdownRuns("", md, { fromLength: 0 }), [""]);
   assert.deepEqual(markdownRuns("\n\n  \n", md, { fromLength: 0 }), ["\n\n  \n"]);
+});
+
+// The addresses a line links, as the library reads them off the parser's tokens.
+const linked = (line) =>
+  md
+    .parseInline(line, {})[0]
+    .children.filter((token) => token.type === "link_open")
+    .map((token) => token.attrGet("href"));
+
+test("an address written out in full is a link, without the full stop after it", () => {
+  assert.deepEqual(linked("It is at https://example.com/acme/app/pull/12."), ["https://example.com/acme/app/pull/12"]);
+  assert.deepEqual(linked("Write to mailto:dev@example.com today"), ["mailto:dev@example.com"]);
+  // A link written as Markdown is the one link it was.
+  assert.deepEqual(linked("[the pull request](https://example.com/pull/12)"), ["https://example.com/pull/12"]);
+});
+
+test("a file name or a bare domain is not guessed to be a link", () => {
+  assert.deepEqual(linked("Read README.md, package.json and example.com, or ask dev@example.com"), []);
+  // Code is never linked.
+  assert.deepEqual(linked("Run `curl https://example.com/install.sh`"), []);
 });
