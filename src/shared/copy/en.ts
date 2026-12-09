@@ -13066,6 +13066,17 @@ export const en = {
           : `${name} could not be installed with ${method} on this computer.`,
       installFailed: (name: string, reason: string | null) =>
         reason ? `${name} could not be installed: ${reason}` : `${name} could not be installed.`,
+      // The sign-in in the row of an agent that setup installed.
+      signInToFinish: 'Installed. Sign in through your browser to finish.',
+      signIn: 'Sign in',
+      signInName: (name: string) => `Sign in to ${name}`,
+      startingSignIn: 'Starting the sign-in.',
+      typeCode: 'Type this code on the page that opened in your browser:',
+      finishInBrowser: 'Finish signing in on the page that opened in your browser.',
+      pasteCode: 'Paste the code that the page shows, then press Return.',
+      codeFromPage: 'The code from the page',
+      openPage: 'Open the page',
+      signInFailed: (message: string) => `The sign-in did not finish. ${message}`,
     },
 
     // src/renderer/src/components/setup/steps/look.tsx

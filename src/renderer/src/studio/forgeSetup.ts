@@ -19,7 +19,8 @@ import { copy } from '../../../shared/copy'
 // it through the browser (`providers.signIn*`, the same login that a machine
 // without a terminal runs), and list what that sign-in reaches
 // (`versionControl.listRepositories`). Cloning is the clone dialog's own
-// `github.clone` (`studio/git.ts`).
+// `github.clone` (`studio/git.ts`). The agents step signs an agent's CLI in
+// through the same browser sign-in (`startAgentSignIn`).
 
 /** The sign-in that a forge's tool runs, as the server's sign-in table names it. */
 export const FORGE_SIGN_IN: Record<VersionControlForgeId, string> = { gh: 'github', glab: 'gitlab', tea: 'gitea' }
@@ -61,6 +62,25 @@ export function startForgeSignIn(providerId: VersionControlForgeId, server?: str
     { commandId: commandId(), providerId: server ? `${name}:${server}` : name },
     STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY,
   )
+}
+
+/** Start an agent CLI's browser sign-in on this desktop, by the CLI's id (`claude-code`, `codex`). */
+export function startAgentSignIn(cli: string): Promise<StudioSignInStarted> {
+  return call(
+    'providers.signInStart',
+    { commandId: commandId(), providerId: cli },
+    STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY,
+  )
+}
+
+/** Send back the code that the browser showed, to a sign-in that asked for one. */
+export async function pasteSignInCode(id: string, code: string): Promise<boolean> {
+  const answer = await call(
+    'providers.signInPaste',
+    { commandId: commandId(), id, code },
+    STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY,
+  )
+  return answer.ok
 }
 
 /** Answered when the sign-in ends, however long the person takes. */

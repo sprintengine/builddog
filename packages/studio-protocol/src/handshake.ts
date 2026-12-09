@@ -276,7 +276,8 @@ export const STUDIO_ENVIRONMENT_MACHINE_CAPABILITY = 'environment-machine' as co
  * `providers.signInStart`, `.signInPaste`, `.signInWait` and `.signInCancel`
  * (`environment-access.ts`): a CLI's own login on this Studio's machine, with
  * no terminal (decision R34). Served where the machine has no terminal of the
- * person's beside it (a WSL distribution's, an SSH machine's Studio).
+ * person's beside it (a WSL distribution's, an SSH machine's Studio), and by
+ * the desktop's own Studio for first-run setup, which covers its terminals.
  */
 export const STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY = 'provider-sign-in-flow' as const
 

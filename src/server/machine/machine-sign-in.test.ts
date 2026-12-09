@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test, vi } from 'vitest'
 
+import { NO_TERMINAL_SIGN_IN_CLIS } from '../../shared/conversation-harness'
 import {
   createSignIns,
   giteaSignInFlow,
@@ -197,4 +198,8 @@ test('a Gitea sign-in runs tea against the server it names, and finishes on its 
   assert.equal(started.ok && started.code, null)
   assert.deepEqual(await signIns.wait(started.ok ? started.id : ''), { ok: true })
   assert.match(readFileSync(seen, 'utf8'), /login add --oauth --url https:\/\/codeberg\.org --name codeberg\.org/u)
+})
+
+test('every agent that first-run setup offers a sign-in for has a sign-in with no terminal here', () => {
+  for (const cli of NO_TERMINAL_SIGN_IN_CLIS) assert.ok(Object.hasOwn(SIGN_IN_FLOWS, cli), cli)
 })
