@@ -488,14 +488,9 @@ export function ChatActionsCard({
           </p>
         ) : null}
         {commands.length > 0 ? (
-          // The agent's commands sit apart from the app's actions by a rule;
+          // The agent's commands sit apart from the app's actions by space;
           // each reads as what would be typed, so neither group needs a name.
-          <ul
-            className={[
-              'flex flex-col',
-              actions.length > 0 ? 'mt-1 border-t border-[color:var(--border-subtle)] pt-1' : '',
-            ].join(' ')}
-          >
+          <ul className={['flex flex-col', actions.length > 0 ? 'mt-2' : ''].join(' ')}>
             {commands.map((command) => {
               const row = (
                 <RowButton

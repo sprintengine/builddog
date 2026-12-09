@@ -183,7 +183,7 @@ export function ChatActionsPageView({
         {model.commandsLoading && model.commands.length === 0 ? (
           <Text style={styles.lead}>{words.readingCommands}</Text>
         ) : null}
-        {rows.commands.length > 0 && rows.actions.length > 0 ? <View style={styles.rule} /> : null}
+        {rows.commands.length > 0 && rows.actions.length > 0 ? <View style={styles.gap} /> : null}
         {rows.commands.map((command) => (
           <SheetOption
             key={command.name}
@@ -257,10 +257,9 @@ const createStyles = ({ colors }: Theme) =>
       paddingHorizontal: space.xs,
       paddingBottom: space["2xs"],
     },
-    rule: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: colors.borderSubtle,
-      marginVertical: space.xs,
+    // The agent's commands sit apart from the app's actions by space.
+    gap: {
+      height: space.sm,
     },
     lead: {
       ...typography.meta,
