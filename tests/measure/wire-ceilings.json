@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "ceilings": {
+    "wire.list_50.bytes": {
+      "value": 68757,
+      "unit": "bytes"
+    },
+    "wire.list_50.repeated_block_bytes": {
+      "value": 33337,
+      "unit": "bytes"
+    },
+    "wire.open_long_chat.bytes": {
+      "value": 1087058,
+      "unit": "bytes"
+    },
+    "wire.open_long_chat.frames": {
+      "value": 6,
+      "unit": "count"
+    },
+    "wire.open_long_chat.events": {
+      "value": 640,
+      "unit": "count"
+    },
+    "wire.stream_turn.frames": {
+      "value": 305,
+      "unit": "count"
+    },
+    "wire.stream_turn.delta_frames": {
+      "value": 300,
+      "unit": "count"
+    },
+    "wire.stream_turn.bytes": {
+      "value": 102434,
+      "unit": "bytes"
+    },
+    "wire.stream_turn.text_bytes": {
+      "value": 4590,
+      "unit": "bytes"
+    },
+    "wire.stream_turn.envelope_bytes": {
+      "value": 97844,
+      "unit": "bytes"
+    },
+    "wire.stream_turn.unchanged_frames": {
+      "value": 0,
+      "unit": "count"
+    },
+    "wire.paired.session_list_calls_per_turn": {
+      "value": 42,
+      "unit": "count"
+    },
+    "wire.paired.lifecycle_pushes_per_turn": {
+      "value": 43,
+      "unit": "count"
+    },
+    "wire.paired.unchanged_frames_per_turn": {
+      "value": 0,
+      "unit": "count"
+    },
+    "wire.phone.list_calls_per_minute": {
+      "value": 4,
+      "unit": "count"
+    }
+  }
+}

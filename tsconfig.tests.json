@@ -21,7 +21,8 @@
     "packages/agent-sdk/src/**/*.ts",
     "packages/agent-sdk/test/**/*.ts",
     "tests/**/*.ts",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "vitest.measure.config.ts"
   ],
   "compilerOptions": {
     "composite": true,
