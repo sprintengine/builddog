@@ -77,7 +77,6 @@ type RegisterAppLifecycleOptions = {
   // by reconnecting.
   desktopShell: { stop(): void }
   updateService: SprintEngineUpdateService
-  handleAuthCallback(argv: string[]): void
   /**
    * The registry's windows, for a `sprintengine://chat/…` link: the one that
    * holds the chat, and the primary. Absent, a link opens in the focused window.
@@ -152,7 +151,6 @@ export function registerAppLifecycle({
   browserRecorder,
   desktopShell,
   updateService,
-  handleAuthCallback,
   chatWindows,
   backgroundMode,
   quitConfirmation,
@@ -288,7 +286,6 @@ export function registerAppLifecycle({
         openChatLink: (link) => chatLinks.open(link),
         openWindow: openWindowFromBackground,
       })
-      handleAuthCallback(argv)
     })
   }
 
@@ -297,7 +294,6 @@ export function registerAppLifecycle({
   // router waits out.
   app.on('open-url', (event, callbackUrl) => {
     event.preventDefault()
-    handleAuthCallback([callbackUrl])
     openChatLinkFrom([callbackUrl])
     openExtensionLinkFrom([callbackUrl])
   })
@@ -535,7 +531,6 @@ export function registerAppLifecycle({
       if (!isCanvasWorkerWindow(win)) agentAttention.onWindowFocused()
     })
 
-    handleAuthCallback(process.argv)
     // A link that launched the app on Windows or Linux is one of its arguments.
     openChatLinkFrom(process.argv)
     openExtensionLinkFrom(process.argv)

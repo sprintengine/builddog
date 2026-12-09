@@ -19,7 +19,7 @@ import { extensionReplacementLines } from '../../modules/extension-replacements'
 // change project files, which is full access too), what needs care with a short why for each,
 // the rest as quiet pills, and for an update, what it asks beyond what was
 // approved before, what it hands agents and chats: a local MCP server's
-// whole command line and environment, a provider's key origin, and which of
+// whole command line and environment, and which of
 // Studio's own actions it runs in place of (a key the person knows as
 // Studio's, now running the extension's code). Approving
 // names the fingerprint the person was shown, so a change since is refused
@@ -65,12 +65,11 @@ export function ApprovalReviewDialog({
   const hookLines = extensionHookApprovalLines(hooks.map((hook) => hook.point))
   const failsClosed = hooks.some((hook) => hook.onError === 'deny' && !hook.point.endsWith('.after'))
   const replacements = extensionReplacementLines(module.extension)
-  // Every skill, MCP server and provider it hands agents, the local servers'
-  // command lines and the providers' key origins included: what approving lets run.
+  // Every skill and MCP server it hands agents, the local servers' command
+  // lines included: what approving lets run.
   const agentLines = agentContributionLines(module.extension, module.ignoredSkillKeys)
   const reach = {
     localServers: agentLines.some((line) => line.kind === 'mcp-local'),
-    providers: agentLines.some((line) => line.kind === 'provider'),
   }
   return (
     <Modal open onClose={onCancel} labelledBy={titleId} size="standard">

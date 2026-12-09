@@ -182,6 +182,13 @@ answers each CLI's catalog. A BuildDog that also serves `new-chat-folder`
 (2026-11-25) takes `folder` in place of `workspaceId`: New chat's folder on
 another machine, browsed or typed, that no workspace there names yet; a client
 offers a typed folder only to a BuildDog that says it. A BuildDog that serves
+`new-chat-folder-browse` (2026-12-08) answers `files.listFolders`: the folders
+inside a folder there, with `~` read as its home folder, which New chat's
+folder field lists as a path is typed in it. It is held as a create in that
+folder is (`conversation:create`; any folder for an owner, and only a folder
+BuildDog knows it may change for any other client), so no client lists where it
+could not start a chat. A BuildDog before it is not asked: the field there
+takes a typed path and lists nothing, as it did. A BuildDog that serves
 `new-chat-mode` (2026-11-28) takes `mode` (`plan` or `ask`; `default` is the
 same as none) on `conversation.create` and holds it on the chat for every
 turn. A BuildDog before it reads the create without the member and would start
@@ -563,22 +570,45 @@ link is. None of this has a wire capability: a window and its
 BuildDog are one build. The host capabilities `pull-requests`,
 `usage-limits` and `shape-tokens` answer `studio.supports`.
 
-### Skills, MCP servers and model providers from extensions (no compatibility)
+### Skills and MCP servers from extensions (no compatibility)
 
-An extension's `contributes.skills`, `.mcpServers` and `.providers` replace the
-plugin bundle and the provider folder (`~/.builddog/plugins`), which are
-gone with nothing reading what they left (owner ruling: there are no users
-yet). What they hand agents is projected on the BuildDog the extension is
-installed on and reaches the agents and chats that BuildDog runs, so a client
-never runs another machine's servers. What crosses the wire is small: the
-`ExtensionContributionsView` carries the three lists, so a client's install
-review shows a local server's command line and environment and a provider's
-key origin; a provider's `source` is `bundled` or `extension`, and an
-extension's provider id, `<publisher>.<id>/<provider id>`, goes through
-`providers.*` as it is. There is no capability for it: a window and its BuildDog
-are one build. An approval grows when an update adds a local MCP server or
-changes its command, arguments, environment or the files it runs, and when it
-adds a provider or moves one to another origin.
+An extension's `contributes.skills` and `.mcpServers` replace the plugin bundle
+and the provider folder (`~/.builddog/plugins`), which are gone with nothing
+reading what they left (owner ruling: there are no users yet). What they hand
+agents is projected on the BuildDog the extension is installed on and reaches
+the agents and chats that BuildDog runs, so a client never runs another
+machine's servers. What crosses the wire is small: the
+`ExtensionContributionsView` carries the two lists, so a client's install
+review shows a local server's command line and environment. There is no
+capability for it: a window and its BuildDog are one build. An approval grows
+when an update adds a local MCP server or changes its command, arguments,
+environment or the files it runs.
+
+Removed (2026-12-08): model providers that BuildDog called itself with an API
+key. That is the two built-in ones, an extension's `contributes.providers`, and
+the Settings page where their keys were entered. Chats run on agent runtimes
+only. What this means for a peer:
+
+- An extension that still declares `contributes.providers` validates, installs
+  and loads as before. The field is checked for its shape and then ignored, so
+  nothing is projected and no approval is asked for it. A fingerprint keeps an
+  empty `providers:` line, so an approval given before still matches for an
+  extension that declared none.
+- `ExtensionContributionsView` no longer carries `providers`. A reader that
+  expects the list treats a missing one as empty, as the install review always
+  did.
+- No method left. `providers.list` and `providers.models` answer as they did,
+  and `providers.secretStatus`, `.setSecret` and `.clearSecret` stay, because
+  an agent CLI's own key (the Z.AI runtime's) goes through them. The types
+  keep their members (`StudioProviderType` still names `model-provider`,
+  `credentialSource` still names `api-key`), so nothing a peer parses changed
+  and no version moved. A BuildDog from now on lists no provider of that kind.
+- An older BuildDog on a paired machine may still list one. A newer window
+  shows it with the models it was listed with and offers no place to enter its
+  key; the key is entered on that machine.
+- A chat that was saved with one of the removed providers opens to the state a
+  chat has when its provider is not installed, and offers another model.
+  `providers.models` for it answers `ok: false` in words.
 
 No MCP value an extension supplies (command, arguments, environment values,
 URL) may name a variable or a file of the person's machine (`${NAME}`,
@@ -844,9 +874,11 @@ carries and the read-only one does not, is the owner's own: its grant is an
 owner's with every scope but `access:manage`, so it reaches what the
 desktop's own window reaches there, terminals, files and settings included,
 and is shown what an owner's browser tab is shown, unredacted. Its
-connection also has the window's limits (512 requests in flight and 512
-streams, where another client has 8 reads, 32 commands and 32 streams),
-because another desktop's window draws the same interface over it. A device with
+connection also has the window's limits on requests (512 in flight, where
+another client has 8 reads and 32 commands), because another desktop's window
+draws the same interface over it. Every client has the same limit on streams,
+512 (2026-12-08): a window follows every chat it shows, and a phone or a
+read-only pairing with more than 32 chats to follow was refused. A device with
 a shell is trusted as the owner. The pairing controls (`access:manage`) are
 simply not offered to it, and the methods marked `window` or `shell` stay
 with the desktop itself; neither is a boundary against a device that can
@@ -1213,6 +1245,14 @@ the launch settings as `projectNewChatWorktree`. A build before it drops that
 field when it reads the settings, so its own new chats open the switch on, as
 they always did; a client that sees no `new-chat-memory` on a machine opens
 the switch on there and remembers nothing, with nothing to say about it.
+A machine's mark in the launch settings (`machineMarks`) carries an optional
+`name` (2026-12-08): what this client calls the machine in place of its host
+name. It is this client's own. It is not synced, and a machine is never told
+what another calls it. A build before it drops the member when it reads the
+settings, so a mark that holds only a name reads there as no mark and the
+machine goes by its own name, as it always did. The label that a listed chat's
+`host` carries is the chosen name where there is one, so a phone or a paired
+desktop of any build draws it with nothing new to read.
 `mcp.sync` and `agentConfig.adopt` are an owner's: they write what the agent
 CLIs run. Every BuildDog advertises
 `agent-setup` too, about its own machine; the first builds with it did so only
@@ -1607,6 +1647,22 @@ reach these only this way: their window IPC is gone. The agents'
 `artifacts.*` tools are the server's own in both modes, over the same
 service; the shell is asked only for a page's picture and, with no window
 showing, a native question.
+Removed (2026-12-08): the `artifacts` capability, `artifacts.settings`,
+`artifacts.setUp`, `artifacts.answerSetupQuestion` and the
+`artifacts.setupQuestions` stream, with the agents' `artifacts.*` tools and
+the publishing behind them. BuildDog no longer publishes its agents' pages. A
+BuildDog from now on leaves the capability out of its welcome, answers the
+methods `unknown_method` and a subscription to the stream `unknown_topic`, and
+the connection carries on. Only a desktop's own window ever called them, and a
+window and its BuildDog are one build, so no paired desktop or phone asked. An
+older window left open asks for the capability first and finds none. An agent
+that calls one of the tools is answered as for any tool the gateway does not
+have, and a chat that holds such calls still opens: they are drawn as any tool
+call is. The toolset name `artifacts` stays reserved, so no app's tool takes
+it. Pages that were published stay where they are, and so do the files the
+feature kept in the data folder (`artifacts/`, `artifacts.json`,
+`artifacts-settings.json`, `artifacts-cloudflare-token.bin`): nothing reads
+them, and they remain among the entries a data folder is known by.
 
 `access` (2026-11-13) is who may reach a BuildDog's agents from its machine: the
 gateway's status (`gateway.status`), the tokens its loopback HTTP endpoint

@@ -41,7 +41,6 @@ async function setup(): Promise<{
     getProviderById: () => undefined,
     secretStore: {
       getStatus: async () => ({ ok: false, message: 'unused' }),
-      resolveSecret: async () => ({ ok: false, message: 'unused' }),
     },
   })
   const starts: ConversationStartSessionInput[] = []

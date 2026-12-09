@@ -654,8 +654,6 @@ export default function WorkspaceManager() {
   const reconcileWorkspaceAgentLaunchFlags = useWorkspaceStore((s) => s.reconcileWorkspaceAgentLaunchFlags)
   const projectLaunchedAgentSessions = useWorkspaceStore((s) => s.projectLaunchedAgentSessions)
   const updateAgent = useWorkspaceStore((s) => s.updateAgent)
-  const authState = useWorkspaceStore((s) => s.authState)
-  const setAuthState = useWorkspaceStore((s) => s.setAuthState)
   const lastSelectedCli = useWorkspaceStore((s) => normalizeSelectedCli(s.appSettings.lastSelectedCli))
   const setLastSelectedCli = useWorkspaceStore((s) => s.setLastSelectedCli)
   const recordProjectUse = useWorkspaceStore((s) => s.recordProjectUse)
@@ -875,7 +873,6 @@ export default function WorkspaceManager() {
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const [viewMenuTick, setViewMenuTick] = useState(0)
   const [accountOpen, setAccountOpen] = useState(false)
-  const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [terminalSessions, setTerminalSessions] = useState<TerminalSessionSnapshot[]>([])
   // Conversation (chat) agents live outside the terminal runtime; their
   // session summaries feed the session manager alongside PTY snapshots.
@@ -2301,39 +2298,6 @@ export default function WorkspaceManager() {
     // captured from its New chat panel must not be drawn at its next launch.
     else dropBootComposerSnapshot()
   }, [opensOnNewChat])
-
-  useEffect(() => {
-    let disposed = false
-
-    void window.api
-      .authGetState()
-      .then((state) => {
-        if (!disposed) setAuthState(state)
-      })
-      .catch((error) => {
-        if (!disposed) setAuthMessage(error instanceof Error ? error.message : String(error))
-      })
-
-    const removeStateListener = window.api.onAuthStateChanged((state) => {
-      setAuthState(state)
-      setAuthMessage(state.message)
-    })
-    const removeErrorListener = window.api.onAuthCallbackError((message) => {
-      setAuthMessage(message)
-      publishDiagnosticSync({
-        level: 'error',
-        source: 'auth',
-        title: appCopy.workspace.workspaceManager.signInFailed,
-        message,
-      })
-    })
-
-    return () => {
-      disposed = true
-      removeStateListener()
-      removeErrorListener()
-    }
-  }, [setAuthState])
 
   useEffect(() => {
     let disposed = false
@@ -4590,45 +4554,6 @@ export default function WorkspaceManager() {
     [windowActiveWorkspaceId, chatAgentInTabEnabled, agentSpawnPermissionPreset, lastNewChatAgent],
   )
 
-  const startLogin = async () => {
-    setAccountOpen(false)
-    setAuthMessage(appCopy.workspace.workspaceManager.openingSignIn)
-
-    try {
-      await window.api.authLogin(authState.selectedOrganization?.id ?? null)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      setAuthMessage(message)
-      setAuthState(
-        await window.api.authGetState().catch(() => ({
-          ...authState,
-          status: 'error' as const,
-          message,
-        })),
-      )
-      publishDiagnosticSync({
-        level: 'error',
-        source: 'auth',
-        title: appCopy.workspace.workspaceManager.signInDidNotOpen,
-        message,
-        // Provider-agnostic on purpose: the message the adapter threw
-        // already names the service and its URL, so repeating the provider here
-        // only creates a renderer string the next auth migration has to chase.
-        details: 'Check that the sign-in service is running and reachable from this desktop process.',
-      })
-    }
-  }
-
-  const refreshAuthState = async () => {
-    setAuthMessage(appCopy.workspace.workspaceManager.checkingAccount)
-    setAuthState(await window.api.authRefreshAccount())
-  }
-
-  const logout = async () => {
-    await window.api.authLogout()
-    setAccountOpen(false)
-  }
-
   const openSession = async (item: SessionItem) => {
     // A detached row has no workspace to activate and no pane to focus. The
     // surfaces that list it already withhold their open affordance, so this is
@@ -5064,13 +4989,8 @@ export default function WorkspaceManager() {
             accountSlot={
               <SidebarAccountBar
                 collapsed
-                authState={authState}
-                authMessage={authMessage}
                 accountOpen={accountOpen}
                 setAccountOpen={setAccountOpen}
-                startLogin={startLogin}
-                refreshAuthState={refreshAuthState}
-                logout={logout}
                 remoteRow={accountSurfaces.remoteRow}
                 sessionsRow={accountSurfaces.sessionsRow(accountSessionActions)}
                 processesRow={accountSurfaces.processesRow}
@@ -5522,13 +5442,8 @@ export default function WorkspaceManager() {
               accountSlot={
                 railHoldsAccount ? null : (
                   <AccountControl
-                    authState={authState}
-                    authMessage={authMessage}
                     accountOpen={accountOpen}
                     setAccountOpen={setAccountOpen}
-                    startLogin={startLogin}
-                    refreshAuthState={refreshAuthState}
-                    logout={logout}
                     remoteRow={accountSurfaces.remoteRow}
                     sessionsRow={accountSurfaces.sessionsRow(accountSessionActions)}
                     processesRow={accountSurfaces.processesRow}

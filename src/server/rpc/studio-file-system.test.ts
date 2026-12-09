@@ -9,7 +9,7 @@ import {
   writeFileSync,
   existsSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, test } from 'vitest'
@@ -126,6 +126,7 @@ const cid = () => `c${++commands}`
 function calls(workspace: string): Record<StudioFileSystemMethod, Record<string, unknown>> {
   return {
     'files.listDirectory': { path: workspace },
+    'files.listFolders': { path: workspace },
     'files.readText': { path: join(workspace, 'a.txt') },
     'files.exists': { path: join(workspace, 'a.txt') },
     'files.checkWorkspaceFolder': { path: workspace },
@@ -161,7 +162,12 @@ test('every method of the family has a call here, and none is an owner’s alone
   for (const [method, spec] of Object.entries(STUDIO_FILE_SYSTEM_METHODS))
     assert.deepEqual(
       [method, spec.owner, spec.scope],
-      [method, undefined, spec.mutation ? 'files:write' : 'files:read'],
+      // Listing where a chat may start is held as starting one there is.
+      [
+        method,
+        undefined,
+        method === 'files.listFolders' ? 'conversation:create' : spec.mutation ? 'files:write' : 'files:read',
+      ],
     )
 })
 
@@ -336,13 +342,65 @@ test('each grant reaches what its scopes name, and nothing more', async () => {
   for (const [method, params] of Object.entries(calls(workspace))) {
     assert.deepEqual(
       [method, codeOf(await reader.request(method, params))].map((v) => (v === 'not_found' ? null : v)),
-      [method, WRITES.has(method) ? 'scope_required' : null],
+      // The files' reader starts no chat, so it lists no folders for one either.
+      [method, WRITES.has(method) || method === 'files.listFolders' ? 'scope_required' : null],
     )
     assert.deepEqual([method, codeOf(await chats.request(method, params))], [method, 'scope_required'])
   }
   const id = await chats.subscribe('files.watchPath', { path: workspace })
   const failed = await chats.line.next((frame) => frame.t === 'subFailed' && frame.sub === id)
   assert.equal(failed.t === 'subFailed' && failed.code, 'scope_required')
+})
+
+test('the folders inside a folder are listed for whoever may start a chat there, and for nobody else', async () => {
+  const { started, base, workspace, store, outside } = await serve()
+  mkdirSync(join(workspace, 'repo', '.git'), { recursive: true })
+  mkdirSync(join(workspace, '.hidden'))
+  type Listed = { path: string; folders: Array<{ name: string; repository?: true }>; truncated?: true }
+
+  // An owner names any folder: folders only, a link to one included, a repository marked.
+  const owner = await client(started.path, OWNER_TOKEN)
+  const caps = (owner.welcome as unknown as { capabilities: string[] }).capabilities
+  assert.equal(caps.includes('new-chat-folder-browse'), true)
+  assert.deepEqual(resultOf<Listed>(await owner.request('files.listFolders', { path: `${workspace}/` })), {
+    path: workspace,
+    folders: [{ name: '.hidden' }, { name: 'link' }, { name: 'repo', repository: true }, { name: 'sub' }],
+  })
+  assert.deepEqual(
+    resultOf<Listed>(await owner.request('files.listFolders', { path: base })).folders.map((folder) => folder.name),
+    ['outside', 'store', 'workspace'],
+  )
+  // `~` is the home folder, answered as its full path.
+  const home = resultOf<Listed>(await owner.request('files.listFolders', { path: '~' }))
+  assert.equal(home.path, homedir())
+  assert.equal(resultOf<Listed>(await owner.request('files.listFolders', { path: '~/' })).path, homedir())
+  // A folder that is not there, a file, and a path that is not a full one are answered as not there.
+  for (const path of [join(base, 'missing'), join(workspace, 'a.txt'), 'relative/folder'])
+    assert.deepEqual([path, codeOf(await owner.request('files.listFolders', { path }))], [path, 'not_found'])
+
+  // A paired app that starts chats lists only inside a folder it may start one in.
+  const starter = await client(started.path, pairFakeClient(started.auth, 'starter', ['conversation:create']))
+  assert.deepEqual(
+    resultOf<Listed>(await starter.request('files.listFolders', { path: workspace })).folders.map((f) => f.name),
+    ['.hidden', 'link', 'repo', 'sub'],
+  )
+  // The store is read, never changed, so no chat starts there; a link and `..` lead nowhere else, and `~` is not known.
+  for (const path of [outside, base, store, join(workspace, 'link'), `${workspace}/../outside`, '~', '/'])
+    assert.deepEqual([path, codeOf(await starter.request('files.listFolders', { path }))], [path, 'not_found'])
+
+  // Reading files, or reading chats, is not starting one.
+  for (const scopes of [['files:read', 'files:write'], ['conversation:read']] as StudioScope[][]) {
+    const other = await client(started.path, pairFakeClient(started.auth, scopes.join('+'), scopes))
+    assert.equal(codeOf(await other.request('files.listFolders', { path: workspace })), 'scope_required')
+  }
+})
+
+test('a Studio without its files says no folder listing either', async () => {
+  const without = await serve({ files: false })
+  const owner = await client(without.started.path, OWNER_TOKEN)
+  const caps = (owner.welcome as unknown as { capabilities: string[] }).capabilities
+  assert.equal(caps.includes('new-chat-folder-browse'), false)
+  assert.equal(codeOf(await owner.request('files.listFolders', { path: '/' })), 'unavailable')
 })
 
 test('an owner hears what changes in a folder it watches', async () => {

@@ -368,7 +368,8 @@ export type UsageFleetDeps = {
   askPeer: (connectionId: string, args: UsageWireArgs, options: { timeoutMs: number }) => Promise<UsagePeerOutcome>
   /** This machine's name and mark, and a paired machine's, with the person's choices from Settings › Machines. */
   localMachine: () => UsageMachineMark & { label: string }
-  pairedMachine: (machineName: string) => UsageMachineMark
+  /** A paired machine's mark, and the name the person gave it here when there is one. */
+  pairedMachine: (machineName: string) => UsageMachineMark & { label?: string }
   now?: () => number
   /** How long one slice may take: a machine asked now, and one asked to wait for its read. */
   askTimeoutMs?: number

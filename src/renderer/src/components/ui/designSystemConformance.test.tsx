@@ -1827,7 +1827,6 @@ test('designSystemConformance', async () => {
       'components/panels/ConnectorsPanel/CustomMcpServerForm.tsx',
       'components/panels/FileExplorer.tsx',
       'components/settings/ProjectKnowledgeList.tsx',
-      'components/settings/ProviderSettingsTab.tsx',
       'components/settings/SettingsPanel.tsx',
     ]
 

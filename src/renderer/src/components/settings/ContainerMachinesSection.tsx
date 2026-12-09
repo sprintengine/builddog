@@ -15,7 +15,7 @@ import {
   WorkingMark,
 } from '../ui'
 import { publishDiagnosticSync } from '../../utils/diagnostics'
-import { SettingsRow } from './SettingsAtoms'
+import { SettingCard, SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
 // Containers in Settings › Machines and New chat (docs/design/container-chats.md).
@@ -356,7 +356,7 @@ export function NewContainerForm({
           </PrimaryButton>
         ) : (
           <OutlineButton
-            size="sm"
+            size="xs"
             disabled={!canMake}
             className="disabled:pointer-events-none"
             onClick={() => void make()}
@@ -397,8 +397,11 @@ export function NewContainerForm({
   }
 
   return (
-    <div data-new-container="true" className="space-y-3">
-      <div className="divide-y divide-[color:var(--border-subtle)]">
+    // One card, as every settings page draws a group: the three fields, then
+    // the button that commits them at the right of the last row, with the step
+    // or the problem beside it.
+    <SettingCard>
+      <div data-new-container="true" className="divide-y divide-[color:var(--border-subtle)]">
         <SettingsRow label={words.runsOn}>{runsOn}</SettingsRow>
         <SettingsRow label={words.name} htmlFor={nameId}>
           {nameField}
@@ -406,12 +409,12 @@ export function NewContainerForm({
         <SettingsRow label={words.clone} htmlFor={cloneId}>
           {cloneField}
         </SettingsRow>
+        <div className="flex min-h-control-lg min-w-0 items-center justify-end gap-3 px-3 py-2.5">
+          {said ? <span className="flex min-w-0 flex-1">{said}</span> : null}
+          {makeButton}
+        </div>
       </div>
-      <div className="flex min-w-0 items-center gap-2">
-        {makeButton}
-        {said}
-      </div>
-    </div>
+    </SettingCard>
   )
 }
 

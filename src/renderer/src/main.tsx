@@ -6,7 +6,6 @@ import ReactDOM from 'react-dom/client'
 import './assets/index.css'
 import { ConfirmDialogProvider } from './components/ui'
 import { SshPromptDialogHost } from './components/environments/SshPromptDialog'
-import { ArtifactsSetupQuestionHost } from './components/settings/ArtifactsSetupQuestion'
 import { DevFolderApprovalHost } from './components/settings/DevFolderApprovalHost'
 import AuxWindowApp from './components/auxWindows/AuxWindowApp'
 import WorkspaceManager from './components/workspace/WorkspaceManager'
@@ -24,6 +23,7 @@ import { markStartup, markStartupAt } from './utils/startupTimeline'
 import { monacoReady } from './utils/monacoRuntime'
 import { motionClock } from './utils/motionClock'
 import { setTerminalRepaintPauseReporter } from './utils/terminalRepaintPause'
+import { bindTruncateMarquee } from './utils/truncateMarquee'
 import { bindWindowActivityAttribute } from './utils/windowActivity'
 
 // Boot measurement. `timeOrigin` is this document's navigation start,
@@ -69,6 +69,11 @@ motionClock()
 // `data-focus-source` on the root: the focus ring is drawn only while the
 // keyboard moved focus last (index.css), never around something just clicked.
 bindFocusSourceAttribute()
+
+// Text cut at its box's edge slides under a resting pointer, so the rest of it
+// can be read (utils/truncateMarquee.ts).
+bindTruncateMarquee()
+
 // `data-selection-pane-focused` on the body: the selection tiers rest a
 // surface's leading list while another pane holds focus (index.css).
 bindSelectionPaneFocusAttribute()
@@ -203,7 +208,6 @@ if (isDiagnosticsWindow) {
         <ConfirmDialogProvider>
           <WorkspaceManager />
           <SshPromptDialogHost />
-          <ArtifactsSetupQuestionHost />
           <DevFolderApprovalHost />
         </ConfirmDialogProvider>
       </RootErrorBoundary>,

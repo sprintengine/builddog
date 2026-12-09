@@ -684,20 +684,6 @@ export function GeneralSettingsIcon({ className }: IconProps) {
   )
 }
 
-export function ProfileSettingsIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="8.4" r="3.5" stroke="currentColor" strokeWidth={iconStroke} />
-      <path
-        d="M5.6 19c0-3.3 2.9-5.4 6.4-5.4s6.4 2.1 6.4 5.4"
-        stroke="currentColor"
-        strokeWidth={iconStroke}
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
 export function AppearanceSettingsIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -728,21 +714,6 @@ export function AgentsSettingsIcon({ className }: IconProps) {
       <path d="M12 5v3" stroke="currentColor" strokeWidth={iconStroke} strokeLinecap="round" />
       <circle cx="12" cy="4" r="1.2" stroke="currentColor" strokeWidth={iconStroke} />
       <path d="M9.5 13h.01M14.5 13h.01" stroke="currentColor" strokeWidth={iconStroke} strokeLinecap="round" />
-    </svg>
-  )
-}
-
-export function ProvidersSettingsIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M8.5 3v3.5M15.5 3v3.5" stroke="currentColor" strokeWidth={iconStroke} strokeLinecap="round" />
-      <path
-        d="M6.5 6.5h11V10a5.5 5.5 0 0 1-11 0Z"
-        stroke="currentColor"
-        strokeWidth={iconStroke}
-        strokeLinejoin="round"
-      />
-      <path d="M12 15.5V21" stroke="currentColor" strokeWidth={iconStroke} strokeLinecap="round" />
     </svg>
   )
 }
@@ -873,24 +844,6 @@ export function WorktreesSettingsIcon({ className }: IconProps) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-    </svg>
-  )
-}
-
-// A page with a picture on it, pinned up: the Artifacts tab is where the pages
-// agents make are published for opening anywhere.
-export function ArtifactsSettingsIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect x="4" y="3.5" width="16" height="17" rx="2" stroke="currentColor" strokeWidth={iconStroke} />
-      <path
-        d="M4 15.5l4.2-4.2a1.5 1.5 0 0 1 2.1 0L15 16m-1.5-1.5 1.7-1.7a1.5 1.5 0 0 1 2.1 0L20 15.5"
-        stroke="currentColor"
-        strokeWidth={iconStroke}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d="M8 7.5h5" stroke="currentColor" strokeWidth={iconStroke} strokeLinecap="round" />
     </svg>
   )
 }

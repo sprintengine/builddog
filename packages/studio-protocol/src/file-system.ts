@@ -6,7 +6,7 @@ import {
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
-import { STUDIO_FILE_SYSTEM_CAPABILITY } from './handshake.js'
+import { STUDIO_FILE_SYSTEM_CAPABILITY, STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY } from './handshake.js'
 import { isStudioPath } from './key.js'
 
 // The files on a Studio's machine by their absolute paths: what the Files
@@ -33,6 +33,12 @@ import { isStudioPath } from './key.js'
 
 /** One entry of a folder, as `files.listDirectory` answers it. Links are listed as what they are, unfollowed. */
 export type StudioDirectoryEntry = { name: string; isDir: boolean }
+
+/** One folder inside a folder, as `files.listFolders` answers it. `repository` marks a git repository's folder. */
+export type StudioListedFolder = { name: string; repository?: true }
+
+/** The most folders one `files.listFolders` answers; a folder that holds more is answered `truncated`. */
+export const STUDIO_MAX_LISTED_FOLDERS = 2000
 
 /** A save the person made in an editor: the workspace the file was opened in, and its language as the editor names it. */
 export type StudioEditorSave = { workspaceId?: string; languageId?: string }
@@ -115,6 +121,21 @@ type Unknown = 'not_found'
 
 export type StudioFileSystemMethodMap = {
   'files.listDirectory': { params: Path; result: { entries: StudioDirectoryEntry[] }; errors: Unknown }
+  /**
+   * The folders inside a folder, in name order, with no files: what New chat
+   * lists as a person types a path on that machine (`new-chat-folder-browse`).
+   * `~` and `~/…` name the home folder. A link to a folder is listed as a
+   * folder. `path` answers the folder as a full path, which is how a client
+   * learns where `~` is. It is held as `conversation.create`'s `folder` is:
+   * an owner names any folder, and any other client only one that Studio
+   * knows it may change. A folder that is not there, or cannot be read, is
+   * `not_found`.
+   */
+  'files.listFolders': {
+    params: Path
+    result: { path: string; folders: StudioListedFolder[]; truncated?: true }
+    errors: Unknown
+  }
   /** A text file's contents, up to Studio's size limit for text. */
   'files.readText': { params: Path; result: { text: string }; errors: Unknown }
   /** Whether anything is there. A path the client may not name is answered as absent. */
@@ -239,6 +260,13 @@ const writing = { scope: 'files:write', mutation: true, capability: STUDIO_FILE_
 
 export const STUDIO_FILE_SYSTEM_METHODS: StudioMethodTable<StudioFileSystemMethodMap> = {
   'files.listDirectory': { ...reading, params: path },
+  // Held as a create in the folder is: it lists where a chat may start.
+  'files.listFolders': {
+    scope: 'conversation:create',
+    mutation: false,
+    capability: STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
+    params: path,
+  },
   'files.readText': { ...reading, params: path },
   'files.exists': { ...reading, params: path },
   'files.checkWorkspaceFolder': { ...reading, params: path },

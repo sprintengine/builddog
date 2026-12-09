@@ -1,19 +1,16 @@
 import assert from 'node:assert/strict'
 
-// The account menu is identity, Usage, Remote, Sessions, Processes and the way
-// in or out, on the sliding menu that every menu with pages is made of. The app
-// is open source and signing in unlocks nothing (owner ruling 2026-09-27), so no
-// plan, tier or upgrade may appear on it. It opens signed out too, because Remote
-// and Sessions are not an account's, and the web client is always signed out.
-// This renders the real surface, because an upgrade row or a plan label is a
-// regression in what the element shows.
+// The account menu is the app's name and version, Usage, Remote, Sessions and
+// Processes, on the sliding menu that every menu with pages is made of. The app
+// has nothing to sign in to, so no sign-in row, plan, tier or upgrade may appear
+// on it. This renders the real surface, because a sign-in row or a plan label is
+// a regression in what the element shows.
 import { JSDOM } from 'jsdom'
 
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
 import SidebarAccountBar from './SidebarAccountBar'
-import type { SprintEngineAuthState } from '../../../../shared/electron-api'
 import { test } from 'vitest'
 
 test('SidebarAccountBar.accountMenu', async () => {
@@ -51,18 +48,7 @@ test('SidebarAccountBar.accountMenu', async () => {
   })) as unknown as typeof dom.window.matchMedia
   domWindow.api = {}
 
-  function state(message: string | null = null): SprintEngineAuthState {
-    return {
-      authenticated: true,
-      user: { id: 'u1', email: 'dev@example.com', displayName: 'Dev Person', photoUrl: null },
-      selectedOrganization: { id: 'o1', name: 'Acme', slug: 'acme', type: 'team' },
-      status: 'signed_in',
-      message,
-    }
-  }
-  let retries = 0
-
-  function render(authState: SprintEngineAuthState, extra: Record<string, unknown> = {}): HTMLElement {
+  function render(extra: Record<string, unknown> = {}): HTMLElement {
     const host = dom.window.document.createElement('div')
     dom.window.document.body.appendChild(host)
     const root = createRoot(host as unknown as Element)
@@ -70,15 +56,8 @@ test('SidebarAccountBar.accountMenu', async () => {
       root.render(
         React.createElement(SidebarAccountBar, {
           collapsed: false,
-          authState,
-          authMessage: authState.message,
           accountOpen: true,
           setAccountOpen: () => {},
-          startLogin: () => {},
-          refreshAuthState: () => {
-            retries += 1
-          },
-          logout: () => {},
           openSettings: () => {},
           settingsOpen: false,
           ...extra,
@@ -93,38 +72,23 @@ test('SidebarAccountBar.accountMenu', async () => {
     return buttons.map((button) => (button.textContent ?? '').trim())
   }
 
-  // Signed in: who, which organisation, and the way out. No plan, no upgrade.
-  render(state())
+  // Nothing about an account: no way in or out, no plan, no upgrade.
+  render()
   const body = (): string => dom.window.document.body.textContent ?? ''
-  assert.ok(body().includes('Dev Person'), 'the name is shown')
-  assert.ok(body().includes('dev@example.com'), 'the address is shown')
-  assert.ok(body().includes('Acme'), 'the organisation is shown')
-  assert.deepEqual(
-    texts().filter((text) => text === 'Sign out'),
-    ['Sign out'],
-    'sign-out is offered',
-  )
-  for (const word of ['Upgrade', 'Pro', 'Free', 'plan', 'Plan']) {
+  for (const word of ['Sign in', 'Sign out', 'Not signed in', 'Try again', 'Upgrade', 'Pro', 'Free', 'plan', 'Plan']) {
     assert.ok(!new RegExp(`\\b${word}\\b`).test(body()), `no "${word}" on the account menu`)
   }
-  assert.ok(!texts().includes('Try again'), 'nothing to retry while the account read is fine')
-  dom.window.document.body.innerHTML = ''
-
-  // A failed account read says so and offers a retry, which refreshes the account.
-  render(state('The SprintEngine account service could not be reached.'))
-  assert.ok(body().includes('could not be reached'), 'the message is shown')
-  const retry = [...dom.window.document.querySelectorAll('button')].find(
-    (button) => (button.textContent ?? '').trim() === 'Try again',
-  ) as HTMLButtonElement | undefined
-  assert.ok(retry, 'a retry is offered')
-  act(() => retry.click())
-  assert.equal(retries, 1, 'the retry refreshes the account')
+  assert.deepEqual(
+    texts().filter((text) => text === 'Sign in' || text === 'Sign out'),
+    [],
+    'no sign-in or sign-out row',
+  )
   dom.window.document.body.innerHTML = ''
 
   // The cluster is the account control and the gear, nothing else (app
   // shell, 2026-09-05): the modal-surface trigger glyphs that used to render
   // before the gear left for the Extensions page.
-  render(state())
+  render()
   assert.ok(dom.window.document.querySelector('button[aria-label="Settings"]'), 'the gear keeps its slot')
   assert.deepEqual(
     [...dom.window.document.querySelectorAll('button[aria-label]')]
@@ -136,22 +100,13 @@ test('SidebarAccountBar.accountMenu', async () => {
 
   dom.window.document.body.innerHTML = ''
 
-  // Signed out it still opens, with the rows that are not an account's and the
-  // way in. It is the sliding menu (shell-menu-account): Usage is one click to
-  // its page, and Remote, Sessions and Processes slide to their lists, which
-  // the back arrow, ArrowLeft and Escape slide back from.
+  // It is the sliding menu (shell-menu-account): Usage is one click to its
+  // page, and Remote, Sessions and Processes slide to their lists, which the
+  // back arrow, ArrowLeft and Escape slide back from.
   let closed = 0
-  let signIns = 0
   let usageOpened = 0
-  const signedOut: SprintEngineAuthState = {
-    authenticated: false,
-    user: null,
-    selectedOrganization: null,
-    status: 'signed_out',
-    message: null,
-  }
   const page = (name: string) => React.createElement('div', { 'data-test-page': name }, `${name} list`)
-  render(signedOut, {
+  render({
     remoteRow: { meta: '2 machines', content: page('remote'), width: 360 },
     sessionsRow: { meta: '3 running', content: page('sessions'), width: 420 },
     processesRow: { meta: '1 left behind', content: page('processes'), width: 440 },
@@ -162,11 +117,7 @@ test('SidebarAccountBar.accountMenu', async () => {
     setAccountOpen: () => {
       closed += 1
     },
-    startLogin: () => {
-      signIns += 1
-    },
   })
-  assert.ok(body().includes('Not signed in'), 'it says so')
   const doc = dom.window.document
   const row = (name: string) =>
     [...doc.querySelectorAll('[data-account-item="true"]')].find((item) =>
@@ -182,8 +133,8 @@ test('SidebarAccountBar.accountMenu', async () => {
     [...doc.querySelectorAll('[data-account-item="true"]')].map((item) =>
       (item.textContent ?? '').trim().replace(/\s+/g, ' '),
     ),
-    ['Usage', 'Remote2 machines', 'Sessions3 running', 'Processes1 left behind', 'Sign in'],
-    'Usage first, the three that slide, then the way in',
+    ['Usage', 'Remote2 machines', 'Sessions3 running', 'Processes1 left behind'],
+    'Usage first, then the three that slide',
   )
   assert.equal(row('Usage')?.getAttribute('aria-haspopup'), null, 'Usage opens its page in one click')
   for (const name of ['Remote', 'Sessions', 'Processes']) {
@@ -230,8 +181,6 @@ test('SidebarAccountBar.accountMenu', async () => {
   act(() => row('Usage')?.click())
   assert.equal(usageOpened, 1, 'Usage opens its page')
   assert.equal(closed, 1, 'and the menu closes behind it')
-  act(() => row('Sign in')?.click())
-  assert.equal(signIns, 1, 'signing in is the menu’s last row')
   const trigger = doc.querySelector('[data-account-trigger]')
   assert.equal(
     trigger?.getAttribute('aria-label'),
@@ -243,7 +192,7 @@ test('SidebarAccountBar.accountMenu', async () => {
 
   // Asked from outside for a page (an OS notification about a pair request),
   // the menu opens at that page, with its back arrow to the first.
-  render(signedOut, {
+  render({
     remoteRow: { meta: '1 waiting', content: page('remote'), width: 360 },
     openAt: { page: 'remote', request: 1 },
   })
@@ -264,13 +213,8 @@ test('SidebarAccountBar.accountMenu', async () => {
     const props = (openAt: { page: 'remote'; request: number }) =>
       React.createElement(SidebarAccountBar, {
         collapsed: true,
-        authState: signedOut,
-        authMessage: null,
         accountOpen: true,
         setAccountOpen: () => {},
-        startLogin: () => {},
-        refreshAuthState: () => {},
-        logout: () => {},
         openSettings: () => {},
         settingsOpen: false,
         remoteRow: { meta: null, content: page('remote'), width: 360 },

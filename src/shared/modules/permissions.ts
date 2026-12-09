@@ -98,8 +98,6 @@ export function grantsFullAccess(permissions: readonly string[]): boolean {
 export type ExtensionAgentReach = {
   /** It has a local (stdio) MCP server: a command the person's agents run on this machine. */
   localServers?: boolean
-  /** It adds a model provider: an endpoint the key the person enters is sent to. */
-  providers?: boolean
 }
 
 export function extensionApprovalCopy(
@@ -114,10 +112,7 @@ export function extensionApprovalCopy(
   const where = machine.trim() || copy.modules.permissions.thisComputer
   // Whatever its tier, what it hands agents is said too: a local MCP server
   // runs with the agent's own access, which is the person's.
-  const reach = [
-    ...(agents.localServers ? [copy.modules.permissions.yourAgentsWillRunIts(where)] : []),
-    ...(agents.providers ? [copy.modules.permissions.chatsCanUseItsModel] : []),
-  ]
+  const reach = [...(agents.localServers ? [copy.modules.permissions.yourAgentsWillRunIts(where)] : [])]
   if (tier === 'declarative' && reach.length > 0) return reach.join(' ')
   const base = tierApprovalCopy(tier, permissions, where)
   return reach.length > 0 ? `${base} ${reach.join(' ')}` : base

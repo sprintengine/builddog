@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+### Removed (artifacts)
+
+- The capability `artifacts` (`STUDIO_ARTIFACTS_CAPABILITY`), the methods
+  `artifacts.settings`, `artifacts.setUp` and `artifacts.answerSetupQuestion`,
+  the stream `artifacts.setupQuestions`, and the types of `artifacts.ts` and
+  `artifacts-types.ts`. Studio no longer publishes its agents' pages, so there
+  is nothing to set up. A Studio from now on leaves the capability out of its
+  welcome, answers the methods `unknown_method` and a subscription to the
+  stream `unknown_topic`, and the connection carries on. The agents' tools
+  `artifacts.setup`, `.publish`, `.update`, `.list`, `.get`, `.search` and
+  `.delete` are gone from the gateway, which answers a call to one as it
+  answers any tool it does not have. `artifacts` stays among
+  `STUDIO_RESERVED_TOOLSET_NAMES`, so that no app's tool takes a name that an
+  old chat or a saved approval holds.
+
+### Added (the folders inside a folder, for New chat)
+
+- Capability `new-chat-folder-browse` and the method `files.listFolders`
+  (`file-system.ts`). It answers the folders inside a folder on the Studio's
+  machine, in name order and without files: each folder's `name`, and
+  `repository: true` when it holds a `.git`. `~` and `~/…` name the home
+  folder, and `path` answers the folder as a full path, which is how a client
+  learns where `~` is. A link to a folder is listed as a folder. An answer
+  carries at most `STUDIO_MAX_LISTED_FOLDERS` folders and says `truncated`
+  when the folder holds more. New chat lists them under its folder field as a
+  path is typed for another machine.
+- It is under `conversation:create` and its path is held as
+  `conversation.create`'s `folder` is: an owner names any folder, and any
+  other client only a folder that the Studio knows it may change, so a client
+  lists only where it could start a chat. A folder that is not there, or
+  cannot be read, is `not_found`.
+
+### Removed (model providers from extensions)
+
+- `ExtensionContributionsView.providers` and
+  `ExtensionProviderContributionView`. An extension no longer adds a model
+  provider, so there is nothing to list in an install review. No version
+  moved: a window and its BuildDog are one build here, and a reader treats a
+  missing list as empty.
+- Nothing else changed. `StudioProviderType` still names `model-provider` and
+  `StudioProviderAdapterKind` is as it was, so an older BuildDog's list still
+  parses, and `providers.setSecret`, `.clearSecret` and
+  `.secretStatus` stay for the agent CLIs' own keys. A BuildDog from now on
+  lists no provider of that kind.
+
 ### Added (the surfaces that a chat's agent draws)
 
 - Capability `agent-surfaces`, the push `agentSurfaces.surface` and the method

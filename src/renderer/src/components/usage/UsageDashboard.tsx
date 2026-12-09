@@ -346,6 +346,8 @@ const machineIdentity = (machine: UsageReportMachine) => ({
   kind: machine.kind,
   colour: machine.color,
   overridden: false,
+  // The report's label already carries the name the person gave the machine.
+  name: null,
 })
 
 function formatAt(at: number): string {

@@ -108,9 +108,10 @@ test('a window reads its share and its reset, and one whose reset passed reads "
 
 test('the strip names the fullest window that has not reset', () => {
   expect(headlineWindow(claude(), NOW)?.id).toBe('seven_day')
-  expect(usageStripLabel(claude(), NOW)).toBe('Claude usage limits: Weekly, 93% used · resets in 3d 4h')
   expect(headlineWindow(codex, NOW)).toBe(null)
-  expect(usageStripLabel(codex, NOW)).toBe('Codex usage limits: every account-wide window has reset')
+  // Each provider and its share, the chat's own first; a provider whose windows have all reset has spent nothing.
+  expect(usageStripLabel({ snapshots: [claude(), codex] }, 'claude', NOW)).toBe('Claude: 93%, Codex: 0%')
+  expect(usageStripLabel({ snapshots: [claude(), codex] }, 'codex', NOW)).toBe('Codex: 0%, Claude: 93%')
 })
 
 test('a model’s own window at its limit has its row, but the strip never says the limit is reached for it', () => {
@@ -126,7 +127,7 @@ test('a model’s own window at its limit has its row, but the strip never says 
   }
   const snapshot = claude({ windows: [...claude().windows, opus] })
   expect(headlineWindow(snapshot, NOW)?.id).toBe('seven_day')
-  expect(usageStripLabel(snapshot, NOW)).not.toMatch(/Limit reached/u)
+  expect(usageStripLabel({ snapshots: [snapshot] }, 'claude', NOW)).toBe('Claude: 93%')
 })
 
 test('a reading is dated only once it is old enough to be doubted', () => {
@@ -165,7 +166,7 @@ test('with nothing reported the list says so rather than guess', async () => {
 test('the composer draws the bar, named in words', async () => {
   const strip = await render(<UsageLimitsComposerButton snapshot={claude()} state={{ snapshots: [claude()] }} />)
   const trigger = strip.querySelector<HTMLButtonElement>('[data-composer-usage-limits="claude"]')!
-  expect(trigger.getAttribute('aria-label')).toBe('Claude usage limits: Weekly, 93% used · resets in 3d 4h')
+  expect(trigger.getAttribute('aria-label')).toBe('Usage limits, Claude: 93%')
   expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
   // The compact bar is the button's picture; the button carries the name.
   expect(trigger.querySelector('[data-meter]')?.getAttribute('aria-hidden')).toBe('true')
@@ -183,12 +184,8 @@ test('a chat on this computer opens on its server’s readings, with the window�
   expect(document.body.textContent).toMatch(/Session \(5h\)/)
 })
 
-test('a paired machine’s readings are named for it', async () => {
-  const strip = await render(
-    <UsageLimitsComposerButton snapshot={claude()} state={{ snapshots: [claude()] }} machineName="mac-mini" />,
-  )
+test('the tooltip says each provider and its share, and names no machine', async () => {
+  const strip = await render(<UsageLimitsComposerButton snapshot={claude()} state={{ snapshots: [claude()] }} />)
   const trigger = strip.querySelector<HTMLButtonElement>('[data-composer-usage-limits="claude"]')!
-  expect(trigger.getAttribute('aria-label')).toBe(
-    'Claude usage limits: Weekly, 93% used · resets in 3d 4h, on mac-mini',
-  )
+  expect(trigger.getAttribute('aria-label')).toBe('Usage limits, Claude: 93%')
 })

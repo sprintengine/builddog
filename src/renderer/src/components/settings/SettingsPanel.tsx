@@ -48,13 +48,11 @@ import { KeyboardShortcutsTab } from './KeyboardShortcutsTab'
 import { RemoteTailnetSettingsTab } from './RemoteTailnetSettingsTab'
 import { TextGenerationSettingsSection } from './TextGenerationSettingsSection'
 import { ModulesSettingsTab } from './ModulesSettingsTab'
-import { ProviderSettingsTab } from './ProviderSettingsTab'
 import { MachinesSettingsTab } from './MachinesSettingsTab'
 import { SettledChatsSettingsTab } from './SettledChatsSettingsTab'
 import { requestEnvironmentChatOpen } from '../workspace/otherMachines/environmentChatOpenRequest'
 import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSessionsModel'
 import { WorktreesSettingsTab } from './WorktreesSettingsTab'
-import { ArtifactsSettingsTab } from './ArtifactsSettingsTab'
 import { LogSettingsTab } from './LogSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
 import { AgentSyncSection } from './AgentSyncSection'
@@ -71,7 +69,6 @@ import {
 import { useExecutionHosts } from '../../hooks/useExecutionHosts'
 import { executionHostLabel, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import {
-  MetaCell,
   SettingCard,
   SettingsBarSlotContext,
   SettingsPageHeader,
@@ -94,11 +91,9 @@ import { ConversationImportSettings } from './ConversationImportSettings'
 import { UsageLimitResumeSettings } from './UsageLimitResumeSettings'
 import {
   GeneralSettingsIcon,
-  ProfileSettingsIcon,
   AppearanceSettingsIcon,
   ShortcutsSettingsIcon,
   AgentsSettingsIcon,
-  ProvidersSettingsIcon,
   GithubSettingsIcon,
   TrackersSettingsIcon,
   KnowledgeSettingsIcon,
@@ -108,11 +103,9 @@ import {
   MachinesSettingsIcon,
   SettledChatsSettingsIcon,
   WorktreesSettingsIcon,
-  ArtifactsSettingsIcon,
   LogSettingsIcon,
   ChevronLeftIcon,
 } from '../AppIcons'
-import { AccountAvatar } from '../workspace/AccountAvatar'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
 import { useSurfaceBackNav } from '../workspace/globalSurface/surfaceBackNav'
 import { getSettingDescriptor, type SettingDescriptor } from './settingsRegistry'
@@ -161,7 +154,6 @@ const NO_UPDATE_BADGE_CLIS: ReadonlySet<string> = new Set()
 
 type SettingsTabId =
   | 'general'
-  | 'profile'
   | 'appearance'
   | 'shortcuts'
   | 'settled-chats'
@@ -169,10 +161,8 @@ type SettingsTabId =
   | 'github'
   | 'trackers'
   | 'agents'
-  | 'providers'
   | 'machines'
   | 'worktrees'
-  | 'artifacts'
   | 'knowledge'
   | 'design-system'
   | 'remote'
@@ -190,14 +180,12 @@ type SettingsTabIcon = React.ComponentType<{ className?: string }>
 // take a host-supplied page header (see `bodyContent`).
 const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabIcon }> = [
   { id: 'general', label: appCopy.settings.settingsPanel.general, icon: GeneralSettingsIcon },
-  { id: 'profile', label: appCopy.settings.settingsPanel.profile, icon: ProfileSettingsIcon },
   { id: 'appearance', label: appCopy.settings.settingsPanel.appearance, icon: AppearanceSettingsIcon },
   { id: 'shortcuts', label: appCopy.settings.settingsPanel.shortcuts, icon: ShortcutsSettingsIcon },
   // The chats the sidebar no longer draws once they come to rest (owner,
   // 2026-09-28): the Settled shelf moved here.
   { id: 'settled-chats', label: appCopy.settings.settingsPanel.settledChats, icon: SettledChatsSettingsIcon },
   { id: 'agents', label: appCopy.settings.settingsPanel.agents, icon: AgentsSettingsIcon },
-  { id: 'providers', label: appCopy.settings.settingsPanel.providers, icon: ProvidersSettingsIcon },
   // Windows only: this PC and its WSL distributions, each a machine a
   // workspace can run on (shared/execution-host.ts). Elsewhere there is one.
   { id: 'machines', label: appCopy.settings.settingsPanel.machines, icon: MachinesSettingsIcon },
@@ -205,7 +193,6 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   // 2026-10-05): where each is, who has it, what it costs on disk.
   { id: 'worktrees', label: appCopy.settings.settingsPanel.worktrees, icon: WorktreesSettingsIcon },
   // Where agents publish the pages they make, to open from any device.
-  { id: 'artifacts', label: appCopy.settings.settingsPanel.artifacts, icon: ArtifactsSettingsIcon },
   // Covers both groups on the page (the VCS itself, then the hosting provider),
   // so the label is the subject rather than one of the two rows. The tab *id*
   // stays 'github' — it is a persisted deep-link target (menus, module routes).
@@ -227,8 +214,8 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
 // restate the rail's own grouping. Module-contributed
 // sections render after these under the trailing 'extensions' group.
 const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
-  { label: 'app', ids: ['general', 'profile', 'appearance', 'shortcuts', 'settled-chats'] },
-  { label: 'agents', ids: ['agents', 'providers', 'machines', 'worktrees', 'artifacts'] },
+  { label: 'app', ids: ['general', 'appearance', 'shortcuts', 'settled-chats'] },
+  { label: 'agents', ids: ['agents', 'machines', 'worktrees'] },
   { label: 'workspace', ids: ['github', 'trackers', 'knowledge', 'design-system', 'modules'] },
   { label: 'companion', ids: ['remote', 'log'] },
 ]
@@ -251,7 +238,6 @@ type SettingsTabDescriptor = {
 function isSettingsTabId(value: unknown): value is SettingsTabId {
   return (
     value === 'general' ||
-    value === 'profile' ||
     value === 'appearance' ||
     value === 'shortcuts' ||
     value === 'settled-chats' ||
@@ -259,10 +245,8 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
     value === 'github' ||
     value === 'trackers' ||
     value === 'agents' ||
-    value === 'providers' ||
     value === 'machines' ||
     value === 'worktrees' ||
-    value === 'artifacts' ||
     value === 'knowledge' ||
     value === 'design-system' ||
     value === 'remote' ||
@@ -271,7 +255,7 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
 }
 
 // This module used to declare `INPUT_CLASS` and `ROW_INPUT_CLASS` — and so did
-// `ProviderSettingsTab` (a copy of the first) and `ProjectKnowledgeList` (a
+// the Providers page that stood here (a copy of the first) and `ProjectKnowledgeList` (a
 // DIFFERENT field under the second's name: `--bg-surface` and full-width against
 // this one's `--bg-app` and content-sized). All four are `ui/Input` now: the
 // well recipe is the kit's `variant="well"`, and the settings inset is its `md`
@@ -708,12 +692,6 @@ export default function SettingsPanel({
   const projectKnowledgeRoots = useWorkspaceStore(
     (s) => s.appSettings.projectKnowledgeRoots ?? EMPTY_PROJECT_KNOWLEDGE_ROOTS,
   )
-  // Profile tab reads the shared auth projection and drives the same auth IPC as
-  // the sidebar account popover — no new state, just a fuller management surface.
-  const authState = useWorkspaceStore((s) => s.authState)
-  const setAuthState = useWorkspaceStore((s) => s.setAuthState)
-  const [profileMessage, setProfileMessage] = useState<string | null>(null)
-  const [profilePending, setProfilePending] = useState(false)
   const moduleEnablement = useWorkspaceStore((s) => s.appSettings.modules)
   // Module-contributed sections render after every built-in tab, in the
   // registry's stable order (order hint, then id). Disabling a module drops
@@ -949,44 +927,6 @@ export default function SettingsPanel({
       setUpdateActionPending(false)
     }
   }, [setUpdateState])
-
-  // Profile actions — thin wrappers over the same auth IPC the sidebar account
-  // menu uses, kept local so the Settings panel needs no auth props threaded in.
-  const onProfileSignIn = useCallback(async () => {
-    setProfileMessage(appCopy.settings.settingsPanel.openingSignIn)
-    setProfilePending(true)
-    try {
-      await window.api.authLogin(authState.selectedOrganization?.id ?? null)
-      setProfileMessage(null)
-    } catch (error) {
-      setProfileMessage(error instanceof Error ? error.message : String(error))
-    } finally {
-      setProfilePending(false)
-    }
-  }, [authState.selectedOrganization?.id])
-
-  const onProfileRefresh = useCallback(async () => {
-    setProfileMessage(appCopy.settings.settingsPanel.checkingAccount)
-    setProfilePending(true)
-    try {
-      setAuthState(await window.api.authRefreshAccount())
-      setProfileMessage(null)
-    } catch (error) {
-      setProfileMessage(error instanceof Error ? error.message : String(error))
-    } finally {
-      setProfilePending(false)
-    }
-  }, [setAuthState])
-
-  const onProfileSignOut = useCallback(async () => {
-    setProfilePending(true)
-    try {
-      await window.api.authLogout()
-      setProfileMessage(null)
-    } finally {
-      setProfilePending(false)
-    }
-  }, [])
 
   useEffect(() => {
     if (typeof checkForUpdatesRequestId === 'number') {
@@ -1311,20 +1251,6 @@ export default function SettingsPanel({
         </div>
       ) : null}
 
-      {activeSettingsTab === 'profile' ? (
-        <div role="tabpanel" id="settings-panel-profile" aria-labelledby="settings-tab-profile">
-          <SettingsPageHeader title={appCopy.settings.settingsPanel.profile} />
-          <ProfileSection
-            authState={authState}
-            message={profileMessage}
-            pending={profilePending}
-            onSignIn={() => void onProfileSignIn()}
-            onSignOut={() => void onProfileSignOut()}
-            onRefresh={() => void onProfileRefresh()}
-          />
-        </div>
-      ) : null}
-
       {activeSettingsTab === 'general' ? (
         <div role="tabpanel" id="settings-panel-general" aria-labelledby="settings-tab-general">
           <SettingsPageHeader title={appCopy.settings.settingsPanel.general} />
@@ -1560,7 +1486,6 @@ export default function SettingsPanel({
         </div>
       ) : null}
 
-      {activeSettingsTab === 'providers' ? <ProviderSettingsTab /> : null}
       {activeSettingsTab === 'machines' ? (
         <MachinesSettingsTab
           onShowAgentClis={(id) => {
@@ -1629,8 +1554,6 @@ export default function SettingsPanel({
       ) : null}
 
       {activeSettingsTab === 'worktrees' ? <WorktreesSettingsTab onOpenChat={openSettledChat} /> : null}
-
-      {activeSettingsTab === 'artifacts' ? <ArtifactsSettingsTab /> : null}
 
       {activeSettingsTab === 'modules' ? <ModulesSettingsTab /> : null}
 
@@ -1718,78 +1641,6 @@ export default function SettingsPanel({
     >
       {bodyContent}
     </WorkspacePanel>
-  )
-}
-
-// Profile tab body: a fuller account-management surface over the shared auth
-// projection. Drives the same auth IPC as the sidebar account popover; the two
-// coexist (quick glance vs. full management).
-function ProfileSection({
-  authState,
-  message,
-  pending,
-  onSignIn,
-  onSignOut,
-  onRefresh,
-}: {
-  authState: SprintEngineAuthState
-  message: string | null
-  pending: boolean
-  onSignIn: () => void
-  onSignOut: () => void
-  onRefresh: () => void
-}) {
-  if (!authState.authenticated) {
-    return (
-      <div className="space-y-2">
-        <SettingsRow label={appCopy.settings.settingsPanel.notSignedIn}>
-          <PrimaryButton size="md" onClick={onSignIn} disabled={pending || authState.status === 'checking'}>
-            {appCopy.settings.settingsPanel.signIn}
-          </PrimaryButton>
-        </SettingsRow>
-        {message ? <p className="text-body leading-5 text-[color:var(--text-muted)]">{message}</p> : null}
-      </div>
-    )
-  }
-
-  const name = authState.user?.displayName ?? authState.user?.email ?? appCopy.settings.settingsPanel.yourAccount
-  const email = authState.user?.displayName ? authState.user?.email : null
-  const orgName = authState.selectedOrganization?.name ?? null
-
-  return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <AccountAvatar
-          user={authState.user}
-          className="h-11 w-11 border-[color:var(--border-default)] bg-[color:var(--bg-surface)] text-title text-[color:var(--text-strong)]"
-          glyphClassName="icon-lg"
-        />
-        <div className="min-w-0">
-          <div className="truncate text-body font-medium text-[color:var(--text-strong)]">{name}</div>
-          {email ? <div className="truncate text-body text-[color:var(--text-muted)]">{email}</div> : null}
-        </div>
-      </div>
-
-      {orgName ? (
-        <div className="grid gap-x-6 gap-y-3 text-body sm:grid-cols-2">
-          <MetaCell label={appCopy.settings.settingsPanel.organization} value={orgName} />
-        </div>
-      ) : null}
-
-      {message ? <p className="text-body leading-5 text-[color:var(--text-muted)]">{message}</p> : null}
-
-      {/* The page's actions follow its facts by space, not under a rule: the
-          page already sits in a modal that draws none (principles.md,
-          "Hairlines carry the structure"). */}
-      <div className="flex flex-wrap items-center gap-3 pt-1">
-        <OutlineButton size="md" onClick={onRefresh} disabled={pending}>
-          {appCopy.settings.settingsPanel.refreshAccount}
-        </OutlineButton>
-        <GhostButton size="md" onClick={onSignOut} disabled={pending} className="ml-auto">
-          {appCopy.settings.settingsPanel.signOut}
-        </GhostButton>
-      </div>
-    </div>
   )
 }
 

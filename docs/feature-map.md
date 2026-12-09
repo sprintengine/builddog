@@ -110,12 +110,20 @@ again when one of them sets it. The phone draws it in `mobile/src/features/conve
 over the one environment list (`src/renderer/src/hooks/useEnvironments.ts`), and the start on another
 machine in `src/renderer/src/studio/environmentDiscovery.ts`; the launch in
 `src/main/conversation-launch-service.ts`. Wire: `conversation.create` (capabilities `conversation-create`,
-`new-chat-folder`, `new-chat-mode`).
+`new-chat-folder`, `new-chat-mode`) and `files.listFolders` (`new-chat-folder-browse`).
 Its project and machine chips are sliding menus: the project chip in
 `src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx` (Import from Git and New project slide
 to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,
 where another machine slides to the folders on it, `MachineFolders` in
 `src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx`.
+Its field walks that machine's folders as a path is typed in it
+(`src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.ts`), by the machine's own
+`files.listFolders` (`src/server/rpc/studio-file-system.ts`, `listFoldersIn` in
+`src/server/files/studio-file-system.ts`); a machine that lacks the capability takes a typed path and lists nothing.
+The phone's New chat picks among a desktop's projects and has no folder field, so it has no walk.
+Tests: `src/renderer/src/components/workspace/agentComposer/MachineFolders.test.tsx`,
+`src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.test.ts`,
+`src/renderer/src/studio/environmentFolders.test.ts`, `src/server/rpc/studio-file-system.test.ts`.
 Tests: `src/main/conversation-launch-service.test.ts`, `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.test.tsx`.
 Its Worktree switch opens where the project's New chat last left it, kept per project in the launch settings
@@ -275,6 +283,18 @@ last-known conversation, drawn read only while its machine is not connected, in
 `src/renderer/src/studio/environmentChatSnapshots.ts` (tests beside each). Doc: `docs/conversations.md` ("Remote
 connection over the tailnet"), `docs/compatibility.md`. Tests: `src/main/automation/tailnet/tailnet-device-reach.test.ts`,
 `tests/cross-client/`.
+
+**A machine's name, kind and colour** (how another machine is drawn and what it is called on this client; the
+name is the person's own choice and is not synced): the identity, the stored override and the one resolver
+`machineNameOf` in `src/shared/machine-identity.ts`, kept in the launch settings as `machineMarks`
+(`packages/studio-protocol/src/agent-settings.ts`); the window's hooks in
+`src/renderer/src/hooks/useMachineIdentity.ts`; the name field in
+`src/renderer/src/components/remote/MachineNameField.tsx`, drawn on a paired desktop's row in Settings ▸ Remote
+(`src/renderer/src/components/remote/MachineRow.tsx`) and in the popover in Settings ▸ Machines
+(`src/renderer/src/components/settings/MachineMarkPicker.tsx`); the label a phone is sent in
+`src/main/automation/tailnet/tailnet-conversation-machine.ts`. Doc: `docs/compatibility.md`. Tests:
+`src/shared/machine-identity.test.ts`, `src/renderer/src/components/remote/MachineRow.test.tsx`,
+`src/main/automation/tailnet/tailnet-conversation-machine.test.ts`.
 
 **Agent instructions kept the same across paired machines** (each agent runtime's global instructions file, off
 until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and applies
@@ -568,21 +588,20 @@ file's line and column, are checked in `src/renderer/src/modules/extension-frame
 `src/renderer/src/modules/live-runtime.test.ts`, `src/renderer/src/modules/workspace-tabs.test.ts`,
 `src/renderer/src/modules/extension-frame-host.test.ts`.
 
-**What extensions hand agents** (an extension's skills, MCP servers and model providers, `contributes.skills`,
-`.mcpServers`, `.providers`): the points and their shared rules in `packages/extension-sdk/src/extension-manifest.ts`
+**What extensions hand agents** (an extension's skills and MCP servers, `contributes.skills` and `.mcpServers`; a
+manifest that still declares `contributes.providers` is accepted and the field is not read): the points and their
+shared rules in `packages/extension-sdk/src/extension-manifest.ts`
 and `packages/extension-sdk/src/agent-contributions.ts`; checked at install in
-`src/server/extensions/agent-contributions/install-checks.ts`; projected (skill copies, servers, providers, restart-safe)
+`src/server/extensions/agent-contributions/install-checks.ts`; projected (skill copies, servers, restart-safe)
 by `src/server/extensions/agent-contributions/projection.ts`, reconciled from `src/main/modules/module-lifecycle.ts`
-after every install, approval, switch and uninstall and at every start; what a local server or a provider asks for in
+after every install, approval, switch and uninstall and at every start; what a local server asks for in
 `src/main/modules/extension-approvals.ts`. Reach: terminal launches in `src/main/integrations/launch-integration.ts`,
 Claude Code and Codex chats in `src/main/providers/claude-agent-provider.ts` and
-`src/main/providers/codex-conversation-provider.ts` (through `src/main/conversation-runtime.ts`), providers in
-`src/main/plugin-registry.ts` and `src/main/plugin-registry-instance.ts`, their keys in `src/main/secret-store.ts`, their
-requests held to the base URL's origin in `src/main/providers/openai-compatible-provider.ts`. Review:
+`src/main/providers/codex-conversation-provider.ts` (through `src/main/conversation-runtime.ts`). Review:
 `src/renderer/src/components/settings/ApprovalReviewDialog.tsx` and `ExtensionRow.tsx`, through
 `src/renderer/src/components/settings/extensionContributions.ts`. Template `packages/extension-sdk/templates/agent-kit/`.
 Tests: `src/server/extensions/agent-contributions/projection.test.ts`, `packages/extension-sdk/test/agent-contributions.test.ts`,
-`src/main/integrations/launch-integration.test.ts`, `src/main/providers/extension-provider-key.test.ts`,
+`src/main/integrations/launch-integration.test.ts`,
 `src/main/modules/extension-approvals.test.ts`.
 
 **Extension workers** (an extension's `main`, in a process of its own): `src/server/extensions/workers/`
@@ -748,8 +767,6 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 `mobile/src/components/glyphs/skillMark.regression.test.js`, `src/shared/skill-plugin-artwork.test.ts`,
 `src/server/core/studio-skill-artwork.test.ts`, `packages/conversation-protocol/test/skill-artwork.test.ts`.
 
-**Artifacts** (published pages): `src/main/artifacts/`. Doc: `docs/design/artifacts.md`.
-
 ## The app around it
 
 **Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):
@@ -838,7 +855,7 @@ account menu's Usage row, with the week's bars and today's cost, in
 `SidebarAccountBar.tsx` at its foot; the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
 to update waits for the agents that are working, ten minutes at most, and a press while it waits is Update now
 (`src/main/update-service.ts`, counted by `whatQuitStops` in `src/main/app-services.ts`). The
-signed-out account face in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu
+account button's face (the app's logo; there is nothing to sign in to) in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu
 (`AccountControl` in `SidebarAccountBar.tsx`): Usage opens its page, and Remote, Sessions and Processes slide to
 their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/workspace/topbar/RemotePopover.tsx`, `SessionsPopover.tsx` and
 `ProcessesPopover.tsx`. Tests: `AppRail.test.tsx`, `SidebarAccountBar.railFoot.test.tsx`,

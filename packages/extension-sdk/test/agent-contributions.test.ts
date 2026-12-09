@@ -1,6 +1,7 @@
-// What an extension hands agents and chats: skills, MCP servers and model
-// providers. Each point's checks in extension.json, the tier they need, and
-// the rules for the paths, commands and URLs they name.
+// What an extension hands agents and chats: skills and MCP servers, and model
+// providers, which are accepted and no longer read. Each point's checks in
+// extension.json, the tier they need, and the rules for the paths, commands
+// and URLs they name.
 
 import { expect, test } from 'vitest'
 
@@ -9,12 +10,9 @@ import {
   EXTENSION_PATH_TOKEN,
   agentEndpointUrlProblem,
   extensionMcpServerName,
-  extensionProviderId,
   holdsVariableReference,
   mcpCommandProblem,
   mcpServerUrlProblem,
-  providerEndpoint,
-  providerOrigin,
   providerPathProblem,
   withExtensionPath,
 } from '../src/agent-contributions.js'
@@ -56,11 +54,10 @@ const provider = {
   apiKey: { label: 'Acme API key' },
 }
 
-test('skills, MCP servers and providers validate at the declarative tier', () => {
+test('skills and MCP servers validate at the declarative tier', () => {
   const value = manifest({
     skills: [{ id: 'review', path: 'skills/review' }],
     mcpServers: [stdio, http],
-    providers: [provider],
   })
   expect(issues(value)).toEqual([])
   const result = validateExtensionManifest(value)
@@ -70,11 +67,7 @@ test('skills, MCP servers and providers validate at the declarative tier', () =>
 })
 
 test('a content extension cannot carry them', () => {
-  for (const contributes of [
-    { skills: [{ id: 'review', path: 'skills/review' }] },
-    { mcpServers: [http] },
-    { providers: [provider] },
-  ])
+  for (const contributes of [{ skills: [{ id: 'review', path: 'skills/review' }] }, { mcpServers: [http] }])
     expect(issues(manifest(contributes, { tier: 'content' })).join('\n')).toMatch(/needs "declarative"/)
 })
 
@@ -188,44 +181,24 @@ test('an endpoint is https, or plain http to this machine, with no credentials i
     expect(agentEndpointUrlProblem(bad), bad).not.toBeNull()
 })
 
-test('a provider path cannot move the request to another origin', () => {
+test('a manifest that still declares providers validates as before, and the field is left out of what BuildDog reads', () => {
+  const value = manifest({ skills: [{ id: 'review', path: 'skills/review' }], providers: [provider] })
+  expect(issues(value)).toEqual([])
+  const result = validateExtensionManifest(value)
+  if (!result.ok) throw new Error('a manifest with providers validates')
+  expect(result.manifest.contributes).not.toHaveProperty('providers')
+  expect(result.manifest.contributes.skills).toHaveLength(1)
+  // Its shape is still checked, so a manifest that was refused is refused.
   for (const bad of ['//evil.example/x', '/\\evil.example/x', 'v1/chat', '/v1/../x', '/v1/ chat'])
     expect(providerPathProblem(bad), bad).not.toBeNull()
   expect(providerPathProblem('/api/v1/chat/completions')).toBeNull()
   expect(issues(manifest({ providers: [{ ...provider, chatCompletionsPath: '//evil.example/x' }] }))).toHaveLength(1)
-  expect(providerEndpoint('https://api.example.com/base', '/v1/models').href).toBe(
-    'https://api.example.com/base/v1/models',
-  )
-  // A vendor's documented base with its path: the request paths follow it.
-  expect(providerEndpoint('https://host.example/openai/v1', '/chat/completions').href).toBe(
-    'https://host.example/openai/v1/chat/completions',
-  )
-  expect(providerEndpoint('https://host.example/openai/v1/', '/models').href).toBe(
-    'https://host.example/openai/v1/models',
-  )
-  expect(providerEndpoint('https://api.example.com', '/v1/models').href).toBe('https://api.example.com/v1/models')
-  // A base whose own path would carry the request to another host fails validation and at request time.
-  expect(() => providerEndpoint('https://api.example.com//evil.example', '/x')).toThrow(/leaves/)
-  expect(
-    issues(manifest({ providers: [{ ...provider, baseUrl: 'https://api.example.com//evil.example' }] })).join('\n'),
-  ).toMatch(/chatCompletionsPath: leaves the origin/)
-  // Refused again at request time, whatever the manifest said.
-  expect(() => providerEndpoint('https://api.example.com', '//evil.example/x')).toThrow(/single \//)
-  expect(() => providerEndpoint('https://api.example.com/base', 'https://evil.example/x')).toThrow(/single \//)
-  expect(providerOrigin('https://api.example.com:8443/v1')).toBe('https://api.example.com:8443')
-})
-
-test('a provider lists at least one model, and takes no environment variable for its key', () => {
-  expect(issues(manifest({ providers: [{ ...provider, models: [] }] }))).toEqual([
-    'contributes.providers[0].models: must list at least one model.',
-  ])
   expect(
     issues(manifest({ providers: [{ ...provider, apiKey: { label: 'Key', env: 'ACME_API_KEY' } }] })).join('\n'),
   ).toMatch(/apiKey\.env/)
 })
 
 test('what BuildDog calls each is namespaced by the install key', () => {
-  expect(extensionProviderId('acme.models', 'large')).toBe('acme.models/large')
   expect(extensionMcpServerName('acme.tools', 'search')).toBe('acme_tools_search')
   expect(extensionMcpServerName('acme-co.tools', 'search')).not.toBe(extensionMcpServerName('acme.co-tools', 'search'))
 })

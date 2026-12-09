@@ -116,7 +116,6 @@ export type {
   VersionControlProviderId,
   VersionControlProviderProbe,
 } from './version-control'
-import type { SprintEngineAuthState } from './ipc/account'
 import type { ThirdPartyModuleRevealResult } from './modules/manifest'
 import type { AppMenuAcceleratorUpdate, AppMenuAcceleratorUpdateResult, ColorScheme, WindowMaterial } from './ipc/app'
 import type { DiagnosticLogEntry, DiagnosticLogInput } from './ipc/diagnostics'
@@ -178,7 +177,6 @@ export type * from './ipc/settled-chats'
 export type * from './ipc/diagnostics'
 export type * from './ipc/window'
 export type * from './ipc/pane-popout'
-export type * from './ipc/account'
 export type * from './ipc/workspace-backup'
 export type * from './ipc/app'
 export type * from './ipc/backlog'
@@ -465,12 +463,6 @@ export type ElectronApi = {
    * notification about a pair request or a machine's answer lands here.
    */
   onRemoteOpenRequested: (cb: () => void) => () => void
-  authGetState: () => Promise<SprintEngineAuthState>
-  authLogin: (organizationId?: string | null) => Promise<{ state: string; authorizationUrl: string }>
-  authLogout: () => Promise<{ loggedOut: true }>
-  authRefreshAccount: () => Promise<SprintEngineAuthState>
-  onAuthStateChanged: (cb: (state: SprintEngineAuthState) => void) => () => void
-  onAuthCallbackError: (cb: (message: string) => void) => () => void
   getPathForFile: (file: unknown) => string
   /**
    * A dropped, picked or pasted file's path, as `getPathForFile` reads it, and

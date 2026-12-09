@@ -55,7 +55,7 @@ function devRecord(folder: string, permissions: string[] = []): ExtensionApprova
     {
       permissions,
       tier: 'ui',
-      contributes: { mcpTools: [], commands: [], customEditors: [], hooks: [], mcpServers: [], providers: [] },
+      contributes: { mcpTools: [], commands: [], customEditors: [], hooks: [], mcpServers: [] },
     } as never,
     {},
   )

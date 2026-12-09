@@ -255,6 +255,12 @@ function fileSystemOver(api: Api): StudioFileSystem {
     readableRoots: async () => ['/'],
     writableRoots: async () => ['/'],
     listDirectory: (path) => call(api, 'readdir', path),
+    listFolders: async (path) => ({
+      path,
+      folders: ((await call(api, 'readdir', path)) as { name: string; isDir: boolean }[])
+        .filter((entry) => entry.isDir)
+        .map((entry) => ({ name: entry.name })),
+    }),
     readText: (path) => call(api, 'readfile', path),
     readImage: (path) => call(api, 'readImageDataUrl', path),
     exists: (path) => call(api, 'pathExists', path),

@@ -8,6 +8,12 @@
 // surface and on every device that sees it, and a person can override either
 // in Settings › Machines.
 //
+// A person can also give a machine a name of their own, kept beside the kind
+// and the colour. It is this client's name for the machine: it is not synced,
+// and a machine never learns what another calls it. `machineNameOf` is the
+// one place that decides what a machine is called, so a chosen name shows in
+// every surface that names the machine.
+//
 //   - The default kind comes from what the machine is: a WSL distribution is
 //     `wsl`, an SSH machine is a `server`, a paired Mac is a `laptop` (a
 //     `mini` when its name says so — the pairing record carries no hardware
@@ -25,6 +31,7 @@ import { isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from './execution-ho
 import {
   MACHINE_COLOURS,
   MACHINE_KINDS,
+  MACHINE_NAME_MAX_LENGTH,
   type MachineColour,
   type MachineKind,
   type MachineMarkSetting,
@@ -35,7 +42,7 @@ import { copy } from './copy'
 // The kinds and colours a machine is drawn in, and a person's overrides
 // (keyed by machine id, `machineIdOf`), as the Studio protocol carries them in
 // the launch settings.
-export { MACHINE_COLOURS, MACHINE_KINDS }
+export { MACHINE_COLOURS, MACHINE_KINDS, MACHINE_NAME_MAX_LENGTH }
 export type { MachineColour, MachineKind, MachineMarkSetting, MachineMarkSettings }
 
 /** What each kind is called in a picker. */
@@ -88,6 +95,8 @@ export type MachineIdentity = {
   colour: MachineColour
   /** Whether the person chose either, rather than both being the defaults. */
   overridden: boolean
+  /** The name the person gave it on this client, or null when it goes by its own. */
+  name: string | null
 }
 
 /**
@@ -218,15 +227,30 @@ export function isMachineColour(value: unknown): value is MachineColour {
   return typeof value === 'string' && (MACHINE_COLOURS as readonly string[]).includes(value)
 }
 
-/** One stored override, fail-soft: an unknown kind or colour is dropped, and an empty one is none. */
+/**
+ * A name a person typed for a machine, as it is kept: on one line, trimmed and
+ * cut to `MACHINE_NAME_MAX_LENGTH` characters, or null for one that is empty.
+ */
+export function normalizeMachineName(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const name = Array.from(value.replace(/\s+/gu, ' ').trim()).slice(0, MACHINE_NAME_MAX_LENGTH).join('').trim()
+  return name || null
+}
+
+/**
+ * One stored override, fail-soft: an unknown kind or colour is dropped, and an
+ * empty one is none. A name alone is an override.
+ */
 export function normalizeMachineMarkSetting(value: unknown): MachineMarkSetting | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const raw = value as Record<string, unknown>
+  const name = normalizeMachineName(raw.name)
   const mark: MachineMarkSetting = {
     ...(isMachineKind(raw.kind) ? { kind: raw.kind } : {}),
     ...(isMachineColour(raw.colour) ? { colour: raw.colour } : {}),
+    ...(name ? { name } : {}),
   }
-  return mark.kind || mark.colour ? mark : null
+  return mark.kind || mark.colour || mark.name ? mark : null
 }
 
 export function normalizeMachineMarkSettings(value: unknown): MachineMarkSettings {
@@ -257,7 +281,20 @@ export function resolveMachineIdentity(
     kind: own?.kind ?? kind,
     colour: own?.colour ?? defaultMachineColour(id),
     overridden: Boolean(own?.kind || own?.colour),
+    name: own?.name ?? null,
   }
+}
+
+/**
+ * What a machine is called: the name the person gave it on this client, else
+ * `ownName`, the name the surface showed before a machine could be named (a
+ * short host name, an SSH machine's label, `WSL: <distro>`). Every surface
+ * that names another machine asks here, with the machine's resolved identity.
+ * This machine has no identity, so it has no chosen name: a machine does not
+ * rename itself for the others.
+ */
+export function machineNameOf(identity: Pick<MachineIdentity, 'name'> | null | undefined, ownName: string): string {
+  return identity?.name || ownName
 }
 
 /**

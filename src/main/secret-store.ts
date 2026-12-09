@@ -245,9 +245,10 @@ export class ProviderSecretStore {
 }
 
 /**
- * A credential's id: a built-in provider's or CLI's (`openrouter`), or an
- * extension's provider, namespaced by its install key
- * (`<publisher>.<id>/<provider id>`).
+ * A credential's id: a built-in provider's or CLI's (`zai`). The namespaced
+ * form (`<publisher>.<id>/<provider id>`) is the id of a provider that an
+ * extension once added; it is still read, so a key saved under one can be
+ * cleared.
  */
 const KEBAB = '[a-z0-9]+(?:-[a-z0-9]+)*'
 const BUILT_IN_CREDENTIAL_ID = /^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/

@@ -13,6 +13,7 @@ import type {
   UsageWireArgs,
 } from '../../../packages/studio-protocol/src/public'
 import {
+  machineNameOf,
   resolveLocalMachineIdentity,
   resolveMachineIdentity,
   shortHostName,
@@ -112,7 +113,11 @@ export function createStudioChatStores(deps: StudioChatStoresDeps): StudioChatSt
       },
       pairedMachine: (machineName) => {
         const identity = resolveMachineIdentity({ kind: 'paired', name: machineName }, deps.machineMarks?.())
-        return { kind: identity?.kind ?? 'desktop', color: identity?.colour ?? 'neutral' }
+        return {
+          kind: identity?.kind ?? 'desktop',
+          color: identity?.colour ?? 'neutral',
+          ...(identity?.name ? { label: machineNameOf(identity, machineName) } : {}),
+        }
       },
     }))
 

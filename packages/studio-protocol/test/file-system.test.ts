@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+
+import { STUDIO_FILE_SYSTEM_METHODS } from '../src/file-system'
+import { STUDIO_CAPABILITIES, STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY } from '../src/handshake'
+import { STUDIO_METHODS, parseStudioMethodParams } from '../src/methods'
+
+test('listing a folder’s folders is held as starting a chat there is, behind its own capability', () => {
+  const spec = STUDIO_FILE_SYSTEM_METHODS['files.listFolders']
+  assert.equal(STUDIO_METHODS['files.listFolders'], spec)
+  // A client that reads files but starts no chat lists no folders for one.
+  assert.equal(spec.scope, 'conversation:create')
+  assert.equal(spec.mutation, false)
+  assert.equal(spec.owner, undefined)
+  assert.equal(spec.capability, STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY)
+  assert.equal(STUDIO_CAPABILITIES.at(-1), 'new-chat-folder-browse', 'the newest capability is listed last')
+  // The rest of the family stays behind `file-system`, so a Studio before the listing still serves it.
+  for (const [method, other] of Object.entries(STUDIO_FILE_SYSTEM_METHODS))
+    if (method !== 'files.listFolders') assert.equal(other.capability, 'file-system', method)
+})
+
+test('a folder is named by a path, `~` included', () => {
+  for (const path of ['~', '~/code', '/home/dev', 'C:\\Users\\dev'])
+    assert.deepEqual(parseStudioMethodParams('files.listFolders', { path }), { ok: true, params: { path } })
+  for (const params of [{}, { path: '' }, { path: 7 }, { path: 'a\0b' }])
+    assert.equal(parseStudioMethodParams('files.listFolders', params).ok, false)
+})

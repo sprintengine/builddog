@@ -3,7 +3,7 @@
 //
 // Both are read from what this desktop already holds: the workspace record
 // says which machine a chat runs on, the launch settings hold the person's
-// kind and colour for it (Settings › Machines), and the pull request record
+// name, kind and colour for it (Settings › Machines), and the pull request record
 // holds what `gh` last answered. Nothing here asks a machine or GitHub
 // anything, so a phone refreshing its list costs no process and no request.
 //
@@ -37,6 +37,7 @@ import { mapWithLimit } from '../../../shared/concurrency'
 import { executionHostLabel, isWslHostId, LOCAL_HOST_ID, workspaceHostIdOf } from '../../../shared/execution-host'
 import {
   LOCAL_MACHINE_MARK_ID,
+  machineNameOf,
   resolveLocalMachineIdentity,
   resolveMachineIdentity,
   shortHostName,
@@ -88,7 +89,11 @@ export function conversationHostOf(
   if (!workspace) return local()
   const marked = (ref: MachineRef, label: string): ConversationWireHost | null => {
     const identity = resolveMachineIdentity(ref, context.marks)
-    return identity ? { id: identity.id, kind: identity.kind, label, color: identity.colour } : null
+    // The label carries the name the person gave the machine on this desktop,
+    // so the phone shows it with no decision of its own.
+    return identity
+      ? { id: identity.id, kind: identity.kind, label: machineNameOf(identity, label), color: identity.colour }
+      : null
   }
   if (context.platform === 'win32') {
     const hostId = workspaceHostIdOf(workspace)

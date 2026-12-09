@@ -1652,9 +1652,8 @@
               "models"
             ]
           },
-          "description": "Model providers for chats: OpenAI-compatible endpoints. The person approves each at install, seeing the origin its key goes to; an update that adds one or moves it to another origin asks again.",
-          "x-since": "0.13.0",
-          "x-tier": "declarative"
+          "description": "No longer read. BuildDog used to add these OpenAI-compatible endpoints to chats as model providers, and chats now run on agent runtimes only. The field is still accepted, so a manifest that declares it validates and installs as before, and nothing is added.",
+          "x-since": "0.13.0"
         },
         "terminalThemes": {
           "type": "array",

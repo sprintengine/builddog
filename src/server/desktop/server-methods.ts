@@ -155,18 +155,6 @@ export const SHELL_METHODS = {
   /** `{ path }` → nothing once moved: a removed skill's folder to this computer's Trash. */
   trash: 'shell.trash',
   /**
-   * `{ file, width, height }` → `{ png }` (base64) or null: a picture of a page
-   * about to be published, for its card, drawn in a hidden window of the
-   * app's Chromium, which only the shell has.
-   */
-  artifactThumbnail: 'shell.artifact-thumbnail',
-  /**
-   * `{ id, question }` → whether the person said yes: an agent's artifacts
-   * set-up asked natively, when no window is showing to ask in. Closed early by
-   * `SERVER_EVENTS.artifactsSetupConsentClosed`.
-   */
-  artifactsSetupConsent: 'shell.artifacts-setup-consent',
-  /**
    * `ExtensionOpenRequest` → `ExtensionOpenOutcome`: an extension's panel or
    * custom editor shown in a window of this machine (`extension.open`); the
    * windows are the shell's.
@@ -252,8 +240,6 @@ export const SERVER_EVENTS = {
   updateState: 'update.state',
   /** Shell → server: an SSH machine connected or reconnected `{ key }`; the server follows its chats (phase 8). */
   sshConnected: 'ssh.connected',
-  /** Server → shell: `{ id }`, a natively asked artifacts set-up question is no longer wanted (its call was cancelled). */
-  artifactsSetupConsentClosed: 'artifacts.setup-consent-closed',
   /** Shell → server: `{ subscriberId, channel, payload }`, what the canvas service pushed to one of the server's subscribers. */
   canvasPush: 'canvas.push',
   /** Shell → server: a `CanvasBoardRef`, an agent's `canvas.open`, for the clients that follow its workspace. */
@@ -270,8 +256,8 @@ export const SERVER_EVENTS = {
   /** Shell → server hints (6.3). */
   hintPower: 'hint.power',
   /**
-   * `{ anyWindowVisible, workspaceWindowVisible, workspaceWindowIds }`: whether any app window, and whether a
-   * workspace window, shows, and the workspace windows open.
+   * `{ anyWindowVisible, workspaceWindowIds }`: whether any app window shows,
+   * and the workspace windows open.
    */
   hintVisibility: 'hint.visibility',
   hintFocus: 'hint.focus',

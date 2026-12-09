@@ -5,6 +5,7 @@ import {
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_ROWS_CAPABILITY,
   STUDIO_FILES_CAPABILITY,
+  STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_CAPABILITY,
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
   STUDIO_WORKSPACES_CAPABILITY,
@@ -147,6 +148,14 @@ export type EnvironmentBrowse = {
   chatRecord?: { lifecycle: boolean; unwatchPullRequest: boolean; move?: boolean }
   /** It starts a chat in a folder no workspace there names yet (`new-chat-folder`). */
   takesFolder: boolean
+  /**
+   * Whether it lists the folders inside a folder for New chat's field
+   * (`new-chat-folder-browse`), and where: `anywhere` on its disk for a
+   * connection that names any folder there, `known-folders` for one held to
+   * the folders its Studio knows. Absent where it lists none: a Studio from
+   * before it, or a grant that starts no chat.
+   */
+  folderBrowse?: 'anywhere' | 'known-folders'
   /** What this desktop may do there, as its grant says now; empty from one not reached. */
   grantScopes: StudioScope[]
 }
@@ -202,6 +211,10 @@ export async function browseEnvironmentThrough(
         gaps,
         chatRecord: chatRecordOf(client),
         takesFolder: client.supports(STUDIO_NEW_CHAT_FOLDER_CAPABILITY),
+        ...(client.supports(STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY) &&
+        client.grant.scopes.includes('conversation:create')
+          ? { folderBrowse: client.grant.owner ? ('anywhere' as const) : ('known-folders' as const) }
+          : {}),
         grantScopes: [...client.grant.scopes],
       }
     })
@@ -454,6 +467,43 @@ export async function environmentFolderIsRepository(target: EnvironmentTarget, f
     client.rpc['files.repoRoot']({ folderPath: folder }),
   )
   return answer.ok && typeof answer.value.repoRoot === 'string' && answer.value.repoRoot.length > 0
+}
+
+/** The folders inside a folder on another environment, as its Studio lists them for New chat's field. */
+export type EnvironmentFolders = {
+  /** The folder's full path there, which is how a path from `~` is read. */
+  path: string
+  folders: Array<{ name: string; repository: boolean }>
+  /** The folder holds more than one answer carries. */
+  truncated: boolean
+}
+
+/**
+ * The folders inside `path` on another environment (`files.listFolders`), with
+ * `~` read as its home folder. Null for a folder that is not there or cannot
+ * be read, for a machine that does not answer, and for a Studio that does not
+ * list folders: the field then lists nothing and still takes a typed path.
+ */
+export async function listEnvironmentFolders(
+  target: EnvironmentTarget,
+  path: string,
+): Promise<EnvironmentFolders | null> {
+  const answer = await askEnvironment(
+    target,
+    STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
+    discoveryUnsupported,
+    (client) => client.rpc['files.listFolders']({ path }),
+  )
+  if (!answer.ok || typeof answer.value.path !== 'string' || !Array.isArray(answer.value.folders)) return null
+  return {
+    path: answer.value.path,
+    folders: answer.value.folders.flatMap((folder) =>
+      typeof folder?.name === 'string' && folder.name
+        ? [{ name: folder.name, repository: folder.repository === true }]
+        : [],
+    ),
+    truncated: answer.value.truncated === true,
+  }
 }
 
 /**

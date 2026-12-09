@@ -148,15 +148,15 @@ in it is relative to that folder.
 
 - **`tier`** is the most authority the extension needs: `content` (a name and
   images), `declarative` (commands that run BuildDog's own commands, menu items
-  and top bar items for them, and the skills, MCP servers and model providers
-  it hands agents and chats), `ui` (panels, doors and settings sections drawn
+  and top bar items for them, and the skills and MCP servers it hands agents
+  and chats), `ui` (panels, doors and settings sections drawn
   by its own code, and permissions), `worker` (`main`, background code). Each
   carries what the ones below it do; anything above the tier fails validation.
 - **`contributes`** is everything it adds: `commands`, `menus`
   (`backlog.item`, `file`, `notification`), `topBarItems`, `panels`, `doors`,
   `settingsSections`, `customEditors`, `mcpTools`, `hooks`, the content points
   (`syntaxes`, `keybindings`, `statusBarItems`, `settings`) and what it hands
-  agents and chats (`skills`, `mcpServers`, `providers`). Other point names are
+  agents and chats (`skills`, `mcpServers`). Other point names are
   reserved and must be empty.
 - **A ui entry** (`panels[].entry`, `doors[].entry`,
   `settingsSections[].entry`) is a self-contained ESM bundle exporting

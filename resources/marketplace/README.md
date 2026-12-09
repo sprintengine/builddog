@@ -22,15 +22,15 @@ Two kinds of row, and nothing else:
 
 - **Agent CLIs the app ships** (`cli: { pluginId }`, `provides: ['cli']`). The
   plugin lives inside the app; installing it runs that plugin's `install` spec
-  through the CLI runtime installer. These are the 20 rows of this seed.
+  through the CLI runtime installer. These are the 18 rows of this seed.
 - **Claude Code plugins** (tagged `claude-plugin`, `provides: ['skills']`, a
   `source` on an allowlisted HTTPS host). Their skills install from content
   bundled with the app under `skills/<id>/`, each folder checked byte for byte
   against the digests the row records, and only on the person's approval.
 
-Skills, MCP servers and model providers of an extension are not registry rows.
-An extension declares them as `contributes.skills`, `contributes.mcpServers`
-and `contributes.providers` in its own extension.json. The signed plugin
+Skills and MCP servers of an extension are not registry rows. An extension
+declares them as `contributes.skills` and `contributes.mcpServers` in its own
+extension.json. The signed plugin
 bundle (`plugin.json` with `components.mcp` / `components.skills`) and the
 inline MCP row (`mcp.servers`) that once carried them are gone (2026-11-22),
 with the `plugins/` payload directory. A published index that still lists a

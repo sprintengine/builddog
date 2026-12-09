@@ -439,7 +439,6 @@ export async function installModuleFolder(
   root: string,
   ctx: ExtensionStandingContext,
   options: {
-    protectedProviderIds?: ReadonlySet<string>
     /** The publisher Studio derived from where it came from: `local` for a folder (the default). */
     publisher?: string
     /** It came from Studio's official catalogue, which alone may install a reserved id. */
@@ -514,7 +513,7 @@ export async function installModuleFolder(
     }
   }
   // What it hands agents, checked as the projection will use it.
-  const agentIssues = await agentContributionIssues(extension, srcDir, options.protectedProviderIds)
+  const agentIssues = await agentContributionIssues(extension, srcDir)
   if (agentIssues.length > 0) {
     return {
       ok: false,

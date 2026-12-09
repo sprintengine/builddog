@@ -82,13 +82,31 @@ export function usageReadingAge(observedAt: number, now: number): string | null 
     : words.asOfDayAndTime(at.toLocaleDateString([], { month: 'short', day: 'numeric' }), time)
 }
 
-/** The trigger's name and tooltip: the provider and its fullest window. */
-export function usageStripLabel(snapshot: UsageLimitSnapshot, now: number): string {
+/** How full a provider's fullest window is, as the tooltip says it: "19%", and "100%" at the limit. */
+function usageHeadlineWords(snapshot: UsageLimitSnapshot, now: number): string {
   const window = headlineWindow(snapshot, now)
-  const provider = copy.panels.agentChat.usageLimits.providerUsageLimits(usageProviderLabel(snapshot.provider))
-  return window
-    ? `${provider}: ${window.label}, ${usageWindowWords(window, now)}`
-    : copy.panels.agentChat.usageLimits.everyAccountWideWindowHasReset(provider)
+  // Every account-wide window has reset, so nothing is spent.
+  if (!window) return '0%'
+  if (window.status === 'rejected') return '100%'
+  if (window.usedPercent !== null) return `${Math.round(window.usedPercent)}%`
+  // A source can say where a window stands without how full it is.
+  const words = copy.panels.agentChat.usageLimits
+  return window.status === 'warning' ? words.closeToTheLimit : words.withinTheLimit
+}
+
+/**
+ * The trigger's name and tooltip: each provider and how full its fullest
+ * window is, the chat's own provider first ("Claude: 19%, Codex: 100%"). The
+ * limits are the account's, so no machine is named, and what a window is and
+ * when it resets wait in the list that a click opens.
+ */
+export function usageStripLabel(state: UsageLimitsState, first: UsageLimitProvider, now: number): string {
+  const snapshots = [...state.snapshots].sort(
+    (left, right) => Number(right.provider === first) - Number(left.provider === first),
+  )
+  return snapshots
+    .map((snapshot) => `${usageProviderLabel(snapshot.provider)}: ${usageHeadlineWords(snapshot, now)}`)
+    .join(', ')
 }
 
 function UsageWindowRow({ window, now }: { window: UsageLimitWindow; now: number }): JSX.Element {
@@ -191,26 +209,22 @@ export function useUsageLimitSnapshot(provider: UsageLimitProvider | null): Usag
  * The composer's mark, beside the model picker: the provider's fullest window
  * as a small bar, in the warn tone at 90% or at the limit. The tooltip says it
  * in words; a click opens every provider's windows as the chat's server's
- * agents reported them (`state`), whichever machine that server is on. A
- * paired machine's readings carry its name (`machineName`).
+ * agents reported them (`state`), whichever machine that server is on.
  */
 export function UsageLimitsComposerButton({
   snapshot,
   state,
-  machineName,
 }: {
   snapshot: UsageLimitSnapshot
   /** Every provider's readings, from the same server `snapshot` came from. */
   state: UsageLimitsState
-  /** The paired machine the chat runs on; absent for the window's own Studio. */
-  machineName?: string
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   // Redrawn when the words change, at most once a minute: a reset passing
   // empties the bar, and "resets in" counts down.
-  const now = useRelativeNowFor((at) => usageStripLabel(snapshot, at), RESET_TICK_MS)
+  const now = useRelativeNowFor((at) => usageStripLabel(state, snapshot.provider, at), RESET_TICK_MS)
   const window = headlineWindow(snapshot, now)
-  const label = machineName ? `${usageStripLabel(snapshot, now)}, on ${machineName}` : usageStripLabel(snapshot, now)
+  const label = usageStripLabel(state, snapshot.provider, now)
   return (
     <Popover
       open={open}
@@ -227,7 +241,8 @@ export function UsageLimitsComposerButton({
             tone="subtle"
             onClick={togglePopover}
             {...triggerProps}
-            aria-label={label}
+            // The tooltip sits on the bar, which shows what it is; read aloud, the name says so.
+            aria-label={`${copy.panels.agentChat.usageLimits.usageLimits}, ${label}`}
             data-composer-usage-limits={snapshot.provider}
             className="px-1.5"
           >

@@ -8,7 +8,15 @@ import {
   wslHostId,
   type ExecutionHostId,
 } from '../../../shared/execution-host'
-import { resolveMachineIdentity, type MachineIdentity, type MachineRef } from '../../../shared/machine-identity'
+import {
+  machineIdOf,
+  machineNameOf,
+  normalizeMachineName,
+  resolveMachineIdentity,
+  type MachineIdentity,
+  type MachineMarkSetting,
+  type MachineRef,
+} from '../../../shared/machine-identity'
 import type { SshEnvironmentSummary } from '../../../shared/ssh-environments'
 import type { EnvironmentTarget } from '../studio/environmentStudio'
 import { useWorkspaceStore } from '../store/workspaceStore'
@@ -22,6 +30,57 @@ import { useWorkspaceStore } from '../store/workspaceStore'
 export function useMachineIdentity(machine: MachineRef | null): MachineIdentity | null {
   const marks = useWorkspaceStore((s) => s.appSettings.machineMarks)
   return React.useMemo(() => (machine ? resolveMachineIdentity(machine, marks) : null), [machine, marks])
+}
+
+/**
+ * What a machine is called in this window: the name the person gave it, else
+ * `ownName`, the name the surface showed before a machine could be named.
+ * Null only where the surface has no name of its own to fall back on.
+ */
+export function useMachineName(machine: MachineRef | null, ownName: string): string
+export function useMachineName(machine: MachineRef | null, ownName: string | null): string | null
+export function useMachineName(machine: MachineRef | null, ownName: string | null): string | null {
+  const identity = useMachineIdentity(machine)
+  return ownName === null ? (identity?.name ?? null) : machineNameOf(identity, ownName)
+}
+
+/**
+ * The same answer for a surface that names several machines in one render (a
+ * menu's rows, a tab strip): a function of the machine and its own name.
+ */
+export function useMachineNamer(): (machine: MachineRef | null, ownName: string) => string {
+  const marks = useWorkspaceStore((s) => s.appSettings.machineMarks)
+  return React.useCallback(
+    (machine, ownName) => machineNameOf(machine ? resolveMachineIdentity(machine, marks) : null, ownName),
+    [marks],
+  )
+}
+
+/** What a paired desktop is called, from the host name its pairing gives: the chosen name, else `ownName`. */
+export function usePairedMachineName(hostName: string | null, ownName: string): string {
+  const machine = React.useMemo<MachineRef | null>(
+    () => (hostName ? { kind: 'paired', name: hostName } : null),
+    [hostName],
+  )
+  return useMachineName(machine, ownName)
+}
+
+/**
+ * Give a machine a name on this client, or take it back with an empty one. The
+ * kind and the colour the person chose for it are kept as they are.
+ */
+export function renameMachine(machine: MachineRef, name: string): void {
+  const id = machineIdOf(machine)
+  if (!id) return
+  const { appSettings, setMachineMark } = useWorkspaceStore.getState()
+  const held = appSettings.machineMarks?.[id]
+  const chosen = normalizeMachineName(name)
+  const mark: MachineMarkSetting = {
+    ...(held?.kind ? { kind: held.kind } : {}),
+    ...(held?.colour ? { colour: held.colour } : {}),
+    ...(chosen ? { name: chosen } : {}),
+  }
+  setMachineMark(id, mark.kind || mark.colour || mark.name ? mark : null)
 }
 
 /** The ref for a machine on this computer: a WSL distribution, or this machine. */
@@ -125,6 +184,16 @@ export function chatMachineName(
   if (route?.kind === 'wsl') return `WSL: ${route.distro}`
   if (environment && route?.kind !== 'local') return environment.name
   return hostId && isWslHostId(hostId) ? `WSL: ${distroOfHostId(hostId) ?? hostId}` : null
+}
+
+/**
+ * What the machine that an address reaches is called in this window: the name
+ * the person gave it, else the name the address carries (`target.name`). Empty
+ * for no address.
+ */
+export function useEnvironmentMachineName(target: EnvironmentTarget | null | undefined): string {
+  const ref = useChatMachineRef(target ?? null)
+  return useMachineName(target ? otherMachineRef(ref) : null, target?.name ?? '')
 }
 
 function noopSubscribe(): () => void {

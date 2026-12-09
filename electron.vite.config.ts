@@ -7,17 +7,6 @@ import { buildStampPlugin, rendererViteConfig } from './renderer.vite.config'
 // `electron-vite dev`, `production` for `electron-vite build`.
 const isDevBuild = process.env['NODE_ENV_ELECTRON_VITE'] === 'development'
 
-// Build-time default for the account service main talks to (src/main/service-endpoints.ts).
-// Set MULTIAUTH_BASE_URL in the build environment to bake a fork's own deployment in;
-// unset, the shipped default is used. It stays overridable at runtime by the same env
-// name, so this only moves where the fallback comes from.
-function serviceEndpointDefines(): Record<string, string> {
-  const defines: Record<string, string> = {}
-  const accountService = process.env['MULTIAUTH_BASE_URL']?.trim()
-  if (accountService) defines['__MULTIAUTH_BASE_URL__'] = JSON.stringify(accountService)
-  return defines
-}
-
 // `build.publish` in package.json is what electron-builder turns into
 // app-update.yml, and app-update.yml is what electron-updater follows. The app
 // also shows a "releases" link, which has to point at the same repository or it
@@ -56,7 +45,6 @@ export default defineConfig({
       externalizeDepsPlugin({ exclude: ['remark-gfm', 'remark-math', 'katex'] }),
       buildStampPlugin(isDevBuild),
     ],
-    define: serviceEndpointDefines(),
     build: {
       rollupOptions: {
         // Two entries: the app's main process, and the Studio server it forks

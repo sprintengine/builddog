@@ -21,18 +21,15 @@ import {
   type ShellConnectResult,
 } from '../../server/desktop/server-methods'
 import { serveShellBridge } from '../../server/shell-bridge/serve-shell-bridge'
-import { serveArtifactsShell } from '../../server/artifacts/artifacts-shell-bridge'
 import { serveCanvasShell } from '../../server/canvas/canvas-shell-bridge'
 import type { StudioCanvasHost } from '../../server/canvas/canvas-domain'
 import { serveExtensionOpen } from '../../server/extensions/extension-open-bridge'
 import type { ExtensionOpener } from '../../shared/extension-open'
-import type { ArtifactThumbnailer } from '../artifacts/artifacts-service'
-import type { ArtifactsSetupConsent } from '../artifacts/artifacts-setup-consent'
 import type { ShellBridge } from '../../server/shell-bridge/shell-bridge'
 import type { StudioWindowTicket } from '../../shared/studio-connection'
 import type { StudioWindowTicketIssuer } from '../ipc/studio-window-ticket-ipc'
 import { isCanvasWorkerWindow } from '../canvas/canvas-worker-window'
-import { isWorkspaceWindowWebContents, listWorkspaceWindows, workspaceWindowIdOf } from '../window-factory'
+import { listWorkspaceWindows, workspaceWindowIdOf } from '../window-factory'
 import { writeDiagnosticLog } from '../diagnostics-service'
 import type { ShellServerLink } from './remote-core'
 import { createServerLog, type ServerLog } from './server-log'
@@ -61,8 +58,7 @@ export type DesktopServerHost = {
   start(): void
   /**
    * Answer the server's requests of the shell: the bridge, its Trash, Studio's
-   * plugin it installs, for artifacts a page's picture and the set-up
-   * question asked natively, `extension.open`'s windows, the built-in
+   * plugin it installs, `extension.open`'s windows, the built-in
    * browser's tabs, and the canvas service's boards for other devices.
    */
   serveShell(
@@ -70,7 +66,6 @@ export type DesktopServerHost = {
     caches: {
       trash(path: string): Promise<void>
       studioPluginStatus(workspaceRoot: string | null): Promise<unknown>
-      artifacts: { thumbnailer: ArtifactThumbnailer; askNatively: ArtifactsSetupConsent }
       extensionOpener: ExtensionOpener
       /** The built-in browser's tabs, which the server lists and closes from any client. */
       browserTabs: StudioBrowserTabs
@@ -158,8 +153,6 @@ export function createDesktopServerHost(options: {
     const showing = windows.filter((win) => win.isVisible() && !win.isMinimized())
     supervisor.rpc.emit(SERVER_EVENTS.hintVisibility, {
       anyWindowVisible: showing.length > 0,
-      // Only a workspace window can answer an artifacts set-up question; a pop-out cannot.
-      workspaceWindowVisible: showing.some((win) => isWorkspaceWindowWebContents(win.webContents)),
       // The workspace windows open now, shown or not: what an extension's
       // `send` may type into besides its own terminals is what one of them shows.
       workspaceWindowIds: listWorkspaceWindows().map(workspaceWindowIdOf),
@@ -230,7 +223,6 @@ export function createDesktopServerHost(options: {
           throw new Error(copy.main.serverSupervisor.desktopServerHost.noFolderToMoveTo)
         await caches.trash(path)
       })
-      serveArtifactsShell(supervisor.rpc, caches.artifacts)
       serveExtensionOpen(supervisor.rpc, caches.extensionOpener)
       supervisor.rpc.handle(SHELL_METHODS.browserTabsList, () => caches.browserTabs.list())
       supervisor.rpc.handle(SHELL_METHODS.browserTabsClose, async (params) => {

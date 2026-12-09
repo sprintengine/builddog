@@ -3,7 +3,6 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import type { SprintEngineAuthState } from '../../../../shared/electron-api'
 import type { UsageReport, UsageReportRequest, UsageReportResult } from '../../../../shared/usage-report'
 import { chatStoresDouble, resetChatStoresDouble } from '../../studio/chatStores.double'
 import { usageWeekBarHeights } from './AccountUsageRow'
@@ -43,14 +42,6 @@ const REPORT: UsageReport = {
   sharedSessions: 0,
 }
 
-const SIGNED_OUT: SprintEngineAuthState = {
-  authenticated: false,
-  user: null,
-  selectedOrganization: null,
-  status: 'signed_out',
-  message: null,
-}
-
 const requests: UsageReportRequest[] = []
 let root: Root
 let host: HTMLElement
@@ -78,13 +69,8 @@ async function renderOpenMenu(props: { openUsage?: () => void; setAccountOpen?: 
     root.render(
       <SidebarAccountBar
         collapsed
-        authState={SIGNED_OUT}
-        authMessage={null}
         accountOpen
         setAccountOpen={(next) => props.setAccountOpen?.(typeof next === 'function' ? next(true) : next)}
-        startLogin={() => {}}
-        refreshAuthState={() => {}}
-        logout={() => {}}
         openSettings={() => {}}
         settingsOpen={false}
         remoteRow={{ meta: null, content: null }}
@@ -107,7 +93,7 @@ test('the menu leads with Usage: seven days of bars and what today has cost', as
   await renderOpenMenu({ openUsage: () => {} })
   const rows = menuRows()
   expect(rows[0]).toBe('Usage$6.20 today')
-  expect(rows.slice(1)).toEqual(['Remote', 'Sign in'])
+  expect(rows.slice(1)).toEqual(['Remote'])
   const bars = document.querySelectorAll('[data-usage-week] rect')
   expect(bars).toHaveLength(7)
   // The dearest day (two days ago) fills the chart, and today stands beside it.
@@ -136,15 +122,15 @@ test('pressing it opens the dashboard and closes the menu', async () => {
 
 test('a window with no dashboard to open has no Usage row', async () => {
   await renderOpenMenu({})
-  expect(menuRows()).toEqual(['Remote', 'Sign in'])
+  expect(menuRows()).toEqual(['Remote'])
   expect(requests).toHaveLength(0)
 })
 
-test('the signed-out header names the app beside its logo, and says nobody is signed in', async () => {
+test('the header names the app beside its logo, and says nothing about signing in', async () => {
   await renderOpenMenu({ openUsage: () => {} })
   const menu = document.querySelector('[data-account-menu="true"]')!
   expect(menu.textContent).toContain('BuildDog')
-  expect(menu.textContent).toContain('Not signed in')
+  expect(menu.textContent).not.toContain('Not signed in')
   expect(menu.querySelector('img'), 'the header wears the same logo as the button').not.toBeNull()
 })
 

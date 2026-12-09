@@ -1,8 +1,10 @@
+import { useMachineNamer } from '../../../hooks/useMachineIdentity'
 import { machineRouteOfPath, machineSpellingOf } from '../../../../../shared/machine-spelling'
 import {
   browseEnvironment,
   environmentAgentAvailability,
   environmentFolderIsRepository,
+  listEnvironmentFolders,
   environmentProviderSource,
   environmentWorkspaceCheckout,
   type EnvironmentBrowse,
@@ -149,6 +151,7 @@ import {
   machineAvailabilityOf,
   machineBrowseStale,
   machineCopyOf,
+  machineFolderBrowseOf,
   rememberedEnvironment,
   remoteListingOf,
   typedFolderProblem,
@@ -857,6 +860,7 @@ export default function NewAgentPanel({
   // have the project in hand, and a pick that keeps the project reads its
   // workspace off this rather than asking the machine again.
   const [machineBrowses, setMachineBrowses] = React.useState<Map<string, MachineBrowseEntry>>(() => new Map())
+  const nameMachine = useMachineNamer()
   const browseMachine = React.useCallback((target: EnvironmentTarget): Promise<EnvironmentBrowse> => {
     setMachineBrowses((current) => {
       const existing = current.get(target.route)
@@ -2879,6 +2883,11 @@ export default function NewAgentPanel({
           ? null
           : (remoteTarget.checkout?.branch ?? null)
         : branch
+  // How the folder field walks a machine's disk: by that machine's own
+  // Studio, whatever kind of machine it is, and not at all on one that lists
+  // no folders.
+  const folderBrowseOn = (target: EnvironmentTarget) =>
+    machineFolderBrowseOf(browseOf(machineBrowses.get(target.route)), (path) => listEnvironmentFolders(target, path))
   const projectControl = extensionMode ? (
     <ExtensionFolderChip
       folder={extensionFolderShown}
@@ -2904,6 +2913,7 @@ export default function NewAgentPanel({
       target={remoteTarget}
       color={scopeProjectColor}
       typedFolder={typedFolder}
+      browse={folderBrowseOn(remoteTarget.target)}
       // A scheduled agent's runs start in a project over there, by its scheduler.
       noProjectOffered={!scheduled && remoteTarget.reached}
       onPick={(project, folder) => chooseMachineFolder(remoteTarget.target, project, folder)}
@@ -3483,11 +3493,12 @@ export default function NewAgentPanel({
                   const aimed = remoteTarget?.target.route === target.route ? remoteTarget : null
                   return (
                     <MachineFolders
-                      machineName={entry.displayName}
+                      machineName={nameMachine(entry.machine, entry.displayName)}
                       listing={answered && answered !== 'loading' ? remoteListingOf(answered, entry.displayName) : null}
                       pickedKey={aimed?.picked?.key ?? null}
                       typedFolder={aimed ? typedFolder : (lastTypedFolders.get(target.route) ?? '')}
                       noProjectOffered={!scheduled}
+                      browse={folderBrowseOn(target)}
                       inHandFolder={
                         answered && answered !== 'loading'
                           ? (machineCopyOf(answered, activeIdentity)?.folderPath ?? null)

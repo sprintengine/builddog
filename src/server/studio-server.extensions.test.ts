@@ -163,8 +163,8 @@ async function eventually(check: () => Promise<boolean>, what: string, timeoutMs
 const NOTE_TOOL = noteTool('notes')
 
 /**
- * A declarative extension that hands chats a local MCP server and a model
- * provider, as `local.tools`: its provider is `local.tools/acme`.
+ * A declarative extension that hands chats a local MCP server, as
+ * `local.tools`.
  */
 function writeChatToolsExtension(dir: string): string {
   return writeExtensionFolder(dir, {
@@ -181,16 +181,6 @@ function writeChatToolsExtension(dir: string): string {
             transport: 'stdio',
             command: 'node',
             args: ['${extensionPath}/dist/server.js'],
-          },
-        ],
-        providers: [
-          {
-            id: 'acme',
-            name: 'Acme',
-            baseUrl: 'https://api.example.com',
-            modelsPath: '/v1/models',
-            models: [{ id: 'acme-large', name: 'Acme Large' }],
-            apiKey: { label: 'Acme API key' },
           },
         ],
       },
@@ -424,8 +414,8 @@ test('a server that shares the desktop app’s data directory runs none of the e
   const dataDir = join(scratch, 'shared-data')
   const env = isolatedEnv(home)
   // An extension that is approved and switched on in the directory, and has
-  // run; and one that hands chats a local MCP server and a model provider,
-  // which the directory keeps projected for them.
+  // run; and one that hands chats a local MCP server, which the directory
+  // keeps projected for them.
   const first = serve(dataDir, env)
   let starts = ''
   try {
@@ -439,7 +429,6 @@ test('a server that shares the desktop app’s data directory runs none of the e
       const called = await mcp.call('tools/call', { name: NOTE_TOOL.name, arguments: { text: 'before' } })
       starts = join(dirname((JSON.parse(called.result.content[0].text) as { file: string }).file), 'starts.txt')
       await installApproved(owner, writeChatToolsExtension(join(scratch, 'source', 'shared-tools')))
-      assert.match(JSON.stringify(await owner.request('providers.list', {})), /local\.tools\/acme/u)
     } finally {
       mcp.close()
       owner.close()
@@ -469,8 +458,6 @@ test('a server that shares the desktop app’s data directory runs none of the e
       await new Promise((resolve) => setTimeout(resolve, 1_500))
       assert.equal((await mcp.toolNames()).includes(NOTE_TOOL.name), false, 'no tool of it is listed')
       assert.equal(readFileSync(starts, 'utf8'), startsBefore, 'its worker never started')
-      // A chat here is offered none of the providers that the directory keeps projected.
-      assert.doesNotMatch(JSON.stringify(await owner.request('providers.list', {})), /local\.tools\/acme/u)
     } finally {
       mcp.close()
       owner.close()

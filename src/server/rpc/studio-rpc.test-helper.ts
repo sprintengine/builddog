@@ -53,7 +53,6 @@ import type { StudioAccessDomain } from './studio-access'
 import type { StudioWebDevicesDomain } from './studio-web-devices'
 import type { StudioWebTabDomain } from './studio-web-tab'
 import type { StudioTailnetDomain } from './studio-tailnet'
-import type { StudioArtifacts } from '../artifacts/artifacts-domain'
 import type { StudioGit } from '../git/studio-git-types'
 import type { StudioWorktrees } from '../worktrees/studio-worktrees-types'
 import type { StudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
@@ -406,7 +405,6 @@ export async function startTestServer(
     worktrees?: StudioWorktrees
     workspaceSync?: StudioWorkspaceSync
     extensions?: StudioExtensions
-    artifacts?: StudioArtifacts
     access?: StudioAccessDomain
     webDevices?: () => StudioWebDevicesDomain | null
     webTab?: () => StudioWebTabDomain | null
@@ -474,7 +472,6 @@ export async function startTestServer(
     ...(input.worktrees ? { worktrees: input.worktrees } : {}),
     ...(input.workspaceSync ? { workspaceSync: input.workspaceSync } : {}),
     ...(input.extensions ? { extensions: input.extensions } : {}),
-    ...(input.artifacts ? { artifacts: input.artifacts } : {}),
     ...(input.access ? { access: input.access } : {}),
     ...(input.webDevices ? { webDevices: input.webDevices } : {}),
     ...(input.webTab ? { webTab: input.webTab } : {}),

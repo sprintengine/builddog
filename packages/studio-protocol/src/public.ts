@@ -63,8 +63,6 @@ export * from './extensions-types.js'
 export * from './surfaces.js'
 // The surfaces that a chat's agent draws in its chat, kept as records of the chat.
 export * from './agent-surfaces.js'
-export * from './artifacts.js'
-export * from './artifacts-types.js'
 export * from './access.js'
 export * from './access-types.js'
 export * from './web-devices.js'

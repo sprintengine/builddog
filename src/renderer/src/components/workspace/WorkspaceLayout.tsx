@@ -66,7 +66,7 @@ import { AgentPill, EmptyState as KitEmptyState, MachineGlyph, PrimaryButton } f
 import { ViewedAgentTabLogo, ViewedAgentTabName } from '../panels/agentChat/ViewedAgentTab'
 import { useAgentFileTrail } from '../panels/useAgentFileTrail'
 import { normalizePathKey } from '../../hooks/useGitStatus'
-import { resolveMachineIdentity, type MachineIdentity } from '../../../../shared/machine-identity'
+import { machineNameOf, resolveMachineIdentity, type MachineIdentity } from '../../../../shared/machine-identity'
 import { chatMachineName, useChatMachineRef, useMachineIdentity } from '../../hooks/useMachineIdentity'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import { conversationTabSignature } from './stableRowSlices'
@@ -290,8 +290,9 @@ const TAB_CHIP_GLYPH_CLASS = 'h-3.5 w-3.5'
 function tabMachineMark(identity: MachineIdentity | null, machineName: string): React.ReactNode {
   if (!identity) return null
   // The machine's name, not its tailnet address: the part after the first
-  // label is the same for every machine on the tailnet.
-  const name = shortMachineName(machineName)
+  // label is the same for every machine on the tailnet. The name the person
+  // gave the machine comes first.
+  const name = machineNameOf(identity, shortMachineName(machineName))
   return (
     <span
       role="img"

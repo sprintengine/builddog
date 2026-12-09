@@ -10,6 +10,7 @@ import {
   Input,
   MENU_DIVIDER_CLASS,
   MENU_LIST_CLASS,
+  MenuItem,
   MenuOption,
   Popover,
   SlidingMenu,
@@ -20,6 +21,15 @@ import { FrontTruncatedText } from '../../ui/FrontTruncatedText'
 import { ChipCaretGlyph } from './agentSpawnShared'
 import { isImeKey } from '../../../utils/imeKey'
 import { typedFolderProblem, type RemoteListing } from './newChatMachines'
+import {
+  completedPath,
+  directoryToList,
+  foldersMatching,
+  parseTypedPath,
+  typedFolderPath,
+  useFolderListing,
+  type MachineFolderBrowse,
+} from './machineFolderBrowse'
 import {
   isRemoteNoProject,
   isRemoteTypedFolder,
@@ -35,6 +45,20 @@ const words = copy.workspace.agentComposer.remoteProjectPicker
 /** A folder as typed, without its spaces around or the slash at its end. */
 function folderOf(text: string): string {
   return text.trim().replace(/(.)[\\/]+$/u, '$1')
+}
+
+/** The home folder's mark on the row that starts a walk there: a house, since the row is a place and not a project. */
+function HomeFolderGlyph(): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="icon-xs shrink-0">
+      <path
+        d="M2.5 7.5 8 3l5.5 4.5V13H9.75V9.75h-3.5V13H2.5V7.5Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
 }
 
 /** Another environment New chat is aimed at, and what it has said so far. */
@@ -60,7 +84,10 @@ export type RemoteTargetState = {
 
 /**
  * Where on another machine a chat runs: its projects under a field that finds
- * one or takes a folder's full path there, and no project. It is the page the
+ * one or takes a folder's full path there, and no project. On a machine that
+ * lists its folders the field also walks its disk: a path typed in it lists
+ * the folders inside the folder typed so far, and taking one goes on from
+ * there, so a folder never used on that machine can be found. It is the page the
  * machine chip slides to for that machine (owner ruling 2026-12-03: "another
  * machine slides to the folders on it, with a field to type one"), and the
  * project chip's menu while that machine is the one aimed at, so the two ask
@@ -74,6 +101,7 @@ export function MachineFolders({
   typedFolder,
   noProjectOffered,
   inHandFolder = null,
+  browse = null,
   onPick,
   onShow,
 }: {
@@ -88,6 +116,8 @@ export function MachineFolders({
   noProjectOffered: boolean
   /** The folder of the machine's copy of the project in hand, which leads its list. */
   inHandFolder?: string | null
+  /** How the machine's folders are walked from the field; null for a machine that lists none, which takes a typed path. */
+  browse?: MachineFolderBrowse | null
   /** A project of the machine's, no project, or `REMOTE_TYPED_FOLDER` with the folder typed. */
   onPick: (project: RemoteProject, folder?: string) => void
   /** The page came into view: ask the machine, when its answer is old or missing. */
@@ -108,13 +138,29 @@ export function MachineFolders({
     project.repository
       ? resolveProjectColor(projectColors, projectColorKey({ folderPath: null, repository: project.repository }))
       : null
-  const typed = folderOf(query)
+  // What is typed read as a path on a machine that lists its folders: the
+  // folder typed so far, which the machine is asked for, and the name being
+  // typed in it. Any other text finds a project by name, as it always did.
+  const walk = browse !== null && listing?.takesFolder === true
+  const path = walk ? parseTypedPath(query) : null
+  const folders = useFolderListing(walk ? browse : null, path ? directoryToList(path) : null)
+  const typed = path
+    ? (typedFolderPath(path, query, folders?.state === 'listed' ? folders.path : null) ?? '')
+    : folderOf(query)
   const needle = typed.toLowerCase()
+  const matches = path && folders?.state === 'listed' ? foldersMatching(folders.folders, path.segment) : []
+  // The folder that Tab and Right arrow take: the first one until Up or Down moves it.
+  const [highlighted, setHighlighted] = React.useState(0)
+  const active = Math.min(highlighted, matches.length - 1)
+  const rowId = React.useId()
+  React.useEffect(() => {
+    if (active >= 0) document.getElementById(`${rowId}-${active}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [active, query, rowId])
   // The folder typed for this machine before is offered again as a row while
   // the field is empty, so that going back to a folder does not mean typing
   // its whole path again.
   const remembered = folderOf(typedFolder)
-  const offered = typed || remembered
+  const offered = query.trim() === '' ? remembered : typed
   const listed = listing && listing.error === null ? listing.projects : null
   // Changing the machine keeps the project where it can: its copy there leads.
   const inHandKey = listed && inHandFolder ? remoteProjectOfFolder(listed, inHandFolder)?.key : null
@@ -161,6 +207,59 @@ export function MachineFolders({
     }
   }, [fieldShown])
   const pickTyped = () => onPick(REMOTE_TYPED_FOLDER, offered)
+  const write = (text: string) => {
+    setQuery(text)
+    setProblem(null)
+    setHighlighted(0)
+    fieldRef.current?.focus({ preventScroll: true })
+  }
+  // Taking a listed folder goes on from it: the field holds its path and a
+  // separator, and the list shows what is inside it.
+  const take = (name: string) => {
+    if (path) write(completedPath(path, name))
+  }
+  /** Up and Down move the highlight, and Tab or Right arrow at the end of the text takes the folder under it. */
+  const onWalkKey = (event: React.KeyboardEvent<HTMLInputElement>): boolean => {
+    if (!path || matches.length === 0 || event.altKey || event.ctrlKey || event.metaKey) return false
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      setHighlighted((active + step + matches.length) % matches.length)
+      return true
+    }
+    const field = event.currentTarget
+    const atEnd = field.selectionStart === field.value.length && field.selectionEnd === field.value.length
+    if ((event.key === 'Tab' && !event.shiftKey) || (event.key === 'ArrowRight' && atEnd)) {
+      take(matches[active]!.name)
+      return true
+    }
+    return false
+  }
+  const folderRow = (folder: (typeof matches)[number], index: number) => {
+    const known =
+      folder.repository && projects && folders?.state === 'listed'
+        ? remoteProjectOfFolder(projects, `${folders.path.replace(/[\\/]+$/u, '')}/${folder.name}`)
+        : null
+    return (
+      <MenuItem
+        key={folder.name}
+        id={`${rowId}-${index}`}
+        data-browsed-folder={folder.name}
+        data-active={index === active ? 'true' : undefined}
+        className={index === active ? 'bg-[color:var(--bg-hover)] text-[color:var(--text-strong)]' : undefined}
+        onClick={() => take(folder.name)}
+        // A repository wears the mark the list gives a project; any other folder wears none.
+        icon={
+          folder.repository ? (
+            <FolderTypeIcon className="icon-xs shrink-0" color={known?.workspaceId ? colorOfProject(known) : null} />
+          ) : (
+            <span className="icon-xs shrink-0" aria-hidden="true" />
+          )
+        }
+      >
+        <span className="font-mono">{folder.name}</span>
+      </MenuItem>
+    )
+  }
   const onEnter = () => {
     // Enter in an empty field picks nothing, not even the folder offered from before.
     if (typed === '') return
@@ -202,16 +301,24 @@ export function MachineFolders({
             onChange={(event) => {
               setQuery(event.target.value)
               setProblem(null)
+              setHighlighted(0)
             }}
             onKeyDown={(event) => {
-              // An Enter that confirms composed text is the input method's, not a pick.
-              if (event.key !== 'Enter' || isImeKey(event)) return
+              // A key that confirms composed text is the input method's, not a pick or a walk.
+              if (isImeKey(event)) return
+              if (onWalkKey(event)) {
+                // Spent here, so the menu does not move focus off the field with it.
+                event.preventDefault()
+                return
+              }
+              if (event.key !== 'Enter') return
               event.preventDefault()
               onEnter()
             }}
             placeholder={listing?.takesFolder ? words.aFolderOn(machineName) : words.searchProjects}
             aria-label={listing?.takesFolder ? words.aFolderOn(machineName) : words.searchProjectsOn(machineName)}
             aria-invalid={problem ? true : undefined}
+            aria-activedescendant={matches.length > 0 ? `${rowId}-${active}` : undefined}
             spellCheck={false}
             autoComplete="off"
             className={listing?.takesFolder ? 'font-mono' : undefined}
@@ -228,6 +335,13 @@ export function MachineFolders({
       ) : listing.error !== null ? (
         <div className="px-2.5 py-1.5 text-meta text-[color:var(--tone-error)]">{listing.error}</div>
       ) : null}
+      {walk && browse.fromHome && query.trim() === '' ? (
+        // The way in: without it nothing says that a path typed here walks the machine's folders.
+        <MenuItem data-home-folder-option="true" icon={<HomeFolderGlyph />} hint="~/" onClick={() => write('~/')}>
+          {words.homeFolder}
+        </MenuItem>
+      ) : null}
+      {path && typedProject ? row(typedProject) : null}
       {folderOffered ? (
         // The folder typed, as a row to click as well as an Enter to press: a
         // touch screen has no Enter to find.
@@ -243,8 +357,30 @@ export function MachineFolders({
           <FrontTruncatedText text={offered} className="font-mono" />
         </MenuOption>
       ) : null}
-      {shown?.map(row)}
-      {shown !== null && shown.length === 0 && !folderOffered && (needle || !listing?.takesFolder) ? (
+      {path ? (
+        <>
+          {matches.map(folderRow)}
+          {folders?.state === 'loading' ? (
+            <div className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">{words.loadingFolders}</div>
+          ) : folders?.state === 'failed' ? (
+            // Said in the list, and the field goes on taking what is typed.
+            <div data-folder-unreadable="true" className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">
+              {words.cannotOpenThisFolder}
+            </div>
+          ) : matches.length === 0 ? (
+            <div className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">
+              {path.segment ? words.noMatchingFolders : words.noFoldersInHere}
+            </div>
+          ) : folders?.state === 'listed' && folders.truncated ? (
+            <div className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">
+              {words.onlyTheFirstFolders(folders.folders.length)}
+            </div>
+          ) : null}
+        </>
+      ) : (
+        shown?.map(row)
+      )}
+      {!path && shown !== null && shown.length === 0 && !folderOffered && (needle || !listing?.takesFolder) ? (
         <div className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">
           {needle ? words.noMatchingProjects : words.noProjectsOpenThere}
         </div>
@@ -280,6 +416,7 @@ export function RemoteProjectPicker({
   target,
   color,
   typedFolder,
+  browse = null,
   onPick,
   noProjectOffered,
 }: {
@@ -295,6 +432,8 @@ export function RemoteProjectPicker({
   color: ProjectColor | null
   /** The folder typed for the machine, which the chip names when it is the pick. */
   typedFolder: string
+  /** How the machine's folders are walked from the menu's field; null for a machine that lists none. */
+  browse?: MachineFolderBrowse | null
   onPick: (project: RemoteProject, folder?: string) => void
   /** Whether a chat can start there under no project, as it can on this machine. */
   noProjectOffered: boolean
@@ -375,6 +514,7 @@ export function RemoteProjectPicker({
             pickedKey={target.picked?.key ?? null}
             typedFolder={typedFolder}
             noProjectOffered={noProjectOffered}
+            browse={browse}
             onPick={(project, typed) => {
               closeRef.current?.()
               onPick(project, typed)

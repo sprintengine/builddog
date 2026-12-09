@@ -1699,7 +1699,6 @@ export {
   type ExtensionMcpServerContribution,
   type ExtensionMcpToolContribution,
   type ExtensionMenuContribution,
-  type ExtensionProviderContribution,
   type ExtensionSkillContribution,
   type ExtensionMenuPlace,
   type ExtensionSurfaceContribution,
@@ -1839,20 +1838,17 @@ export {
   type ThemeScheme,
 } from './content-themes.js'
 
-// What an extension hands agents and chats (skills, MCP servers, model
-// providers): the path token, the URL and origin rules, and the names Studio
-// gives each, shared by the validator, the install review and the host.
+// What an extension hands agents and chats (skills and MCP servers): the path
+// token, the URL rules, and the names Studio gives each, shared by the
+// validator, the install review and the host.
 export {
   EXTENSION_PATH_TOKEN,
   agentEndpointUrlProblem,
   extensionMcpServerName,
   extensionPathUseProblem,
-  extensionProviderId,
   holdsVariableReference,
   mcpCommandProblem,
   mcpServerUrlProblem,
-  providerEndpoint,
-  providerOrigin,
   providerPathProblem,
   variableReferenceProblem,
   withExtensionPath,

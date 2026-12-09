@@ -6,6 +6,7 @@ import type { WorkspacePaneTab } from '../../../../../../shared/workspace'
 import { GitBranchGlyph } from '../../../AppIcons'
 import CliIcon from '../../../CliIcon'
 import { shortMachineName } from '../../../remote/machineRowModel'
+import { machineNameOf } from '../../../../../../shared/machine-identity'
 import { useChatActivity, type ChatActivityRow } from '../../../panels/agentChat/chatActivityStore'
 import { openPairedChanges, usePairedChanges } from '../../../panels/agentChat/pairedChanges'
 import { usePaneReach } from '../../../panels/agentChat/paneChat'
@@ -84,7 +85,9 @@ function PanelHead({
             >
               {words ? <span aria-hidden="true">·</span> : null}
               <MachineGlyph identity={machine.identity} />
-              <span className="min-w-0 truncate">{shortMachineName(machine.name)}</span>
+              <span className="min-w-0 truncate">
+                {machineNameOf(machine.identity, shortMachineName(machine.name))}
+              </span>
             </span>
           ) : null}
         </p>
@@ -147,7 +150,8 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   // (`conversation-changes`), over the chat's route; an older one keeps the
   // row as its count.
   const reach = usePaneReach(workspaceId, agentId)
-  const farMachine = reach.machine ? shortMachineName(reach.machine) : null
+  const farMachineOwnName = reach.machine ? shortMachineName(reach.machine) : null
+  const farMachine = farMachineOwnName ? machineNameOf(facts?.machine?.identity, farMachineOwnName) : null
   const onFarMachine = farMachine ? copy.workspace.pane.panel.chatPanel.on(farMachine) : null
   const pairedChanges = usePairedChanges(workspaceId, agentId)
   const changesOpen = reach.files || (pairedChanges !== null && gitEnabled)

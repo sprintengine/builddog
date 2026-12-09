@@ -196,6 +196,8 @@ export function ConversationPeekPopover({
     const dismiss = (event: Event) => {
       const target = event.target as Node | null
       if (target && cardRef.current?.contains(target)) return
+      // A cut title sliding under the pointer scrolls inside its own row. The row has not moved.
+      if ((target as Element | null)?.hasAttribute?.('data-marquee-text')) return
       closeNow()
     }
     window.addEventListener('scroll', dismiss, true)

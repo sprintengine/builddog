@@ -1,11 +1,8 @@
 import { app, ipcMain, protocol, shell } from 'electron'
 import { windowOfRecord } from '../shared/workspace-sync'
 import { shellTrash } from './cards/shell-trash'
-import { createElectronThumbnailer } from './artifacts/artifact-thumbnail-electron'
-import { askToSetUpArtifacts } from './artifacts/artifacts-setup-consent-electron'
 import { buildStamp as mainBuildStamp } from 'virtual:sprintengine-build-stamp'
 import { withoutDeepLinks } from '../shared/deep-link-scheme'
-import { parseAuthCallbackFromArgv } from './auth-service'
 import { registerAppLifecycle } from './app-lifecycle'
 import { createAppServices } from './app-services'
 import { ensureExtensionFolders } from './extension-folders'
@@ -116,14 +113,12 @@ registerStudioServerIpc(ipcMain, {
 
 // What the server asks of the shell: the keychain, notices, terminal
 // launches, the integrations gate, a removed skill's Trash, Studio's own
-// plugin in a workspace, which the shell installs, for artifacts a page's
-// picture and the set-up question with no window showing, the windows
+// plugin in a workspace, which the shell installs, the windows
 // `extension.open` shows an extension in, the built-in browser's tabs, and
 // the machine's boards for other devices (`canvas.*`).
 serverHost.serveShell(services.shellBridge, {
   trash: (path) => shellTrash(path),
   studioPluginStatus: (workspaceRoot) => services.studioPluginStatus(workspaceRoot),
-  artifacts: { thumbnailer: createElectronThumbnailer(), askNatively: askToSetUpArtifacts },
   extensionOpener: services.extensionOpener,
   browserTabs: services.browserTabs,
   canvas: services.canvasHost,
@@ -192,9 +187,6 @@ registerAppLifecycle({
   },
   quitConfirmation: services.quitConfirmation,
   agentKeepAwake: services.agentKeepAwake,
-  handleAuthCallback: (argv) => {
-    void parseAuthCallbackFromArgv(services.sprintengineAuth, argv)
-  },
   chatWindows: {
     holderOf: (chatId) => {
       const { state } = services.workspaceSyncService.getSnapshot()

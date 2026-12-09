@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 
 import type { AgentState, LayoutTemplate, Workspace } from '../../../shared/workspace'
 import type { WorkspaceBackupPayload } from '../../../shared/electron-api'
-import { defaultAuthState } from './slices/authSlice'
 import { defaultAgent } from './slices/agentsSlice'
 import { normalizeWorkspaceForRegistry } from '../../../shared/workspace-registry'
 import { workspaceProjectRoot } from '../utils/workspaceWorktree'
@@ -247,16 +246,6 @@ test('workspaceStore.persistence', async () => {
     {
       label: 'setSidebarCollapsed',
       mutate: () => useWorkspaceStore.getState().setSidebarCollapsed(false),
-    },
-    {
-      label: 'setAuthState',
-      mutate: () =>
-        useWorkspaceStore.getState().setAuthState({
-          ...defaultAuthState(),
-          status: 'signed_in',
-          authenticated: true,
-          message: 'startup auth refresh',
-        }),
     },
   ]
 

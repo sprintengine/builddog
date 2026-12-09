@@ -1,7 +1,6 @@
 import type { ElectronApi } from '../shared/electron-api'
 import { appMenuApi } from './api/app-menu'
 import { appearanceApi } from './api/appearance'
-import { authApi } from './api/auth'
 import { remoteOpenApi } from './api/remote-open'
 import { studioConnectionApi } from './api/studio-connection'
 import { studioServerApi } from './api/studio-server'
@@ -49,7 +48,6 @@ export const apiModules = {
   ...startupApi,
   ...buildStampApi,
   ...appearanceApi,
-  ...authApi,
   ...remoteOpenApi,
   ...studioConnectionApi,
   ...studioServerApi,

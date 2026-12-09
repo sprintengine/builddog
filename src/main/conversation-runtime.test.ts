@@ -3,14 +3,11 @@ import { seedChatLog } from '../../tests/chat-log-seed'
 import { chatLogKey } from '../server/db/chat-logs'
 import assert from 'node:assert/strict'
 import { workspaceStorePath } from './workspace-store'
-import { once } from 'node:events'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { ConversationRuntime } from './conversation-runtime'
-import type { LoadedConversationProvider } from '../shared/plugin-manifest'
 import type { ProviderSecretStore } from './secret-store'
 import type {
   ConversationMessage,
@@ -48,7 +45,6 @@ test('conversation-runtime', async () => {
     await testStartFailuresAreExplicit()
     await testProviderWithAuthRequiresConfiguredSecret()
     await testBlockedExecutableProviderTrustErrorSurfaces()
-    await testOpenAiCompatibleRuntimeTurnCompletesThroughLocalEndpoint()
     await testMultiTurnHistoryAccumulates()
     await testImageAttachmentsReachTheAdapterButNotHistoryOrTranscript()
     await testImageOnlyFirstTurnLeavesTheFirstMessageToTheNextWords()
@@ -1480,84 +1476,6 @@ test('conversation-runtime', async () => {
     }
   }
 
-  async function testOpenAiCompatibleRuntimeTurnCompletesThroughLocalEndpoint(): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-runtime-'))
-    const server = createServer(handleOpenAiCompatibleRequest)
-    server.listen(0, '127.0.0.1')
-    await once(server, 'listening')
-    const address = server.address()
-    assert.ok(address && typeof address === 'object')
-    const provider = openAiProvider(`http://127.0.0.1:${address.port}`)
-    try {
-      let id = 0
-      let now = 1000
-      const runtime = new TrackedConversationRuntime({
-        randomId: () => `${++id}`,
-        now: () => ++now,
-        getProviderById: () => provider,
-        secretStore: {
-          getStatus: async () => ({
-            ok: true,
-            status: {
-              providerId: provider.manifest.id,
-              configured: true,
-              source: 'environment',
-              persistence: 'environment',
-              encryptionAvailable: false,
-              label: 'API key',
-            },
-          }),
-          resolveSecret: async () => ({
-            ok: true,
-            providerId: provider.manifest.id,
-            value: 'sk-test',
-            source: 'environment',
-          }),
-        },
-      })
-      const events: string[] = []
-      runtime.onEvent((event) => events.push(event.type))
-
-      const started = await runtime.startSession({
-        workspaceRoot,
-        workspaceId: 'workspace',
-        agentId: 'agent',
-        providerId: provider.manifest.id,
-        modelId: 'test-model',
-      })
-      assert.equal(started.ok, true)
-      if (!started.ok) return
-      const sent = await runtime.sendTurn({ sessionId: started.session.sessionId, message: 'hello' })
-      assert.equal(sent.ok, true)
-      if (!sent.ok) return
-      assert.equal(sent.session.status, 'ready')
-      assert.deepEqual(events, [
-        'session_started',
-        'session_ready',
-        'user_message',
-        'turn_started',
-        'content_delta',
-        'content_delta',
-        'usage_updated',
-        'turn_completed',
-      ])
-
-      const persisted = await readConversationEvents(workspaceRoot, 'workspace', 'agent')
-      assert.equal(JSON.stringify(persisted).includes('sk-test'), false)
-      assert.deepEqual(persisted.at(-2)?.payload, {
-        turnId: 'turn_2',
-        inputTokens: 3,
-        outputTokens: 2,
-        totalTokens: 5,
-      })
-    } finally {
-      server.close()
-      await once(server, 'close')
-      await shutdownRuntimes()
-      await rm(workspaceRoot, { recursive: true, force: true })
-    }
-  }
-
   async function testMockSessionTurnApprovalInterruptStopAndPersistence(): Promise<void> {
     const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-runtime-'))
     try {
@@ -1777,11 +1695,9 @@ test('conversation-runtime', async () => {
     }
   }
 
-  function unusedSecretStore(): Pick<ProviderSecretStore, 'getStatus'> &
-    Partial<Pick<ProviderSecretStore, 'resolveSecret'>> {
+  function unusedSecretStore(): Pick<ProviderSecretStore, 'getStatus'> {
     return {
       getStatus: async () => ({ ok: false, message: 'unused' }),
-      resolveSecret: async () => ({ ok: false, message: 'unused' }),
     }
   }
 
@@ -1808,7 +1724,6 @@ test('conversation-runtime', async () => {
               label: 'API key',
             },
           }),
-          resolveSecret: async () => ({ ok: true, providerId: 'capture-provider', value: 'x', source: 'environment' }),
         },
       })
       const started = await runtime.startSession({
@@ -2330,47 +2245,6 @@ test('conversation-runtime', async () => {
       [chatLogKey(path)],
     )
     return rows.map((row) => JSON.parse(row.body) as Record<string, any>)
-  }
-
-  function openAiProvider(baseUrl: string): LoadedConversationProvider {
-    return {
-      manifest: {
-        kind: 'provider',
-        id: 'openai-compatible-api',
-        displayName: 'OpenAI Compatible API',
-        version: 1,
-        providerType: 'model-provider',
-        models: [{ id: 'test-model' }],
-        auth: { type: 'api-key', label: 'API key', env: 'OPENAI_API_KEY' },
-        adapter: { kind: 'declarative' },
-        openaiCompatible: { baseUrl, chatCompletionsPath: '/v1/chat/completions' },
-      },
-      source: 'bundled',
-      manifestPath: '/fixtures/openai-compatible-api/plugin.json',
-      pluginRoot: '/fixtures/openai-compatible-api',
-      adapter: { kind: 'declarative', execution: 'declarative', trust: 'not_required' },
-    }
-  }
-
-  function handleOpenAiCompatibleRequest(req: IncomingMessage, res: ServerResponse): void {
-    if (req.url !== '/v1/chat/completions' || req.headers.authorization !== 'Bearer sk-test') {
-      res.writeHead(req.headers.authorization === 'Bearer sk-test' ? 404 : 401)
-      res.end()
-      return
-    }
-    const chunks: Buffer[] = []
-    req.on('data', (chunk) => chunks.push(Buffer.from(chunk)))
-    req.on('end', () => {
-      const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { stream?: boolean }
-      assert.equal(body.stream, true)
-      res.writeHead(200, { 'Content-Type': 'text/event-stream' })
-      res.write('data: {"choices":[{"delta":{"content":"hello "}}]}\n\n')
-      res.write('data: {"choices":[{"delta":{"content":"world"}}]}\n\n')
-      res.write(
-        'data: {"choices":[{"delta":{}}],"usage":{"prompt_tokens":3,"completion_tokens":2,"total_tokens":5}}\n\n',
-      )
-      res.end('data: [DONE]\n\n')
-    })
   }
 
   const suiteRun = main().catch((err) => {

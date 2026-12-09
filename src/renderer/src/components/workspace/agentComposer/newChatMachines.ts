@@ -9,6 +9,7 @@ import { sameRepository, type RepositoryIdentity } from '../../../../../shared/r
 import type { MeshWorkspace } from '../../../../../shared/tailnet-mesh'
 import type { EnvironmentBrowse } from '../../../studio/environmentDiscovery'
 import { copy as appCopy } from '../../../../../shared/copy'
+import type { MachineFolderBrowse } from './machineFolderBrowse'
 import { remoteProjectsOf, type RemoteProject } from './remoteProjects'
 
 // New chat's machine dimension, apart from the panel that draws it: which
@@ -160,6 +161,21 @@ export function remoteListingOf(browse: EnvironmentBrowse, machineName: string):
     return { projects: [], takesFolder: false, error: workspaceGap.message }
   }
   return { projects: remoteProjectsOf(browse.workspaces), takesFolder: browse.takesFolder, error: null }
+}
+
+/**
+ * How New chat walks a machine's folders from its folder field, out of its
+ * browse: null for a machine that takes no typed folder or lists none (a
+ * Studio from before `new-chat-folder-browse`), where the field takes a typed
+ * path and lists nothing. The walk starts at the home folder only where this
+ * desktop names any folder there.
+ */
+export function machineFolderBrowseOf(
+  browse: EnvironmentBrowse | 'loading' | undefined,
+  list: MachineFolderBrowse['list'],
+): MachineFolderBrowse | null {
+  if (browse === undefined || browse === 'loading' || !browse.reachable || !browse.takesFolder) return null
+  return browse.folderBrowse ? { fromHome: browse.folderBrowse === 'anywhere', list } : null
 }
 
 /** A folder a person might type for a machine. */

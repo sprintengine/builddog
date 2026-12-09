@@ -1600,23 +1600,12 @@ test('NewAgentPanel', async () => {
       )
     })
 
-    // 6. No greeting (owner ruling 2026-10-04): the composer is the page, and a
-    //    signed-in name changes nothing on it.
-    await check('there is no greeting, signed in or not', async () => {
+    // 6. No greeting (owner ruling 2026-10-04): the composer is the page.
+    await check('there is no greeting', async () => {
       seedStore()
-      useWorkspaceStore.setState({
-        authState: {
-          ...useWorkspaceStore.getState().authState,
-          user: { id: 'u', email: 'dev@example.com', displayName: 'Sam Rivera', photoUrl: null },
-        },
-      } as never)
-      const named = await render()
-      assert.ok(!named.text().includes('Sam'), 'no name on the surface')
-      assert.equal(named.container.querySelector('h1'), null, 'and no heading')
-      named.unmount()
-      useWorkspaceStore.setState({
-        authState: { ...useWorkspaceStore.getState().authState, user: null },
-      } as never)
+      const view = await render()
+      assert.equal(view.container.querySelector('h1'), null, 'no heading')
+      view.unmount()
     })
 
     // 7. Nothing installed: the install route, not live-looking controls.

@@ -76,7 +76,7 @@ test('an extension with a custom editor says which files it opens in it', () => 
   expect(text).toContain('Todo list: .todo, TODO')
 })
 
-test('a local MCP server is approved with its whole command line and environment, and a provider with its key’s origin', () => {
+test('a local MCP server is approved with its whole command line and environment', () => {
   const module = {
     approval: { state: 'pending', fingerprint: 'sha256-x' },
     extension: {
@@ -96,15 +96,6 @@ test('a local MCP server is approved with its whole command line and environment
           },
           { id: 'docs', name: 'Docs', transport: 'http', url: 'https://mcp.example.com/mcp' },
         ],
-        providers: [
-          {
-            id: 'acme',
-            name: 'Acme',
-            baseUrl: 'https://api.example.com/v1',
-            models: [{ id: 'm' }],
-            apiKey: { label: 'Acme API key' },
-          },
-        ],
       },
     },
     manifest: { id: 'local.tools', displayName: 'Tools' },
@@ -118,7 +109,6 @@ test('a local MCP server is approved with its whole command line and environment
   expect(text).toContain('With LOG_LEVEL=info')
   expect(text).toContain('Reaches https://mcp.example.com/mcp')
   expect(text).toContain('Skill “review”')
-  expect(text).toContain('Your key for it is sent to https://api.example.com only')
 })
 
 test('hooks are approved as applying to chats on the machine that it is installed on only', () => {

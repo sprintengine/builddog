@@ -73,26 +73,6 @@ test('auto answers MCP tools, but never the gateway tools that start an agent', 
   )
 })
 
-test('auto asks, every time, before a gateway tool that publishes this machine’s files', () => {
-  for (const tool of ['artifacts_publish', 'artifacts.publish', 'artifacts_update', 'artifacts_setup']) {
-    assert.equal(
-      permissionModeAllows('auto', { action: `mcp__sprintengine-studio__${tool}`, toolKind: 'mcp' }, root),
-      false,
-      tool,
-    )
-    assert.equal(
-      approvalRuleCandidate({ action: `mcp__sprintengine-studio__${tool}`, toolKind: 'mcp' }, root),
-      null,
-      `${tool}: no rule remembers it`,
-    )
-  }
-  // The reads beside them are still answered.
-  assert.equal(
-    permissionModeAllows('auto', { action: 'mcp__sprintengine-studio__artifacts_list', toolKind: 'mcp' }, root),
-    true,
-  )
-})
-
 test('auto asks before commands, the network and subagents', () => {
   assert.equal(permissionModeAllows('auto', command, root), false)
   assert.equal(permissionModeAllows('auto', { action: 'WebFetch', toolKind: 'web', input: {} }, root), false)

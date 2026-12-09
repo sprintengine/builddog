@@ -112,7 +112,8 @@ import {
 } from '../../utils/modelRegistry'
 import { dataTransferHasTabDrag, readTabDragPayload, type TabDragPayload } from '../../utils/tabDragPayload'
 import { useRelativeNow, useRelativeNowFor } from '../../hooks/useRelativeNow'
-import { chatMachineName, useChatMachineRef } from '../../hooks/useMachineIdentity'
+import { chatMachineName, useChatMachineRef, useMachineNamer } from '../../hooks/useMachineIdentity'
+import { shortMachineName } from '../remote/machineRowModel'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useRemoteSessions } from './otherMachines/useRemoteSessions'
 import { workspaceLastUserMessageAt } from '../../utils/workspaceRecency'
@@ -1427,6 +1428,8 @@ function WorkspaceSidebar({
   const remoteSessions = useRemoteSessions()
   // How each machine stands, for whether its rows are a last read.
   const environments = useEnvironments()
+  // What each machine is called in this window: the name the person gave it, else its short host name.
+  const nameMachine = useMachineNamer()
   const { sources: environmentSources, link: remoteLink, refresh: refreshRemote } = remoteSessions
   const listedRows = useEnvironmentChatRows(moduleOverrides)
   // The chats this computer has settled, for the one in front, which keeps its row until it is left (`isShelved`).
@@ -3192,6 +3195,7 @@ function WorkspaceSidebar({
         data-chat-address={conversation.key}
         aria-current={active ? 'true' : undefined}
         data-remote-conversation={conversation.key}
+        data-marquee=""
         data-remote-activity={conversation.activity}
         tabIndex={rovingKey === rowKey ? 0 : -1}
         onFocus={() => setRovingKey(rowKey)}
@@ -3266,6 +3270,7 @@ function WorkspaceSidebar({
               <TruncatedText
                 as="span"
                 text={conversation.title}
+                marquee
                 className={`min-w-0 flex-1 ${working || needsAttention || unseenDone ? 'font-semibold' : ''} ${
                   conversation.lastKnown ? 'text-[color:var(--text-muted)]' : ''
                 }`}
@@ -3276,11 +3281,15 @@ function WorkspaceSidebar({
               <RemoteLastKnownMark
                 lastKnown={conversation.lastKnown}
                 machineName={conversation.machineName}
+                machine={conversation.machine}
                 now={now}
               />
             ) : null}
             <span className="sr-only">
-              {appCopy.workspace.workspaceSidebar.onMachine(conversation.machineName, conversation.layerId === null)}
+              {appCopy.workspace.workspaceSidebar.onMachine(
+                nameMachine(conversation.machine, shortMachineName(conversation.machineName)),
+                conversation.layerId === null,
+              )}
             </span>
             {asleepUntil !== null ? (
               <span className="sr-only">{appCopy.workspace.workspaceSidebar.snoozed}</span>
@@ -4502,7 +4511,7 @@ function WorkspaceSidebar({
                 x={remoteMenu.x}
                 y={remoteMenu.y}
                 title={conversation.title}
-                machineName={conversation.machineName}
+                machineName={nameMachine(conversation.machine, shortMachineName(conversation.machineName))}
                 canSettle={conversation.lifecycle}
                 marks={conversation.rowMenu}
                 manage={conversation.manage}
@@ -5420,9 +5429,11 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
         return RowMark ? <RowMark /> : null
       })()}
       {hasPeek ? (
-        <span className={`${titleClass} truncate`}>{rowTitle}</span>
+        <span data-marquee-text="" className={`${titleClass} truncate`}>
+          {rowTitle}
+        </span>
       ) : (
-        <TruncatedText as="span" text={rowTitle} className={titleClass} />
+        <TruncatedText as="span" text={rowTitle} className={titleClass} marquee />
       )}
       {resident ? <span className="sr-only">{appCopy.workspace.workspaceSidebar.agentsResident}</span> : null}
       {/* The gold surface is the visible mark; this is the same meaning
@@ -5450,6 +5461,8 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
     <div
       data-row-key={rowKey}
       data-workspace-id={workspace.id}
+      // A pointer anywhere on the row slides a title too long to fit (utils/truncateMarquee).
+      data-marquee=""
       // Roving tabindex: exactly one treeitem is in the tab order at a time,
       // and Arrow/Home/End move focus between rows (handleTreeRowKeyDown).
       tabIndex={isRovingTarget ? 0 : -1}

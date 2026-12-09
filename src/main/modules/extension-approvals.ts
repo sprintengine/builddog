@@ -4,7 +4,6 @@ import { resolve } from 'node:path'
 import { tierRank, type ExtensionTier } from '../../../packages/extension-sdk/src/manifest-schema'
 import { extensionHookApprovalLines, isExtensionHookPoint } from '../../../packages/extension-sdk/src/hooks'
 import { EXTENSION_SIGNATURE_FILENAME } from '../../../packages/extension-sdk/src/extension-manifest'
-import { providerOrigin } from '../../../packages/extension-sdk/src/agent-contributions'
 import type { ModuleFileDigests } from '../../shared/modules/manifest'
 import type { ExtensionManifest } from '../../shared/modules/third-party-manifest'
 import type { StudioDatabase } from '../../server/db/database'
@@ -26,9 +25,7 @@ import { copy } from '../../shared/copy'
 // install and ask nothing. A local MCP server is a command the agents start on
 // this machine: approved once, at install, with its command, arguments and
 // environment shown, and bound into its entry here with every file the
-// extension ships, so an update that changes any of them asks again. A model
-// provider receives the key the person enters: it asks once, naming the origin
-// the key goes to, and again if an update moves it to another.
+// extension ships, so an update that changes any of them asks again.
 //
 // Install asks once. A later install of the same extension changes the
 // fingerprint (its files changed), and keeps the approval when it asks for no
@@ -76,8 +73,6 @@ export type ExtensionAccess = {
    * extension ships (`localServerRunDigest`).
    */
   localServers: string[]
-  /** Its model providers, as `<provider>=<origin its key is sent to>`, sorted. */
-  providers: string[]
 }
 
 export type ExtensionApprovalRecord = {
@@ -145,9 +140,6 @@ export function extensionAccess(manifest: AccessManifest, files?: ModuleFileDige
       .filter((server) => server.transport === 'stdio')
       .map((server) => `${server.id}=${localServerRunDigest(server, files)}`)
       .sort(),
-    providers: manifest.contributes.providers
-      .map((provider) => `${provider.id}=${providerOrigin(provider.baseUrl)}`)
-      .sort(),
   }
 }
 
@@ -161,16 +153,15 @@ function editorFiles(editor: { extensions?: string[]; filenames?: string[] }): s
  * Whether an extension waits for the person's approval. Content never does,
  * code (ui, worker) always does. A declarative one does when it carries
  * something that acts for the person: a command, a menu item or a top bar
- * button, a local MCP server, or a model provider. One whose declarative part
+ * button, or a local MCP server. One whose declarative part
  * is only skills and hosted MCP servers is listed at install and asks nothing.
  */
 export function extensionNeedsApproval(manifest: Pick<ExtensionManifest, 'tier' | 'contributes'>): boolean {
   if (manifest.tier === 'content') return false
   if (manifest.tier !== 'declarative') return true
-  const { commands, menus, topBarItems, mcpServers, providers } = manifest.contributes
+  const { commands, menus, topBarItems, mcpServers } = manifest.contributes
   return (
-    commands.length + menus.length + topBarItems.length + providers.length > 0 ||
-    mcpServers.some((server) => server.transport === 'stdio')
+    commands.length + menus.length + topBarItems.length > 0 || mcpServers.some((server) => server.transport === 'stdio')
   )
 }
 
@@ -187,6 +178,11 @@ export function installedNeedsApproval(
   return extensionNeedsApproval(manifest) || (options.askPerson === true && manifest.tier !== 'content')
 }
 
+// Extensions once added model providers, and a fingerprint named them on this
+// line. They no longer do, and the line stays, empty, so that the approvals
+// given before still match and nobody is asked again for the same access.
+const RETIRED_PROVIDERS_LINE = 'providers:'
+
 /** The fingerprint an approval is bound to: what it may do, and the content of its files. */
 export function extensionApprovalFingerprint(access: ExtensionAccess, contentDigest: string): string {
   const canonical = [
@@ -195,7 +191,7 @@ export function extensionApprovalFingerprint(access: ExtensionAccess, contentDig
     `worker:${access.worker ? 1 : 0}`,
     `background:${access.background ? 1 : 0}`,
     `localServers:${[...access.localServers].sort().join(',')}`,
-    `providers:${[...access.providers].sort().join(',')}`,
+    RETIRED_PROVIDERS_LINE,
     `content:${contentDigest}`,
   ].join('\0')
   return `sha256-${createHash('sha256').update(canonical).digest('hex')}`
@@ -224,7 +220,7 @@ export function devFolderApprovalFingerprint(access: ExtensionAccess, folder: st
     `editors:${[...access.editors].sort().join(',')}`,
     `hooks:${[...access.hooks].sort().join(',')}`,
     `localServers:${[...access.localServers].sort().join(',')}`,
-    `providers:${[...access.providers].sort().join(',')}`,
+    RETIRED_PROVIDERS_LINE,
   ].join('\0')
   return `sha256-${createHash('sha256').update(canonical).digest('hex')}`
 }
@@ -294,13 +290,6 @@ export function accessGrowth(approved: ExtensionAccess, next: ExtensionAccess): 
     if (before === undefined) growth.push(copy.main.modules.extensionApprovals.theLocalMCPServer(id))
     else if (before !== digest) growth.push(copy.main.modules.extensionApprovals.theLocalMCPServerWith(id))
   }
-  const approvedProviders = entries(approved.providers)
-  for (const [id, origin] of entries(next.providers)) {
-    const before = approvedProviders.get(id)
-    if (before === undefined) growth.push(copy.main.modules.extensionApprovals.theModelProviderSending(id, origin))
-    else if (before !== origin)
-      growth.push(copy.main.modules.extensionApprovals.theModelProviderSendingInstead(id, origin, before))
-  }
   return growth
 }
 
@@ -315,12 +304,16 @@ function readRecord(value: unknown): ExtensionApprovalRecord | null {
   if (devFolder !== undefined && typeof devFolder !== 'string') return null
   if (typeof fingerprint !== 'string' || !fingerprint.startsWith('sha256-')) return null
   if (!access || typeof access !== 'object' || Array.isArray(access)) return null
-  const { permissions, tier, worker, background, tools, actions, editors, hooks, localServers, providers } =
-    access as Record<string, unknown>
+  // A record written while extensions added model providers also holds a
+  // `providers` list, which is read past.
+  const { permissions, tier, worker, background, tools, actions, editors, hooks, localServers } = access as Record<
+    string,
+    unknown
+  >
   const strings = (list: unknown): list is string[] =>
     Array.isArray(list) && list.every((entry) => typeof entry === 'string')
   if (!strings(permissions) || !strings(actions) || !strings(editors) || !strings(hooks)) return null
-  if (!strings(localServers) || !strings(providers)) return null
+  if (!strings(localServers)) return null
   if (!isTier(tier) || typeof worker !== 'boolean' || typeof background !== 'boolean') return null
   if (!tools || typeof tools !== 'object' || Array.isArray(tools)) return null
   const toolAccess = Object.entries(tools as Record<string, unknown>)
@@ -338,7 +331,6 @@ function readRecord(value: unknown): ExtensionApprovalRecord | null {
       editors: [...editors].sort(),
       hooks: [...hooks].sort(),
       localServers: [...localServers].sort(),
-      providers: [...providers].sort(),
     },
   }
 }

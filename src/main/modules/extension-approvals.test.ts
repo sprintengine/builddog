@@ -1,5 +1,6 @@
 import { keepTestApprovalsIn, seedRecordRows } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -30,7 +31,6 @@ const WORKER: ExtensionAccess = {
   editors: [],
   hooks: [],
   localServers: [],
-  providers: [],
 }
 const NO_CONTRIBUTIONS: ExtensionManifest['contributes'] = {
   commands: [],
@@ -50,7 +50,6 @@ const NO_CONTRIBUTIONS: ExtensionManifest['contributes'] = {
   settings: [],
   skills: [],
   mcpServers: [],
-  providers: [],
 }
 
 function withDataDir(fn: (dir: string) => Promise<void>): Promise<void> {
@@ -102,7 +101,6 @@ test('what a manifest asks for, and that only content needs no approval', () => 
       editors: [],
       hooks: [],
       localServers: [],
-      providers: [],
     },
   )
   assert.equal(extensionNeedsApproval({ tier: 'content', contributes: NO_CONTRIBUTIONS }), false)
@@ -129,13 +127,6 @@ const STDIO = {
   env: [{ name: 'LOG_LEVEL', value: 'info' }],
 }
 const HTTP = { id: 'docs', name: 'Docs', transport: 'http' as const, url: 'https://mcp.example.com/mcp' }
-const PROVIDER = {
-  id: 'acme',
-  name: 'Acme',
-  baseUrl: 'https://api.example.com',
-  models: [{ id: 'acme-large' }],
-  apiKey: { label: 'Acme API key' },
-}
 const FILES = {
   'extension.json': 'm1',
   'dist/server.js': 's1',
@@ -152,13 +143,12 @@ const agentAccess = (contributes: Partial<typeof NO_CONTRIBUTIONS>, files: Recor
     files,
   )
 
-test('skills and hosted MCP servers ask nothing; a local MCP server or a provider asks', () => {
+test('skills and hosted MCP servers ask nothing; a local MCP server asks', () => {
   const declarative = (contributes: Partial<typeof NO_CONTRIBUTIONS>) =>
     extensionNeedsApproval({ tier: 'declarative', contributes: { ...NO_CONTRIBUTIONS, ...contributes } })
   assert.equal(declarative({ skills: [{ id: 'review', path: 'skills/review' }] }), false)
   assert.equal(declarative({ mcpServers: [HTTP] }), false)
   assert.equal(declarative({ mcpServers: [HTTP, STDIO] }), true)
-  assert.equal(declarative({ providers: [PROVIDER] }), true)
   // A skill or a hosted server is not part of what an approval is bound to.
   const approved = agentAccess({ mcpServers: [STDIO] })
   assert.deepEqual(accessGrowth(approved, agentAccess({ mcpServers: [STDIO, HTTP] })), [])
@@ -218,21 +208,22 @@ test('a local MCP server is bound to its command, arguments, environment and the
   )
 })
 
-test('a provider is bound to the origin its key is sent to', () => {
-  const approved = agentAccess({ providers: [PROVIDER] })
-  assert.deepEqual(approved.providers, ['acme=https://api.example.com'])
-  assert.deepEqual(
-    accessGrowth(approved, agentAccess({ providers: [{ ...PROVIDER, baseUrl: 'https://api.example.com/v2' }] })),
-    [],
-    'another path on the same origin',
+test('a fingerprint still carries the empty line that model providers once filled', () => {
+  // Extensions no longer add model providers. An approval given before must
+  // still match, so the line they were named on stays in the fingerprint.
+  const canonical = [
+    'permissions:storage:own',
+    'tier:worker',
+    'worker:1',
+    'background:0',
+    'localServers:',
+    'providers:',
+    'content:abc',
+  ].join('\0')
+  assert.equal(
+    extensionApprovalFingerprint(WORKER, 'abc'),
+    `sha256-${createHash('sha256').update(canonical).digest('hex')}`,
   )
-  assert.deepEqual(
-    accessGrowth(approved, agentAccess({ providers: [{ ...PROVIDER, baseUrl: 'https://elsewhere.example.com' }] })),
-    ['the model provider "acme" sending its key to https://elsewhere.example.com instead of https://api.example.com'],
-  )
-  assert.deepEqual(accessGrowth(agentAccess({}), approved), [
-    'the model provider "acme", sending its key to https://api.example.com',
-  ])
 })
 
 test('an update grows its access by a permission, a higher tier, a worker, background or a contribution that carries authority, and only so', () => {

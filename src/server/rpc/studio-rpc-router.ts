@@ -81,8 +81,6 @@ import type { StudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
 import { createStudioWorkspaceSyncHandlers } from './studio-workspace-sync'
 import type { StudioExtensions } from '../extensions/extensions-domain'
 import { createStudioExtensionsHandlers } from './studio-extensions'
-import type { StudioArtifacts } from '../artifacts/artifacts-domain'
-import { createStudioArtifactsHandlers } from './studio-artifacts'
 import { createStudioAccessHandlers, type StudioAccessDomain } from './studio-access'
 import { extensionInvokerOfGrant, starterOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
 import { createStudioWebDevicesHandlers, type StudioWebDevicesDomain } from './studio-web-devices'
@@ -248,8 +246,6 @@ export type StudioRpcRouterOptions = {
   workspaceSync?: StudioWorkspaceSync
   /** The marketplace, the CLI catalogue, the scaffold and the feeds; without it, `extensions` is answered `unavailable`. */
   extensions?: StudioExtensions
-  /** Where the Studio publishes its agents' pages; without it, `artifacts.*` is answered `unavailable`. */
-  artifacts?: StudioArtifacts
   /** Who may reach the agents from this machine; without it, `gateway.status`, `mcpHttp.*` and `localApps.*` are answered `unavailable`. */
   access?: StudioAccessDomain
   /** The web listener's paired browsers, once its front door gave them; until then `webDevices.*` is answered `unavailable`. */
@@ -1077,11 +1073,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     once: (id, work, voice, method) => once(id, work, voice as Voice, method),
     runtimeId,
     mayName,
-  })
-  const artifactsRouting = createStudioArtifactsHandlers({
-    ...(options.artifacts ? { artifacts: options.artifacts } : {}),
-    once: (id, work, voice, method) => once(id, work, voice as Voice, method),
-    runtimeId,
   })
   const accessRouting = createStudioAccessHandlers({
     ...(options.access ? { access: options.access } : {}),
@@ -2266,10 +2257,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     // ── What the Studio is extended with ───────────────────────────────────
 
     ...extensionsRouting,
-
-    // ── Where the Studio publishes its agents' pages ───────────────────────
-
-    ...artifactsRouting,
 
     // ── Who may reach the agents from this machine ─────────────────────────
 

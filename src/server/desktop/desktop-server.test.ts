@@ -232,8 +232,6 @@ test('the desktop server composes, serves a window over its listener and the she
   assert.ok(tools.includes('worktree.lease') && tools.includes('worktree.release'), tools.join(', '))
   // The terminal and agent tools are the gateway's own too, not a toolset the shell offers.
   assert.ok(tools.includes('terminal.list') && tools.includes('agent.launch'), tools.join(', '))
-  // And the artifacts tools: the server publishes, over the setting it holds.
-  assert.ok(tools.includes('artifacts.publish') && tools.includes('artifacts.list'), tools.join(', '))
   const listed = await mcp.call('tools/call', { name: 'terminal.list', arguments: {} })
   assert.equal(listed.result?.isError ?? false, false, JSON.stringify(listed))
   const leasedOverMcp = await mcp.call('tools/call', { name: 'worktree.lease', arguments: { name: 'over-mcp' } })

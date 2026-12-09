@@ -3,7 +3,6 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 
-import type { SprintEngineAuthState } from '../../../../shared/electron-api'
 import SidebarAccountBar from './SidebarAccountBar'
 
 // The gear's tooltip opens beside the rail when the sidebar is collapsed: on
@@ -18,26 +17,13 @@ vi.mock('../ui', async (importOriginal) => ({
   ),
 }))
 
-const SIGNED_OUT: SprintEngineAuthState = {
-  authenticated: false,
-  user: null,
-  selectedOrganization: null,
-  status: 'signed_out',
-  message: null,
-}
-
 function gearPlacement(collapsed: boolean): string | null {
   const host = document.createElement('div')
   host.innerHTML = renderToStaticMarkup(
     <SidebarAccountBar
       collapsed={collapsed}
-      authState={SIGNED_OUT}
-      authMessage={null}
       accountOpen={false}
       setAccountOpen={() => {}}
-      startLogin={() => {}}
-      refreshAuthState={() => {}}
-      logout={() => {}}
       openSettings={() => {}}
       settingsOpen={false}
       settingsBadge={null}

@@ -5,8 +5,6 @@ import { copy } from '../../../../shared/copy'
 
 export { SettingCard } from '../ui'
 
-export type MetaTone = 'positive' | 'muted'
-
 /**
  * Where a Settings page's name and chrome go when the surface bar carries
  * them. Inside the modal (and the door), the bar reads "Settings › <page>",
@@ -174,26 +172,6 @@ export function SettingToggle({
       />
     </SettingRow>
   )
-}
-
-export function MetaCell({ label, value, tone }: { label: string; value: string; tone?: MetaTone }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-meta text-[color:var(--text-muted)]">{label}</div>
-      <div className={`mt-1 truncate font-medium ${metaToneClass(tone)}`}>{value}</div>
-    </div>
-  )
-}
-
-function metaToneClass(tone?: MetaTone): string {
-  switch (tone) {
-    case 'positive':
-      return 'text-[color:var(--tone-good)]'
-    case 'muted':
-      return 'text-[color:var(--text-muted)]'
-    default:
-      return 'text-[color:var(--text-strong)]'
-  }
 }
 
 export function formatNullableDate(value: string | null | undefined): string {

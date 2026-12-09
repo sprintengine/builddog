@@ -156,16 +156,6 @@ export type ExtensionMcpServerContributionView = {
   env?: Array<{ name: string; value: string }>
   url?: string
 }
-/** An OpenAI-compatible model provider an extension adds to chats. */
-export type ExtensionProviderContributionView = {
-  id: string
-  name: string
-  baseUrl: string
-  chatCompletionsPath?: string
-  modelsPath?: string
-  models: Array<{ id: string; name?: string }>
-  apiKey?: { label: string }
-}
 export type ExtensionContributionsView = {
   commands: ExtensionCommandContributionView[]
   menus: ExtensionMenuContributionView[]
@@ -184,7 +174,6 @@ export type ExtensionContributionsView = {
   settings: ExtensionSettingContributionView[]
   skills: ExtensionSkillContributionView[]
   mcpServers: ExtensionMcpServerContributionView[]
-  providers: ExtensionProviderContributionView[]
 }
 export type ExtensionManifestView = {
   manifestVersion: 1

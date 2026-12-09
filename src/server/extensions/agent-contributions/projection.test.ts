@@ -1,7 +1,6 @@
 // What installed extensions hand agents and chats, through the lifecycle that
-// installs, approves, switches and uninstalls them: skills, MCP servers and
-// model providers, each installed, updated (added, changed, removed) and
-// uninstalled, the approval each asks for or does not, and a projection a
+// installs, approves, switches and uninstalls them: skills and MCP servers,
+// each installed, updated (added, changed, removed) and uninstalled, the approval each asks for or does not, and a projection a
 // crash interrupted, put right by the next start.
 
 import { keepTestApprovalsIn } from '../../../../tests/studio-database'
@@ -24,19 +23,15 @@ import { expect, test, vi } from 'vitest'
 
 import { createModuleLifecycle } from '../../../main/modules/module-lifecycle'
 import { watchUserModuleRoot } from '../../../main/modules/user-module-watch'
-import { reconcileInstalledAgentContributions } from './reconcile-installed'
 import { extensionSkillName } from './skill-frontmatter'
 import { createModuleRegistryMirror } from '../../../main/modules/registry-mirror'
 import { NO_EXTENSION_RUN } from '../../../main/modules/third-party-module-view'
 import { extensionManifest, writeExtensionFolder } from '../../../../tests/extension-folder'
-import { createPluginRegistry } from '../../../main/plugin-registry'
-import { extensionProviderOf } from '../../../main/plugin-registry-instance'
 import {
   AGENT_CONTRIBUTIONS_DIR,
   chatExtensionContributions,
   launchExtensionContributions,
   projectedExtensions,
-  projectedProviders,
   readAgentContributions,
 } from './projection'
 import {
@@ -50,7 +45,7 @@ const SKILL = '---\nname: review\ndescription: Review a change.\n---\nLook at th
 /** SKILL as agents are handed it: under its namespaced name. */
 const PROJECTED_SKILL = `---\nname: ${extensionSkillName('local.tools', 'review')}\ndescription: Review a change.\n---\nLook at the diff.\n`
 
-function setup(protectedIds: string[] = []) {
+function setup() {
   const dataDir = mkdtempSync(join(tmpdir(), 'agent-contributions-'))
   keepTestApprovalsIn(dataDir)
   const moduleRoot = join(dataDir, 'extensions')
@@ -64,7 +59,6 @@ function setup(protectedIds: string[] = []) {
       changed: () => undefined,
       run: () => NO_EXTENSION_RUN,
       registry: createModuleRegistryMirror(),
-      protectedProviderIds: () => new Set(protectedIds),
       warn: (message) => warnings.push(message),
     })
   let version = 0
@@ -435,72 +429,22 @@ test('switching an extension off retracts what it hands agents; switching it on 
   expect(launchExtensionContributions(dataDir).skills).toHaveLength(1)
 })
 
-test('a provider asks once, is known by a namespaced id, and an update to another origin asks again', async () => {
+test('an extension that still declares model providers installs as before, and the field is ignored', async () => {
   const { dataDir, start, source } = setup()
   const lifecycle = start()
-  const installed = await lifecycle.install(source({ providers: [provider()] }))
-  if (!installed.ok || installed.approval.state !== 'pending') throw new Error('a provider asks')
-  expect(projectedProviders(dataDir)).toEqual([])
-  await lifecycle.approve(KEY, installed.approval.fingerprint)
-  expect(projectedProviders(dataDir)).toEqual([
-    expect.objectContaining({ id: 'local.tools/acme', localId: 'acme', baseUrl: 'https://api.example.com' }),
-  ])
-
-  // The registry lists it beside the built-ins, its key entered in Settings.
-  const registry = createPluginRegistry({
-    bundledRoot: join(dataDir, 'no-bundled'),
-    extensionProviders: () => projectedProviders(dataDir).map(extensionProviderOf),
-  })
-  registry.loadSync()
-  expect(registry.listConversationProviders()).toEqual([
-    expect.objectContaining({ id: 'local.tools/acme', source: 'extension', credentialSource: 'api-key' }),
-  ])
-  const loaded = registry.getConversationProvider('local.tools/acme')
-  expect(loaded?.manifest.auth).toEqual({ type: 'api-key', label: 'Acme API key' })
-
-  const moved = await lifecycle.install(source({ providers: [provider('https://elsewhere.example.com')] }))
-  expect(moved).toMatchObject({
-    approval: {
-      state: 'pending',
-      growth: [
-        'the model provider "acme" sending its key to https://elsewhere.example.com instead of https://api.example.com',
-      ],
-    },
-  })
-  expect(projectedProviders(dataDir), 'held back until approved again').toEqual([])
-  expect(registry.getConversationProvider('local.tools/acme')).toBeUndefined()
-
-  await lifecycle.uninstall(KEY)
-  expect(projectedProviders(dataDir)).toEqual([])
-})
-
-test('a provider that takes a built-in’s id is refused', async () => {
-  const { start, source } = setup(['openrouter'])
-  const result = await start().install(source({ providers: [{ ...provider(), id: 'openrouter' }] }))
-  expect(result.ok).toBe(false)
-  if (!result.ok) expect(result.message).toMatch(/contributes\.providers\[0\]\.id .*BuildDog’s own/)
-})
-
-test('a provider a later Studio’s own takes the id of is left out alone; the rest of its extension is still handed out', async () => {
-  const { dataDir, moduleRoot, start, source, warnings } = setup()
-  const lifecycle = start()
+  // Providers alone asked for an approval once. They are no longer read, so
+  // nothing is asked, and what the extension does hand agents still arrives.
   const installed = await lifecycle.install(
     source({ providers: [provider()], skills: [{ id: 'review', path: 'skills/review' }] }),
   )
-  if (!installed.ok || installed.approval.state !== 'pending') throw new Error('a provider asks')
-  await lifecycle.approve(KEY, installed.approval.fingerprint)
-  expect(projectedProviders(dataDir)).toHaveLength(1)
-
-  // A later Studio ships a provider of its own under that id.
-  await reconcileInstalledAgentContributions({
-    dataDir,
-    moduleRoot,
-    protectedProviderIds: () => new Set(['acme']),
-    warn: (message) => warnings.push(message),
-  })
-  expect(projectedProviders(dataDir)).toEqual([])
+  expect(installed).toMatchObject({ ok: true, moduleId: KEY, approval: { state: 'not-needed' } })
   expect(launchExtensionContributions(dataDir).skills.map((skill) => skill.name)).toEqual([REVIEW])
-  expect(warnings.join('\n')).toMatch(/provider "acme" takes the id of one of BuildDog’s own, so it is left out/)
+  const [projected] = projectedExtensions(dataDir)
+  expect(projected).not.toHaveProperty('providers')
+
+  // One whose providers field is malformed is still refused, as it was.
+  const malformed = await lifecycle.install(source({ providers: [{ ...provider(), baseUrl: 'ftp://example.com' }] }))
+  expect(malformed.ok).toBe(false)
 })
 
 test('a projection a crash interrupted is never read half done, and the next start puts it right', async () => {
@@ -553,11 +497,10 @@ test('a process that hosts no extensions hands its chats and launches nothing of
   const setupResult = setup()
   const { dataDir, start, source } = setupResult
   const lifecycle = start()
-  const installed = await lifecycle.install(source({ mcpServers: [stdio()], providers: [provider()] }))
+  const installed = await lifecycle.install(source({ mcpServers: [stdio()] }))
   if (!installed.ok || installed.approval.state !== 'pending') throw new Error('expected a pending approval')
   await lifecycle.approve(KEY, installed.approval.fingerprint)
   expect(chatExtensionContributions(dataDir).mcpServers).toHaveLength(1)
-  expect(projectedProviders(dataDir)).toHaveLength(1)
 
   // A server that shares another Studio's data folder: the projection there is that Studio's.
   const previous = installedStudioPlatform()
@@ -565,7 +508,6 @@ test('a process that hosts no extensions hands its chats and launches nothing of
   try {
     expect(chatExtensionContributions(dataDir)).toEqual({ mcpServers: [], pluginDirs: [] })
     expect(launchExtensionContributions(dataDir)).toEqual({ servers: [], skills: [] })
-    expect(projectedProviders(dataDir)).toEqual([])
   } finally {
     if (previous) installStudioPlatform(previous)
     else resetStudioPlatform()

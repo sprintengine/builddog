@@ -11,8 +11,7 @@ import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
  * pool's `worktree` family is the server's, as the pool is (studio-worktree-pool.ts).
  * And `visual`: a preview is drawn in a hidden window of the app. `extension`
  * and `plugin` are the server's own (the scaffold and the plugin sources are
- * its extensions'), and so is `artifacts` (Settings ▸ Artifacts and its
- * clone of the site are its own; it asks the shell only for a page's picture).
+ * its extensions').
  */
 export const SHELL_TOOLSETS = ['browser', 'canvas', 'editor', 'tour', 'visual'] as const
 

@@ -379,7 +379,6 @@ test('AgentChatView', async () => {
   // --- readiness copy --------------------------------------------------------
 
   assert.equal(readinessLabel({ kind: 'ready' }), 'Ready')
-  assert.match(readinessLabel({ kind: 'missing-key', providerId: 'p' }), /API key/)
   assert.match(readinessLabel({ kind: 'provider-unavailable', providerId: 'p' }), /not installed/)
   assert.match(readinessLabel({ kind: 'model-unavailable', providerId: 'p', modelId: 'm' }), /not offered/)
   assert.equal(readinessLabel({ kind: 'error', message: 'boom' }), 'boom')
@@ -1268,7 +1267,11 @@ test('AgentChatView', async () => {
   // attachments. Any other provider ignores the field, so staging an image there
   // would be a control whose payload goes nowhere.
   assert.equal(providerAcceptsImages('claude-agent'), true, 'the agent harness composes image blocks')
-  assert.equal(providerAcceptsImages('openrouter'), false, 'a model provider does not read attachments yet')
+  assert.equal(
+    providerAcceptsImages('some-other-provider'),
+    false,
+    'a provider that is not an agent runtime is not assumed to read attachments',
+  )
   assert.equal(providerAcceptsImages(undefined), false, 'an unknown provider is never assumed vision-capable')
 
   // The three boundary limits are the shared declaration, not a second copy that
@@ -1811,133 +1814,74 @@ test('AgentChatView', async () => {
 
   console.log('AgentChatView.test.ts: ok')
 
-  // ── Model picker groups (1772) ───────────────────────────────────────────────
-  // The picker used to fetch only the ACTIVE provider's catalog and to drop any
-  // group with zero models, so a key-configured OpenRouter/xAI whose manifest seed
-  // was empty simply vanished — the user could never reach the models they had
-  // paid for. Group construction and the search/chip filter are the two places
-  // that regression lived, so both are pinned here.
+  // ── Model picker groups ──────────────────────────────────────────────────────
+  // One group per provider. A provider's live catalog, fetched when the picker
+  // browses to it, replaces its manifest seed, and only for that provider.
 
   function providerEntry(
     overrides: Partial<ConversationProviderListEntry> & Pick<ConversationProviderListEntry, 'id'>,
   ): ConversationProviderListEntry {
     return {
       displayName: overrides.id,
-      source: 'extension',
+      source: 'bundled',
       version: 1,
-      providerType: 'model-provider',
+      providerType: 'agent-harness',
       models: [],
       supportsDynamicModels: false,
-      credentialSource: 'api-key',
+      credentialSource: 'native',
       adapter: { kind: 'declarative', execution: 'declarative', trust: 'not_required' },
       ...overrides,
     }
   }
 
-  const HARNESS = providerEntry({
+  const CLAUDE = providerEntry({
     id: 'claude-agent',
     displayName: 'Claude Code',
-    providerType: 'agent-harness',
-    credentialSource: 'native',
     models: [{ id: 'opus', displayName: 'Opus' }],
   })
-  const OPENROUTER = providerEntry({
-    id: 'openrouter',
-    displayName: 'OpenRouter',
-    supportsDynamicModels: true,
-    models: [{ id: 'seed-a' }, { id: 'seed-b' }],
-  })
-  const XAI = providerEntry({ id: 'xai', displayName: 'xAI', supportsDynamicModels: true, models: [] })
+  const CODEX = providerEntry({ id: 'codex-agent', displayName: 'Codex', models: [{ id: 'seed-a' }, { id: 'seed-b' }] })
+  // A provider that an older paired machine may still list: one that does not
+  // run on a CLI's own sign-in.
+  const KEYED = providerEntry({ id: 'keyed', credentialSource: 'api-key', models: [{ id: 'only-model' }] })
 
-  // Native credentials sort first so the user's existing CLI configuration is
-  // never silently displaced by app-managed API keys.
+  // Providers that run on their CLI's own sign-in sort first.
   {
-    const groups = buildModelGroups([OPENROUTER, HARNESS, XAI], {}, {})
+    const groups = buildModelGroups([KEYED, CLAUDE, CODEX], {})
     assert.deepEqual(
       groups.map((group) => group.providerId),
-      ['claude-agent', 'openrouter', 'xai'],
-      'the native-credentials group sorts ahead of app-managed API providers',
+      ['claude-agent', 'codex-agent', 'keyed'],
+      'the native-credentials groups sort ahead of the rest, in the order they were listed',
     )
     assert.equal(groups[0]?.credentialSource, 'native')
-    assert.equal(
-      groups[1]?.credentialSource,
-      'api-key',
-      'app-managed API credentials remain distinct from native login',
-    )
+    assert.equal(groups[2]?.credentialSource, 'api-key')
   }
 
-  // The headline 1772 case: a key-configured provider that is NOT the active one.
-  // Its live catalog is merged in as soon as the picker browses to it, and the
-  // group survives an empty seed instead of disappearing.
+  // With no live catalog the seed shows, so opening the picker cold is never a
+  // blank list.
   {
-    const withKeyNoCatalogYet = buildModelGroups([XAI], {}, { xai: true })
-    assert.deepEqual(withKeyNoCatalogYet[0]?.models, [], 'no catalog loaded yet means no invented models')
-    assert.equal(
-      withKeyNoCatalogYet[0]?.emptyState,
-      'no-models',
-      'a key-configured provider says so instead of vanishing',
-    )
-
-    const browsed = buildModelGroups([XAI], { xai: [{ id: 'grok-4' }] }, { xai: true })
-    assert.deepEqual(browsed[0]?.models, [{ id: 'grok-4' }], "a non-active provider's live catalog is reachable")
-    assert.equal(browsed[0]?.emptyState, undefined)
-  }
-
-  // No key configured: an explicit add-key state, never a seed the user cannot use.
-  {
-    const groups = buildModelGroups([OPENROUTER], {}, { openrouter: false })
-    assert.deepEqual(groups[0]?.models, [], 'a keyless dynamic provider lists nothing')
-    assert.equal(groups[0]?.emptyState, 'add-key')
-  }
-
-  // Key state not yet fetched: the seed shows provisionally rather than an empty
-  // group, so opening the picker cold is never a blank list.
-  {
-    const groups = buildModelGroups([OPENROUTER], {}, {})
+    const groups = buildModelGroups([CODEX, KEYED], {})
     assert.deepEqual(
       groups[0]?.models.map((model) => model.id),
       ['seed-a', 'seed-b'],
     )
-    assert.equal(groups[0]?.emptyState, undefined)
-  }
-
-  // A static provider's seed IS its full catalog — key state must never blank it.
-  {
-    const native = providerEntry({
-      id: 'native',
-      credentialSource: 'native',
-      supportsDynamicModels: true,
-      models: [{ id: 'native-model' }],
-    })
-    const local = providerEntry({ id: 'local', credentialSource: 'none', supportsDynamicModels: true })
-    assert.deepEqual(buildModelGroups([native], {}, { native: false })[0].models, native.models)
-    assert.equal(buildModelGroups([local], {}, { local: false })[0].emptyState, 'no-models')
-  }
-  {
-    const staticProvider = providerEntry({ id: 'static', models: [{ id: 'only-model' }] })
-    const groups = buildModelGroups([staticProvider], {}, { static: false })
     assert.deepEqual(
-      groups[0]?.models.map((model) => model.id),
+      groups[1]?.models.map((model) => model.id),
       ['only-model'],
-      'a static catalog is not key-gated',
     )
-    assert.equal(groups[0]?.emptyState, undefined)
   }
 
   // Live catalog wins over the seed for the provider it was fetched for, and only
   // for that provider — one fetch must never leak across groups.
   {
-    const groups = buildModelGroups(
-      [OPENROUTER, XAI],
-      { openrouter: [{ id: 'live-1' }] },
-      { openrouter: true, xai: true },
-    )
+    const groups = buildModelGroups([CODEX, CLAUDE], { 'codex-agent': [{ id: 'live-1' }] })
     assert.deepEqual(
       groups[0]?.models.map((model) => model.id),
       ['live-1'],
       'the live catalog replaces the seed',
     )
-    assert.equal(groups[1]?.emptyState, 'no-models', 'the other provider keeps its own (empty) state')
+    assert.deepEqual(groups[1]?.models, CLAUDE.models, 'the other provider keeps its own seed')
+    // An empty live catalog is not a catalog: the seed stays.
+    assert.deepEqual(buildModelGroups([CLAUDE], { 'claude-agent': [] })[0]?.models, CLAUDE.models)
   }
 
   // ⌘⇧M / the palette's "Toggle Model Picker" answer with ONE view: the focused

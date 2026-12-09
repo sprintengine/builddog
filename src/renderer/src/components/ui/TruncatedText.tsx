@@ -33,9 +33,24 @@ type TruncatedTextProps = {
    * line. Use for blurbs/descriptions that wrap to a fixed number of lines.
    */
   multiline?: boolean
+  /**
+   * Marks the text as the one that slides when the pointer is anywhere on the
+   * row around it (`data-marquee` on the row; utils/truncateMarquee). Without
+   * it the text slides only under a pointer on the text itself.
+   */
+  marquee?: boolean
 }
 
-// Text that ellipsis-truncates and surfaces the full string in a tooltip ONLY
+function motionReduced(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
+// Text that is cut where its box ends (fading out there, see `.truncate` in
+// assets/index.css) and surfaces the full string in a tooltip ONLY
 // when it is actually clipped — so non-overflowing text never gets a redundant
 // tooltip. Single-line (default) injects `truncate` and measures width;
 // `multiline` defers to the caller's `line-clamp-N` class and measures height.
@@ -49,6 +64,7 @@ export function TruncatedText({
   placement = 'top',
   id,
   multiline = false,
+  marquee = false,
 }: TruncatedTextProps) {
   const ref = useRef<HTMLElement | null>(null)
   const [overflowing, setOverflowing] = useState(false)
@@ -89,10 +105,16 @@ export function TruncatedText({
     // Single-line owns the `truncate` idiom; multi-line leaves clamping to the
     // caller's `line-clamp-N` class so the line count stays explicit at the site.
     className: [multiline ? null : 'truncate', className].filter(Boolean).join(' '),
+    ...(marquee ? { 'data-marquee-text': '' } : {}),
     children: text,
   }) as React.ReactElement<TooltipChildProps>
 
   if (!overflowing) return element
+  // A single cut line slides under a resting pointer and shows the rest of
+  // itself (utils/truncateMarquee), so a tooltip over it would say the same
+  // words a second time, on top of the row above. The tooltip stays where
+  // nothing slides: a clamped paragraph, and a person who asked for less motion.
+  if (!multiline && !motionReduced()) return element
 
   // `max-w-full` holds the wrapper to the width the bare element had. In a column
   // that centres its children the wrapper would otherwise grow to the text's own

@@ -183,7 +183,12 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
-async function render(): Promise<void> {
+const closedProjects = () => [
+  ...host.querySelectorAll<HTMLButtonElement>('button[data-worktree-project][aria-expanded="false"]'),
+]
+
+/** Draws the page and, unless told to leave them, opens its projects: they start closed. */
+async function render(options: { open?: boolean } = {}): Promise<void> {
   await act(async () =>
     root.render(
       <ConfirmDialogProvider>
@@ -195,6 +200,12 @@ async function render(): Promise<void> {
   await act(async () => {
     await Promise.resolve()
   })
+  if (options.open === false) return
+  for (const project of closedProjects()) {
+    await act(async () => {
+      project.click()
+    })
+  }
 }
 
 const rowNamed = (name: string) =>
@@ -226,6 +237,29 @@ test('reads what is known, then measures, and shows every worktree with who has 
 
   await click(button(rowNamed('pool-01')!, 'Open chat'))
   expect(opened).toEqual(['w1'])
+})
+
+test('a project starts closed, as its name and its count, and opens when clicked or when a filter narrows the list', async () => {
+  await render({ open: false })
+  expect(closedProjects()).toHaveLength(1)
+  expect(rowNamed('pool-01')).toBeNull()
+  expect(host.textContent).toContain('8.0 GB')
+
+  await click(closedProjects()[0]!)
+  expect(rowNamed('pool-01')).not.toBeNull()
+  await click(host.querySelector<HTMLButtonElement>('button[data-worktree-project]')!)
+  expect(rowNamed('pool-01')).toBeNull()
+})
+
+test('a search opens the projects it leaves, so the rows it found show', async () => {
+  await render({ open: false })
+  const field = host.querySelector<HTMLInputElement>('input[aria-label="Filter worktrees"]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'pool-02')
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(rowNamed('pool-02')).not.toBeNull()
+  expect(rowNamed('pool-01')).toBeNull()
 })
 
 test('Remove on a ready slot asks, then removes it through the pool', async () => {
@@ -538,6 +572,7 @@ test('opened again, the page shows what it last read at once and measures only s
     ),
   )
   // Drawn from what was read before, while the new read is still out.
+  for (const project of closedProjects()) await click(project)
   expect(rowNamed('pool-01')?.textContent).toContain('Fix the login redirect loop')
   await act(async () => {
     answer!(inventory)

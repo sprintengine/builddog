@@ -10,7 +10,6 @@ import { createModuleLifecycle, liveModuleIds } from '../../main/modules/module-
 import { openExtensionPanel } from '../../main/modules/extension-panel-open'
 import type { PanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
 import type { ExtensionOpener } from '../../shared/extension-open'
-import { bundledRegistryIds } from '../../main/plugin-registry-instance'
 import type { ExtensionRunView } from '../../main/modules/third-party-module-view'
 import { scheduledAgentsSwitchModule } from '../../main/modules/scheduled-agents-switch'
 import { frameStandingOf, installedStandingOf, planInstalledExtensions } from './extension-plan'
@@ -253,8 +252,6 @@ export function createServerModules(deps: {
     // Every client following `extension.settingsChanged` reads them again.
     settingsChanged: (moduleId) => hub.deliverSettingsChanged(moduleId),
     registry,
-    // An extension's provider may not take a built-in's id.
-    protectedProviderIds: bundledRegistryIds,
     warn: (message) => deps.log(`[extensions] ${message}`),
     // Kill-list and update notices ring the bell of every client, and are
     // kept for one that follows the bell later.

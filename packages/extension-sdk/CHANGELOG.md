@@ -15,6 +15,24 @@
   check every theme file that extension.json names.
 - A sample, `examples/harbour-theme`, carries one dark theme.
 
+### Removed: model providers from extensions
+
+- BuildDog no longer reads `contributes.providers`. It used to add those
+  OpenAI-compatible endpoints to chats as model providers, with a key that the
+  person entered in Settings. Chats now run on agent runtimes only, and the
+  app calls no model endpoint itself.
+- A manifest that still declares `contributes.providers` validates, packs,
+  installs and loads as before. The field is checked for its shape and then
+  ignored: nothing is added to the model picker, no approval is asked for it,
+  and `inspect` no longer lists `access.providers`.
+- The validated manifest no longer carries `contributes.providers`, so
+  `ExtensionContributions` has no `providers` member and the type
+  `ExtensionProviderContribution` is gone.
+- `providerEndpoint`, `providerOrigin` and `extensionProviderId` are no longer
+  exported. `providerPathProblem` and `agentEndpointUrlProblem` stay.
+- The permission `providers:read` is unchanged: it is about the agent runtimes
+  that a chat can run on (`listChatRuntimes`), not about model providers.
+
 ### Surface panels
 
 - A panel with `"ui": "surface"` has no `entry`: the worker defines it with

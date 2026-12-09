@@ -8,12 +8,14 @@ import {
   defaultMachineColour,
   defaultMachineKind,
   machineIdOf,
+  machineNameOf,
   type MachineColour,
   type MachineIdentity,
   type MachineKind,
   type MachineRef,
 } from '../../../../shared/machine-identity'
 import { useMachineIdentity } from '../../hooks/useMachineIdentity'
+import { MachineNameField } from '../remote/MachineNameField'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import {
   GhostButton,
@@ -26,7 +28,9 @@ import {
 } from '../ui'
 import { copy } from '../../../../shared/copy'
 
-// Settings › Machines: a machine's kind and colour (owner ruling 2026-10-04).
+// Settings › Machines: a machine's name, kind and colour (owner ruling 2026-10-04).
+// The name is a field above the two pickers; a machine that goes by a chosen
+// name shows its own under the field, so a person can still tell which it is.
 // Every machine row but this computer's carries its mark in the leading slot
 // and a Change control that opens the two pickers — the nine kinds drawn as
 // themselves, and the eight colours as swatches — with a way back to the
@@ -48,7 +52,14 @@ export function MachineRowMark({ machine }: { machine: MachineRef }): React.JSX.
   return identity ? <MachineGlyph identity={identity} className="size-icon-lg" /> : null
 }
 
-export function MachineMarkPicker({ machine, name }: { machine: MachineRef; name: string }): React.JSX.Element | null {
+export function MachineMarkPicker({
+  machine,
+  name,
+}: {
+  machine: MachineRef
+  /** The machine's own name: its host name or its label, never the one the person gave it. */
+  name: string
+}): React.JSX.Element | null {
   const identity = useMachineIdentity(machine)
   const setMachineMark = useWorkspaceStore((s) => s.setMachineMark)
   const [open, setOpen] = React.useState(false)
@@ -56,19 +67,22 @@ export function MachineMarkPicker({ machine, name }: { machine: MachineRef; name
   const defaultKind = defaultMachineKind(machine)
   if (!identity || !id || !defaultKind) return null
   // A pick that lands back on a default is stored as no override at all, so a
-  // later change to the defaults reaches this machine again.
+  // later change to the defaults reaches this machine again. The name the
+  // person gave the machine is kept as it is.
   const write = (kind: MachineKind, colour: MachineColour): void => {
     const mark = {
       ...(kind !== defaultKind ? { kind } : {}),
       ...(colour !== defaultMachineColour(id) ? { colour } : {}),
+      ...(identity.name ? { name: identity.name } : {}),
     }
-    setMachineMark(id, mark.kind || mark.colour ? mark : null)
+    setMachineMark(id, mark.kind || mark.colour || mark.name ? mark : null)
   }
+  const shownName = machineNameOf(identity, name)
   return (
     <Popover
       open={open}
       onOpenChange={setOpen}
-      ariaLabel={copy.settings.machineMarkPicker.kindAndColourFor(name)}
+      ariaLabel={copy.settings.machineMarkPicker.kindAndColourFor(shownName)}
       popupRole="dialog"
       placement="bottom-end"
       surfaceClassName="w-[300px] p-3"
@@ -77,7 +91,7 @@ export function MachineMarkPicker({ machine, name }: { machine: MachineRef; name
           ref={ref}
           size="xs"
           onClick={togglePopover}
-          aria-label={copy.settings.machineMarkPicker.changeTheMarkFor(name)}
+          aria-label={copy.settings.machineMarkPicker.changeTheMarkFor(shownName)}
           {...triggerProps}
         >
           {copy.settings.machineMarkPicker.change}
@@ -85,9 +99,17 @@ export function MachineMarkPicker({ machine, name }: { machine: MachineRef; name
       )}
     >
       <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <MachineNameField machine={machine} ownName={name} resting="empty" />
+          {identity.name ? (
+            <span className="truncate text-meta text-[color:var(--text-muted)]" data-machine-own-name="true">
+              {name}
+            </span>
+          ) : null}
+        </div>
         <PickerGroup
           label={copy.settings.machineMarkPicker.kind}
-          ariaLabel={copy.settings.machineMarkPicker.kindFor(name)}
+          ariaLabel={copy.settings.machineMarkPicker.kindFor(shownName)}
         >
           {MACHINE_KINDS.map((kind) => (
             <IconButton
@@ -108,7 +130,7 @@ export function MachineMarkPicker({ machine, name }: { machine: MachineRef; name
         </PickerGroup>
         <PickerGroup
           label={copy.settings.machineMarkPicker.colour}
-          ariaLabel={copy.settings.machineMarkPicker.colourFor(name)}
+          ariaLabel={copy.settings.machineMarkPicker.colourFor(shownName)}
         >
           {MACHINE_COLOURS.map((colour) => (
             <IconButton
@@ -134,7 +156,7 @@ export function MachineMarkPicker({ machine, name }: { machine: MachineRef; name
             <MachineGlyph identity={identity} />
             {machineMarkWords(identity)}
           </span>
-          {identity.overridden ? (
+          {identity.overridden || identity.name ? (
             <LinkButton onClick={() => setMachineMark(id, null)}>
               {copy.settings.machineMarkPicker.useTheDefaults}
             </LinkButton>
@@ -178,7 +200,8 @@ function PickerGroup({
   }
   return (
     <div className="flex flex-col gap-1">
-      <span id={labelId} className="text-meta font-medium text-[color:var(--text-muted)]">
+      {/* Named for a screen reader only: the glyphs and the swatches say what each group is. */}
+      <span id={labelId} className="sr-only">
         {label}
       </span>
       <div

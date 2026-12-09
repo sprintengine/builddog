@@ -155,7 +155,6 @@ function module(
         settings: [],
         skills: [],
         mcpServers: [],
-        providers: [],
         ...contributes,
       },
     },

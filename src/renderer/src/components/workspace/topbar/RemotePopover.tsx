@@ -14,6 +14,7 @@ import { shortMachineName } from '../../remote/machineRowModel'
 import { environmentOfRoute, type EnvironmentEntry } from '../../../../../shared/environments'
 import { environmentStatus } from '../../../../../../packages/client-runtime/src/environments/environmentStatus'
 import { retryEnvironment } from '../../../hooks/useEnvironments'
+import { usePairedMachineName } from '../../../hooks/useMachineIdentity'
 import { tailnetApi } from '../../../studio/tailnet'
 import { copy } from '../../../../../shared/copy'
 
@@ -226,7 +227,7 @@ function MachineRow({
   const state = environment ? environmentStatus(environment, now) : null
   const answering = state?.kind === 'ready'
   const action = listening ? (state?.action ?? null) : null
-  const name = shortMachineName(connection.machineName)
+  const name = usePairedMachineName(connection.machineName, shortMachineName(connection.machineName))
   // A machine that answers gets no line under its name: green is the whole message.
   const stateText = listening && state && !answering ? state.words : ''
   const ink = listening ? 'text-[color:var(--text-default)]' : 'text-[color:var(--text-disabled)]'

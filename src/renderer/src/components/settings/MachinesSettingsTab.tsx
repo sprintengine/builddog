@@ -21,6 +21,7 @@ import {
   GhostButton,
   InlineNotice,
   Input,
+  MachineKindGlyph,
   OutlineButton,
   ProviderRow,
   ProviderStateId,
@@ -29,6 +30,7 @@ import {
   WorkingMark,
 } from '../ui'
 import { MachineMarkPicker, MachineRowMark } from './MachineMarkPicker'
+import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { AddSshMachine, SshMachineActions, SshMachineDetail, useSshMachines } from './SshMachinesSection'
 import { ContainerMachineDetail, NewContainerForm } from './ContainerMachinesSection'
@@ -104,6 +106,7 @@ export function MachinesSettingsTab({
   const { listing, refresh } = useExecutionHosts({ all: true, refreshOnMount: true })
   // A container is a machine, listed with the rest (docs/design/container-chats.md).
   const environments = useEnvironments()
+  const nameMachine = useMachineNamer()
   const sshOn = window.api?.sshMachinesEnabled === true
   const { machines: sshMachines } = useSshMachines(sshOn ? window.api : null)
   const [refreshing, setRefreshing] = useState(false)
@@ -152,9 +155,6 @@ export function MachinesSettingsTab({
       ) : null}
 
       <section className="space-y-2">
-        <SettingsSectionTitle count={environments.length || undefined}>
-          {copy.settings.machinesSettingsTab.machines}
-        </SettingsSectionTitle>
         <SettingCard as="ul" ariaLabel={copy.settings.machinesSettingsTab.machines}>
           {environments.map((entry) => {
             const key = environmentKey(entry)
@@ -181,6 +181,8 @@ export function MachinesSettingsTab({
                 : [<React.Fragment key={formatEnvironmentRoute(route)}>{detail}</React.Fragment>]
             })
             const isOpen = expanded === key
+            // The name the person gave the machine, else its own. The picker keeps its own name in view.
+            const shownName = nameMachine(entry.machine, entry.displayName)
             const act = (): void => {
               // An SSH machine's Sign in is the person's own connect: ssh may
               // then ask them (a new host key, a password) in Studio's dialogs,
@@ -197,15 +199,18 @@ export function MachinesSettingsTab({
                 surface="card"
                 icon={
                   status.tone === 'working' ? (
-                    <WorkingMark label={`${entry.displayName}: ${status.words}`} className="size-icon-lg" />
+                    <WorkingMark label={`${shownName}: ${status.words}`} className="size-icon-lg" />
                   ) : best.kind === 'local' ? (
-                    <span aria-hidden="true" className="size-icon-lg" />
+                    // This machine has no colour of its own here, so its glyph is drawn in the muted ink.
+                    <span aria-hidden="true" className="inline-flex text-[color:var(--text-muted)]">
+                      <MachineKindGlyph kind="desktop" className="size-icon-lg" />
+                    </span>
                   ) : (
                     <MachineRowMark machine={entry.machine} />
                   )
                 }
                 recessed={status.kind === 'offline'}
-                name={entry.displayName}
+                name={shownName}
                 version={
                   host?.isDefaultDistro ? 'default' : (entry.descriptor?.serverVersion ?? ssh?.server?.version ?? null)
                 }
@@ -227,13 +232,13 @@ export function MachinesSettingsTab({
                       <MachineMarkPicker machine={entry.machine} name={entry.displayName} />
                     ) : null}
                     {status.action && status.actionLabel ? (
-                      <OutlineButton size="xs" aria-label={`${status.actionLabel}, ${entry.displayName}`} onClick={act}>
+                      <OutlineButton size="xs" aria-label={`${status.actionLabel}, ${shownName}`} onClick={act}>
                         {status.actionLabel}
                       </OutlineButton>
                     ) : null}
                     {ssh ? <SshMachineActions machine={ssh} api={window.api} /> : null}
                     {hostId && (best.kind === 'local' || (host && settingsOf(hostId).enabled)) ? (
-                      <AgentClisLink hostId={hostId} label={entry.displayName} onShow={onShowAgentClis} />
+                      <AgentClisLink hostId={hostId} label={shownName} onShow={onShowAgentClis} />
                     ) : null}
                   </>
                 }

@@ -1,7 +1,6 @@
 import { apiModules } from '../../../preload/api-surface'
 import type { ClientCapability } from '../../../shared/client-capabilities'
 import type { ElectronApi } from '../../../shared/electron-api'
-import type { SprintEngineAuthState } from '../../../shared/ipc/account'
 import type { OpenExternalResult } from '../../../shared/ipc/window'
 import { browserPlatform } from './browserPlatform'
 import { browseServerFolders } from '../studio/webTab'
@@ -102,25 +101,16 @@ function diagnosticsOnLoopback(): boolean {
   return loopback && new URLSearchParams(window.location.search).get('diagnostics') === '1'
 }
 
-const SIGNED_OUT: SprintEngineAuthState = {
-  authenticated: false,
-  user: null,
-  selectedOrganization: null,
-  status: 'signed_out',
-  message: null,
-}
-
 /**
  * The empty state of each shell feature a web tab does not have, for the
  * calls the app makes as it boots: no window to place
- * or menu to label, no shell caches, no account signed in. Typed, so a shape
+ * or menu to label, no shell caches. Typed, so a shape
  * the app reads cannot drift from what it gets.
  */
 const browserEmptyStates = {
   getWindowState: async () => null,
   getWindowPlacement: async () => null,
   updateAppMenuAccelerators: async () => ({ ok: true as const }),
-  authGetState: async () => SIGNED_OUT,
   editorRevealClaim: async () => null,
   // The desktop's browser pane; a tab shows previews instead, and has no pane to note.
   browserNoteActive: async () => undefined,
@@ -140,7 +130,6 @@ const browserEmptyStates = {
   // Nor a machine of its own to keep awake: the desktop's agents are the desktop's.
   getKeepAwake: async () => null,
   setKeepAwake: async () => null,
-  // Nor the desktop's disk and credentials to publish an artifact with.
   // The tab's own console is its diagnostics log.
   logDiagnostic: async (input) => {
     console.info('[diagnostics]', input)

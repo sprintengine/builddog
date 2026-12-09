@@ -52,7 +52,6 @@ import {
   findBuiltinSkill,
   resolveSkillById,
 } from './builtin-skills'
-import { SprintEngineAuthBridge } from './auth-service'
 import { createMainDiagnostics } from './main-diagnostics'
 import { listKnownWorkspaceRoots, uniqueResolvedRoots } from './workspace-roots'
 import {
@@ -216,7 +215,6 @@ export function createAppServices(
   // Learn the default WSL distribution's name once, in the background, so a WSL
   // launch built later can name it with `-d` (Windows only; a no-op elsewhere).
   primeDefaultWslDistro()
-  const sprintengineAuth = new SprintEngineAuthBridge()
   // What the agents are set up with (MCP sync, the built-in skills, the config
   // import): the shell's own uses, for the launches it prepares.
   const agentServices = createStudioAgentServices()
@@ -1290,7 +1288,7 @@ export function createAppServices(
   // server. It offers what only a screen can serve (phase 6, 6.3, decision
   // R78): the browser and the canvas, the editor and tours, and previews. The
   // terminal and agent tools are the server's own, as the terminals are, and
-  // so are `artifacts.*`, `extension.*` and `plugin.*`.
+  // so are `extension.*` and `plugin.*`.
   const desktopShell = createDesktopShellTools({
     transport: server.shellTransport(),
     version: app.getVersion(),
@@ -1558,7 +1556,6 @@ export function createAppServices(
     githubTokenStore,
     logMainPerfEvent,
     mcpConfigService,
-    sprintengineAuth,
     agentLaunchSettings,
     hosts,
     editorRevealBroker,

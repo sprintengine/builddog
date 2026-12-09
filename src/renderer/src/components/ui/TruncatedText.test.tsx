@@ -19,15 +19,26 @@ afterEach(() => {
   act(() => root.unmount())
   host.remove()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 // In a column that centres its children, a wrapper free to grow takes the text's
 // own width: the text then fits, the tooltip comes off, and the two layouts swap
 // every frame. jsdom has no layout, so what is held here is the wrapper's cap.
+// A cut line slides under the pointer, so its tooltip is for a person whom
+// nothing slides for: one who asked for less motion.
 test('the tooltip wrapper is held to the width the bare text had', () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))
   vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(400)
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200)
   act(() => root.render(<TruncatedText as="h2" text="A title longer than its column" />))
   const wrapper = host.querySelector('h2')?.parentElement
   expect(wrapper?.className).toContain('max-w-full')
+})
+
+test('a cut line that can slide has no tooltip saying the same words', () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(400)
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200)
+  act(() => root.render(<TruncatedText as="h2" text="A title longer than its column" />))
+  expect(host.querySelector('h2')?.parentElement).toBe(host)
 })

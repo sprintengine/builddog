@@ -525,16 +525,6 @@ type ConversationProviderAuth = ManifestAuth
 type ConversationProviderAdapterSpec =
   { kind: 'declarative' } | { kind: 'trusted-executable'; entry: string; sha256: string }
 
-type OpenAiCompatibleProviderConfig = {
-  baseUrl: string
-  chatCompletionsPath?: string
-  // Absolute path to an OpenAI-shaped models endpoint (`{ data: [{ id, name? }] }`).
-  // When set, the provider supports a live model catalog (e.g. OpenRouter's
-  // `/api/v1/models`) and the manifest `models` list is only a seed/fallback used
-  // for the spawn default and connection test.
-  modelsPath?: string
-}
-
 export type ConversationProviderManifest = {
   kind: 'provider'
   id: string
@@ -545,7 +535,6 @@ export type ConversationProviderManifest = {
   models: StudioProviderModel[]
   auth?: ConversationProviderAuth
   adapter?: ConversationProviderAdapterSpec
-  openaiCompatible?: OpenAiCompatibleProviderConfig
   signature?: ModuleSignature
 }
 

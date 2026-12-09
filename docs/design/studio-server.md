@@ -1265,7 +1265,9 @@ dropdown in New chat list environments, whatever kind of machine each is. A
 chat New chat starts on any machine but this computer and its WSL
 distributions is started by that environment's own `conversation.create`, by
 its route, in one of its projects or in a folder typed for it
-(`new-chat-folder`); the agent CLIs it offers are that machine's.
+(`new-chat-folder`), which the folder field finds by listing that machine's
+folders as a path is typed (`files.listFolders`, `new-chat-folder-browse`); the
+agent CLIs it offers are that machine's.
 
 Every chat record a desktop keeps is its own chat (data format 10 deleted the
 records that stood for another machine's chats). Another machine's chat is a

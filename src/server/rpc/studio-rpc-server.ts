@@ -22,11 +22,11 @@ import {
   STUDIO_CLIENT_TOOLS_CAPABILITY,
   STUDIO_BOARD_FILES_CAPABILITY,
   STUDIO_FILE_SYSTEM_CAPABILITY,
+  STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_GIT_CAPABILITY,
   STUDIO_WORKTREES_CAPABILITY,
   STUDIO_WORKSPACE_SYNC_CAPABILITY,
   STUDIO_EXTENSIONS_CAPABILITY,
-  STUDIO_ARTIFACTS_CAPABILITY,
   STUDIO_ACCESS_CAPABILITY,
   STUDIO_WEB_DEVICES_CAPABILITY,
   STUDIO_WEB_TAB_CAPABILITY,
@@ -89,7 +89,6 @@ import type { ClientToolRegistry } from '../tools/client-tool-registry'
 import type { StudioFiles } from './studio-files'
 import type { StudioFileSystem } from '../files/studio-file-system'
 import type { StudioExtensions } from '../extensions/extensions-domain'
-import type { StudioArtifacts } from '../artifacts/artifacts-domain'
 import type { StudioAccessDomain } from './studio-access'
 import type { StudioWebDevicesDomain } from './studio-web-devices'
 import type { StudioWebTabDomain } from './studio-web-tab'
@@ -201,8 +200,6 @@ export type StudioRpcServerOptions = {
   workspaceSync?: StudioWorkspaceSync
   /** The marketplace, the CLI catalogue, the scaffold and the feeds. Advertised as `extensions` only when given. */
   extensions?: StudioExtensions
-  /** Where the Studio publishes its agents' pages. Advertised as `artifacts` only when given. */
-  artifacts?: StudioArtifacts
   /** Who may reach the agents from this machine. Advertised as `access` only when given. */
   access?: StudioAccessDomain
   /** The web listener's paired browsers, read when asked. Advertised as `web-devices` only while it gives one. */
@@ -342,7 +339,9 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
       (capability) =>
         (capability !== STUDIO_CLIENT_TOOLS_CAPABILITY || options.tools !== undefined) &&
         (capability !== STUDIO_BOARD_FILES_CAPABILITY || options.files !== undefined) &&
-        ((capability !== STUDIO_FILE_SYSTEM_CAPABILITY && capability !== STUDIO_FILES_CAPABILITY) ||
+        ((capability !== STUDIO_FILE_SYSTEM_CAPABILITY &&
+          capability !== STUDIO_FILES_CAPABILITY &&
+          capability !== STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY) ||
           options.fileSystem !== undefined) &&
         (capability !== STUDIO_GIT_CAPABILITY || options.git !== undefined) &&
         (capability !== STUDIO_WORKTREES_CAPABILITY || options.worktrees !== undefined) &&
@@ -394,7 +393,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_CANVAS_BOARDS_CAPABILITY || options.canvas !== undefined) &&
         (capability !== STUDIO_EXTENSIONS_CAPABILITY || options.extensions !== undefined) &&
-        (capability !== STUDIO_ARTIFACTS_CAPABILITY || options.artifacts !== undefined) &&
         (capability !== STUDIO_ACCESS_CAPABILITY || options.access !== undefined) &&
         (capability !== STUDIO_WEB_DEVICES_CAPABILITY || (options.webDevices?.() ?? null) !== null) &&
         (capability !== STUDIO_WEB_TAB_CAPABILITY || (options.webTab?.() ?? null) !== null) &&
@@ -427,7 +425,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.worktrees ? { worktrees: options.worktrees } : {}),
     ...(options.workspaceSync ? { workspaceSync: options.workspaceSync } : {}),
     ...(options.extensions ? { extensions: options.extensions } : {}),
-    ...(options.artifacts ? { artifacts: options.artifacts } : {}),
     ...(options.access ? { access: options.access } : {}),
     ...(options.webDevices ? { webDevices: options.webDevices } : {}),
     ...(options.webTab ? { webTab: options.webTab } : {}),
@@ -506,7 +503,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.canvas ? { canvas: options.canvas } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
-        ...(options.artifacts ? { artifacts: options.artifacts } : {}),
         ...(options.access ? { access: options.access } : {}),
         ...(options.webDevices ? { webDevices: options.webDevices } : {}),
         ...(options.webTab ? { webTab: options.webTab } : {}),
@@ -567,7 +563,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.canvas ? { canvas: options.canvas } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
-        ...(options.artifacts ? { artifacts: options.artifacts } : {}),
         ...(options.access ? { access: options.access } : {}),
         ...(options.webDevices ? { webDevices: options.webDevices } : {}),
         ...(options.webTab ? { webTab: options.webTab } : {}),

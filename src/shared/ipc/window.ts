@@ -218,16 +218,3 @@ export type AppUpdateState = {
 
 export type AppUpdateCheckResult =
   { ok: true; state: AppUpdateState; message: string } | { ok: false; state: AppUpdateState; message: string }
-
-export type SessionUser = {
-  id: string
-  email: string | null
-  displayName: string | null
-  /**
-   * The provider profile photo, ready to render: a `data:` URL served from the
-   * main process's on-disk cache, never the provider's remote URL.
-   * Null when the account has no photo or the bytes could not be fetched —
-   * the renderer falls back to initials either way.
-   */
-  photoUrl: string | null
-}

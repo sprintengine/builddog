@@ -1057,6 +1057,15 @@ samp,
   color: color-mix(in oklab, var(--text-strong) 30%, #ff5a5f);
 }
 
+/* Slate's conversation sits below the sidebar, not above it (owner ruling
+ * 2026-12-08): the raised paper that every other dark theme reads on was too
+ * light here for long reading. The conversation is the darkest ground in the
+ * window but the terminal, and the sidebar's grey frames it. A rule here, since
+ * a theme's file of colours has no name for the conversation's ground. */
+:root[data-theme="slate"] {
+  --agent-surface: #1c1c1c;
+}
+
 /* Dark keeps the conversation on its black: --bg-app, the window frame's own
  * ground, so the frame, the conversation and the tab strip over it (which
  * follows --agent-surface, see the tab strip rules) are one black and only the
@@ -4302,5 +4311,46 @@ body[data-selection-pane-focused]
 @media (prefers-reduced-motion: reduce) {
   .stacked-progress-pulse {
     animation: none;
+  }
+}
+
+/* Text too long for its box runs to the box's edge and fades out over its last
+   few characters, in place of three dots (owner ruling 2026-12-08). Every
+   single-line cut in the app is Tailwind's `truncate`, so this one rule is all
+   of them.
+
+   The fade is a mask, and it is on only while text is hidden: the animation's
+   timeline is the box's own inline scroll, which does not exist for a box whose
+   text fits, so a short name beside an icon keeps its last letters at full ink.
+   The same timeline tells the fade where the text stands. At the start only
+   the far edge fades. Slid along under the pointer (utils/truncateMarquee) the
+   near edge fades too, and at the end the far edge clears.
+
+   A browser without scroll timelines keeps the three dots. Text clamped to
+   several lines (`line-clamp-*`) keeps them as well: a paragraph has no edge to
+   fade into. */
+@supports (animation-timeline: scroll()) {
+  .truncate {
+    text-overflow: clip;
+    animation: truncate-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+
+  /* A mask hides the focus ring, which is drawn outside the box. */
+  .truncate:focus-visible {
+    animation: none;
+  }
+}
+
+@keyframes truncate-fade {
+  0% {
+    mask-image: linear-gradient(to right, transparent 0, black 0, black calc(100% - 2em), transparent);
+  }
+  2%,
+  98% {
+    mask-image: linear-gradient(to right, transparent 0, black 1em, black calc(100% - 2em), transparent);
+  }
+  100% {
+    mask-image: linear-gradient(to right, transparent 0, black 1em, black 100%, transparent);
   }
 }

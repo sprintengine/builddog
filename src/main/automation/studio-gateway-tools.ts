@@ -6,7 +6,6 @@ import { CONVERSATION_MUTATION_TOOL_NAMES } from './conversation-tools'
 import { CONVERSATION_PULL_REQUEST_MUTATION_TOOL_NAMES } from './conversation-pull-request-tools'
 import { TAILNET_MUTATION_TOOL_NAMES } from './tailnet/tailnet-tools'
 import { TOUR_MUTATION_TOOL_NAMES } from './tour-tools'
-import { ARTIFACTS_MUTATION_TOOL_NAMES } from '../artifacts/artifacts-tools'
 import { EXTENSION_MUTATION_TOOL_NAMES } from './extension-tools'
 import {
   mcpToolWireName,
@@ -72,10 +71,6 @@ const APP_MUTATION_TOOLS = new Set([
   // on the owner's behalf. `tour.status` only reads.
   ...TOUR_MUTATION_TOOL_NAMES,
   'workspace.create',
-  // Publishing, changing or removing an artifact writes to the person's
-  // artifacts site with this machine's credentials. Served on the local
-  // socket only (`localOnlyGatewayToolReason`); listing and reading stay reads.
-  ...ARTIFACTS_MUTATION_TOOL_NAMES,
   // Making an extension project writes a folder on this machine's disk, at a
   // path the caller names. Served on the local socket only
   // (`localOnlyGatewayToolReason`); reading the guide stays a read.

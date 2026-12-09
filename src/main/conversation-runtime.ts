@@ -171,7 +171,6 @@ import {
   type ConversationProviderEventStream,
 } from './providers/conversation-provider-adapter'
 import { createMockConversationProvider } from './providers/mock-conversation-provider'
-import { createOpenAiCompatibleProvider } from './providers/openai-compatible-provider'
 import { CLAUDE_AGENT_PROVIDER_ID, createClaudeAgentProvider } from './providers/claude-agent-provider'
 import { createCodexConversationProvider } from './providers/codex-conversation-provider'
 import { ACP_PROFILES, createAcpConversationProvider } from './providers/acp-conversation-provider'
@@ -379,7 +378,7 @@ export type ConversationRuntimeOptions = {
   planStore?: ConversationPlanStore
   resolveSkills?: ConversationSkillsResolver
   adapters?: ConversationProviderAdapter[]
-  secretStore?: Pick<ProviderSecretStore, 'getStatus'> & Partial<Pick<ProviderSecretStore, 'resolveSecret'>>
+  secretStore?: Pick<ProviderSecretStore, 'getStatus'>
   getProviderById?: typeof getConversationProviderById
   stat?: typeof stat
   // How transcript lines reach disk; tests shorten the delta flush or stub the
@@ -591,8 +590,7 @@ type HeldToLimit = {
 
 export class ConversationRuntime {
   private readonly adapters = new Map<string, ConversationProviderAdapter>()
-  private readonly secretStore: Pick<ProviderSecretStore, 'getStatus'> &
-    Partial<Pick<ProviderSecretStore, 'resolveSecret'>>
+  private readonly secretStore: Pick<ProviderSecretStore, 'getStatus'>
   private readonly getProviderById: typeof getConversationProviderById
   private readonly stat: typeof stat
   private readonly eventLog: ConversationEventLog
@@ -704,10 +702,6 @@ export class ConversationRuntime {
     }
     const defaultAdapters = [
       createMockConversationProvider(),
-      createOpenAiCompatibleProvider({
-        getProviderById: this.getProviderById,
-        resolveSecret: (providerId) => this.resolveSecret(providerId),
-      }),
       createClaudeAgentProvider({ ...studioGateway, ...extensionContributions }),
       createCodexConversationProvider({ ...studioGateway, ...extensionContributions }),
       ...ACP_PROFILES.map((profile) => createAcpConversationProvider(profile, studioGateway)),
@@ -3157,16 +3151,12 @@ export class ConversationRuntime {
       }
     }
 
-    // Providers with a live catalog (e.g. OpenRouter) accept any model id from
-    // their `/models` endpoint, which is not in the static seed list — so only
-    // enforce seed membership for static-only providers. Agent-harness
-    // providers ride a local CLI whose model vocabulary (aliases like
-    // 'opus[1m]', full model ids, custom ids) is far wider than the manifest
-    // seed, so the CLI is the validator there too. A truly invalid model is
-    // surfaced by the provider as a `turn_failed` model error at call time.
-    const supportsDynamicModels =
-      Boolean(registryProvider?.manifest.openaiCompatible?.modelsPath) ||
-      registryProvider?.manifest.providerType === 'agent-harness'
+    // Agent-harness providers ride a local CLI whose model vocabulary (aliases
+    // like 'opus[1m]', full model ids, custom ids) is far wider than the
+    // manifest seed, so the CLI is the validator there. A truly invalid model
+    // is surfaced by the provider as a `turn_failed` model error at call time.
+    // Seed membership is enforced only for a provider with a fixed list.
+    const supportsDynamicModels = registryProvider?.manifest.providerType === 'agent-harness'
     if (!input.modelId.trim()) return { ok: false, message: copy.main.conversationRuntime.conversationModelIsInvalid }
     if (!supportsDynamicModels) {
       const models = registryProvider?.manifest.models.map((model) => model.id) ?? adapter?.listModels() ?? []
@@ -3236,20 +3226,7 @@ export class ConversationRuntime {
   }
 
   private getAdapterForProviderId(providerId: string): ConversationProviderAdapter | undefined {
-    const direct = this.adapters.get(providerId)
-    if (direct) return direct
-    const provider = this.getProviderById(providerId)
-    if (provider?.manifest.openaiCompatible) return this.adapters.get('openai-compatible-api')
-    return undefined
-  }
-
-  private async resolveSecret(
-    providerId: string,
-  ): Promise<{ ok: true; value: string } | { ok: false; message: string }> {
-    if (!this.secretStore.resolveSecret) {
-      return { ok: false, message: copy.main.conversationRuntime.conversationProviderSecretResolverIs }
-    }
-    return this.secretStore.resolveSecret(providerId)
+    return this.adapters.get(providerId)
   }
 
   private cancelActiveTurn(session: RuntimeSession): void {

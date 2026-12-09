@@ -144,6 +144,11 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // Starting a chat, or a fork of one: `conversation:operate` carries `conversation:create`.
   'conversation.create': CHAT_OPERATE,
   'conversation.fork': CHAT_OPERATE,
+  // The folders inside a folder, for New chat's field: reached with starting
+  // a chat, and held by its path to where this device could start one (a
+  // folder Studio knows it may change). The files' own scope is not asked,
+  // and a device that only reads files does not reach it.
+  'files.listFolders': CHAT_OPERATE,
   // Stopping an agent's watch on a pull request it opened.
   'pullRequests.unwatch': CHAT_OPERATE,
   // Publishing a server the chat linked, one that listens on this machine's
@@ -479,10 +484,6 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'extensionScaffold.target',
           'extensionScaffold.create',
         ],
-      ],
-      [
-        'where this machine publishes agents’ pages: the setting and the token it holds, a set-up that signs in to the host, and the person’s set-up question: an owner’s (a device lists, searches and reads the site through the gateway’s `artifacts.*` read tools; publishing, changing, removing and setting up stay on the local socket)',
-        ['artifacts.settings', 'artifacts.setUp', 'artifacts.answerSetupQuestion', 'artifacts.setupQuestions'],
       ],
       [
         'who reaches this machine’s agents from this machine: the gateway’s socket and bridge script, and the clients of its loopback HTTP endpoint: an owner’s, never a device’s (a device that could list or revoke them could widen or end what it did not grant)',

@@ -139,7 +139,6 @@ test('app-lifecycle', async () => {
           prepareForInstall = prepare
         },
       } as unknown as Parameters<typeof registerAppLifecycle>[0]['updateService'],
-      handleAuthCallback: () => undefined,
     })
 
     const beforeQuit = appEvents.get('before-quit') ?? []
@@ -224,7 +223,6 @@ test('app-lifecycle', async () => {
         checkForUpdates: async () => undefined,
         setPrepareForInstall: () => undefined,
       } as unknown as Parameters<typeof registerAppLifecycle>[0]['updateService'],
-      handleAuthCallback: () => undefined,
     })
     const splitQuit = appEvents.get('before-quit') ?? []
     splitQuit[0]({ preventDefault: () => undefined })
@@ -270,7 +268,6 @@ test('app-lifecycle', async () => {
         checkForUpdates: async () => undefined,
         setPrepareForInstall: () => undefined,
       } as unknown as Parameters<typeof registerAppLifecycle>[0]['updateService'],
-      handleAuthCallback: () => undefined,
     })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {

@@ -384,15 +384,6 @@ export const STUDIO_CHAT_LIFECYCLE_CAPABILITY = 'chat-lifecycle' as const
 export const STUDIO_EXTENSIONS_CAPABILITY = 'extensions' as const
 
 /**
- * Where a Studio publishes its agents' pages (`artifacts.ts`): Settings ▸
- * Artifacts read and set up (`artifacts.settings`, `artifacts.setUp`), and the
- * question put to the person before an agent's set-up changes anything
- * (`artifacts.setupQuestions`, `artifacts.answerSetupQuestion`). Offered where
- * the Studio publishes them (a desktop's).
- */
-export const STUDIO_ARTIFACTS_CAPABILITY = 'artifacts' as const
-
-/**
  * Who may reach this Studio's agents from this machine (`access.ts`): the
  * agents' gateway as it stands (`gateway.status`), the tokens its loopback
  * HTTP endpoint admits (`mcpHttp.*`), and the apps paired with its owner
@@ -462,6 +453,16 @@ export const STUDIO_BROWSER_TABS_CAPABILITY = 'browser-tabs' as const
  * a folder that Studio knows. Served with `conversation-create`.
  */
 export const STUDIO_NEW_CHAT_FOLDER_CAPABILITY = 'new-chat-folder' as const
+
+/**
+ * `files.listFolders`: the folders inside a folder on that machine, each
+ * marked when it is a git repository, with `~` read as the home folder. New
+ * chat walks the machine's disk with it to find the folder a chat starts in.
+ * It is held as a create in that folder is (`conversation:create`): an owner
+ * names any folder, and any other client only one that Studio knows it may
+ * change. Served with `file-system`.
+ */
+export const STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY = 'new-chat-folder-browse' as const
 
 /**
  * `conversation.create` takes `mode` (`plan` or `ask`): the mode every turn of
@@ -619,7 +620,6 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CANVAS_BOARDS_CAPABILITY,
   STUDIO_CHAT_EXPORT_CAPABILITY,
   STUDIO_EXTENSIONS_CAPABILITY,
-  STUDIO_ARTIFACTS_CAPABILITY,
   STUDIO_ACCESS_CAPABILITY,
   STUDIO_WORKSPACE_SYNC_CAPABILITY,
   STUDIO_WEB_DEVICES_CAPABILITY,
@@ -642,6 +642,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
+  STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
 ] as const
 
 /**

@@ -85,7 +85,6 @@ import {
   listConversationProviderRegistryEntries,
   listPluginRegistryEntries,
 } from './plugin-registry-instance'
-import { listOpenAiCompatibleModels } from './providers/openai-compatible-provider'
 import { getSharedCredentialStore } from './secret-store'
 import { cliForConversationProvider } from '../shared/conversation-harness'
 import { copy } from '../shared/copy'
@@ -337,11 +336,14 @@ export function createConversationService(
         }
       const nativeModels = runtime.getNativeProviderModels(input.providerId)
       if (nativeModels) return { ok: true, models: nativeModels }
-      return listOpenAiCompatibleModels({
-        providerId: input.providerId,
-        getProviderById: getConversationProviderById,
-        resolveSecret: (providerId) => secretStore.resolveSecret(providerId),
-      })
+      // A chat saved with a provider that this build no longer has (a model
+      // endpoint Studio once called itself) lands here, and is told so.
+      return {
+        ok: false,
+        message: getConversationProviderById(input.providerId)
+          ? copy.main.conversationService.providerDoesNotExposeA
+          : copy.main.conversationService.conversationProviderIsNotInstalled,
+      }
     },
     resolveSignIn(input: ConversationProviderSignInInput): Promise<ConversationProviderSignInResult> {
       return resolveConversationSignIn(input)

@@ -364,8 +364,15 @@ export type MachineKind = (typeof MACHINE_KINDS)[number]
 export const MACHINE_COLOURS = ['blue', 'teal', 'cyan', 'orange', 'yellow', 'violet', 'red', 'neutral'] as const
 export type MachineColour = (typeof MACHINE_COLOURS)[number]
 
-/** A person's override for one machine. Absent fields read as the default. */
-export type MachineMarkSetting = { kind?: MachineKind; colour?: MachineColour }
+/** The longest name a person can give a machine; a longer one is cut to it. */
+export const MACHINE_NAME_MAX_LENGTH = 40
+
+/**
+ * A person's override for one machine. Absent fields read as the default.
+ * `name` is what this client calls the machine in place of its host name. It
+ * is this client's own and is never sent to the machine it names.
+ */
+export type MachineMarkSetting = { kind?: MachineKind; colour?: MachineColour; name?: string }
 /** Overrides, keyed by machine id. */
 export type MachineMarkSettings = Record<string, MachineMarkSetting>
 

@@ -389,34 +389,6 @@
       "sha256": "7fa625eb6d6a39fdc7eeeeaea16d5ddcd59aa8c05bbad45b8308e8b3ec9450f2"
     },
     {
-      "name": "artifacts.setup",
-      "sha256": "3dc79942327a36d03c77bacd343c2210225376072deeab0f7664a683ce990c56"
-    },
-    {
-      "name": "artifacts.publish",
-      "sha256": "f2e222cfe2666e40423111f93106305f3a01a46bace81b8e85de1f5e8384960f"
-    },
-    {
-      "name": "artifacts.list",
-      "sha256": "922872505ed30d99021e96c81de72785e40b053ee19ac255b83fb041361d41e1"
-    },
-    {
-      "name": "artifacts.search",
-      "sha256": "69affed110e17f33126ac6b3a7e0288c2fce1ad1065fd1dec8425f508fc73e46"
-    },
-    {
-      "name": "artifacts.get",
-      "sha256": "75ac416f44c41e9d13be525899be3d6c6f433dd64497d1f107791a11612ca31a"
-    },
-    {
-      "name": "artifacts.update",
-      "sha256": "cf8d6eb7280357faab5445f84d6e66df710b052cf4d8a133345f529ac9aa0fdc"
-    },
-    {
-      "name": "artifacts.delete",
-      "sha256": "bf0cf483eccb6e8a045573c2e085f0586fc7de765597ac3695d860d2d12c28b5"
-    },
-    {
       "name": "extension.list",
       "sha256": "1f0359d10aad16427deb2ddcf9c011acad5d401676c2be1c291b13ca3895add6"
     },
@@ -911,34 +883,6 @@
       "sha256": "7fa625eb6d6a39fdc7eeeeaea16d5ddcd59aa8c05bbad45b8308e8b3ec9450f2"
     },
     {
-      "name": "artifacts.setup",
-      "sha256": "3dc79942327a36d03c77bacd343c2210225376072deeab0f7664a683ce990c56"
-    },
-    {
-      "name": "artifacts.publish",
-      "sha256": "f2e222cfe2666e40423111f93106305f3a01a46bace81b8e85de1f5e8384960f"
-    },
-    {
-      "name": "artifacts.list",
-      "sha256": "922872505ed30d99021e96c81de72785e40b053ee19ac255b83fb041361d41e1"
-    },
-    {
-      "name": "artifacts.search",
-      "sha256": "69affed110e17f33126ac6b3a7e0288c2fce1ad1065fd1dec8425f508fc73e46"
-    },
-    {
-      "name": "artifacts.get",
-      "sha256": "75ac416f44c41e9d13be525899be3d6c6f433dd64497d1f107791a11612ca31a"
-    },
-    {
-      "name": "artifacts.update",
-      "sha256": "cf8d6eb7280357faab5445f84d6e66df710b052cf4d8a133345f529ac9aa0fdc"
-    },
-    {
-      "name": "artifacts.delete",
-      "sha256": "bf0cf483eccb6e8a045573c2e085f0586fc7de765597ac3695d860d2d12c28b5"
-    },
-    {
       "name": "extension.list",
       "sha256": "1f0359d10aad16427deb2ddcf9c011acad5d401676c2be1c291b13ca3895add6"
     },
@@ -1091,18 +1035,6 @@
     {
       "name": "marketplace.list",
       "sha256": "02c043927c31d57cfb7903fb0f45266af46ea83ab166f7ef850332891d4f2962"
-    },
-    {
-      "name": "artifacts.list",
-      "sha256": "922872505ed30d99021e96c81de72785e40b053ee19ac255b83fb041361d41e1"
-    },
-    {
-      "name": "artifacts.search",
-      "sha256": "69affed110e17f33126ac6b3a7e0288c2fce1ad1065fd1dec8425f508fc73e46"
-    },
-    {
-      "name": "artifacts.get",
-      "sha256": "75ac416f44c41e9d13be525899be3d6c6f433dd64497d1f107791a11612ca31a"
     },
     {
       "name": "extension.list",

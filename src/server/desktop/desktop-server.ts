@@ -6,7 +6,6 @@ import { EXTENSION_PROMPT_INPUT_KINDS } from '../../../packages/extension-sdk/sr
 import { backgroundWorkOf, quitStopsOf } from '../core/background-work'
 
 import { SHELL_TOOLSETS, serverAutomationTools } from './shell-toolsets'
-import { shellArtifactsOverControl } from '../artifacts/artifacts-shell-bridge'
 import { shellCanvasOverControl } from '../canvas/canvas-shell-bridge'
 import { createAgentChangelistFeed } from '../../main/agent-changelist-feed'
 import { listTerminalRoots } from '../../main/terminal-runtime'
@@ -140,18 +139,15 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
 
   // Hints from the shell (6.3): what windows show and whether one has focus.
   let anyWindowVisible = true
-  let workspaceWindowVisible = true
   let appFocused = false
   // The desktop's workspace windows open now; none until the shell says.
   let workspaceWindowIds: ReadonlySet<string> = new Set()
   rpc.on(SERVER_EVENTS.hintVisibility, (payload) => {
     const hint = payload as {
       anyWindowVisible?: unknown
-      workspaceWindowVisible?: unknown
       workspaceWindowIds?: unknown
     } | null
     anyWindowVisible = hint?.anyWindowVisible !== false
-    workspaceWindowVisible = hint?.workspaceWindowVisible !== false
     if (Array.isArray(hint?.workspaceWindowIds))
       workspaceWindowIds = new Set(hint.workspaceWindowIds.filter((id): id is string => typeof id === 'string'))
   })
@@ -242,18 +238,6 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       extensions: {
         studioPluginStatus: (workspaceRoot) => rpc.call(SHELL_METHODS.studioPluginStatus, { workspaceRoot }),
         changed: () => modules.hub.deliverChanged(),
-      },
-      // Where this desktop publishes its agents' pages: Settings ▸ Artifacts,
-      // its set-up and the `artifacts.*` tools are this process's. A page's
-      // picture and the question asked with no window showing are the
-      // shell's, asked for over the control channel. The question is asked
-      // in a window only while a workspace window shows, since a pop-out
-      // cannot show it, as in process. The GitHub token is
-      // this process's own store's, and the Cloudflare token is sealed with
-      // this process's cipher.
-      artifacts: {
-        ...shellArtifactsOverControl(rpc, () => workspaceWindowVisible),
-        resolveGitHubToken: () => githubTokenStore.resolveToken(),
       },
       // A chat an SSH machine holds is acted on there, on this process's own
       // client of that machine's Studio, over a stream main opens on its door.
@@ -372,9 +356,6 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const extensions = core.extensions
   // not-copy: A desktop's server is always built with this, so only a programming mistake raises it.
   if (!extensions) throw new Error('A desktop’s BuildDog holds its extensions.')
-  const artifacts = core.artifacts
-  // not-copy: A desktop's server is always built with this, so only a programming mistake raises it.
-  if (!artifacts) throw new Error('A desktop’s BuildDog publishes its artifacts.')
   // `extension.open`'s window half, and an extension's `openPanel`'s: the
   // windows are the shell's, asked over the control channel (extension-open-bridge.ts).
   const extensionOpener = shellExtensionOpenOverControl(rpc)
@@ -456,9 +437,6 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           readMarketplaceRegistry: (input) => extensions.marketplace.read(input),
         }),
       ),
-      // `artifacts.*`: publishing agents' pages from this machine's disk, over
-      // the service Settings ▸ Artifacts sets up.
-      ...artifacts.tools,
       // `extension.*`: what every server that hosts extensions offers its
       // agents (extension-agent-tools.ts). Here a panel or an editor that
       // `extension.open` names is shown by the shell's window, asked over the
