@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState } from "react-native";
 
 import {
   readDesktopSnapshot,
@@ -18,6 +18,7 @@ import {
   type ProjectSummary,
 } from "../features/projects/projectContext";
 import { useToast, type ToastApi } from "../components/Toast";
+import { watchReturnFromBackground } from "../components/appForeground";
 import { shouldShowSignedInNavigation } from "./sessionFlow";
 import { copy as appCopy } from "../../../src/shared/copy";
 
@@ -280,19 +281,18 @@ export function SessionDataProvider({
 
   // Foreground freshness: while a screen draws from the snapshot, the desktop
   // says when a backlog moves (`backlog.changed`) and the phone reads it again.
-  // A backgrounded phone's socket drops, so coming back to the foreground reads
-  // once more for what moved while it was away.
+  // A backgrounded phone's socket drops, so coming back from a real spell in
+  // the background reads once more for what moved while it was away. A socket
+  // that drops in a shorter spell is heard as a change when it comes back.
   useEffect(() => {
     if (!effectiveSession || !shouldShowSignedInNavigation(effectiveSession) || !snapshotWanted) {
       return;
     }
     const stopWatching = watchDesktopBacklog(effectiveSession, () => reloadAfterCommand(effectiveSession));
-    const subscription = AppState.addEventListener("change", (state: AppStateStatus) => {
-      if (state === "active") reloadAfterCommand(effectiveSession);
-    });
+    const stopReturning = watchReturnFromBackground(AppState, () => reloadAfterCommand(effectiveSession));
     return () => {
       stopWatching();
-      subscription.remove();
+      stopReturning();
     };
   }, [effectiveSession, reloadAfterCommand, snapshotWanted]);
 
