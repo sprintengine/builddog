@@ -760,6 +760,7 @@ export const defaultAppSettings = (): AppSettings => ({
   firstRunCliCardDismissed: false,
   hasAdoptedAgentConfig: false,
   conversationImportOffered: false,
+  firstRunSetupDone: false,
   terminalIdleSuspendMinutes: DEFAULT_TERMINAL_IDLE_SUSPEND_MINUTES,
   terminalKeepRecentAlive: DEFAULT_TERMINAL_KEEP_RECENT_ALIVE,
   settleOnPullRequestMerge: true,
@@ -856,6 +857,12 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
       typeof settings?.conversationImportOffered === 'boolean'
         ? settings.conversationImportOffered
         : workspaces.length > 0,
+    // Any settings saved before setup existed belong to a profile that was
+    // already in use, so only a profile with no saved settings at all starts
+    // out not done. The registry arrives from main after this runs, so the
+    // workspace count alone could not tell an upgrade from a fresh profile.
+    firstRunSetupDone:
+      typeof settings?.firstRunSetupDone === 'boolean' ? settings.firstRunSetupDone : settings !== undefined,
     terminalIdleSuspendMinutes: normalizeTerminalIdleSuspendMinutes(settings?.terminalIdleSuspendMinutes),
     terminalKeepRecentAlive: normalizeTerminalKeepRecentAlive(settings?.terminalKeepRecentAlive),
     // Settings ▸ Settled chats, read the way main's copy of them is read
@@ -1190,6 +1197,10 @@ export interface SettingsSliceActions {
   markAgentConfigAdopted: () => void
   /** Record that the first-run import card was answered, by an import or by "not now". */
   markConversationImportOffered: () => void
+  /** Record that first-run setup has opened, which counts as done (see
+   *  `AppSettings.firstRunSetupDone`). Setup makes the import offer itself, so
+   *  the first-run import card is recorded as answered too. */
+  markFirstRunSetupDone: () => void
   /** Set (or clear with `null`) the live outcome of the first-run adoption,
    *  read out as one line in Settings → Agents. */
   setAgentConfigAdoptionResult: (result: AgentConfigAdoptionResult | null) => void
@@ -1911,6 +1922,12 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
 
     markConversationImportOffered: () =>
       set((state) => {
+        state.appSettings.conversationImportOffered = true
+      }),
+
+    markFirstRunSetupDone: () =>
+      set((state) => {
+        state.appSettings.firstRunSetupDone = true
         state.appSettings.conversationImportOffered = true
       }),
 

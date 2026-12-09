@@ -101,3 +101,25 @@ function isConversationImportOfferPending(input: ConversationImportOfferInput): 
   if (input.scan === 'loading') return true
   return input.scan === 'ready' && input.importableCount > 0
 }
+
+// First-run setup (components/setup/) is shown once, on a profile that has
+// never been through it and has nothing in it yet. Every reason not to show
+// it wins over the one reason to: a window that cannot be sure the profile is
+// empty (main's list of chats has not answered) opens on the app, because
+// putting setup in front of a person who already has chats is the worse
+// mistake. Setup is about this desktop, so a browser tab, the phone and a
+// second window never show it.
+export type FirstRunSetupInput = {
+  firstRunSetupDone: boolean
+  /** The primary window of the desktop app, not a browser tab or a second window. */
+  desktopPrimaryWindow: boolean
+  /** True once the saved settings and main's list of chats have both been read. */
+  known: boolean
+  chatCount: number
+  projectCount: number
+}
+
+export function shouldShowFirstRunSetup(input: FirstRunSetupInput): boolean {
+  if (input.firstRunSetupDone || !input.desktopPrimaryWindow || !input.known) return false
+  return input.chatCount === 0 && input.projectCount === 0
+}
