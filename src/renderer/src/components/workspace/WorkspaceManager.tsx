@@ -13,6 +13,7 @@ import {
   shouldShowFirstRunCliCard,
 } from '../../store/onboardingState'
 import { useConversationImportScan } from '../onboarding/useConversationImportScan'
+import { useFirstRunSetup } from '../setup/firstRunSetup'
 import { importableCount } from '../onboarding/conversationImport'
 import { planAgentConfigAdoption } from '../onboarding/agentConfigAdoption'
 import { EmptyState as KitEmptyState, PrimaryButton } from '../ui'
@@ -3212,6 +3213,32 @@ export default function WorkspaceManager() {
     },
     [showNewChatPanel, workspaceWindowId],
   )
+  // First-run setup hands the window back on one new chat, with the chat list
+  // hidden (the sidebar's own hide) and the app rail still showing. The list
+  // comes back when this window gains a chat after that, which is the first
+  // message of the new chat being sent. Chats that setup itself brought in were
+  // already counted, so they do not bring it back early (owner ruling
+  // 2026-12-09: hidden until the first message).
+  const setupHandBacks = useFirstRunSetup((state) => state.handBacks)
+  const chatCountAtSetupHandBack = useRef<number | null>(null)
+  const windowChatCountRef = useRef(windowChatCount)
+  windowChatCountRef.current = windowChatCount
+  // Read through a ref, so the hand-back runs once for each time that setup
+  // ends rather than again whenever the opener's identity changes.
+  const openNewChatPanelRef = useRef(openNewChatPanel)
+  openNewChatPanelRef.current = openNewChatPanel
+  useEffect(() => {
+    if (setupHandBacks === 0) return
+    chatCountAtSetupHandBack.current = windowChatCountRef.current
+    setSidebarCollapsed(true)
+    openNewChatPanelRef.current()
+  }, [setupHandBacks, setSidebarCollapsed])
+  useEffect(() => {
+    const before = chatCountAtSetupHandBack.current
+    if (before === null || windowChatCount <= before) return
+    chatCountAtSetupHandBack.current = null
+    setSidebarCollapsed(false)
+  }, [windowChatCount, setSidebarCollapsed])
   // Closing ON PURPOSE — ×, Escape, or the chat starting — is the one thing
   // besides launch that forgets the draft. Every other way off the door
   // (Back, a sidebar click, a door) only parks it:
@@ -4377,6 +4404,8 @@ export default function WorkspaceManager() {
     })
 
     const onKey = (event: KeyboardEvent) => {
+      // First-run setup lies over the app, and its keys are its own.
+      if (useFirstRunSetup.getState().open) return
       const context = dispatcherContext(event)
       const result = commandDispatcherRef.current.resolve(event, context)
       if (result.kind === 'unmatched') return
@@ -4397,6 +4426,7 @@ export default function WorkspaceManager() {
     // only a tap once the key comes back up with nothing pressed in between,
     // so the gesture is decided on keyup; every other keyup falls through.
     const onKeyUp = (event: KeyboardEvent) => {
+      if (useFirstRunSetup.getState().open) return
       const result = commandDispatcherRef.current.resolveKeyUp(event, dispatcherContext(event))
       if (result.kind !== 'matched') return
       if (runPersonCommand(result.commandId)) {

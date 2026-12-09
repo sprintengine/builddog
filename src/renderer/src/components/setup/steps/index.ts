@@ -1,0 +1,67 @@
+import type { SetupStep, SetupStepId } from '../setupStep'
+import { step as welcome } from './welcome'
+import { step as agents } from './agents'
+import { step as look } from './look'
+import { step as behave } from './behave'
+import { step as projects } from './projects'
+import { step as clone } from './clone'
+import { step as chats } from './chats'
+import { step as pack } from './pack'
+import { step as machines } from './machines'
+import { step as phone } from './phone'
+import { step as extensions } from './extensions'
+import { step as plugins } from './plugins'
+import { step as done } from './done'
+
+// Every step of first-run setup, and where each one sits. This file is the
+// order and nothing else: a step's content is its own file, and a builder of
+// one step replaces that file and never edits this one.
+//
+// - `full` fills the window with orange: the welcome and the last step.
+// - `core` is one of the five short steps, each with a progress mark.
+// - `hub` is Your pack, whose tiles open its sub-steps.
+// - `sub` is opened from its parent and goes back to it.
+
+export type SetupStepPlace =
+  { kind: 'full' } | { kind: 'core' } | { kind: 'hub' } | { kind: 'sub'; parent: SetupStepId }
+
+export type SetupStepEntry = SetupStep & { id: SetupStepId; place: SetupStepPlace }
+
+const sub = (parent: SetupStepId): SetupStepPlace => ({ kind: 'sub', parent })
+
+const PLACED: Record<SetupStepId, [SetupStep, SetupStepPlace]> = {
+  welcome: [welcome, { kind: 'full' }],
+  agents: [agents, { kind: 'core' }],
+  look: [look, { kind: 'core' }],
+  behave: [behave, { kind: 'core' }],
+  projects: [projects, { kind: 'core' }],
+  clone: [clone, sub('projects')],
+  chats: [chats, { kind: 'core' }],
+  pack: [pack, { kind: 'hub' }],
+  machines: [machines, sub('pack')],
+  phone: [phone, sub('pack')],
+  extensions: [extensions, sub('pack')],
+  plugins: [plugins, sub('pack')],
+  done: [done, { kind: 'full' }],
+}
+
+export const SETUP_STEPS = Object.fromEntries(
+  Object.entries(PLACED).map(([id, [step, place]]) => [id, { ...step, id, place }]),
+) as Record<SetupStepId, SetupStepEntry>
+
+/** The steps that Continue and Back walk through, in order. Sub-steps are opened, never walked to. */
+export const SETUP_ORDER: readonly SetupStepId[] = [
+  'welcome',
+  'agents',
+  'look',
+  'behave',
+  'projects',
+  'chats',
+  'pack',
+  'done',
+]
+
+/** The five short steps that the progress marks count. */
+export const SETUP_CORE_STEPS: readonly SetupStepId[] = SETUP_ORDER.filter(
+  (id) => SETUP_STEPS[id].place.kind === 'core',
+)
