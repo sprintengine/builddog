@@ -1,4 +1,6 @@
 import type { StudioClient } from '../../packages/client-runtime/src/public'
+import type { ExtensionContributionsResult } from '../../packages/studio-protocol/src/public'
+import type { SurfacePanelSession } from '../../packages/surface-reader/src/session'
 import type { Feed } from './feed'
 
 // One client of the gate: the code a surface of Studio really runs, behind one
@@ -27,6 +29,35 @@ export type DeviceReach = {
   ticket(environmentId: string): Promise<{ url: string; origin: string | null }>
 }
 
+/** One surface panel of the server's extensions, as a client names it. */
+export type PanelRef = { extensionId: string; panelId: string; workspaceId: string }
+
+/** The server's surface panels, as this client lists them and draws one. */
+export type PanelReach = {
+  /** The surface panels that the server's extensions offer, read the way this client reads them. */
+  list(): Promise<Array<{ extensionId: string; panelId: string; title: string }>>
+  /** One panel, held the way this client holds it while it shows: closed by the caller. */
+  open(panel: PanelRef): Promise<SurfacePanelSession>
+  /** Hear the sentence this client shows while the server is out of reach, and null once it is back; where it has one. */
+  watchAway?(listener: (away: string | null) => void): () => void
+}
+
+/**
+ * The surface panels in what a server's extensions contribute
+ * (`extension.contributions`), as a window lists them. A window's own list is
+ * drawn by modules that need a screen (its registry, its glyphs), so the gate
+ * reads the same answer on the window's own connection.
+ */
+export function surfacePanelsIn(
+  result: ExtensionContributionsResult,
+): Array<{ extensionId: string; panelId: string; title: string }> {
+  return result.extensions.flatMap((extension) =>
+    (extension.extension.contributes.panels ?? [])
+      .filter((panel) => panel.ui === 'surface')
+      .map((panel) => ({ extensionId: extension.id, panelId: panel.id, title: panel.title })),
+  )
+}
+
 export type Attachment = { name: string; mediaType: string; bytes: Buffer; path: string }
 
 export interface GateClient {
@@ -38,6 +69,8 @@ export interface GateClient {
   readonly simulated: readonly string[]
   /** A paired device's own reach onto the desktop, where it is one. */
   readonly device?: DeviceReach
+  /** The server's surface panels, where this client draws them. */
+  readonly panels?: PanelReach
   /** Follow one chat: everything it hears lands in the feed. */
   follow(chat: ChatRef): Promise<Feed>
   /** Start a chat on the fake provider, the way this client starts one. */

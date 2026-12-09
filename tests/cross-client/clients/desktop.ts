@@ -5,12 +5,23 @@ import { createStudioConversationParts } from '../../../src/renderer/src/compone
 import type { StudioClient, StudioWebSocketConstructor } from '../../../packages/client-runtime/src/public'
 import { configureWindowStudio, windowStudioClient } from '../../../src/renderer/src/studio/windowStudioClient'
 import { followWindowStudioPush } from '../../../src/renderer/src/studio/windowStudioPush'
-import { STUDIO_CONVERSATIONS_CAPABILITY } from '../../../packages/studio-protocol/src/public'
+import {
+  STUDIO_CONVERSATIONS_CAPABILITY,
+  STUDIO_SURFACE_PANELS_CAPABILITY,
+} from '../../../packages/studio-protocol/src/public'
+import { createSurfacePanelSession } from '../../../src/renderer/src/components/extensions/surfaces/surfacePanelSession'
 import { conversationNewChatSeed } from '../../../src/renderer/src/components/workspace/conversationSpawnOptions'
 import type { AgentState } from '../../../src/shared/agent-state'
 import type { ConversationSessionFrame } from '../../../src/shared/conversation-runtime'
 import type { StudioWindowTicket } from '../../../src/shared/studio-connection'
-import { GATE_WINDOW_ORIGIN, MOCK_PROVIDER, type Attachment, type ChatRef, type GateClient } from '../client'
+import {
+  GATE_WINDOW_ORIGIN,
+  MOCK_PROVIDER,
+  surfacePanelsIn,
+  type Attachment,
+  type ChatRef,
+  type GateClient,
+} from '../client'
 import type { Cutter } from '../cutter'
 import { Feed } from '../feed'
 
@@ -105,7 +116,28 @@ export function desktopClient(
       "Electron's preload and main's window tickets: the host asks the server's rpc.windowTicket for each connection, as main does",
       "the chat view's resubscribe if a stream ends (a React hook): the gate subscribes again from its cursor, though the window's client resumes its streams itself across a drop",
       "a New chat's record in its project, which the window writes to main over IPC: the server host writes it",
+      "the window's list of its panels (a registry and glyphs that need a screen): the gate reads `extension.contributions` on the window's client; a panel is held by the pane's own session",
     ],
+    panels: {
+      async list() {
+        const studio = await windowStudioClient(api)
+        return surfacePanelsIn(await studio.request('extension.contributions', {}))
+      },
+      // A pane tab that shows a surface panel of the window's own Studio (SurfacePanelPane.tsx).
+      async open(panel) {
+        const studio = await windowStudioClient(api)
+        if (!studio.supports(STUDIO_SURFACE_PANELS_CAPABILITY))
+          throw new Error('desktop: its BuildDog serves no surface panels')
+        return createSurfacePanelSession({
+          client: studio,
+          panel,
+          openUrl: () => undefined,
+          openChat: () => false,
+          openFile: () => undefined,
+          locale: 'en',
+        })
+      },
+    },
     async follow(chat) {
       const feed = new Feed('desktop')
       let stopped = false

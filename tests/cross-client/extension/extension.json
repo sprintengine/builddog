@@ -1,0 +1,18 @@
+{
+  "manifestVersion": 1,
+  "id": "gate-panel",
+  "version": "1.0.0",
+  "engines": { "studio": ">=0.13.0" },
+  "tier": "worker",
+  "name": "Gate panel",
+  "description": "The cross-client gate's test extension: a counter that every client draws, and two panels written for other catalogues.",
+  "permissions": ["storage:own"],
+  "main": "main.cjs",
+  "contributes": {
+    "panels": [
+      { "id": "counter", "title": "Counter", "icon": "check", "ui": "surface" },
+      { "id": "older", "title": "Older catalogue", "icon": "check", "ui": "surface" },
+      { "id": "newer", "title": "Newer catalogue", "icon": "check", "ui": "surface" }
+    ]
+  }
+}
