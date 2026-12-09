@@ -136,7 +136,7 @@ export function ConversationsScreen({
     chats: rows,
     failures,
     stale,
-    poll,
+    pollAfterChange,
     followChanges,
     loaded,
     refreshing,
@@ -239,7 +239,8 @@ export function ConversationsScreen({
   useFocusEffect(
     useCallback(() => {
       const follow = createChatListFollow({
-        read: () => (AppState.currentState === "active" ? poll() : Promise.resolve()),
+        // Never a read already out, which may predate the change (`pollAfterChange`).
+        read: () => (AppState.currentState === "active" ? pollAfterChange() : Promise.resolve()),
         safetyMs: () => safetyMs.current,
       });
       const stopHearing = followChanges(follow.changed);
@@ -247,7 +248,7 @@ export function ConversationsScreen({
         stopHearing();
         follow.stop();
       };
-    }, [followChanges, poll]),
+    }, [followChanges, pollAfterChange]),
   );
   const showDesktop = streamingDesktops > 1;
   const sections = useMemo<Section[]>(() => {

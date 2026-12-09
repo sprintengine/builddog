@@ -541,7 +541,7 @@ function listWatch(input = {}) {
   const options = { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket };
   const heard = { count: 0 };
   const stop = watchDesktopChatList(target, () => (heard.count += 1), options);
-  return { desktop, heard, stop };
+  return { desktop, heard, stop, target, options };
 }
 
 test("the desktop says when its chat list changed, while the phone listens, and not after", async () => {
@@ -582,4 +582,24 @@ test("a pairing that may not read chats, or a desktop that does not serve them, 
     stop();
     closeDesktopStudios();
   }
+});
+
+test("a desktop that could not be reached when the list opened is subscribed once a read reaches it", async () => {
+  let reachable = false;
+  const { desktop, heard, stop, target, options } = listWatch({
+    ticketStatus: () => (reachable ? 200 : 503),
+    answer: (method) => (method === "conversation.list" ? { conversations: [] } : {}),
+  });
+  await until(() => desktop.ticketHeaders.length > 0, "the first try");
+  await sleep(30);
+  assert.equal(desktop.subscriptions.size, 0, "nothing to subscribe on yet");
+  // The desktop wakes, and the list's next read connects to it.
+  reachable = true;
+  await createDesktopConversationsApi(target, options).list();
+  await until(() => desktop.subscriptions.size > 0, "the subscription");
+  assert.deepEqual([...desktop.subscriptions.values()], ["conversations.changed"]);
+  desktop.push("conversations.changed", { what: "conversations" });
+  await until(() => heard.count >= 1, "the push");
+  stop();
+  closeDesktopStudios();
 });
