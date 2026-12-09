@@ -54,6 +54,7 @@ import {
   matchesChatSearch,
   moveTargets,
   CHAT_LIST_SLOW_POLL_MS,
+  createChatListFollow,
   chatListStaleWords,
   type ChatListRow,
   type ChatRowState,
@@ -74,8 +75,10 @@ type Section = {
   /** The Snoozed shelf: how many chats sleep on it, whether or not it is open. */
   shelf?: { count: number; open: boolean };
 };
-// How often the list in front reads its chats while an agent works.
-const LIST_POLL_MS = 15_000;
+// How long the list in front goes without reading its chats while an agent
+// works. It is a safety net: each desktop says when its list changes, and
+// the list reads then.
+const LIST_POLL_MS = 120_000;
 
 /**
  * Home: chats across every paired desktop, in the desktop sidebar's shape
@@ -134,6 +137,7 @@ export function ConversationsScreen({
     failures,
     stale,
     poll,
+    followChanges,
     loaded,
     refreshing,
     refresh,
@@ -208,32 +212,42 @@ export function ConversationsScreen({
   );
 
   const now = useNow(anyWorking);
+  // How long the safety net waits, read by the follower below each time it
+  // waits, so that an agent starting or stopping does not start it again.
+  const safetyMs = useRef(CHAT_LIST_SLOW_POLL_MS);
+  safetyMs.current = anyWorking ? LIST_POLL_MS : CHAT_LIST_SLOW_POLL_MS;
   // Kept current while in front, not only when navigated back to: coming
   // back to the app, which focus does not announce, reads the chats, and so
-  // does every 15s while an agent works, so a row's "Working" and the bell's
-  // notices built from the list do not stay as they were left. A list read
-  // only on navigation is a list of how things were when the person last
-  // looked, which on a phone can be hours.
+  // does each desktop saying that its list changed, so a row's "Working" and
+  // the bell's notices built from the list do not stay as they were left. A
+  // list read only on navigation is a list of how things were when the person
+  // last looked, which on a phone can be hours.
   useFocusEffect(
     useCallback(() => {
       const subscription = AppState.addEventListener("change", (next) => {
         if (next === "active") void revalidate();
       });
-      // While nothing works, a slow poll still catches a list that moved
-      // without this phone hearing, or a desktop that stopped answering or
-      // dropped this pairing. Both polls ask only the desktops due a read: a
-      // desktop that keeps failing waits out its own backoff (`chatListPollDue`).
-      const timer = setInterval(
-        () => {
-          if (AppState.currentState === "active") void poll();
-        },
-        anyWorking ? LIST_POLL_MS : CHAT_LIST_SLOW_POLL_MS,
-      );
+      return () => subscription.remove();
+    }, [revalidate]),
+  );
+  // A burst of changes is one read, and none starts while another is out
+  // (`createChatListFollow`). A slow safety net still catches a desktop from
+  // before the push, a change this phone did not hear, or a desktop that
+  // stopped answering or dropped this pairing. Every read asks only the
+  // desktops due one: a desktop that keeps failing waits out its own backoff
+  // (`chatListPollDue`).
+  useFocusEffect(
+    useCallback(() => {
+      const follow = createChatListFollow({
+        read: () => (AppState.currentState === "active" ? poll() : Promise.resolve()),
+        safetyMs: () => safetyMs.current,
+      });
+      const stopHearing = followChanges(follow.changed);
       return () => {
-        subscription.remove();
-        clearInterval(timer);
+        stopHearing();
+        follow.stop();
       };
-    }, [anyWorking, poll, revalidate]),
+    }, [followChanges, poll]),
   );
   const showDesktop = streamingDesktops > 1;
   const sections = useMemo<Section[]>(() => {

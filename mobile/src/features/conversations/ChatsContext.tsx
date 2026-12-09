@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { createChatLifecycleApi, type ChatLifecycleApi } from "../../api/chatLifecycle";
 import { chatOffersNow, useChatOffersOf, type PhoneChatOffers } from "../../api/chatOffers";
-import { createDesktopConversationsApi, type ConversationApi } from "../../api/desktopConversations";
+import { createDesktopConversationsApi, watchDesktopChatList, type ConversationApi } from "../../api/desktopConversations";
 import { createTailnetWorkspacesApi, type DesktopWorkspace, type WorkspacesApi } from "../../api/tailnetWorkspaces";
 import type { ApiResult, MobileSession } from "../../api/types";
 import { useToast } from "../../components/Toast";
@@ -119,6 +119,13 @@ export interface ChatsValue {
    * (`chatListPollDue`). What the list's polls call.
    */
   poll: () => Promise<void>;
+  /**
+   * Hear each paired desktop say that its chat list changed, or its
+   * connection come back, while the returned stop is not called
+   * (`watchDesktopChatList`). The list reads again when it hears; this only
+   * listens.
+   */
+  followChanges: (onChanged: () => void) => () => void;
   /** False until the first read has answered. */
   loaded: boolean;
   refreshing: boolean;
@@ -494,8 +501,8 @@ export function ChatsProvider({
   //
   // A poll's read is registered too, so the next poll joins it rather than
   // starting a read that discards it (`generation`): with a desktop slow to
-  // answer, polls every 15 s would otherwise each throw the last away, and
-  // nothing would ever land. A person's own asking does not join a poll,
+  // answer, polls close together would otherwise each throw the last away,
+  // and nothing would ever land. A person's own asking does not join a poll,
   // which only asked the desktops due a read; it supersedes it.
   const inFlight = useRef<{ clients: typeof chatClients; reading: Promise<void>; onlyDue: boolean } | null>(null);
   const start = useCallback(
@@ -527,6 +534,17 @@ export function ChatsProvider({
     if (joined && joined.clients === chatClients) return joined.reading;
     return start("recent", true);
   }, [chatClients, start]);
+  // The screenshot harness's fake desktop says nothing, so it is not listened to.
+  const followChanges = useCallback(
+    (onChanged: () => void) => {
+      if (conversationsApiOverride) return () => undefined;
+      const stops = chatClients.map(({ session }) => watchDesktopChatList(studioTargetOf(session), onChanged));
+      return () => {
+        for (const stop of stops) stop();
+      };
+    },
+    [chatClients, conversationsApiOverride],
+  );
 
   // Read on start and whenever the pairings change — a new desktop, a Studio
   // that updated and now streams chats — as well as whenever the list screen
@@ -891,6 +909,7 @@ export function ChatsProvider({
       failures,
       stale,
       poll,
+      followChanges,
       loaded,
       refreshing,
       refresh,
@@ -916,6 +935,7 @@ export function ChatsProvider({
       failures,
       stale,
       poll,
+      followChanges,
       listedChats,
       loaded,
       markChatOpened,

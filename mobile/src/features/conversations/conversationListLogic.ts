@@ -888,6 +888,76 @@ export function chatListStaleWords(stale: ChatListStale, now: number): string {
 
 /** How often the list in front re-reads while nothing works. */
 export const CHAT_LIST_SLOW_POLL_MS = 3 * 60_000;
+/**
+ * How long the list waits after a desktop says that it changed before it
+ * reads. The desktop already folds a burst over a quarter of a second, but a
+ * turn that ends moves the list several times in a row, and those are one read.
+ */
+export const CHAT_LIST_CHANGE_SETTLE_MS = 1_000;
+
+/**
+ * The list's reads while it is in front: one read for each burst of changes
+ * that the desktops say (`changed`), and a safety-net read once `safetyMs()`
+ * passes with no read at all, for a desktop that never says, or a change that
+ * this phone did not hear.
+ *
+ * Changes that come close together are one read, after `settleMs`. A read is
+ * never started while another of these is out: a change heard meanwhile is
+ * read once more when it lands. Every read restarts the safety net's wait,
+ * and `safetyMs` is asked afresh each time, so the list can change how long
+ * it waits without starting again.
+ */
+export function createChatListFollow(input: {
+  read: () => Promise<void>;
+  safetyMs: () => number;
+  settleMs?: number;
+}): { changed: () => void; stop: () => void } {
+  const settleMs = input.settleMs ?? CHAT_LIST_CHANGE_SETTLE_MS;
+  let settle: ReturnType<typeof setTimeout> | null = null;
+  let safety: ReturnType<typeof setTimeout> | null = null;
+  let reading = false;
+  let again = false;
+  let stopped = false;
+  const clear = () => {
+    if (settle) clearTimeout(settle);
+    if (safety) clearTimeout(safety);
+    settle = null;
+    safety = null;
+  };
+  const armSafety = () => {
+    safety = setTimeout(run, input.safetyMs());
+  };
+  const armSettle = () => {
+    settle = setTimeout(run, settleMs);
+  };
+  function run(): void {
+    clear();
+    reading = true;
+    void input
+      .read()
+      .catch(() => undefined)
+      .finally(() => {
+        reading = false;
+        if (stopped) return;
+        if (again) {
+          again = false;
+          armSettle();
+        } else armSafety();
+      });
+  }
+  armSafety();
+  return {
+    changed() {
+      if (stopped) return;
+      if (reading) again = true;
+      else if (!settle) armSettle();
+    },
+    stop() {
+      stopped = true;
+      clear();
+    },
+  };
+}
 /** The longest a desktop that keeps failing waits between polled reads. */
 export const CHAT_LIST_SLOW_POLL_MAX_MS = 30 * 60_000;
 

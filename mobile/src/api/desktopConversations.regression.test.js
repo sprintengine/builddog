@@ -35,7 +35,7 @@ Module._load = ((load) =>
   })(Module._load);
 
 const buildRoot = path.resolve(__dirname, "../../.mobile-test-build/mobile");
-const { createDesktopConversationsApi } = require(path.join(buildRoot, "src/api/desktopConversations.js"));
+const { createDesktopConversationsApi, watchDesktopChatList } = require(path.join(buildRoot, "src/api/desktopConversations.js"));
 const { closeDesktopStudios } = require(path.join(buildRoot, "src/api/desktopStudio.js"));
 const { fakeDesktopStudio } = require(path.join(buildRoot, "src/__verify__/fakeDesktopStudio.js"));
 
@@ -531,4 +531,55 @@ test("the Skills sheet's skills carry their plugin's artwork as the desktop send
     commands: [{ name: "review", source: "cli" }],
   });
   closeDesktopStudios();
+});
+
+// The chat list's change feed: the desktop says when its list may read
+// differently, and the phone reads it then rather than on a fast timer.
+function listWatch(input = {}) {
+  const desktop = fakeDesktopStudio({ answer: () => ({}), ...input });
+  const target = { baseUrl: `http://mac-mini-${++desktops}:4100`, deviceToken: "mctn_example" };
+  const options = { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket };
+  const heard = { count: 0 };
+  const stop = watchDesktopChatList(target, () => (heard.count += 1), options);
+  return { desktop, heard, stop };
+}
+
+test("the desktop says when its chat list changed, while the phone listens, and not after", async () => {
+  const { desktop, heard, stop } = listWatch();
+  await until(() => desktop.subscriptions.size > 0, "the subscription");
+  assert.deepEqual([...desktop.subscriptions.values()], ["conversations.changed"]);
+  desktop.push("conversations.changed", { what: "conversations" });
+  await until(() => heard.count === 1, "the push");
+  // A change to the workspace list alone is not a reason to read the chats.
+  desktop.push("conversations.changed", { what: "workspaces" });
+  await sleep(20);
+  assert.equal(heard.count, 1);
+  stop();
+  await until(() => desktop.subscriptions.size === 0, "the unsubscribe");
+  desktop.push("conversations.changed", { what: "conversations" });
+  await sleep(20);
+  assert.equal(heard.count, 1, "not after it is let go of");
+  closeDesktopStudios();
+});
+
+test("back from a dropped connection, the phone is told to read its chats again", async () => {
+  const { desktop, heard, stop } = listWatch();
+  await until(() => desktop.subscriptions.size > 0, "the subscription");
+  const sockets = desktop.socketUrls.length;
+  desktop.cut();
+  await until(() => heard.count === 1, "the connection back");
+  assert.ok(desktop.socketUrls.length > sockets, "connected again");
+  stop();
+  closeDesktopStudios();
+});
+
+test("a pairing that may not read chats, or a desktop that does not serve them, is not subscribed", async () => {
+  for (const input of [{ scopes: ["workspaces:read"] }, { withoutCapabilities: ["conversations"] }]) {
+    const { desktop, stop } = listWatch(input);
+    await until(() => desktop.socketUrls.length > 0, "the connection");
+    await sleep(30);
+    assert.equal(desktop.subscriptions.size, 0, JSON.stringify(input));
+    stop();
+    closeDesktopStudios();
+  }
 });
