@@ -19,6 +19,7 @@ function contributes(over: Partial<Contributes> = {}): Pick<ExtensionManifestVie
       hooks: [],
       events: [],
       syntaxes: [],
+      themes: [],
       customEditors: [],
       keybindings: [],
       statusBarItems: [],

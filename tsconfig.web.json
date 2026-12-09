@@ -45,6 +45,7 @@
     "packages/extension-sdk/src/extension-manifest.ts",
     "packages/extension-sdk/src/manifest-schema.ts",
     "packages/extension-sdk/src/content-syntaxes.ts",
+    "packages/extension-sdk/src/content-themes.ts",
     "packages/extension-sdk/src/permissions.ts",
     "packages/extension-sdk/src/custom-editors.ts",
     "packages/extension-sdk/src/hooks.ts",

@@ -30,6 +30,7 @@ export {
   type ExtensionStatusBarItemContribution,
   type ExtensionSurfaceContribution,
   type ExtensionSyntaxContribution,
+  type ExtensionThemeContribution,
   type ExtensionSurfacePoint,
   type ExtensionTopBarItemContribution,
 } from '../../../packages/extension-sdk/src/extension-manifest'

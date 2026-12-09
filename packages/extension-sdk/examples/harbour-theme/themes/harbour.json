@@ -1,0 +1,14 @@
+{
+  "scheme": "dark",
+  "colors": {
+    "bgApp": "#101820",
+    "bgSurface": "#142028",
+    "bgSurfaceRaised": "#1a2834",
+    "textStrong": "#e8eef2",
+    "textDefault": "#c4d0d8",
+    "textMuted": "#94a4b0",
+    "accent": "#e8a44c",
+    "syntaxKeyword": "#e8a44c",
+    "syntaxString": "#8cc8b4"
+  }
+}

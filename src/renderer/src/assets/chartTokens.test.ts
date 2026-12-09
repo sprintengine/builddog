@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { test } from 'vitest'
 
-import { APP_THEMES, colorSchemeForResolvedTheme } from '../../../shared/app-theme'
+import { APP_THEMES } from '../../../shared/app-theme'
 
 // The categorical chart series (`--chart-1` … `--chart-8`, `--chart-other`) are a
 // mark colour, so each has to clear WCAG's 3:1 non-text floor against the surface
@@ -65,8 +65,8 @@ test('every chart series clears 3:1 against bg.surface in both modes', () => {
 
 test('every chart series clears 3:1 against each theme surface in that theme mode', () => {
   for (const theme of APP_THEMES) {
-    if (!theme.resolved || !theme.swatches) continue
-    const mode = colorSchemeForResolvedTheme(theme.resolved)
+    if (!theme.scheme || !theme.swatches) continue
+    const mode = theme.scheme
     for (const token of CHART_TOKENS) {
       const value = resolve(token, modes[mode], light)
       const ratio = contrast(value, theme.swatches.bgSurface)

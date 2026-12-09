@@ -1,35 +1,32 @@
 // Single source of truth for the JavaScript side of the theme system.
 //
-// The CSS contract (the actual color values per theme) lives in
-// `src/renderer/src/assets/index.css` under the `:root[data-theme="..."]`
-// blocks. The catalogue was cut to eleven on 2026-09-06 (owner): a picker of
-// nineteen read as a wall, and the themes that went were the ones nobody could
-// tell apart from a neighbour. It has since grown to fifteen (2026-10-13) with
-// four community palettes people ask for by name — Nord, Dracula, and
-// Catppuccin's Mocha and Latte — each distinct from every theme beside it and
-// recognisable on sight; the ruling still stands for anything that is not.
-// Rose Pine, Lantern and Herbarium Dark were removed on 2026-12-08 (owner),
-// which leaves twelve. A stored setting that still names one of them falls back
-// to the default through isAppTheme and normalizeSystemTheme below.
-// This file owns everything else: the id list, user-facing labels,
-// the resolved-vs-user-preference relationship, type unions, normalizer, and
-// the Select option list that the picker renders.
+// Dark and Light are the stylesheet's two bases (`src/renderer/src/assets/
+// index.css`: the bare `:root` block, and the `:root[data-mode="light"]`
+// block). Every other theme is a file of colours on top of the base for its
+// scheme: the built-in ones in `src/shared/themes/<id>.json`, and the ones that
+// extensions contribute. The window sets a theme's colours as variables on
+// <html> (applyThemeColors in hooks/useAppTheme.ts), and the boot script paints
+// a stored copy of them before the first frame.
 //
-// Adding a new theme:
-//   1. Add a row to APP_THEMES below.
-//   2. Add the matching `:root[data-theme="<id>"]` block in index.css.
-//   3. Only if it paints a light surface: add the literal id to LIGHT_SURFACES
-//      in the boot script in `src/renderer/public/boot-theme.js` (it can't import bundled
-//      code), and to each light-surface selector list in index.css (the
-//      date-picker glyph, the git lanes and ref pills, the highlight
-//      palettes). LIGHT_SURFACE_THEMES below derives itself from the swatches.
-// Nothing else needs to change; `appTheme.registry.test.ts` fails if a step is
-// missed.
+// The catalogue was cut to eleven on 2026-09-06 (owner): a picker of nineteen
+// read as a wall, and the themes that went were the ones nobody could tell
+// apart from a neighbour. It has since grown to fifteen (2026-10-13) with four
+// community palettes people ask for by name — Nord, Dracula, and Catppuccin's
+// Mocha and Latte — each distinct from every theme beside it and recognisable
+// on sight; the ruling still stands for anything that is not. Rose Pine,
+// Lantern and Herbarium Dark were removed on 2026-12-08 (owner), which leaves
+// twelve. A stored setting that still names one of them falls back to the
+// default through isAppTheme and normalizeSystemTheme below.
+//
+// Adding a new built-in theme:
+//   1. Add its file to src/shared/themes/ and to BUILT_IN_THEME_FILES.
+//   2. Add a row to APP_THEMES below, with its name in the copy catalogue.
+// Its scheme and its swatch come from the file.
 
 import { copy } from './copy'
+import { BUILT_IN_THEME_FILES } from './themes/built-in-themes'
 
-export type AppTheme =
-  | 'system'
+export type BuiltInTheme =
   | 'dark'
   | 'light'
   | 'paper'
@@ -43,17 +40,22 @@ export type AppTheme =
   | 'catppuccin-mocha'
   | 'catppuccin-latte'
 
-// The concrete themes that <html data-theme="…"> can actually carry. `system`
-// is a user preference that resolves to one of these at mount time.
-export type ResolvedAppTheme = Exclude<AppTheme, 'system'>
+// A theme that an extension contributes, as the window's server serves it:
+// `ext.<install key>.<theme id>`, the pattern that contributed syntaxes use.
+export type ExtensionThemeId = `ext.${string}`
 
-// Swatch tuple for the visual picker thumbnail. Mirrors the five most
-// representative tokens of each theme — surface ramp + accent + foreground.
-// Hard-coded here (rather than read from CSS at runtime) because the picker
-// renders these as inline style backgrounds while the user is on any
-// other theme; we can't read another theme's --bg-app off the live :root.
-// This module is outside the design-tokens lint scope so the hex literals
-// below don't trip the no-inline-hex guard.
+// The concrete themes a person can choose. `system` is a user preference that
+// resolves to one of these at mount time.
+export type ResolvedAppTheme = BuiltInTheme | ExtensionThemeId
+
+export type AppTheme = 'system' | ResolvedAppTheme
+
+export type ColorScheme = 'light' | 'dark'
+
+// Swatch tuple for the visual picker thumbnail: the theme's canvas, its two
+// card surfaces, its accent and its strongest ink. The picker paints every
+// theme while the document wears one of them, so it cannot read the others off
+// :root.
 export type ThemeSwatches = {
   bgApp: string
   bgSurface: string
@@ -66,28 +68,41 @@ type AppThemeDescriptor = {
   id: AppTheme
   label: string
   // null for the `system` row (the user preference that defers to OS); the
-  // resolved theme id otherwise. Used by the picker, the normalizer, and
-  // useAppTheme's resolveTheme() helper.
-  resolved: ResolvedAppTheme | null
-  // One-line description shown in the visual picker beneath the swatches.
-  description?: string
-  // Swatch tuple for the visual preview. Omitted on the `system` row, which
-  // renders an OS-monitor glyph instead of a color preview.
+  // resolved theme id otherwise.
+  resolved: BuiltInTheme | null
+  // Omitted on the `system` row, which renders an OS-monitor glyph instead.
+  scheme?: ColorScheme
   swatches?: ThemeSwatches
 }
 
+type FileTheme = keyof typeof BUILT_IN_THEME_FILES
+
+function fromFile(id: FileTheme, label: string): AppThemeDescriptor {
+  const { scheme, colors } = BUILT_IN_THEME_FILES[id]
+  return {
+    id,
+    label,
+    resolved: id,
+    scheme,
+    swatches: {
+      bgApp: colors.bgApp!,
+      bgSurface: colors.bgSurface!,
+      bgSurfaceRaised: colors.bgSurfaceRaised!,
+      accent: colors.accent!,
+      textStrong: colors.textStrong!,
+    },
+  }
+}
+
 export const APP_THEMES: readonly AppThemeDescriptor[] = [
-  {
-    id: 'system',
-    label: copy.shared.appTheme.matchSystem,
-    resolved: null,
-    description: copy.shared.appTheme.followsYourOSPreference,
-  },
+  { id: 'system', label: copy.shared.appTheme.matchSystem, resolved: null },
+  // Dark and Light have no file: their swatches are the design system's
+  // values for each mode, which the stylesheet's two bases alias.
   {
     id: 'dark',
     label: copy.shared.appTheme.dark,
     resolved: 'dark',
-    description: copy.shared.appTheme.calmNeutralInkGreenAccent,
+    scheme: 'dark',
     swatches: {
       bgApp: '#040404',
       bgSurface: '#080808',
@@ -100,201 +115,66 @@ export const APP_THEMES: readonly AppThemeDescriptor[] = [
     id: 'light',
     label: copy.shared.appTheme.light,
     resolved: 'light',
-    description: copy.shared.appTheme.coolNeutralWhiteGreenAccent,
+    scheme: 'light',
     swatches: {
       bgApp: '#eaeef2',
       bgSurface: '#ffffff',
       bgSurfaceRaised: '#ffffff',
       accent: '#2f6a4a',
-      textStrong: '#202428',
+      textStrong: '#1c2024',
     },
   },
-  {
-    id: 'paper',
-    label: copy.shared.appTheme.paper,
-    resolved: 'paper',
-    description: copy.shared.appTheme.warmCreamAndSageGreen,
-    swatches: {
-      bgApp: '#f4f1e8',
-      bgSurface: '#fbf9f2',
-      bgSurfaceRaised: '#fdfcf7',
-      accent: '#2f6a4a',
-      textStrong: '#191613',
-    },
-  },
-  {
-    id: 'vellum',
-    label: copy.shared.appTheme.vellum,
-    resolved: 'vellum',
-    description: copy.shared.appTheme.warmVintageParchment,
-    swatches: {
-      bgApp: '#e8e0d0',
-      bgSurface: '#f4ece0',
-      bgSurfaceRaised: '#fcf4e8',
-      accent: '#b04428',
-      textStrong: '#2c2418',
-    },
-  },
-  {
-    id: 'herbarium',
-    label: copy.shared.appTheme.herbarium,
-    resolved: 'herbarium',
-    description: copy.shared.appTheme.sageGreenParchmentWarmCards,
-    swatches: {
-      bgApp: '#d4dcc0',
-      bgSurface: '#f4ece0',
-      bgSurfaceRaised: '#fcf4e8',
-      accent: '#b04428',
-      textStrong: '#242818',
-    },
-  },
-  {
-    id: 'slate',
-    label: copy.shared.appTheme.slate,
-    resolved: 'slate',
-    description: copy.shared.appTheme.neutralEditorGrey,
-    swatches: {
-      bgApp: '#202020',
-      bgSurface: '#242424',
-      bgSurfaceRaised: '#2c2c30',
-      accent: '#5c7cfc',
-      textStrong: '#e8e8e8',
-    },
-  },
-  {
-    id: 'sage',
-    label: copy.shared.appTheme.sage,
-    resolved: 'sage',
-    description: copy.shared.appTheme.mutedGrayGreenTerracottaAccent,
-    swatches: {
-      bgApp: '#20241c',
-      bgSurface: '#282c20',
-      bgSurfaceRaised: '#303428',
-      accent: '#c85838',
-      textStrong: '#e8e8d4',
-    },
-  },
-  {
-    id: 'tokyo-night',
-    label: copy.shared.appTheme.tokyoNight,
-    resolved: 'tokyo-night',
-    description: copy.shared.appTheme.mutedBlueNightCoding,
-    swatches: {
-      bgApp: '#181824',
-      bgSurface: '#1c1c28',
-      bgSurfaceRaised: '#24283c',
-      accent: '#7cb4fc',
-      textStrong: '#c0c8dc',
-    },
-  },
-  {
-    id: 'nord',
-    label: copy.shared.appTheme.nord,
-    resolved: 'nord',
-    description: copy.shared.appTheme.arcticBlueGreyFrostAccent,
-    swatches: {
-      bgApp: '#242c38',
-      bgSurface: '#283040',
-      bgSurfaceRaised: '#2c3440',
-      accent: '#88c0d0',
-      textStrong: '#ecf0f4',
-    },
-  },
-  {
-    id: 'dracula',
-    label: copy.shared.appTheme.dracula,
-    resolved: 'dracula',
-    description: copy.shared.appTheme.darkVioletNeonPinkAccent,
-    swatches: {
-      bgApp: '#181820',
-      bgSurface: '#20202c',
-      bgSurfaceRaised: '#282838',
-      accent: '#fc78c4',
-      textStrong: '#f8f8f0',
-    },
-  },
-  {
-    id: 'catppuccin-mocha',
-    label: copy.shared.appTheme.catppuccinMocha,
-    resolved: 'catppuccin-mocha',
-    description: copy.shared.appTheme.deepPastelNightMauveAccent,
-    swatches: {
-      bgApp: '#10101c',
-      bgSurface: '#181824',
-      bgSurfaceRaised: '#1c1c2c',
-      accent: '#cca8f8',
-      textStrong: '#ccd4f4',
-    },
-  },
-  {
-    id: 'catppuccin-latte',
-    label: copy.shared.appTheme.catppuccinLatte,
-    resolved: 'catppuccin-latte',
-    description: copy.shared.appTheme.softPastelDayMauveAccent,
-    swatches: {
-      bgApp: '#dce0e8',
-      bgSurface: '#e4e8f0',
-      bgSurfaceRaised: '#f0f0f4',
-      accent: '#8838f0',
-      textStrong: '#484c64',
-    },
-  },
+  fromFile('paper', copy.shared.appTheme.paper),
+  fromFile('vellum', copy.shared.appTheme.vellum),
+  fromFile('herbarium', copy.shared.appTheme.herbarium),
+  fromFile('slate', copy.shared.appTheme.slate),
+  fromFile('sage', copy.shared.appTheme.sage),
+  fromFile('tokyo-night', copy.shared.appTheme.tokyoNight),
+  fromFile('nord', copy.shared.appTheme.nord),
+  fromFile('dracula', copy.shared.appTheme.dracula),
+  fromFile('catppuccin-mocha', copy.shared.appTheme.catppuccinMocha),
+  fromFile('catppuccin-latte', copy.shared.appTheme.catppuccinLatte),
 ]
 
 const APP_THEME_IDS: readonly AppTheme[] = APP_THEMES.map((t) => t.id)
 
-export type ColorScheme = 'light' | 'dark'
-
 const APP_THEME_BY_ID: ReadonlyMap<AppTheme, AppThemeDescriptor> = new Map(APP_THEMES.map((t) => [t.id, t]))
 
-// Perceived luminance (Rec. 601) of a #rrggbb hex; ~0–1.
-function hexLuminance(hex: string): number {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
-  if (!m) return 0
-  const n = parseInt(m[1], 16)
-  const r = (n >> 16) & 0xff
-  const g = (n >> 8) & 0xff
-  const b = n & 0xff
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255
+/** Whether a built-in theme is light or dark, as its file (or, for Dark and Light, its base) says. */
+export function builtInThemeScheme(id: BuiltInTheme): ColorScheme {
+  return APP_THEME_BY_ID.get(id)?.scheme ?? 'dark'
 }
 
-// Light/dark surface of a resolved theme, derived from its swatch canvas so it
-// never drifts as themes are added: a theme whose `bgApp` reads as a light
-// surface is a light theme. Used to tell the main process which scheme to launch
-// agent CLIs in. Defaults to 'dark' for any theme missing a swatch.
-export function colorSchemeForResolvedTheme(resolved: ResolvedAppTheme): ColorScheme {
-  const bgApp = APP_THEME_BY_ID.get(resolved)?.swatches?.bgApp
-  if (!bgApp) return 'dark'
-  return hexLuminance(bgApp) > 0.5 ? 'light' : 'dark'
+export function isBuiltInTheme(value: unknown): value is BuiltInTheme {
+  return typeof value === 'string' && value !== 'system' && (APP_THEME_IDS as readonly string[]).includes(value)
 }
 
-// The themes that paint a light surface: today `light`, `paper`, `vellum`,
-// `herbarium` and `catppuccin-latte`. Derived from the same swatch luminance as the scheme above so a
-// theme can never be light by one measure and dark by the other; a theme with
-// no swatch counts as dark, matching the app's dark-default :root.
-//
-// This is the app's half of the polarity bridge to the design-system bundle.
-// The bundle's bare :root is its LIGHT tier and its dark tier keys off
-// `[data-mode="dark"]` — the inverse of index.css, whose bare :root is Dark —
-// so <html> carries `data-mode` alongside `data-theme`. applyThemeAttributes()
-// in hooks/useAppTheme.ts writes both; the boot script (public/boot-theme.js) stamps the
-// same pair before any CSS evaluates.
-export const LIGHT_SURFACE_THEMES: readonly ResolvedAppTheme[] = APP_THEMES.flatMap((t) =>
-  t.resolved && colorSchemeForResolvedTheme(t.resolved) === 'light' ? [t.resolved] : [],
-)
+/** The id that an extension's theme is chosen by. */
+export function extensionThemeId(extensionId: string, themeId: string): ExtensionThemeId {
+  return `ext.${extensionId}.${themeId}`
+}
+
+// Kept as stored, whether or not the window's server serves it now: the choice
+// stays, and the theme comes back when it is served again.
+export function isExtensionThemeId(value: unknown): value is ExtensionThemeId {
+  return typeof value === 'string' && /^ext\.[\w.-]{3,200}$/.test(value)
+}
 
 export const DEFAULT_SYSTEM_LIGHT_THEME: ResolvedAppTheme = 'light'
 export const DEFAULT_SYSTEM_DARK_THEME: ResolvedAppTheme = 'dark'
 
-/** The themes `system` may use in light mode (`light`) or dark mode (`dark`), in the picker's order. */
-export function systemThemeChoices(side: ColorScheme): ResolvedAppTheme[] {
-  return APP_THEMES.flatMap((t) =>
-    t.resolved && LIGHT_SURFACE_THEMES.includes(t.resolved) === (side === 'light') ? [t.resolved] : [],
-  )
+/** The built-in themes `system` may use in light mode (`light`) or dark mode (`dark`), in the picker's order. */
+export function systemThemeChoices(side: ColorScheme): BuiltInTheme[] {
+  return APP_THEMES.flatMap((t) => (t.resolved && t.scheme === side ? [t.resolved] : []))
 }
 
-/** A stored theme for one side of `system`, or that side's default when it is not one of its choices. */
+/**
+ * A stored theme for one side of `system`, or that side's default when it is
+ * not one of its choices. An extension's theme is kept as it is: its scheme is
+ * known only once the window's server serves it.
+ */
 export function normalizeSystemTheme(value: unknown, side: ColorScheme): ResolvedAppTheme {
+  if (isExtensionThemeId(value)) return value
   const choices = systemThemeChoices(side)
   return (
     choices.find((choice) => choice === value) ??
@@ -313,7 +193,9 @@ export function resolveAppTheme(
 }
 
 export function isAppTheme(value: unknown): value is AppTheme {
-  return typeof value === 'string' && (APP_THEME_IDS as readonly string[]).includes(value)
+  return (
+    (typeof value === 'string' && (APP_THEME_IDS as readonly string[]).includes(value)) || isExtensionThemeId(value)
+  )
 }
 
 // Window chrome material — a second appearance axis, orthogonal to the theme.

@@ -64,7 +64,7 @@
 // Usage:  node scripts/testing/design-system-guard-probes.mjs
 // Exit 0 when every probe behaved as specified; 1 otherwise.
 
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -93,7 +93,20 @@ function record(name, ok, detail) {
 
 function buildHarness() {
   const dir = mkdtempSync(join(tmpdir(), 'ds-guard-probes-'))
-  for (const rel of [GUARD, PRIMITIVE_GUARD, APP_CSS, TOKENS_JSON, BUNDLE_CSS, BASELINE]) {
+  // The theme files and the table of their colour names, which the ramp rule reads beside the stylesheet.
+  const themeFiles = readdirSync(join(root, 'src/shared/themes'))
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => `src/shared/themes/${name}`)
+  for (const rel of [
+    GUARD,
+    PRIMITIVE_GUARD,
+    APP_CSS,
+    TOKENS_JSON,
+    BUNDLE_CSS,
+    BASELINE,
+    'packages/extension-sdk/src/content-themes.ts',
+    ...themeFiles,
+  ]) {
     const from = join(root, rel)
     let content
     try {
@@ -316,11 +329,11 @@ const probes = [
 ]
 
 // The base block is the first `:root`-family block in `index.css` and runs until
-// the light block opens. Both blocks alias the same names, so every probe that
-// targets "the base block" has to say so — an unscoped replace either hits the
+// the light block (the base under every light theme) opens. Both blocks alias
+// the same names, so every probe that targets "the base block" has to say so — an unscoped replace either hits the
 // wrong block or is ambiguous, and both make the probe prove something other
 // than what it claims.
-const LIGHT_BLOCK_OPENS = ':root[data-theme="light"]'
+const LIGHT_BLOCK_OPENS = ':root[data-mode="light"]'
 
 function replaceInBaseBlock(css, from, to) {
   const lightAt = css.indexOf(LIGHT_BLOCK_OPENS)

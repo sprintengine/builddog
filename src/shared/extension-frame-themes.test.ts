@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'vitest'
 
 import { THEME_TOKENS } from '../../packages/extension-sdk/src/index'
-import { APP_THEMES, LIGHT_SURFACE_THEMES } from './app-theme'
+import { APP_THEMES } from './app-theme'
 import { EXTENSION_FRAME_THEMES } from './extension-frame-themes.generated'
 
 // The server draws a browser's frame in its theme from a table built from the
@@ -27,7 +27,7 @@ test('every built-in theme has every token, in its own light or dark', () => {
     const frame = EXTENSION_FRAME_THEMES[theme.resolved]
     assert.ok(frame, theme.resolved)
     assert.deepEqual(Object.keys(frame.tokens).sort(), [...THEME_TOKENS].sort(), theme.resolved)
-    assert.equal(frame.colorScheme, LIGHT_SURFACE_THEMES.includes(theme.resolved) ? 'light' : 'dark', theme.resolved)
+    assert.equal(frame.colorScheme, theme.scheme, theme.resolved)
   }
 })
 

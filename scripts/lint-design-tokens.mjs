@@ -791,8 +791,8 @@ if (PATH_EXEMPTIONS.length > ALLOW_LIST_CEILING) {
 
 // CSS scan for src/renderer/src/assets/index.css.
 //
-// Themable surface chrome lives inside `:root` and `:root[data-theme="..."]`
-// blocks. Any hex color literal outside those blocks is a regression that
+// Themable surface chrome lives inside `:root`, `:root[data-theme="..."]` and
+// `:root[data-mode="..."]` blocks. Any hex color literal outside those blocks is a regression that
 // would freeze a color into one theme — exactly what the multi-theme rollout
 // was meant to prevent. The exception is documented semantic literals (status
 // flashes, tab-highlight user palette, brand-gold needs-input chrome, git
@@ -801,10 +801,10 @@ if (PATH_EXEMPTIONS.length > ALLOW_LIST_CEILING) {
 const THEME_CSS_PATH = 'src/renderer/src/assets/index.css'
 const CSS_HEX_LITERAL = /#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g
 // Match any `:root` selector list — bare `:root`, `:root[data-theme="…"]`,
-// or comma-joined combinations. Captures up to and including the opening
+// `:root[data-mode="…"]`, or comma-joined combinations. Captures up to and including the opening
 // brace so the brace walker below picks up the block body.
 const ROOT_SELECTOR =
-  /:root(?:\s*\[data-theme\s*=\s*"[a-zA-Z0-9_-]+"\])?(?:\s*,\s*:root(?:\s*\[data-theme\s*=\s*"[a-zA-Z0-9_-]+"\])?)*\s*\{/g
+  /:root(?:\s*\[data-(?:theme|mode)\s*=\s*"[a-zA-Z0-9_-]+"\])?(?:\s*,\s*:root(?:\s*\[data-(?:theme|mode)\s*=\s*"[a-zA-Z0-9_-]+"\])?)*\s*\{/g
 let cssViolations = 0
 const cssFindings = []
 const cssAbsPath = resolve(repoRoot, THEME_CSS_PATH)
