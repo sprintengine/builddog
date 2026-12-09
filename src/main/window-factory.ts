@@ -8,7 +8,7 @@ import { sendWindowHidden, sendWindowPlacement, sendWindowState } from './ipc/wi
 import { getWindowCanvasColor, getWindowMaterial } from './window-material-store'
 import { appDocumentUrl, guardPrivilegedWindow } from './privileged-window-navigation'
 import { allowAppWindowPermissionCheck, allowAppWindowPermissionRequest } from './app-window-permissions'
-import { zoomWithWheel } from './app-menu'
+import { DEFAULT_WINDOW_ZOOM_FACTOR, zoomWithWheel } from './app-menu'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { copy } from '../shared/copy'
 
@@ -243,6 +243,10 @@ export function createMainWindow({
       // With this off here and on the guest, the page fills this window's
       // content and the window stays as it is.
       disableHtmlFullscreenWindowResize: true,
+      // One zoom step below 100% (app-menu.ts). Electron applies it only to a
+      // page whose zoom nobody has set yet, so a zoom picked with the View
+      // menu holds across this app's windows, which share one origin.
+      zoomFactor: DEFAULT_WINDOW_ZOOM_FACTOR,
     },
   })
 

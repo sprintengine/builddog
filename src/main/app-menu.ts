@@ -31,13 +31,24 @@ export function setAfterWindowZoom(listener: ((contents: Electron.WebContents) =
   afterWindowZoom = listener
 }
 
+// The zoom a window opens at: one of the menu's steps below 100% (owner ruling
+// 2026-12-09), because the interface read slightly too big at 100%. A zoom
+// that the person picks in a session is kept over it (window-factory.ts), and
+// Actual Size comes back to it.
+export const DEFAULT_WINDOW_ZOOM_LEVEL = -0.5
+
+/** The default zoom as the factor that a window's preferences take. */
+export const DEFAULT_WINDOW_ZOOM_FACTOR = Math.pow(1.2, DEFAULT_WINDOW_ZOOM_LEVEL)
+
 /**
  * The View menu's zoom, on the window rather than on whatever has focus in it
  * (a browser tab's page has its own zoom, in its own menu), in Electron's
- * roles' half-level steps.
+ * roles' half-level steps. The level is kept on the half-step grid, so a zoom
+ * that started from the default's factor lands back on whole steps.
  */
 export function zoomWindowContents(contents: Electron.WebContents, step: 1 | -1 | 0): void {
-  contents.setZoomLevel(step === 0 ? 0 : contents.getZoomLevel() + step * 0.5)
+  const next = step === 0 ? DEFAULT_WINDOW_ZOOM_LEVEL : contents.getZoomLevel() + step * 0.5
+  contents.setZoomLevel(Math.round(next * 2) / 2)
   afterWindowZoom?.(contents)
 }
 
