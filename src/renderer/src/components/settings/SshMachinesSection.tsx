@@ -366,7 +366,7 @@ export function AddSshMachine({ api }: { api: Api }): React.JSX.Element {
               fullWidth={false}
               className={ROW_FIELD}
             />
-            <OutlineButton size="sm" disabled={busy || !text.trim()} onClick={() => void check(text)}>
+            <OutlineButton size="xs" disabled={busy || !text.trim()} onClick={() => void check(text)}>
               {copy.settings.sshMachinesSection.check}
             </OutlineButton>
           </span>

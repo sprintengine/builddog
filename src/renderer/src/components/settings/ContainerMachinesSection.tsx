@@ -356,7 +356,7 @@ export function NewContainerForm({
           </PrimaryButton>
         ) : (
           <OutlineButton
-            size="sm"
+            size="xs"
             disabled={!canMake}
             className="disabled:pointer-events-none"
             onClick={() => void make()}
