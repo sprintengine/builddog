@@ -68,3 +68,26 @@ test('the rounds alternate which side goes first and keep one sample for each ro
   assert.deepEqual(measured.A.samples, { 'startup.value_ms': [1, 4, 5, 8] })
   assert.deepEqual(measured.B.samples, { 'startup.value_ms': [2, 3, 6, 7] })
 })
+
+test('a run that wrote its timings and then failed its check is recorded with the words of the check', async () => {
+  vi.spyOn(console, 'log').mockImplementation(() => {})
+  const { run } = standIn()
+  const failing = async (suite, checkout, runs, file) => {
+    await run(suite, checkout, runs, file)
+    if (checkout.endsWith('b') && runs === 3) {
+      return { code: 1, output: 'run 1\n[measure-time-to-typeable] keystrokes were lost: the composer holds "ref"\n' }
+    }
+    return { code: 0, output: '' }
+  }
+  const measured = sides()
+  const args = parseArgs(['a', 'b', '--suite', 'typeable', '--rounds', '2'])
+  const scratch = mkdtempSync(join(tmpdir(), 'ab-'))
+  await warmUp(args, measured, scratch, failing)
+  await measureRounds(args, measured, scratch, failing)
+  assert.deepEqual(measured.A.failures ?? [], [])
+  assert.deepEqual(measured.B.failures, [
+    { round: 1, suite: 'typeable', code: 1, message: 'keystrokes were lost: the composer holds "ref"' },
+    { round: 2, suite: 'typeable', code: 1, message: 'keystrokes were lost: the composer holds "ref"' },
+  ])
+  assert.equal(measured.B.samples['typeable.value_ms'].length, 2)
+})
