@@ -8,6 +8,14 @@
 //   node scripts/measure-startup.mjs --runs 3 --profile reuse
 //   node scripts/measure-startup.mjs --json reports/startup.json
 //   node scripts/measure-startup.mjs --compile-cache      # V8 code-cache verdict
+//   node scripts/measure-startup.mjs --root ../other-checkout --metrics startup-metrics.json
+//
+// `--root` measures another checkout's build with this copy of the harness, so
+// that an older commit that lacks this script can still be measured; it runs
+// that checkout's own Electron where it has one. `--metrics` writes the medians
+// of the phases in the metrics file shape that the perf scripts share
+// (scripts/perf/compare.mjs), as `startup.<phase>_ms`; `--json` keeps its own
+// fuller shape for the readers that already use it.
 //
 // Requires a build (`npx electron-vite build`): this measures the shipped
 // bundle, not the dev server.
@@ -20,26 +28,33 @@
 
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+
+import { rendererLaunch } from './perf/launch-size.mjs'
+import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
 
 const require = createRequire(import.meta.url)
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const RUN_TIMEOUT_MS = 60_000
 
 const args = parseArgs(process.argv.slice(2))
+// The checkout whose build is measured; this script's own unless --root names another.
+const APP_ROOT = args.root ? resolve(args.root) : ROOT
 
 function parseArgs(argv) {
-  const parsed = { runs: 5, profile: 'fresh', json: null, compileCache: false }
+  const parsed = { runs: 5, profile: 'fresh', json: null, metrics: null, root: null, compileCache: false }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--compile-cache') parsed.compileCache = true
     else if (arg === '--runs') parsed.runs = Number(argv[++i])
     else if (arg === '--profile') parsed.profile = argv[++i]
     else if (arg === '--json') parsed.json = argv[++i]
+    else if (arg === '--metrics') parsed.metrics = argv[++i]
+    else if (arg === '--root') parsed.root = argv[++i]
     else fail(`unknown argument: ${arg}`)
   }
   if (!Number.isInteger(parsed.runs) || parsed.runs < 1) fail('--runs must be a positive integer')
@@ -53,54 +68,19 @@ function fail(message) {
 }
 
 /**
- * The renderer's entry chunk, read out of `out/renderer/index.html` rather than
- * guessed from a filename.
- *
- * This used to take "the largest `index-*.js`", which was true while the shell
- * was the only HTML entry. The canvas worker made it a third one, and with it
- * came LAZY chunks that are also called `index-*.js` — the Mermaid importer is
- * ~1 MB of one — so the old rule was one growth spurt away from reporting a
- * chunk the shell never loads. `index.html` lists exactly what boot fetches:
- * its one entry `<script type="module">` and every `<link rel="modulepreload">`
- * Rollup emitted beside it. `eagerTotalKb` is that whole set, reported beside
- * the timings for context; the compile timing below stays on the entry alone,
- * because that is the one file it makes sense to compile in isolation.
+ * The renderer's entry chunk and the size of its whole boot graph, as
+ * scripts/perf/launch-size.mjs reads them out of `out/renderer/index.html`.
+ * `eagerTotalKb` is that whole set, reported beside the timings for context;
+ * the compile timing below stays on the entry alone, because that is the one
+ * file it makes sense to compile in isolation.
  */
 function eagerChunk() {
-  let html
   try {
-    html = readFileSync(join(ROOT, 'out/renderer/index.html'), 'utf8')
-  } catch {
-    fail('out/renderer/index.html not found — run `npx electron-vite build` first.')
+    const launch = rendererLaunch(join(APP_ROOT, 'out/renderer'))
+    return { ...launch.entry, eagerTotalKb: Math.round(launch.eagerBytes / 1024) }
+  } catch (error) {
+    fail(error.message)
   }
-  const refs = []
-  for (const tag of html.match(/<script\b[^>]*>/gi) ?? []) {
-    if (!/\btype\s*=\s*["']module["']/i.test(tag)) continue
-    const src = tag.match(/\bsrc\s*=\s*["']([^"']+)["']/i)
-    if (src) refs.push({ ref: src[1], entry: true })
-  }
-  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
-    if (!/\brel\s*=\s*["']modulepreload["']/i.test(tag)) continue
-    const href = tag.match(/\bhref\s*=\s*["']([^"']+)["']/i)
-    if (href) refs.push({ ref: href[1], entry: false })
-  }
-  if (refs.length === 0) fail('out/renderer/index.html loads no module script.')
-
-  let total = 0
-  let entry = null
-  for (const { ref, entry: isEntry } of refs) {
-    const path = join(ROOT, 'out/renderer', ref.replace(/^\.?\//, '').split('?')[0])
-    let size
-    try {
-      size = statSync(path).size
-    } catch {
-      fail(`${ref} is loaded by index.html but is not in the build output.`)
-    }
-    total += size
-    if (isEntry && !entry) entry = { file: ref.replace(/^.*\//, ''), path, size }
-  }
-  if (!entry) fail('out/renderer/index.html names no entry script.')
-  return { ...entry, eagerTotalKb: Math.round(total / 1024) }
 }
 
 async function reportStartup() {
@@ -139,6 +119,23 @@ async function reportStartup() {
     writeFileSync(target, `${JSON.stringify({ summary, runs }, null, 2)}\n`)
     console.log(`[measure-startup] wrote ${target}`)
   }
+  if (args.metrics) {
+    const target = resolve(ROOT, args.metrics)
+    writeMetricsFile(target, metricsFile(summary))
+    console.log(`[measure-startup] wrote ${target}`)
+  }
+}
+
+// The median of each span, named `startup.<phase>_ms`. The spans are the
+// phases; the marks are offsets that the spans are made from, so they would
+// only count the same time twice.
+function metricsFile(summary) {
+  const metrics = {}
+  for (const entry of summary.spans) {
+    if (typeof entry.medianMs !== 'number') continue
+    metrics[`startup.${entry.id.replaceAll('-', '_')}_ms`] = { value: entry.medianMs, unit: 'ms' }
+  }
+  return { schema: 1, commit: gitCommit(APP_ROOT), metrics }
 }
 
 // A launch is measured under an ALLOWLISTED environment, not this process's.
@@ -192,11 +189,21 @@ function launchEnv(profileDir) {
   return env
 }
 
+// The measured checkout's own Electron, so that its native modules match the
+// runtime that loads them; this harness's copy when the checkout has none.
+function electronBinary() {
+  try {
+    return createRequire(join(APP_ROOT, 'package.json'))('electron')
+  } catch {
+    return require('electron')
+  }
+}
+
 function launchOnce(profileDir) {
-  const electron = require('electron')
+  const electron = electronBinary()
 
   return new Promise((resolve, reject) => {
-    const child = spawn(electron, [ROOT], {
+    const child = spawn(electron, [APP_ROOT], {
       env: launchEnv(profileDir),
       stdio: ['ignore', 'pipe', 'pipe'],
     })

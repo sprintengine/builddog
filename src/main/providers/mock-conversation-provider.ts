@@ -1,6 +1,7 @@
 import type { ConversationEvent, ConversationCapabilities } from '../../shared/conversation-runtime'
 import type { ConversationProviderAdapter, MockAdapterSessionInput } from './conversation-provider-adapter'
 import { inferConversationToolKind } from '../../shared/conversation/toolKind'
+import { MOCK_REPLAY_NAMES, mockReplayRecording, parseMockReplay, playMockReplay } from './mock-replay'
 export type * from './conversation-provider-adapter'
 
 export const MOCK_CONVERSATION_CAPABILITIES: ConversationCapabilities = {
@@ -37,6 +38,29 @@ export function createMockConversationProvider(
     // arm here.
     expectSubagentMessage() {},
     sendTurn(input) {
+      // A recorded turn, played at its own pace (`/replay <name> <speed>`,
+      // mock-replay.ts): through this same stream, so that everything after
+      // the provider sees a normal turn.
+      const replay = parseMockReplay(input.message)
+      if (replay) {
+        const steps = mockReplayRecording(replay.name)
+        if (!steps)
+          return [
+            event(input, 'turn_started', { turnId: input.turnId }),
+            event(input, 'turn_failed', {
+              turnId: input.turnId,
+              reason: 'provider',
+              // not-copy: the mock provider is a test double, and only tests read what it says.
+              message: `No recording is named ${replay.name}. The recordings are ${MOCK_REPLAY_NAMES.join(', ')}.`,
+            }),
+          ]
+        return playMockReplay(steps, {
+          speed: replay.speed,
+          turnId: input.turnId,
+          signal: input.signal,
+          toEvent: (step) => event(input, step.type, step.payload),
+        })
+      }
       // A background sub-agent, started and left running: the lane a message
       // to one agent is addressed by (its task id, under the tool call that
       // started it). The turn ends while the agent works on.
