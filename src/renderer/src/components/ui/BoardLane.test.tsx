@@ -60,6 +60,19 @@ test('the empty line gives way to a card or the drop indicator', () => {
   expect(view.querySelector('[data-board-lane-drop]')?.getAttribute('aria-hidden')).toBe('true')
 })
 
+test('a lane fills its column, so a drop under its last card lands in it', () => {
+  const view = draw(
+    <BoardLane label="Done" count={0} flipKey="" emptyText="Nothing done">
+      {[]}
+    </BoardLane>,
+  )
+  // A percentage height would stop the board's row from stretching the lane,
+  // and the lane would end where its cards do.
+  const lane = view.querySelector('section')!
+  expect(lane.className).toMatch(/\bflex-1\b/u)
+  expect(lane.className).not.toMatch(/\bh-full\b/u)
+})
+
 test('a card describes itself with its supporting line and footer', () => {
   const view = draw(
     <ol>

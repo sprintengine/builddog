@@ -136,8 +136,12 @@ export function BoardLane({
   const listRef = useRef<HTMLOListElement | null>(null)
   useFlipReorder(listRef, flipKey)
 
+  // The lane takes its height by stretching across the board's row, not from
+  // `h-full`. A percentage height under a board whose height is not fixed
+  // stops the stretch, so a short lane ended under its last card and a drop
+  // below it landed outside the lane.
   const sectionClass = [
-    'flex h-full min-h-0 flex-1 flex-col transition-colors',
+    'flex min-h-0 flex-1 flex-col transition-colors',
     surface ? 'rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)]' : '',
     state === 'legal-drop-target' ? 'ring-1 ring-[color:var(--accent-primary)]' : '',
     state === 'dimmed' ? 'opacity-40' : '',
