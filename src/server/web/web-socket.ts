@@ -12,6 +12,7 @@ import {
   encodePongFrame,
   encodeTextFrame,
 } from '../../main/automation/tailnet/websocket-frames'
+import { acceptPerMessageDeflate, createMessageDeflater } from '../../main/automation/tailnet/websocket-deflate'
 import { copy } from '../../shared/copy'
 
 // One browser WebSocket on the web listener, over the app's own RFC 6455
@@ -23,6 +24,12 @@ import { copy } from '../../shared/copy'
 // hard it throttles a background tab's timers: one every 25 seconds, and a
 // socket that has said nothing for 60 is closed. A close the browser sees is
 // a reconnect, which resumes every stream from its cursor.
+//
+// A socket that reaches this machine over the network is compressed with
+// permessage-deflate when its client offers it, which every browser and the
+// phone's WebSocket do by themselves. A socket on loopback stays
+// uncompressed: its bytes never leave the machine, so compressing them would
+// only cost time.
 
 /** The largest message a browser may send; the protocol skips oversized frames below this on its own. */
 const MAX_WEB_MESSAGE_BYTES = 16 * 1024 * 1024
@@ -71,9 +78,18 @@ export function acceptWebSocket(
   socket: Duplex,
   key: string,
   head: Buffer,
-  options: { pingIntervalMs?: number; pongTimeoutMs?: number } = {},
+  options: {
+    pingIntervalMs?: number
+    pongTimeoutMs?: number
+    /**
+     * The client's `Sec-WebSocket-Extensions`, given only by a listener whose
+     * socket crosses the network. Left out, the socket is not compressed.
+     */
+    extensionOffer?: string
+  } = {},
 ): WebSocketPeer {
   enableTcpKeepAlive(socket)
+  const negotiated = acceptPerMessageDeflate(options.extensionOffer)
   // not-copy: The WebSocket handshake's status line and headers, which the browser reads and no person does.
   socket.write(
     [
@@ -81,11 +97,13 @@ export function acceptWebSocket(
       'Upgrade: websocket',
       'Connection: Upgrade',
       `Sec-WebSocket-Accept: ${computeWebSocketAcceptKey(key)}`,
+      ...(negotiated ? [`Sec-WebSocket-Extensions: ${negotiated.header}`] : []),
       '',
       '',
     ].join('\r\n'),
   )
-  const decoder = createWebSocketFrameDecoder(MAX_WEB_MESSAGE_BYTES)
+  const decoder = createWebSocketFrameDecoder(MAX_WEB_MESSAGE_BYTES, 'server', 0, negotiated?.deflate ?? null)
+  const deflater = negotiated ? createMessageDeflater(negotiated.deflate) : null
   const textListeners: Array<(text: string) => void> = []
   const closeListeners: Array<() => void> = []
   let open = true
@@ -151,7 +169,7 @@ export function acceptWebSocket(
   return {
     send(text) {
       if (!open || socket.destroyed) return true
-      return socket.write(encodeTextFrame(text))
+      return socket.write(encodeTextFrame(text, deflater))
     },
     whenDrained(listener) {
       if (!open || socket.destroyed || !socket.writableNeedDrain) queueMicrotask(listener)

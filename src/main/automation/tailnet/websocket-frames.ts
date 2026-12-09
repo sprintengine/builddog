@@ -1,6 +1,8 @@
 import { isUtf8 } from 'buffer'
 import { createHash, randomBytes } from 'crypto'
 
+import { createMessageInflater, type MessageDeflater, type PerMessageDeflate } from './websocket-deflate'
+
 // A minimal RFC 6455 codec: handshake accept key, frame decode, frame encode.
 // Hand-written for the same reason mcp-socket-server.ts hand-writes its
 // JSON-RPC — the app ships no WebSocket dependency, and the slice this listener
@@ -12,11 +14,12 @@ import { createHash, randomBytes } from 'crypto'
 // against each other in a security-relevant file. The role only changes who
 // masks (RFC 6455 §5.1: clients must, servers must not).
 //
-// What is deliberately NOT implemented, because no client of this transport
-// uses it and a half-implementation would be worse than an explicit refusal:
-// - extensions (`permessage-deflate` and friends) are never negotiated;
-// - binary frames are refused (the payload here is JSON-RPC text).
-// Each refusal closes the connection with a close code that says why.
+// One extension is spoken: `permessage-deflate` (RFC 7692), negotiated per
+// connection in websocket-deflate.ts by the listeners that face the tailnet.
+// A connection that did not negotiate it reads a frame with RSV1 set as a
+// protocol error, as it reads RSV2 and RSV3 always. Binary frames are refused,
+// because the payload here is JSON-RPC text. Each refusal closes the
+// connection with a close code that says why.
 //
 // A text message in fragments (RFC 6455 §5.4) is gathered and read whole:
 // the spec lets any client or intermediary split a message, and a server
@@ -24,6 +27,13 @@ import { createHash, randomBytes } from 'crypto'
 // is the message's, not each fragment's, and control frames may arrive
 // between fragments. Text is checked to be UTF-8 once whole (a fragment may
 // end mid-character), and a message that is not closes with 1007.
+//
+// A compressed message carries RSV1 on its first frame only. Its fragments
+// are gathered as they arrive and inflated once whole, and the size cap holds
+// both for the bytes on the wire and for what they inflate to: inflating
+// stops at the cap, so a small frame cannot grow into a large allocation. A
+// compressed message over the cap always closes with 1009, because its first
+// bytes say nothing until they are inflated.
 
 const WEBSOCKET_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 
@@ -115,6 +125,8 @@ export function createWebSocketFrameDecoder(
    * is measured by all its fragments, and reported once its last one ends.
    */
   skipOversizedTextUpTo = 0,
+  /** The negotiated `permessage-deflate`, or null when the connection is not compressed. */
+  deflate: PerMessageDeflate | null = null,
 ): WebSocketFrameDecoder {
   let buffer: Buffer = Buffer.alloc(0)
   // Payload bytes of a skipped message still to arrive and be discarded.
@@ -128,8 +140,32 @@ export function createWebSocketFrameDecoder(
   let needed = 0
   // A fragmented text message still arriving: its fragments' payloads, or,
   // once it is over the cap and being skipped, only its first bytes.
-  let message: { bytes: number; parts: Buffer[]; skipped: boolean; prefix: Buffer } | null = null
-  const fail = (code: number, reason: string): WebSocketDecodeResult => ({ kind: 'error', code, reason })
+  let message: { bytes: number; parts: Buffer[]; skipped: boolean; prefix: Buffer; compressed: boolean } | null = null
+  const fail = (code: number, reason: string): Extract<WebSocketDecodeResult, { kind: 'error' }> => ({
+    kind: 'error',
+    code,
+    reason,
+  })
+  const inflater = deflate ? createMessageInflater(deflate, maxMessageBytes) : null
+  /** A whole text message's payload as text, inflated first when it came compressed. */
+  const textOf = (
+    payload: Buffer,
+    compressed: boolean,
+  ): Extract<WebSocketFrame, { kind: 'text' }> | Extract<WebSocketDecodeResult, { kind: 'error' }> => {
+    let data = payload
+    if (compressed && inflater) {
+      const inflated = inflater.inflate(payload)
+      // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
+      if (inflated === 'too_big')
+        return fail(WEBSOCKET_CLOSE_MESSAGE_TOO_BIG, `Message inflates past the ${maxMessageBytes}-byte limit.`)
+      // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
+      if (inflated === 'invalid') return fail(WEBSOCKET_CLOSE_INVALID_PAYLOAD, 'A compressed message did not inflate.')
+      data = inflated
+    }
+    // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
+    if (!isUtf8(data)) return fail(WEBSOCKET_CLOSE_INVALID_PAYLOAD, 'Text messages must be valid UTF-8.')
+    return { kind: 'text', text: data.toString('utf8') }
+  }
 
   return {
     push(chunk: Buffer): WebSocketDecodeResult {
@@ -155,15 +191,17 @@ export function createWebSocketFrameDecoder(
         const second = buffer[1]
         const fin = (first & 0x80) !== 0
         const reserved = first & 0x70
+        const compressed = (first & 0x40) !== 0
         const opcode = first & 0x0f
         const masked = (second & 0x80) !== 0
         let length = second & 0x7f
         let offset = 2
 
-        if (reserved !== 0) {
-          // Reserved bits are only meaningful for an extension, and this server
-          // negotiates none — so a peer setting them is speaking a dialect we
-          // did not agree to, not something to interpret optimistically.
+        if ((reserved & 0x30) !== 0 || (compressed && !deflate)) {
+          // Reserved bits are only meaningful for an extension. RSV1 is
+          // permessage-deflate's when it was negotiated; any other is a peer
+          // speaking a dialect we did not agree to, not something to
+          // interpret optimistically.
           return {
             kind: 'error',
             code: WEBSOCKET_CLOSE_PROTOCOL_ERROR,
@@ -171,6 +209,11 @@ export function createWebSocketFrameDecoder(
             reason: 'Reserved frame bits are set but no extension was negotiated.',
           }
         }
+        // RFC 7692 §6: RSV1 marks the first frame of a compressed data message,
+        // and never a continuation or a control frame.
+        if (compressed && opcode !== 0x1)
+          // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
+          return fail(WEBSOCKET_CLOSE_PROTOCOL_ERROR, 'Only the first frame of a data message may be compressed.')
         if (!masked && role === 'server') {
           // RFC 6455 §5.1: a client MUST mask. An unmasked client frame is a
           // protocol violation the spec requires the server to fail on.
@@ -216,11 +259,18 @@ export function createWebSocketFrameDecoder(
         if (opcode === 0x0 || (opcode === 0x1 && !fin)) {
           // One fragment of a text message (RFC 6455 §5.4).
           const total = (message?.bytes ?? 0) + length
-          if (total > hardLimit) {
+          const gatheringCompressed = message ? message.compressed : compressed
+          if (total > (gatheringCompressed ? maxMessageBytes : hardLimit)) {
             // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
             return fail(WEBSOCKET_CLOSE_MESSAGE_TOO_BIG, `Message exceeds the ${maxMessageBytes}-byte limit.`)
           }
-          const gathering = message ?? { bytes: 0, parts: [], skipped: false, prefix: Buffer.alloc(0) }
+          const gathering = message ?? {
+            bytes: 0,
+            parts: [],
+            skipped: false,
+            prefix: Buffer.alloc(0),
+            compressed: gatheringCompressed,
+          }
           if (total > maxMessageBytes) {
             // Over the cap, within what may be skipped: keep the first bytes
             // for the refusal, and discard the rest as it streams in.
@@ -261,14 +311,13 @@ export function createWebSocketFrameDecoder(
             continue
           }
           message = null
-          const whole = Buffer.concat(gathering.parts)
-          // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
-          if (!isUtf8(whole)) return fail(WEBSOCKET_CLOSE_INVALID_PAYLOAD, 'Text messages must be valid UTF-8.')
-          frames.push({ kind: 'text', text: whole.toString('utf8') })
+          const read = textOf(Buffer.concat(gathering.parts), gathering.compressed)
+          if (read.kind === 'error') return read
+          frames.push(read)
           continue
         }
 
-        if (length > maxMessageBytes && !(opcode === 0x1 && fin && length <= skipOversizedTextUpTo)) {
+        if (length > maxMessageBytes && (compressed || !(opcode === 0x1 && fin && length <= skipOversizedTextUpTo))) {
           return {
             kind: 'error',
             code: WEBSOCKET_CLOSE_MESSAGE_TOO_BIG,
@@ -309,11 +358,12 @@ export function createWebSocketFrameDecoder(
         buffer = buffer.subarray(offset + length)
 
         switch (opcode) {
-          case 0x1:
-            // not-copy: a close reason in the WebSocket protocol, and the clients read only the close code, never this text.
-            if (!isUtf8(payload)) return fail(WEBSOCKET_CLOSE_INVALID_PAYLOAD, 'Text messages must be valid UTF-8.')
-            frames.push({ kind: 'text', text: payload.toString('utf8') })
+          case 0x1: {
+            const read = textOf(payload, compressed)
+            if (read.kind === 'error') return read
+            frames.push(read)
             break
+          }
           case 0x8:
             frames.push({
               kind: 'close',
@@ -336,8 +386,15 @@ export function createWebSocketFrameDecoder(
   }
 }
 
-export function encodeTextFrame(text: string): Buffer {
-  return encodeFrame(0x1, Buffer.from(text, 'utf8'))
+/**
+ * A text frame from the SERVER half. With the connection's deflater, a
+ * message long enough to gain is compressed and carries RSV1; every other
+ * goes out as it is. Control frames are never compressed.
+ */
+export function encodeTextFrame(text: string, deflater: MessageDeflater | null = null): Buffer {
+  const payload = Buffer.from(text, 'utf8')
+  const compressed = deflater?.compress(payload) ?? null
+  return compressed ? encodeFrame(0x1, compressed, RSV1) : encodeFrame(0x1, payload)
 }
 
 export function encodePongFrame(payload: Buffer): Buffer {
@@ -357,10 +414,15 @@ export function encodeCloseFrame(code: number, reason = ''): Buffer {
   return encodeFrame(0x8, payload)
 }
 
-/** A text frame from the CLIENT half, masked as the spec requires. */
-export function encodeMaskedTextFrame(text: string): Buffer {
-  return encodeMaskedFrame(0x1, Buffer.from(text, 'utf8'))
+/** A text frame from the CLIENT half, masked as the spec requires, and compressed as `encodeTextFrame` is. */
+export function encodeMaskedTextFrame(text: string, deflater: MessageDeflater | null = null): Buffer {
+  const payload = Buffer.from(text, 'utf8')
+  const compressed = deflater?.compress(payload) ?? null
+  return compressed ? encodeMaskedFrame(0x1, compressed, RSV1) : encodeMaskedFrame(0x1, payload)
 }
+
+/** The bit that marks a compressed message's first frame (RFC 7692 §6). */
+const RSV1 = 0x40
 
 /**
  * Client frames MUST be masked with a fresh random key per frame (RFC 6455
@@ -369,24 +431,24 @@ export function encodeMaskedTextFrame(text: string): Buffer {
  * but the listener refuses unmasked client frames, so this is also simply what
  * it takes to be understood.
  */
-function encodeMaskedFrame(opcode: number, payload: Buffer): Buffer {
+function encodeMaskedFrame(opcode: number, payload: Buffer, reserved = 0): Buffer {
   const mask = randomBytes(4)
   const masked = Buffer.from(payload)
   for (let index = 0; index < masked.length; index += 1) masked[index] ^= mask[index % 4]
   const header =
     payload.length < 126
-      ? Buffer.from([0x80 | opcode, 0x80 | payload.length])
+      ? Buffer.from([0x80 | reserved | opcode, 0x80 | payload.length])
       : payload.length < 65536
         ? (() => {
             const bytes = Buffer.alloc(4)
-            bytes[0] = 0x80 | opcode
+            bytes[0] = 0x80 | reserved | opcode
             bytes[1] = 0x80 | 126
             bytes.writeUInt16BE(payload.length, 2)
             return bytes
           })()
         : (() => {
             const bytes = Buffer.alloc(10)
-            bytes[0] = 0x80 | opcode
+            bytes[0] = 0x80 | reserved | opcode
             bytes[1] = 0x80 | 127
             bytes.writeBigUInt64BE(BigInt(payload.length), 2)
             return bytes
@@ -395,21 +457,21 @@ function encodeMaskedFrame(opcode: number, payload: Buffer): Buffer {
 }
 
 /** Server frames are never masked (RFC 6455 §5.1). */
-function encodeFrame(opcode: number, payload: Buffer): Buffer {
+function encodeFrame(opcode: number, payload: Buffer, reserved = 0): Buffer {
   const header =
     payload.length < 126
-      ? Buffer.from([0x80 | opcode, payload.length])
+      ? Buffer.from([0x80 | reserved | opcode, payload.length])
       : payload.length < 65536
         ? (() => {
             const bytes = Buffer.alloc(4)
-            bytes[0] = 0x80 | opcode
+            bytes[0] = 0x80 | reserved | opcode
             bytes[1] = 126
             bytes.writeUInt16BE(payload.length, 2)
             return bytes
           })()
         : (() => {
             const bytes = Buffer.alloc(10)
-            bytes[0] = 0x80 | opcode
+            bytes[0] = 0x80 | reserved | opcode
             bytes[1] = 127
             bytes.writeBigUInt64BE(BigInt(payload.length), 2)
             return bytes

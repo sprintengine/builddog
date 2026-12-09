@@ -15,6 +15,12 @@ import {
 import type { StudioGrant } from '../../packages/studio-protocol/src/public'
 import { TAILNET_SCOPES } from '../../packages/studio-protocol/src/tailnet-types'
 import { tailnetDeviceGrant } from '../../src/main/automation/tailnet/tailnet-studio-endpoint'
+import {
+  acceptPerMessageDeflate,
+  createMessageDeflater,
+  type MessageDeflater,
+} from '../../src/main/automation/tailnet/websocket-deflate'
+import { encodeTextFrame } from '../../src/main/automation/tailnet/websocket-frames'
 import { createConversationModelCatalog } from '../../src/main/conversation-model-catalog'
 import { ConversationRuntime } from '../../src/main/conversation-runtime'
 import { conversationLifecycleEvents, type ConversationService } from '../../src/main/conversation-service'
@@ -48,6 +54,13 @@ import { testChatDatabase } from '../studio-database'
 // (`connectDevice` in src/main/studio-rpc/studio-rpc-service.ts). A byte here
 // is a byte of a protocol frame as the server writes it: a real socket adds
 // its own few bytes of framing to each, and nothing is compressed.
+//
+// Beside the plain figures, `deflate_bytes` is what the same messages cost on
+// a socket compressed with permessage-deflate, as the tailnet listener and
+// the web listener compress a phone's or a browser's socket: each message is
+// framed as the codec frames it, header included, and compressed by one
+// deflater that has carried every message the phone was sent before, so the
+// window that it shares with the phone is the one a real socket would have.
 //
 // No figure depends on the wall clock. A streamed delta waits in the chat's
 // log for a flush on a timer, and the runtime sends the text of each flush as
@@ -340,6 +353,62 @@ function parseLine(line: string): Record<string, unknown> | null {
 
 const bytesOf = (lines: readonly string[]) => lines.reduce((total, line) => total + Buffer.byteLength(line), 0)
 
+/** The ids that a run draws at random: a boot's, and a chat session's, an event's or a turn's. */
+const RANDOM_ID =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b(?:conv_evt_|conv_|turn_)[a-z0-9]{6,12}/gu
+/** A time on the wall clock, in milliseconds. */
+const CLOCK_TIME = /\b1\d{12}\b/gu
+
+/**
+ * The phone's socket compressed as a browser's offer is answered: what the
+ * messages from `from` to `to` cost there, once the deflater has carried every
+ * message before them.
+ *
+ * What a message compresses to depends on every byte of it, and a few of
+ * those bytes differ from run to run: the ids drawn at random, and the times
+ * the runtime reads from the clock. Each id is swapped for one of the same
+ * length and alphabet, and each time for one a little later than the time
+ * before it, both drawn from a generator with a fixed seed. The figure is then
+ * the same on every run, and the stand-ins compress no better than the real
+ * values do.
+ */
+function compressedSocket(tap: Tap): (from: number, to: number) => number {
+  const negotiated = acceptPerMessageDeflate('permessage-deflate; client_max_window_bits')
+  assert.ok(negotiated, 'the offer a browser sends is accepted')
+  const deflater: MessageDeflater = createMessageDeflater(negotiated.deflate)
+  const ids = new Map<string, string>()
+  let seed = 0x2f6b_4a1d
+  // A linear congruential generator: the same numbers on every run.
+  const draw = (below: number) => {
+    seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0
+    return seed % below
+  }
+  let time = EPOCH
+  const fixed = (line: string) =>
+    line
+      .replace(RANDOM_ID, (id) => {
+        let known = ids.get(id)
+        if (!known) {
+          const prefix = /^[a-z_]*_/u.exec(id)?.[0] ?? ''
+          const alphabet = prefix ? '0123456789abcdefghijklmnopqrstuvwxyz' : '0123456789abcdef'
+          known =
+            prefix +
+            [...id.slice(prefix.length)].map((char) => (char === '-' ? char : alphabet[draw(alphabet.length)])).join('')
+          ids.set(id, known)
+        }
+        return known
+      })
+      .replace(CLOCK_TIME, () => String((time += draw(1_000))))
+  let carried = 0
+  return (from, to) => {
+    assert.ok(from >= carried, 'a compressed socket is read in order')
+    for (; carried < from; carried++) encodeTextFrame(fixed(tap.out[carried]!), deflater)
+    let bytes = 0
+    for (; carried < to; carried++) bytes += encodeTextFrame(fixed(tap.out[carried]!), deflater).length
+    return bytes
+  }
+}
+
 /** Let every queued microtask, tick and immediate run, until `done` holds. */
 async function until(done: () => boolean, what: string): Promise<void> {
   for (let turns = 0; !done(); turns++) {
@@ -544,6 +613,7 @@ test('the bytes and calls a chat costs on the wire', async () => {
   const phone = await pairDevice(server, PHONE_CLIENT_NAME)
   const desktop = await pairDevice(server, DESKTOP_CLIENT_NAME)
   clients.push(phone.client, desktop.client)
+  const phoneCompressed = compressedSocket(phone.tap)
 
   // ── conversation.list with fifty chats ──
   // Asked as the phone and the paired desktop ask it, with no parameters
@@ -588,6 +658,7 @@ test('the bytes and calls a chat costs on the wire', async () => {
     )
     assert.ok(events > 0, 'the snapshot carries events')
     record('wire.open_long_chat.bytes', bytesOf(lines), 'bytes')
+    record('wire.open_long_chat.deflate_bytes', phoneCompressed(from, fence + 1), 'bytes')
     record('wire.open_long_chat.frames', lines.length, 'count')
     record('wire.open_long_chat.events', events, 'count')
   }
@@ -628,6 +699,7 @@ test('the bytes and calls a chat costs on the wire', async () => {
     record('wire.stream_turn.frames', lines.length, 'count')
     record('wire.stream_turn.delta_frames', deltas, 'count')
     record('wire.stream_turn.bytes', bytes, 'bytes')
+    record('wire.stream_turn.deflate_bytes', phoneCompressed(from, end + 1), 'bytes')
     record('wire.stream_turn.text_bytes', textBytes, 'bytes')
     record('wire.stream_turn.envelope_bytes', bytes - textBytes, 'bytes')
     record('wire.stream_turn.unchanged_frames', unchangedFrames(lines), 'count')

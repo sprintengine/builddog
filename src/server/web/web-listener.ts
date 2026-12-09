@@ -473,18 +473,22 @@ export function createWebListener(options: WebListenerOptions): WebListener {
     const key = webSocketKeyOf(request)
     if (!key.ok) return refuseUpgrade(socket, 400, key.code)
 
+    // A tab on this machine's loopback is not compressed; one reached through
+    // `tailscale serve` is, when its browser offers it.
+    const extensionOffer =
+      webRouteOf(request.headers) === 'tailnet' ? request.headers['sec-websocket-extensions'] : undefined
     if (url.pathname === '/ws') {
       if (ticket !== null) {
         const subject = options.sessions.redeemTicket(ticket)
         if (!subject) return refuseUpgrade(socket, 401, 'ticket_spent_or_expired')
-        const peer = acceptWebSocket(socket, key.key, head)
+        const peer = acceptWebSocket(socket, key.key, head, { extensionOffer })
         hold(subject.kind === 'session' ? subject.sessionId : `embed:${subject.embedId}`, peer)
         options.studio.connect(webSocketStream(peer), { ticket: subject })
         return
       }
       const session = sessionOf(request)
       if (!session) return refuseUpgrade(socket, 401, 'unauthorized')
-      const peer = acceptWebSocket(socket, key.key, head)
+      const peer = acceptWebSocket(socket, key.key, head, { extensionOffer })
       hold(session.id, peer)
       options.studio.connect(webSocketStream(peer), { session })
       return

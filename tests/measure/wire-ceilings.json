@@ -13,6 +13,10 @@
       "value": 1087058,
       "unit": "bytes"
     },
+    "wire.open_long_chat.deflate_bytes": {
+      "value": 33595,
+      "unit": "bytes"
+    },
     "wire.open_long_chat.frames": {
       "value": 6,
       "unit": "count"
@@ -31,6 +35,10 @@
     },
     "wire.stream_turn.bytes": {
       "value": 30217,
+      "unit": "bytes"
+    },
+    "wire.stream_turn.deflate_bytes": {
+      "value": 2726,
       "unit": "bytes"
     },
     "wire.stream_turn.text_bytes": {
