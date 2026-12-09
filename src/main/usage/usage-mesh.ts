@@ -562,7 +562,13 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
     const mode = request.peers ?? 'cached'
     const { from, to } = request
     const [local] = await Promise.all([
-      deps.service.localRows({ from, to, refresh: mode === 'cached' && request.refresh === true }),
+      deps.service.localRows({
+        from,
+        to,
+        refresh: mode === 'cached' && request.refresh === true,
+        quick: request.quick === true,
+        wait: request.wait === true,
+      }),
       load(),
     ])
     const peers = deps.peers()
@@ -631,16 +637,19 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
     const chosen = wanted ? mergeFleetRows([...rowsOf.values()].filter((machine) => wanted.has(machine.id))) : everyone
     return {
       ok: true,
-      report: buildUsageReport({
-        rows: speedRowsOf(chosen.rows),
-        from,
-        to,
-        scannedAt: local.scannedAt,
-        sources: local.sources,
-        pricing: local.pricing,
-        machines: parts,
-        sharedSessions: chosen.sharedSessions,
-      }),
+      report: {
+        ...buildUsageReport({
+          rows: speedRowsOf(chosen.rows),
+          from,
+          to,
+          scannedAt: local.scannedAt,
+          sources: local.sources,
+          pricing: local.pricing,
+          machines: parts,
+          sharedSessions: chosen.sharedSessions,
+        }),
+        ...(local.scanning ? { scanning: true } : {}),
+      },
     }
   }
 

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'vitest'
 
 import { createUsageService, studioDirs, type UsageScanRunner, type UsageServiceDeps } from './usage-service'
+import { createPricing } from './usage-pricing'
 import type { UsageCacheEntry } from './usage-scan'
 
 let dir: string
@@ -289,5 +290,43 @@ test('a Claude Code session read again without its deleted subagent logs keeps w
   await usage.refresh()
   const result = await usage.registry.query('insights', { from: H0, to: H0 + 2 * HOUR })
   assert.deepEqual(result.ok ? [result.rows[0]?.tokens.input, result.rows[0]?.requests] : null, [35, 5])
+  await usage.dispose()
+})
+
+test('a quick report answers from the cache at once and says a read is running; a waiting one answers after it', async () => {
+  // A cache from an earlier run.
+  const before = service(async (_roots, _previous, onEntry) => {
+    onEntry(entry('s1', 10))
+    return { sources: [], groups: 1, changed: 1, removed: [] }
+  })
+  await before.refresh()
+  await before.dispose()
+
+  let finish: () => void = () => undefined
+  const prices = createPricing(null, { source: 'bundled', fetchedAt: null })
+  const usage = service(
+    async (_roots, _previous, onEntry) => {
+      await new Promise<void>((resolve) => {
+        finish = resolve
+      })
+      onEntry(entry('s2', 5))
+      return { sources: [], groups: 2, changed: 1, removed: [] }
+    },
+    // No network: the prices are the bundled table, with nothing to fetch.
+    { pricing: { get: async () => prices, peek: async () => ({ pricing: prices, refreshing: false }) } },
+  )
+  const window = { from: H0, to: H0 + HOUR }
+  const input = (rows: Array<{ tokens: { input: number } }>): number =>
+    rows.reduce((sum, row) => sum + row.tokens.input, 0)
+  const quick = await usage.localRows({ ...window, quick: true })
+  assert.equal(input(quick.rows), 10, 'what the last run counted')
+  assert.equal(quick.scanning, true)
+  const waiting = usage.localRows({ ...window, wait: true })
+  finish()
+  const after = await waiting
+  assert.equal(input(after.rows), 15)
+  assert.equal(after.scanning, false)
+  // Nothing is due any more: a quick report says so.
+  assert.equal((await usage.localRows({ ...window, quick: true })).scanning, false)
   await usage.dispose()
 })

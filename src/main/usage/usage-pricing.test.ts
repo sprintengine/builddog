@@ -231,3 +231,34 @@ test('a long prompt at a speed priced only for a short one is raised by what the
   assert.ok(Math.abs(fast.output - 112.5e-6) < 1e-12)
   assert.equal(table.get('shared-long')?.input, 1e-6)
 })
+
+test('a peek never waits on the network: it prices from the copy at hand and fetches behind the answer', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'se-usage-peek-'))
+  try {
+    let answer: (response: unknown) => void = () => undefined
+    let fetches = 0
+    const store = createPricingStore({
+      cacheFile: () => join(dir, 'model-prices.json'),
+      now: () => 1_000_000,
+      fetch: (() => {
+        fetches += 1
+        return new Promise((resolve) => {
+          answer = resolve
+        })
+      }) as unknown as typeof fetch,
+    })
+    const first = await store.peek()
+    assert.equal(first.pricing.source, 'bundled')
+    assert.equal(first.refreshing, true)
+    assert.equal(fetches, 1)
+    const fetched = store.get()
+    answer({ ok: true, json: async () => ({ 'm-live': { input_cost_per_token: 1e-6, output_cost_per_token: 2e-6 } }) })
+    assert.equal((await fetched).ratesFor('m-live')?.input, 1e-6)
+    const second = await store.peek()
+    assert.equal(second.refreshing, false)
+    assert.equal(second.pricing.source, 'live')
+    assert.equal(fetches, 1)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

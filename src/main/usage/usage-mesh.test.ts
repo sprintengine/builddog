@@ -73,7 +73,7 @@ type Peer = {
 function fleet(localRows: UsageSpeedRow[], peers: Peer[], overrides: Partial<UsageFleetDeps> = {}) {
   const asked: Array<{ id: string; args: UsageWireArgs; timeoutMs: number }> = []
   const usage = createUsageFleet({
-    service: { localRows: async () => ({ rows: localRows, scannedAt: H0, sources: [], pricing }) },
+    service: { localRows: async () => ({ rows: localRows, scannedAt: H0, sources: [], pricing, scanning: false }) },
     dataDir: () => dir,
     peers: () => peers.map(({ id, machineName }) => ({ id, machineName })),
     askPeer: async (id, args, options) => {

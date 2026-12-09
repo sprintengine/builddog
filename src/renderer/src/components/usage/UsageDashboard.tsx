@@ -214,6 +214,8 @@ function UsageSpend({
     <UsageMachines report={report} metric={metric} asking={asking} muted={loading} />
   ) : null
   if (usageTokenTotal(report.totals.tokens) === 0 && report.totals.costUsd === 0) {
+    // Nothing counted yet, and the logs are being read for the first time.
+    if (report.scanning && !notice) return <EmptyState title={copy.usage.usageDashboard.readingYourAgentsSessionLogs} />
     const anyLogs = filtered || machines !== null || report.sources.some((source) => source.found > 0)
     return (
       <>

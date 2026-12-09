@@ -87,12 +87,20 @@ export type UsageService = {
   registry: ModuleUsageRegistry
   /** The dashboard's priced report over a window; `refresh` scans now and fetches prices again. */
   report(request: UsageReportRequest): Promise<UsageReportResult>
-  /** This machine's rows over a window and the price list, for a report that adds other machines' rows to them. */
+  /**
+   * This machine's rows over a window and the price list, for a report that
+   * adds other machines' rows to them. `quick` answers at once from the last
+   * read and the prices at hand, starting a read behind the answer when one is
+   * due, and `scanning` then says the figures may move; `wait` answers after
+   * the read and the price fetch that are running or due.
+   */
   localRows(request: {
     from: number
     to: number
     refresh?: boolean
-  }): Promise<UsageLocalRows & { pricing: UsagePricing }>
+    quick?: boolean
+    wait?: boolean
+  }): Promise<UsageLocalRows & { pricing: UsagePricing; scanning: boolean }>
   /**
    * This machine's rows for a paired desktop's dashboard (`usage.report`).
    * Never waits for a read of the logs unless `wait` says to, and then for
@@ -318,26 +326,49 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
     sources: sources.map((source) => ({ ...source })),
   })
 
+  /** Start a read of the logs when none has run this run, or the last is stale, and none is running. */
+  function scanIfDue(): void {
+    if (!running && (!scannedThisRun || scannedAt === null || now() - scannedAt > staleMs)) void scan()
+  }
+
   async function localRows(request: {
     from: number
     to: number
     refresh?: boolean
-  }): Promise<UsageLocalRows & { pricing: UsagePricing }> {
+    quick?: boolean
+    wait?: boolean
+  }): Promise<UsageLocalRows & { pricing: UsagePricing; scanning: boolean }> {
     const refresh = request.refresh === true
+    if (!refresh && request.quick) {
+      // The page opens on what was last counted; the read and the price list follow.
+      await load()
+      scanIfDue()
+      const { pricing: prices, refreshing } = await pricing.peek()
+      return { ...pricedRows(request.from, request.to), pricing: prices, scanning: running !== null || refreshing }
+    }
+    if (!refresh && request.wait) {
+      await load()
+      scanIfDue()
+      const [prices] = await Promise.all([pricing.get(), running ?? Promise.resolve()])
+      return { ...pricedRows(request.from, request.to), pricing: prices, scanning: false }
+    }
     // The price list is fetched while the logs are read, not after.
     const [prices] = await Promise.all([pricing.get({ force: refresh }), ready(refresh)])
-    return { ...pricedRows(request.from, request.to), pricing: prices }
+    return { ...pricedRows(request.from, request.to), pricing: prices, scanning: false }
   }
 
   async function report(request: UsageReportRequest): Promise<UsageReportResult> {
     const invalid = invalidWindow(request)
     if (invalid) return { ok: false, message: invalid }
     if (disposed) return { ok: false, message: copy.main.usage.usageService.theAppIsShuttingDown }
-    const { rows, pricing: prices } = await localRows(request)
+    const { rows, pricing: prices, scanning } = await localRows(request)
     const { from, to } = request
     return {
       ok: true,
-      report: buildUsageReport({ rows, from, to, scannedAt, sources, pricing: prices }),
+      report: {
+        ...buildUsageReport({ rows, from, to, scannedAt, sources, pricing: prices }),
+        ...(scanning ? { scanning: true } : {}),
+      },
     }
   }
 

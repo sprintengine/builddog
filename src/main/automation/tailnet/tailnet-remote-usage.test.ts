@@ -125,7 +125,7 @@ test('the dashboard counts a paired machine over the wire, and keeps counting it
       },
     )
     const fleet = createUsageFleet({
-      service: { localRows: async () => ({ rows: [], scannedAt: H0, sources: [], pricing }) },
+      service: { localRows: async () => ({ rows: [], scannedAt: H0, sources: [], pricing, scanning: false }) },
       dataDir: () => machine.dir,
       peers: () => machine.mesh.listConnections(),
       askPeer: (connectionId, args, options) =>

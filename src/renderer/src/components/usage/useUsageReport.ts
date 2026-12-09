@@ -12,6 +12,12 @@ import { copy } from '../../../../shared/copy'
 // on screen stays (drawn muted by the caller) rather than giving way to a
 // skeleton.
 //
+// Nothing holds the page back. The first answer is what this machine last
+// counted, at the prices it has at hand, however old; when it says the logs
+// are being read behind it, the next answer waits for that read and replaces
+// it. `loading` is true until then, so the figures are drawn muted while they
+// may still move.
+//
 // The machines paired over the tailnet never hold this machine's figures
 // back: the first answer counts what each of them answered last, the second
 // asks each of them now, and a third waits for those that said they were
@@ -78,24 +84,32 @@ export function useUsageReport(
         setAnswer(next)
         setError(null)
       }
-      const round = (peers: UsagePeerMode, refresh: boolean) =>
-        usageReport({ ...base, peers, ...(refresh ? { refresh: true } : {}) })
+      const round = (peers: UsagePeerMode, refresh: boolean, pace: { quick?: true; wait?: true } = {}) =>
+        usageReport({ ...base, peers, ...(refresh ? { refresh: true } : {}), ...pace })
       setLoading(true)
       void (async () => {
         try {
-          const first = await round('cached', options.refresh)
+          // A refresh asked for by hand waits for its read; anything else is answered at once.
+          const first = await round('cached', options.refresh, options.refresh ? {} : { quick: true })
           if (!current()) return
-          setLoading(false)
           if (!first.ok) {
+            setLoading(false)
             setError(first.message)
             return
           }
           take(first.report)
-          if (!options.peers || !first.report.machines.some((entry) => entry.status !== 'local')) return
-          setAsking(true)
-          const second = await round('ask', options.refresh)
-          if (!current() || !second.ok) return
+          const reading = first.report.scanning === true
+          const peers = options.peers && first.report.machines.some((entry) => entry.status !== 'local')
+          if (!reading) setLoading(false)
+          if (!reading && !peers) return
+          setAsking(peers)
+          // One more answer covers both: this machine's read, and each paired machine asked now.
+          const second = await round(peers ? 'ask' : 'cached', peers && options.refresh, reading ? { wait: true } : {})
+          if (!current()) return
+          setLoading(false)
+          if (!second.ok) return
           take(second.report)
+          if (!peers) return
           askedRange.current = range
           if (!second.report.machines.some((entry) => entry.scanning)) return
           const third = await round('await', false)

@@ -239,6 +239,15 @@ export type UsageReportRequest = {
   peers?: UsagePeerMode
   /** Count only these machines (`UsageReportMachine.id`); absent or empty counts every one. */
   machines?: string[]
+  /**
+   * Answer at once from the last read of the logs and the price list at hand,
+   * however old, and start a read behind the answer when one is due. The
+   * report's `scanning` then says that its figures may move. Without it, the
+   * first report of a run waits for a read of the logs, as it always did.
+   */
+  quick?: boolean
+  /** Wait for the read of the logs and the fetch of the price list that are running, or due, and answer after them. */
+  wait?: boolean
 }
 
 export type UsagePeerMode = 'cached' | 'ask' | 'await'
@@ -418,6 +427,11 @@ export type UsageReport = {
   machines: UsageReportMachine[]
   /** Sessions in the report that more than one machine had, counted once. */
   sharedSessions: number
+  /**
+   * This machine is reading its logs, or fetching the price list, behind this
+   * answer (a `quick` one): ask again with `wait` for the figures after it.
+   */
+  scanning?: boolean
 }
 
 export const LOCAL_USAGE_MACHINE_ID = 'local'
@@ -603,12 +617,19 @@ function usageReport(value: Record<string, unknown>): StudioParsed<UsageReportRe
     !(Array.isArray(value.machines) && value.machines.length <= 200 && value.machines.every(id))
   )
     return refuse('"machines" is a list of machine ids.')
+  if (
+    (value.quick !== undefined && typeof value.quick !== 'boolean') ||
+    (value.wait !== undefined && typeof value.wait !== 'boolean')
+  )
+    return refuse('"quick" and "wait" are true or false.')
   return studioParams({
     from: value.from,
     to: value.to,
     ...(value.refresh === true ? { refresh: true } : {}),
     ...(peers ? { peers } : {}),
     ...(value.machines === undefined ? {} : { machines: [...(value.machines as string[])] }),
+    ...(value.quick === true ? { quick: true } : {}),
+    ...(value.wait === true ? { wait: true } : {}),
   })
 }
 
