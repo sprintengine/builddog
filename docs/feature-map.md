@@ -786,8 +786,14 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 `settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's
 `settingsOverlay.initialTab` (`openSettingsOverlay`, `setSettingsSection` in
 `src/renderer/src/store/slices/settingsSlice.ts`), which is the page's history view, read through
-`src/renderer/src/components/settings/settingsSections.ts`. Tests:
+`src/renderer/src/components/settings/settingsSections.ts`. The search at the head of the sections shows what it found by
+contrast: the sections that hold nothing found drop back, the page moves to the section of the best match, and
+everything on it but the found settings is dimmed (no colour is added). The list of settings, the
+match and the layer that lights the rows are in `src/renderer/src/components/settings/settingsSearch.ts` (a new
+row is found once it has a line there), and the field is
+`src/renderer/src/components/settings/SettingsSearchField.tsx`. Tests:
 `src/renderer/src/components/settings/SettingsPage.test.tsx`,
+`src/renderer/src/components/settings/settingsSearch.test.ts`,
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 
 **Colour themes** (Settings ▸ Appearance: BuildDog's twelve themes, then the ones that the window's server serves from
