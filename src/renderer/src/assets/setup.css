@@ -48,9 +48,11 @@
   --text-on-accent: var(--brand-cream);
   --tone-good: var(--brand-good);
 
+  /* Above the toasts too. The app's offers (an agent's update, say) are not
+   * what a first launch is about, and a step says its own trouble in its body. */
   position: fixed;
   inset: 0;
-  z-index: var(--z-modal);
+  z-index: calc(var(--z-toast) + 1);
   display: flex;
   overflow: hidden;
   background: var(--setup-lines), var(--setup-hero);
