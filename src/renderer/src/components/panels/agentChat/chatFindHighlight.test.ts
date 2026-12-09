@@ -5,6 +5,7 @@ import { chatFindQuery, findInChat } from './chatFind'
 import {
   CHAT_FIND_CURRENT_HIGHLIGHT,
   CHAT_FIND_HIGHLIGHT,
+  CHAT_FIND_PAINTED_ATTRIBUTE,
   clearChatFind,
   paintChatFind,
   renderedSegments,
@@ -131,6 +132,7 @@ test('highlights are painted where the API exists, and nothing breaks where it d
   }
   const other = {}
   paintChatFind(owner, ranges, ranges[1]!)
+  expect(document.documentElement.hasAttribute(CHAT_FIND_PAINTED_ATTRIBUTE)).toBe(true)
   paintChatFind(other, ranges.slice(0, 1), null)
   // Two chats' finds share the document's one registry.
   expect(registry.get(CHAT_FIND_HIGHLIGHT)?.ranges).toHaveLength(3)
@@ -139,6 +141,9 @@ test('highlights are painted where the API exists, and nothing breaks where it d
   clearChatFind(owner)
   expect(registry.get(CHAT_FIND_HIGHLIGHT)?.ranges).toHaveLength(1)
   expect(registry.has(CHAT_FIND_CURRENT_HIGHLIGHT)).toBe(false)
+  // The rules stay switched on while another chat's find still paints.
+  expect(document.documentElement.hasAttribute(CHAT_FIND_PAINTED_ATTRIBUTE)).toBe(true)
   clearChatFind(other)
   expect(registry.size).toBe(0)
+  expect(document.documentElement.hasAttribute(CHAT_FIND_PAINTED_ATTRIBUTE)).toBe(false)
 })
