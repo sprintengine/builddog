@@ -58,7 +58,7 @@
       "unit": "count"
     },
     "wire.phone.list_calls_per_minute": {
-      "value": 4,
+      "value": 0,
       "unit": "count"
     }
   }
