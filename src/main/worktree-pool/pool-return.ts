@@ -497,9 +497,9 @@ export async function release(
  * Give back, now, the slots an agent leased for itself (`worktree.lease`)
  * once its work is over: the agent's chat settled or was removed, the agent
  * was removed, or a sub-agent finished its task. Without this they waited
- * for the cleanup's sweep, which only a desktop window runs, every few hours
- * or a minute after a change it noticed, or for a lease that found the pool
- * full; in the meantime every finished sub-agent kept a worktree.
+ * for the cleanup's sweep (agent-worktree-sweeps.ts), every few hours or a
+ * minute after a change, or for a lease that found the pool full; in the
+ * meantime every finished sub-agent kept a worktree.
  *
  * Only a slot that holds no work is returned (`slotWork`), and its branch is
  * kept, as every return keeps it. One with work in it stays leased: its agent
