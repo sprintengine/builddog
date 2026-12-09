@@ -19,6 +19,7 @@ import { setWindowTabFocuser } from './window-tab-focus'
 import { filesApi } from '../studio/files'
 import { gitApi } from '../studio/git'
 import { setContributedSyntaxes } from '../lib/highlight/contributedSyntaxes'
+import { setServedThemes } from '../utils/servedThemes'
 import { extensionsApi } from '../studio/extensions'
 import { watchWindowStudio, windowHasStudio, windowStudioState } from '../studio/windowStudioClient'
 import { copy } from '../../../shared/copy'
@@ -569,6 +570,11 @@ async function loadRendererModuleBatch(refresh: boolean): Promise<void> {
         extensionName: entry.extension.name,
         syntaxes: entry.extension.contributes.syntaxes,
       })),
+      (id) => rendererHost.isModuleEnabled(id),
+    )
+    // And their colour themes, for the picker and for painting the chosen one.
+    setServedThemes(
+      served.extensions.map((entry) => ({ extensionId: entry.id, themes: entry.extension.contributes.themes })),
       (id) => rendererHost.isModuleEnabled(id),
     )
     if (loaded.length > 0 || kept.length !== before.length || kept.some((manifest, i) => manifest !== before[i])) {

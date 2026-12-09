@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { clientSupports } from '../clientCapabilities'
 import { setClockFormat } from '../utils/clockFormat'
@@ -17,6 +17,7 @@ import {
   type WindowMaterial,
 } from '../../../shared/app-theme'
 import { paintFor, rememberPaints, THEME_VARIABLE_NAMES, type ThemePaint } from '../utils/themePaint'
+import { servedThemesVersion, subscribeServedThemes } from '../utils/servedThemes'
 
 export type { ResolvedAppTheme }
 
@@ -37,11 +38,17 @@ function resolveTheme(theme: AppTheme): ResolvedAppTheme {
   return resolveAppTheme(theme, prefersLight(), useWorkspaceStore.getState().appSettings.appearance)
 }
 
-/** The pair `system` resolves to, as one value a hook's dependencies can carry. */
+/**
+ * The pair `system` resolves to, and what the window's server serves of the
+ * extensions' themes, as one value a hook's dependencies can carry: a theme
+ * that arrives, or stops being served, repaints like a change of choice.
+ */
 function useSystemThemes(): string {
-  return useWorkspaceStore(
+  const pair = useWorkspaceStore(
     (s) => `${s.appSettings.appearance.systemLightTheme} ${s.appSettings.appearance.systemDarkTheme}`,
   )
+  const served = useSyncExternalStore(subscribeServedThemes, servedThemesVersion, servedThemesVersion)
+  return `${pair} ${served}`
 }
 
 // Paints a theme on <html>, in this order: the previous theme's colours are

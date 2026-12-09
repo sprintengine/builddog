@@ -14,9 +14,10 @@ import {
   THEME_SHADOW_RE,
   type ThemeScheme,
 } from '../../../../packages/extension-sdk/src/content-themes'
-import { builtInThemeScheme, type ResolvedAppTheme } from '../../../shared/app-theme'
+import { builtInThemeScheme, isBuiltInTheme, type BuiltInTheme, type ResolvedAppTheme } from '../../../shared/app-theme'
 import { BUILT_IN_THEME_FILES, themeVariables } from '../../../shared/themes/built-in-themes'
 import { completeTheme } from '../../../shared/themes/complete-theme'
+import { servedTheme, servedThemesAnswered } from './servedThemes'
 
 export type ThemePaint = { theme: string; scheme: ThemeScheme; vars: Record<string, string> }
 
@@ -26,15 +27,29 @@ export const THEME_VARIABLE_NAMES: readonly string[] = Object.values(THEME_COLOR
 /** The key the copy is kept under. The boot script reads the same key. */
 export const THEME_PAINT_KEY = 'builddog-theme-paint'
 
-function builtInPaint(id: ResolvedAppTheme): ThemePaint {
+function builtInPaint(id: BuiltInTheme): ThemePaint {
   if (id === 'dark' || id === 'light') return { theme: id, scheme: builtInThemeScheme(id), vars: {} }
   const file = BUILT_IN_THEME_FILES[id]
   return { theme: id, scheme: file.scheme, vars: themeVariables(completeTheme(file).colors) }
 }
 
-/** What a theme paints now. */
+const basePaint = (scheme: ThemeScheme): ThemePaint => ({ theme: scheme, scheme, vars: {} })
+
+/**
+ * What a theme paints now. An extension's theme paints its colours when the
+ * window's server serves it. Before the server has answered, or while the
+ * file is on its way, the window paints the copy it stored. Once the server
+ * has answered without it, the window paints Dark or Light for the theme's
+ * scheme, as far as the stored copy knows it.
+ */
 export function paintFor(resolved: ResolvedAppTheme): ThemePaint {
-  return builtInPaint(resolved)
+  if (isBuiltInTheme(resolved)) return builtInPaint(resolved)
+  const served = servedTheme(resolved)
+  if (served?.theme) return { theme: resolved, scheme: served.theme.scheme, vars: themeVariables(served.theme.colors) }
+  const stored = storedPaint(resolved)
+  const waiting = !servedThemesAnswered() || (served !== undefined && !served.settled)
+  if (waiting && stored) return stored
+  return basePaint(stored?.scheme ?? 'dark')
 }
 
 const SHADOW_VARIABLE = THEME_COLOR_VARIABLES.shadowDrawer
@@ -43,7 +58,7 @@ const SHADOW_VARIABLE = THEME_COLOR_VARIABLES.shadowDrawer
 function checkedPaint(value: unknown): ThemePaint | null {
   if (typeof value !== 'object' || value === null) return null
   const { theme, scheme, vars } = value as Record<string, unknown>
-  if (typeof theme !== 'string' || !/^[\w.-]{1,160}$/.test(theme)) return null
+  if (typeof theme !== 'string' || !/^[\w.-]{1,210}$/.test(theme)) return null
   if (scheme !== 'light' && scheme !== 'dark') return null
   if (typeof vars !== 'object' || vars === null) return null
   const out: Record<string, string> = {}

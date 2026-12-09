@@ -761,6 +761,19 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 `src/renderer/src/components/settings/SettingsPage.test.tsx`,
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 
+**Colour themes** (Settings ▸ Appearance: BuildDog's twelve themes, then the ones that the window's server serves from
+extensions, and the theme for each side of System): Dark and Light are the base stylesheet in
+`src/renderer/src/assets/index.css`, keyed on `data-mode`. The other ten are files of colours in `src/shared/themes/`,
+read by `src/shared/themes/built-in-themes.ts` and completed from their seven required colours by
+`src/shared/themes/complete-theme.ts`. The names and the colour check are in
+`packages/extension-sdk/src/content-themes.ts`. The window sets a theme's colours as variables on the root with
+`src/renderer/src/hooks/useAppTheme.ts` and `src/renderer/src/utils/themePaint.ts`, and stores a copy that
+`src/renderer/public/boot-theme.js` paints before the first frame. An extension's themes are fetched and checked by
+`src/renderer/src/utils/servedThemes.ts`, listed by `src/renderer/src/components/settings/AppThemePicker.tsx` and
+`src/renderer/src/components/settings/SystemThemeRows.tsx`. Tests: `src/shared/themes/built-in-themes.test.ts`,
+`src/renderer/src/hooks/useAppTheme.test.tsx`, `src/renderer/src/utils/servedThemes.test.ts`,
+`src/renderer/src/components/settings/AppThemePicker.test.tsx`.
+
 **Log and failure toasts** (Settings ▸ Log: the errors and warnings this window keeps, newest first; the bell
 they used to live in is gone): the list is `src/renderer/src/store/notificationStore.ts`, filed by
 `publishDiagnostic` (`src/renderer/src/utils/diagnostics.ts`), a module's `notify`

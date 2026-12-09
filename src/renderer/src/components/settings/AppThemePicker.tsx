@@ -1,5 +1,6 @@
-import React, { useCallback, useRef } from 'react'
-import { APP_THEMES, type AppTheme, type ThemeSwatches } from '../../../../shared/app-theme'
+import React, { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
+import { APP_THEMES, type AppTheme, type ColorScheme, type ThemeSwatches } from '../../../../shared/app-theme'
+import { readyServedThemes, servedThemesVersion, subscribeServedThemes } from '../../utils/servedThemes'
 import { CardButton, TruncatedText } from '../ui'
 import { copy } from '../../../../shared/copy'
 
@@ -23,8 +24,34 @@ type AppThemePickerProps = {
 //   * Home/End jump to first/last. Space and Enter activate the focused
 //     card (redundant with arrow-selects-immediately but keeps the
 //     standard radio contract).
+type PickerTheme = { id: AppTheme; label: string; scheme?: ColorScheme; swatches?: ThemeSwatches }
+
+/** The themes that the window's server serves, as tiles like BuildDog's own. */
+export function useServedPickerThemes(): PickerTheme[] {
+  const version = useSyncExternalStore(subscribeServedThemes, servedThemesVersion, servedThemesVersion)
+  return useMemo(
+    () =>
+      readyServedThemes().map(({ id, name, theme }) => ({
+        id,
+        label: name,
+        scheme: theme!.scheme,
+        swatches: {
+          bgApp: theme!.colors.bgApp!,
+          bgSurface: theme!.colors.bgSurface!,
+          bgSurfaceRaised: theme!.colors.bgSurfaceRaised!,
+          accent: theme!.colors.accent!,
+          textStrong: theme!.colors.textStrong!,
+        },
+      })),
+    // The version is what changes when the served themes do.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [version],
+  )
+}
+
 function AppThemePicker({ value, onChange }: AppThemePickerProps) {
-  const themes = APP_THEMES
+  const served = useServedPickerThemes()
+  const themes = useMemo<PickerTheme[]>(() => [...APP_THEMES, ...served], [served])
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   const selectedIndex = themes.findIndex((t) => t.id === value)

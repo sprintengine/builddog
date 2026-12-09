@@ -115,7 +115,7 @@
     var stored = JSON.parse(window.localStorage.getItem('builddog-theme-paint') || 'null')
     var paint = stored && typeof stored === 'object' && has.call(stored, id) ? stored[id] : null
     if (!paint || typeof paint !== 'object') return null
-    if (typeof paint.theme !== 'string' || !/^[\w.-]{1,160}$/.test(paint.theme)) return null
+    if (typeof paint.theme !== 'string' || !/^[\w.-]{1,210}$/.test(paint.theme)) return null
     if (paint.scheme !== 'light' && paint.scheme !== 'dark') return null
     if (!paint.vars || typeof paint.vars !== 'object') return null
     for (var name in paint.vars) {

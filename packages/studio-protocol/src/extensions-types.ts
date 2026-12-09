@@ -103,6 +103,12 @@ export type ExtensionSyntaxContributionView = {
   extensions?: string[]
   filenames?: string[]
 }
+/** A colour theme: a JSON file of colours that the window can apply (`content-themes`). */
+export type ExtensionThemeContributionView = {
+  id: string
+  name: string
+  path: string
+}
 /** A custom editor: a surface that opens the files it names (`extension-editors`). */
 export type ExtensionCustomEditorContributionView = ExtensionSurfaceContributionView & {
   extensions?: string[]
@@ -171,6 +177,7 @@ export type ExtensionContributionsView = {
   hooks: ExtensionHookContributionView[]
   events: ExtensionEventContributionView[]
   syntaxes: ExtensionSyntaxContributionView[]
+  themes: ExtensionThemeContributionView[]
   customEditors: ExtensionCustomEditorContributionView[]
   keybindings: ExtensionKeybindingContributionView[]
   statusBarItems: ExtensionStatusBarItemContributionView[]

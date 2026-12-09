@@ -48,6 +48,7 @@ function extension(id: string, contributes: Partial<Contributes> = {}, over: Par
       hooks: [],
       events: [],
       syntaxes: [],
+      themes: [],
       customEditors: [],
       keybindings: [],
       statusBarItems: [],

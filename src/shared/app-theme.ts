@@ -40,9 +40,13 @@ export type BuiltInTheme =
   | 'catppuccin-mocha'
   | 'catppuccin-latte'
 
-// The concrete themes that <html data-theme="…"> can actually carry. `system`
-// is a user preference that resolves to one of these at mount time.
-export type ResolvedAppTheme = BuiltInTheme
+// A theme that an extension contributes, as the window's server serves it:
+// `ext.<install key>.<theme id>`, the pattern that contributed syntaxes use.
+export type ExtensionThemeId = `ext.${string}`
+
+// The concrete themes a person can choose. `system` is a user preference that
+// resolves to one of these at mount time.
+export type ResolvedAppTheme = BuiltInTheme | ExtensionThemeId
 
 export type AppTheme = 'system' | ResolvedAppTheme
 
@@ -145,6 +149,17 @@ export function isBuiltInTheme(value: unknown): value is BuiltInTheme {
   return typeof value === 'string' && value !== 'system' && (APP_THEME_IDS as readonly string[]).includes(value)
 }
 
+/** The id that an extension's theme is chosen by. */
+export function extensionThemeId(extensionId: string, themeId: string): ExtensionThemeId {
+  return `ext.${extensionId}.${themeId}`
+}
+
+// Kept as stored, whether or not the window's server serves it now: the choice
+// stays, and the theme comes back when it is served again.
+export function isExtensionThemeId(value: unknown): value is ExtensionThemeId {
+  return typeof value === 'string' && /^ext\.[\w.-]{3,200}$/.test(value)
+}
+
 export const DEFAULT_SYSTEM_LIGHT_THEME: ResolvedAppTheme = 'light'
 export const DEFAULT_SYSTEM_DARK_THEME: ResolvedAppTheme = 'dark'
 
@@ -153,8 +168,13 @@ export function systemThemeChoices(side: ColorScheme): BuiltInTheme[] {
   return APP_THEMES.flatMap((t) => (t.resolved && t.scheme === side ? [t.resolved] : []))
 }
 
-/** A stored theme for one side of `system`, or that side's default when it is not one of its choices. */
+/**
+ * A stored theme for one side of `system`, or that side's default when it is
+ * not one of its choices. An extension's theme is kept as it is: its scheme is
+ * known only once the window's server serves it.
+ */
 export function normalizeSystemTheme(value: unknown, side: ColorScheme): ResolvedAppTheme {
+  if (isExtensionThemeId(value)) return value
   const choices = systemThemeChoices(side)
   return (
     choices.find((choice) => choice === value) ??
@@ -173,7 +193,9 @@ export function resolveAppTheme(
 }
 
 export function isAppTheme(value: unknown): value is AppTheme {
-  return typeof value === 'string' && (APP_THEME_IDS as readonly string[]).includes(value)
+  return (
+    (typeof value === 'string' && (APP_THEME_IDS as readonly string[]).includes(value)) || isExtensionThemeId(value)
+  )
 }
 
 // Window chrome material — a second appearance axis, orthogonal to the theme.
