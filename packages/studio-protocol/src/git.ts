@@ -44,7 +44,10 @@ import type {
   RepositoryCloneResult,
   RepositoryIdentityRead,
   RevFileResult,
+  VersionControlForgeId,
+  VersionControlInstallResult,
   VersionControlProviderProbe,
+  VersionControlRepositoryPage,
   WorkspaceChangeSummary,
 } from './git-types.js'
 
@@ -155,6 +158,13 @@ export type StudioGitMethodMap = {
   }
   /** `gh` on one of this desktop's other machines (a WSL distribution, an SSH machine). */
   'versionControl.probeHostGh': { params: { hostId: string }; result: { status: HostGhStatus | null } }
+  /** Install a forge's own tool here: with Homebrew where it is, else GitHub's checked release of `gh`. */
+  'versionControl.install': Write<{ providerId: VersionControlForgeId }, VersionControlInstallResult>
+  /** A page of the repositories that a forge tool's sign-in reaches, from 1, with where a clone of them goes. */
+  'versionControl.listRepositories': Read<
+    { providerId: VersionControlForgeId; page: number },
+    VersionControlRepositoryPage
+  >
 }
 
 export type StudioGitMethod = keyof StudioGitMethodMap
@@ -302,6 +312,12 @@ const USES_REMOTE = 'It reaches the repository’s remote with this machine’s 
 export const STUDIO_AGENT_WORKTREES_OWNER = 'It removes or unlocks the worktrees BuildDog’s agents run in.'
 const AGENT_WORKTREES = STUDIO_AGENT_WORKTREES_OWNER
 const GITHUB_ACCOUNT = 'It is this BuildDog’s GitHub account: its token, and what that account can see and create.'
+const FORGE_TOOLS = 'It installs a forge’s command-line tool on this machine, or reads what its sign-in here can see.'
+const FORGE = [oneOf(['gh', 'glab', 'tea'] as const), '"providerId" is gh, glab or tea.'] as const
+const PAGE = [
+  (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 1000,
+  '"page" counts from 1.',
+] as const
 
 const held = (scope: StudioScope, mutation: boolean) =>
   ({ scope, mutation, capability: STUDIO_GIT_CAPABILITY }) as const
@@ -500,6 +516,14 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'versionControl.probeHostGh': {
     ...held('providers:read', false),
     params: shaped({ hostId: [id, '"hostId" names the machine.'] }),
+  },
+  'versionControl.install': {
+    ...owners(FORGE_TOOLS, 'settings:write'),
+    params: commanded(shaped({ providerId: FORGE })),
+  },
+  'versionControl.listRepositories': {
+    ...owners(FORGE_TOOLS, 'workspaces:read', false),
+    params: shaped({ providerId: FORGE, page: PAGE }),
   },
 }
 

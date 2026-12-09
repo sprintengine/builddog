@@ -1,4 +1,7 @@
 import type { Changelist, CloneProgress } from '../../../packages/studio-protocol/src/public'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
 import { setAgentWorktreeLockProfile } from '../../main/agent-worktree-lock'
 import { diffBranchSelection, listBranchSteps, readFileAtRev } from '../../main/branch-steps'
 import {
@@ -49,7 +52,9 @@ import { cloneRepository } from '../../main/git-clone'
 import { readFileHunks, stageGitHunk, unstageGitHunk } from '../../main/git-hunks'
 import { checkIgnoredPaths } from '../../main/git-ignore'
 import { createGitPatch } from '../../main/git-patch'
-import { sharedGhRunner } from '../../main/github/gh'
+import { sharedGhRunner, sharedHostCliRunner } from '../../main/github/gh'
+import { installForgeCli, realForgeInstallDeps } from '../../main/forge-cli-install'
+import { listForgeRepositories } from '../../main/forge-repositories'
 import { createGhHostTokenResolver, type GhHostTokenResolver } from '../../main/github/host-token'
 import { listGitHubRepos } from '../../main/github-repos'
 import { createNewProject, listGitHubOwners, realNewProjectDeps } from '../../main/new-project'
@@ -202,6 +207,13 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
 
     'versionControl.probeProviders': async () => ({ providers: await versionControl.probeProviders() }),
     'versionControl.probeHostGh': async ({ hostId }) => ({ status: await versionControl.probeHostGh(hostId) }),
+    // First-run setup's clone step: a forge's own tool, and what its sign-in reaches.
+    'versionControl.install': ({ providerId }) => installForgeCli(providerId, realForgeInstallDeps()),
+    'versionControl.listRepositories': ({ providerId, page }) =>
+      listForgeRepositories(providerId, page, {
+        runner: sharedHostCliRunner(providerId),
+        cloneFolder: join(homedir(), 'code'),
+      }),
   }
 
   return {
