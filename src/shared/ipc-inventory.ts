@@ -92,6 +92,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'window:dock-diff': WINDOW('invoke'),
   'window:dock-diff-ack': WINDOW('send'),
   'window:dock-file': WINDOW('invoke'),
+  'window:fit-first-run-setup': WINDOW('invoke'),
   'window:get-placement': WINDOW('invoke'),
   'window:get-state': WINDOW('invoke'),
   'window:hidden-changed': WINDOW('push'),

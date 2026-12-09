@@ -12281,6 +12281,12 @@ export const en = {
       noErrors: 'No errors',
       noWarnings: 'No warnings',
     },
+    // src/renderer/src/components/settings/RunSetupAgainSetting.tsx
+    runSetupAgainSetting: {
+      firstRunSetup: 'First-run setup',
+      walkThroughTheSetupAgain: 'Walk through the steps that a new install starts with.',
+      runSetupAgain: 'Run setup again',
+    },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsPanel: {
       general: 'General',
@@ -12998,6 +13004,117 @@ export const en = {
       fromYourLibrary: 'from your library',
       fromAnImportedFolder: 'from an imported folder',
       createdInThisProject: 'created in this project',
+    },
+  },
+  // First-run setup: src/renderer/src/components/setup/. The frame's own words
+  // come first. Each step then has a block of its own, named by the step's id,
+  // and a step's file reads only its own block, so the builder of one step
+  // adds words inside that block and nowhere else. A headline is two lines,
+  // and the second is drawn in cream.
+  setup: {
+    // src/renderer/src/components/setup/SetupSurface.tsx
+    frame: {
+      back: 'Back',
+      skip: 'Skip',
+      continue: 'Continue',
+      finish: 'Finish',
+      notNow: 'Not now',
+      done: 'Done',
+      progress: (step: number, of: number) => `Step ${step} of ${of}`,
+      setUp: 'Set up',
+    },
+
+    // src/renderer/src/components/setup/steps/welcome.tsx
+    welcome: {
+      headline: ['Your agents,', 'one good home.'],
+      sentence:
+        'Setup takes about two minutes. Everything already has a sensible answer, so you can press Continue the whole way.',
+      action: 'Get started',
+    },
+
+    // src/renderer/src/components/setup/steps/agents.tsx
+    agents: {
+      headline: ['Pick your', 'agents.'],
+      sentence: 'Add the agents that you want to work with now, or later from Settings.',
+    },
+
+    // src/renderer/src/components/setup/steps/look.tsx
+    look: {
+      headline: ['Make it', 'yours.'],
+      sentence: 'Pick a theme. You can change it at any time.',
+    },
+
+    // src/renderer/src/components/setup/steps/behave.tsx
+    behave: {
+      headline: ['How should', 'agents behave?'],
+      sentence: 'Three habits that people set once. The usual choice is already picked.',
+    },
+
+    // src/renderer/src/components/setup/steps/projects.tsx
+    projects: {
+      headline: ['Where do', 'you work?'],
+      sentence: 'A project is a folder of code that your agents work in. Bring in as many as you like.',
+      name: 'Projects',
+    },
+
+    // src/renderer/src/components/setup/steps/clone.tsx
+    clone: {
+      headline: ['Clone your', 'repositories.'],
+      sentence: 'Sign in once, then tick the repositories to bring down.',
+      name: 'Clone a repository',
+    },
+
+    // src/renderer/src/components/setup/steps/chats.tsx
+    chats: {
+      headline: ['Bring your', 'chats along.'],
+      sentence:
+        'Your Claude Code and Codex chats can carry on here. We copy them, and the originals stay where they are.',
+    },
+
+    // src/renderer/src/components/setup/steps/pack.tsx
+    pack: {
+      headline: ['Build your', 'pack.'],
+      sentence: 'Add your other computers, your phone and the tools that your agents work with. Each one is optional.',
+      name: 'Your pack',
+    },
+
+    // src/renderer/src/components/setup/steps/machines.tsx
+    machines: {
+      headline: ['Reach your', 'other computers.'],
+      sentence: 'A chat looks and works the same whichever machine it runs on.',
+      name: 'Other computers',
+      summary: 'Link your Macs and servers over Tailscale or SSH.',
+    },
+
+    // src/renderer/src/components/setup/steps/phone.tsx
+    phone: {
+      headline: ['Take it', 'with you.'],
+      sentence: 'Your phone talks to this computer over your own Tailscale network. Nothing goes through our servers.',
+      name: 'Your phone',
+      summary: 'Watch and steer agents from anywhere.',
+    },
+
+    // src/renderer/src/components/setup/steps/extensions.tsx
+    extensions: {
+      headline: ['Build your', 'dev environment.'],
+      sentence: 'Extensions add panels and tools to the app. Turn on the ones you want, and we install them.',
+      name: 'Extensions',
+      summary: 'A task board, reviews, a pull request radar and more.',
+    },
+
+    // src/renderer/src/components/setup/steps/plugins.tsx
+    plugins: {
+      headline: ['Plug in', 'your tools.'],
+      sentence: 'A plugin lets every agent read and act in a tool that you already use.',
+      name: 'Connectors and plugins',
+      summary: 'Give agents your issue tracker, docs and data.',
+    },
+
+    // src/renderer/src/components/setup/steps/done.tsx
+    done: {
+      headline: ['Good dog.', 'You’re all set.'],
+      sentence: 'Everything that you picked is ready. Your chat list appears once you send your first message.',
+      action: 'Start your first chat',
     },
   },
   shared: {

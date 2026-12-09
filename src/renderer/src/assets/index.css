@@ -22,6 +22,8 @@
 @import '../../../../design-system/foundations/tokens.css';
 /* Diff tours: the classes Monaco hangs on its own nodes while a tour plays. */
 @import './tours.css';
+/* First-run setup, which wears the brand in every theme. */
+@import './setup.css';
 
 /* The Tailwind mapping layer design-system/USAGE.md asks for: "map the token
  * variables into your Tailwind config instead of restating their values".
@@ -4377,4 +4379,20 @@ body[data-selection-pane-focused]
   100% {
     mask-image: linear-gradient(to right, transparent 0, black 1em, black 100%, transparent);
   }
+}
+
+/* The brand's own colours, as the website and the launch plate (splash.html)
+   draw them. A brand wears its own colour, not the theme's
+   (design-system/foundations/principles.md, "Identity colour"), so these
+   are the same in every theme. They paint first-run setup (setup.css) and
+   nothing else. */
+:root {
+  --brand-orange: #f84924;
+  --brand-orange-light: #ff8246;
+  --brand-orange-deep: #dc3219;
+  --brand-ink: #190d08;
+  --brand-cream: #f9f1df;
+  --brand-paper: #f5eddc;
+  --brand-card: #fffaf0;
+  --brand-good: #2f6a4a;
 }
