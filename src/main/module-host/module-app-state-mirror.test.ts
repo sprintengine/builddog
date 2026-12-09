@@ -1,8 +1,25 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, type FSWatcher } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, test } from 'vitest'
+import { afterEach, beforeEach, test, vi } from 'vitest'
+
+// The folder watches that the mirror opens, so a test can see them close.
+const openWatches = vi.hoisted(() => new Set<unknown>())
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  const watch = ((...args: Parameters<typeof actual.watch>) => {
+    const watcher: FSWatcher = actual.watch(...args)
+    openWatches.add(watcher)
+    const close = watcher.close.bind(watcher)
+    watcher.close = () => {
+      openWatches.delete(watcher)
+      close()
+    }
+    return watcher
+  }) as typeof actual.watch
+  return { ...actual, default: { ...actual, watch }, watch }
+})
 
 import { createMainKernel } from './main-host'
 import { createModuleAppStateMirror, normalizeModuleAppStateBag } from './module-app-state-mirror'
@@ -88,6 +105,43 @@ test('a value written by another process is heard through the file', async () =>
     assert.deepEqual(reader.get('insights'), { time: '07:45' })
   } finally {
     stop()
+    reader.dispose()
+  }
+})
+
+test('the folder watch hears another process, stops with the last listener and starts again with the next', async () => {
+  // A poll this slow never runs within the test, so only the folder watch can hear the writes.
+  const reader = createModuleAppStateMirror({ filePath, watchIntervalMs: 3_600_000 })
+  const writer = createModuleAppStateMirror({ filePath, watchFile: false })
+  const setSpy = vi.spyOn(globalThis, 'setInterval')
+  const clearSpy = vi.spyOn(globalThis, 'clearInterval')
+  try {
+    const heard: unknown[] = []
+    const stopOne = reader.subscribe('insights', (values) => heard.push(values))
+    const stopAll = reader.subscribeAll(() => undefined)
+    assert.equal(openWatches.size, 1, 'one watch, however many listen')
+    assert.equal(setSpy.mock.calls.length, 1, 'one slow check, however many listen')
+    writer.setValue('insights', 'time', '07:45')
+    await waitFor(() => heard.length > 0)
+    assert.deepEqual(heard[0], { time: '07:45' })
+
+    stopOne()
+    assert.equal(openWatches.size, 1, 'a listener is left')
+    stopAll()
+    assert.equal(openWatches.size, 0, 'the watch closes with the last listener')
+    assert.equal(clearSpy.mock.calls.length, 1, 'the slow check stops with the last listener')
+
+    const again: unknown[] = []
+    const stop = reader.subscribe('insights', (values) => again.push(values))
+    assert.equal(openWatches.size, 1, 'the watch opens again with the next listener')
+    writer.setValue('insights', 'time', '08:15')
+    await waitFor(() => again.length > 0)
+    assert.deepEqual(again[0], { time: '08:15' })
+    stop()
+    assert.equal(openWatches.size, 0)
+  } finally {
+    setSpy.mockRestore()
+    clearSpy.mockRestore()
     reader.dispose()
   }
 })

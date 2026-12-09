@@ -10,6 +10,7 @@ import type { StudioClient } from '../../../../../packages/client-runtime/src/pu
 import { STUDIO_CONVERSATIONS_CAPABILITY } from '../../../../../packages/studio-protocol/src/public'
 import { environmentRefusal, pairedTarget, withEnvironmentStudio } from '../../studio/environmentStudio'
 import { environmentConversationTransport } from '../panels/agentChat/environmentChat'
+import { isWindowVisible, onWindowVisibilityChange, type WindowActivity } from '../../utils/windowActivity'
 import { copy } from '../../../../shared/copy'
 
 // Where a diff viewer reads a checkout that is not on this computer: a chat on
@@ -54,12 +55,19 @@ export function pairedChangesRoot(key: MeshConversationKey): string {
  * while anyone reads them, so the readings arrive whether or not the chat's
  * own pane is open in this window; the client follows again after a drop and
  * is told how the checkout stands now.
+ *
+ * It stops following while nobody can see this window, since the machine reads
+ * its checkout every couple of seconds for as long as anyone follows it. The
+ * viewer keeps the last reading meanwhile, and following again when the window
+ * comes back tells it how the checkout stands now.
  */
 export function createPairedDiffSource(input: {
   key: MeshConversationKey
   machineName: string
   /** The machine's route (an SSH machine's, a WSL distribution's); absent, the pairing of `key`. */
   route?: string
+  /** Whether this window can be seen; this window's own by default (tests). */
+  activity?: WindowActivity
 }): DiffViewerSource {
   const { key, machineName } = input
   const target = input.route
@@ -70,6 +78,7 @@ export function createPairedDiffSource(input: {
   const listeners = new Set<(reading: DiffSourceReading) => void>()
   let last: DiffSourceReading | null = null
   let stop: (() => void) | null = null
+  let unbindVisibility: (() => void) | null = null
   const tell = (reading: DiffSourceReading) => {
     last = reading
     for (const listener of listeners) listener(reading)
@@ -96,6 +105,13 @@ export function createPairedDiffSource(input: {
         ),
     })
   }
+  const follow = (): void => {
+    if (!stop && listeners.size > 0 && isWindowVisible(input.activity)) stop = start()
+  }
+  const unfollow = (): void => {
+    stop?.()
+    stop = null
+  }
   const ask = <T>(work: (client: StudioClient) => Promise<T>): Promise<T> =>
     withEnvironmentStudio(target, work).catch((error: unknown) => {
       throw new Error(environmentRefusal(target, error).message)
@@ -107,12 +123,14 @@ export function createPairedDiffSource(input: {
     watch(listener) {
       listeners.add(listener)
       if (last) listener(last)
-      if (!stop) stop = start()
+      unbindVisibility ??= onWindowVisibilityChange((visible) => (visible ? follow() : unfollow()), input.activity)
+      follow()
       return () => {
         listeners.delete(listener)
-        if (listeners.size > 0 || !stop) return
-        stop()
-        stop = null
+        if (listeners.size > 0) return
+        unbindVisibility?.()
+        unbindVisibility = null
+        unfollow()
         last = null
       }
     },

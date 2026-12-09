@@ -13,6 +13,7 @@ import {
 } from '../../../studio/environmentStudio'
 import { pairedScheduledAgents, scheduledAgentsOf } from '../../../studio/pairedSchedules'
 import { environmentConversationTransport } from '../../panels/agentChat/environmentChat'
+import { useWindowPageVisible } from '../../../utils/windowActivity'
 import { copy } from '../../../../../shared/copy'
 
 // Each other machine's scheduled agents, for the sidebar's Scheduled section:
@@ -26,7 +27,8 @@ import { copy } from '../../../../../shared/copy'
 // (`workspaces:operate` to run, pause, resume or close one).
 //
 // Plus a slow re-read, so "in 5m" moves on for a machine with nothing else
-// to say.
+// to say. It runs only while the window can be seen, and a window that comes
+// back into sight reads every machine again at once.
 
 const REMOTE_SCHEDULES_CADENCE_MS = 120_000
 
@@ -214,13 +216,18 @@ export function useRemoteScheduledAgents({
     if (!readableRoutes) return
     for (const route of readableRoutes.split('\u0000')) read(route)
   }, [read, readableRoutes])
+  const visible = useWindowPageVisible()
+  const wasVisible = useRef(visible)
   useEffect(() => {
-    if (!readableRoutes) return
+    const cameBack = visible && !wasVisible.current
+    wasVisible.current = visible
+    if (!readableRoutes || !visible) return
+    if (cameBack) for (const route of readableRoutes.split('\u0000')) read(route)
     const timer = window.setInterval(() => {
       for (const route of readableRoutes.split('\u0000')) read(route)
     }, REMOTE_SCHEDULES_CADENCE_MS)
     return () => window.clearInterval(timer)
-  }, [read, readableRoutes])
+  }, [read, readableRoutes, visible])
 
   const machines = useMemo(
     () =>
