@@ -9,8 +9,9 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../.mobile-test-build");
-const { listSurfacePanels, openSurfacePanel } = require(path.join(buildRoot, "mobile/src/api/surfacePanels.js"));
-const { closeDesktopStudios } = require(path.join(buildRoot, "mobile/src/api/desktopStudio.js"));
+const { listSurfacePanels, openSurfacePanel, watchPanelDesktop } = require(path.join(buildRoot, "mobile/src/api/surfacePanels.js"));
+const { closeDesktopStudios, desktopStudio } = require(path.join(buildRoot, "mobile/src/api/desktopStudio.js"));
+const { copy } = require(path.join(buildRoot, "src/shared/copy/index.js"));
 const { fakeDesktopStudio } = require(path.join(buildRoot, "mobile/src/__verify__/fakeDesktopStudio.js"));
 const { Board, BoardCard, Button, Lane, Stack, action, bind, definePanel, each } = require(
   path.join(buildRoot, "packages/extension-sdk/src/surfaces/index.js"),
@@ -214,5 +215,32 @@ test("a pairing that may only look is refused by the worker, which says so on th
     assert.equal(heard.length, 0);
   } finally {
     session.close();
+  }
+});
+
+test("an open panel hears when its desktop is out of reach, and again when the desktop is back", async () => {
+  let down = false;
+  const desktop = fakeDesktopStudio({ scopes: ["conversation:read", "extensions:read"], answer: () => ({}), ticketStatus: () => (down ? 503 : 200) });
+  const where = target();
+  const client = await desktopStudio(where, { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket });
+  const heard = [];
+  const stop = watchPanelDesktop(where, (away) => heard.push(away));
+  const until = async (check, what) => {
+    for (let waited = 0; !check(); waited += 10) {
+      if (waited > 5000) throw new Error(`timed out waiting for ${what}`);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  };
+  try {
+    // The desktop goes to sleep: its socket drops, and it answers no ticket while it is away.
+    down = true;
+    desktop.cut();
+    await until(() => heard.at(-1) === copy.phone.panels.away, "the panel to hear that the desktop is away");
+    down = false;
+    client.wake();
+    await until(() => heard.at(-1) === null, "the panel to hear that the desktop is back");
+  } finally {
+    stop();
+    closeDesktopStudios();
   }
 });

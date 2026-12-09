@@ -12,7 +12,7 @@ import {
 import type { SurfaceFileTarget } from "../../../packages/surface-reader/src/functions";
 import { surfacePanelsOf, type PhonePanel } from "../features/panels/panelLogic";
 import { copy } from "../../../src/shared/copy";
-import { desktopStudio, studioFailure, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
+import { desktopStudio, studioFailure, watchDesktopStudio, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
 import type { ApiResult } from "./types";
 
 // An extension's surface panels on a paired desktop, on the Studio protocol
@@ -64,6 +64,17 @@ export async function listSurfacePanels(target: DesktopTarget, options: DesktopS
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Hear whether the desktop is out of reach while one of its panels is open:
+ * the sentence to show while its connection is being made again, and null
+ * once it is back. The client resumes the panel's subscription by itself, so
+ * the panel only stops taking presses in the meantime. A connection that
+ * closes for good ends the subscription, and the panel says that itself.
+ */
+export function watchPanelDesktop(target: DesktopTarget, listener: (away: string | null) => void): () => void {
+  return watchDesktopStudio(target, (state) => listener(state === "reconnecting" || state === "parked" ? copy.phone.panels.away : null));
 }
 
 export type OpenSurfacePanel = {

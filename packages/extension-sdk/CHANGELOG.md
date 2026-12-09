@@ -306,8 +306,10 @@
 
 ### Charts, stats, sparklines and steps (catalogue 8)
 
-The catalogue's id is now `builddog/catalog/8`, and a surface written for
-`builddog/catalog/7` is refused with a sentence.
+The catalogue's id is now `builddog/catalog/8`. A surface written for
+`builddog/catalog/7` is still drawn, since catalogue 8 only adds to it. A
+client that knows only catalogue 7 refuses a surface written for 8 with a
+sentence.
 
 - `Chart` draws one to eight series over a list of records, as lines, areas or
   bars, stacked or not. BuildDog draws the axis, the legend and a readout under

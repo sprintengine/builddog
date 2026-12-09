@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Linking, StyleSheet, Text, View } from "react
 
 import type { SurfacePanelSession, SurfacePanelState } from "../../../../packages/surface-reader/src/session";
 import { desktopStudio, studioFailure, studioTargetOf } from "../../api/desktopStudio";
-import { openSurfacePanel, servesSurfacePanels } from "../../api/surfacePanels";
+import { openSurfacePanel, servesSurfacePanels, watchPanelDesktop } from "../../api/surfacePanels";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame } from "../../components/Screen";
 import { useSessionData } from "../../navigation/SessionDataProvider";
@@ -58,6 +58,7 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [waited, setWaited] = useState(false);
+  const [away, setAway] = useState<string | null>(null);
   const [runtimes, setRuntimes] = useState<readonly CliRuntime[]>([]);
   // The gesture grant goes with the press that it was granted to, and only that one.
   const granted = useRef(false);
@@ -138,6 +139,16 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
     };
   }, [baseUrl, deviceToken, extensionId, panelId, workspaceId, attempt, openUrl, locale]);
 
+  // While the desktop is out of reach, the panel says so and takes no presses, which would go nowhere.
+  useEffect(() => {
+    if (!baseUrl || !deviceToken) return;
+    const stop = watchPanelDesktop({ baseUrl, deviceToken }, setAway);
+    return () => {
+      stop();
+      setAway(null);
+    };
+  }, [baseUrl, deviceToken]);
+
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), LOADING_GRACE_MS);
     return () => clearTimeout(timer);
@@ -181,7 +192,7 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
       }}
     />
   );
-  const notice = unavailable ?? state.refused;
+  const notice = unavailable ?? away ?? state.refused;
   return (
     <ScreenFrame title={title} onBack={onBack} backLabel={copy.phone.panels.back}>
       {tree ? (
@@ -190,7 +201,7 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
           revision={state.revision}
           pendingEdits={state.pendingEdits}
           run={state.run}
-          inert={unavailable !== null}
+          inert={unavailable !== null || away !== null}
           locale={locale}
           runtimes={runtimes}
           send={send}

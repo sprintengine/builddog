@@ -224,8 +224,11 @@ What it does:
 - **It reads A2UI 1.0 only.** A message whose `version` is not `"1.0"` is
   refused with a sentence. The A2UI package itself would accept 0.8 and 0.9,
   so the reader checks first.
-- **It draws one catalogue.** A `createSurface` that names any catalogue but
-  `builddog/catalog/8` is refused with a sentence.
+- **It draws its catalogue and the older ones.** Each catalogue only adds
+  to the one before it, so a `createSurface` written for an older
+  `builddog/catalog/N` is drawn as `builddog/catalog/8`. One that names a
+  newer catalogue, or one that is not BuildDog's, is refused with a
+  sentence.
 - **One reader holds one surface.** A message for another surface is refused.
   A `createSurface` for the surface it holds starts it over, which is what a
   viewer that subscribes again receives. The replacement is built apart and
