@@ -13,6 +13,13 @@ import { CHAT_FIND_SEGMENT_ATTRIBUTE } from './chatFindSegment'
 
 export const CHAT_FIND_HIGHLIGHT = 'chat-find'
 export const CHAT_FIND_CURRENT_HIGHLIGHT = 'chat-find-current'
+/**
+ * Set on the document's root element while a find's highlights are
+ * registered. The `::highlight()` rules for find are scoped under it, so that
+ * a scroll with no find open does not make the browser consider them for
+ * every element in the transcript.
+ */
+export const CHAT_FIND_PAINTED_ATTRIBUTE = 'data-chat-find-painted'
 
 // Elements the page draws as a break between words. A <br> or the edge of a
 // paragraph has no text of its own, and without a space here "end of one
@@ -177,6 +184,9 @@ function repaint() {
     highlight.priority = 1
     api.registry.set(CHAT_FIND_CURRENT_HIGHLIGHT, highlight)
   } else api.registry.delete(CHAT_FIND_CURRENT_HIGHLIGHT)
+  // The registry is one per document, so the root element is the scope that
+  // covers every chat that can paint into it.
+  document.documentElement.toggleAttribute(CHAT_FIND_PAINTED_ATTRIBUTE, matches.length > 0 || current.length > 0)
 }
 
 /** Paint one find's matches, replacing what it painted before. */
