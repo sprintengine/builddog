@@ -174,3 +174,28 @@ test('usage at a premium speed is a row of its own only when the speed is asked 
     ],
   )
 })
+
+test('one-hour cache writes and a long prompt are told apart for the dashboard only', () => {
+  const long: UsageBucket = [H0, 'gpt-long', '', 10, 1, 0, 8, 1, 0, null, 6, 272]
+  const entries = [cli({ sessionId: 's-long', buckets: [bucket(H0, 'gpt-long', '', [20, 2, 0, 0]), long] })]
+  const query = { from: H0, to: H0 + HOUR, groupBy: ['model' as const] }
+
+  const merged = aggregateUsage(entries, query, context)
+  assert.deepEqual(merged, [
+    {
+      model: 'gpt-long',
+      tokens: { input: 30, output: 3, cacheRead: 0, cacheWrite: 8 },
+      requests: 2,
+      reportedCostUsd: null,
+    },
+  ])
+
+  const split = aggregateUsage(entries, query, { ...context, bySpeed: true })
+  assert.deepEqual(
+    split.map((row) => [row.tokens.input, row.over ?? 0, row.cacheWrite1h ?? 0]),
+    [
+      [20, 0, 0],
+      [10, 272, 6],
+    ],
+  )
+})

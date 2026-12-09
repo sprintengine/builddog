@@ -220,7 +220,14 @@ on an hour and names `nextFrom`, where the next call starts. A machine whose
 BuildDog does not serve it is one to update; one that sends an answer of
 another `version` counts nothing from it and says the same. The desktop
 asking prices the rows itself, so two machines on different price lists
-still agree.
+still agree. A desktop that asks with `tiers: true` (2026-12-09) is sent two
+more members on the rows that have them, `cacheWrite1h` and `over` (the part
+of the cache writes that went to the one-hour cache, and the prompt size in
+thousands of tokens that the row's requests ran past), with `''` for a
+standard `speed` before them. An older desktop does not ask and is sent rows
+as before, because it would skip a row whose eleventh member is not a speed;
+an older machine ignores `tiers`, and its rows are priced as before: every
+cache write at the five-minute rate, and no long-context price.
 
 A machine's Canvas boards reach another device on the BuildDog protocol
 (`canvas.*`, capability `canvas-boards`, 2026-11-13); the `canvas` socket and the

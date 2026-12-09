@@ -11,7 +11,7 @@ import {
   type UsageReportTokens,
 } from '../../shared/usage-report'
 import type { UsageSpeedRow } from './usage-aggregate'
-import { ratesAtSpeed, type UsagePricing } from './usage-pricing'
+import { ratesForRow, type UsagePricing } from './usage-pricing'
 
 // The dashboard's answer, built from the usage service's rows grouped by
 // hour, provider, model and session. Each row is priced once:
@@ -20,7 +20,10 @@ import { ratesAtSpeed, type UsagePricing } from './usage-pricing'
 //   a Studio chat whose CLI log is not on this machine) is kept as it is;
 // - every other row is priced from its model's list price, or from the
 //   premium rate for the speed it ran at (Claude's fast mode, Codex's priority
-//   and ultrafast tiers) where the list names one;
+//   and ultrafast tiers) where the list names one, and from the long-context
+//   rate when its requests' prompts ran past the size the list charges more
+//   from. Cache writes to the one-hour cache are priced at its rate, which is
+//   above the five-minute cache's;
 // - a row neither covers is unpriced: its tokens count, its cost does not.
 //
 // Cache savings are what the cache reads would have cost at full input price,
@@ -36,7 +39,7 @@ function addTokens(into: UsageReportTokens, from: UsageReportTokens): void {
 }
 
 export function buildUsageReport(input: {
-  /** Rows grouped by `day` (an hour's start, as a string), `provider`, `model` and `session`, and split by speed. */
+  /** Rows grouped by `day` (an hour's start, as a string), `provider`, `model` and `session`, and split by speed and prompt size. */
   rows: readonly UsageSpeedRow[]
   from: number
   to: number
@@ -67,15 +70,17 @@ export function buildUsageReport(input: {
     const tokens = row.tokens
     const total = usageTokenTotal(tokens)
     const listed = pricing.ratesFor(model)
-    const rates = listed ? ratesAtSpeed(listed, row.speed) : null
+    const rates = listed ? ratesForRow(listed, row.speed, row.over) : null
     let cost: number | null = null
     if (row.reportedCostUsd !== null && row.reportedCostUsd > 0) cost = row.reportedCostUsd
     else if (rates) {
+      const hourLong = Math.min(tokens.cacheWrite, row.cacheWrite1h ?? 0)
       cost =
         tokens.input * rates.input +
         tokens.output * rates.output +
         tokens.cacheRead * rates.cacheRead +
-        tokens.cacheWrite * rates.cacheWrite
+        (tokens.cacheWrite - hourLong) * rates.cacheWrite +
+        hourLong * rates.cacheWrite1h
     }
     if (rates) totals.cacheSavingsUsd += tokens.cacheRead * Math.max(0, rates.input - rates.cacheRead)
 

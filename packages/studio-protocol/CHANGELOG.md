@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added (what a usage row's price depends on)
+
+- `usage.rows` takes `tiers: true` (`UsageWireArgs`), and a row then may end
+  with two more members after `speed`: `cacheWrite1h`, the part of its cache
+  writes that went to the one-hour cache, and `over`, the prompt size in
+  thousands of tokens that its requests ran past. The first is priced above
+  the five-minute cache, and a price list charges a whole request more past
+  the second. A row that carries either says `''` for a standard speed. A
+  reader that does not ask is sent rows as they were, since an older reader
+  skips a row whose eleventh member is not a speed; a Studio that does not
+  know `tiers` ignores it and answers rows without the two members, which are
+  then priced as before. `USAGE_WIRE_VERSION` stays 1.
+
 ### Removed (artifacts)
 
 - The capability `artifacts` (`STUDIO_ARTIFACTS_CAPABILITY`), the methods

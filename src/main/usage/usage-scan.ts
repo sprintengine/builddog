@@ -45,11 +45,32 @@ export type UsageSourceId = 'studio' | 'claude-code' | 'codex' | 'opencode' | 'g
 export type UsageSpeed = 'fast' | 'ultrafast'
 
 /**
- * One hour of one model's usage in one session at one speed:
- * `[hourStartMs, model, link, input, output, cacheRead, cacheWrite, requests, costUsd, speed?]`.
+ * The prompt sizes, in thousands of tokens, past which some model's price
+ * list charges a whole request more (`input_cost_per_token_above_272k_tokens`
+ * and its like). A request is filed under the largest one that its prompt ran
+ * past, so the report can tell whether a model's long-context price applies
+ * without the scan knowing any price. A model whose threshold is not among
+ * these is priced at the nearest one above it.
+ */
+export const USAGE_PROMPT_STEPS: readonly number[] = [32, 100, 128, 200, 256, 272, 512]
+
+/** The largest step that a prompt of `tokens` ran past, or 0 when it ran past none. */
+export function promptStep(tokens: number): number {
+  let step = 0
+  for (const thousands of USAGE_PROMPT_STEPS) if (tokens > thousands * 1000) step = thousands
+  return step
+}
+
+/**
+ * One hour of one model's usage in one session at one speed and prompt size:
+ * `[hourStartMs, model, link, input, output, cacheRead, cacheWrite, requests, costUsd, speed?, cacheWrite1h?, over?]`.
  * `link` is the agent CLI session a Studio turn ran, '' elsewhere. `input` is
- * fresh input only; cache reads and writes are apart from it. `speed` is last
- * and absent at standard speed, so a bucket without one reads as it always did.
+ * fresh input only; cache reads and writes are apart from it. The last three
+ * are left off when they say nothing, so a plain bucket reads as it always
+ * did: `speed` is null or absent at standard speed, `cacheWrite1h` is the part
+ * of `cacheWrite` written to the one-hour cache (which costs more than the
+ * five-minute one), and `over` is the step of `USAGE_PROMPT_STEPS` that each
+ * request's prompt ran past.
  */
 export type UsageBucket = [
   hour: number,
@@ -61,7 +82,9 @@ export type UsageBucket = [
   cacheWrite: number,
   requests: number,
   costUsd: number,
-  speed?: UsageSpeed,
+  speed?: UsageSpeed | null,
+  cacheWrite1h?: number,
+  over?: number,
 ]
 
 /** One session's aggregate, as the cache keeps it per group of files. */
@@ -416,23 +439,47 @@ function blankEntry(group: Group, providerId: string): UsageCacheEntry {
   }
 }
 
-/** Add one request (or one turn) to the entry's hour bucket for its model, link and speed. */
+type UsageCounts = [
+  input: number,
+  output: number,
+  cacheRead: number,
+  cacheWrite: number,
+  requests: number,
+  costUsd: number,
+]
+
+/**
+ * Add one request (or one turn) to the entry's hour bucket for its model,
+ * link, speed and prompt size. `prompt` is the request's whole prompt, cached
+ * part included, for a source that records one request at a time.
+ */
 function addUsage(
   buckets: Map<string, UsageBucket>,
   at: number,
   model: string,
   link: string,
-  counts: [input: number, output: number, cacheRead: number, cacheWrite: number, requests: number, costUsd: number],
+  counts: UsageCounts,
   speed?: UsageSpeed,
+  more: { cacheWrite1h?: number; prompt?: number } = {},
 ): void {
   const hour = hourOf(at)
-  const key = `${hour}|${model}|${link}|${speed ?? ''}`
+  const over = promptStep(more.prompt ?? 0)
+  const key = `${hour}|${model}|${link}|${speed ?? ''}|${over || ''}`
   let bucket = buckets.get(key)
   if (!bucket) {
     bucket = [hour, model, link, 0, 0, 0, 0, 0, 0]
-    if (speed) bucket.push(speed)
+    if (speed || over) bucket[9] = speed ?? null
+    if (over) {
+      bucket[10] = 0
+      bucket[11] = over
+    }
   }
   for (let index = 0; index < 6; index += 1) bucket[3 + index] = (bucket[3 + index] as number) + counts[index]!
+  const hourLong = Math.min(counts[3], more.cacheWrite1h ?? 0)
+  if (hourLong > 0) {
+    bucket[9] ??= null
+    bucket[10] = (bucket[10] ?? 0) + hourLong
+  }
   buckets.set(key, bucket)
 }
 
@@ -498,6 +545,8 @@ export async function foldClaude(group: Group, yieldEveryBytes?: number): Promis
           num(usage.output_tokens),
           num(usage.cache_read_input_tokens),
           num(usage.cache_creation_input_tokens),
+          // The part of the cache writes that went to the one-hour cache.
+          num(rec(usage.cache_creation)?.ephemeral_1h_input_tokens),
         ]
         const messageId = str(message.id)
         const requestId = str(record.requestId)
@@ -506,7 +555,7 @@ export async function foldClaude(group: Group, yieldEveryBytes?: number): Promis
         const known = requests.get(key)
         if (known) {
           // A later block of the same reply: its usage is the more complete one.
-          for (let index = 0; index < 4; index += 1)
+          for (let index = 0; index < 5; index += 1)
             known.counts[index] = Math.max(known.counts[index]!, counts[index]!)
           known.speed ??= speed
         } else requests.set(key, { at, model, counts, ...(speed ? { speed } : {}) })
@@ -516,7 +565,10 @@ export async function foldClaude(group: Group, yieldEveryBytes?: number): Promis
   }
   const buckets = new Map<string, UsageBucket>()
   for (const { at, model, counts, speed } of requests.values()) {
-    addUsage(buckets, at, model, '', [counts[0]!, counts[1]!, counts[2]!, counts[3]!, 1, 0], speed)
+    addUsage(buckets, at, model, '', [counts[0]!, counts[1]!, counts[2]!, counts[3]!, 1, 0], speed, {
+      cacheWrite1h: counts[4]!,
+      prompt: counts[0]! + counts[2]! + counts[3]!,
+    })
   }
   entry.sessionId = sessionId
   entry.title = named ?? entry.title
@@ -550,11 +602,12 @@ export async function foldCodex(group: Group, yieldEveryBytes?: number): Promise
   // aside and given the first tier named.
   let speed: UsageSpeed | undefined | null = null
   let firstSpeed: UsageSpeed | undefined
-  const early: Array<{ at: number; model: string; counts: [number, number, number, number, number, number] }> = []
+  const early: Array<{ at: number; model: string; counts: UsageCounts; prompt: number }> = []
   const fallback: Array<{
     at: number
     model: string
-    counts: [number, number, number, number, number, number]
+    counts: UsageCounts
+    prompt: number
     speed: UsageSpeed | undefined | null
   }> = []
   let previousTotal: number[] | null = null
@@ -581,7 +634,8 @@ export async function foldCodex(group: Group, yieldEveryBytes?: number): Promise
           const named = codexSpeed(settings.service_tier)
           if (speed === null) {
             firstSpeed = named
-            for (const item of early.splice(0)) addUsage(buckets, item.at, item.model, '', item.counts, named)
+            for (const item of early.splice(0))
+              addUsage(buckets, item.at, item.model, '', item.counts, named, { prompt: item.prompt })
           }
           speed = named
         }
@@ -598,16 +652,9 @@ export async function foldCodex(group: Group, yieldEveryBytes?: number): Promise
         const input = num(usage.input_tokens)
         const cached = Math.min(input, num(usage.cached_input_tokens))
         const written = Math.min(input - cached, num(usage.cache_write_input_tokens))
-        const counts: [number, number, number, number, number, number] = [
-          input - cached - written,
-          num(usage.output_tokens),
-          cached,
-          written,
-          1,
-          0,
-        ]
-        if (speed === null) early.push({ at, model: str(payload.model) ?? model, counts })
-        else addUsage(buckets, at, str(payload.model) ?? model, '', counts, speed)
+        const counts: UsageCounts = [input - cached - written, num(usage.output_tokens), cached, written, 1, 0]
+        if (speed === null) early.push({ at, model: str(payload.model) ?? model, counts, prompt: input })
+        else addUsage(buckets, at, str(payload.model) ?? model, '', counts, speed, { prompt: input })
         return
       }
       if (payload?.type === 'token_count') {
@@ -625,7 +672,14 @@ export async function foldCodex(group: Group, yieldEveryBytes?: number): Promise
         if (delta.every((value) => value === 0)) return
         const cached = Math.min(delta[0]!, delta[1]!)
         const written = Math.min(delta[0]! - cached, delta[2]!)
-        fallback.push({ at, model, counts: [delta[0]! - cached - written, delta[3]!, cached, written, 1, 0], speed })
+        fallback.push({
+          at,
+          model,
+          counts: [delta[0]! - cached - written, delta[3]!, cached, written, 1, 0],
+          // The total moves once for each response, so a step of it is one request's prompt.
+          prompt: delta[0]!,
+          speed,
+        })
         return
       }
       if (record.type === 'event_msg' && payload?.type === 'user_message' && !entry.title) {
@@ -635,10 +689,12 @@ export async function foldCodex(group: Group, yieldEveryBytes?: number): Promise
     { yieldEveryBytes },
   )
   // No thread settings at all: standard speed.
-  for (const item of early) addUsage(buckets, item.at, item.model, '', item.counts)
+  for (const item of early) addUsage(buckets, item.at, item.model, '', item.counts, undefined, { prompt: item.prompt })
   if (!hasRecords)
     for (const item of fallback)
-      addUsage(buckets, item.at, item.model, '', item.counts, item.speed === null ? firstSpeed : item.speed)
+      addUsage(buckets, item.at, item.model, '', item.counts, item.speed === null ? firstSpeed : item.speed, {
+        prompt: item.prompt,
+      })
   if (!entry.sessionId) entry.sessionId = basename(group.main, '.jsonl')
   entry.buckets = [...buckets.values()]
   return entry
@@ -861,7 +917,7 @@ function addOpencodeMessage(
   ]
   if (counts[0] + counts[1] + counts[2] + counts[3] === 0 && counts[5] === 0) return
   entry.cwd ??= str(rec(data.path)?.cwd)
-  addUsage(buckets, at, name, '', counts)
+  addUsage(buckets, at, name, '', counts, undefined, { prompt: counts[0] + counts[2] + counts[3] })
 }
 
 export async function foldOpencode(group: Group, databases: Map<string, SqliteDatabase>): Promise<UsageCacheEntry> {
@@ -966,11 +1022,11 @@ export async function foldGemini(group: Group): Promise<UsageCacheEntry> {
     if (!tokens || at === null) return
     const input = num(tokens.input) + num(tokens.tool)
     const cached = Math.min(input, num(tokens.cached))
-    const counts = [input - cached, num(tokens.output) + num(tokens.thoughts), cached, 0]
+    const counts = [input - cached, num(tokens.output) + num(tokens.thoughts), cached, 0, input]
     const key = str(record.id) ?? `anon:${anonymous++}`
     const known = replies.get(key)
     if (known)
-      for (let index = 0; index < 4; index += 1) known.counts[index] = Math.max(known.counts[index]!, counts[index]!)
+      for (let index = 0; index < 5; index += 1) known.counts[index] = Math.max(known.counts[index]!, counts[index]!)
     else replies.set(key, { at, model: str(record.model) ?? 'gemini', counts })
   }
   if (group.main.endsWith('.jsonl')) {
@@ -994,7 +1050,9 @@ export async function foldGemini(group: Group): Promise<UsageCacheEntry> {
   entry.cwd = str(await readFile(join(dirname(dirname(group.main)), '.project_root'), 'utf8').catch(() => null))
   const buckets = new Map<string, UsageBucket>()
   for (const { at, model, counts } of replies.values()) {
-    addUsage(buckets, at, model, '', [counts[0]!, counts[1]!, counts[2]!, counts[3]!, 1, 0])
+    addUsage(buckets, at, model, '', [counts[0]!, counts[1]!, counts[2]!, counts[3]!, 1, 0], undefined, {
+      prompt: counts[4]!,
+    })
   }
   if (!entry.sessionId) entry.sessionId = basename(group.main).replace(/\.jsonl?$/, '')
   entry.buckets = [...buckets.values()]
@@ -1124,6 +1182,25 @@ export async function repositoryRoot(start: string): Promise<string | null> {
 
 // ── The scan ─────────────────────────────────────────────────────────────────
 
+export type UsageScanHooks = {
+  onEntry: (entry: UsageCacheEntry) => void
+  yieldEveryBytes?: number
+  shouldStop?: () => boolean
+  /**
+   * Fold only one part of the changed groups, `index` of `count`, so several
+   * scans can share a first read of everything between them. Each part finds
+   * the same groups and answers the same `removed`.
+   */
+  part?: { index: number; count: number }
+}
+
+/** Which of `count` parts a group falls in, by its key. */
+function partOf(key: string, count: number): number {
+  let hash = 5381
+  for (let index = 0; index < key.length; index += 1) hash = (hash * 33 + key.charCodeAt(index)) >>> 0
+  return hash % count
+}
+
 /**
  * Scan everything. `previous` maps each group key to the fingerprint the cache
  * holds; groups whose fingerprint still matches are not read. Changed entries
@@ -1133,7 +1210,7 @@ export async function repositoryRoot(start: string): Promise<string | null> {
 export async function runUsageScan(
   roots: UsageScanRoots,
   previous: Readonly<Record<string, string>>,
-  hooks: { onEntry: (entry: UsageCacheEntry) => void; yieldEveryBytes?: number; shouldStop?: () => boolean },
+  hooks: UsageScanHooks,
 ): Promise<UsageScanResult> {
   const status: Record<UsageSourceId, UsageSourceStatus> = {
     studio: { id: 'studio', found: 0, error: null },
@@ -1161,7 +1238,7 @@ export async function runUsageScan(
 async function scanGroups(
   roots: UsageScanRoots,
   previous: Readonly<Record<string, string>>,
-  hooks: { onEntry: (entry: UsageCacheEntry) => void; yieldEveryBytes?: number; shouldStop?: () => boolean },
+  hooks: UsageScanHooks,
   status: Record<UsageSourceId, UsageSourceStatus>,
   databases: Map<string, SqliteDatabase>,
 ): Promise<UsageScanResult> {
@@ -1175,7 +1252,11 @@ async function scanGroups(
   ]
   const present = new Set(groups.map((group) => group.key))
   const removed = Object.keys(previous).filter((key) => !present.has(key))
-  const changed = groups.filter((group) => previous[group.key] !== group.fp).sort((a, b) => b.newest - a.newest)
+  const part = hooks.part
+  const changed = groups
+    .filter((group) => previous[group.key] !== group.fp)
+    .filter((group) => !part || partOf(group.key, part.count) === part.index)
+    .sort((a, b) => b.newest - a.newest)
   const dirsByChat = new Map(roots.studioDirs.map((dir) => [dir.chatKey, dir]))
   const codexNames = changed.some((group) => group.src === 'codex')
     ? await codexTitles(roots.codexHome)

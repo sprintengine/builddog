@@ -20,16 +20,22 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-const entry = (sessionId: string, input: number, fp = '1'): UsageCacheEntry => ({
-  key: `claude-code:${sessionId}`,
-  src: 'claude-code',
+const entry = (
+  sessionId: string,
+  input: number,
+  fp = '1',
+  src: UsageCacheEntry['src'] = 'claude-code',
+  hour = H0,
+): UsageCacheEntry => ({
+  key: `${src}:${sessionId}`,
+  src,
   fp,
   sessionId,
   cwd: null,
   repoRoot: null,
   title: null,
   providerId: 'claude-agent',
-  buckets: [[H0, 'm', '', input, 0, 0, 0, 1, 0]],
+  buckets: [[hour, 'm', '', input, 0, 0, 0, 1, 0]],
 })
 
 function service(runScan: UsageScanRunner, overrides: Partial<UsageServiceDeps> = {}) {
@@ -91,8 +97,8 @@ test('a scan that changes the numbers tells listeners; a removed session leaves 
   let round = 0
   const usage = service(async (_roots, _previous, onEntry) => {
     round += 1
-    if (round === 1) onEntry(entry('s1', 10))
-    return { sources: [], groups: 1, changed: round === 1 ? 1 : 0, removed: round === 3 ? ['claude-code:s1'] : [] }
+    if (round === 1) onEntry(entry('s1', 10, '1', 'opencode'))
+    return { sources: [], groups: 1, changed: round === 1 ? 1 : 0, removed: round === 3 ? ['opencode:s1'] : [] }
   })
   let heard = 0
   const off = usage.registry.onChanged('insights', () => {
@@ -223,5 +229,65 @@ test('a paired desktop is answered at once while the first read runs, and waits 
   assert.equal(settled.scanning, false)
   assert.equal(settled.rows[0]?.tokens.input, 5)
   assert.equal(settled.rows[0]?.day, String(H0), 'by the hour, as the dashboard prices them')
+  await usage.dispose()
+})
+
+test('a session whose log its agent deleted is still counted, until it moved or is long past', async () => {
+  const now = H0 + 40 * 24 * HOUR
+  let round = 0
+  const usage = service(
+    async (_roots, _previous, onEntry) => {
+      round += 1
+      if (round === 1) {
+        onEntry(entry('deleted', 10))
+        onEntry(entry('moved', 5))
+        onEntry(entry('ancient', 7, '1', 'codex', H0 - 500 * 24 * HOUR))
+      }
+      // The same session, found again under another name.
+      if (round === 2) onEntry({ ...entry('moved', 5), key: 'claude-code:elsewhere/moved' })
+      return {
+        sources: [],
+        groups: 3,
+        changed: 1,
+        removed: round === 1 ? [] : ['claude-code:deleted', 'claude-code:moved', 'codex:ancient'],
+      }
+    },
+    { now: () => now },
+  )
+  await usage.refresh()
+  await usage.refresh()
+  const all = { from: H0 - 600 * 24 * HOUR, to: now, groupBy: ['session' as const] }
+  const result = await usage.registry.query('insights', all)
+  assert.deepEqual(result.ok ? result.rows.map((row) => [row.sessionId, row.tokens.input]) : null, [
+    ['deleted', 10],
+    ['moved', 5],
+  ])
+  const cache = JSON.parse(await readFile(join(dir, 'usage', 'scan-cache.json'), 'utf8')) as {
+    entries: Array<{ key: string }>
+  }
+  assert.deepEqual(cache.entries.map((kept) => kept.key).sort(), ['claude-code:deleted', 'claude-code:elsewhere/moved'])
+  await usage.dispose()
+})
+
+test('a Claude Code session read again without its deleted subagent logs keeps what they spent', async () => {
+  let round = 0
+  const usage = service(async (_roots, _previous, onEntry) => {
+    round += 1
+    // The main log and its subagents' logs, then the main log alone, grown by an hour.
+    if (round === 1) onEntry({ ...entry('s1', 0), buckets: [[H0, 'm', '', 30, 0, 0, 0, 4, 0]] })
+    if (round === 2)
+      onEntry({
+        ...entry('s1', 0, '2'),
+        buckets: [
+          [H0, 'm', '', 10, 0, 0, 0, 1, 0],
+          [H0 + HOUR, 'm', '', 5, 0, 0, 0, 1, 0],
+        ],
+      })
+    return { sources: [], groups: 1, changed: 1, removed: [] }
+  })
+  await usage.refresh()
+  await usage.refresh()
+  const result = await usage.registry.query('insights', { from: H0, to: H0 + 2 * HOUR })
+  assert.deepEqual(result.ok ? [result.rows[0]?.tokens.input, result.rows[0]?.requests] : null, [35, 5])
   await usage.dispose()
 })

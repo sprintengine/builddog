@@ -667,3 +667,86 @@ test('a Claude Code log written with CRLF counts what the same log with LF does'
   )
   assert.equal(crlf[0]!.title, 'Fix the café')
 })
+
+test('a Claude Code reply keeps its one-hour cache writes apart, and a long prompt a bucket of its own', async () => {
+  const sid = '33333333-4444-5555-6666-777777777777'
+  const folder = join(roots.claudeProjects, '-repo')
+  await mkdir(folder, { recursive: true })
+  const written = (hour: number) =>
+    ({
+      input_tokens: 10,
+      output_tokens: 20,
+      cache_creation_input_tokens: 100,
+      cache_creation: { ephemeral_5m_input_tokens: 100 - hour, ephemeral_1h_input_tokens: hour },
+    }) as unknown as Record<string, number>
+  await writeFile(
+    join(folder, `${sid}.jsonl`),
+    jsonl([
+      assistant(sid, 'msg_1', 'req_1', written(0), 1),
+      assistant(sid, 'msg_2', 'req_2', written(60), 2),
+      // 250,010 tokens of prompt: past 200k, short of 256k.
+      assistant(sid, 'msg_3', 'req_3', { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 250_000 }, 3),
+    ]),
+  )
+  const { entries } = await scan()
+  const buckets = [...entries[0]!.buckets].sort((a, b) => (a[11] ?? 0) - (b[11] ?? 0))
+  assert.deepEqual(
+    buckets.map((bucket) => bucket.slice(1)),
+    [
+      ['claude-opus-4-1', '', 20, 40, 0, 200, 2, 0, null, 60],
+      ['claude-opus-4-1', '', 10, 5, 250_000, 0, 1, 0, null, 0, 200],
+    ],
+  )
+})
+
+test('Codex: a response whose prompt ran past a long-context size is kept apart from the rest', async () => {
+  const day = join(roots.codexHome, 'sessions', '2026', '10', '08')
+  await mkdir(day, { recursive: true })
+  const record = (id: string, input: number) => ({
+    type: 'token_usage_record',
+    timestamp: at(1),
+    payload: { response_id: id, model: 'gpt-long', usage: { input_tokens: input, cached_input_tokens: input - 100 } },
+  })
+  await writeFile(
+    join(day, 'rollout-2026-10-08-long.jsonl'),
+    jsonl([
+      { type: 'session_meta', timestamp: at(0), payload: { id: 'thread-long' } },
+      record('resp_1', 272_000),
+      record('resp_2', 272_001),
+    ]),
+  )
+  const { entries } = await scan()
+  assert.deepEqual(
+    entries[0]!.buckets.map((bucket) => [bucket[5], bucket[11] ?? 0]).sort((a, b) => a[1]! - b[1]!),
+    [
+      [271_900, 256],
+      [271_901, 272],
+    ],
+  )
+})
+
+test('a scan in parts folds every changed session exactly once between them', async () => {
+  const folder = join(roots.claudeProjects, '-repo')
+  await mkdir(folder, { recursive: true })
+  const ids = Array.from({ length: 12 }, (_, index) => `${String(index).padStart(8, '0')}-0000-4000-8000-000000000000`)
+  for (const sid of ids)
+    await writeFile(
+      join(folder, `${sid}.jsonl`),
+      jsonl([assistant(sid, `m_${sid}`, `r_${sid}`, { input_tokens: 1 }, 1)]),
+    )
+  const folded: string[] = []
+  const results = await Promise.all(
+    [0, 1, 2].map((index) =>
+      runUsageScan(roots, {}, { onEntry: (entry) => folded.push(entry.sessionId), part: { index, count: 3 } }),
+    ),
+  )
+  assert.deepEqual(folded.sort(), ids)
+  assert.equal(
+    results.reduce((sum, result) => sum + result.changed, 0),
+    12,
+  )
+  assert.deepEqual(
+    results.map((result) => result.groups),
+    [12, 12, 12],
+  )
+})

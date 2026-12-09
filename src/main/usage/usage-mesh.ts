@@ -32,8 +32,8 @@ import { copy } from '../../shared/copy'
 // model costs the same whichever machine ran it, and passes a cost an agent
 // reported for its own turns through as it is.
 //
-// What crosses the wire is counts, by hour, agent, model and speed, and a
-// hash of each session's id. No title, folder, path, workspace or transcript:
+// What crosses the wire is counts, by hour, agent, model, speed and prompt
+// size, and a hash of each session's id. No title, folder, path, workspace or transcript:
 // the person sees totals, so a total is all that is sent.
 //
 // Counting each request once:
@@ -77,6 +77,10 @@ export type FleetRow = {
   requests: number
   costUsd: number | null
   speed?: UsageSpeed
+  /** The part of `cacheWrite` that went to the one-hour cache. */
+  cacheWrite1h?: number
+  /** The prompt size, in thousands of tokens, that the row's requests ran past. */
+  over?: number
 }
 
 /**
@@ -114,6 +118,8 @@ export function fleetRowsOf(rows: readonly UsageSpeedRow[]): FleetRow[] {
         requests: row.requests,
         costUsd: row.reportedCostUsd,
         ...(row.speed ? { speed: row.speed } : {}),
+        ...(row.cacheWrite1h ? { cacheWrite1h: row.cacheWrite1h } : {}),
+        ...(row.over ? { over: row.over } : {}),
       },
     ]
   })
@@ -122,7 +128,9 @@ export function fleetRowsOf(rows: readonly UsageSpeedRow[]): FleetRow[] {
 /**
  * The answer to `usage.rows`: the rows from the window's start, as many
  * whole hours as fit in one slice. A source's error is not sent as written,
- * since it may name a file on this disk.
+ * since it may name a file on this disk. `tiers` adds the one-hour cache
+ * writes and the prompt size to the rows that have either, for a reader that
+ * asked for them; an older reader would skip such a row.
  */
 export function encodeUsageAnswer(input: {
   rows: readonly FleetRow[]
@@ -130,6 +138,7 @@ export function encodeUsageAnswer(input: {
   scanning: boolean
   sources: readonly UsageSource[]
   maxBytes?: number
+  tiers?: boolean
 }): UsageWireAnswer {
   const budget = input.maxBytes ?? SLICE_BYTES
   const sorted = [...input.rows].sort((a, b) => a.hour - b.hour)
@@ -162,7 +171,11 @@ export function encodeUsageAnswer(input: {
         row.cacheWrite,
         row.requests,
         row.costUsd,
-        ...(row.speed ? [row.speed] : []),
+        ...(input.tiers && (row.cacheWrite1h || row.over)
+          ? [row.speed ?? '', row.cacheWrite1h ?? 0, row.over ?? 0]
+          : row.speed
+            ? [row.speed]
+            : []),
       ] as UsageWireRow
       weight += JSON.stringify(wire).length + 1
       return { wire, session: row.session }
@@ -222,7 +235,9 @@ export function decodeUsageAnswer(value: Record<string, unknown>): DecodedUsageA
   const rows: FleetRow[] = []
   for (const entry of value.rows.slice(0, MAX_ROWS)) {
     if (!Array.isArray(entry)) continue
-    const [hour, agent, at, model, input, output, cacheRead, cacheWrite, requests, cost, speed] = entry as unknown[]
+    const [hour, agent, at, model, input, output, cacheRead, cacheWrite, requests, cost, wireSpeed, hourLong, over] =
+      entry as unknown[]
+    const speed = wireSpeed === '' ? undefined : wireSpeed
     const session = Number.isInteger(at) ? sessions[at as number] : null
     if (typeof hour !== 'number' || !Number.isFinite(hour) || !session) continue
     if (typeof agent !== 'string' || !agent || agent.length > 64) continue
@@ -230,6 +245,7 @@ export function decodeUsageAnswer(value: Record<string, unknown>): DecodedUsageA
     if (!count(input) || !count(output) || !count(cacheRead) || !count(cacheWrite) || !count(requests)) continue
     if (cost !== null && !count(cost)) continue
     if (speed !== undefined && (typeof speed !== 'string' || !SPEEDS.has(speed))) continue
+    if ((hourLong !== undefined && !count(hourLong)) || (over !== undefined && !count(over))) continue
     rows.push({
       hour,
       agent,
@@ -242,6 +258,8 @@ export function decodeUsageAnswer(value: Record<string, unknown>): DecodedUsageA
       requests,
       costUsd: cost,
       ...(speed ? { speed: speed as UsageSpeed } : {}),
+      ...(hourLong ? { cacheWrite1h: Math.min(hourLong, cacheWrite) } : {}),
+      ...(over ? { over } : {}),
     })
   }
   return {
@@ -269,7 +287,8 @@ export type MergedFleetRows = {
   sharedSessions: number
 }
 
-const rowKey = (row: FleetRow): string => JSON.stringify([row.agent, row.session, row.hour, row.model, row.speed ?? ''])
+const rowKey = (row: FleetRow): string =>
+  JSON.stringify([row.agent, row.session, row.hour, row.model, row.speed ?? '', row.over ?? 0])
 
 /**
  * Every machine's rows, each counted once (see the top of this file). Within
@@ -295,6 +314,7 @@ export function mergeFleetRows(machines: readonly FleetMachineRows[]): MergedFle
       known.output += row.output
       known.cacheRead += row.cacheRead
       known.cacheWrite += row.cacheWrite
+      if (row.cacheWrite1h) known.cacheWrite1h = (known.cacheWrite1h ?? 0) + row.cacheWrite1h
       known.requests += row.requests
       if (row.costUsd !== null) known.costUsd = (known.costUsd ?? 0) + row.costUsd
     }
@@ -312,6 +332,7 @@ export function mergeFleetRows(machines: readonly FleetMachineRows[]): MergedFle
       known.output = Math.max(known.output, row.output)
       known.cacheRead = Math.max(known.cacheRead, row.cacheRead)
       known.cacheWrite = Math.max(known.cacheWrite, row.cacheWrite)
+      if (row.cacheWrite1h) known.cacheWrite1h = Math.max(known.cacheWrite1h ?? 0, row.cacheWrite1h)
       known.requests = Math.max(known.requests, row.requests)
       if (row.costUsd !== null) known.costUsd = Math.max(known.costUsd ?? 0, row.costUsd)
     }
@@ -333,6 +354,8 @@ function speedRowsOf(rows: readonly FleetRow[]): UsageSpeedRow[] {
     requests: row.requests,
     reportedCostUsd: row.costUsd,
     ...(row.speed ? { speed: row.speed } : {}),
+    ...(row.cacheWrite1h ? { cacheWrite1h: row.cacheWrite1h } : {}),
+    ...(row.over ? { over: row.over } : {}),
   }))
 }
 
@@ -435,6 +458,7 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
         scanning: false,
         sources: [],
         maxBytes: Number.POSITIVE_INFINITY,
+        tiers: true,
       })
       file.machines[id] = {
         fetchedAt: kept.fetchedAt,
@@ -470,6 +494,7 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
         {
           from,
           to: request.to,
+          tiers: true,
           // Asked of the first slice only: the rest are read from the same scan.
           ...(first && request.refresh ? { refresh: true } : {}),
           ...(first && wait ? { wait: true } : {}),

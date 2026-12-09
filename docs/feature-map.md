@@ -864,7 +864,13 @@ Browse catalogue): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, 
 **Usage** (a page in the main area, beside the chats): `src/main/usage/usage-service.ts`,
 `src/renderer/src/components/usage/UsageDashboard.tsx`, mounted as the `usage` door by `WorkspaceManager.tsx`; the
 account menu's Usage row, with the week's bars and today's cost, in
-`src/renderer/src/components/workspace/AccountUsageRow.tsx`.
+`src/renderer/src/components/workspace/AccountUsageRow.tsx`. Each agent's logs are read in
+`src/main/usage/usage-scan.ts` (a first read of everything is shared between worker threads, and a session whose
+log its agent has deleted stays counted from the cache), priced in `src/main/usage/usage-pricing.ts` and
+`src/main/usage/usage-report.ts` (the one-hour cache write, a premium speed and a long prompt each at the rate the
+price list names), and counted with the paired machines' in `src/main/usage/usage-mesh.ts`. Tests:
+`src/main/usage/usage-scan.test.ts`, `src/main/usage/usage-pricing.test.ts`, `src/main/usage/usage-report.test.ts`,
+`src/main/usage/usage-service.test.ts`, `src/main/usage/usage-mesh.test.ts`.
 
 **App rail** (Home, Extensions, and at its foot the update glyph, Settings and the account):
 `src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with

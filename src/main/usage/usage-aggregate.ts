@@ -29,15 +29,22 @@ export type UsageAggregateContext = {
   /** The calendar day an hour falls on. Defaults to this machine's local day. */
   dayOf?: (hourMs: number) => string
   /**
-   * Keep usage at a premium speed in rows of its own, each naming its speed,
-   * so it can be priced at that speed's rate. The dashboard asks for it; a
-   * module's query does not, and its rows stay one per group as before.
+   * Keep what a price depends on apart: usage at a premium speed in rows of
+   * its own, each naming its speed, requests whose prompt ran past a
+   * long-context step in rows naming that step, and the one-hour cache writes
+   * counted on each row. The dashboard asks for it; a module's query does not,
+   * and its rows stay one per group as before.
    */
   bySpeed?: boolean
 }
 
-/** A row as the dashboard reads it: a module's row, and the speed it ran at when it was not standard. */
-export type UsageSpeedRow = UsageRow & { speed?: UsageSpeed }
+/**
+ * A row as the dashboard prices it: a module's row, with the speed it ran at
+ * when that was not standard, the part of its cache writes that went to the
+ * one-hour cache, and the step of `USAGE_PROMPT_STEPS` (thousands of tokens)
+ * that its requests' prompts ran past.
+ */
+export type UsageSpeedRow = UsageRow & { speed?: UsageSpeed; cacheWrite1h?: number; over?: number }
 
 type Atom = {
   hour: number
@@ -54,6 +61,8 @@ type Atom = {
   requests: number
   costUsd: number | null
   speed?: UsageSpeed
+  cacheWrite1h: number
+  over: number
 }
 
 export function localDay(hourMs: number): string {
@@ -103,7 +112,9 @@ export function aggregateUsage(
     if (entry.studio) {
       const studio = entry.studio
       const title = entry.title ?? context.chatTitle?.(studio.workspaceId, studio.agentId) ?? null
-      for (const [hour, model, link, input, output, cacheRead, cacheWrite, requests, costUsd, speed] of entry.buckets) {
+      for (const bucket of entry.buckets) {
+        const [hour, model, link, input, output, cacheRead, cacheWrite, requests, costUsd, speed, hourLong, over] =
+          bucket
         // Counted from the CLI's own log instead.
         if (!inWindow(hour) || (link && cliSessions.has(link))) continue
         if (input + output + cacheRead + cacheWrite === 0 && costUsd === 0) continue
@@ -122,13 +133,16 @@ export function aggregateUsage(
           requests,
           costUsd: costUsd > 0 ? costUsd : null,
           ...(speed ? { speed } : {}),
+          cacheWrite1h: hourLong ?? 0,
+          over: over ?? 0,
         })
       }
       continue
     }
     const chat = chats.get(entry.sessionId)
     const workspaceId = chat?.workspaceId ?? workspaceFor([entry.repoRoot, entry.cwd])
-    for (const [hour, model, , input, output, cacheRead, cacheWrite, requests, costUsd, speed] of entry.buckets) {
+    for (const bucket of entry.buckets) {
+      const [hour, model, , input, output, cacheRead, cacheWrite, requests, costUsd, speed, hourLong, over] = bucket
       if (!inWindow(hour)) continue
       atoms.push({
         hour,
@@ -145,6 +159,8 @@ export function aggregateUsage(
         requests,
         costUsd: costUsd > 0 ? costUsd : null,
         ...(speed ? { speed } : {}),
+        cacheWrite1h: hourLong ?? 0,
+        over: over ?? 0,
       })
     }
   }
@@ -155,6 +171,7 @@ export function aggregateUsage(
   for (const atom of atoms) {
     const day = groupBy.has('day') ? dayOf(atom.hour) : undefined
     const speed = context.bySpeed ? atom.speed : undefined
+    const over = context.bySpeed ? atom.over : 0
     const key = JSON.stringify([
       day,
       groupBy.has('model') ? atom.model : undefined,
@@ -162,6 +179,7 @@ export function aggregateUsage(
       groupBy.has('workspace') ? atom.workspaceId : undefined,
       groupBy.has('session') ? atom.sessionId : undefined,
       speed,
+      over,
     ])
     let row = rows.get(key)
     if (!row) {
@@ -177,6 +195,7 @@ export function aggregateUsage(
         requests: 0,
         reportedCostUsd: null,
         ...(speed ? { speed } : {}),
+        ...(over ? { over } : {}),
       }
       rows.set(key, row)
     }
@@ -184,6 +203,7 @@ export function aggregateUsage(
     row.tokens.output += atom.output
     row.tokens.cacheRead += atom.cacheRead
     row.tokens.cacheWrite += atom.cacheWrite
+    if (context.bySpeed && atom.cacheWrite1h > 0) row.cacheWrite1h = (row.cacheWrite1h ?? 0) + atom.cacheWrite1h
     row.requests += atom.requests
     if (atom.costUsd !== null) row.reportedCostUsd = (row.reportedCostUsd ?? 0) + atom.costUsd
   }

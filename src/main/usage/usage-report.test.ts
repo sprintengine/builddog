@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { UsageRow } from '../../shared/modules/activity-service'
+import type { UsageSpeedRow } from './usage-aggregate'
 import { createPricing } from './usage-pricing'
 import { buildUsageReport } from './usage-report'
 
@@ -18,10 +19,13 @@ const row = (partial: Partial<UsageRow> & Pick<UsageRow, 'tokens'>): UsageRow =>
   ...partial,
 })
 
-const pricing = createPricing(new Map([['m-priced', { input: 1, output: 10, cacheRead: 0.1, cacheWrite: 1.25 }]]), {
-  source: 'live',
-  fetchedAt: 5,
-})
+const pricing = createPricing(
+  new Map([['m-priced', { input: 1, output: 10, cacheRead: 0.1, cacheWrite: 1.25, cacheWrite1h: 2 }]]),
+  {
+    source: 'live',
+    fetchedAt: 5,
+  },
+)
 
 test('rows are priced by model, a reported cost is kept, and an unknown model is unpriced', () => {
   const report = buildUsageReport({
@@ -90,7 +94,8 @@ test('a row at a premium speed is priced at that speed, and at the list price wh
           output: 10,
           cacheRead: 0.1,
           cacheWrite: 1.25,
-          fast: { input: 2, output: 20, cacheRead: 0.2, cacheWrite: 2.5 },
+          cacheWrite1h: 2,
+          fast: { input: 2, output: 20, cacheRead: 0.2, cacheWrite: 2.5, cacheWrite1h: 4 },
         },
       ],
     ]),
@@ -116,4 +121,31 @@ test('a row at a premium speed is priced at that speed, and at the list price wh
   assert.ok(Math.abs(report.models[0]!.costUsd! - 48) < 1e-9)
   // Savings at each speed's own rates: 10*(1-0.1) twice and 10*(2-0.2) once.
   assert.ok(Math.abs(report.totals.cacheSavingsUsd - 36) < 1e-9)
+})
+
+test('one-hour cache writes cost their own rate, and a long prompt the price the list charges past its size', () => {
+  const base = { input: 1, output: 10, cacheRead: 0.1, cacheWrite: 1.25, cacheWrite1h: 2 }
+  const long = { input: 2, output: 15, cacheRead: 0.2, cacheWrite: 2.5, cacheWrite1h: 4 }
+  const pricing = createPricing(new Map([['m-long', { ...base, above: [{ ...long, over: 272 }] }]]), {
+    source: 'live',
+    fetchedAt: 5,
+  })
+  const tokens = { input: 1, output: 1, cacheRead: 0, cacheWrite: 4 }
+  const cost = (partial: Partial<UsageSpeedRow>): number =>
+    buildUsageReport({
+      from: T0,
+      to: T0 + 24 * HOUR,
+      scannedAt: 9,
+      sources: [],
+      pricing,
+      rows: [row({ model: 'm-long', tokens, ...partial })],
+    }).totals.costUsd
+  // 1 + 10 + 4 writes at 1.25.
+  assert.equal(cost({}), 16)
+  // Three of the four writes went to the one-hour cache: 1 + 10 + 1.25 + 3 at 2.
+  assert.equal(cost({ cacheWrite1h: 3 }), 18.25)
+  // A prompt past 200k is not past this model's 272k; one past 272k, or any larger step, is.
+  assert.equal(cost({ over: 200 }), 16)
+  assert.equal(cost({ over: 272 }), 2 + 15 + 4 * 2.5)
+  assert.equal(cost({ over: 512, cacheWrite1h: 4 }), 2 + 15 + 4 * 4)
 })

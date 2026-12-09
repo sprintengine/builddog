@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { availableParallelism, homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 
@@ -38,7 +38,8 @@ import { copy } from '../../shared/copy'
 // Reading is lazy and incremental. Nothing happens at startup: the first query
 // loads the cache this service keeps in the app's data folder and scans, and a
 // scan reads only the session logs whose size or modified time moved since
-// the cache was written. The scan runs on a worker thread, so a cold read of
+// the cache was written. The cache is also the only record of a session whose
+// agent has since deleted its log, so those entries outlive their files. The scan runs on a worker thread, so a cold read of
 // gigabytes of logs never blocks the process; where no worker can start (a
 // test, a build without the worker's file) it runs inline, yielding between
 // chunks. Later queries answer from memory at once and scan again in the
@@ -111,7 +112,17 @@ export type UsageService = {
 }
 
 // 2: buckets carry the speed a premium tier billed at, so every log is read again.
-const CACHE_VERSION = 2
+// 3: buckets carry the one-hour cache writes and each request's prompt size.
+// The cache also keeps sessions whose logs are gone (see `scanOnce`), which a
+// read of everything cannot bring back, so the next change of version should
+// carry those entries over rather than drop them.
+const CACHE_VERSION = 3
+/** A session whose log is gone is kept this long after its last use: the dashboard's longest range, and a module's year. */
+const KEEP_GONE_MS = 400 * 24 * 3_600_000
+/** The agents that delete or archive their own logs: Claude Code after thirty days by default, Codex when a thread is archived. */
+const KEPT_WHEN_GONE: ReadonlySet<string> = new Set(['claude-code', 'codex'])
+/** How many workers share a first read of everything, at most. */
+const FIRST_READ_WORKERS = 4
 /** How long a paired desktop's `wait` holds its answer for a read of the logs, at most. */
 const PEER_WAIT_MS = 45_000
 const GROUP_BY: ReadonlySet<UsageGroupBy> = new Set(['day', 'model', 'workspace', 'session', 'provider'])
@@ -132,7 +143,7 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   let again = false
   let disposed = false
   let poll: ReturnType<typeof setInterval> | null = null
-  let activeWorker: Worker | null = null
+  const activeWorkers = new Set<Worker>()
 
   const cachePath = (): string => join(deps.dataDir(), 'usage', 'scan-cache.json')
   const pricing =
@@ -187,9 +198,9 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
     ((scanRoots, previous, onEntry) => {
       const path = deps.workerPath
       if (path && existsSync(path)) {
-        return runInWorker(path, scanRoots, previous, onEntry, (worker) => {
-          activeWorker = worker
-        }).catch(() => runUsageScan(scanRoots, previous, { onEntry, yieldEveryBytes: 2 << 20 }))
+        return runInWorkers(path, scanRoots, previous, onEntry, activeWorkers).catch(() =>
+          runUsageScan(scanRoots, previous, { onEntry, yieldEveryBytes: 2 << 20 }),
+        )
       }
       return runUsageScan(scanRoots, previous, { onEntry, yieldEveryBytes: 2 << 20, shouldStop: () => disposed })
     })
@@ -200,11 +211,28 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
     for (const [key, entry] of entries) previous[key] = entry.fp
     let changed = 0
     const result = await runScan(roots(), previous, (entry) => {
-      entries.set(entry.key, entry)
+      const known = entries.get(entry.key)
+      entries.set(entry.key, known ? withDeletedParts(known, entry) : entry)
       changed += 1
     })
-    for (const key of result.removed) {
-      if (entries.delete(key)) changed += 1
+    // A log that is gone takes its session out of the count, except where the
+    // agent itself removed it: Claude Code deletes its logs after thirty days
+    // and Codex moves an archived thread's away, and what they spent is still
+    // spent. Those are kept until long out of every window, unless the same
+    // session is found under another name (a log that moved), which would
+    // count it twice.
+    const gone = new Set(result.removed)
+    const found = new Set<string>()
+    for (const [key, entry] of entries) if (!gone.has(key)) found.add(`${entry.src}\u0000${entry.sessionId}`)
+    const oldest = now() - KEEP_GONE_MS
+    for (const key of gone) {
+      const entry = entries.get(key)
+      if (!entry) continue
+      const kept =
+        KEPT_WHEN_GONE.has(entry.src) &&
+        !found.has(`${entry.src}\u0000${entry.sessionId}`) &&
+        entry.buckets.some((bucket) => bucket[0] >= oldest)
+      if (!kept && entries.delete(key)) changed += 1
     }
     sources = result.sources.map(({ id, found, error }) => ({ id, found, error }))
     scannedAt = now()
@@ -368,9 +396,9 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
       if (poll) clearInterval(poll)
       poll = null
       listeners.clear()
-      const worker = activeWorker
-      activeWorker = null
-      if (worker) await worker.terminate().catch(() => undefined)
+      const workers = [...activeWorkers]
+      activeWorkers.clear()
+      await Promise.all(workers.map((worker) => worker.terminate().catch(() => undefined)))
     },
   }
 }
@@ -413,6 +441,33 @@ export function appUsageService(deps: Pick<UsageServiceDeps, 'dataDir' | 'getWor
     getWorkspaces: deps.getWorkspaces,
     workerPath: join(__dirname, 'usage-scan-worker.js'),
   })
+}
+
+/**
+ * A Claude Code session read again, with what its last read counted and this
+ * one no longer finds. Claude Code deletes a session's subagent logs each by
+ * its own age, ahead of the main log, and the session is then read again from
+ * what is left; its logs only ever grow otherwise, so in each hour the larger
+ * of each count is the truer one.
+ */
+function withDeletedParts(known: UsageCacheEntry, next: UsageCacheEntry): UsageCacheEntry {
+  if (next.src !== 'claude-code' || known.src !== 'claude-code') return next
+  const keyOf = (bucket: UsageCacheEntry['buckets'][number]): string =>
+    JSON.stringify([bucket[0], bucket[1], bucket[2], bucket[9] ?? null, bucket[11] ?? 0])
+  const buckets = new Map(next.buckets.map((bucket) => [keyOf(bucket), bucket]))
+  for (const old of known.buckets) {
+    const bucket = buckets.get(keyOf(old))
+    if (!bucket) {
+      buckets.set(keyOf(old), old)
+      continue
+    }
+    for (const index of [3, 4, 5, 6, 7, 8] as const) bucket[index] = Math.max(bucket[index], old[index])
+    if (old[10]) {
+      bucket[9] ??= null
+      bucket[10] = Math.max(bucket[10] ?? 0, old[10])
+    }
+  }
+  return { ...next, buckets: [...buckets.values()] }
 }
 
 /** Why a report's window cannot be read, or null when it can. */
@@ -475,22 +530,46 @@ function invalidQuery(input: UsageQuery): string | null {
   return null
 }
 
+/**
+ * Scan on a worker thread. A read of everything (nothing cached: a first run,
+ * or a cache of an older version) is shared between several workers, each
+ * folding a part of the logs, so it takes a fraction of the time; every other
+ * scan reads the few logs that moved, on one.
+ */
+async function runInWorkers(
+  path: string,
+  roots: UsageScanRoots,
+  previous: Record<string, string>,
+  onEntry: (entry: UsageCacheEntry) => void,
+  active: Set<Worker>,
+): Promise<UsageScanResult> {
+  const count =
+    Object.keys(previous).length === 0 ? Math.max(1, Math.min(FIRST_READ_WORKERS, availableParallelism() - 1)) : 1
+  if (count === 1) return runInWorker(path, roots, previous, onEntry, active)
+  const results = await Promise.all(
+    Array.from({ length: count }, (_, index) => runInWorker(path, roots, previous, onEntry, active, { index, count })),
+  )
+  // Each part found the same logs; only what it folded is its own.
+  return { ...results[0]!, changed: results.reduce((sum, result) => sum + result.changed, 0) }
+}
+
 function runInWorker(
   path: string,
   roots: UsageScanRoots,
   previous: Record<string, string>,
   onEntry: (entry: UsageCacheEntry) => void,
-  track: (worker: Worker | null) => void,
+  active: Set<Worker>,
+  part?: { index: number; count: number },
 ): Promise<UsageScanResult> {
   return new Promise<UsageScanResult>((resolve, reject) => {
     const worker = new Worker(path)
     worker.unref()
-    track(worker)
+    active.add(worker)
     let settled = false
     const finish = (outcome: () => void): void => {
       if (settled) return
       settled = true
-      track(null)
+      active.delete(worker)
       outcome()
       void worker.terminate().catch(() => undefined)
     }
@@ -511,6 +590,6 @@ function runInWorker(
     worker.on('exit', (code) =>
       finish(() => reject(new Error(copy.main.usage.usageService.theUsageScanWorkerStopped(code)))),
     )
-    worker.postMessage({ type: 'scan', roots, previous })
+    worker.postMessage({ type: 'scan', roots, previous, ...(part ? { part } : {}) })
   })
 }
