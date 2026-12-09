@@ -20,10 +20,10 @@ import { useEnvironmentMachineName } from '../../hooks/useMachineIdentity'
 // Settings → Extensions, the third-party half. It lists what is installed,
 // and installs, approves, switches and uninstalls through the window's Studio
 // (`extension.*`), which owns what runs there: from any window whose Studio
-// lets its owner do it, a browser tab included. Only what picks a folder on
-// this window's disk (a folder install, a development folder) stays with a
-// window on the Studio's own machine. The page and its rows only render what
-// this hands them.
+// lets its owner do it, a browser tab included. A folder is picked with this
+// computer's picker only in a window on the Studio's own machine. A browser
+// tab has no picker, so it types the folder's path on the Studio's machine.
+// The page and its rows only render what this hands them.
 //
 // Given another machine (machineExtensions.ts), the same is done there, over
 // the window's connection to it, as far as that connection's grant allows. A
@@ -75,6 +75,10 @@ export function useThirdPartyExtensions(
   const lifecycle = far ? (farManages ? far.lifecycle : null) : ownLifecycle
   const catalogueLifecycle = far ? (farManages ? far.lifecycle : null) : ownCatalogueLifecycle
   const switches = far ? null : ownSwitches
+  // A folder is typed where this window cannot pick one on the Studio's disk:
+  // on another machine, and in a browser tab, which has no folder picker.
+  const typedFolder = far !== null || ownLifecycle === null
+  const folderLifecycle = far ? lifecycle : (ownLifecycle ?? ownCatalogueLifecycle)
 
   // What another machine listed is not this one's: start again when the machine changes.
   const shown = useRef(far)
@@ -155,14 +159,15 @@ export function useThirdPartyExtensions(
       setMessage(null)
       try {
         // A folder on another machine is typed: this computer's picker shows this computer's folders.
-        const picker = far
+        const where = far ? farName : machine
+        const picker = typedFolder
           ? {
               openDir: () =>
                 promptDialog({
                   title:
                     as === 'development'
-                      ? copy.settings.useThirdPartyExtensions.developmentFolderOn(farName)
-                      : copy.settings.useThirdPartyExtensions.folderOn(farName),
+                      ? copy.settings.useThirdPartyExtensions.developmentFolderOn(where)
+                      : copy.settings.useThirdPartyExtensions.folderOn(where),
                   inputLabel: copy.settings.useThirdPartyExtensions.folderPath,
                   placeholder: copy.settings.useThirdPartyExtensions.folderPathPlaceholder,
                   required: true,
@@ -173,7 +178,7 @@ export function useThirdPartyExtensions(
                 }).then((typed) => typed?.trim() || null),
             }
           : window.api
-        const result = await addThirdPartyModuleFromFolder(picker, lifecycle, as)
+        const result = await addThirdPartyModuleFromFolder(picker, folderLifecycle, as)
         if (result.status === 'failed') setMessage({ tone: 'error', text: result.message })
         if (result.status === 'installed') {
           // Links were left out of the copy: say which, so nothing is missing
@@ -198,7 +203,7 @@ export function useThirdPartyExtensions(
         setInstalling(false)
       }
     },
-    [far, farName, lifecycle, load, promptDialog],
+    [far, farName, machine, typedFolder, folderLifecycle, load, promptDialog],
   )
 
   // An install the catalogue made (from an entry, a git URL, or an update):
@@ -426,8 +431,7 @@ export function useThirdPartyExtensions(
     pendingId,
     message,
     dismissMessage: () => setMessage(null),
-    // A folder picked here is on the Studio's disk only in a window on its machine.
-    installFromFolder: lifecycle ? installFromFolder : null,
+    installFromFolder: folderLifecycle ? installFromFolder : null,
     approveAndEnable,
     awaitingReview,
     clearAwaitingReview,

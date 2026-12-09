@@ -43,7 +43,10 @@ vi.mock('../../studio/moduleLifecycle', () => {
       enableCalls.push([id, enabled])
       return setEnabledAnswer
     },
-    install: async () => installAnswer,
+    install: async (path: string) => {
+      installCalls.push(path)
+      return installAnswer
+    },
     approve: async (id: string, fingerprint: string) => {
       approveCalls.push([id, fingerprint])
       return { ok: true }
@@ -247,6 +250,7 @@ const enableCalls: Array<[string, boolean | null]> = []
 let setEnabledAnswer: { ok: true; module: null } | { ok: false; message: string } = { ok: true, module: null }
 const approveCalls: Array<[string, string]> = []
 const uninstallCalls: string[] = []
+const installCalls: string[] = []
 const installFromCalls: unknown[] = []
 let installFromAnswer: { ok: false; message: string; folders?: string[] } = { ok: false, message: 'not here' }
 const updateCalls: string[] = []
@@ -272,6 +276,7 @@ beforeEach(() => {
   enableCalls.length = 0
   setEnabledAnswer = { ok: true, module: null }
   uninstallCalls.length = 0
+  installCalls.length = 0
   installFromCalls.length = 0
   installFromAnswer = { ok: false, message: 'not here' }
   cataloguesServed = defaultCatalogues()
@@ -585,7 +590,7 @@ test('a module added from a folder is uninstalled by the Studio, and forgotten h
   expect(panel().textContent).not.toContain('Decision Log')
 })
 
-test('a browser tab approves, switches and uninstalls on the Studio; only folder installs stay with the desktop', async () => {
+test('a browser tab installs, approves, switches and uninstalls on the Studio, and types a folder’s path', async () => {
   tab.browser = true
   await mount()
   await click(button('Install', panel()))
@@ -593,8 +598,15 @@ test('a browser tab approves, switches and uninstalls on the Studio; only folder
     [...document.querySelectorAll('[role="menu"][aria-label="Install"] [role="menuitem"]')].map((item) =>
       item.textContent?.trim(),
     ),
-  ).toEqual(['From a git URL', 'From a catalogue'])
-  await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  ).toEqual(['From a folder', 'As a development folder', 'From a git URL', 'From a catalogue'])
+  // A tab has no folder picker, so the folder on the Studio's machine is typed.
+  await click(
+    [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'From a folder'),
+  )
+  const dialog = modal()!
+  await typeInto(dialog.querySelector('input') as HTMLInputElement, '/home/dev/notes')
+  await click(button('Install', dialog))
+  expect(installCalls).toEqual(['/home/dev/notes'])
 
   // Approving turns it on on the Studio, not only in this tab's copy.
   await click(button('Review Insights'))
