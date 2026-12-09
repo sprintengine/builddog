@@ -46,7 +46,7 @@
       "unit": "count"
     },
     "wire.paired.session_list_calls_per_turn": {
-      "value": 42,
+      "value": 2,
       "unit": "count"
     },
     "wire.paired.lifecycle_pushes_per_turn": {

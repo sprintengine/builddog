@@ -615,7 +615,8 @@ test('the bytes and calls a chat costs on the wire', async () => {
   // ── A paired desktop watching a turn of twenty steps on this machine ──
   // The desktop's source of this machine's chats (environmentChats.ts) over
   // its client of this Studio: it reads the sessions again (`session.list`)
-  // after each burst of lifecycle events settles.
+  // after each burst of lifecycle events settles, leaving out the steps and
+  // usage reports that move nothing it reads (`movesSessionList`).
   // Its timers are fake from the start, so none of them runs on the wall clock.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
   {
