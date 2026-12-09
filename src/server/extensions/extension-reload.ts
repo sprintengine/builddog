@@ -122,11 +122,17 @@ export function createExtensionReloader(deps: ExtensionReloaderDeps): ExtensionR
     replaceContents(current.identities, next.identities)
     current.modules.splice(0, current.modules.length, ...next.modules)
     current.launchErrors.splice(0, current.launchErrors.length, ...next.launchErrors)
-    deps.workers().willReload([...changed, ...removed].filter((key) => next.identities[key] !== undefined))
-    const report = await load.replaceModules(
-      { modules: next.modules.filter((module) => changed.includes(module.manifest.id)), removed },
-      deps.overrides(),
-    )
+    const reloading = [...changed, ...removed].filter((key) => next.identities[key] !== undefined)
+    deps.workers().willReload(reloading)
+    let report: Awaited<ReturnType<typeof load.replaceModules>>
+    try {
+      report = await load.replaceModules(
+        { modules: next.modules.filter((module) => changed.includes(module.manifest.id)), removed },
+        deps.overrides(),
+      )
+    } finally {
+      deps.workers().didReload(reloading)
+    }
     for (const error of report.errors) {
       deps.log?.(`extension ${error.id} did not load again: ${error.message}`)
       events.add({ key: error.id, kind: 'status', state: 'errored', message: error.message })

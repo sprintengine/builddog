@@ -36,6 +36,7 @@ import {
 import { agentCreatesThere, desktopAgentReaching, type DesktopAgent } from './agent-by-address'
 import { linkTo, openedByLink } from './open'
 import { agentDiscoveredThere, discoveredThere } from './discover'
+import { gateExtensionFolder, hostedThere, switchedThere, type Hosted } from './extensions'
 
 // A WSL distribution, as far as a machine without WSL can show one: `sh`
 // stands in for `wsl.exe`, in a home of the distribution's own with the pinned
@@ -197,6 +198,8 @@ async function refusalOf(asked: Promise<unknown>): Promise<string> {
 }
 
 export async function runWslLeg(input: {
+  /** The checkout, which holds the gate's extension. */
+  root: string
   /** The server tree as `npm run build:server:wsl` builds it, built on the first ask. */
   serverTree: () => string
   scratch: string
@@ -534,6 +537,26 @@ export async function runWslLeg(input: {
         session.close()
       }
     })
+
+    // extension: the distribution hosts its own copy of the gate's extension,
+    // installed from its folder there (the checkout's, which `sh` reads as
+    // the distribution would read its own disk), and the window manages it.
+    let hosted: Hosted | null = null
+    await matrix.run('wsl', 'extension', async () => {
+      hosted = await hostedThere({
+        leg: 'wsl',
+        name: `WSL: ${DISTRO}`,
+        route: ROUTE,
+        client: windowStudio,
+        folder: gateExtensionFolder(input.root),
+        workspaceId: key.workspaceId,
+      })
+    })
+    await matrix.run('wsl', 'switch', async () => {
+      if (!hosted) throw new Error('wsl: the distribution does not host the extension, so there is nothing to switch')
+      await switchedThere(hosted)
+    })
+    ;(hosted as Hosted | null)?.close()
 
     // No paired device reaches the distribution through this desktop: the
     // relay route is gone. Each of the gate's devices, on its own connection

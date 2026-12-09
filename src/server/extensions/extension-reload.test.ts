@@ -72,7 +72,7 @@ function setUp() {
   )
   const devFolders = [folder]
   const ctx = () => ({ approvals: new Map([['local.notes', approval(folder)]]), devFolders: [...devFolders] })
-  const workers = { willReload: () => undefined } as unknown as ExtensionWorkers
+  const workers = { willReload: () => undefined, didReload: () => undefined } as unknown as ExtensionWorkers
   const plan = planInstalledExtensions(discoverUserModulesSync(root, ctx()), () => workers)
   const replaced: Array<{ modules: string[]; removed: string[] }> = []
   const saidBeforeReplaced: boolean[] = []

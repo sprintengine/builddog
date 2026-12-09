@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url'
 
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
+import type { SurfacePanelSession } from '../../../packages/surface-reader/src/session'
 import type { Attachment, ChatRef, GateClient } from '../client'
 import type { Cutter } from '../cutter'
 import { Feed, isUserMessage, type GateEvent } from '../feed'
@@ -67,12 +68,36 @@ export type PhoneProtocol = {
   >
   createDesktopConversationsApi(target: { baseUrl: string; deviceToken: string }): PhoneApi
   desktopStudio(target: { baseUrl: string; deviceToken: string }): Promise<StudioClient>
+  servesSurfacePanels(client: StudioClient): boolean
+  listSurfacePanels(target: {
+    baseUrl: string
+    deviceToken: string
+  }): Promise<
+    { ok: true; data: Array<{ extensionId: string; panelId: string; title: string }> } | { ok: false; message: string }
+  >
+  openSurfacePanel(options: {
+    client: StudioClient
+    extensionId: string
+    panelId: string
+    workspaceId: string
+    commandId(): string
+    openUrl(url: string): void
+    openChat(id: string): void
+    openFile(file: unknown): void
+    locale?: string
+  }): SurfacePanelSession
+  watchPanelDesktop(
+    target: { baseUrl: string; deviceToken: string },
+    listener: (away: string | null) => void,
+  ): () => void
 }
 
 export async function phoneClient(input: {
   cutter: Cutter
   protocol: PhoneProtocol
   pairingToken: () => Promise<string>
+  /** The name it pairs under; the gate's phone when absent. */
+  deviceName?: string
 }): Promise<GateClient> {
   const address = input.cutter.address
   if (!('port' in address)) throw new Error('The phone reaches the server by a port.')
@@ -80,7 +105,7 @@ export async function phoneClient(input: {
   const paired = await input.protocol.completeTailnetPairing({
     baseUrl,
     pairingToken: await input.pairingToken(),
-    deviceName: 'android-phone',
+    deviceName: input.deviceName ?? 'android-phone',
   })
   if (!paired.ok) throw new Error(`phone: pairing was refused: ${paired.message}`)
   const deviceToken = paired.data.deviceToken
@@ -161,6 +186,30 @@ export async function phoneClient(input: {
           origin: '',
         }
       },
+    },
+    panels: {
+      // The panels that a chat's page lists (useSurfacePanels.ts).
+      async list() {
+        const listed = await input.protocol.listSurfacePanels({ baseUrl, deviceToken })
+        if (!listed.ok) throw new Error(`phone: the panels could not be listed: ${listed.message}`)
+        return listed.data
+      },
+      // The panel's screen (SurfacePanelScreen.tsx): the phone's one client of the desktop, and its session.
+      async open(panel) {
+        const client = await input.protocol.desktopStudio({ baseUrl, deviceToken })
+        if (!input.protocol.servesSurfacePanels(client))
+          throw new Error('phone: the desktop serves it no surface panels')
+        return input.protocol.openSurfacePanel({
+          client,
+          ...panel,
+          commandId: () => `phone-panel-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          openUrl: () => undefined,
+          openChat: () => undefined,
+          openFile: () => undefined,
+          locale: 'en',
+        })
+      },
+      watchAway: (listener) => input.protocol.watchPanelDesktop({ baseUrl, deviceToken }, listener),
     },
     async follow(chat) {
       const feed = new Feed('phone')

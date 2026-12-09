@@ -24,6 +24,13 @@ export const SCENARIOS = [
   'list',
   'open',
   'discover',
+  'extension',
+  'switch',
+  'panel',
+  'action',
+  'worker',
+  'away',
+  'refusal',
 ] as const
 export type ScenarioId = (typeof SCENARIOS)[number]
 
@@ -48,13 +55,72 @@ export const SCENARIO_WORDS: Record<ScenarioId, string> = {
   open: 'a chat is opened by its link: the client finds the BuildDog the link names, the chat in its list, and reads it',
   discover:
     'the CLIs it runs, a project’s checkout and what a chat there can use are answered by BuildDog on the machine, to a window and to an agent there',
+  extension:
+    'the gate’s extension is installed from a folder on the machine, approved and switched on as Settings does it, and its worker runs there; on another machine the window also draws its panel and presses it, and the worker there answers',
+  switch:
+    'the window switches the extension off and on again there: off, the machine lists it so and the open panel says that it was switched off; on, the panel is drawn again with what the worker kept',
+  panel:
+    'the extension’s surface panel is listed and drawn by the client’s own session, with the same content as the desktop window draws',
+  action: 'a press in the panel is answered by the extension’s worker; every client sees the result',
+  worker:
+    'the extension’s worker is killed; the client says that the panel stopped, then draws it again from a new snapshot with what the worker kept',
+  away: 'cut off from its desktop with a panel open, it says so; once the desktop answers again, a press there is answered',
+  refusal:
+    'a press that the worker refuses, a panel written for a newer catalogue and a press by a pairing that may only read are each refused in a sentence, a panel written for an older catalogue is drawn, and the client goes on',
 }
 
 /** Which rows each client is held to. A read-only embed is not asked to write. */
 export const ROWS: Record<ClientId, readonly ScenarioId[]> = {
-  desktop: ['create', 'stream', 'upload', 'approval', 'subagent', 'schedule', 'resume', 'restart', 'list', 'open'],
-  peer: ['create', 'stream', 'upload', 'approval', 'subagent', 'schedule', 'resume', 'restart', 'list', 'open'],
-  phone: ['create', 'stream', 'upload', 'approval', 'subagent', 'schedule', 'resume', 'restart', 'list', 'open'],
+  desktop: [
+    'create',
+    'stream',
+    'upload',
+    'approval',
+    'subagent',
+    'schedule',
+    'resume',
+    'restart',
+    'list',
+    'open',
+    'extension',
+    'panel',
+    'action',
+    'worker',
+    'refusal',
+  ],
+  peer: [
+    'create',
+    'stream',
+    'upload',
+    'approval',
+    'subagent',
+    'schedule',
+    'resume',
+    'restart',
+    'list',
+    'open',
+    'panel',
+    'action',
+    'worker',
+    'refusal',
+  ],
+  phone: [
+    'create',
+    'stream',
+    'upload',
+    'approval',
+    'subagent',
+    'schedule',
+    'resume',
+    'restart',
+    'list',
+    'open',
+    'panel',
+    'action',
+    'worker',
+    'away',
+    'refusal',
+  ],
   embed: ['stream', 'resume', 'restart', 'isolation'],
   ssh: [
     'create',
@@ -68,6 +134,8 @@ export const ROWS: Record<ClientId, readonly ScenarioId[]> = {
     'list',
     'open',
     'discover',
+    'extension',
+    'switch',
   ],
   wsl: [
     'create',
@@ -81,6 +149,8 @@ export const ROWS: Record<ClientId, readonly ScenarioId[]> = {
     'list',
     'open',
     'discover',
+    'extension',
+    'switch',
   ],
 }
 

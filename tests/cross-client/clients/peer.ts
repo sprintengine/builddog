@@ -2,18 +2,26 @@ import { openStudioDatabase } from '../../../src/server/db/database'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 
-import { STUDIO_CONVERSATIONS_CAPABILITY } from '../../../packages/studio-protocol/src/public'
+import {
+  STUDIO_CONVERSATIONS_CAPABILITY,
+  STUDIO_SURFACE_PANELS_CAPABILITY,
+} from '../../../packages/studio-protocol/src/public'
 import { createTailnetMeshService } from '../../../src/main/automation/tailnet/tailnet-mesh-service'
 import { createTailnetMeshStore } from '../../../src/main/automation/tailnet/tailnet-mesh-store'
 import { pairingUrl } from '../../../src/main/automation/tailnet/tailnet-service'
 import { createDataKeySecretCipher } from '../../../src/server/platform/secret-cipher'
 import type { ConversationSessionFrame } from '../../../src/shared/conversation-runtime'
 import type { MeshConversationKey } from '../../../src/shared/tailnet-mesh'
-import type { Attachment, ChatRef, GateClient } from '../client'
+import { surfacePanelsIn, type Attachment, type ChatRef, type GateClient } from '../client'
 import type { Cutter } from '../cutter'
 import { openPairedWindow, pairedWindowApi } from '../../paired-window'
 import { createEnvironmentChat } from '../../../src/renderer/src/studio/environmentDiscovery'
-import { pairedTarget, withEnvironmentStudio } from '../../../src/renderer/src/studio/environmentStudio'
+import {
+  holdEnvironmentStudio,
+  pairedTarget,
+  withEnvironmentStudio,
+} from '../../../src/renderer/src/studio/environmentStudio'
+import { createSurfacePanelSession } from '../../../src/renderer/src/components/extensions/surfaces/surfacePanelSession'
 import { createPairedChatTransport } from '../../../src/renderer/src/components/panels/agentChat/pairedChat'
 import type { ConversationTransport } from '../../../src/renderer/src/components/panels/agentChat/conversationTransport'
 import { Feed } from '../feed'
@@ -76,6 +84,7 @@ export async function peerClient(input: {
       'the tailnet: the listener is bound to loopback and no Tailscale whois names the peer',
       "the peer's keychain: its pairing is sealed with the server platform's data-key cipher",
       "the chat view's resubscribe if a stream ends (a React hook): the gate subscribes again from its cursor",
+      "the window's list of the paired machine's panels (glyphs that need a screen): the gate reads `extension.contributions` on the window's client of that machine",
     ],
     device: {
       // On the window's bridge itself: the embed's page takes `window` over in this process.
@@ -86,6 +95,31 @@ export async function peerClient(input: {
         const bought = await mesh.windowTicket(connectionId, 'file://')
         if (!bought.ok) throw new Error(`peer: no ticket: ${bought.message}`)
         return { url: bought.url, origin: 'file://' }
+      },
+    },
+    panels: {
+      // What the "+" menu of a pane offers when its chat is on the paired machine: that machine's own answer.
+      list: () =>
+        withEnvironmentStudio(
+          pairedTarget(machine),
+          async (studio) => surfacePanelsIn(await studio.request('extension.contributions', {})),
+          { api: pairedWindowApi },
+        ),
+      // A pane tab that shows a panel of the paired machine: the window's held client of it (SurfacePanelPane.tsx).
+      async open(panel) {
+        const hold = holdEnvironmentStudio(pairedTarget(machine), { api: pairedWindowApi })
+        stops.push(() => hold.release())
+        const studio = await hold.client
+        if (!studio.supports(STUDIO_SURFACE_PANELS_CAPABILITY))
+          throw new Error('peer: the paired machine serves no surface panels')
+        return createSurfacePanelSession({
+          client: studio,
+          panel,
+          openUrl: () => undefined,
+          openChat: () => false,
+          openFile: () => undefined,
+          locale: 'en',
+        })
       },
     },
     async follow(chat) {

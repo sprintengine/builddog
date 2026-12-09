@@ -16,6 +16,7 @@ import { approvalAfter, isReplyTo, isUserMessage, resolvedAfter, type Feed, type
 import type { HostConfig, HostReady } from './host'
 import { listedAtItsAddress, markReadsBack, settleReadsBack, staleSettleRefused, type ListReach } from './list'
 import { foldersWalkedThere } from './machine-chat'
+import { runExtensionsLeg } from './extensions'
 import { linkTo, openedByLink } from './open'
 import { Matrix } from './matrix'
 import { runSshLeg } from './ssh'
@@ -29,7 +30,9 @@ import { runWslLeg } from './wsl'
 // checked from every client's side: what one does, all see. Then the machine
 // legs, each a chat of its own on another machine's Studio as the desktop
 // window reaches it: a WSL-shaped distribution (`sh` for wsl.exe), which the
-// phone and the paired desktop must not reach, and an SSH machine.
+// phone and the paired desktop must not reach, and an SSH machine. Each of the
+// three servers also hosts the gate's test extension (extensions.ts), whose
+// panel the clients of the first one draw and press together.
 
 type Options = { root: string; serverBundle: string; hostBundle: string; phoneBundle: string; requireSsh: boolean }
 
@@ -623,8 +626,30 @@ async function main(): Promise<number> {
     for (const [index, id] of (['desktop', 'peer', 'phone'] as const).entries())
       await matrix.run(id, 'open', () => openedByLink(id, [reaches[index]!], sharedLink))
 
+    // extensions: the gate's extension on this server, its panel drawn and pressed by every client that
+    // draws panels. A second phone is paired to read the chats only, as a person pairs one from Settings.
+    const readingPhone = await phoneClient({
+      cutter: await cutter({ port: tailnetPort }),
+      protocol,
+      pairingToken: async () =>
+        (await host.request<{ token: string }>({ op: 'pairing', scopes: ['conversation:read'] })).token,
+      deviceName: 'reading-phone',
+    })
+    clients.push(readingPhone)
+    await runExtensionsLeg({
+      root: options.root,
+      matrix,
+      desktop,
+      peer,
+      phone,
+      readingPhone,
+      workspaceId: project.workspaceId,
+      serverPid: () => host.ready!.pid,
+    })
+
     // While the desktop and its paired devices are still up: they are who must not reach it.
     await runWslLeg({
+      root: options.root,
       serverTree: machineTree,
       scratch,
       matrix,

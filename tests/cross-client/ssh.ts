@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -29,6 +29,7 @@ import {
 import { agentCreatesThere, desktopAgentReaching, type DesktopAgent } from './agent-by-address'
 import { linkTo, openedByLink } from './open'
 import { agentDiscoveredThere, discoveredThere, type AgentToolCall } from './discover'
+import { gateExtensionFolder, hostedThere, switchedThere, type Hosted } from './extensions'
 
 // An SSH machine, for real: the dockerized sshd the SSH machine suites use,
 // the desktop's SSH environment (ssh-environment.ts) installing the server tree
@@ -491,6 +492,27 @@ export async function runSshLeg(input: {
       await discoveredThere('ssh', await windowStudio(), key.workspaceId, { git: false })
       await agentDiscoveredThere('ssh', agentCallOnMachine, key.workspaceId, { git: false })
     })
+
+    // extension: build-box hosts its own copy of the gate's extension,
+    // installed from a folder on build-box, and the window manages it there.
+    let hosted: Hosted | null = null
+    await matrix.run('ssh', 'extension', async () => {
+      execFileSync('docker', ['cp', gateExtensionFolder(input.root), `${sshd.id}:/home/dev/gate-panel`])
+      sshd.exec('chown -R dev:dev /home/dev/gate-panel')
+      hosted = await hostedThere({
+        leg: 'ssh',
+        name: 'build-box',
+        route: 'ssh:gate',
+        client: windowStudio,
+        folder: '/home/dev/gate-panel',
+        workspaceId: key.workspaceId,
+      })
+    })
+    await matrix.run('ssh', 'switch', async () => {
+      if (!hosted) throw new Error('ssh: build-box does not host the extension, so there is nothing to switch')
+      await switchedThere(hosted)
+    })
+    ;(hosted as Hosted | null)?.close()
   } finally {
     stopFollowing()
     const lastWindow = windowClient as Promise<StudioClient> | null

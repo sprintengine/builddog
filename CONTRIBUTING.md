@@ -127,8 +127,14 @@ window reaches it: a WSL-shaped distribution, with `sh` standing in for
 `wsl.exe` (a terminal agent's launch token, git, the home and file reads by
 the environment methods, a server killed and started again, and the phone and
 the paired desktop held off it), and, with `STUDIO_TEST_DOCKER=1` and Docker
-running, an SSH machine in a container. It takes under a minute on a laptop,
-and runs on Linux and macOS (its sockets are Unix sockets).
+running, an SSH machine in a container. Each of the three servers also hosts
+the gate's test extension (`tests/cross-client/extension/`, driven by
+`extensions.ts`): the window installs it from a folder there and switches it
+off and on, and on the first server the desktop window, the paired desktop and
+the phone draw its panel, press it, see its worker killed and come back, and
+are refused in a sentence what they may not do. It takes under a minute on a
+laptop without the SSH machine, and runs on Linux and macOS (its sockets are
+Unix sockets).
 
 Its output is a table of client by scenario, and it says what it simulates
 (the Electron shell's port broker, the phone's file module, the tailnet bound

@@ -558,8 +558,9 @@ to, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.tes
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`,
 `src/renderer/src/components/extensions/surfaces/machinePanelRows.test.ts`,
 `src/renderer/src/components/extensions/surfaces/SurfacePanelPane.test.tsx`,
-`src/renderer/src/components/workspace/pane/WorkspacePaneBody.remoteExtension.test.tsx`, and the end-to-end test in
-`src/server/studio-server.extensions.test.ts`.
+`src/renderer/src/components/workspace/pane/WorkspacePaneBody.remoteExtension.test.tsx`, the end-to-end test in
+`src/server/studio-server.extensions.test.ts`, and, with a window, a paired desktop and the phone on one server at
+once, the extensions leg of the cross-client gate (`tests/cross-client/extensions.ts`).
 
 **Custom editors** (an extension's editor for files of a type, in the file's tab, with a document session): the
 contribution in `packages/extension-sdk/src/extension-manifest.ts` and which editor takes a file in
