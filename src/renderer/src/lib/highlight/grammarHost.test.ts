@@ -229,7 +229,10 @@ test('a worker slow to start blames no extension: the code stays plain, and it i
       spawns += 1
       return spawns === 1 ? { postMessage() {}, terminate() {}, onmessage: null, onerror: null } : spawnThread()
     },
-    startupTimeoutMs: 200,
+    // The second worker is a real thread, and this is also how long it has
+    // to say it is ready. A busy runner took longer than 200ms on every try
+    // for 15 seconds, so the wait is long enough for a thread to start.
+    startupTimeoutMs: 3000,
     startupRetryMs: 300,
   })
   const failures: string[] = []
@@ -240,8 +243,8 @@ test('a worker slow to start blames no extension: the code stays plain, and it i
   expect(await silent.tokenize(source('local.sample', sampleGrammar), ['move 1'], { sliceDeadlineMs: 100 })).toBeNull()
   expect(spawns).toBe(1)
   await new Promise((resolve) => setTimeout(resolve, 350))
-  // Tried again: the next worker answers. It too has 200ms to say it is
-  // ready, which a loaded machine can miss; that is one more wait, not a
+  // Tried again: the next worker answers. A loaded machine can still miss
+  // the time it has to say it is ready; that is one more wait, not a
   // failure, so the test asks until the code is coloured.
   const tokens = await vi.waitFor(
     async () => {
@@ -251,11 +254,11 @@ test('a worker slow to start blames no extension: the code stays plain, and it i
       if (!tried) throw new Error('the worker has not started yet')
       return tried
     },
-    { timeout: 15_000, interval: 100 },
+    { timeout: 20_000, interval: 100 },
   )
   expect(roles('move 1', tokens[0])).toMatchObject({ move: 'keyword' })
   expect(failures).toEqual([])
-}, 20_000)
+}, 30_000)
 
 test('a slow start counts against no budget: the first request’s slices are timed from when they are sent', async () => {
   const slowStart = createGrammarHost({ spawn: () => spawnThread({ readyDelayMs: 600 }), loadDeadlineMs: 1000 })
