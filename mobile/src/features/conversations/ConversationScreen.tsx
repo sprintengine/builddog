@@ -192,7 +192,11 @@ import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMess
 import { ChatSkillsSheet } from "./ChatSkillsSheet";
 import { ChatMcpSheet, usePhoneMcpServers } from "./ChatMcpSheet";
 import { phoneMcpPill } from "./chatMcpLogic";
-import { mcpServersReportedBy } from "../../../../packages/conversation-timeline/src/public";
+import {
+  chatActionCommands,
+  commandIntoDraft,
+  mcpServersReportedBy,
+} from "../../../../packages/conversation-timeline/src/public";
 import { skillIntoDraft, skillsPillCount, type SkillsRead } from "./chatSkillsLogic";
 import { rememberSkillUse } from "../../storage/skillUses";
 import type { PhonePanel } from "../panels/panelLogic";
@@ -1180,6 +1184,34 @@ export function ConversationScreen({
       },
     ]);
   };
+  // The skills the chat's CLI runs, for the Skills button's sheet: read from the
+  // desktop each time the sheet opens (asking may start the CLI there), and
+  // offered where this phone may put a message in the box.
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  const [skillsRead, setSkillsRead] = useState<SkillsRead>({ state: "idle" });
+  const skillsAsked = useRef(0);
+  const skillsReadable = canOperate && Boolean(chat.api) && chat.offers.commandList;
+  const openSkills = () => {
+    setSkillsOpen(true);
+    readSkills();
+  };
+  const readSkills = () => {
+    const api = chat.api;
+    if (!api) return;
+    const asked = ++skillsAsked.current;
+    setSkillsRead((current) => (current.state === "ready" ? current : { state: "loading" }));
+    void api.skills({ workspaceId: thread.workspaceId, agentId: thread.agentId }).then((answer) => {
+      if (asked !== skillsAsked.current || !mounted.current) return;
+      setSkillsRead((current) =>
+        answer.ok
+          ? { state: "ready", skills: answer.skills, commands: answer.commands }
+          : // A list read before stays; the failure is said only when nothing is known.
+            current.state === "ready"
+            ? current
+            : { state: "failed", message: answer.message },
+      );
+    });
+  };
   const thisChat: PhoneThisChat | null = actionIds.length
     ? {
         offered: actionIds,
@@ -1193,6 +1225,14 @@ export function ConversationScreen({
           }),
         onFork: forkFrom,
         onRewind: rewindTo,
+        // The agent's own commands, as the desktop's Actions card lists them:
+        // read with the skills, from the same `/` list on the desktop.
+        commands: chatActionCommands(skillsRead.state === "ready" ? skillsRead.commands : [], actionIds),
+        commandsLoading: skillsReadable && skillsRead.state !== "ready" && skillsRead.state !== "failed",
+        onOpenActions: () => {
+          if (skillsReadable) readSkills();
+        },
+        onCommand: (command) => setText((typed) => commandIntoDraft(typed, command).draft),
       }
     : null;
   // The chat page's facts that are controls, as the desktop's panel lists
@@ -1237,34 +1277,6 @@ export function ConversationScreen({
       chat.desktopScheduled,
     ],
   );
-  // The skills the chat's CLI runs, for the Skills button's sheet: read from the
-  // desktop each time the sheet opens (asking may start the CLI there), and
-  // offered where this phone may put a message in the box.
-  const [skillsOpen, setSkillsOpen] = useState(false);
-  const [skillsRead, setSkillsRead] = useState<SkillsRead>({ state: "idle" });
-  const skillsAsked = useRef(0);
-  const skillsReadable = canOperate && Boolean(chat.api) && chat.offers.commandList;
-  const openSkills = () => {
-    setSkillsOpen(true);
-    readSkills();
-  };
-  const readSkills = () => {
-    const api = chat.api;
-    if (!api) return;
-    const asked = ++skillsAsked.current;
-    setSkillsRead((current) => (current.state === "ready" ? current : { state: "loading" }));
-    void api.skills({ workspaceId: thread.workspaceId, agentId: thread.agentId }).then((answer) => {
-      if (asked !== skillsAsked.current || !mounted.current) return;
-      setSkillsRead((current) =>
-        answer.ok
-          ? { state: "ready", skills: answer.skills }
-          : // A list read before stays; the failure is said only when nothing is known.
-            current.state === "ready"
-            ? current
-            : { state: "failed", message: answer.message },
-      );
-    });
-  };
   // Behind the desktop's command list (`conversation.listCommands`), as the
   // desktop's Skills button is; gone once a read says the chat has none, as there.
   const skillsCount = skillsPillCount(skillsRead);

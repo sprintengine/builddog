@@ -2,7 +2,7 @@
 // (`agentChat/chatSkills.tsx`), read through the shared rules in the timeline
 // package. Pure, so the regression suite reads what the sheet draws.
 
-import { insertChatSkill, type ChatSkillInsert } from "../../../../packages/conversation-timeline/src/public";
+import { insertChatSkill, type ChatCommand, type ChatSkillInsert } from "../../../../packages/conversation-timeline/src/public";
 import type { ConversationSkillArtwork } from "../../../../packages/conversation-protocol/src/skillArtwork";
 import { splitQuoteDraft } from "./quoteLogic";
 
@@ -28,6 +28,8 @@ export type SkillsRead =
   | {
       state: "ready";
       skills: readonly { name: string; description?: string; insertText?: string; pluginArtwork?: ConversationSkillArtwork }[];
+      /** The rows of the same `/` list that are the agent's own commands, for the Actions page. */
+      commands: readonly ChatCommand[];
     }
   | { state: "failed"; message: string };
 

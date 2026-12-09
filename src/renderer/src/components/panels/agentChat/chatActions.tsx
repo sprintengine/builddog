@@ -22,6 +22,7 @@
 import React, { useMemo, type JSX } from 'react'
 
 import {
+  chatActionMatches,
   chatActionMessages,
   type ChatActionId,
   type ChatActionMessage,
@@ -35,6 +36,7 @@ import {
   ConversationGlyph,
   ForkChatGlyph,
   HandOffGlyph,
+  Input,
   MenuItem,
   RewindChatGlyph,
   RowButton,
@@ -43,6 +45,7 @@ import {
   type SlidingMenuPage,
 } from '../../ui'
 import { TerminalPromptGlyph } from '../../ui/CodeBlockGlyphs'
+import type { ConversationCommand } from '../../../../../shared/conversation/commands'
 import { showToast } from '../../../store/toastStore'
 import type { ComposerPlusMenuSection } from '../../workspace/agentComposer/ComposerPlusMenu'
 import { useEditFromHere, type EditFromHereDraft } from './editFromHere'
@@ -58,6 +61,15 @@ export type ChatActionsModel = {
   offered: readonly ChatActionId[]
   /** The transcript's shape, for the pages' messages: it moves when a step lands, never on a token. */
   entries: readonly TranscriptEntry[]
+  /**
+   * The commands the chat's agent CLI runs, listed in the card under the
+   * actions (`chatActionCommands`): the chat's `/` list without the typing.
+   */
+  commands: readonly ConversationCommand[]
+  /** The agent's list is being read and none is known yet. */
+  commandsLoading?: boolean
+  /** Puts a command in the box, opening the message. */
+  onCommand: (command: ConversationCommand) => void
   /** A turn is running: a fork or a rewind waits for it to end. */
   running: boolean
   /** How full the context window is, for Compact's hint; null where the chat has not said. */
@@ -310,10 +322,12 @@ function MessageRow({
 
 /**
  * The Actions card: every action the app has for this chat's agent CLI, each
- * a row that does it. Fork from… and Rewind to… open the "+" menu at their
- * page, since choosing a message is a menu's job, never a card's. It floats
- * above the pill row on the conversation's left edge, as a pill's card does,
- * and closes from its round button, Esc, or a press outside.
+ * a row that does it, then every command the agent itself runs, each a row
+ * that puts it in the box. Fork from… and Rewind to… open the "+" menu at
+ * their page, since choosing a message is a menu's job, never a card's. It
+ * floats above the pill row on the conversation's left edge, as a pill's card
+ * does, and closes from its round button, Esc, or a press outside. A chat
+ * whose agent lists commands has a search over both in place of the title.
  */
 export function ChatActionsCard({
   model,
@@ -326,9 +340,9 @@ export function ChatActionsCard({
   onOpenMenuAt: (page: string) => void
 }): JSX.Element {
   const rootRef = React.useRef<HTMLDivElement>(null)
+  const [query, setQuery] = React.useState('')
+  const searchable = model.commands.length > 0
   React.useEffect(() => {
-    // Focus moves into the card as it opens, so Esc and the arrows reach it.
-    rootRef.current?.querySelector<HTMLElement>('[data-chat-action-row]:not([disabled])')?.focus()
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node
       if (rootRef.current?.contains(target)) return
@@ -338,6 +352,22 @@ export function ChatActionsCard({
     document.addEventListener('mousedown', onPointerDown)
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [onClose])
+  // Focus moves into the card as it opens, so Esc and the arrows reach it: to
+  // the search where there is one (again when the agent's list arrives and
+  // brings it), else to the first row.
+  React.useEffect(() => {
+    const root = rootRef.current
+    if (root?.contains(document.activeElement) && document.activeElement !== root) return
+    root?.querySelector<HTMLElement>(`[data-chat-actions-search],${CARD_ROWS}`)?.focus()
+  }, [searchable])
+  const cardRows = () => Array.from(rootRef.current?.querySelectorAll<HTMLElement>(CARD_ROWS) ?? [])
+  const onRowKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    const rows = cardRows()
+    const at = rows.indexOf(event.currentTarget)
+    rows[(at + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus()
+  }
   const run = (id: ChatActionId) => {
     onClose(false)
     switch (id) {
@@ -360,6 +390,9 @@ export function ChatActionsCard({
         model.onTerminal()
     }
   }
+  const actions = model.offered.filter((id) => chatActionMatches(query, words.name[id]))
+  const commands = model.commands.filter((command) => chatActionMatches(query, command.name, command.description))
+  const nothing = actions.length === 0 && commands.length === 0
   return (
     <div ref={rootRef} className="relative" data-chat-actions-card="">
       <ChatPillCard
@@ -370,18 +403,44 @@ export function ChatActionsCard({
             {words.actions}
           </span>
         }
+        search={
+          searchable ? (
+            <Input
+              size="sm"
+              aria-label={words.search}
+              placeholder={words.search}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  cardRows()[0]?.focus()
+                } else if (event.key === 'Enter' && query.trim()) {
+                  // What was searched for is the first row left.
+                  event.preventDefault()
+                  cardRows()[0]?.click()
+                }
+              }}
+              data-chat-actions-search=""
+            />
+          ) : undefined
+        }
         closeLabel={words.close}
         onClose={() => onClose(true)}
-        // A few short rows: as wide as they need, over the "+" at the
+        // Short rows: as wide as they need, over the "+" at the
         // conversation's left edge (owner, 2026-12-04).
         fit
         className="absolute bottom-full left-0 z-[var(--z-float)] mb-2"
       >
-        {model.offered.length === 0 ? (
-          <p className="px-2 py-1.5 text-meta text-[color:var(--text-muted)]">{words.noActions}</p>
-        ) : (
+        {nothing ? (
+          <p role="status" className="px-2 py-1.5 text-meta text-[color:var(--text-muted)]">
+            {query.trim() ? words.noMatch(query.trim()) : words.noActions}
+          </p>
+        ) : null}
+        {actions.length > 0 ? (
           <ul className="flex flex-col">
-            {model.offered.map((id) => {
+            {actions.map((id) => {
               // Compact is a turn of its own; a fork or a rewind cuts at a point.
               const waits = (id === 'compact' || id === 'fork' || id === 'rewind') && model.running
               const disabled = waits || (id === 'compact' && model.compactDisabled)
@@ -396,17 +455,7 @@ export function ChatActionsCard({
                       data-chat-action-row={id}
                       disabled={disabled}
                       onClick={() => run(id)}
-                      onKeyDown={(event) => {
-                        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-                        event.preventDefault()
-                        const rows = Array.from(
-                          rootRef.current?.querySelectorAll<HTMLElement>('[data-chat-action-row]:not([disabled])') ??
-                            [],
-                        )
-                        const at = rows.indexOf(event.currentTarget)
-                        const next = rows[(at + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]
-                        next?.focus()
-                      }}
+                      onKeyDown={onRowKeyDown}
                     >
                       <span className="flex shrink-0 text-[color:var(--text-muted)]">{GLYPH[id]('icon-sm')}</span>
                       <span className="flex min-w-0 flex-1 flex-col">
@@ -432,8 +481,55 @@ export function ChatActionsCard({
               )
             })}
           </ul>
-        )}
+        ) : null}
+        {model.commandsLoading && !searchable ? (
+          <p role="status" className="px-2 py-1.5 text-meta text-[color:var(--text-muted)]">
+            {words.readingCommands}
+          </p>
+        ) : null}
+        {commands.length > 0 ? (
+          // The agent's commands sit apart from the app's actions by space;
+          // each reads as what would be typed, so neither group needs a name.
+          <ul className={['flex flex-col', actions.length > 0 ? 'mt-2' : ''].join(' ')}>
+            {commands.map((command) => {
+              const row = (
+                <RowButton
+                  density="row"
+                  data-chat-command-row={command.name}
+                  onClick={() => {
+                    onClose(false)
+                    model.onCommand(command)
+                  }}
+                  onKeyDown={onRowKeyDown}
+                >
+                  <span className="flex min-w-0 flex-1 items-baseline gap-2 text-left">
+                    <span className="shrink-0 font-mono text-[color:var(--text-strong)]">/{command.name}</span>
+                    {command.description ? (
+                      <span className="min-w-0 flex-1 truncate text-meta text-[color:var(--text-subtle)]">
+                        {command.description}
+                      </span>
+                    ) : null}
+                  </span>
+                </RowButton>
+              )
+              return (
+                <li key={command.name}>
+                  {command.description ? (
+                    <Tooltip content={command.description} placement="right" multiline wrapperClassName="flex w-full">
+                      {row}
+                    </Tooltip>
+                  ) : (
+                    row
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        ) : null}
       </ChatPillCard>
     </div>
   )
 }
+
+/** Every row of the card that can be picked, top to bottom. */
+const CARD_ROWS = '[data-chat-action-row]:not([disabled]),[data-chat-command-row]'

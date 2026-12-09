@@ -58,6 +58,7 @@ import {
   readFileAsBase64,
   readPastedImagePaths,
   sortDroppedFiles,
+  pasteCarriesWordsWithPictures,
   sortFiles,
   type DroppedFiles,
 } from '../../../utils/imageFileTransfer'
@@ -3158,7 +3159,10 @@ export default function NewAgentPanel({
                   // is — a path typed, a file with no path uploaded or said.
                   const pasted = sortFiles(filesFromDataTransfer(event.clipboardData), fileSorting)
                   if (pasted.images.length > 0 || pasted.files.length > 0) {
-                    event.preventDefault()
+                    // A message copied from a chat brings its words with its
+                    // picture: the field's own paste types them.
+                    const words = event.clipboardData?.getData('text/plain') ?? ''
+                    if (!pasteCarriesWordsWithPictures(pasted, words)) event.preventDefault()
                     takeFiles(pasted)
                     return
                   }

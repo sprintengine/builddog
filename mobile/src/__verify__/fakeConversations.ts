@@ -1388,7 +1388,15 @@ export const fakeConversationsApi: ConversationApi = {
       : { ok: false, problem: "gone", message: "This chat showed no such file." };
   },
   async skills() {
-    return { ok: true, skills: FAKE_SKILLS };
+    return {
+      ok: true,
+      skills: FAKE_SKILLS,
+      commands: [
+        { name: "context", description: "Show how much context is in use", source: "cli" },
+        { name: "usage", description: "Show plan usage", source: "cli" },
+        { name: "deploy", description: "Ship the site", source: "custom" },
+      ],
+    };
   },
 };
 

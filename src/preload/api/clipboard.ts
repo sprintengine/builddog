@@ -6,4 +6,10 @@ export const clipboardApi = {
   clipboardWriteText: (text: string): Promise<void> => ipcRenderer.invoke('clipboard:write-text', text),
   clipboardWriteRich: (payload: { text: string; html: string }): Promise<void> =>
     ipcRenderer.invoke('clipboard:write-rich', { text: payload.text, html: payload.html }),
-} satisfies Pick<ElectronApi, 'clipboardReadText' | 'clipboardWriteText' | 'clipboardWriteRich'>
+  clipboardWriteImage: (payload: { pngBase64: string; text?: string; html?: string }): Promise<void> =>
+    ipcRenderer.invoke('clipboard:write-image', {
+      pngBase64: payload.pngBase64,
+      text: payload.text,
+      html: payload.html,
+    }),
+} satisfies Pick<ElectronApi, 'clipboardReadText' | 'clipboardWriteText' | 'clipboardWriteRich' | 'clipboardWriteImage'>

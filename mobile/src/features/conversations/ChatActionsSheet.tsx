@@ -1,16 +1,21 @@
+import { useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
+
+import { SearchField } from "../../components/SearchField";
 
 import { SheetOption } from "../../components/SheetOption";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import {
+  actionsPageRows,
   messagePressAction,
   messageRowText,
   messageTimeLabel,
   phoneMenuActions,
   type ChatActionId,
   type ChatActionMessage,
+  type ChatCommand,
 } from "./chatActionsLogic";
 import { ActionsGlyph, ChevronLeftGlyph, CompactGlyph, ForkChatGlyph, HandOffGlyph, RewindChatGlyph } from "./toolGlyphs";
 
@@ -18,7 +23,8 @@ import { ActionsGlyph, ChevronLeftGlyph, CompactGlyph, ForkChatGlyph, HandOffGly
 // menu has it (app-shell redesign, owner 2026-12-03): Compact and Hand off
 // are one tap; Fork from… and Rewind to… page the sheet to the person's
 // messages; "All actions for this chat…" pages it to every action the chat
-// has here, with what each does. The desktop's Actions card floats above the
+// has here, with what each does, and under them every command its agent runs,
+// each of which goes into the box. The desktop's Actions card floats above the
 // box; on the phone a card there would sit under the thumb and the keyboard,
 // so it is a page of the same sheet, as the phone's pills open sheets.
 
@@ -36,6 +42,14 @@ export type PhoneThisChat = {
   onHandoff: () => void;
   onFork: (message: ChatActionMessage) => void;
   onRewind: (message: ChatActionMessage) => void;
+  /** The commands the chat's agent runs, as the desktop's card lists them. */
+  commands: readonly ChatCommand[];
+  /** The agent's list is being read on the desktop and none is known yet. */
+  commandsLoading: boolean;
+  /** The Actions page is opening: the list is read again. */
+  onOpenActions: () => void;
+  /** Puts a command in the box, opening the message. */
+  onCommand: (command: ChatCommand) => void;
 };
 
 /** The sheet's pages past its first, for This chat. */
@@ -108,7 +122,10 @@ export function ThisChatGroup({
       <SheetOption
         icon={<ActionsGlyph color={colors.textMuted} />}
         label={words.allActions}
-        onPress={() => onPage("actions")}
+        onPress={() => {
+          model.onOpenActions();
+          onPage("actions");
+        }}
       />
     </View>
   );
@@ -131,6 +148,7 @@ export function ChatActionsPageView({
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  const [query, setQuery] = useState("");
   const backRow = (
     <SheetOption
       icon={<ChevronLeftGlyph color={colors.textMuted} />}
@@ -138,11 +156,16 @@ export function ChatActionsPageView({
       onPress={onBack}
     />
   );
-  if (page === "actions")
+  if (page === "actions") {
+    const rows = actionsPageRows(model.offered, model.commands, query, words.name);
     return (
       <View>
         {backRow}
-        {model.offered.map((id) => {
+        {/* A few actions need no search; an agent's commands run to dozens. */}
+        {model.commands.length > 0 ? (
+          <SearchField onChangeText={setQuery} placeholder={words.search} value={query} />
+        ) : null}
+        {rows.actions.map((id) => {
           const waits = (id === "fork" || id === "rewind") && model.running;
           return (
             <SheetOption
@@ -157,8 +180,27 @@ export function ChatActionsPageView({
             />
           );
         })}
+        {model.commandsLoading && model.commands.length === 0 ? (
+          <Text style={styles.lead}>{words.readingCommands}</Text>
+        ) : null}
+        {rows.commands.length > 0 && rows.actions.length > 0 ? <View style={styles.gap} /> : null}
+        {rows.commands.map((command) => (
+          <SheetOption
+            key={command.name}
+            label={`/${command.name}`}
+            onPress={() => {
+              onDone();
+              model.onCommand(command);
+            }}
+            sub={command.description}
+          />
+        ))}
+        {query.trim() && rows.actions.length === 0 && rows.commands.length === 0 ? (
+          <Text style={styles.lead}>{words.noMatch(query.trim())}</Text>
+        ) : null}
       </View>
     );
+  }
   if (model.messages.length === 0)
     return (
       <View>
@@ -214,6 +256,10 @@ const createStyles = ({ colors }: Theme) =>
       color: colors.textMuted,
       paddingHorizontal: space.xs,
       paddingBottom: space["2xs"],
+    },
+    // The agent's commands sit apart from the app's actions by space.
+    gap: {
+      height: space.sm,
     },
     lead: {
       ...typography.meta,

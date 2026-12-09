@@ -1,9 +1,12 @@
 import { expect, test } from 'vitest'
 import {
   CHAT_ACTIONS,
+  chatActionCommands,
+  chatActionMatches,
   chatActionMessages,
   chatActionsOffered,
   chatCompacts,
+  commandIntoDraft,
   contextUsedPercent,
 } from '../src/chatActions.js'
 import type { TranscriptEntry } from '../src/conversationProjection.js'
@@ -97,4 +100,46 @@ test('the context percentage needs a reading and a window', () => {
   expect(contextUsedPercent(120, 100)).toBe(100)
   expect(contextUsedPercent(null, 100)).toBeNull()
   expect(contextUsedPercent(10, 0)).toBeNull()
+})
+
+const LISTED = [
+  { name: 'usage', description: 'Show plan usage', source: 'cli' },
+  { name: 'compact', source: 'cli' },
+  { name: 'deploy', description: 'Ship the site', source: 'custom' },
+  { name: 'ship', source: 'skill' },
+  { name: 'model', source: 'app' },
+  { name: 'Usage', source: 'custom' },
+  { name: 'context', source: 'cli' },
+]
+
+test("the card lists the agent's own and custom commands by name, without skills or the app's own", () => {
+  const names = (offered: Parameters<typeof chatActionCommands>[1]) =>
+    chatActionCommands(LISTED, offered).map((command) => command.name)
+  // Compact is an action above, so its command is not listed again.
+  expect(names(['compact', 'fork'])).toEqual(['context', 'deploy', 'usage'])
+  // An agent the app does not compact keeps its own `/compact`.
+  expect(names(['fork'])).toEqual(['compact', 'context', 'deploy', 'usage'])
+  // A chat with no actions (read-only, a sub-agent's) has no commands either.
+  expect(names([])).toEqual([])
+})
+
+test('a search reads names and descriptions, with or without the slash', () => {
+  expect(chatActionMatches('', 'usage')).toBe(true)
+  expect(chatActionMatches('/USA', 'usage')).toBe(true)
+  expect(chatActionMatches('site', 'deploy', 'Ship the site')).toBe(true)
+  expect(chatActionMatches('site', 'usage', 'Show plan usage')).toBe(false)
+})
+
+test('a picked command opens the draft, with what was typed after it', () => {
+  expect(commandIntoDraft('', { name: 'usage' })).toEqual({ draft: '/usage ', caret: 7 })
+  expect(commandIntoDraft('  the login page', { name: 'review' })).toEqual({
+    draft: '/review the login page',
+    caret: 8,
+  })
+  // Only the first command of a message runs, so a picked one replaces it.
+  expect(commandIntoDraft('/usage now', { name: 'context' }).draft).toBe('/context now')
+  expect(commandIntoDraft('a/b', { name: 'context' }).draft).toBe('/context a/b')
+  expect(commandIntoDraft('/Users/dev/notes.md is stale', { name: 'context' }).draft).toBe(
+    '/context /Users/dev/notes.md is stale',
+  )
 })

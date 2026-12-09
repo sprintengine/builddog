@@ -4,6 +4,7 @@ import { test, vi } from 'vitest'
 import { filesApi } from '../studio/files'
 
 import {
+  pasteCarriesWordsWithPictures,
   pastedImagePaths,
   pathsForPathlessFiles,
   quotePromptPath,
@@ -258,5 +259,27 @@ test('a file from the system is attached by path, an image attaches as an image 
     })
   } finally {
     holder.window = before
+  }
+})
+
+test('pictures that exist only on the clipboard paste with the words beside them', () => {
+  const onDisk = new Map<unknown, string>()
+  vi.stubGlobal('window', { api: { getPathForFile: (file: unknown) => onDisk.get(file) ?? '' } })
+  try {
+    const copied = { name: 'image.png', type: 'image/png' } as File
+    const fromFinder = { name: 'shot.png', type: 'image/png' } as File
+    onDisk.set(fromFinder, '/Users/dev/shot.png')
+    const pasted = (images: File[], files: string[] = []) => ({ images, files, paths: [], pathless: [] })
+    // A message copied whole from a chat: its picture and its words.
+    assert.equal(pasteCarriesWordsWithPictures(pasted([copied]), 'What is this?'), true)
+    // A screenshot alone has no words to type.
+    assert.equal(pasteCarriesWordsWithPictures(pasted([copied]), '  '), false)
+    // A picture file copied from the file manager: its words are only its name.
+    assert.equal(pasteCarriesWordsWithPictures(pasted([fromFinder]), 'shot.png'), false)
+    // Anything else that came with it is taken as a drop of it would be.
+    assert.equal(pasteCarriesWordsWithPictures(pasted([copied], ['/Users/dev/notes.md']), 'notes.md'), false)
+    assert.equal(pasteCarriesWordsWithPictures(pasted([]), 'words'), false)
+  } finally {
+    vi.unstubAllGlobals()
   }
 })

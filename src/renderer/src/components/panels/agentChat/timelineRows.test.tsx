@@ -16,6 +16,7 @@ type AssistantEntry = Extract<TranscriptEntry, { kind: 'assistant' }>
 // write.
 const written: string[] = []
 const rich: Array<{ text: string; html: string }> = []
+const images: Array<{ pngBase64: string; text?: string; html?: string }> = []
 
 let root: Root | null = null
 let host: HTMLElement | null = null
@@ -24,12 +25,16 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   written.length = 0
   rich.length = 0
+  images.length = 0
   ;(window as unknown as { api: unknown }).api = {
     clipboardWriteText: async (text: string) => {
       written.push(text)
     },
     clipboardWriteRich: async (payload: { text: string; html: string }) => {
       rich.push(payload)
+    },
+    clipboardWriteImage: async (payload: { pngBase64: string; text?: string; html?: string }) => {
+      images.push(payload)
     },
   }
 })
@@ -145,16 +150,36 @@ test('a copied message carries its markdown and the HTML it renders to', async (
   expect(rich[0].html).toContain('<li>in CI</li>')
 })
 
-test('an image-only message has no copy button, since it has no words to copy', async () => {
-  const view = await mount(
-    <UserTimelineRow
-      entry={user({
-        text: '',
-        attachments: [{ id: 'img-1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8 }],
-      })}
-    />,
-  )
-  expect(button(view, 'Copy message')).toBeUndefined()
+const PICTURE = { id: 'img-1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8 }
+
+test('an image-only message copies as its picture, and one with neither has no copy button', async () => {
+  const view = await mount(<UserTimelineRow entry={user({ text: '', attachments: [PICTURE] })} />)
+  await click(button(view, 'Copy message'))
+  expect(images).toEqual([{ pngBase64: 'iVBORw0KGgo=' }])
+  expect(rich).toEqual([])
+  expect(written).toEqual([])
+  await act(async () => root?.unmount())
+  const bare = await mount(<UserTimelineRow entry={user({ text: '' })} />)
+  expect(button(bare, 'Copy message')).toBeUndefined()
+})
+
+test('a copied message carries its picture with its words, so both paste into another chat', async () => {
+  const view = await mount(<UserTimelineRow entry={user({ text: 'What is **this**?', attachments: [PICTURE] })} />)
+  await click(button(view, 'Copy message'))
+  expect(images).toHaveLength(1)
+  expect(images[0].pngBase64).toBe('iVBORw0KGgo=')
+  expect(images[0].text).toBe('What is **this**?')
+  expect(images[0].html).toContain('<strong>this</strong>')
+  // One write: the words are not written a second time without the picture.
+  expect(rich).toEqual([])
+})
+
+test('a right-click on a sent picture copies that picture, not the message around it', async () => {
+  const view = await mount(<UserTimelineRow entry={user({ text: 'What is this?', attachments: [PICTURE] })} />)
+  await rightClick(view.querySelector('img'))
+  expect(menuItem('Copy message')).toBeUndefined()
+  await click(menuItem('Copy image'))
+  expect(images).toEqual([{ pngBase64: 'iVBORw0KGgo=' }])
 })
 
 const steppedReply = () =>

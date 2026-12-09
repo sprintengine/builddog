@@ -7060,6 +7060,9 @@ export const en = {
         actions: 'Actions',
         close: 'Close',
         noActions: 'Nothing to do to this chat from here.',
+        search: 'Search actions and commands',
+        noMatch: (query: string) => `Nothing matches “${query}”.`,
+        readingCommands: 'Reading the agent’s commands…',
         rewindDialogTitle: 'Rewind to before this message?',
         rewindConfirm: 'Rewind',
       },
@@ -8439,6 +8442,9 @@ export const en = {
       remove: (value: unknown) => `Remove ${value}`,
       reading: 'Reading ',
       attachedImage2: 'Attached image',
+      copyImage: 'Copy image',
+      imageCopied: 'Image copied',
+      couldNotCopyThatImage: 'Could not copy that image',
     },
     connectorsPanel: {
       // src/renderer/src/components/panels/ConnectorsPanel/ConnectorRow.tsx

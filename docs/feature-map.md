@@ -35,6 +35,15 @@ Its draft, and how each conversation was left, are kept on this device by the ch
 `chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).
 Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `draftStore.test.ts`,
 `chatMemoryKeys.test.ts`.
+**Copying a sent picture** (a right-click on a picture in a message copies it; Copy message carries the message's
+first picture with its words; a paste of pictures with words attaches the pictures and types the words):
+`src/renderer/src/utils/clipboardImage.ts` and `copyToClipboardWithToast.ts`, written by main's
+`src/main/ipc/clipboard-ipc.ts` (`clipboard:write-image`) and by the browser's clipboard in a browser tab; the
+thumbnail's menu in `src/renderer/src/components/panels/ComposerAttachmentStrip.tsx`, a stored picture read back by
+`src/renderer/src/components/panels/agentChat/storedAttachments.tsx`, the paste rule in
+`src/renderer/src/utils/imageFileTransfer.ts`. Tests: `src/main/ipc/clipboard-ipc.test.ts`,
+`src/renderer/src/components/panels/agentChat/timelineRows.test.tsx`, `src/renderer/src/utils/imageFileTransfer.test.ts`.
+
 Its "+" menu, the same in New chat and in a chat: `src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.tsx`
 (its rows in `ComposerOptionsMenu.tsx`), on the kit's sliding menu (`src/renderer/src/components/ui/SlidingMenu.tsx`,
 `design-system/components/sliding-menu/`). Tests: `src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.test.tsx`,
@@ -93,7 +102,9 @@ reads too. The desktop's board is `src/renderer/src/components/panels/agentChat/
 **Actions for a chat** (the "+" menu's This chat group: Compact, Hand off, Fork from…, Rewind to…, and the
 Actions card behind "All actions for this chat…"): `src/renderer/src/components/panels/agentChat/chatActions.tsx`,
 on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each runs its older door's code
-(`editFromHere.tsx`, `forkFromHere.tsx`, and the chat view's compact and hand-off). Which actions a chat has is
+(`editFromHere.tsx`, `forkFromHere.tsx`, and the chat view's compact and hand-off). Under them the card lists the
+commands the chat's agent CLI runs (the rows of its `/` list that are not skills), searchable, each put in the box
+when picked. Which actions and which commands a chat has is
 `packages/conversation-timeline/src/chatActions.ts`, which the phone reads too
 (`mobile/src/features/conversations/chatActionsLogic.ts`, `ChatActionsSheet.tsx`, pages of its "+" sheet). Tests:
 `src/renderer/src/components/panels/agentChat/chatActions.test.tsx`, `AgentChatView.paired.test.tsx`,

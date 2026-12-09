@@ -15,7 +15,7 @@ import { attachedFileName } from '../../../utils/attachedFiles'
 import { chatFileToOpen, useShellReach } from './shellReach'
 import { useConversationTransport } from './conversationTransport'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
-import { StoredAttachmentThumbnail } from './storedAttachments'
+import { firstMessageImage, StoredAttachmentThumbnail } from './storedAttachments'
 import {
   Badge,
   CardButton,
@@ -244,13 +244,20 @@ export function UserTimelineRow({
   const cards = fileCards ? files : []
   const named = fileCards ? [] : files
   const text = entry.text
+  // A copied message carries its picture, so it pastes into another chat with
+  // it. The clipboard holds one picture, so a message with several gives its
+  // first; each one's own right-click copies that one.
+  const transport = useConversationTransport()
+  const pictured = attachments.length > 0 || stored.length > 0
+  const image = pictured ? () => firstMessageImage(transport, { attachments, storedAttachments: stored }) : undefined
   const copy = useMessageCopyMenu(
-    text.trim()
+    text.trim() || pictured
       ? {
           name: appCopy.panels.agentChat.timelineRows.message,
           label: appCopy.panels.agentChat.timelineRows.copyMessage,
-          markdown: () => quotesToReadableMarkdown(text),
+          markdown: () => (text.trim() ? quotesToReadableMarkdown(text) : ''),
           html: () => messageHtml(text),
+          image,
         }
       : null,
   )
@@ -321,14 +328,16 @@ export function UserTimelineRow({
         className="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 whitespace-nowrap"
       >
         <MessageTimestamp at={entry.createdAt} />
-        {/* An image-only turn has no words to copy; a button that puts nothing
-            on the clipboard and still says it did is worse than none. */}
-        {entry.text.trim() ? (
+        {/* A turn with neither words nor a picture has nothing to copy; a
+            button that puts nothing on the clipboard and still says it did
+            is worse than none. A picture alone copies as the picture. */}
+        {entry.text.trim() || pictured ? (
           <CopyGlyphButton
             size="xs"
             label={appCopy.panels.agentChat.timelineRows.copyMessage}
-            text={() => quotesToReadableMarkdown(entry.text)}
-            html={() => messageHtml(entry.text)}
+            text={() => (entry.text.trim() ? quotesToReadableMarkdown(entry.text) : '')}
+            html={entry.text.trim() ? () => messageHtml(entry.text) : undefined}
+            image={image}
             className={MESSAGE_ACTION_REVEAL}
           />
         ) : null}

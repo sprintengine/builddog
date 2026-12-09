@@ -605,6 +605,12 @@ export type ElectronApi = {
    */
   clipboardWriteRich?: (payload: { text: string; html: string }) => Promise<void>
   /**
+   * A picture as a PNG, with the words that go with it when a message is
+   * copied whole. Absent where the host has no clipboard of its own, and the
+   * browser's is used.
+   */
+  clipboardWriteImage?: (payload: { pngBase64: string; text?: string; html?: string }) => Promise<void>
+  /**
    * Export chat: a chat tab's whole conversation saved as a PDF, Word or
    * Markdown file where the save dialog says, or copied to the clipboard.
    * The window hands over the chat as its Studio read it

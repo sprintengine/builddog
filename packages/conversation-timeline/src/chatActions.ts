@@ -121,3 +121,63 @@ export function contextUsedPercent(used: number | null | undefined, total: numbe
   if (typeof used !== 'number' || typeof total !== 'number' || !(total > 0) || !(used >= 0)) return null
   return Math.min(100, Math.round((used / total) * 100))
 }
+
+// ── The agent's own commands ───────────────────────────────────────────────
+//
+// The Actions card also lists the commands that the chat's agent CLI runs
+// (owner, 2026-12-09: Actions is what typing `/` lists, without the typing).
+// They are the rows of the chat's `/` list that are the CLI's own or the
+// person's custom commands. Skills have the Skills card, and the app's own
+// commands have controls of their own.
+
+/** A row of the chat's `/` list, as far as the card reads it: either side's shape will do. */
+export type ChatCommand = {
+  name: string
+  description?: string
+  argumentHint?: string
+  insertText?: string
+  source?: string
+}
+
+/**
+ * The commands the card lists under the chat's actions, by name. A command
+ * that an action above already runs (`/compact`, where the chat compacts) is
+ * left out, so nothing is listed twice. A read-only chat or a sub-agent's has
+ * no actions, and no commands either.
+ */
+export function chatActionCommands<Command extends ChatCommand>(
+  commands: readonly Command[],
+  offered: readonly ChatActionId[],
+): Command[] {
+  if (offered.length === 0) return []
+  const seen = new Set<string>(offered.includes('compact') ? ['compact'] : [])
+  const listed: Command[] = []
+  for (const command of commands) {
+    if (command.source !== 'cli' && command.source !== 'custom') continue
+    const key = command.name.toLowerCase()
+    if (!command.name || command.name.startsWith('.') || seen.has(key)) continue
+    seen.add(key)
+    listed.push(command)
+  }
+  return listed.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Whether a name or a description holds the query, case and a leading `/` aside. An empty query holds everything. */
+export function chatActionMatches(query: string, name: string, description?: string): boolean {
+  const needle = query.trim().toLowerCase().replace(/^\//u, '')
+  if (!needle) return true
+  return name.toLowerCase().includes(needle) || (description ?? '').toLowerCase().includes(needle)
+}
+
+/**
+ * The draft with a picked command opening it, and where the caret goes. A
+ * CLI runs a command only where it opens the message, so it goes in first
+ * and what was typed follows it as its arguments. A draft that opens with a
+ * command already has that one replaced, since only the first would run; a
+ * path (`/Users/dev/notes.md`) is not a command and stays.
+ */
+export function commandIntoDraft(draft: string, command: ChatCommand): { draft: string; caret: number } {
+  const text = command.insertText ?? `/${command.name} `
+  const rest = draft.replace(/^\s*(?:\/[^\s/]+(?:\s+|$))?/u, '')
+  return { draft: text + rest, caret: text.length }
+}

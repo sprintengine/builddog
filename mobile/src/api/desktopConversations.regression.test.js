@@ -527,6 +527,8 @@ test("the Skills sheet's skills carry their plugin's artwork as the desktop send
       { name: "odd" },
       { name: "notes" },
     ],
+    // The list's command rows ride with them, for the Actions page.
+    commands: [{ name: "review", source: "cli" }],
   });
   closeDesktopStudios();
 });
