@@ -379,6 +379,20 @@ jobs:
           fi
           exit "$status"
 
+      # Every other test of an extension's worker runs the source. This one
+      # forks the worker entry that the package carries, with the packaged
+      # app's own binary, hands it a small TypeScript extension and waits for
+      # it to say that it is ready. A nightly once shipped with a file the
+      # worker requires left inside app.asar, and no extension started.
+      - name: Start an extension worker from the packaged app
+        shell: bash
+        run: |
+          if [ -f scripts/release/smoke-extension-worker.mjs ]; then
+            node scripts/release/smoke-extension-worker.mjs dist
+          else
+            echo "This commit predates the worker start-up check; skipping it."
+          fi
+
       # Named files only: dist/ also holds builder-debug.yml and the unpacked
       # app, neither of which belongs on a release.
       - name: Upload packaged artifacts
