@@ -212,6 +212,17 @@ test('the first answer is what was last counted; when the logs are still being r
   expect(view.textContent).toContain('$2,000.00')
 })
 
+test('a read that is never heard back from says so, and does not leave the old figures as the count', async () => {
+  chatStoresDouble.usageReport = async (request: UsageReportRequest) => {
+    requests.push(request)
+    return request.quick ? { ok: true, report: { ...REPORT, scanning: true } } : { ok: false, message: 'timed out' }
+  }
+  const view = await mount()
+  expect(requests).toHaveLength(2)
+  expect(view.textContent).toContain('Usage could not be read')
+  expect([...view.querySelectorAll('button')].some((button) => button.textContent === 'Try again')).toBe(true)
+})
+
 test('the cost is shown by the kind of token, and one agent can be picked', async () => {
   answer = {
     ok: true,
@@ -254,4 +265,20 @@ test('one machine can be picked, without asking the machines again', async () =>
   await act(async () => (option as HTMLElement).click())
   expect(requests.at(-1)).toMatchObject({ peers: 'cached', machines: ['mini'] })
   expect(requests).toHaveLength(3)
+})
+
+// Very last: once a server is seen to ignore the agent filter, the filter is not offered again.
+test('a server that counts every agent whatever it is asked is not offered the agent filter', async () => {
+  Element.prototype.scrollIntoView ??= () => undefined
+  const view = await mount()
+  const select = view.querySelector<HTMLButtonElement>('button[aria-label="Agent"]')
+  expect(select).not.toBeNull()
+  await act(async () => select!.click())
+  const option = [...document.querySelectorAll('[role="option"]')].find((entry) => entry.textContent === 'OpenCode')
+  expect(option).toBeDefined()
+  await act(async () => (option as HTMLElement).click())
+  expect(requests.some((request) => request.agents?.[0] === 'opencode')).toBe(true)
+  // The answer still named both agents, so the filter did nothing.
+  expect(view.querySelector('button[aria-label="Agent"]')).toBeNull()
+  expect(requests.at(-1)?.agents).toBeUndefined()
 })

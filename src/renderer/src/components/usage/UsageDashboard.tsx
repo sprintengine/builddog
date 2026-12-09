@@ -79,6 +79,9 @@ let lastAgent: UsageAgentId | null = null
 // The agents to choose from: those of the last report that counted every one,
 // since a report of one agent names that one alone.
 let knownAgents: UsageAgentId[] = []
+// False once a server older than the agent filter answered a report of one
+// agent with every agent's figures: the filter is then not offered.
+let agentFilterWorks = true
 
 const ALL_MACHINES = 'all'
 const ALL_AGENTS = 'all'
@@ -109,6 +112,16 @@ export default function UsageDashboard(): JSX.Element {
       setMachine(null)
     }
   }, [machine, report])
+
+  // A server older than the agent filter counts every agent whatever it is asked.
+  const unfiltered =
+    agent !== null && state.answer?.agent === agent && state.answer.report.agents.some((entry) => entry.id !== agent)
+  useEffect(() => {
+    if (!unfiltered) return
+    agentFilterWorks = false
+    lastAgent = null
+    setAgent(null)
+  }, [unfiltered])
 
   if (report && !agent) knownAgents = report.agents.map((entry) => entry.id)
   const agents = agent && !knownAgents.includes(agent) ? [...knownAgents, agent] : knownAgents
@@ -146,7 +159,7 @@ export default function UsageDashboard(): JSX.Element {
         />
       ) : null}
       {/* Only with more than one agent to tell apart. */}
-      {agents.length > 1 ? (
+      {agentFilterWorks && agents.length > 1 ? (
         <Select
           ariaLabel={copy.usage.usageDashboard.agent}
           size="md"

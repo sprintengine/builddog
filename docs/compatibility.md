@@ -236,7 +236,8 @@ read. A client that sends neither is answered as before, after the first read
 of a run. A BuildDog that knows neither ignores them and answers after its
 read, with no `scanning`, so the window draws that answer and asks no more.
 `agents` counts some agents alone, and an older BuildDog ignores it and counts
-every one. The report's `costByKind` and `costBySpeed` are optional, and a
+every one; a window that sees more than the agent it asked for in the answer
+stops offering the filter. The report's `costByKind` and `costBySpeed` are optional, and a
 window shows nothing for a BuildDog that sends neither.
 
 A machine's Canvas boards reach another device on the BuildDog protocol

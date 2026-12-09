@@ -25,7 +25,8 @@ import { copy } from '../../../../shared/copy'
 // its way. A machine filter is answered from what was last heard, without
 // asking the machines again, and so is an agent filter.
 
-type Answer = { report: UsageReport; window: UsageWindow }
+/** `agent` is the one agent that the report was asked to count, or null for every one. */
+type Answer = { report: UsageReport; window: UsageWindow; agent: string | null }
 
 const lastAnswers = new Map<string, Answer>()
 const answerKey = (range: UsageRange, machine: string | null, agent: string | null): string =>
@@ -83,7 +84,7 @@ export function useUsageReport(
       }
       const current = (): boolean => ticket === request.current
       const take = (report: UsageReport): void => {
-        const next = { report, window }
+        const next = { report, window, agent }
         lastAnswers.set(answerKey(range, machine, agent), next)
         setAnswer(next)
         setError(null)
@@ -111,7 +112,11 @@ export function useUsageReport(
           const second = await round(peers ? 'ask' : 'cached', peers && options.refresh, reading ? { wait: true } : {})
           if (!current()) return
           setLoading(false)
-          if (!second.ok) return
+          if (!second.ok) {
+            // The read was never heard back from, so what is on screen is not the count: say so, and offer Retry.
+            if (reading) setError(second.message)
+            return
+          }
           take(second.report)
           if (!peers) return
           askedRange.current = range
