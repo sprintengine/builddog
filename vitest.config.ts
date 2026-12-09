@@ -94,6 +94,8 @@ export default defineConfig({
             'src/**/*.test.{ts,tsx}',
             'packages/*/test/**/*.test.{ts,tsx}',
             'resources/marketplace/**/*.test.ts',
+            // The performance harness's comparison, which is plain Node like the rest of scripts/.
+            'scripts/perf/**/*.test.mjs',
           ],
           exclude: ['**/node_modules/**', '**/dist/**', ...SERIAL],
         },

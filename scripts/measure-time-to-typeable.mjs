@@ -4,6 +4,12 @@
 //
 //   node scripts/measure-time-to-typeable.mjs              # 5 measured launches
 //   node scripts/measure-time-to-typeable.mjs --runs 9
+//   node scripts/measure-time-to-typeable.mjs --root ../other-checkout --json typeable.json
+//
+// `--root` measures another checkout's build with this copy of the harness, on
+// that checkout's own Electron where it has one. `--json` writes the medians in
+// the metrics file shape that the perf scripts share (scripts/perf/compare.mjs),
+// before the handoff check runs, so a failed check still leaves the timings.
 //
 // Requires a build (`npx electron-vite build`). Each run of the script makes one
 // throwaway profile with no chats, opens it once so New chat records the box,
@@ -26,8 +32,10 @@
 import { createRequire } from 'node:module'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
 
 const require = createRequire(import.meta.url)
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -37,11 +45,25 @@ const TYPED = 'refactor the parser so every token keeps its source span and noth
 const MAX_DIFFERING_PIXELS = 16
 
 let runs = 5
+let jsonPath = null
+let appRoot = ROOT
 for (let i = 2; i < process.argv.length; i += 1) {
   if (process.argv[i] === '--runs') runs = Number(process.argv[++i])
+  else if (process.argv[i] === '--json') jsonPath = process.argv[++i]
+  else if (process.argv[i] === '--root') appRoot = resolve(process.argv[++i])
   else fail(`unknown argument: ${process.argv[i]}`)
 }
 if (!Number.isInteger(runs) || runs < 1) fail('--runs must be a positive integer')
+
+// The measured checkout's own Electron, so that its native modules match the
+// runtime that loads them; this harness's copy when the checkout has none.
+function electronBinary() {
+  try {
+    return createRequire(join(appRoot, 'package.json'))('electron')
+  } catch {
+    return require('electron')
+  }
+}
 
 function fail(message) {
   console.error(`[measure-time-to-typeable] ${message}`)
@@ -71,7 +93,7 @@ async function launch(profileDir) {
   // The boot timeline says when main revealed the window (the splash covers
   // it until then); see src/shared/startup-timeline.ts.
   env.SPRINTENGINE_STARTUP_TIMELINE = '1'
-  const app = await electronDriver.launch({ executablePath: require('electron'), args: [ROOT], env, cwd: ROOT })
+  const app = await electronDriver.launch({ executablePath: electronBinary(), args: [appRoot], env, cwd: appRoot })
   let output = ''
   app.timeline = new Promise((resolve) => {
     const onData = (data) => {
@@ -260,6 +282,25 @@ function median(values) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
+// The metrics file names, in the shape that the perf scripts share.
+const METRIC_NAMES = {
+  boxTypeable: 'typeable.box_ms',
+  onScreen: 'typeable.on_screen_ms',
+  composerFocused: 'typeable.composer_focused_ms',
+  typeableOnScreen: 'typeable.typeable_on_screen_ms',
+}
+
+function writeMetrics(samples) {
+  const metrics = {}
+  for (const [key, name] of Object.entries(METRIC_NAMES)) {
+    const value = median(samples.map((sample) => sample[key]))
+    if (value !== null) metrics[name] = { value, unit: 'ms' }
+  }
+  const target = resolve(ROOT, jsonPath)
+  writeMetricsFile(target, { schema: 1, commit: gitCommit(appRoot), metrics })
+  console.log(`[measure-time-to-typeable] wrote ${target}`)
+}
+
 const profileDir = mkdtempSync(join(tmpdir(), 'sprintengine-typeable-'))
 try {
   await prepare(profileDir)
@@ -278,6 +319,7 @@ try {
   ]) {
     console.log(`  ${String(median(samples.map((sample) => sample[key]))).padStart(6)}  ${label}`)
   }
+  if (jsonPath) writeMetrics(samples)
 
   const check = await handoff(profileDir)
   console.log(
