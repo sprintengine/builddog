@@ -38,6 +38,10 @@ import { fileURLToPath } from 'node:url'
 
 import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
 
+// The app can still be writing to its profile for a moment after it has
+// closed, which made a single attempt fail now and then with ENOTEMPTY.
+const REMOVE_PROFILE = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }
+
 const require = createRequire(import.meta.url)
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const TYPED = 'refactor the parser so every token keeps its source span and nothing is dropped'
@@ -367,5 +371,5 @@ try {
   if (check.differingWords > MAX_DIFFERING_PIXELS)
     fail(`the fields of the box and the panel differ by ${check.differingWords} pixels`)
 } finally {
-  rmSync(profileDir, { recursive: true, force: true })
+  rmSync(profileDir, REMOVE_PROFILE)
 }
