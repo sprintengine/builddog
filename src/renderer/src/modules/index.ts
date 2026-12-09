@@ -562,6 +562,12 @@ async function loadRendererModuleBatch(refresh: boolean): Promise<void> {
       drawsEditors,
     )
     thirdPartyRendererManifests = [...kept, ...loaded]
+    if (loaded.length > 0 || kept.length !== before.length || kept.some((manifest, i) => manifest !== before[i])) {
+      // The memoized enabled-set is keyed per overrides object; the universe just
+      // changed, so any set resolved before it is stale. It is cleared before the
+      // syntaxes and themes below ask what is switched on.
+      enabledSetCache = new WeakMap()
+    }
     // The languages they contribute: data, so every served extension's join
     // and leave at once, each while it is switched on.
     setContributedSyntaxes(
@@ -577,11 +583,6 @@ async function loadRendererModuleBatch(refresh: boolean): Promise<void> {
       served.extensions.map((entry) => ({ extensionId: entry.id, themes: entry.extension.contributes.themes })),
       (id) => rendererHost.isModuleEnabled(id),
     )
-    if (loaded.length > 0 || kept.length !== before.length || kept.some((manifest, i) => manifest !== before[i])) {
-      // The memoized enabled-set is keyed per overrides object; the universe just
-      // changed, so any set resolved before it is stale.
-      enabledSetCache = new WeakMap()
-    }
   } finally {
     thirdPartyRendererModulesLoaded = true
     for (const listener of [...thirdPartyLoadedListeners]) {
