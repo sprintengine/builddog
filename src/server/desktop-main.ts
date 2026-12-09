@@ -8,8 +8,9 @@ import { serveOnChannel } from './bootstrap/serve'
 import { startDesktopServer } from './desktop/desktop-server'
 import { copy } from '../shared/copy'
 
-// The desktop's Studio server: the entry the shell forks as a utility process
-// (`out/main/studio-server.js`, built beside main from the same commit). Its
+// The desktop's Studio server, which the shell forks as a utility process
+// (`out/main/studio-server.js`, built beside main from the same commit). The
+// entry, desktop-entry.ts, turns on the compile cache and then loads this. Its
 // envelope arrives on the parent port, and the parent port carries every
 // control frame after it (bootstrap/parent-port.ts).
 //

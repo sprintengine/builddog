@@ -1,5 +1,6 @@
 import { sessionSshPreview } from '../environments/ssh/ssh-preview'
 import { join } from 'node:path'
+import { buildStamp as mainBuildStamp } from 'virtual:sprintengine-build-stamp'
 
 import {
   app,
@@ -36,6 +37,7 @@ import { createServerLog, type ServerLog } from './server-log'
 import { createServerStateMirror, type ServerStateMirror } from './server-mirror'
 import { createServerSupervisor, type ServerSupervisor, type ShutdownProgress } from './supervisor'
 import { forkUtilityServer } from './utility-launcher'
+import { compileCacheBuildKey, serverCompileCacheArgs } from '../compile-cache'
 import { prefixedId } from '../../shared/random-id'
 import type { StudioBrowserTabs } from '../../server/processes/browser-tabs'
 import { copy } from '../../shared/copy'
@@ -122,6 +124,8 @@ export function createDesktopServerHost(options: {
         utilityProcess,
         // Beside main in the same build; inside app.asar when packaged.
         modulePath: join(app.getAppPath(), 'out', 'main', 'studio-server.js'),
+        // Where the server keeps its V8 compile cache for this build.
+        args: serverCompileCacheArgs(userData, compileCacheBuildKey(mainBuildStamp.builtAt)),
         log,
       }),
     envelope,

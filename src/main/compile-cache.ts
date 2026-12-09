@@ -15,9 +15,17 @@ import { join } from 'node:path'
 // be read again. Keeping each build's entries in a directory of their own lets
 // the previous builds' be deleted whole, once the app is up.
 
-const ROOT_DIRECTORY_NAME = 'main-compile-cache'
+// The Studio server keeps its entries in a folder inside this build's
+// directory. The server is forked from the same build, so the folder is always
+// the right one for it, and pruning the previous builds removes the server's
+// old entries with main's.
 
-/** How long after launch the previous builds' entries are removed: well clear of boot. */
+const ROOT_DIRECTORY_NAME = 'main-compile-cache'
+const SERVER_DIRECTORY_NAME = 'server'
+/** The argument that hands the server its cache directory: the server cannot ask Electron where userData is. */
+const SERVER_DIRECTORY_ARGUMENT = '--studio-compile-cache='
+
+/** How long after launch the cache is written out and the previous builds' entries are removed: well clear of boot. */
 export const COMPILE_CACHE_PRUNE_DELAY_MS = 60_000
 
 /** A directory name for this build, from the stamp minted when it was built. */
@@ -25,10 +33,13 @@ export function compileCacheBuildKey(builtAt: string): string {
   return builtAt.replace(/[^0-9A-Za-z]/g, '') || 'unstamped'
 }
 
-export type MainCompileCache = {
-  /** Writes what has been compiled so far, so a launch that is killed later still leaves a warm cache. */
+export type CompileCache = {
+  /** Writes what has been compiled so far, so a process that is killed later still leaves a warm cache. */
   flush(): void
-  /** Deletes every other build's entries. Best effort. */
+}
+
+export type MainCompileCache = CompileCache & {
+  /** Deletes every other build's entries, the server's included. Best effort. */
   prunePreviousBuilds(): Promise<void>
 }
 
@@ -38,6 +49,27 @@ type CompileCacheApi = {
 }
 
 const nodeCompileCache: CompileCacheApi = { enable: enableCompileCache, flush: flushCompileCache }
+
+/** Turns the cache on in one directory. Null when Node could not use it, and it never throws. */
+function enableCompileCacheIn(directory: string, api: CompileCacheApi): CompileCache | null {
+  try {
+    const status = api.enable(directory).status
+    if (status !== constants.compileCacheStatus.ENABLED && status !== constants.compileCacheStatus.ALREADY_ENABLED) {
+      return null
+    }
+  } catch {
+    return null
+  }
+  return {
+    flush: () => {
+      try {
+        api.flush()
+      } catch {
+        // A cache that cannot be written is a slower next launch, nothing more.
+      }
+    },
+  }
+}
 
 /**
  * Turns the cache on for every module this process loads from now on. Called
@@ -51,23 +83,10 @@ export function enableMainCompileCache(
   api: CompileCacheApi = nodeCompileCache,
 ): MainCompileCache | null {
   const root = join(userDataDirectory, ROOT_DIRECTORY_NAME)
-  let status: number
-  try {
-    status = api.enable(join(root, buildKey)).status
-  } catch {
-    return null
-  }
-  if (status !== constants.compileCacheStatus.ENABLED && status !== constants.compileCacheStatus.ALREADY_ENABLED) {
-    return null
-  }
+  const cache = enableCompileCacheIn(join(root, buildKey), api)
+  if (!cache) return null
   return {
-    flush: () => {
-      try {
-        api.flush()
-      } catch {
-        // A cache that cannot be written is a slower next launch, nothing more.
-      }
-    },
+    ...cache,
     prunePreviousBuilds: async () => {
       const entries = await readdir(root).catch(() => [] as string[])
       await Promise.all(
@@ -77,4 +96,26 @@ export function enableMainCompileCache(
       )
     },
   }
+}
+
+/** The arguments main forks the server with, which name the server's cache directory for this build. */
+export function serverCompileCacheArgs(userDataDirectory: string, buildKey: string): string[] {
+  return [
+    `${SERVER_DIRECTORY_ARGUMENT}${join(userDataDirectory, ROOT_DIRECTORY_NAME, buildKey, SERVER_DIRECTORY_NAME)}`,
+  ]
+}
+
+/**
+ * The server's half: turns the cache on in the directory that main named in
+ * the server's arguments. Null when there is none, or when Node could not use
+ * it: the server then compiles from source exactly as it did before.
+ */
+export function enableServerCompileCache(
+  argv: readonly string[],
+  api: CompileCacheApi = nodeCompileCache,
+): CompileCache | null {
+  const directory = argv
+    .find((arg) => arg.startsWith(SERVER_DIRECTORY_ARGUMENT))
+    ?.slice(SERVER_DIRECTORY_ARGUMENT.length)
+  return directory ? enableCompileCacheIn(directory, api) : null
 }
