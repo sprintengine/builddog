@@ -239,6 +239,8 @@ export type UsageReportRequest = {
   peers?: UsagePeerMode
   /** Count only these machines (`UsageReportMachine.id`); absent or empty counts every one. */
   machines?: string[]
+  /** Count only these agents (`UsageAgentId`); absent or empty counts every one. Each machine's part is of these agents too. */
+  agents?: string[]
   /**
    * Answer at once from the last read of the logs and the price list at hand,
    * however old, and start a read behind the answer when one is due. The
@@ -414,6 +416,14 @@ export type UsageReport = {
     sessions: number
     requests: number
     unpricedTokens: number
+    /**
+     * The cost, by the kind of token it was spent on, in USD. A cost that an
+     * agent reported for its own turns is shared out as its model's list price
+     * would share it, and left out where no list price says how.
+     */
+    costByKind?: UsageReportTokens
+    /** The cost, by the speed it was spent at: the list price, and the premium speeds. */
+    costBySpeed?: { standard: number; fast: number; ultrafast: number }
   }
   agents: UsageReportAgent[]
   models: UsageReportModel[]
@@ -618,6 +628,11 @@ function usageReport(value: Record<string, unknown>): StudioParsed<UsageReportRe
   )
     return refuse('"machines" is a list of machine ids.')
   if (
+    value.agents !== undefined &&
+    !(Array.isArray(value.agents) && value.agents.length <= 50 && value.agents.every(id))
+  )
+    return refuse('"agents" is a list of agent ids.')
+  if (
     (value.quick !== undefined && typeof value.quick !== 'boolean') ||
     (value.wait !== undefined && typeof value.wait !== 'boolean')
   )
@@ -628,6 +643,7 @@ function usageReport(value: Record<string, unknown>): StudioParsed<UsageReportRe
     ...(value.refresh === true ? { refresh: true } : {}),
     ...(peers ? { peers } : {}),
     ...(value.machines === undefined ? {} : { machines: [...(value.machines as string[])] }),
+    ...(value.agents === undefined ? {} : { agents: [...(value.agents as string[])] }),
     ...(value.quick === true ? { quick: true } : {}),
     ...(value.wait === true ? { wait: true } : {}),
   })

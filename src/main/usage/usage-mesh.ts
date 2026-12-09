@@ -595,13 +595,14 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
       },
       ...peers.map(machineOf).sort((a, b) => a.label.localeCompare(b.label)),
     ]
-    const inWindow = (row: FleetRow): boolean => row.hour >= from && row.hour < to
+    const agents = request.agents?.length ? new Set(request.agents) : null
+    const inWindow = (row: FleetRow): boolean => row.hour >= from && row.hour < to && (!agents || agents.has(row.agent))
     const rowsOf = new Map<string, FleetMachineRows>()
     rowsOf.set(LOCAL_USAGE_MACHINE_ID, {
       id: LOCAL_USAGE_MACHINE_ID,
       local: true,
       scannedAt: local.scannedAt,
-      rows: fleetRowsOf(local.rows),
+      rows: agents ? fleetRowsOf(local.rows).filter((row) => agents.has(row.agent)) : fleetRowsOf(local.rows),
     })
     for (const machine of machines) {
       if (machine.id === LOCAL_USAGE_MACHINE_ID || !machine.counted) continue

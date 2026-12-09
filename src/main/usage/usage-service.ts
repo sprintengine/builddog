@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 
 import { conversationWorkingRoot, type AgentState } from '../../shared/agent-state'
-import type { UsageReportRequest, UsageReportResult } from '../../shared/usage-report'
+import { usageAgentOf, type UsageReportRequest, type UsageReportResult } from '../../shared/usage-report'
 import type {
   ModuleUsageRegistry,
   UsageGroupBy,
@@ -383,8 +383,10 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
     const invalid = invalidWindow(request)
     if (invalid) return { ok: false, message: invalid }
     if (disposed) return { ok: false, message: copy.main.usage.usageService.theAppIsShuttingDown }
-    const { rows, pricing: prices, scanning } = await localRows(request)
+    const { rows: every, pricing: prices, scanning } = await localRows(request)
     const { from, to } = request
+    const agents = request.agents?.length ? new Set(request.agents) : null
+    const rows = agents ? every.filter((row) => agents.has(usageAgentOf(row.providerId ?? ''))) : every
     return {
       ok: true,
       report: {

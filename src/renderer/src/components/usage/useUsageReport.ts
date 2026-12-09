@@ -23,12 +23,13 @@ import { copy } from '../../../../shared/copy'
 // asks each of them now, and a third waits for those that said they were
 // still reading their logs. `asking` is true while the second or third is on
 // its way. A machine filter is answered from what was last heard, without
-// asking the machines again.
+// asking the machines again, and so is an agent filter.
 
 type Answer = { report: UsageReport; window: UsageWindow }
 
 const lastAnswers = new Map<string, Answer>()
-const answerKey = (range: UsageRange, machine: string | null): string => `${range}\u0000${machine ?? ''}`
+const answerKey = (range: UsageRange, machine: string | null, agent: string | null): string =>
+  `${range}\u0000${machine ?? ''}\u0000${agent ?? ''}`
 
 export type UsageReportState = {
   answer: Answer | null
@@ -53,8 +54,10 @@ export function useUsageReport(
    * paired machine.
    */
   askPeers = true,
+  /** One agent to count (`UsageReportAgent.id`), or null for every one. */
+  agent: string | null = null,
 ): UsageReportState {
-  const [answer, setAnswer] = useState<Answer | null>(() => lastAnswers.get(answerKey(range, machine)) ?? null)
+  const [answer, setAnswer] = useState<Answer | null>(() => lastAnswers.get(answerKey(range, machine, agent)) ?? null)
   const [loading, setLoading] = useState(false)
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -76,11 +79,12 @@ export function useUsageReport(
         from: window.from,
         to: window.to,
         ...(machine ? { machines: [machine] } : {}),
+        ...(agent ? { agents: [agent] } : {}),
       }
       const current = (): boolean => ticket === request.current
       const take = (report: UsageReport): void => {
         const next = { report, window }
-        lastAnswers.set(answerKey(range, machine), next)
+        lastAnswers.set(answerKey(range, machine, agent), next)
         setAnswer(next)
         setError(null)
       }
@@ -124,14 +128,14 @@ export function useUsageReport(
         }
       })()
     },
-    [api, range, machine],
+    [api, range, machine, agent],
   )
 
-  // A new range asks every machine; a new machine filter only counts again.
+  // A new range asks every machine; a new machine or agent filter only counts again.
   useEffect(() => {
-    setAnswer((shown) => lastAnswers.get(answerKey(range, machine)) ?? shown)
+    setAnswer((shown) => lastAnswers.get(answerKey(range, machine, agent)) ?? shown)
     ask({ refresh: false, peers: askPeers && askedRange.current !== range })
-  }, [ask, range, machine, askPeers])
+  }, [ask, range, machine, agent, askPeers])
 
   return {
     answer,

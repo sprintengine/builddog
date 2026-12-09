@@ -149,3 +149,42 @@ test('one-hour cache writes cost their own rate, and a long prompt the price the
   assert.equal(cost({ over: 272 }), 2 + 15 + 4 * 2.5)
   assert.equal(cost({ over: 512, cacheWrite1h: 4 }), 2 + 15 + 4 * 4)
 })
+
+test('the cost is split by the kind of token and by speed, and a reported cost as its list price would split it', () => {
+  const pricing = createPricing(
+    new Map([
+      [
+        'm',
+        {
+          input: 1,
+          output: 10,
+          cacheRead: 0.1,
+          cacheWrite: 1.25,
+          cacheWrite1h: 2,
+          fast: { input: 2, output: 20, cacheRead: 0.2, cacheWrite: 2.5, cacheWrite1h: 4 },
+        },
+      ],
+    ]),
+    { source: 'live', fetchedAt: 5 },
+  )
+  const report = buildUsageReport({
+    from: T0,
+    to: T0 + 24 * HOUR,
+    scannedAt: 9,
+    sources: [],
+    pricing,
+    rows: [
+      // 2 + 10 + 1 + 5 at the list price.
+      row({ model: 'm', tokens: { input: 2, output: 1, cacheRead: 10, cacheWrite: 4 } }),
+      // 2 input at the fast price.
+      { ...row({ model: 'm', tokens: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 } }), speed: 'fast' },
+      // The agent's own price, twice what the list would say: 1 input and 10 output become 2 and 20.
+      row({ model: 'm', reportedCostUsd: 22, tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } }),
+      // Priced by its agent, with no list price to say how it splits.
+      row({ model: 'unlisted', reportedCostUsd: 3, tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } }),
+    ] as UsageSpeedRow[],
+  })
+  assert.equal(report.totals.costUsd, 18 + 2 + 22 + 3)
+  assert.deepEqual(report.totals.costBySpeed, { standard: 43, fast: 2, ultrafast: 0 })
+  assert.deepEqual(report.totals.costByKind, { input: 2 + 2 + 2, output: 10 + 20, cacheRead: 1, cacheWrite: 5 })
+})
