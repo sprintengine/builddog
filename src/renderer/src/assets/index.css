@@ -5274,6 +5274,11 @@ body[data-selection-pane-focused]
     animation: truncate-fade linear both;
     animation-timeline: scroll(self inline);
   }
+
+  /* A mask hides the focus ring, which is drawn outside the box. */
+  .truncate:focus-visible {
+    animation: none;
+  }
 }
 
 @keyframes truncate-fade {
