@@ -1655,8 +1655,9 @@ export default function SettingsPanel({
         </div>
       ) : null}
 
-      {/* What a search found is lit here: settingsSearch.ts draws into it. */}
-      <div ref={spotlightLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-10" />
+      {/* What a search found is lit here: settingsSearch.ts draws into it. Last
+          in the page, so it paints over the rows without a layer of its own. */}
+      <div ref={spotlightLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0" />
 
       {chrome === 'panel' ? (
         <div className="mt-6 flex justify-end">
