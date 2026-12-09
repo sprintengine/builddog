@@ -21,6 +21,7 @@ import {
   GhostButton,
   InlineNotice,
   Input,
+  MachineKindGlyph,
   OutlineButton,
   ProviderRow,
   ProviderStateId,
@@ -154,9 +155,6 @@ export function MachinesSettingsTab({
       ) : null}
 
       <section className="space-y-2">
-        <SettingsSectionTitle count={environments.length || undefined}>
-          {copy.settings.machinesSettingsTab.machines}
-        </SettingsSectionTitle>
         <SettingCard as="ul" ariaLabel={copy.settings.machinesSettingsTab.machines}>
           {environments.map((entry) => {
             const key = environmentKey(entry)
@@ -203,7 +201,10 @@ export function MachinesSettingsTab({
                   status.tone === 'working' ? (
                     <WorkingMark label={`${shownName}: ${status.words}`} className="size-icon-lg" />
                   ) : best.kind === 'local' ? (
-                    <span aria-hidden="true" className="size-icon-lg" />
+                    // This machine has no colour of its own here, so its glyph is drawn in the muted ink.
+                    <span aria-hidden="true" className="inline-flex text-[color:var(--text-muted)]">
+                      <MachineKindGlyph kind="desktop" className="size-icon-lg" />
+                    </span>
                   ) : (
                     <MachineRowMark machine={entry.machine} />
                   )

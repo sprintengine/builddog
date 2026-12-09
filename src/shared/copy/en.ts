@@ -12407,7 +12407,7 @@ export const en = {
       theContainersStayOnUntracked: (label: unknown) =>
         `The containers stay on ${label}, untracked. Only do this if ${label} is gone.`,
       forgetTheRecords: 'Forget the records',
-      addSSHMachine: 'Add SSH machine',
+      address: 'Address',
       aliasOrUserHostPort: 'SSH alias or user@host:port',
       check: 'Check',
       fromYourSSHConfig: 'From your SSH config:',

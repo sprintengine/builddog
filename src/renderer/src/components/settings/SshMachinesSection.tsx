@@ -346,30 +346,32 @@ export function AddSshMachine({ api }: { api: Api }): React.JSX.Element {
   }
   return (
     <div className="space-y-2">
-      <SettingsRow label={copy.settings.sshMachinesSection.addSSHMachine} htmlFor={fieldId}>
-        <span className="flex items-center gap-2">
-          <Input
-            id={fieldId}
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value)
-              setChecked(null)
-            }}
-            onKeyDown={(event) => {
-              if (isImeKey(event)) return
-              if (event.key === 'Enter' && text.trim()) void check(text)
-            }}
-            placeholder={copy.settings.sshMachinesSection.aliasOrUserHostPort}
-            size="md"
-            variant="well"
-            fullWidth={false}
-            className={ROW_FIELD}
-          />
-          <OutlineButton size="sm" disabled={busy || !text.trim()} onClick={() => void check(text)}>
-            {copy.settings.sshMachinesSection.check}
-          </OutlineButton>
-        </span>
-      </SettingsRow>
+      <SettingCard>
+        <SettingsRow label={copy.settings.sshMachinesSection.address} htmlFor={fieldId}>
+          <span className="flex items-center gap-2">
+            <Input
+              id={fieldId}
+              value={text}
+              onChange={(event) => {
+                setText(event.target.value)
+                setChecked(null)
+              }}
+              onKeyDown={(event) => {
+                if (isImeKey(event)) return
+                if (event.key === 'Enter' && text.trim()) void check(text)
+              }}
+              placeholder={copy.settings.sshMachinesSection.aliasOrUserHostPort}
+              size="md"
+              variant="well"
+              fullWidth={false}
+              className={ROW_FIELD}
+            />
+            <OutlineButton size="sm" disabled={busy || !text.trim()} onClick={() => void check(text)}>
+              {copy.settings.sshMachinesSection.check}
+            </OutlineButton>
+          </span>
+        </SettingsRow>
+      </SettingCard>
       {suggestions.length > 0 && !text ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className={MUTED}>{copy.settings.sshMachinesSection.fromYourSSHConfig}</span>
