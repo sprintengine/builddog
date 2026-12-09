@@ -11,6 +11,8 @@ import {
   type ThemeColors,
   type ThemeFile,
 } from '../../../packages/extension-sdk/src/content-themes'
+import builddogDark from './builddog-dark.json'
+import builddogLight from './builddog-light.json'
 import catppuccinLatte from './catppuccin-latte.json'
 import catppuccinMocha from './catppuccin-mocha.json'
 import dracula from './dracula.json'
@@ -25,6 +27,8 @@ import vellum from './vellum.json'
 export const BASE_THEMES = { dark: { scheme: 'dark', colors: {} }, light: { scheme: 'light', colors: {} } } as const
 
 export const BUILT_IN_THEME_FILES = {
+  'builddog-light': builddogLight as ThemeFile,
+  'builddog-dark': builddogDark as ThemeFile,
   paper: paper as ThemeFile,
   vellum: vellum as ThemeFile,
   herbarium: herbarium as ThemeFile,

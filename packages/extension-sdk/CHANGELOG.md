@@ -13,6 +13,9 @@
   theme the way BuildDog does: only the names on the list, and each value a
   hex colour or `rgb()` or `rgba()` with numbers. `validate` and `pack`
   check every theme file that extension.json names.
+- A theme may set `sideLines`, the colour of fine diagonal lines that
+  BuildDog draws over the app rail and the chat list. A theme that leaves it
+  out has no lines, as before.
 - A sample, `examples/harbour-theme`, carries one dark theme.
 
 ### Removed: model providers from extensions

@@ -4225,6 +4225,8 @@ body[data-selection-pane-focused]
  * and the corners of the cards show no desktop through them. */
 :root[data-window-material="glass"] .sidebar-card {
   background-color: transparent;
+  /* The column under it already draws the side's lines, which show through. */
+  background-image: none;
   --bg-surface-raised: var(--bg-chrome-raised);
   --bg-hover: var(--bg-chrome-hover);
   --bg-active: var(--bg-chrome-active);
@@ -4313,6 +4315,23 @@ body[data-selection-pane-focused]
  *    forced colours. */
 @media (forced-colors: active) {
   :root[data-window-material="tinted"] body {
+    background-image: none;
+  }
+}
+
+/* The left side's lines: fine diagonal lines over the app rail and the chat
+ * list, in the colour that a theme sets as `sideLines` (--side-lines). A theme
+ * without it leaves the variable unset, so the lines are transparent and
+ * nothing shows. The pattern is fixed to the window, so the rail, the sidebar
+ * column and the card inside it line up as one surface instead of three tiles
+ * that each start the pattern again. Under a forced palette the lines go, as
+ * the tinted wash does. */
+.side-lines {
+  background-image: repeating-linear-gradient(45deg, var(--side-lines, transparent) 0 1px, transparent 1px 12px);
+  background-attachment: fixed;
+}
+@media (forced-colors: active) {
+  .side-lines {
     background-image: none;
   }
 }

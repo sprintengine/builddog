@@ -301,7 +301,7 @@ export function AppRail({
       // a solid window, the material under glass and tinted. The card gap is
       // right padding the ground is not painted under, so the canvas shows
       // there as it does between cards.
-      className={`window-chrome app-drag relative flex shrink-0 flex-col items-stretch bg-[color:var(--bg-side-canvas)] ${
+      className={`window-chrome side-lines app-drag relative flex shrink-0 flex-col items-stretch bg-[color:var(--bg-side-canvas)] ${
         cardGap ? 'bg-clip-content pr-[var(--shell-card-gap)]' : ''
       }`}
     >

@@ -89,6 +89,9 @@ export const THEME_COLOR_VARIABLES = {
   terminalAnsiBrightCyan: '--terminal-ansi-bright-cyan',
   terminalAnsiBrightWhite: '--terminal-ansi-bright-white',
   shadowDrawer: '--shadow-drawer',
+  // The colour of fine diagonal lines drawn over the app rail and the chat
+  // list, and nowhere else. A theme that leaves it out has no lines there.
+  sideLines: '--side-lines',
 } as const
 
 export type ThemeColorName = keyof typeof THEME_COLOR_VARIABLES
