@@ -801,6 +801,11 @@ opens one new chat with the sidebar hidden until that chat's first message. Desk
 computer, so a browser tab, the phone and a second window never show it. Tests:
 `src/renderer/src/store/firstRunSetup.test.ts`.
 
+Setup's other-computers step (`src/renderer/src/components/setup/steps/machines.tsx`, its rules in
+`src/renderer/src/components/setup/steps/machinesModel.ts`) reuses Settings ▸ Remote's tailnet service, pairing dialog
+and machine names, and Settings ▸ Machines' SSH machines, whose connect installs the server. Its SSH parts show only
+when the SSH machines preview is on. Tests: `src/renderer/src/components/setup/steps/machinesModel.test.ts`.
+
 **Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):
 `src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
 `settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's
