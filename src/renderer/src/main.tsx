@@ -10,6 +10,8 @@ import { DevFolderApprovalHost } from './components/settings/DevFolderApprovalHo
 import AuxWindowApp from './components/auxWindows/AuxWindowApp'
 import WorkspaceManager from './components/workspace/WorkspaceManager'
 import { RootErrorBoundary } from './components/workspace/RootErrorBoundary'
+import { FirstRunSetupHost } from './components/setup/FirstRunSetupHost'
+import { prepareFirstRunSetup } from './components/setup/firstRunSetup'
 import { loadThirdPartyRendererModules } from './modules'
 import { launchSettingsReady } from './store/workspaceStore'
 import { reportBuildStamp } from './utils/buildStamp'
@@ -200,23 +202,31 @@ if (isDiagnosticsWindow) {
   )
 } else {
   // Monaco is part of boot (utils/monacoRuntime.ts): the window is not revealed
-  // until the editor runtime it may be asked to show is in hand.
-  void Promise.all([bootThirdPartyRendererModules(), waitForLaunchSettings(), monacoReady]).then(() => {
-    markStartup('renderer.third-party-modules-settled')
-    ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-      <RootErrorBoundary>
-        <ConfirmDialogProvider>
-          <WorkspaceManager />
-          <SshPromptDialogHost />
-          <DevFolderApprovalHost />
-        </ConfirmDialogProvider>
-      </RootErrorBoundary>,
-    )
-    markStartup('renderer.root-rendered')
-    // Only the primary workspace window reveals itself. The diagnostics and aux
-    // branches above share this bundle but are opened by user action long after
-    // boot — a boot-complete from one of them would be answering for a window
-    // the splash was never covering.
-    signalBootComplete()
-  })
+  // until the editor runtime it may be asked to show is in hand. A fresh
+  // profile also decides here whether it opens on first-run setup, so the
+  // window is revealed at setup's size (components/setup/firstRunSetup.ts).
+  const firstRunSetupReady = prepareFirstRunSetup().catch((error: unknown) =>
+    console.error('[setup] could not decide on first-run setup', error),
+  )
+  void Promise.all([bootThirdPartyRendererModules(), waitForLaunchSettings(), monacoReady, firstRunSetupReady]).then(
+    () => {
+      markStartup('renderer.third-party-modules-settled')
+      ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+        <RootErrorBoundary>
+          <ConfirmDialogProvider>
+            <WorkspaceManager />
+            <FirstRunSetupHost />
+            <SshPromptDialogHost />
+            <DevFolderApprovalHost />
+          </ConfirmDialogProvider>
+        </RootErrorBoundary>,
+      )
+      markStartup('renderer.root-rendered')
+      // Only the primary workspace window reveals itself. The diagnostics and aux
+      // branches above share this bundle but are opened by user action long after
+      // boot — a boot-complete from one of them would be answering for a window
+      // the splash was never covering.
+      signalBootComplete()
+    },
+  )
 }

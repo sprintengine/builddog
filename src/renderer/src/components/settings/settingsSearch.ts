@@ -70,6 +70,7 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
     terms: 'notifications alerts sound',
   },
   { tab: 'general', label: words.keepAwakeSetting.keepTheComputerAwakeWhile, terms: 'sleep caffeinate power' },
+  { tab: 'general', label: words.runSetupAgainSetting.firstRunSetup, terms: 'onboarding welcome start wizard' },
 
   // Appearance
   { tab: 'appearance', label: words.appThemePicker.theme, terms: 'dark light system colour color scheme' },

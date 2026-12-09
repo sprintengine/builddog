@@ -415,6 +415,14 @@ export type AppSettings = {
    */
   conversationImportOffered: boolean
   /**
+   * Whether this profile has been through first-run setup. Set the moment
+   * setup opens, so leaving it in any way (finishing it, skipping every step,
+   * closing the window, a crash halfway) counts as done and nobody is shown it
+   * twice. Settings → General can run it again. Defaults true for a profile
+   * that predates setup, which never sees it (components/setup/).
+   */
+  firstRunSetupDone: boolean
+  /**
    * How long an idle agent terminal sits before it is paused (its CLI process is
    * killed to reclaim memory, with the painted view frozen and resumed on click
    * or keystroke). In MINUTES; default 15. Never applies to agents waiting on the

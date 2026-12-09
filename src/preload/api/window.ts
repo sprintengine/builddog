@@ -41,6 +41,7 @@ export const windowApi = {
   getWindowState: (): Promise<WindowState | null> => ipcRenderer.invoke('window:get-state'),
   getWindowPlacement: (): Promise<WindowPlacement | null> => ipcRenderer.invoke('window:get-placement'),
   getWindowZoomFactor: (): number => webFrame.getZoomFactor(),
+  windowFitFirstRunSetup: (setup: boolean): Promise<void> => ipcRenderer.invoke('window:fit-first-run-setup', setup),
   createWorkspaceWindow: (input: CreateWorkspaceWindowInput): Promise<CreateWorkspaceWindowResult> =>
     ipcRenderer.invoke('window:create-workspace-window', input),
   openAuxWindow: (input: OpenAuxWindowInput): Promise<OpenAuxWindowResult> =>
@@ -166,6 +167,7 @@ export const windowApi = {
   | 'getWindowState'
   | 'getWindowPlacement'
   | 'getWindowZoomFactor'
+  | 'windowFitFirstRunSetup'
   | 'createWorkspaceWindow'
   | 'openAuxWindow'
   | 'onAuxWindowRetarget'

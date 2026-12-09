@@ -785,6 +785,22 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 
 ## The app around it
 
+**First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
+over the main window, which main sets to a smaller size while it shows
+(`src/main/first-run-setup-window.ts`, the `window:fit-first-run-setup` channel). The frame is
+`src/renderer/src/components/setup/SetupSurface.tsx`, drawn by `src/renderer/src/components/setup/FirstRunSetupHost.tsx`
+and opened and closed by `src/renderer/src/components/setup/firstRunSetup.ts`, which the boot in
+`src/renderer/src/main.tsx` asks before the window is revealed. Each step is a file in
+`src/renderer/src/components/setup/steps/`, put in order by `src/renderer/src/components/setup/steps/index.ts`. A step's
+contract (its words, its body, Continue, sub-steps and the state that it keeps) is
+`src/renderer/src/components/setup/setupStep.ts`, and the pieces that it is drawn with are
+`src/renderer/src/components/setup/parts.tsx`, in the brand's colours from `src/renderer/src/assets/setup.css`. Its words
+are `copy.setup`, one block for each step. Whether it shows is `shouldShowFirstRunSetup` in
+`src/renderer/src/store/onboardingState.ts`, over the `firstRunSetupDone` setting. When it ends, `WorkspaceManager`
+opens one new chat with the sidebar hidden until that chat's first message. Desktop only: setup is about this
+computer, so a browser tab, the phone and a second window never show it. Tests:
+`src/renderer/src/store/firstRunSetup.test.ts`.
+
 **Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):
 `src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
 `settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's

@@ -1,0 +1,452 @@
+/* ── First-run setup ─────────────────────────────────────────────────────────
+ * components/setup/. Imported by index.css. Setup wears the brand in every
+ * theme, as the launch plate does: the website's orange with its fine white
+ * diagonal lines on the left, and plain cream on the right. Its colours are
+ * the `--brand-*` variables at the foot of index.css; everything else is a
+ * `--sem-*` token.
+ *
+ * The surface sets the app's colour variables to the brand's, inside itself
+ * only, so the kit's primitives (CardButton, RowButton, the buttons, the
+ * checkbox, the meter) draw in cream, ink and orange without a colour of
+ * their own. `.setup-ink` turns a primary button dark, as Continue is. */
+
+/* The heaviest cut of Inter, for setup's headlines alone. A face is fetched
+ * only when text is set in it, so the rest of the app does not pay for it. */
+@import '@fontsource/inter/800.css';
+
+.setup-surface {
+  --setup-hero: radial-gradient(
+    120% 90% at 22% 0%,
+    var(--brand-orange-light),
+    var(--brand-orange) 46%,
+    var(--brand-orange-deep)
+  );
+  --setup-lines: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, white 7%, transparent) 0 1px,
+    transparent 1px 12px
+  );
+  --setup-ink-soft: color-mix(in srgb, var(--brand-ink) 82%, transparent);
+
+  --bg-app: var(--brand-card);
+  --bg-surface: var(--brand-card);
+  --bg-surface-raised: var(--brand-card);
+  --bg-hover: color-mix(in srgb, var(--brand-ink) 4%, var(--brand-card));
+  --bg-active: color-mix(in srgb, var(--brand-ink) 8%, var(--brand-card));
+  --bg-selected: var(--brand-card);
+  --selection-edge: var(--brand-orange);
+  --border-subtle: color-mix(in srgb, var(--brand-ink) 8%, transparent);
+  --border-default: color-mix(in srgb, var(--brand-ink) 12%, transparent);
+  --border-strong: color-mix(in srgb, var(--brand-ink) 24%, transparent);
+  --text-strong: var(--brand-ink);
+  --text-default: var(--brand-ink);
+  --text-muted: color-mix(in srgb, var(--brand-ink) 62%, transparent);
+  --text-subtle: color-mix(in srgb, var(--brand-ink) 55%, transparent);
+  --text-disabled: color-mix(in srgb, var(--brand-ink) 40%, transparent);
+  --accent-primary: var(--brand-orange);
+  --accent-primary-hover: var(--brand-orange-deep);
+  --text-on-accent: var(--brand-cream);
+  --tone-good: var(--brand-good);
+
+  /* Above the toasts too. The app's offers (an agent's update, say) are not
+   * what a first launch is about, and a step says its own trouble in its body. */
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-toast) + 1);
+  display: flex;
+  overflow: hidden;
+  background: var(--setup-lines), var(--setup-hero);
+  color: var(--brand-ink);
+  color-scheme: light;
+  font-family: var(--font-sans);
+  font-size: var(--sem-font-size-body);
+  line-height: var(--sem-font-line-relaxed);
+  outline: none;
+}
+
+.setup-ink {
+  --accent-primary: var(--brand-ink);
+  --accent-primary-hover: color-mix(in srgb, var(--brand-ink) 86%, var(--brand-orange));
+  --text-on-accent: var(--brand-cream);
+}
+
+/* The strip at the top that the window is dragged by. It is no taller than the
+ * macOS window buttons, so nothing that is clicked sits under it. */
+.setup-drag {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--sem-space-3xl);
+  z-index: 1;
+}
+
+.setup-caption {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+}
+
+/* ── The orange side ── */
+
+.setup-side {
+  position: relative;
+  flex: none;
+  width: 36%;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--sem-space-4xl) * 2 + var(--sem-space-lg)) var(--sem-space-4xl) var(--sem-space-4xl);
+}
+
+.setup-surface[data-full] .setup-side {
+  width: 100%;
+  padding: var(--sem-space-4xl);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.setup-hound {
+  display: block;
+  width: 74px;
+  aspect-ratio: 1700 / 1098;
+  margin-bottom: var(--sem-space-3xl);
+  background: url('../../../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
+}
+
+.setup-surface[data-full] .setup-hound {
+  width: 260px;
+  margin-bottom: var(--sem-space-2xl);
+  animation: setup-trot 900ms var(--motion-ease) both;
+}
+
+.setup-wordmark {
+  display: block;
+  width: 250px;
+  aspect-ratio: 5719 / 728;
+  margin-bottom: calc(var(--sem-space-4xl) + var(--sem-space-2xs));
+  background: var(--brand-ink);
+  -webkit-mask: url('../../../../resources/brand/kit/wordmark-12deg.svg') center / contain no-repeat;
+  mask: url('../../../../resources/brand/kit/wordmark-12deg.svg') center / contain no-repeat;
+  animation: setup-rise 700ms 150ms var(--motion-ease) both;
+}
+
+.setup-head {
+  animation: setup-rise 500ms var(--motion-ease) both;
+}
+
+.setup-headline {
+  margin: 0;
+  font-size: calc(var(--sem-font-size-display) * 1.2);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.setup-surface[data-full] .setup-headline {
+  font-size: calc(var(--sem-font-size-display) * 1.45);
+}
+
+.setup-headline-second {
+  display: block;
+  color: var(--brand-cream);
+}
+
+.setup-sentence {
+  max-width: 30ch;
+  margin: var(--sem-space-xl) 0 0;
+  font-size: var(--sem-font-size-title);
+  line-height: var(--sem-font-line-relaxed);
+  color: var(--setup-ink-soft);
+}
+
+.setup-surface[data-full] .setup-sentence {
+  max-width: 44ch;
+  margin-inline: auto;
+}
+
+.setup-aside {
+  margin-top: var(--sem-space-3xl);
+}
+
+.setup-big {
+  height: auto;
+  margin-top: calc(var(--sem-space-4xl) - var(--sem-space-3xs));
+  padding: var(--sem-space-xl) var(--sem-space-4xl);
+  border-radius: var(--sem-radius-shell);
+  font-size: var(--sem-font-size-title);
+  font-weight: var(--sem-font-weight-emphasis);
+}
+
+.setup-big kbd,
+.setup-continue kbd {
+  margin-left: var(--sem-space-sm);
+  font: inherit;
+  font-size: var(--sem-font-size-micro);
+  opacity: 0.55;
+}
+
+/* Progress: the brand's slash, one for each of the five short steps. */
+.setup-marks {
+  display: flex;
+  gap: var(--sem-space-xs);
+  margin-top: auto;
+  padding-top: var(--sem-space-3xl);
+}
+
+.setup-marks i {
+  width: 30px;
+  height: 9px;
+  border-radius: 1px;
+  transform: skewX(-38deg);
+  background: color-mix(in srgb, var(--brand-ink) 20%, transparent);
+  transition: background var(--motion-normal) var(--motion-ease);
+}
+
+.setup-marks i[data-state='done'] {
+  background: var(--brand-ink);
+}
+
+.setup-marks i[data-state='now'] {
+  background: var(--brand-cream);
+}
+
+/* ── The cream side ── */
+
+.setup-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--brand-paper);
+}
+
+.setup-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: calc(var(--sem-space-4xl) + var(--sem-space-lg)) calc(var(--sem-space-4xl) + var(--sem-space-sm))
+    var(--sem-space-sm);
+  animation: setup-slide 450ms var(--motion-ease) both;
+}
+
+/* Whatever a step stacks in its body is kept apart by one gap. */
+.setup-body > * + * {
+  margin-top: var(--sem-space-lg);
+}
+
+.setup-body > * + .setup-question {
+  margin-top: var(--sem-space-2xl);
+}
+
+.setup-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-xl);
+  padding: var(--sem-space-xl) calc(var(--sem-space-4xl) + var(--sem-space-sm)) var(--sem-space-3xl);
+  font-weight: var(--sem-font-weight-medium);
+}
+
+.setup-foot-gap {
+  flex: 1;
+}
+
+.setup-continue {
+  height: auto;
+  padding: var(--sem-space-md) var(--sem-space-2xl);
+  border-radius: var(--sem-radius-shell);
+  font-weight: var(--sem-font-weight-emphasis);
+}
+
+.setup-crumb {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-sm);
+  margin: calc(var(--sem-space-2xl) * -1) 0 var(--sem-space-sm);
+  font-weight: var(--sem-font-weight-medium);
+}
+
+.setup-crumb i {
+  width: 3px;
+  height: 12px;
+  transform: skewX(-24deg);
+  background: var(--brand-orange);
+}
+
+/* ── The pieces that steps are drawn with (components/setup/parts.tsx) ── */
+
+.setup-card {
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: var(--sem-radius-shell-lg);
+  background: var(--brand-card);
+}
+
+.setup-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-lg);
+  min-height: calc(var(--sem-size-control-lg) + var(--sem-space-xl));
+  padding: var(--sem-space-lg) var(--sem-space-xl);
+}
+
+.setup-row + .setup-row {
+  border-top: 1px solid var(--border-default);
+}
+
+.setup-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.setup-row-title {
+  font-weight: var(--sem-font-weight-emphasis);
+}
+
+.setup-row-description {
+  overflow: hidden;
+  font-size: var(--sem-font-size-meta);
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.setup-tick {
+  display: inline-flex;
+  flex: none;
+}
+
+.setup-pick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sem-space-lg);
+}
+
+.setup-pick[data-count='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.setup-option {
+  gap: var(--sem-space-3xs);
+  padding: var(--sem-space-lg) var(--sem-space-xl);
+  border-radius: var(--sem-radius-shell-lg);
+}
+
+.setup-option .setup-row-description,
+.setup-hub-summary {
+  white-space: normal;
+}
+
+.setup-progress {
+  width: 110px;
+}
+
+.setup-glyph-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--sem-size-control-md);
+  height: var(--sem-size-control-md);
+  border-radius: var(--sem-radius-overlay);
+  background: var(--brand-ink);
+  color: var(--brand-cream);
+}
+
+.setup-glyph-tile[data-tone='brand'] {
+  background: var(--brand-orange);
+}
+
+.setup-glyph-tile[data-tone='plain'] {
+  background: var(--brand-card);
+  color: var(--brand-ink);
+  box-shadow: inset 0 0 0 1px var(--border-default);
+}
+
+.setup-glyph-tile[data-tone='good'] {
+  background: var(--brand-good);
+}
+
+.setup-glyph-tile svg {
+  width: var(--sem-icon-size-md);
+  height: var(--sem-icon-size-md);
+}
+
+.setup-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sem-space-xs);
+  color: var(--brand-good);
+  font-weight: var(--sem-font-weight-medium);
+}
+
+.setup-ok svg {
+  width: var(--sem-icon-size-sm);
+  height: var(--sem-icon-size-sm);
+}
+
+.setup-question {
+  margin: 0;
+  font-size: var(--sem-font-size-title);
+  font-weight: var(--sem-font-weight-emphasis);
+}
+
+.setup-note {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.setup-hub {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sem-space-lg);
+}
+
+.setup-hub-tile {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--sem-space-lg);
+  padding: var(--sem-space-lg) var(--sem-space-xl);
+  border-radius: var(--sem-radius-shell-lg);
+}
+
+.setup-hub-tile:first-child {
+  grid-column: span 2;
+}
+
+.setup-hub-summary {
+  font-size: var(--sem-font-size-meta);
+  color: var(--text-muted);
+}
+
+@keyframes setup-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes setup-slide {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+
+@keyframes setup-trot {
+  from {
+    opacity: 0;
+    transform: translateX(-70px) skewX(-8deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-head,
+  .setup-body,
+  .setup-wordmark,
+  .setup-surface[data-full] .setup-hound {
+    animation: none;
+  }
+}
