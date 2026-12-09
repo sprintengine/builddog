@@ -45,11 +45,25 @@ const NOT_FOR_CHAT = new Set([
  * Commands whose effect is on the CLI's own terminal screen (a prompt-bar
  * colour, a focus view, a status line), which a chat does not have. A live
  * session names these itself in its init (`terminal_slash_commands`) and that
- * list wins; a probe gets no init, so it uses the names Claude Code 2.1.284
- * reported there, plus the two it marks the same way but keeps out of a
- * headless list (`exit`, `statusline`).
+ * list wins; a probe gets no init, so it uses the names Claude Code 2.1.336
+ * reported there, less the two a chat can run (see `RUNS_IN_CHAT`), plus the
+ * two it marks the same way but keeps out of a headless list (`exit`,
+ * `statusline`).
  */
-const TERMINAL_ONLY = ['color', 'doctor', 'focus', 'reload-plugins', 'statusline', 'exit']
+const TERMINAL_ONLY = ['color', 'focus', 'statusline', 'exit']
+
+/**
+ * Commands Claude Code marks as terminal-bound that do their work in a chat
+ * all the same, each sent to Claude Code 2.1.336 with no terminal to see what
+ * came back:
+ * - `doctor`: Claude checks the installation as an ordinary turn and reports
+ *   what it found.
+ * - `reload-plugins`: answers with what it reloaded, and a chat is where a
+ *   plugin installed from the app is first tried.
+ * The other two answered with nothing a chat can use: `color` sets a colour
+ * that only a terminal draws, and `focus` says it is not available.
+ */
+const RUNS_IN_CHAT = new Set(['doctor', 'reload-plugins'])
 
 // A row that only points somewhere else: `/agents` reads "(removed) Ask Claude
 // to…", `/extra-usage` reads "Renamed to /usage-credits".
@@ -59,7 +73,7 @@ const REDIRECT_DESCRIPTION = /^\s*(?:\(removed\)|renamed to \/)/i
 type SlashCommandRow = Partial<SlashCommand> & { builtin?: unknown }
 
 function offeredInChat(name: string, terminal: ReadonlySet<string>): boolean {
-  return !name.startsWith('_') && !NOT_FOR_CHAT.has(name) && !terminal.has(name)
+  return !name.startsWith('_') && !NOT_FOR_CHAT.has(name) && (!terminal.has(name) || RUNS_IN_CHAT.has(name))
 }
 
 /**
