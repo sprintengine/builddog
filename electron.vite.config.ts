@@ -59,9 +59,12 @@ export default defineConfig({
           // session logs never runs on the main thread.
           'usage-scan-worker': resolve('src/main/usage/usage-scan-worker.ts'),
           // The entry every extension's worker process is forked from
-          // (src/server/extensions/workers/worker-process.ts). It imports
-          // nothing but Node's own modules, so it shares no chunk with main
-          // and runs from app.asar.unpacked (asarUnpack in package.json).
+          // (src/server/extensions/workers/worker-process.ts). It runs as plain
+          // Node from app.asar.unpacked, where it cannot read app.asar, so
+          // every chunk that it requires is unpacked with it (asarUnpack in
+          // package.json). Today that is the bundler's runtime helpers alone,
+          // and scripts/release/check-app-asar.mjs fails a package where the
+          // worker requires a file that is not beside it.
           'extension-worker': resolve('src/server/extensions/workers/worker-entry.ts'),
         },
         // Every chunk beside the entries, as with one entry: main's code finds

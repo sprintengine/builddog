@@ -11,7 +11,7 @@
 // renderer packages green and only costs every download, so it has to fail
 // somewhere, and this is the step that sees the packaged archive.
 //
-// Three checks, over every app.asar under the directory given:
+// Four checks, over every app.asar under the directory given:
 //
 // - Each top-level package in the archive's node_modules is on the allowlist
 //   below: the packages main and preload load, and what those depend on.
@@ -23,6 +23,9 @@
 //   binary are, today. A file flagged unpacked that also has an offset into the
 //   archive, a file in app.asar.unpacked that the header has packed, or archive
 //   bytes beyond what its packed files account for, each fails.
+// - An unpacked script finds what it requires. The extension worker runs as
+//   plain Node from app.asar.unpacked and cannot read app.asar, so a chunk
+//   that it requires from beside itself has to be unpacked with it.
 //
 // When main really does start loading a new package, add it and its
 // dependencies to ALLOWED_PACKAGES in the same change. When only the renderer
@@ -30,8 +33,8 @@
 //
 //   node scripts/release/check-app-asar.mjs [dist]
 
-import { readdirSync, statSync } from 'node:fs'
-import { join, relative, resolve, sep } from 'node:path'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, posix, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getRawHeader } from '@electron/asar'
 
@@ -201,6 +204,31 @@ export function checkUnpacked({ entries, dataBytes, unpackedOnDisk }) {
   return problems
 }
 
+/**
+ * The files that unpacked scripts require from beside themselves and that are not unpacked with them, as sentences.
+ * A script in app.asar.unpacked that runs as plain Node (the extension worker) cannot read app.asar, so a chunk it
+ * requires has to be unpacked too. `read` returns a file's text by its path relative to app.asar.unpacked.
+ */
+export function checkUnpackedRequires({ unpackedOnDisk, read }) {
+  const present = new Set(unpackedOnDisk)
+  const problems = []
+  for (const path of unpackedOnDisk) {
+    if (!path.startsWith('out/') || !path.endsWith('.js')) continue
+    const missing = new Set()
+    for (const [, specifier] of read(path).matchAll(/\brequire\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/gu)) {
+      const target = posix.normalize(posix.join(posix.dirname(path), specifier))
+      if (!present.has(target)) missing.add(target)
+    }
+    if (missing.size > 0) {
+      problems.push(
+        `${path} is unpacked and requires ${listed([...missing].sort())}, which stays in app.asar where it cannot be read. ` +
+          'Add it to asarUnpack in package.json.',
+      )
+    }
+  }
+  return problems
+}
+
 /** The files under a folder, as `/`-separated paths relative to it; empty when it is not there. */
 export function filesUnder(dir) {
   const found = []
@@ -273,6 +301,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const problems = [
       ...checkAsar({ packages, size }),
       ...checkUnpacked({ entries, dataBytes: size - 8 - headerSize, unpackedOnDisk }),
+      ...checkUnpackedRequires({ unpackedOnDisk, read: (path) => readFileSync(join(`${archive}.unpacked`, path), 'utf8') }),
     ]
     const fromHere = relative(process.cwd(), archive)
     const name = fromHere && !fromHere.startsWith('..') ? fromHere : archive
