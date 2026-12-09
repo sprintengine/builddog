@@ -7,6 +7,7 @@ import {
   formatUsageUsdAxis,
   usageAgentLabel,
   usageTokenTotal,
+  type UsageAgentId,
   type UsageReport,
   type UsageReportMachine,
   type UsageReportModel,
@@ -24,18 +25,21 @@ import {
   Spinner,
   Tooltip,
 } from '../ui'
+import { Meter } from '../ui/Meter'
 import { Table } from '../ui/Table'
 import { formatTimeOfDay } from '../../utils/clockFormat'
 import { UsageChart } from './UsageChart'
 import { UsageAgentKey } from './usageAgents'
 import {
   USAGE_RANGES,
+  usageCostParts,
   usageHasPeers,
   usageHeadline,
   usageMachineLine,
   usagePeriodRows,
   usageSeries,
   usageTotalsRow,
+  type UsageCostPart,
   type UsageMetric,
   type UsageRange,
   type UsageView,
@@ -71,8 +75,16 @@ const VIEWS: Array<{ value: UsageView; label: string }> = [
 let lastView: UsageView = 'cost'
 let lastRange: UsageRange = '30d'
 let lastMachine: string | null = null
+let lastAgent: UsageAgentId | null = null
+// The agents to choose from: those of the last report that counted every one,
+// since a report of one agent names that one alone.
+let knownAgents: UsageAgentId[] = []
+// False once a server older than the agent filter answered a report of one
+// agent with every agent's figures: the filter is then not offered.
+let agentFilterWorks = true
 
 const ALL_MACHINES = 'all'
+const ALL_AGENTS = 'all'
 
 const MONTH_DAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 const WEEKDAY_MONTH_DAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
@@ -89,7 +101,8 @@ export default function UsageDashboard(): JSX.Element {
   const [view, setView] = useState<UsageView>(lastView)
   const [range, setRange] = useState<UsageRange>(lastRange)
   const [machine, setMachine] = useState<string | null>(lastMachine)
-  const state = useUsageReport(range, machine)
+  const [agent, setAgent] = useState<UsageAgentId | null>(lastAgent)
+  const state = useUsageReport(range, machine, undefined, true, agent)
   const metric: UsageMetric = view === 'tokens' ? 'tokens' : 'cost'
   const report = state.answer?.report ?? null
   // A machine since forgotten is not a filter any more.
@@ -99,6 +112,19 @@ export default function UsageDashboard(): JSX.Element {
       setMachine(null)
     }
   }, [machine, report])
+
+  // A server older than the agent filter counts every agent whatever it is asked.
+  const unfiltered =
+    agent !== null && state.answer?.agent === agent && state.answer.report.agents.some((entry) => entry.id !== agent)
+  useEffect(() => {
+    if (!unfiltered) return
+    agentFilterWorks = false
+    lastAgent = null
+    setAgent(null)
+  }, [unfiltered])
+
+  if (report && !agent) knownAgents = report.agents.map((entry) => entry.id)
+  const agents = agent && !knownAgents.includes(agent) ? [...knownAgents, agent] : knownAgents
 
   const actions = (
     <>
@@ -129,6 +155,24 @@ export default function UsageDashboard(): JSX.Element {
             const chosen = next === ALL_MACHINES ? null : next
             lastMachine = chosen
             setMachine(chosen)
+          }}
+        />
+      ) : null}
+      {/* Only with more than one agent to tell apart. */}
+      {agentFilterWorks && agents.length > 1 ? (
+        <Select
+          ariaLabel={copy.usage.usageDashboard.agent}
+          size="md"
+          items={[
+            { value: ALL_AGENTS, label: copy.usage.usageDashboard.allAgents },
+            ...agents.map((id) => ({ value: id, label: usageAgentLabel(id) })),
+          ]}
+          disabled={view === 'limits'}
+          value={agent ?? ALL_AGENTS}
+          onChange={(next) => {
+            const chosen = next === ALL_AGENTS ? null : next
+            lastAgent = chosen
+            setAgent(chosen)
           }}
         />
       ) : null}
@@ -170,7 +214,7 @@ export default function UsageDashboard(): JSX.Element {
               answer={state.answer}
               loading={state.loading}
               asking={state.asking}
-              filtered={machine !== null}
+              filtered={machine !== null || agent !== null}
               error={state.error}
               onRetry={state.refresh}
             />
@@ -214,6 +258,8 @@ function UsageSpend({
     <UsageMachines report={report} metric={metric} asking={asking} muted={loading} />
   ) : null
   if (usageTokenTotal(report.totals.tokens) === 0 && report.totals.costUsd === 0) {
+    // Nothing counted yet, and the logs are being read for the first time.
+    if (report.scanning && !notice) return <EmptyState title={copy.usage.usageDashboard.readingYourAgentsSessionLogs} />
     const anyLogs = filtered || machines !== null || report.sources.some((source) => source.found > 0)
     return (
       <>
@@ -238,6 +284,7 @@ function UsageSpend({
       <UsageOverview report={report} window={window} metric={metric} muted={loading} />
       {machines}
       <UsageTotals report={report} />
+      {metric === 'cost' ? <UsageCostSplit report={report} /> : null}
       <UsageBreakdown report={report} window={window} metric={metric} />
     </>
   )
@@ -471,6 +518,56 @@ function UsageTotals({ report }: { report: UsageReport }): JSX.Element {
         ))}
       </dl>
     </section>
+  )
+}
+
+/** Where the cost went: by the kind of token, and by the speed where more than one was used. */
+function UsageCostSplit({ report }: { report: UsageReport }): JSX.Element | null {
+  const { kinds, speeds } = useMemo(() => usageCostParts(report), [report])
+  if (kinds.length === 0 && speeds.length === 0) return null
+  return (
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+      {kinds.length > 0 ? <CostParts title={copy.usage.usageDashboard.costByType} parts={kinds} /> : null}
+      {speeds.length > 0 ? <CostParts title={copy.usage.usageDashboard.costBySpeed} parts={speeds} /> : null}
+    </div>
+  )
+}
+
+function CostParts({ title, parts }: { title: string; parts: UsageCostPart[] }): JSX.Element {
+  const headingId = useId()
+  const whole = parts.reduce((sum, part) => sum + part.costUsd, 0)
+  return (
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-4">
+      <h3 id={headingId} className="m-0 text-heading font-medium text-[color:var(--text-strong)]">
+        {title}
+      </h3>
+      <ul className="m-0 grid list-none grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-3 p-0 text-body">
+        {parts.map((part) => (
+          <CostPartRow key={part.label} part={part} whole={whole} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function CostPartRow({ part, whole }: { part: UsageCostPart; whole: number }): JSX.Element {
+  const labelId = useId()
+  const share = formatUsageShare(part.costUsd, whole)
+  return (
+    <li className="col-span-4 grid grid-cols-subgrid items-center">
+      <span id={labelId} className="text-[color:var(--text-strong)]">
+        {part.label}
+      </span>
+      <Meter
+        value={whole > 0 ? (part.costUsd / whole) * 100 : 0}
+        ariaLabelledBy={labelId}
+        ariaValueText={copy.usage.usageDashboard.shareOfCostOnly(share)}
+      />
+      <span className="text-right font-medium tabular-nums text-[color:var(--text-strong)]">
+        {formatUsageUsd(part.costUsd)}
+      </span>
+      <span className="text-right tabular-nums text-[color:var(--text-muted)]">{share}</span>
+    </li>
   )
 }
 

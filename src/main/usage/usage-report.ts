@@ -61,7 +61,11 @@ export function buildUsageReport(input: {
     sessions: 0,
     requests: 0,
     unpricedTokens: 0,
+    costByKind: zeroTokens(),
+    costBySpeed: { standard: 0, fast: 0, ultrafast: 0 },
   }
+  const costByKind = totals.costByKind!
+  const costBySpeed = totals.costBySpeed!
 
   for (const row of input.rows) {
     const agent = usageAgentOf(row.providerId ?? '')
@@ -72,15 +76,30 @@ export function buildUsageReport(input: {
     const listed = pricing.ratesFor(model)
     const rates = listed ? ratesForRow(listed, row.speed, row.over) : null
     let cost: number | null = null
-    if (row.reportedCostUsd !== null && row.reportedCostUsd > 0) cost = row.reportedCostUsd
-    else if (rates) {
+    // What the row costs at list price, by the kind of token.
+    let listPrice: UsageReportTokens | null = null
+    if (rates) {
       const hourLong = Math.min(tokens.cacheWrite, row.cacheWrite1h ?? 0)
-      cost =
-        tokens.input * rates.input +
-        tokens.output * rates.output +
-        tokens.cacheRead * rates.cacheRead +
-        (tokens.cacheWrite - hourLong) * rates.cacheWrite +
-        hourLong * rates.cacheWrite1h
+      listPrice = {
+        input: tokens.input * rates.input,
+        output: tokens.output * rates.output,
+        cacheRead: tokens.cacheRead * rates.cacheRead,
+        cacheWrite: (tokens.cacheWrite - hourLong) * rates.cacheWrite + hourLong * rates.cacheWrite1h,
+      }
+    }
+    const listCost = listPrice ? usageTokenTotal(listPrice) : 0
+    if (row.reportedCostUsd !== null && row.reportedCostUsd > 0) cost = row.reportedCostUsd
+    else if (listPrice) cost = listCost
+    if (cost !== null) {
+      costBySpeed[row.speed ?? 'standard'] += cost
+      // A reported cost is shared out as the list price would share it.
+      if (listPrice && listCost > 0) {
+        const scale = cost / listCost
+        costByKind.input += listPrice.input * scale
+        costByKind.output += listPrice.output * scale
+        costByKind.cacheRead += listPrice.cacheRead * scale
+        costByKind.cacheWrite += listPrice.cacheWrite * scale
+      }
     }
     if (rates) totals.cacheSavingsUsd += tokens.cacheRead * Math.max(0, rates.input - rates.cacheRead)
 

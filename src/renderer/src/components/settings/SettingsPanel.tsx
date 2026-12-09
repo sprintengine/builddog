@@ -109,6 +109,8 @@ import {
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
 import { useSurfaceBackNav } from '../workspace/globalSurface/surfaceBackNav'
 import { getSettingDescriptor, type SettingDescriptor } from './settingsRegistry'
+import { buildSettingsSearchIndex, searchSettings, spotlightSettings } from './settingsSearch'
+import { SettingsSearchField } from './SettingsSearchField'
 import { TicketTrackersTab } from './TicketTrackersTab'
 import { UpdateChannelSettings } from './UpdateChannelSettings'
 import { AppVersionRow } from './AppVersionRow'
@@ -791,11 +793,14 @@ export default function SettingsPanel({
     onTabChangeRef.current?.(tabId, how)
   }, [])
 
+  const searchingRef = useRef(false)
   useEffect(() => {
     const resolved = resolveInitialSettingsTab(initialTab)
     if (isSettingsTabId(resolved) || (typeof resolved === 'string' && resolved.startsWith(MODULE_SECTION_TAB_PREFIX))) {
       setActiveSettingsTab(resolved)
-      window.requestAnimationFrame(() => tabRefs.current[resolved]?.focus())
+      // A search moves the page as its words are typed, and the next letter
+      // belongs in the field: focus stays there.
+      if (!searchingRef.current) window.requestAnimationFrame(() => tabRefs.current[resolved]?.focus())
     } else if (resolved === null) {
       // Back to a page that was opened plainly: its first section.
       setActiveSettingsTab('general')
@@ -1035,6 +1040,62 @@ export default function SettingsPanel({
   const [barSlotEl, setBarSlotEl] = useState<HTMLElement | null>(null)
   const barSlot = useMemo(() => ({ el: barSlotEl }), [barSlotEl])
 
+  // Search over the settings (settingsSearch.ts), shown by contrast (owner,
+  // 2026-12-09): while the field holds words, the sections that hold nothing
+  // found drop back, the page moves to the section of the best match, and on
+  // the page everything but the found settings is dimmed. No colour is added:
+  // what was found keeps its full ink and the rest drops back. Emptying the field puts everything back.
+  const [searchQuery, setSearchQuery] = useState('')
+  const searchIndex = useMemo(
+    () =>
+      buildSettingsSearchIndex(
+        visibleSettingsTabs.map((tab) => ({ id: tab.id, label: tab.label, terms: tab.description })),
+        clientSupports('tailnet-admin') ? 'tailnet' : 'browsers',
+      ),
+    [visibleSettingsTabs],
+  )
+  const searchResults = useMemo(() => searchSettings(searchIndex, searchQuery), [searchIndex, searchQuery])
+  const searching = searchQuery.trim() !== ''
+  searchingRef.current = searching
+  // The sections that hold something found, in the order the rail draws them.
+  const searchSections = useMemo(() => {
+    const found = new Set(searchResults.map((result) => result.tab))
+    return visibleSettingsTabs.map((tab) => tab.id).filter((id) => found.has(id))
+  }, [searchResults, visibleSettingsTabs])
+  // Typing moves the page to the best match, in place: a search is one stop in
+  // the window's history, not one for each letter.
+  const changeSearchQuery = useCallback(
+    (next: string) => {
+      setSearchQuery(next)
+      const best = searchSettings(searchIndex, next)[0]
+      if (best) showSettingsTab(best.tab, { inPlace: true })
+    },
+    [searchIndex, showSettingsTab],
+  )
+  const stepSearchSection = useCallback(
+    (direction: 1 | -1) => {
+      if (searchSections.length === 0) return
+      const at = searchSections.indexOf(activeSettingsTab)
+      const next = searchSections[(at + direction + searchSections.length) % searchSections.length]
+      showSettingsTab(next, { inPlace: true })
+    },
+    [searchSections, activeSettingsTab, showSettingsTab],
+  )
+  // What the page lights: the found settings of the section on screen. A
+  // section found by its own name is the result as a whole, so nothing on its
+  // page drops back.
+  const spotlightLabels = useMemo(() => {
+    const here = searchResults.filter((result) => result.tab === activeSettingsTab)
+    if (here.some((result) => result.section && result.byName)) return []
+    return here.filter((result) => !result.section).map((result) => result.label)
+  }, [searchResults, activeSettingsTab])
+  const bodyRef = useRef<HTMLDivElement | null>(null)
+  const spotlightLayerRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (spotlightLabels.length === 0 || !bodyRef.current || !spotlightLayerRef.current) return
+    return spotlightSettings(bodyRef.current, spotlightLayerRef.current, spotlightLabels)
+  }, [spotlightLabels])
+
   const idleSuspendDescriptor = getSettingDescriptor('terminal-idle-suspend-minutes')
   const keepRecentAliveDescriptor = getSettingDescriptor('terminal-keep-recent-alive')
   const backgroundModeDescriptor = getSettingDescriptor('keep-running-in-background')
@@ -1087,7 +1148,7 @@ export default function SettingsPanel({
   // its labels on, and the inset is what keeps a row's hover fill off the edge.
   // It scrolls here too — the category list outgrows a short window, and the
   // shell's aside does not scroll for it.
-  const sidebarNode = (
+  const sectionsNode = (
     <div
       role="tablist"
       aria-label={appCopy.settings.settingsPanel.settingsCategories}
@@ -1105,6 +1166,7 @@ export default function SettingsPanel({
                 }}
                 tab={tab}
                 active={activeSettingsTab === tab.id}
+                dimmed={searching && !searchSections.includes(tab.id)}
                 badge={tab.id === 'general' ? updateBadges.general : tab.id === 'agents' ? updateBadges.agents : null}
                 onClick={() => showSettingsTab(tab.id)}
                 onKeyDown={(event) => onSettingsTabKeyDown(event, tabIndexById.get(tab.id) ?? 0)}
@@ -1114,6 +1176,19 @@ export default function SettingsPanel({
         </div>
       ))}
     </div>
+  )
+  // The search heads the column, outside the scrollport, so it stays put while
+  // the sections or the results scroll under it.
+  const sidebarNode = (
+    <>
+      <SettingsSearchField
+        query={searchQuery}
+        onQueryChange={changeSearchQuery}
+        onStep={stepSearchSection}
+        nothingFound={searching && searchResults.length === 0}
+      />
+      {sectionsNode}
+    </>
   )
 
   // Form tabs read in a capped measure; catalog/table tabs (tile grids, the
@@ -1128,7 +1203,7 @@ export default function SettingsPanel({
       : 'mx-auto max-w-[720px]'
 
   const bodyContent = (
-    <div className={measure}>
+    <div className={`relative ${measure ?? ''}`} ref={bodyRef}>
       {/* Built-in tabs self-title via their own section headings and the rail
           orientation, so they take no page header. Module-contributed sections
           render a third-party component with no title of its own, so the host
@@ -1580,6 +1655,10 @@ export default function SettingsPanel({
         </div>
       ) : null}
 
+      {/* What a search found is lit here: settingsSearch.ts draws into it. Last
+          in the page, so it paints over the rows without a layer of its own. */}
+      <div ref={spotlightLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0" />
+
       {chrome === 'panel' ? (
         <div className="mt-6 flex justify-end">
           <GhostButton size="md" onClick={onClose}>
@@ -1652,13 +1731,15 @@ const SettingsTabButton = React.forwardRef<
   {
     tab: SettingsTabDescriptor
     active: boolean
+    /** A search is on and found nothing in this section: the row drops back. */
+    dimmed?: boolean
     /** An update waiting on this tab (owner ruling 2026-09-25): General's app
      *  update, Agents' CLI updates. Null or 0 draws nothing. */
     badge?: SettingsUpdateBadge | null
     onClick: () => void
     onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void
   }
->(function SettingsTabButton({ tab, active, badge, onClick, onKeyDown }, ref) {
+>(function SettingsTabButton({ tab, active, dimmed, onClick, badge, onKeyDown }, ref) {
   const Icon = tab.icon ?? tab.moduleSection?.icon
   const shownBadge = badge && badge.count > 0 ? badge : null
   return (
@@ -1682,7 +1763,7 @@ const SettingsTabButton = React.forwardRef<
       tabIndex={active ? 0 : -1}
       onClick={onClick}
       onKeyDown={onKeyDown}
-      className="text-body leading-5"
+      className={`text-body leading-5 transition-opacity ${dimmed ? 'opacity-35' : ''}`}
     >
       {Icon ? (
         <Icon

@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { open, readdir, readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import { copy } from '../../shared/copy'
 
@@ -103,6 +104,38 @@ export type UsageCacheEntry = {
   /** Studio transcripts: the chat, and every CLI session its turns ran. */
   studio?: { workspaceId: string; agentId: string; root: string; links: string[] }
   buckets: UsageBucket[]
+  /** Where the session's logs were read to, so that the next read takes up from there. Absent, they are read whole. */
+  resume?: ClaudeResume | CodexResume
+}
+
+/** Where a log was read to: the offset after its last whole line, and the bytes just before it, which tell a log that was rewritten. */
+export type UsageFileMark = { at: number; tail: string }
+
+/** One of a log's last replies: `[key, at, model, input, output, cacheRead, cacheWrite, cacheWrite1h, speed]`. */
+export type ClaudeRecent = [string, number, string, number, number, number, number, number, UsageSpeed | null]
+
+export type ClaudeResume = {
+  kind: 'claude'
+  /** Each log of the session, by its path, with the last replies first seen in it. */
+  files: Record<string, UsageFileMark & { recent: ClaudeRecent[] }>
+  /** A short hash of every reply counted, end to end. */
+  keys: string
+  /** The CLI's own title, apart from a name the person gave. */
+  title: string | null
+  named?: string
+}
+
+export type CodexResume = UsageFileMark & {
+  kind: 'codex'
+  model: string
+  /** The service tier in force: null before any thread settings, '' for standard. */
+  speed: UsageSpeed | '' | null
+  /** Whether the rollout has per-response records, and so ignores its running totals. */
+  records: boolean
+  /** The last running total read. */
+  total: number[] | null
+  /** A short hash of every response counted, end to end. */
+  ids: string
 }
 
 /** One workspace's chats under one root: their logs are named `<chatKey>/<agent>` in the database, `chatKey` being `<store>/<chat>`. */
@@ -161,14 +194,21 @@ const GROK_PROVIDER = 'grok-agent'
  * so a marker is in a line's bytes exactly when it is in the decoded line,
  * whatever else the line holds. A line keeps a CRLF's carriage return, which
  * JSON reads as whitespace.
+ *
+ * Reading starts at `start`, and the answer is the offset after the last
+ * whole line read, where a later read takes up. With `whole: false` a last
+ * line with no newline yet is left for that later read, since its writer may
+ * not have finished it.
  */
 export async function forEachLine(
   path: string,
   keep: (line: Buffer) => boolean,
   onLine: (line: string) => void,
-  options: { yieldEveryBytes?: number; chunkBytes?: number } = {},
-): Promise<void> {
-  const stream = createReadStream(path, { highWaterMark: options.chunkBytes ?? 1 << 20 })
+  options: { yieldEveryBytes?: number; chunkBytes?: number; start?: number; whole?: boolean } = {},
+): Promise<number> {
+  const start = options.start ?? 0
+  const stream = createReadStream(path, { highWaterMark: options.chunkBytes ?? 1 << 20, start })
+  let read = 0
   // The start of a line that runs past the chunks read so far, joined once its end comes.
   let carry: Buffer[] = []
   let carried = 0
@@ -179,6 +219,7 @@ export async function forEachLine(
   try {
     for await (const chunk of stream as AsyncIterable<Buffer>) {
       sinceYield += chunk.length
+      read += chunk.length
       let from = 0
       let at = chunk.indexOf(NEWLINE)
       if (carry.length && at >= 0) {
@@ -207,11 +248,45 @@ export async function forEachLine(
         await new Promise((resolve) => setImmediate(resolve))
       }
     }
-    if (carry.length) take(Buffer.concat(carry))
+    if (carry.length && options.whole !== false) {
+      take(Buffer.concat(carry))
+      carried = 0
+    }
   } finally {
     stream.destroy()
   }
+  return start + read - carried
 }
+
+/** The bytes just before `at` in a log, as text that a cache can keep. */
+async function tailOf(path: string, at: number): Promise<string> {
+  const length = Math.min(TAIL_BYTES, at)
+  if (length <= 0) return ''
+  const file = await open(path, 'r')
+  try {
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, at - length)
+    return buffer.subarray(0, bytesRead).toString('base64')
+  } finally {
+    await file.close()
+  }
+}
+
+const TAIL_BYTES = 48
+
+/** Whether a log still holds what was read of it: it is at least as long, and the bytes before the mark are the same. */
+async function markHolds(path: string, mark: UsageFileMark): Promise<boolean> {
+  try {
+    if ((await stat(path)).size < mark.at) return false
+    return (await tailOf(path, mark.at)) === mark.tail
+  } catch {
+    return false
+  }
+}
+
+const SHORT_HASH_LENGTH = 8
+
+/** Forty-eight bits of a key's hash: enough to tell one session's replies apart, in eight characters. */
+const shortHash = (key: string): string => createHash('sha1').update(key).digest('base64').slice(0, SHORT_HASH_LENGTH)
 
 const NEWLINE = 0x0a
 
@@ -461,6 +536,7 @@ function addUsage(
   counts: UsageCounts,
   speed?: UsageSpeed,
   more: { cacheWrite1h?: number; prompt?: number } = {},
+  sign: 1 | -1 = 1,
 ): void {
   const hour = hourOf(at)
   const over = promptStep(more.prompt ?? 0)
@@ -474,14 +550,18 @@ function addUsage(
       bucket[11] = over
     }
   }
-  for (let index = 0; index < 6; index += 1) bucket[3 + index] = (bucket[3 + index] as number) + counts[index]!
+  for (let index = 0; index < 6; index += 1) bucket[3 + index] = (bucket[3 + index] as number) + sign * counts[index]!
   const hourLong = Math.min(counts[3], more.cacheWrite1h ?? 0)
   if (hourLong > 0) {
     bucket[9] ??= null
-    bucket[10] = (bucket[10] ?? 0) + hourLong
+    bucket[10] = (bucket[10] ?? 0) + sign * hourLong
   }
   buckets.set(key, bucket)
 }
+
+/** The key `addUsage` files a bucket under, for a bucket read back from the cache. */
+const bucketKey = (bucket: UsageBucket): string =>
+  `${bucket[0]}|${bucket[1]}|${bucket[2]}|${bucket[9] ?? ''}|${bucket[11] || ''}`
 
 // Claude Code stamps each reply's usage with the speed it ran at.
 const claudeSpeed = (usage: Record<string, unknown>): UsageSpeed | undefined =>
@@ -493,6 +573,90 @@ function codexSpeed(tier: unknown): UsageSpeed | undefined {
   if (tier === 'priority' || tier === 'fast') return 'fast'
   if (tier === 'ultrafast') return 'ultrafast'
   return undefined
+}
+
+/** One Claude Code reply, as its log records it. */
+type ClaudeReply = { key: string | null; at: number; model: string; counts: number[]; speed?: UsageSpeed }
+
+/** A reply's usage from one log record, or null for a record that is not a counted reply. */
+function claudeReplyOf(record: Record<string, unknown>): ClaudeReply | null {
+  if (record.type !== 'assistant') return null
+  const copiedFrom = str(record.session_id)
+  if (copiedFrom && copiedFrom !== str(record.sessionId)) return null
+  const message = rec(record.message)
+  const usage = rec(message?.usage)
+  if (!message || !usage) return null
+  const model = str(message.model) ?? 'unknown'
+  if (model === '<synthetic>') return null
+  const at = timeOf(record.timestamp)
+  if (at === null) return null
+  const messageId = str(message.id)
+  const requestId = str(record.requestId)
+  const speed = claudeSpeed(usage)
+  return {
+    key: messageId || requestId ? `${messageId ?? ''}|${requestId ?? ''}` : null,
+    at,
+    model,
+    counts: [
+      num(usage.input_tokens),
+      num(usage.output_tokens),
+      num(usage.cache_read_input_tokens),
+      num(usage.cache_creation_input_tokens),
+      // The part of the cache writes that went to the one-hour cache.
+      num(rec(usage.cache_creation)?.ephemeral_1h_input_tokens),
+    ],
+    ...(speed ? { speed } : {}),
+  }
+}
+
+/** Count one reply into its bucket, or with `sign` -1 take it back out. */
+function countClaudeReply(buckets: Map<string, UsageBucket>, reply: ClaudeReply, sign: 1 | -1 = 1): void {
+  const [input, output, cacheRead, cacheWrite, hourLong] = reply.counts as [number, number, number, number, number]
+  addUsage(
+    buckets,
+    reply.at,
+    reply.model,
+    '',
+    [input, output, cacheRead, cacheWrite, 1, 0],
+    reply.speed,
+    { cacheWrite1h: hourLong, prompt: input + cacheRead + cacheWrite },
+    sign,
+  )
+}
+
+/** Raise a reply's counts to a later block's, where that block's are larger. Says whether any moved. */
+function growClaudeReply(known: ClaudeReply, later: ClaudeReply): boolean {
+  let grew = false
+  for (let index = 0; index < 5; index += 1) {
+    if (later.counts[index]! > known.counts[index]!) {
+      known.counts[index] = later.counts[index]!
+      grew = true
+    }
+  }
+  known.speed ??= later.speed
+  return grew
+}
+
+const claudeRecentOf = (reply: ClaudeReply): ClaudeRecent => [
+  reply.key ?? '',
+  reply.at,
+  reply.model,
+  reply.counts[0]!,
+  reply.counts[1]!,
+  reply.counts[2]!,
+  reply.counts[3]!,
+  reply.counts[4]!,
+  reply.speed ?? null,
+]
+
+/** How many of a log's last replies a resumed read may still raise: a reply's blocks are written one after another. */
+const CLAUDE_RECENT = 2
+
+/** A session's title records, read from its main log. `titles.named` is the name a person gave with `/rename`. */
+function readClaudeTitle(record: Record<string, unknown>, titles: { cli: string | null; named?: string | null }): void {
+  if (record.type === 'custom-title' && typeof record.customTitle === 'string') titles.named = str(record.customTitle)
+  if (record.type === 'ai-title') titles.cli = str(record.aiTitle) ?? titles.cli
+  if (record.type === 'summary' && !titles.cli) titles.cli = str(record.summary)
 }
 
 /**
@@ -508,71 +672,165 @@ function codexSpeed(tier: unknown): UsageSpeed | undefined {
  *   were first written, so they are skipped here.
  * - Subagent logs repeat some of the parent's replies; the per-session key
  *   dedupes those too.
+ *
+ * `known` is the session as the cache has it. When it says where each log was
+ * read to, and each log still begins as it did, only what was appended since
+ * is read (`resumeClaude`); otherwise every log is read whole.
  */
-export async function foldClaude(group: Group, yieldEveryBytes?: number): Promise<UsageCacheEntry> {
+export async function foldClaude(
+  group: Group,
+  yieldEveryBytes?: number,
+  known?: UsageCacheEntry,
+): Promise<UsageCacheEntry> {
+  if (known?.resume?.kind === 'claude') {
+    const resumed = await resumeClaude(group, known, known.resume, yieldEveryBytes)
+    if (resumed) return resumed
+  }
   const entry = blankEntry(group, CLAUDE_PROVIDER)
   const sessionId = basename(group.main, '.jsonl')
-  const requests = new Map<string, { at: number; model: string; counts: number[]; speed?: UsageSpeed }>()
+  const requests = new Map<string, ClaudeReply>()
   let anonymous = 0
   // The name a person gave with `/rename` wins over the CLI's own title, which
   // the CLI writes again after it on every save. An empty one clears it.
-  let named: string | null | undefined
+  const titles: { cli: string | null; named?: string | null } = { cli: null }
+  const files: ClaudeResume['files'] = {}
   for (const file of group.files) {
     const isMain = file === group.main && file.endsWith(`${sep}${sessionId}.jsonl`)
-    await forEachLine(
+    // The replies first seen in this log, in order: its last few may still grow.
+    const order: string[] = []
+    const at = await forEachLine(
       file,
       (line) => CLAUDE_REPLY(line) || (isMain && (CLAUDE_TITLE(line) || !entry.cwd)),
       (line) => {
         const record = parseJson(line)
         if (!record) return
         entry.cwd ??= str(record.cwd)
-        if (isMain && record.type === 'custom-title' && typeof record.customTitle === 'string')
-          named = str(record.customTitle)
-        if (isMain && record.type === 'ai-title') entry.title = str(record.aiTitle) ?? entry.title
-        if (isMain && record.type === 'summary' && !entry.title) entry.title = str(record.summary)
-        if (record.type !== 'assistant') return
-        const copiedFrom = str(record.session_id)
-        if (copiedFrom && copiedFrom !== str(record.sessionId)) return
-        const message = rec(record.message)
-        const usage = rec(message?.usage)
-        if (!message || !usage) return
-        const model = str(message.model) ?? 'unknown'
-        if (model === '<synthetic>') return
-        const at = timeOf(record.timestamp)
-        if (at === null) return
-        const counts = [
-          num(usage.input_tokens),
-          num(usage.output_tokens),
-          num(usage.cache_read_input_tokens),
-          num(usage.cache_creation_input_tokens),
-          // The part of the cache writes that went to the one-hour cache.
-          num(rec(usage.cache_creation)?.ephemeral_1h_input_tokens),
-        ]
-        const messageId = str(message.id)
-        const requestId = str(record.requestId)
-        const key = messageId || requestId ? `${messageId ?? ''}|${requestId ?? ''}` : `anon:${anonymous++}`
-        const speed = claudeSpeed(usage)
-        const known = requests.get(key)
-        if (known) {
-          // A later block of the same reply: its usage is the more complete one.
-          for (let index = 0; index < 5; index += 1)
-            known.counts[index] = Math.max(known.counts[index]!, counts[index]!)
-          known.speed ??= speed
-        } else requests.set(key, { at, model, counts, ...(speed ? { speed } : {}) })
+        if (isMain) readClaudeTitle(record, titles)
+        const reply = claudeReplyOf(record)
+        if (!reply) return
+        const key = reply.key ?? `anon:${anonymous++}`
+        const seen = requests.get(key)
+        // A later block of the same reply: its usage is the more complete one.
+        if (seen) growClaudeReply(seen, reply)
+        else {
+          requests.set(key, reply)
+          if (reply.key) order.push(key)
+        }
       },
-      { yieldEveryBytes },
+      { yieldEveryBytes, whole: false },
     )
+    files[file] = {
+      at,
+      tail: await tailOf(file, at),
+      recent: order.slice(-CLAUDE_RECENT).map((key) => claudeRecentOf(requests.get(key)!)),
+    }
   }
   const buckets = new Map<string, UsageBucket>()
-  for (const { at, model, counts, speed } of requests.values()) {
-    addUsage(buckets, at, model, '', [counts[0]!, counts[1]!, counts[2]!, counts[3]!, 1, 0], speed, {
-      cacheWrite1h: counts[4]!,
-      prompt: counts[0]! + counts[2]! + counts[3]!,
-    })
+  const keys: string[] = []
+  for (const reply of requests.values()) {
+    countClaudeReply(buckets, reply)
+    if (reply.key) keys.push(shortHash(reply.key))
   }
   entry.sessionId = sessionId
-  entry.title = named ?? entry.title
+  entry.title = titles.named ?? titles.cli
   entry.buckets = [...buckets.values()]
+  entry.resume = {
+    kind: 'claude',
+    files,
+    keys: keys.join(''),
+    title: titles.cli,
+    ...(titles.named ? { named: titles.named } : {}),
+  }
+  return entry
+}
+
+/**
+ * Fold what was appended to a Claude Code session's logs since they were last
+ * read, onto what was counted then. Null when a log no longer begins as it
+ * did (it was rewritten, or replaced by another), and the session is read
+ * whole instead.
+ *
+ * A reply is told from one already counted by a short hash of its key, kept
+ * for every reply of the session, so a subagent's log that repeats its
+ * parent's replies still counts them once. The last few replies of each log
+ * are kept with their counts, since a reply's later blocks may arrive after
+ * the read that first saw it, and raise it.
+ */
+async function resumeClaude(
+  group: Group,
+  known: UsageCacheEntry,
+  resume: ClaudeResume,
+  yieldEveryBytes?: number,
+): Promise<UsageCacheEntry | null> {
+  for (const file of group.files) {
+    const mark = resume.files[file]
+    if (mark && !(await markHolds(file, mark))) return null
+  }
+  const entry = blankEntry(group, CLAUDE_PROVIDER)
+  const sessionId = basename(group.main, '.jsonl')
+  entry.cwd = known.cwd
+  const titles: { cli: string | null; named?: string | null } = { cli: resume.title, named: resume.named }
+  const buckets = new Map(known.buckets.map((bucket) => [bucketKey(bucket), [...bucket] as UsageBucket]))
+  const keys = new Set<string>()
+  for (let index = 0; index < resume.keys.length; index += SHORT_HASH_LENGTH)
+    keys.add(resume.keys.slice(index, index + SHORT_HASH_LENGTH))
+  const files: ClaudeResume['files'] = {}
+  for (const file of group.files) {
+    const isMain = file === group.main && file.endsWith(`${sep}${sessionId}.jsonl`)
+    const mark = resume.files[file]
+    const recent = new Map<string, ClaudeReply>()
+    for (const [key, at, model, input, output, cacheRead, cacheWrite, hourLong, speed] of mark?.recent ?? [])
+      recent.set(key, {
+        key,
+        at,
+        model,
+        counts: [input, output, cacheRead, cacheWrite, hourLong],
+        ...(speed ? { speed } : {}),
+      })
+    const at = await forEachLine(
+      file,
+      (line) => CLAUDE_REPLY(line) || (isMain && (CLAUDE_TITLE(line) || !entry.cwd)),
+      (line) => {
+        const record = parseJson(line)
+        if (!record) return
+        entry.cwd ??= str(record.cwd)
+        if (isMain) readClaudeTitle(record, titles)
+        const reply = claudeReplyOf(record)
+        if (!reply) return
+        if (!reply.key) return countClaudeReply(buckets, reply)
+        const seen = recent.get(reply.key)
+        if (seen) {
+          // A later block of a reply this log already counted: counted again at its fuller size.
+          const before: ClaudeReply = { ...seen, counts: [...seen.counts] }
+          if (!growClaudeReply(seen, reply)) return
+          countClaudeReply(buckets, before, -1)
+          countClaudeReply(buckets, seen)
+          return
+        }
+        const hash = shortHash(reply.key)
+        if (keys.has(hash)) return
+        keys.add(hash)
+        recent.set(reply.key, reply)
+        countClaudeReply(buckets, reply)
+      },
+      { yieldEveryBytes, whole: false, start: mark?.at ?? 0 },
+    )
+    files[file] = {
+      at,
+      tail: await tailOf(file, at),
+      recent: [...recent.values()].slice(-CLAUDE_RECENT).map(claudeRecentOf),
+    }
+  }
+  entry.sessionId = sessionId
+  entry.title = titles.named ?? titles.cli
+  entry.buckets = [...buckets.values()].filter((bucket) => bucket[7] > 0)
+  entry.resume = {
+    kind: 'claude',
+    files,
+    keys: [...keys].join(''),
+    title: titles.cli,
+    ...(titles.named ? { named: titles.named } : {}),
+  }
   return entry
 }
 
@@ -591,17 +849,56 @@ export async function foldClaude(group: Group, yieldEveryBytes?: number): Promis
  * the responses before the first carry the tier it names: settings change
  * between turns far more rarely than they stay put. A rollout with none (an
  * `exec` run, an app-server thread) is read at standard speed.
+ *
+ * `known` is the rollout as the cache has it. When it says where the rollout
+ * was read to, and the rollout still begins as it did, only what was appended
+ * since is read, onto what was counted then. Two things an appended part can
+ * say change how the part before it was counted, and the rollout is then read
+ * whole: its first thread settings, and its first per-response record after
+ * only running totals.
  */
-export async function foldCodex(group: Group, yieldEveryBytes?: number): Promise<UsageCacheEntry> {
+export async function foldCodex(
+  group: Group,
+  yieldEveryBytes?: number,
+  known?: UsageCacheEntry,
+): Promise<UsageCacheEntry> {
+  const resume = known?.resume?.kind === 'codex' ? known.resume : null
+  if (known && resume && (await markHolds(group.main, resume))) {
+    const resumed = await readCodex(group, yieldEveryBytes, { entry: known, resume })
+    if (resumed) return resumed
+  }
+  return (await readCodex(group, yieldEveryBytes, null))!
+}
+
+async function readCodex(
+  group: Group,
+  yieldEveryBytes: number | undefined,
+  from: { entry: UsageCacheEntry; resume: CodexResume } | null,
+): Promise<UsageCacheEntry | null> {
   const entry = blankEntry(group, CODEX_PROVIDER)
-  let model = 'unknown'
+  if (from) {
+    entry.sessionId = from.entry.sessionId
+    entry.cwd = from.entry.cwd
+    entry.title = from.entry.title
+  }
+  let model = from?.resume.model ?? 'unknown'
   const responses = new Set<string>()
-  const buckets = new Map<string, UsageBucket>()
-  let hasRecords = false
+  for (let index = 0; from && index < from.resume.ids.length; index += SHORT_HASH_LENGTH)
+    responses.add(from.resume.ids.slice(index, index + SHORT_HASH_LENGTH))
+  const buckets = new Map<string, UsageBucket>(
+    (from?.entry.buckets ?? []).map((bucket) => [bucketKey(bucket), [...bucket] as UsageBucket]),
+  )
+  let hasRecords = from?.resume.records ?? false
   // `null` until the first thread settings say; what came before them is kept
   // aside and given the first tier named.
-  let speed: UsageSpeed | undefined | null = null
+  let speed: UsageSpeed | undefined | null = from
+    ? from.resume.speed === null
+      ? null
+      : from.resume.speed || undefined
+    : null
   let firstSpeed: UsageSpeed | undefined
+  // What an appended part says that changes how the part before it was counted.
+  let reread = false
   const early: Array<{ at: number; model: string; counts: UsageCounts; prompt: number }> = []
   const fallback: Array<{
     at: number
@@ -610,11 +907,12 @@ export async function foldCodex(group: Group, yieldEveryBytes?: number): Promise
     prompt: number
     speed: UsageSpeed | undefined | null
   }> = []
-  let previousTotal: number[] | null = null
-  await forEachLine(
+  let previousTotal: number[] | null = from?.resume.total ?? null
+  const at = await forEachLine(
     group.main,
     (line) => CODEX_RECORD(line) || (!entry.title && CODEX_USER_MESSAGE(line)),
     (line) => {
+      if (reread) return
       const record = parseJson(line)
       if (!record) return
       const payload = rec(record.payload)
@@ -633,6 +931,7 @@ export async function foldCodex(group: Group, yieldEveryBytes?: number): Promise
         if (settings && 'service_tier' in settings) {
           const named = codexSpeed(settings.service_tier)
           if (speed === null) {
+            if (from) reread = true
             firstSpeed = named
             for (const item of early.splice(0))
               addUsage(buckets, item.at, item.model, '', item.counts, named, { prompt: item.prompt })
@@ -646,8 +945,10 @@ export async function foldCodex(group: Group, yieldEveryBytes?: number): Promise
       if (record.type === 'token_usage_record' && payload) {
         const usage = rec(payload.usage)
         const id = str(payload.response_id)
-        if (!usage || (id && responses.has(id))) return
-        if (id) responses.add(id)
+        const hash = id ? shortHash(id) : null
+        if (!usage || (hash && responses.has(hash))) return
+        if (hash) responses.add(hash)
+        if (from && !hasRecords) reread = true
         hasRecords = true
         const input = num(usage.input_tokens)
         const cached = Math.min(input, num(usage.cached_input_tokens))
@@ -686,8 +987,9 @@ export async function foldCodex(group: Group, yieldEveryBytes?: number): Promise
         entry.title = str(payload.message)?.split('\n')[0]?.slice(0, 120) ?? null
       }
     },
-    { yieldEveryBytes },
+    { yieldEveryBytes, whole: false, start: from?.resume.at ?? 0 },
   )
+  if (reread) return null
   // No thread settings at all: standard speed.
   for (const item of early) addUsage(buckets, item.at, item.model, '', item.counts, undefined, { prompt: item.prompt })
   if (!hasRecords)
@@ -697,6 +999,16 @@ export async function foldCodex(group: Group, yieldEveryBytes?: number): Promise
       })
   if (!entry.sessionId) entry.sessionId = basename(group.main, '.jsonl')
   entry.buckets = [...buckets.values()]
+  entry.resume = {
+    kind: 'codex',
+    at,
+    tail: await tailOf(group.main, at),
+    model,
+    speed: speed === null ? null : (speed ?? ''),
+    records: hasRecords,
+    total: previousTotal,
+    ids: [...responses].join(''),
+  }
   return entry
 }
 
@@ -1192,6 +1504,11 @@ export type UsageScanHooks = {
    * the same groups and answers the same `removed`.
    */
   part?: { index: number; count: number }
+  /**
+   * The sessions that the cache holds with a note of where their logs were
+   * read to, by group key, so that a log which grew is read from there.
+   */
+  known?: Readonly<Record<string, UsageCacheEntry>>
 }
 
 /** Which of `count` parts a group falls in, by its key. */
@@ -1267,9 +1584,10 @@ async function scanGroups(
     if (hooks.shouldStop?.()) break
     try {
       let entry: UsageCacheEntry
-      if (group.src === 'claude-code') entry = await foldClaude(group, hooks.yieldEveryBytes)
+      const known = hooks.known?.[group.key]
+      if (group.src === 'claude-code') entry = await foldClaude(group, hooks.yieldEveryBytes, known)
       else if (group.src === 'codex') {
-        entry = await foldCodex(group, hooks.yieldEveryBytes)
+        entry = await foldCodex(group, hooks.yieldEveryBytes, known)
         entry.title = codexNames.get(entry.sessionId) ?? entry.title
       } else if (group.src === 'opencode') entry = await foldOpencode(group, databases)
       else if (group.src === 'gemini') entry = await foldGemini(group)

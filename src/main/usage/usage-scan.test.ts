@@ -662,8 +662,9 @@ test('a Claude Code log written with CRLF counts what the same log with LF does'
   const crlf = (await scan()).entries
   assert.equal(lf.length, 1)
   assert.deepEqual(
-    crlf.map(({ fp: _fp, ...entry }) => entry),
-    lf.map(({ fp: _fp, ...entry }) => entry),
+    // Where each was read to differs with the bytes of its line endings.
+    crlf.map(({ fp: _fp, resume: _resume, ...entry }) => entry),
+    lf.map(({ fp: _fp, resume: _resume, ...entry }) => entry),
   )
   assert.equal(crlf[0]!.title, 'Fix the café')
 })
@@ -749,4 +750,141 @@ test('a scan in parts folds every changed session exactly once between them', as
     results.map((result) => result.groups),
     [12, 12, 12],
   )
+})
+
+// ── Reading only what was appended ───────────────────────────────────────────
+
+/** Scan, then scan again with what the first scan kept, as the service does. */
+async function scanAgain(first: UsageCacheEntry[]): Promise<UsageCacheEntry[]> {
+  const known = Object.fromEntries(first.map((entry) => [entry.key, entry]))
+  const previous = Object.fromEntries(first.map((entry) => [entry.key, entry.fp]))
+  const entries: UsageCacheEntry[] = []
+  await runUsageScan(roots, previous, { onEntry: (entry) => entries.push(entry), known })
+  return entries
+}
+
+const counted = (entry: UsageCacheEntry) =>
+  [...entry.buckets].map((bucket) => bucket.slice(0, 9).concat(bucket[10] ?? 0, bucket[11] ?? 0)).sort()
+
+test('a Claude Code log that grew is read from where the last read stopped, and counts what a whole read does', async () => {
+  const sid = '44444444-5555-6666-7777-888888888888'
+  const folder = join(roots.claudeProjects, '-repo')
+  const log = join(folder, `${sid}.jsonl`)
+  const side = join(folder, sid, 'subagents', 'agent-a.jsonl')
+  await mkdir(join(folder, sid, 'subagents'), { recursive: true })
+  const head = [
+    assistant(sid, 'msg_1', 'req_1', { input_tokens: 10, output_tokens: 5 }, 1),
+    // The first block of a reply whose later blocks arrive after the first read.
+    assistant(sid, 'msg_2', 'req_2', { input_tokens: 20, output_tokens: 1 }, 2),
+  ]
+  const tail = [
+    assistant(sid, 'msg_2', 'req_2', { input_tokens: 20, output_tokens: 90 }, 2),
+    assistant(sid, 'msg_3', 'req_3', { input_tokens: 30, output_tokens: 7 }, 70),
+    { type: 'ai-title', aiTitle: 'Named later' },
+  ]
+  // A subagent's log, written after the first read, that repeats one of its parent's replies.
+  const subagent = [
+    assistant(sid, 'msg_1', 'req_1', { input_tokens: 10, output_tokens: 5 }, 1),
+    assistant(sid, 'msg_s', 'req_s', { input_tokens: 4, output_tokens: 4 }, 71),
+  ]
+  // The first read ends in the middle of a line, which is left for the next.
+  const half = JSON.stringify(tail[0]).slice(0, 40)
+  await writeFile(log, jsonl(head) + half)
+  const first = (await scan()).entries
+  assert.equal(
+    first[0]!.buckets.reduce((sum, bucket) => sum + bucket[4], 0),
+    6,
+  )
+
+  await writeFile(log, jsonl(head) + jsonl(tail))
+  await writeFile(side, jsonl(subagent))
+  const resumed = await scanAgain(first)
+
+  await rm(join(home, '.claude'), { recursive: true })
+  await mkdir(join(folder, sid, 'subagents'), { recursive: true })
+  await writeFile(log, jsonl(head) + jsonl(tail))
+  await writeFile(side, jsonl(subagent))
+  const whole = (await scan()).entries
+  assert.deepEqual(counted(resumed[0]!), counted(whole[0]!))
+  assert.equal(resumed[0]!.title, 'Named later')
+  assert.equal(
+    resumed[0]!.buckets.reduce((sum, bucket) => sum + bucket[7], 0),
+    4,
+    'four replies, the repeated one once',
+  )
+})
+
+test('only the appended part of a log is read; a log that was rewritten is read whole', async () => {
+  const sid = '55555555-6666-7777-8888-999999999999'
+  const folder = join(roots.claudeProjects, '-repo')
+  const log = join(folder, `${sid}.jsonl`)
+  await mkdir(folder, { recursive: true })
+  const reply = (id: string, input: number, minutes: number, end = 'one') =>
+    assistant(sid, `msg_${id}`, `req_${id}`, { input_tokens: input, output_tokens: 1 }, minutes, { end })
+  await writeFile(log, jsonl([reply('a', 111, 1), reply('b', 222, 2)]))
+  const first = (await scan()).entries
+  const input = (entries: UsageCacheEntry[]) => entries[0]!.buckets.reduce((sum, bucket) => sum + bucket[3], 0)
+  assert.equal(input(first), 333)
+
+  // The same length and the same last line, with its first reply changed where a resumed read never looks.
+  await writeFile(log, jsonl([reply('a', 999, 1), reply('b', 222, 2), reply('c', 5, 3)]))
+  assert.equal(input(await scanAgain(first)), 338, 'the first reply as it was counted, and the new one')
+
+  // The bytes just before the mark changed: not the log that was read, so all of it is read.
+  await writeFile(log, jsonl([reply('a', 999, 1), reply('b', 222, 2, 'two'), reply('c', 5, 3)]))
+  assert.equal(input(await scanAgain(first)), 1226)
+
+  // Shorter than it was read to: read whole.
+  await writeFile(log, jsonl([reply('a', 7, 1)]))
+  assert.equal(input(await scanAgain(first)), 7)
+})
+
+test('Codex: a rollout that grew is read from where it stopped, and read whole when its past would be counted otherwise', async () => {
+  const day = join(roots.codexHome, 'sessions', '2026', '10', '08')
+  await mkdir(day, { recursive: true })
+  const rollout = join(day, 'rollout-2026-10-08-grow.jsonl')
+  const record = (id: string, input: number) => ({
+    type: 'token_usage_record',
+    timestamp: at(1),
+    payload: { response_id: id, model: 'gpt-5-codex', usage: { input_tokens: input, output_tokens: 1 } },
+  })
+  const settings = (tier: string) => ({
+    type: 'event_msg',
+    timestamp: at(1),
+    payload: { type: 'thread_settings_applied', thread_settings: { service_tier: tier } },
+  })
+  const meta = { type: 'session_meta', timestamp: at(0), payload: { id: 'thread-grow' } }
+  const input = (entries: UsageCacheEntry[], speed: string | null) =>
+    entries[0]!.buckets.filter((bucket) => (bucket[9] ?? null) === speed).reduce((sum, bucket) => sum + bucket[3], 0)
+
+  await writeFile(rollout, jsonl([meta, settings('priority'), record('r1', 100)]))
+  const first = (await scan()).entries
+  assert.equal(input(first, 'fast'), 100)
+  // A response written again, a new one, and a change of tier for the one after it.
+  await writeFile(
+    rollout,
+    jsonl([
+      meta,
+      settings('priority'),
+      record('r1', 100),
+      record('r1', 100),
+      record('r2', 20),
+      settings('default'),
+      record('r3', 3),
+    ]),
+  )
+  const grown = await scanAgain(first)
+  assert.equal(input(grown, 'fast'), 120)
+  assert.equal(input(grown, null), 3)
+  assert.equal(grown[0]!.sessionId, 'thread-grow')
+
+  // A rollout with no thread settings yet is counted at standard speed. Its first settings name the
+  // tier of what came before them too, so the rollout is read whole.
+  await writeFile(rollout, jsonl([meta, record('r1', 100)]))
+  const plain = (await scan()).entries
+  assert.equal(input(plain, null), 100)
+  await writeFile(rollout, jsonl([meta, record('r1', 100), settings('priority'), record('r2', 20)]))
+  const named = await scanAgain(plain)
+  assert.equal(input(named, 'fast'), 120)
+  assert.equal(input(named, null), 0)
 })

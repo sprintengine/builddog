@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Added (a usage report that does not wait, by agent, and where the cost went)
+
+- `usage.report` takes `quick: true`: the answer comes at once from the last
+  read of the logs and the price list at hand, a read starts behind it when
+  one is due, and the report's `scanning` says that its figures may move.
+  `wait: true` answers after the read and the price fetch that are running or
+  due. A window asks with `quick`, then with `wait` when the answer said
+  `scanning`. Without `quick` the first report of a run waits for a read, as
+  it always did, so an older client is served as before; an older Studio
+  ignores both and answers after its read, without `scanning`.
+- `usage.report` takes `agents`, a list of agent ids to count alone. Each
+  machine's part is of those agents too.
+- `UsageReport.totals.costByKind` and `.costBySpeed`: the cost by the kind of
+  token it was spent on, and by the speed it was spent at. Both are optional,
+  and a client shows nothing for a Studio that sends neither.
+
 ### Added (what a usage row's price depends on)
 
 - `usage.rows` takes `tiers: true` (`UsageWireArgs`), and a row then may end

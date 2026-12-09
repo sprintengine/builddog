@@ -53,7 +53,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
    The nav is at its top, and the headline, the paragraph and the button
    stand in the middle of the space under it. The laptop's section follows,
    below the fold. */
-.top { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; background: radial-gradient(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219); }
+.top { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px), radial-gradient(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219); }
 .top .nav { width: 100%; }
 .nav, .hero { position: relative; z-index: 1; }
 .hero { flex: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 1312px; margin: 0 auto; padding: clamp(28px, 6vh, 72px) clamp(20px, 5vw, 56px) clamp(56px, 13vh, 150px); }
@@ -62,7 +62,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .free { font-size: 0.95rem; color: rgba(25, 13, 8, 0.82); }
 
 /* The closing section, on orange, with the footer at its foot. */
-.end { background: radial-gradient(75% 60% at 50% 104%, #ff9050, transparent 68%), linear-gradient(28deg, #d82f18, #f84924 46%, #fb5a2a); text-align: center; padding: clamp(64px, 10vw, 130px) 0 0; }
+.end { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px), radial-gradient(75% 60% at 50% 104%, #ff9050, transparent 68%), linear-gradient(28deg, #d82f18, #f84924 46%, #fb5a2a); text-align: center; padding: clamp(64px, 10vw, 130px) 0 0; }
 .end img { width: clamp(88px, 11vw, 132px); height: auto; margin: 0 auto 26px; }
 .end .actions { justify-content: center; margin-top: 28px; gap: 14px 24px; }
 .link { font-size: 0.98rem; font-weight: 500; text-underline-offset: 4px; }

@@ -12362,6 +12362,12 @@ export const en = {
       secureStorageIsUnavailableSo: 'Secure storage is unavailable, so this is kept for the current session only.',
     },
     // src/renderer/src/components/settings/settingsRegistry.ts
+    // src/renderer/src/components/settings/SettingsSearchField.tsx
+    settingsSearch: {
+      search: 'Search',
+      searchSettings: 'Search settings',
+      noSettingsFound: 'No settings found',
+    },
     settingsRegistry: {
       keepRunningWhenTheLast: 'Keep running when the last window closes',
       pauseIdleTerminalsAfter: 'Pause idle terminals after',
@@ -16977,6 +16983,11 @@ export const en = {
       share: 'Share',
       sessions: 'Sessions',
       cacheSavings: 'Cache savings',
+      agent: 'Agent',
+      allAgents: 'All agents',
+      costByType: 'Cost by type',
+      costBySpeed: 'Cost by speed',
+      shareOfCostOnly: (share: string) => `${share} of cost`,
       totals: 'Totals',
       breakdown: 'Breakdown',
       breakDownBy: 'Break down by',
@@ -17010,6 +17021,9 @@ export const en = {
       uncachedInput: 'Uncached input',
       cacheWrites: 'Cache writes',
       output: 'Output',
+      standardSpeed: 'Standard',
+      fastSpeed: 'Fast',
+      ultrafastSpeed: 'Ultrafast',
       offlineFiguresFrom: (at: string | null) => (at === null ? 'Offline' : `Offline, figures from ${at}`),
       thisMachine: 'This machine',
       readingItsLogs: 'Reading its logs…',

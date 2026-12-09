@@ -6,6 +6,7 @@ import {
   monotonePath,
   niceScale,
   periodIndex,
+  usageCostParts,
   usageMachineLine,
   usagePeriodCosts,
   usagePeriodRows,
@@ -171,4 +172,27 @@ test('each machine says where its figures came from, and why one is not counted'
   assert.deepEqual(line({ status: 'unsupported' }), ['Update BuildDog on mac-mini to include its usage', 'warn', false])
   assert.deepEqual(line({ status: 'unauthorized' }), ['This pairing may not read its usage', 'warn', false])
   assert.deepEqual(line({ status: 'error' }), ['Its usage could not be read', 'warn', false])
+})
+
+test('the cost splits by kind, dearest first, and by speed only when more than one was used', () => {
+  const report = (costBySpeed: { standard: number; fast: number; ultrafast: number }) =>
+    ({
+      totals: { costByKind: { input: 1, output: 30, cacheRead: 12, cacheWrite: 0 }, costBySpeed },
+    }) as unknown as UsageReport
+  const mixed = usageCostParts(report({ standard: 40, fast: 3, ultrafast: 0 }))
+  assert.deepEqual(
+    mixed.kinds.map((part) => [part.label, part.costUsd]),
+    [
+      ['Output', 30],
+      ['Cached input', 12],
+      ['Uncached input', 1],
+    ],
+  )
+  assert.deepEqual(
+    mixed.speeds.map((part) => part.label),
+    ['Standard', 'Fast'],
+  )
+  assert.deepEqual(usageCostParts(report({ standard: 43, fast: 0, ultrafast: 0 })).speeds, [])
+  // A report from a BuildDog that does not split its cost.
+  assert.deepEqual(usageCostParts({ totals: {} } as unknown as UsageReport), { kinds: [], speeds: [] })
 })

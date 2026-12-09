@@ -52,6 +52,8 @@
            frame in the hero's middle stop or in the cream, so that nothing
            shows between the frame that the OS paints and this document's. */
         --hero: radial-gradient(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219);
+        /* The cream's diagonal lines, drawn in white over the orange. */
+        --hero-lines: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px);
         --paper: repeating-linear-gradient(45deg, rgba(25, 13, 8, 0.04) 0 1px, transparent 1px 12px) #f5eddc;
         --ink: #190d08;
         --ink-soft: rgba(25, 13, 8, 0.82);
@@ -82,7 +84,7 @@
       body {
         /* The ground fills the whole window, so the rounded corners of a
            frameless window clip the gradient itself and show no seam. */
-        background: var(--hero);
+        background: var(--hero-lines), var(--hero);
         color: var(--ink-soft);
         font-family: var(--ui);
         font-size: 13px;
