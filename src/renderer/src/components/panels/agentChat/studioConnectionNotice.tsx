@@ -67,7 +67,9 @@ export const StudioConnectionNotice = React.memo(function StudioConnectionNotice
   const away = useEnvironmentAway(route, label)
   // The name the person gave the machine, where they gave one.
   const chosen = useEnvironmentMachineName(route ? { route, name: label ?? route } : null)
-  const words = route ? environmentReachWords(reach, away, chosen || label || route) : studioConnectionWords(state)
+  const words = route
+    ? environmentReachWords(reach && chosen ? { ...reach, name: chosen } : reach, away, chosen || label || route)
+    : studioConnectionWords(state)
   const reconnecting = route
     ? reach === null || reach.kind === 'up' || reach.kind === 'connecting'
     : state === 'reconnecting'
