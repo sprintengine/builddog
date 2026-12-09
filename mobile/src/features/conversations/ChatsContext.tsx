@@ -120,6 +120,12 @@ export interface ChatsValue {
    */
   poll: () => Promise<void>;
   /**
+   * A poll for a change that a desktop has just said. It never joins a read
+   * that is already out, which may have set out before the change: it waits
+   * for that read to land and then polls.
+   */
+  pollAfterChange: () => Promise<void>;
+  /**
    * Hear each paired desktop say that its chat list changed, or its
    * connection come back, while the returned stop is not called
    * (`watchDesktopChatList`). The list reads again when it hears; this only
@@ -534,6 +540,13 @@ export function ChatsProvider({
     if (joined && joined.clients === chatClients) return joined.reading;
     return start("recent", true);
   }, [chatClients, start]);
+  // A read that is out may have set out before the change was said, so it is
+  // waited for, and the desktops due a read are asked once more after it.
+  const pollAfterChange = useCallback(async () => {
+    const out = inFlight.current;
+    if (out) await out.reading.catch(() => undefined);
+    return poll();
+  }, [poll]);
   // The screenshot harness's fake desktop says nothing, so it is not listened to.
   const followChanges = useCallback(
     (onChanged: () => void) => {
@@ -909,6 +922,7 @@ export function ChatsProvider({
       failures,
       stale,
       poll,
+      pollAfterChange,
       followChanges,
       loaded,
       refreshing,
@@ -935,6 +949,7 @@ export function ChatsProvider({
       failures,
       stale,
       poll,
+      pollAfterChange,
       followChanges,
       listedChats,
       loaded,

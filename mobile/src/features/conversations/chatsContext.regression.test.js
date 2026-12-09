@@ -646,3 +646,19 @@ test("the list hears every paired desktop say that its chats changed, until it l
   stop();
   assert.equal(h.watches.size, 0);
 });
+
+test("a read for a change waits out a read already under way and reads again, where a poll would join it", async () => {
+  const h = await coldStart();
+  // A poll joins the read that focus started, which may predate the change.
+  let before = h.reads.list;
+  void h.value().revalidate();
+  await h.value().poll();
+  await drain();
+  assert.equal(h.reads.list - before, 2, "one read of each desktop");
+  // A read for a change heard meanwhile reads once more after it lands.
+  before = h.reads.list;
+  void h.value().revalidate();
+  await h.value().pollAfterChange();
+  await drain();
+  assert.equal(h.reads.list - before, 4, "the read under way, then one more of each desktop");
+});
