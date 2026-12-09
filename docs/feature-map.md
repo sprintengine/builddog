@@ -816,12 +816,13 @@ row is found once it has a line there), and the field is
 `src/renderer/src/components/settings/settingsSearch.test.ts`,
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 
-**Colour themes** (Settings ▸ Appearance: BuildDog's twelve themes, then the ones that the window's server serves from
+**Colour themes** (Settings ▸ Appearance: BuildDog's fourteen themes, then the ones that the window's server serves from
 extensions, and the theme for each side of System): Dark and Light are the base stylesheet in
-`src/renderer/src/assets/index.css`, keyed on `data-mode`. The other ten are files of colours in `src/shared/themes/`,
+`src/renderer/src/assets/index.css`, keyed on `data-mode`. The other twelve are files of colours in `src/shared/themes/`,
 read by `src/shared/themes/built-in-themes.ts` and completed from their seven required colours by
 `src/shared/themes/complete-theme.ts`. The names and the colour check are in
-`packages/extension-sdk/src/content-themes.ts`. The window sets a theme's colours as variables on the root with
+`packages/extension-sdk/src/content-themes.ts`. BuildDog Light and BuildDog Dark set `sideLines`, which the
+`.side-lines` rule in `index.css` draws as fine diagonal lines over the app rail and the chat list. The window sets a theme's colours as variables on the root with
 `src/renderer/src/hooks/useAppTheme.ts` and `src/renderer/src/utils/themePaint.ts`, and stores a copy that
 `src/renderer/public/boot-theme.js` paints before the first frame. An extension's themes are fetched and checked by
 `src/renderer/src/utils/servedThemes.ts`, listed by `src/renderer/src/components/settings/AppThemePicker.tsx` and

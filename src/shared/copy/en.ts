@@ -13121,6 +13121,8 @@ export const en = {
     // src/shared/app-theme.ts
     appTheme: {
       matchSystem: 'Match system',
+      buildDogLight: 'BuildDog Light',
+      buildDogDark: 'BuildDog Dark',
       dark: 'Dark',
       light: 'Light',
       paper: 'Paper',
