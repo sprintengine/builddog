@@ -54,45 +54,52 @@ export default function CliIcon({ cli, className }: { cli: AgentCli; className?:
   }
 
   if (iconKind === 'zai') {
-    // A simple, original "Z" tile mark (theme-adaptive via currentColor) that
-    // reads as the Z.AI runtime. Swap this branch's contents for Z.AI's official
-    // brand SVG if/when one is bundled.
+    // Z.AI's own mark, from the logo that Z.AI's developer docs show
+    // (docs.z.ai, logo/light.svg). The logo is a black tile with a white Z, so
+    // here the tile takes currentColor and the Z is cut out of it. The thin
+    // grey outline that the docs draw around the tile is left off, and the box
+    // has a margin so that the solid tile looks no bigger than the other marks.
     return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-        <rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" strokeWidth="1.7" />
+      <svg
+        className={className}
+        viewBox="-12 -12 184 184"
+        fill="currentColor"
+        aria-hidden="true"
+        xmlns="http://www.w3.org/2000/svg"
+      >
         <path
-          d="M8.25 8.5H15.75L8.25 15.5H15.75"
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          fillRule="evenodd"
+          clipRule="evenodd"
+          d="M22.6191 1.66699H137.381C148.952 1.66699 158.333 11.0475 158.333 22.6191V137.381C158.333 148.952 148.952 158.333 137.381 158.333H22.6191C11.0475 158.333 1.66699 148.952 1.66699 137.381V22.6191C1.66699 11.0475 11.0475 1.66699 22.6191 1.66699ZM82.771 33.208L75.0661 44.157C74.4609 45.0175 73.6581 45.7202 72.7251 46.2063C71.7922 46.6924 70.7562 46.9476 69.7043 46.9506H27.7104V33.1629L82.771 33.208ZM135.083 33.2075L68.9835 126.837H24.917L91.0167 33.2075H135.083ZM77.2741 126.837L85.024 115.843C85.6316 114.988 86.4359 114.292 87.3692 113.814C88.3025 113.336 89.3372 113.089 90.3859 113.095H132.335V126.612L77.2741 126.837Z"
         />
       </svg>
     )
   }
 
   if (iconKind === 'grok') {
-    // A simple, original slash tile mark (theme-adaptive via currentColor) that
-    // reads as the Grok Build runtime. Swap this branch's contents for xAI's
-    // official brand SVG if/when one is bundled.
+    // The Grok mark, as the Grok website draws it in its own header with
+    // currentColor (grok.com/product/build, the Grok Build page).
     return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-        <rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" strokeWidth="1.7" />
-        <path
-          d="M14.75 7.75L9.25 16.25M9.25 7.75L12 12"
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+      <svg
+        className={className}
+        viewBox="0 0 34 32"
+        fill="currentColor"
+        aria-hidden="true"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path d="M13.374 20.5407L24.4555 12.3506C24.9988 11.9491 25.7753 12.1057 26.0342 12.7294C27.3966 16.0185 26.7879 19.9712 24.0772 22.6851C21.3666 25.3989 17.595 25.9941 14.1477 24.6386L10.3818 26.3843C15.7832 30.0806 22.3422 29.1665 26.4409 25.0601C29.692 21.8051 30.6989 17.3683 29.7574 13.3673L29.7659 13.3758C28.4006 7.49809 30.1016 5.14871 33.5859 0.344576C33.6683 0.230667 33.7508 0.116757 33.8333 0L29.2482 4.59055V4.57631L13.3712 20.5436" />
+        <path d="M11.0867 22.5312C7.20979 18.8234 7.87821 13.0852 11.1862 9.77618C13.6323 7.3271 17.64 6.32755 21.1385 7.79698L24.8959 6.05986C24.219 5.57005 23.3514 5.04322 22.3559 4.67301C17.8562 2.81914 12.469 3.7418 8.81115 7.40114C5.29271 10.9238 4.18626 16.3402 6.08628 20.9621C7.5056 24.4164 5.17893 26.8597 2.8352 29.3259C2.00465 30.2001 1.17126 31.0744 0.5 31.9999L11.0838 22.534" />
       </svg>
     )
   }
 
   if (iconKind === 'kimi') {
     // A simple, original "K" tile mark (theme-adaptive via currentColor) that
-    // reads as the Kimi runtimes. Swap this branch's contents for Moonshot's
-    // official brand SVG if/when one is bundled.
+    // reads as the Kimi runtimes. Moonshot AI publishes the Kimi logo on its
+    // brand page (kimi.ai/resources/kimi-brand), but its logo terms
+    // (kimi.ai/policies/logo-usage-terms) license the logo for editorial,
+    // media and non-commercial use only and forbid recolouring it, so the
+    // official mark is not swapped in until that is cleared.
     return (
       <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
         <rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" strokeWidth="1.7" />
@@ -108,26 +115,28 @@ export default function CliIcon({ cli, className }: { cli: AgentCli; className?:
   }
 
   if (iconKind === 'cursor') {
-    // A simple, original pointer tile mark (theme-adaptive via currentColor)
-    // that reads as the Cursor CLI. Swap this branch's contents for Anysphere's
-    // official brand SVG if/when one is bundled.
+    // Cursor's cube, the 2D one-colour logo from the brand assets that Cursor
+    // publishes on its brand page (cursor.com/brand, General Logos, Cube,
+    // CUBE_2D_LIGHT.svg).
     return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-        <rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" strokeWidth="1.7" />
-        <path
-          d="M9.25 7.75L15.5 12.1L12.4 13L11.2 16.25L9.25 7.75Z"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinejoin="round"
-        />
+      <svg
+        className={className}
+        viewBox="0 0 466.73 532.09"
+        fill="currentColor"
+        aria-hidden="true"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path d="M457.43,125.94L244.42,2.96c-6.84-3.95-15.28-3.95-22.12,0L9.3,125.94c-5.75,3.32-9.3,9.46-9.3,16.11v247.99c0,6.65,3.55,12.79,9.3,16.11l213.01,122.98c6.84,3.95,15.28,3.95,22.12,0l213.01-122.98c5.75-3.32,9.3-9.46,9.3-16.11v-247.99c0-6.65-3.55-12.79-9.3-16.11h-.01ZM444.05,151.99l-205.63,356.16c-1.39,2.4-5.06,1.42-5.06-1.36v-233.21c0-4.66-2.49-8.97-6.53-11.31L24.87,145.67c-2.4-1.39-1.42-5.06,1.36-5.06h411.26c5.84,0,9.49,6.33,6.57,11.39h-.01Z" />
       </svg>
     )
   }
 
   if (iconKind === 'muse') {
     // A simple, original peak tile mark (theme-adaptive via currentColor) that
-    // reads as the Muse Code runtime. Deliberately not Meta's own mark — swap
-    // this branch's contents for the official brand SVG if/when one is bundled.
+    // reads as the Muse Code runtime. Deliberately not Meta's own mark. Meta
+    // has published no mark for Muse Code (checked on 2026-12-09 against its
+    // launch post on research.meta.ai and its developer site dev.meta.ai), so
+    // swap this branch's contents for the official mark once Meta publishes one.
     return (
       <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
         <rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" strokeWidth="1.7" />
@@ -143,19 +152,19 @@ export default function CliIcon({ cli, className }: { cli: AgentCli; className?:
   }
 
   if (iconKind === 'antigravity') {
-    // A simple, original "A" tile mark (theme-adaptive via currentColor) that
-    // reads as the Antigravity CLI. Swap this branch's contents for Google's
-    // official brand SVG if/when one is bundled.
+    // Antigravity's one-colour icon, from the press assets that Google
+    // publishes on the Antigravity press page (antigravity.google/press,
+    // antigravity-icon__one-color.svg). The box is the icon's own 180 box
+    // trimmed to the mark, so that it sits at the size of the other marks.
     return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-        <rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" strokeWidth="1.7" />
-        <path
-          d="M8 16.25L12 7.75L16 16.25M9.4 13.25H14.6"
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+      <svg
+        className={className}
+        viewBox="22.5 28 134.4 124"
+        fill="currentColor"
+        aria-hidden="true"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" />
       </svg>
     )
   }
