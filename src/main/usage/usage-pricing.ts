@@ -353,7 +353,21 @@ export function createPricingStore(deps: PricingStoreDeps) {
     return createPricing(current.table, { source: fresh ? 'live' : 'cached', fetchedAt: current.fetchedAt })
   }
 
+  const dueNow = (): boolean =>
+    (current ? now() - current.fetchedAt : Infinity) >= LIVE_TTL_MS && now() - lastAttemptAt >= RETRY_AFTER_MS
+
   return {
+    /**
+     * The prices at hand, without waiting on the network: the copy on disk, or
+     * the bundled table. When the live list is due, its fetch starts behind
+     * the answer, and `refreshing` says so.
+     */
+    async peek(): Promise<{ pricing: UsagePricing; refreshing: boolean }> {
+      await loadFromDisk()
+      const refreshing = pending !== null || dueNow()
+      if (refreshing) void this.get().catch(() => undefined)
+      return { pricing: snapshot(), refreshing }
+    },
     /** The prices to use now; `force` fetches the live list again (a refresh asked for by hand). */
     get(options: { force?: boolean } = {}): Promise<UsagePricing> {
       pending ??= (async () => {

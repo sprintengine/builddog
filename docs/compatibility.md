@@ -229,6 +229,17 @@ as before, because it would skip a row whose eleventh member is not a speed;
 an older machine ignores `tiers`, and its rows are priced as before: every
 cache write at the five-minute rate, and no long-context price.
 
+A window's own `usage.report` (2026-12-09) may ask with `quick`, which answers
+at once from the last read of the logs and says `scanning` when a read is
+running behind the answer, and then with `wait`, which answers after that
+read. A client that sends neither is answered as before, after the first read
+of a run. A BuildDog that knows neither ignores them and answers after its
+read, with no `scanning`, so the window draws that answer and asks no more.
+`agents` counts some agents alone, and an older BuildDog ignores it and counts
+every one; a window that sees more than the agent it asked for in the answer
+stops offering the filter. The report's `costByKind` and `costBySpeed` are optional, and a
+window shows nothing for a BuildDog that sends neither.
+
 A machine's Canvas boards reach another device on the BuildDog protocol
 (`canvas.*`, capability `canvas-boards`, 2026-11-13); the `canvas` socket and the
 `canvas-machine-boards` and `canvas-live-boards` tailnet capabilities it replaced

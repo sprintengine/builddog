@@ -562,7 +562,13 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
     const mode = request.peers ?? 'cached'
     const { from, to } = request
     const [local] = await Promise.all([
-      deps.service.localRows({ from, to, refresh: mode === 'cached' && request.refresh === true }),
+      deps.service.localRows({
+        from,
+        to,
+        refresh: mode === 'cached' && request.refresh === true,
+        quick: request.quick === true,
+        wait: request.wait === true,
+      }),
       load(),
     ])
     const peers = deps.peers()
@@ -589,13 +595,14 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
       },
       ...peers.map(machineOf).sort((a, b) => a.label.localeCompare(b.label)),
     ]
-    const inWindow = (row: FleetRow): boolean => row.hour >= from && row.hour < to
+    const agents = request.agents?.length ? new Set(request.agents) : null
+    const inWindow = (row: FleetRow): boolean => row.hour >= from && row.hour < to && (!agents || agents.has(row.agent))
     const rowsOf = new Map<string, FleetMachineRows>()
     rowsOf.set(LOCAL_USAGE_MACHINE_ID, {
       id: LOCAL_USAGE_MACHINE_ID,
       local: true,
       scannedAt: local.scannedAt,
-      rows: fleetRowsOf(local.rows),
+      rows: agents ? fleetRowsOf(local.rows).filter((row) => agents.has(row.agent)) : fleetRowsOf(local.rows),
     })
     for (const machine of machines) {
       if (machine.id === LOCAL_USAGE_MACHINE_ID || !machine.counted) continue
@@ -631,16 +638,19 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
     const chosen = wanted ? mergeFleetRows([...rowsOf.values()].filter((machine) => wanted.has(machine.id))) : everyone
     return {
       ok: true,
-      report: buildUsageReport({
-        rows: speedRowsOf(chosen.rows),
-        from,
-        to,
-        scannedAt: local.scannedAt,
-        sources: local.sources,
-        pricing: local.pricing,
-        machines: parts,
-        sharedSessions: chosen.sharedSessions,
-      }),
+      report: {
+        ...buildUsageReport({
+          rows: speedRowsOf(chosen.rows),
+          from,
+          to,
+          scannedAt: local.scannedAt,
+          sources: local.sources,
+          pricing: local.pricing,
+          machines: parts,
+          sharedSessions: chosen.sharedSessions,
+        }),
+        ...(local.scanning ? { scanning: true } : {}),
+      },
     }
   }
 

@@ -198,6 +198,58 @@ test('with no other machine paired, nothing about machines is shown or asked', a
   expect(view.querySelector('button[aria-label="Machine"]')).toBeNull()
 })
 
+test('the first answer is what was last counted; when the logs are still being read, the next waits for them', async () => {
+  const fresh = { ...REPORT, totals: { ...REPORT.totals, costUsd: 2000 } }
+  chatStoresDouble.usageReport = async (request: UsageReportRequest) => {
+    requests.push(request)
+    return { ok: true, report: request.quick ? { ...REPORT, scanning: true } : fresh }
+  }
+  const view = await mount()
+  expect(requests.map((request) => [request.quick ?? false, request.wait ?? false])).toEqual([
+    [true, false],
+    [false, true],
+  ])
+  expect(view.textContent).toContain('$2,000.00')
+})
+
+test('a read that is never heard back from says so, and does not leave the old figures as the count', async () => {
+  chatStoresDouble.usageReport = async (request: UsageReportRequest) => {
+    requests.push(request)
+    return request.quick ? { ok: true, report: { ...REPORT, scanning: true } } : { ok: false, message: 'timed out' }
+  }
+  const view = await mount()
+  expect(requests).toHaveLength(2)
+  expect(view.textContent).toContain('Usage could not be read')
+  expect([...view.querySelectorAll('button')].some((button) => button.textContent === 'Try again')).toBe(true)
+})
+
+test('the cost is shown by the kind of token, and one agent can be picked', async () => {
+  answer = {
+    ok: true,
+    report: {
+      ...REPORT,
+      totals: {
+        ...REPORT.totals,
+        costByKind: { input: 100, output: 800, cacheRead: 300, cacheWrite: 34.5 },
+        costBySpeed: { standard: 1234.5, fast: 0, ultrafast: 0 },
+      },
+    },
+  }
+  const view = await mount()
+  const kinds = [...view.querySelectorAll('h3')].find(
+    (heading) => heading.textContent === 'Cost by type',
+  )?.parentElement
+  expect([...(kinds?.querySelectorAll('li') ?? [])].map((item) => item.textContent)).toEqual([
+    'Output$800.0064.8%',
+    'Cached input$300.0024.3%',
+    'Uncached input$100.008.1%',
+    'Cache writes$34.502.8%',
+  ])
+  // Everything ran at standard speed, so there is nothing to tell apart by speed.
+  expect(view.textContent).not.toContain('Cost by speed')
+  expect(view.querySelector('[aria-label="Agent"]')).not.toBeNull()
+})
+
 // Last: the pick outlives the dashboard for this session of the window, as the range does.
 test('one machine can be picked, without asking the machines again', async () => {
   answer = { ok: true, report: { ...REPORT, machines: MACHINES } }
@@ -213,4 +265,20 @@ test('one machine can be picked, without asking the machines again', async () =>
   await act(async () => (option as HTMLElement).click())
   expect(requests.at(-1)).toMatchObject({ peers: 'cached', machines: ['mini'] })
   expect(requests).toHaveLength(3)
+})
+
+// Very last: once a server is seen to ignore the agent filter, the filter is not offered again.
+test('a server that counts every agent whatever it is asked is not offered the agent filter', async () => {
+  Element.prototype.scrollIntoView ??= () => undefined
+  const view = await mount()
+  const select = view.querySelector<HTMLButtonElement>('button[aria-label="Agent"]')
+  expect(select).not.toBeNull()
+  await act(async () => select!.click())
+  const option = [...document.querySelectorAll('[role="option"]')].find((entry) => entry.textContent === 'OpenCode')
+  expect(option).toBeDefined()
+  await act(async () => (option as HTMLElement).click())
+  expect(requests.some((request) => request.agents?.[0] === 'opencode')).toBe(true)
+  // The answer still named both agents, so the filter did nothing.
+  expect(view.querySelector('button[aria-label="Agent"]')).toBeNull()
+  expect(requests.at(-1)?.agents).toBeUndefined()
 })

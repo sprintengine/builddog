@@ -214,6 +214,41 @@ export function usageTotalsRow(tokens: UsageReportTokens): Array<{ label: string
   ]
 }
 
+export type UsageCostPart = { label: string; costUsd: number }
+
+/**
+ * The cost by the kind of token it was spent on, dearest first, and by the
+ * speed it was spent at. A kind or a speed that cost nothing is left out, and
+ * the speeds are empty when everything ran at standard speed, since one row
+ * saying all of it would say nothing. Both are empty for a report from a
+ * BuildDog that does not split its cost.
+ */
+export function usageCostParts(report: UsageReport): { kinds: UsageCostPart[]; speeds: UsageCostPart[] } {
+  const words = copy.usage.usageDashboardModel
+  const spent = (parts: UsageCostPart[]): UsageCostPart[] =>
+    parts.filter((part) => part.costUsd > 0).sort((a, b) => b.costUsd - a.costUsd)
+  const kind = report.totals.costByKind
+  const speed = report.totals.costBySpeed
+  const speeds = speed
+    ? spent([
+        { label: words.standardSpeed, costUsd: speed.standard },
+        { label: words.fastSpeed, costUsd: speed.fast },
+        { label: words.ultrafastSpeed, costUsd: speed.ultrafast },
+      ])
+    : []
+  return {
+    kinds: kind
+      ? spent([
+          { label: words.output, costUsd: kind.output },
+          { label: words.cachedInput, costUsd: kind.cacheRead },
+          { label: words.cacheWrites, costUsd: kind.cacheWrite },
+          { label: words.uncachedInput, costUsd: kind.input },
+        ])
+      : [],
+    speeds: speeds.length > 1 ? speeds : [],
+  }
+}
+
 export type UsageMachineLine = {
   text: string
   /** `muted` for a machine counted as it should be, `warn` for one counted from an old answer or not at all. */
