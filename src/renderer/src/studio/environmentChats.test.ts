@@ -4,6 +4,7 @@ import { afterEach, test } from 'vitest'
 import type { StudioClient, StudioClientState } from '../../../../packages/client-runtime/src/public'
 import type { ConversationSessionSummary } from '../../../shared/conversation-runtime'
 import { withEnvironmentSessions } from '../hooks/conversationSessionsStore'
+import type { WindowActivity, WindowActivityState } from '../utils/windowActivity'
 import {
   createEnvironmentChatSource,
   environmentChatSourceFor,
@@ -11,6 +12,7 @@ import {
   environmentTargetsToFollow,
   followEnvironmentChats,
   followedEnvironmentChats,
+  movesSessionList,
   type EnvironmentChatSource,
 } from './environmentChats'
 import type { EnvironmentHold } from './environmentStudio'
@@ -155,6 +157,71 @@ test("the window's one session list is its own Studio's, and hears every followe
   followEnvironmentChats([])
   assert.deepEqual(followedEnvironmentChats(), [])
   assert.equal(machine.released(), 1, 'a route no longer followed lets its connection go')
+})
+
+test('a step or a usage report there leaves the list alone, and a hidden window reads it once it is seen', async () => {
+  const machine = fakeEnvironment('env-box', [session('w-1')])
+  let state: WindowActivityState = { visible: true, focused: true }
+  const watchers = new Set<(state: WindowActivityState) => void>()
+  const activity: WindowActivity = {
+    get: () => state,
+    subscribe(listener) {
+      watchers.add(listener)
+      return () => watchers.delete(listener)
+    },
+    dispose: () => undefined,
+  }
+  const show = (visible: boolean) => {
+    state = { visible, focused: visible }
+    for (const listener of [...watchers]) listener(state)
+  }
+  const source = createEnvironmentChatSource(
+    { route: 'ssh:box', name: 'build-box' },
+    { hold: () => machine.hold, settleMs: 1, activity, cache: null, snapshots: null },
+  )
+  source.subscribe(() => undefined)
+  await settle()
+  const before = machine.lists()
+  const event = (type: string) => ({ type, sessionId: 's-w-1', workspaceId: 'w-1', agentId: 'agent-1' })
+
+  for (const type of ['tool_started', 'tool_output', 'usage_updated']) machine.push(event(type))
+  await settle()
+  assert.equal(machine.lists(), before, 'a step and a usage report move nothing the list shows')
+  machine.push(event('turn_completed'))
+  await settle()
+  assert.equal(machine.lists(), before + 1, 'a turn ending does')
+
+  show(false)
+  machine.push(event('turn_started'))
+  machine.push(event('approval_requested'))
+  await settle()
+  assert.equal(machine.lists(), before + 1, 'nothing is read while the window is hidden')
+  show(true)
+  await settle()
+  assert.equal(machine.lists(), before + 2, 'what moved is read once when it is seen again')
+  show(false)
+  show(true)
+  await settle()
+  assert.equal(machine.lists(), before + 2, 'nothing more when nothing moved')
+  source.close()
+})
+
+test('only a step or a usage report is left out of what reads the list again', () => {
+  for (const type of ['tool_started', 'tool_output', 'usage_updated'] as const)
+    assert.equal(movesSessionList({ type }), false, type)
+  for (const type of [
+    'session_started',
+    'session_updated',
+    'session_closed',
+    'user_message',
+    'turn_started',
+    'approval_requested',
+    'approval_resolved',
+    'turn_completed',
+    'turn_failed',
+    'subagent_status',
+  ] as const)
+    assert.equal(movesSessionList({ type }), true, type)
 })
 
 test('a source closed is not read again', async () => {

@@ -43,7 +43,8 @@ import {
 // the window's client of it (`environmentStudio.ts`). Two lists:
 //
 // - its sessions (`session.list`), read again whenever its
-//   `conversation.events` push says a session moved, and once more after every
+//   `conversation.events` push says a session moved (a step or a usage report
+//   does not count: `movesSessionList`), and once more after every
 //   reconnect, keyed by chat address (`<environmentId>:<workspaceId>`), the
 //   environment's own id as its welcome says it, so a chat is never taken for
 //   another machine's chat of the same id;
@@ -64,7 +65,7 @@ import {
 // reads it. A read that fails keeps the rows it had and says why
 // (`listFailure`). The rows it reads are kept by the environment's id
 // (`environmentChatsCache.ts`), so a window that starts while the environment
-// is away draws its last-known rows until it answers. A window nobody can see reads no rows on a push: it
+// is away draws its last-known rows until it answers. A window nobody can see reads no rows or sessions on a push: it
 // remembers what moved and reads it once it is seen again.
 
 /** One environment's sessions as last read: who they belong to, and whether they are still current. */
@@ -169,6 +170,25 @@ export type EnvironmentChatSource = {
 
 /** How long a burst of lifecycle events is folded into one read. */
 const REFRESH_SETTLE_MS = 300
+
+/**
+ * Lifecycle events that move nothing this window reads off another machine's
+ * session list. A step starting or ending moves only the summary's current
+ * step and file activity, and a usage report only its prompt cache; the
+ * window reads those for its own chats from its own list, and a paired chat's
+ * pane reads its step and usage from the chat's own stream. Re-reading for
+ * them cost two whole lists for every step of every chat there.
+ */
+const UNLISTED_EVENT_TYPES: ReadonlySet<ConversationEvent['type']> = new Set<ConversationEvent['type']>([
+  'tool_started',
+  'tool_output',
+  'usage_updated',
+])
+
+/** Whether a lifecycle event can move something the window reads off an environment's session list. */
+export function movesSessionList(event: Pick<ConversationEvent, 'type'>): boolean {
+  return !UNLISTED_EVENT_TYPES.has(event.type)
+}
 /** A change push arrives already folded; this folds the workspace and conversation pushes of one change into one read. */
 const CHANGE_SETTLE_MS = 250
 /** How often the slow clock looks for an environment due a read; it asks only those whose delay has passed. */
@@ -324,6 +344,8 @@ export function createEnvironmentChatSource(
   let timer: ReturnType<typeof setTimeout> | null = null
   let reading = false
   let again = false
+  // A session moved while nobody could see the window: read once it is seen.
+  let sessionsMissed = false
   const read = (): void => {
     if (closed || !readsSessions) return
     if (reading) {
@@ -332,6 +354,7 @@ export function createEnvironmentChatSource(
     }
     reading = true
     again = false
+    sessionsMissed = false
     void (async () => {
       try {
         const connected = await client()
@@ -356,9 +379,14 @@ export function createEnvironmentChatSource(
   }
   function schedule(): void {
     if (closed || timer !== null) return
+    if (!activity.get().visible) {
+      sessionsMissed = true
+      return
+    }
     timer = setTimeout(() => {
       timer = null
-      read()
+      if (activity.get().visible) read()
+      else sessionsMissed = true
     }, settleMs)
   }
 
@@ -611,7 +639,9 @@ export function createEnvironmentChatSource(
     if (following || closed) return
     const stopSessions = readsSessions
       ? services.sessions.onLifecycleEvent(
-          () => schedule(),
+          (event) => {
+            if (movesSessionList(event)) schedule()
+          },
           () => read(),
         )
       : () => undefined
@@ -637,6 +667,7 @@ export function createEnvironmentChatSource(
       if (atFront && !front) reread('focus')
       front = atFront
       if (now.visible) flushChanges()
+      if (now.visible && sessionsMissed) schedule()
     })
     following = () => {
       stopSessions()
