@@ -73,6 +73,20 @@ test('only the top-level relative imports count as static', () => {
   ])
 })
 
+test('a minified chunk yields every top-level relative require on its one line, and no lazy one', () => {
+  const source =
+    'Object.defineProperty(exports,Symbol.toStringTag,{value:`Module`});const e=require("./runtime-AAAA.js");' +
+    'let t=require("electron"),n=require("node:crypto");const r=require("./stamp-BBBB.js"),i=require("./copy-CCCC.js");' +
+    'function f(){return 1}require("./side-effect-DDDD.js");' +
+    'Promise.resolve().then(()=>require("./app-main-EEEE.js"));var l=load(()=>require("./lazy-FFFF.js"));'
+  assert.deepEqual(staticImports(source), [
+    './runtime-AAAA.js',
+    './stamp-BBBB.js',
+    './copy-CCCC.js',
+    './side-effect-DDDD.js',
+  ])
+})
+
 test('a process launch follows static imports through the graph and counts each chunk once', () => {
   const files = {
     'index.js':

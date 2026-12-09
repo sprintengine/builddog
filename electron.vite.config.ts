@@ -46,6 +46,13 @@ export default defineConfig({
       buildStampPlugin(isDevBuild),
     ],
     build: {
+      // Minified, because V8 keeps the source text of every module that it
+      // loads for as long as the process runs, and the server alone loads
+      // several megabytes of it at start. A development build stays readable.
+      minify: !isDevBuild,
+      // Source maps beside the chunks, so that a stack trace can be read back
+      // against the source.
+      sourcemap: true,
       rollupOptions: {
         // Two entries: the app's main process, and the Studio server it forks
         // as a utility process when the server runs in a process of its own
@@ -70,7 +77,18 @@ export default defineConfig({
         // Every chunk beside the entries, as with one entry: main's code finds
         // the renderer and the resources relative to its own `__dirname`, which
         // a `chunks/` folder would move one level down.
-        output: { chunkFileNames: '[name]-[hash].js' },
+        //
+        // ASCII only, because V8 stores a whole file at two bytes for each
+        // character once the file holds a single character outside ASCII.
+        // Names kept, so that code which reads a function's or a class's
+        // `name` sees the same name as it would unminified. The maps leave the
+        // source text out: a stack trace needs only the mappings.
+        output: {
+          chunkFileNames: '[name]-[hash].js',
+          charset: 'ascii',
+          keepNames: true,
+          sourcemapExcludeSources: true,
+        },
       },
     },
   },
