@@ -200,7 +200,8 @@ function PickerGroup({
   }
   return (
     <div className="flex flex-col gap-1">
-      <span id={labelId} className="text-meta font-medium text-[color:var(--text-muted)]">
+      {/* Named for a screen reader only: the glyphs and the swatches say what each group is. */}
+      <span id={labelId} className="sr-only">
         {label}
       </span>
       <div
