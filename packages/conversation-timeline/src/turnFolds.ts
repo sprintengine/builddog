@@ -46,12 +46,13 @@ const STUDIO_SERVER_ID = 'sprintengine-studio'
 /**
  * Studio's `plugin.offer`, under any runtime's spelling of it:
  * `mcp__sprintengine-studio__plugin_offer`, `sprintengine-studio.plugin_offer`,
- * or `plugin_offer` with the server named beside it. Another server's tool of
- * the same name draws no card of ours.
+ * OpenCode's `sprintengine-studio_plugin_offer` (one underscore, and no server
+ * named beside it), or `plugin_offer` with the server named beside it. Another
+ * server's tool of the same name draws no card of ours.
  */
 export function isPluginOffer(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
   const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
-  return studio && /(?:^|__|[./])plugin[._]offer$/u.test(tool.name)
+  return studio && /(?:^|[_./])plugin[._]offer$/u.test(tool.name)
 }
 
 /**
@@ -61,7 +62,7 @@ export function isPluginOffer(tool: Pick<TranscriptToolEntry, 'name' | 'serverNa
  */
 export function isFileView(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
   const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
-  return studio && /(?:^|__|[./])file[._]view$/u.test(tool.name)
+  return studio && /(?:^|[_./])file[._]view$/u.test(tool.name)
 }
 
 /**
@@ -77,7 +78,7 @@ export function agentSurfaceCall(
   tool: Pick<TranscriptToolEntry, 'name' | 'serverName' | 'input' | 'inputTruncated'>,
 ): 'show' | 'ask' | null {
   const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
-  const drawn = studio ? /(?:^|__|[./])surface[._](show|ask)$/u.exec(tool.name) : null
+  const drawn = studio ? /(?:^|[_./])surface[._](show|ask)$/u.exec(tool.name) : null
   if (!drawn) return null
   const input = tool.input
   const draws =
