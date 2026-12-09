@@ -270,11 +270,21 @@ export type UsageWireRow = [
   cacheWrite: number,
   requests: number,
   reportedCostUsd: number | null,
-  speed?: UsageWireSpeed,
+  speed?: UsageWireSpeed | '',
+  cacheWrite1h?: number,
+  over?: number,
 ]
 
-/** The window asked for, and whether to read the logs again or wait for a read already running. */
-export type UsageWireArgs = { from: number; to: number; refresh?: boolean; wait?: boolean }
+/**
+ * The window asked for, and whether to read the logs again or wait for a read
+ * already running. `tiers` asks for the two members a row may end with: the
+ * part of its cache writes that went to the one-hour cache, and the prompt
+ * size (thousands of tokens) that its requests ran past, which a long-context
+ * price depends on. A reader that does not ask is sent rows without them, with
+ * `speed` absent at standard speed, as they always were; one that asks is sent
+ * `''` for a standard speed on a row that carries either.
+ */
+export type UsageWireArgs = { from: number; to: number; refresh?: boolean; wait?: boolean; tiers?: boolean }
 
 export const USAGE_WIRE_VERSION = 1
 
@@ -603,7 +613,7 @@ function usageReport(value: Record<string, unknown>): StudioParsed<UsageReportRe
 }
 
 function usageRows(value: Record<string, unknown>): StudioParsed<UsageWireArgs> {
-  const { from, to, refresh, wait } = value
+  const { from, to, refresh, wait, tiers } = value
   if (typeof from !== 'number' || typeof to !== 'number' || !Number.isFinite(from) || !(to > from))
     return refuse('"from" and "to" are times in epoch ms, "from" first.')
   if (to - from > USAGE_ROWS_MAX_WINDOW_MS) return refuse('Ask for 400 days at most.')
@@ -614,6 +624,7 @@ function usageRows(value: Record<string, unknown>): StudioParsed<UsageWireArgs> 
     to,
     ...(refresh === true ? { refresh: true } : {}),
     ...(wait === true ? { wait: true } : {}),
+    ...(tiers === true ? { tiers: true } : {}),
   })
 }
 

@@ -18,15 +18,25 @@ import type { UsagePricingSource } from '../../shared/usage-report'
 // A model neither table knows is unpriced, never free: its tokens still count,
 // and the dashboard says "Unpriced" rather than $0.
 
-/** USD per token. */
-export type TokenRates = { input: number; output: number; cacheRead: number; cacheWrite: number }
+/**
+ * USD per token. `cacheWrite` is a write to the five-minute cache and
+ * `cacheWrite1h` one to the one-hour cache, which Claude charges more for.
+ */
+export type TokenRates = { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h: number }
 
 /**
- * A model's list price, and what it costs at a premium speed where the list
- * names one: `fast` for Claude's fast mode and OpenAI's priority tier (Codex's
- * `fast`), `ultrafast` for OpenAI's ultrafast tier.
+ * A price, and what it becomes at a premium speed where the list names one:
+ * `fast` for Claude's fast mode and OpenAI's priority tier (Codex's `fast`),
+ * `ultrafast` for OpenAI's ultrafast tier.
  */
-export type ModelRates = TokenRates & { fast?: TokenRates; ultrafast?: TokenRates }
+export type SpeedRates = TokenRates & { fast?: TokenRates; ultrafast?: TokenRates }
+
+/**
+ * A model's list price, with the higher price that the list charges a whole
+ * request once its prompt runs past a size (`above`, largest size first, each
+ * `over` in thousands of tokens).
+ */
+export type ModelRates = SpeedRates & { above?: Array<SpeedRates & { over: number }> }
 
 export type UsagePricing = {
   ratesFor(model: string): ModelRates | null
@@ -48,14 +58,17 @@ const MTOK = 1_000_000
 
 /**
  * List prices per million tokens: input, output, and the cache read where it
- * is not a tenth of input. A cache write is 1.25x input (the five-minute
- * cache the CLIs use). `fast` is the premium speed's multiple of every rate,
+ * is not a tenth of input. A cache write is 1.25x input to the five-minute
+ * cache and 2x input to the one-hour cache, as Claude prices them. `fast` is
+ * the premium speed's multiple of every rate,
  * where the model has one (the live list's `provider_specific_entry.fast` for
  * Claude, its `_priority` prices for OpenAI's).
  */
 const BUNDLED: ReadonlyArray<
   readonly [model: string, input: number, output: number, cacheRead?: number, fast?: number]
 > = [
+  ['claude-fable-5-2', 8, 40, 0.2, 2],
+  ['claude-mythos-5-2', 8, 40, 0.2],
   ['claude-fable-5-1', 10, 50, 0.25],
   ['claude-mythos-5-1', 10, 50, 0.25],
   ['claude-fable-5', 10, 50],
@@ -93,6 +106,7 @@ function bundledTable(): Map<string, ModelRates> {
       output: output / MTOK,
       cacheRead: (cacheRead ?? input / 10) / MTOK,
       cacheWrite: (input * 1.25) / MTOK,
+      cacheWrite1h: (input * 2) / MTOK,
     }
     table.set(model, fast ? { ...rates, fast: scaled(rates, fast) } : rates)
   }
@@ -104,35 +118,63 @@ const scaled = (rates: TokenRates, by: number): TokenRates => ({
   output: rates.output * by,
   cacheRead: rates.cacheRead * by,
   cacheWrite: rates.cacheWrite * by,
+  cacheWrite1h: rates.cacheWrite1h * by,
 })
 
 /**
- * One tier's prices from a live-list entry: the fields named with `suffix`
- * (`_priority`, `_ultrafast`), or the base ones for none. Null when its input
- * or output price is missing; a missing cache price falls back to that
- * tier's input price.
+ * One price from a live-list entry: the fields named for a prompt size
+ * (`_above_272k_tokens`, or nothing for the list price) and a speed
+ * (`_priority`, `_ultrafast`, or nothing for standard). Null when its input or
+ * output price is missing. A missing cache price falls back to that price's
+ * input, and a missing one-hour write to its five-minute write.
  */
-function tierRates(entry: Record<string, unknown>, suffix: string): TokenRates | null {
-  const input = finite(entry[`input_cost_per_token${suffix}`])
-  const output = finite(entry[`output_cost_per_token${suffix}`])
+function tierRates(entry: Record<string, unknown>, size: string, speed: string): TokenRates | null {
+  const input = finite(entry[`input_cost_per_token${size}${speed}`])
+  const output = finite(entry[`output_cost_per_token${size}${speed}`])
   if (input === null || output === null) return null
+  const cacheWrite = finite(entry[`cache_creation_input_token_cost${size}${speed}`]) ?? input
   return {
     input,
     output,
-    cacheRead: finite(entry[`cache_read_input_token_cost${suffix}`]) ?? input,
-    cacheWrite: finite(entry[`cache_creation_input_token_cost${suffix}`]) ?? input,
+    cacheRead: finite(entry[`cache_read_input_token_cost${size}${speed}`]) ?? input,
+    cacheWrite,
+    cacheWrite1h: finite(entry[`cache_creation_input_token_cost_above_1hr${size}${speed}`]) ?? cacheWrite,
   }
 }
 
 /**
- * Rates for a bucket at its speed: the premium tier's when the list prices
- * one, else the list price. A premium tier the list does not price is costed
- * at the list price, which under-reports it, rather than as unpriced: the
- * tokens were billed at least that, and the model's row should not lose its
- * cost over a tier the price list has not caught up with.
+ * A live-list entry's prices for one prompt size, at each speed. A premium
+ * speed is priced either outright (OpenAI's `_priority` and `_ultrafast`
+ * fields) or as a multiple of the standard price (Claude's fast mode,
+ * `provider_specific_entry.fast`).
  */
-export function ratesAtSpeed(rates: ModelRates, speed: 'fast' | 'ultrafast' | undefined): TokenRates {
-  return (speed && rates[speed]) || rates
+function speedRates(entry: Record<string, unknown>, size: string): SpeedRates | null {
+  const base = tierRates(entry, size, '')
+  if (!base) return null
+  const multiple = finite(rec(entry.provider_specific_entry)?.fast)
+  const fast = tierRates(entry, size, '_priority') ?? (multiple ? scaled(base, multiple) : null)
+  const ultrafast = tierRates(entry, size, '_ultrafast')
+  return { ...base, ...(fast ? { fast } : {}), ...(ultrafast ? { ultrafast } : {}) }
+}
+
+const LONG_CONTEXT_FIELD = /^input_cost_per_token_above_(\d+)k_tokens$/
+
+/**
+ * Rates for a row: the long-context price when its requests' prompts ran past
+ * the size the list charges more from (`over`, in thousands of tokens), and
+ * within that the premium speed's when the list prices one. A premium speed
+ * the list does not price is costed at the standard price, which
+ * under-reports it, rather than as unpriced: the tokens were billed at least
+ * that, and the model's row should not lose its cost over a tier the price
+ * list has not caught up with.
+ */
+export function ratesForRow(
+  rates: ModelRates,
+  speed: 'fast' | 'ultrafast' | undefined,
+  over: number | undefined,
+): TokenRates {
+  const size: SpeedRates = (over ? rates.above?.find((tier) => over >= tier.over) : undefined) ?? rates
+  return (speed && size[speed]) || size
 }
 
 const finite = (value: unknown): number | null =>
@@ -141,7 +183,8 @@ const finite = (value: unknown): number | null =>
 /**
  * The live list as a table. An entry missing its input or output price is left
  * out: half a price would under-report, which is worse than saying unpriced. A
- * missing cache price falls back to the input price, not to free. Keys are
+ * missing cache price falls back to the input price, not to free. A price the
+ * list charges past a prompt size is kept beside the list price. Keys are
  * lowercased, and a provider-qualified key (`xai/grok-4`) also answers to its
  * bare name when nothing else claims that name.
  */
@@ -152,15 +195,16 @@ export function parseLiteLlmPrices(document: unknown): Map<string, ModelRates> {
   for (const [key, value] of Object.entries(document as Record<string, unknown>)) {
     if (!value || typeof value !== 'object') continue
     const entry = value as Record<string, unknown>
-    const base = tierRates(entry, '')
+    const base = speedRates(entry, '')
     if (!base) continue
-    // A premium speed is priced either outright (OpenAI's `_priority` and
-    // `_ultrafast` fields) or as a multiple of the list price (Claude's fast
-    // mode, `provider_specific_entry.fast`).
-    const multiple = finite(rec(entry.provider_specific_entry)?.fast)
-    const fast = tierRates(entry, '_priority') ?? (multiple ? scaled(base, multiple) : null)
-    const ultrafast = tierRates(entry, '_ultrafast')
-    const rates: ModelRates = { ...base, ...(fast ? { fast } : {}), ...(ultrafast ? { ultrafast } : {}) }
+    const above: NonNullable<ModelRates['above']> = []
+    for (const field of Object.keys(entry)) {
+      const over = Number(LONG_CONTEXT_FIELD.exec(field)?.[1])
+      const tier = over > 0 ? speedRates(entry, `_above_${over}k_tokens`) : null
+      if (tier) above.push({ ...tier, over })
+    }
+    above.sort((a, b) => b.over - a.over)
+    const rates: ModelRates = above.length ? { ...base, above } : base
     const name = key.toLowerCase()
     table.set(name, rates)
     const bare = name.slice(name.lastIndexOf('/') + 1)
@@ -175,17 +219,8 @@ export function parseLiteLlmPrices(document: unknown): Map<string, ModelRates> {
   return table
 }
 
-const sameTokenRates = (a: TokenRates | undefined, b: TokenRates | undefined): boolean =>
-  a === b ||
-  (!!a &&
-    !!b &&
-    a.input === b.input &&
-    a.output === b.output &&
-    a.cacheRead === b.cacheRead &&
-    a.cacheWrite === b.cacheWrite)
-
-const sameRates = (a: ModelRates, b: ModelRates): boolean =>
-  sameTokenRates(a, b) && sameTokenRates(a.fast, b.fast) && sameTokenRates(a.ultrafast, b.ultrafast)
+// Both were built by the same code from the same fields, so their members are in the same order.
+const sameRates = (a: ModelRates, b: ModelRates): boolean => a === b || JSON.stringify(a) === JSON.stringify(b)
 
 const rec = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null

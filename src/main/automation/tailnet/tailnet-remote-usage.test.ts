@@ -117,10 +117,13 @@ test('a pairing that may not read workspaces, and one revoked, are refused as su
 test('the dashboard counts a paired machine over the wire, and keeps counting it once it is away', async () => {
   const machine = await pairedMachine()
   try {
-    const pricing = createPricing(new Map([['m', { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }]]), {
-      source: 'live',
-      fetchedAt: 1,
-    })
+    const pricing = createPricing(
+      new Map([['m', { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0 }]]),
+      {
+        source: 'live',
+        fetchedAt: 1,
+      },
+    )
     const fleet = createUsageFleet({
       service: { localRows: async () => ({ rows: [], scannedAt: H0, sources: [], pricing }) },
       dataDir: () => machine.dir,

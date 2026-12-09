@@ -146,6 +146,7 @@ export function createStudioChatStores(deps: StudioChatStoresDeps): StudioChatSt
         scannedAt: read.scannedAt,
         scanning: read.scanning,
         sources: read.sources,
+        tiers: args.tiers === true,
       })
     },
     scanImports: async () => {

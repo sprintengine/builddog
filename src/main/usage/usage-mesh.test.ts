@@ -34,10 +34,13 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-const pricing = createPricing(new Map([['m', { input: 1, output: 10, cacheRead: 0.1, cacheWrite: 1.25 }]]), {
-  source: 'live',
-  fetchedAt: 5,
-})
+const pricing = createPricing(
+  new Map([['m', { input: 1, output: 10, cacheRead: 0.1, cacheWrite: 1.25, cacheWrite1h: 2 }]]),
+  {
+    source: 'live',
+    fetchedAt: 5,
+  },
+)
 
 /** A row of this machine's, as the usage service groups them. */
 const local = (sessionId: string, input: number, hour = H0, extra: Partial<UsageSpeedRow> = {}): UsageSpeedRow => ({
@@ -372,4 +375,30 @@ test('a machine whose answer comes in slices is asked on from where each slice e
       [H0 + 3 * HOUR, false],
     ],
   )
+})
+
+test('one-hour cache writes and the prompt size reach a reader that asks for them, and no other', () => {
+  const rows = fleetRowsOf([
+    local('s1', 10),
+    local('s1', 20, H0, { over: 272, cacheWrite1h: 3, tokens: { input: 20, output: 0, cacheRead: 0, cacheWrite: 5 } }),
+  ])
+  const source = { scannedAt: H0, scanning: false, sources: [] }
+  // An older reader skips a row whose eleventh member is not a speed, so it is sent rows as they always were.
+  const plain = encodeUsageAnswer({ rows, ...source })
+  assert.deepEqual(
+    plain.rows.map((row) => row.length),
+    [10, 10],
+  )
+  const asked = encodeUsageAnswer({ rows, ...source, tiers: true })
+  assert.deepEqual(asked.rows.map((row) => row.slice(10)).sort(), [[], ['', 3, 272]])
+  const decoded = decodeUsageAnswer(asked as unknown as Record<string, unknown>)!
+  assert.deepEqual(
+    decoded.rows.map(({ speed, cacheWrite1h, over }) => ({ speed, cacheWrite1h, over })),
+    [
+      { speed: undefined, cacheWrite1h: undefined, over: undefined },
+      { speed: undefined, cacheWrite1h: 3, over: 272 },
+    ],
+  )
+  // Rows of one session and hour at two prompt sizes are two rows, each priced at its own rate.
+  assert.equal(mergeFleetRows([{ id: 'local', local: true, scannedAt: H0, rows: decoded.rows }]).rows.length, 2)
 })
