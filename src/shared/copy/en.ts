@@ -13100,6 +13100,24 @@ export const en = {
       headline: ['Where do', 'you work?'],
       sentence: 'A project is a folder of code that your agents work in. Bring in as many as you like.',
       name: 'Projects',
+      clone: 'Clone a repository',
+      cloneDescription: 'Sign in to GitHub or GitLab, and choose from your own repositories.',
+      addFolder: 'Add a folder',
+      addFolderDescription: 'Choose one that is already on this computer.',
+      addFolderFailed: (message: string) => `That folder could not be added. ${message}`,
+      remove: 'Remove',
+      found: 'Folders where you already use an agent',
+      foundLooking: 'Claude Code and Codex keep their chats by folder. We are looking through them now.',
+      foundCount: (count: number) =>
+        count === 1
+          ? 'Claude Code and Codex keep their chats by folder, so we can see one of them.'
+          : `Claude Code and Codex keep their chats by folder, so we can see ${count} of them.`,
+      folderDetail: (chats: number, lastUsed: string) =>
+        `${chats} ${chats === 1 ? 'chat' : 'chats'}, last used ${lastUsed}`,
+      lastUsedToday: 'today',
+      lastUsedYesterday: 'yesterday',
+      lastUsedOnDay: (day: string) => `on ${day}`,
+      lastUsedInMonth: (month: string) => `in ${month}`,
     },
 
     // src/renderer/src/components/setup/steps/clone.tsx
@@ -13114,6 +13132,19 @@ export const en = {
       headline: ['Bring your', 'chats along.'],
       sentence:
         'Your Claude Code and Codex chats can carry on here. We copy them, and the originals stay where they are.',
+      today: 'Today',
+      thisWeek: 'This week',
+      thisMonth: 'This month',
+      older: 'Older',
+      chooseOneByOne: (group: string) => `Choose each chat in the ${group} group`,
+      sessionPlace: (agent: string, folder: string) => `${agent}, in ${folder}`,
+      willArrive: (count: number) =>
+        count === 1 ? 'One chat will be here when you finish.' : `${count} chats will be here when you finish.`,
+      noneWillArrive: 'No chats will come across. You can bring them in later from Settings.',
+      bringNone: 'Bring none',
+      looking: 'We are looking for the chats that Claude Code and Codex keep on this computer.',
+      nothingToBring: 'There are no Claude Code or Codex chats on this computer to bring in.',
+      scanFailed: (message: string) => `We could not read the chats that Claude Code and Codex keep. ${message}`,
     },
 
     // src/renderer/src/components/setup/steps/pack.tsx

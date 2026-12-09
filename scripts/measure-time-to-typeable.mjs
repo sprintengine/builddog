@@ -130,7 +130,11 @@ async function openComposer(page) {
     const notNow = page.getByRole('button', { name: 'Not now' })
     if (await notNow.count()) await notNow.first().click()
     const toConversation = page.locator('[aria-label="Start as a conversation instead of terminal"]')
-    if (await toConversation.count()) await toConversation.first().click()
+    // On a hosted runner the tag's remove button is in the page but never
+    // counts as visible, so a click that waits for it to be visible times
+    // out. The button is pressed in the page instead, which needs only that
+    // it exists.
+    if (await toConversation.count()) await toConversation.first().evaluate((button) => button.click())
     await page.waitForTimeout(200)
   }
   throw new Error('New chat never showed its composer')

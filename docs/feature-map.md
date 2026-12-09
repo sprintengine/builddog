@@ -214,8 +214,10 @@ Tests: `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMen
 `src/renderer/src/components/workspace/agentComposer/schedule/sendTime.test.ts`, `mobile/src/features/scheduled/schedule.regression.test.js`.
 
 **Importing CLI sessions**: `src/main/conversation-import/conversation-import-service.ts`,
-`src/renderer/src/components/onboarding/ConversationImportPicker.tsx`.
-Tests: `src/main/conversation-import/conversation-import-service.test.ts`.
+`src/renderer/src/components/onboarding/ConversationImportPicker.tsx`. First-run setup's projects and chats steps
+read the same scan and call the same import (`src/renderer/src/components/setup/steps/importedChats.ts`).
+Tests: `src/main/conversation-import/conversation-import-service.test.ts`,
+`src/renderer/src/components/setup/steps/importedChats.test.ts`.
 
 **Chat export**: `src/main/chat-export/`.
 
