@@ -31,8 +31,6 @@ function render(props: Partial<React.ComponentProps<typeof WorkspaceBand>>) {
           sidebarCollapsed={false}
           captionReserve={0}
           onToggleSidebar={noop}
-          onOpenSearch={noop}
-          onNewChat={noop}
           menuItems={[]}
           onShowMenu={noop}
           actionsSlot={null}
@@ -92,13 +90,16 @@ test('a door gets the bar slot and loses the panel toggle', () => {
   expect(host.querySelector('[data-pane-switch]')).toBeNull()
 })
 
-test('the launcher stands in the band with the sidebar hidden, leaving Show sidebar to the rail', () => {
+test('with the sidebar hidden, the band holds the way back to it and nothing else of the sidebar’s', () => {
   render({ sidebarCollapsed: true })
-  expect(host.querySelector('[aria-label="New chat"]')).not.toBeNull()
-  expect(host.querySelector('[aria-label="Open sidebar"]'), 'the rail beside the band offers it').toBeNull()
+  expect(host.querySelector('[aria-label="Open sidebar"]')).not.toBeNull()
+  // Search and New chat live in the chat list and its peek from Home (owner
+  // ruling 2026-12-09); their shortcuts and palette entries are unchanged.
+  expect(host.querySelector('[aria-label="New chat"]')).toBeNull()
+  expect(host.querySelector('[aria-label="Search"]')).toBeNull()
 })
 
-test('with the rail hidden too (a phone-width window), the band is the way back to the sidebar', () => {
+test('with the rail hidden too (a phone-width window), the band is still the way back to the sidebar', () => {
   render({ sidebarCollapsed: true, besideRail: false })
   expect(host.querySelector('[aria-label="Open sidebar"]')).not.toBeNull()
 })

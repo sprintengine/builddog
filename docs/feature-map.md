@@ -881,7 +881,9 @@ was last counted and asks again once the logs are read (`src/renderer/src/compon
 
 **App rail** (Home, Extensions, and at its foot the update glyph, Settings and the account):
 `src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
-`SidebarAccountBar.tsx` at its foot; the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
+`SidebarAccountBar.tsx` at its foot. With the chat list hidden, Home brings it out beside the rail (the hover and
+keyboard reveal in `src/renderer/src/components/workspace/sidebarHoverReveal.tsx`, which the window's left edge
+also calls); the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
 to update waits for the agents that are working, ten minutes at most, and a press while it waits is Update now
 (`src/main/update-service.ts`, counted by `whatQuitStops` in `src/main/app-services.ts`). The
 account button's face (the app's logo; there is nothing to sign in to) in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu

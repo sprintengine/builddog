@@ -20,7 +20,6 @@ async function renderChrome(revealed: boolean) {
         onToggleSidebar={onToggleSidebar}
         onNavigateBack={() => undefined}
         onNavigateForward={() => undefined}
-        onOpenSearch={() => undefined}
         menuItems={[]}
         onShowMenu={() => undefined}
         revealed={revealed}
@@ -47,7 +46,7 @@ test('a collapsed sidebar shown at the edge offers to stay open, through the sam
   await unmount()
 })
 
-async function renderMacChrome(railWidth?: number) {
+async function renderMacChrome(isFullScreen: boolean) {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const host = document.createElement('div')
   document.body.append(host)
@@ -56,29 +55,34 @@ async function renderMacChrome(railWidth?: number) {
     root.render(
       <SidebarChrome
         isMac
-        isFullScreen={false}
+        isFullScreen={isFullScreen}
         onToggleSidebar={() => undefined}
         onNavigateBack={() => undefined}
         onNavigateForward={() => undefined}
-        onOpenSearch={() => undefined}
         menuItems={[]}
         onShowMenu={() => undefined}
-        railWidth={railWidth}
       />,
     ),
   )
   const reserve = () => host.querySelector<HTMLElement>('.chrome-bar > [aria-hidden="true"]')
-  return { reserve, unmount: () => act(async () => root.unmount()) }
+  return { host, reserve, unmount: () => act(async () => root.unmount()) }
 }
 
-test('beside the rail at its own measure, the row insets for what the traffic lights run past it', async () => {
-  const { reserve, unmount } = await renderMacChrome(APP_RAIL_WIDTH)
+test('beside the rail, the row insets for what the traffic lights run past it', async () => {
+  const { reserve, unmount } = await renderMacChrome(false)
   expect(reserve()?.style.width).toBe(`${TRAFFIC_LIGHT_RESERVE - APP_RAIL_WIDTH}px`)
   await unmount()
 })
 
-test('beside a rail widened over the traffic lights (shown at the edge while collapsed), the row needs no inset', async () => {
-  const { reserve, unmount } = await renderMacChrome(TRAFFIC_LIGHT_RESERVE)
+test('in fullscreen the traffic lights are hidden, and the row needs no inset', async () => {
+  const { reserve, unmount } = await renderMacChrome(true)
   expect(reserve()).toBe(null)
+  await unmount()
+})
+
+test('the collapse control stands first, beside the traffic lights, and search is not here', async () => {
+  const { host, unmount } = await renderMacChrome(false)
+  const labels = [...host.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))
+  expect(labels).toEqual(['Collapse sidebar', 'Back', 'Forward'])
   await unmount()
 })

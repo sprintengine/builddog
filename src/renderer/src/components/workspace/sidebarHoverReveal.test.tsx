@@ -14,16 +14,22 @@ import {
   type SidebarHoverReveal,
 } from './sidebarHoverReveal'
 
-type Props = { enabled: boolean; dismissKey: string }
+type Props = { enabled: boolean; edge?: boolean; dismissKey: string }
 
 let host: HTMLDivElement
 let root: Root
 let reveal: SidebarHoverReveal
 
-function Shell({ enabled, dismissKey }: Props) {
-  reveal = useSidebarHoverReveal({ enabled, dismissKey })
+function Shell({ enabled, edge = true, dismissKey }: Props) {
+  reveal = useSidebarHoverReveal({ enabled, edge, dismissKey })
   return (
     <div data-testid="region" {...reveal.regionProps}>
+      <button
+        type="button"
+        aria-label="Home"
+        aria-expanded={reveal.homePeek?.open}
+        {...reveal.homePeek?.triggerProps}
+      />
       <SidebarRevealZones reveal={reveal} />
       <SidebarRevealFrame reveal={reveal}>
         <aside aria-label="Workspaces">
@@ -235,9 +241,45 @@ test('what holds it out: typing in it, an open popup, a context menu anywhere, a
 test('putting it away lets go of focus inside it rather than leaving it on a hidden row', async () => {
   await render({ enabled: true, dismissKey: 'a' })
   await restAtEdge()
-  const button = host.querySelector('button') as HTMLButtonElement
+  const button = host.querySelector('aside button') as HTMLButtonElement
   button.focus()
   expect(document.activeElement).toBe(button)
   act(() => reveal.hide())
   expect(document.activeElement).not.toBe(button)
+})
+
+test('resting on Home shows it, with the edge off too, and leaving puts it away', async () => {
+  await render({ enabled: true, edge: false, dismissKey: 'a' })
+  expect(host.querySelectorAll('[data-sidebar-reveal-zone]'), 'the edge is off').toHaveLength(0)
+  expect(reveal.homePeek).toBeDefined()
+  act(() => reveal.homePeek!.triggerProps.onPointerEnter!(mouse() as never))
+  await advance(SIDEBAR_REVEAL_OPEN_DELAY_MS + 40)
+  expect(reveal.phase).toBe('open')
+  expect(reveal.homePeek?.open).toBe(true)
+  await leaveRegion()
+  await advance(SIDEBAR_REVEAL_CLOSE_DELAY_MS)
+  expect(reveal.phase).toBe('closing')
+})
+
+test('with the sidebar pinned open, Home brings nothing out', async () => {
+  await render({ enabled: false, dismissKey: 'a' })
+  expect(reveal.homePeek).toBeUndefined()
+})
+
+test('the keyboard reaches it from Home: the right arrow goes into it, and tabbing out puts it away', async () => {
+  await render({ enabled: true, edge: false, dismissKey: 'a' })
+  const home = host.querySelector<HTMLButtonElement>('[aria-label="Home"]')!
+  act(() => home.focus())
+  act(() => home.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
+  await advance(40)
+  expect(reveal.phase).toBe('open')
+  const input = host.querySelector('input') as HTMLInputElement
+  expect(host.querySelector('aside')?.contains(document.activeElement)).toBe(true)
+  // Out to something that is neither Home nor the sidebar.
+  const outside = document.createElement('button')
+  document.body.append(outside)
+  act(() => outside.focus())
+  await advance(SIDEBAR_REVEAL_CLOSE_DELAY_MS)
+  expect(reveal.phase).toBe('closing')
+  expect(input).toBeDefined()
 })

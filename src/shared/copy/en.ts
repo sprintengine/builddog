@@ -18195,7 +18195,6 @@ export const en = {
       appRail: 'App rail',
       home: 'Home',
       extensions: 'Extensions',
-      showSidebar: 'Show sidebar',
     },
     // src/renderer/src/components/workspace/BandActions.tsx
     bandActions: {
@@ -19827,7 +19826,6 @@ export const en = {
     },
     // src/renderer/src/components/workspace/SidebarChrome.tsx
     sidebarChrome: {
-      search: 'Search',
       applicationMenu: 'Application menu',
       menu: 'Menu',
       keepSidebarOpen: 'Keep sidebar open',
@@ -20007,8 +20005,6 @@ export const en = {
     // src/renderer/src/components/workspace/WorkspaceBand.tsx
     workspaceBand: {
       openSidebar: 'Open sidebar',
-      search: 'Search',
-      newChat: 'New chat',
     },
     // src/renderer/src/components/workspace/WorkspaceLayout.tsx
     workspaceLayout: {

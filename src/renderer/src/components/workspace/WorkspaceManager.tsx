@@ -136,7 +136,7 @@ import {
 } from './agentComposer/useAgentComposer'
 import WorkspaceLayout from './WorkspaceLayout'
 import WorkspaceSidebar from './WorkspaceSidebar'
-import { AppRail, appRailWidth, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
+import { AppRail, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
 import {
   EXTENSIONS_PAGE_SURFACE_ID,
@@ -838,13 +838,15 @@ export default function WorkspaceManager() {
   useEffect(() => {
     setNarrowSidebarShown(false)
   }, [narrowViewport, windowActiveWorkspaceId, newChatPanelOpen, activeGlobalSurface, settingsSection])
-  // The collapsed sidebar shown at the window's left edge (Settings ▸
-  // Appearance). It goes away on the same moves that hand a phone's screen
-  // back to the content: choosing a chat, New chat, another surface.
+  // The collapsed sidebar shown beside the rail, called from Home or from the
+  // window's left edge (Settings ▸ Appearance). It goes away on the same moves
+  // that hand a phone's screen back to the content: choosing a chat, New chat,
+  // another surface.
   const sidebarHoverRevealSetting = useWorkspaceStore((s) => s.appSettings.sidebarHoverReveal)
   const fineHover = useFineHover()
   const sidebarReveal = useSidebarHoverReveal({
-    enabled: sidebarCollapsed && sidebarHoverRevealSetting && fineHover && !narrowViewport,
+    enabled: sidebarCollapsed && !narrowViewport,
+    edge: sidebarHoverRevealSetting && fineHover,
     dismissKey: `${windowActiveWorkspaceId ?? ''}|${newChatPanelOpen ? 'new' : ''}|${activeGlobalSurface ?? ''}`,
   })
   const sidebarRevealed = sidebarReveal.shown
@@ -4702,7 +4704,6 @@ export default function WorkspaceManager() {
   const sidebarToggle = useStableCallback(() => runCommand('workspace.sidebar.toggle'))
   const sidebarNavigateBack = useStableCallback(() => runCommand('workspace.history.back'))
   const sidebarNavigateForward = useStableCallback(() => runCommand('workspace.history.forward'))
-  const sidebarOpenSearch = useStableCallback(() => runCommand('commandPalette.open'))
   const sidebarNewChat = useStableCallback(() => openNewChatPanel())
   // The clock beside New chat: the same panel, switched to Scheduled agent,
   // on a new draft as New chat is. A prompt typed as a chat can still become a
@@ -4892,39 +4893,20 @@ export default function WorkspaceManager() {
   const sidebarOpenRemoteSession = useStableCallback(openRemoteSession)
   const openNewChatFromLayer = useStableCallback(() => openNewChatPanel())
   const isFullScreen = windowState.isFullScreen
-  // Wider than its own measure only where the traffic lights would straddle its
-  // edge: collapsed, on a windowed Mac, at a desktop width (appRailWidth). A
-  // phone-width window shows the sidebar beside it, expanded.
-  const railWidth = appRailWidth({
-    isMac: nativeMacChrome,
-    isFullScreen,
-    sidebarCollapsed: sidebarCollapsed && !narrowViewport,
-  })
   const sidebarChromeSlot = useMemo(
     () => (
       <SidebarChrome
         isMac={nativeMacChrome}
         isFullScreen={isFullScreen}
-        railWidth={railWidth}
         onToggleSidebar={sidebarToggle}
         onNavigateBack={sidebarNavigateBack}
         onNavigateForward={sidebarNavigateForward}
-        onOpenSearch={sidebarOpenSearch}
         menuItems={menubarItems}
         onShowMenu={sidebarShowMenu}
         revealed={sidebarRevealed}
       />
     ),
-    [
-      isFullScreen,
-      railWidth,
-      sidebarToggle,
-      sidebarNavigateBack,
-      sidebarNavigateForward,
-      sidebarOpenSearch,
-      sidebarShowMenu,
-      sidebarRevealed,
-    ],
+    [isFullScreen, sidebarToggle, sidebarNavigateBack, sidebarNavigateForward, sidebarShowMenu, sidebarRevealed],
   )
   const contextRailSurfaceKey = activeGlobalSurfaceEntry?.id ?? null
   const sidebarContextRail = useMemo(
@@ -4950,7 +4932,6 @@ export default function WorkspaceManager() {
   // The account menu's Usage row opens the Usage page; it is a row in a menu
   // that closes behind it, so it opens rather than toggles.
   const openUsageDashboard = useStableCallback(() => openGlobalSurface(USAGE_SURFACE_ID))
-  const showSidebar = useStableCallback(() => setSidebarCollapsed(false))
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[color:var(--bg-canvas)] text-[color:var(--text-strong)]">
       {workspaceTypeSupervisors.map((supervisor) => (
@@ -4984,15 +4965,13 @@ export default function WorkspaceManager() {
             surfaces={railSurfaces}
             activeGlobalSurface={activeGlobalSurface}
             onOpenSurface={openRailSurface}
-            width={railWidth}
             // Collapsed, nothing of the left side stands between the rail and
-            // the workspace card, so the rail keeps the gap the sidebar's card
-            // would.
-            cardGap={sidebarCollapsed && !narrowViewport}
-            // The sidebar is hidden and the rail stays: its first square shows
-            // the sidebar again (owner ruling 2026-12-04). At a phone's width
-            // the rail goes with the sidebar, and the band's glyph does this.
-            onShowSidebar={sidebarCollapsed && !narrowViewport ? showSidebar : undefined}
+            // the workspace card: the rail takes the chat's ground, and keeps
+            // the gap the sidebar's card would (owner ruling 2026-12-09).
+            besideChat={sidebarCollapsed && !narrowViewport}
+            // The sidebar is hidden and the rail stays: Home brings it out
+            // beside the rail (owner ruling 2026-12-09).
+            homePeek={sidebarReveal.homePeek}
             accountSlot={
               <SidebarAccountBar
                 collapsed
@@ -5012,8 +4991,8 @@ export default function WorkspaceManager() {
               />
             }
           />
-          <SidebarRevealZones reveal={sidebarReveal} railWidth={railWidth} />
-          <SidebarRevealFrame reveal={sidebarReveal} railWidth={railWidth}>
+          <SidebarRevealZones reveal={sidebarReveal} />
+          <SidebarRevealFrame reveal={sidebarReveal}>
             <WorkspaceSidebar
               workspaces={visibleWorkspaces}
               activeWorkspaceId={windowActiveWorkspaceId}
@@ -5114,6 +5093,7 @@ export default function WorkspaceManager() {
           the right size for one boolean.) */}
               <div
                 {...(paneOwnsRightEdge ? { 'data-pane-joined': '' } : {})}
+                {...(sidebarCollapsed && !narrowViewport ? { 'data-rail-joined': '' } : {})}
                 className={`flex min-w-0 flex-1 flex-col overflow-hidden mb-[var(--shell-card-gap)] ${
                   paneOwnsRightEdge
                     ? 'rounded-bl-[var(--shell-card-radius)]'
@@ -5440,8 +5420,6 @@ export default function WorkspaceManager() {
               sidebarCollapsed={narrowViewport || sidebarCollapsed}
               besideRail={!narrowViewport}
               onToggleSidebar={() => runCommand('workspace.sidebar.toggle')}
-              onOpenSearch={() => runCommand('commandPalette.open')}
-              onNewChat={() => openNewChatPanel()}
               menuItems={menubarItems}
               onShowMenu={(event, menuId) => void handleShowMenubarMenu(event, menuId)}
               globalSurfaceActive={activeGlobalSurfaceEntry !== null || newChatPanelOpen}

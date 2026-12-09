@@ -14,13 +14,21 @@
 // sidebar together are one region: moving between them keeps it out, leaving
 // both puts it away.
 //
-// Only where the pointer hovers. A touch screen has no edge to rest on, and a
-// phone-width window already shows the sidebar and the workspace in turns.
+// Resting on the rail's Home glyph calls it too, whether or not the edge is
+// on (owner ruling 2026-12-09): with the chat list hidden, Home is where a
+// person reaches for their chats, and the shown sidebar has everything the
+// docked one has, New chat, the filter and the search among it. The keyboard
+// reaches it the same way: on Home, the focus ring brings it out and the right
+// arrow goes into it. Tabbing out of it, or Escape, puts it away.
+//
+// The edge strips are only where the pointer hovers. A touch screen has no
+// edge to rest on, and a phone-width window already shows the sidebar and the
+// workspace in turns.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { MODAL_SURFACE_SELECTOR } from '../ui/Modal'
-import { APP_RAIL_WIDTH } from './AppRail'
+import { APP_RAIL_WIDTH, type RailPeek } from './AppRail'
 import { TITLE_BAR_HEIGHT_PX } from './AppTitleBar'
 
 export type SidebarRevealPhase = 'closed' | 'entering' | 'open' | 'closing'
@@ -113,8 +121,10 @@ function reaches(event: PointerLike): boolean {
 }
 
 export interface SidebarHoverReveal {
-  /** Whether the edge can call the sidebar at all right now. */
+  /** Whether the sidebar can be called at all right now. */
   enabled: boolean
+  /** Whether the edge strips call it. */
+  edge: boolean
   phase: SidebarRevealPhase
   /** The sidebar is out, or on its way in or out. */
   shown: boolean
@@ -129,7 +139,11 @@ export interface SidebarHoverReveal {
     onPointerEnter: () => void
     onPointerLeave: () => void
   }
+  /** On the rail's Home glyph, which calls it while the pointer or the keyboard is on it. */
+  homePeek: RailPeek | undefined
   frameRef: React.RefObject<HTMLDivElement | null>
+  /** On the frame: focus leaving the shown sidebar puts it away. */
+  onFrameBlur: (event: React.FocusEvent) => void
   onTransitionEnd: (event: React.TransitionEvent<HTMLDivElement>) => void
   /** Put it away now. */
   hide: () => void
@@ -137,10 +151,13 @@ export interface SidebarHoverReveal {
 
 export function useSidebarHoverReveal({
   enabled,
+  edge,
   dismissKey,
 }: {
-  /** Collapsed, the setting on, a hovering pointer, and a desktop-width window. */
+  /** Collapsed, and a desktop-width window. */
   enabled: boolean
+  /** The edge's setting on, and a hovering pointer. */
+  edge: boolean
   /** Changes when the person goes somewhere — another chat, a door, New chat —
    *  which is what picking from the sidebar is for, so it goes away. */
   dismissKey: string
@@ -153,6 +170,8 @@ export function useSidebarHoverReveal({
   const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const enterFrame = useRef<number | null>(null)
   const anchorY = useRef(0)
+  const pointerInside = useRef(false)
+  const anchorRef = useRef<HTMLElement | null>(null)
 
   const setPhase = useCallback((next: SidebarRevealPhase) => {
     phaseRef.current = next
@@ -282,17 +301,18 @@ export function useSidebarHoverReveal({
     [clearClose, clearMotion, clearOpen],
   )
 
+  const edgeOn = enabled && edge
   const zoneProps = useMemo(
     () => ({
       onPointerEnter: (event: React.PointerEvent) => {
-        if (!enabled || !reaches(event)) return
+        if (!edgeOn || !reaches(event)) return
         clearClose()
         if (phaseRef.current === 'open' || phaseRef.current === 'entering') return
         anchorY.current = event.clientY
         armOpen()
       },
       onPointerMove: (event: React.PointerEvent) => {
-        if (!enabled) return
+        if (!edgeOn) return
         if (!reaches(event)) {
           clearOpen()
           return
@@ -312,15 +332,72 @@ export function useSidebarHoverReveal({
       },
       onPointerLeave: () => clearOpen(),
     }),
-    [enabled, armOpen, clearClose, clearOpen],
+    [edgeOn, armOpen, clearClose, clearOpen],
   )
+
+  // Focus moving out of Home or out of the shown sidebar, to anywhere but the
+  // other of the two, puts it away, unless the pointer is resting on them.
+  const onFocusLeave = useCallback(
+    (event: React.FocusEvent) => {
+      if (phaseRef.current === 'closed' || phaseRef.current === 'closing') return
+      const next = event.relatedTarget
+      if (next instanceof Node && frameRef.current?.contains(next)) return
+      if (next instanceof Node && next === anchorRef.current) return
+      if (pointerInside.current) return
+      scheduleClose()
+    },
+    [scheduleClose],
+  )
+
+  const shownNow = phase !== 'closed' && phase !== 'closing'
+  const homePeek = useMemo<RailPeek | undefined>(() => {
+    if (!enabled) return undefined
+    return {
+      open: shownNow,
+      triggerProps: {
+        onPointerEnter: (event) => {
+          if (!reaches(event)) return
+          clearClose()
+          if (phaseRef.current === 'open' || phaseRef.current === 'entering') return
+          armOpen()
+        },
+        onPointerLeave: () => clearOpen(),
+        onFocus: (event) => {
+          anchorRef.current = event.currentTarget
+          let keyboard = false
+          try {
+            keyboard = event.currentTarget.matches(':focus-visible')
+          } catch {
+            keyboard = false
+          }
+          if (keyboard) show()
+        },
+        onBlur: onFocusLeave,
+        onKeyDown: (event) => {
+          if (event.key !== 'ArrowRight') return
+          event.preventDefault()
+          show()
+          // The sidebar is mounted but hidden until the next render shows it.
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              frameRef.current
+                ?.querySelector<HTMLElement>('button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])')
+                ?.focus()
+            }),
+          )
+        },
+      },
+    }
+  }, [enabled, shownNow, armOpen, clearClose, clearOpen, onFocusLeave, show])
 
   const regionProps = useMemo(
     () => ({
       onPointerEnter: () => {
+        pointerInside.current = true
         if (phaseRef.current !== 'closed') clearClose()
       },
       onPointerLeave: () => {
+        pointerInside.current = false
         clearOpen()
         if (phaseRef.current === 'open' || phaseRef.current === 'entering') scheduleClose()
       },
@@ -340,7 +417,19 @@ export function useSidebarHoverReveal({
     [clearMotion, setPhase],
   )
 
-  return { enabled, phase, shown, zoneProps, regionProps, frameRef, onTransitionEnd, hide }
+  return {
+    enabled,
+    edge: edgeOn,
+    phase,
+    shown,
+    zoneProps,
+    regionProps,
+    homePeek,
+    frameRef,
+    onFrameBlur: onFocusLeave,
+    onTransitionEnd,
+    hide,
+  }
 }
 
 /**
@@ -348,15 +437,8 @@ export function useSidebarHoverReveal({
  * sidebar's frame, so once it is out it covers the inner strip and that strip
  * takes no clicks meant for it.
  */
-export function SidebarRevealZones({
-  reveal,
-  railWidth = APP_RAIL_WIDTH,
-}: {
-  reveal: SidebarHoverReveal
-  /** How wide the rail stands (appRailWidth): the inner strip runs along its edge. */
-  railWidth?: number
-}) {
-  if (!reveal.enabled) return null
+export function SidebarRevealZones({ reveal }: { reveal: SidebarHoverReveal }) {
+  if (!reveal.edge) return null
   // `app-no-drag`: the rail is a window drag region, and a drag region gets
   // no pointer events, so a strip over it has to opt out to hear the pointer.
   const strip = 'app-no-drag absolute bottom-0 z-[var(--z-drawer)] w-1'
@@ -373,7 +455,7 @@ export function SidebarRevealZones({
         aria-hidden="true"
         data-sidebar-reveal-zone="rail"
         className={strip}
-        style={{ top: TITLE_BAR_HEIGHT_PX, left: railWidth }}
+        style={{ top: TITLE_BAR_HEIGHT_PX, left: APP_RAIL_WIDTH }}
         {...reveal.zoneProps}
       />
     </>
@@ -388,16 +470,7 @@ export function SidebarRevealZones({
  * rather than across it, and the inner one is the panel that slides
  * (`.sidebar-reveal`, assets/index.css: the drawer elevation and motion).
  */
-export function SidebarRevealFrame({
-  reveal,
-  railWidth = APP_RAIL_WIDTH,
-  children,
-}: {
-  reveal: SidebarHoverReveal
-  /** How wide the rail stands (appRailWidth): the sidebar comes out from behind it. */
-  railWidth?: number
-  children: React.ReactNode
-}) {
+export function SidebarRevealFrame({ reveal, children }: { reveal: SidebarHoverReveal; children: React.ReactNode }) {
   const { shown, phase } = reveal
   return (
     <div
@@ -405,7 +478,8 @@ export function SidebarRevealFrame({
       className={
         shown ? 'pointer-events-none absolute inset-y-0 right-0 z-[var(--z-drawer)] flex overflow-hidden' : 'contents'
       }
-      style={shown ? { left: railWidth } : undefined}
+      style={shown ? { left: APP_RAIL_WIDTH } : undefined}
+      onBlur={shown ? reveal.onFrameBlur : undefined}
     >
       <div
         data-reveal={shown ? phase : undefined}
