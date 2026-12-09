@@ -916,16 +916,23 @@ function WorkspaceLayoutBody({
   // cannot scroll out from under it starts below it. A chat can, and runs to the
   // top of the window (assets/index.css). One element for every tab and every
   // row, so moving a tab between rows never remounts a terminal.
+  // The tab at the top row's left end meets the title strip, which is one
+  // surface with the rail and the chat list's strip, so it squares that corner
+  // (`data-band-start-corner`, assets/index.css).
   const factory = useCallback(
-    (node: TabNode) => (
-      <div
-        className="band-clear"
-        style={bandClearVars(tabBandMarks(node)) as React.CSSProperties}
-        {...tabLayoutEndMark(node)}
-      >
-        {renderTabBody(node)}
-      </div>
-    ),
+    (node: TabNode) => {
+      const marks = tabBandMarks(node)
+      return (
+        <div
+          className="band-clear"
+          style={bandClearVars(marks) as React.CSSProperties}
+          {...tabLayoutEndMark(node)}
+          {...(marks && 'data-band-start' in marks ? { 'data-band-start-corner': '' } : {})}
+        >
+          {renderTabBody(node)}
+        </div>
+      )
+    },
     [renderTabBody],
   )
 

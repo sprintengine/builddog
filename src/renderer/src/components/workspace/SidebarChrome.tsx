@@ -4,7 +4,7 @@
 //
 // ONE 36px row (owner, 2026-07-30: one chrome row per content region):
 //
-//   [traffic-light reserve | app-menu] ··· back forward search collapse
+//   [traffic-light reserve | app-menu] collapse back forward ···
 //
 // The row is an `app-drag` region; every interactive control opts back out with
 // `app-no-drag`. On macOS its leftmost slice is reserved for the native traffic
@@ -23,11 +23,16 @@
 // tree's scroll container — so a drill-in that swaps the rail underneath leaves
 // the row untouched, and the row never scrolls away. Collapsed, the whole
 // sidebar is hidden and the expand control moves to WorkspaceBand's launcher.
+//
+// The collapse control stands first, beside the traffic lights, where the
+// band's open control stands while the chat list is hidden: one place for it
+// in both states. Search and New chat are not here (owner ruling 2026-12-09):
+// the chat list under this row carries both, and so does its peek from Home.
 
 import React from 'react'
 import { IconButton, MenuItem, Popover, Tooltip } from '../ui'
 import { MENU_LIST_CLASS } from '../ui/menuClasses'
-import { APP_RAIL_WIDTH, trafficLightOverhang } from './AppRail'
+import { trafficLightOverhang } from './AppRail'
 import { appMenuBarLabel, type AppMenuBarId } from '../../../../shared/app-menu-bar'
 import { copy } from '../../../../shared/copy'
 
@@ -48,7 +53,6 @@ type SidebarChromeProps = {
   onToggleSidebar: () => void
   onNavigateBack: () => void
   onNavigateForward: () => void
-  onOpenSearch: () => void
   // Win/linux only: the app menu, rendered as a single hamburger at all widths
   // (the inline File/Edit/… label bar is dropped here — the ~sidebar-width strip
   // has no room for it). macOS passes an empty list; those menus are the native
@@ -59,9 +63,6 @@ type SidebarChromeProps = {
   // (sidebarHoverReveal.tsx). The toggle then docks it rather than collapsing
   // something already collapsed, and says so.
   revealed?: boolean
-  // How wide the app rail beside this row stands (appRailWidth): the row insets
-  // for whatever of the traffic lights runs past it.
-  railWidth?: number
 }
 
 // Sidebar toggle: white (text-strong) while its
@@ -91,27 +92,6 @@ function CollapseButton({ onToggle, revealed }: { onToggle: () => void; revealed
         <svg viewBox="0 0 16 16" fill="none" className="icon-sm" aria-hidden="true">
           <rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
           <path d="M6 3V13" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
-      </IconButton>
-    </Tooltip>
-  )
-}
-
-// Opens the command palette's search. The rail's own filter field is a different
-// control with a different reach — it narrows the list below it and stays down
-// there in the list anatomy.
-function SearchButton({ onOpen }: { onOpen: () => void }) {
-  return (
-    <Tooltip content={copy.workspace.sidebarChrome.search} placement="bottom">
-      <IconButton
-        tone="subtle"
-        onClick={onOpen}
-        aria-label={copy.workspace.sidebarChrome.search}
-        className="app-no-drag"
-      >
-        <svg viewBox="0 0 16 16" fill="none" className="icon-sm" aria-hidden="true">
-          <circle cx="7" cy="7" r="4.25" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M10.5 10.5L13.5 13.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       </IconButton>
     </Tooltip>
@@ -208,11 +188,9 @@ export function SidebarChrome({
   onToggleSidebar,
   onNavigateBack,
   onNavigateForward,
-  onOpenSearch,
   menuItems,
   onShowMenu,
   revealed = false,
-  railWidth = APP_RAIL_WIDTH,
 }: SidebarChromeProps) {
   // Only rendered while the sidebar is expanded (the whole sidebar is hidden when
   // collapsed — the collapsed launcher lives in WorkspaceBand instead), or while
@@ -220,12 +198,10 @@ export function SidebarChrome({
   //
   // The app rail stands between this column and the window's left edge
   // (app shell, 2026-09-05), and the native macOS traffic lights start
-  // in its top reserve — but the rail is a glyph column now, narrower than the
+  // in its top reserve — but the rail is a glyph column, narrower than the
   // lights' 78px span, so the remainder of that span is this row's leading
-  // inset. Shown at the edge, the sidebar is collapsed and the rail has widened
-  // to the whole span itself, so there is no remainder. In fullscreen the
-  // lights are hidden and the inset collapses.
-  const trafficLightInset = trafficLightOverhang({ isMac, isFullScreen, railWidth })
+  // inset. In fullscreen the lights are hidden and the inset collapses.
+  const trafficLightInset = trafficLightOverhang({ isMac, isFullScreen })
 
   return (
     // ONE row (owner, 2026-07-30): one chrome row per content region. Height-
@@ -244,12 +220,11 @@ export function SidebarChrome({
         </div>
       ) : null}
       {/* Every control at the `control-xs` step, the system's icon-button
-          step, pinned to the row's trailing edge. */}
-      <div className="ml-auto flex shrink-0 items-center gap-0.5 pr-2">
+          step, from the row's leading edge. */}
+      <div className="flex shrink-0 items-center gap-0.5 pl-1.5">
+        <CollapseButton onToggle={onToggleSidebar} revealed={revealed} />
         <NavHistoryButton direction="back" onClick={onNavigateBack} />
         <NavHistoryButton direction="forward" onClick={onNavigateForward} />
-        <SearchButton onOpen={onOpenSearch} />
-        <CollapseButton onToggle={onToggleSidebar} revealed={revealed} />
       </div>
     </div>
   )

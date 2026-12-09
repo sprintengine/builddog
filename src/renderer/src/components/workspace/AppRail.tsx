@@ -28,8 +28,8 @@ import { copy } from '../../../../shared/copy'
 // button's signed-out face. The foot is the update glyph, Settings and the
 // account, in that order. The bell that stood above them is gone (Settings ▸
 // Log and a failure toast took its place).
-// With the sidebar hidden, the rail stays and its first square shows the
-// sidebar again.
+// With the sidebar hidden, the rail stays, and resting on Home brings the chat
+// list out beside it for a moment (sidebarHoverReveal.tsx).
 //
 // TWO glyphs at the top, and three at the foot:
 //   Home        — the chat (or New chat) in the main area, beside the chats.
@@ -56,56 +56,31 @@ import { copy } from '../../../../shared/copy'
 // 2026-09-07, revising the 46px control-md cut): the point of the column is to
 // be found from across the window, and 34px squares carrying 18px glyphs were
 // read rather than seen. Its top reserves the title strip's height on every
-// platform so the first glyph sits below the chrome row beside it. On macOS the
-// native traffic lights, which the hiddenInset frame pins at x:12
-// (window-factory.ts), start in that reserve and run past the rail's edge — the
-// sidebar's chrome row insets for the remainder (SidebarChrome,
-// TRAFFIC_LIGHT_RESERVE − APP_RAIL_WIDTH). With the sidebar collapsed there is
-// no chrome row beside the rail to do that, and the rail widens to the whole
-// reserve instead (appRailWidth).
+// platform so the first glyph sits below the chrome row beside it.
+//
+// It has no ground of its own (owner ruling 2026-12-09): it takes the ground of
+// whatever stands beside it, in every theme and every window material. Beside
+// the chat list it is the chat list's, so the rail, the chat list and the title
+// strip above them read as one surface and the chat keeps its own. With the
+// chat list hidden it is the chat's, so the rail, the title strip and the chat
+// read as one. A peek of the chat list from Home changes nothing: the list is
+// visiting, not pinned. Either way the macOS traffic lights stand on one
+// ground, so the rail no longer has to be as wide as they are. They start in
+// its top reserve (window-factory.ts pins them at x:12) and run past its edge,
+// and whatever strip stands beside the rail insets for the remainder
+// (trafficLightOverhang).
 export const APP_RAIL_WIDTH = 56
 // Where the three lights end, as AppTitleBar's own reserve measures it.
 export const TRAFFIC_LIGHT_RESERVE = 78
-// Where the divider between the rail and the sidebar starts: level with the
-// top of the New chat row, which sits one `space.2xs` step (the sidebar
-// card's `mt-1`) below the title strip. Above it the strip with the window's
-// buttons stays one surface from the rail across the sidebar's chrome
-// (owner ruling 2026-12-04).
+// Where the divider between the rail and what stands beside it starts: level
+// with the top of the New chat row, which sits one `space.2xs` step (the
+// sidebar card's `mt-1`) below the title strip. Above it the title strip is one
+// surface across the window, with the traffic lights on it.
 export const RAIL_DIVIDER_TOP_PX = TITLE_BAR_HEIGHT_PX + 4
 
-/**
- * How wide the rail stands. Its own measure, except where the traffic lights
- * would otherwise straddle its edge: with the sidebar collapsed on a windowed
- * Mac nothing beside the rail is chrome any more — the workspace card is — so
- * the card's corner and the rail's edge ran straight through the zoom button.
- * There the rail takes the lights' whole reserve, and the window's controls
- * stand on one surface from top to bottom whatever the material paints it
- * with. Expanded, the sidebar's chrome row covers the remainder instead
- * (SidebarChrome), and in fullscreen the lights are hidden.
- */
-export function appRailWidth({
-  isMac,
-  isFullScreen,
-  sidebarCollapsed,
-}: {
-  isMac: boolean
-  isFullScreen: boolean
-  sidebarCollapsed: boolean
-}): number {
-  return isMac && !isFullScreen && sidebarCollapsed ? TRAFFIC_LIGHT_RESERVE : APP_RAIL_WIDTH
-}
-
-/** What the traffic lights still run past a rail this wide: the inset the strip beside it leaves. */
-export function trafficLightOverhang({
-  isMac,
-  isFullScreen,
-  railWidth,
-}: {
-  isMac: boolean
-  isFullScreen: boolean
-  railWidth: number
-}): number {
-  return isMac && !isFullScreen ? Math.max(0, TRAFFIC_LIGHT_RESERVE - railWidth) : 0
+/** What the traffic lights run past the rail: the inset that the strip beside it leaves. */
+export function trafficLightOverhang({ isMac, isFullScreen }: { isMac: boolean; isFullScreen: boolean }): number {
+  return isMac && !isFullScreen ? TRAFFIC_LIGHT_RESERVE - APP_RAIL_WIDTH : 0
 }
 
 // The registered surfaces that stand on the rail, in rail order. Ids, not
@@ -139,17 +114,6 @@ function HomeGlyph({ className }: { className?: string }) {
         strokeWidth="1.4"
         strokeLinejoin="round"
       />
-    </svg>
-  )
-}
-
-// A window with the left column drawn in it (the band's open-sidebar glyph,
-// drawn on the rail's 24-unit grid): shows the sidebar again.
-function ShowSidebarGlyph({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <rect x="4" y="5" width="16" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M10 5v14" stroke="currentColor" strokeWidth="1.8" />
     </svg>
   )
 }
@@ -195,17 +159,23 @@ type AppRailProps = {
   // The update glyph, Settings and the account stay at the rail's foot across
   // sections. Owned by the host; the rail only places them.
   accountSlot?: React.ReactNode
-  // The sidebar is hidden: the rail's first square shows it again. Absent
-  // while the sidebar shows, and at a phone's width, where the rail and the
-  // sidebar come and go together.
-  onShowSidebar?: () => void
-  // How wide it stands (appRailWidth); its own measure unless the traffic
-  // lights need more.
-  width?: number
-  // Nothing of the left side stands beside it (the sidebar is collapsed), so
-  // the rail keeps the card gap toward the workspace card itself, as the
-  // sidebar's card does when it is there.
-  cardGap?: boolean
+  // The chat list is hidden: Home brings it out beside the rail while the
+  // pointer rests on it or the keyboard is on it (sidebarHoverReveal.tsx).
+  // Absent while the chat list shows.
+  homePeek?: RailPeek
+  // The chat list is hidden, so the chat stands beside the rail: the rail takes
+  // the chat's ground, and keeps the card gap toward it itself, as the chat
+  // list's column does when it is there.
+  besideChat?: boolean
+}
+
+/** What a rail square needs to bring a panel out beside the rail. */
+export type RailPeek = {
+  open: boolean
+  triggerProps: Pick<
+    React.ButtonHTMLAttributes<HTMLButtonElement>,
+    'onPointerEnter' | 'onPointerLeave' | 'onFocus' | 'onBlur' | 'onKeyDown'
+  >
 }
 
 // One rail glyph on a control-lg square, named by its tooltip and accessible
@@ -221,19 +191,23 @@ type AppRailProps = {
 // toast — a toast for every chat that finished would be over the top, and the
 // count is what says "come back here" without interrupting what the person is
 // doing. It sits ON the square, so its separating ring is the rail's own
-// canvas rather than the app ground the primitive assumes.
+// ground (--rail-ground) rather than the app ground the primitive assumes.
 function RailGlyph({
   label,
   active,
   current,
   badge,
+  peek,
   onClick,
   children,
 }: {
   label: string
   active: boolean
-  current: 'section' | 'surface' | 'action'
+  current: 'section' | 'surface'
   badge?: RailBadge | null
+  // The panel this square brings out stands where its tooltip would, so the
+  // tooltip stays shut while the square can bring it out.
+  peek?: RailPeek
   onClick: () => void
   children: React.ReactNode
 }) {
@@ -242,7 +216,7 @@ function RailGlyph({
     // square is exactly the solid one, standing on the rail's ambient wash
     // (assets/index.css). A glow worn per square read as a tile behind every
     // button, so the material never decorates a single control.
-    <Tooltip content={label} placement="right" wrapperClassName="flex">
+    <Tooltip content={label} placement="right" wrapperClassName="flex" suppressed={peek !== undefined}>
       {/* The kit's icon button at its one `lg` step — the rail's own square,
           which is what `size.control.lg` exists for. `pressed` carries the
           neutral selection fill for BOTH rail states; the explicit
@@ -256,7 +230,9 @@ function RailGlyph({
         aria-label={label}
         aria-current={current === 'section' && active ? 'page' : undefined}
         aria-pressed={current === 'surface' ? active : undefined}
+        aria-expanded={peek ? peek.open : undefined}
         className="app-no-drag relative"
+        {...peek?.triggerProps}
       >
         {children}
         {badge && badge.count > 0 ? (
@@ -266,7 +242,7 @@ function RailGlyph({
             count={badge.count}
             max={99}
             ariaLabel={badge.label}
-            className="border-[color:var(--bg-side-canvas)]"
+            className="border-[color:var(--rail-ground)]"
           />
         ) : null}
       </IconButton>
@@ -282,63 +258,60 @@ export function AppRail({
   activeGlobalSurface,
   onOpenSurface,
   accountSlot,
-  onShowSidebar,
-  width = APP_RAIL_WIDTH,
-  cardGap = false,
+  homePeek,
+  besideChat = false,
 }: AppRailProps) {
   return (
     <nav
       aria-label={copy.workspace.appRail.appRail}
-      // With the card gap, the gap is added outside the rail's own width.
-      style={{ width: cardGap ? `calc(${width}px + var(--shell-card-gap))` : width }}
+      style={
+        {
+          // With the card gap, the gap is added outside the rail's own width.
+          width: besideChat ? `calc(${APP_RAIL_WIDTH}px + var(--shell-card-gap))` : APP_RAIL_WIDTH,
+          // The ground of what stands beside it. It changes in the same render
+          // that shows or hides the chat list, so the two never disagree.
+          '--rail-ground': besideChat ? 'var(--agent-surface)' : 'var(--bg-side-canvas)',
+        } as React.CSSProperties
+      }
       // The whole column is a drag region — it is window chrome — and each
       // control opts back out, exactly as the title strip does.
-      // `window-chrome` travels with the canvas fill: under the glass window
-      // material this column IS the OS frost, so the squares' hover and their
-      // neutral selection fill tint it instead of covering it (assets/index.css,
-      // the glass block). Nothing on an opaque window.
-      // Its ground is the left side's (--bg-side-canvas): the pane's surface on
-      // a solid window, the material under glass and tinted. The card gap is
-      // right padding the ground is not painted under, so the canvas shows
-      // there as it does between cards.
-      className={`window-chrome app-drag relative flex shrink-0 flex-col items-stretch bg-[color:var(--bg-side-canvas)] ${
-        cardGap ? 'bg-clip-content pr-[var(--shell-card-gap)]' : ''
+      // Beside the chat list, `window-chrome` travels with the left side's
+      // ground: under the glass window material this column IS the OS frost,
+      // so the squares' hover and their neutral selection fill tint it instead
+      // of covering it (assets/index.css, the glass block). Beside the chat the
+      // ground is the chat's opaque one under every material, so the squares
+      // keep the opaque fills, and the card gap is painted with it: a strip of
+      // another ground between the rail and the chat would be a second edge.
+      className={`app-drag relative flex shrink-0 flex-col items-stretch bg-[color:var(--rail-ground)] ${
+        besideChat ? 'pr-[var(--shell-card-gap)]' : 'window-chrome'
       }`}
     >
       {/* The title strip's height, reserved: the first glyph sits below the
           chrome row beside it, and on macOS the native traffic lights start here.
           `chrome-bar` enrols it in the window's top band: it paints nothing on a
-          solid window (it keeps inheriting the nav's canvas), and under glass it
-          takes --bg-chrome-bar so this square carries the same material as the
-          three strips to its right instead of becoming a seam in the band. */}
+          solid window (it keeps inheriting the nav's ground), and under glass it
+          takes --bg-chrome-bar, which is see-through, so this square carries
+          the rail's ground whichever that is. */}
       <div aria-hidden="true" className={`chrome-bar ${TITLE_BAR_HEIGHT} shrink-0`} />
-      {/* The divider between the rail and the sidebar (owner ruling
+      {/* The divider between the rail and what stands beside it (owner ruling
           2026-12-04). It is a positioned strip rather than a border, because it
           starts level with the top of New chat (RAIL_DIVIDER_TOP_PX): above
-          it, the strip with the window's buttons stays one surface, and the
+          it, the title strip with the window's buttons is one surface, and the
           traffic lights, which are wider than the rail, never have a line
-          drawn through them. It stands on the rail's painted edge, so with the
-          sidebar hidden it is the rail's own right edge, inside the card gap,
-          from the same height. */}
+          drawn through them. */}
       <div
         aria-hidden="true"
         data-rail-divider=""
-        className={`pointer-events-none absolute bottom-0 w-px bg-[color:var(--border-subtle)] ${
-          cardGap ? 'right-[var(--shell-card-gap)]' : 'right-0'
-        }`}
+        className="pointer-events-none absolute bottom-0 right-0 w-px bg-[color:var(--border-subtle)]"
         style={{ top: RAIL_DIVIDER_TOP_PX }}
       />
       <div className="flex flex-col items-center gap-1.5 px-2 pt-1">
-        {onShowSidebar ? (
-          <RailGlyph label={copy.workspace.appRail.showSidebar} current="action" active={false} onClick={onShowSidebar}>
-            <ShowSidebarGlyph className="icon-lg" />
-          </RailGlyph>
-        ) : null}
         <RailGlyph
           label={copy.workspace.appRail.home}
           current="section"
           active={section === 'home'}
           badge={badges?.home}
+          peek={homePeek}
           onClick={() => onSelectSection('home')}
         >
           <HomeGlyph className="icon-lg" />

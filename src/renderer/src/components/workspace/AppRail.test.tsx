@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 // geometry: a section glyph selects its section, a promoted surface glyph
 // opens its surface and reads pressed while it floats, no glyph spells its name
 // as row text, the right-hand hairline clears the title strip, and with the
-// sidebar hidden the first square shows it again.
+// sidebar hidden Home brings it out beside the rail.
 import { JSDOM } from 'jsdom'
 
 import React from 'react'
@@ -21,6 +21,7 @@ import {
   TRAFFIC_LIGHT_RESERVE,
   railSurfacesOf,
   type RailBadges,
+  type RailPeek,
   type RailSurface,
 } from './AppRail'
 import { TITLE_BAR_HEIGHT, TITLE_BAR_HEIGHT_PX } from './AppTitleBar'
@@ -96,7 +97,7 @@ test('AppRail', async () => {
     // in for a promoted one.
     surfaces: RailSurface[] = [surface('tides', 'Tides') as RailSurface],
     badges?: RailBadges,
-    extra: { onShowSidebar?: () => void; cardGap?: boolean } = {},
+    extra: { homePeek?: RailPeek; besideChat?: boolean } = {},
   ) {
     const host = dom.window.document.createElement('div')
     dom.window.document.body.appendChild(host)
@@ -222,29 +223,45 @@ test('AppRail', async () => {
     )
   }
 
-  // ── The sidebar hidden: the rail stays, and shows it again ────────────────────
+  // ── The sidebar hidden: Home brings it out beside the rail ─────────────────────
+  // Owner ruling 2026-12-09: no square of its own for showing the sidebar (the
+  // title strip holds that control), and Home's tooltip gives way to the
+  // sidebar that it brings out, which stands where the tooltip would.
   dom.window.document.body.innerHTML = ''
   {
-    let shown = 0
-    render('home', null, [], undefined, { onShowSidebar: () => (shown += 1), cardGap: true })
+    const calls: string[] = []
+    const peek = (open: boolean): RailPeek => ({
+      open,
+      triggerProps: {
+        onPointerEnter: () => calls.push('enter'),
+        onKeyDown: (event) => calls.push(event.key),
+      },
+    })
+    render('home', null, [], undefined, { homePeek: peek(false), besideChat: true })
     assert.deepEqual(
       buttons().map((b) => b.getAttribute('aria-label')),
-      ['Show sidebar', 'Home', 'Extensions'],
-      'Show sidebar is the first square, above Home',
+      ['Home', 'Extensions'],
+      'no Show sidebar square: Home keeps its name and its place',
     )
-    const show = buttons()[0]!
-    assert.equal(show.getAttribute('aria-pressed'), null, 'an action, not a toggle that reads unpressed')
-    assert.equal(show.getAttribute('aria-current'), null)
-    assert.ok((show.getAttribute('class') ?? '').includes('size-control-lg'), 'it is a rail square like the rest')
-    act(() => show.click())
-    assert.equal(shown, 1, 'pressing it shows the sidebar')
+    const home = buttons()[0]!
+    assert.equal(home.getAttribute('aria-expanded'), 'false', 'Home says that it brings something out')
+    act(() => {
+      home.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    assert.deepEqual(calls, ['ArrowRight'], 'the keyboard reaches the peek through Home')
+    dom.window.document.body.innerHTML = ''
+    render('home', null, [], undefined, { homePeek: peek(true), besideChat: true })
+    assert.equal(buttons()[0]?.getAttribute('aria-expanded'), 'true')
     const divider = nav().querySelector<HTMLElement>(':scope > [data-rail-divider]')
     assert.ok(
-      (divider?.getAttribute('class') ?? '').includes('right-[var(--shell-card-gap)]'),
-      'the divider becomes the rail’s own painted edge, inside the card gap',
+      (divider?.getAttribute('class') ?? '').includes('right-0'),
+      'the divider is the rail’s outer edge, beside the chat, now that the rail paints its card gap',
     )
     assert.equal(divider?.style.top, `${RAIL_DIVIDER_TOP_PX}px`, 'from the same height')
   }
+  dom.window.document.body.innerHTML = ''
+  render('home', null, [])
+  assert.equal(buttons()[0]?.getAttribute('aria-expanded'), null, 'with the chat list pinned open, Home is plain')
 
   dom.window.document.body.innerHTML = ''
   render('extensions', 'tides')
