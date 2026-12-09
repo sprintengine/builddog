@@ -9,6 +9,7 @@ import {
   AFTER_SETTLE_FOLLOW_UP_MS,
   createAgentWorktreeSweeps,
   FIRST_SWEEP_DELAY_MS,
+  PROJECT_TIME_LIMIT_MS,
   SWEEP_INTERVAL_MS,
 } from './agent-worktree-sweeps'
 
@@ -100,6 +101,43 @@ test('a failing sweep is logged, the other projects are still swept, and the nex
   await sweeps.sweep('test')
   assert.deepEqual(asked.slice(2), ['/Users/dev/app', '/Users/dev/site'])
   assert.ok(lines.includes('/Users/dev/app: nothing to do'))
+})
+
+test('a project whose cleanup never comes back times out, the others are swept, and the next sweep runs', async () => {
+  vi.useFakeTimers()
+  const asked: string[] = []
+  const abandoned: string[] = []
+  const lines: string[] = []
+  const sweeps = createAgentWorktreeSweeps({
+    records: () =>
+      ({
+        workspaces: [chat('a', '/Users/dev/app'), chat('b', '/Users/dev/site')],
+        activeChat: null,
+        workspaceWindows: [],
+        chatViews: [],
+      }) as never,
+    cleanup: (input) => {
+      asked.push(input.repoRoot)
+      return input.repoRoot === '/Users/dev/app' ? new Promise(() => {}) : Promise.resolve(empty(input))
+    },
+    abandon: (input) => abandoned.push(input.repoRoot),
+    markReclaimed: () => {},
+    log: (line) => lines.push(line),
+  })
+  const first = sweeps.sweep('first')
+  await vi.advanceTimersByTimeAsync(PROJECT_TIME_LIMIT_MS)
+  await first
+  assert.deepEqual(asked, ['/Users/dev/app', '/Users/dev/site'])
+  assert.deepEqual(abandoned, ['/Users/dev/app'], 'the hung cleanup is not joined again')
+  assert.ok(lines.includes('/Users/dev/app: the sweep failed: it timed out after 10 minutes'))
+  assert.match(lines.at(-1) ?? '', /; 1 project\(s\) failed$/)
+
+  const second = sweeps.sweep('second')
+  await vi.advanceTimersByTimeAsync(PROJECT_TIME_LIMIT_MS)
+  await second
+  assert.equal(asked.length, 4, 'the next sweep runs, the hung project asked afresh')
+  assert.ok(lines.includes('sweep started (second): 2 project(s)'))
+  sweeps.stop()
 })
 
 test('a sweep due while the last one runs says so, and runs once that one ends', async () => {

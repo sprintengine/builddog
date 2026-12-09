@@ -32,6 +32,13 @@ export const FIRST_SWEEP_DELAY_MS = 2 * 60_000
 export const AFTER_CHANGE_DELAY_MS = 60_000
 export const SWEEP_INTERVAL_MS = 6 * 60 * 60_000
 export const AFTER_SETTLE_FOLLOW_UP_MS = 61 * 60_000
+/**
+ * How long one project's cleanup may take before the sweep gives up on it and
+ * goes on. A large repository with dozens of worktrees takes under a minute;
+ * every git command has its own time limit (git-run.ts), so ten minutes is
+ * only reached by a step that will never come back.
+ */
+export const PROJECT_TIME_LIMIT_MS = 10 * 60_000
 
 type SweepRecords = { workspaces: readonly CleanupWorkspace[] } & Pick<
   WorkspaceSyncState,
@@ -42,6 +49,8 @@ export type AgentWorktreeSweepsDeps = {
   /** The registry's records as they are now: read again for each project. */
   records(): SweepRecords
   cleanup(input: AgentWorktreeCleanupInput): Promise<AgentWorktreeCleanupReport>
+  /** Forget a cleanup that ran past its time limit, so that the next sweep does not wait on it. */
+  abandon?(input: AgentWorktreeCleanupInput): void
   /** Mark these chats' worktrees as given back, so that opening one brings it back. */
   markReclaimed(workspaceIds: string[], at: number): void
   log(line: string): void
@@ -118,14 +127,26 @@ export function createAgentWorktreeSweeps(deps: AgentWorktreeSweepsDeps) {
           // are now.
           const records = deps.records()
           const plan = agentWorktreeCleanupPlan(records.workspaces, shownWorkspaceIds(records))
-          const report = await deps.cleanup({
+          const input: AgentWorktreeCleanupInput = {
             repoRoot,
             protectedPaths: plan.protectedPaths,
             agentIds: plan.agentIds,
             agentKeys: plan.agentKeys,
             keepBranches: plan.keepBranches,
             ownedOnly: true,
-          })
+          }
+          let limit: NodeJS.Timeout | undefined
+          const report = await Promise.race([
+            deps.cleanup(input),
+            new Promise<never>((_, reject) => {
+              limit = setTimeout(() => {
+                deps.abandon?.(input)
+                // not-copy: this reason goes only into the sweep's diagnostics log line, which no window shows.
+                reject(new Error(`it timed out after ${Math.round(PROJECT_TIME_LIMIT_MS / 60_000)} minutes`))
+              }, PROJECT_TIME_LIMIT_MS)
+              limit.unref?.()
+            }),
+          ]).finally(() => clearTimeout(limit))
           const reclaimed = chatsReclaimedBy(deps.records().workspaces, report)
           if (reclaimed.length > 0) deps.markReclaimed(reclaimed, now())
           deps.log(`${repoRoot}: ${summary(report)}`)

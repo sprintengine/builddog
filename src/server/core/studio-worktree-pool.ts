@@ -1,5 +1,5 @@
 import type { ConversationRuntimeOptions } from '../../main/conversation-runtime'
-import { cleanupAgentWorktreesOnce } from '../../main/agent-worktree-cleanup'
+import { abandonAgentWorktreeCleanup, cleanupAgentWorktreesOnce } from '../../main/agent-worktree-cleanup'
 import { chatIdsOnRecord } from '../../main/agent-worktree-keep-checks'
 import { createAgentWorktreeSweeps } from '../../main/agent-worktree-sweeps'
 import { setAgentWorktreeLockProfile } from '../../main/agent-worktree-lock'
@@ -178,6 +178,7 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
   const sweeps = createAgentWorktreeSweeps({
     records: () => workspaceSyncService.getSnapshot().state,
     cleanup: (input) => cleanupAgentWorktreesOnce(input, { livePaths: liveWorkPaths, pool, knownWorkspaceIds }),
+    abandon: abandonAgentWorktreeCleanup,
     markReclaimed: (workspaceIds, at) => {
       for (const workspace of workspaceSyncService.getSnapshot().state.workspaces) {
         const worktree = workspace.worktree
