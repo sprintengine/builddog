@@ -1,6 +1,166 @@
+import { useEffect, useMemo, useState } from 'react'
+
 import { copy } from '../../../../../shared/copy'
+import { describeUnreadPlugin, OFFICIAL_PLUGINS_SKILL_SOURCE_ID } from '../../../../../shared/skills'
+import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { selectActiveWorkspace } from '../../../store/windowChatViews'
+import { agentSkillsApi } from '../../../studio/agentSkills'
+import { installChosenPlugin } from '../../panels/agentChat/pluginOffer/installChosenPlugin'
+import { initialSelection, pluginReadWhole } from '../../panels/agentChat/pluginOffer/pluginOfferModel'
+import { Input } from '../../ui'
+import { ExtensionIcon } from '../../ui/ExtensionIcon'
+import { orderCatalogueSources } from '../../workspace/globalSurface/extensions/catalogue/catalogueTabs'
+import { extensionIconProps, pluginArtwork } from '../../workspace/globalSurface/extensions/catalogue/pluginArtwork'
+import { useSkillSources } from '../../workspace/globalSurface/extensions/skills/useSkillSources'
+import { setupPluginRows, type SetupPluginRow } from '../packSetupModel'
+import { SetupCard, SetupNote, SetupOk, SetupRow, SetupSmallButton } from '../parts'
 import type { SetupStep } from '../setupStep'
 
-// The plugins sub-step of the pack: a search over every plugin.
-// Only its words are in place so far, so the cream side is left empty.
-export const step: SetupStep = { words: copy.setup.plugins }
+// The plugins sub-step of the pack: one search over every plugin in the
+// plugin catalogues that the app reads (Anthropic's official one and the
+// app's own always, and any that the person added), and under it the popular
+// ones (popularPlugins.ts). Add installs a plugin the way the install dialog
+// that an agent's offer opens does, with the choices that the dialog starts
+// with, into the project that the app has open. The catalogues themselves are
+// not a choice here.
+
+const words = copy.setup.plugins
+const ICON_SIZE = 32
+
+function rowKey(row: Pick<SetupPluginRow, 'sourceId' | 'pluginId'>): string {
+  return `${row.sourceId}\u0000${row.pluginId}`
+}
+
+function PluginsBody() {
+  const workspaceRoot = useWorkspaceStore(
+    (state) =>
+      selectActiveWorkspace(state)?.folderPath ??
+      state.workspaces.find((workspace) => workspace.folderPath)?.folderPath ??
+      null,
+  )
+  const sources = useSkillSources(workspaceRoot)
+  const [query, setQuery] = useState('')
+  const [busy, setBusy] = useState<string | null>(null)
+  const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set())
+  const [problem, setProblem] = useState<string | null>(null)
+
+  // A catalogue is read one at a time (useSkillSources), so ask for the next
+  // one only when the last has answered: Anthropic's first, because the
+  // popular plugins are in it, and the rest once there is a search to answer.
+  const { ensureScan } = sources
+  const searching = query.trim() !== ''
+  const next = useMemo(() => {
+    const wanted = orderCatalogueSources(sources.sources).filter(
+      (source) => searching || source.id === OFFICIAL_PLUGINS_SKILL_SOURCE_ID,
+    )
+    const official = wanted.filter((source) => source.id === OFFICIAL_PLUGINS_SKILL_SOURCE_ID)
+    const ordered = [...official, ...wanted.filter((source) => source.id !== OFFICIAL_PLUGINS_SKILL_SOURCE_ID)]
+    if (ordered.some((source) => sources.scans[source.id]?.status === 'loading')) return null
+    return ordered.find((source) => !sources.scans[source.id]) ?? null
+  }, [searching, sources.scans, sources.sources])
+  useEffect(() => {
+    if (next) ensureScan(next.id)
+  }, [ensureScan, next])
+
+  const rows = useMemo(
+    () =>
+      setupPluginRows({ sources: sources.sources, scans: sources.scans, installed: sources.installedPlugins, query }),
+    [query, sources.installedPlugins, sources.scans, sources.sources],
+  )
+
+  const add = async (row: SetupPluginRow): Promise<void> => {
+    if (!workspaceRoot) return
+    setBusy(rowKey(row))
+    setProblem(null)
+    try {
+      let plugin = row.plugin
+      // A plugin that the catalogue only listed is read whole first, as the dialog does.
+      if (!pluginReadWhole(plugin)) {
+        const read = await agentSkillsApi.skillsScanLinkedPlugin({ sourceId: row.sourceId, pluginId: plugin.id })
+        if (!read.ok) throw new Error(read.message)
+        if (!read.plugin.componentsKnown) throw new Error(describeUnreadPlugin(read.plugin))
+        plugin = read.plugin
+      }
+      const result = await installChosenPlugin({
+        sourceId: row.sourceId,
+        plugin,
+        workspaceRoot,
+        selection: initialSelection(plugin),
+      })
+      if (!result.ok) throw new Error(result.message)
+      setAdded((previous) => new Set(previous).add(rowKey(row)))
+      sources.refreshInstalled()
+    } catch (cause) {
+      setProblem(words.couldNotAdd(row.name, cause instanceof Error ? cause.message : String(cause)))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const official = sources.scans[OFFICIAL_PLUGINS_SKILL_SOURCE_ID]
+  const failure =
+    sources.sourcesLoad.status === 'error'
+      ? sources.sourcesLoad.message
+      : official?.status === 'error'
+        ? official.message
+        : null
+  const reading = rows.length === 0 && !failure && (!official || official.status === 'loading' || next !== null)
+
+  return (
+    <>
+      <Input
+        size="md"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={words.search}
+        aria-label={words.search}
+      />
+      {!workspaceRoot ? <SetupNote>{words.needsProject}</SetupNote> : null}
+      {problem ? <SetupNote>{problem}</SetupNote> : null}
+      {rows.length > 0 ? (
+        <SetupCard>
+          {rows.map((row) => {
+            const key = rowKey(row)
+            return (
+              <SetupRow
+                key={key}
+                glyph={
+                  <ExtensionIcon
+                    name={row.name}
+                    size={ICON_SIZE}
+                    {...extensionIconProps(pluginArtwork(row.plugin, row.source, ICON_SIZE))}
+                  />
+                }
+                title={row.name}
+                description={row.sentence}
+                trailing={
+                  row.installed || added.has(key) ? (
+                    <SetupOk>{words.added}</SetupOk>
+                  ) : (
+                    <SetupSmallButton
+                      quiet
+                      busy={busy === key}
+                      disabled={busy !== null || !workspaceRoot}
+                      aria-label={words.addName(row.name)}
+                      onClick={() => void add(row)}
+                    >
+                      {words.add}
+                    </SetupSmallButton>
+                  )
+                }
+              />
+            )
+          })}
+        </SetupCard>
+      ) : failure ? (
+        <SetupNote>{words.couldNotRead(failure)}</SetupNote>
+      ) : reading ? (
+        <SetupNote>{words.reading}</SetupNote>
+      ) : searching ? (
+        <SetupNote>{words.noMatch}</SetupNote>
+      ) : null}
+    </>
+  )
+}
+
+export const step: SetupStep = { words, Body: PluginsBody }

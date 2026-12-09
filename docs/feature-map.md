@@ -801,6 +801,14 @@ opens one new chat with the sidebar hidden until that chat's first message. Desk
 computer, so a browser tab, the phone and a second window never show it. Tests:
 `src/renderer/src/store/firstRunSetup.test.ts`.
 
+The pack's phone, extensions and plugins sub-steps reuse the services that Settings and the Extensions door use: the
+phone step mints the tailnet pairing code that Settings ▸ Remote makes, the extensions step installs from the extension
+catalogues that Browse reads, and the plugins step searches every plugin source and installs as the install dialog of an
+agent's plugin offer does (`src/renderer/src/components/panels/agentChat/pluginOffer/installChosenPlugin.ts`). What they
+list is `src/renderer/src/components/setup/packSetupModel.ts`, and the plugins shown before a search are the ordered list
+in `src/renderer/src/components/setup/popularPlugins.ts`. Tests:
+`src/renderer/src/components/setup/packSetupModel.test.ts`.
+
 **Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):
 `src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
 `settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's

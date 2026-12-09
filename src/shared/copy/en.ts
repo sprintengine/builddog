@@ -13092,6 +13092,19 @@ export const en = {
       sentence: 'Your phone talks to this computer over your own Tailscale network. Nothing goes through our servers.',
       name: 'Your phone',
       summary: 'Watch and steer agents from anywhere.',
+      scan: 'Scan this with your phone’s camera.',
+      scanNote: 'It opens BuildDog on the phone and pairs it with this computer.',
+      qrLabel: 'The code that pairs your phone',
+      copyLink: 'Copy the link instead',
+      copied: 'The link is copied. Paste it in the phone app.',
+      couldNotCopy: 'The link could not be copied.',
+      off: 'Your phone needs remote access over Tailscale, and it is turned off.',
+      turnOn: 'Turn it on',
+      noTailscale: 'Your phone reaches this computer through Tailscale, which is not running here.',
+      notListening: 'Remote access is on, but it could not start.',
+      tryAgain: 'Try again',
+      paired: (name: string) => `${name} is paired with this computer.`,
+      couldNotMakeCode: 'The pairing code could not be made.',
     },
 
     // src/renderer/src/components/setup/steps/extensions.tsx
@@ -13099,7 +13112,11 @@ export const en = {
       headline: ['Build your', 'dev environment.'],
       sentence: 'Extensions add panels and tools to the app. Turn on the ones you want, and we install them.',
       name: 'Extensions',
-      summary: 'A task board, reviews, a pull request radar and more.',
+      summary: 'Add panels and tools to the app.',
+      nothingYet: 'There are no extensions to add yet.',
+      couldNotRead: (message: string) => `The extension catalogue could not be read. ${message}`,
+      couldNotInstall: (name: string, message: string) => `${name} could not be installed. ${message}`,
+      installed: 'Installed',
     },
 
     // src/renderer/src/components/setup/steps/plugins.tsx
@@ -13108,6 +13125,15 @@ export const en = {
       sentence: 'A plugin lets every agent read and act in a tool that you already use.',
       name: 'Connectors and plugins',
       summary: 'Give agents your issue tracker, docs and data.',
+      search: 'Search every plugin',
+      add: 'Add',
+      added: 'Added',
+      addName: (name: string) => `Add ${name}`,
+      noMatch: 'No plugin matches that.',
+      reading: 'Reading the plugin catalogues.',
+      couldNotRead: (message: string) => `The plugin catalogues could not be read. ${message}`,
+      needsProject: 'A plugin is added to a project, so add a project first.',
+      couldNotAdd: (name: string, message: string) => `${name} could not be added. ${message}`,
     },
 
     // src/renderer/src/components/setup/steps/done.tsx
