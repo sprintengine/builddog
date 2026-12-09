@@ -6,10 +6,16 @@
 
 import { parentPort } from 'node:worker_threads'
 
-import { runUsageScan, type UsageScanRoots } from './usage-scan'
+import { runUsageScan, type UsageCacheEntry, type UsageScanRoots } from './usage-scan'
 
 export type UsageScanWorkerRequest =
-  | { type: 'scan'; roots: UsageScanRoots; previous: Record<string, string>; part?: { index: number; count: number } }
+  | {
+      type: 'scan'
+      roots: UsageScanRoots
+      previous: Record<string, string>
+      part?: { index: number; count: number }
+      known?: Record<string, UsageCacheEntry>
+    }
   | { type: 'stop' }
 
 let stopping = false
@@ -24,6 +30,7 @@ parentPort?.on('message', (message: UsageScanWorkerRequest) => {
     onEntry: (entry) => port.postMessage({ type: 'entry', entry }),
     shouldStop: () => stopping,
     ...(message.part ? { part: message.part } : {}),
+    ...(message.known ? { known: message.known } : {}),
   })
     .then((result) => port.postMessage({ type: 'done', result }))
     .catch((error: unknown) =>

@@ -330,3 +330,33 @@ test('a quick report answers from the cache at once and says a read is running; 
   assert.equal((await usage.localRows({ ...window, quick: true })).scanning, false)
   await usage.dispose()
 })
+
+test('a scan is told where each recent session was read to; an old session loses the note', async () => {
+  const now = H0 + 20 * 24 * HOUR
+  const resume = {
+    kind: 'codex' as const,
+    at: 9,
+    tail: '',
+    model: 'm',
+    speed: '' as const,
+    records: true,
+    total: null,
+    ids: '',
+  }
+  const seen: string[][] = []
+  const usage = service(
+    async (_roots, _previous, onEntry, known) => {
+      seen.push(Object.keys(known).sort())
+      if (seen.length === 1) {
+        onEntry({ ...entry('recent', 1, '1', 'codex', now - HOUR), resume })
+        onEntry({ ...entry('old', 1, '1', 'codex', H0), resume })
+      }
+      return { sources: [], groups: 2, changed: seen.length === 1 ? 2 : 0, removed: [] }
+    },
+    { now: () => now },
+  )
+  await usage.refresh()
+  await usage.refresh()
+  assert.deepEqual(seen, [[], ['codex:recent']])
+  await usage.dispose()
+})

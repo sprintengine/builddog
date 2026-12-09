@@ -56,6 +56,8 @@ export type UsageScanRunner = (
   roots: UsageScanRoots,
   previous: Record<string, string>,
   onEntry: (entry: UsageCacheEntry) => void,
+  /** The cached sessions that say where their logs were read to, by key. */
+  known: Record<string, UsageCacheEntry>,
 ) => Promise<UsageScanResult>
 
 export type UsageServiceDeps = {
@@ -129,6 +131,8 @@ const CACHE_VERSION = 3
 const KEEP_GONE_MS = 400 * 24 * 3_600_000
 /** The agents that delete or archive their own logs: Claude Code after thirty days by default, Codex when a thread is archived. */
 const KEPT_WHEN_GONE: ReadonlySet<string> = new Set(['claude-code', 'codex'])
+/** How long after a session's last use the cache keeps where its logs were read to. */
+const RESUME_KEPT_MS = 14 * 24 * 3_600_000
 /** How many workers share a first read of everything, at most. */
 const FIRST_READ_WORKERS = 4
 /** How long a paired desktop's `wait` holds its answer for a read of the logs, at most. */
@@ -203,26 +207,44 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
 
   const runScan: UsageScanRunner =
     deps.runScan ??
-    ((scanRoots, previous, onEntry) => {
+    ((scanRoots, previous, onEntry, known) => {
       const path = deps.workerPath
       if (path && existsSync(path)) {
-        return runInWorkers(path, scanRoots, previous, onEntry, activeWorkers).catch(() =>
-          runUsageScan(scanRoots, previous, { onEntry, yieldEveryBytes: 2 << 20 }),
+        return runInWorkers(path, scanRoots, previous, onEntry, activeWorkers, known).catch(() =>
+          runUsageScan(scanRoots, previous, { onEntry, yieldEveryBytes: 2 << 20, known }),
         )
       }
-      return runUsageScan(scanRoots, previous, { onEntry, yieldEveryBytes: 2 << 20, shouldStop: () => disposed })
+      return runUsageScan(scanRoots, previous, {
+        onEntry,
+        yieldEveryBytes: 2 << 20,
+        shouldStop: () => disposed,
+        known,
+      })
     })
 
   async function scanOnce(): Promise<void> {
     await load()
     const previous: Record<string, string> = {}
-    for (const [key, entry] of entries) previous[key] = entry.fp
+    const resumable: Record<string, UsageCacheEntry> = {}
+    // A session last used long ago is unlikely to grow, and not worth the note of where it was read to.
+    const lately = now() - RESUME_KEPT_MS
+    for (const [key, entry] of entries) {
+      previous[key] = entry.fp
+      if (!entry.resume) continue
+      if (entry.buckets.some((bucket) => bucket[0] >= lately)) resumable[key] = entry
+      else delete entry.resume
+    }
     let changed = 0
-    const result = await runScan(roots(), previous, (entry) => {
-      const known = entries.get(entry.key)
-      entries.set(entry.key, known ? withDeletedParts(known, entry) : entry)
-      changed += 1
-    })
+    const result = await runScan(
+      roots(),
+      previous,
+      (entry) => {
+        const known = entries.get(entry.key)
+        entries.set(entry.key, known ? withDeletedParts(known, entry) : entry)
+        changed += 1
+      },
+      resumable,
+    )
     // A log that is gone takes its session out of the count, except where the
     // agent itself removed it: Claude Code deletes its logs after thirty days
     // and Codex moves an archived thread's away, and what they spent is still
@@ -573,10 +595,11 @@ async function runInWorkers(
   previous: Record<string, string>,
   onEntry: (entry: UsageCacheEntry) => void,
   active: Set<Worker>,
+  known: Record<string, UsageCacheEntry>,
 ): Promise<UsageScanResult> {
   const count =
     Object.keys(previous).length === 0 ? Math.max(1, Math.min(FIRST_READ_WORKERS, availableParallelism() - 1)) : 1
-  if (count === 1) return runInWorker(path, roots, previous, onEntry, active)
+  if (count === 1) return runInWorker(path, roots, previous, onEntry, active, undefined, known)
   const results = await Promise.all(
     Array.from({ length: count }, (_, index) => runInWorker(path, roots, previous, onEntry, active, { index, count })),
   )
@@ -591,6 +614,7 @@ function runInWorker(
   onEntry: (entry: UsageCacheEntry) => void,
   active: Set<Worker>,
   part?: { index: number; count: number },
+  known?: Record<string, UsageCacheEntry>,
 ): Promise<UsageScanResult> {
   return new Promise<UsageScanResult>((resolve, reject) => {
     const worker = new Worker(path)
@@ -621,6 +645,6 @@ function runInWorker(
     worker.on('exit', (code) =>
       finish(() => reject(new Error(copy.main.usage.usageService.theUsageScanWorkerStopped(code)))),
     )
-    worker.postMessage({ type: 'scan', roots, previous, ...(part ? { part } : {}) })
+    worker.postMessage({ type: 'scan', roots, previous, ...(part ? { part } : {}), ...(known ? { known } : {}) })
   })
 }
