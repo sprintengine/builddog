@@ -100,7 +100,7 @@ function InstallMenu({
   onBrowse,
 }: {
   installing: boolean
-  /** Null where the folder picked would not be on the Studio's disk (a browser tab). */
+  /** Null where the window cannot install on the Studio at all. A browser tab types the folder's path. */
   onFromFolder: (() => void) | null
   /** A folder that loads where it is and again on every save, for building an extension. */
   onDevelopmentFolder: (() => void) | null
