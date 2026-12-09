@@ -3,6 +3,7 @@ import React from 'react'
 import { copy as appCopy } from '../../../../../shared/copy'
 import { useEnvironmentReach } from '../../../hooks/useEnvironmentReach'
 import { retryEnvironmentRoute } from '../../../hooks/useEnvironments'
+import { useEnvironmentMachineName } from '../../../hooks/useMachineIdentity'
 import { OutlineButton } from '../../ui'
 import { ComposerTrayRow } from './composerTray'
 import { formatMessageTime } from './liveElapsed'
@@ -21,7 +22,10 @@ export function LastKnownBanner({
   savedAt: number
 }): React.JSX.Element {
   const reach = useEnvironmentReach(environment.route, environment.label)
-  const name = reach?.name || environment.label || ''
+  const ownName = reach?.name || environment.label || ''
+  // The name the person gave the machine, where they gave one.
+  const chosen = useEnvironmentMachineName(environment.route ? { route: environment.route, name: ownName } : null)
+  const name = chosen || ownName
   const when = formatMessageTime(savedAt, Date.now(), { midSentence: true })
   const words = appCopy.panels.agentChatView
   const said =

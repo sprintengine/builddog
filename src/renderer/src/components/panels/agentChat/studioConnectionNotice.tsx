@@ -12,6 +12,7 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react'
 import { Spinner } from '../../ui'
 import { watchWindowStudio, windowStudioState, type WindowStudioState } from '../../../studio/windowStudioClient'
 import { environmentReachWords, useEnvironmentAway, useEnvironmentReach } from '../../../hooks/useEnvironmentReach'
+import { useEnvironmentMachineName } from '../../../hooks/useMachineIdentity'
 import { ComposerTrayRow } from './composerTray'
 import { copy } from '../../../../../shared/copy'
 
@@ -64,7 +65,9 @@ export const StudioConnectionNotice = React.memo(function StudioConnectionNotice
   const label = environment?.label ?? null
   const reach = useEnvironmentReach(route, label)
   const away = useEnvironmentAway(route, label)
-  const words = route ? environmentReachWords(reach, away, label ?? route) : studioConnectionWords(state)
+  // The name the person gave the machine, where they gave one.
+  const chosen = useEnvironmentMachineName(route ? { route, name: label ?? route } : null)
+  const words = route ? environmentReachWords(reach, away, chosen || label || route) : studioConnectionWords(state)
   const reconnecting = route
     ? reach === null || reach.kind === 'up' || reach.kind === 'connecting'
     : state === 'reconnecting'
