@@ -264,7 +264,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   // A chat's own container is the shell's to make, while its containers are
   // on. This is the one gate that a window's and the phone's create and the
   // agents' tools all follow.
-  const chatContainerRequests = envelope.flags.sshMachines
+  const chatContainerRequests = containersHere
     ? createChatContainerRequests({
         ask: (request) =>
           rpc.call<ChatContainerAnswer>(SHELL_METHODS.chatContainerCreate, request, {
