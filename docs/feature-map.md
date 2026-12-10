@@ -334,9 +334,15 @@ Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studi
 `packages/studio-protocol/test/agent-sync.test.ts`.
 
 **SSH machines**: `src/main/environments/ssh/` (`ssh-environments.ts`, `ssh-connect-script.ts`), Settings in
-`src/renderer/src/components/settings/SshMachinesSection.tsx`. Doc: `docs/ssh-machines-checklist.md`.
+`src/renderer/src/components/settings/SshMachinesSection.tsx`. They show only with the SSH machines preview on
+(`src/shared/ssh-preview.ts`, the switch in `src/renderer/src/components/settings/StudioServerSettings.tsx`). Doc:
+`docs/ssh-machines-checklist.md`.
 
 **Containers** (a machine reached with `docker exec`, made for one chat): `src/main/environments/container/`.
+Containers are always on, but on Windows itself, where they need SSH machines; with the SSH machines preview off, only
+this computer's containers are listed and reached (`containersOn` in `src/shared/ssh-preview.ts`, and `sshMachines` in
+`src/main/environments/ssh/ssh-environments.ts`). Tests: `src/main/environments/container/container-records.test.ts`
+and `src/main/environments/ssh/ssh-preview.test.ts`.
 Containers that a person made by hand before 2026-12-09 are still listed, with sign-ins, diagnostics and Delete
 only, in `src/renderer/src/components/settings/ContainerMachinesSection.tsx`; nothing makes one by hand any more. In
 New chat, "+" ▸ Container slides to where the chat runs
@@ -847,6 +853,19 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 `src/server/core/studio-skill-artwork.test.ts`, `packages/conversation-protocol/test/skill-artwork.test.ts`.
 
 ## The app around it
+
+**Dog, the app's pet** (Settings ▸ Appearance, off until turned on; the setting is `appearance.dog`, kept with the
+window's other appearance settings): he waits on New chat in the hound's place
+(`src/renderer/src/components/workspace/agentComposer/NewChatGreeting.tsx`) and sits above a chat's message box, over
+the pills (`src/renderer/src/components/dog/ChatDog.tsx`, mounted by
+`src/renderer/src/components/panels/AgentChatView.tsx`). What he does is read off the chat's transcript, so a chat on a
+paired machine shows the same (`src/renderer/src/components/dog/dogMood.ts`): reading is studying, writing a file is
+typing, searching is searching, other work is working, and between turns he waits, then sleeps after three quiet
+minutes. Clicking him pets him. He is drawn from the brand kit's sprite sheet in `resources/brand/mascot/`
+(`src/renderer/src/components/dog/dogSprites.ts`, played by `src/renderer/src/components/dog/DogSprite.tsx`), and a
+still picture stands in when the person asks for less motion. The phone does not show him: its New chat has no greeting.
+Tests: `src/renderer/src/components/dog/dogMood.test.ts`,
+`src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`.
 
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
 over the main window, which main sets to a smaller size while it shows

@@ -729,6 +729,8 @@ export default function SettingsPanel({
   const setAppearanceWindowMaterial = useWorkspaceStore((s) => s.setAppearanceWindowMaterial)
   const agentCharacters = useWorkspaceStore((s) => s.appSettings.appearance.agentCharacters)
   const setAppearanceAgentCharacters = useWorkspaceStore((s) => s.setAppearanceAgentCharacters)
+  const dog = useWorkspaceStore((s) => s.appSettings.appearance.dog)
+  const setAppearanceDog = useWorkspaceStore((s) => s.setAppearanceDog)
   const usageLimits = useWorkspaceStore((s) => s.appSettings.appearance.usageLimits)
   const setAppearanceUsageLimits = useWorkspaceStore((s) => s.setAppearanceUsageLimits)
   const quietProjectIcons = useWorkspaceStore((s) => s.appSettings.appearance.quietProjectIcons)
@@ -1301,6 +1303,7 @@ export default function SettingsPanel({
                 enabled={agentCharacters}
                 onChange={setAppearanceAgentCharacters}
               />
+              <SettingToggle label={appCopy.settings.settingsPanel.dog} enabled={dog} onChange={setAppearanceDog} />
               <SettingToggle
                 label={appCopy.settings.settingsPanel.showSubscriptionUsageLimits}
                 enabled={usageLimits}

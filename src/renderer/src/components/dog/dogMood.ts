@@ -1,0 +1,57 @@
+// What Dog is doing while he sits above a chat's box, read off the chat's own
+// transcript, so it reads the same for a chat on this machine and one on a
+// paired machine.
+//
+// While a turn runs, the newest step that is still running picks the clip:
+// reading is studying, writing a file is typing, searching is searching, and
+// anything else is plain work. Between turns, and while the chat waits on the
+// person, he faces them and waits.
+
+import type { TranscriptEntry, TranscriptToolEntry } from '../panels/agentChat/conversationProjection'
+import type { DogClip } from './dogSprites'
+
+export type DogMood = Extract<DogClip, 'waiting-for-input' | 'working' | 'studying' | 'typing' | 'searching'>
+
+export function dogMoodOf(input: {
+  activeTurn: boolean
+  awaitingApproval: boolean
+  entries: readonly TranscriptEntry[]
+}): DogMood {
+  if (!input.activeTurn || input.awaitingApproval) return 'waiting-for-input'
+  // The running steps are in the current turn, after the person's last
+  // message, so the walk stops there rather than reading the whole chat.
+  for (let index = input.entries.length - 1; index >= 0; index -= 1) {
+    const entry = input.entries[index]!
+    if (entry.kind === 'user') break
+    if (entry.kind !== 'tool') continue
+    const running = newestRunning(entry)
+    if (running) return moodOfTool(running)
+  }
+  return 'working'
+}
+
+function newestRunning(tool: TranscriptToolEntry): TranscriptToolEntry | null {
+  if (tool.status !== 'running') return null
+  const children = tool.children ?? []
+  for (let index = children.length - 1; index >= 0; index -= 1) {
+    const inner = newestRunning(children[index]!)
+    if (inner) return inner
+  }
+  return tool
+}
+
+function moodOfTool(tool: TranscriptToolEntry): DogMood {
+  switch (tool.toolKind) {
+    case 'file_read':
+    case 'list':
+      return 'studying'
+    case 'file_edit':
+    case 'file_write':
+      return 'typing'
+    case 'search':
+    case 'web':
+      return 'searching'
+    default:
+      return 'working'
+  }
+}

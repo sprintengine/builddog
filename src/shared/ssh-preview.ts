@@ -1,6 +1,9 @@
 // SSH machines are a preview until phase 8 is complete: off by default, and
-// with it off no SSH code runs and Settings looks as it did before. The
-// switch is read once at boot: a session either has SSH machines or does not.
+// with it off no SSH code runs and Settings lists no SSH machine. The switch
+// is read once at boot: a session either has SSH machines or does not.
+// Containers are not behind it (docs/design/container-chats.md): they are
+// built on the SSH machines' machinery, which is there whenever containers
+// are, and only the SSH machines in it are kept out while the switch is off.
 
 /** Overrides the saved switch for dev and CI: `on` or `off`. */
 export const SSH_PREVIEW_ENV = 'SPRINTENGINE_SSH_MACHINES'
@@ -40,4 +43,13 @@ export function parseSshPreview(value: unknown): boolean | null {
 export function sshPreviewFromArgv(argv: readonly string[]): boolean {
   const argument = argv.find((entry) => entry.startsWith(SSH_PREVIEW_ARGUMENT))
   return argument?.slice(SSH_PREVIEW_ARGUMENT.length) === 'on'
+}
+
+/**
+ * Whether this computer makes containers for its chats this session. It does
+ * everywhere but on Windows itself, where BuildDog does not drive Docker, so
+ * there a container can only be made on an SSH machine.
+ */
+export function containersOn(platform: string, sshMachines: boolean): boolean {
+  return sshMachines || platform !== 'win32'
 }

@@ -107,8 +107,8 @@ test('a terminal that fails to start opens no tab and reports the spawn failure'
 })
 
 test("a chat on another machine (SSH, a container) offers that machine's sign-in, whatever its transport serves", () => {
-  const offered = (providerId: string, sshMachinesOn: boolean, providerSignIn: boolean) =>
-    chatSignInProviderId({ providerId, machineId: 'c1', sshMachinesOn, providerSignIn })
+  const offered = (providerId: string, machinesOn: boolean, providerSignIn: boolean) =>
+    chatSignInProviderId({ providerId, machineId: 'c1', machinesOn, providerSignIn })
   // Its transport does not serve a provider sign-in: the desktop's dialog for the machine does.
   expect(offered('claude-agent', true, false)).toBe('claude-agent')
   // Codex too: the machine's dialog answers for every CLI, in words where it has no flow.
@@ -119,7 +119,7 @@ test("a chat on another machine (SSH, a container) offers that machine's sign-in
 
 test("this machine's chat signs in where its transport serves it, for a CLI Studio can open a sign-in for", () => {
   const offered = (providerId: string, providerSignIn: boolean) =>
-    chatSignInProviderId({ providerId, machineId: null, sshMachinesOn: true, providerSignIn })
+    chatSignInProviderId({ providerId, machineId: null, machinesOn: true, providerSignIn })
   expect(offered('claude-agent', true)).toBe('claude-agent')
   expect(offered('claude-agent', false)).toBeUndefined()
   expect(offered('mock-provider', true)).toBeUndefined()
@@ -130,7 +130,7 @@ test("a chat in a WSL distribution signs in where this PC's Studio can, whatever
     chatSignInProviderId({
       providerId,
       machineId: null,
-      sshMachinesOn: false,
+      machinesOn: false,
       // The distribution's Studio has no terminals, so it never serves one.
       providerSignIn: false,
       wslHostId: 'wsl:Ubuntu',

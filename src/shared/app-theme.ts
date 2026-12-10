@@ -308,6 +308,9 @@ export type AppearanceSettings = {
   // Draw each spawned agent as a small character that moves while it works.
   // Off, an agent is a working mark while it runs and a lifecycle glyph after.
   agentCharacters: boolean
+  // Dog, the app's pet: he waits on New chat in place of the hound and sits
+  // above a chat's message box, doing what the agent does. Off unless turned on.
+  dog: boolean
   // Show a subscription's usage limits (the five-hour and weekly windows the
   // agents report) on a Claude or Codex chat's composer strip.
   usageLimits: boolean

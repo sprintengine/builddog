@@ -209,9 +209,11 @@ its desktop makes the chat a fresh container of its own at that place, clones
 the project there from its `origin` remote, and starts the chat in it. The
 answer's `conversation.container` names the container's machine and the
 environment id of its server. A create with `container` takes no `worktree`,
-`worktreeName` or `inWorktree`. Only a desktop with SSH machines turned on
-says the capability, and a client never sends `container` to one that does
-not, since a BuildDog before it would start the chat where it is. Every `conversation-`
+`worktreeName` or `inWorktree`. A desktop says the capability wherever it
+makes containers: always since 2026-12-10, but on Windows only with SSH
+machines turned on (before that, only with SSH machines turned on anywhere).
+A client never sends `container` to one that does not, since a BuildDog before
+it would start the chat where it is. Every `conversation-`
 capability a BuildDog advertises
 is one `@builddog/conversation-protocol` names, since its welcome lists
 them from the package (`studioRpcConversationCapabilities`).
