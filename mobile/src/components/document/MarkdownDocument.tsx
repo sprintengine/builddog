@@ -1,15 +1,16 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Linking, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import * as markdownLibrary from "react-native-markdown-display";
 import Markdown, { AstRenderer, MarkdownIt, renderRules, type ASTNode, type RenderRules } from "react-native-markdown-display";
 
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { locateQuote } from "../../shared/quotes/chat-quotes";
 import { monoFontFamily } from "../../theme/fonts";
-import { radius, space, type Theme, fontWeight } from "../../theme/tokens";
+import { iconSize, radius, space, type Theme, fontWeight } from "../../theme/tokens";
 import { linkOnlyWholeAddresses, markdownRuns, MARKDOWN_OPTIONS, type LinkFindingParser } from "./markdownRuns";
 import { ReplyContext, ReplyFence, ReplyMathBlock } from "./rich/ReplyBlocks";
 import { installReplyMarkup, type ReplyMarkdownIt } from "./rich/replyMarkup";
+import { SiteIcon, siteIconUrl } from "./SiteIcon";
 import { SourceBlock } from "./SourceBlock";
 import { computeColumnWidths } from "./tableLayout";
 import { copy } from "../../../../src/shared/copy";
@@ -510,9 +511,39 @@ const createChatMarkdown = (theme: Theme) => {
       </Text>
     ),
     code_block: (node) => <SourceBlock key={node.key} content={trimTrailingNewline(node.content)} header="code" />,
+    // A web link in a chat has its site's icon in front of it, as on the
+    // desktop (owner ruling 2026-12-10), so where it leads reads at a glance.
+    // Tapping the icon opens the link too. The link's words stay underlined
+    // on their own, so the line does not run under the icon. A document keeps
+    // plain links: nothing it names is fetched onto the phone.
+    link: (node, children, _parent, styles, onLinkPress?: (url: string) => boolean) => {
+      const href = readAttribute(node, "href");
+      const open = () => {
+        if (href && onLinkPress?.(href) === true) void Linking.openURL(href).catch(() => undefined);
+      };
+      if (!siteIconUrl(href))
+        return (
+          <Text key={node.key} style={styles.link} onPress={open}>
+            {children}
+          </Text>
+        );
+      return (
+        <Text key={node.key} onPress={open}>
+          <SiteIcon href={href} size={LINK_ICON_SIZE} style={linkIconStyle} />
+          {"\u00a0"}
+          <Text style={styles.link}>{children}</Text>
+        </Text>
+      );
+    },
   };
   return { markdownStyles, rules };
 };
+
+// The site icon sits in the line as a small picture, which stands on the
+// line's baseline. It is lowered a little, so that it is centred on the words
+// as the desktop's icon is.
+const LINK_ICON_SIZE = iconSize.xs;
+const linkIconStyle = { transform: [{ translateY: 2 }] };
 
 // The chat's scale in the muted ink, for what is said beside a reply rather
 // than as it: the model's thinking. Emphasis, code and links step up one tier

@@ -9,6 +9,9 @@ const {
   phoneShownToUser,
   pluginOffer,
   shownCard,
+  turnBrowserSessions,
+  browserOfRow,
+  browserPageToOpen,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/shownSteps.js");
 const { phoneChatOffers } = require("../../../.mobile-test-build/mobile/src/api/chatOffers.js");
 
@@ -189,4 +192,53 @@ test("a Workflow call is a row of its own that opens the board, out of the turn'
   assert.equal(shownCard({ name: "Workflow", status: "ok" }, { fileViews: false }), "workflow");
   assert.equal(shownCard({ name: "Workflow", status: "error" }, { fileViews: false }), null);
   assert.equal(phoneShownToUser({ name: "Workflow", status: "ok" }, { fileViews: false }), true);
+});
+
+// A turn's work in Studio's in-app browser is one card in front of its first
+// browser step, as on the desktop, even when the agent's words split the
+// turn's steps into several rows. A tap opens the page in the phone's own
+// browser, unless the page is one that only the desktop can reach.
+test("a turn's browser steps make one card, held by the row of its first browser step", () => {
+  const turnId = "browse";
+  const { rows } = projectPhoneConversation([
+    event("turn_started", { turnId }),
+    event("tool_started", { turnId, toolUseId: "read", name: "Read", input: { path: "README.md" } }),
+    event("tool_output", { turnId, toolUseId: "read", output: "…" }),
+    event("tool_started", { turnId, toolUseId: "open", name: "mcp__sprintengine-studio__browser_open", input: { url: "example.com" } }),
+    event("tool_output", { turnId, toolUseId: "open", output: JSON.stringify({ url: "https://example.com/", title: "Example Domain" }) }),
+    event("content_delta", { turnId, text: "Now the docs." }),
+    event("tool_started", { turnId, toolUseId: "go", name: "mcp__sprintengine-studio__browser_navigate", input: { url: "https://example.com/docs" } }),
+    event("turn_completed", { turnId }),
+  ]);
+  const sessions = turnBrowserSessions(rows);
+  assert.equal(sessions.size, 1);
+  const session = sessions.get(turnId);
+  assert.equal(session.firstToolId, "open");
+  // The newest page, whose title no step's answer has named yet.
+  assert.equal(session.url, "https://example.com/docs");
+  assert.equal(session.title, null);
+  assert.equal(session.image, null, "the phone is not served a browser step's picture");
+  const holders = rows.filter((row) => row.kind === "tools" && browserOfRow(row, sessions));
+  assert.equal(holders.length, 1);
+  assert.ok(holders[0].tools.some((tool) => tool.id === "open"));
+});
+
+test("a turn with no browser step has no card, and another server's browser tool is not one", () => {
+  const turnId = "other";
+  const { rows } = projectPhoneConversation([
+    event("turn_started", { turnId }),
+    event("tool_started", { turnId, toolUseId: "nav", name: "mcp__playwright__browser_navigate", input: { url: "https://example.com" } }),
+    event("tool_output", { turnId, toolUseId: "nav", output: "{}" }),
+    event("turn_completed", { turnId }),
+  ]);
+  assert.equal(turnBrowserSessions(rows).size, 0);
+});
+
+test("the card opens a page on the web, and not one on the desktop's own loopback", () => {
+  assert.equal(browserPageToOpen("https://example.com/a"), "https://example.com/a");
+  assert.equal(browserPageToOpen("example.com"), "http://example.com");
+  assert.equal(browserPageToOpen("http://localhost:3000/"), null);
+  assert.equal(browserPageToOpen("http://127.0.0.1:5173"), null);
+  assert.equal(browserPageToOpen("about:blank"), null);
+  assert.equal(browserPageToOpen(null), null);
 });

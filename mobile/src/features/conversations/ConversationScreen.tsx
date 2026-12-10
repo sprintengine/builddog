@@ -78,7 +78,9 @@ import { uploadEach } from "./photoPicks";
 import { pickChatFile } from "./pickChatFile";
 import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads } from "./chatFiles";
 import { useChatImages, useSentImages } from "./ConversationImage";
-import { useChatFileViews } from "./ShownStepCards";
+import { BrowserSessionCard, useChatFileViews } from "./ShownStepCards";
+import { browserOfRow, turnBrowserSessions } from "./shownSteps";
+import { share } from "./keepUnchanged";
 import { SentPhotoSquares } from "./SentPhotoSquares";
 import { ChatPage, type ChatPageRow } from "./ChatPage";
 import { serverWords, usageMeta, usageSub, usageTone, usageWindow } from "./chatPanelLogic";
@@ -109,6 +111,7 @@ import {
   turnMetaParts,
 } from "./conversationLogic";
 import type {
+  BrowserSession,
   ChangedTurn,
   ConversationRow,
   PendingRequest,
@@ -1454,6 +1457,16 @@ export function ConversationScreen({
     }
     return out;
   }, [draftTokens, markedQuote, chat.rows]);
+  // Each turn's work in the in-app browser, as one card in front of its first
+  // browser step. A card that reads as it did stays the object it was, so a
+  // word streamed into the chat does not draw the row that holds it again.
+  const browserHeld = useRef(new Map<string, BrowserSession>());
+  const browserByTurn = useMemo(() => {
+    const sessions = turnBrowserSessions(chat.rows);
+    for (const [turn, session] of sessions) sessions.set(turn, share(browserHeld.current.get(turn), session));
+    browserHeld.current = sessions;
+    return sessions;
+  }, [chat.rows]);
   // Quoting: a finished turn's footer opens the reply to pick from, and a
   // sent message's chip opens its quote.
   const quoteReply = useCallback((turn: string) => {
@@ -1494,6 +1507,7 @@ export function ConversationScreen({
           // Only a row that starts a subagent reads the list, so the others
           // keep their props as a subagent moves.
           subagents={item.kind === "tools" && item.tools.some(isSubagentStart) ? chat.subagents : undefined}
+          browser={item.kind === "tools" ? browserOfRow(item, browserByTurn) : undefined}
           onOpenQuote={item.kind === "message" && item.role === "user" ? openSentQuote : undefined}
           onQuoteReply={item.kind === "meta" && canOperate ? quoteReply : undefined}
           marks={
@@ -1518,7 +1532,7 @@ export function ConversationScreen({
         drawn
       );
     },
-    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn],
+    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, browserByTurn],
   );
   return (
     <ScreenFrame ground="agent">
@@ -2338,6 +2352,7 @@ const ConversationItem = memo(function ConversationItem({
   onOpenPlan,
   onOpenChanges,
   subagents,
+  browser,
   onOpenSubagent,
   onOpenAgents,
   onOpenQuote,
@@ -2352,6 +2367,8 @@ const ConversationItem = memo(function ConversationItem({
   onQuoteReply?: (turn: string) => void;
   /** The chat's subagents; only a row that starts one is handed them. */
   subagents?: ConversationSubagent[];
+  /** The turn's work in the in-app browser; only the row that holds its first browser step is handed it. */
+  browser?: BrowserSession;
   onOpenSubagent?: (subagent: ConversationSubagent) => void;
   onOpenAgents?: () => void;
   row: ConversationRow;
@@ -2447,6 +2464,18 @@ const ConversationItem = memo(function ConversationItem({
       <ThinkingRow text={row.text} live={streaming} onNotice={onNotice} />
     );
   if (row.kind === "tools") {
+    // The turn's browser card stands in front of its first browser step,
+    // which starts a new run, so the steps before it and after it fold apart.
+    const at = browser ? row.tools.findIndex((tool) => tool.id === browser.firstToolId) : -1;
+    // A subagent's start is a row of its own, so it is never in this row.
+    if (browser && at >= 0)
+      return (
+        <View>
+          {at > 0 ? <ToolGroup tools={row.tools.slice(0, at)} source={source} /> : null}
+          <BrowserSessionCard session={browser} />
+          <ToolGroup tools={row.tools.slice(at)} source={source} />
+        </View>
+      );
     const starts = row.tools.filter(isSubagentStart);
     if (!starts.length) return <ToolGroup tools={row.tools} source={source} />;
     const rest = row.tools.filter((tool) => !isSubagentStart(tool));
