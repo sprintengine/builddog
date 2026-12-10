@@ -80,7 +80,8 @@ export function createDesktopSsh(deps: {
   // Containers (docs/design/container-chats.md): each one a saved machine of
   // the list above, reached over `docker exec` on its host.
   // The image a container gets: the agent CLIs set up on this computer (what
-  // Settings › Agents shows as installed), each by the command it runs.
+  // Settings › Agents shows as installed), each by the command it runs, and
+  // this build's server as its last layers.
   const agentImage = async (): Promise<ContainerImage> => {
     const installed = await detectAgentCliAvailability().catch((error: unknown) => {
       throw new Error(
@@ -89,7 +90,12 @@ export function createDesktopSsh(deps: {
         ),
       )
     })
-    return imageForSetUp(listPluginRegistryEntries(), installed)
+    const tree = sshEnvironments.serverTree()
+    return imageForSetUp(
+      listPluginRegistryEntries(),
+      installed,
+      tree ? { version: deps.version, digest: tree.digest } : null,
+    )
   }
   const containers = new ContainerMachines({
     machines: sshEnvironments,

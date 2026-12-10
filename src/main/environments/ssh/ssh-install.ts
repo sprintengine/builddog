@@ -119,13 +119,16 @@ export type InstallArchive = { tarGz: Buffer; bytes: number; unpackedBytes: numb
 
 /**
  * The one archive a session streams: `runtime/node-<v>/bin/node` (0700) when
- * `node` is given, and `server-<version>/…` when `server` is.
+ * `node` is given, and `server-<version>/…` when `server` is. `extra` files
+ * come first: a container image's build sends this archive as its context,
+ * with its Dockerfile and the install's markers added (container-image.ts).
  */
 export async function buildInstallArchive(input: {
   node: Buffer | null
   server: { dir: string; version: string } | null
+  extra?: ReadonlyArray<{ path: string; data: Buffer; mode?: number }>
 }): Promise<InstallArchive> {
-  const files: Array<{ path: string; data: Buffer; mode?: number }> = []
+  const files: Array<{ path: string; data: Buffer; mode?: number }> = [...(input.extra ?? [])]
   if (input.node) files.push({ path: `${NODE_RUNTIME_REL}/bin/node`, data: input.node, mode: 0o700 })
   if (input.server) {
     // The same walk and order as the WSL payload, under the tree's own name.

@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { containerAgentFor, IMAGE_BASE_COMMANDS, imageFor, imageForSetUp } from './container-image'
+import {
+  containerAgentFor,
+  IMAGE_BASE_COMMANDS,
+  imageContextFiles,
+  imageFor,
+  imageForSetUp,
+  withServerLayer,
+} from './container-image'
 
 // The image a container gets, as Studio writes it from the agents set up on
 // this computer (docs/design/container-chats.md): a pinned base, one layer per
@@ -34,7 +41,11 @@ test('the GitHub CLI is checked against its published digest, and nothing secret
   assert.match(dockerfile, /gh_2\.83\.1_linux_\$arch\.tar\.gz/u)
   assert.doesNotMatch(dockerfile, /TOKEN|API_KEY|\.credentials/u)
   // Where the logins volume mounts belongs to the agent's user; Studio fills it after each start.
-  assert.match(dockerfile, /^RUN mkdir -p \/studio-logins && chown node:node \/studio-logins$/mu)
+  // So do the repository cache's mount point and the server's folder.
+  assert.match(
+    dockerfile,
+    /^RUN mkdir -p \/studio-logins \/studio-repos \/opt\/sprintengine-studio && chown node:node \/studio-logins \/studio-repos \/opt\/sprintengine-studio$/mu,
+  )
 })
 
 test('an agent with only an install script gets its newest build, under /opt, and says so', () => {
@@ -104,4 +115,48 @@ test('the agents set up in Studio, by the command each runs: shared commands onc
     () => imageForSetUp(entries, { 'claude-code': { installed: true } }),
     /could not tell whether Kimi on Claude Code, Z\.ai, Generic Shell, Desktop Agent, Codex are set up/u,
   )
+})
+
+const SERVER = { version: '0.4.0', digest: 'ab'.repeat(32) }
+
+test("BuildDog's server is the image's last layers, Node before the server, and its version and payload name the tag", () => {
+  const image = imageFor(['claude-code', 'codex'], [], SERVER)
+  assert.deepEqual(image.server, SERVER)
+  const steps = image.dockerfile.split('\n').filter((line) => /^(FROM|RUN|COPY|USER|CMD) /u.test(line))
+  // The agents' layers first, then Node, then the server, then the server's check: an app update
+  // changes only the server's tree, so it rebuilds only what follows the agents.
+  const at = (pattern: RegExp) => steps.findIndex((line) => pattern.test(line))
+  assert.ok(at(/npm install -g "@openai\/codex/u) < at(/^COPY .*runtime\/node-/u))
+  assert.ok(at(/^COPY .*runtime\/node-/u) < at(/^COPY .*server-0\.4\.0\//u))
+  assert.deepEqual(steps.slice(-3), [
+    'COPY --chown=node:node runtime/node-v24.21.0/ /opt/sprintengine-studio/runtime/node-v24.21.0/',
+    'COPY --chown=node:node server-0.4.0/ /opt/sprintengine-studio/server-0.4.0/',
+    `RUN out="$(/opt/sprintengine-studio/runtime/node-v24.21.0/bin/node /opt/sprintengine-studio/server-0.4.0/server.cjs --version)" && [ "$out" = '0.4.0' ]`,
+  ])
+  // Everything before the server's layers is the image without it.
+  const without = imageFor(['claude-code', 'codex'])
+  assert.ok(image.dockerfile.startsWith(without.dockerfile))
+  // The tag moves with the server's version and with its payload, and with nothing else of it.
+  assert.notEqual(image.tag, without.tag)
+  assert.notEqual(imageFor(['claude-code', 'codex'], [], { ...SERVER, version: '0.4.1' }).tag, image.tag)
+  assert.notEqual(imageFor(['claude-code', 'codex'], [], { ...SERVER, digest: 'cd'.repeat(32) }).tag, image.tag)
+  assert.equal(imageFor(['codex', 'claude-code'], [], { ...SERVER }).tag, image.tag)
+  assert.equal(withServerLayer(without, SERVER).tag, image.tag)
+  // Names spelled into the Dockerfile are BuildDog's and checked.
+  assert.throws(() => imageFor([], [], { version: '0.4.0; id', digest: SERVER.digest }))
+  assert.throws(() => imageFor([], [], { version: '0.4.0', digest: 'not hex' }))
+})
+
+test("the build's context adds the Dockerfile and the install's markers to the SSH install's archive", () => {
+  const image = imageFor([], [], SERVER)
+  const files = imageContextFiles(image, 'ef'.repeat(32))
+  assert.deepEqual(
+    files.map((file) => [file.path, file.data.toString('utf8')]),
+    [
+      ['Dockerfile', image.dockerfile],
+      ['runtime/node-v24.21.0/.ready', 'ef'.repeat(32)],
+      ['server-0.4.0/.ready', SERVER.digest],
+    ],
+  )
+  assert.throws(() => imageContextFiles(imageFor([]), 'ef'.repeat(32)))
 })

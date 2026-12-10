@@ -10,12 +10,18 @@ import type {
   SavedContainer,
 } from '../../../shared/containers'
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../../../shared/ssh-environments'
-import type { ContainerImage } from './container-image'
+import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
+import { buildInstallArchive, type NodeBinary } from '../ssh/ssh-install'
+import { imageContextFiles, type ContainerImage, type ImageServer } from './container-image'
+import { mirrorName } from './container-repos'
 import {
+  BUILD_READY_MARKER,
+  buildImageFromContextScript,
   buildImageScript,
   cloneAddress,
   cloneFolderName,
   cloneScript,
+  dockerArchScript,
   dockerStatusScript,
   prepareLoginsScript,
   parseDockerStatus,
@@ -57,6 +63,14 @@ export type ContainerMachinesStore = {
   } | null
   disconnect(id: string): unknown
   forget(id: string): Promise<{ ok: true } | { ok: false; message: string }>
+  /**
+   * The pinned Node for a Linux target and this build's server tree, which an
+   * image's server layer is built from; null in a build without the server.
+   */
+  serverPayload?(
+    target: RemoteNodeTarget,
+    subject: string,
+  ): Promise<{ node: NodeBinary; tree: { dir: string; digest: string } } | null>
 }
 
 export type ContainerMachinesDeps = {
@@ -69,6 +83,8 @@ export type ContainerMachinesDeps = {
   image(): Promise<ContainerImage>
   /** The host's logins volume; a suite names one of its own so a real one is never touched. */
   loginsVolume?: string
+  /** The host's repository cache; a suite names one of its own so a real one is never touched. */
+  reposVolume?: string
   /** "this Mac", or an SSH machine's label. */
   hostLabel(host: ContainerHost): string
   /** Whether this build has the server a container runs; false in a checkout that skipped the server build. */
@@ -112,10 +128,15 @@ export class ContainerMachines {
    * Run a script on a host. On an SSH machine ssh may need to ask (a
    * passphrase), so the dialogs listen first.
    */
-  private run(host: ContainerHost, script: string, timeoutMs: number) {
+  private run(
+    host: ContainerHost,
+    script: string,
+    timeoutMs: number,
+    options: { input?: Buffer; holdUntil?: string } = {},
+  ) {
     const ask = host.kind === 'ssh'
     return (ask ? this.deps.machines.readyToAsk() : Promise.resolve()).then(() =>
-      runOnHost(this.deps.machines.hostRunner(host), script, { timeoutMs, interactive: ask }),
+      runOnHost(this.deps.machines.hostRunner(host), script, { timeoutMs, interactive: ask, ...options }),
     )
   }
 
@@ -194,15 +215,50 @@ export class ContainerMachines {
   ): Promise<string | null> {
     if (docker.imageReady) return null
     const where = this.deps.hostLabel(host)
+    const context = docker.context ?? null
     step(copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(where))
-    const built = await this.run(
-      host,
-      buildImageScript(image.tag, image.dockerfile, docker.context ?? null),
-      this.timing.buildMs,
-    )
+    let built: HostResult
+    if (image.server) {
+      // The server's layers are copied from a context sent with the build:
+      // the SSH install's archive, with the Node for the host's architecture.
+      const archive = await this.serverContext(host, image, image.server, context)
+      if (typeof archive === 'string') return archive
+      built = await this.run(host, buildImageFromContextScript(image.tag, context), this.timing.buildMs, {
+        input: archive,
+        holdUntil: BUILD_READY_MARKER,
+      })
+    } else built = await this.run(host, buildImageScript(image.tag, image.dockerfile, context), this.timing.buildMs)
     return built.code === 0
       ? null
       : copy.main.environments.container.containerMachines.buildDogsContainerImageDidNot(where, lastLine(built))
+  }
+
+  /**
+   * The build's context for an image that carries the server: the archive an
+   * SSH machine's install is sent (the pinned Node for the architecture that
+   * Docker on the host runs, and this build's server tree), with the
+   * Dockerfile and the install's markers. Why not, in words, when there is none.
+   */
+  private async serverContext(
+    host: ContainerHost,
+    image: ContainerImage,
+    server: ImageServer,
+    context: string | null,
+  ): Promise<Buffer | string> {
+    const where = this.deps.hostLabel(host)
+    const asked = await this.run(host, dockerArchScript(context), this.timing.statusMs)
+    const arch = /^@@arch (\S*)$/mu.exec(asked.stdout)?.[1] ?? ''
+    const target: RemoteNodeTarget | null = arch === 'amd64' ? 'linux-x64' : arch === 'arm64' ? 'linux-arm64' : null
+    if (!target) return copy.main.environments.container.containerMachines.noServerForArch(where, arch)
+    const payload = await this.deps.machines.serverPayload?.(target, where)
+    // The plan and the payload are read from one tree: a tree that changed between them is a new plan.
+    if (!payload || payload.tree.digest !== server.digest) return copy.server.noServerInBuild.container
+    const archive = await buildInstallArchive({
+      node: payload.node.binary,
+      server: { dir: payload.tree.dir, version: server.version },
+      extra: imageContextFiles(image, payload.node.digest),
+    })
+    return archive.tarGz
   }
 
   /** Start Colima where it is installed and stopped, with its own saved settings. */
@@ -256,6 +312,8 @@ export class ContainerMachines {
         agents: image.agents.map((agent) => agent.cli),
         createdAt: this.deps.now?.() ?? Date.now(),
         provisioning: true,
+        ...(image.server ? { serverInImage: true } : {}),
+        repoCache: true,
       }
       this.deps.machines.addContainer({
         id,
@@ -278,7 +336,14 @@ export class ContainerMachines {
       step(copy.main.environments.container.containerMachines.startingTheContainerOn(where))
       const started = await this.run(
         request.host,
-        runContainerScript({ name, image: image.tag, machineId: id, context, loginsVolume: this.deps.loginsVolume }),
+        runContainerScript({
+          name,
+          image: image.tag,
+          machineId: id,
+          context,
+          loginsVolume: this.deps.loginsVolume,
+          reposVolume: this.deps.reposVolume,
+        }),
         this.timing.runMs,
       )
       if (started.code === null) {
@@ -364,6 +429,7 @@ export class ContainerMachines {
           machineId: id,
           context,
           loginsVolume: this.deps.loginsVolume,
+          reposVolume: this.deps.reposVolume,
         }),
         this.timing.runMs,
       )
@@ -390,7 +456,12 @@ export class ContainerMachines {
           message: copy.main.environments.container.containerMachines.rebuildAgainToRetry(unprepared),
         }
       // Only now is it on the new image: a failure above leaves Rebuild offered.
-      this.deps.machines.updateContainer(id, { image: image.tag, agents: image.agents.map((agent) => agent.cli) })
+      this.deps.machines.updateContainer(id, {
+        image: image.tag,
+        agents: image.agents.map((agent) => agent.cli),
+        serverInImage: image.server !== undefined,
+        repoCache: true,
+      })
       step(copy.main.environments.container.containerMachines.startingBuildDogsServerInThe)
       return await this.deps.machines.connect(id)
     } catch (error) {
@@ -400,7 +471,12 @@ export class ContainerMachines {
     }
   }
 
-  /** Clone a repository into a container, with the container's own credentials. */
+  /**
+   * Clone a repository into a container, with the container's own
+   * credentials: through the host's repository cache when the container has
+   * it mounted, directly when it does not or when the cache did not work,
+   * which the log says.
+   */
   async clone(id: string, typed: string): Promise<{ ok: true; folder: string } | { ok: false; message: string }> {
     const container = this.deps.machines.get(id)?.container
     if (!container)
@@ -411,11 +487,33 @@ export class ContainerMachines {
         ok: false,
         message: copy.main.environments.container.containerMachines.isNotARepositoryAddress(typed.trim()),
       }
+    const folder = cloneFolderName(address)
     const result = await this.run(
       container.host,
-      cloneScript({ name: container.name, address, folder: cloneFolderName(address), context: container.context }),
+      cloneScript({
+        name: container.name,
+        address,
+        folder,
+        context: container.context,
+        cache: container.repoCache
+          ? {
+              volume: this.deps.reposVolume,
+              loginsVolume: this.deps.loginsVolume,
+              image: container.image,
+              mirror: mirrorName(address, folder),
+            }
+          : null,
+      }),
       this.timing.cloneMs,
     )
+    const where = this.deps.hostLabel(container.host)
+    const cacheFailed = /^@@cache failed ?(.*)$/mu.exec(result.stdout)
+    if (cacheFailed)
+      this.log(
+        `The repository cache on ${where} did not work for a clone into ${container.name}, so it was cloned directly: ${cacheFailed[1] || 'it said nothing'}`,
+      )
+    else if (!container.repoCache)
+      this.log(`${container.name} was made before the repository cache, so the clone into it was made directly.`)
     const ok = /^@@clone ok (\S+)$/mu.exec(result.stdout)
     if (ok) return { ok: true, folder: ok[1]! }
     const exists = /^@@clone exists (\S+)$/mu.exec(result.stdout)

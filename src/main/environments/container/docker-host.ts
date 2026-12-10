@@ -137,12 +137,15 @@ export type HostResult = { code: number | null; stdout: string; stderr: string }
 export function runOnHost(
   run: HostRunner,
   script: string,
-  options: { input?: Buffer | string; timeoutMs?: number; interactive?: boolean } = {},
+  options: { input?: Buffer | string; timeoutMs?: number; interactive?: boolean; holdUntil?: string } = {},
 ): Promise<HostResult> {
   return new Promise((resolve, reject) => {
     let child: HostProcess
     try {
-      child = run(script, { interactive: options.interactive ?? false })
+      child = run(script, {
+        interactive: options.interactive ?? false,
+        ...(options.holdUntil ? { holdUntil: options.holdUntil } : {}),
+      })
     } catch (error) {
       reject(error instanceof Error ? error : new Error(String(error)))
       return

@@ -2455,6 +2455,8 @@ export const en = {
           theLoginsCouldNotBe: (why: unknown) => `The logins could not be readied in the container: ${why}`,
           buildDogsContainerImageDidNot: (where: unknown, lastLine: unknown) =>
             `BuildDog's container image did not build on ${where}: ${lastLine}`,
+          noServerForArch: (where: string, arch: string) =>
+            `BuildDog's server has no build for ${where}, whose Docker runs ${arch || 'an architecture it did not name'} containers.`,
         },
         // src/main/environments/container/container-scripts.ts
         containerScripts: {
@@ -11683,7 +11685,7 @@ export const en = {
       anSSHMachineNoLongerSaved: 'an SSH machine no longer saved',
       image2: (image: unknown) => `Image ${image}`,
       theAgentsSetUpIn:
-        'The agents set up in BuildDog have changed since this container was made. Rebuilding it keeps its repositories, worktrees and logins.',
+        'BuildDog or the agents set up in it have changed since this container was made. Rebuilding it keeps its repositories, worktrees and logins.',
     },
     // src/renderer/src/components/settings/ConversationApprovalSettings.tsx
     conversationApprovalSettings: {

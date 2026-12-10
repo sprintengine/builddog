@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto'
 
 import type { ContainerImagePlan } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
+import { hexToken, NODE_RUNTIME_REL, plainToken, serverTreeName } from '../../hosts/remote-install'
 import { LOGINS_ROOT } from './container-logins'
+import { REPOS_ROOT } from './container-repos'
 
 // Studio's image for a container (docs/design/container-chats.md): written
 // here from the agents the person has set up in Studio, at the versions this
@@ -13,12 +15,28 @@ import { LOGINS_ROOT } from './container-logins'
 // a new one beside the old (the old one is Docker's to prune, never Studio's).
 //
 // One layer per agent, in a fixed order after the base, so adding or
-// dropping an agent rebuilds only the layers after it.
+// dropping an agent rebuilds only the layers after it. BuildDog's own server
+// and the pinned Node it runs on are the last layers (`withServerLayer`), so
+// an app update rebuilds only those, once on each host, and a container that
+// starts from the image has its server there already.
 
 export const IMAGE_REPOSITORY = 'sprintengine-studio-agent'
 
-/** An image a container runs: its plan (tag, agents, the ones left out) and the Dockerfile that builds it. */
-export type ContainerImage = ContainerImagePlan & { dockerfile: string }
+/**
+ * Where the image keeps BuildDog's server and its Node: the install directory
+ * a container's connect uses, outside the home volume (which would hide it)
+ * and owned by the agent's user, as an SSH machine's install directory is.
+ */
+export const SERVER_BASE = '/opt/sprintengine-studio'
+
+/** The server a container's image carries: this app's version and its tree's payload digest. */
+export type ImageServer = { version: string; digest: string }
+
+/**
+ * An image a container runs: its plan (tag, agents, the ones left out), the
+ * Dockerfile that builds it, and the server it carries, when it carries one.
+ */
+export type ContainerImage = ContainerImagePlan & { dockerfile: string; server?: ImageServer }
 
 /**
  * Node 22 on Debian, pinned by digest (the multi-platform index), so the image a
@@ -101,6 +119,7 @@ export const IMAGE_BASE_COMMANDS: ReadonlySet<string> = new Set(['sh', 'bash', '
 export function imageForSetUp(
   entries: ReadonlyArray<{ id: string; displayName: string; binary?: string | null }>,
   installed: Readonly<Record<string, { installed?: boolean } | undefined>>,
+  server?: ImageServer | null,
 ): ContainerImage {
   const clis = new Set<string>()
   const without = new Set<string>()
@@ -119,7 +138,7 @@ export function imageForSetUp(
   }
   if (unknown.length > 0)
     throw new Error(copy.main.environments.container.containerImage.couldNotTellWhetherSetUp(unknown))
-  return imageFor([...clis], [...without])
+  return imageFor([...clis], [...without], server)
 }
 
 const lines = (...each: string[]) => each.join('\n')
@@ -129,7 +148,11 @@ const lines = (...each: string[]) => each.join('\n')
  * `without` names agents set up in Studio that have no Linux build Studio can
  * install: left out, and said so.
  */
-export function imageFor(clis: readonly string[], without: readonly string[] = []): ContainerImage {
+export function imageFor(
+  clis: readonly string[],
+  without: readonly string[] = [],
+  server?: ImageServer | null,
+): ContainerImage {
   const wanted = new Set(clis)
   const installed = AGENTS.filter((agent) => wanted.has(agent.cli))
   const refused: ContainerImage['refused'] = [...new Set(without)].sort().map((name) => ({
@@ -164,7 +187,9 @@ export function imageFor(clis: readonly string[], without: readonly string[] = [
     '',
     "# Agents run as the image's own unprivileged user, which owns where the logins volume is",
     "# mounted (Docker gives a new volume this folder's owner); Studio fills it after each start.",
-    `RUN mkdir -p ${LOGINS_ROOT} && chown node:node ${LOGINS_ROOT}`,
+    '# The repository cache is mounted read-only in a container; only a helper writes to it, as this',
+    "# user. BuildDog's server goes in its own folder, owned by the same user (the last layers).",
+    `RUN mkdir -p ${LOGINS_ROOT} ${REPOS_ROOT} ${SERVER_BASE} && chown node:node ${LOGINS_ROOT} ${REPOS_ROOT} ${SERVER_BASE}`,
     'USER node',
     'WORKDIR /home/node',
     'RUN mkdir -p /home/node/work',
@@ -173,9 +198,8 @@ export function imageFor(clis: readonly string[], without: readonly string[] = [
     'CMD ["sleep", "infinity"]',
     '',
   )
-  const digest = createHash('sha256').update(dockerfile).digest('hex').slice(0, 12)
-  return {
-    tag: `${IMAGE_REPOSITORY}:${digest}`,
+  const image: ContainerImage = {
+    tag: tagFor(dockerfile),
     dockerfile,
     agents: installed.map((agent) => ({
       cli: agent.cli,
@@ -184,4 +208,61 @@ export function imageFor(clis: readonly string[], without: readonly string[] = [
     })),
     refused,
   }
+  return server ? withServerLayer(image, server) : image
+}
+
+/** The image's tag: a digest of its Dockerfile, which names the server's version and payload when it has one. */
+function tagFor(dockerfile: string): string {
+  return `${IMAGE_REPOSITORY}:${createHash('sha256').update(dockerfile).digest('hex').slice(0, 12)}`
+}
+
+/**
+ * The image with BuildDog's server as its last layers: the pinned Node first,
+ * which changes rarely, then this version's server tree, which every app
+ * update changes. Both are copied from the build's context, which is the
+ * archive an SSH machine's install is sent (`imageContextFiles`), with the
+ * markers the install would write, so a container's connect finds them ready
+ * and installs nothing. The server is run once to check that it loads here.
+ * The tag is worked out again: the version and the payload's digest are in
+ * the Dockerfile, so either changing names a new image.
+ */
+export function withServerLayer(image: ContainerImage, server: ImageServer): ContainerImage {
+  // not-copy: These labels only go into an error that a programming mistake raises (see plainToken and hexToken).
+  const version = plainToken(server.version, 'The app version')
+  // not-copy: This label only goes into an error that a programming mistake raises (see hexToken).
+  const digest = hexToken(server.digest, 'The server digest')
+  const tree = serverTreeName(version)
+  // not-copy-block: The Dockerfile is read by Docker and its digest names the image, so its lines are not words that the app shows.
+  const layer = lines(
+    `# BuildDog's server ${version} (payload ${digest}) and the Node it runs on: the last layers.`,
+    `COPY --chown=node:node ${NODE_RUNTIME_REL}/ ${SERVER_BASE}/${NODE_RUNTIME_REL}/`,
+    `COPY --chown=node:node ${tree}/ ${SERVER_BASE}/${tree}/`,
+    `RUN out="$(${SERVER_BASE}/${NODE_RUNTIME_REL}/bin/node ${SERVER_BASE}/${tree}/server.cjs --version)" && [ "$out" = '${version}' ]`,
+    '',
+  )
+  const dockerfile = `${image.dockerfile.replace(/\n*$/u, '\n')}\n${layer}`
+  return { ...image, dockerfile, tag: tagFor(dockerfile), server: { version, digest } }
+}
+
+/** The Dockerfile's name in the build's context. */
+// not-copy: Docker looks for this file name in a build's context.
+export const CONTEXT_DOCKERFILE = 'Dockerfile'
+
+/**
+ * The extra files the build's context holds beside the SSH install's archive:
+ * the Dockerfile, and the two markers the install writes once a tree is in
+ * place (the Node archive's digest, and the server payload's).
+ */
+export function imageContextFiles(
+  image: ContainerImage,
+  nodeDigest: string,
+): Array<{ path: string; data: Buffer; mode?: number }> {
+  // not-copy: Only a programming mistake asks for the context of an image without a server.
+  if (!image.server) throw new Error('This image carries no server, so its build needs no context.')
+  return [
+    { path: CONTEXT_DOCKERFILE, data: Buffer.from(image.dockerfile) },
+    // not-copy: This label only goes into an error that a programming mistake raises (see hexToken).
+    { path: `${NODE_RUNTIME_REL}/.ready`, data: Buffer.from(hexToken(nodeDigest, 'The Node digest')) },
+    { path: `${serverTreeName(image.server.version)}/.ready`, data: Buffer.from(image.server.digest) },
+  ]
 }
