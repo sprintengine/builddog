@@ -22,11 +22,24 @@ import { copy } from '../../../shared/copy'
 const words = copy.server.extensions.workers.workerProcess
 
 // One extension's worker process, as the server holds it: forked from our own
-// entry (worker-entry.ts) with Node's flags cleared and the environment
+// entry (worker-entry.ts) with Studio's Node flags cleared and the environment
 // scrubbed (worker-env.ts), its output written to the extension's log, and
 // every call into it answered or timed out. What it may do, who it serves and
 // when it starts and stops are decided above this (worker-session.ts,
 // worker-manager.ts).
+
+/**
+ * The only V8 flags a worker runs with. Uncapped, V8 lets the young
+ * generation of a busy worker grow to 32 MB semi-spaces (64 MB under the
+ * Electron binary run as Node), and an idle worker keeps whatever it grew to.
+ * Capping each semi-space at 4 MB halved the young generation of a stand-in
+ * worker (13.5 to 7 MB after 5,000 light calls, 16 to 8 MB after 2,000 calls
+ * that each parse 1.5 MB of JSON), and its resident memory once idle went from
+ * 87.7 to 80.8 MB and from 90.9 to 82.8 MB. The light calls took the same time;
+ * the heavy ones took about 10% longer (4.2 against 4.6 seconds for 2,000).
+ * The flag is honoured both by Node and by Electron run as Node.
+ */
+export const WORKER_V8_FLAGS: readonly string[] = ['--max-semi-space-size=4']
 
 /** Where the worker entry was built: beside this file's bundle, unpacked when the app is an archive. */
 export function resolveWorkerEntryPath(dir: string = __dirname): string {
@@ -156,8 +169,9 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
   const callTimeoutMs = options.callTimeoutMs ?? WORKER_CALL_TIMEOUT_MS
   const child: ChildProcess = fork(options.entryPath, [], {
     execPath: options.execPath ?? process.execPath,
-    // Studio's own inspector and loader flags must not run in third-party code.
-    execArgv: [],
+    // Studio's own inspector and loader flags must not run in third-party
+    // code, so the worker gets only its own V8 flags, not the server's.
+    execArgv: [...WORKER_V8_FLAGS],
     env: buildWorkerEnv(),
     // Structured clone, so a Map or a Date crosses as itself.
     serialization: 'advanced',
