@@ -917,6 +917,10 @@ export const ChatPillsRow = memo(function ChatPillsRow({
           id={cardId}
           fit
           ariaLabel={pillFace(statusOpen, facts).name}
+          // The sub-agents card is its list and nothing else (owner request
+          // 2026-12-10): its pill already says how many are working, the
+          // right pane lists them, and a click outside closes it.
+          bare={statusOpen === 'agents'}
           title={head.title}
           extra={
             head.panel ? (
