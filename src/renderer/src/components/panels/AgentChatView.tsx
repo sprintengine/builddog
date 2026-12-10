@@ -159,6 +159,7 @@ import { CATALOGUE_VIEWS } from '../workspace/globalSurface/extensions/extension
 import { ComposerPlusMenu, type ComposerPlusMenuHandle } from '../workspace/agentComposer/ComposerPlusMenu'
 import { useKnowledgeBase } from '../workspace/agentComposer/KnowledgeBaseMenu'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
+import { useChatContainerInUse } from '../../studio/chatContainers'
 import {
   CreatePullRequestDialogHost,
   useCreatePullRequestFlow,
@@ -860,6 +861,9 @@ function ConversationChatBodyAt({
   // render now or wait until it is seen again.
   const shellRef = useRef<HTMLDivElement | null>(null)
   const viewActive = useChatViewActive(shellRef)
+  // A chat that a person can see keeps its own container from being stopped
+  // as unused. One kept mounted out of sight, or covered by New chat, does not.
+  useChatContainerInUse(viewActive ? environment.route : null, shellRef)
   const {
     events,
     hydrated,

@@ -87,20 +87,22 @@ async function openedEnvironment(route: string): Promise<void> {
  * own container is not stopped as unused under the person reading it. Main
  * ignores it for any other machine, and for a container that is stopped.
  */
-export function useChatContainerInUse(route: string | null): void {
+export function useChatContainerInUse(route: string | null, view?: { readonly current: HTMLElement | null }): void {
   useEffect(() => {
     if (!route || typeof window === 'undefined') return
     const api = window.api as { containerInUse?: (id: string) => Promise<void> } | undefined
     if (typeof api?.containerInUse !== 'function') return
     const report = () => {
       const container = chatContainerOfRoute(route)
-      if (container && !container.stopped && isWindowVisible())
+      // Not while New chat covers it: the chat under it is inert.
+      const covered = view?.current?.closest('[inert]') != null
+      if (container && !container.stopped && isWindowVisible() && !covered)
         void api.containerInUse!(container.machine).catch(() => undefined)
     }
     report()
     const timer = setInterval(report, 60_000)
     return () => clearInterval(timer)
-  }, [route])
+  }, [route, view])
 }
 
 type DeleteApi = {

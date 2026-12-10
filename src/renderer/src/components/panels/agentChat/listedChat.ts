@@ -50,7 +50,7 @@ import { pairedForkOpener } from './forkFromHere'
 import type { PaneChat } from './paneChat'
 import { createPairedChatTransport, pairedCommandsKey } from './pairedChat'
 import { copy as appCopy } from '../../../../../shared/copy'
-import { chatContainerOfRoute, useChatContainerInUse } from '../../../studio/chatContainers'
+import { chatContainerOfRoute } from '../../../studio/chatContainers'
 import { useEnvironments } from '../../../hooks/useEnvironments'
 
 // A chat this window keeps no record of (a paired desktop's), as the one chat
@@ -587,8 +587,6 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   const engine = useMemo(() => remoteConversationEngine(thread, modelSwitch), [thread, modelSwitch])
   const environments = useEnvironments()
   const resting = chatContainerOfRoute(route, environments)?.stopped === true
-  // A chat open here keeps its own container from being stopped as unused.
-  useChatContainerInUse(route)
   const readiness = useMemo(
     () => remoteConversationReadiness(link, access, machineName, refusal, resting),
     [link, access, machineName, refusal, resting],
