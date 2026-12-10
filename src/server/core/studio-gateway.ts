@@ -9,6 +9,8 @@ import {
   type FoundChat,
 } from '../../main/automation/conversation-chat-tools'
 import { createSubagentTools } from '../../main/automation/subagent-tools'
+import { createDogTools } from '../../main/automation/dog-tools'
+import { dogSwitchForTool } from '../../shared/dog'
 import { LAUNCH_NOTICE_ORIGIN } from '../../main/agent-launch-notices'
 import { SUBAGENT_TASK_ORIGIN } from '../../main/conversation-launch-service'
 import { randomUUID } from 'node:crypto'
@@ -165,7 +167,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     routesOf: options.environmentRoutes ?? null,
   })
   const chats = studioChatControl(core, environments)
-  const coreTools = [
+  const coreTools: McpToolRegistration[] = [
     ...createConversationTools({
       launch: (request) => core.conversationLaunchService.launch(request),
       // A chat on an SSH machine or in a WSL distribution starts and is tidied there.
@@ -288,6 +290,21 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         core.workspaceReads.extensions(workspaceId, cli, readOptions),
     }),
     ...createCliRuntimeTools({ listCliRuntimes: (cli) => core.cliRuntimes.list(cli) }),
+    // `dog.message`: an agent asks Dog to orchestrate, through the chat tools above.
+    ...createDogTools({
+      ensureChat: () => core.dog.ensure(),
+      startedByDog: (context) => {
+        const metadata = context?.metadata
+        if (metadata?.kind !== 'studio-agent' || !metadata.agentId) return false
+        const starter = core.agentStarterOf({
+          agentId: metadata.agentId,
+          ...(metadata.workspaceId ? { workspaceId: metadata.workspaceId } : {}),
+        })
+        return starter?.kind === 'agent' && starter.viaDog === true
+      },
+      session: ({ workspaceId, agentId }) => localSessionOf(core)(workspaceId, agentId),
+      chatTool: (name) => coreTools.find((tool) => tool.name === name),
+    }),
   ]
 
   const callerInvoker = (context: McpConnectionContext | undefined): ExtensionInvoker => {
@@ -396,11 +413,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // (extension-dev-tools.ts), whether this process serves them or the shell does.
   const resolveTools = (context?: McpConnectionContext) =>
     bindDevToolsToCaller(
-      [
+      holdDogToSettings(core, [
         ...clientGateway.builtIns(context),
         ...(hideTool ? resolveGatewayTools().filter((tool) => !hideTool(tool.name)) : resolveGatewayTools()),
         ...clientGateway.apps(context),
-      ],
+      ]),
       callerInvoker,
     )
 
@@ -688,6 +705,37 @@ function subagentTaskSender(core: StudioCore) {
 }
 
 /** This core's own sessions of a chat, newest first: what a sub-agent here is read by. */
+/**
+ * Dog's switches, held where his tool calls are handled (shared/dog.ts): a
+ * tool that a switch covers is refused to his chat while that switch is off,
+ * whatever his prompt or his chat's permission mode says. Every other caller,
+ * and every other tool, goes through as before.
+ */
+function holdDogToSettings(core: StudioCore, tools: McpToolRegistration[]): McpToolRegistration[] {
+  return tools.map((tool) => {
+    const governedBy = dogSwitchForTool(tool.name)
+    if (!governedBy) return tool
+    return {
+      ...tool,
+      handler: (args, context) => {
+        const metadata = context?.metadata
+        const fromDog =
+          metadata?.kind === 'studio-agent' &&
+          Boolean(metadata.agentId) &&
+          core.dog.isDogChat({
+            agentId: metadata.agentId!,
+            ...(metadata.workspaceId ? { workspaceId: metadata.workspaceId } : {}),
+          })
+        if (fromDog && !core.dog.settings()[governedBy])
+          return Promise.resolve(
+            toolError('not_allowed', copy.server.core.studioDog.notAllowed(copy.server.core.studioDog[governedBy])),
+          )
+        return tool.handler(args, context)
+      },
+    }
+  })
+}
+
 function localSessionOf(core: StudioCore) {
   return (workspaceId: string, agentId: string): ConversationSessionSummary | undefined => {
     const listed = core.conversations.listSessions()

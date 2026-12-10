@@ -95,7 +95,9 @@ function legacyLocalOnly(toolName: string): boolean {
     // Since agents show files in their chats: a device saves them with `fileViews.*`.
     toolName.startsWith('file.') ||
     // Since agents draw surfaces in their chats: a device follows and answers them with `agentSurfaces.*`.
-    toolName.startsWith('surface.')
+    toolName.startsWith('surface.') ||
+    // Since Dog took messages from agents: a device talks to his chat as to any chat.
+    toolName === 'dog.message'
   )
 }
 function legacyRequiredScopeForTool(toolName: string, isMutation: boolean): TailnetScope {
