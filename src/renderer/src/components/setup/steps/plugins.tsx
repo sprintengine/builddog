@@ -32,10 +32,13 @@ function rowKey(row: Pick<SetupPluginRow, 'sourceId' | 'pluginId'>): string {
 }
 
 function PluginsBody() {
+  // A project that setup added has no chat yet, so the app's recent folders
+  // are read too: that list is what makes a folder a project.
   const workspaceRoot = useWorkspaceStore(
     (state) =>
       selectActiveWorkspace(state)?.folderPath ??
       state.workspaces.find((workspace) => workspace.folderPath)?.folderPath ??
+      state.appSettings.recentWorkspaceFolders[0] ??
       null,
   )
   const sources = useSkillSources(workspaceRoot)
