@@ -93,9 +93,12 @@ test('a burst that crosses the megabyte rotates in the middle and loses no line'
   const log = createWorkerLog(dir, 'local.wide')
   const filler = 'y'.repeat(1000)
   // In chunks, as a worker's output arrives, each well under what may wait.
+  // Each chunk is written before the next arrives, so that a busy disk cannot
+  // make the queue pass its cap and drop lines. The third chunk crosses the
+  // megabyte.
   for (let index = 0; index < 1500; index++) {
     log(`${index} ${filler}`)
-    if (index % 100 === 99) await new Promise((resolve) => setImmediate(resolve))
+    if (index % 400 === 399) await flushWorkerLogs()
   }
   await flushWorkerLogs()
   const old = lines(join(dir, 'local.wide.old.log'))
@@ -142,7 +145,8 @@ test('a very slow disk holds at most a megabyte, and the log says how many lines
   log('after the disk caught up')
   await flushWorkerLogs()
   const old = join(dir, 'slow', 'local.slow.old.log')
-  const written = (existsSync(old) ? readFileSync(old, 'utf8') : '') + readFileSync(join(dir, 'slow', 'local.slow.log'), 'utf8')
+  const written =
+    (existsSync(old) ? readFileSync(old, 'utf8') : '') + readFileSync(join(dir, 'slow', 'local.slow.log'), 'utf8')
   const kept = written.trimEnd().split('\n')
   // What was on its way to the disk when it stalled, and at most a megabyte queued behind it.
   assert.ok(written.length <= 2 * 1024 * 1024 + 200, `${written.length} bytes`)
@@ -154,6 +158,9 @@ test('a very slow disk holds at most a megabyte, and the log says how many lines
   )
   const dropped = 30_000 - numbered.length
   assert.ok(dropped > 0)
-  assert.match(kept.at(-2)!, new RegExp(`\\[studio\\] ${dropped} lines were not written because the disk was slow$`, 'u'))
+  assert.match(
+    kept.at(-2)!,
+    new RegExp(`\\[studio\\] ${dropped} lines were not written because the disk was slow$`, 'u'),
+  )
   assert.match(kept.at(-1)!, /after the disk caught up$/u)
 })
