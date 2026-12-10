@@ -9233,7 +9233,7 @@ export const en = {
         doesNotOfferThatEffort: (machine: unknown) => `${machine} does not offer that effort for this CLI.`,
         couldNotStartTheChat: (machine: unknown) => `${machine} could not start the chat.`,
         makesNoChatContainers: (machine: string) =>
-          `${machine} does not make chats their own containers. Turn on SSH machines in its Settings, or update it.`,
+          `${machine} does not make chats their own containers. Start the chat without one, or update BuildDog there.`,
       },
       // mobile/src/api/desktopConversations.ts
       desktopConversations: {
