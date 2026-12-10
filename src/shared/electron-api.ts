@@ -12,13 +12,7 @@ import type {
   SshResolveResult,
 } from './ssh-environments'
 import type { EnvironmentEntry, EnvironmentTicketResult } from './environments'
-import type {
-  ContainerCreateRequest,
-  ContainerCreateResult,
-  ContainerHost,
-  ContainerUnpushed,
-  DockerStatus,
-} from './containers'
+import type { ContainerHost, ContainerUnpushed, DockerStatus } from './containers'
 import type { SshPreviewStatus } from './ssh-preview'
 import type { ChatExportInput, ChatExportResult } from './chat-export'
 import type { StudioServerInfo, StudioServerStatus } from './studio-server-status'
@@ -565,15 +559,6 @@ export type ElectronApi = {
   containerStartDocker: (host: ContainerHost) => Promise<DockerStatus>
   /** Install Colima and Docker's command with Homebrew on this computer, when it is a Mac with Homebrew and no Docker. */
   containerInstallDocker: (host: ContainerHost) => Promise<DockerStatus>
-  /** New container: made, saved as a machine and connected; may take minutes (a first image build). */
-  containerCreate: (request: ContainerCreateRequest) => Promise<ContainerCreateResult>
-  /** Clone a repository into a container, with the container's own credentials. */
-  containerClone: (
-    id: string,
-    address: string,
-  ) => Promise<{ ok: true; folder: string } | { ok: false; message: string }>
-  /** Make a container again on the image a container gets now, keeping its repositories and logins. */
-  containerRebuild: (id: string) => Promise<SshEnvironmentResult>
   /** What deleting a container would lose: its branches with commits no remote has. */
   containerUnpushed: (id: string) => Promise<ContainerUnpushed>
   /** Start a chat's container again because its chat is used; answered once its server answers. */

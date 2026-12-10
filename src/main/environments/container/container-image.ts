@@ -114,7 +114,7 @@ export const IMAGE_BASE_COMMANDS: ReadonlySet<string> = new Set(['sh', 'bash', '
  * whose command was found (`installed`, keyed by its id), by the command it
  * runs. One whose check gave no answer (it failed, or the CLI was being
  * updated) refuses the lot, in words: an image of a guess would differ from
- * the next one and offer a Rebuild for nothing.
+ * the next one, and build an image for nothing.
  */
 export function imageForSetUp(
   entries: ReadonlyArray<{ id: string; displayName: string; binary?: string | null }>,

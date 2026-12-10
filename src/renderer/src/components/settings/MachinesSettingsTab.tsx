@@ -33,7 +33,7 @@ import { MachineMarkPicker, MachineRowMark } from './MachineMarkPicker'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { AddSshMachine, SshMachineActions, SshMachineDetail, useSshMachines } from './SshMachinesSection'
-import { ContainerMachineDetail, containerHostWords, NewContainerForm } from './ContainerMachinesSection'
+import { ContainerMachineDetail, containerHostWords } from './ContainerMachinesSection'
 import { ContainerPlacesSection } from './ContainerPlacesSection'
 import { placeKey, samePlace, useFreshPlaces } from '../workspace/agentComposer/ContainerMenu'
 import { copy } from '../../../../shared/copy'
@@ -287,13 +287,6 @@ export function MachinesSettingsTab({
           <SettingsSectionTitle>{copy.settings.containerPlaces.containers}</SettingsSectionTitle>
           <ContainerPlacesSection api={window.api} machines={sshMachines} />
           <NewChatPlace machines={sshMachines} />
-        </section>
-      ) : null}
-
-      {sshOn ? (
-        <section className="space-y-2">
-          <SettingsSectionTitle>{copy.settings.machinesSettingsTab.newContainer}</SettingsSectionTitle>
-          <NewContainerForm api={window.api} machines={sshMachines} />
         </section>
       ) : null}
 

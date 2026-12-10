@@ -336,10 +336,12 @@ Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studi
 **SSH machines**: `src/main/environments/ssh/` (`ssh-environments.ts`, `ssh-connect-script.ts`), Settings in
 `src/renderer/src/components/settings/SshMachinesSection.tsx`. Doc: `docs/ssh-machines-checklist.md`.
 
-**Containers** (a machine reached with `docker exec`): `src/main/environments/container/`, Settings in
-`src/renderer/src/components/settings/ContainerMachinesSection.tsx`. In New chat, "+" ▸ Container slides to where
-the chat runs and to New container… (`src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx`), and
-the cube takes the machine chip's place once one is picked
+**Containers** (a machine reached with `docker exec`, made for one chat): `src/main/environments/container/`.
+Containers that a person made by hand before 2026-12-09 are still listed, with sign-ins, diagnostics and Delete
+only, in `src/renderer/src/components/settings/ContainerMachinesSection.tsx`; nothing makes one by hand any more. In
+New chat, "+" ▸ Container slides to where the chat runs
+(`src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx`), and the cube takes the machine chip's
+place once one is picked
 (`src/renderer/src/components/workspace/agentComposer/ContainerChip.tsx`). Doc: `docs/design/container-chats.md`.
 Tests: `src/renderer/src/components/workspace/agentComposer/ContainerMenu.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`,

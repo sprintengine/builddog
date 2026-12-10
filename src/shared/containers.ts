@@ -53,7 +53,7 @@ export type ContainerImagePlan = {
   refused: Array<{ cli: string; why: string }>
 }
 
-/** New container: where it runs, its name, and a repository to clone into it, if any. */
+/** A container to make: where it runs, its name, and a repository to clone into it, if any. */
 export type ContainerCreateRequest = {
   host: ContainerHost
   label: string

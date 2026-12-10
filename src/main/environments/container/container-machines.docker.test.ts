@@ -35,8 +35,6 @@ const IMAGE: ContainerImage = {
   agents: [],
   refused: [],
 }
-// The same stand-in under another tag: what a changed set of agents builds.
-const NEXT_IMAGE = { ...IMAGE, tag: `${IMAGE.tag.slice(0, -4)}beef`, dockerfile: `${DOCKERFILE}# next\n` }
 let image = IMAGE
 // A logins volume of this suite's own: Studio's real one on this Docker is never touched.
 const LOGINS = `sprintengine-logins-suite-${randomBytes(4).toString('hex')}`
@@ -68,7 +66,7 @@ afterAll(() => {
   }
   // The stand-in image is this suite's own: removed with it. Studio's real image is never touched here.
   if (DOCKER_TESTS)
-    for (const tag of [IMAGE.tag, NEXT_IMAGE.tag, ...(serverImage ? [serverImage.tag] : [])])
+    for (const tag of [IMAGE.tag, ...(serverImage ? [serverImage.tag] : [])])
       spawnSync('docker', ['image', 'rm', tag], { stdio: 'ignore' })
   if (DOCKER_TESTS) spawnSync('docker', ['volume', 'rm', LOGINS, REPOS], { stdio: 'ignore' })
   if (scratch) rmSync(scratch, { recursive: true, force: true })
@@ -175,23 +173,6 @@ test.skipIf(!DOCKER_TESTS)(
       stashes: [],
       chatsRunning: 0,
     })
-    // Made again on a new image (the agents set up in Studio changed): its repositories and the logins stay.
-    const marker = `.suite-${randomBytes(4).toString('hex')}`
-    docker('exec', '-u', 'node', name, 'sh', '-c', `echo kept > /studio-logins/${marker}`)
-    image = NEXT_IMAGE
-    try {
-      const rebuilt = await containers.rebuild(created.id)
-      assert.ok(rebuilt.ok, rebuilt.ok ? '' : rebuilt.message)
-    } finally {
-      image = IMAGE
-    }
-    assert.equal(docker('inspect', '-f', '{{.Config.Image}}', name), NEXT_IMAGE.tag)
-    assert.equal(machines.get(created.id)?.container?.image, NEXT_IMAGE.tag)
-    assert.equal(docker('exec', '-u', 'node', name, 'cat', `/studio-logins/${marker}`), 'kept')
-    docker('exec', '-u', 'node', name, 'rm', '-f', `/studio-logins/${marker}`)
-    assert.equal(inside('git -C work/app log --format=%s agent/fix'), 'fix\nfirst')
-    assert.ok(machines.connection(created.id), 'its server is reached again')
-
     // A clone never lands over a folder already there.
     const over = await containers.clone(created.id, 'acme/app')
     assert.equal(over.ok, false)

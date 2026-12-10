@@ -282,9 +282,10 @@ test('the server state is said in words, whatever it is', () => {
   expect(serverWords({ state: 'unavailable' })).toBe('Not running.')
 })
 
-test('adding an SSH machine shows only with their preview on', async () => {
+test('adding an SSH machine, and where containers can be made, show only with their preview on', async () => {
   await render()
   expect(host.textContent).not.toContain('Add an SSH machine')
+  expect(host.textContent).not.toContain('Containers')
   await act(async () => root.unmount())
   root = createRoot(host)
   const api = (window as unknown as { api: Record<string, unknown> }).api
@@ -307,9 +308,10 @@ test('adding an SSH machine shows only with their preview on', async () => {
   )
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
   expect(host.textContent).toContain('Add an SSH machine')
-  // New container sits beside it. Docker's sentence is a tooltip; stopped Colima offers Start Colima.
-  expect(host.textContent).toContain('New container')
-  expect(host.textContent).not.toContain('Colima is installed on this Mac, but it is stopped.')
+  // Containers are no longer made by hand. This computer says in one line whether it can make
+  // them, and stopped Colima offers Start Colima.
+  expect(host.textContent).not.toContain('New container')
+  expect(host.textContent).toContain('Colima is installed but stopped, so it cannot make containers yet.')
   expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Start Colima')).toBe(true)
 })
 

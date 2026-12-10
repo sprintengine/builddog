@@ -6,18 +6,11 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { ContainerUnpushed } from '../../../../shared/containers'
 import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
 import { ConfirmDialogProvider } from '../ui'
-import {
-  ContainerMachineDetail,
-  firstLine,
-  NewContainerForm,
-  whyNotMake,
-  type ContainerApi,
-} from './ContainerMachinesSection'
+import { ContainerMachineDetail, type ContainerApi } from './ContainerMachinesSection'
 
 let root: Root
 let host: HTMLDivElement
 const calls: Array<[string, unknown]> = []
-let planTag = 'sprintengine-studio-agent:0123456789ab'
 const nothing = { branches: [], dirty: [], detached: [], stashes: [], chatsRunning: 0 }
 let unpushed: ContainerUnpushed = { ok: true, ...nothing }
 let forgetAnswers: Array<{ ok: true } | { ok: false; message: string; containers?: string[] }> = []
@@ -29,7 +22,7 @@ const api = {
     imageReady: true,
     canStart: null,
     image: {
-      tag: planTag,
+      tag: 'sprintengine-studio-agent:fedcba987654',
       agents: [
         { cli: 'claude-code', name: 'Claude Code', version: '2.1.325' },
         { cli: 'cursor', name: 'Cursor', version: 'the newest when the image was built' },
@@ -37,14 +30,7 @@ const api = {
       refused: [],
     },
   }),
-  containerRebuild: async (id: string) => (calls.push(['rebuild', id]), { ok: true as const }),
   sshSignIn: async (id: string, cli: string) => (calls.push(['sign-in', [id, cli]]), { ok: true as const }),
-  containerStartDocker: async () => ({ state: 'ready', words: '', imageReady: true, canStart: null }),
-  containerCreate: async () => ({ ok: false, message: 'not here' }),
-  containerClone: async (id: string, address: string) => (
-    calls.push(['clone', [id, address]]),
-    { ok: true as const, folder: '/home/node/work/app' }
-  ),
   containerUnpushed: async (id: string) => (calls.push(['unpushed', id]), unpushed),
   sshEnvironmentForget: async (id: string, options?: Record<string, unknown>) => (
     calls.push(['forget', options && Object.keys(options).length ? [id, options] : id]),
@@ -93,7 +79,6 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   calls.length = 0
   forgetAnswers = []
-  planTag = 'sprintengine-studio-agent:0123456789ab'
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -113,20 +98,16 @@ async function renderDetail() {
   )
 }
 
-test("a container's detail says where it runs and its Docker name, and clones into it", async () => {
+test('a container made by hand says where it runs and its Docker name, and offers nothing that makes or changes it', async () => {
   await renderDetail()
+  await flush()
   expect(host.textContent).toContain('build-box')
   expect(host.textContent).toContain('sprintengine-0123456789abcdef')
-  const field = host.querySelector<HTMLInputElement>('input')!
-  await act(async () => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-    setter.call(field, 'acme/app')
-    field.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  await act(async () => button('Clone')!.click())
-  await flush()
-  expect(calls).toEqual([['clone', ['0123456789abcdef', 'acme/app']]])
-  expect(host.textContent).toContain('Cloned into /home/node/work/app.')
+  // Its image is older than the one a container gets now, and still nothing offers to make it again.
+  expect(button('Rebuild')).toBeUndefined()
+  expect(button('Clone')).toBeUndefined()
+  expect(host.querySelector('input')).toBeNull()
+  expect(button('Delete container')).toBeDefined()
 })
 
 test('Delete container first lists what exists only in it, and deletes only when told', async () => {
@@ -256,10 +237,9 @@ test("an SSH machine's containers are each deleted the same way before it is for
   ])
 })
 
-test('a container on an older image offers Rebuild, and each of its agents and GitHub a sign-in', async () => {
+test('each of its agents and GitHub has a sign-in', async () => {
   await renderDetail()
   await flush()
-  expect(button('Rebuild')).toBeUndefined()
   await act(async () => button('Claude Code')!.click())
   await flush()
   expect(host.textContent).toContain('Signed in to Claude Code. Every container on build-box has it.')
@@ -269,123 +249,4 @@ test('a container on an older image offers Rebuild, and each of its agents and G
     ['sign-in', ['0123456789abcdef', 'claude-code']],
     ['sign-in', ['0123456789abcdef', 'github']],
   ])
-  act(() => root.unmount())
-  root = createRoot(host)
-  calls.length = 0
-  // The agents set up in Studio changed since it was made.
-  planTag = 'sprintengine-studio-agent:fedcba987654'
-  await renderDetail()
-  await flush()
-  unpushed = { ok: true, ...nothing, chatsRunning: 2 }
-  await act(async () => button('Rebuild')!.click())
-  await flush()
-  // Asked first: its chats stop with the old container.
-  expect(document.body.textContent).toContain('2 chats are currently running and will stop during rebuild.')
-  expect(calls).toEqual([['unpushed', '0123456789abcdef']])
-  await act(async () =>
-    [...document.querySelectorAll<HTMLButtonElement>('button')]
-      .filter((each) => each.textContent === 'Rebuild')
-      .pop()!
-      .click(),
-  )
-  await flush()
-  expect(calls).toEqual([
-    ['unpushed', '0123456789abcdef'],
-    ['rebuild', '0123456789abcdef'],
-  ])
-  expect(host.textContent).toContain('sandbox is made again on the new image, with its repositories and logins.')
-})
-
-// New container shows Runs on, Name, Clone and Make container, and nothing
-// else (owner, 2026-12-04): Docker is one word beside where it runs, with its
-// sentence in a tooltip; no agent list, no paragraph, no developer instruction.
-async function renderNewContainer(status: Record<string, unknown>, create?: () => Promise<unknown>) {
-  const newApi = {
-    ...api,
-    containerDockerStatus: async () => ({ imageReady: true, canStart: null, ...status }),
-    ...(create ? { containerCreate: create } : {}),
-  } as unknown as ContainerApi
-  await act(async () => root.render(<NewContainerForm compact api={newApi} machines={[]} />))
-  await flush()
-  return host.querySelector<HTMLElement>('[data-new-container="true"]')!
-}
-
-async function typeName(name: string) {
-  const field = host.querySelector<HTMLInputElement>('input')!
-  await act(async () => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-    setter.call(field, name)
-    field.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-}
-
-test('New container is Runs on, Name, Clone and Make container, with Docker in one word', async () => {
-  const form = await renderNewContainer({
-    state: 'ready',
-    words: 'Docker 29.2.1 is running on this Mac (Colima).',
-    context: 'colima',
-    image: {
-      tag: 'sprintengine-studio-agent:0123456789ab',
-      agents: [{ cli: 'codex', name: 'Codex', version: '0.169.0' }],
-      refused: [],
-    },
-  })
-  const labels = [...form.querySelectorAll('label, span.w-14')].map((each) => each.textContent)
-  expect(labels).toEqual(['Runs on', 'Name', 'Clone'])
-  expect(form.querySelector('[data-container-docker]')?.textContent).toBe('Colima')
-  // The version, the sentence and the agents are nowhere on the page.
-  expect(form.textContent).not.toContain('29.2.1')
-  expect(form.textContent).not.toContain('Codex')
-  expect(form.textContent).not.toContain('a few minutes')
-  expect(button('Make container')?.disabled).toBe(true)
-  await typeName('sandbox')
-  expect(button('Make container')?.disabled).toBe(false)
-})
-
-test('a build without the server says so in its tooltip, and Make container stays off', async () => {
-  const form = await renderNewContainer({
-    state: 'ready',
-    words: 'Docker 29.2.1 is running on this Mac.',
-    noServer: true,
-  })
-  await typeName('sandbox')
-  expect(button('Make container')?.disabled).toBe(true)
-  expect(form.textContent).not.toContain('npm run')
-  expect(whyNotMake({ state: 'ready', words: '', imageReady: true, canStart: null, noServer: true }, 'sandbox')).toBe(
-    "This build of BuildDog can't make containers.",
-  )
-})
-
-test('Docker not running is a word, and the reason Make container is off is its sentence', async () => {
-  const form = await renderNewContainer({
-    state: 'not-running',
-    words: 'Docker is installed on this Mac, but it is not running.',
-  })
-  expect(form.querySelector('[data-container-docker]')?.textContent).toBe('Not running')
-  expect(form.textContent).not.toContain('is installed')
-  expect(
-    whyNotMake(
-      {
-        state: 'not-running',
-        words: 'Docker is installed on this Mac, but it is not running.',
-        imageReady: false,
-        canStart: null,
-      },
-      'x',
-    ),
-  ).toBe('Docker is installed on this Mac, but it is not running.')
-})
-
-test('a failed make is one line on the form', async () => {
-  const form = await renderNewContainer({ state: 'ready', words: '', context: null }, async () => ({
-    ok: false,
-    message: 'The container did not start on this Mac: no space left on device\nat step 3 of 9',
-  }))
-  await typeName('sandbox')
-  await act(async () => button('Make container')!.click())
-  await flush()
-  expect(form.querySelector('[data-container-problem]')?.textContent).toBe(
-    'The container did not start on this Mac: no space left on device',
-  )
-  expect(firstLine('\n\nonly this')).toBe('only this')
 })

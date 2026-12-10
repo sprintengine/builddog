@@ -12,8 +12,8 @@ import { copy } from '../../../shared/copy'
 
 // A chat's own container (docs/design/container-chats.md): made for one chat
 // when the server asks the shell for it (`SHELL_METHODS.chatContainerCreate`),
-// so a chat started from any client can have one. The container is made the
-// way New container makes one, with the project cloned in through the place's
+// so a chat started from any client can have one. The container is made by
+// `ContainerMachines.create`, with the project cloned in through the place's
 // repository cache; the chat is then started on the server inside it, and
 // the container's record names the chat. It is stopped while its chat rests
 // and started again when the chat is used (chat-container-rest.ts), and it is

@@ -31,7 +31,6 @@ import {
   execSessionScript,
   mirrorFetchLines,
   prepareLoginsScript,
-  replaceContainerScript,
   parseDockerStatus,
   parseUnpushed,
   removalOutcome,
@@ -421,56 +420,12 @@ test("a container's session is a shell inside it, as the agent's user, once Dock
   )
 })
 
-test('made again on a new image: only a container Studio made is replaced, and one Docker no longer has is made', async () => {
-  const run = (inspect: string) =>
-    fakeBin(`replace-${Math.random().toString(36).slice(2)}`, {
-      docker: ['echo "$*" >> "$HOME/replace-calls"', 'case "$1" in', `  inspect) ${inspect} ;;`, 'esac'].join('\n'),
-    })
-  const input = { name: NAME, image: IMAGE, machineId: '0123456789abcdef' }
-  const ours = await runOnHost(runnerFor(run('echo 1')), replaceContainerScript(input))
-  assert.match(ours.stdout, /^@@replaced$/mu)
-  const theirs = await runOnHost(runnerFor(run('echo ""')), replaceContainerScript(input))
-  assert.match(theirs.stdout, /@@replaced not-ours/u)
-  const gone = await runOnHost(
-    runnerFor(run(`echo "Error: No such object: ${NAME}" >&2; exit 1`)),
-    replaceContainerScript(input),
+test('a container that did not start is never said to run', async () => {
+  const docker = fakeBin('run-fails', { docker: ['case "$1" in', '  run) exit 125 ;;', 'esac'].join('\n') })
+  const made = await runOnHost(
+    runnerFor(docker),
+    runContainerScript({ name: NAME, image: IMAGE, machineId: '0123456789abcdef' }),
   )
-  assert.match(gone.stdout, /^@@replaced$/mu)
-  const calls = execFileSync('cat', [join(scratch, 'replace-calls')], { encoding: 'utf8' })
-  // The home volume is created again (a no-op when it is there) and never removed.
-  assert.doesNotMatch(calls, /volume rm/u)
-  assert.match(calls, /^rm -f sprintengine-0123456789abcdef$/mu)
-})
-
-test('a Rebuild touches nothing until the new image is there, and never says it ran a container that did not start', async () => {
-  const docker = (image: string, run: string) =>
-    fakeBin(`replace-${Math.random().toString(36).slice(2)}`, {
-      docker: [
-        'echo "$*" >> "$HOME/replace-fail-calls"',
-        'case "$1" in',
-        `  image) ${image} ;;`,
-        '  inspect) echo 1 ;;',
-        `  run) ${run} ;;`,
-        'esac',
-      ].join('\n'),
-    })
-  const input = { name: NAME, image: IMAGE, machineId: '0123456789abcdef' }
-  const noImage = await runOnHost(runnerFor(docker('exit 1', 'exit 0')), replaceContainerScript(input))
-  assert.match(noImage.stdout, /^@@replaced no-image$/mu)
-  assert.doesNotMatch(
-    execFileSync('cat', [join(scratch, 'replace-fail-calls')], { encoding: 'utf8' }),
-    /rm -f/u,
-    'the old container is left',
-  )
-  const runFails = await runOnHost(
-    runnerFor(docker('exit 0', 'echo "no space left" >&2; exit 125')),
-    replaceContainerScript(input),
-  )
-  assert.doesNotMatch(runFails.stdout, /@@replaced/u)
-  assert.notEqual(runFails.code, 0)
-  assert.match(runFails.stderr, /no space left/u)
-  // Making one fails the same way.
-  const made = await runOnHost(runnerFor(docker('exit 0', 'exit 125')), runContainerScript(input))
   assert.notEqual(made.code, 0)
 })
 

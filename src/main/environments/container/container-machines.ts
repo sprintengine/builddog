@@ -27,18 +27,17 @@ import {
   prepareLoginsScript,
   parseDockerStatus,
   parseUnpushed,
-  replaceContainerScript,
   runContainerScript,
   startColimaScript,
   unpushedScript,
 } from './container-scripts'
 import { runOnHost, type HostResult, type HostRunner } from './docker-host'
 
-// Containers as machines (docs/design/container-chats.md), in main: Docker on
-// a host in words, New container (the image built on first use, the
-// container started and saved as a machine with the host's logins, Studio's
-// server installed in it, a repository cloned), a clone into one later,
-// Rebuild on a new image, and what deleting one would lose. Once made, a container is one more saved machine
+// Containers in main (docs/design/container-chats.md): Docker on a host in
+// words, setting a place up, making a container for a chat (the image built on
+// first use, the container started and saved as a machine with the host's
+// logins, Studio's server in it, a repository cloned), and what deleting one
+// would lose. Once made, a container is one more saved machine
 // (`SavedSshEnvironment.container`): the SSH machines' code connects to it,
 // reconnects, signs its CLIs in and deletes it, over `docker exec`.
 
@@ -297,7 +296,7 @@ export class ContainerMachines {
   }
 
   /**
-   * New container on `host`: Docker must answer there; Studio's image is
+   * A container on `host`, made for a chat: Docker must answer there; Studio's image is
    * built on first use; the container is saved as a machine before Docker is
    * asked to start it, gets Studio's server, and the repository asked for is
    * cloned in. Anything that fails after the container started deletes it
@@ -418,81 +417,6 @@ export class ContainerMachines {
     } catch (error) {
       if (recorded && this.deps.machines.get(id)?.container?.provisioning)
         await this.deps.machines.forget(id).catch(() => undefined)
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
-    } finally {
-      this.deps.machines.setPreparing(id, null)
-    }
-  }
-
-  /**
-   * Make a container again on the image a container gets now (the agents set
-   * up in Studio changed, or this build moved a version), keeping its home
-   * volume (repositories, worktrees, Studio's server) and the host's logins.
-   * Its chats' server stops with the old container and starts in the new one.
-   */
-  async rebuild(id: string): Promise<{ ok: true } | { ok: false; message: string }> {
-    const saved = this.deps.machines.get(id)
-    const container = saved?.container
-    if (!saved || !container)
-      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
-    const planned = await this.plannedImage()
-    if (!planned.ok) return { ok: false, message: planned.message }
-    const image = planned.image
-    const context = container.context ?? null
-    // Asked under the container's own context: the image is built, and the container made again, there.
-    const docker = await this.status(container.host, context)
-    if (docker.state !== 'ready') return { ok: false, message: docker.words }
-    const where = this.deps.hostLabel(container.host)
-    const step = (words: string) => this.deps.machines.setPreparing(id, words)
-    try {
-      const unbuilt = await this.ensureImage(container.host, image, { ...docker, context }, step)
-      if (unbuilt) return { ok: false, message: unbuilt }
-      step(copy.main.environments.container.containerMachines.makingAgainOnTheNew(saved.label))
-      this.deps.machines.disconnect(id)
-      const replaced = await this.run(
-        container.host,
-        replaceContainerScript({
-          name: container.name,
-          image: image.tag,
-          machineId: id,
-          context,
-          loginsVolume: this.deps.loginsVolume,
-          reposVolume: this.deps.reposVolume,
-        }),
-        this.timing.runMs,
-      )
-      if (!/^@@replaced$/mu.test(replaced.stdout)) {
-        const said = /^@@replaced (\S+)$/mu.exec(replaced.stdout)?.[1]
-        return {
-          ok: false,
-          message:
-            said === 'not-ours'
-              ? copy.main.environments.container.containerMachines.onIsNotAContainer(container.name, where)
-              : said === 'no-image'
-                ? copy.main.environments.container.containerMachines.theNewImageIsNot(where, saved.label)
-                : copy.main.environments.container.containerMachines.notMadeAgainOn(
-                    saved.label,
-                    where,
-                    lastLine(replaced),
-                  ),
-        }
-      }
-      const unprepared = await this.prepareLogins(container.host, container.name, context)
-      if (unprepared)
-        return {
-          ok: false,
-          message: copy.main.environments.container.containerMachines.rebuildAgainToRetry(unprepared),
-        }
-      // Only now is it on the new image: a failure above leaves Rebuild offered.
-      this.deps.machines.updateContainer(id, {
-        image: image.tag,
-        agents: image.agents.map((agent) => agent.cli),
-        serverInImage: image.server !== undefined,
-        repoCache: true,
-      })
-      step(copy.main.environments.container.containerMachines.startingBuildDogsServerInThe)
-      return await this.deps.machines.connect(id)
-    } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) }
     } finally {
       this.deps.machines.setPreparing(id, null)

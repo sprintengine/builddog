@@ -4,33 +4,25 @@ import type { ContainerHost } from '../../../../../shared/containers'
 import type { MachineRef } from '../../../../../shared/machine-identity'
 import type { SshEnvironmentSummary } from '../../../../../shared/ssh-environments'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
-import {
-  containerHostWords,
-  NewContainerForm,
-  thisComputerWords,
-  type ContainerApi,
-} from '../../settings/ContainerMachinesSection'
+import { containerHostWords, thisComputerWords, type ContainerApi } from '../../settings/ContainerMachinesSection'
 import { useSshMachines } from '../../settings/SshMachinesSection'
-import { ComposerPlusGlyph, ContainerGlyph, MenuOption, SlidingMenuRow, type SlidingMenuPage } from '../../ui'
-import { MENU_DIVIDER_CLASS } from '../../ui/menuClasses'
+import { ContainerGlyph, MenuOption, SlidingMenuRow, type SlidingMenuPage } from '../../ui'
 import { MachineSlot } from './MachineScopePicker'
 import { copy } from '../../../../../shared/copy'
 
 // New chat's "+" ▸ Container (owner ruling 2026-12-03, "one sliding menu
-// everywhere"; docs/design/container-chats.md). A container is a machine, so
-// this is one more way to pick the chat's machine: a page, "Where this chat
-// runs", with the machine the chat is on outside a container, each container
-// with the machine it runs on, and New container…, which slides to the three
-// questions (where it runs, a name, a repository to clone) and picks the one
-// it made. Only New chat has the row: a chat cannot change machine once it has
-// started.
+// everywhere"; docs/design/container-chats.md): a page, "Where this chat
+// runs", with the machine the chat is on outside a container, each place that
+// can make the chat a fresh container of its own, and each container that a
+// person made by hand before containers were made only for chats, with the
+// machine it runs on. Only New chat has the row: a chat cannot change machine
+// once it has started.
 //
 // The cube chip on the strip (`ContainerChip`) is drawn only once a container
 // is picked, in the machine chip's place, and opens the same page.
 
-/** The "+" menu's Container page, and the New container page under it. */
+/** The "+" menu's Container page. */
 export const CONTAINER_PAGE = 'container'
-export const NEW_CONTAINER_PAGE = 'container:new'
 
 const PAGE_GLYPH = 'icon-sm shrink-0 text-[color:var(--text-muted)]'
 const words = copy.workspace.agentComposer.containerMenu
@@ -39,9 +31,6 @@ const words = copy.workspace.agentComposer.containerMenu
 export function containerRoute(id: string): string {
   return `ssh:${id}`
 }
-
-/** What New container made: the new machine, the folder its clone landed in, and why a clone did not work. */
-export type MadeContainer = { id: string; label: string; folder: string | null; cloneFailed: string | null }
 
 /** The machine a chat runs on outside a container: its name, and its mark (none for this computer). */
 export type OutsideMachine = { name: string; machine: MachineRef }
@@ -143,12 +132,6 @@ export type ContainerMenuModel = {
   /** Pick a container by id, or null for the machine outside one. */
   pick: (id: string | null) => void
   /**
-   * New container made one. `pick` is whether to aim the chat at it, with the
-   * folder its clone landed in: not when the menu was closed while it was
-   * being made, since the chat may be aimed elsewhere by then.
-   */
-  made: (made: MadeContainer, pick: boolean) => void
-  /**
    * A container made for the chat as it starts, which belongs to that chat:
    * the places that can make one now, and the one picked.
    */
@@ -176,7 +159,6 @@ export function useContainerMenu<Aim extends { target: EnvironmentTarget }>({
   describe,
   onPick,
   onLeave,
-  onMade,
   freshPlace,
   onFresh,
 }: {
@@ -191,11 +173,6 @@ export function useContainerMenu<Aim extends { target: EnvironmentTarget }>({
   onPick: (target: EnvironmentTarget) => void
   /** Leave the container for where the chat was before it: another machine as it was aimed, or this computer. */
   onLeave: (back: Aim | null) => void
-  /** New container made one; `pick` as `ContainerMenuModel.made`'s. */
-  onMade: (
-    made: { container: EnvironmentTarget; folder: string | null; cloneFailed: string | null },
-    pick: boolean,
-  ) => void
   /** The place picked for a fresh container, or null for none. */
   freshPlace: ContainerHost | null
   /** Pick a place for a fresh container, or null to run the chat as it is aimed. */
@@ -234,15 +211,6 @@ export function useContainerMenu<Aim extends { target: EnvironmentTarget }>({
       // Outside a container is where the chat already is, unless a container was picked.
       else if (!id && selected) onLeave(back)
     },
-    made: (made, pick) =>
-      onMade(
-        {
-          container: { route: containerRoute(made.id), name: made.label || made.id },
-          folder: made.folder,
-          cloneFailed: made.cloneFailed,
-        },
-        pick,
-      ),
     fresh: {
       places,
       selected: freshSelected,
@@ -282,7 +250,8 @@ export function containerWhere(model: ContainerMenuModel, container: SshEnvironm
 
 /**
  * The page's rows: the machine outside a container, each container with where
- * it runs, then New container…. A row picks and closes the menu.
+ * it runs, then each place that can make a fresh one. A row picks and closes
+ * the menu.
  */
 export function ContainerOptions({ model, close }: { model: ContainerMenuModel; close: () => void }) {
   return (
@@ -344,68 +313,16 @@ export function ContainerOptions({ model, close }: { model: ContainerMenuModel; 
           <span className="block min-w-0 truncate">{words.freshContainerOn(fresh.where)}</span>
         </MenuOption>
       ))}
-      <div className={MENU_DIVIDER_CLASS} role="separator" />
-      <SlidingMenuRow
-        to={NEW_CONTAINER_PAGE}
-        icon={<ComposerPlusGlyph className="icon-xs shrink-0 text-[color:var(--text-muted)]" />}
-        data-container-new="true"
-      >
-        {words.newContainer}
-      </SlidingMenuRow>
     </>
   )
 }
 
-/**
- * The New container page's content: the three questions, laid out for the
- * menu. Making one can take minutes; the latest model and close are read when
- * it is made, not the ones in force when Make was pressed. If the menu was
- * closed meanwhile, the container is made and listed but not picked.
- */
-function NewContainerPage({ model, close }: { model: ContainerMenuModel; close: () => void }) {
-  const latest = React.useRef({ model, close })
-  latest.current = { model, close }
-  const mounted = React.useRef(true)
-  React.useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
-  return (
-    <div className="px-2.5 pb-2 pt-1">
-      <NewContainerForm
-        compact
-        api={model.api}
-        machines={model.machines}
-        onMade={(made) => {
-          const open = mounted.current
-          if (open) latest.current.close()
-          latest.current.model.made(made, open)
-        }}
-      />
-    </div>
-  )
-}
-
-/** The Container page and the New container page, by id; null for any other id. */
-export function containerPage(
-  id: string,
-  model: ContainerMenuModel,
-  close: () => void,
-  { withOptions = true }: { withOptions?: boolean } = {},
-): SlidingMenuPage | null {
-  if (id === CONTAINER_PAGE && withOptions)
-    return {
-      title: words.whereThisChatRuns,
-      icon: <ContainerGlyph className={PAGE_GLYPH} />,
-      content: <ContainerOptions model={model} close={close} />,
-    }
-  if (id === NEW_CONTAINER_PAGE)
-    return {
-      title: words.newContainerTitle,
-      icon: <ContainerGlyph className={PAGE_GLYPH} />,
-      content: <NewContainerPage model={model} close={close} />,
-    }
-  return null
+/** The Container page, by id; null for any other id. */
+export function containerPage(id: string, model: ContainerMenuModel, close: () => void): SlidingMenuPage | null {
+  if (id !== CONTAINER_PAGE) return null
+  return {
+    title: words.whereThisChatRuns,
+    icon: <ContainerGlyph className={PAGE_GLYPH} />,
+    content: <ContainerOptions model={model} close={close} />,
+  }
 }

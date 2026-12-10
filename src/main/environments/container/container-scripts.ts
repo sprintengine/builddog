@@ -65,7 +65,7 @@ function checkImage(image: string): string {
 /** Docker on the host, and whether `image` is there: `@@docker <state> …` and `@@image present|absent`. */
 export function dockerStatusScript(image: string, context: string | null = null): string {
   const tag = checkImage(image)
-  // The image is looked for under the context asked (a container's own, for Rebuild), else the default.
+  // The image is looked for under the context asked (a container's own), else the default.
   const inContext = dockerCommand(context)
   return [
     // What a place can be offered to set it up: its system, and whether Homebrew is there.
@@ -278,39 +278,8 @@ function checkReposVolume(volume: string | undefined): string {
 }
 
 /**
- * Make a container again from a new image, keeping its volumes: the home
- * (repositories, worktrees, Studio's server) and the host's logins. The old
- * container goes only when it carries Studio's label, and only once the new
- * image is there under the container's own context; one Docker no longer has
- * is simply made again. Prints `@@replaced` only once the new one runs,
- * `@@replaced no-image` or `@@replaced not-ours` when nothing was touched.
- */
-export function replaceContainerScript(input: {
-  name: string
-  image: string
-  machineId: string
-  context?: string | null
-  loginsVolume?: string
-  reposVolume?: string
-}): string {
-  const name = checkName(input.name)
-  const docker = dockerCommand(input.context)
-  return [
-    `if ! ${docker} image inspect ${checkImage(input.image)} >/dev/null 2>&1; then echo "@@replaced no-image"; exit 5; fi`,
-    `if said="$(${docker} inspect -f '{{index .Config.Labels "${CONTAINER_LABEL}"}}' ${name} 2>&1)"; then`,
-    '  if [ "$said" != "1" ]; then echo "@@replaced not-ours"; exit 3; fi',
-    `  ${docker} rm -f ${name} >/dev/null || exit 4`,
-    'else',
-    '  case "$said" in *"No such object"*|*"No such container"*) ;; *) echo "$said" >&2; exit 4 ;; esac',
-    'fi',
-    runContainerScript(input),
-    'echo "@@replaced"',
-  ].join('\n')
-}
-
-/**
- * Ready the host's logins volume in a container once it is made or made
- * again (Rebuild), as the agent's user: every CLI's folder there (`LOGINS_ENV`), the files it starts
+ * Ready the host's logins volume in a container once it is made, as the
+ * agent's user: every CLI's folder there (`LOGINS_ENV`), the files it starts
  * with where none is yet (`LOGINS_SEEDS`), and each CLI's login folder in the
  * home linked into it (`LOGINS_HOME_LINKS`; a folder already there, a login
  * made before it was linked, is moved in first). Nothing is overwritten.
