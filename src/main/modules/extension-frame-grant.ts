@@ -80,9 +80,11 @@ export type ExtensionFrameStanding = {
 const FOLDER_DIGEST_TTL_MS = 2_000
 /**
  * How long it is trusted while a watch on the folder has heard nothing since
- * it was taken. A watch can miss a change, so this check stays behind it: the
- * system starts a watch a moment after it is asked to, and drops events while
- * it restarts its watch.
+ * it was taken. The system starts a watch a moment after it is asked to, so a
+ * digest earns this only when it was taken two seconds or more after its watch
+ * was made: a change in that first moment is caught by that digest, as
+ * promptly as with no watch. The system also drops events while it restarts
+ * its watch, and this time limit is what catches a change lost that way.
  */
 const WATCHED_FOLDER_DIGEST_TTL_MS = 30_000
 const MAX_WATCHED_FOLDERS = 64
@@ -114,7 +116,7 @@ const systemFolderWatch: FolderWatch = (root, changed, failed) => {
 const platformFolderWatch = (): FolderWatch | null => (process.platform === 'darwin' ? systemFolderWatch : null)
 let folderWatch = platformFolderWatch()
 const matchedAt = new Map<string, { digest: string; at: number; watched: boolean }>()
-const folderWatches = new Map<string, () => void>()
+const folderWatches = new Map<string, { stop: () => void; since: number }>()
 
 /** Tests choose how folders are watched, given the system's watch; with no choice, as this platform does. */
 export function __setFolderWatchForTest(choose?: (system: FolderWatch) => FolderWatch | null): void {
@@ -130,23 +132,24 @@ function folderChanged(root: string): void {
 }
 
 function unwatchFolder(root: string): void {
-  folderWatches.get(root)?.()
+  folderWatches.get(root)?.stop()
   folderWatches.delete(root)
   folderChanged(root)
 }
 
-/** Watch `root` and everything in it; false when it is not watched. */
-function watchFolder(root: string): boolean {
-  if (folderWatches.has(root)) return true
+/** Watch `root` and everything in it, from `now` if it is not watched yet; answers when its watch was made, or null when it is not watched. */
+function watchFolder(root: string, now: number): number | null {
+  const kept = folderWatches.get(root)
+  if (kept) return kept.since
   const stop = folderWatch?.(
     root,
     () => folderChanged(root),
     () => unwatchFolder(root),
   )
-  if (!stop) return false
-  folderWatches.set(root, stop)
+  if (!stop) return null
+  folderWatches.set(root, { stop, since: now })
   while (folderWatches.size > MAX_WATCHED_FOLDERS) unwatchFolder(folderWatches.keys().next().value!)
-  return true
+  return now
 }
 
 /** The content digest of `standing`'s folder now, or null when it cannot be read; a match is trusted for a while. */
@@ -157,10 +160,10 @@ function digestNow(standing: ExtensionFrameStanding, now = Date.now()): string |
     const trustedFor = cached.watched ? WATCHED_FOLDER_DIGEST_TTL_MS : FOLDER_DIGEST_TTL_MS
     if (now - cached.at < trustedFor) return cached.digest
   }
-  // Asked for before the folder is read. The system starts the watch a
-  // moment later, so a change made in that moment can go unheard, and the
-  // thirty-second check above is what catches it.
-  const watched = watchFolder(root)
+  // Asked for before the folder is read, and trusted only once it is old
+  // enough to have started.
+  const since = watchFolder(root, now)
+  const watched = since !== null && now - since >= FOLDER_DIGEST_TTL_MS
   const content = extensionContentSync(root, { development: standing.development })
   const digest = content.ok ? content.fingerprint : null
   if (digest === null) matchedAt.delete(root)

@@ -310,12 +310,14 @@ test('a panel that calls the host every half second for a minute reads no file a
   for (let call = 1; call < 120; call += 1) {
     vi.setSystemTime(start + call * 500)
     assert.deepEqual(grant('local.fresh', V1), served)
-    if (call === 59) assert.deepEqual(since(), first, 'nothing in the first thirty seconds after the first call')
+    if (call === 3) assert.deepEqual(since(), first, 'nothing before the watch is two seconds old')
+    if (call === 4) assert.equal(since().hashes, 2, 'the hash that shows the new watch saw no change')
+    if (call === 63) assert.equal(since().hashes, 2, 'nothing for thirty seconds after it')
   }
   const all = since()
   console.info(`120 calls over 60 seconds: ${all.reads} file reads and ${all.hashes} folder hashes`)
-  assert.equal(all.hashes, 2, 'the folder is hashed at the first call and once more at thirty seconds')
-  assert.equal(all.reads - first.reads, 1, 'and the one file in it is the only file read again')
+  assert.equal(all.hashes, 3, 'the folder is hashed at the first call, at two seconds and at thirty-two seconds')
+  assert.equal(all.reads - first.reads, 2, 'and the one file in it is the only file read again')
 })
 
 test('a kill and a switch written while a panel polls apply at its very next call', async () => {
@@ -364,7 +366,7 @@ test('a change that the folder’s watch hears is judged again after two seconds
   assert.deepEqual(refreshed, ['local.fresh'], 'discovery was asked to read the folder again')
 })
 
-test('a change that the folder’s watch misses is caught within thirty seconds', async () => {
+test('a change made before a new watch has started is caught after two seconds, as it always was', async () => {
   fakeFolderWatch()
   const { dataDir, grant, discovered, refreshed } = bareGrant()
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
@@ -373,10 +375,28 @@ test('a change that the folder’s watch misses is caught within thirty seconds'
   const start = Date.now()
   assert.deepEqual(grant('local.fresh', V1), served)
 
+  // The watch is made, but it hears nothing of this change.
   writeFileSync(join(discovered.moduleRoot, 'index.js'), 'export {}')
-  vi.setSystemTime(start + 29_900)
+  vi.setSystemTime(start + 2_000)
+  assert.equal(grant('local.fresh', V1), null)
+  assert.deepEqual(refreshed, ['local.fresh'])
+})
+
+test('a change that a started watch misses is caught within thirty seconds', async () => {
+  fakeFolderWatch()
+  const { dataDir, grant, discovered, refreshed } = bareGrant()
+  await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
+  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const start = Date.now()
   assert.deepEqual(grant('local.fresh', V1), served)
-  vi.setSystemTime(start + 30_000)
+  vi.setSystemTime(start + 2_000)
+  assert.deepEqual(grant('local.fresh', V1), served, 'the watch is old enough to be trusted from here')
+
+  writeFileSync(join(discovered.moduleRoot, 'index.js'), 'export {}')
+  vi.setSystemTime(start + 31_900)
+  assert.deepEqual(grant('local.fresh', V1), served)
+  vi.setSystemTime(start + 32_000)
   assert.equal(grant('local.fresh', V1), null)
   assert.deepEqual(refreshed, ['local.fresh'])
 })
