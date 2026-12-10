@@ -392,7 +392,6 @@ function lineOfSession(
   const checkout = agentCheckoutOf(session, launchIntentOf(workspace, session))
   const probePath = agentCheckoutProbePath(checkout, checkoutPathFor(workspace))
   const summary = probePath ? summaries[probePath] : undefined
-  const agent = session.agentId ? workspace.agents?.[session.agentId] : undefined
   const isAgent = session.kind === 'agent'
   // The numbers are the CHECKOUT's, always (owner ruling 2026-09-09,
   // sidebar-branch-diff): the branch's diff from its merge base to the working
@@ -421,9 +420,9 @@ function lineOfSession(
     key: session.sessionId,
     kind: isAgent ? 'agent' : 'shell',
     cli: session.cli ?? null,
-    name: isAgent
-      ? (agent?.name ?? session.agentName ?? copy.workspace.terminalLines.agent)
-      : copy.workspace.terminalLines.terminal,
+    // The chat's title is the row above, and an agent's own name is not shown
+    // (`agentDisplayTitle`), so an agent's terminal is called what it is.
+    name: isAgent ? copy.workspace.terminalLines.agent : copy.workspace.terminalLines.terminal,
     machineName: null,
     branch: checkoutBranch ?? summary?.branch ?? null,
     worktree: checkout?.kind === 'worktree',

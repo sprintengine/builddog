@@ -41,10 +41,10 @@ export function undeliveredPromptNotice(
   cliDisplayName: (cli: string) => string,
 ): UndeliveredPromptNotice {
   const cliName = event.cli ? cliDisplayName(event.cli) : copy.utils.undeliveredPrompt.theAgent
-  const who = event.agentName?.trim() || cliName
   const reason = reasonSentence(event, cliName)
   return {
-    title: copy.utils.undeliveredPrompt.didNotGetYourFirst(who),
+    // Named by its CLI, never by the name the app gave its agent (`agentDisplayTitle`).
+    title: copy.utils.undeliveredPrompt.didNotGetYourFirst(cliName),
     message: copy.utils.undeliveredPrompt.copyMessageGetsItBack(reason),
     reason,
     // A message that names its agent is kept in that agent's chat; one that

@@ -88,7 +88,7 @@ import { mountedChatViewFor } from '../panels/agentChat/mountedChatViews'
 import type { ChatExportAction } from '../../../../shared/chat-export'
 import { ModuleContributionBoundary } from '../../modules/ModuleContributionBoundary'
 import { remotePaneTabLabel } from './otherMachines/remoteSessionsModel'
-import { listedAgentsOfChat, useListedAgentsOfChat } from './otherMachines/listedChatAgents'
+import { listedAgentsOfChat, useListedAgentsOfChat, useListedChatTitle } from './otherMachines/listedChatAgents'
 import { shortMachineName } from '../remote/machineRowModel'
 import {
   ContextMenu,
@@ -115,6 +115,7 @@ import { agentPanelChunk, AgentChatView } from '../panels/agentPanelChunks'
 import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'
 import { paneChatOfPairedTab, usePaneChat, type PairedChatTabConfig } from '../panels/agentChat/paneChat'
 import { filesApi } from '../../studio/files'
+import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy } from '../../../../shared/copy'
 
 const EMPTY_LAYOUT_MODEL: IJsonModel = { global: {}, borders: [], layout: { type: 'row', children: [] } }
@@ -520,6 +521,15 @@ function WorkspaceLayoutBody({
   const workspaceAgents = useWorkspaceStore(
     (s) => s.workspaces.find((w) => w.id === workspaceId)?.agents ?? EMPTY_WORKSPACE_AGENTS,
   )
+  // What a chat's tab says: the chat's title as the chat list shows it
+  // (`agentDisplayTitle`). Another machine's chat goes by the title that its
+  // machine lists for it.
+  const listedChatTitle = useListedChatTitle(
+    paneChat.environment?.route ?? null,
+    paneChat.environment ? paneChat.chatId : null,
+  )
+  const ownChatTitle = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.name ?? null)
+  const chatTitle = listedChatTitle ?? ownChatTitle
   const editorOpenFiles = useWorkspaceStore(
     (s) => selectChatViewOfWorkspace(s, workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
   )
@@ -574,6 +584,7 @@ function WorkspaceLayoutBody({
   const terminalSessions = useWorkspaceTerminalSessions(workspaceId)
   const updateLayout = useWorkspaceStore((s) => s.updateLayout)
   const updateAgent = useWorkspaceStore((s) => s.updateAgent)
+  const renameWorkspace = useWorkspaceStore((s) => s.renameWorkspace)
   const setActiveFile = useWorkspaceStore((s) => s.setActiveFile)
   const setFocusedAgent = useWorkspaceStore((s) => s.setFocusedAgent)
   const setLastActiveAgent = useWorkspaceStore((s) => s.setLastActiveAgent)
@@ -715,13 +726,23 @@ function WorkspaceLayoutBody({
     return shouldKill
   }, [])
 
-  const startRename = useCallback((event: React.MouseEvent, node: TabNode) => {
-    event.preventDefault()
-    event.stopPropagation()
-    skipNextRenameCommitRef.current = false
-    setRenamingTabId(node.getId())
-    setRenameValue(node.getName())
-  }, [])
+  // A chat's tab says its chat's title, so renaming it renames the chat. The
+  // agent's own name is an address (`agentDisplayTitle`) and is left alone.
+  const renamesChat = useCallback(
+    (node: TabNode) => node.getComponent() === 'agent' && ownChatTitle !== null,
+    [ownChatTitle],
+  )
+
+  const startRename = useCallback(
+    (event: React.MouseEvent, node: TabNode) => {
+      event.preventDefault()
+      event.stopPropagation()
+      skipNextRenameCommitRef.current = false
+      setRenamingTabId(node.getId())
+      setRenameValue(renamesChat(node) ? (ownChatTitle ?? '') : node.getName())
+    },
+    [ownChatTitle, renamesChat],
+  )
 
   const commitRename = useCallback(() => {
     if (!renamingTabId) return
@@ -737,16 +758,20 @@ function WorkspaceLayoutBody({
     const node = model?.getNodeById(renamingTabId)
 
     if (nextName && node instanceof TabNode) {
-      model?.doAction(Actions.renameTab(node.getId(), nextName))
+      if (renamesChat(node)) {
+        renameWorkspace(workspaceId, nextName)
+      } else {
+        model?.doAction(Actions.renameTab(node.getId(), nextName))
 
-      if (node.getComponent() === 'agent') {
-        const config = node.getConfig() as { agentId?: string } | undefined
-        updateAgent(workspaceId, config?.agentId ?? node.getId(), { name: nextName })
+        if (node.getComponent() === 'agent') {
+          const config = node.getConfig() as { agentId?: string } | undefined
+          updateAgent(workspaceId, config?.agentId ?? node.getId(), { name: nextName })
+        }
       }
     }
 
     setRenamingTabId(null)
-  }, [renameValue, renamingTabId, updateAgent, workspaceId])
+  }, [renameValue, renameWorkspace, renamesChat, renamingTabId, updateAgent, workspaceId])
 
   useEffect(() => {
     const model = modelRef.current
@@ -1464,6 +1489,23 @@ function WorkspaceLayoutBody({
           (node.getConfig() as { machineName?: string } | undefined)?.machineName,
         )
 
+      // A chat's tab says its chat's title, never the name that the app gave its
+      // agent (`agentDisplayTitle`), and the title is the tab's accessible name
+      // too. The node keeps the agent's name, which is how the layout keeps
+      // the tab in step with its agent. A launch surface that "+" opened is
+      // named for the agent it will start, and is not a chat until it does.
+      const tabTitle =
+        tabComponentId === 'agent'
+          ? agentDisplayTitle(tabAgent, chatTitle)
+          : tabComponentId === NEW_AGENT_TAB_COMPONENT &&
+              (node.getConfig() as { agentName?: string } | undefined)?.agentName
+            ? copy.workspace.workspaceLayout.newAgent
+            : (meshFacts?.title ?? null)
+      if (tabTitle !== null) {
+        renderValues.content = tabTitle
+        ;(renderValues as ITabRenderValues & { name?: string }).name = tabTitle
+      }
+
       // The chat a tab holds, whose stack of subagents it follows.
       const tabChatAgentId =
         tabComponentId === 'agent'
@@ -1630,7 +1672,7 @@ function WorkspaceLayoutBody({
           const dot = conversationPhaseDot(meshFacts.phase, working)
           const finishedAt = working ? null : meshFacts.lastTurnEndedAt
           const remoteIdentity: AgentTabIdentity = {
-            name: node.getName(),
+            name: tabTitle ?? node.getName(),
             status: dot
               ? { kind: working ? 'working' : 'attention', label: dot.label }
               : finishedAt !== null
@@ -1880,7 +1922,7 @@ function WorkspaceLayoutBody({
         ? terminalSessions.find((session) => session.sessionId === agentSessionId)
         : undefined
       const agentIdentity: AgentTabIdentity = {
-        name: agent?.name ?? node.getName(),
+        name: tabTitle ?? node.getName(),
         status: identityStatus,
         agent: {
           // A tab whose agent main has no SESSION for still gets a card: the id
@@ -1946,6 +1988,7 @@ function WorkspaceLayoutBody({
       workspaceMachineName,
       machineMarks,
       remoteFacts,
+      chatTitle,
     ],
   )
 
@@ -2142,7 +2185,16 @@ function WorkspaceLayoutBody({
         <ContextMenu
           x={tabMenu.x}
           y={tabMenu.y}
-          ariaLabel={copy.workspace.workspaceLayout.tabActions(tabMenu.node.getName())}
+          ariaLabel={copy.workspace.workspaceLayout.tabActions(
+            tabMenu.node.getComponent() === 'agent'
+              ? agentDisplayTitle(
+                  workspaceAgents[
+                    (tabMenu.node.getConfig() as { agentId?: string } | undefined)?.agentId ?? tabMenu.node.getId()
+                  ],
+                  chatTitle,
+                )
+              : tabMenu.node.getName(),
+          )}
           onClose={() => setTabMenu(null)}
           surfaceClassName="min-w-[196px]"
         >

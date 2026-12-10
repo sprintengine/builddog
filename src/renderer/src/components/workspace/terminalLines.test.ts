@@ -154,7 +154,13 @@ test('terminalLines', async () => {
       workspace: workspace(),
       sessions: [
         session({ sessionId: 's1', lastOutputAt: 10 }),
-        session({ sessionId: 's2', agentId: 'a2', observedCheckout: worktreeObserved, lastOutputAt: 20 }),
+        session({
+          sessionId: 's2',
+          agentId: 'a2',
+          observedCheckout: worktreeObserved,
+          activity: { kind: 'idle', since: 2_000 },
+          lastOutputAt: 20,
+        }),
       ],
       meshPanes: [],
       summaries,
@@ -163,8 +169,8 @@ test('terminalLines', async () => {
     assert.deepEqual(
       lines.map((line) => [line.name, line.branch, line.worktree, line.additions, line.diffScope, line.cwd]),
       [
-        ['Aine Carey', 'worktree-workspace-rail', true, 1048, 'worktree', '/repo/.claude/worktrees/rail/src'],
-        ['Conor Kirby', 'main', false, 202, 'folder', null],
+        ['Agent', 'worktree-workspace-rail', true, 1048, 'worktree', '/repo/.claude/worktrees/rail/src'],
+        ['Agent', 'main', false, 202, 'folder', null],
       ],
       'the more recent line first; each on its own checkout',
     )
@@ -192,8 +198,8 @@ test('terminalLines', async () => {
     assert.deepEqual(
       lines.map((line) => [line.key, line.kind, line.name, line.working, line.workingSince]),
       [
-        ['working', 'agent', 'Aine Carey', true, 120],
-        ['idle-recent', 'agent', 'Conor Kirby', false, null],
+        ['working', 'agent', 'Agent', true, 120],
+        ['idle-recent', 'agent', 'Agent', false, null],
         ['shell', 'shell', 'Terminal', false, null],
         ['mesh-conversation:c1:ws-9:agent-9', 'remote', null, false, null],
       ],
@@ -366,8 +372,8 @@ test('terminalLines', async () => {
     assert.deepEqual(
       lines.map((line) => [line.name, line.additions, line.deletions, line.changedFiles, line.diffScope]),
       [
-        ['Aine Carey', 202, 122, 9, 'branch'],
-        ['Conor Kirby', 202, 122, 9, 'branch'],
+        ['Agent', 202, 122, 9, 'branch'],
+        ['Agent', 202, 122, 9, 'branch'],
       ],
       'the branch span on both lines; no ledger anywhere near the sidebar number',
     )

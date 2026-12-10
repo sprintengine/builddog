@@ -561,7 +561,14 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       folder,
     }
   }, [facts, folder])
-  const displayTitle = thread?.title || title || appCopy.panels.agentChat.listedChat.conversation
+  // A chat goes by its chat's title, as its machine's own list shows it; an
+  // older machine lists its agent's name as `title` (`agentDisplayTitle`). A
+  // sub-agent goes by the title its parent gave it.
+  const displayTitle =
+    (subagent ? null : thread?.chatTitle?.trim()) ||
+    thread?.title ||
+    title ||
+    appCopy.panels.agentChat.listedChat.conversation
   useEffect(() => {
     titleRef.current = displayTitle
   }, [displayTitle])

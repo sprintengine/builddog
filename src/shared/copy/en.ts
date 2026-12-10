@@ -6232,9 +6232,9 @@ export const en = {
     },
     // src/main/agent-notifications.ts
     agentNotifications: {
-      waitingForYou: (who: string | null) => (who ? `${who} is waiting for you.` : 'Waiting for you.'),
-      stoppedWithAnError: (who: string | null) => (who ? `${who} stopped with an error.` : 'Stopped with an error.'),
-      finished: (who: string | null) => (who ? `${who} finished.` : 'Finished.'),
+      waitingForYou: 'Waiting for you.',
+      stoppedWithAnError: 'Stopped with an error.',
+      finished: 'Finished.',
     },
     // src/main/agent-launch-notices.ts
     agentLaunchNotices: {
@@ -13001,6 +13001,10 @@ export const en = {
     },
   },
   shared: {
+    // src/shared/agent-state.ts
+    agentState: {
+      untitledChat: 'Untitled chat',
+    },
     // src/shared/app-theme.ts
     appTheme: {
       matchSystem: 'Match system',

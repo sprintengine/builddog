@@ -28,7 +28,7 @@ async function fixture(
     defaultPreset?: Preset
     workspaceRoot?: string
     adapter?: ConversationProviderAdapter
-    agentName?: string | null
+    chatTitle?: string | null
     modelCatalog?: (providerId: string) => Promise<ConversationModelCatalog | null>
     heldMessages?: ConversationHeldMessages
   } = {},
@@ -56,7 +56,7 @@ async function fixture(
       if (options.defaultPreset) defaults.push(asked)
       return options.defaultPreset ?? 'bypass'
     },
-    (asked) => (asked.agentId === key.agentId ? options.agentName : null),
+    (asked) => (asked.agentId === key.agentId ? options.chatTitle : null),
     options.modelCatalog,
     undefined,
     {
@@ -953,20 +953,16 @@ test('a remote preset switch on a conversation with no live session resumes it o
   }
 })
 
-test('a remote lists a conversation by its agent’s name, falling back to the thread title only without one', async () => {
-  for (const [agentName, expected] of [
-    ['Fionn', 'Fionn'],
-    [null, undefined],
-    ['Agent 2', undefined],
-  ] as const) {
-    const f = await fixture({ agentName })
+test('a remote lists a conversation by its chat’s title, falling back to the thread title only without one', async () => {
+  for (const chatTitle of ['Upload test fix', null] as const) {
+    const f = await fixture({ chatTitle })
     try {
       const started = await f.start()
       assert.ok(started.ok)
       await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: 'Check the upload test' })
       const listed = (await f.host.list())[0]
-      if (expected) assert.equal(listed.title, expected, 'the name this desktop’s tab shows')
-      else assert.notEqual(listed.title, agentName, 'no name, or a slot placeholder, falls back to the thread title')
+      if (chatTitle) assert.equal(listed.title, chatTitle, 'the title this desktop’s tab and chat list show')
+      else assert.ok(listed.title.trim(), 'no chat title falls back to the thread’s own title')
     } finally {
       await f.cleanup()
     }

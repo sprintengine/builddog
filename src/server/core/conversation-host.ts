@@ -35,7 +35,6 @@ import {
   type ConversationWireMention,
   isStaleConversationSend,
 } from '../../../packages/conversation-protocol/src/public'
-import { isPlaceholderAgentName } from '../../shared/agent-names'
 import { backgroundTasksWakeAgent } from '../../shared/conversation/backgroundTasks'
 import { subagentLiveStatusOf } from '../../shared/conversation/subagentStatus'
 import {
@@ -926,10 +925,13 @@ export type ConversationUsageLimits = {
  * Both IPC and the network wrap this one session API; only root resolution
  * differs. `defaultPermissionPreset` answers for a conversation this app has
  * not run since it started: the preset its agent record holds, else the app's
- * spawn default. `agentName` is the name the conversation's agent record holds
- * — the one this desktop's tab and sidebar show — and is what a phone or a
- * second desktop lists the conversation as; the thread's own title (its first
- * message, or a rename) answers only for a conversation with no named agent.
+ * spawn default. `chatTitle` is the title of the chat that the conversation
+ * belongs to, as this desktop's tab and sidebar show it, and is what a phone
+ * or a second desktop lists the conversation as. An agent's own name is never
+ * listed: it is an address, not something a person reads (`agentDisplayTitle`
+ * in shared/agent-state.ts), and an older client reads `title` as the name to
+ * show. The thread's own title (its first message) answers only for a
+ * conversation with no chat here.
  */
 /** What a paired device's switch changes on a chat's agent record. */
 export type AgentChoicePatch = {
@@ -1012,17 +1014,12 @@ export function createConversationGatewayHost(
   listWorkspaces: () => Array<{ workspaceId: string; workspaceRoot: string }>,
   defaultPermissionPreset: (key: { workspaceId: string; agentId: string }) => ConversationPermissionPreset = () =>
     DEFAULT_AGENT_SPAWN_PERMISSION_PRESET,
-  agentName: (key: { workspaceId: string; agentId: string }) => string | null | undefined = () => null,
+  chatTitle: (key: { workspaceId: string; agentId: string }) => string | null | undefined = () => null,
   modelCatalog: (providerId: string) => Promise<ConversationModelCatalog | null> = async () => null,
   marks: ConversationListMarks = {},
   registry: ConversationRegistryLink = {},
 ): ConversationGatewayHost {
-  // A slot placeholder ("Agent 2", the record id) is not a name; the thread's
-  // title says more than it does.
-  const nameFor = (key: { workspaceId: string; agentId: string }): string | null => {
-    const name = agentName(key)?.trim()
-    return name && !isPlaceholderAgentName(name, key.agentId) ? name : null
-  }
+  const titleFor = (key: { workspaceId: string; agentId: string }): string | null => chatTitle(key)?.trim() || null
   const api = new ConversationSessionApi(runtime)
   const uploads = new Map<
     string,
@@ -1701,7 +1698,7 @@ export function createConversationGatewayHost(
           byId.set(chatId(key), {
             workspaceId: workspace.workspaceId,
             agentId: thread.agentId,
-            title: nameFor(key) ?? thread.title,
+            title: titleFor(key) ?? thread.title,
             phase: summary?.phase ?? 'completed',
             updatedAt: thread.updatedAt,
             createdAt: thread.createdAt,
@@ -1737,7 +1734,7 @@ export function createConversationGatewayHost(
           workspaceId: summary.workspaceId,
           agentId: summary.agentId,
           title:
-            nameFor(summary) ??
+            titleFor(summary) ??
             summary.displayName ??
             summary.firstUserText ??
             copy.server.core.conversationHost.newConversation,
