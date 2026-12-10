@@ -87,3 +87,77 @@ test('a create that is still not answered on the retry says so, and a chat with 
   assert.equal((await withPicture).ok, false)
   assert.equal(mini.creates.length, 3, 'asked once')
 })
+
+// A chat with pictures is started first and then sent its first message,
+// whose answer comes only when its turn ends. The window opens the chat once
+// its feed shows that message, and does not wait for the turn.
+
+const PICTURE = { id: 'img-1', name: 'a.png', mediaType: 'image/png', byteLength: 8, dataBase64: 'iVBORw0KGgo=' }
+
+/** A machine that takes pictures, and answers the first message as `send` says. */
+function pictureMachine(send: () => Promise<unknown>) {
+  const feed: Array<(frame: unknown) => void> = []
+  const stopped: number[] = []
+  configureEnvironmentStudio(api, {
+    connect: async () =>
+      ({
+        state: 'open',
+        supports: () => true,
+        welcome: { environment: { id: 'env-air' } },
+        rpc: {
+          'conversation.create': async () => ({
+            conversation: {
+              workspaceId: 'ws-1',
+              agentId: 'agent-1',
+              sessionId: 'session-1',
+              name: 'Logo',
+              providerId: 'p',
+              modelId: 'm',
+            },
+          }),
+        },
+        request: async (method: string) => {
+          if (method === 'uploads.begin') return { uploadId: 'upload-1', chunkBytes: 1024 }
+          if (method === 'session.send') return send()
+          return {}
+        },
+        conversations: {
+          follow: (_chat: unknown, _options: unknown, onFrame: (frame: unknown) => void) => {
+            feed.push(onFrame)
+            return () => stopped.push(feed.length)
+          },
+        },
+        closed: new Promise(() => undefined),
+        close: () => undefined,
+      }) as never,
+  })
+  return {
+    stopped,
+    /** The chat's feed shows the person's message. */
+    taken: () => feed.at(-1)?.({ type: 'event', event: { type: 'user_message' } }),
+    followed: () => feed.length,
+  }
+}
+
+test('a chat with pictures opens once its first message is taken, while its turn is still running', async () => {
+  vi.useFakeTimers()
+  const air = pictureMachine(() => new Promise(() => undefined))
+  const started = createEnvironmentChat(MACHINE, { workspaceId: 'ws-1', prompt: 'Make the logo', images: [PICTURE] })
+  await vi.advanceTimersByTimeAsync(1_000)
+  assert.equal(air.followed(), 1)
+  air.taken()
+  const created = await started
+  assert.ok(created.ok, created.ok ? '' : created.message)
+  assert.equal(created.agentId, 'agent-1')
+  assert.equal(air.stopped.length, 1, 'the feed is let go once the message is seen')
+})
+
+test('a first message that is refused before its turn begins still says why', async () => {
+  const air = pictureMachine(async () => {
+    throw new Error('That picture is too large.')
+  })
+  const created = await createEnvironmentChat(MACHINE, { workspaceId: 'ws-1', prompt: 'Logo', images: [PICTURE] })
+  assert.equal(created.ok, false)
+  assert.match(created.ok ? '' : created.message, /That picture is too large/u)
+  assert.equal(air.stopped.length, 1)
+})
