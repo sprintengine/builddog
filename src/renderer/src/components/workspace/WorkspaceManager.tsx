@@ -3892,6 +3892,14 @@ export default function WorkspaceManager() {
   // machine's message as a toast; no phantom row.
   const confirmEnvironmentNewChat = useCallback(
     async (launch: RemoteNewChatLaunch): Promise<void> => {
+      // Making a container takes a while, and the first one at a place builds
+      // the image there too, so the person is told that it has begun.
+      if (launch.container)
+        showToast({
+          tone: 'neutral',
+          title: appCopy.workspace.workspaceManager.makingTheChatsContainer(launch.machineName),
+          description: appCopy.workspace.workspaceManager.theFirstContainerThereBuilds,
+        })
       // Asked of that machine's Studio by this window itself.
       const created = await createEnvironmentChat(
         { route: launch.route, name: launch.machineName },

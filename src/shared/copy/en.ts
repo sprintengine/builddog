@@ -20101,6 +20101,9 @@ export const en = {
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but couldn't open the chat pane`,
       findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,
       chatStartedOn: (machineName: unknown) => `Chat started on ${machineName}`,
+      makingTheChatsContainer: (where: string) => `Making ${where} for the chat`,
+      theFirstContainerThereBuilds:
+        "The first container in a place builds BuildDog's image there, which can take several minutes. The chat opens when it is ready.",
       in: (title: unknown, remoteWorkspaceName: unknown, value: unknown) =>
         `${title} in ${remoteWorkspaceName}${value}`,
       noOtherChatsAreWaiting: 'No other chats are waiting on you',
