@@ -7513,6 +7513,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/messageCopyMenu.tsx
       messageCopyMenu: {
+        copySelection: 'Copy',
         copyAsMarkdown: 'Copy as Markdown',
       },
       // src/renderer/src/components/panels/agentChat/pairedChat.ts
