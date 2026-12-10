@@ -1,6 +1,7 @@
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import {
   STUDIO_AGENT_SETTINGS_CAPABILITY,
+  STUDIO_CHAT_CONTAINERS_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_ROWS_CAPABILITY,
@@ -9,6 +10,7 @@ import {
   STUDIO_NEW_CHAT_FOLDER_CAPABILITY,
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
   STUDIO_WORKSPACES_CAPABILITY,
+  type StudioContainerPlace,
   type StudioScope,
 } from '../../../../packages/studio-protocol/src/public'
 import type { AgentCliAvailabilityMap } from '../../../shared/workspace'
@@ -349,13 +351,28 @@ export type EnvironmentChatLaunch = {
   images?: ConversationImageAttachment[]
   /** That machine's skills, installed into the chat's folder there and run with its first message. */
   skills?: string[]
+  /** A fresh container of the chat's own, made at this place by that machine, with the chat started in it. */
+  container?: { place: StudioContainerPlace }
 }
 
 /** How long starting a chat there may take: it starts its CLI, a healthy slow start is not a failure. */
 const CREATE_TIMEOUT_MS = 60_000
+/**
+ * How long a chat in a fresh container may take: the first one on a place
+ * builds BuildDog's image there, then the container is made and the project
+ * cloned. Just past the server's own wait for its shell.
+ */
+const CONTAINER_CREATE_TIMEOUT_MS = 51 * 60_000
 
-/** A chat started there: where it is (`environmentId`, null for a Studio that did not say) and what it is. */
-export type EnvironmentChatCreated = MeshCreateConversationResult & { environmentId?: string | null }
+/**
+ * A chat started there: where it is (`environmentId`, null for a Studio that
+ * did not say) and what it is. `container` names the machine of the container
+ * made for it, at whose route it runs, when one was asked for.
+ */
+export type EnvironmentChatCreated = MeshCreateConversationResult & {
+  environmentId?: string | null
+  container?: { machine: string; environmentId: string | null }
+}
 
 /**
  * Start a chat agent on another environment, the one way New chat starts one
@@ -395,6 +412,7 @@ export async function createEnvironmentChat(
     ...(launch.worktree?.kind === 'new' ? { worktree: true, ...(worktreeName ? { worktreeName } : {}) } : {}),
     ...(launch.worktree?.kind === 'existing' ? { inWorktree: launch.worktree.path.trim() } : {}),
     ...(skills.length > 0 && images.length === 0 ? { skills } : {}),
+    ...(launch.container ? { container: launch.container } : {}),
   }
   const answer = await askEnvironment(
     target,
@@ -407,6 +425,9 @@ export async function createEnvironmentChat(
       // A Studio from before a folder could be named: said in words, never a chat somewhere else.
       if (folder && !client.supports(STUDIO_NEW_CHAT_FOLDER_CAPABILITY))
         throw new Error(copy.studio.environmentDiscovery.updateToStartInAFolder(target.name))
+      // A server that does not make chats' containers would start the chat where it is.
+      if (launch.container && !client.supports(STUDIO_CHAT_CONTAINERS_CAPABILITY))
+        throw new Error(copy.studio.environmentDiscovery.makesNoChatContainers(target.name))
       const environmentId = client.welcome.environment?.id ?? null
       const created = await client.rpc['conversation.create'](
         create as Parameters<StudioClient['rpc']['conversation.create']>[0],
@@ -429,7 +450,7 @@ export async function createEnvironmentChat(
         : copy.studio.environmentDiscovery.theChatDidNotStart
       return { created, first, environmentId }
     },
-    { timeoutMs: CREATE_TIMEOUT_MS },
+    { timeoutMs: launch.container ? CONTAINER_CREATE_TIMEOUT_MS : CREATE_TIMEOUT_MS },
   )
   if (!answer.ok) return answer
   const { created, first, environmentId } = answer.value
@@ -454,6 +475,7 @@ export async function createEnvironmentChat(
     providerId: conversation.providerId,
     modelId: conversation.modelId,
     worktree: conversation.worktree ?? null,
+    ...(conversation.container ? { container: conversation.container } : {}),
   }
 }
 

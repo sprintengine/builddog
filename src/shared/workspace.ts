@@ -7,6 +7,7 @@ import type { BrowserViewport } from './browser-devices'
 import type { CliPermissionPreset } from './cli-permission-preset'
 import type { ProjectUsageMap } from './project-frecency'
 import type { ProjectKnowledgeValue } from './knowledge-base'
+import type { ContainerHost } from './containers'
 // The `AgentState` record is shared with the main process, which composes agent
 // launches with no window open. Canonical definitions — including all field
 // documentation — live in `src/shared/agent-state.ts`; the imports pull in the
@@ -477,6 +478,13 @@ export type AppSettings = {
    * for one message.
    */
   followUpBehavior: FollowUpBehavior
+  /**
+   * Where New chat starts a chat at first (Settings ▸ Machines): null, the
+   * default, runs it on this computer; a place has a fresh container made for
+   * it there. Read only while SSH machines are on, and only when that place
+   * can make one at the time.
+   */
+  newChatContainer?: ContainerHost | null
   /**
    * Keep the app running when its last window closes, on every platform.
    * Off by default, which is byte-for-byte the rule before background mode existed:

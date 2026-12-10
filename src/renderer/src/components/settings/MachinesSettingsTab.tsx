@@ -33,7 +33,8 @@ import { MachineMarkPicker, MachineRowMark } from './MachineMarkPicker'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { AddSshMachine, SshMachineActions, SshMachineDetail, useSshMachines } from './SshMachinesSection'
-import { ContainerMachineDetail, NewContainerForm } from './ContainerMachinesSection'
+import { ContainerMachineDetail, containerHostWords, NewContainerForm } from './ContainerMachinesSection'
+import { placeKey, samePlace, useFreshPlaces } from '../workspace/agentComposer/ContainerMenu'
 import { copy } from '../../../../shared/copy'
 
 const ROW_FIELD = 'w-60 max-w-full font-mono'
@@ -280,6 +281,8 @@ export function MachinesSettingsTab({
         </p>
       ) : null}
 
+      {sshOn ? <NewChatPlace machines={sshMachines} /> : null}
+
       {sshOn ? (
         <section className="space-y-2">
           <SettingsSectionTitle>{copy.settings.machinesSettingsTab.newContainer}</SettingsSectionTitle>
@@ -294,6 +297,42 @@ export function MachinesSettingsTab({
         </section>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * Where New chat starts a chat at first: on this computer, or in a fresh
+ * container of its own at a place that can make one. Shown only once such a
+ * place exists; a place picked before stays listed while it cannot answer.
+ */
+function NewChatPlace({ machines }: { machines: readonly SshEnvironmentSummary[] }): React.JSX.Element | null {
+  const places = useFreshPlaces(window.api, machines)
+  const saved = useWorkspaceStore((s) => s.appSettings.newChatContainer ?? null)
+  const setSaved = useWorkspaceStore((s) => s.setNewChatContainer)
+  const words = copy.settings.machinesSettingsTab
+  const listed = [
+    ...places,
+    ...(saved && !places.some((each) => samePlace(each.place, saved))
+      ? [{ place: saved, where: containerHostWords(saved, machines) }]
+      : []),
+  ]
+  if (listed.length === 0) return null
+  // not-copy: a select's value, never shown
+  const here = 'here'
+  return (
+    <SettingCard>
+      <SettingsRow label={words.newChatsStart}>
+        <Select
+          ariaLabel={words.newChatsStart}
+          items={[
+            { value: here, label: words.onThisComputer },
+            ...listed.map((each) => ({ value: placeKey(each.place), label: words.inAFreshContainerOn(each.where) })),
+          ]}
+          value={saved ? placeKey(saved) : here}
+          onChange={(value) => setSaved(listed.find((each) => placeKey(each.place) === value)?.place ?? null)}
+        />
+      </SettingsRow>
+    </SettingCard>
   )
 }
 

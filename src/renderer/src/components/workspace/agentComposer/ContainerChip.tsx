@@ -10,7 +10,7 @@ const words = copy.workspace.agentComposer.containerMenu
 
 /**
  * The cube on New chat's strip (docs/design/container-chats.md): drawn only
- * once a container is picked, and in the machine chip's place, because a
+ * once a container is picked, or a fresh one, and in the machine chip's place, because a
  * container is the machine the chat runs on. It names the container and where
  * it runs, and opens the "+" menu's Container page as a menu of its own: the
  * machine outside a container, each container, and New container…. With no
@@ -22,9 +22,15 @@ export function ContainerChip({ model }: { model: ContainerMenuModel }): React.J
   // unmounts the row that had it.
   const closeRef = React.useRef<PopoverTriggerArgs['closePopover'] | null>(null)
   const close = () => closeRef.current?.()
-  const selected = model.selected
-  if (!selected) return null
-  const where = containerWhere(model, selected)
+  // A container picked, or a fresh one to be made for the chat as it starts.
+  const fresh = model.fresh.selected
+  const shown = model.selected
+    ? { label: model.selected.label, where: containerWhere(model, model.selected) }
+    : fresh
+      ? { label: words.freshContainer, where: fresh.where }
+      : null
+  if (!shown) return null
+  const { label, where } = shown
   return (
     <span data-container-chip="on" className="inline-flex min-w-0 shrink-0 items-center">
       <Popover
@@ -43,7 +49,7 @@ export function ContainerChip({ model }: { model: ContainerMenuModel }): React.J
               ref={ref}
               variant="raised"
               pressed
-              aria-label={words.chipLabel(selected.label, where)}
+              aria-label={fresh && !model.selected ? words.freshChipLabel(where) : words.chipLabel(label, where)}
               onClick={togglePopover}
               data-container-trigger="true"
               {...triggerProps}
@@ -51,7 +57,7 @@ export function ContainerChip({ model }: { model: ContainerMenuModel }): React.J
               {/* Still, whatever the container is doing (owner ruling 2026-11-15). */}
               <ContainerGlyph className="icon-xs shrink-0" />
               <span className="max-w-[160px] truncate" data-container-name="true">
-                {selected.label}
+                {label}
               </span>
               <span className="max-w-[120px] truncate text-[color:var(--text-subtle)]">{words.onWhere(where)}</span>
               <ChipCaretGlyph />

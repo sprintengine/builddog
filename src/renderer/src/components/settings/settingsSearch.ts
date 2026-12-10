@@ -132,6 +132,7 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'agents', label: words.studioServerSettings.studioServer, terms: 'restart process log' },
 
   // Machines
+  { tab: 'machines', label: words.machinesSettingsTab.newChatsStart, terms: 'fresh container docker new chat' },
   { tab: 'machines', label: words.machinesSettingsTab.newContainer, terms: 'docker image' },
   { tab: 'machines', label: words.machinesSettingsTab.addAnSSHMachine, terms: 'host server' },
 

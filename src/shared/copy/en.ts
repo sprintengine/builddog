@@ -12023,6 +12023,9 @@ export const en = {
     },
     // src/renderer/src/components/settings/MachinesSettingsTab.tsx
     machinesSettingsTab: {
+      newChatsStart: 'New chats start',
+      onThisComputer: 'On this computer',
+      inAFreshContainerOn: (where: string) => `In a fresh container on ${where}`,
       loopbackElseTheBridge: 'Loopback, else the bridge',
       alwaysTheBridge: 'Always the bridge',
       machines: 'Machines',
@@ -14264,6 +14267,8 @@ export const en = {
     },
     // src/renderer/src/studio/environmentDiscovery.ts
     environmentDiscovery: {
+      makesNoChatContainers: (machine: string) =>
+        `${machine} does not make chats their own containers. Turn on SSH machines in its Settings, or update it.`,
       updateToStartInAFolder: (machineName: unknown) =>
         `${machineName} can't start a chat in a folder named from here yet. Update BuildDog there, or pick one of its projects.`,
       thisPairingMayNotRead: "This pairing may not read that machine's workspaces.",
@@ -17692,6 +17697,14 @@ export const en = {
         newContainer: 'New container…',
         newContainerTitle: 'New container',
         cloneFailed: (label: string) => `${label} is made, but the clone did not work`,
+        freshContainer: 'A fresh container',
+        freshContainerOn: (where: string) => `A fresh container on ${where}`,
+        aFreshContainerOn: (where: string) => `a fresh container on ${where}`,
+        freshChipLabel: (where: string) => `A fresh container, on ${where}`,
+        onlyAChatRunsInAFreshContainer: 'Only a chat runs in a fresh container',
+        pickAChatOrThisComputer: 'Pick a chat, or run this one on this computer.',
+        removeTheAttachedFilesPicturesAndSkills:
+          'Remove the attached files, pictures and skills, or run the chat on this computer.',
       },
       // src/renderer/src/components/workspace/agentComposer/enginePicker.tsx
       enginePicker: {
