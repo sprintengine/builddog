@@ -35,7 +35,6 @@ import { hostPlatform } from '../../clientCapabilities'
 import {
   openPullRequestCount,
   ProjectPullRequestMark,
-  PullRequestMark,
   PullRequestWatchWords,
   watchedPullRequest,
 } from './PullRequestMark'
@@ -82,6 +81,7 @@ import {
   StarGlyph,
   StatusDot,
   Tooltip,
+  TooltipsSuppressed,
   TruncatedText,
   WorkingMark,
 } from '../ui'
@@ -239,8 +239,6 @@ import {
   MachineRowGlyph,
   RemoteLastKnownMark,
   ScheduledRunGlyph,
-  RowTooltip,
-  RowTooltipsSuppressed,
   SETTLE_TICK_GLYPH,
   ShelfFoldRow,
   WAKE_ALARM_GLYPH,
@@ -270,7 +268,7 @@ import { copy as appCopy } from '../../../../shared/copy'
 
 export { TerminalLineView } from './sidebar/TerminalLineView'
 
-export { AttentionPulse, RowTooltip, RowTooltipsSuppressed, WorkingElapsed } from './sidebar/rowParts'
+export { AttentionPulse, WorkingElapsed } from './sidebar/rowParts'
 export type { FlatProjectLine } from './sidebar/rowParts'
 
 export { rowHasOpenTerminals, rowOpenTerminals } from './sidebar/rowTerminals'
@@ -3160,7 +3158,7 @@ function WorkspaceSidebar({
       <span className={ROW_SEAT_CLASS}>
         <span className="inline-flex items-center gap-1 group-hover:opacity-0 group-focus-within:opacity-0">
           {asleepUntil !== null ? (
-            <RowTooltip
+            <Tooltip
               content={appCopy.workspace.workspaceSidebar.wakes(
                 relativeFromNow(asleepUntil, now),
                 new Date(asleepUntil).toLocaleString(),
@@ -3172,14 +3170,14 @@ function WorkspaceSidebar({
                   {appCopy.workspace.workspaceSidebar.wakesInWhen(snoozeWakeLabel(asleepUntil, now))}
                 </span>
               </span>
-            </RowTooltip>
+            </Tooltip>
           ) : working ? (
             <>
               <WorkingMark label={activityLabel('working')} />
               {lines[0]?.workingSince != null ? <WorkingElapsed since={lines[0].workingSince} /> : null}
             </>
           ) : idleText ? (
-            <RowTooltip
+            <Tooltip
               content={appCopy.workspace.workspaceSidebar.idle(
                 formatRelativeMsAgo(idleSince, now),
                 new Date(idleSince!).toLocaleString(),
@@ -3191,149 +3189,149 @@ function WorkspaceSidebar({
                   {appCopy.workspace.workspaceSidebar.idleAgo(formatRelativeMsAgo(idleSince, now))}
                 </span>
               </span>
-            </RowTooltip>
+            </Tooltip>
           ) : null}
         </span>
         {actions}
       </span>
     )
+    const peekIdentities = remoteConversationPeekIdentities({
+      name: conversation.title,
+      machineName: conversation.machineName,
+      agents: conversation.agents,
+      openAgent: (row) => onOpenRemoteSession?.(openSpecOfConversation(conversation, row.remoteAgentId)),
+    })
+    // As on a local row: where the card opens, nothing on the row opens a tooltip.
     return (
-      <div
-        key={rowKey}
-        data-row-key={rowKey}
-        data-remote-session={conversation.agents[0]?.sessionId}
-        data-chat-address={conversation.key}
-        aria-current={active ? 'true' : undefined}
-        data-remote-conversation={conversation.key}
-        data-marquee=""
-        data-remote-activity={conversation.activity}
-        tabIndex={rovingKey === rowKey ? 0 : -1}
-        onFocus={() => setRovingKey(rowKey)}
-        onKeyDown={(event) => handleTreeRowKeyDown(event, null, open)}
-        onClick={open}
-        // The local rows' menu gesture: a right-click, or the context-menu
-        // key and Shift+F10 on the focused row, which the browser turns into
-        // this same event.
-        onContextMenu={(event) => {
-          event.preventDefault()
-          setRemoteMenu({ key: conversation.key, x: event.clientX, y: event.clientY })
-        }}
-        // design-tokens-allow: alignment — the same 26px inset as the workspace rows, so a remote title sits on the content column; the flat stream's rows start at the project line instead
-        className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-md border-l-[4px] border-l-transparent py-1 pr-1.5 text-heading ${
-          flatProject ? 'pl-1.5' : 'pl-[26px]'
-        } ${surface} ${FOCUS_RING_CLASS}`}
-        role="treeitem"
-      >
-        {flatProject && !oneLine ? (
-          <ProjectLine project={flatProject} machine={machine}>
-            {flatSeat}
-          </ProjectLine>
-        ) : null}
-        <AttentionPulse active={needsAttention} resetKey={conversation.key} />
-        <AttentionPulse active={unseenDone} resetKey={conversation.key} tone="good" />
-        <div className="flex min-w-0 items-center gap-2">
-          <ConversationPeekPopover
-            identities={remoteConversationPeekIdentities({
-              name: conversation.title,
-              machineName: conversation.machineName,
-              agents: conversation.agents,
-              openAgent: (row) => onOpenRemoteSession?.(openSpecOfConversation(conversation, row.remoteAgentId)),
-            })}
-            now={now}
-          >
-            {/* In the tree the project header is above and carries no machine,
+      <TooltipsSuppressed.Provider key={rowKey} value={peekIdentities.length > 0}>
+        <div
+          data-row-key={rowKey}
+          data-remote-session={conversation.agents[0]?.sessionId}
+          data-chat-address={conversation.key}
+          aria-current={active ? 'true' : undefined}
+          data-remote-conversation={conversation.key}
+          data-marquee=""
+          data-remote-activity={conversation.activity}
+          tabIndex={rovingKey === rowKey ? 0 : -1}
+          onFocus={() => setRovingKey(rowKey)}
+          onKeyDown={(event) => handleTreeRowKeyDown(event, null, open)}
+          onClick={open}
+          // The local rows' menu gesture: a right-click, or the context-menu
+          // key and Shift+F10 on the focused row, which the browser turns into
+          // this same event.
+          onContextMenu={(event) => {
+            event.preventDefault()
+            setRemoteMenu({ key: conversation.key, x: event.clientX, y: event.clientY })
+          }}
+          // design-tokens-allow: alignment — the same 26px inset as the workspace rows, so a remote title sits on the content column; the flat stream's rows start at the project line instead
+          className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-md border-l-[4px] border-l-transparent py-1 pr-1.5 text-heading ${
+            flatProject ? 'pl-1.5' : 'pl-[26px]'
+          } ${surface} ${FOCUS_RING_CLASS}`}
+          role="treeitem"
+        >
+          {flatProject && !oneLine ? (
+            <ProjectLine project={flatProject} machine={machine}>
+              {flatSeat}
+            </ProjectLine>
+          ) : null}
+          <AttentionPulse active={needsAttention} resetKey={conversation.key} />
+          <AttentionPulse active={unseenDone} resetKey={conversation.key} tone="good" />
+          <div className="flex min-w-0 items-center gap-2">
+            <ConversationPeekPopover identities={peekIdentities} now={now}>
+              {/* In the tree the project header is above and carries no machine,
                 so the row wears the glyph; in the flat stream the project line
                 already wears it, right of the folder icon. */}
-            {oneLine ? (
-              lineMachine ? (
+              {oneLine ? (
+                lineMachine ? (
+                  <MachineRowGlyph machine={machine} />
+                ) : null
+              ) : flatProject ? null : (
                 <MachineRowGlyph machine={machine} />
-              ) : null
-            ) : flatProject ? null : (
-              <MachineRowGlyph machine={machine} />
-            )}
-            {lineProject ? <LineProject project={lineProject} /> : null}
-            {/* A schedule over there started this chat: the clock its own
+              )}
+              {lineProject ? <LineProject project={lineProject} /> : null}
+              {/* A schedule over there started this chat: the clock its own
                 machine's row wears beside the title, in both shapes of the list. */}
-            {scheduledAgentId ? <ScheduledRunGlyph scheduledAgentId={scheduledAgentId} /> : null}
-            {starred ? (
-              <StarGlyph
-                filled
-                className="icon-xs shrink-0 text-[color:var(--tone-warn)]"
-                label={appCopy.workspace.workspaceSidebar.starred}
-              />
-            ) : null}
-            {/* Weight marks a running turn, or one that wants you, the way
+              {scheduledAgentId ? <ScheduledRunGlyph scheduledAgentId={scheduledAgentId} /> : null}
+              {starred ? (
+                <StarGlyph
+                  filled
+                  className="icon-xs shrink-0 text-[color:var(--tone-warn)]"
+                  label={appCopy.workspace.workspaceSidebar.starred}
+                />
+              ) : null}
+              {/* Weight marks a running turn, or one that wants you, the way
                 `workspaceRowEmphasis` weights a local row. Renamed in place,
                 as a local row is, where its machine keeps the name. */}
-            {renamingRemote?.key === conversation.key ? (
-              <Input
-                ref={remoteRenameInputRef}
-                size="none"
-                fullWidth={false}
-                aria-label={appCopy.workspace.workspaceSidebar.rename(conversation.title)}
-                value={renamingRemote.value}
-                onChange={(event) => setRenamingRemote({ key: conversation.key, value: event.target.value })}
-                onBlur={commitRemoteRename}
-                onClick={(event) => event.stopPropagation()}
-                onKeyDown={(event) => {
-                  if (isImeKey(event)) return
-                  if (event.key === 'Enter') commitRemoteRename()
-                  if (event.key === 'Escape') setRenamingRemote(null)
-                  event.stopPropagation()
-                }}
-                className="min-w-0 flex-1 px-1.5 py-0 text-heading"
-              />
-            ) : (
-              <TruncatedText
-                as="span"
-                text={conversation.title}
-                marquee
-                className={`min-w-0 flex-1 ${working || needsAttention || unseenDone ? 'font-semibold' : ''} ${
-                  conversation.lastKnown ? 'text-[color:var(--text-muted)]' : ''
-                }`}
-              />
-            )}
-            {/* Its machine's list is a last-known one: the row says so, and why. */}
-            {conversation.lastKnown && renamingRemote?.key !== conversation.key ? (
-              <RemoteLastKnownMark
-                lastKnown={conversation.lastKnown}
-                machineName={conversation.machineName}
-                machine={conversation.machine}
-                now={now}
-              />
-            ) : null}
-            <span className="sr-only">
-              {appCopy.workspace.workspaceSidebar.onMachine(
-                nameMachine(conversation.machine, shortMachineName(conversation.machineName)),
-                conversation.layerId === null,
+              {renamingRemote?.key === conversation.key ? (
+                <Input
+                  ref={remoteRenameInputRef}
+                  size="none"
+                  fullWidth={false}
+                  aria-label={appCopy.workspace.workspaceSidebar.rename(conversation.title)}
+                  value={renamingRemote.value}
+                  onChange={(event) => setRenamingRemote({ key: conversation.key, value: event.target.value })}
+                  onBlur={commitRemoteRename}
+                  onClick={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => {
+                    if (isImeKey(event)) return
+                    if (event.key === 'Enter') commitRemoteRename()
+                    if (event.key === 'Escape') setRenamingRemote(null)
+                    event.stopPropagation()
+                  }}
+                  className="min-w-0 flex-1 px-1.5 py-0 text-heading"
+                />
+              ) : (
+                <TruncatedText
+                  as="span"
+                  text={conversation.title}
+                  marquee
+                  className={`min-w-0 flex-1 ${working || needsAttention || unseenDone ? 'font-semibold' : ''} ${
+                    conversation.lastKnown ? 'text-[color:var(--text-muted)]' : ''
+                  }`}
+                />
               )}
-            </span>
-            {asleepUntil !== null ? (
-              <span className="sr-only">{appCopy.workspace.workspaceSidebar.snoozed}</span>
-            ) : null}
-            {needsAttention ? (
-              <span className="sr-only">{appCopy.workspace.workspaceSidebar.needsYourInput}</span>
-            ) : null}
-            {unseenDone ? (
-              <span className="sr-only">{appCopy.workspace.workspaceSidebar.finishedWhileYouWereAway}</span>
-            ) : null}
-          </ConversationPeekPopover>
-          {oneLine ? flatSeat : null}
-        </div>
-        {/* One line per agent, the way a local chat draws its chats.
+              {/* Its machine's list is a last-known one: the row says so, and why. */}
+              {conversation.lastKnown && renamingRemote?.key !== conversation.key ? (
+                <RemoteLastKnownMark
+                  lastKnown={conversation.lastKnown}
+                  machineName={conversation.machineName}
+                  machine={conversation.machine}
+                  now={now}
+                />
+              ) : null}
+              <span className="sr-only">
+                {appCopy.workspace.workspaceSidebar.onMachine(
+                  nameMachine(conversation.machine, shortMachineName(conversation.machineName)),
+                  conversation.layerId === null,
+                )}
+              </span>
+              {asleepUntil !== null ? (
+                <span className="sr-only">{appCopy.workspace.workspaceSidebar.snoozed}</span>
+              ) : null}
+              {needsAttention ? (
+                <span className="sr-only">{appCopy.workspace.workspaceSidebar.needsYourInput}</span>
+              ) : null}
+              {unseenDone ? (
+                <span className="sr-only">{appCopy.workspace.workspaceSidebar.finishedWhileYouWereAway}</span>
+              ) : null}
+            </ConversationPeekPopover>
+            {oneLine ? flatSeat : null}
+          </div>
+          {/* One line per agent, the way a local chat draws its chats.
             `disambiguate` is what makes a row of three say WHICH of them is
             the one waiting on a person. */}
-        {(oneLine ? [] : lines).map((line, index) => (
-          <TerminalLineView
-            key={line.key}
-            line={line}
-            now={now}
-            seatOverlay={index === 0 && !flatProject ? actions : undefined}
-            disambiguate={lines.length > 1}
-            rowOwnsStatus={flatProject !== null}
-          />
-        ))}
-      </div>
+          {(oneLine ? [] : lines).map((line, index) => (
+            <TerminalLineView
+              key={line.key}
+              line={line}
+              now={now}
+              seatOverlay={index === 0 && !flatProject ? actions : undefined}
+              disambiguate={lines.length > 1}
+              rowOwnsStatus={flatProject !== null}
+            />
+          ))}
+        </div>
+      </TooltipsSuppressed.Provider>
     )
   }
 
@@ -5163,11 +5161,9 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   )
   const rowOnlyPullRequests =
     onChatLines.size > 0 ? parkedPullRequests.filter((pr) => !onChatLines.has(pr.url)) : parkedPullRequests
-  // The second line exists for either fact now. A parked chat with a pull
-  // request but no worktree branch used to have no line at all, which is
-  // exactly the row the owner could not read anything off. A closed one is
-  // not drawn (`PullRequestMark`), so it does not hold a line open either.
-  const parkedLine = parkedWorktreeBranch !== null || rowOnlyPullRequests.some((pr) => pr.state !== 'closed')
+  // The second line is for the parked branch, or for what a watched pull
+  // request waits on. The pull request itself is the card's, not the row's.
+  const parkedLine = parkedWorktreeBranch !== null || watchedPullRequest(rowOnlyPullRequests)?.watch != null
   const metaHasSubstance = rowLines.lines.length > 0 || visibleConversations.length > 0 || parkedLine
 
   // The row's status seat: run glyph / working mark + elapsed / tone dot /
@@ -5320,9 +5316,9 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
           the clock and the actions over each other for its whole length. */}
       <span className="inline-flex items-center gap-1 group-hover:opacity-0 group-focus-within:opacity-0 group-data-[settle-flourish]:opacity-0">
         {runGlyph && runGlyphLabel ? (
-          <RowTooltip content={runGlyphLabel}>
+          <Tooltip content={runGlyphLabel}>
             <LifecycleGlyph state={runGlyph.state} live={runGlyph.live} label={runGlyphLabel} />
-          </RowTooltip>
+          </Tooltip>
         ) : null}
         {/* Active work earns the working mark; the other
             attention states keep the tone dot. */}
@@ -5355,7 +5351,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             Same seat, same type step and the same muted ink as the idle
             clock it stands in for, because it is the same kind of reading. */}
         {asleepUntil !== null ? (
-          <RowTooltip
+          <Tooltip
             content={appCopy.workspace.workspaceSidebar.wakes(
               relativeFromNow(asleepUntil, now),
               new Date(asleepUntil).toLocaleString(),
@@ -5367,7 +5363,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
                 {appCopy.workspace.workspaceSidebar.wakesInWhen(snoozeWakeLabel(asleepUntil, now))}
               </span>
             </span>
-          </RowTooltip>
+          </Tooltip>
         ) : null}
         {/* A row that came back. The list's order is static, so nothing about
             its position says it returned; this is the whole of the signal,
@@ -5375,7 +5371,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             surface means "the agent is waiting on you", which a woken row is
             not necessarily doing. */}
         {wokeAt !== null ? (
-          <RowTooltip
+          <Tooltip
             content={appCopy.workspace.workspaceSidebar.woke(
               formatRelativeMsAgo(wokeAt, now) || appCopy.workspace.workspaceSidebar.justNow,
             )}
@@ -5383,10 +5379,10 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             <span className="text-meta text-[color:var(--text-subtle)]">
               {appCopy.workspace.workspaceSidebar.woke2}
             </span>
-          </RowTooltip>
+          </Tooltip>
         ) : null}
         {showRecencyText ? (
-          <RowTooltip
+          <Tooltip
             content={appCopy.workspace.workspaceSidebar.idle(
               formatRelativeMsAgo(recency!.idleSince!, now),
               new Date(recency!.idleSince!).toLocaleString(),
@@ -5402,7 +5398,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
                 {appCopy.workspace.workspaceSidebar.idleAgo(formatRelativeMsAgo(recency!.idleSince!, now))}
               </span>
             </span>
-          </RowTooltip>
+          </Tooltip>
         ) : null}
       </span>
       {rowActionsOverlay}
@@ -5743,9 +5739,9 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
           and asking the wrong one drew the glyph twice on any row whose
           module hands it one. */}
         {!oneLine && rowLines.lines.length > 0 && runGlyph && runGlyphLabel ? (
-          <RowTooltip content={runGlyphLabel}>
+          <Tooltip content={runGlyphLabel}>
             <LifecycleGlyph state={runGlyph.state} live={runGlyph.live} label={runGlyphLabel} />
-          </RowTooltip>
+          </Tooltip>
         ) : null}
         {/* A lineless row has no line to carry the seat, so it keeps it
           here — the one-liner it always was. Never in the flat stream,
@@ -5772,12 +5768,10 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
               }
             />
           ) : null}
-          {/* After the branch, where a live line puts it, so the two rows
-              read the same way. No ±lines beside it: a parked row's diff is
-              the checkout's present state and not anything this chat did
-              (the-diff-an-agent-made, decision 9) — the pull request is the
-              one fact that is still this conversation's. */}
-          <PullRequestMark pullRequests={rowOnlyPullRequests} dim={emphasis === 'quiet'} workspaceId={workspace.id} />
+          {/* No pull request mark on the row (owner, 2026-12-10): the card
+              lists the chat's pull requests, and the row keeps to its title,
+              its branch and what the agent is doing. A watched one still
+              says what it waits on. */}
           <PullRequestWatchWords pullRequests={rowOnlyPullRequests} dim={emphasis === 'quiet'} />
           {flatProject ? null : statusSeat}
         </div>
@@ -5801,7 +5795,6 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             seatOverlay={index === 0 && !flatProject ? rowActionsOverlay : undefined}
             disambiguate={rowLines.lines.length > 1}
             dim={emphasis === 'quiet'}
-            workspaceId={workspace.id}
             rowOwnsStatus={flatProject !== null}
             onOpenDiff={
               lineAgentId
@@ -5843,11 +5836,6 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
                 )}
               </span>
             </Tooltip>
-            <PullRequestMark
-              pullRequests={chatLinePullRequestsOf(session.agentId)}
-              dim={emphasis === 'quiet'}
-              workspaceId={workspace.id}
-            />
             {/* Between its turns, a chat babysitting its pull request says
                 what the pull request waits on; while its agent works, the
                 line says what the agent is doing, as any chat line does. */}
@@ -5906,9 +5894,10 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       <ChatJumpHint rowKey={rowKey} />
     </div>
   )
-  // The card is this row's hover surface where it has one, so the row's own
-  // readings stop opening tooltips underneath it (`RowTooltip`).
-  return <RowTooltipsSuppressed.Provider value={hasPeek}>{rowElement}</RowTooltipsSuppressed.Provider>
+  // The card is this row's hover surface where it has one, so nothing on the
+  // row opens a tooltip of its own: not its readings, its marks, or its
+  // actions (owner, 2026-12-10). The card says what they said.
+  return <TooltipsSuppressed.Provider value={hasPeek}>{rowElement}</TooltipsSuppressed.Provider>
 })
 
 /**
@@ -5943,12 +5932,12 @@ function ConversationLineSeat({
     content = (
       <>
         <PromptCacheMark reading={session.promptCache} working={false} includeCold={false} autoCompact={autoCompact} />
-        <RowTooltip content={`${formatRelativeMsAgo(finishedAt, now)} (${new Date(finishedAt).toLocaleString()})`}>
+        <Tooltip content={`${formatRelativeMsAgo(finishedAt, now)} (${new Date(finishedAt).toLocaleString()})`}>
           <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
             <span aria-hidden="true">{formatRelativeMs(finishedAt, now)}</span>
             <span className="sr-only">{formatRelativeMsAgo(finishedAt, now)}</span>
           </span>
-        </RowTooltip>
+        </Tooltip>
       </>
     )
   }

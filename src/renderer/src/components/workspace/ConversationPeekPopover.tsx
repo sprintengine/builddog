@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 
-import { PointerPopover } from '../ui'
+import { PointerPopover, TooltipsSuppressed } from '../ui'
 import type { ConversationPeekIdentity } from './ConversationPeekCard'
 import { useConversationPeek } from './useConversationPeek'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
@@ -12,9 +12,9 @@ import { copy } from '../../../../shared/copy'
 // export stays where it was, so anything importing the card directly is
 // untouched. `fallback={null}` because the glass surface is already on screen
 // with its own size, and a loader inside it would flash for one frame.
-const ConversationPeekCard = React.lazy(() =>
-  import('./ConversationPeekCard').then((m) => ({ default: m.ConversationPeekCard })),
-)
+const loadConversationPeekCard = () =>
+  import('./ConversationPeekCard').then((m) => ({ default: m.ConversationPeekCard }))
+const ConversationPeekCard = React.lazy(loadConversationPeekCard)
 
 // The conversation peek as a sidebar row's hover surface. The tab anchor lives
 // in `AgentTabIdentityPopover` — same card, same hook, a different anchor and a
@@ -128,6 +128,10 @@ export function ConversationPeekPopover({
       setPoint({ x: rect.right + ANCHOR_GAP, y: rect.top - ANCHOR_RISE })
     }
     const onEnter = () => {
+      // Fetch the card's code during the dwell, so the first card of a
+      // session opens filled rather than as an empty surface for a frame.
+      // The module system keeps the one copy, so later hovers cost nothing.
+      void loadConversationPeekCard()
       setOpenedOn(identitiesRef.current[0]?.agent.sessionId ?? null)
       anchor()
       openSoon()
@@ -236,9 +240,14 @@ export function ConversationPeekPopover({
               what makes its pull request mark and Compact button reachable
               across the gap from the row. */}
           <div ref={cardRef} onMouseEnter={keepOpen} onMouseLeave={closeSoon}>
-            <React.Suspense fallback={null}>
-              <ConversationPeekCard identity={leaving(identity)} roster={identities.map(leaving)} now={cardNow} />
-            </React.Suspense>
+            {/* The row holds its own tooltips shut, and the card is portaled
+                from inside it. The card's are its own: a name cut short in it
+                still shows in full on hover. */}
+            <TooltipsSuppressed.Provider value={false}>
+              <React.Suspense fallback={null}>
+                <ConversationPeekCard identity={leaving(identity)} roster={identities.map(leaving)} now={cardNow} />
+              </React.Suspense>
+            </TooltipsSuppressed.Provider>
           </div>
         </PointerPopover>
       ) : null}

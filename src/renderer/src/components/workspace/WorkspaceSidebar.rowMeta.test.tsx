@@ -151,12 +151,9 @@ test('truncation is an ordered give-way: the branch yields, never mark / diff / 
   assert.match(markup, /overflow-hidden/, 'the line clips rather than spilling past the gutter')
 })
 
-// The pull request mark on the line.
-// The tooltip itself is portalled on hover and so is not in this markup — its
-// words are held in `PullRequestMark.test.tsx`; what is held here is the
-// placement, the spoken name, the tone, and the case where nothing is drawn.
-const HOUR = 3_600_000
-
+// No pull request mark on the line (owner, 2026-12-10): the conversation
+// peek lists the chat's pull requests, and the line keeps to the branch and
+// what changed.
 const pullRequest = (over: Partial<BranchPullRequest> & { number: number }): BranchPullRequest => ({
   url: `https://github.com/acme/sprintengine/pull/${over.number}`,
   repoKey: 'github.com/acme/sprintengine',
@@ -164,67 +161,17 @@ const pullRequest = (over: Partial<BranchPullRequest> & { number: number }): Bra
   title: `Pull request ${over.number}`,
   state: 'open',
   isDraft: false,
-  openedAt: NOW - HOUR,
+  openedAt: NOW - 3_600_000,
   stateAt: NOW,
   onSessionBranch: true,
   ...over,
 })
 
-test('the mark sits after the branch and before the ±lines, and opens the pull request', () => {
-  const markup = view({
-    branch: 'agent/ext-icon-notification',
-    files: { added: 10, updated: 30, removed: 7 },
-    diffScope: 'worktree',
-    pullRequests: [pullRequest({ number: 418 })],
-  })
-  const branchAt = markup.indexOf('agent/ext-icon-notification')
-  const markAt = markup.indexOf('data-pull-request-mark')
-  const diffAt = markup.indexOf('+40')
-  assert.ok(branchAt >= 0 && markAt > branchAt, 'after the branch it belongs to')
-  assert.ok(diffAt > markAt, 'and before the ±lines, which keep their place')
-  assert.match(
-    markup,
-    /aria-label="Pull request 418, open. Open it on GitHub"/,
-    'the spoken name carries the state and the consequence',
-  )
-  assert.match(markup, /data-pull-request-mark="https:\/\/github.com\/acme\/sprintengine\/pull\/418"/)
-  assert.match(markup, /color:var\(--accent-primary\)/, 'open inks in the accent')
-  assert.doesNotMatch(markup, /<a /, 'a control, never an anchor: nothing here navigates in-app')
-})
-
-test('a line with no pull request draws no mark at all — there is no “unknown”', () => {
-  const markup = view({ branch: 'agent/nothing-opened', additions: 4, deletions: 1 })
+test('a line draws no pull request, even when its agent opened one', () => {
+  const markup = view({ branch: 'agent/ext-icon-notification', pullRequests: [pullRequest({ number: 418 })] })
+  assert.match(markup, /agent\/ext-icon-notification/, 'the branch is still there')
   assert.doesNotMatch(markup, /data-pull-request-mark/)
   assert.doesNotMatch(markup, /Pull request/)
-})
-
-test('the mark is the most recent OPEN one, and it inks in that state’s tone', () => {
-  const merged = view({
-    pullRequests: [
-      pullRequest({ number: 420, state: 'merged', openedAt: NOW - HOUR }),
-      pullRequest({ number: 411, state: 'closed', openedAt: NOW - 2 * HOUR }),
-    ],
-  })
-  // A pull request closed unmerged is left off the line altogether, the
-  // earlier lines of its tooltip included (owner, 2026-10-02).
-  assert.match(merged, /aria-label="Pull request 420, merged\. Open it on GitHub"/)
-  assert.match(merged, /color:var\(--tone-merged\)/, 'merged takes the landed-branch violet')
-
-  const closed = view({ pullRequests: [pullRequest({ number: 411, state: 'closed', openedAt: NOW - HOUR })] })
-  assert.doesNotMatch(closed, /data-pull-request-mark/, 'closed unmerged asks nothing of anyone: no mark')
-
-  const open = view({
-    pullRequests: [
-      pullRequest({ number: 420, state: 'merged', openedAt: NOW - HOUR }),
-      pullRequest({ number: 411, openedAt: NOW - 2 * HOUR }),
-    ],
-  })
-  assert.match(open, /aria-label="Pull request 411, open\./, 'an older open one beats a newer merged one')
-})
-
-test('the mark recedes with a background row rather than shouting over its title', () => {
-  const markup = view({ pullRequests: [pullRequest({ number: 418 })] }, { dim: true })
-  assert.match(markup, /data-pull-request-mark[^>]*opacity-60|opacity-60[^>]*data-pull-request-mark/)
 })
 
 test('each scope claims exactly what its checkout supports, in FILES', () => {

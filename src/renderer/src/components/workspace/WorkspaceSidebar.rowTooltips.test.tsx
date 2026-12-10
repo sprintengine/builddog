@@ -6,10 +6,10 @@ import type { TooltipChildProps } from '../ui/Tooltip'
 import { test } from 'vitest'
 
 test('WorkspaceSidebar.rowTooltips', async () => {
-  // One hover surface per row (owner, 2026-09-09). A row that opens the
-  // conversation peek stops opening tooltips on its own readings — the card is
-  // already saying how much changed and how long it has been idle, and the
-  // tooltip was landing on top of it. A row with no card keeps every one of them.
+  // One hover surface per row (owner, 2026-09-09, widened 2026-12-10). A row
+  // that opens the conversation peek opens no tooltip of its own, on its
+  // readings, its marks or its actions: the card says what they said, and a
+  // tooltip landed on top of it. A row with no card keeps every one of them.
 
   const dom = new JSDOM('<!doctype html><html><body></body></html>', {
     url: 'http://localhost',
@@ -29,7 +29,7 @@ test('WorkspaceSidebar.rowTooltips', async () => {
     const React = await import('react')
     const { act } = React
     const { createRoot } = await import('react-dom/client')
-    const { RowTooltip, RowTooltipsSuppressed } = await import('./WorkspaceSidebar')
+    const { Tooltip, TooltipsSuppressed } = await import('../ui/Tooltip')
 
     const container = dom.window.document.createElement('div')
     dom.window.document.body.appendChild(container)
@@ -41,10 +41,10 @@ test('WorkspaceSidebar.rowTooltips', async () => {
       act(() => {
         root.render(
           React.createElement(
-            RowTooltipsSuppressed.Provider,
+            TooltipsSuppressed.Provider,
             { value: suppressed },
             // `children` goes in the props object, not as a third argument:
-            // RowTooltip requires a single ReactElement child, and the variadic
+            // Tooltip requires a single ReactElement child, and the variadic
             // createElement overload cannot satisfy a required `children` prop.
             // The cast is the createElement equivalent of what every JSX caller
             // gets for free: createElement infers the child's props from the
@@ -52,7 +52,7 @@ test('WorkspaceSidebar.rowTooltips', async () => {
             // attributes, so it never structurally matches TooltipChildProps —
             // whose members are all optional — even though a button is exactly
             // the trigger Tooltip wants.
-            React.createElement(RowTooltip, {
+            React.createElement(Tooltip, {
               content: '12 files updated — changed by this terminal',
               children: React.createElement(
                 'button',
@@ -79,8 +79,8 @@ test('WorkspaceSidebar.rowTooltips', async () => {
       const withCard = openByFocus(true)
       assert.equal(withCard, null, 'a row whose card is the hover surface opens no tooltip over it')
 
-      // The reading must not move when its tooltip goes: the suppressed path
-      // renders the same wrapper the kit does.
+      // The reading must not move when its tooltip goes: a suppressed tooltip
+      // keeps its wrapper.
       assert.ok(container.querySelector('span.relative'), 'the trigger keeps the wrapper it had, so nothing shifts')
     } finally {
       act(() => {

@@ -165,7 +165,8 @@ test('ConversationPeekCard', async () => {
     // Read the CORNER's own class attribute, not the whole card: `text.subtle`
     // is on half the markup — the ages, the file glyph, the notes — so a match
     // anywhere would pass whatever ink the corner actually took.
-    const cornerInk = (markup: string): string => markup.match(/<span class="(ml-auto[^"]*)"/)?.[1] ?? ''
+    const cornerInk = (markup: string): string =>
+      markup.match(/<span class="(flex items-center gap-1 whitespace-nowrap[^"]*)"/)?.[1] ?? ''
     assert.match(cornerInk(idle), /--text-subtle/, 'idle recedes')
     assert.match(
       cornerInk(card({ identity: { status: { kind: 'attention', label: 'Waiting' } } })),
@@ -249,61 +250,22 @@ test('ConversationPeekCard', async () => {
     ...over,
   })
 
-  run('the head reads title · pull request · live corner, in that order', () => {
+  run('the head is the title in full, with the live corner on the line below', () => {
+    const long = 'A conversation title far too long to fit on one line of the card'
     const markup = card({
+      identity: { name: long },
       agent: { pullRequests: [pullRequest({ number: 418, title: 'Extensions icon carries its unread count' })] },
     })
-    const at = (needle: string) => {
-      const index = markup.indexOf(needle)
-      assert.ok(index >= 0, `${needle} is on the card`)
-      return index
-    }
-    assert.ok(at('Deara Shea') < at('data-pull-request-mark'), 'the title before the pull request')
-    assert.ok(at('data-pull-request-mark') < at('Working'), 'and the live corner last')
+    const title = markup.indexOf(`>${long}<`)
+    assert.ok(title >= 0, 'the whole title is written out')
+    assert.match(markup.slice(Math.max(0, title - 200), title), /break-words/, 'it wraps rather than being cut')
+    assert.ok(markup.indexOf('Working') > title, 'the live corner comes after it')
+    assert.equal(markup.includes('data-pull-request-mark'), false, 'the head carries no pull request')
     assert.match(
       markup,
       /aria-label="Pull request 418, open: Extensions icon carries its unread count\. Open it on GitHub"/,
+      'the list below still has it',
     )
-  })
-
-  run('the title is still the only thing on the head that yields width', () => {
-    const markup = card({ agent: { pullRequests: [pullRequest({ number: 418 })] } })
-    assert.match(markup, /truncate min-w-0 flex-1 text-heading/, 'the title keeps its ellipsis and its flex')
-    const markIndex = markup.indexOf('data-pull-request-mark')
-    assert.ok(markIndex > 0, 'the mark is on the head')
-    // The mark is a control GROUP now (the split button's primary half, alone
-    // when there is one pull request), so what must not shrink is the group and
-    // the tooltip wrapper around it, not the inner button.
-    const beforeTheMark = markup.slice(0, markIndex)
-    assert.match(
-      beforeTheMark.slice(-400),
-      /flex shrink-0 items-center/,
-      'the mark sits in a slot that holds its width',
-    )
-  })
-
-  run('a conversation that opened nothing draws no mark at all', () => {
-    const markup = card()
-    assert.equal(markup.includes('data-pull-request-mark'), false)
-    assert.equal(markup.includes('Pull request'), false)
-  })
-
-  run('one pull request is a plain link; a second grows the chevron beside it', () => {
-    const one = card({ agent: { pullRequests: [pullRequest({ number: 418 })] } })
-    assert.equal(one.includes('aria-haspopup="menu"'), false, 'a one-row menu says nothing')
-
-    const two = card({
-      agent: {
-        pullRequests: [
-          pullRequest({ number: 421 }),
-          pullRequest({ number: 411, state: 'merged', openedAt: NOW - 2 * HOUR }),
-        ],
-      },
-    })
-    assert.match(two, /aria-haspopup="menu"/, 'the split control appears at two')
-    assert.match(two, /aria-expanded="false"/, 'and says whether its menu is up')
-    assert.match(two, /aria-label="All pull requests in this chat, 2"/)
-    assert.match(two, /Pull request 421, open/, 'the primary is still the most recent open one')
   })
 
   // --- What the chat holds: its pull requests, servers and agents --------------

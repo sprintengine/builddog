@@ -57,10 +57,9 @@ test('AgentTabIdentityPopover', async () => {
     return renderToStaticMarkup(<ConversationPeekCard identity={identity} now={NOW} />)
   }
 
-  // Both anchors show the same head, because both are this one card:
-  // a pull request opened by the agent behind THIS tab is on
-  // the tab's card exactly as it is on the sidebar row's.
-  run('the tab’s card wears the same pull request mark the sidebar row does', () => {
+  // Both anchors show the same card: a pull request opened by the agent
+  // behind THIS tab is listed on the tab's card exactly as on the row's.
+  run('the tab’s card lists the same pull requests the sidebar row’s does', () => {
     const markup = tabCard({
       ...TAB,
       agent: {
@@ -84,11 +83,6 @@ test('AgentTabIdentityPopover', async () => {
       markup,
       /aria-label="Pull request 418, open: Extensions icon carries its unread count\. Open it on GitHub"/,
     )
-    assert.match(markup, /data-pull-request-mark/)
-  })
-
-  run('a tab whose agent opened nothing draws no mark', () => {
-    assert.equal(tabCard().includes('data-pull-request-mark'), false)
   })
 
   run('the tab card names the agent, its model and its state', () => {

@@ -5,11 +5,11 @@ import React from 'react'
 import { labelForCliRuntime } from '../newWorkspace/cliRuntimeOptions'
 import type { AgentCli } from '../../../../../shared/electron-api'
 import { formatRelativeMs, formatRelativeMsAgo } from '../../../utils/relativeTime'
-import { shouldLookUpPullRequests, refreshPullRequestsForLine, PullRequestMark } from '../PullRequestMark'
+import { shouldLookUpPullRequests, refreshPullRequestsForLine } from '../PullRequestMark'
 import { Tooltip, LinkButton, StatusDot, WorkingMark } from '../../ui'
 import CliIcon from '../../CliIcon'
 import { RemoteMachineGlyph } from '../../AppIcons'
-import { BranchChip, RowTooltip, WorkingElapsed } from './rowParts'
+import { BranchChip, WorkingElapsed } from './rowParts'
 import { ROW_SEAT_CLASS } from './rowStyle'
 import { PromptCacheMark } from '../PromptCacheMark'
 import { formatDiffCount } from '../../../utils/diffCount'
@@ -42,11 +42,8 @@ export function TerminalLineView({
   dim = false,
   rowOwnsStatus = false,
   onOpenDiff,
-  workspaceId,
 }: {
   line: TerminalLine
-  /** The chat whose browser pane the pull request mark opens in; absent, the system browser. */
-  workspaceId?: string
   now: number
   seatOverlay?: React.ReactNode
   /** More than one line on the row: a waiting line wears the warn dot so the gold surface says WHICH. */
@@ -182,13 +179,6 @@ export function TerminalLineView({
           </span>
         </Tooltip>
       ) : null}
-      {/* Immediately after the branch and before the ±lines, because it belongs
-          to the branch: "this branch, this much changed, and here is where it
-          went". It draws nothing at all
-          when the conversation has no pull request, and the ±lines then slide
-          left exactly as they always did — there is no "unknown" mark and no
-          placeholder. */}
-      <PullRequestMark pullRequests={line.pullRequests} dim={dim} workspaceId={workspaceId} />
       {hasDiff ? (
         // Beside the branch, not at the far edge: the two are one fact —
         // "this branch, this much changed" — and the trailing seat is spoken
@@ -197,7 +187,7 @@ export function TerminalLineView({
         // carries once that branch has landed. The words on hover and the
         // spoken label are what say which of those you are reading, and the
         // kit's Tooltip, not a native title, carries them.
-        <RowTooltip content={diffCopy.tooltip} wrapperClassName="inline-flex shrink-0">
+        <Tooltip content={diffCopy.tooltip} wrapperClassName="inline-flex shrink-0">
           {/* Only a folder reading dims (see diffScopeCopy): a `branch` or
               `worktree` reading IS attributable work — to the branch rather
               than to this terminal alone — and a `landed` reading is what this
@@ -232,7 +222,7 @@ export function TerminalLineView({
               <span className="sr-only">{diffCopy.srText}</span>
             </span>
           )}
-        </RowTooltip>
+        </Tooltip>
       ) : null}
       {/* A chat's words, where a local chat's line puts them: after its
           marks, taking the width the seat leaves. */}
@@ -285,7 +275,7 @@ export function TerminalLineView({
                   is not marked here — on every old chat in the list it would
                   be decoration — but the card says so. */}
               <PromptCacheMark reading={line.promptCache} working={false} includeCold={false} />
-              <RowTooltip
+              <Tooltip
                 content={`${line.idleLabel} ${formatRelativeMsAgo(line.idleSince!, now)} (${new Date(line.idleSince!).toLocaleString()})`}
               >
                 <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
@@ -294,7 +284,7 @@ export function TerminalLineView({
                     {line.idleLabel} {formatRelativeMsAgo(line.idleSince!, now)}
                   </span>
                 </span>
-              </RowTooltip>
+              </Tooltip>
             </>
           ) : null}
         </span>
