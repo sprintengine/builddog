@@ -44,8 +44,14 @@ export const TAILNET_STUDIO_PATH = `${TAILNET_ROUTE_PREFIX}/studio`
  */
 const TAILNET_ENVIRONMENTS_PREFIX = `${TAILNET_ROUTE_PREFIX}/environments/`
 
-/** How long a ticket to a chat container may take to come: one that is stopped is started first. */
-export const CARRIED_TICKET_TIMEOUT_MS = 90_000
+/**
+ * How long a ticket to a chat container may take to come. One that is stopped
+ * is started first, and the desktop that carries it waits up to 150 seconds
+ * for that (`desktop-server.ts`). It then connects to the server there and
+ * gives it 30 seconds to mint the ticket (`container-relay.ts`). This wait is longer than all of that, so a
+ * slow start still opens the chat on the first try.
+ */
+export const CARRIED_TICKET_TIMEOUT_MS = 240_000
 
 /** The path a paired device opens to reach a chat container that this desktop carries it to. */
 export function tailnetEnvironmentStudioPath(environmentId: string): string {
