@@ -421,12 +421,20 @@ desktop looks the id up among the chat containers that it made, and refuses
 any other id, so an SSH machine or a container made by hand stays out of
 reach. It starts a stopped container, checks that the server there still has
 that id, and asks it for a device ticket on its owner connection
-(`environment.deviceTicket`, the shell's alone, behind `device-tickets`). The
-device's scopes there are its scopes on the desktop, cut to a fixed ceiling
-(`STUDIO_CARRIED_DEVICE_SCOPES`): chats, files, projects, backlog and
-extensions, but never `tools:offer`, `environment:maintain`, `settings:write`
-or `access:manage`. The server in the container admits it as
-`carried:<deviceId>`, never as an owner.
+(`environment.deviceTicket`, the shell's alone, behind `device-tickets`).
+Whatever a device may do on the desktop it is paired with, it may do in the
+containers that it reaches through that desktop, and nothing more (owner
+ruling 2026-12-10). A chat in such a container uses the same protocol as any
+other chat on the desktop, so a device does in it what it does in any chat
+there. The desktop names the device's grant as it stands there
+(`carriedDeviceGrant`): the same scopes, and the owner's own only where the
+device is the owner's own on the desktop (`machine:operate`). Deciding who
+else reaches a machine (`access:manage`) is no device's on the desktop, so
+it is no device's in the container either (`STUDIO_CARRIED_DEVICE_SCOPES`
+holds every other scope). The server in the container admits the device as
+`carried:<deviceId>`. It shows the owner's own device what it shows an owner,
+as the desktop does, and lets it offer none of the shell's toolsets. A
+device paired as less sees what any client sees, there as on the desktop.
 
 **The desktop carries the traffic.** The device's socket on
 `/tailnet/v1/environments/<id>/studio` is carried through the container's
@@ -435,7 +443,8 @@ front door to its window listener's `/device` path
 the headers there; the device names nothing but the id. Main opens that front
 door only for a chat container. The socket counts against the device's 32
 sockets, keeps the container from resting while it is open, and closes when
-the device is removed or its grant changes, or when the desktop's owner
+the device is removed or its grant changes (becoming the owner's own or no
+longer being it included), or when the desktop's owner
 connection to the container ends.
 
 **A stale grant is refused.** A container that was made again has a server
@@ -520,11 +529,23 @@ whose Docker is not running refuses the create in its own words.
   logins volume and cache as one a person makes.
 - **A paired device in a chat's own container:** the desktop vouches for it,
   so the server in the container trusts the desktop's word about who the
-  device is and what it may do. A device that is removed loses its socket at
-  once. A device reaches only containers that this desktop made for a chat,
-  by id, and only with the carried ceiling of scopes. An agent in the
-  container can drive that container's server (the known gap below), so it
-  can see what a carried device does there, as it can see the chat itself.
+  device is and what it may do. Nothing in the container says who the device
+  is: the desktop names it, on its own owner connection, in a single-use
+  ticket. A device that is removed, or whose grant changes, loses its socket
+  at once. A device reaches only containers that this desktop made for a
+  chat, by id, and only with the grant that it holds on this desktop. The
+  owner's own device on the desktop is the owner's own in the container too,
+  so it can open a terminal there, run git and the CLIs' sign-ins, and read
+  and write any file in the container. That gives it nothing new. The
+  container is the sandbox: it holds its clone and the logins volume that
+  every container on its host shares, and the desktop's owner can already
+  reach all of that from the desktop, which is the less protected machine (a
+  terminal there runs `docker` and the person's own `ssh`). A device paired
+  as less than the owner's own gets no more in the container than on the
+  desktop: the same scopes, no owner's method and the view that any client
+  gets. An agent in the container can drive that container's server (the
+  known gap below), so it can see what a carried device does there, as it
+  can see the chat itself.
 - **Known gap:** the agent and BuildDog's server run as the same user, so an
   agent can drive its own container's server. The desktop already holds that
   server to what it holds an SSH machine's server to.
