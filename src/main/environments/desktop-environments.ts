@@ -47,7 +47,7 @@ export function createDesktopEnvironments(deps: {
   }
   /** How this computer's machines stand (`HostRegistry`): the distributions' states. */
   hostStates?: HostStates | null
-  /** The saved SSH machines, when their preview is on. */
+  /** The saved machines this session reaches: this computer's containers, and the SSH machines when their preview is on. */
   ssh:
     | (ObservedList<
         Pick<SavedSshFields, 'id' | 'label' | 'destination' | 'resolved' | 'environmentId'> &
