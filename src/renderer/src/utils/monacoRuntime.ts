@@ -1,6 +1,5 @@
 // The one Monaco the renderer runs: the `monaco-editor` package this app ships,
-// evaluated as the renderer boots and handed to `@monaco-editor/react` before any
-// editor can mount.
+// handed to `@monaco-editor/react` before any editor can mount.
 //
 // Left alone, `@monaco-editor/react` fetches Monaco from a public CDN the first
 // time an editor opens — a pinned version that is not the one in package.json,
@@ -10,11 +9,16 @@
 // bundle's instance instead, and from then on `loader.init()` resolves with it
 // and injects no script at all.
 //
-// It is loaded while the launch plate is up rather than on the first editor
-// (owner ruling 2026-09-27): `main.tsx` imports this module ahead of the app and
-// waits on `monacoReady` before it renders, so every window that can hold an
-// editor — the workspace shell, the diff and file windows, a third-party
-// module's editor through the shared import map — finds Monaco already here.
+// It is no longer loaded at launch. It used to be, while the launch plate was up
+// (owner ruling 2026-09-27), and it was then the largest part of what a window
+// loaded before its first render; a browser tab downloaded all of it too. That
+// ruling has been set aside. This module is now its own chunk, which
+// utils/monacoLoader.ts imports once the window has painted, and nothing at
+// boot waits on it. Only an editor waits: every editor mounts through
+// components/editor/MonacoEditor.tsx, which holds a box of the editor's size on
+// the editor's ground until this module has run, so the wrapper never mounts
+// before it is configured. Nothing else may import this module statically, or
+// it would be pulled back into the entry chunk.
 //
 // The workers are this build's too. Monaco runs its language services in web
 // workers and asks `MonacoEnvironment.getWorker` for one per language label;
@@ -70,7 +74,6 @@ loader.config({ monaco })
 // grammars through the engine chat code blocks use (lib/highlight/monacoTextMate.ts).
 followContributedLanguages(monaco)
 
-// Settles with the configured instance on the next microtask. `main.tsx` holds
-// the first render on it, so "Monaco is ready" is a fact the app starts from
-// rather than something each editor discovers.
+// Settles with the configured instance on the next microtask. The loader waits
+// on it, so "Monaco is ready" means an editor can mount.
 export const monacoReady: Promise<typeof monaco> = loader.init()

@@ -14,7 +14,7 @@ import type { LayoutTemplate } from '../../../../shared/workspace'
 
 // Monaco is the jsdom stand-in (tests/fake-monaco-editor.ts): an editor over
 // a plain string that answers a new `value` prop the way the wrapper does.
-vi.mock('@monaco-editor/react', () => import('../../../../../tests/fake-monaco-editor'))
+vi.mock('../editor/MonacoEditor', () => import('../../../../../tests/fake-monaco-editor'))
 
 const ROOT = '/Users/dev/acme'
 const FILE = `${ROOT}/src/app.ts`

@@ -1,5 +1,6 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { DiffEditor, type DiffOnMount } from '@monaco-editor/react'
+import type { DiffOnMount } from '@monaco-editor/react'
+import { DiffEditor } from '../editor/MonacoEditor'
 import type * as Monaco from 'monaco-editor'
 import { useGitStatus, useGitTreeRevision, type GitRepoState } from '../../hooks/useGitStatus'
 import { useChangelists } from '../../hooks/useChangelists'

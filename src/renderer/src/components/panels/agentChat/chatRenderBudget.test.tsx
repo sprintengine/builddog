@@ -245,7 +245,10 @@ async function mountChat(events: ConversationEvent[]) {
   // and a few macrotasks let effects and resolved promises land.
   const act = async (run: () => unknown) => {
     if (!PROD) return reactAct(async () => void (await run()))
-    flushSync(() => void run())
+    let ran: unknown
+    flushSync(() => void (ran = run()))
+    // What the run waits on (a settling timeout) is waited for too.
+    await ran
     await Promise.resolve()
   }
   const settle = async () => {
@@ -289,6 +292,17 @@ async function mountChat(events: ConversationEvent[]) {
     frames.at(-1)?.({ type: 'synchronized', seq: events.at(-1)?.seq ?? 0 })
   })
   await settle()
+  // Production React has no act() to wait out the history's highlighting, so
+  // a timed run waits until the transcript stops changing. Otherwise the
+  // history finished drawing inside the stream and was timed as streaming.
+  if (PROD) {
+    let nodes = -1
+    for (let round = 0; round < 100 && host.getElementsByTagName('*').length !== nodes; round++) {
+      nodes = host.getElementsByTagName('*').length
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await settle()
+    }
+  }
   if (PROD || process.env.CHAT_BENCH_REPORT)
     process.stderr.write(
       `\nMOUNT events=${events.length} ms=${(performance.now() - mountStarted).toFixed(0)} nodes=${host.getElementsByTagName('*').length}\n`,
@@ -498,6 +512,10 @@ test('a first message whose session will not start leaves the transcript and goe
   try {
     await chat.act(async () => chat.type('Why does the cache miss?'))
     await chat.act(async () => chat.enter())
+    // The start call reaches the server some turns after the key press, and
+    // refusing it before it has arrived would refuse nothing.
+    await chat.settle()
+    expect(chat.sessionStarts).toBe(1)
     await chat.act(async () => chat.releaseStart(false))
     await chat.settle()
     expect(chat.transcript()).not.toContain('Why does the cache miss?')
