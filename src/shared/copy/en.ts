@@ -3670,6 +3670,8 @@ export const en = {
           carriesNoContainer: 'This desktop has no chat containers to open.',
           mayNotFollowChats: 'This device may not follow chats on this desktop, so it cannot open one in a container.',
           unusableContainerTicket: 'The chat’s container answered with a ticket that this desktop cannot use.',
+          grantChangedWhileAsked:
+            'What this device may do on this desktop changed while the chat’s container was asked. Open the chat again.',
           requestIsNotValidJSON: 'Request is not valid JSON.',
           theRequestFailed: 'The request failed.',
           thisDeviceOpenedANewer: 'This device opened a newer connection.',

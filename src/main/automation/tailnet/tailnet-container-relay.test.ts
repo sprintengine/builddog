@@ -39,6 +39,8 @@ const MACHINE = 'chat0123456789ab'
 
 const cleanups: Array<() => Promise<unknown> | unknown> = []
 afterEach(async () => {
+  hooks.duringMint = null
+  hooks.duringPeerCheck = null
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
 })
 
@@ -51,6 +53,11 @@ async function until(check: () => boolean, what: string): Promise<void> {
 }
 
 type RigOptions = { stopped?: boolean; serverId?: string; deviceTickets?: boolean }
+// What a test does while the container mints, or while the listener places the socket's peer.
+const hooks: { duringMint: (() => void) | null; duringPeerCheck: (() => void) | null } = {
+  duringMint: null,
+  duringPeerCheck: null,
+}
 
 async function rig(options: RigOptions = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'tailnet-relay-'))
@@ -96,6 +103,7 @@ async function rig(options: RigOptions = {}) {
     request: async (method: string, params: Record<string, unknown>) => {
       assert.equal(method, 'environment.deviceTicket')
       seen.asked.push(params)
+      hooks.duringMint?.()
       if (params.environmentId !== (options.serverId ?? CONTAINER_ENV)) throw new Error('not_found')
       const minted = await listener.deviceTicket({
         deviceId: params.deviceId as string,
@@ -144,7 +152,13 @@ async function rig(options: RigOptions = {}) {
     resolveTools: () => [],
     isMutation: () => false,
     devices,
-    peers: { identify: async () => null, resolve: async () => null },
+    peers: {
+      identify: async () => {
+        hooks.duringPeerCheck?.()
+        return null
+      },
+      resolve: async () => null,
+    },
     containers: () => relay,
   })
   await gateway.start()
@@ -407,4 +421,26 @@ test("a paired desktop's window buys a container's ticket by its id; an older de
   const refused = await peerStudioTicket(target(port), 'file://', CONTAINER_ENV).catch((error: unknown) => error)
   assert.equal((refused as { code?: string }).code, 'outdated')
   assert.match((refused as Error).message, /mac-mini/u)
+})
+
+test('a grant narrowed while the container mints a ticket, or while the socket is checked, opens nothing with the wider scopes', async () => {
+  const r = await rig()
+  const phone = r.pair(['conversation:operate', 'workspace:operate'])
+  hooks.duringMint = () => {
+    hooks.duringMint = null
+    r.devices.updateDeviceScopes(phone.id, ['conversation:read'])
+  }
+  const refused = await ticketFor(r.port(), phone.token, { environmentId: CONTAINER_ENV })
+  assert.equal(refused.status, 409)
+  assert.equal(refused.body.ticket, undefined)
+
+  const desktop = r.pair(['conversation:operate', 'workspace:operate'])
+  const minted = await ticketFor(r.port(), desktop.token, { environmentId: CONTAINER_ENV })
+  assert.equal(minted.status, 200)
+  hooks.duringPeerCheck = () => {
+    hooks.duringPeerCheck = null
+    r.devices.updateDeviceScopes(desktop.id, ['conversation:read'])
+  }
+  assert.match(await rawUpgrade(r.port(), `${minted.body.studioPath}?ticket=${minted.body.ticket}`), / 401 /u)
+  assert.equal(r.seen.windowRoutes.length, 0)
 })

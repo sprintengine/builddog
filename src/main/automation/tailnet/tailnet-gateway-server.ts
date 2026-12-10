@@ -353,7 +353,15 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
   // minted, which opens that container's path and no other.
   const tickets = new Map<
     string,
-    { deviceId: string; expiresAtMs: number; origin: string | null; environmentId: string | null; relayPath?: string }
+    {
+      deviceId: string
+      expiresAtMs: number
+      origin: string | null
+      environmentId: string | null
+      relayPath?: string
+      /** The scopes that the container's ticket names, as one sorted string. */
+      carriedScopes?: string
+    }
   >()
   const studioSockets = new Set<StudioSocket>()
   // A device's sockets that this desktop carries to a chat container: closed
@@ -1307,9 +1315,16 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       return rejectUpgrade(socket, 403, 'tailnet_scope_required')
 
     if (route === 'relay') {
-      // A revoke during the awaits above must not open a socket after its listener has fired.
+      // A revoke during the awaits above must not open a socket after its listener has fired, and a
+      // grant narrowed meanwhile must not open one with the wider scopes that the container holds.
       const currentDevice = options.devices.listDevices().find((entry) => entry.id === device.id)
-      if (!currentDevice || !carried || !redeemed.relayPath) return rejectUpgrade(socket, 401, 'unauthorized')
+      if (
+        !currentDevice ||
+        !carried ||
+        !redeemed.relayPath ||
+        redeemed.carriedScopes !== carriedScopesKey(carriedDeviceScopes(currentDevice))
+      )
+        return rejectUpgrade(socket, 401, 'unauthorized')
       const relay = options.containers?.() ?? null
       if (!relay) return rejectUpgrade(socket, 404, 'not_found')
       options.devices.recordSeen(currentDevice.id, peerNode)
@@ -1540,6 +1555,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     origin: string | null
     environmentId: string | null
     relayPath?: string
+    carriedScopes?: string
   } | null {
     pruneTickets()
     if (!ticket) return null
@@ -1555,6 +1571,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
           origin: entry.origin,
           environmentId: entry.environmentId,
           ...(entry.relayPath ? { relayPath: entry.relayPath } : {}),
+          ...(entry.carriedScopes !== undefined ? { carriedScopes: entry.carriedScopes } : {}),
         }
       : null
   }
@@ -1610,13 +1627,26 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       writeJson(response, 502, { error: { code: 'unavailable', message: words.unusableContainerTicket } })
       return
     }
-    // Revoked while the container minted it.
-    if (!options.devices.listDevices().some((entry) => entry.id === device.id)) {
+    // Revoked, or its grant changed, while the container minted it: the ticket names the old scopes.
+    const current = options.devices.listDevices().find((entry) => entry.id === device.id)
+    if (!current) {
       writeJson(response, 401, { error: { code: 'unauthorized', message: words.thisDeviceHasBeenRevoked } })
       return
     }
+    const carriedScopes = carriedScopesKey(scopes)
+    if (carriedScopesKey(carriedDeviceScopes(current)) !== carriedScopes) {
+      writeJson(response, 409, { error: { code: 'grant_changed', message: words.grantChangedWhileAsked } })
+      return
+    }
     const expiresAtMs = now() + WS_TICKET_TTL_MS
-    keepTicket(minted.token, { deviceId: device.id, expiresAtMs, origin, environmentId, relayPath: minted.path })
+    keepTicket(minted.token, {
+      deviceId: device.id,
+      expiresAtMs,
+      origin,
+      environmentId,
+      relayPath: minted.path,
+      carriedScopes,
+    })
     writeJson(response, 200, {
       ticket: minted.token,
       expiresAt: new Date(expiresAtMs).toISOString(),
@@ -1683,6 +1713,11 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     stream.pipe(socket)
     options.onActivity?.({ kind: 'stream', device, open: true, ...peer })
     socket.once('close', () => options.onActivity?.({ kind: 'stream', device, open: false }))
+  }
+
+  /** A carried grant's scopes as one string, whatever their order. */
+  function carriedScopesKey(scopes: readonly string[]): string {
+    return [...scopes].sort().join(' ')
   }
 
   function closeRelaysFor(deviceId: string): void {
