@@ -376,7 +376,8 @@ with its size and Clear cache (`repoCache` and `clearRepoCache` in
 `src/main/environments/container/container-machines.test.ts`.
 A chat's own container from a paired desktop (its chats listed by the desktop that made it, and a device's socket
 carried there): `src/server/desktop/container-chat-rows.ts`, `src/server/desktop/container-relay.ts`, the
-`relay` route in `src/main/automation/tailnet/tailnet-gateway-server.ts`, the path for carried devices in the window listener,
+`relay` route in `src/main/automation/tailnet/tailnet-gateway-server.ts`, the grant that a device carries there (what it holds
+on the desktop, `carriedDeviceGrant` in `src/main/automation/tailnet/tailnet-studio-endpoint.ts`), the path for carried devices in the window listener,
 `src/server/rpc/studio-window-listener.ts`, and on the paired desktop `relayEnvironmentSource` in
 `src/shared/environment-keys.ts` and the resting `relay:` sources in `src/renderer/src/studio/environmentChats.ts`
 and `src/renderer/src/components/workspace/otherMachines/environmentChatsNow.ts`. Tests:

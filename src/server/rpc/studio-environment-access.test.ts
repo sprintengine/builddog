@@ -547,7 +547,7 @@ test('a paired device is told of no machine this desktop holds: an SSH or WSL ma
 })
 
 test('a device ticket is the shell’s alone, never beyond the carried ceiling, only for this Studio’s id, and goes with the shell', async () => {
-  const asked: Array<{ deviceId: string; scopes: readonly string[]; owner: string }> = []
+  const asked: Array<{ deviceId: string; scopes: readonly string[]; asOwner: boolean; owner: string }> = []
   const closedOwners: string[] = []
   const started = await startTestServer({
     environmentAccess: {
@@ -568,21 +568,30 @@ test('a device ticket is the shell’s alone, never beyond the carried ceiling, 
   const minted = await shell.request('environment.deviceTicket', ask)
   assert.deepEqual(minted.result, { token: 'device-1', path: '/device?ticket=device-1' })
   assert.deepEqual(asked[0]!.scopes, ['conversation:read'])
+  // Not the owner's own unless the desktop says that the device is the owner's own there.
+  assert.equal(asked[0]!.asOwner, false)
 
   // A container made again has another id: a ticket for the one before is refused.
   assert.equal(
     errorCode(await shell.request('environment.deviceTicket', { ...ask, environmentId: 'env-made-again' })),
     'not_found',
   )
-  // The desktop's own rights are never carried.
-  for (const scope of ['access:manage', 'settings:write', 'environment:maintain', 'tools:offer'])
-    assert.equal(
-      errorCode(await shell.request('environment.deviceTicket', { ...ask, scopes: ['conversation:read', scope] })),
-      'invalid_params',
-    )
+  // The owner's own device on the desktop is carried as the owner's own, with what it holds there.
+  const ownersDevice = { ...ask, scopes: ['conversation:read', 'files:write', 'settings:write'], owner: true }
+  assert.equal((await shell.request('environment.deviceTicket', ownersDevice)).ok, true)
+  assert.equal(asked[1]!.asOwner, true)
+  assert.deepEqual(asked[1]!.scopes, ['conversation:read', 'files:write', 'settings:write'])
+  // Deciding who else reaches this Studio is no device's, and an owner that is not a yes or a no is refused.
+  assert.equal(
+    errorCode(
+      await shell.request('environment.deviceTicket', { ...ask, scopes: ['conversation:read', 'access:manage'] }),
+    ),
+    'invalid_params',
+  )
+  assert.equal(errorCode(await shell.request('environment.deviceTicket', { ...ask, owner: 'yes' })), 'invalid_params')
   const owner = await lineClient(started.path, OWNER_TOKEN)
   assert.equal(errorCode(await owner.request('environment.deviceTicket', ask)), 'owner_required')
-  assert.equal(asked.length, 1)
+  assert.equal(asked.length, 2)
 
   // The shell connection that asked closes: the devices it carried go with it.
   shell.send({ t: 'bye' })

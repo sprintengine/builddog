@@ -330,11 +330,19 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
   function windowListener(): StudioWindowListener {
     windows ??= createStudioWindowListener({
       // A device the desktop that holds this Studio carries here (a chat's own
-      // container): a client of this server, audited, never an owner.
+      // container): audited, and shown what the desktop shows it. The owner's
+      // own device there is the owner's own here, as `connectDevice` serves it
+      // on the desktop, and offers none of the shell's toolsets.
       ...(options.hostKind === 'ssh'
         ? {
             attachDevice: (stream: Duplex, deviceAuthenticator: StudioAuthenticator) =>
-              hub().attach(stream, { authenticator: deviceAuthenticator, ownWindow: false, audited: true }),
+              hub().attach(stream, {
+                authenticator: deviceAuthenticator,
+                ownWindow: false,
+                ownViewFor: (grant) => grant.owner,
+                pairedDevice: true,
+                audited: true,
+              }),
           }
         : {}),
       attach: (stream, windowAuthenticator, windowKey) =>
