@@ -22,6 +22,7 @@ function setup(options: { made?: ContainerCreateResult; create?: () => Promise<u
   const created: unknown[] = []
   const forgotten: string[] = []
   const patches: Array<[string, unknown]> = []
+  const preparing: Array<[string, string | null]> = []
   const chats = new ChatContainers({
     containers: {
       create: async (given) => {
@@ -60,10 +61,11 @@ function setup(options: { made?: ContainerCreateResult; create?: () => Promise<u
         forgotten.push(id)
         return { ok: true }
       },
+      setPreparing: (id, words) => preparing.push([id, words]),
     },
     hostLabel: () => 'this Mac',
   })
-  return { chats, asked, created, forgotten, patches }
+  return { chats, asked, created, forgotten, patches, preparing }
 }
 
 test('a chat’s container is made for that chat, the chat starts in its clone, and the record names it', async () => {
@@ -82,6 +84,21 @@ test('a chat’s container is made for that chat, the chat starts in its clone, 
     environmentId: 'env-container-1',
   })
   assert.deepEqual(forgotten, [])
+})
+
+test('a container stays one being made until its chat is its owner, so it is never listed as owned by none meanwhile', async () => {
+  const view = setup()
+  assert.ok((await view.chats.create(request)).ok)
+  // Marked as being made before the chat is started, and let go only once the record names the chat.
+  assert.deepEqual(view.preparing, [
+    ['abcdef0123456789', 'Starting the chat in it…'],
+    ['abcdef0123456789', null],
+  ])
+  assert.deepEqual(view.patches, [['abcdef0123456789', { chat: { workspaceId: 'chat-1' } }]])
+  // A chat that did not start lets it go too.
+  const notStarted = setup({ create: () => Promise.reject(new Error('no such CLI')) })
+  await notStarted.chats.create(request)
+  assert.deepEqual(notStarted.preparing.at(-1), ['abcdef0123456789', null])
 })
 
 test('a chat under no project starts in a container with nothing cloned', async () => {

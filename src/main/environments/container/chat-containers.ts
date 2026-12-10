@@ -34,6 +34,8 @@ export type ChatContainersDeps = {
     ): Promise<{ ok: true; client: StudioClient; label: string } | { ok: false; code: string; message: string }>
     connection(id: string): { environmentId: string | null } | null
     forget(id: string): Promise<{ ok: boolean }>
+    /** What a container being made is doing now, in words; null once it is done. */
+    setPreparing?(id: string, words: string | null): void
   }
   /** "this Mac", or an SSH machine's label. */
   hostLabel(host: ContainerHost): string
@@ -62,6 +64,21 @@ export class ChatContainers {
     })
     if (!made.ok) return { ok: false, code: 'conversation_start_failed', message: made.message }
     const id = made.id
+    // Still being made until its chat is its owner: never listed meanwhile as a container that no chat owns.
+    this.deps.machines.setPreparing?.(id, copy.main.environments.container.chatContainers.startingTheChat)
+    try {
+      return await this.startChat(request, id, made, where)
+    } finally {
+      this.deps.machines.setPreparing?.(id, null)
+    }
+  }
+
+  private async startChat(
+    request: ChatContainerRequest,
+    id: string,
+    made: { folder: string | null; cloneFailed?: string },
+    where: string,
+  ): Promise<ChatContainerAnswer> {
     const fail = async (message: string): Promise<ChatContainerAnswer> => {
       const removed = await this.deps.machines.forget(id).catch(() => ({ ok: false }))
       if (!removed.ok) this.log(`The container made for a chat that did not start was not removed: ${id}`)

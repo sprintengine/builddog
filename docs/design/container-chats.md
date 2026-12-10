@@ -308,6 +308,16 @@ that says what would be lost, then Delete or Cancel. For a container that is
 what Delete container already checks: commits no remote has, changes that are
 not committed, stashes, and a chat running in it.
 
+**A container that no chat owns.** The record names its chat only once the
+chat has started in it. Until then the container is marked as being made, so
+it is never taken for one that nothing owns. A container that was being made
+for a chat when BuildDog quit or crashed is left with no owner. So is one
+whose chat started just before a crash, before the record named it, and that
+one may hold the chat's work. So these are never removed on their own. Each is
+listed in Settings › Machines › Containers, after the places, with Delete,
+which first says what would be lost, as Delete container does
+(`unownedChatContainers` in `shared/containers.ts`).
+
 **New chat.** The Container page, the one control that already says where a
 chat runs, lists "A fresh container on this Mac" and one row for each
 connected SSH machine. A row is shown only where Docker answers and the build

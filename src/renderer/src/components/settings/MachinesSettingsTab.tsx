@@ -283,11 +283,11 @@ export function MachinesSettingsTab({
       ) : null}
 
       {sshOn ? (
-        <section className="space-y-2">
-          <SettingsSectionTitle>{copy.settings.containerPlaces.containers}</SettingsSectionTitle>
-          <ContainerPlacesSection api={window.api} machines={sshMachines} />
-          <NewChatPlace machines={sshMachines} />
-        </section>
+        <ContainerPlacesSection
+          api={window.api}
+          machines={sshMachines}
+          after={<NewChatPlace machines={sshMachines} />}
+        />
       ) : null}
 
       {sshOn ? (

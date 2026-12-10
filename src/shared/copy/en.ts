@@ -2426,6 +2426,7 @@ export const en = {
         // src/main/environments/container/chat-containers.ts
         chatContainers: {
           containerOn: (where: string) => `Container on ${where}`,
+          startingTheChat: 'Starting the chat in it…',
           theCloneNeedsGitHubSignIn: (where: string) =>
             `The project could not be cloned, because GitHub is not signed in for the containers on ${where}. In Settings › Machines, open a container on ${where} and use Sign in › GitHub; every container there shares that sign-in.`,
           theChatDidNotStartIn: (where: string, said: string) =>
@@ -11684,6 +11685,9 @@ export const en = {
       installColimaTip: 'Runs brew install colima docker on this Mac. It can take a few minutes.',
       getDocker: 'Get Docker',
       installItWith: <T>(command: T) => [' Install Docker with ', command, '.'] as const,
+      noChatOwnsIt: 'No chat owns it. This happens when BuildDog stops while a chat is being started in it.',
+      delete: 'Delete',
+      deleteIt: (label: string) => `Delete ${label}`,
     },
     // src/renderer/src/components/settings/ConversationApprovalSettings.tsx
     conversationApprovalSettings: {

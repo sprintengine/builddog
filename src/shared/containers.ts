@@ -140,6 +140,19 @@ export function isChatContainer(
   return Boolean(saved?.container?.chat)
 }
 
+/**
+ * The chat containers that no chat owns: one that was being made for a chat
+ * when BuildDog quit or crashed, or one whose chat started but was never
+ * written down as its owner. Each is listed for the person to delete, never
+ * swept, since the second kind may hold a chat's work. One being made now
+ * (`working`) is not among them, nor is any that a chat owns.
+ */
+export function unownedChatContainers<T extends { container?: Pick<SavedContainer, 'chat'> | null; working?: boolean }>(
+  machines: readonly T[],
+): T[] {
+  return machines.filter((machine) => machine.container?.chat?.workspaceId === null && machine.working !== true)
+}
+
 /** Docker's names for what Studio makes: `sprintengine-` and sixteen hex digits. */
 export const CONTAINER_NAME = /^sprintengine-[a-f0-9]{16}$/u
 

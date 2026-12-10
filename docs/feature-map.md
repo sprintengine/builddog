@@ -358,8 +358,10 @@ Setting up a place (this computer or a connected SSH machine: whether it can mak
 Install Colima, Get Docker or the Linux install command): Settings ▸ Machines ▸ Containers,
 `src/renderer/src/components/settings/ContainerPlacesSection.tsx` and
 `src/renderer/src/components/settings/containerPlaces.ts`, with `installDocker` in
-`src/main/environments/container/container-machines.ts`. Tests:
-`src/renderer/src/components/settings/containerPlaces.test.ts` and
+`src/main/environments/container/container-machines.ts`. The chat containers that no chat owns are listed there
+too, each with Delete (`unownedChatContainers` in `src/shared/containers.ts`). Tests:
+`src/renderer/src/components/settings/containerPlaces.test.ts`,
+`src/renderer/src/components/settings/ContainerPlacesSection.test.tsx`, `src/shared/containers.test.ts` and
 `src/main/environments/container/container-machines.test.ts`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:

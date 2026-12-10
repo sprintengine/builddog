@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, test } from 'vitest'
+
+import type { DockerStatus } from '../../../../shared/containers'
+import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
+import { ConfirmDialogProvider } from '../ui'
+import { ContainerPlacesSection, type ContainerPlacesApi } from './ContainerPlacesSection'
+
+// Settings ▸ Machines ▸ Containers: each place says whether it can make
+// containers and offers its one next step, and the chat containers that no
+// chat owns are listed after the places, each with Delete.
+
+let root: Root
+let host: HTMLDivElement
+const calls: Array<[string, unknown]> = []
+let status: DockerStatus
+
+const api = {
+  containerDockerStatus: async () => status,
+  containerStartDocker: async (place: unknown) => {
+    calls.push(['start', place])
+    return { ...status, state: 'ready', canStart: null, version: '29.2.1', context: 'colima' }
+  },
+  containerInstallDocker: async (place: unknown) => (calls.push(['install', place]), status),
+  openExternal: async (url: string) => (calls.push(['open', url]), { ok: true }),
+  containerUnpushed: async (id: string) => (
+    calls.push(['unpushed', id]),
+    { ok: true, branches: [], dirty: [], detached: [], stashes: [], chatsRunning: null }
+  ),
+  sshEnvironmentForget: async (id: string) => (calls.push(['forget', id]), { ok: true as const }),
+} as unknown as ContainerPlacesApi
+
+const chatContainer = (id: string, workspaceId: string | null, working = false): SshEnvironmentSummary => ({
+  id,
+  label: 'Container on this Mac',
+  destination: `sprintengine-${id}`,
+  resolved: null,
+  environmentId: null,
+  settings: { keepRunning: true, paneTraffic: 'all', installDir: null, remoteDownload: false },
+  addedAt: 0,
+  container: {
+    host: { kind: 'local' },
+    name: `sprintengine-${id}`,
+    image: 'sprintengine-studio-agent:0123456789ab',
+    createdAt: 0,
+    chat: { workspaceId },
+  },
+  state: 'idle',
+  stateText: 'Not connected',
+  working,
+  action: null,
+  server: null,
+  notes: [],
+})
+
+const flush = async () => {
+  for (let i = 0; i < 6; i++) await act(async () => await Promise.resolve())
+}
+const buttons = (text: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('button')].filter((each) => each.textContent === text)
+
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  calls.length = 0
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+})
+
+async function render(machines: SshEnvironmentSummary[] = []) {
+  await act(async () =>
+    root.render(
+      <ConfirmDialogProvider>
+        <ContainerPlacesSection api={api} machines={machines} />
+      </ConfirmDialogProvider>,
+    ),
+  )
+  await flush()
+}
+
+test('a place with Colima stopped says so in one line and offers Start Colima, which asks again', async () => {
+  status = { state: 'stopped', words: '', imageReady: false, canStart: 'colima', os: 'Darwin' }
+  await render()
+  expect(host.textContent).toContain('Colima is installed but stopped, so it cannot make containers yet.')
+  await act(async () => buttons('Start Colima')[0]!.click())
+  await flush()
+  expect(calls).toEqual([['start', { kind: 'local' }]])
+  expect(host.textContent).toContain('Docker 29.2.1 is running (Colima), so it can make containers.')
+  expect(buttons('Start Colima')).toEqual([])
+})
+
+test('a Linux place with nothing installed is shown the command, and nothing is pressed for it', async () => {
+  status = { state: 'missing', words: '', imageReady: false, canStart: null, os: 'Linux' }
+  await render()
+  expect(host.textContent).toContain(
+    'Nothing that runs containers is installed. Install Docker with curl -fsSL https://get.docker.com | sh.',
+  )
+  expect(host.querySelectorAll('button').length).toBe(0)
+})
+
+test('the chat containers that no chat owns are listed with Delete, which says what would be lost first', async () => {
+  status = { state: 'ready', words: '', imageReady: true, canStart: null, version: '29.2.1' }
+  await render([
+    chatContainer('0123456789abcdef', null),
+    chatContainer('fedcba9876543210', 'chat-1'),
+    chatContainer('aaaaaaaaaaaaaaaa', null, true),
+  ])
+  const listed = [...host.querySelectorAll('[data-container-unowned]')].map((each) =>
+    each.getAttribute('data-container-unowned'),
+  )
+  // Never one that a chat owns, nor one that is being made now.
+  expect(listed).toEqual(['0123456789abcdef'])
+  await act(async () => buttons('Delete')[0]!.click())
+  await flush()
+  expect(calls).toEqual([['unpushed', '0123456789abcdef']])
+  expect(document.body.textContent).toContain('BuildDog could not ask its server whether a chat is running in it.')
+  await act(async () => buttons('Delete container').at(-1)!.click())
+  await flush()
+  expect(calls).toEqual([
+    ['unpushed', '0123456789abcdef'],
+    ['forget', '0123456789abcdef'],
+  ])
+})

@@ -1,22 +1,33 @@
 import React from 'react'
 
-import type { ContainerHost, DockerStatus } from '../../../../shared/containers'
+import { unownedChatContainers, type DockerStatus } from '../../../../shared/containers'
 import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
-import { ContainerGlyph, OutlineButton, ProviderRow, ProviderStateId, Tooltip, WorkingMark } from '../ui'
+import {
+  ContainerGlyph,
+  OutlineButton,
+  ProviderRow,
+  ProviderStateId,
+  Tooltip,
+  useConfirmDialog,
+  WorkingMark,
+} from '../ui'
+import { deleteContainer, type ContainerApi } from './ContainerMachinesSection'
 import { containerPlaces, forgetPlaceAnswer, placeKey, type FreshPlace } from '../workspace/agentComposer/ContainerMenu'
 import { placeLine, placeOffer, placeState } from './containerPlaces'
-import { SettingCard } from './SettingsAtoms'
+import { SettingCard, SettingsSectionTitle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
 // Settings ▸ Machines ▸ Containers (docs/design/container-chats.md): each
 // place, this computer or a connected SSH machine, in one row. Its line says
 // whether it can make containers, and its one action is the next thing that
-// BuildDog can honestly help with (`containerPlaces.ts`).
+// BuildDog can honestly help with (`containerPlaces.ts`). After the places
+// come the chat containers that no chat owns, each with Delete.
 
 export type ContainerPlacesApi = Pick<
   Window['api'],
   'containerDockerStatus' | 'containerStartDocker' | 'containerInstallDocker' | 'openExternal'
->
+> &
+  ContainerApi
 
 const words = copy.settings.containerPlaces
 
@@ -28,24 +39,79 @@ function placeName(place: FreshPlace): string {
 export function ContainerPlacesSection({
   api,
   machines,
-  children,
+  after,
 }: {
   api: ContainerPlacesApi
   machines: readonly SshEnvironmentSummary[]
-  /** What follows the places in the same card: rows that belong to a place, such as its unowned containers. */
-  children?: (place: ContainerHost) => React.ReactNode
-}): React.JSX.Element | null {
+  /** What follows the card in the same section: the setting for where new chats start. */
+  after?: React.ReactNode
+}): React.JSX.Element {
   const places = React.useMemo(() => containerPlaces(machines), [machines])
-  if (places.length === 0) return null
+  const unowned = React.useMemo(() => unownedChatContainers(machines), [machines])
+  // No place and nothing to delete: only the setting for new chats, which hides itself when it has nothing to offer.
+  if (places.length === 0 && unowned.length === 0) return <>{after}</>
   return (
-    <SettingCard as="ul" ariaLabel={words.containers}>
-      {places.map((place) => (
-        <React.Fragment key={placeKey(place.place)}>
-          <PlaceRow api={api} place={place} />
-          {children?.(place.place)}
-        </React.Fragment>
-      ))}
-    </SettingCard>
+    <section className="space-y-2">
+      <SettingsSectionTitle>{words.containers}</SettingsSectionTitle>
+      <SettingCard as="ul" ariaLabel={words.containers}>
+        {places.map((place) => (
+          <PlaceRow key={placeKey(place.place)} api={api} place={place} />
+        ))}
+        {unowned.map((machine) => (
+          <UnownedRow key={machine.id} api={api} machine={machine} />
+        ))}
+      </SettingCard>
+      {after}
+    </section>
+  )
+}
+
+/**
+ * A chat container that no chat owns: made for a chat when BuildDog quit or
+ * crashed. Listed to be deleted, after what would be lost is said, never
+ * swept: a crash after its chat started also leaves it with no owner.
+ */
+function UnownedRow({ api, machine }: { api: ContainerPlacesApi; machine: SshEnvironmentSummary }) {
+  const { confirm: askFirst } = useConfirmDialog()
+  const [deleting, setDeleting] = React.useState(false)
+  const [problem, setProblem] = React.useState<string | null>(null)
+  const remove = async () => {
+    setDeleting(true)
+    setProblem(null)
+    try {
+      const outcome = await deleteContainer(machine, api, askFirst)
+      if (outcome.message) setProblem(outcome.message)
+    } finally {
+      setDeleting(false)
+    }
+  }
+  return (
+    <ProviderRow
+      as="li"
+      surface="card"
+      icon={
+        <span aria-hidden="true" className="inline-flex text-[color:var(--text-muted)]">
+          <ContainerGlyph className="size-icon-lg" />
+        </span>
+      }
+      recessed
+      name={machine.label}
+      stateLine={
+        <span data-container-unowned={machine.id}>
+          {words.noChatOwnsIt}
+          {problem ? <span className="block text-[color:var(--tone-warn)]">{problem}</span> : null}
+        </span>
+      }
+      actions={
+        deleting ? (
+          <WorkingMark label={copy.settings.containerMachinesSection.lookingForUnpushedWork} />
+        ) : (
+          <OutlineButton size="xs" aria-label={words.deleteIt(machine.label)} onClick={() => void remove()}>
+            {words.delete}
+          </OutlineButton>
+        )
+      }
+    />
   )
 }
 
