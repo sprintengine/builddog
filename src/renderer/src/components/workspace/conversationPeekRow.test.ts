@@ -400,7 +400,7 @@ test('conversationPeekRow', async () => {
       [472, 667],
     )
     assert.deepEqual(second?.agent.pullRequests, [], 'another agent of the chat has its own, here none')
-    assert.equal(first?.agent.name, 'Docs agent')
+    assert.equal(first?.agent.name, 'A chat', 'a chat’s agent is listed by its chat’s title, never by its own name')
     assert.equal(first?.agent.cli, 'claude-code', 'a chat says what it runs on, as a terminal agent does')
     assert.equal(first?.servers?.length, 1)
     first?.open?.()

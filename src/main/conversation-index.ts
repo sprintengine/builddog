@@ -16,6 +16,7 @@ import type {
   ConversationThread,
   ConversationWorkspaceKey,
 } from '../shared/conversation-index'
+import { firstMessageWords } from '../shared/agent-state'
 import { quotesToInlineText } from '../shared/chat-quotes'
 import { copy } from '../shared/copy'
 
@@ -410,6 +411,6 @@ function foldEvent(fold: ThreadFold, event: ConversationEvent): void {
 }
 /** A generated-title service can replace this ladder rung without changing index ownership. */
 export function firstMessageTitle(value: string): string {
-  return value.trim().replace(/\s+/gu, ' ').slice(0, 60) || copy.main.conversationIndex.newConversation
+  return firstMessageWords(value) || copy.main.conversationIndex.newConversation
 }
 const sorted = (threads: ConversationThread[]) => [...threads].sort((a, b) => b.updatedAt - a.updatedAt)

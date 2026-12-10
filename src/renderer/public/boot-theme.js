@@ -86,6 +86,7 @@
     '--terminal-ansi-bright-cyan',
     '--terminal-ansi-bright-white',
     '--shadow-drawer',
+    '--side-lines',
   ]
   var BYTE = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)'
   var ALPHA = '(?:0|1|0?\\.\\d{1,4}|1\\.0{1,4})'

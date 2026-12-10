@@ -37,6 +37,7 @@ afterEach(() => resetRemoteConversationFacts())
 test('a listed chat is filed by its pairing and session, with what its tab draws', () => {
   publishRemoteConversationList('c1', [conversation()])
   assert.deepEqual(read().get(KEY), {
+    title: 'Agent one',
     cli: 'claude-code',
     modelId: 'opus',
     phase: 'completed',

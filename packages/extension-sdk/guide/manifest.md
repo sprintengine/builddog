@@ -152,7 +152,9 @@ answers the least tier a manifest needs.
   The colour names are BuildDog's own (`THEME_COLOR_VARIABLES` in the SDK
   lists every one): the surfaces, the inks, the hairlines, the accent, the
   status tones, the diff and code colours, the scrollbar, the overlay, the
-  terminal and its sixteen colours, and the drawer's shadow. Seven are
+  terminal and its sixteen colours, and the drawer's shadow. `sideLines`, if
+  a theme sets it, draws fine diagonal lines in that colour over the app rail
+  and the chat list; a theme without it has none. Seven are
   required: `bgApp`, `bgSurface`, `bgSurfaceRaised`, `textStrong`,
   `textDefault`, `textMuted` and `accent`. BuildDog works out the hover,
   selection and hairline colours, the accent's softer fills, the scrollbar

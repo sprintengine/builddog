@@ -67,21 +67,17 @@ export interface ChatListRow {
 }
 
 /**
- * What a row is called. The title summary leads, never the agent's name: a
- * list of "Dara Clune", "Oscar Doran" says nothing about what any of them is
- * doing. The summary is the chat's title as the
- * desktop's sidebar shows it, where the desktop lists one (`chatTitle`), else
- * the workspace's name. The agent's name joins only when a workspace holds
- * more than one chat, where it is what tells them apart, as a tab's name does
- * on the desktop. A desktop that gave neither leaves the thread's own title,
- * which is the best there is.
+ * What a row is called: the title that the desktop lists this agent by
+ * (`agentTitle`), which is the chat's title for a chat's first agent and the
+ * agent's own first message for a later one, so two rows never say the same.
+ * An older desktop sends none, and the row goes by the chat's title
+ * (`chatTitle`), else the workspace's name. An agent is never named (owner
+ * ruling 2026-12-09): an older desktop's `title` is the agent's name, which is
+ * an address, so it answers only when nothing else does.
  */
-export function chatRowTitle(row: ChatListRow): { title: string; agent: string | null } {
-  const agentName = row.thread.title.trim();
-  const summary = row.thread.chatTitle?.trim() || row.workspaceTitle?.trim();
-  if (!summary) return { title: agentName || copy.phone.conversations.conversationListLogic.chat, agent: null };
-  const agent = (row.workspaceChats ?? 1) > 1 && agentName && agentName !== summary ? agentName : null;
-  return { title: summary, agent };
+export function chatRowTitle(row: ChatListRow): { title: string } {
+  const summary = row.thread.agentTitle?.trim() || row.thread.chatTitle?.trim() || row.workspaceTitle?.trim();
+  return { title: summary || row.thread.title.trim() || copy.phone.conversations.conversationListLogic.chat };
 }
 
 /**

@@ -6254,9 +6254,9 @@ export const en = {
     },
     // src/main/agent-notifications.ts
     agentNotifications: {
-      waitingForYou: (who: string | null) => (who ? `${who} is waiting for you.` : 'Waiting for you.'),
-      stoppedWithAnError: (who: string | null) => (who ? `${who} stopped with an error.` : 'Stopped with an error.'),
-      finished: (who: string | null) => (who ? `${who} finished.` : 'Finished.'),
+      waitingForYou: 'Waiting for you.',
+      stoppedWithAnError: 'Stopped with an error.',
+      finished: 'Finished.',
     },
     // src/main/agent-launch-notices.ts
     agentLaunchNotices: {
@@ -12311,6 +12311,12 @@ export const en = {
       noErrors: 'No errors',
       noWarnings: 'No warnings',
     },
+    // src/renderer/src/components/settings/RunSetupAgainSetting.tsx
+    runSetupAgainSetting: {
+      firstRunSetup: 'First-run setup',
+      walkThroughTheSetupAgain: 'Walk through the steps that a new install starts with.',
+      runSetupAgain: 'Run setup again',
+    },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsPanel: {
       general: 'General',
@@ -13030,10 +13036,326 @@ export const en = {
       createdInThisProject: 'created in this project',
     },
   },
+  // First-run setup: src/renderer/src/components/setup/. The frame's own words
+  // come first. Each step then has a block of its own, named by the step's id,
+  // and a step's file reads only its own block, so the builder of one step
+  // adds words inside that block and nowhere else. A headline is two lines,
+  // and the second is drawn in cream.
+  setup: {
+    // src/renderer/src/components/setup/SetupSurface.tsx
+    frame: {
+      back: 'Back',
+      skip: 'Skip',
+      continue: 'Continue',
+      finish: 'Finish',
+      notNow: 'Not now',
+      done: 'Done',
+      progress: (step: number, of: number) => `Step ${step} of ${of}`,
+      setUp: 'Set up',
+    },
+
+    // src/renderer/src/components/setup/steps/welcome.tsx
+    welcome: {
+      headline: ['Your agents,', 'one good home.'],
+      sentence:
+        'Setup takes about two minutes. Everything already has a sensible answer, so you can press Continue the whole way.',
+      action: 'Get started',
+    },
+
+    // src/renderer/src/components/setup/steps/agents.tsx
+    agents: {
+      headline: ['Pick your', 'agents.'],
+      sentence: 'Add the agents that you want to work with now, or later from Settings.',
+      // The rows, and the installs that setupAgents.ts runs.
+      looking: 'Looking for the agents that BuildDog can run…',
+      listFailed: (reason: string | null) =>
+        reason ? `The list of agents could not be loaded: ${reason}` : 'The list of agents could not be loaded.',
+      checkFailed: (reason: string | null) =>
+        reason
+          ? `BuildDog could not check which agents are on this computer: ${reason}`
+          : 'BuildDog could not check which agents are on this computer.',
+      versionInstalled: (version: string) => `Version ${version} is installed`,
+      installed: 'Installed',
+      notInstalled: 'Not installed',
+      checking: 'Checking whether it is installed…',
+      couldNotCheck: 'BuildDog could not check whether it is installed',
+      installing: 'Installing…',
+      installingName: (name: string) => `Installing ${name}`,
+      didNotInstall: 'The install did not finish',
+      install: 'Install',
+      installName: (name: string) => `Install ${name}`,
+      default: 'Default',
+      makeDefault: 'Make default',
+      makeNameDefault: (name: string) => `Make ${name} the default`,
+      showMore: (count: number) => `Show ${count} more`,
+      noneInstalled: 'A chat needs at least one agent. Install one here, or later from Settings.',
+      noInstaller: (name: string) => `BuildDog has no way to install ${name} on this computer.`,
+      methodUnavailable: (name: string, method: string, reason: string | null) =>
+        reason
+          ? `${name} could not be installed with ${method}, because ${reason}.`
+          : `${name} could not be installed with ${method} on this computer.`,
+      installFailed: (name: string, reason: string | null) =>
+        reason ? `${name} could not be installed: ${reason}` : `${name} could not be installed.`,
+      // The sign-in in the row of an agent that setup installed.
+      signInToFinish: 'Installed. Sign in through your browser to finish.',
+      signIn: 'Sign in',
+      signInName: (name: string) => `Sign in to ${name}`,
+      startingSignIn: 'Starting the sign-in.',
+      typeCode: 'Type this code on the page that opened in your browser:',
+      finishInBrowser: 'Finish signing in on the page that opened in your browser.',
+      pasteCode: 'Paste the code that the page shows, then press Return.',
+      codeFromPage: 'The code from the page',
+      openPage: 'Open the page',
+      signInFailed: (message: string) => `The sign-in did not finish. ${message}`,
+    },
+
+    // src/renderer/src/components/setup/steps/look.tsx
+    look: {
+      headline: ['Make it', 'yours.'],
+      sentence: 'Pick a theme. You can change it at any time.',
+      themes: 'Themes',
+    },
+
+    // src/renderer/src/components/setup/steps/behave.tsx
+    behave: {
+      headline: ['How should', 'agents behave?'],
+      sentence: 'Three habits that people set once. The usual choice is already picked.',
+      followUpQuestion: 'When you send a message while an agent is working',
+      queue: 'It waits its turn',
+      queueDescription: 'The agent finishes what it is doing, then reads your message.',
+      steer: 'It steers the agent',
+      steerDescription: 'The agent reads your message straight away and changes course.',
+      permissionQuestion: 'Before an agent runs a command or edits a file',
+      manual: 'Ask me',
+      manualDescription: 'You approve each one.',
+      auto: 'Decide for me',
+      autoDescription: 'It asks only when something looks risky.',
+      bypass: 'Never ask',
+      bypassDescription: 'For a machine that you can throw away.',
+      worktree: 'Give every chat its own copy of the code',
+      worktreeDescription: 'Agents work in separate git worktrees, so they never trip over each other.',
+    },
+
+    // src/renderer/src/components/setup/steps/projects.tsx
+    projects: {
+      headline: ['Where do', 'you work?'],
+      sentence: 'A project is a folder of code that your agents work in. Bring in as many as you like.',
+      name: 'Projects',
+      clone: 'Clone a repository',
+      cloneDescription: 'Sign in to GitHub or GitLab, and choose from your own repositories.',
+      addFolder: 'Add a folder',
+      addFolderDescription: 'Choose one that is already on this computer.',
+      addFolderFailed: (message: string) => `That folder could not be added. ${message}`,
+      remove: 'Remove',
+      found: 'Folders where you already use an agent',
+      foundLooking: 'Claude Code and Codex keep their chats by folder. We are looking through them now.',
+      foundCount: (count: number) =>
+        count === 1
+          ? 'Claude Code and Codex keep their chats by folder, so we can see one of them.'
+          : `Claude Code and Codex keep their chats by folder, so we can see ${count} of them.`,
+      folderDetail: (chats: number, lastUsed: string) =>
+        `${chats} ${chats === 1 ? 'chat' : 'chats'}, last used ${lastUsed}`,
+      lastUsedToday: 'today',
+      lastUsedYesterday: 'yesterday',
+      lastUsedOnDay: (day: string) => `on ${day}`,
+      lastUsedInMonth: (month: string) => `in ${month}`,
+    },
+
+    // src/renderer/src/components/setup/steps/clone.tsx
+    clone: {
+      headline: ['Clone your', 'repositories.'],
+      sentence: 'Sign in once, then tick the repositories to bring down.',
+      name: 'Clone a repository',
+      // A provider's row, in the order its states come.
+      giteaName: 'Gitea, Forgejo and Codeberg',
+      checking: 'Checking whether its command-line tool is here.',
+      needsTool: (provider: string) => `It needs ${provider}’s command-line tool. We install it for you.`,
+      needsTea: 'It needs the tea command-line tool. We install it for you.',
+      setUp: 'Set up',
+      installing: (provider: string) => `Installing ${provider}’s command-line tool.`,
+      installingTea: 'Installing the tea command-line tool.',
+      installByHand: (command: string) => `Run ${command} in a terminal, then check again.`,
+      installFromPage: 'Install it from its own page, then check again.',
+      itsPage: 'Open its page',
+      checkAgain: 'Check again',
+      couldNotInstall: (message: string) => `It could not be installed. ${message}`,
+      tryAgain: 'Try again',
+      couldNotCheck: 'We could not tell whether its command-line tool is here.',
+      signInToFinish: 'Installed. Sign in through your browser to finish.',
+      signInToServer: 'Installed. Type your server’s address, then sign in through your browser.',
+      serverAddress: 'Your server’s address',
+      signIn: 'Sign in',
+      startingSignIn: 'Starting the sign-in.',
+      typeCode: 'Type this code on the page that opened in your browser:',
+      finishInBrowser: 'Finish signing in on the page that opened in your browser.',
+      openPage: 'Open the page',
+      signInFailed: (message: string) => `The sign-in did not finish. ${message}`,
+      signedInAs: (login: string) => `Signed in as ${login}`,
+      // The repositories.
+      search: (count: number) => (count > 0 ? `Search your ${count} repositories` : 'Search your repositories'),
+      loading: 'Loading your repositories.',
+      noRepositories: 'This account has no repositories yet.',
+      noMatch: 'No repository has that name.',
+      updatedToday: 'Updated today',
+      updatedYesterday: 'Updated yesterday',
+      updatedOn: (weekday: string) => `Updated on ${weekday}`,
+      updatedLastWeek: 'Updated last week',
+      updatedIn: (when: string) => `Updated in ${when}`,
+      cloneInto: 'We clone them into',
+      chooseFolder: 'Choose the folder that repositories are cloned into',
+      cloned: 'Cloned',
+      alreadyHere: 'Already here, so it was not cloned again',
+      waiting: 'Waiting for its turn',
+      // What the main process says back.
+      service: {
+        notInstalled: (tool: string) => `${tool} is not installed on this computer.`,
+        noHomebrew: 'Homebrew is not installed on this computer, so the tool cannot be installed for you.',
+        homebrewFailed: (detail: string) => `Homebrew could not install it: ${detail}`,
+        homebrewTimedOut: 'Homebrew took longer than fifteen minutes, so it was stopped.',
+        noToolFolder: 'This copy of BuildDog has no folder of its own for command-line tools.',
+        noReleaseForThisComputer: 'GitHub publishes no release of its tool for this kind of computer.',
+        couldNotReachGitHub: (detail: string) => `GitHub’s releases could not be reached: ${detail}`,
+        httpStatus: (status: number) => `GitHub answered with HTTP ${status}.`,
+        unexpectedRelease: 'GitHub’s latest release did not name a version.',
+        checksumMismatch: 'The download did not match the checksum that GitHub publishes, so it was thrown away.',
+        couldNotUnpack: (detail: string) => `The download could not be unpacked: ${detail}`,
+        couldNotList: (provider: string, detail: string) => `${provider} did not list your repositories. ${detail}`,
+        unreadableList: (provider: string) => `${provider} answered with a list that could not be read.`,
+      },
+    },
+
+    // src/renderer/src/components/setup/steps/chats.tsx
+    chats: {
+      headline: ['Bring your', 'chats along.'],
+      sentence:
+        'Your Claude Code and Codex chats can carry on here. We copy them, and the originals stay where they are.',
+      today: 'Today',
+      thisWeek: 'This week',
+      thisMonth: 'This month',
+      older: 'Older',
+      chooseOneByOne: (group: string) => `Choose each chat in the ${group} group`,
+      sessionPlace: (agent: string, folder: string) => `${agent}, in ${folder}`,
+      willArrive: (count: number) =>
+        count === 1 ? 'One chat will be here when you finish.' : `${count} chats will be here when you finish.`,
+      noneWillArrive: 'No chats will come across. You can bring them in later from Settings.',
+      bringNone: 'Bring none',
+      looking: 'We are looking for the chats that Claude Code and Codex keep on this computer.',
+      nothingToBring: 'There are no Claude Code or Codex chats on this computer to bring in.',
+      scanFailed: (message: string) => `We could not read the chats that Claude Code and Codex keep. ${message}`,
+    },
+
+    // src/renderer/src/components/setup/steps/pack.tsx
+    pack: {
+      headline: ['Build your', 'pack.'],
+      sentence: 'Add your other computers, your phone and the tools that your agents work with. Each one is optional.',
+      name: 'Your pack',
+    },
+
+    // src/renderer/src/components/setup/steps/machines.tsx
+    machines: {
+      headline: ['Reach your', 'other computers.'],
+      sentence: 'A chat looks and works the same whichever machine it runs on.',
+      name: 'Other computers',
+      summary: 'Link your Macs and servers over Tailscale or SSH.',
+      missing: 'Tailscale is not on this computer yet',
+      whatItIs: 'It joins your computers into one private network.',
+      getTailscale: 'Get Tailscale',
+      signedOut: 'Tailscale is installed but not connected',
+      signIn: 'Open Tailscale and sign in, and this page carries on by itself.',
+      installed: 'Tailscale is installed',
+      turnOnSentence: 'Turn on remote access, and we will look for your other computers.',
+      turnOn: 'Turn on',
+      didNotStart: 'Remote access did not start',
+      tryAgain: 'Try again',
+      looking: 'Looking for your computers',
+      lookingSentence: 'Asking Tailscale which machines are on your network.',
+      noneYet: 'No other computers are on your network yet',
+      noneYetSentence: 'Sign in to Tailscale on another computer, and it shows up here.',
+      running: 'BuildDog is running there',
+      pair: 'Pair',
+      asking: (name: string) => `Asking ${name} to pair`,
+      install: 'Install',
+      canInstall: 'No BuildDog there yet. We can install it over SSH.',
+      notAnswering: 'BuildDog is not answering there.',
+      asleep: 'Asleep',
+      connected: 'Connected',
+      fromConfig: 'From your SSH config',
+      byHand: 'Or add a machine by hand, as user@host',
+      byHandLabel: 'Add a machine by its SSH address',
+      note: "Install puts BuildDog's server on that computer over SSH. Pair links to a BuildDog that is already running there.",
+      linkInSettings: 'A pairing link for a phone or another device is made in Settings, under Remote.',
+      didNotWork: 'That did not work.',
+    },
+
+    // src/renderer/src/components/setup/steps/phone.tsx
+    phone: {
+      headline: ['Take it', 'with you.'],
+      sentence: 'Your phone talks to this computer over your own Tailscale network. Nothing goes through our servers.',
+      name: 'Your phone',
+      summary: 'Watch and steer agents from anywhere.',
+      scan: 'Scan this with your phone’s camera.',
+      scanNote: 'It opens BuildDog on the phone and pairs it with this computer.',
+      qrLabel: 'The code that pairs your phone',
+      copyLink: 'Copy the link instead',
+      copied: 'The link is copied. Paste it in the phone app.',
+      couldNotCopy: 'The link could not be copied.',
+      off: 'Your phone needs remote access over Tailscale, and it is turned off.',
+      turnOn: 'Turn it on',
+      noTailscale: 'Your phone reaches this computer through Tailscale, which is not running here.',
+      notListening: 'Remote access is on, but it could not start.',
+      tryAgain: 'Try again',
+      paired: (name: string) => `${name} is paired with this computer.`,
+      couldNotMakeCode: 'The pairing code could not be made.',
+    },
+
+    // src/renderer/src/components/setup/steps/extensions.tsx
+    extensions: {
+      headline: ['Build your', 'dev environment.'],
+      sentence: 'Extensions add panels and tools to the app. Turn on the ones you want, and we install them.',
+      name: 'Extensions',
+      summary: 'Add panels and tools to the app.',
+      nothingYet: 'There are no extensions to add yet.',
+      reading: 'Reading the extension catalogue.',
+      couldNotRead: (message: string) => `The extension catalogue could not be read. ${message}`,
+      couldNotInstall: (name: string, message: string) => `${name} could not be installed. ${message}`,
+      installed: 'Installed',
+    },
+
+    // src/renderer/src/components/setup/steps/plugins.tsx
+    plugins: {
+      headline: ['Plug in', 'your tools.'],
+      sentence: 'A plugin lets every agent read and act in a tool that you already use.',
+      name: 'Connectors and plugins',
+      summary: 'Give agents your issue tracker, docs and data.',
+      search: 'Search every plugin',
+      add: 'Add',
+      added: 'Added',
+      addName: (name: string) => `Add ${name}`,
+      noMatch: 'No plugin matches that.',
+      reading: 'Reading the plugin catalogues.',
+      couldNotRead: (message: string) => `The plugin catalogues could not be read. ${message}`,
+      needsProject: 'A plugin is added to a project, so add a project first.',
+      couldNotAdd: (name: string, message: string) => `${name} could not be added. ${message}`,
+    },
+
+    // src/renderer/src/components/setup/steps/done.tsx
+    done: {
+      headline: ['Good dog.', 'You’re all set.'],
+      sentence: 'Everything that you picked is ready. Your chat list appears once you send your first message.',
+      action: 'Start your first chat',
+    },
+  },
   shared: {
+    // src/shared/agent-state.ts
+    agentState: {
+      untitledChat: 'Untitled chat',
+      newAgent: 'New agent',
+    },
     // src/shared/app-theme.ts
     appTheme: {
       matchSystem: 'Match system',
+      buildDogLight: 'BuildDog Light',
+      buildDogDark: 'BuildDog Dark',
       dark: 'Dark',
       light: 'Light',
       paper: 'Paper',

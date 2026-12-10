@@ -215,6 +215,11 @@ export type ElectronApi = {
    * the device's own size. 1 where there is no window to zoom.
    */
   getWindowZoomFactor: () => number
+  /**
+   * Fit this window to first-run setup (`true`), or give it back the size and
+   * place that it had before setup (`false`). Main remembers the earlier size.
+   */
+  windowFitFirstRunSetup: (setup: boolean) => Promise<void>
   createWorkspaceWindow: (input: CreateWorkspaceWindowInput) => Promise<CreateWorkspaceWindowResult>
   openAuxWindow: (input: OpenAuxWindowInput) => Promise<OpenAuxWindowResult>
   onAuxWindowRetarget: (cb: (payload: AuxWindowRetargetPayload) => void) => () => void

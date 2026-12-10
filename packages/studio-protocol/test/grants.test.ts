@@ -177,6 +177,9 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'github.cancelClone',
   'github.newProject',
   'github.cloneProgress',
+  // A forge's own tool: installed here, and what its sign-in here can see.
+  'versionControl.install',
+  'versionControl.listRepositories',
   // The pool of worktrees Studio's agents run in, and the agents' worktrees.
   'worktrees.poolSnapshot',
   'worktrees.poolSettings',

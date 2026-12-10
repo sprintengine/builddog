@@ -63,10 +63,11 @@ test('a failed turn says so', () => {
   assert.equal(shown[0]?.body, 'Stopped with an error.')
 })
 
-test('a chat with several agents names the one that finished', () => {
-  const { notifier, shown } = harness({ label: { title: 'Pricing page polish', agentName: 'Reviewer' } })
+test('a chat is known by its title alone, with no agent named in the body', () => {
+  const { notifier, shown } = harness({ label: { title: 'Pricing page polish' } })
   notifier.onAgentPhase(phase({}))
-  assert.equal(shown[0]?.body, 'Reviewer finished.')
+  assert.equal(shown[0]?.title, 'Pricing page polish')
+  assert.equal(shown[0]?.body, 'Finished.')
 })
 
 test('banner and sound plays the sound', () => {

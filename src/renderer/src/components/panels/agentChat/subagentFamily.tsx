@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useRef, type JSX, type ReactNode } from 'react'
+import { agentDisplayTitle } from '../../../../../shared/agent-state'
 import { subagentEnded } from '../../../../../shared/conversation/subagentStatus'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import type { AgentCli } from '../../../../../shared/workspace'
@@ -259,7 +260,10 @@ function FamilyReader({
     [viewed.remote, named, hereChats],
   )
   const rootBinding = root?.binding ?? viewed.binding
-  const rootName = rootBinding.agent.name
+  const rootName = agentDisplayTitle(
+    rootBinding.agent,
+    rootBinding.workspace ? rootBinding.workspace.name : rootBinding.agent.name,
+  )
   const rootProvider = rootBinding.agent.conversation.providerId
   const viewedProvider = viewed.binding.agent.conversation.providerId
   const rootSubagents = root?.remote?.subagents

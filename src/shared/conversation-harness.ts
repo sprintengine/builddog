@@ -75,6 +75,21 @@ const CONVERSATION_SIGN_IN: Readonly<Record<string, { name: string; args: readon
   antigravity: { name: 'Antigravity', args: ['acp', '--login'] },
 }
 
+/**
+ * The agent CLIs whose own login runs with no terminal, as the server's
+ * sign-in table has them (`SIGN_IN_FLOWS`, machine-sign-in.ts): first-run
+ * setup offers Sign in in their rows, since setup covers the window and its
+ * terminals.
+ */
+export const NO_TERMINAL_SIGN_IN_CLIS: readonly string[] = [
+  'claude-code',
+  'codex',
+  'cursor',
+  'grok',
+  'kimi-code',
+  'muse',
+]
+
 /** How a chat's CLI signs back in from a terminal, or null when Studio cannot open that for it. */
 export function conversationSignIn(cli: string | null | undefined): { name: string; args: readonly string[] } | null {
   return (cli && Object.hasOwn(CONVERSATION_SIGN_IN, cli) && CONVERSATION_SIGN_IN[cli]) || null

@@ -188,22 +188,22 @@ async function setup() {
       })
     }
   }
-  const tabButton = (name: string): Element => {
-    const button = [...container.querySelectorAll('.flexlayout__tab_button')].find((candidate) =>
-      (candidate.textContent ?? '').includes(name),
-    )
-    assert.ok(button, `${name} has a tab`)
+  // A chat's tab says its chat's title, which two chats of one workspace
+  // share, so a tab is found by its own id.
+  const tabButton = (tabId: string): Element => {
+    const button = container.querySelector(`[id="flexlayout-tabbutton-${tabId}"]`)
+    assert.ok(button, `${tabId} has a tab`)
     return button
   }
-  const openMenu = async (name: string): Promise<HTMLElement> => {
+  const openMenu = async (tabId: string): Promise<HTMLElement> => {
     act(() => {
-      tabButton(name).dispatchEvent(
+      tabButton(tabId).dispatchEvent(
         new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 20 }),
       )
     })
     await settle()
-    const menu = dom.window.document.querySelector<HTMLElement>(`[role="menu"][aria-label="Tab actions: ${name}"]`)
-    assert.ok(menu, `${name}'s menu opens`)
+    const menu = dom.window.document.querySelector<HTMLElement>(`[role="menu"][aria-label^="Tab actions: "]`)
+    assert.ok(menu, `${tabId}'s menu opens`)
     return menu
   }
   const closeMenu = async (): Promise<void> => {
@@ -240,7 +240,7 @@ afterAll(() => {
 
 test('a chat’s menu has Export chat right after Replay conversation, and it opens its flyout from the keyboard', async () => {
   const { dom, act, settle, openMenu, closeMenu, rows, exportRow } = strip
-  const menu = await openMenu('Release notes')
+  const menu = await openMenu('chat-1')
   const order = rows(menu)
   assert.equal(order[order.indexOf('Replay conversation') + 1], 'Export chat', order.join(' | '))
   const row = exportRow(menu)
@@ -259,7 +259,7 @@ test('a chat’s menu has Export chat right after Replay conversation, and it op
 
 test('choosing a row closes the menu, reads that chat from its Studio and asks the shell for that export', async () => {
   const { dom, act, settle, openMenu, exportRow, exports, useToastStore } = strip
-  const menu = await openMenu('Release notes')
+  const menu = await openMenu('chat-1')
   act(() => exportRow(menu)!.click())
   await settle()
   const flyout = dom.window.document.querySelector<HTMLElement>('[role="menu"][aria-label="Export chat"]')!
@@ -281,7 +281,7 @@ test('choosing a row closes the menu, reads that chat from its Studio and asks t
 
 test('a chat with no message yet has the row, off, saying why', async () => {
   const { openMenu, closeMenu, exportRow } = strip
-  const menu = await openMenu('New chat')
+  const menu = await openMenu('chat-2')
   const off = exportRow(menu)
   assert.ok(off?.disabled, 'Export chat is off for an empty chat')
   assert.match(off.textContent ?? '', /No messages yet/u)
@@ -290,7 +290,7 @@ test('a chat with no message yet has the row, off, saying why', async () => {
 
 test('a terminal has no conversation to export', async () => {
   const { openMenu, closeMenu, rows, exportRow } = strip
-  const menu = await openMenu('zsh')
+  const menu = await openMenu('term-1')
   assert.equal(exportRow(menu), undefined)
   assert.ok(!rows(menu).some((label) => label.startsWith('Export')))
   await closeMenu()
@@ -310,7 +310,7 @@ test('a paired machine’s chat replays and exports from its tab, through its pa
     exportChat: (action) => asked.push(action),
   })
   try {
-    const menu = await openMenu('Parser review')
+    const menu = await openMenu('mesh-conversation:c1:rw1:agent-there')
     const order = rows(menu)
     assert.ok(order.includes('Replay conversation'), order.join(' | '))
     const row = exportRow(menu)

@@ -1,4 +1,5 @@
 import type { StudioAgentProcess, StudioBrowserTab } from '../../../../../../packages/studio-protocol/src/public'
+import { agentDisplayTitle, isSubagentRecord } from '../../../../../shared/agent-state'
 import { copy } from '../../../../../shared/copy'
 
 // What the Processes list draws, worked out apart from the drawing: rows
@@ -6,7 +7,7 @@ import { copy } from '../../../../../shared/copy'
 // window knows, and how long things have run in words.
 
 /** What the window knows of a chat: its name and its agents' names. */
-export type KnownChat = { name: string; agents: Readonly<Record<string, { name: string }>> }
+export type KnownChat = { name: string; agents: Readonly<Record<string, { name: string; subagentOf?: unknown }>> }
 
 export type ProcessGroup = {
   key: string
@@ -17,7 +18,11 @@ export type ProcessGroup = {
   leftBehind: StudioAgentProcess[]
 }
 
-/** The words for a chat a row came from: `name · agent`, the name alone, or not open any more. */
+/**
+ * The words for a chat a row came from: its title, its title and a sub-agent's
+ * own title after it, or that it is not open any more. A chat's agent is not
+ * named (`agentDisplayTitle`).
+ */
 export function chatLabel(
   workspaceId: string,
   agentId: string | undefined,
@@ -25,8 +30,9 @@ export function chatLabel(
 ): { label: string; known: boolean } {
   const chat = chats.get(workspaceId)
   if (!chat) return { label: copy.workspace.topbar.processesPopover.chatNoLongerOpen, known: false }
-  const agent = agentId ? chat.agents[agentId]?.name : undefined
-  return { label: agent && agent !== chat.name ? `${chat.name} · ${agent}` : chat.name, known: true }
+  const agent = agentId ? chat.agents[agentId] : undefined
+  const subagent = isSubagentRecord(agent) ? agentDisplayTitle(agent, chat.name) : null
+  return { label: subagent ? `${chat.name} · ${subagent}` : chat.name, known: true }
 }
 
 /**

@@ -60,7 +60,7 @@ test('rows are grouped by chat, named from what the window knows, and a closed c
     CHATS,
   )
   expect(groups.map((group) => [group.label, group.rows.map((entry) => entry.id), group.leftBehind.length])).toEqual([
-    ['Website · Builder', ['1-1', '3-1'], 1],
+    ['Website', ['1-1', '3-1'], 1],
     ['Chat no longer open', ['2-1'], 1],
   ])
   expect(chatLabel('ws-1', undefined, CHATS).label).toBe('Website')
@@ -127,7 +127,8 @@ test('each row says its state and age in words, and Stop, Stop all and Close sen
   const text = el.textContent ?? ''
   expect(text).toContain('Browser tabs')
   expect(text).toContain('Playing sound')
-  expect(text).toContain('Website · Builder')
+  expect(text).toContain('Website')
+  expect(text).not.toContain('Builder')
   expect(text).toContain('Left behind')
   expect(text).toContain(':5173')
   expect(text).toContain('running 9 days')

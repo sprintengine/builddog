@@ -19,17 +19,14 @@ function event(overrides: Partial<TerminalPromptUndelivered> = {}): TerminalProm
   }
 }
 
-test('the notice names the agent and says why nothing was typed, for every reason', () => {
+test('the notice names the CLI, never the agent’s name, and says why nothing was typed, for every reason', () => {
   const exited = undeliveredPromptNotice(event(), displayName)
-  assert.equal(exited.title, 'Iris did not get your first message')
+  assert.equal(exited.title, 'Kimi Code did not get your first message')
   assert.match(exited.message, /^Kimi Code exited before it was ready/)
   assert.match(exited.message, /Copy message/)
 
   assert.match(undeliveredPromptNotice(event({ reason: 'not-ready' }), displayName).message, /message box in time/)
   assert.match(undeliveredPromptNotice(event({ reason: 'write-failed' }), displayName).message, /stopped taking input/)
-
-  const unnamed = undeliveredPromptNotice(event({ agentName: undefined }), displayName)
-  assert.equal(unnamed.title, 'Kimi Code did not get your first message')
 })
 
 test('the log row keeps the message exactly as written, and names where it came from', () => {
@@ -40,7 +37,7 @@ test('the log row keeps the message exactly as written, and names where it came 
     timestamp: '2026-09-24T12:00:00.000Z',
     level: 'error',
     source: 'terminal',
-    title: 'Iris did not get your first message',
+    title: 'Kimi Code did not get your first message',
     message: undeliveredPromptNotice(event(), displayName).message,
     returnedPrompt: 'Refactor the parser\nand keep the tests green',
     sessionId: 'sid',
@@ -58,7 +55,7 @@ test('the message goes to the chat it was written for, under the log row id', ()
     id: 'n-1',
     workspaceId: 'ws-1',
     agentId: 'agent-1',
-    title: 'Iris did not get your first message',
+    title: 'Kimi Code did not get your first message',
     reason: 'Kimi Code exited before it was ready; nothing was typed.',
     text: 'Refactor the parser\nand keep the tests green',
     at: '2026-09-24T12:00:00.000Z',

@@ -40,6 +40,7 @@ import { filesApi } from '../../studio/files'
 import { gitApi } from '../../studio/git'
 import { lockedAgainstPerson } from '../../utils/worktreeLock'
 import { worktreesApi } from '../../studio/worktrees'
+import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
 
 type WorktreeMessage = {
@@ -796,9 +797,8 @@ export default function WorktreeManager({
           ) : (
             <ul role="list" className="-mx-1 space-y-0.5">
               {rows.map((row) => {
-                const ownerName = row.ownerAgentId
-                  ? (workspace?.agents[row.ownerAgentId]?.name ?? row.ownerAgentId)
-                  : '-'
+                const owner = row.ownerAgentId ? workspace?.agents[row.ownerAgentId] : undefined
+                const ownerName = owner ? agentDisplayTitle(owner, workspace?.name) : (row.ownerAgentId ?? '-')
                 const canUsePath = !row.missing && Boolean(row.listedEntry)
                 // The pool owns its slots: one is removed through the pool, or
                 // git and the pool's record would disagree about it.

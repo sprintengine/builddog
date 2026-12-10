@@ -24,10 +24,12 @@ import { copy } from '../shared/copy'
 // phase reaches the shell from the server.
 
 export type ChatLabel = {
-  /** The chat's title as the sidebar shows it. */
+  /**
+   * The chat's title as the sidebar shows it. A chat with several agents is
+   * still known by its title alone: an agent's own name is an address, not
+   * something a person reads (`agentDisplayTitle` in shared/agent-state.ts).
+   */
   title: string
-  /** The agent's name, when the chat has more than one and it is worth saying which. */
-  agentName?: string
 }
 
 export type AgentNotifierDeps = {
@@ -52,13 +54,12 @@ export function agentNotice(
   environmentId: string,
 ): ShellNotice | null {
   if (mode === 'off' || !event.workspaceId || !isAttentionEvent(event)) return null
-  const who = label.agentName ?? null
   const body =
     event.phase === 'awaiting_input'
-      ? copy.main.agentNotifications.waitingForYou(who)
+      ? copy.main.agentNotifications.waitingForYou
       : event.turnFailure
-        ? copy.main.agentNotifications.stoppedWithAnError(who)
-        : copy.main.agentNotifications.finished(who)
+        ? copy.main.agentNotifications.stoppedWithAnError
+        : copy.main.agentNotifications.finished
   return {
     key: `chat:${event.workspaceId}\0${event.agentId}`,
     title: label.title,

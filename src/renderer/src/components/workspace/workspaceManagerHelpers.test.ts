@@ -152,7 +152,11 @@ test('workspaceManagerHelpers', async () => {
     const terminalItem = items.find((item) => item.sessionId === 'pty-orphan')
     assert.ok(terminalItem, 'the workspace-less terminal session surfaces')
     assert.equal(terminalItem?.status, 'needs-input', 'hook phase still drives status without a workspace')
-    assert.equal(terminalItem?.label, 'Implementer', 'labels from the snapshot, not the raw id')
+    assert.equal(
+      terminalItem?.label,
+      'Agent',
+      'no chat to take a title from: called what it is, not by a name or the raw id',
+    )
     assert.equal(terminalItem?.group.kind, 'detached')
     assert.equal(terminalItem?.transport, 'terminal')
 
@@ -228,7 +232,7 @@ test('workspaceManagerHelpers', async () => {
     const items = getSessionItems([openChat], [closedPty], [closedSummary])
     const terminalItem = items.find((item) => item.sessionId === 'pty-closed')
     assert.equal(terminalItem?.group.kind, 'detached', "a closed chat's terminal is detached")
-    assert.equal(terminalItem?.label, 'Closed agent', "never labelled with the open chat's agent")
+    assert.equal(terminalItem?.label, 'Agent', "never labelled with the open chat's title")
     const conversationItem = items.find((item) => item.sessionId === 'conv-closed')
     assert.equal(conversationItem?.group.kind, 'detached', "a closed chat's conversation is detached")
     assert.equal(conversationItem?.label, 'agent-1', "never labelled with the open chat's agent")
@@ -242,7 +246,7 @@ test('workspaceManagerHelpers', async () => {
     const source = { id: 'ws-source', name: 'Source', agents: {} } as unknown as Workspace
     const moved = getSessionItems([source, openChat], [movedPty], [])
     assert.equal(moved[0]?.group.id, 'ws-open', 'a moved agent is grouped where its record now lives')
-    assert.equal(moved[0]?.label, 'Open agent')
+    assert.equal(moved[0]?.label, 'Open chat', 'by its chat’s title')
 
     // A chat agent moved from ws-source to ws-open: its conversation is still
     // keyed to ws-source. A minted id is followed to ws-open; `agent-1` never
@@ -261,10 +265,10 @@ test('workspaceManagerHelpers', async () => {
     const movedChat = getSessionItems([source, withMinted], [], [movedSummary(minted), movedSummary('agent-1')])
     const followed = movedChat.find((item) => item.sessionId === `conv-${minted}`)
     assert.equal(followed?.group.id, 'ws-open', 'a moved chat agent with a minted id is grouped where it now is')
-    assert.equal(followed?.label, 'Moved chat agent')
+    assert.equal(followed?.label, 'Open chat', 'by its chat’s title')
     const shared = movedChat.find((item) => item.sessionId === 'conv-agent-1')
     assert.equal(shared?.group.id, 'ws-source', 'an `agent-1` stays with the chat it was recorded in')
-    assert.equal(shared?.label, 'agent-1')
+    assert.equal(shared?.label, 'New agent', 'a later agent of its chat, with no first message yet')
   }
 
   // An agent spawned outside this window carries workspaceId and agentName in the
@@ -292,7 +296,11 @@ test('workspaceManagerHelpers', async () => {
 
     const items = getSessionItems([workspace], [agentlessPtySnap], [])
     assert.equal(items.length, 1, 'a PTY session with a workspaceId but no AgentState surfaces')
-    assert.equal(items[0]?.label, 'Design System Designer', 'labels from snapshot agentName, not the raw agent id')
+    assert.equal(
+      items[0]?.label,
+      'Detached Agent Host',
+      'labelled by its chat’s title, not its name or the raw agent id',
+    )
     assert.equal(items[0]?.status, 'working')
     assert.equal(items[0]?.agentId, 'agent-no-record')
 
@@ -305,7 +313,7 @@ test('workspaceManagerHelpers', async () => {
     const failedItems = getSessionItems([workspace], [failedSnap], [])
     assert.equal(failedItems.length, 1, 'the crashed session is retained')
     assert.equal(failedItems[0]?.status, 'failed')
-    assert.equal(failedItems[0]?.label, 'Design System Designer')
+    assert.equal(failedItems[0]?.label, 'Detached Agent Host')
 
     // Same agent id on both transports: the conversation row wins, no duplicate.
     const conversationTwin: ConversationSessionSummary = {
@@ -321,9 +329,8 @@ test('workspaceManagerHelpers', async () => {
     const merged = getSessionItems([workspace], [agentlessPtySnap], [conversationTwin])
     assert.equal(merged.length, 1, 'stale PTY twin is deduplicated against the conversation session')
     assert.equal(merged[0]?.sessionId, 'conv-detached-1', 'the conversation row is the one kept')
-    // A conversation summary carries no agentName, and this agent has no
-    // workspace.agents record, so its own id is the honest label.
-    assert.equal(merged[0]?.label, 'agent-no-record')
+    // Even with no workspace.agents record, it goes by its chat's title.
+    assert.equal(merged[0]?.label, 'Detached Agent Host')
   }
 
   // Conversation (chat) agents have no PTY snapshot; their runtime summaries
@@ -351,7 +358,7 @@ test('workspaceManagerHelpers', async () => {
     assert.equal(awaiting.length, 1)
     assert.equal(awaiting[0]?.status, 'needs-input', 'pending approval/question reads as needs-input')
     assert.equal(awaiting[0]?.agentId, 'chat-1')
-    assert.equal(awaiting[0]?.label, 'Sonnet chat')
+    assert.equal(awaiting[0]?.label, 'Workspace One', 'a chat agent goes by its chat title, never its name')
     assert.equal(awaiting[0]?.cli, 'claude-code', 'claude-agent provider surfaces the Claude icon')
 
     assert.equal(getSessionItems([workspace], [], [summary('active')])[0]?.status, 'working')
@@ -360,7 +367,7 @@ test('workspaceManagerHelpers', async () => {
     assert.equal(getSessionItems([workspace], [], [summary('stopped')]).length, 0, 'stopped sessions drop out')
 
     // A conversation session with no AgentState entry must stay visible in the
-    // session manager; with no name to read, its own agent id is the label.
+    // session manager, under its chat's title like any chat's agent.
     const agentlessSummary: ConversationSessionSummary = {
       sessionId: 'conv-agentless',
       workspaceId: 'ws-1',
@@ -373,7 +380,7 @@ test('workspaceManagerHelpers', async () => {
     }
     const agentlessItems = getSessionItems([workspace], [], [agentlessSummary])
     assert.equal(agentlessItems.length, 1, 'agent-less conversation session still surfaces')
-    assert.equal(agentlessItems[0]?.label, 'conversation-only-agent')
+    assert.equal(agentlessItems[0]?.label, 'Workspace One')
     assert.equal(agentlessItems[0]?.status, 'needs-input')
   }
 

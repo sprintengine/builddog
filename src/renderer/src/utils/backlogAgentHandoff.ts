@@ -4,6 +4,7 @@ import { basename } from './paths'
 import { toTitleName } from '../components/workspace/newWorkspace/helpers'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { backlogApi } from '../studio/backlog'
+import { agentDisplayTitle } from '../../../shared/agent-state'
 import { copy } from '../../../shared/copy'
 
 // A readable item title from a `backlog/...` path, for the agent-side glyph
@@ -76,7 +77,7 @@ export async function recordBacklogAgentHandoff(input: {
       level: 'warning',
       source: 'terminal',
       title: copy.utils.backlogAgentHandoff.couldNotLinkBacklogItem,
-      message: copy.utils.backlogAgentHandoff.handedOffToButThe(agent.name),
+      message: copy.utils.backlogAgentHandoff.handedOffToButThe(agentDisplayTitle(agent, workspace?.name)),
       details: [input.relativePath, error instanceof Error ? error.message : String(error)].join('\n'),
       workspaceId: input.workspaceId,
       agentId: input.agentId,

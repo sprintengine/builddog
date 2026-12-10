@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { AFTER_SETUP_NEW_CHAT_AGENT } from '../../../store/slices/settingsSlice'
 import {
   composerRosterRows,
   engineNames,
@@ -163,6 +164,13 @@ test('agentComposerSelection', async () => {
       ['terminal', 'general', 'conversation'],
       'the normal roster, in order',
     )
+  })
+
+  run("setup's New chat opens on an agent when one is installed, and on Terminal when none is", () => {
+    const roster = (noAgentCliInstalled: boolean) =>
+      composerRosterRows({ showTerminal: true, conversationAvailable: true, noAgentCliInstalled })
+    assert.deepEqual(resolveInitialSelection(roster(false), AFTER_SETUP_NEW_CHAT_AGENT), { kind: 'general' })
+    assert.deepEqual(resolveInitialSelection(roster(true), AFTER_SETUP_NEW_CHAT_AGENT), { kind: 'terminal' })
   })
 
   // ---------------------------------------------------------------------------

@@ -30,6 +30,8 @@ import { branchPullRequestsOfWire } from './remoteSessionsModel'
 // re-read that moved nothing draws no tab again.
 
 export type RemoteConversationFacts = {
+  /** What the tab says: the title that its machine lists this agent by, else its chat's title (`chatAgentTitle`). */
+  title: string
   cli: string | null
   modelId: string | null
   phase: MeshConversation['phase']
@@ -90,6 +92,7 @@ export function remoteConversationFactsKey(connectionId: string, sessionId: stri
 
 function factsOf(conversation: MeshConversation): RemoteConversationFacts {
   return {
+    title: conversation.agentTitle?.trim() || conversation.chatTitle?.trim() || conversation.title,
     cli: cliForConversationProvider(conversation.providerId),
     modelId: conversation.modelId?.trim() || null,
     // Its background work counts, as it does for the chat's sidebar row: a
@@ -117,6 +120,7 @@ function sameChanges(a: ConversationWireChanges | null, b: ConversationWireChang
 
 function sameFacts(a: RemoteConversationFacts, b: RemoteConversationFacts): boolean {
   if (
+    a.title !== b.title ||
     a.cli !== b.cli ||
     a.modelId !== b.modelId ||
     a.phase !== b.phase ||
