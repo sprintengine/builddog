@@ -1,7 +1,9 @@
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import MonacoEditor, { type OnMount } from '@monaco-editor/react'
+import type { OnMount } from '@monaco-editor/react'
 
+import MonacoEditor from '../../../editor/MonacoEditor'
 import { useMonacoBaseTheme } from '../../../../hooks/useAppTheme'
+import { monacoServedHere } from '../../../../utils/monacoLoader'
 import { configureMonacoLanguages } from '../../../../utils/patchLanguage'
 import { useCodeFontFamily } from '../../../../utils/fonts'
 import { detectLanguage } from '../../../../utils/files'
@@ -73,10 +75,10 @@ export const FileViewCard = memo(function FileViewCard({
   const files = useMemo(() => fileViewFiles(tool), [tool])
   const link = useConversationLinkContext()
   const transport = useConversationTransport()
-  // Only where this window has the app's own Monaco (utils/monacoRuntime.ts,
-  // which sets `MonacoEnvironment` as it boots): an embedded conversation
-  // has none, and the editor wrapper would fetch one from a CDN.
-  const monacoHere = (globalThis as { MonacoEnvironment?: unknown }).MonacoEnvironment !== undefined
+  // Only where this window serves the app's own Monaco (utils/monacoLoader.ts):
+  // an embedded conversation has none, and the editor wrapper would fetch one
+  // from a CDN.
+  const monacoHere = monacoServedHere()
   if (files.length === 0 || !link?.agentId || !transport.readFileView || !monacoHere) return fallback
   const key: ConversationKey = {
     workspaceId: link.workspaceId,

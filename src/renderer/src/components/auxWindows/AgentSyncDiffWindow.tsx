@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DiffEditor } from '@monaco-editor/react'
+import { DiffEditor } from '../editor/MonacoEditor'
 
 import type { AgentSyncComparison } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
