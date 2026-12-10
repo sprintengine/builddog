@@ -27,6 +27,7 @@ import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../compo
 import { SheetOption } from "../../components/SheetOption";
 import { SwipeRow, type SwipeAction } from "../../components/SwipeRow";
 import { useNow } from "../../components/useNow";
+import { REAL_BACKGROUND_MS, watchForeground } from "../../components/appForeground";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { WorkingMark } from "../../components/WorkingMark";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -222,13 +223,22 @@ export function ConversationsScreen({
   // the bell's notices built from the list do not stay as they were left. A
   // list read only on navigation is a list of how things were when the person
   // last looked, which on a phone can be hours.
+  //
+  // A glance at the notification shade is not such a return, and reads
+  // nothing, unless the follower below let a read go by while the app was out
+  // of front: a change that a desktop said then is read on the way back,
+  // however short the spell was.
+  const readMissed = useRef(false);
   useFocusEffect(
-    useCallback(() => {
-      const subscription = AppState.addEventListener("change", (next) => {
-        if (next === "active") void revalidate();
-      });
-      return () => subscription.remove();
-    }, [revalidate]),
+    useCallback(
+      () =>
+        watchForeground(AppState, (awayMs) => {
+          if (awayMs < REAL_BACKGROUND_MS && !readMissed.current) return;
+          readMissed.current = false;
+          void revalidate();
+        }),
+      [revalidate],
+    ),
   );
   // A burst of changes is one read, and none starts while another is out
   // (`createChatListFollow`). A slow safety net still catches a desktop from
@@ -240,7 +250,11 @@ export function ConversationsScreen({
     useCallback(() => {
       const follow = createChatListFollow({
         // Never a read already out, which may predate the change (`pollAfterChange`).
-        read: () => (AppState.currentState === "active" ? pollAfterChange() : Promise.resolve()),
+        read: () => {
+          if (AppState.currentState === "active") return pollAfterChange();
+          readMissed.current = true;
+          return Promise.resolve();
+        },
         safetyMs: () => safetyMs.current,
       });
       const stopHearing = followChanges(follow.changed);

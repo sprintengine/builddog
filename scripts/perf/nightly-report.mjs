@@ -16,12 +16,10 @@
 // keystroke, or a box and a panel that do not match). Both are certain: a
 // count is the same on every run, and a check that fails has failed. A timing
 // that the comparison of last night's commit (side A) against tonight's
-// (side B) calls slower is only possible until the comparison's floors in
-// compare.mjs have been set from calibration runs on the hosted runner. Until
-// then it goes to the job summary only: it opens no issue, adds no comment,
-// and does not keep an open issue from being closed on a night that is
-// otherwise clean. Once the floors are set, turn TIMINGS_CALIBRATED below on,
-// and a slower timing becomes a regression that is reported in the issue.
+// (side B) calls slower is a regression too. The hosted runner is noisy, so
+// the comparison uses NIGHTLY_THRESHOLD below, which comes from calibration
+// runs. With TIMINGS_CALIBRATED off, a slower timing goes to the job summary
+// only: it opens no issue and adds no comment.
 //
 // Tonight is incomplete when a measuring step left no metrics file, left one
 // that cannot be read, or left a file with no figures in it, when a suite of
@@ -54,9 +52,17 @@ import { compareFiles, readMetricsFile } from './compare.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const ISSUE_TITLE = 'Nightly performance check found a problem'
 export const ISSUE_LABEL = 'performance'
-// Whether the floors in compare.mjs come from calibration runs on the hosted
-// runner. Until they do, a slower timing is reported as possible, not certain.
-export const TIMINGS_CALIBRATED = false
+// Whether a slower timing is a regression that opens an issue. It is on
+// because the threshold below comes from calibration runs on the hosted
+// runner.
+export const TIMINGS_CALIBRATED = true
+// How much slower a timing has to be on the hosted runner before it counts.
+// Three runs of one commit against itself differed by up to 28 percent on the
+// time to the app, and one of them called a difference of 17.7 percent real,
+// so the nightly comparison asks for more than the 10 percent that suits a
+// comparison on one quiet machine. A slowdown smaller than this goes unseen
+// here, and is what `npm run measure:ab` on one machine is for.
+export const NIGHTLY_THRESHOLD = 0.35
 
 const DEFAULT_CEILINGS = {
   launch: join(ROOT, 'scripts/perf/launch-size-ceilings.json'),
@@ -141,7 +147,11 @@ export function judge({
         problems.push(`The timing ${name} was measured on last night's commit but not on tonight's.`)
     }
     failedChecks = ab.b.ab?.failures ?? []
-    timings = { skipped: null, results: compareFiles(ab.a, ab.b), rounds: ab.a.ab?.rounds ?? null }
+    timings = {
+      skipped: null,
+      results: compareFiles(ab.a, ab.b, { threshold: NIGHTLY_THRESHOLD }),
+      rounds: ab.a.ab?.rounds ?? null,
+    }
   }
 
   const overCounts = countRows.filter((row) => row.over)
@@ -315,7 +325,7 @@ export function issueBody(report, context = {}) {
     }
     lines.push('')
   }
-  // A possibly slower timing is left to the job summary until the floors are calibrated.
+  // With timings switched off, a possibly slower timing is left to the job summary.
   if (report.timingsCalibrated && report.slower.length > 0) {
     lines.push('Timings that the comparison called slower:', '')
     for (const result of report.slower) {
@@ -374,7 +384,7 @@ export function calibrationMarkdown(ab) {
     for (const problem of problems) lines.push(`- ${problem}`)
     return { complete: false, misfires: [], markdown: `${lines.join('\n')}\n` }
   }
-  const results = compareFiles(ab.a, ab.b)
+  const results = compareFiles(ab.a, ab.b, { threshold: NIGHTLY_THRESHOLD })
   const misfires = results.filter((result) => result.verdict === 'slower' || result.verdict === 'faster')
   const spread = (values) => (values.length ? `${number(Math.min(...values))} to ${number(Math.max(...values))}` : '-')
   const samplesA = ab.a.samples ?? {}

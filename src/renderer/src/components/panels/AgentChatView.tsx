@@ -186,7 +186,11 @@ import { agentOwnedCommandNames, studioAppCommands, useConversationCommands } fr
 import { agentEffortCommand, composerAppCommand } from './agentChat/composerAppCommands'
 import { commandInsertText } from './agentChat/slashCommandMenu'
 import { CHAT_COMPOSER_PLACEHOLDER } from '../workspace/agentComposer/composerPlaceholder'
-import { tokenOpensMessage } from '../../../../shared/conversation/composerTrigger'
+import {
+  detectComposerTrigger,
+  tokenOpensMessage,
+  type ComposerTrigger,
+} from '../../../../shared/conversation/composerTrigger'
 import { useConversationSearchJump } from './agentChat/conversationSearchJump'
 import { useTurnNavigation } from './agentChat/turnNavigation'
 import { TimelineMinimap } from './agentChat/TimelineMinimap'
@@ -492,6 +496,14 @@ const COMPOSER_CLASS = 'max-h-[280px] min-h-[40px] w-full'
 // not go carries the send, so Retry repeats exactly that message and only
 // appears when there is one to repeat.
 type ComposerActionError = string | { message: string; retry: QueuedTurn }
+
+// Whether two carets in the same text sit in the same trigger word, with the
+// same part of it before the caret: the composer's menus show the same thing
+// for both.
+function sameComposerTrigger(a: ComposerTrigger | null, b: ComposerTrigger | null): boolean {
+  if (!a || !b) return a === b
+  return a.kind === b.kind && a.query === b.query && a.range.start === b.range.start && a.range.end === b.range.end
+}
 
 function composerErrorMessage(error: ComposerActionError | null): string | null {
   return typeof error === 'string' ? error : (error?.message ?? null)
@@ -915,7 +927,6 @@ function ConversationChatBodyAt({
       supportsSkills,
     ],
   )
-  const [composerCaret, setComposerCaret] = useState(draft.length)
   const [pickedSkills, setPickedSkills] = useState<Record<string, WorkspaceSkill>>({})
   const [pending, setPending] = useState<PendingAction>(null)
   // When the turn the person is waiting on was asked for: from then until it
@@ -999,6 +1010,32 @@ function ConversationChatBodyAt({
   const [anchoredUserId, setAnchoredUserId] = useState<string | null>(null)
   const chromeRef = useRef<TimelineChrome | null>(null)
   const composerRef = useRef<ComposerFieldHandle | null>(null)
+  // The caret is kept in a ref, so that an arrow key or a click in the field
+  // does not redraw this whole view. Only the composer's menus read it, and
+  // they read `menuCaret`: it follows the caret only when a move changes the
+  // trigger word under it, so a move into, along or out of an `@`, `$` or `/`
+  // word still opens, filters and closes them.
+  const composerCaretRef = useRef(draft.length)
+  const [menuCaret, setMenuCaret] = useState(draft.length)
+  const menuCaretRef = useRef(draft.length)
+  const setComposerCaret = useCallback((caret: number) => {
+    composerCaretRef.current = caret
+    menuCaretRef.current = caret
+    setMenuCaret(caret)
+  }, [])
+  const moveComposerCaret = useCallback((caret: number) => {
+    composerCaretRef.current = caret
+    // The field's own text, which is current even when a draft that it has
+    // reported has not been rendered yet.
+    const text = composerRef.current?.value
+    if (
+      text !== undefined &&
+      sameComposerTrigger(detectComposerTrigger(text, menuCaretRef.current), detectComposerTrigger(text, caret))
+    )
+      return
+    menuCaretRef.current = caret
+    setMenuCaret(caret)
+  }, [])
   // The newest completed reply the reader has seen: the latest one whenever
   // they are at the end, and the latest the chat opened with until then. The
   // jump pill counts the replies completed after it while scrolled up — after
@@ -3919,7 +3956,7 @@ function ConversationChatBodyAt({
   const contextPicker = useComposerContextPicker({
     workspaceRoot,
     draft,
-    caret: composerCaret,
+    caret: menuCaret,
     // The type-ahead reads this machine's inventory, and a remote chat's that
     // machine's, as its "+" does.
     skillsEnabled: supportsSkills,
@@ -5037,7 +5074,7 @@ function ConversationChatBodyAt({
       composerRef.current?.focus()
       return
     }
-    const next = insertChatSkill(draft, composerCaret, entry)
+    const next = insertChatSkill(draft, composerCaretRef.current, entry)
     setDraft(next.draft)
     pendingCaretRef.current = next.caret
     setComposerCaret(next.caret)
@@ -5856,7 +5893,7 @@ function ConversationChatBodyAt({
                       setDraft(value)
                       setComposerCaret(caret)
                     }}
-                    onSelectionChange={setComposerCaret}
+                    onSelectionChange={moveComposerCaret}
                     onContextMenu={(event, field) => void openComposerMenu(event, field)}
                     onKeyDown={(event) => {
                       if (event.nativeEvent.isComposing) return

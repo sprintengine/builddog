@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Alert, AppState, Linking } from "react-native";
 
 import { useToast } from "../../components/Toast";
+import { watchReturnFromBackground } from "../../components/appForeground";
 import { apkUpdater } from "./apkNative";
 import {
   apkFileName,
@@ -29,7 +30,7 @@ import { copy } from "../../../../src/shared/copy";
 // Drives the phone's update glyph (apkUpdateLogic.ts has the steps and what is
 // trusted). Android only: on iOS `apkUpdater` is null and nothing here runs.
 // The manifest is read when the app opens and, at most every fifteen minutes,
-// when it comes back to the foreground. Nothing polls.
+// when it comes back from a real spell in the background. Nothing polls.
 
 interface UpdateState {
   phase: AppUpdatePhase;
@@ -139,10 +140,8 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!apkUpdater) return;
     void check("launch");
-    const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "active") void check("foreground");
-    });
-    return () => subscription.remove();
+    // A glance at the notification shade is not a foreground worth a check.
+    return watchReturnFromBackground(AppState, () => void check("foreground"));
   }, [check]);
 
   const explainReinstall = useCallback((manifest: UpdateManifest) => {

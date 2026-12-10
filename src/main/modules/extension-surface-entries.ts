@@ -5,8 +5,10 @@ import { join } from 'path'
 import {
   buildSurfaceModules,
   formatSourceProblem,
+  transpileExtensionSource,
   type SourceProblem,
   type SurfaceModule,
+  type SurfaceModuleGraph,
 } from '../../../packages/extension-sdk/src/source-modules'
 
 import type {
@@ -15,6 +17,7 @@ import type {
   ThirdPartyRendererEntryView,
 } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
+import { createBoundedCache } from './bounded-cache'
 import { EXTENSION_SURFACE_POINTS } from '../../shared/modules/third-party-manifest'
 import { resolveContainedEntry, sanitizeEntryMessage } from './entry-containment'
 import { isExtensionRunnable } from './module-signature'
@@ -126,17 +129,54 @@ export function collectExtensionContributions(modules: readonly InstalledModule[
   return result
 }
 
-/** A surface's modules as its frame loads them, or why it cannot be drawn. */
+/**
+ * A surface's modules as its frame loads them, or why it cannot be drawn.
+ * `contentKey` names exactly these modules (or this problem): two answers
+ * with the same key hold the same code, so a frame document built from one
+ * may be kept under it.
+ */
 export type SurfaceModulesAnswer =
-  | { ok: true; entryPath: string; modules: SurfaceModule[]; token: string }
+  | { ok: true; entryPath: string; modules: SurfaceModule[]; token: string; contentKey: string }
   /** `problem`: the author's code is at fault, at its file and line (a syntax error, a bad import). */
-  | { ok: false; message: string; problem?: SourceProblem }
+  | { ok: false; message: string; problem?: SourceProblem; contentKey?: string }
+
+// What has been transpiled, keyed by the file's path and the sha256 of the
+// bytes it was transpiled from, which are bytes that were checked against
+// the approval (or a development folder's bytes as they were read). The
+// same bytes are never transpiled twice while they are kept here.
+const transpiled = createBoundedCache<string>({
+  maxEntries: 4096,
+  maxWeight: 8 * 1024 * 1024,
+  sizeOf: (code) => code.length,
+})
+
+// The module graph each surface entry was last built into, with every file
+// that the build read, in the order it read them, and the sha256 of what
+// each read returned (null for nothing). The build depends only on what its
+// reads return, so when the same reads, made again now and in the same
+// order, return the same bytes, it would build the same graph. The reads
+// made again are the checks themselves: each file is still read and hashed
+// against its approval, and only the transpile and the assembly are skipped.
+type BuiltGraph = { trace: Array<[string, string | null]>; graph: SurfaceModuleGraph; contentKey: string }
+const builtGraphs = createBoundedCache<BuiltGraph>({
+  maxEntries: 64,
+  maxWeight: 16 * 1024 * 1024,
+  sizeOf: (built) => (built.graph.ok ? built.graph.modules.reduce((sum, module) => sum + module.code.length, 0) : 0),
+})
+let graphsBuilt = 0
+
+/** How many module graphs this process has built: tests count the builds that a cache saved. */
+export function surfaceGraphBuildCount(): number {
+  return graphsBuilt
+}
 
 /**
  * One surface's entry and every module it imports, read now: an installed
  * extension's checked against the bytes it was verified with, a development
  * folder's as it is on disk (its approval is not bound to its code). Each
- * TypeScript or JSX file is transpiled as it is read (source-modules.ts).
+ * TypeScript or JSX file is transpiled as it is read (source-modules.ts),
+ * unless the same bytes were transpiled before. Every file is read and
+ * checked on every call, also when the graph built last time is used again.
  */
 /** Whether any folder on `path`'s way down from `root` is a symbolic link. */
 function throughLink(root: string, path: string): boolean {
@@ -170,9 +210,12 @@ export async function readSurfaceModules(
   const development = installed.development !== undefined
   let changed = false
   const cache = new Map<string, string | null>()
+  // The sha256 of what each read returned, in the order the paths were first read.
+  const digests = new Map<string, string | null>()
   const read = (path: string): string | null => {
     if (cache.has(path)) return cache.get(path)!
     let text: string | null = null
+    let digest: string | null = null
     try {
       // Only a file among those it was read with: a development folder's
       // digests are taken over what it serves (no node_modules, no dotted
@@ -185,23 +228,62 @@ export async function readSurfaceModules(
         const info = lstatSync(absolute)
         if (info.isFile() && !(development && throughLink(installed.moduleRoot, path))) {
           const bytes = readFileSync(absolute)
-          if (!development && createHash('sha256').update(bytes).digest('hex') !== expected) changed = true
-          else text = bytes.toString('utf8')
+          const actual = createHash('sha256').update(bytes).digest('hex')
+          if (!development && actual !== expected) changed = true
+          else {
+            text = bytes.toString('utf8')
+            digest = actual
+          }
         }
       }
     } catch {
       text = null
+      digest = null
     }
     cache.set(path, text)
+    digests.set(path, digest)
     return text
   }
-  const graph = buildSurfaceModules(contribution.entry, read)
+  // Called only with the text that `read` returned for `path`, so its digest describes it.
+  const transpile = (path: string, source: string): string => {
+    const key = `${path}\0${digests.get(path)}`
+    const kept = transpiled.get(key)
+    if (kept !== undefined) return kept
+    const code = transpileExtensionSource(path, source)
+    transpiled.set(key, code)
+    return code
+  }
+  const graphKey = `${installed.moduleRoot}\0${contribution.entry}`
+  const previous = builtGraphs.get(graphKey)
+  let built: BuiltGraph | undefined
+  if (previous) {
+    // Stops at the first read that differs: the reads up to it are the ones a
+    // fresh build makes too, so none is made that a fresh build would not make.
+    let same = true
+    for (const [path, digest] of previous.trace) {
+      read(path)
+      if (digests.get(path) !== digest) {
+        same = false
+        break
+      }
+    }
+    if (same) built = previous
+  }
+  if (!built) {
+    graphsBuilt += 1
+    const graph = buildSurfaceModules(contribution.entry, read, transpile)
+    built = { trace: [...digests], graph, contentKey: `graph-${graphsBuilt}` }
+    if (!changed) builtGraphs.set(graphKey, built)
+  }
+  // The same refusal as without the cache: the reads made now are the ones a build makes.
   if (changed) return { ok: false, message: CHANGED_MESSAGE }
+  const { graph, contentKey } = built
   if (!graph.ok)
     return {
       ok: false,
       message: sanitizeEntryMessage(formatSourceProblem(graph.problem), READ_FAILURE_MESSAGE),
       problem: graph.problem,
+      contentKey,
     }
-  return { ok: true, entryPath: contribution.entry, modules: graph.modules, token: graph.token }
+  return { ok: true, entryPath: contribution.entry, modules: graph.modules, token: graph.token, contentKey }
 }

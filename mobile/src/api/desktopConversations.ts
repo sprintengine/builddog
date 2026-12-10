@@ -31,6 +31,7 @@ import {
   heldSendLanded,
 } from "../features/conversations/sendRules";
 import { queuedSendStale, turnEndedSince } from "../features/conversations/queuedSends";
+import { REAL_BACKGROUND_MS } from "../components/appForeground";
 import {
   DESKTOP_STUDIO_OUTDATED,
   desktopStudio,
@@ -266,7 +267,7 @@ const TURN_LIMIT = 10;
 const ATTACH_RETRY_MS = { first: 1_000, most: 30_000 };
 const BUSY_RETRY_MS = 1_000;
 /** Away for this long, the app back in front asks the connection whether it is still there. */
-const FOREGROUND_WAKE_MS = 10_000;
+const FOREGROUND_WAKE_MS = REAL_BACKGROUND_MS;
 
 /**
  * The method each command kind is carried by: the protocol's commands, and

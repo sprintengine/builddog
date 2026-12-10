@@ -27,6 +27,10 @@ test('a document is kept only under the hash of its bytes', () => {
   assert.equal(staged.stage(hash, 42), false)
   assert.equal(staged.stage(hash, html), true)
   assert.equal(staged.get(hash), html)
+  // Staged again: the same text is kept, and other text under its hash is still refused.
+  assert.equal(staged.stage(hash, `${html}`), true)
+  assert.equal(staged.stage(hash, `${html} `), false)
+  assert.equal(staged.get(hash), html)
 })
 
 test('the scheme answers a staged document with the frame’s policy and sandbox, and nothing else', async () => {

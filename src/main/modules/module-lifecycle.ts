@@ -29,6 +29,7 @@ import { forgetModules, isModuleIdSegment } from './forget-modules'
 import type { ModuleRegistryMirror } from './registry-mirror'
 import { approvalView } from './extension-approval-view'
 import { toThirdPartyModuleView, type ExtensionRunView } from './third-party-module-view'
+import { createBoundedCache } from './bounded-cache'
 import { collectExtensionContributions, readSurfaceModules } from './extension-surface-entries'
 import { noteReplacementLosers, withInstallOrder } from './extension-replacement-log'
 import { readInstallRecordsSync } from '../../server/extensions/catalogue/catalogue-files'
@@ -97,7 +98,9 @@ import {
 //   its entry, read and checked against its verified bytes then, and kept by
 //   hash for the web listener to serve (server/extensions/frames), so a file
 //   that changed since discovery read it is refused, never served under the
-//   digest that was approved.
+//   digest that was approved. The files are read and checked on every
+//   request; a document built from the same checked bytes for the same
+//   surface and theme is kept, with its hash, and served again unbuilt.
 // - The registry a window resolved (`extension.reportRegistry`) is kept in
 //   memory for the agents' tools.
 // Every change runs one at a time: two switches arriving together must not
@@ -299,6 +302,14 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
   const discovery = deps.discovery ?? createExtensionDiscovery({ moduleRoot: deps.moduleRoot, dataDir: deps.dataDir })
   const stampNow = () => discoveryStamp(deps.moduleRoot(), standingContext())
   let judgedAgainst: string | null = null
+  // The frame documents built here, by everything they were built from
+  // (`frame` below), so that a surface opened again unchanged is not built
+  // or hashed again.
+  const frameDocuments = createBoundedCache<{ html: string; hash: string }>({
+    maxEntries: 64,
+    maxWeight: 32 * 1024 * 1024,
+    sizeOf: (built) => built.html.length,
+  })
   const discovered = (): UserModuleListResult => {
     const now = stampNow()
     if (now !== judgedAgainst) {
@@ -568,16 +579,28 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       // development folder's next save draws it again.
       if (!entry.ok && !entry.problem) return entry
       const contribution = target.extension.contributes[point].find((surface) => surface.id === id)
-      const html = buildExtensionFrameDocument({
-        surface: { point, id },
-        entryPath: contribution?.entry ?? '',
-        ...(entry.ok
-          ? { modules: entry.modules, token: entry.token }
-          : { modules: [], token: 'se-module-none-', problem: formatSourceProblem(entry.problem!) }),
-        theme:
-          theme !== undefined && Object.hasOwn(EXTENSION_FRAME_THEMES, theme) ? EXTENSION_FRAME_THEMES[theme]! : null,
-      })
-      const hash = extensionFrameHash(html)
+      const entryPath = contribution?.entry ?? ''
+      const themeName = theme !== undefined && Object.hasOwn(EXTENSION_FRAME_THEMES, theme) ? theme : null
+      // Everything the document is built from: the modules' content (named by
+      // `contentKey`, which the files read and checked just now produced),
+      // the surface, its entry and the theme. The rest of the builder's
+      // input is fixed for the life of the process.
+      const documentKey = JSON.stringify([moduleId, point, id, entryPath, themeName, entry.contentKey ?? null])
+      let built = entry.contentKey !== undefined ? frameDocuments.get(documentKey) : undefined
+      if (!built) {
+        const html = buildExtensionFrameDocument({
+          surface: { point, id },
+          entryPath,
+          ...(entry.ok
+            ? { modules: entry.modules, token: entry.token }
+            : { modules: [], token: 'se-module-none-', problem: formatSourceProblem(entry.problem!) }),
+          theme: themeName !== null ? EXTENSION_FRAME_THEMES[themeName]! : null,
+        })
+        // Hashed once, here, and kept with the bytes it was taken of.
+        built = { html, hash: extensionFrameHash(html) }
+        if (entry.contentKey !== undefined) frameDocuments.set(documentKey, built)
+      }
+      const { hash, html } = built
       // What this document's calls may use at most: what the approval held now.
       pinExtensionFrame(hash, moduleId, standingContext().approvals.get(moduleId)?.access.permissions ?? [])
       return { ok: true, hash, html }

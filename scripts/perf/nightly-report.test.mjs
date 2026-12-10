@@ -89,9 +89,15 @@ test('a count without a ceiling is a regression too', () => {
   assert.match(issuePlan(report, null, CONTEXT).body, /launch\.main\.eager_bytes is 100 bytes and has no ceiling/)
 })
 
-test('until the floors are calibrated, a possibly slower timing goes to the summary and never to the issue', () => {
-  const ab = abFiles({ later: BOOT.map((value) => value + 200) })
-  const withCount = judge({ tonight: TONIGHT, lastNight: LAST_NIGHT, counts: counts({ wireValue: 12 }), ab })
+test('with timings switched off, a possibly slower timing goes to the summary and never to the issue', () => {
+  const ab = abFiles({ later: BOOT.map((value) => value + 400) })
+  const withCount = judge({
+    tonight: TONIGHT,
+    lastNight: LAST_NIGHT,
+    counts: counts({ wireValue: 12 }),
+    ab,
+    timingsCalibrated: false,
+  })
   assert.equal(withCount.status, 'regression')
   assert.match(summaryMarkdown(withCount, CONTEXT), /\| possibly slower \|/)
   const plan = issuePlan(withCount, 3, CONTEXT)
@@ -99,7 +105,7 @@ test('until the floors are calibrated, a possibly slower timing goes to the summ
   assert.match(plan.body, /Counts above their ceilings\. These are certain[^]*wire\.list_50\.calls went above/)
   assert.doesNotMatch(plan.body, /time_to_app_ms/)
 
-  const timingsOnly = judge({ tonight: TONIGHT, lastNight: LAST_NIGHT, counts: counts(), ab })
+  const timingsOnly = judge({ tonight: TONIGHT, lastNight: LAST_NIGHT, counts: counts(), ab, timingsCalibrated: false })
   assert.equal(timingsOnly.status, 'possible regression')
   assert.match(summaryMarkdown(timingsOnly, CONTEXT), /POSSIBLE REGRESSION in the timings/)
   assert.deepEqual(issuePlan(timingsOnly, null, CONTEXT), { action: 'none' })
@@ -134,8 +140,8 @@ test("a failed check on tonight's side is a certain regression that is named in 
   assert.match(summaryMarkdown(report, CONTEXT), /Checks that failed/)
 })
 
-test('once the floors are calibrated, a slower timing is a regression', () => {
-  const ab = abFiles({ later: BOOT.map((value) => value + 200) })
+test('a slower timing is a regression', () => {
+  const ab = abFiles({ later: BOOT.map((value) => value + 400) })
   const report = judge({ tonight: TONIGHT, lastNight: LAST_NIGHT, counts: counts(), ab, timingsCalibrated: true })
   assert.equal(report.status, 'regression')
   assert.match(issuePlan(report, null, CONTEXT).body, /startup\.time_to_app_ms is slower:/)
@@ -151,7 +157,7 @@ test('a calibration shows the spread of a commit against itself and counts its m
     /\| startup\.time_to_app_ms \| 808\.5 ms \| 808\.5 ms \| 0 ms[^|]*\|[^|]*\| 798 to 841 \|/,
   )
 
-  const misfire = calibrationMarkdown(abFiles({ later: BOOT.map((value) => value + 200) }))
+  const misfire = calibrationMarkdown(abFiles({ later: BOOT.map((value) => value + 400) }))
   assert.equal(misfire.misfires.length, 1)
 
   assert.equal(calibrationMarkdown({ error: 'a.json was not written' }).complete, false)

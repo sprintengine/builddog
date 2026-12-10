@@ -112,3 +112,16 @@ test('a static import of a chunk that the build lacks is an error that names it'
   assert.throws(() => processLaunch(dir, 'index.js'), /gone\.js is imported at start/)
   assert.throws(() => processLaunch(dir, 'missing-entry.js'), /run `npx electron-vite build` first/)
 })
+
+test('an entry that loads the rest at once counts what its dynamic import reaches', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'launch-size-entry-'))
+  writeFileSync(join(dir, 'entry.js'), 'on();Promise.resolve().then(()=>require("./server.js")).catch(fail);')
+  writeFileSync(join(dir, 'server.js'), 'const a=require("./a.js");run(a);')
+  writeFileSync(join(dir, 'a.js'), 'exports.a=1;')
+  assert.deepEqual(processLaunch(dir, 'entry.js').files, ['entry.js'])
+  assert.deepEqual(processLaunch(dir, 'entry.js', { entryLoadsAtOnce: true }).files.sort(), [
+    'a.js',
+    'entry.js',
+    'server.js',
+  ])
+})
