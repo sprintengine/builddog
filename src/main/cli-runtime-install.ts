@@ -38,6 +38,7 @@ import { forgetSharedGhLocation } from './github/gh'
 import { access, constants as fsConstants } from 'node:fs/promises'
 import { cliProbeEnv } from './cli-probe-env'
 import { windowsPowerShellPath } from './command-on-path'
+import { windowsLaunchablePath } from './providers/cli-child-process'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
 import { copy } from '../shared/copy'
 
@@ -897,7 +898,10 @@ const cliExecutables = createCliExecutableResolver({
       }
     }
     const detection = await detectCli(cli, runtime)
-    return { path: detection.installed ? detection.resolvedPath : null, error: detection.error }
+    const path = detection.installed ? detection.resolvedPath : null
+    // PowerShell names an npm install's `.ps1` launcher first, which no chat
+    // can be started from; see windowsLaunchablePath.
+    return { path: path && target === 'win32' ? windowsLaunchablePath(path) : path, error: detection.error }
   },
   async stillThere(path, runtime) {
     if (resolveInstallPlatform(process.platform, runtimeHostId(runtime)) === 'wsl') return null

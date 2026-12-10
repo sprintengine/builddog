@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { accessSync, constants } from 'node:fs'
 import { delimiter, isAbsolute, join, resolve } from 'node:path'
+import { cliSpawnTarget } from './cli-child-process'
 
 // Forks a watcher into the group, then becomes the CLI, which keeps the pid,
 // pipes and signals it would have had, and none of the watcher's descriptor.
@@ -29,7 +30,8 @@ const PARENT_DEATH_WATCH_SCRIPT = [
  * so it still fails as not found rather than as a shell's exit code.
  *
  * Windows has no process groups to sweep, and a WSL child is started through
- * `wsl.exe` elsewhere; both are left as they were.
+ * `wsl.exe` elsewhere; both are left as they were, but for a Windows batch
+ * shim, which is started as `cliSpawnTarget` starts one.
  */
 export function spawnClaudeLocalProcess(
   command: string,
@@ -39,9 +41,14 @@ export function spawnClaudeLocalProcess(
 ): ChildProcess {
   const ownGroup = platform !== 'win32'
   const watched = ownGroup && runnable(command, options)
+  // On Windows an npm batch shim cannot be spawned without the command
+  // processor; it goes the way every other agent CLI's shim does.
+  const target = ownGroup
+    ? null
+    : cliSpawnTarget(command, [...args], { platform, env: options.env, ...(options.cwd ? { cwd: options.cwd } : {}) })
   const child = spawn(
-    watched ? '/bin/sh' : command,
-    watched ? ['-c', PARENT_DEATH_WATCH_SCRIPT, 'claude', command, ...args] : args,
+    watched ? '/bin/sh' : (target?.file ?? command),
+    watched ? ['-c', PARENT_DEATH_WATCH_SCRIPT, 'claude', command, ...args] : (target?.args ?? args),
     {
       cwd: options.cwd,
       env: options.env,
@@ -49,6 +56,7 @@ export function spawnClaudeLocalProcess(
       signal: options.signal,
       windowsHide: true,
       detached: ownGroup,
+      ...(target?.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
     },
   )
   // Nothing reads or writes the watcher's pipe; its end is not worth a crash.

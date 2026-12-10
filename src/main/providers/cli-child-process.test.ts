@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { cliSpawnTarget, terminateCliChild } from './cli-child-process'
+import { describe, expect, test } from 'vitest'
+import { cliSpawnTarget, terminateCliChild, windowsLaunchablePath } from './cli-child-process'
 
 const shim = 'C:\\Users\\dev\\AppData\\Roaming\\npm\\codex.cmd'
 
@@ -169,4 +169,52 @@ test('stopping a CLI child ends its whole tree on Windows and escalates elsewher
   expect(signals).toEqual(['SIGTERM'])
   terminateCliChild({ ...child, exitCode: 0 }, { platform: 'win32', runTaskkill: (pid) => killed.push(pid) })
   expect(killed).toEqual([4242])
+})
+
+describe('the file a CLI found on Windows is started from', () => {
+  const npm = 'C:\\Users\\dev\\AppData\\Roaming\\npm'
+  const exe = `${npm}\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe`
+  // The batch shim npm writes for a package whose bin is its own executable.
+  const exeShim = [
+    '@ECHO off',
+    'GOTO start',
+    ':find_dp0',
+    'SET dp0=%~dp0',
+    'EXIT /b',
+    ':start',
+    'SETLOCAL',
+    'CALL :find_dp0',
+    '"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*',
+    '',
+  ].join('\r\n')
+  const scriptShim = NPM_SHIM('"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*')
+  const machine = (files: Record<string, string>, present: string[] = []) => ({
+    exists: (path: string) => path in files || present.includes(path),
+    readText: (path: string) => files[path] ?? null,
+  })
+
+  test('the PowerShell launcher PowerShell names first gives way to the executable its batch shim runs', () => {
+    const deps = machine({ [`${npm}\\claude.cmd`]: exeShim }, [exe])
+    expect(windowsLaunchablePath(`${npm}\\claude.ps1`, deps)).toBe(exe)
+    expect(windowsLaunchablePath(`${npm}\\claude`, deps)).toBe(exe)
+    expect(windowsLaunchablePath(`${npm}\\claude.cmd`, deps)).toBe(exe)
+  })
+
+  test('a shim that runs a script through Node stays the batch shim, which the spawn knows how to start', () => {
+    const deps = machine({ [`${npm}\\codex.cmd`]: scriptShim }, [`${npm}\\node_modules\\@openai\\codex\\bin\\codex.js`])
+    expect(windowsLaunchablePath(`${npm}\\codex.ps1`, deps)).toBe(`${npm}\\codex.cmd`)
+  })
+
+  test('an executable, or a launcher with no batch shim beside it, is kept as found', () => {
+    expect(windowsLaunchablePath('C:\\Users\\dev\\.local\\bin\\claude.exe', machine({}))).toBe(
+      'C:\\Users\\dev\\.local\\bin\\claude.exe',
+    )
+    expect(windowsLaunchablePath(`${npm}\\claude.ps1`, machine({}))).toBe(`${npm}\\claude.ps1`)
+  })
+
+  test('a shim whose executable is gone stays the shim', () => {
+    expect(windowsLaunchablePath(`${npm}\\claude.ps1`, machine({ [`${npm}\\claude.cmd`]: exeShim }))).toBe(
+      `${npm}\\claude.cmd`,
+    )
+  })
 })
