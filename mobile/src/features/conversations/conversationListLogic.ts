@@ -4,6 +4,7 @@ import type { MobileSession } from "../../api/types";
 import type { DesktopWorkspace } from "../../api/tailnetWorkspaces";
 import { DEFAULT_MODEL_ID, modelLabel, type ChatLink } from "./conversationLogic";
 import { cliForChatProvider } from "./launchLogic";
+import { CONVERSATION_LOCAL_HOST_ID } from "./chatMarks";
 import { copy } from "../../../../src/shared/copy";
 import { formatTimestamp } from "../../components/formatTimestamp";
 
@@ -164,6 +165,50 @@ export function groupChatsByProject(rows: readonly ChatListRow[], now: number): 
     group.rows.push(row);
   }
   const latest = (group: ChatProjectGroup) => Math.max(...group.rows.map(chatRecencyAt));
+  const list = [...groups.values()];
+  for (const group of list) {
+    const { recent, earlier } = chatSections(group.rows, now);
+    group.rows = [...recent, ...earlier];
+  }
+  return list.sort((a, b) => latest(b) - latest(a));
+}
+
+/**
+ * The desktop or machine a chat runs on, as the Connection view and a
+ * one-line row name it. A chat that runs somewhere other than its desktop (a
+ * WSL distribution, an SSH machine, a chat container) is that machine, by the
+ * name the desktop lists for it. Every other chat, including one from a
+ * desktop that does not say where its chats run, is its desktop.
+ */
+export function chatConnection(row: Pick<ChatListRow, "deviceId" | "desktopName" | "thread">): { key: string; name: string } {
+  const host = row.thread.host;
+  if (host && host.id !== CONVERSATION_LOCAL_HOST_ID) {
+    return { key: `${row.deviceId}|${host.id}`, name: host.label || row.desktopName };
+  }
+  return { key: row.deviceId, name: row.desktopName };
+}
+
+/** Chats under the desktop or machine they run on. */
+export interface ChatConnectionGroup {
+  key: string;
+  name: string;
+  rows: ChatListRow[];
+}
+
+/**
+ * The Connection view: one group per desktop or machine (`chatConnection`),
+ * the one last written in first, and inside each the order of the project
+ * view, so a state tints a row and never moves it there either.
+ */
+export function groupChatsByConnection(rows: readonly ChatListRow[], now: number): ChatConnectionGroup[] {
+  const groups = new Map<string, ChatConnectionGroup>();
+  for (const row of rows) {
+    const { key, name } = chatConnection(row);
+    const group = groups.get(key);
+    if (group) group.rows.push(row);
+    else groups.set(key, { key, name, rows: [row] });
+  }
+  const latest = (group: ChatConnectionGroup) => Math.max(...group.rows.map(chatRecencyAt));
   const list = [...groups.values()];
   for (const group of list) {
     const { recent, earlier } = chatSections(group.rows, now);

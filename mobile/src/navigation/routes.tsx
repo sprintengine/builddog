@@ -105,7 +105,7 @@ export function SettingsRoute({
 }) {
   // The web count is read from the snapshot, so it is read while this is open.
   const { sessions, snapshot, isFleetRefreshing, refreshFleet } = useSnapshot();
-  const { chatGrouping, followUpBehavior, setFollowUpBehavior } = useChats();
+  const { chatGrouping, chatRowStyle, followUpBehavior, setFollowUpBehavior } = useChats();
 
   // Fleet summaries are one gateway read per online desktop, so they are fetched
   // when this screen comes into view rather than kept warm behind the tabs.
@@ -118,6 +118,7 @@ export function SettingsRoute({
   return (
     <SettingsScreen
       chatGrouping={chatGrouping}
+      chatRowStyle={chatRowStyle}
       isFleetRefreshing={isFleetRefreshing}
       onSteerFollowUpsChange={(enabled) => setFollowUpBehavior(enabled ? "steer" : "queue")}
       onBack={onBack}
@@ -135,10 +136,20 @@ export function SettingsRoute({
   );
 }
 
-/** Settings → Group chats, in both stacks Settings is mounted in. */
+/** Settings → Chat list, in both stacks Settings is mounted in. */
 export function ChatGroupingRoute({ onBack }: { onBack: () => void }) {
-  const { chatGrouping, setChatGrouping } = useChats();
-  return <ChatGroupingScreen grouping={chatGrouping} onBack={onBack} onChange={setChatGrouping} />;
+  const { chatGrouping, setChatGrouping, chatRowStyle, setChatRowStyle, chatLineDetail, setChatLineDetail } = useChats();
+  return (
+    <ChatGroupingScreen
+      grouping={chatGrouping}
+      lineDetail={chatLineDetail}
+      onBack={onBack}
+      onChange={setChatGrouping}
+      onLineDetailChange={setChatLineDetail}
+      onRowStyleChange={setChatRowStyle}
+      rowStyle={chatRowStyle}
+    />
+  );
 }
 
 const createStyles = ({ colors }: Theme) =>

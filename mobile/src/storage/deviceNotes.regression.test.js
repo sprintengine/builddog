@@ -180,6 +180,40 @@ test("a message sent mid-turn steers until Queue is chosen, and the choice survi
   assert.equal(await createDeviceNotesStore(adapter).getFollowUpBehavior(), "steer", "an unknown value reads as Steer");
 });
 
+test("a connection grouping survives a relaunch", async () => {
+  const adapter = memoryAdapter();
+  await createDeviceNotesStore(adapter).saveChatGrouping("connection");
+  assert.equal(adapter.values["multicode.mobile.chatGrouping.v1"], "connection");
+  assert.equal(await createDeviceNotesStore(adapter).getChatGrouping(), "connection");
+});
+
+test("rows take two lines and show the project on one until chosen, and both choices survive a relaunch", async () => {
+  const adapter = memoryAdapter();
+  const store = createDeviceNotesStore(adapter);
+  assert.equal(await store.getChatRowStyle(), "full");
+  assert.equal(await store.getChatLineDetail(), "project");
+
+  await store.saveChatRowStyle("line");
+  await store.saveChatLineDetail("both");
+  assert.equal(adapter.values["multicode.mobile.chatRowStyle.v1"], "line");
+  assert.equal(adapter.values["multicode.mobile.chatLineDetail.v1"], "both");
+  const reopened = createDeviceNotesStore(adapter);
+  assert.equal(await reopened.getChatRowStyle(), "line");
+  assert.equal(await reopened.getChatLineDetail(), "both");
+
+  await adapter.setItem("multicode.mobile.chatRowStyle.v1", "compact");
+  await adapter.setItem("multicode.mobile.chatLineDetail.v1", "everything");
+  const garbled = createDeviceNotesStore(adapter);
+  assert.equal(await garbled.getChatRowStyle(), "full", "an unknown style reads as two lines");
+  assert.equal(await garbled.getChatLineDetail(), "project", "an unknown detail reads as the project");
+
+  const unstored = createDeviceNotesStore(UNAVAILABLE);
+  await unstored.saveChatRowStyle("line");
+  await unstored.saveChatLineDetail("title");
+  assert.equal(await unstored.getChatRowStyle(), "line");
+  assert.equal(await unstored.getChatLineDetail(), "title");
+});
+
 test("with storage unavailable the notes still apply for the session, they just do not survive it", async () => {
   const store = createDeviceNotesStore(UNAVAILABLE);
   await store.markChatOpened("t1", 1000);

@@ -32,6 +32,8 @@ const {
   chatRowTitle,
   chatWorkspaceKey,
   countWorkspaceChats,
+  chatConnection,
+  groupChatsByConnection,
   groupChatsByProject,
   chatSections,
   cliForChatProvider,
@@ -146,6 +148,30 @@ test("the project view groups by project, the one last written in first; waiting
   // Workspaces are counted per desktop and workspace, which is what names the agent.
   const counts = countWorkspaceChats([at({ agentId: "x" }, {}), at({ agentId: "y" }, {})]);
   assert.equal(counts.get(chatWorkspaceKey(rows[0])), 2);
+});
+
+test("the connection view groups by desktop or machine, the one last written in first", () => {
+  const wsl = { id: "wsl:Ubuntu", kind: "wsl", label: "Ubuntu", color: "teal" };
+  const rows = [
+    row({ agentId: "a", updatedAt: NOW - 5 * MIN }),
+    row({ agentId: "b", updatedAt: NOW - 1 * MIN, host: wsl }),
+    row({ agentId: "c", updatedAt: NOW - 3 * MIN, host: { id: "local", kind: "mini", label: "mac-mini", color: "blue" } }),
+    { ...row({ agentId: "d", updatedAt: NOW - 2 * MIN }), deviceId: "build-box-id", desktopName: "build-box" },
+    // A chat at rest for days still sits under its machine, after the live ones.
+    row({ agentId: "e", updatedAt: NOW - 3 * DAY, host: wsl }),
+    row({ agentId: "f", updatedAt: NOW - 4 * DAY, phase: "running", host: wsl }),
+  ];
+  const groups = groupChatsByConnection(rows, NOW);
+  assert.deepEqual(
+    groups.map((group) => group.name),
+    ["Ubuntu", "build-box", "mac-mini"],
+  );
+  // A chat on the desktop itself, said or not, is the desktop's.
+  assert.deepEqual(groups[2].rows.map((r) => r.thread.agentId), ["c", "a"]);
+  // Inside a group, the project view's order: recent and live first, then what is earlier.
+  assert.deepEqual(groups[0].rows.map((r) => r.thread.agentId), ["b", "f", "e"]);
+  // The same machine name on two desktops is two connections.
+  assert.notEqual(chatConnection({ ...rows[1], deviceId: "other" }).key, chatConnection(rows[1]).key);
 });
 
 test("elapsed and settled times read as the mockup's", () => {

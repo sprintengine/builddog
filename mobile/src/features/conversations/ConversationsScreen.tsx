@@ -36,7 +36,8 @@ import { projectHueColor } from "../../theme/projectHue";
 import { AppUpdateButton } from "../updates/AppUpdateButton";
 import { useChats } from "./ChatsContext";
 import { markUnreadOffered } from "./chatLifecycleLogic";
-import { chatHostMark, pullRequestMark } from "./chatMarks";
+import { chatHostMark, pullRequestMark, type MachineMarkView } from "./chatMarks";
+import type { ChatLineDetail } from "./chatGrouping";
 import { MachineMarkLabel, openPullRequest, PullRequestMarkButton } from "./ChatMarkViews";
 import {
   chatCliMark,
@@ -45,11 +46,13 @@ import {
   chatActivity,
   chatWorksInBackground,
   chatModelName,
+  chatConnection,
   chatDateSections,
   chatRecencyAt,
   chatRestingAt,
   chatRowTitle,
   formatChatSettledAt,
+  groupChatsByConnection,
   groupChatsByProject,
   chatSections,
   matchesChatSearch,
@@ -72,6 +75,8 @@ type Section = {
   hue?: number | null;
   /** The "No project" group, which wears that mark. */
   projectless?: boolean;
+  /** A group in the Connection view: the machine's mark, or null for a desktop, which wears the remote mark. */
+  connection?: { mark: MachineMarkView | null };
   data: ChatListRow[];
   /** The Snoozed shelf: how many chats sleep on it, whether or not it is open. */
   shelf?: { count: number; open: boolean };
@@ -86,8 +91,9 @@ const LIST_POLL_MS = 120_000;
  * (design 2026-09-29-desktop-chat-parity, part five). The dog mark leads
  * the top bar, with search, the bell and Settings beside it; New floats over the
  * list. Search grows out of its button across the bar (`ExpandingSearch`),
- * so the list starts right under the bar. Grouping by project or by date is a
- * setting, not a control here.
+ * so the list starts right under the bar. Grouping by project, by date or by
+ * connection, and whether each row takes two lines or one, are settings, not
+ * controls here.
  *
  * One flat list rather than a section per desktop: the machine is a pill on
  * the row. Live and recent chats come first and everything that settled more
@@ -153,6 +159,8 @@ export function ConversationsScreen({
     streamingDesktops,
     canStart,
     chatGrouping: view,
+    chatRowStyle,
+    chatLineDetail,
   } = useChats();
   const styles = useThemedStyles(createStyles);
   const content = useListContentStyle(space["2xs"]);
@@ -264,7 +272,9 @@ export function ConversationsScreen({
       };
     }, [followChanges, pollAfterChange]),
   );
-  const showDesktop = streamingDesktops > 1;
+  // The Connection view's headers name the desktop or machine, so its rows do not.
+  const showDesktop = streamingDesktops > 1 && view !== "connection";
+  const lineDetail = chatRowStyle === "line" ? chatLineDetail : null;
   const sections = useMemo<Section[]>(() => {
     const matching = rows.filter((row) => matchesChatSearch(row, deferredQuery));
     // Sleeping chats leave the list for a Snoozed shelf at its foot, soonest
@@ -282,6 +292,17 @@ export function ConversationsScreen({
           title: group.projectName,
           hue: group.projectHue,
           projectless: group.projectless,
+          data: group.rows,
+        })),
+        ...shelf,
+      ];
+    }
+    if (view === "connection") {
+      return [
+        ...groupChatsByConnection(awake, now).map((group) => ({
+          key: `connection-${group.key}`,
+          title: group.name,
+          connection: { mark: chatHostMark(group.rows[0]?.thread.host) },
           data: group.rows,
         })),
         ...shelf,
@@ -506,8 +527,10 @@ export function ConversationsScreen({
               onSwipeOpen={swipeOpened}
               onSwiping={setSwiping}
               onWake={asleep && item.snoozable ? wake : undefined}
+              lineDetail={lineDetail}
               row={item}
               settled={section.key === "earlier"}
+              showConnection={view !== "connection" || asleep}
               showDesktop={showDesktop}
               showProject={view !== "project" || asleep}
               state={chatRowState(item.thread, {
@@ -529,6 +552,8 @@ export function ConversationsScreen({
               onToggle={() => setShelfOpen((current) => !current)}
               open={section.shelf.open}
             />
+          ) : section.connection ? (
+            <ConnectionHeader count={section.data.length} mark={section.connection.mark} name={section.title ?? ""} />
           ) : view === "project" ? (
             <ProjectHeader
               count={section.data.length}
@@ -733,6 +758,11 @@ function useExpandingSearch(onClosed: () => void) {
  * mark and what the chat is doing. The project view drops the first line,
  * since the header above has already named the project.
  *
+ * One line, where Settings asks for it: the title, with the connection, the
+ * project, both or neither before it, and the same trailing seat. The
+ * surfaces stay; the CLI's mark, the model and the pull request do not, and
+ * the pull request is still the row's action.
+ *
  * Memoised: the list draws every row whenever the screen renders (a refresh,
  * a search keystroke, the clock), and a row whose chat has not moved is the
  * row it was.
@@ -745,6 +775,8 @@ const ChatRow = memo(function ChatRow({
   asleep,
   showDesktop,
   showProject,
+  showConnection,
+  lineDetail,
   onOpen,
   onMenu,
   onSettle,
@@ -766,6 +798,10 @@ const ChatRow = memo(function ChatRow({
   asleep: boolean;
   showDesktop: boolean;
   showProject: boolean;
+  /** Whether the row may name where it runs: not under a Connection header, which already has. */
+  showConnection: boolean;
+  /** What a one-line row shows before its title; null draws the row on two lines. */
+  lineDetail: ChatLineDetail | null;
   onOpen: (row: ChatListRow) => void;
   /** The row's long press: a sheet of what can be done to the chat. Absent where nothing can. */
   onMenu?: (row: ChatListRow) => void;
@@ -797,7 +833,7 @@ const ChatRow = memo(function ChatRow({
   // Where the chat runs when that is not the desktop itself (a WSL
   // distribution, an SSH machine), and its pull request: both as the desktop
   // lists them, and absent from a desktop that does not.
-  const machine = chatHostMark(thread.host);
+  const machine = showConnection ? chatHostMark(thread.host) : null;
   const pr = pullRequestMark(thread.pullRequests, { includeClosed: false });
   // The time, or the working mark while it works: at the end of the project
   // line in the recent view, of the title line in the project view.
@@ -886,91 +922,144 @@ const ChatRow = memo(function ChatRow({
         onPress={() => onOpen(row)}
         style={({ pressed }) => [
           styles.row,
+          lineDetail ? styles.rowLine : null,
           state === "needs-input" ? styles.needsInput : null,
           state === "finished" ? styles.finished : null,
           pressed ? styles.pressed : null,
         ]}
       >
-        {project || desktop || machine ? (
+        {lineDetail ? (
           <View style={styles.line}>
-            {project ? (
-              <View style={styles.project}>
-                {/* Where the chat runs, when that is not the desktop itself,
-                  leads the line in the folder's ink, as on the desktop's
-                  sidebar (owner, 2026-11-07); its name is in the row's
-                  spoken label, and in its colour on the chat's own page. */}
-                {machine ? <MachineGlyph colour={machine.colour} ink={projectInk} kind={machine.kind} size={iconSize.xs} /> : null}
-                {row.projectless ? (
-                  <NoProjectGlyph size={iconSize.xs} />
+            {showConnection && (lineDetail === "connection" || lineDetail === "both") ? (
+              <View style={styles.lineLead}>
+                {machine ? (
+                  <MachineGlyph colour={machine.colour} kind={machine.kind} size={iconSize.xs} />
                 ) : (
-                  <FolderGlyph ink={projectInk} size={iconSize.xs} />
+                  <RemoteMachineGlyph size={iconSize.xs} />
                 )}
                 <Text numberOfLines={1} style={styles.projectText}>
-                  {project}
+                  {chatConnection(row).name}
                 </Text>
-                {/* A chat in one of the project's worktrees wears the
-                  project's name and the worktree's mark, as the desktop's
-                  sidebar files it, not the worktree's folder ("pool-02"). */}
-                {row.worktree ? <WorktreeGlyph size={iconSize.xs} tone="textSubtle" /> : null}
               </View>
             ) : null}
-            {desktop ? (
-              <View style={styles.project}>
-                <RemoteMachineGlyph size={iconSize.xs} />
+            {showProject && row.projectName && (lineDetail === "project" || lineDetail === "both") ? (
+              <View style={styles.lineLead}>
+                {row.projectless ? <NoProjectGlyph size={iconSize.xs} /> : <FolderGlyph ink={projectInk} size={iconSize.xs} />}
                 <Text numberOfLines={1} style={styles.projectText}>
-                  {desktop}
+                  {row.projectName}
                 </Text>
               </View>
             ) : null}
-            {machine && !project ? <MachineMarkLabel mark={machine} textStyle={styles.projectText} /> : null}
-            <View style={styles.grow} />
-            {seat}
-          </View>
-        ) : null}
-        <View style={styles.line}>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.title,
-              settled ? styles.titleSettled : null,
-              state === "needs-input" ? styles.titleWarn : null,
-            ]}
-          >
-            {title}
-          </Text>
-          {project || desktop || machine ? null : seat}
-        </View>
-        <View style={styles.detail}>
-          <View style={styles.markTile}>
-            <CliLogo cli={mark.kind === "chat" ? null : mark.cli} label={mark.label} size={iconSize.xs} />
-          </View>
-          <View style={styles.modelPill}>
-            <Text numberOfLines={1} style={styles.modelPillText}>
-              {chatModelName(thread)}
-            </Text>
-          </View>
-          {activity.tone === "warn" ? <LifecycleGlyph size={iconSize.xs} state="needs_input" /> : null}
-          {activity.tone === "failed" ? <LifecycleGlyph size={iconSize.xs} state="failed" /> : null}
-          {activity.text ? (
             <Text
               numberOfLines={1}
-              style={[
-                styles.activity,
-                working ? styles.activityWorking : null,
-                activity.tone === "warn" ? styles.activityWarn : null,
-                activity.tone === "failed" ? styles.activityFailed : null,
-              ]}
+              style={[styles.title, settled ? styles.titleSettled : null, state === "needs-input" ? styles.titleWarn : null]}
             >
-              {activity.text}
+              {title}
             </Text>
-          ) : null}
-          {pr ? (
-            <>
-              <View style={styles.grow} />
-              <PullRequestMarkButton mark={pr} onOpen={onOpenPullRequest ? () => onOpenPullRequest(pr.url) : undefined} />
-            </>
-          ) : null}
-        </View>
+            {working ? (
+              <WorkingMark size={12} />
+            ) : activity.tone === "warn" ? (
+              <View style={styles.lineSeat}>
+                <LifecycleGlyph size={iconSize.xs} state="needs_input" />
+                <Text numberOfLines={1} style={[styles.activity, styles.activityWarn]}>
+                  {appCopy.phone.conversations.conversationsScreen.needsYou}
+                </Text>
+              </View>
+            ) : activity.tone === "failed" ? (
+              <View style={styles.lineSeat}>
+                <LifecycleGlyph size={iconSize.xs} state="failed" />
+                <Text numberOfLines={1} style={[styles.activity, styles.activityFailed]}>
+                  {activity.text}
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.time}>{time}</Text>
+            )}
+          </View>
+        ) : (
+          <>
+            {project || desktop || machine ? (
+              <View style={styles.line}>
+                {project ? (
+                  <View style={styles.project}>
+                    {/* Where the chat runs, when that is not the desktop itself,
+                      leads the line in the folder's ink, as on the desktop's
+                      sidebar (owner, 2026-11-07); its name is in the row's
+                      spoken label, and in its colour on the chat's own page. */}
+                    {machine ? <MachineGlyph colour={machine.colour} ink={projectInk} kind={machine.kind} size={iconSize.xs} /> : null}
+                    {row.projectless ? (
+                      <NoProjectGlyph size={iconSize.xs} />
+                    ) : (
+                      <FolderGlyph ink={projectInk} size={iconSize.xs} />
+                    )}
+                    <Text numberOfLines={1} style={styles.projectText}>
+                      {project}
+                    </Text>
+                    {/* A chat in one of the project's worktrees wears the
+                      project's name and the worktree's mark, as the desktop's
+                      sidebar files it, not the worktree's folder ("pool-02"). */}
+                    {row.worktree ? <WorktreeGlyph size={iconSize.xs} tone="textSubtle" /> : null}
+                  </View>
+                ) : null}
+                {desktop ? (
+                  <View style={styles.project}>
+                    <RemoteMachineGlyph size={iconSize.xs} />
+                    <Text numberOfLines={1} style={styles.projectText}>
+                      {desktop}
+                    </Text>
+                  </View>
+                ) : null}
+                {machine && !project ? <MachineMarkLabel mark={machine} textStyle={styles.projectText} /> : null}
+                <View style={styles.grow} />
+                {seat}
+              </View>
+            ) : null}
+            <View style={styles.line}>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.title,
+                  settled ? styles.titleSettled : null,
+                  state === "needs-input" ? styles.titleWarn : null,
+                ]}
+              >
+                {title}
+              </Text>
+              {project || desktop || machine ? null : seat}
+            </View>
+            <View style={styles.detail}>
+              <View style={styles.markTile}>
+                <CliLogo cli={mark.kind === "chat" ? null : mark.cli} label={mark.label} size={iconSize.xs} />
+              </View>
+              <View style={styles.modelPill}>
+                <Text numberOfLines={1} style={styles.modelPillText}>
+                  {chatModelName(thread)}
+                </Text>
+              </View>
+              {activity.tone === "warn" ? <LifecycleGlyph size={iconSize.xs} state="needs_input" /> : null}
+              {activity.tone === "failed" ? <LifecycleGlyph size={iconSize.xs} state="failed" /> : null}
+              {activity.text ? (
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.activity,
+                    working ? styles.activityWorking : null,
+                    activity.tone === "warn" ? styles.activityWarn : null,
+                    activity.tone === "failed" ? styles.activityFailed : null,
+                  ]}
+                >
+                  {activity.text}
+                </Text>
+              ) : null}
+              {pr ? (
+                <>
+                  <View style={styles.grow} />
+                  <PullRequestMarkButton mark={pr} onOpen={onOpenPullRequest ? () => onOpenPullRequest(pr.url) : undefined} />
+                </>
+              ) : null}
+            </View>
+          </>
+        )}
       </Pressable>
     </SwipeRow>
   );
@@ -994,6 +1083,24 @@ function ShelfHeader({ count, open, onToggle }: { count: number; open: boolean; 
       <Text style={styles.shelfHeaderText}>{appCopy.phone.conversations.conversationsScreen.snoozed}</Text>
       <Text style={styles.projectCount}>{count}</Text>
     </Pressable>
+  );
+}
+
+/**
+ * A desktop or machine in the Connection view: its mark in its colour (a
+ * desktop wears the remote mark), its name, and how many chats, set as a
+ * project's header is.
+ */
+function ConnectionHeader({ name, mark, count }: { name: string; mark: MachineMarkView | null; count: number }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View accessibilityLabel={`${name}, ${count} ${count === 1 ? "chat" : "chats"}`} accessibilityRole="header" style={styles.projectHeader}>
+      {mark ? <MachineGlyph colour={mark.colour} kind={mark.kind} size={iconSize.sm} /> : <RemoteMachineGlyph size={iconSize.sm} />}
+      <Text numberOfLines={1} style={[styles.projectHeaderText, styles.connectionHeaderText]}>
+        {name}
+      </Text>
+      <Text style={styles.projectCount}>{count}</Text>
+    </View>
   );
 }
 
@@ -1049,6 +1156,12 @@ const createStyles = ({ colors }: Theme) =>
       borderRadius: radius.overlay,
       borderWidth: 1,
       borderColor: "transparent",
+    },
+    // One line: the same surface, as short as a touch target allows.
+    rowLine: {
+      minHeight: hitTargetMin,
+      justifyContent: "center",
+      paddingVertical: space.sm,
     },
     pressed: {
       backgroundColor: colors.bgHover,
@@ -1136,6 +1249,20 @@ const createStyles = ({ colors }: Theme) =>
     grow: {
       flex: 1,
     },
+    // What leads a one-line row: never more than a third of it, so the title keeps the rest.
+    lineLead: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.xs,
+      flexShrink: 1,
+      maxWidth: "34%",
+      minWidth: 0,
+    },
+    lineSeat: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.xs,
+    },
     // The CLI's mark on a small round tile, as the sidebar sets it.
     markTile: {
       width: 20,
@@ -1163,6 +1290,9 @@ const createStyles = ({ colors }: Theme) =>
     projectHeaderText: {
       ...typography.heading,
       flexShrink: 1,
+    },
+    connectionHeaderText: {
+      color: colors.textMuted,
     },
     projectCount: {
       ...typography.meta,
