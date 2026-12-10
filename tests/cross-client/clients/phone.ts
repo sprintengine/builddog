@@ -48,6 +48,7 @@ type PhoneApi = {
   ): PhoneStream
   uploadImage(input: { uri: string; name: string; mediaType: string }): Promise<string>
   list(): Promise<Array<{ workspaceId: string; agentId: string; sessionId?: string | null }>>
+  containerChats?(): Promise<unknown[]>
 }
 
 export type PhoneProtocol = {
@@ -67,7 +68,8 @@ export type PhoneProtocol = {
     | { ok: false; title: string; message?: string }
   >
   createDesktopConversationsApi(target: { baseUrl: string; deviceToken: string }): PhoneApi
-  desktopStudio(target: { baseUrl: string; deviceToken: string }): Promise<StudioClient>
+  desktopStudio(target: { baseUrl: string; deviceToken: string; container?: string }): Promise<StudioClient>
+  holdContainerStudio(target: { baseUrl: string; deviceToken: string; container: string }): () => void
   servesSurfacePanels(client: StudioClient): boolean
   listSurfacePanels(target: {
     baseUrl: string
@@ -185,6 +187,23 @@ export async function phoneClient(input: {
           url: `${socketBase}${body.studioPath ?? '/'}?ticket=${encodeURIComponent(body.ticket)}`,
           // React Native, told to say no origin of its own, sends an empty one.
           origin: '',
+        }
+      },
+      // The chat list's read of the desktop's container chats (ChatsContext.tsx).
+      containerChats: async () => (await api.containerChats?.()) ?? [],
+      // A container chat's screen: it holds the container while it is open, and the ticket names the container.
+      async openContainer(environmentId) {
+        const target = { baseUrl, deviceToken, container: environmentId }
+        const release = input.protocol.holdContainerStudio(target)
+        try {
+          const client = await input.protocol.desktopStudio(target)
+          client.close()
+          return null
+        } catch (error) {
+          const code = (error as { code?: unknown }).code
+          return { code: typeof code === 'string' ? code : '', message: error instanceof Error ? error.message : '' }
+        } finally {
+          release()
         }
       },
     },

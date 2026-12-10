@@ -11,6 +11,7 @@ import {
 import type { StudioWelcomeFrame } from "../../../packages/studio-protocol/src/public";
 import type { ApiErrorCode } from "./types";
 import { readPeerRefusal } from "./tailnetTransport";
+import type { AppStateSource } from "../components/appForeground";
 import { copy } from "../../../src/shared/copy";
 
 // The phone's one connection to a paired desktop's Studio: the Studio protocol
@@ -31,17 +32,38 @@ import { copy } from "../../../src/shared/copy";
 
 const TICKET_PATH = "/tailnet/v1/ws-ticket";
 const TICKET_TIMEOUT_MS = 10_000;
+/**
+ * How long a ticket to a chat container may take. The desktop starts a
+ * stopped container first, and waits up to 150 seconds for that and 30 more
+ * for the server there to mint the ticket. This is the desktop's own wait for
+ * a paired desktop (`CARRIED_TICKET_TIMEOUT_MS` in its tailnet routes), so
+ * the phone never gives up before the desktop does.
+ */
+export const CONTAINER_TICKET_TIMEOUT_MS = 240_000;
 
 /**
- * A paired desktop's Studio. The phone reaches only the desktop itself: an
- * SSH machine or a WSL distribution that desktop holds is reached from that
- * desktop alone.
+ * A paired desktop's Studio. The phone reaches only the desktop itself, and
+ * the chat containers that it made (`container`): an SSH machine or a WSL
+ * distribution that desktop holds is reached from that desktop alone.
  */
-export type DesktopTarget = { baseUrl: string; deviceToken: string };
+export type DesktopTarget = {
+  baseUrl: string;
+  deviceToken: string;
+  /**
+   * The environment id of the server in one of the desktop's chat containers.
+   * The desktop carries this connection there
+   * (`/tailnet/v1/environments/<id>/studio`). Absent, the desktop's own Studio.
+   */
+  container?: string;
+};
 
-/** The Studio a session names: its desktop's. */
+/** The Studio a session names: its desktop's, or the chat container that a container chat's session names. */
 export function studioTargetOf(session: DesktopTarget): DesktopTarget {
-  return { baseUrl: session.baseUrl, deviceToken: session.deviceToken };
+  return {
+    baseUrl: session.baseUrl,
+    deviceToken: session.deviceToken,
+    ...(session.container ? { container: session.container } : {}),
+  };
 }
 
 type NativeSocket = new (
@@ -71,15 +93,17 @@ export const DESKTOP_STUDIO_OUTDATED = copy.phone.api.desktopStudio.updateBuildD
  * a desktop from before the protocol, `unavailable` for one that did not answer.
  */
 async function mintTicket(target: DesktopTarget, fetchImpl: typeof fetch): Promise<{ url: string; token: string }> {
+  const container = target.container;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TICKET_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), container ? CONTAINER_TICKET_TIMEOUT_MS : TICKET_TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetchImpl(`${target.baseUrl}${TICKET_PATH}`, {
       method: "POST",
       // not-copy: an HTTP authorization header that the desktop parses, which no person reads.
       headers: { authorization: `Bearer ${target.deviceToken}`, "content-type": "application/json" },
-      body: "{}",
+      // A chat container is named by its server's environment id, and the desktop starts it first if it is stopped.
+      body: JSON.stringify(container ? { environmentId: container } : {}),
       signal: controller.signal,
     });
   } catch {
@@ -96,9 +120,16 @@ async function mintTicket(target: DesktopTarget, fetchImpl: typeof fetch): Promi
     if (refusal) throw new StudioError("peer_mismatch", refusal.message);
     throw new StudioError("unauthorized", copy.phone.api.desktopStudio.thisPhoneIsNoLonger);
   }
+  // A container that is gone, or did not start, is said in the desktop's words.
+  const refusal = body?.error as { message?: unknown } | undefined;
+  if (container && !response.ok && typeof refusal?.message === "string")
+    throw new StudioError(response.status === 404 ? "not_found" : "unavailable", refusal.message);
   if (!response.ok || !body || typeof body.ticket !== "string")
     throw new StudioError("unavailable", copy.phone.api.desktopStudio.theDesktopAnswered(response.status));
   if (typeof body.studioPath !== "string") throw new StudioError("outdated", DESKTOP_STUDIO_OUTDATED);
+  // A desktop from before carried sockets ignores the container and answers with its own path.
+  if (container && body.studioPath !== `/tailnet/v1/environments/${container}/studio`)
+    throw new StudioError("outdated", DESKTOP_STUDIO_OUTDATED);
   const socketBase = target.baseUrl.replace(/^http(s?):/u, "ws$1:");
   return { url: `${socketBase}${body.studioPath}?ticket=${encodeURIComponent(body.ticket)}`, token: body.ticket };
 }
@@ -117,7 +148,64 @@ function heard(key: string, welcome: StudioWelcomeFrame): void {
 }
 
 function clientKey(target: DesktopTarget): string {
-  return `${target.baseUrl}\n${target.deviceToken}`;
+  return `${target.baseUrl}\n${target.deviceToken}${target.container ? `\n${target.container}` : ""}`;
+}
+
+/**
+ * How many screens hold each chat container's connection now, by client key,
+ * and the asks waiting for one to hold it. Opening a container starts it, and
+ * its socket keeps it from resting, so the phone connects to one only while
+ * its chat is open on screen and the app is in front (`holdContainerStudio`).
+ */
+const holds = new Map<string, number>();
+const waitingForHold = new Map<string, (() => void)[]>();
+
+/**
+ * Hold a chat container's connection open until the returned release is
+ * called. An ask for the container while nothing holds it waits for a hold.
+ * The last release closes the connection, and the desktop then lets the
+ * container rest. A target that names no container needs no hold.
+ */
+export function holdContainerStudio(target: DesktopTarget): () => void {
+  const key = clientKey(target);
+  if (!target.container) return () => undefined;
+  holds.set(key, (holds.get(key) ?? 0) + 1);
+  for (const resume of waitingForHold.get(key)?.splice(0) ?? []) resume();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const left = (holds.get(key) ?? 1) - 1;
+    if (left > 0) {
+      holds.set(key, left);
+      return;
+    }
+    holds.delete(key);
+    const open = clients.get(key);
+    clients.delete(key);
+    open?.then((client) => client.close(), () => undefined);
+  };
+}
+
+/**
+ * Hold a chat container's connection while the app is in front, until the
+ * returned stop is called: let go when the app goes to the background, and
+ * held again when it comes back. What a container chat's screen calls while
+ * it is open.
+ */
+export function holdContainerWhileInFront(appState: AppStateSource, target: DesktopTarget): () => void {
+  let release: (() => void) | null = appState.currentState === "background" ? null : holdContainerStudio(target);
+  const subscription = appState.addEventListener("change", (next) => {
+    if (next === "background") {
+      release?.();
+      release = null;
+    } else if (next === "active" && !release) release = holdContainerStudio(target);
+  });
+  return () => {
+    subscription.remove();
+    release?.();
+    release = null;
+  };
 }
 
 /**
@@ -129,6 +217,13 @@ export function desktopStudio(target: DesktopTarget, options: DesktopStudioOptio
   const key = clientKey(target);
   const held = clients.get(key);
   if (held) return held;
+  // A chat container is connected to only while its chat holds it.
+  if (target.container && !holds.has(key))
+    return new Promise<void>((resume) => {
+      const waiting = waitingForHold.get(key) ?? [];
+      waiting.push(resume);
+      waitingForHold.set(key, waiting);
+    }).then(() => desktopStudio(target, options));
   const fetchImpl = options.fetchImpl ?? fetch;
   let connected: StudioClient | null = null;
   const opening = connect({
@@ -221,6 +316,7 @@ export function closeDesktopStudios(): void {
   const open = [...clients.values()];
   clients.clear();
   welcomes.clear();
+  holds.clear();
   for (const opening of open) opening.then((client) => client.close(), () => undefined);
 }
 

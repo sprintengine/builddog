@@ -117,6 +117,8 @@ export function ChatComposer({
     busy: boolean;
     onAttach: (source: AttachSource) => void;
     onSchedule?: () => void;
+    /** New's Container row turned on or off. */
+    onContainer?: () => void;
     /** The Schedule row's page of quick times; `onSchedule` is then its Custom…. */
     schedule?: PhoneScheduleMenu | null;
     /** An open chat's This chat group (compact, hand off, fork, rewind, all actions). */
@@ -320,6 +322,10 @@ export function ChatComposer({
           onSchedule={() => {
             setOptionsOpen(false);
             handoff.after(() => options.onSchedule?.());
+          }}
+          onContainer={() => {
+            setOptionsOpen(false);
+            options.onContainer?.();
           }}
           onClose={() => setOptionsOpen(false)}
           onDismiss={handoff.onDismiss}

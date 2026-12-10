@@ -43,6 +43,13 @@ export interface MobileSession {
    * Re-read on foreground. Absent until a Studio that says one has answered.
    */
   environmentId?: string;
+  /**
+   * Set only on the session that a chat in one of the desktop's chat
+   * containers is opened with (`chatSessionOf`), and never stored: the
+   * environment id of the server in that container, which the desktop
+   * carries the phone's socket to.
+   */
+  container?: string;
   status?: DesktopSessionStatus;
   lastSeenAt?: string;
   revokedAt?: string;

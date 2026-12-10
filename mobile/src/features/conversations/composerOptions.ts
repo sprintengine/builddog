@@ -17,6 +17,11 @@
 //     in a chat it sets when the next message goes, where the desktop keeps
 //     scheduled messages. The schedule is then a tag beside the "+" and send
 //     says Schedule. A scheduled run starts from words alone.
+//   - Container, on New where the desktop makes chats their own containers
+//     (`chat-containers`): one row, "A fresh container on <desktop>", that
+//     the person turns on and off. The desktop's own computer is the one
+//     place offered. Such a chat has only its clone, so nothing is attached,
+//     and a schedule's runs start on the desktop itself.
 //   - Plan mode and Goal are not offered: the conversation protocol the phone
 //     speaks does not carry them yet.
 
@@ -39,7 +44,8 @@ export type AttachSource = "library" | "camera" | "file";
 export type ComposerOption =
   | { kind: "start-as"; label: string; choices: readonly StartAs[]; selected: StartAs }
   | { kind: "attach"; source: AttachSource; label: string; disabledReason: string | null }
-  | { kind: "schedule"; label: string; on: boolean; disabledReason: string | null };
+  | { kind: "schedule"; label: string; on: boolean; disabledReason: string | null }
+  | { kind: "container"; label: string; on: boolean; disabledReason: string | null };
 
 export const ATTACH_LABELS: Record<AttachSource, string> = {
   library: copy.phone.conversations.composerOptions.choosePhotos,
@@ -84,6 +90,8 @@ export function composerOptions(input: {
   startAs: { offered: readonly StartAs[]; selected: StartAs };
   attach: { held: number; max: number; busy: boolean; pictures?: boolean; files?: boolean } | null;
   schedule?: { on: boolean; busy: boolean } | null;
+  /** New's fresh container on the desktop: its row's words, and whether it is picked. */
+  container?: { on: boolean; label: string } | null;
 }): ComposerOption[] {
   const rows: ComposerOption[] = [];
   const offered = input.startAs.offered.filter((kind, index, all) => all.indexOf(kind) === index);
@@ -92,7 +100,9 @@ export function composerOptions(input: {
   }
   if (input.attach) {
     const { held, max, busy, pictures = true, files = false } = input.attach;
-    const disabledReason = input.schedule?.on
+    const disabledReason = input.container?.on
+      ? copy.phone.conversations.composerOptions.aFreshContainerHasOnly
+      : input.schedule?.on
       ? copy.phone.conversations.composerOptions.aScheduledRunStartsFrom
       : busy
       ? files
@@ -111,12 +121,26 @@ export function composerOptions(input: {
     const held = input.attach?.held ?? 0;
     const disabledReason = on
       ? null
+      : input.container?.on
+        ? copy.phone.conversations.composerOptions.aScheduledRunCannotStart
       : busy
         ? copy.phone.conversations.composerOptions.waitForTheLastAttachment
         : held > 0
           ? copy.phone.conversations.composerOptions.eachRunStartsFromWords
           : null;
     rows.push({ kind: "schedule", label: copy.phone.conversations.composerOptions.schedule, on, disabledReason });
+  }
+  if (input.container) {
+    const { on, label } = input.container;
+    const held = input.attach?.held ?? 0;
+    const disabledReason = on
+      ? null
+      : input.schedule?.on
+        ? copy.phone.conversations.composerOptions.aScheduledRunCannotStart
+        : held > 0
+          ? copy.phone.conversations.composerOptions.removeTheAttachmentsFor
+          : null;
+    rows.push({ kind: "container", label, on, disabledReason });
   }
   return rows;
 }
@@ -127,7 +151,8 @@ export function composerOptions(input: {
  * sheet's own title does.
  */
 export function composerOptionsLabel(rows: readonly ComposerOption[]): string {
-  if (rows.some((row) => row.kind === "start-as")) return copy.phone.conversations.composerOptions.options;
+  if (rows.some((row) => row.kind === "start-as" || row.kind === "container"))
+    return copy.phone.conversations.composerOptions.options;
   const scheduled = rows.some((row) => row.kind === "schedule");
   if (scheduled && !rows.some((row) => row.kind === "attach")) return copy.phone.conversations.composerOptions.schedule;
   if (scheduled) return copy.phone.conversations.composerOptions.attachOrSchedule;

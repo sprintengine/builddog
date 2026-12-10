@@ -478,10 +478,39 @@ desktop answers without the capability, and its containers are simply not
 listed. A ticket that an older desktop answers with its own path is refused
 with the words to update it.
 
-New chat offers fresh containers only at this computer's places. The phone
-does not list or open container chats yet: it would call
-`containerChats.list` and ask `ws-ticket` with the container's id, as the
-paired desktop does.
+A paired desktop's New chat offers fresh containers only at its own
+computer's places.
+
+**The phone.** The phone lists a desktop's container chats beside its own
+chats, from `containerChats.list`, when the desktop advertises
+`container-chat-list`. A row is drawn as any chat's row, with the
+container's glyph before the project and "Container on <place>" in its
+spoken label, as the desktop's sidebar shows a chat that runs elsewhere.
+Settle, Snooze, Mark unread and Move are not offered on it. Such a chat is
+listed and opened under an id that names the container beside the desktop
+(`mobile/src/features/conversations/containerChats.ts`), so every screen
+of the chat reaches the server in the container.
+
+Opening one asks `ws-ticket` with `{ environmentId }`, opens the path that
+it returns and presents the same ticket in the hello, on a second
+connection beside the desktop's own. The phone waits for the ticket as
+long as a paired desktop does (four minutes), and the chat's header says
+meanwhile that it is opening the container and that a stopped one can take
+a few minutes to start. A 404 with words stops the chat with those words.
+The phone holds the connection only while the chat is open on screen and
+the app is in front (`holdContainerStudio` in `mobile/src/api/desktopStudio.ts`).
+Leaving the chat or putting the app in the background closes it, so the
+container can rest, and coming back opens it again.
+
+New chat on the phone offers "A fresh container on <desktop>" in its "+"
+where the desktop advertises `chat-containers`, which it does only while
+its containers are on. Picked, it takes the machine's place on the strip
+as "Container on <desktop>", and Worktree and the branch leave it. Nothing
+can be attached or scheduled while it is picked, since the container has
+only its clone. The first version offers only the desktop's own computer as
+the place, not its SSH machines. The phone cannot ask whether Docker
+answers there, since the desktop does not publish its places. A desktop
+whose Docker is not running refuses the create in its own words.
 
 ## Threat model
 
@@ -536,8 +565,11 @@ deleted there.
 
 ## Left for later
 
-- The phone listing and opening a chat's own container, and fresh containers
-  on the phone's and a paired desktop's New chat.
+- Fresh containers on a paired desktop's New chat, and at the desktop's SSH
+  machines on the phone's.
+- A list of the places where a desktop can make containers, which its
+  devices can read, so that the phone offers a fresh container only where
+  Docker answers.
 - A paired desktop keeps the socket to a container only for the chat that it
   shows, so a chat open in a pane beside it reconnects when it is shown.
 - The disk that stopped chat containers hold, with one button to clear the

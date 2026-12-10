@@ -9,5 +9,5 @@
 export { completeTailnetPairing } from "../api/tailnetControlClient";
 export { createConversation } from "../api/conversationLaunch";
 export { createDesktopConversationsApi } from "../api/desktopConversations";
-export { desktopStudio } from "../api/desktopStudio";
+export { desktopStudio, holdContainerStudio } from "../api/desktopStudio";
 export { listSurfacePanels, openSurfacePanel, servesSurfacePanels, watchPanelDesktop } from "../api/surfacePanels";

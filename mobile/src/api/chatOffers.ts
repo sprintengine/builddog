@@ -15,6 +15,7 @@ import {
   CONVERSATION_SUBAGENTS_CAPABILITY,
 } from "../../../packages/conversation-protocol/src/public";
 import {
+  STUDIO_CHAT_CONTAINERS_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
   studioGrantAllowsTopic,
   type StudioWelcomeFrame,
@@ -57,6 +58,11 @@ export type PhoneChatOffers = ChatCapabilities & {
   fork: boolean;
   /** Move to project: the Studio moves its chats to another of its projects (`chat-move`) and the grant reaches it. */
   move: boolean;
+  /**
+   * New chat may ask for a fresh container on the desktop (`chat-containers`):
+   * the desktop offers it only while its containers are on, and the grant may start chats.
+   */
+  chatContainers: boolean;
 };
 
 /** The phone's chat flags from a desktop's welcome; everything off before there is one. */
@@ -83,6 +89,10 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
     rewind: chat.operate && serves(CONVERSATION_REWIND_CAPABILITY) && studioOffers(welcome!, "conversation.rewind"),
     fork: chat.operate && serves(CONVERSATION_FORK_CAPABILITY) && studioOffers(welcome!, "conversation.fork"),
     move: !!welcome && studioOffers(welcome, "conversation.move"),
+    chatContainers:
+      !!welcome &&
+      welcome.capabilities.includes(STUDIO_CHAT_CONTAINERS_CAPABILITY) &&
+      studioOffers(welcome, "conversation.create"),
   };
 }
 
@@ -101,7 +111,10 @@ export function useChatOffers(
 ): PhoneChatOffers {
   const baseUrl = target?.baseUrl;
   const deviceToken = target?.deviceToken;
-  const studio = (base: string, token: string): DesktopTarget => studioTargetOf({ baseUrl: base, deviceToken: token });
+  // A container chat's flags are its container's, from the welcome of the server there.
+  const container = target?.container;
+  const studio = (base: string, token: string): DesktopTarget =>
+    studioTargetOf({ baseUrl: base, deviceToken: token, ...(container ? { container } : {}) });
   const welcome = useSyncExternalStore(
     (changed) =>
       baseUrl !== undefined && deviceToken !== undefined
@@ -114,7 +127,7 @@ export function useChatOffers(
     // Only to hear its welcome: a desktop that cannot be reached leaves the flags off.
     desktopStudio(studio(baseUrl, deviceToken)).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseUrl, deviceToken, welcome]);
+  }, [baseUrl, deviceToken, container, welcome]);
   return override ?? (welcome ? offersOf(welcome) : NOTHING);
 }
 
