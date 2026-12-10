@@ -43,7 +43,7 @@ import vm from 'node:vm'
 
 import { rendererLaunch } from './perf/launch-size.mjs'
 import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
-import { electronBinary, launchEnv } from './perf/launch-env.mjs'
+import { electronBinary, launchEnv, MOCK_KEYCHAIN } from './perf/launch-env.mjs'
 
 // The app can still be writing to its profile for a moment after it has
 // closed, which made a single attempt fail now and then with ENOTEMPTY.
@@ -156,7 +156,7 @@ function launchOnce(profileDir) {
   const electron = electronBinary(APP_ROOT)
 
   return new Promise((resolve, reject) => {
-    const child = spawn(electron, [APP_ROOT], {
+    const child = spawn(electron, [MOCK_KEYCHAIN, APP_ROOT], {
       env: launchEnv(profileDir),
       stdio: ['ignore', 'pipe', 'pipe'],
     })

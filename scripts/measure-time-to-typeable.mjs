@@ -37,6 +37,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
+import { MOCK_KEYCHAIN } from './perf/launch-env.mjs'
 
 // The app can still be writing to its profile for a moment after it has
 // closed, which made a single attempt fail now and then with ENOTEMPTY.
@@ -98,7 +99,12 @@ async function launch(profileDir) {
   // The boot timeline says when main revealed the window (the splash covers
   // it until then); see src/shared/startup-timeline.ts.
   env.SPRINTENGINE_STARTUP_TIMELINE = '1'
-  const app = await electronDriver.launch({ executablePath: electronBinary(), args: [appRoot], env, cwd: appRoot })
+  const app = await electronDriver.launch({
+    executablePath: electronBinary(),
+    args: [MOCK_KEYCHAIN, appRoot],
+    env,
+    cwd: appRoot,
+  })
   let output = ''
   app.timeline = new Promise((resolve) => {
     const onData = (data) => {
