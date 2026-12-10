@@ -28,6 +28,13 @@ export type DeviceReach = {
    * device's sockets say, or the HTTP status with which the desktop refused it.
    */
   ticket(environmentId?: string): Promise<{ url: string; origin: string | null } | { refused: number }>
+  /** The chats in the desktop's chat containers, read as this device lists them, where it lists them. */
+  containerChats?(): Promise<unknown[]>
+  /**
+   * Open one of the desktop's chat containers as this device opens a chat in
+   * one, and close it again: null when it opened, else the refusal's code and words.
+   */
+  openContainer?(environmentId: string): Promise<{ code: string; message: string } | null>
 }
 
 /** One surface panel of the server's extensions, as a client names it. */
