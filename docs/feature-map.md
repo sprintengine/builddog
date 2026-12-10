@@ -141,6 +141,14 @@ Tests: `src/renderer/src/components/workspace/agentComposer/MachineFolders.test.
 `src/renderer/src/studio/environmentFolders.test.ts`, `src/server/rpc/studio-file-system.test.ts`.
 Tests: `src/main/conversation-launch-service.test.ts`, `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.test.tsx`.
+Its box sits at the foot of the pane, where an open chat's composer sits, under the brand's hound and one line
+(`src/renderer/src/components/workspace/agentComposer/NewChatGreeting.tsx`). While the box is empty, the suggested
+tasks in `src/renderer/src/components/workspace/agentComposer/suggestionBank.ts` type themselves into it in grey, drawn
+over the field and never in it, and Tab puts the one showing in the box as its whole prompt
+(`src/renderer/src/components/workspace/agentComposer/typedSuggestion.ts`). The phone's New chat is a box that fills
+the screen, with no greeting and no suggestions. Tests:
+`src/renderer/src/components/workspace/agentComposer/typedSuggestion.test.tsx`,
+`src/renderer/src/components/workspace/agentComposer/suggestionBank.test.ts`.
 Its Worktree switch opens where the project's New chat last left it, kept per project in the launch settings
 of the machine that runs the chats (`projectNewChatWorktree`, `src/shared/new-chat-memory.ts`): the server's
 side is `src/server/agent-setup/new-chat-memory.ts`, the window's is
