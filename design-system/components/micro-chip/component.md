@@ -85,7 +85,8 @@ stable release installs over it; a stable build following nightly is still
 stable. The renderer never parses the version to decide.
 
 - **At launch, the splash plate.** The website's cream with its faint
-  diagonal lines, the nightly icon's lavender hound in the middle, and the word
+  diagonal lines, the brand kit's black hound in the middle (the nightly icon
+  is the same hound on the same cream), and the word
   "NIGHTLY" under the brand kit's BUILDDOG wordmark. The word follows the
   wordmark's lettering, heavy, in capitals and leaning forward 12 degrees, set
   in the interface face because the wordmark's own face is not in the
