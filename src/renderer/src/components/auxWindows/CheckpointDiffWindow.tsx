@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DiffEditor } from '@monaco-editor/react'
+import { DiffEditor } from '../editor/MonacoEditor'
 import type { ConversationTurnDiffInput, ConversationTurnDiffResult } from '../../../../shared/conversation-runtime'
 import { GhostButton, InlineNotice, Spinner, Toolbar, ToolbarSpacer } from '../ui'
 import { WindowCloseButton } from '../workspace/WindowControls'

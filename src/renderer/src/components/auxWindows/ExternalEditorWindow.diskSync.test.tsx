@@ -12,7 +12,7 @@ import { fakeMonaco, type FakeMonacoEditor } from '../../../../../tests/fake-mon
 // window's own save is not mistaken for someone else's, and ⌘S on a clean tab
 // writes nothing.
 
-vi.mock('@monaco-editor/react', () => import('../../../../../tests/fake-monaco-editor'))
+vi.mock('../editor/MonacoEditor', () => import('../../../../../tests/fake-monaco-editor'))
 
 const ROOT = '/Users/dev/acme'
 const FILE = `${ROOT}/src/app.ts`
