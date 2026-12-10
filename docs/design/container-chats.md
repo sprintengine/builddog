@@ -92,9 +92,11 @@ Then BuildDog:
 no-new-privileges`, as the image's unprivileged `node` user, on Docker's
    default network (full network), labelled `sprintengine.studio.container=1`,
    with the container's own home on a volume (`sprintengine-<id>-home` at
-   `/home/node`), and the machine's logins (below);
-4. installs and connects BuildDog's server in it, as for an SSH machine;
-5. clones the repository, if one was given.
+   `/home/node`), the machine's logins (below), and the machine's repository
+   cache, read-only (below);
+4. connects BuildDog's server in it, which the image already carries (an
+   older container's server is installed first, as for an SSH machine);
+5. clones the repository, if one was given, through the repository cache.
 
 If any step after the start fails, the container and its home volume are
 removed again. Each step is said in words on the container's row while it
@@ -109,7 +111,8 @@ again by the next connection.
 
 A container runs BuildDog's own server, as an SSH machine does. Everything the
 SSH machines built works on it unchanged: the probe, the install of the
-pinned Node and the server tree, the managed server, the relay, reconnects,
+pinned Node and the server tree (which a container on a current image skips:
+see The image), the managed server, the relay, reconnects,
 window tickets, the pane's traffic, the sign-in dialog, worktrees from the
 machine's own pool. Only the exec channel differs:
 
@@ -185,6 +188,31 @@ are set up cannot be told (a check failed, or a CLI was being updated), no
 image is worked out and New container says why, rather than build one of a
 guess.
 
+**BuildDog's server is the image's last layers.** After the agents come the
+pinned Node, then this version's server tree, each copied into
+`/opt/sprintengine-studio` (owned by the agent's user, as an SSH machine's
+install directory is; outside the home volume, which would hide it), and then
+one step that runs the server once to check that it loads. They are copied
+from a build context that is sent with the build on stdin: the same archive
+that an SSH machine's install is sent (`ssh/ssh-install.ts`), holding the
+pinned Node for the architecture that Docker on the host runs (asked first,
+with `docker version`) and the server tree, with the Dockerfile and the two
+markers that an install writes once a tree is in place. So the build runs
+wherever Docker is, on this computer or over the person's own ssh on an SSH
+machine, and nothing else needs to be on the host. The Dockerfile names the
+server's version and its payload's digest, so either changing gives the image
+a new tag. An app update rebuilds only the server's layers, once on each host:
+the layers before them, the Node layer included, come from Docker's cache.
+
+A container made from such an image is recorded so
+(`SavedContainer.serverInImage`), and its connect uses the image's folder as
+its install directory. The probe finds the markers there and installs
+nothing, so a new container on an image that is already built answers in
+about a second and a half. A container made before images carried the server
+keeps its install in its home, as before. After an app update, a container's
+server is installed again in the image's folder, as on an SSH machine, until
+the container is rebuilt.
+
 A container made before the set or a version changed says so in its detail,
 and **Rebuild** makes it again on the new image, keeping its home volume
 (repositories, worktrees, BuildDog's server) and the logins. It first says
@@ -194,6 +222,38 @@ is removed; the record names the new image only once the new container runs
 and its logins are readied, so a Rebuild that fails is offered again. Its server's run
 lock, kept in the home, is from before the container started again, and is
 taken over (`server/core/data-dir.ts`).
+
+## The repository cache
+
+One Docker volume for each Docker host, `sprintengine-repos` (labelled
+`sprintengine.studio.repos=1`), holds a bare mirror of each repository that a
+container there has cloned, at `<name>-<digest of the address>.git`
+(`container/container-repos.ts`). Only the repository's name and a digest of
+its address are kept in the cache's folder names, and no remote is saved in a
+mirror, so a token typed into an address is not written there.
+
+A clone into a container goes in two steps, in one script on its host
+(`cloneScript` in `container/container-scripts.ts`):
+
+1. A short-lived helper container, made like every other one (BuildDog's
+   label, every capability dropped, the agent's user) from the container's own
+   image and removed when it ends, fetches the repository into its mirror. It
+   has the cache mounted writable and the host's logins read-only. Its git
+   reads no global or system configuration, since a container can write those
+   files in the logins volume; the GitHub CLI is given to it as the credential
+   helper for GitHub on the command line. Two fetches into one mirror take
+   turns (`flock`).
+2. The container copies the mirror into `/home/node/work/<folder>` with
+   `git clone --no-hardlinks`, from the cache that it has mounted read-only,
+   and points `origin` at the repository itself. The copy has every object of
+   its own and no alternates, so it keeps working if the cache is deleted.
+
+When either step fails (a repository that the helper cannot reach, such as one
+over SSH with a key in a container's own home), the clone is made directly, as
+before, and the log says why. A container made before the cache is cloned
+into directly. The cache is never removed with a container. Cloning a
+repository again that is already in the cache takes about two seconds for a
+medium-sized repository, where a direct clone took about nine.
 
 ## Deleting one
 
@@ -231,6 +291,19 @@ for them.
   Every container on that host mounts it, so an agent in any of them can read
   and change all of it (and send it anywhere: the network is full), and it
   stays when a container is deleted. Delete says so.
+- **Inside, read-only:** the host's repository cache, so an agent in any
+  container on that host can read every repository that a container there has
+  cloned. It could already fetch each of them with the shared logins, except a
+  repository that was cloned with a credential typed into its address. No
+  container can write to the cache: it is mounted read-only. The helper that
+  writes to it mounts the logins volume read-only, and its git reads no
+  configuration from there, so a git setting that a container put there cannot
+  run a command in it. Only the GitHub CLI reads its own folder there, to
+  answer git with its login (`gh auth git-credential`, which runs nothing that
+  its configuration names).
+- **BuildDog's server** sits in the image's `/opt/sprintengine-studio`, owned
+  by the agent's user, as it was in the home before. This is no change: the
+  agent could already change its own container's server (the known gap below).
 - **Known gap:** the agent and BuildDog's server run as the same user, so an
   agent can drive its own container's server. The desktop already holds that
   server to what it holds an SSH machine's server to.
