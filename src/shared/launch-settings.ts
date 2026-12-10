@@ -23,6 +23,7 @@ import {
 } from './cli-permission-preset'
 import { defaultPermissionPresetFor, parseCliPermissionModeId } from './cli-permission-mode'
 import { normalizeMachineMarkSetting, normalizeMachineMarkSettings } from './machine-identity'
+import { applyDogSettingsPatch, normalizeDogSettings, normalizeDogSettingsPatch } from './dog'
 import {
   normalizeExecutionHostId,
   normalizeExecutionHostSettings,
@@ -286,7 +287,13 @@ export function normalizeAgentLaunchSettings(raw: unknown): AgentLaunchSettings 
     worktreeBranchPrefix: normalizeWorktreeBranchPrefix(raw.worktreeBranchPrefix),
     autoCompactChats: typeof raw.autoCompactChats === 'boolean' ? raw.autoCompactChats : null,
     projectNewChatWorktree: normalizeProjectNewChatWorktree(raw.projectNewChatWorktree),
+    ...dogOf(raw.dog),
   }
+}
+
+function dogOf(raw: unknown): Pick<AgentLaunchSettings, 'dog'> {
+  const dog = normalizeDogSettings(raw)
+  return dog ? { dog } : {}
 }
 
 /**
@@ -411,6 +418,8 @@ export function normalizeAgentLaunchSettingsPatch(raw: unknown): AgentLaunchSett
   }
   const newChatWorktree = normalizeProjectNewChatWorktreePatch(raw.projectNewChatWorktree)
   if (newChatWorktree) patch.projectNewChatWorktree = newChatWorktree
+  const dog = normalizeDogSettingsPatch(raw.dog)
+  if (dog) patch.dog = dog
   return patch
 }
 
@@ -479,6 +488,7 @@ export function applyAgentLaunchSettingsPatch(
     }
     if (on !== null) next.projectNewChatWorktree[key] = on
   }
+  if (patch.dog) next.dog = applyDogSettingsPatch(next.dog, patch.dog)
   return next
 }
 
