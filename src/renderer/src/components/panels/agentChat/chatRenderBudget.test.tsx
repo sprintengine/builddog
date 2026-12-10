@@ -512,6 +512,10 @@ test('a first message whose session will not start leaves the transcript and goe
   try {
     await chat.act(async () => chat.type('Why does the cache miss?'))
     await chat.act(async () => chat.enter())
+    // The start call reaches the server some turns after the key press, and
+    // refusing it before it has arrived would refuse nothing.
+    await chat.settle()
+    expect(chat.sessionStarts).toBe(1)
     await chat.act(async () => chat.releaseStart(false))
     await chat.settle()
     expect(chat.transcript()).not.toContain('Why does the cache miss?')
