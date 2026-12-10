@@ -120,6 +120,7 @@ import type {
   StudioRequestContext,
   StudioChatExportRead,
   StudioEnvironmentAccess,
+  StudioContainerChats,
 } from './studio-rpc-types'
 
 // The Studio RPC's methods, transport-free: given the grant a client holds at
@@ -264,6 +265,8 @@ export type StudioRpcRouterOptions = {
   processes?: StudioProcesses
   /** The built-in browser's tabs, the shell's; without it, `browserTabs.*` is answered `unavailable`. */
   browserTabs?: StudioBrowserTabs
+  /** The chats of the chat containers this desktop made; without it, `containerChats.list` is answered `unavailable`. */
+  containerChats?: StudioContainerChats
   /**
    * What a window asks of a session beside its pty: the peek card and a fresh
    * read of its pull requests. Without it, `terminal.peek` and
@@ -2156,6 +2159,19 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
             },
           }
         : unserved('browserTabs.list'),
+    // A chat container's chats, as this desktop last read them: the workspace
+    // only to a grant that may read workspaces, as that server would answer.
+    'containerChats.list': (_params, { grant, voice }) =>
+      options.containerChats
+        ? {
+            ok: true,
+            result: voice.redact({
+              chats: options.containerChats.list({
+                workspaces: grant.owner || studioScopesGrant(grant.scopes, 'workspaces:read'),
+              }),
+            }),
+          }
+        : unserved('containerChats.list'),
     'browserTabs.close': async ({ tabId }) =>
       options.browserTabs
         ? { ok: true, result: { closed: await options.browserTabs.close(tabId) } }

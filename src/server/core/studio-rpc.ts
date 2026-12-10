@@ -4,6 +4,7 @@ import type { DistributionMachine } from '../wsl/distribution-machine'
 import { hostname } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import type { StudioBrowserTabs } from '../processes/browser-tabs'
+import type { StudioContainerChats } from '../rpc/studio-rpc-types'
 
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
 import {
@@ -94,6 +95,8 @@ export function createStudioRpc(
     machine?: DistributionMachine
     /** The built-in browser's tabs, where the shell around this Studio has the browser pane (a desktop). */
     browserTabs?: StudioBrowserTabs
+    /** The chats of the chat containers this desktop made, for its paired devices (`container-chat-list`). */
+    containerChats?: StudioContainerChats
     /** The peek card and a pull request refresh for its sessions, where it runs terminals. */
     terminalAgents?: StudioTerminalAgents
     /** A chat's own container, where the shell around this Studio makes them (a desktop with containers on). */
@@ -135,6 +138,7 @@ export function createStudioRpc(
     ...(agentSync ? { agentSync } : {}),
     ...(options.hostKind ? { hostKind: options.hostKind } : {}),
     ...(options.browserTabs ? { browserTabs: options.browserTabs } : {}),
+    ...(options.containerChats ? { containerChats: options.containerChats } : {}),
     ...(options.terminalAgents ? { terminalAgents: options.terminalAgents } : {}),
     // A save the person made in an editor, on whichever client, meets this
     // Studio's extensions' hooks, as the connection that saved.

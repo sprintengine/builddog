@@ -13,8 +13,11 @@ test('listing a folder’s folders is held as starting a chat there is, behind i
   assert.equal(spec.mutation, false)
   assert.equal(spec.owner, undefined)
   assert.equal(spec.capability, STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY)
-  // Listed in the order they were added: `chat-containers` came after it.
-  assert.equal(STUDIO_CAPABILITIES.at(-2), 'new-chat-folder-browse')
+  // Listed in the order they were added: `chat-containers` came next.
+  assert.equal(
+    STUDIO_CAPABILITIES.indexOf('chat-containers'),
+    STUDIO_CAPABILITIES.indexOf('new-chat-folder-browse') + 1,
+  )
   // The rest of the family stays behind `file-system`, so a Studio before the listing still serves it.
   for (const [method, other] of Object.entries(STUDIO_FILE_SYSTEM_METHODS))
     if (method !== 'files.listFolders') assert.equal(other.capability, 'file-system', method)

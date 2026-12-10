@@ -1,5 +1,6 @@
 import { createPanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
 import { homedir, hostname } from 'node:os'
+import { join } from 'node:path'
 import { machineSchedulesOf, withDefinedMachineSchedules } from '../../shared/machine-schedules'
 import type { ConversationPromptHookAs } from '../../shared/conversation-runtime'
 import { EXTENSION_PROMPT_INPUT_KINDS } from '../../../packages/extension-sdk/src/hooks'
@@ -85,8 +86,9 @@ import type {
   StudioEnvironmentRunAsk,
 } from '../../../packages/studio-protocol/src/environment-access'
 import { createShellEnvironmentClients } from './shell-environment-clients'
+import { createContainerChatRows } from './container-chat-rows'
 import { createChatContainerRequests } from './chat-container-requests'
-import type { ChatContainerAnswer } from '../../shared/containers'
+import { parseChatContainerEntries, type ChatContainerAnswer } from '../../shared/containers'
 import { readStudioEnv } from '../../shared/studio-env'
 import { copy } from '../../shared/copy'
 
@@ -213,6 +215,24 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       const key = (payload as { key?: unknown } | null)?.key
       if (typeof key === 'string' && /^ssh:[A-Za-z0-9_-]+$/u.test(key)) shellEnvironments.machineConnected(key)
     })
+  // The chats of the chat containers this desktop made, for its paired
+  // devices: followed on this process's owner connection to each container
+  // while it runs, and kept from the last time it ran.
+  const containerChatRows = shellEnvironments
+    ? createContainerChatRows({
+        owner: (route) => shellEnvironments.owner(route),
+        onConnected: (listener) => shellEnvironments.onConnected(listener),
+        storePath: join(envelope.dataDir, 'chat-container-rows.json'),
+        onChanged: () => gateway?.tellListChanged('conversations'),
+        log: (message) => {
+          void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat containers', message })
+        },
+      })
+    : null
+  if (containerChatRows)
+    rpc.on(SERVER_EVENTS.chatContainers, (payload) =>
+      containerChatRows.setContainers(parseChatContainerEntries(payload)),
+    )
 
   // The terminal agents' pull request marks (below), bound once the Studio
   // socket they are read over exists.
@@ -530,6 +550,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   })
   let signInTable: SignIns | null = null
   const studioRpc = createStudioRpc(core, gateway, {
+    ...(containerChatRows ? { containerChats: { list: (options) => containerChatRows.list(options) } } : {}),
     // A chat's own container is the shell's to make, while its containers are on.
     ...(envelope.flags.sshMachines
       ? {
@@ -723,6 +744,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       clearTimeout(discoveryTimer)
       // A sign-in still waiting on a person ends with the server.
       signInTable?.stopAll()
+      containerChatRows?.close()
       // not-copy-block: Shutdown legs are named for the log and matched by name against the urgent set below.
       const legs: Array<readonly [string, () => unknown]> = [
         // First, while every chat still works: the chats and sub-agents that

@@ -19,7 +19,7 @@ import type { ShellServerLink } from '../../server-supervisor/remote-core'
 import { splicePort } from '../../../server/ipc/port-duplex'
 import { SERVER_EVENTS, SHELL_METHODS } from '../../../server/desktop/server-methods'
 import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
-import { parseChatContainerRequest, type ContainerHost } from '../../../shared/containers'
+import { chatContainerEntriesOf, parseChatContainerRequest, type ContainerHost } from '../../../shared/containers'
 import { PanePartitions, sshMachineOfRoute } from './pane-partitions'
 import { SshEnvironments } from './ssh-environments'
 import { broadcastToAllWindows } from '../../window-broadcast'
@@ -223,7 +223,21 @@ function serveSshToServer(
     return { clientId, label }
   })
   environments.onConnected((connection) => server.rpc.emit(SERVER_EVENTS.sshConnected, { key: connection.key }))
+  // The chat containers this desktop made, for the server to list to its
+  // paired devices: sent whole when they change, and to a server that has
+  // just started. A machine's state moves often; the list only when one of
+  // these does.
+  let told = ''
+  const tellChatContainers = (always: boolean): void => {
+    const entries = chatContainerEntriesOf(environments.list(), (machine) => environments.get(machine)?.label ?? null)
+    const text = JSON.stringify(entries)
+    if (!always && text === told) return
+    told = text
+    server.rpc.emit(SERVER_EVENTS.chatContainers, entries)
+  }
+  environments.onChanged(() => tellChatContainers(false))
   server.onServing(() => {
+    tellChatContainers(true)
     for (const key of environments.connectedKeys()) server.rpc.emit(SERVER_EVENTS.sshConnected, { key })
   })
 }

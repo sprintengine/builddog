@@ -82,6 +82,7 @@ import type {
   StudioChatBackend,
   StudioConversationBackend,
   StudioDiscovery,
+  StudioContainerChats,
 } from '../../server/rpc/studio-rpc-types'
 import type { GatewayAuditStore } from '../automation/gateway-audit'
 import { createStudioLocalAppStore, type StudioLocalAppStore } from './studio-local-app-store'
@@ -237,6 +238,8 @@ export type StudioRpcServiceOptions = {
   processes?: StudioProcesses
   /** The built-in browser's tabs, the desktop shell's (`browser-tabs`). */
   browserTabs?: StudioBrowserTabs
+  /** The chats of the chat containers this desktop made (`container-chat-list`). */
+  containerChats?: StudioContainerChats
   /** The peek card and a pull request refresh for its sessions (`terminal.*`). */
   terminalAgents?: StudioTerminalAgents
   /** The machines this desktop's computer offers, for owners (`execution-hosts`). */
@@ -535,6 +538,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.localServers ? { localServers: options.localServers } : {}),
       ...(options.processes ? { processes: options.processes } : {}),
       ...(options.browserTabs ? { browserTabs: options.browserTabs } : {}),
+      ...(options.containerChats ? { containerChats: options.containerChats } : {}),
       ...(options.terminalAgents ? { terminalAgents: options.terminalAgents } : {}),
       ...(options.hosts ? { hosts: options.hosts } : {}),
       ...(options.discovery ? { discovery: options.discovery } : {}),

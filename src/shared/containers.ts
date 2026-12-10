@@ -6,6 +6,8 @@
 //
 // Pure and shared: no fs, no electron.
 
+import type { SavedSshEnvironment } from './ssh-environments'
+
 /** The machine a container runs on: this computer, or one of its saved SSH machines by id. */
 export type ContainerHost = { kind: 'local' } | { kind: 'ssh'; machine: string }
 
@@ -154,6 +156,64 @@ export function unownedChatContainers<T extends { container?: Pick<SavedContaine
   machines: readonly T[],
 ): T[] {
   return machines.filter((machine) => machine.container?.chat?.workspaceId === null && machine.working !== true)
+}
+
+/**
+ * A chat container that this desktop made, as main tells its server
+ * (`SERVER_EVENTS.chatContainers`): what the server needs to list the chat for
+ * a paired device and to carry the device's socket there. The server reaches
+ * it at `ssh:<machine>`, a route of this desktop's own records, never one a
+ * device names.
+ */
+export type ChatContainerEntry = {
+  /** The saved machine's id. */
+  machine: string
+  /** The environment id of the server in the container, once it has said it. */
+  environmentId: string | null
+  /** The chat's id on that server, once it has started. */
+  workspaceId: string | null
+  stopped: boolean
+  /** The SSH machine it runs on, by its label here; null for this computer. */
+  place: string | null
+}
+
+/** Main's chat containers, from its saved machines, each with the label of the SSH machine it runs on. */
+export function chatContainerEntriesOf(
+  saved: readonly SavedSshEnvironment[],
+  labelOf: (machine: string) => string | null,
+): ChatContainerEntry[] {
+  return saved.flatMap((machine) =>
+    machine.container?.chat
+      ? [
+          {
+            machine: machine.id,
+            environmentId: machine.environmentId,
+            workspaceId: machine.container.chat.workspaceId,
+            stopped: machine.container.stopped === true,
+            place: machine.container.host.kind === 'ssh' ? labelOf(machine.container.host.machine) : null,
+          },
+        ]
+      : [],
+  )
+}
+
+/** Main's list as the server reads it: entries in the shape above, anything else dropped. */
+export function parseChatContainerEntries(value: unknown): ChatContainerEntry[] {
+  if (!Array.isArray(value)) return []
+  const text = (field: unknown): string | null => (typeof field === 'string' && field ? field : null)
+  return value.flatMap((entry: unknown) => {
+    const record = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : null
+    if (!record || typeof record.machine !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/u.test(record.machine)) return []
+    return [
+      {
+        machine: record.machine,
+        environmentId: text(record.environmentId),
+        workspaceId: text(record.workspaceId),
+        stopped: record.stopped === true,
+        place: text(record.place),
+      },
+    ]
+  })
 }
 
 /** Docker's names for what Studio makes: `sprintengine-` and sixteen hex digits. */

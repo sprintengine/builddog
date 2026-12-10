@@ -478,6 +478,17 @@ export const STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY = 'new-chat-folder-browse'
 export const STUDIO_CHAT_CONTAINERS_CAPABILITY = 'chat-containers' as const
 
 /**
+ * `containerChats.list` (`environment-access.ts`): the chats of the chat
+ * containers that this desktop made, each with the environment id of the
+ * server in its container, read from the last time that container ran. A
+ * paired device opens one at `/tailnet/v1/environments/<environmentId>/studio`
+ * on this desktop's tailnet listener, which carries its socket to that
+ * server. Offered by a desktop whose containers are on. A Studio before it
+ * lists none, and a device shows none of its container chats.
+ */
+export const STUDIO_CONTAINER_CHAT_LIST_CAPABILITY = 'container-chat-list' as const
+
+/**
  * `conversation.create` takes `mode` (`plan` or `ask`): the mode every turn of
  * the new chat runs in, its first included, kept on the chat, as a create on
  * that machine's own window or gateway applies it. A Studio before it reads
@@ -657,6 +668,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
+  STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
 ] as const
 
 /**

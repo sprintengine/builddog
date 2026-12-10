@@ -43,6 +43,7 @@ import {
   STUDIO_LOCAL_SERVERS_CAPABILITY,
   STUDIO_PROCESSES_CAPABILITY,
   STUDIO_BROWSER_TABS_CAPABILITY,
+  STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
   STUDIO_WORKSPACES_CAPABILITY,
   STUDIO_EXTENSION_EDITORS_CAPABILITY,
@@ -127,6 +128,7 @@ import type {
   StudioFollowedBackend,
   StudioEnvironmentAccess,
   StudioWorkBudget,
+  StudioContainerChats,
 } from './studio-rpc-types'
 import { copy } from '../../shared/copy'
 
@@ -221,6 +223,8 @@ export type StudioRpcServerOptions = {
   processes?: StudioProcesses
   /** The built-in browser's tabs, the shell's. Advertised as `browser-tabs` only when given. */
   browserTabs?: StudioBrowserTabs
+  /** The chats of the chat containers this desktop made. Advertised as `container-chat-list` only when given. */
+  containerChats?: StudioContainerChats
   /** The machines a desktop's computer offers, for owners. Advertised as `execution-hosts` only when given. */
   hosts?: StudioHosts
   /** What a client reads before it starts a chat. Advertised as `workspaces` only when given. */
@@ -358,6 +362,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
           (options.localServers !== undefined && options.tailnet !== undefined)) &&
         (capability !== STUDIO_PROCESSES_CAPABILITY || options.processes !== undefined) &&
         (capability !== STUDIO_BROWSER_TABS_CAPABILITY || options.browserTabs !== undefined) &&
+        (capability !== STUDIO_CONTAINER_CHAT_LIST_CAPABILITY || options.containerChats !== undefined) &&
         ((capability !== STUDIO_WORKSPACES_CAPABILITY && capability !== STUDIO_CHAT_ROWS_CAPABILITY) ||
           options.discovery !== undefined) &&
         ((capability !== STUDIO_EXTENSION_HOST_CAPABILITY &&
@@ -437,6 +442,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.localServers ? { localServers: options.localServers } : {}),
     ...(options.processes ? { processes: options.processes } : {}),
     ...(options.browserTabs ? { browserTabs: options.browserTabs } : {}),
+    ...(options.containerChats ? { containerChats: options.containerChats } : {}),
     ...(options.terminalAgents ? { terminalAgents: options.terminalAgents } : {}),
     ...(options.hosts ? { hosts: options.hosts } : {}),
     ...(options.discovery ? { discovery: options.discovery } : {}),

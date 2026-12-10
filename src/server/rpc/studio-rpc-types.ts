@@ -28,6 +28,7 @@ import type {
   StudioListChange,
   StudioWindowTicketGrant,
   StudioChatSeen,
+  StudioContainerChat,
 } from '../../../packages/studio-protocol/src/public'
 import type { AgentStarter } from '../../shared/agent-state'
 import type {
@@ -492,4 +493,13 @@ export type StudioEnvironmentAccess = {
   windowTicket(request: { windowKey: string; origin: string }): Promise<StudioWindowTicketGrant>
   /** A window of its has gone: its unspent tickets are void and its connections end. */
   revokeWindow(windowKey: string): void
+}
+
+/**
+ * The chats of the chat containers that this desktop made, as it last read
+ * them (`containerChats.list`): served to whoever may read chats here, the
+ * workspace only to a grant that may read workspaces.
+ */
+export type StudioContainerChats = {
+  list(options: { workspaces: boolean }): StudioContainerChat[]
 }

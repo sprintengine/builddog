@@ -249,6 +249,13 @@ export const SERVER_EVENTS = {
   updateState: 'update.state',
   /** Shell → server: an SSH machine connected or reconnected `{ key }`; the server follows its chats (phase 8). */
   sshConnected: 'ssh.connected',
+  /**
+   * Shell → server: the chat containers that this desktop made
+   * (`ChatContainerEntry[]`), whole, on every change and to a server that has
+   * just started. The server lists their chats for its paired devices
+   * (`containerChats.list`) and carries a device's socket only to one of them.
+   */
+  chatContainers: 'chat-containers.list',
   /** Shell → server: `{ subscriberId, channel, payload }`, what the canvas service pushed to one of the server's subscribers. */
   canvasPush: 'canvas.push',
   /** Shell → server: a `CanvasBoardRef`, an agent's `canvas.open`, for the clients that follow its workspace. */

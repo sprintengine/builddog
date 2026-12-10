@@ -5,7 +5,11 @@ import {
   type StudioMethodTable,
   type StudioTopicTable,
 } from './contract.js'
+import type { ConversationThread } from './conversation.js'
+import { isEnvironmentId } from './environment.js'
+import type { StudioWorkspace } from './workspaces.js'
 import {
+  STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
   STUDIO_ENVIRONMENT_LAUNCH_TOKENS_CAPABILITY,
   STUDIO_ENVIRONMENT_MACHINE_CAPABILITY,
   STUDIO_ENVIRONMENT_TERMINAL_HOST_CAPABILITY,
@@ -26,9 +30,15 @@ import {
 // for each connection of each window. Only that connection may ask: a ticket
 // admits a window of Studio's own, which is shown what an owner is shown.
 //
-// A paired device (the phone, another desktop's window) does not reach the
-// machine: an SSH machine or a WSL distribution is reached only from the
-// desktop that holds its connection.
+// A paired device (the phone, another desktop's window) does not reach an SSH
+// machine or a WSL distribution: those are reached only from the desktop that
+// holds their connection. The one exception is a chat's own container, which
+// the desktop made for one of its chats. The desktop lists those chats among
+// its own (`containerChats.list`), and when a device opens one, the desktop
+// asks the server in the container for a ticket for that device
+// (`environment.deviceTicket`) and carries the device's socket there. The
+// device never names the container, only the environment id of its server,
+// and the desktop finds the container by that id in its own records.
 //
 // Signing a chat's CLI in on the machine (decision R34) runs the CLI's own
 // login there as a plain child and reads its link, its one-time code and
@@ -159,7 +169,77 @@ export type StudioSignInStarted =
 /** How a sign-in ended. */
 export type StudioSignInDone = { ok: true } | { ok: false; message: string }
 
+/**
+ * One chat of a chat container that this desktop made (`containerChats.list`),
+ * as the server in that container last listed it. A device opens it through
+ * this desktop by `environmentId`, the id of the server in the container.
+ */
+export type StudioContainerChat = {
+  /** The environment id of the server in the container: the chat's address there, and what a device opens. */
+  environmentId: string
+  /** The SSH machine the container runs on, by the name this desktop gives it; null for this desktop itself. */
+  place: string | null
+  /** The container is stopped while its chat rests; opening the chat starts it. */
+  stopped: boolean
+  /** The chat's workspace as that server's `workspaces.list` gave it; absent for a grant that may not read workspaces. */
+  workspace?: StudioWorkspace
+  /** The chat's agents as that server's `conversation.list` gave them. */
+  conversations: ConversationThread[]
+  /** When this desktop last read them, ms epoch. */
+  readAt: number
+}
+
+/**
+ * A desktop's `containerChats.list` answer as a client may use it: each chat
+ * whose environment id is one, with only the rows of its own workspace.
+ * Anything else is dropped rather than refused, so that one bad entry does not
+ * hide the rest.
+ */
+export function containerChatsOf(value: unknown): StudioContainerChat[] {
+  const list = value && typeof value === 'object' ? (value as { chats?: unknown }).chats : undefined
+  if (!Array.isArray(list)) return []
+  const seen = new Set<string>()
+  const read: StudioContainerChat[] = []
+  for (const entry of list as unknown[]) {
+    if (!entry || typeof entry !== 'object') continue
+    const chat = entry as Record<string, unknown>
+    if (!isEnvironmentId(chat.environmentId) || seen.has(chat.environmentId)) continue
+    const workspace =
+      chat.workspace &&
+      typeof chat.workspace === 'object' &&
+      typeof (chat.workspace as { id?: unknown }).id === 'string'
+        ? (chat.workspace as StudioWorkspace)
+        : undefined
+    const conversations = (Array.isArray(chat.conversations) ? chat.conversations : []).filter(
+      (thread): thread is ConversationThread =>
+        Boolean(thread) &&
+        typeof thread === 'object' &&
+        typeof (thread as { workspaceId?: unknown }).workspaceId === 'string' &&
+        (!workspace || (thread as { workspaceId: string }).workspaceId === workspace.id),
+    )
+    if (!workspace && conversations.length === 0) continue
+    seen.add(chat.environmentId)
+    read.push({
+      environmentId: chat.environmentId,
+      place: typeof chat.place === 'string' && chat.place.trim() ? chat.place.slice(0, 200) : null,
+      stopped: chat.stopped === true,
+      ...(workspace ? { workspace } : {}),
+      conversations,
+      readAt: typeof chat.readAt === 'number' && Number.isFinite(chat.readAt) ? chat.readAt : 0,
+    })
+  }
+  return read
+}
+
 export type StudioEnvironmentAccessMethodMap = {
+  /**
+   * The chats of the chat containers that this desktop made, from the last
+   * time each container ran, so that a device lists them without any
+   * container being started. Listed to whoever may read chats here; opening
+   * one still takes a ticket that its server mints, held to that device's
+   * grant.
+   */
+  'containerChats.list': { params: Record<string, never>; result: { chats: StudioContainerChat[] } }
   /**
    * What stopping this Studio would end, asked by the desktop that holds it:
    * before it stops a WSL distribution's server for being idle, and for the
@@ -343,6 +423,13 @@ const signIn = {
 } as const
 
 export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironmentAccessMethodMap> = {
+  'containerChats.list': {
+    scope: 'conversation:read',
+    mutation: false,
+    capability: STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
+    params: () => studioParams({}),
+  },
+
   'environment.work': {
     scope: null,
     mutation: false,
