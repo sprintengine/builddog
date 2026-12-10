@@ -224,6 +224,33 @@ export function onEnvironmentStudioForgotten(
   return () => registry.forgotten.delete(listener)
 }
 
+/** A new client of another machine's Studio, made the way this api makes them, with `onState` told how it moves. */
+function dial(
+  api: EnvironmentApi,
+  route: string,
+  onState: (state: StudioClientState, error?: StudioError) => void,
+): Promise<StudioClient> {
+  const setup = setups.get(api) ?? {}
+  if (setup.connect) return setup.connect(route, onState)
+  const WebSocket = setup.WebSocket
+  return connect({
+    client: { name: copy.studio.environmentStudio.buildDogWindow },
+    transport: webSocketTransport({
+      // Asked afresh for every connection and handed straight to it.
+      ticket: async () => {
+        const ticket = await api.environmentsTicket(route)
+        if (!ticket.ok) throw new StudioError(ticket.code, ticket.message)
+        return { url: ticket.url, token: ticket.token }
+      },
+      ...(WebSocket ? { WebSocket } : {}),
+    }),
+    reconnect: { initialDelayMs: 500, maxDelayMs: 30_000 },
+    // Another machine: this one being offline does say it cannot be reached.
+    parkWhenOffline: true,
+    onStateChange: onState,
+  })
+}
+
 function open(api: EnvironmentApi, route: string): Held {
   const registry = registryOf(api)
   const known = registry.held.get(route)
@@ -231,7 +258,6 @@ function open(api: EnvironmentApi, route: string): Held {
   watchRoutes(api, registry)
   const setup = setups.get(api) ?? {}
   const states = new Set<(state: StudioClientState) => void>()
-  const WebSocket = setup.WebSocket
   const tell = (state: StudioClientState): void => {
     for (const listener of [...states]) listener(state)
   }
@@ -245,30 +271,14 @@ function open(api: EnvironmentApi, route: string): Held {
     })
     return windowStudioClient(windowApi)
   }
-  const opening = setup.connect
-    ? setup.connect(route, tell)
-    : route === WINDOW_STUDIO_ROUTE
+  const opening =
+    !setup.connect && route === WINDOW_STUDIO_ROUTE
       ? ownStudio()
-      : connect({
-          client: { name: copy.studio.environmentStudio.buildDogWindow },
-          transport: webSocketTransport({
-            // Asked afresh for every connection and handed straight to it.
-            ticket: async () => {
-              const ticket = await api.environmentsTicket(route)
-              if (!ticket.ok) throw new StudioError(ticket.code, ticket.message)
-              return { url: ticket.url, token: ticket.token }
-            },
-            ...(WebSocket ? { WebSocket } : {}),
-          }),
-          reconnect: { initialDelayMs: 500, maxDelayMs: 30_000 },
-          // Another machine: this one being offline does say it cannot be reached.
-          parkWhenOffline: true,
-          onStateChange: (state, error) => {
-            tell(state)
-            // Parked on its credential: the route is gone there. Nothing to wait for.
-            if (state === 'parked' && error && error.code !== 'offline' && registry.held.get(route) === entry)
-              close(api, route)
-          },
+      : dial(api, route, (state, error) => {
+          tell(state)
+          // Parked on its credential: the route is gone there. Nothing to wait for.
+          if (state === 'parked' && error && error.code !== 'offline' && registry.held.get(route) === entry)
+            close(api, route)
         })
   const end = (): void => {
     if (unwatchWindow) {
@@ -317,9 +327,18 @@ export async function withEnvironmentStudio<T>(
      * and carry out on the next connect, after the ask has said it failed.
      */
     onlyWhenConnected?: boolean
+    /**
+     * Asked on a connection of its own, which is closed afterwards. A retry
+     * of an ask that the held connection did not answer uses it, because
+     * that connection may still be stuck. The window's own Studio has no
+     * other connection, so there it is the held one.
+     */
+    fresh?: boolean
   } = {},
 ): Promise<T> {
   const api = options.api ?? window.api
+  if (options.fresh && (setups.get(api)?.connect || target.route !== WINDOW_STUDIO_ROUTE))
+    return withFreshEnvironmentStudio(api, target, work, options.timeoutMs ?? ASK_TIMEOUT_MS)
   const entry = use(api, target.route)
   entry.asking += 1
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -350,6 +369,41 @@ export async function withEnvironmentStudio<T>(
     clearTimeout(timer)
     entry.asking -= 1
     settle(api, target.route, entry)
+  }
+}
+
+/** One ask on a connection made for it alone, closed once the ask is over. */
+async function withFreshEnvironmentStudio<T>(
+  api: EnvironmentApi,
+  target: EnvironmentTarget,
+  work: (client: StudioClient) => Promise<T>,
+  timeoutMs: number,
+): Promise<T> {
+  const opening = dial(api, target.route, () => undefined)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  // As on the held connection: an ask that is over never starts later.
+  let over = false
+  const unanswered = () =>
+    new UnansweredError('unavailable', copy.studio.environmentStudio.didNotAnswerInTime(target.name))
+  try {
+    return await Promise.race([
+      opening.then((client) => {
+        if (over) throw unanswered()
+        return work(client)
+      }),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          over = true
+          reject(unanswered())
+        }, timeoutMs)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+    opening.then(
+      (client) => client.close(),
+      () => undefined,
+    )
   }
 }
 
@@ -503,7 +557,7 @@ export async function askEnvironment<T>(
   capability: StudioCapability | null,
   unsupported: (name: string) => { code: string; message: string },
   work: (client: StudioClient) => Promise<T>,
-  options: { timeoutMs?: number; api?: EnvironmentApi; onlyWhenConnected?: boolean } = {},
+  options: { timeoutMs?: number; api?: EnvironmentApi; onlyWhenConnected?: boolean; fresh?: boolean } = {},
 ): Promise<EnvironmentAnswer<T>> {
   try {
     const value = await withEnvironmentStudio(

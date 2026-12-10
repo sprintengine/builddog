@@ -3893,7 +3893,8 @@ body[data-selection-pane-focused]
   --pill-ground: var(--agent-surface);
 }
 
-.float-over-foot :is([data-chat-pill], [data-minimise-button], [data-chat-pill-card], [data-float-control]) {
+.float-over-foot
+  :is([data-chat-pill], [data-minimise-button], [data-chat-pill-card], [data-float-control], [data-chat-dog]) {
   pointer-events: auto;
 }
 

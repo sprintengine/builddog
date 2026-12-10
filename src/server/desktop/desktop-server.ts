@@ -16,6 +16,7 @@ import { getGitRepoWatch } from '../git/checkout-watch'
 import { shellExtensionOpenOverControl } from '../extensions/extension-open-bridge'
 import type { AgentLaunchRequest, AgentLaunchResult } from '../../shared/agent-launch'
 import { isRecord } from '../../shared/records'
+import { containersOn } from '../../shared/ssh-preview'
 import { applyGatewayLaunchTokenChanges, type LaunchTokenChange } from '../core/gateway-launch-tokens'
 import type { StudioAgentTerminals } from '../core/studio-agent-terminals'
 import type { StudioAgents } from '../core/studio-agent-services'
@@ -183,10 +184,13 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     await Promise.all([gateway?.whenGatewayReady(), bridge.integrationsReady()])
   }
 
-  // SSH machines (phase 8), when the preview is on: main holds their sessions
-  // and hands this process a port per relay stream it needs.
+  // SSH machines (phase 8) and containers: main holds their sessions and
+  // hands this process a port per relay stream it needs. Containers are on
+  // whenever this computer makes them, and SSH machines only with their
+  // preview on (shared/ssh-preview.ts).
   const sshPorts = new Map<string, MessagePortLike>()
-  const shellEnvironments = envelope.flags.sshMachines
+  const containersHere = containersOn(process.platform, envelope.flags.sshMachines === true)
+  const shellEnvironments = containersHere
     ? createShellEnvironmentClients({
         // Main may connect, install and start the machine's server first:
         // as long as a first install takes, not the control channel's default.
@@ -579,7 +583,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const studioRpc = createStudioRpc(core, gateway, {
     ...(containerChatRows ? { containerChats: { list: (options) => containerChatRows.list(options) } } : {}),
     // A chat's own container is the shell's to make, while its containers are on.
-    ...(envelope.flags.sshMachines
+    ...(containersHere
       ? {
           chatContainers: createChatContainerRequests({
             ask: (request) =>

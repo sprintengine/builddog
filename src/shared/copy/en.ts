@@ -761,6 +761,12 @@ export const en = {
       close: 'Close',
     },
   },
+  dog: {
+    // src/renderer/src/components/dog/ChatDog.tsx
+    chatDog: {
+      petDog: 'Pet Dog',
+    },
+  },
   environments: {
     // src/renderer/src/components/environments/NotOnMachineYet.tsx
     notOnMachineYet: {
@@ -1022,6 +1028,13 @@ export const en = {
       previousMatch: 'Previous match',
       nextMatch: 'Next match',
       closeFind: 'Close find',
+    },
+  },
+  editor: {
+    // src/renderer/src/components/editor/MonacoEditor.tsx
+    monacoEditor: {
+      theEditorCouldNotLoad: 'The editor could not load.',
+      tryAgain: 'Try again',
     },
   },
   hooks: {
@@ -2509,6 +2522,8 @@ export const en = {
           hasContainersBuildDogMade: (label: string, containers: string[]) =>
             `${label} has ${containers.length === 1 ? 'a container' : `${containers.length} containers`} BuildDog made (${containers.join(', ')}). Delete ${containers.length === 1 ? 'it' : 'them'} first, or forget only ${containers.length === 1 ? 'its record' : 'their records'} if ${label} is gone.`,
           thatSSHMachineIsNo: 'That SSH machine is no longer saved in Settings › Machines.',
+          sshMachinesAreOff:
+            'SSH machines are off. Turn them on in Settings › Agents › BuildDog server, then restart BuildDog.',
           itsMakingWasCutShort: 'Its making was cut short. Delete it, and make it again.',
           thisChatsContainerIsStopped: "This chat's container is stopped. Send the chat a message to start it again.",
           theContainerWasNotStopped: (where: string, said: string) =>
@@ -5091,8 +5106,7 @@ export const en = {
       },
       // src/main/studio-rpc/studio-conversation-backend.ts
       studioConversationBackend: {
-        thisComputerMakesNoContainers:
-          'This computer does not make containers for chats. Turn on containers in its Settings.',
+        thisComputerMakesNoContainers: 'This computer does not make containers for chats.',
         thatProjectHasNoFolder: 'That project has no folder on this computer to clone into a container.',
         noEligibleConversationOnThis: 'No eligible conversation on this machine has that id.',
         thatPictureIsNotIn: 'That picture is not in this conversation.',
@@ -9231,6 +9245,8 @@ export const en = {
         couldNotMakeAWorktree: (machine: unknown) => `${machine} could not make a worktree for the chat.`,
         doesNotOfferThatEffort: (machine: unknown) => `${machine} does not offer that effort for this CLI.`,
         couldNotStartTheChat: (machine: unknown) => `${machine} could not start the chat.`,
+        makesNoChatContainers: (machine: string) =>
+          `${machine} does not make chats their own containers. Start the chat without one, or update BuildDog there.`,
       },
       // mobile/src/api/desktopConversations.ts
       desktopConversations: {
@@ -9804,6 +9820,10 @@ export const en = {
         attachAPhotoOrFile: 'Attach a photo or file',
         attachAFile: 'Attach a file',
         attachAPhoto: 'Attach a photo',
+        freshContainerOn: (machine: string) => `A fresh container on ${machine}`,
+        aFreshContainerHasOnly: 'A fresh container has only its clone of the project.',
+        removeTheAttachmentsFor: 'Remove the attachments to start in a fresh container.',
+        aScheduledRunCannotStart: 'A scheduled run cannot start in a fresh container.',
       },
       // mobile/src/features/conversations/ComposerStrip.tsx
       composerStrip: {
@@ -9977,6 +9997,10 @@ export const en = {
         thisConversationIsNoLonger: 'This conversation is no longer available on the paired desktop.',
         desktopUnavailableConnectToYour: 'Desktop unavailable. Connect to your tailnet and try again.',
         openingConversation: 'Opening conversation…',
+      },
+      // mobile/src/features/conversations/containerChats.ts
+      containerChats: {
+        containerOn: (where: string) => `Container on ${where}`,
       },
       // mobile/src/features/conversations/conversationListLogic.ts
       conversationListLogic: {
@@ -10201,6 +10225,7 @@ export const en = {
           `Moves it to Settled on ${desktop ?? 'the desktop'}, and off the list.`,
         connecting: 'Connecting…',
         catchingUp: 'Catching up…',
+        openingItsContainer: "Opening this chat's container. A stopped one can take a few minutes to start.",
         offline: 'Offline',
         unavailable: 'Unavailable',
         noAccess: 'No access',
@@ -10349,6 +10374,9 @@ export const en = {
         finishingDictation: 'Finishing dictation',
         scheduling: 'Scheduling',
         startingTheChat: 'Starting the chat',
+        makingItsContainer: 'Making its container',
+        didNotSayWhereItsContainer: (machine: string) =>
+          `${machine} started the chat in a container but did not say which. Find it under Chats.`,
         schedule: 'Schedule',
         startChat: 'Start chat',
         describeATaskIn: (projectName: unknown) => `Describe a task in ${projectName}`,
@@ -12359,6 +12387,7 @@ export const en = {
       tinted: 'Tinted',
       solid: 'Solid',
       agentCharacters: 'Show working agents as characters in the Files tree',
+      dog: 'Show Dog on New chat and above the message box',
       showSubscriptionUsageLimits: 'Show subscription usage limits',
       chatPills: 'Show agent activity above the message box',
       quietProjectIcons: 'Gray out project icons',
@@ -14597,7 +14626,7 @@ export const en = {
     // src/renderer/src/studio/environmentDiscovery.ts
     environmentDiscovery: {
       makesNoChatContainers: (machine: string) =>
-        `${machine} does not make chats their own containers. Turn on SSH machines in its Settings, or update it.`,
+        `${machine} does not make chats their own containers. Start the chat without one, or update BuildDog there.`,
       updateToStartInAFolder: (machineName: unknown) =>
         `${machineName} can't start a chat in a folder named from here yet. Update BuildDog there, or pick one of its projects.`,
       thisPairingMayNotRead: "This pairing may not read that machine's workspaces.",

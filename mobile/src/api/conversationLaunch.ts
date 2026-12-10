@@ -1,5 +1,5 @@
 import { isConversationWirePermissionPreset } from "../../../packages/conversation-protocol/src/public";
-import type { StudioConversationCreate } from "../../../packages/studio-protocol/src/public";
+import { STUDIO_CHAT_CONTAINERS_CAPABILITY, type StudioConversationCreate } from "../../../packages/studio-protocol/src/public";
 import { StudioError } from "../../../packages/client-runtime/src/public";
 import {
   type ConversationWirePermissionPreset as ConversationPermissionPreset,
@@ -21,6 +21,13 @@ import { copy } from "../../../src/shared/copy";
 // A launch waits on a real CLI starting on the desktop; a paired desktop
 // allows a minute for the same call.
 export const CONVERSATION_CREATE_TIMEOUT_MS = 60_000;
+/**
+ * A chat in a fresh container may take far longer: the first one on the
+ * desktop builds BuildDog's image there, then the container is made and the
+ * project cloned. Just past the desktop's own wait for its shell, as the
+ * desktop's window waits.
+ */
+export const CONTAINER_CREATE_TIMEOUT_MS = 51 * 60_000;
 
 export interface CreateConversationInput {
   /** The project to start in; ignored with `noProject`. */
@@ -66,6 +73,14 @@ export interface CreateConversationInput {
    * `unsupported_effort`. Omitted, the CLI's own default.
    */
   effort?: string;
+  /**
+   * Start the chat in a fresh container of its own on the desktop's own
+   * computer, with the project cloned into it from its remote. Only to a
+   * desktop that advertises `chat-containers`: an older one would drop it and
+   * start the chat on its own disk, so it is refused here first. It takes no
+   * worktree.
+   */
+  container?: boolean;
 }
 
 /** What the desktop answers once the session is up. */
@@ -77,6 +92,8 @@ export interface LaunchedConversation {
   providerId: string;
   modelId: string;
   sessionId: string;
+  /** The server in the chat's own container, by its environment id, when one was asked for. */
+  container?: { environmentId: string | null };
 }
 
 /**
@@ -118,7 +135,9 @@ export function buildConversationCreateArgs(input: CreateConversationInput): Con
   // for a chat joining a workspace, so it is never sent without `newChat`.
   // "No project" takes the workspace's place, and no worktree: there is no
   // checkout to cut one from.
-  if (input.newChat && input.worktree && !input.noProject) args.worktree = true;
+  if (input.newChat && input.worktree && !input.noProject && !input.container) args.worktree = true;
+  // The desktop's own computer is the one place the phone offers.
+  if (input.container) args.container = { place: { kind: "local" } };
   const effort = input.effort?.trim();
   if (effort) args.effort = effort;
   return args as ConversationCreateArgs;
@@ -250,13 +269,22 @@ export async function createConversation(
   const machine = target.machineName.trim() || copy.phone.api.conversationLaunch.theDesktop;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const tooLong = new Promise<"timeout">((resolve) => {
-    timer = setTimeout(() => resolve("timeout"), options.timeoutMs ?? CONVERSATION_CREATE_TIMEOUT_MS);
+    timer = setTimeout(
+      () => resolve("timeout"),
+      options.timeoutMs ?? (input.container ? CONTAINER_CREATE_TIMEOUT_MS : CONVERSATION_CREATE_TIMEOUT_MS),
+    );
   });
   try {
     const answer = await Promise.race([
-      desktopStudio(target, options).then((client) =>
-        client.rpc["conversation.create"]({ ...buildConversationCreateArgs(input), commandId: options.commandId ?? newCommandId() }),
-      ),
+      desktopStudio(target, options).then((client) => {
+        // A desktop that makes no chat containers would start the chat on its own disk.
+        if (input.container && !client.supports(STUDIO_CHAT_CONTAINERS_CAPABILITY))
+          throw new StudioError(
+            "chat_containers_unavailable",
+            copy.phone.api.conversationLaunch.makesNoChatContainers(machine),
+          );
+        return client.rpc["conversation.create"]({ ...buildConversationCreateArgs(input), commandId: options.commandId ?? newCommandId() });
+      }),
       tooLong,
     ]);
     // A minute is long past a healthy start, but the desktop may still have
@@ -277,6 +305,7 @@ export async function createConversation(
         providerId: conversation.providerId ?? "",
         modelId: conversation.modelId ?? "",
         sessionId: conversation.sessionId ?? "",
+        ...(input.container ? { container: { environmentId: conversation.container?.environmentId ?? null } } : {}),
       },
     };
   } catch (error) {

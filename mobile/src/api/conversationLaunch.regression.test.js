@@ -195,3 +195,36 @@ test("a first message with paragraph separators starts the chat with plain line 
     prompt: "Plan it.\nThen build it.",
   });
 });
+
+test("a chat in a fresh container asks the desktop for one on its own computer, and opens in the container it names", async () => {
+  assert.deepEqual(
+    buildConversationCreateArgs({ workspaceId: "workspace-1", newChat: true, worktree: true, container: true }),
+    { workspaceId: "workspace-1", newChat: true, container: { place: { kind: "local" } } },
+    "a fresh container takes no worktree",
+  );
+  const desktop = fakeDesktopStudio({
+    answer: () => ({ conversation: { ...launched, container: { machine: "c-1", environmentId: "env-box" } } }),
+  });
+  const result = await createConversation(
+    target(),
+    { workspaceId: "workspace-1", prompt: "Go", newChat: true, container: true },
+    { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket, commandId: "chat-2" },
+  );
+  assert.deepEqual(result, { ok: true, conversation: { ...launched, container: { environmentId: "env-box" } } });
+  assert.deepEqual(desktop.requests[0].params.container, { place: { kind: "local" } });
+  closeDesktopStudios();
+});
+
+test("a desktop that makes no chat containers is not asked, and says so", async () => {
+  const desktop = fakeDesktopStudio({ answer: () => ({ conversation: launched }), withoutCapabilities: ["chat-containers"] });
+  const result = await createConversation(
+    target(),
+    { workspaceId: "workspace-1", prompt: "Go", newChat: true, container: true },
+    { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket },
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.failure, "refused");
+  assert.match(result.message, /does not make chats their own containers/u);
+  assert.equal(desktop.requests.length, 0, "the chat is not started on the desktop's own disk instead");
+  closeDesktopStudios();
+});

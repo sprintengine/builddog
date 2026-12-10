@@ -15,6 +15,33 @@ place: this computer, or an SSH machine that has Docker (Colima on a Mac is
 just a Docker host). Everything that a chat on an SSH machine has, a chat in a
 container has, because the container runs BuildDog's server as a machine does.
 
+## Always on
+
+Containers are always on (owner, 2026-12-10). They are not behind the SSH
+machines preview in Settings › Agents › BuildDog server, which a person who
+wants a container would have no reason to look for. Containers are built on
+the SSH machines' machinery: the same records, the same channels in main
+(`SSH_ENV_CHANNELS`), the same `ssh:<id>` route. So that machinery is built
+whenever this computer makes containers, and the preview decides only whether
+the SSH machines in it are reached:
+
+- `containersOn` (`shared/ssh-preview.ts`) answers whether this computer makes
+  containers: always, but on Windows itself, where BuildDog does not drive
+  Docker, only with SSH machines on, since there a container can only be made
+  on an SSH machine. Main builds its SSH machines and containers by it, the
+  desktop's server serves `chat-containers` and `container-chat-list` by it,
+  and a window offers containers by `window.api.containersEnabled`, which the
+  preload sets from it. A browser tab offers none.
+- With SSH machines off, `SshEnvironments` lists and reaches only the
+  containers on this computer. An SSH machine's record, and the record of a
+  container on an SSH machine, stay saved as they are, but nothing lists,
+  connects, deletes or forgets them, and no `ssh` runs: adding a machine and a
+  place on an SSH machine are refused in words. A chat on an SSH machine, or
+  in a container on one, is refused as it was before containers were on.
+  Turning SSH machines on again brings every record back.
+- With SSH machines on, everything is as before: SSH machines, the places on
+  them, and their containers.
+
 ## Containers made by hand
 
 Until 2026-12-09 a person made a container by hand with **New container**, and
@@ -298,7 +325,8 @@ person says the machine is gone, only their records are dropped.
 ## A chat's own container
 
 A chat can own a container that is made for it, at a place: this computer's
-Docker, or Docker on an SSH machine that is already set up and connected.
+Docker, or, with SSH machines on, Docker on an SSH machine that is already set
+up and connected.
 One chat has one container, and the container belongs to that chat alone.
 
 **Asking for one.** `conversation.create` takes `container: { place }` from
@@ -358,8 +386,8 @@ which first says what would be lost, as Delete container does
 (`unownedChatContainers` in `shared/containers.ts`).
 
 **New chat.** The Container page, the one control that already says where a
-chat runs, lists "A fresh container on this Mac" and one row for each
-connected SSH machine. A row is shown only where Docker answers and the build
+chat runs, lists "A fresh container on this Mac" and, with SSH machines on,
+one row for each connected SSH machine. A row is shown only where Docker answers and the build
 has a server to put in the container. Picking one puts down any container or
 other machine that was picked, and the cube chip names it. Files, pictures
 and skills attached on this computer are refused, since the container has
@@ -371,8 +399,8 @@ and can open it ("Paired devices and the phone").
 ## Setting up a place
 
 A place is where containers can be made: this computer (not Windows itself,
-where BuildDog does not drive Docker yet), or an SSH machine that is set up
-and connected. Settings › Machines lists each place under Containers, in one
+where BuildDog does not drive Docker yet), or, with SSH machines on, an SSH
+machine that is set up and connected. Settings › Machines lists each place under Containers, in one
 row. Its line says whether it can make containers: Docker answers there,
 something is installed but not running, nothing is installed, or BuildDog
 could not ask. The status script also says the place's system (`uname -s`)
@@ -450,10 +478,39 @@ desktop answers without the capability, and its containers are simply not
 listed. A ticket that an older desktop answers with its own path is refused
 with the words to update it.
 
-New chat offers fresh containers only at this computer's places. The phone
-does not list or open container chats yet: it would call
-`containerChats.list` and ask `ws-ticket` with the container's id, as the
-paired desktop does.
+A paired desktop's New chat offers fresh containers only at its own
+computer's places.
+
+**The phone.** The phone lists a desktop's container chats beside its own
+chats, from `containerChats.list`, when the desktop advertises
+`container-chat-list`. A row is drawn as any chat's row, with the
+container's glyph before the project and "Container on <place>" in its
+spoken label, as the desktop's sidebar shows a chat that runs elsewhere.
+Settle, Snooze, Mark unread and Move are not offered on it. Such a chat is
+listed and opened under an id that names the container beside the desktop
+(`mobile/src/features/conversations/containerChats.ts`), so every screen
+of the chat reaches the server in the container.
+
+Opening one asks `ws-ticket` with `{ environmentId }`, opens the path that
+it returns and presents the same ticket in the hello, on a second
+connection beside the desktop's own. The phone waits for the ticket as
+long as a paired desktop does (four minutes), and the chat's header says
+meanwhile that it is opening the container and that a stopped one can take
+a few minutes to start. A 404 with words stops the chat with those words.
+The phone holds the connection only while the chat is open on screen and
+the app is in front (`holdContainerStudio` in `mobile/src/api/desktopStudio.ts`).
+Leaving the chat or putting the app in the background closes it, so the
+container can rest, and coming back opens it again.
+
+New chat on the phone offers "A fresh container on <desktop>" in its "+"
+where the desktop advertises `chat-containers`, which it does only while
+its containers are on. Picked, it takes the machine's place on the strip
+as "Container on <desktop>", and Worktree and the branch leave it. Nothing
+can be attached or scheduled while it is picked, since the container has
+only its clone. The first version offers only the desktop's own computer as
+the place, not its SSH machines. The phone cannot ask whether Docker
+answers there, since the desktop does not publish its places. A desktop
+whose Docker is not running refuses the create in its own words.
 
 ## Threat model
 
@@ -508,8 +565,11 @@ deleted there.
 
 ## Left for later
 
-- The phone listing and opening a chat's own container, and fresh containers
-  on the phone's and a paired desktop's New chat.
+- Fresh containers on a paired desktop's New chat, and at the desktop's SSH
+  machines on the phone's.
+- A list of the places where a desktop can make containers, which its
+  devices can read, so that the phone offers a fresh container only where
+  Docker answers.
 - A paired desktop keeps the socket to a container only for the chat that it
   shows, so a chat open in a pane beside it reconnects when it is shown.
 - The disk that stopped chat containers hold, with one button to clear the

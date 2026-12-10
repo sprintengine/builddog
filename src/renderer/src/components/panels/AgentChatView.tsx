@@ -153,6 +153,7 @@ import { useChatAddress } from './agentChat/chatMemory'
 import { chatMemoryKey } from './agentChat/chatMemoryKeys'
 import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
+import { ChatDog } from '../dog/ChatDog'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
 import { useRemoteExtensions } from '../workspace/agentComposer/SkillsAndMcpsPicker'
 import { CATALOGUE_VIEWS } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
@@ -3026,19 +3027,18 @@ function ConversationChatBodyAt({
   // Only this machine's chats on a CLI Studio can open a sign-in for (Claude
   // Code, Kimi Code) sign in through it; a paired machine's chat would need
   // signing in over there.
-  // A chat on an SSH machine signs in there, whichever CLI it runs (phase 8).
-  // With the SSH machines preview off, such a chat has nowhere to sign in:
-  // this computer's CLI is not the one the chat runs.
+  // A chat on an SSH machine or in a container signs in there, whichever CLI
+  // it runs (phase 8). Where this window reaches neither, such a chat has
+  // nowhere to sign in: this computer's CLI is not the one the chat runs.
   const chatRoute = environment.route ? parseEnvironmentRoute(environment.route) : null
   const machineId = chatRoute?.kind === 'ssh' ? chatRoute.machine : null // chat-locality-allow: an SSH machine's chat signs in by its saved id
   // A chat in a WSL distribution signs in there, in a terminal this PC's
   // Studio opens in the distribution: the distribution's own Studio has none.
   const wslSignInHostId = isWslHostId(chatHostId) ? chatHostId : null
-  const sshMachinesOn = window.api?.sshMachinesEnabled === true
   const signInProviderId = chatSignInProviderId({
     providerId: conversation?.providerId,
     machineId,
-    sshMachinesOn,
+    machinesOn: window.api?.containersEnabled === true,
     providerSignIn: transport.capabilities.providerSignIn,
     wslHostId: wslSignInHostId,
     localSignIn: localConversationTransport.capabilities.providerSignIn,
@@ -4889,6 +4889,7 @@ function ConversationChatBodyAt({
   )
   const pillFacts = useChatPillFacts(pillInput)
   const [pillsShown, setPillsShown] = useChatPillsShown()
+  const dogShown = useWorkspaceStore((s) => s.appSettings.appearance.dog)
   const hidePills = useCallback(() => setPillsShown(false), [setPillsShown])
   const showPills = useCallback(() => setPillsShown(true), [setPillsShown])
   // ── What can be done to the chat as a whole ──────────────────────────────
@@ -5511,6 +5512,19 @@ function ConversationChatBodyAt({
                     onClose={closeMcpCard}
                     className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
                   />
+                ) : null}
+                {/* Dog, when he is turned on: on his own line at the right,
+                    above the pills, so he sits over the box and covers none of
+                    the pills or the transcript's last line. A chat nobody can
+                    see keeps no Dog, so a hidden chat runs no animation. */}
+                {dogShown && viewActive ? (
+                  <div className="flex justify-end">
+                    <ChatDog
+                      activeTurn={projection.activeTurn}
+                      awaitingApproval={projection.awaitingApproval}
+                      entries={projection.entries}
+                    />
+                  </div>
                 ) : null}
                 {pillsShown ? (
                   <ChatPillsRow

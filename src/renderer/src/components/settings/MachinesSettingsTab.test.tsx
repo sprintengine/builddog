@@ -282,14 +282,12 @@ test('the server state is said in words, whatever it is', () => {
   expect(serverWords({ state: 'unavailable' })).toBe('Not running.')
 })
 
-test('adding an SSH machine, and where containers can be made, show only with their preview on', async () => {
+test('where containers can be made shows wherever containers are on, and adding an SSH machine only with its preview', async () => {
+  // A window with neither, as on Windows with SSH machines off, or in a browser tab.
   await render()
   expect(host.textContent).not.toContain('Add an SSH machine')
   expect(host.textContent).not.toContain('Containers')
-  await act(async () => root.unmount())
-  root = createRoot(host)
   const api = (window as unknown as { api: Record<string, unknown> }).api
-  api.sshMachinesEnabled = true
   api.sshEnvironmentsList = async () => []
   api.sshEnvironmentSuggestions = async () => []
   api.onSshEnvironmentsChanged = () => () => {}
@@ -299,20 +297,31 @@ test('adding an SSH machine, and where containers can be made, show only with th
     imageReady: false,
     canStart: 'colima',
   })
-  await act(async () =>
-    root.render(
-      <ConfirmDialogProvider>
-        <MachinesSettingsTab />
-      </ConfirmDialogProvider>,
-    ),
-  )
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-  expect(host.textContent).toContain('Add an SSH machine')
-  // Containers are no longer made by hand. This computer says in one line whether it can make
-  // them, and stopped Colima offers Start Colima.
+  const again = async () => {
+    await act(async () => root.unmount())
+    root = createRoot(host)
+    await act(async () =>
+      root.render(
+        <ConfirmDialogProvider>
+          <MachinesSettingsTab />
+        </ConfirmDialogProvider>,
+      ),
+    )
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  }
+  // Containers on, SSH machines off: this computer says in one line whether it can make
+  // containers, and stopped Colima offers Start Colima. Nothing about SSH machines shows.
+  api.containersEnabled = true
+  await again()
+  expect(host.textContent).not.toContain('Add an SSH machine')
   expect(host.textContent).not.toContain('New container')
   expect(host.textContent).toContain('Colima is installed but stopped, so it cannot make containers yet.')
   expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Start Colima')).toBe(true)
+  // With SSH machines on as well, one can be added.
+  api.sshMachinesEnabled = true
+  await again()
+  expect(host.textContent).toContain('Add an SSH machine')
+  expect(host.textContent).toContain('Colima is installed but stopped, so it cannot make containers yet.')
 })
 
 test('every machine but this one wears its mark, and Change sets its kind and colour', async () => {
@@ -402,6 +411,7 @@ test('Sign in on an SSH machine whose host key is not known yet connects it, so 
     notes: [],
   }
   api.sshMachinesEnabled = true
+  api.containersEnabled = true
   api.sshEnvironmentsList = async () => [box]
   api.sshEnvironmentSuggestions = async () => []
   api.onSshEnvironmentsChanged = () => () => {}

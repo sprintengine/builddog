@@ -589,6 +589,36 @@ test('a create retried while the first is starting, and after, makes one chat', 
   assert.equal(!failed.ok && failed.error.code, 'unknown_workspace')
 })
 
+test('a container create sent again after it finished answers the first chat and makes no second container', async () => {
+  const fake = createFakeBackend()
+  // The chat lives in its container, so this desktop's own chats never list it.
+  const backend: typeof fake = {
+    ...fake,
+    findCreated: () => null,
+    async create(request, launchCommandId, starter) {
+      const made = await fake.create(request, launchCommandId, starter)
+      return made.ok
+        ? { ...made, conversation: { ...made.conversation, container: { machine: 'c-1', environmentId: 'env-box' } } }
+        : made
+    },
+  }
+  const router = createStudioRpcRouter({ backend, info: () => ({}) as never })
+  cleanups.push(() => router.close())
+  const phone = { clientId: 'phone', name: 'phone', owner: false, scopes: ['conversation:create'], ceiling: 'bypass' }
+  const create = () =>
+    router.handle(
+      phone as StudioGrant,
+      'conversation.create',
+      { workspaceId: 'ws-1', newChat: true, container: { place: { kind: 'local' } }, commandId: 'boxed' } as never,
+      { connectionId: 'p', slot: 1, ownWindow: false } as never,
+    ) as Promise<{ ok: boolean; result?: { conversation: { agentId: string } } }>
+  const first = await create()
+  const again = await create()
+  assert.equal(first.result?.conversation.agentId, 'created-1')
+  assert.equal(again.result?.conversation.agentId, 'created-1')
+  assert.equal(fake.creates.length, 1, 'one container was made')
+})
+
 test('a stream resumes from its cursor with no gap and no repeat, across a reconnect', async () => {
   const { path, auth, backend } = await serve()
   const token = pairFakeClient(auth, 'follower', ['conversation:read'])

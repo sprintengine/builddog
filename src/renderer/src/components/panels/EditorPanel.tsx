@@ -1,7 +1,8 @@
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { EDITOR_FONT_SIZE, EDITOR_MINIMAP, EDITOR_WORD_WRAP } from '../../modules/extension-editor-typography'
-import MonacoEditor, { OnMount } from '@monaco-editor/react'
+import type { OnMount } from '@monaco-editor/react'
+import MonacoEditor from '../editor/MonacoEditor'
 import type * as Monaco from 'monaco-editor'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { getGitEntry, normalizePathKey, useGitStatus } from '../../hooks/useGitStatus'
@@ -137,6 +138,19 @@ function readCssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 }
 
+// Moves the caret to the requested line, brings it into view, and focuses the
+// editor. With no line, it only focuses.
+function landEditorFocus(editor: Parameters<OnMount>[0], request: { line?: number; column?: number }): void {
+  if (request.line && Number.isSafeInteger(request.line) && request.line > 0) {
+    editor.setPosition({
+      lineNumber: request.line,
+      column: request.column && Number.isSafeInteger(request.column) && request.column > 0 ? request.column : 1,
+    })
+    editor.revealLineInCenter(request.line)
+  }
+  editor.focus()
+}
+
 export default function EditorPanel({ workspaceId, filePath }: Props) {
   const monacoTheme = useMonacoBaseTheme()
   const codeFontFamily = useCodeFontFamily()
@@ -196,6 +210,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
   // editor it drives exists.
   const [editorMountTick, setEditorMountTick] = useState(0)
   const unregisterEditorRef = useRef<(() => void) | null>(null)
+  const pendingFocusRef = useRef<{ filePath?: string; line?: number; column?: number } | null>(null)
   const isMarkdown = activeFile?.language === 'markdown'
   const markdownPreviewTooLarge = isMarkdown && activeContent.length > MARKDOWN_PREVIEW_MAX_CHARS
   const showPreview = isMarkdown && markdownMode === 'preview' && !markdownPreviewTooLarge
@@ -595,21 +610,31 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
 
       window.requestAnimationFrame(() => {
         const editor = editorRef.current
-        if (!editor) return
-        if (detail.line && Number.isSafeInteger(detail.line) && detail.line > 0) {
-          editor.setPosition({
-            lineNumber: detail.line,
-            column: detail.column && Number.isSafeInteger(detail.column) && detail.column > 0 ? detail.column : 1,
-          })
-          editor.revealLineInCenter(detail.line)
+        if (!editor) {
+          // The editor's code may still be loading. The request is kept and
+          // lands when the editor mounts.
+          pendingFocusRef.current = detail
+          return
         }
-        editor.focus()
+        pendingFocusRef.current = null
+        landEditorFocus(editor, detail)
       })
     }
 
     window.addEventListener(EDITOR_FOCUS_EVENT, handleFocusRequest)
     return () => window.removeEventListener(EDITOR_FOCUS_EVENT, handleFocusRequest)
   }, [activeFilePath, showPreview, workspaceId])
+
+  // A focus request that arrived before the editor existed lands here, once
+  // the editor has mounted, as long as its file is still the one on show.
+  useEffect(() => {
+    const pending = pendingFocusRef.current
+    const editor = editorRef.current
+    if (!pending || !editor) return
+    pendingFocusRef.current = null
+    if (pending.filePath && pending.filePath !== activeFilePath) return
+    landEditorFocus(editor, pending)
+  }, [activeFilePath, editorMountTick])
 
   // Monaco's own menu is off (`contextmenu: false`); this is the replacement.
   // It was a native Electron popup until the context-menu sweep — OS-drawn, Title-Cased, and

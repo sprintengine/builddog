@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict'
+import { afterEach, test, vi } from 'vitest'
+
+import { closeEnvironmentStudios, configureEnvironmentStudio } from './environmentStudio'
+import { createEnvironmentChat } from './environmentDiscovery'
+
+// A chat started on another machine whose answer never came back. The machine
+// may have made it all the same, so the window asks once more, under the same
+// command id and on a connection of its own, and opens the chat that it made.
+
+const MACHINE = { route: 'tailnet:tnc_mini', name: 'mac-mini' }
+const api = {} as object
+;(globalThis as { window?: unknown }).window = { api }
+afterEach(() => {
+  vi.useRealTimers()
+  closeEnvironmentStudios(api as never)
+})
+
+/** A connection whose `conversation.create` answers as `answer` says, noting every create it is asked. */
+function machine(answer: (connection: number) => 'never' | 'chat') {
+  const creates: Array<{ connection: number; commandId: unknown }> = []
+  let connections = 0
+  const closed: number[] = []
+  configureEnvironmentStudio(api, {
+    connect: async () => {
+      const connection = ++connections
+      return {
+        state: 'open',
+        supports: () => true,
+        welcome: { environment: { id: 'env-mini' } },
+        rpc: {
+          'conversation.create': (params: { commandId: unknown }) => {
+            creates.push({ connection, commandId: params.commandId })
+            return answer(connection) === 'never'
+              ? new Promise(() => undefined)
+              : Promise.resolve({
+                  conversation: {
+                    workspaceId: 'ws-1',
+                    agentId: 'agent-1',
+                    name: 'Fix it',
+                    providerId: 'p',
+                    modelId: 'm',
+                  },
+                })
+          },
+        },
+        closed: new Promise(() => undefined),
+        close: () => closed.push(connection),
+      } as never
+    },
+  })
+  return { creates, closed }
+}
+
+test('a create that was not answered in time is asked again on a new connection, and opens the chat it made', async () => {
+  vi.useFakeTimers()
+  const mini = machine((connection) => (connection === 1 ? 'never' : 'chat'))
+  const started = createEnvironmentChat(MACHINE, { workspaceId: 'ws-1', prompt: 'Fix it' })
+  await vi.advanceTimersByTimeAsync(61_000)
+  const created = await started
+  assert.ok(created.ok, created.ok ? '' : created.message)
+  assert.equal(created.agentId, 'agent-1')
+  assert.deepEqual(
+    mini.creates.map((create) => create.connection),
+    [1, 2],
+  )
+  assert.equal(mini.creates[0]?.commandId, mini.creates[1]?.commandId, 'the retry is the same command there')
+  assert.deepEqual(mini.closed, [2], 'the retry’s own connection is closed, and the held one is left alone')
+})
+
+test('a create that is still not answered on the retry says so, and a chat with pictures is not asked twice', async () => {
+  vi.useFakeTimers()
+  const mini = machine(() => 'never')
+  const started = createEnvironmentChat(MACHINE, { workspaceId: 'ws-1', prompt: 'Fix it' })
+  await vi.advanceTimersByTimeAsync(121_000)
+  const created = await started
+  assert.equal(created.ok, false)
+  assert.match(created.ok ? '' : created.message, /mac-mini did not answer in time/u)
+  assert.equal(mini.creates.length, 2)
+
+  const withPicture = createEnvironmentChat(MACHINE, {
+    workspaceId: 'ws-1',
+    prompt: 'What is this?',
+    images: [{ id: 'img-1', name: 'a.png', mediaType: 'image/png', byteLength: 8, dataBase64: 'iVBORw0KGgo=' }],
+  })
+  await vi.advanceTimersByTimeAsync(121_000)
+  assert.equal((await withPicture).ok, false)
+  assert.equal(mini.creates.length, 3, 'asked once')
+})
+
+// A chat with pictures is started first and then sent its first message,
+// whose answer comes only when its turn ends. The window opens the chat once
+// its feed shows that message, and does not wait for the turn.
+
+const PICTURE = { id: 'img-1', name: 'a.png', mediaType: 'image/png', byteLength: 8, dataBase64: 'iVBORw0KGgo=' }
+
+/** A machine that takes pictures, and answers the first message as `send` says. */
+function pictureMachine(send: () => Promise<unknown>) {
+  const feed: Array<(frame: unknown) => void> = []
+  const stopped: number[] = []
+  configureEnvironmentStudio(api, {
+    connect: async () =>
+      ({
+        state: 'open',
+        supports: () => true,
+        welcome: { environment: { id: 'env-air' } },
+        rpc: {
+          'conversation.create': async () => ({
+            conversation: {
+              workspaceId: 'ws-1',
+              agentId: 'agent-1',
+              sessionId: 'session-1',
+              name: 'Logo',
+              providerId: 'p',
+              modelId: 'm',
+            },
+          }),
+        },
+        request: async (method: string) => {
+          if (method === 'uploads.begin') return { uploadId: 'upload-1', chunkBytes: 1024 }
+          if (method === 'session.send') return send()
+          return {}
+        },
+        conversations: {
+          follow: (_chat: unknown, _options: unknown, onFrame: (frame: unknown) => void) => {
+            feed.push(onFrame)
+            return () => stopped.push(feed.length)
+          },
+        },
+        closed: new Promise(() => undefined),
+        close: () => undefined,
+      }) as never,
+  })
+  return {
+    stopped,
+    /** The chat's feed shows the person's message. */
+    taken: () => feed.at(-1)?.({ type: 'event', event: { type: 'user_message' } }),
+    followed: () => feed.length,
+  }
+}
+
+test('a chat with pictures opens once its first message is taken, while its turn is still running', async () => {
+  vi.useFakeTimers()
+  const air = pictureMachine(() => new Promise(() => undefined))
+  const started = createEnvironmentChat(MACHINE, { workspaceId: 'ws-1', prompt: 'Make the logo', images: [PICTURE] })
+  await vi.advanceTimersByTimeAsync(1_000)
+  assert.equal(air.followed(), 1)
+  air.taken()
+  const created = await started
+  assert.ok(created.ok, created.ok ? '' : created.message)
+  assert.equal(created.agentId, 'agent-1')
+  assert.equal(air.stopped.length, 1, 'the feed is let go once the message is seen')
+})
+
+test('a first message that is refused before its turn begins still says why', async () => {
+  const air = pictureMachine(async () => {
+    throw new Error('That picture is too large.')
+  })
+  const created = await createEnvironmentChat(MACHINE, { workspaceId: 'ws-1', prompt: 'Logo', images: [PICTURE] })
+  assert.equal(created.ok, false)
+  assert.match(created.ok ? '' : created.message, /That picture is too large/u)
+  assert.equal(air.stopped.length, 1)
+})

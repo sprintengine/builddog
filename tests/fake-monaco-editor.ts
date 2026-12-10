@@ -1,11 +1,12 @@
-// A stand-in for `@monaco-editor/react`'s editor, for suites that render an
-// editor surface in jsdom. Monaco itself needs a canvas and workers.
+// A stand-in for the app's code editor (components/editor/MonacoEditor.tsx),
+// for suites that render an editor surface in jsdom. Monaco itself needs a
+// canvas and workers.
 //
 // The editor is a plain string, and it behaves like the wrapper where an
 // editor surface depends on it: a `value` prop that differs from the model
 // replaces the whole text and fires no onChange; typing, or an edit pushed
 // onto the model, fires onChange. Install it with
-// `vi.mock('@monaco-editor/react', () => import('<path>/tests/fake-monaco-editor'))`.
+// `vi.mock('<path>/components/editor/MonacoEditor', () => import('<path>/tests/fake-monaco-editor'))`.
 import { createElement, useEffect, useRef } from 'react'
 
 export type FakeMonacoEditor = {

@@ -105,24 +105,44 @@ test('each language service runs in its own bundled worker, and everything else 
   assert.equal(worker.options?.name, 'json', 'the worker is named for its label, so DevTools can tell them apart')
 })
 
-test('every window configures Monaco before it renders, and nowhere else configures it', () => {
-  // Every renderer window — the workspace shell, the diff and file windows, the
-  // diagnostics window — is `index.html` running `main.tsx`, so importing the
-  // runtime there is what reaches all of them.
-  const entry = readFileSync(join(RENDERER_SRC, 'main.tsx'), 'utf8')
-  assert.match(entry, /^import \{ monacoReady \} from '\.\/utils\/monacoRuntime'$/m)
-  assert.match(entry, /Promise\.all\(\[[^\]]*\bmonacoReady\b[^\]]*\]\)/, 'the workspace window waits on it')
-
-  const configures: string[] = []
+function rendererSources(): Array<{ path: string; text: string }> {
+  const found: Array<{ path: string; text: string }> = []
   const walk = (dir: string): void => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name)
       if (statSync(path).isDirectory()) walk(path)
       else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) {
-        if (/\bloader\.config\(/.test(readFileSync(path, 'utf8'))) configures.push(relative(RENDERER_SRC, path))
+        found.push({ path: relative(RENDERER_SRC, path), text: readFileSync(path, 'utf8') })
       }
     }
   }
   walk(RENDERER_SRC)
+  return found
+}
+
+test('Monaco is off the path to the first render, and one place configures it', () => {
+  // Every app window is `index.html` running `main.tsx`. The workspace window
+  // and the diff and file windows start Monaco once they have painted; none of
+  // them waits for it before rendering.
+  const entry = readFileSync(join(RENDERER_SRC, 'main.tsx'), 'utf8')
+  assert.match(entry, /^import \{ loadMonacoAfterFirstPaint \} from '\.\/utils\/monacoLoader'$/m)
+  assert.equal(entry.match(/\bloadMonacoAfterFirstPaint\(\)/g)?.length, 2, 'the workspace and aux windows start it')
+  assert.doesNotMatch(entry, /monacoReady|monacoRuntime/, 'the first render does not wait on Monaco')
+
+  const sources = rendererSources()
+  // A static import anywhere would pull Monaco back into the entry chunk.
+  const importsRuntime = sources.filter(({ text }) => /from '[./]*(?:utils\/)?monacoRuntime'/.test(text))
+  assert.deepEqual(importsRuntime, [], 'only a dynamic import reaches the runtime')
+  const configures = sources.filter(({ text }) => /\bloader\.config\(/.test(text)).map(({ path }) => path)
   assert.deepEqual(configures, [join('utils', 'monacoRuntime.ts')], 'one place decides which Monaco runs')
+})
+
+test('every editor mounts through the wrapper that waits for Monaco', () => {
+  // The package's editors, mounted before Monaco is configured, would fetch it
+  // from a CDN. Types may still come from the package.
+  const mountsPackage = rendererSources()
+    .filter(({ text }) => /^import (?!type\b)[^']*from '@monaco-editor\/react'/m.test(text))
+    .map(({ path }) => path)
+    .sort()
+  assert.deepEqual(mountsPackage, [join('components', 'editor', 'MonacoEditor.tsx'), join('utils', 'monacoRuntime.ts')])
 })

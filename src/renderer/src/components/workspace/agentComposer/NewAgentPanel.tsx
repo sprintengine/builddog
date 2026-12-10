@@ -978,8 +978,8 @@ export default function NewAgentPanel({
     else if (remembered) pickRemoteMachineRef.current(targetOf(remembered))
   }, [remoteCapable, chatAvailable, remoteSelectable, chatOnly, remoteSchedulable, environments])
   // "+" ▸ Container (docs/design/container-chats.md): another way to pick the
-  // machine, offered where SSH machines (and so containers) are.
-  const containerOffered = Boolean(window.api?.sshMachinesEnabled) && hostChoosable && !editing && !chatOnly
+  // machine, offered wherever this computer makes containers.
+  const containerOffered = Boolean(window.api?.containersEnabled) && hostChoosable && !editing && !chatOnly
   // The project in hand, as an identity the next machine can be searched for:
   // the local folder's repository, or the remote project's as its machine
   // served it. Null when nothing is chosen or the folder has no remote.
