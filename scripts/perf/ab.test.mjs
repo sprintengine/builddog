@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, vi } from 'vitest'
 
-import { measureRounds, parseArgs, SUITES, warmUp } from './ab.mjs'
+import { failureLog, failureMessage, measureRounds, parseArgs, SUITES, warmUp } from './ab.mjs'
 
 // Stands in for a launch: it records the call and writes a metrics file whose
 // value says which call it was, so that a test can tell the samples apart.
@@ -85,9 +85,44 @@ test('a run that wrote its timings and then failed its check is recorded with th
   await warmUp(args, measured, scratch, failing)
   await measureRounds(args, measured, scratch, failing)
   assert.deepEqual(measured.A.failures ?? [], [])
+  const log = 'run 1\n[measure-time-to-typeable] keystrokes were lost: the composer holds "ref"'
   assert.deepEqual(measured.B.failures, [
-    { round: 1, suite: 'typeable', code: 1, message: 'keystrokes were lost: the composer holds "ref"' },
-    { round: 2, suite: 'typeable', code: 1, message: 'keystrokes were lost: the composer holds "ref"' },
+    { round: 1, suite: 'typeable', code: 1, message: 'keystrokes were lost: the composer holds "ref"', log },
+    { round: 2, suite: 'typeable', code: 1, message: 'keystrokes were lost: the composer holds "ref"', log },
   ])
   assert.equal(measured.B.samples['typeable.value_ms'].length, 2)
+})
+
+// What Node prints when a script's top level throws: the source line, the
+// error and its stack, the error's fields, and its own version last.
+const THROWN = [
+  '[measure-time-to-typeable] wrote /tmp/reports/typeable.json',
+  'file:///work/scripts/measure-time-to-typeable.mjs:230',
+  '    await page.waitForSelector(REAL_FIELD)',
+  '               ^',
+  '',
+  'TimeoutError: page.waitForSelector: Timeout 30000ms exceeded.',
+  'Call log:',
+  "  - waiting for locator('#root [data-composer-field] .cm-content') to be visible",
+  '    at handoff (file:///work/scripts/measure-time-to-typeable.mjs:230:16)',
+  '{',
+  "  name: 'TimeoutError'",
+  '}',
+  '',
+  'Node.js v22.23.5',
+].join('\n')
+
+test('a script that threw is reported by its error, not by the line that names Node', () => {
+  assert.equal(failureMessage(THROWN), 'TimeoutError: page.waitForSelector: Timeout 30000ms exceeded.')
+})
+
+test('a check that failed is reported by its own last line', () => {
+  const output = '[measure-time-to-typeable] wrote /tmp/t.json\n[measure-time-to-typeable] the box moved\n'
+  assert.equal(failureMessage(output), 'the box moved')
+})
+
+test('the log of a script that threw starts at its error, so that its stack is kept', () => {
+  const log = failureLog(THROWN)
+  assert.ok(log.startsWith('TimeoutError: page.waitForSelector'))
+  assert.ok(log.includes('at handoff (file:///work/scripts/measure-time-to-typeable.mjs:230:16)'))
 })
