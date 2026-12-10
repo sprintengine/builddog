@@ -1,5 +1,7 @@
 import type { ConversationRuntimeOptions } from '../../main/conversation-runtime'
+import { abandonAgentWorktreeCleanup, cleanupAgentWorktreesOnce } from '../../main/agent-worktree-cleanup'
 import { chatIdsOnRecord } from '../../main/agent-worktree-keep-checks'
+import { createAgentWorktreeSweeps } from '../../main/agent-worktree-sweeps'
 import { setAgentWorktreeLockProfile } from '../../main/agent-worktree-lock'
 import { diagnosticLogger } from '../../main/diagnostics-service'
 import { restoreGitWorktree, seedWorktreeIncludedFiles } from '../../main/git'
@@ -169,6 +171,29 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
   workspaceSyncService.subscribeEvents(
     createAgentLeaseRelease({ release: (owner) => pool.releaseLeasesOf(owner), log }),
   )
+  // The agent worktree cleanup, unattended: here rather than in a window, so
+  // that it runs with no window open, and every sweep and every failure is in
+  // the diagnostics log (agent-worktree-sweeps.ts). The Worktree manager's
+  // "Clean up" asks for the same sweep through `worktrees.cleanupAgents`.
+  const sweeps = createAgentWorktreeSweeps({
+    records: () => workspaceSyncService.getSnapshot().state,
+    cleanup: (input) => cleanupAgentWorktreesOnce(input, { livePaths: liveWorkPaths, pool, knownWorkspaceIds }),
+    abandon: abandonAgentWorktreeCleanup,
+    markReclaimed: (workspaceIds, at) => {
+      for (const workspace of workspaceSyncService.getSnapshot().state.workspaces) {
+        const worktree = workspace.worktree
+        if (!workspaceIds.includes(workspace.id) || !worktree || worktree.reclaimedAt !== undefined) continue
+        workspaceSyncService.updateWorkspaceFields(
+          workspace.id,
+          { worktree: { ...worktree, reclaimedAt: at } },
+          'system',
+        )
+      }
+    },
+    log: diagnosticLogger('worktree-cleanup'),
+  })
+  workspaceSyncService.subscribeEvents((event) => sweeps.onEvent(event))
+  sweeps.start()
 
   // The dependency install an agent worktree runs when its project opted in
   // and its lockfile changed (worktree-pool/dependency-install.ts), with the
@@ -222,6 +247,8 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
 
   return {
     pool,
+    /** Stop the unattended cleanup's timers, before the pool stops. */
+    stopSweeps: () => sweeps.stop(),
     installer,
     tools,
     prepareChatFolder,

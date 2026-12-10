@@ -282,10 +282,12 @@ Tests: `src/main/automation/conversation-chat-tools.test.ts`, `src/main/automati
 **Worktree pool** (`worktree.lease`, Settings ▸ Worktrees): `src/main/worktree-pool/worktree-pool-service.ts`
 (lease `pool-lease.ts`, return `pool-return.ts`, give-back `pool-idle.ts`), wired in
 `src/server/core/studio-worktree-pool.ts`; the agent worktree cleanup in `src/main/agent-worktree-cleanup.ts`,
-scheduled by `src/renderer/src/hooks/useAgentWorktreeCleanup.ts`; Settings in
+scheduled by `src/main/agent-worktree-sweeps.ts` on the server, with its plan in
+`src/shared/agent-worktree-cleanup-plan.ts`; Settings in
 `src/renderer/src/components/settings/WorktreesSettingsTab.tsx`. Wire: `worktrees.*`
 (`packages/studio-protocol/src/worktrees.ts`). Doc: `docs/design/worktree-pool.md`.
-Tests: `src/main/worktree-pool/worktree-pool-service.test.ts`, `src/main/agent-worktree-cleanup.test.ts`.
+Tests: `src/main/worktree-pool/worktree-pool-service.test.ts`, `src/main/agent-worktree-cleanup.test.ts`,
+`src/main/agent-worktree-sweeps.test.ts`.
 
 ## Other machines
 

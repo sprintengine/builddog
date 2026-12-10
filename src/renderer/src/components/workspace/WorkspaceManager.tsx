@@ -69,7 +69,6 @@ import { useAgentEditorReveal } from '../../hooks/useAgentEditorReveal'
 import { useExtensionOpenRequests } from '../../hooks/useExtensionOpenRequests'
 import { extensionOpenScope } from '../../modules/extension-open-plan'
 import { useAppTheme } from '../../hooks/useAppTheme'
-import { useAgentWorktreeCleanup } from '../../hooks/useAgentWorktreeCleanup'
 import {
   groupConversationSessionsByWorkspace,
   useConversationSessions,
@@ -1040,8 +1039,6 @@ export default function WorkspaceManager() {
   }, [])
   const settingsOpen = settingsOverlayOpen
   const ownsGlobalSupervisors = isPrimaryWorkspaceWindow
-  // Reclaims agent worktrees that are clean and merged; one window runs it.
-  useAgentWorktreeCleanup(isPrimaryWorkspaceWindow)
   // Opening a chat whose worktree that cleanup gave back starts bringing it
   // back at once, not when the first of its panels asks for the folder
   // (chatWorktreeRestore.ts); every panel then waits on the same restore. A

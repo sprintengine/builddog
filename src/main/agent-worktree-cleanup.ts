@@ -693,14 +693,29 @@ async function deleteMergedAgentBranches(
  */
 const inFlight = new Map<string, Promise<AgentWorktreeCleanupReport>>()
 
+function inFlightKey(input: AgentWorktreeCleanupInput): string {
+  return `${normalizeComparablePath(input.repoRoot)}\0${input.dryRun === true}\0${input.ownedOnly === true}`
+}
+
 export function cleanupAgentWorktreesOnce(
   input: AgentWorktreeCleanupInput,
   deps: AgentWorktreeCleanupDeps = {},
 ): Promise<AgentWorktreeCleanupReport> {
-  const key = `${normalizeComparablePath(input.repoRoot)}\0${input.dryRun === true}\0${input.ownedOnly === true}`
+  const key = inFlightKey(input)
   const existing = inFlight.get(key)
   if (existing) return existing
-  const run = cleanupAgentWorktrees(input, deps).finally(() => inFlight.delete(key))
+  const run: Promise<AgentWorktreeCleanupReport> = cleanupAgentWorktrees(input, deps).finally(() => {
+    if (inFlight.get(key) === run) inFlight.delete(key)
+  })
   inFlight.set(key, run)
   return run
+}
+
+/**
+ * Stop sharing the sweep in flight for this input: one that never came back
+ * (the unattended sweep's time limit, agent-worktree-sweeps.ts) is not joined
+ * again, and the next ask starts afresh.
+ */
+export function abandonAgentWorktreeCleanup(input: AgentWorktreeCleanupInput): void {
+  inFlight.delete(inFlightKey(input))
 }

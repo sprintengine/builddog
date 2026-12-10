@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import { afterAll, beforeAll, beforeEach, test } from 'vitest'
 
 import { cleanupAgentWorktrees } from '../agent-worktree-cleanup'
+import { createAgentWorktreeSweeps } from '../agent-worktree-sweeps'
 import { lockAgentWorktree, setAgentWorktreeLockProfile } from '../agent-worktree-lock'
 import { createGitWorktree, removeGitWorktree, restoreGitWorktree } from '../git'
 import { listGitWorktrees } from '../git-worktree-list'
@@ -476,6 +477,55 @@ test('a lease nobody has been seen using is left alone for an hour; one seen in 
   assert.deepEqual(
     swept.map((entry) => entry.verdict),
     ['returned'],
+  )
+})
+
+test('the server’s own sweep gives back stale leases nobody uses, with no window open', async () => {
+  const harness = makeService()
+  // Two chats leased a slot each, then went without ever being recorded in it.
+  const first = await lease(harness, 'first')
+  const second = await lease(harness, 'second')
+  harness.clock.offset += 2 * HOUR
+  const lines: string[] = []
+  const sweeps = createAgentWorktreeSweeps({
+    // The registry: one chat on the project's own checkout, and no window.
+    records: () => ({
+      workspaces: [
+        {
+          id: 'main',
+          folderPath: repo,
+          worktree: null,
+          agents: {},
+          worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+          settledAt: null,
+        },
+      ],
+      activeChat: null,
+      workspaceWindows: [],
+      chatViews: [],
+    }),
+    cleanup: (input) =>
+      cleanupAgentWorktrees(input, {
+        pool: harness.service,
+        livePaths: () => [],
+        now: () => Date.now() + harness.clock.offset,
+        log: () => {},
+      }),
+    markReclaimed: () => {},
+    log: (line) => lines.push(line),
+  })
+  await sweeps.sweep('test')
+  const slots = (await snapshot(harness)).slots
+  assert.deepEqual(
+    slots.filter((slot) => slot.state === 'leased').map((slot) => slot.path),
+    [],
+    'no lease is left',
+  )
+  assert.ok(slots.some((slot) => slot.path === first.path && slot.state === 'idle'))
+  assert.ok(slots.some((slot) => slot.path === second.path && slot.state === 'idle'))
+  assert.ok(
+    lines.some((line) => line.startsWith(`${repo}: 2 returned`)),
+    lines.join('\n'),
   )
 })
 
