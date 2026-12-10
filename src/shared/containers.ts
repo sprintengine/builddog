@@ -100,6 +100,15 @@ export type SavedContainer = {
   image: string
   /** The agents in that image, by CLI id (none recorded for a container made before images listed them). */
   agents?: string[]
+  /**
+   * Its image carries BuildDog's server, so its connect uses the image's
+   * install directory and installs nothing while the versions match. Unset
+   * for a container made before images carried it: its server is installed
+   * in its home, as before.
+   */
+  serverInImage?: boolean
+  /** It has the host's repository cache mounted read-only, so a clone into it goes through the cache. */
+  repoCache?: boolean
   createdAt: number
 }
 

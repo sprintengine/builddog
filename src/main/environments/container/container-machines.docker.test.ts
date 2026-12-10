@@ -19,14 +19,17 @@ import { afterAll, beforeAll, test } from 'vitest'
 
 import { CONTAINER_LABEL } from '../../../shared/containers'
 import { SshEnvironments } from '../ssh/ssh-environments'
+import { serverTreeDigest } from '../ssh/ssh-install'
+import { SERVER_BASE, withServerLayer, type ContainerImage } from './container-image'
 import { ContainerMachines } from './container-machines'
+import { mirrorName } from './container-repos'
 
 const DOCKER_TESTS = process.env.STUDIO_TEST_DOCKER === '1' && spawnSync('docker', ['info']).status === 0
 const ROOT = join(__dirname, '..', '..', '..', '..')
 const VERSION = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version
 const CACHE = process.env.STUDIO_TEST_CACHE || join(tmpdir(), 'se-ssh-node-cache')
 const DOCKERFILE = readFileSync(join(__dirname, '__fixtures__', 'container-test.Dockerfile'), 'utf8')
-const IMAGE = {
+const IMAGE: ContainerImage = {
   tag: `sprintengine-studio-agent:${createHash('sha256').update(DOCKERFILE).digest('hex').slice(0, 12)}`,
   dockerfile: DOCKERFILE,
   agents: [],
@@ -37,6 +40,10 @@ const NEXT_IMAGE = { ...IMAGE, tag: `${IMAGE.tag.slice(0, -4)}beef`, dockerfile:
 let image = IMAGE
 // A logins volume of this suite's own: Studio's real one on this Docker is never touched.
 const LOGINS = `sprintengine-logins-suite-${randomBytes(4).toString('hex')}`
+// And a repository cache of its own.
+const REPOS = `sprintengine-repos-suite-${randomBytes(4).toString('hex')}`
+// The stand-in with this build's server as its last layers, once the server is built.
+let serverImage: ContainerImage | null = null
 
 let scratch = ''
 const made: string[] = []
@@ -61,8 +68,9 @@ afterAll(() => {
   }
   // The stand-in image is this suite's own: removed with it. Studio's real image is never touched here.
   if (DOCKER_TESTS)
-    for (const tag of [IMAGE.tag, NEXT_IMAGE.tag]) spawnSync('docker', ['image', 'rm', tag], { stdio: 'ignore' })
-  if (DOCKER_TESTS) spawnSync('docker', ['volume', 'rm', LOGINS], { stdio: 'ignore' })
+    for (const tag of [IMAGE.tag, NEXT_IMAGE.tag, ...(serverImage ? [serverImage.tag] : [])])
+      spawnSync('docker', ['image', 'rm', tag], { stdio: 'ignore' })
+  if (DOCKER_TESTS) spawnSync('docker', ['volume', 'rm', LOGINS, REPOS], { stdio: 'ignore' })
   if (scratch) rmSync(scratch, { recursive: true, force: true })
 })
 
@@ -91,6 +99,7 @@ function setup(profile: string) {
     image: async () => image,
     hostLabel: (host) => (host.kind === 'local' ? 'this Mac' : host.machine),
     loginsVolume: LOGINS,
+    reposVolume: REPOS,
   })
   return { machines, containers, changes }
 }
@@ -112,13 +121,18 @@ test.skipIf(!DOCKER_TESTS)(
     assert.equal(saved.label, 'sandbox')
     assert.equal(saved.container!.provisioning, false)
     assert.equal(docker('inspect', '-f', `{{index .Config.Labels "${CONTAINER_LABEL}"}}`, name), '1')
-    // Two mounts: its own home, a volume Studio labelled, and the host's logins. No folder of the host's.
+    // Three mounts: its own home, a volume Studio labelled, the host's logins, and the host's
+    // repository cache, read-only. No folder of the host's.
     assert.deepEqual(
-      docker('inspect', '-f', '{{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}}\n{{end}}', name)
+      docker('inspect', '-f', '{{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}} {{.RW}}\n{{end}}', name)
         .split('\n')
         .filter(Boolean)
         .sort(),
-      [`volume ${LOGINS} /studio-logins`, `volume ${name}-home /home/node`].sort(),
+      [
+        `volume ${LOGINS} /studio-logins true`,
+        `volume ${name}-home /home/node true`,
+        `volume ${REPOS} /studio-repos false`,
+      ].sort(),
     )
     // Each CLI is pointed into the logins, and a CLI that keeps its login in the home is linked there.
     const env = docker('exec', '-u', 'node', name, 'sh', '-c', 'env')
@@ -204,6 +218,64 @@ test.skipIf(!DOCKER_TESTS)(
       'a container without the label is left',
     )
     machines.shutdown()
+  },
+  15 * 60_000,
+)
+
+test.skipIf(!DOCKER_TESTS)(
+  "a container on an image that carries the server installs nothing, and a second clone comes from the host's cache",
+  async () => {
+    const { machines, containers } = setup('fast')
+    const tree = serverTreeDigest(join(scratch, 'app', 'out', 'wsl-server'))
+    const withServer = withServerLayer(IMAGE, { version: VERSION, digest: tree })
+    serverImage = withServer
+    image = withServer
+    const names: string[] = []
+    const make = async (label: string) => {
+      const created = await containers.create({ host: { kind: 'local' }, label, clone: null })
+      assert.ok(created.ok, created.ok ? '' : created.message)
+      const name = machines.get(created.id)!.container!.name
+      made.push(name)
+      names.push(name)
+      return created.id
+    }
+    try {
+      const first = await make('fast-one')
+      assert.equal(machines.get(first)?.container?.serverInImage, true)
+      // The server runs from the image's folder; nothing was installed in the home.
+      const [name] = names
+      const inside = (who: string, command: string) =>
+        docker('exec', '-u', 'node', '-w', '/home/node', who, 'sh', '-c', command)
+      assert.ok(machines.connection(first), 'connected after create')
+      assert.match(inside(name!, `ls ${SERVER_BASE}`), new RegExp(`server-${VERSION.replace(/\./gu, '\\.')}`, 'u'))
+      assert.equal(inside(name!, 'ls .local/share/sprintengine-studio | grep -c "^server-" || true'), '0')
+
+      // A clone goes through the cache, and a second container's clone of it too.
+      const address = 'https://github.com/octocat/Hello-World.git'
+      const one = await containers.clone(first, address)
+      assert.ok(one.ok, one.ok ? '' : one.message)
+      const second = await make('fast-two')
+      const two = await containers.clone(second, address)
+      assert.ok(two.ok, two.ok ? '' : two.message)
+      const mirror = `/studio-repos/${mirrorName(address, 'Hello-World')}`
+      const clone = '/home/node/work/Hello-World'
+      assert.equal(inside(names[1]!, `git -C ${mirror} rev-parse --is-bare-repository`), 'true')
+      // The clone's remote is the repository itself, and nothing links it to the mirror.
+      assert.equal(inside(names[1]!, `git -C ${clone} remote get-url origin`), address)
+      assert.equal(inside(names[1]!, `test -e ${clone}/.git/objects/info/alternates && echo linked || echo own`), 'own')
+      // A container cannot write to the cache.
+      assert.notEqual(
+        spawnSync('docker', ['exec', '-u', 'node', names[1]!, 'touch', `${mirror}/x`], { stdio: 'ignore' }).status,
+        0,
+      )
+      // The mirror gone, the clone still has every object it needs.
+      docker('run', '--rm', '-u', 'node', '-v', `${REPOS}:/studio-repos`, IMAGE.tag, 'rm', '-rf', mirror)
+      inside(names[1]!, `git -C ${clone} fsck --no-progress --no-dangling && git -C ${clone} log -1 --format=%H`)
+    } finally {
+      image = IMAGE
+      for (const id of machines.list().map((entry) => entry.id)) await machines.forget(id).catch(() => undefined)
+      machines.shutdown()
+    }
   },
   15 * 60_000,
 )

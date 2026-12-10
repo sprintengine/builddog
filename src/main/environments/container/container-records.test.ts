@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, test } from 'vitest'
@@ -361,5 +370,91 @@ test('which agents are set up cannot be told: no container is made, and New cont
   const created = await containers.create({ host: { kind: 'local' }, label: 'sandbox', clone: null })
   assert.match(created.ok ? '' : created.message, /could not tell whether Codex is set up/u)
   assert.doesNotMatch(readFileSync(join(dir, 'calls'), 'utf8'), / run /u)
+  machines.shutdown()
+})
+
+test("a container whose image carries the server is connected from the image's folder; an older one from its home", async () => {
+  const { machines, dir } = setup(
+    [
+      'case "$1" in',
+      '  start) exit 0 ;;',
+      // The session's script arrives on stdin: kept, by the container's name, and the session ends.
+      '  exec) cat > "$HOME/script-$(printf "%s" "$*" | sed -n "s/.* \\(sprintengine-[a-f0-9]*\\) sh -s$/\\1/p")" ;;',
+      'esac',
+    ].join('\n'),
+    [
+      container('0123456789abcdef', {
+        host: { kind: 'local' },
+        name: 'sprintengine-0123456789abcdef',
+        image: 'sprintengine-studio-agent:0123456789ab',
+        createdAt: 0,
+        serverInImage: true,
+      }),
+      localContainer('fedcba9876543210'),
+    ],
+  )
+  // Each connect is left to fail on its own: only the script its session was sent is read.
+  void machines.connect('0123456789abcdef')
+  void machines.connect('fedcba9876543210')
+  const sent = (name: string) => join(dir, `script-${name}`)
+  const arrived = (name: string) => existsSync(sent(name)) && readFileSync(sent(name), 'utf8').includes('probe end 1')
+  for (let waited = 0; waited < 100; waited++) {
+    if (arrived('sprintengine-0123456789abcdef') && arrived('sprintengine-fedcba9876543210')) break
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  // With the image's install directory, the probe finds the server's markers there and nothing is installed.
+  assert.match(readFileSync(sent('sprintengine-0123456789abcdef'), 'utf8'), /^base='\/opt\/sprintengine-studio'$/mu)
+  assert.match(
+    readFileSync(sent('sprintengine-fedcba9876543210'), 'utf8'),
+    /^base="\$HOME\/\.local\/share\/sprintengine-studio"$/mu,
+  )
+  machines.shutdown()
+})
+
+test('a container made now records that its image carries the server and that it has the repository cache', async () => {
+  const { machines } = setup(loggingDocker({ image: 'exit 0', build: 'exit 0', exec: 'exit 0' }))
+  const containers = new ContainerMachines({
+    machines,
+    image: async () => ({ ...STAND_IN_IMAGE, server: { version: '0.0.0', digest: 'ab'.repeat(32) } }),
+    hostLabel: () => 'this Mac',
+  })
+  // The connect fails here (no server answers); the record is read before it is forgotten.
+  const added: unknown[] = []
+  const addContainer = machines.addContainer.bind(machines)
+  machines.addContainer = (entry) => {
+    added.push(entry.container)
+    addContainer(entry)
+  }
+  await containers.create({ host: { kind: 'local' }, label: 'sandbox', clone: null })
+  assert.deepEqual(
+    added.map((each) => {
+      const { serverInImage, repoCache } = each as { serverInImage?: boolean; repoCache?: boolean }
+      return { serverInImage, repoCache }
+    }),
+    [{ serverInImage: true, repoCache: true }],
+  )
+  machines.shutdown()
+}, 60_000)
+
+test('an address that carries a credential is cloned directly, never through the cache', async () => {
+  const { machines, dir } = setup(['echo "$*" >> "$HOME/calls"', 'case "$1" in exec) exit 1 ;; esac'].join('\n'), [
+    container('0123456789abcdef', {
+      host: { kind: 'local' },
+      name: 'sprintengine-0123456789abcdef',
+      image: 'sprintengine-studio-agent:0123456789ab',
+      createdAt: 0,
+      repoCache: true,
+    }),
+  ])
+  const containers = new ContainerMachines({ machines, image: async () => STAND_IN_IMAGE, hostLabel: () => 'this Mac' })
+  const helperRuns = () =>
+    readFileSync(join(dir, 'calls'), 'utf8')
+      .split('\n')
+      .filter((line) => line.startsWith('run --rm')).length
+  await containers.clone('0123456789abcdef', 'https://x-access-token:ghp_secret@github.com/acme/app.git')
+  await containers.clone('0123456789abcdef', 'https://ghp_secret@github.com/acme/app.git')
+  assert.equal(helperRuns(), 0, 'no helper saw the credential')
+  await containers.clone('0123456789abcdef', 'https://github.com/acme/app.git')
+  assert.equal(helperRuns(), 1, 'a plain address goes through the cache')
   machines.shutdown()
 })

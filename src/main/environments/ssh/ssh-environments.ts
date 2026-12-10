@@ -59,7 +59,9 @@ import {
   type HostProcess,
   type HostRunner,
 } from '../container/docker-host'
-import { ensureNodeBinary, serverTreeDigest } from './ssh-install'
+import { ensureNodeBinary, serverTreeDigest, type NodeBinary } from './ssh-install'
+import { SERVER_BASE } from '../container/container-image'
+import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
 import type { SessionProcess } from './ssh-session'
 import { copy } from '../../../shared/copy'
 
@@ -332,7 +334,28 @@ export class SshEnvironments {
     return this.serverTree() !== null
   }
 
-  private serverTree(): { dir: string; digest: string } | null {
+  /**
+   * What a container image's server layer is built from: the pinned Node for
+   * a Linux target, from the same cache an SSH machine's install uses, and
+   * this build's server tree.
+   */
+  async serverPayload(
+    target: RemoteNodeTarget,
+    /** Who it is for, in a download's messages: where the image is built. */
+    subject: string,
+  ): Promise<{ node: NodeBinary; tree: { dir: string; digest: string } } | null> {
+    const tree = this.serverTree()
+    if (!tree) return null
+    const node = await ensureNodeBinary(target, {
+      cacheDir: join(this.deps.userDataDir, 'ssh-runtime'),
+      subject,
+      ...(this.deps.fetch ? { fetch: this.deps.fetch } : {}),
+    })
+    return { node, tree }
+  }
+
+  /** This build's server tree and its payload digest, or null in a checkout that skipped the server build. */
+  serverTree(): { dir: string; digest: string } | null {
     if (this.tree !== undefined) return this.tree
     const dir = wslServerTreeDir(this.deps)
     this.tree = dir ? { dir, digest: serverTreeDigest(dir) } : null
@@ -411,7 +434,12 @@ export class SshEnvironments {
     const machine: SshEnvironment = new SshEnvironment({
       id,
       label: () => this.get(id)?.label ?? saved.label,
-      settings: () => this.get(id)?.settings ?? DEFAULT_SSH_ENVIRONMENT_SETTINGS,
+      settings: () => {
+        const entry = this.get(id)
+        const settings = entry?.settings ?? DEFAULT_SSH_ENVIRONMENT_SETTINGS
+        // A container whose image carries the server runs it from the image's folder.
+        return entry?.container?.serverInImage ? { ...settings, installDir: SERVER_BASE } : settings
+      },
       spawn: ({ interactive }) => {
         const entry = this.get(id) ?? saved
         // A container's exec channel is a script on its host: `docker exec -i … sh -s`.
