@@ -23,10 +23,11 @@ export type DeviceReach = {
   /**
    * A ticket for one socket on the desktop's tailnet listener, bought as this
    * device buys one, naming an environment of that desktop's as the removed
-   * relay route did where this device's code can say one. Answers the socket
-   * URL it is good for, and the origin the device's sockets say.
+   * relay route did where this device's code can say one, or naming none.
+   * Answers the socket URL that it is good for and the origin that the
+   * device's sockets say, or the HTTP status with which the desktop refused it.
    */
-  ticket(environmentId: string): Promise<{ url: string; origin: string | null }>
+  ticket(environmentId?: string): Promise<{ url: string; origin: string | null } | { refused: number }>
 }
 
 /** One surface panel of the server's extensions, as a client names it. */

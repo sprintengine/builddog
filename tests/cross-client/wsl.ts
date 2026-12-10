@@ -561,8 +561,9 @@ export async function runWslLeg(input: {
     // No paired device reaches the distribution through this desktop: the
     // relay route is gone. Each of the gate's devices, on its own connection
     // to the desktop it paired with, finds no method that lists or tickets a
-    // distribution, and a ticket that names one buys only the desktop's own
-    // Studio, whose listener serves no environment path. The distribution's
+    // distribution, a ticket that names one is refused as unknown (or, where
+    // the device cannot name one, buys only the desktop's own Studio), and no
+    // ticket that it holds opens an environment path. The distribution's
     // Studio serves windows of the desktop that holds it, on 127.0.0.1, and
     // no device path.
     await matrix.run('wsl', 'unreachable', async () => {
@@ -589,16 +590,24 @@ export async function runWslLeg(input: {
               } as never,
             ),
           )
-          if (ticketed !== 'unknown_method') wrong.push(`${device.id}: environment.deviceTicket was ${ticketed}`)
+          // A chat container's server serves the method to its owner alone, and a device is refused it.
+          if (ticketed !== 'unknown_method' && ticketed !== 'owner_required')
+            wrong.push(`${device.id}: environment.deviceTicket was ${ticketed}`)
         })
-        const ticket = await reach.ticket(environmentId)
+        // The desktop tickets only its own chat containers, and refuses any other id as unknown.
+        const named = await reach.ticket(environmentId)
+        if ('refused' in named && named.refused !== 404)
+          wrong.push(`${device.id}: naming the distribution was refused with ${named.refused}, not as unknown`)
+        if (!('refused' in named) && new URL(named.url).pathname !== '/tailnet/v1/studio')
+          wrong.push(`${device.id}: naming the distribution bought a ticket for ${new URL(named.url).pathname}`)
+        // Refused, the device tries the environment path with the ticket that it buys for itself.
+        const ticket = 'refused' in named ? await reach.ticket() : named
+        if ('refused' in ticket) throw new Error(`wsl: ${device.id} got no ticket of its own (${ticket.refused})`)
         const studio = new URL(ticket.url)
-        if (studio.pathname !== '/tailnet/v1/studio')
-          wrong.push(`${device.id}: naming the distribution bought a ticket for ${studio.pathname}`)
         const path = new URL(`/tailnet/v1/environments/${environmentId}/studio${studio.search}`, studio)
-        // Not served: not found, or (a window's ticket) good for no path but the Studio socket.
+        // Not served: not found, or refused to a ticket that is good for no container's path.
         const opened = await upgrade(path.toString(), ticket.origin)
-        if (opened.status !== 404 && opened.status !== 403)
+        if (opened.status !== 404 && opened.status !== 403 && opened.status !== 401)
           wrong.push(`${device.id}: the environment path answered ${opened.status}`)
       }
       for (const route of [`relay:${environmentId}`, `relay:desktop/${environmentId}`])
