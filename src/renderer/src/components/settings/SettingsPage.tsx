@@ -1,6 +1,7 @@
 import React, { type JSX } from 'react'
 
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import SettingsPanel from './SettingsPanel'
 
 // The Settings page (owner, 2026-12-03: "the sidebar is the navigation menu
 // and the right hand side is the actual display"). Settings was a centred
@@ -14,7 +15,10 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 // that opened the page (which section, and whether the caller asked for an
 // update check), writes the section back as the person moves between them, so
 // the window's history can return to it, and hands back the way out.
-const SettingsPanel = React.lazy(() => import('./SettingsPanel'))
+//
+// The panel is imported here directly, so that the page and the panel are one
+// chunk. When the panel was a lazy import of its own, the first open waited on
+// two chunks in turn, and React held each one back behind its loading state.
 
 export default function SettingsPage(): JSX.Element {
   const request = useWorkspaceStore((state) => state.settingsOverlay)
