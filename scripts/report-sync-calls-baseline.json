@@ -1,0 +1,506 @@
+{
+  "src/main/agent-browser-tools-store.ts": {
+    "fs": 1
+  },
+  "src/main/agent-config-import.ts": {
+    "fs": 6
+  },
+  "src/main/agent-integration-home.ts": {
+    "fs": 4
+  },
+  "src/main/agent-keep-awake.ts": {
+    "setInterval": 1
+  },
+  "src/main/agent-notifications-store.ts": {
+    "fs": 1
+  },
+  "src/main/agent-skill-installer.ts": {
+    "fs": 1
+  },
+  "src/main/agent-state.ts": {
+    "fs": 9
+  },
+  "src/main/agent-worktree-sweeps.ts": {
+    "setInterval": 1
+  },
+  "src/main/app-services.ts": {
+    "fs": 1
+  },
+  "src/main/attached-files.ts": {
+    "fs": 1
+  },
+  "src/main/automation/automation-service.ts": {
+    "fs": 4
+  },
+  "src/main/automation/automation-settings.ts": {
+    "fs": 2
+  },
+  "src/main/automation/mcp-http-tokens.ts": {
+    "fs": 1
+  },
+  "src/main/automation/mcp-socket-server.ts": {
+    "fs": 5
+  },
+  "src/main/automation/tailnet/tailnet-file-uploads.ts": {
+    "fs": 14
+  },
+  "src/main/automation/tailnet/tailnet-gateway-https.ts": {
+    "fs": 3
+  },
+  "src/main/automation/tailnet/tailnet-mesh-service.ts": {
+    "setInterval": 1
+  },
+  "src/main/automation/tailnet/tailnet-oauth.ts": {
+    "fs": 4
+  },
+  "src/main/automation/tailnet/tailnet-service.ts": {
+    "setInterval": 2
+  },
+  "src/main/automation/tailnet/tailnet-settings.ts": {
+    "fs": 2
+  },
+  "src/main/automation/tailnet/tailscale-cli.ts": {
+    "fs": 1
+  },
+  "src/main/background-presence.ts": {
+    "setInterval": 2
+  },
+  "src/main/background-tray-electron.ts": {
+    "fs": 2
+  },
+  "src/main/boolean-file-setting.ts": {
+    "fs": 1
+  },
+  "src/main/browser/browser-control.ts": {
+    "setInterval": 1
+  },
+  "src/main/browser/browser-manager.ts": {
+    "fs": 4
+  },
+  "src/main/browser/browser-tab-auto-close.ts": {
+    "fs": 1,
+    "setInterval": 1
+  },
+  "src/main/bundled-resources.ts": {
+    "fs": 6
+  },
+  "src/main/canvas/canvas-store-catalogue.ts": {
+    "fs": 1
+  },
+  "src/main/capability-watcher.ts": {
+    "fs": 1
+  },
+  "src/main/cli-version-advisory.ts": {
+    "fs": 2
+  },
+  "src/main/command-on-path.ts": {
+    "fs": 1
+  },
+  "src/main/conversation-runtime.ts": {
+    "setInterval": 1
+  },
+  "src/main/data-folders/move-data-folder.ts": {
+    "fs": 14
+  },
+  "src/main/environments/container/chat-container-rest.ts": {
+    "setInterval": 1
+  },
+  "src/main/environments/environment-registry.ts": {
+    "fs": 2
+  },
+  "src/main/environments/ssh/askpass.ts": {
+    "fs": 7
+  },
+  "src/main/environments/ssh/desktop-ssh.ts": {
+    "fs": 1,
+    "setInterval": 1
+  },
+  "src/main/environments/ssh/ssh-environments.ts": {
+    "fs": 4
+  },
+  "src/main/environments/ssh/ssh-install.ts": {
+    "fs": 2
+  },
+  "src/main/environments/ssh/ssh-preview.ts": {
+    "fs": 1
+  },
+  "src/main/extension-folders.ts": {
+    "fs": 3
+  },
+  "src/main/extension-frames/extension-shot.ts": {
+    "fs": 2
+  },
+  "src/main/extension-scaffold.ts": {
+    "fs": 8
+  },
+  "src/main/git-clone.ts": {
+    "fs": 3
+  },
+  "src/main/git-executable.ts": {
+    "fs": 1
+  },
+  "src/main/git-repo-watch.ts": {
+    "setInterval": 1
+  },
+  "src/main/gpu-cache.ts": {
+    "fs": 4
+  },
+  "src/main/hosted-feed/hosted-feeds.ts": {
+    "fs": 1
+  },
+  "src/main/hosts/wsl-host.ts": {
+    "fs": 1
+  },
+  "src/main/hosts/wsl-install.ts": {
+    "fs": 2
+  },
+  "src/main/hyprland-color-manager.ts": {
+    "spawn": 1
+  },
+  "src/main/integrations/integration-scan.ts": {
+    "fs": 4
+  },
+  "src/main/integrations/launch-integration.ts": {
+    "fs": 4
+  },
+  "src/main/integrations/launcher.ts": {
+    "fs": 1
+  },
+  "src/main/integrations/live-instances.ts": {
+    "fs": 2,
+    "setInterval": 1
+  },
+  "src/main/integrations/removal-sources.ts": {
+    "fs": 1,
+    "db": 1
+  },
+  "src/main/integrations/remove-integrations.ts": {
+    "fs": 12
+  },
+  "src/main/integrations/worktree-exclude.ts": {
+    "fs": 2
+  },
+  "src/main/launch-settings-store.ts": {
+    "fs": 1
+  },
+  "src/main/main-thread-stall-monitor.ts": {
+    "setInterval": 2
+  },
+  "src/main/managed-runtime.ts": {
+    "fs": 8
+  },
+  "src/main/marketplace/trusted-publishers.ts": {
+    "fs": 1
+  },
+  "src/main/module-host/enablement-store.ts": {
+    "fs": 2
+  },
+  "src/main/module-host/main-host.ts": {
+    "fs": 3
+  },
+  "src/main/module-host/module-app-state-mirror.ts": {
+    "fs": 6,
+    "setInterval": 1
+  },
+  "src/main/module-host/module-storage.ts": {
+    "fs": 1,
+    "setInterval": 1
+  },
+  "src/main/modules/closed-workspace-history.ts": {
+    "fs": 5
+  },
+  "src/main/modules/extension-declared-settings.ts": {
+    "fs": 2
+  },
+  "src/main/modules/extension-dev-folders.ts": {
+    "fs": 5
+  },
+  "src/main/modules/extension-frame-grant.ts": {
+    "fs": 1
+  },
+  "src/main/modules/extension-replacement-log.ts": {
+    "fs": 1
+  },
+  "src/main/modules/extension-surface-entries.ts": {
+    "fs": 4
+  },
+  "src/main/modules/module-signature.ts": {
+    "fs": 2
+  },
+  "src/main/modules/third-party-module-view.ts": {
+    "fs": 1
+  },
+  "src/main/modules/user-module-registry.ts": {
+    "fs": 5
+  },
+  "src/main/modules/user-module-watch.ts": {
+    "fs": 2
+  },
+  "src/main/plugin-registry-instance.ts": {
+    "fs": 2
+  },
+  "src/main/plugin-registry.ts": {
+    "fs": 7
+  },
+  "src/main/private-socket-dir.ts": {
+    "fs": 4
+  },
+  "src/main/providers/claude-agent-provider.ts": {
+    "setInterval": 1
+  },
+  "src/main/providers/claude-local-process.ts": {
+    "fs": 1
+  },
+  "src/main/providers/cli-child-process.ts": {
+    "fs": 1
+  },
+  "src/main/server-supervisor/server-log.ts": {
+    "fs": 7
+  },
+  "src/main/server-supervisor/supervisor.ts": {
+    "setInterval": 1
+  },
+  "src/main/settled-chats-settings-store.ts": {
+    "fs": 4
+  },
+  "src/main/skills/index.ts": {
+    "fs": 10
+  },
+  "src/main/skills/studio-plugin.ts": {
+    "fs": 6
+  },
+  "src/main/skills/user-skills-dir.ts": {
+    "fs": 1
+  },
+  "src/main/studio-home.ts": {
+    "fs": 6
+  },
+  "src/main/studio-plugin-service.ts": {
+    "fs": 1
+  },
+  "src/main/studio-rpc/desktop-updates.ts": {
+    "fs": 1
+  },
+  "src/main/studio-rpc/studio-local-app-store.ts": {
+    "fs": 1
+  },
+  "src/main/terminal-launch.ts": {
+    "fs": 18
+  },
+  "src/main/terminal-runtime.ts": {
+    "setInterval": 1
+  },
+  "src/main/terminal-snapshot-sidecar.ts": {
+    "fs": 4
+  },
+  "src/main/text-generation/text-generation-settings-store.ts": {
+    "fs": 4
+  },
+  "src/main/update-channel-store.ts": {
+    "fs": 4
+  },
+  "src/main/update-install-note.ts": {
+    "fs": 4
+  },
+  "src/main/upload-references.ts": {
+    "fs": 2
+  },
+  "src/main/usage/usage-scan.ts": {
+    "db": 1
+  },
+  "src/main/usage/usage-service.ts": {
+    "fs": 2,
+    "setInterval": 1
+  },
+  "src/main/window-material-store.ts": {
+    "fs": 2
+  },
+  "src/main/workspace-skills-service.ts": {
+    "fs": 8
+  },
+  "src/main/workspace-store.ts": {
+    "fs": 16
+  },
+  "src/main/worktree-pool/worktree-pool-service.ts": {
+    "setInterval": 1
+  },
+  "src/server/agent-sync/agent-sync-service.ts": {
+    "setInterval": 1
+  },
+  "src/server/agent-sync/sync-store.ts": {
+    "fs": 2
+  },
+  "src/server/backlog/backlog-domain.ts": {
+    "setInterval": 1
+  },
+  "src/server/bootstrap/detached-start.ts": {
+    "fs": 17,
+    "setInterval": 1
+  },
+  "src/server/bootstrap/headless.ts": {
+    "fs": 1
+  },
+  "src/server/bootstrap/server-record.ts": {
+    "fs": 3
+  },
+  "src/server/bootstrap/stdio.ts": {
+    "fs": 1
+  },
+  "src/server/core/conversation-host.ts": {
+    "setInterval": 1
+  },
+  "src/server/core/data-dir.ts": {
+    "fs": 26
+  },
+  "src/server/core/desktop-data-folder.ts": {
+    "fs": 1
+  },
+  "src/server/core/studio-agent-skills.ts": {
+    "fs": 2
+  },
+  "src/server/core/take-data-dir.ts": {
+    "fs": 3
+  },
+  "src/server/db/database.ts": {
+    "fs": 2,
+    "db": 2
+  },
+  "src/server/db/sqlite.ts": {
+    "db": 1
+  },
+  "src/server/desktop/desktop-server.ts": {
+    "setInterval": 1
+  },
+  "src/server/environment/data-format.ts": {
+    "fs": 10
+  },
+  "src/server/environment/environment-id.ts": {
+    "fs": 10
+  },
+  "src/server/environment/environment-readiness.ts": {
+    "fs": 1
+  },
+  "src/server/environment/known-machines.ts": {
+    "fs": 1
+  },
+  "src/server/environment/route-environment-ids.ts": {
+    "fs": 1
+  },
+  "src/server/extensions/agent-contributions/projection.ts": {
+    "fs": 4
+  },
+  "src/server/extensions/catalogue/catalogue-checkout.ts": {
+    "fs": 2
+  },
+  "src/server/extensions/catalogue/catalogue-files.ts": {
+    "fs": 1
+  },
+  "src/server/extensions/catalogue/claude-plugin-extension.ts": {
+    "fs": 2
+  },
+  "src/server/extensions/catalogue/extension-catalogue.ts": {
+    "setInterval": 1
+  },
+  "src/server/extensions/dev/dev-folder-watch.ts": {
+    "fs": 2
+  },
+  "src/server/extensions/extension-discovery.ts": {
+    "fs": 2
+  },
+  "src/server/extensions/workers/worker-entry.ts": {
+    "fs": 3
+  },
+  "src/server/extensions/workers/worker-manager.ts": {
+    "setInterval": 1
+  },
+  "src/server/extensions/workers/worker-process.ts": {
+    "fs": 2
+  },
+  "src/server/files/studio-file-system.ts": {
+    "fs": 1
+  },
+  "src/server/main.ts": {
+    "fs": 2
+  },
+  "src/server/platform/atomic-file.ts": {
+    "fs": 10
+  },
+  "src/server/platform/secret-cipher.ts": {
+    "fs": 5,
+    "spawn": 1
+  },
+  "src/server/rpc/studio-rpc-listener.ts": {
+    "fs": 15
+  },
+  "src/server/rpc/studio-uploads.ts": {
+    "setInterval": 1
+  },
+  "src/server/studio-server.ts": {
+    "fs": 2,
+    "setInterval": 1
+  },
+  "src/server/terminals/agent-state-listener.ts": {
+    "fs": 5
+  },
+  "src/server/tools/client-tool-registry.ts": {
+    "setInterval": 1
+  },
+  "src/server/web/folder-browser.ts": {
+    "fs": 1
+  },
+  "src/server/web/preview-service.ts": {
+    "setInterval": 1
+  },
+  "src/server/web/web-front-door.ts": {
+    "fs": 2,
+    "setInterval": 1
+  },
+  "src/server/web/web-run-file.ts": {
+    "fs": 1
+  },
+  "src/server/web/web-socket.ts": {
+    "setInterval": 1
+  },
+  "src/server/web/web-static.ts": {
+    "fs": 5
+  },
+  "src/server/web/web-tailscale-serve.ts": {
+    "fs": 2
+  },
+  "src/server/web/web-uploads.ts": {
+    "fs": 7
+  },
+  "src/server/wsl/desktop-wsl-servers.ts": {
+    "fs": 2
+  },
+  "src/server/wsl/distribution/cli-detect.mjs": {
+    "fs": 2
+  },
+  "src/server/wsl/distribution/files.mjs": {
+    "fs": 13
+  },
+  "src/server/wsl/distribution/login-env.mjs": {
+    "fs": 1
+  },
+  "src/server/wsl/distribution/proc.mjs": {
+    "fs": 7
+  },
+  "src/server/wsl/distribution/sessions.mjs": {
+    "fs": 10
+  },
+  "src/server/wsl/distribution/sockets.mjs": {
+    "fs": 2
+  },
+  "src/server/wsl/drive-mount-root.ts": {
+    "fs": 1
+  },
+  "src/server/wsl/front-door-listener.ts": {
+    "fs": 7
+  },
+  "src/server/wsl/wsl-environment-manager.ts": {
+    "setInterval": 1
+  },
+  "src/server/wsl/wsl-machine-client.ts": {
+    "setInterval": 1
+  }
+}
