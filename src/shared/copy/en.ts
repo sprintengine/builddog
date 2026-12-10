@@ -2469,6 +2469,8 @@ export const en = {
             `BuildDog's container image did not build on ${where}: ${lastLine}`,
           noServerForArch: (where: string, arch: string) =>
             `BuildDog's server has no build for ${where}, whose Docker runs ${arch || 'an architecture it did not name'} containers.`,
+          homebrewDidNotInstall: (said: string) =>
+            `Homebrew did not install Colima${said ? `: ${said}` : '.'} Settings › Log has the rest.`,
         },
         // src/main/environments/container/container-scripts.ts
         containerScripts: {
@@ -11711,6 +11713,24 @@ export const en = {
       image2: (image: unknown) => `Image ${image}`,
       theAgentsSetUpIn:
         'BuildDog or the agents set up in it have changed since this container was made. Rebuilding it keeps its repositories, worktrees and logins.',
+    },
+    // src/renderer/src/components/settings/containerPlaces.ts and ContainerPlacesSection.tsx
+    containerPlaces: {
+      containers: 'Containers',
+      ready: (version: string, colima: boolean) =>
+        `Docker${version ? ` ${version}` : ''} is running${colima ? ' (Colima)' : ''}, so it can make containers.`,
+      colimaStopped: 'Colima is installed but stopped, so it cannot make containers yet.',
+      notRunning: 'Docker is installed but not running, so it cannot make containers yet.',
+      missing: 'Nothing that runs containers is installed.',
+      unreachable: 'BuildDog could not ask it about Docker.',
+      asking: 'Asking about Docker',
+      startColima: 'Start Colima',
+      startingColima: 'Starting Colima',
+      installColima: 'Install Colima',
+      installingColima: 'Installing Colima',
+      installColimaTip: 'Runs brew install colima docker on this Mac. It can take a few minutes.',
+      getDocker: 'Get Docker',
+      installItWith: <T>(command: T) => [' Install Docker with ', command, '.'] as const,
     },
     // src/renderer/src/components/settings/ConversationApprovalSettings.tsx
     conversationApprovalSettings: {

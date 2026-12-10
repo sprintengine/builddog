@@ -56,3 +56,62 @@ test('a build with the server asks nothing more of Docker', async () => {
   expect(status.words).toBe('Docker 29.2.1 is running on this Mac (Colima).')
   expect(logged).toEqual([])
 })
+
+/** A host whose scripts are answered in turn: the status script with `status`, anything else with `other`. */
+function installHost(status: () => string, other: { out: string; code: number }) {
+  const scripts: string[] = []
+  const runner = (script: string) => {
+    scripts.push(script)
+    const answer = script.includes('@@docker') ? { out: status(), code: 0 } : other
+    return spawn('/bin/sh', ['-c', `printf '%s' "$1"; exit ${answer.code}`, 'sh', answer.out])
+  }
+  const logged: string[] = []
+  const store = {
+    get: () => null,
+    list: () => [],
+    hostRunner: () => runner,
+    readyToAsk: () => Promise.resolve(),
+  } as unknown as ContainerMachinesStore
+  const containers = new ContainerMachines({
+    machines: store,
+    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    hostLabel: () => 'this Mac',
+    log: (message) => logged.push(message),
+  })
+  return { containers, scripts, logged }
+}
+
+test('Install runs Homebrew only on this Mac, with Homebrew there and no Docker', async () => {
+  let ran: string[] = []
+  // Once Homebrew has run, Colima is there and stopped.
+  const missingMac = () =>
+    ran.includes('brew install colima docker')
+      ? '@@os Darwin\n@@brew yes\n@@docker stopped colima\n'
+      : '@@os Darwin\n@@brew yes\n@@docker missing\n'
+  const host = installHost(missingMac, { out: '', code: 0 })
+  ran = host.scripts
+  const after = await host.containers.installDocker({ kind: 'local' })
+  expect(host.scripts.filter((script) => script === 'brew install colima docker')).toHaveLength(1)
+  expect(after.state).toBe('stopped')
+  expect(after.canStart).toBe('colima')
+
+  // Nothing is installed where any of the three is not so.
+  for (const [status, where] of [
+    ['@@os Darwin\n@@docker missing\n', { kind: 'local' }],
+    ['@@os Linux\n@@brew yes\n@@docker missing\n', { kind: 'local' }],
+    ['@@os Darwin\n@@brew yes\n@@docker ready 29.2.1\n', { kind: 'local' }],
+    ['@@os Darwin\n@@brew yes\n@@docker missing\n', { kind: 'ssh', machine: 'build-box' }],
+  ] as const) {
+    const other = installHost(() => status, { out: '', code: 0 })
+    await other.containers.installDocker(where)
+    expect(other.scripts.some((script) => script.includes('brew install'))).toBe(false)
+  }
+})
+
+test("an install that did not work says Homebrew's last line", async () => {
+  const host = installHost(() => '@@os Darwin\n@@brew yes\n@@docker missing\n', { out: '', code: 1 })
+  const after = await host.containers.installDocker({ kind: 'local' })
+  expect(after.state).toBe('missing')
+  expect(after.words).toMatch(/^Homebrew did not install Colima/u)
+  expect(host.logged.some((line) => line.startsWith('brew install colima docker'))).toBe(true)
+})

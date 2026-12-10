@@ -21,7 +21,10 @@ const unknown = { ok: false as const, message: copy.main.ipc.sshEnvironmentsIpc.
 export function registerSshEnvironmentsIpc(
   ipcMain: IpcMain,
   machines: SshEnvironments,
-  containers: Pick<ContainerMachines, 'status' | 'startDocker' | 'create' | 'rebuild' | 'clone' | 'unpushed'>,
+  containers: Pick<
+    ContainerMachines,
+    'status' | 'startDocker' | 'installDocker' | 'create' | 'rebuild' | 'clone' | 'unpushed'
+  >,
 ): () => void {
   const handle = (channel: string, run: (payload: unknown) => unknown) =>
     ipcMain.handle(channel, (_event, payload) => run(payload))
@@ -94,6 +97,12 @@ export function registerSshEnvironmentsIpc(
       ? containers.startDocker(host)
       : { state: 'unreachable', words: noHost.message, imageReady: false, canStart: null }
   })
+  handle(SSH_ENV_CHANNELS.installDocker, (payload) => {
+    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
+    return host
+      ? containers.installDocker(host)
+      : { state: 'unreachable', words: noHost.message, imageReady: false, canStart: null }
+  })
   handle(SSH_ENV_CHANNELS.containerCreate, (payload) => {
     const record = (payload ?? {}) as { host?: unknown; label?: unknown; clone?: unknown }
     const host = parseContainerHost(record.host)
@@ -137,6 +146,7 @@ export function registerSshEnvironmentsIpc(
       SSH_ENV_CHANNELS.forget,
       SSH_ENV_CHANNELS.dockerStatus,
       SSH_ENV_CHANNELS.startDocker,
+      SSH_ENV_CHANNELS.installDocker,
       SSH_ENV_CHANNELS.containerCreate,
       SSH_ENV_CHANNELS.containerClone,
       SSH_ENV_CHANNELS.containerUnpushed,

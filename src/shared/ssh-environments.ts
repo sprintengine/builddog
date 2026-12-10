@@ -37,6 +37,8 @@ export const SSH_ENV_CHANNELS = {
   dockerStatus: 'environments:ssh:docker-status',
   /** renderer → main: start Colima on a host where it is installed and stopped `{ host }`. */
   startDocker: 'environments:ssh:start-docker',
+  /** renderer → main: install Colima with Homebrew on this computer, once the person pressed Install `{ host }`. */
+  installDocker: 'environments:ssh:install-docker',
   /** renderer → main: New container `{ host, label, clone }`, saved as a machine. */
   containerCreate: 'environments:ssh:container-create',
   /** renderer → main: make a container again on the image a container gets now, keeping its volumes `{ id }`. */

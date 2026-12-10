@@ -79,6 +79,27 @@ function placeReady(api: Pick<ContainerApi, 'containerDockerStatus'>, place: Con
   return ready
 }
 
+/** Forget what a place said about Docker, so the next ask is fresh: it was just started or installed. */
+export function forgetPlaceAnswer(api: object, place: ContainerHost): void {
+  placeAnswers.get(api)?.delete(placeKey(place))
+}
+
+/**
+ * Every place: this computer (not Windows itself, where Studio does not drive
+ * Docker yet), and each SSH machine that is connected.
+ */
+export function containerPlaces(machines: readonly SshEnvironmentSummary[]): FreshPlace[] {
+  const here = thisComputerWords()
+  return [
+    ...(here === copy.settings.containerMachinesSection.thisPC
+      ? []
+      : [{ place: { kind: 'local' as const }, where: here }]),
+    ...machines
+      .filter((machine) => !machine.container && machine.state === 'connected')
+      .map((machine) => ({ place: { kind: 'ssh' as const, machine: machine.id }, where: machine.label })),
+  ]
+}
+
 /**
  * The places that can make a chat a fresh container: this computer (not
  * Windows itself, where Studio does not drive Docker yet), and each SSH
@@ -89,18 +110,7 @@ export function useFreshPlaces(
   api: Pick<ContainerApi, 'containerDockerStatus'> | null,
   machines: readonly SshEnvironmentSummary[],
 ): FreshPlace[] {
-  const candidates = React.useMemo<FreshPlace[]>(() => {
-    if (!api) return []
-    const here = thisComputerWords()
-    return [
-      ...(here === copy.settings.containerMachinesSection.thisPC
-        ? []
-        : [{ place: { kind: 'local' as const }, where: here }]),
-      ...machines
-        .filter((machine) => !machine.container && machine.state === 'connected')
-        .map((machine) => ({ place: { kind: 'ssh' as const, machine: machine.id }, where: machine.label })),
-    ]
-  }, [api, machines])
+  const candidates = React.useMemo<FreshPlace[]>(() => (api ? containerPlaces(machines) : []), [api, machines])
   const key = candidates.map((candidate) => placeKey(candidate.place)).join('|')
   const [ready, setReady] = React.useState<readonly string[]>([])
   React.useEffect(() => {

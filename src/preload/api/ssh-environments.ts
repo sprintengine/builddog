@@ -57,6 +57,8 @@ export const sshEnvironmentsApi = {
     ipcRenderer.invoke(SSH_ENV_CHANNELS.dockerStatus, { host }),
   containerStartDocker: (host: ContainerHost): Promise<DockerStatus> =>
     ipcRenderer.invoke(SSH_ENV_CHANNELS.startDocker, { host }),
+  containerInstallDocker: (host: ContainerHost): Promise<DockerStatus> =>
+    ipcRenderer.invoke(SSH_ENV_CHANNELS.installDocker, { host }),
   containerCreate: (request: ContainerCreateRequest): Promise<ContainerCreateResult> =>
     ipcRenderer.invoke(SSH_ENV_CHANNELS.containerCreate, request),
   containerClone: (

@@ -352,6 +352,13 @@ A chat's own container (made for it, stopped while it rests, started on send, re
 `src/server/desktop/chat-container-requests.test.ts`, `src/renderer/src/studio/chatContainers.test.ts`,
 `src/renderer/src/hooks/useDeleteSettledChats.container.test.tsx` and
 `packages/studio-protocol/test/chat-containers.test.ts`.
+Setting up a place (this computer or a connected SSH machine: whether it can make containers, and Start Colima,
+Install Colima, Get Docker or the Linux install command): Settings ▸ Machines ▸ Containers,
+`src/renderer/src/components/settings/ContainerPlacesSection.tsx` and
+`src/renderer/src/components/settings/containerPlaces.ts`, with `installDocker` in
+`src/main/environments/container/container-machines.ts`. Tests:
+`src/renderer/src/components/settings/containerPlaces.test.ts` and
+`src/main/environments/container/container-machines.test.ts`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").

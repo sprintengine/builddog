@@ -137,6 +137,7 @@ test('Docker on a host, in words: running, Colima stopped, not running, missing'
     imageReady: true,
     canStart: null,
     context: 'colima',
+    version: '29.2.1',
   })
   const stopped = await statusWith(fakeBin('stopped', { docker: 'exit 1', colima: 'exit 1' }))
   assert.deepEqual(stopped, {
@@ -162,6 +163,17 @@ test('Docker on a host, in words: running, Colima stopped, not running, missing'
   // A login profile's greeting before the answer is not the answer.
   assert.equal(parseDockerStatus('Welcome to build-box\n@@docker missing\n', 'build-box').state, 'missing')
   assert.equal(parseDockerStatus('', 'build-box').state, 'unreachable')
+  // What a place can be offered: its system, and whether Homebrew is there.
+  const mac = parseDockerStatus('@@os Darwin\n@@brew yes\n@@docker missing\n', 'this Mac')
+  assert.equal(mac.os, 'Darwin')
+  assert.equal(mac.homebrew, true)
+  const linux = parseDockerStatus('@@os Linux\n@@docker missing\n', 'build-box')
+  assert.equal(linux.os, 'Linux')
+  assert.equal(linux.homebrew, undefined)
+  const withBrew = await statusWith(fakeBin('with-brew', { brew: 'exit 0', uname: 'echo Darwin' }))
+  assert.equal(withBrew.state, 'missing')
+  assert.equal(withBrew.os, 'Darwin')
+  assert.equal(withBrew.homebrew, true)
 })
 
 test('only names Studio minted are spelled bare in a script', () => {

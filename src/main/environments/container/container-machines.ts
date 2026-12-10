@@ -23,6 +23,7 @@ import {
   cloneScript,
   dockerArchScript,
   dockerStatusScript,
+  installColimaScript,
   prepareLoginsScript,
   parseDockerStatus,
   parseUnpushed,
@@ -97,6 +98,7 @@ export type ContainerMachinesDeps = {
 const TIMING = {
   statusMs: 30_000,
   startDockerMs: 5 * 60_000,
+  installMs: 20 * 60_000,
   buildMs: 30 * 60_000,
   runMs: 120_000,
   cloneMs: 15 * 60_000,
@@ -273,6 +275,25 @@ export class ContainerMachines {
     const result = await this.run(host, startColimaScript(), this.timing.startDockerMs)
     if (result.code !== 0) this.log(`colima start on ${this.deps.hostLabel(host)}: ${lastLine(result)}`)
     return this.status(host)
+  }
+
+  /**
+   * Install Colima and Docker's command with Homebrew, on this computer only,
+   * when it is a Mac with Homebrew and no Docker. The person pressed Install;
+   * nothing else calls this. Docker as it stands afterwards, with what
+   * Homebrew said when the install did not work.
+   */
+  async installDocker(host: ContainerHost): Promise<DockerStatus> {
+    const before = await this.status(host)
+    if (host.kind !== 'local' || before.state !== 'missing' || before.os !== 'Darwin' || !before.homebrew) return before
+    const result = await this.run(host, installColimaScript(), this.timing.installMs)
+    if (result.code === 0) return this.status(host)
+    const said = lastLine(result)
+    this.log(`brew install colima docker on ${this.deps.hostLabel(host)}: ${said}`)
+    const after = await this.status(host)
+    return after.state === 'missing'
+      ? { ...after, words: copy.main.environments.container.containerMachines.homebrewDidNotInstall(said) }
+      : after
   }
 
   /**

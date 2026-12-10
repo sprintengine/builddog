@@ -329,6 +329,35 @@ makes a fresh container the first pick on New chat. It is off by default, and
 it is shown only once a place can make one. A chat in a container cannot be
 reached from another device until the later work that does so is done.
 
+## Setting up a place
+
+A place is where containers can be made: this computer (not Windows itself,
+where BuildDog does not drive Docker yet), or an SSH machine that is set up
+and connected. Settings › Machines lists each place under Containers, in one
+row. Its line says whether it can make containers: Docker answers there,
+something is installed but not running, nothing is installed, or BuildDog
+could not ask. The status script also says the place's system (`uname -s`)
+and whether Homebrew is there, so the row can offer the one next thing that
+BuildDog can honestly help with (`settings/containerPlaces.ts`):
+
+| How the place stands                     | What is offered                                      |
+| ---------------------------------------- | ---------------------------------------------------- |
+| Docker answers                           | nothing                                              |
+| Colima installed and stopped             | **Start Colima** (`colima start`), here or over SSH  |
+| Docker installed and not running         | nothing: BuildDog does not know how to start it      |
+| Nothing installed, this Mac, Homebrew    | **Install Colima** (`brew install colima docker`)    |
+| Nothing installed, this Mac, no Homebrew | **Get Docker**, which opens Docker's installers page |
+| Nothing installed, Linux                 | the install command, shown and never run             |
+| Nothing installed, a Mac over SSH        | nothing                                              |
+| Could not be asked                       | nothing                                              |
+
+Nothing is installed or started unless the person presses it. Homebrew runs
+as the person and asks for no administrator rights. On Linux, the install
+asks for them, so BuildDog only shows `curl -fsSL https://get.docker.com |
+sh`. When Homebrew fails, its last line is said under the row and the rest is
+in the log. After Start or Install, New chat asks the place again rather than
+trust its earlier answer.
+
 ## Paired devices and the phone
 
 A container's chats behave like an SSH machine's: paired devices do not reach

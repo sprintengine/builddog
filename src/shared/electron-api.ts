@@ -563,6 +563,8 @@ export type ElectronApi = {
   containerDockerStatus: (host: ContainerHost) => Promise<DockerStatus>
   /** Start Colima where it is installed and stopped. */
   containerStartDocker: (host: ContainerHost) => Promise<DockerStatus>
+  /** Install Colima and Docker's command with Homebrew on this computer, when it is a Mac with Homebrew and no Docker. */
+  containerInstallDocker: (host: ContainerHost) => Promise<DockerStatus>
   /** New container: made, saved as a machine and connected; may take minutes (a first image build). */
   containerCreate: (request: ContainerCreateRequest) => Promise<ContainerCreateResult>
   /** Clone a repository into a container, with the container's own credentials. */

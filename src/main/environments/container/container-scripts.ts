@@ -68,6 +68,9 @@ export function dockerStatusScript(image: string, context: string | null = null)
   // The image is looked for under the context asked (a container's own, for Rebuild), else the default.
   const inContext = dockerCommand(context)
   return [
+    // What a place can be offered to set it up: its system, and whether Homebrew is there.
+    'echo "@@os $(uname -s 2>/dev/null)"',
+    'if command -v brew >/dev/null 2>&1; then echo "@@brew yes"; fi',
     'if ! command -v docker >/dev/null 2>&1; then',
     '  if command -v colima >/dev/null 2>&1; then echo "@@docker missing colima"; else echo "@@docker missing"; fi',
     '  exit 0',
@@ -96,6 +99,16 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
     .find((each) => each.startsWith('@@docker '))
   const imageReady = /^@@image present$/mu.test(stdout)
   const parts = (line ?? '').split(/\s+/u).slice(1)
+  const status = parseDockerState(parts, stdout, where, imageReady)
+  const os = /^@@os (\S+)$/mu.exec(stdout)?.[1]
+  return {
+    ...status,
+    ...(os ? { os } : {}),
+    ...(/^@@brew yes$/mu.test(stdout) ? { homebrew: true as const } : {}),
+  }
+}
+
+function parseDockerState(parts: string[], stdout: string, where: string, imageReady: boolean): DockerStatus {
   const state = parts[0]
   if (state === 'ready') {
     const version = parts[1] ?? ''
@@ -108,6 +121,7 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
       imageReady,
       canStart: null,
       context,
+      ...(version ? { version } : {}),
     }
   }
   if (state === 'stopped')
@@ -149,6 +163,16 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
 export function startColimaScript(): string {
   // not-copy: This is the shell command that starts Colima.
   return 'colima start'
+}
+
+/**
+ * Install Colima and Docker's command with Homebrew, on a Mac where Homebrew
+ * is there and no Docker is, once the person pressed Install. It runs as the
+ * person and asks for no administrator rights.
+ */
+export function installColimaScript(): string {
+  // not-copy: This is the shell command that installs Colima with Homebrew.
+  return 'brew install colima docker'
 }
 
 /**

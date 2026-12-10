@@ -24,6 +24,12 @@ export type DockerStatus = {
   imageReady: boolean
   /** What starting it would run, when Studio can: Colima's own `colima start`. */
   canStart: 'colima' | null
+  /** Docker's own version (`ready` only). */
+  version?: string
+  /** The host's system, as `uname -s` names it (`Darwin`, `Linux`); absent when it did not say. */
+  os?: string
+  /** Homebrew is there, so a Mac with no Docker can be offered Colima from it. */
+  homebrew?: true
   /** The Docker context that answered (`ready` only); a container made now is kept on it. */
   context?: string | null
   /** The image a container made now gets: from the agents set up in Studio. */
