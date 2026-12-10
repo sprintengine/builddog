@@ -30,7 +30,7 @@ import { branchPullRequestsOfWire } from './remoteSessionsModel'
 // re-read that moved nothing draws no tab again.
 
 export type RemoteConversationFacts = {
-  /** What the chat's tab says: its chat's title as its machine lists it, else the thread's own title. */
+  /** What the tab says: the title that its machine lists this agent by, else its chat's title (`chatAgentTitle`). */
   title: string
   cli: string | null
   modelId: string | null
@@ -92,7 +92,7 @@ export function remoteConversationFactsKey(connectionId: string, sessionId: stri
 
 function factsOf(conversation: MeshConversation): RemoteConversationFacts {
   return {
-    title: conversation.chatTitle?.trim() || conversation.title,
+    title: conversation.agentTitle?.trim() || conversation.chatTitle?.trim() || conversation.title,
     cli: cliForConversationProvider(conversation.providerId),
     modelId: conversation.modelId?.trim() || null,
     // Its background work counts, as it does for the chat's sidebar row: a

@@ -13004,6 +13004,7 @@ export const en = {
     // src/shared/agent-state.ts
     agentState: {
       untitledChat: 'Untitled chat',
+      newAgent: 'New agent',
     },
     // src/shared/app-theme.ts
     appTheme: {

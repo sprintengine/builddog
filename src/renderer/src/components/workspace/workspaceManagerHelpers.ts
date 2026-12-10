@@ -16,7 +16,7 @@ import type { Workspace } from '../../../../shared/workspace'
 import { pairedConnectionOf } from '../../studio/environmentStudio'
 import type { SessionGroup, SessionItem } from './topbar/SessionsPopover'
 import type { ConversationSessionStatus, ConversationSessionSummary } from '../../../../shared/conversation-runtime'
-import { agentDisplayTitle } from '../../../../shared/agent-state'
+import { agentDisplayTitle, chatAgentTitle } from '../../../../shared/agent-state'
 import { copy } from '../../../../shared/copy'
 
 export type WorkspaceActivity = 'needs-input' | 'working' | 'failed' | 'idle'
@@ -273,7 +273,14 @@ export function getSessionItems(
         transport: 'conversation',
         agentId: summary.agentId,
         terminalId: null,
-        label: agent?.name || conversationAgentFallbackLabel(summary.agentId),
+        label: workspace
+          ? chatAgentTitle(
+              agent,
+              summary.agentId,
+              workspace.name,
+              conversationSessions.filter((other) => other.workspaceId === summary.workspaceId),
+            )
+          : conversationAgentFallbackLabel(summary.agentId),
         // A chat provider rides a CLI; wear that CLI's icon.
         cli: cliForConversationProvider(summary.providerId) ?? '',
         // The runtime session state is authoritative (it observes the provider

@@ -142,9 +142,8 @@ test('WorkspaceLayout.remoteTab', async () => {
         {
           workspaceId: 'rw1',
           agentId: 'agent-1',
-          title: 'Agent one',
-          // The tab says the chat's title, which the machine lists beside the thread's.
-          chatTitle: 'How is this project?',
+          // A machine lists a chat's only agent by the chat's title.
+          title: 'How is this project?',
           phase: 'completed',
           updatedAt: Date.now() - 2 * hour,
           createdAt: Date.now() - 5 * hour,
@@ -173,9 +172,8 @@ test('WorkspaceLayout.remoteTab', async () => {
         {
           workspaceId: 'rw1',
           agentId: 'agent-1',
-          title: 'Agent one',
-          // The tab says the chat's title, which the machine lists beside the thread's.
-          chatTitle: 'How is this project?',
+          // A machine lists a chat's only agent by the chat's title.
+          title: 'How is this project?',
           phase: 'running',
           sessionId: 's1',
           updatedAt: Date.now(),

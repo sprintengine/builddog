@@ -162,11 +162,17 @@ export type ConversationThread = Omit<ConversationWireThread, 'capabilities'> & 
   localServers?: ConversationWireLocalServer[]
   /**
    * The chat's title as the desktop's own sidebar shows it: the name of the
-   * desktop's chat it belongs to, which a rename there changes. `title` stays
-   * the agent's name, for clients that read only that. Absent from a desktop
+   * desktop's chat it belongs to, which a rename there changes. `title` is
+   * what a client that reads only that lists the agent by. Absent from a desktop
    * built before it was listed, and when the chat has no name there.
    */
   chatTitle?: string
+  /**
+   * What this agent is listed by (`chatAgentTitle`): the chat's title for its
+   * first agent, and its own first message for a later one, so two of a
+   * chat's rows never say the same. Absent from a desktop built before it.
+   */
+  agentTitle?: string
   /**
    * When a person last sent the chat a message, from any device: the key
    * the desktop's sidebar orders its chats by, most recent first, and the
@@ -944,6 +950,7 @@ function thread(value: unknown): ConversationListedThread | null {
   const localServers = value.localServers === undefined ? null : parseConversationWireLocalServers(value.localServers)
   // A title is shown as a line of its own: its spaces at either end are not part of it.
   const chatTitle = text(value.chatTitle, 2_000) && value.chatTitle.trim() ? value.chatTitle.trim() : null
+  const agentTitle = text(value.agentTitle, 2_000) && value.agentTitle.trim() ? value.agentTitle.trim() : null
   // A preview past its length is cut rather than refused: it is a sidebar's
   // line, and the row is worth more than the words.
   // A branch name is one line of git's own: anything else is not one, and is left out.
@@ -990,6 +997,7 @@ function thread(value: unknown): ConversationListedThread | null {
     // The lifecycle members: a title or a clock in the wrong shape is left
     // out, and the row reads as from a desktop that does not send it.
     ...(chatTitle ? { chatTitle } : {}),
+    ...(agentTitle ? { agentTitle } : {}),
     ...(clock(value.lastUserMessageAt) ? { lastUserMessageAt: value.lastUserMessageAt } : {}),
     ...(clock(value.recencyAt) ? { recencyAt: value.recencyAt } : {}),
     ...(clock(value.activityAt) ? { activityAt: value.activityAt } : {}),

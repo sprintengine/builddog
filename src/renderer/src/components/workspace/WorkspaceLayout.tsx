@@ -115,7 +115,7 @@ import { agentPanelChunk, AgentChatView } from '../panels/agentPanelChunks'
 import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'
 import { paneChatOfPairedTab, usePaneChat, type PairedChatTabConfig } from '../panels/agentChat/paneChat'
 import { filesApi } from '../../studio/files'
-import { agentDisplayTitle } from '../../../../shared/agent-state'
+import { chatAgentTitle, isFirstChatAgent } from '../../../../shared/agent-state'
 import { copy } from '../../../../shared/copy'
 
 const EMPTY_LAYOUT_MODEL: IJsonModel = { global: {}, borders: [], layout: { type: 'row', children: [] } }
@@ -530,6 +530,26 @@ function WorkspaceLayoutBody({
   )
   const ownChatTitle = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.name ?? null)
   const chatTitle = listedChatTitle ?? ownChatTitle
+  // A chat can hold several agents, and each tab says what its own is called
+  // (`chatAgentTitle`). Only the first agent's tab goes by the chat's title,
+  // so only it renames the chat; a later agent's tab has nothing to rename.
+  const agentTabTitle = useCallback(
+    (node: TabNode) => {
+      const agentId = (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId()
+      return chatAgentTitle(workspaceAgents[agentId], agentId, chatTitle, conversationSessions)
+    },
+    [chatTitle, conversationSessions, workspaceAgents],
+  )
+  const renameable = useCallback(
+    (node: TabNode) =>
+      node.getComponent() === 'agent'
+        ? isFirstChatAgent(
+            (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId(),
+            conversationSessions,
+          )
+        : node.getComponent() !== 'file-editor',
+    [conversationSessions],
+  )
   const editorOpenFiles = useWorkspaceStore(
     (s) => selectChatViewOfWorkspace(s, workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
   )
@@ -1394,7 +1414,7 @@ function WorkspaceLayoutBody({
         return
       }
 
-      const canRenameTab = node.getComponent() !== 'file-editor'
+      const canRenameTab = renameable(node)
       const canDragOut = node.isEnableClose()
       const handleTabDragStart = canDragOut
         ? (event: React.DragEvent<HTMLSpanElement>) => {
@@ -1496,7 +1516,7 @@ function WorkspaceLayoutBody({
       // named for the agent it will start, and is not a chat until it does.
       const tabTitle =
         tabComponentId === 'agent'
-          ? agentDisplayTitle(tabAgent, chatTitle)
+          ? agentTabTitle(node)
           : tabComponentId === NEW_AGENT_TAB_COMPONENT &&
               (node.getConfig() as { agentName?: string } | undefined)?.agentName
             ? copy.workspace.workspaceLayout.newAgent
@@ -1994,7 +2014,8 @@ function WorkspaceLayoutBody({
       workspaceMachineName,
       machineMarks,
       remoteFacts,
-      chatTitle,
+      agentTabTitle,
+      renameable,
     ],
   )
 
@@ -2192,19 +2213,12 @@ function WorkspaceLayoutBody({
           x={tabMenu.x}
           y={tabMenu.y}
           ariaLabel={copy.workspace.workspaceLayout.tabActions(
-            tabMenu.node.getComponent() === 'agent'
-              ? agentDisplayTitle(
-                  workspaceAgents[
-                    (tabMenu.node.getConfig() as { agentId?: string } | undefined)?.agentId ?? tabMenu.node.getId()
-                  ],
-                  chatTitle,
-                )
-              : tabMenu.node.getName(),
+            tabMenu.node.getComponent() === 'agent' ? agentTabTitle(tabMenu.node) : tabMenu.node.getName(),
           )}
           onClose={() => setTabMenu(null)}
           surfaceClassName="min-w-[196px]"
         >
-          {tabMenu.node.getComponent() !== 'file-editor' ? (
+          {renameable(tabMenu.node) ? (
             <MenuItem
               onClick={(event) => {
                 const { node } = tabMenu

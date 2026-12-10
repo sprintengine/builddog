@@ -7,6 +7,7 @@
 // too when no slice moved, so the effects keyed on it do not re-run. The tab
 // strip gets the same treatment from `conversationTabSignature`.
 
+import { firstMessageWords } from '../../../../shared/agent-state'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import { backgroundTasksWakeAgent } from '../../../../shared/conversation/backgroundTasks'
 
@@ -67,9 +68,9 @@ export function conversationTabSignature(sessions: readonly ConversationSessionS
     const cache = session.promptCache
     signature += `${session.sessionId}|${session.agentId}|${session.status}|${session.phase ?? ''}|${
       session.backgroundAgents ?? 0
-    }|${backgroundTasksWakeAgent(session.backgroundTasks) ? 'w' : ''}|${session.providerId}|${session.modelId}|${session.lastTurnEndedAt ?? ''}|${
-      cache ? `${cache.ttl}:${cache.expiresAt}:${cache.recacheTokens}` : ''
-    }\n`
+    }|${backgroundTasksWakeAgent(session.backgroundTasks) ? 'w' : ''}|${session.providerId}|${session.modelId}|${session.lastTurnEndedAt ?? ''}|${session.createdAt}|${firstMessageWords(
+      session.firstUserText,
+    )}|${cache ? `${cache.ttl}:${cache.expiresAt}:${cache.recacheTokens}` : ''}\n`
   }
   return signature
 }

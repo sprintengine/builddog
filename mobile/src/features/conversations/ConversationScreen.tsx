@@ -1014,7 +1014,7 @@ export function ConversationScreen({
   // goes by its own.
   const chatTitle = parent
     ? chat.listedTitle || thread.title || appCopy.phone.conversations.conversationScreen.subagent
-    : chat.listedTitle || listedThread.chatTitle || workspaceTitle || thread.title || appCopy.phone.conversations.conversationScreen.conversation;
+    : chat.listedTitle || listedThread.agentTitle || listedThread.chatTitle || workspaceTitle || thread.title || appCopy.phone.conversations.conversationScreen.conversation;
   // What the agent touched: the chat page's rows, the subagents it started
   // with Studio among them.
   const subagents = useMemo(() => subagentCounts(chat.lanes, chat.subagents), [chat.lanes, chat.subagents]);

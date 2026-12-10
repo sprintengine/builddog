@@ -347,3 +347,35 @@ export function agentDisplayTitle(
   if (isSubagentRecord(agent) && agent?.name?.trim()) return agent.name.trim()
   return chatTitle?.trim() || copy.shared.agentState.untitledChat
 }
+
+/** A first message cut down to a title, as the thread index titles an untitled conversation; empty for none. */
+export function firstMessageWords(value: string | null | undefined): string {
+  return (value ?? '').trim().replace(/\s+/gu, ' ').slice(0, 60)
+}
+
+type ChatConversation = { agentId: string; createdAt: number; firstUserText?: string }
+
+/** Whether `agentId` is its chat's first agent: the one whose conversation is the chat's oldest, or any agent of a chat with none. */
+export function isFirstChatAgent(agentId: string, conversations: readonly ChatConversation[]): boolean {
+  let first: ChatConversation | null = null
+  for (const conversation of conversations) if (!first || conversation.createdAt < first.createdAt) first = conversation
+  return !first || first.agentId === agentId
+}
+
+/**
+ * What one agent of a chat is called where a chat can hold several, so that
+ * no two of its tabs or rows say the same thing. The chat's first agent goes
+ * by the chat's title (`agentDisplayTitle`). Each later one goes by its own
+ * first message, and "New agent" until it has sent one. `conversations` are
+ * the chat's own.
+ */
+export function chatAgentTitle(
+  agent: { name?: string; subagentOf?: unknown } | null | undefined,
+  agentId: string,
+  chatTitle: string | null | undefined,
+  conversations: readonly ChatConversation[],
+): string {
+  if (isSubagentRecord(agent) || isFirstChatAgent(agentId, conversations)) return agentDisplayTitle(agent, chatTitle)
+  const own = conversations.find((conversation) => conversation.agentId === agentId)
+  return firstMessageWords(own?.firstUserText) || copy.shared.agentState.newAgent
+}

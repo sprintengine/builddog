@@ -2,7 +2,7 @@ import { isSessionWorking } from '../../hooks/useTerminalSessions'
 import { formatRelativeMs } from '../../utils/relativeTime'
 import type { TerminalSessionSnapshot } from '../../../../shared/electron-api'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
-import { agentDisplayTitle } from '../../../../shared/agent-state'
+import { agentDisplayTitle, chatAgentTitle } from '../../../../shared/agent-state'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
 import type { AgentCli, AgentState, Workspace } from '../../../../shared/workspace'
 import type {
@@ -247,7 +247,7 @@ export function rowConversationPeekIdentities(input: {
         agent: {
           sessionId: session.sessionId,
           name: agents?.[session.agentId]
-            ? agentDisplayTitle(agents[session.agentId], input.workspace.name)
+            ? chatAgentTitle(agents[session.agentId], session.agentId, input.workspace.name, input.conversations ?? [])
             : (session.displayName ?? null),
           agentId: session.agentId,
           cli: cliForConversationProvider(session.providerId) as AgentCli | null,

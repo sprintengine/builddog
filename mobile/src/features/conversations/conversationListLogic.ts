@@ -67,15 +67,16 @@ export interface ChatListRow {
 }
 
 /**
- * What a row is called: the chat's title as the desktop's sidebar shows it,
- * where the desktop lists one (`chatTitle`), else the workspace's name. An
- * agent is never named, not even where a workspace holds more than one chat
- * (owner ruling 2026-12-09): the name that the desktop gave it is an address,
- * not something a person reads. A desktop that gave neither leaves the
- * thread's own title, which is the best there is.
+ * What a row is called: the title that the desktop lists this agent by
+ * (`agentTitle`), which is the chat's title for a chat's first agent and the
+ * agent's own first message for a later one, so two rows never say the same.
+ * An older desktop sends none, and the row goes by the chat's title
+ * (`chatTitle`), else the workspace's name. An agent is never named (owner
+ * ruling 2026-12-09): an older desktop's `title` is the agent's name, which is
+ * an address, so it answers only when nothing else does.
  */
 export function chatRowTitle(row: ChatListRow): { title: string } {
-  const summary = row.thread.chatTitle?.trim() || row.workspaceTitle?.trim();
+  const summary = row.thread.agentTitle?.trim() || row.thread.chatTitle?.trim() || row.workspaceTitle?.trim();
   return { title: summary || row.thread.title.trim() || copy.phone.conversations.conversationListLogic.chat };
 }
 

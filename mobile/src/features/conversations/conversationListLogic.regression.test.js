@@ -107,6 +107,8 @@ test("a row leads with its chat's title and never names an agent", () => {
   // Several chats in one workspace are not told apart by an agent's name.
   const shared = { ...alone, workspaceChats: 2 };
   assert.deepEqual(chatRowTitle(shared), { title: "WSL agent access issue" });
+  // A newer desktop lists each agent by its own title, so two rows differ.
+  assert.deepEqual(chatRowTitle({ ...shared, thread: { ...shared.thread, agentTitle: "Check the release notes" } }), { title: "Check the release notes" });
   // No workspace list: the thread's own title is the best there is.
   assert.deepEqual(chatRowTitle({ ...alone, workspaceTitle: null }), { title: "Dara Clune" });
 });

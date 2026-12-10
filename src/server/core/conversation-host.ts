@@ -1,4 +1,4 @@
-import { isSubagentRecord, type AgentState } from '../../shared/agent-state'
+import { isFirstChatAgent, isSubagentRecord, type AgentState } from '../../shared/agent-state'
 import type {
   ConversationChangesAnswer,
   ConversationChangesSaid,
@@ -1698,7 +1698,7 @@ export function createConversationGatewayHost(
           byId.set(chatId(key), {
             workspaceId: workspace.workspaceId,
             agentId: thread.agentId,
-            title: titleFor(key) ?? thread.title,
+            title: thread.title,
             phase: summary?.phase ?? 'completed',
             updatedAt: thread.updatedAt,
             createdAt: thread.createdAt,
@@ -1733,11 +1733,7 @@ export function createConversationGatewayHost(
         byId.set(id, {
           workspaceId: summary.workspaceId,
           agentId: summary.agentId,
-          title:
-            titleFor(summary) ??
-            summary.displayName ??
-            summary.firstUserText ??
-            copy.server.core.conversationHost.newConversation,
+          title: summary.displayName ?? summary.firstUserText ?? copy.server.core.conversationHost.newConversation,
           phase: summary.phase ?? 'idle',
           updatedAt: summary.updatedAt,
           createdAt: summary.createdAt,
@@ -1773,6 +1769,16 @@ export function createConversationGatewayHost(
         // a chat's own asks where it follows that chat (`watchSubagents`).
         .filter((thread) => !isSubagentRecord(recordOf(thread.workspaceId)?.agents?.[thread.agentId]))
         .map(wholeNumbers)
+      // A chat's first agent is listed by the chat's title, and each later
+      // one by its own thread's title (its first message), so that no two of
+      // a chat's rows say the same thing (`chatAgentTitle`). A client from
+      // before `agentTitle` reads `chatTitle` and `title` as it always did.
+      const rows = listed
+        .map((thread) => {
+          const chat = listed.filter((other) => other.workspaceId === thread.workspaceId)
+          const title = isFirstChatAgent(thread.agentId, chat) ? (titleFor(thread) ?? thread.title) : thread.title
+          return { ...thread, title, agentTitle: title }
+        })
         .map((thread) => {
           const record = registry.lifecycleList ? recordOf(thread.workspaceId) : null
           const recencyAt = record ? workspaceLastUserMessageAt(record) : null
@@ -1787,7 +1793,7 @@ export function createConversationGatewayHost(
         .sort((a, b) =>
           registry.lifecycleList ? orderOf(b) - orderOf(a) || b.updatedAt - a.updatedAt : b.updatedAt - a.updatedAt,
         )
-      return withMarks(listed)
+      return withMarks(rows)
     },
     ...(marks.selfMachine ? { machine: () => marks.selfMachine?.() ?? null } : {}),
     resolveKey: (workspaceId, agentId) => {

@@ -585,7 +585,7 @@ export function usePhoneConversation(
         );
         if (!latest) return;
         setEffectiveThread(latest);
-        setListedTitle(latest.chatTitle?.trim() || null);
+        setListedTitle(latest.agentTitle?.trim() || latest.chatTitle?.trim() || null);
       })
       .catch(() => {
         /* Keep the last known metadata when the desktop is briefly offline. */
