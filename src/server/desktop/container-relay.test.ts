@@ -26,7 +26,12 @@ test('a container server that answers but never mints the ticket is given up on,
     used: () => undefined,
     ticketTimeoutMs: 20,
   })
-  const minted = await relay.ticket(ENV, { deviceId: 'phone-1', name: 'android-phone', scopes: ['conversation:read'] })
+  const minted = await relay.ticket(ENV, {
+    deviceId: 'phone-1',
+    name: 'android-phone',
+    owner: false,
+    scopes: ['conversation:read'],
+  })
   assert.equal(minted.ok, false)
   assert.ok(!minted.ok && minted.code === 'unavailable')
   assert.match(!minted.ok ? minted.message : '', /did not let the device in within thirty seconds/u)

@@ -22,7 +22,7 @@ import { bindFocusSourceAttribute } from './utils/focusSource'
 import { bindSelectionPaneFocusAttribute } from './utils/selectionPaneFocus'
 import { logPerfEvent, perfDiagnosticsEnabled } from './utils/perfDiagnostics'
 import { markStartup, markStartupAt } from './utils/startupTimeline'
-import { monacoReady } from './utils/monacoRuntime'
+import { loadMonacoAfterFirstPaint } from './utils/monacoLoader'
 import { motionClock } from './utils/motionClock'
 import { setTerminalRepaintPauseReporter } from './utils/terminalRepaintPause'
 import { bindTruncateMarquee } from './utils/truncateMarquee'
@@ -30,8 +30,8 @@ import { bindWindowActivityAttribute } from './utils/windowActivity'
 
 // Boot measurement. `timeOrigin` is this document's navigation start,
 // so the pair below brackets everything that happens before a line of app code
-// runs: HTML parse, eager chunk fetch, compile and evaluate — Monaco's among
-// them, since it is loaded here rather than on the first editor.
+// runs: HTML parse, eager chunk fetch, compile and evaluate. Monaco is not among
+// them: it is fetched after the first paint (utils/monacoLoader.ts).
 markStartupAt('renderer.navigation-start', performance.timeOrigin)
 markStartup('renderer.script-start')
 
@@ -193,6 +193,7 @@ if (isDiagnosticsWindow) {
     </RootErrorBoundary>,
   )
 } else if (auxWindowKind) {
+  loadMonacoAfterFirstPaint()
   ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     <RootErrorBoundary>
       <ConfirmDialogProvider>
@@ -201,32 +202,31 @@ if (isDiagnosticsWindow) {
     </RootErrorBoundary>,
   )
 } else {
-  // Monaco is part of boot (utils/monacoRuntime.ts): the window is not revealed
-  // until the editor runtime it may be asked to show is in hand. A fresh
-  // profile also decides here whether it opens on first-run setup, so the
+  // A fresh profile decides here whether it opens on first-run setup, so the
   // window is revealed at setup's size (components/setup/firstRunSetup.ts).
+  // Monaco is not waited for: it is fetched once the window has painted, and
+  // only an editor that opens before then waits for it (utils/monacoLoader.ts).
   const firstRunSetupReady = prepareFirstRunSetup().catch((error: unknown) =>
     console.error('[setup] could not decide on first-run setup', error),
   )
-  void Promise.all([bootThirdPartyRendererModules(), waitForLaunchSettings(), monacoReady, firstRunSetupReady]).then(
-    () => {
-      markStartup('renderer.third-party-modules-settled')
-      ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-        <RootErrorBoundary>
-          <ConfirmDialogProvider>
-            <WorkspaceManager />
-            <FirstRunSetupHost />
-            <SshPromptDialogHost />
-            <DevFolderApprovalHost />
-          </ConfirmDialogProvider>
-        </RootErrorBoundary>,
-      )
-      markStartup('renderer.root-rendered')
-      // Only the primary workspace window reveals itself. The diagnostics and aux
-      // branches above share this bundle but are opened by user action long after
-      // boot — a boot-complete from one of them would be answering for a window
-      // the splash was never covering.
-      signalBootComplete()
-    },
-  )
+  void Promise.all([bootThirdPartyRendererModules(), waitForLaunchSettings(), firstRunSetupReady]).then(() => {
+    markStartup('renderer.third-party-modules-settled')
+    loadMonacoAfterFirstPaint()
+    ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+      <RootErrorBoundary>
+        <ConfirmDialogProvider>
+          <WorkspaceManager />
+          <FirstRunSetupHost />
+          <SshPromptDialogHost />
+          <DevFolderApprovalHost />
+        </ConfirmDialogProvider>
+      </RootErrorBoundary>,
+    )
+    markStartup('renderer.root-rendered')
+    // Only the primary workspace window reveals itself. The diagnostics and aux
+    // branches above share this bundle but are opened by user action long after
+    // boot — a boot-complete from one of them would be answering for a window
+    // the splash was never covering.
+    signalBootComplete()
+  })
 }

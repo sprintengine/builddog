@@ -1660,6 +1660,20 @@ test('NewAgentPanel', async () => {
       view.unmount()
     })
 
+    // With Dog turned on, Dog waits in the hound's place and can be petted.
+    await check('with Dog on, Dog waits where the hound was', async () => {
+      seedStore()
+      const settings = useWorkspaceStore.getState().appSettings
+      useWorkspaceStore.setState({ appSettings: { ...settings, appearance: { ...settings.appearance, dog: true } } })
+      const view = await render()
+      assert.equal(view.container.querySelector('img[data-new-chat-hound]'), null, 'the hound steps aside')
+      const dog = view.container.querySelector<HTMLButtonElement>('button[data-chat-dog]')
+      assert.equal(dog?.dataset.chatDog, 'waiting-for-input', 'Dog faces the person and waits')
+      await act(async () => dog?.click())
+      assert.equal(dog?.dataset.chatDog, 'pet-reaction', 'and smiles when he is petted')
+      view.unmount()
+    })
+
     // 7. Nothing installed: the install route, not live-looking controls.
     await check('with no agent CLI the surface offers the install route', async () => {
       seedStore({ plugins: [] })
@@ -1929,8 +1943,13 @@ test('NewAgentPanel', async () => {
     // An SSH machine to aim at, as Settings ▸ Machines lists one, for the checks below.
     const withSshMachine = async (run: () => Promise<void>) => {
       const api = (dom.window as unknown as { api: Record<string, unknown> }).api
-      const before = { enabled: api.sshMachinesEnabled, list: api.sshEnvironmentsList }
+      const before = {
+        enabled: api.sshMachinesEnabled,
+        containers: api.containersEnabled,
+        list: api.sshEnvironmentsList,
+      }
       api.sshMachinesEnabled = true
+      api.containersEnabled = true
       api.sshEnvironmentsList = async () => [
         { id: 'm1', label: 'dev@build-box', destination: 'dev@build-box', resolved: null, state: 'connected' },
       ]
@@ -1946,6 +1965,7 @@ test('NewAgentPanel', async () => {
         await run()
       } finally {
         api.sshMachinesEnabled = before.enabled
+        api.containersEnabled = before.containers
         api.sshEnvironmentsList = before.list
       }
     }
@@ -4388,8 +4408,13 @@ test('NewAgentPanel', async () => {
           gaps: [],
         })
         const api = (dom.window as unknown as { api: Record<string, unknown> }).api
-        const before = { enabled: api.sshMachinesEnabled, list: api.sshEnvironmentsList }
+        const before = {
+          enabled: api.sshMachinesEnabled,
+          containers: api.containersEnabled,
+          list: api.sshEnvironmentsList,
+        }
         api.sshMachinesEnabled = true
+        api.containersEnabled = true
         api.sshEnvironmentsList = async () => [
           { id: 'm1', label: 'dev@build-box', destination: 'dev@build-box', resolved: null, state: 'connected' },
         ]
@@ -4451,6 +4476,7 @@ test('NewAgentPanel', async () => {
           door.view.unmount()
         } finally {
           api.sshMachinesEnabled = before.enabled
+          api.containersEnabled = before.containers
           api.sshEnvironmentsList = before.list
         }
       },

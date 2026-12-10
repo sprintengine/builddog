@@ -146,6 +146,8 @@ export function createWebApi(): ElectronApi {
     // SSH machines are the desktop's: it holds their sessions and asks their
     // questions, so a tab neither lists them nor offers them in New chat.
     sshMachinesEnabled: false,
+    // So are the containers, which the desktop makes and reaches.
+    containersEnabled: false,
     isDevelopment: import.meta.env.DEV,
     isDiagnosticsEnabled: diagnosticsOnLoopback(),
     diagnosticsGetIpcStats: () => ({ sampledAt: Date.now(), channels: [] }),

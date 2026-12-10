@@ -7,7 +7,7 @@ import {
 } from './contract.js'
 import type { ConversationThread } from './conversation.js'
 import { isEnvironmentId } from './environment.js'
-import type { StudioScope } from './scopes.js'
+import { STUDIO_SCOPES, type StudioScope } from './scopes.js'
 import type { StudioWorkspace } from './workspaces.js'
 import {
   STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
@@ -173,27 +173,16 @@ export type StudioSignInDone = { ok: true } | { ok: false; message: string }
 
 /**
  * The most a paired device may do on a chat's own container that its desktop
- * carries it to: follow, drive and start its chats, read and write their
- * files, read the workspaces they are in and run what a chat keeps beside it,
- * its backlog and its extensions. It is never an owner there. What stays the
- * desktop's own is left out: offering tools to agents, updating the server,
- * changing its settings and deciding who else reaches it. A ticket asked for
- * anything beyond this list is refused.
+ * carries it to: what that device may do on the desktop itself, and nothing
+ * that it may not. A device that is the owner's own there (`machine:operate`)
+ * is the owner's own here too, with every scope that it holds there. The one
+ * scope that no device holds on its desktop, deciding who else reaches it, is
+ * left out here as well. A ticket asked for anything beyond this list is
+ * refused.
  */
-export const STUDIO_CARRIED_DEVICE_SCOPES = [
-  'conversation:read',
-  'conversation:operate',
-  'conversation:create',
-  'providers:read',
-  'files:read',
-  'workspaces:read',
-  'backlog:read',
-  'backlog:operate',
-  'files:write',
-  'extensions:read',
-  'extensions:operate',
-  'workspaces:operate',
-] as const satisfies readonly StudioScope[]
+export const STUDIO_CARRIED_DEVICE_SCOPES: readonly Exclude<StudioScope, 'access:manage'>[] = STUDIO_SCOPES.filter(
+  (scope): scope is Exclude<StudioScope, 'access:manage'> => scope !== 'access:manage',
+)
 
 export type StudioCarriedDeviceScope = (typeof STUDIO_CARRIED_DEVICE_SCOPES)[number]
 
@@ -270,15 +259,23 @@ export type StudioEnvironmentAccessMethodMap = {
   'containerChats.list': { params: Record<string, never>; result: { chats: StudioContainerChat[] } }
   /**
    * A ticket for one connection of a paired device that the desktop's shell
-   * carries here: never an owner's, with exactly the scopes named, each one of
-   * `STUDIO_CARRIED_DEVICE_SCOPES`. `environmentId` is the id of the Studio the
+   * carries here, with exactly the scopes named, each one of
+   * `STUDIO_CARRIED_DEVICE_SCOPES`, and as the owner's own only when `owner`
+   * says that the device is the owner's own on that desktop (absent, it is
+   * not). `environmentId` is the id of the Studio the
    * desktop paired the device with, and a Studio of any other id refuses, so a
    * container made again never takes a ticket meant for the one before. The
    * device's connections end with the shell connection that asked. The
    * desktop's shell alone asks.
    */
   'environment.deviceTicket': {
-    params: { deviceId: string; name: string; scopes: StudioCarriedDeviceScope[]; environmentId: string }
+    params: {
+      deviceId: string
+      name: string
+      scopes: StudioCarriedDeviceScope[]
+      owner?: boolean
+      environmentId: string
+    }
     result: StudioWindowTicketGrant
     errors: 'not_found'
   }
@@ -491,10 +488,15 @@ export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironm
       for (const scope of scopes)
         if (typeof scope !== 'string' || !allowed.includes(scope))
           return studioParamsRefused(`A carried device holds at most ${STUDIO_CARRIED_DEVICE_SCOPES.join(', ')}.`)
+      if (value.owner !== undefined && typeof value.owner !== 'boolean')
+        return studioParamsRefused(
+          '"owner" says whether the device is the owner\'s own on the desktop that carries it.',
+        )
       return studioParams({
         deviceId: value.deviceId,
         name: value.name,
         scopes: STUDIO_CARRIED_DEVICE_SCOPES.filter((scope) => scopes.includes(scope)),
+        ...(value.owner === true ? { owner: true } : {}),
         environmentId: value.environmentId,
       })
     },

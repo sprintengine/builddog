@@ -2317,10 +2317,11 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         return refuse('unavailable', error instanceof Error ? error.message : String(error))
       }
     },
-    // The validator held the scopes to the carried ceiling, and the grant is
-    // never an owner's. A ticket names the Studio the desktop paired the device
-    // with: a container made again has another id, and refuses it.
-    'environment.deviceTicket': async ({ deviceId, name, scopes, environmentId }, { context }) => {
+    // The validator held the scopes to the carried ceiling, and the grant is an
+    // owner's only where the desktop says that the device is the owner's own
+    // there. A ticket names the Studio the desktop paired the device with: a
+    // container made again has another id, and refuses it.
+    'environment.deviceTicket': async ({ deviceId, name, scopes, owner, environmentId }, { context }) => {
       const access = options.environmentAccess
       if (!access?.deviceTicket) return unserved('environment.deviceTicket')
       if (environmentId !== options.info().environment.id)
@@ -2328,7 +2329,13 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       try {
         return {
           ok: true,
-          result: await access.deviceTicket({ deviceId, name, scopes, owner: context.connectionId }),
+          result: await access.deviceTicket({
+            deviceId,
+            name,
+            scopes,
+            asOwner: owner === true,
+            owner: context.connectionId,
+          }),
         }
       } catch (error) {
         return refuse('unavailable', error instanceof Error ? error.message : String(error))

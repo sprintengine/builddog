@@ -845,6 +845,7 @@ test('settingsSlice', async () => {
     clockFormat: 'system',
     replyStreaming: 'live',
     agentCharacters: true,
+    dog: false,
     usageLimits: true,
     chatPills: true,
     composerTrayMinimised: false,
@@ -874,6 +875,7 @@ test('settingsSlice', async () => {
     clockFormat: 'system',
     replyStreaming: 'live',
     agentCharacters: true,
+    dog: false,
     usageLimits: true,
     chatPills: true,
     composerTrayMinimised: false,
@@ -893,6 +895,7 @@ test('settingsSlice', async () => {
       clockFormat: 'system',
       replyStreaming: 'live',
       agentCharacters: true,
+      dog: false,
       usageLimits: true,
       chatPills: true,
       composerTrayMinimised: false,
@@ -914,6 +917,7 @@ test('settingsSlice', async () => {
       clockFormat: 'system',
       replyStreaming: 'live',
       agentCharacters: true,
+      dog: false,
       usageLimits: true,
       chatPills: true,
       composerTrayMinimised: false,
@@ -943,6 +947,8 @@ test('settingsSlice', async () => {
     true,
     'a malformed value falls back to characters on',
   )
+  assert.equal(normalizeAppearanceSettings({ theme: 'sage' }).dog, false, 'Dog is off until he is turned on')
+  assert.equal(normalizeAppearanceSettings({ theme: 'sage', dog: true }).dog, true, 'turning Dog on is kept')
   assert.equal(
     normalizeAppearanceSettings({ theme: 'sage', usageLimits: false }).usageLimits,
     false,
@@ -1443,6 +1449,7 @@ test('a stored appearance from before the chat settings hydrates to the chat as 
     clockFormat: 'system',
     replyStreaming: 'live',
     agentCharacters: true,
+    dog: false,
     usageLimits: true,
     chatPills: true,
     composerTrayMinimised: false,

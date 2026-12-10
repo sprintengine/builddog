@@ -21,12 +21,16 @@
   conversations, and when they were read (`StudioContainerChat`,
   `containerChatsOf`).
 - `STUDIO_DEVICE_TICKETS_CAPABILITY` (`device-tickets`) and
-  `environment.deviceTicket` (`{ deviceId, name, scopes, environmentId }` →
-  `{ token, path }`, the shell's alone): a ticket for a paired device that the
-  desktop carries to the server in a chat container, on the window
-  listener's `/device` path. The scopes are held to
-  `STUDIO_CARRIED_DEVICE_SCOPES`, and an `environmentId` that is not the
-  server's own is refused `not_found`.
+  `environment.deviceTicket` (`{ deviceId, name, scopes, owner?, environmentId }`
+  → `{ token, path }`, the shell's alone): a ticket for a paired device that
+  the desktop carries to the server in a chat container, on the window
+  listener's `/device` path. The device gets there the grant that it holds on
+  the desktop. Its scopes are held to `STUDIO_CARRIED_DEVICE_SCOPES`, which
+  is every scope but `access:manage`. It is the owner's own there only with
+  `owner: true`, which the desktop sends for a device that is the owner's own
+  on the desktop; without it, the device is not an owner. An `owner` that is
+  not `true` or `false` is refused `invalid_params`, and an `environmentId`
+  that is not the server's own is refused `not_found`.
 - The `relay:<pairing>.<environmentId>` route kind again, now for a chat
   container that a paired desktop made.
 

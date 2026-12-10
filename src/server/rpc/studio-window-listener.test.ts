@@ -357,7 +357,7 @@ function deviceHost(): Host {
   return { backend, server, listener, clock: { now: Date.now() } }
 }
 
-const carried = { deviceId: 'phone-1', name: 'android-phone', scopes: ['conversation:read'] as const }
+const carried = { deviceId: 'phone-1', name: 'android-phone', scopes: ['conversation:read'] as const, asOwner: false }
 
 async function deviceClient(
   ticket: () => ReturnType<StudioWindowListener['ticket']>,
@@ -374,13 +374,25 @@ async function deviceClient(
   return client
 }
 
-test('a device that the desktop carries connects on `/device` with its ticket, as itself and never an owner', async () => {
+test('a device that the desktop carries connects on `/device` with its ticket, as itself, and not as an owner unless the desktop says so', async () => {
   const { listener } = deviceHost()
   const client = await deviceClient(() => listener.deviceTicket({ ...carried, owner: 'shell-1' }))
   assert.equal(client.state, 'open')
   assert.equal(client.grant.owner, false)
   assert.deepEqual(client.grant.scopes, ['conversation:read'])
   assert.equal(client.grant.clientId, 'carried:phone-1')
+})
+
+test("a device that is the owner's own on the desktop that carries it is the owner's own here, and nobody else is", async () => {
+  const { listener } = deviceHost()
+  const own = await deviceClient(() =>
+    listener.deviceTicket({ ...carried, scopes: ['conversation:read', 'files:read'], asOwner: true, owner: 'shell-1' }),
+  )
+  assert.equal(own.grant.owner, true)
+  assert.deepEqual(own.grant.scopes, ['conversation:read', 'files:read'])
+  assert.equal(own.grant.clientId, 'carried:phone-1')
+  const other = await deviceClient(() => listener.deviceTicket({ ...carried, deviceId: 'phone-2', owner: 'shell-1' }))
+  assert.equal(other.grant.owner, false)
 })
 
 test('a device ticket is refused with an origin, spent once, and is no window ticket', async () => {

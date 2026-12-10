@@ -12,8 +12,9 @@ import { copy as appCopy } from '../../../../shared/copy'
 // Each window body is only ever needed by the one kind of aux window that shows
 // it, and the workspace window shares this bundle without showing any of them,
 // so they load behind React.lazy just like EditorPanel does in the workspace
-// shell. Monaco itself is not behind this boundary: it is loaded at boot
-// (utils/monacoRuntime.ts), so these bodies arrive to an editor already there.
+// shell. Monaco itself is not behind this boundary: it is fetched after the
+// window's first paint (utils/monacoLoader.ts), and an editor holds its place
+// until it is there.
 const DiffViewerWindow = lazy(() => import('./DiffViewerWindow'))
 const CheckpointDiffWindow = lazy(() => import('./CheckpointDiffWindow'))
 const AgentSyncDiffWindow = lazy(() => import('./AgentSyncDiffWindow'))

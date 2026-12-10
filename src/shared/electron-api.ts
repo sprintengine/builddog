@@ -196,6 +196,12 @@ export type ElectronApi = {
   clientCapabilities: readonly ClientCapability[]
   /** Whether this session has SSH machines (a preview, off by default; phase 8). */
   sshMachinesEnabled?: boolean
+  /**
+   * Whether this window offers the containers that this computer makes for
+   * its chats (docs/design/container-chats.md): always in the desktop app but
+   * on Windows, where only an SSH machine can make one.
+   */
+  containersEnabled?: boolean
   isDevelopment: boolean
   isDiagnosticsEnabled: boolean
   windowMinimize: () => Promise<void>

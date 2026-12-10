@@ -209,9 +209,11 @@ its desktop makes the chat a fresh container of its own at that place, clones
 the project there from its `origin` remote, and starts the chat in it. The
 answer's `conversation.container` names the container's machine and the
 environment id of its server. A create with `container` takes no `worktree`,
-`worktreeName` or `inWorktree`. Only a desktop with SSH machines turned on
-says the capability, and a client never sends `container` to one that does
-not, since a BuildDog before it would start the chat where it is. Every `conversation-`
+`worktreeName` or `inWorktree`. A desktop says the capability wherever it
+makes containers: always since 2026-12-10, but on Windows only with SSH
+machines turned on (before that, only with SSH machines turned on anywhere).
+A client never sends `container` to one that does not, since a BuildDog before
+it would start the chat where it is. Every `conversation-`
 capability a BuildDog advertises
 is one `@builddog/conversation-protocol` names, since its welcome lists
 them from the package (`studioRpcConversationCapabilities`).
@@ -1333,11 +1335,15 @@ no such machine. `parseEnvironmentRoute` reads a `relay:` string as no route.
 `container-chat-list` and `device-tickets` (2026-12-10) bring back the two for a chat's
 own container alone. `containerChats.list` (`{}` → `{ chats }`, `conversation:read`) lists
 the chat containers that the desktop made and their chats. `environment.deviceTicket`
-(`{ deviceId, name, scopes, environmentId }` → `{ token, path }`, the shell's) is served by
+(`{ deviceId, name, scopes, owner?, environmentId }` → `{ token, path }`, the shell's) is served by
 the server in such a container. A device asks `ws-ticket` with `environmentId` and opens
 `/tailnet/v1/environments/<id>/studio`, and the desktop carries the socket to that server,
-which admits it as `carried:<deviceId>` with its scopes cut to
-`STUDIO_CARRIED_DEVICE_SCOPES`. An id that is not one of that desktop's chat containers is
+which admits it as `carried:<deviceId>` with the grant that the device holds on that
+desktop: its scopes, held to `STUDIO_CARRIED_DEVICE_SCOPES` (every scope but
+`access:manage`), and an owner's only with `owner: true`, which the desktop sends for a
+device that is the owner's own there. A server from the same day before `owner` was added
+ignores it and refuses the wider scopes; a desktop installs its own server in the
+container before it asks, so the two match. An id that is not one of that desktop's chat containers is
 refused `404`. A desktop before it leaves the capability out, so a client lists no such
 container. One that ignores `environmentId` answers with its own `studioPath`, which a
 client refuses as outdated. `parseEnvironmentRoute` reads `relay:` routes again.
