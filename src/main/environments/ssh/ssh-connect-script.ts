@@ -195,6 +195,15 @@ export function buildConnectScript(input: ConnectScriptInput): string {
     'pid="$(printf \'%s\' "$lock" | sed -n \'s/.*"pid":\\([0-9][0-9]*\\).*/\\1/p\')"',
     'probe lock_host "$(printf \'%s\' "$lock" | sed -n \'s/.*"hostname":"\\([^"]*\\)".*/\\1/p\')"',
     'alive=0; [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && alive=1',
+    // A lock written before this machine's process 1 last started (a container
+    // started again, or a reboot) names a process that is gone, whatever has
+    // its id now. A container's home is a volume, so the lock outlives a stop,
+    // and its new processes reuse the same low ids: attaching to the old
+    // server there finds a dead socket, and stopping it would signal another
+    // process. The server's own lock reads the same value (`pidBoot`).
+    'lock_boot="$(printf \'%s\' "$lock" | sed -n \'s/.*"boot":"\\([0-9][0-9]*\\)".*/\\1/p\')"',
+    "boot_now=\"$(sed 's/.*) //' /proc/1/stat 2>/dev/null | cut -d' ' -f20)\"",
+    '[ -n "$lock_boot" ] && [ -n "$boot_now" ] && [ "$lock_boot" != "$boot_now" ] && alive=0',
     'probe lock_pid "$pid"',
     'probe lock_alive "$alive"',
     '[ -n "${HTTPS_PROXY:-${https_proxy:-}}" ] && probe proxy 1',

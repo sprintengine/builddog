@@ -332,7 +332,12 @@ that has the chat open, which says so every minute. A stopped container is
 marked so, and nothing connects to it in the background. Sending a message
 to the chat starts it again first, and the message goes once this window's
 connection to it is open. The chat's tray says "Starting this chat's
-container…" meanwhile. After a relaunch the chat is drawn from its last-known
+container…" meanwhile. The server's run lock lives in the home volume, so it
+outlives the stop, and the new processes in the container reuse the same low
+ids. The connect therefore takes the server that the lock names for alive only
+when the lock was written since the container's process 1 started, as the
+server's own lock does. Otherwise a new process with the old server's id would
+make it attach to a dead socket, and the chat would not start again. After a relaunch the chat is drawn from its last-known
 copy, which is read only, so its banner offers Start. A start that fails is
 said. A person's own Connect, or a sign-in, starts it too.
 
