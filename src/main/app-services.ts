@@ -766,7 +766,7 @@ export function createAppServices(
       BrowserWindow.getAllWindows().some(
         (window) => !window.isDestroyed() && !isCanvasWorkerWindow(window) && window.isFocused(),
       ),
-    chatLabel: (workspaceId, agentId) => {
+    chatLabel: (workspaceId) => {
       const workspace = workspaceSyncService
         .getSnapshot()
         .state.workspaces.find((candidate) => candidate.id === workspaceId)
@@ -774,9 +774,7 @@ export function createAppServices(
       // through its own door, and a banner would open somewhere the rail
       // cannot take the person back from.
       if (!workspace || (workspace.mode && workspace.mode !== 'standard')) return null
-      const agents = Object.values(workspace.agents ?? {})
-      const agentName = agents.length > 1 ? workspace.agents?.[agentId]?.name : undefined
-      return { title: workspace.name || copy.main.appServices.chat, ...(agentName ? { agentName } : {}) }
+      return { title: workspace.name || copy.main.appServices.chat }
     },
     show: (notice) => shellBridge.notify(notice),
   })

@@ -153,14 +153,16 @@ async function mountPanel({
     workspaces: [
       {
         id: 'workspace',
-        name: 'Project',
+        // The chat's title, which is what its agent goes by: the agent's own
+        // name is an address and is never shown.
+        name: 'Router work',
         folderPath: '/Users/dev/project',
         agents: remote
           ? {}
           : {
               agent: {
                 id: 'agent',
-                name: 'Router work',
+                name: 'Name that is never shown',
                 runtimeKind: 'conversation',
                 conversation: { providerId: 'claude-agent', modelId: 'sonnet' },
               },

@@ -789,7 +789,7 @@ const ChatRow = memo(function ChatRow({
   const { thread } = row;
   const activity = chatActivity(thread);
   const mark = chatCliMark(thread);
-  const { title, agent } = chatRowTitle(row);
+  const { title } = chatRowTitle(row);
   const working = activity.tone === "working";
   const projectInk = projectHueColor(row.projectHue, isDark ? "dark" : "light") ?? colors.textSubtle;
   const desktop = showDesktop ? row.desktopName : null;
@@ -858,7 +858,6 @@ const ChatRow = memo(function ChatRow({
         accessibilityHint={ACCESSIBILITY_HINT[state]}
         accessibilityLabel={[
           title,
-          agent,
           `${mark.label} chat`,
           chatModelName(thread),
           activity.text,
@@ -938,7 +937,6 @@ const ChatRow = memo(function ChatRow({
             ]}
           >
             {title}
-            {agent ? <Text style={styles.agent}>{`  ${agent}`}</Text> : null}
           </Text>
           {project || desktop || machine ? null : seat}
         </View>
@@ -1086,12 +1084,6 @@ const createStyles = ({ colors }: Theme) =>
     },
     titleWarn: {
       color: colors.toneWarn,
-    },
-    // The agent beside the title, where several chats share a workspace.
-    agent: {
-      ...typography.meta,
-      fontWeight: fontWeight.regular,
-      color: colors.textSubtle,
     },
     time: {
       ...typography.meta,

@@ -435,6 +435,7 @@ export {
 export type { MountedChatView } from './agentChat/mountedChatViews'
 import { ContextWindowNotice } from './agentChat/ContextWindowNotice'
 import { buildModelGroups } from './agentChat/modelGroups'
+import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
 export { buildModelGroups } from './agentChat/modelGroups'
 export type { ModelGroup } from './agentChat/modelGroups'
@@ -577,7 +578,7 @@ function RecordChat({ workspaceId, agentId, machineName }: Props & { machineName
     <SubagentChatHost
       workspaceId={workspaceId}
       rootAgentId={agentId}
-      rootName={binding.agent.name}
+      rootName={agentDisplayTitle(binding.agent, binding.workspace ? binding.workspace.name : binding.agent.name)}
       chatName={(id) => readAgentName(workspaceId, id)}
       renderChat={(chat) => <LocalSubagentChat workspaceId={workspaceId} {...chat} />}
     >
@@ -658,7 +659,9 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
 }
 
 function readAgentName(workspaceId: string, agentId: string): string | undefined {
-  return useWorkspaceStore.getState().workspaces.find((entry) => entry.id === workspaceId)?.agents[agentId]?.name
+  const workspace = useWorkspaceStore.getState().workspaces.find((entry) => entry.id === workspaceId)
+  const agent = workspace?.agents[agentId]
+  return agent ? agentDisplayTitle(agent, workspace.name) : undefined
 }
 
 /** A sub-agent Studio started, as a chat of its own in its parent's place. */
@@ -755,7 +758,10 @@ function ConversationChatBodyAt({
     [appCliRuntimes, chatHostId, hostSettings],
   )
   const conversation = agent.conversation
-  const label = agent.name ?? agentId
+  // What the chat is called where a person reads or hears it: its chat's title
+  // (`agentDisplayTitle`). A paired machine's chat has no record here, and its
+  // binding carries the title that its machine lists.
+  const label = agentDisplayTitle(agent, workspace ? workspace.name : agent.name)
   const workspaceRoot = binding.workspaceRoot
   // What this window and its shell reach of the chat's disk.
   const shellReach = useShellReach()

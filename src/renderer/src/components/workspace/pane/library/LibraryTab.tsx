@@ -14,6 +14,7 @@ import { useRemoteChat } from '../../../panels/agentChat/remoteChatRegistry'
 import { StoredAttachmentThumbnail } from '../../../panels/agentChat/storedAttachments'
 import { useToolImage } from '../../../panels/agentChat/useLocalImage'
 import { BrowserGlyph, CanvasGlyph } from '../paneKinds'
+import { agentDisplayTitle } from '../../../../../../shared/agent-state'
 import { copy } from '../../../../../../shared/copy'
 
 // The Library tab: every picture in the focused chat, newest first — what the
@@ -64,7 +65,7 @@ export function LibraryTab({ workspaceId, active }: { workspaceId: string; activ
       workspaceId={workspaceId}
       agentId={agentId}
       root={root}
-      chatName={binding.agent.name}
+      chatName={agentDisplayTitle(binding.agent, binding.workspace ? binding.workspace.name : binding.agent.name)}
       active={active}
     />
   )

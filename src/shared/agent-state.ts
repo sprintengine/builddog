@@ -8,6 +8,7 @@
  * flexlayout imports may be added here.
  */
 import { DEFAULT_CLI_PERMISSION_PRESET, type CliPermissionPreset } from './cli-permission-preset'
+import { copy } from './copy'
 import type { ExecutionHostId } from './execution-host'
 
 import type { AgentCli, AgentExecutionMode } from '../../packages/studio-protocol/src/public'
@@ -328,4 +329,53 @@ export function defaultAgent(id: AgentId, name = id): AgentState {
 /** Whether an agent record is a sub-agent, which belongs to its parent rather than to the workspace's lists. */
 export function isSubagentRecord(agent: { subagentOf?: unknown } | null | undefined): boolean {
   return Boolean(agent?.subagentOf)
+}
+
+/**
+ * What a person sees an agent called. A chat's agent goes by its chat's title,
+ * as the chat list shows it, and never by its record's `name` (owner ruling
+ * 2026-12-09). That name is a person's name that the app made up, and it stays
+ * on the record only because it is an address: agents and tools reach an agent
+ * by it (`agent:<name>` in main's agent-control-plane.ts, and the
+ * SPRINTENGINE_AGENT_NAME that its terminal is started with). A sub-agent's
+ * name is the title that its parent gave it for its task, so a sub-agent keeps it.
+ */
+export function agentDisplayTitle(
+  agent: { name?: string; subagentOf?: unknown } | null | undefined,
+  chatTitle: string | null | undefined,
+): string {
+  if (isSubagentRecord(agent) && agent?.name?.trim()) return agent.name.trim()
+  return chatTitle?.trim() || copy.shared.agentState.untitledChat
+}
+
+/** A first message cut down to a title, as the thread index titles an untitled conversation; empty for none. */
+export function firstMessageWords(value: string | null | undefined): string {
+  return (value ?? '').trim().replace(/\s+/gu, ' ').slice(0, 60)
+}
+
+type ChatConversation = { agentId: string; createdAt: number; firstUserText?: string }
+
+/** Whether `agentId` is its chat's first agent: the one whose conversation is the chat's oldest, or any agent of a chat with none. */
+export function isFirstChatAgent(agentId: string, conversations: readonly ChatConversation[]): boolean {
+  let first: ChatConversation | null = null
+  for (const conversation of conversations) if (!first || conversation.createdAt < first.createdAt) first = conversation
+  return !first || first.agentId === agentId
+}
+
+/**
+ * What one agent of a chat is called where a chat can hold several, so that
+ * no two of its tabs or rows say the same thing. The chat's first agent goes
+ * by the chat's title (`agentDisplayTitle`). Each later one goes by its own
+ * first message, and "New agent" until it has sent one. `conversations` are
+ * the chat's own.
+ */
+export function chatAgentTitle(
+  agent: { name?: string; subagentOf?: unknown } | null | undefined,
+  agentId: string,
+  chatTitle: string | null | undefined,
+  conversations: readonly ChatConversation[],
+): string {
+  if (isSubagentRecord(agent) || isFirstChatAgent(agentId, conversations)) return agentDisplayTitle(agent, chatTitle)
+  const own = conversations.find((conversation) => conversation.agentId === agentId)
+  return firstMessageWords(own?.firstUserText) || copy.shared.agentState.newAgent
 }

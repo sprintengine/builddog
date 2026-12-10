@@ -76,10 +76,8 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
     const { thread } = row;
     const openedAt = input.openedAt[chatOpenedKey(row.deviceId, thread.agentId)] ?? null;
     const state = chatRowState(thread, { now: input.now, openedAt });
-    const { title, agent } = chatRowTitle(row);
-    // Two chats in one workspace share a title, so the chip names the agent
-    // as well as the project — it is the only thing that tells them apart.
-    const context = [agent, row.projectName].filter(Boolean).join(" · ") || null;
+    const { title } = chatRowTitle(row);
+    const context = row.projectName || null;
     const target = { deviceId: row.deviceId, thread };
     const key = `${row.deviceId}:${thread.agentId}`;
     if (state === "needs-input") {

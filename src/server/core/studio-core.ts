@@ -1366,10 +1366,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         parseCliPermissionPreset(
           workspaceRegistry.getRecord(key.workspaceId)?.agents[key.agentId]?.cliPermissionPreset,
         ) ?? effectiveAgentLaunchSettings(agentLaunchSettings.get()).lastAgentSpawnPermissionPreset,
-      // The agent record's name — the same record, and the same field, this
-      // desktop's tab and sidebar read — so a remote lists the chat by the
-      // name it has here rather than by its first message.
-      (key) => workspaceRegistry.getRecord(key.workspaceId)?.agents[key.agentId]?.name,
+      // The chat's title, which this desktop's tab and sidebar show, so a
+      // remote lists the chat as it is called here rather than by its first
+      // message, and never by its agent's name.
+      (key) => workspaceRegistry.getRecord(key.workspaceId)?.name,
       // The chat's CLI catalog as this machine's own picker lists it, so a
       // paired device offers the same models and can switch to no other.
       conversationModelCatalog,

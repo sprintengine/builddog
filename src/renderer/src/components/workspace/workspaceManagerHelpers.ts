@@ -16,6 +16,7 @@ import type { Workspace } from '../../../../shared/workspace'
 import { pairedConnectionOf } from '../../studio/environmentStudio'
 import type { SessionGroup, SessionItem } from './topbar/SessionsPopover'
 import type { ConversationSessionStatus, ConversationSessionSummary } from '../../../../shared/conversation-runtime'
+import { agentDisplayTitle, chatAgentTitle } from '../../../../shared/agent-state'
 import { copy } from '../../../../shared/copy'
 
 export type WorkspaceActivity = 'needs-input' | 'working' | 'failed' | 'idle'
@@ -272,7 +273,14 @@ export function getSessionItems(
         transport: 'conversation',
         agentId: summary.agentId,
         terminalId: null,
-        label: agent?.name || conversationAgentFallbackLabel(summary.agentId),
+        label: workspace
+          ? chatAgentTitle(
+              agent,
+              summary.agentId,
+              workspace.name,
+              conversationSessions.filter((other) => other.workspaceId === summary.workspaceId),
+            )
+          : conversationAgentFallbackLabel(summary.agentId),
         // A chat provider rides a CLI; wear that CLI's icon.
         cli: cliForConversationProvider(summary.providerId) ?? '',
         // The runtime session state is authoritative (it observes the provider
@@ -347,11 +355,11 @@ export function getSessionItems(
             transport: 'terminal',
             agentId: session.agentId ?? null,
             terminalId: null,
-            // An agent spawned with only snapshot metadata has no
-            // workspace.agents record — label from the snapshot's agentName
-            // before falling back to the raw id, and to a plain noun when the
-            // snapshot carries neither.
-            label: agent?.name || session.agentName || session.agentId || copy.workspace.workspaceManagerHelpers.agent,
+            // A chat's agent goes by its chat's title, never its own name
+            // (`agentDisplayTitle`), even one spawned with only snapshot
+            // metadata and no workspace.agents record. With no workspace row
+            // either, it is called what it is.
+            label: workspace ? agentDisplayTitle(agent, workspace.name) : copy.workspace.workspaceManagerHelpers.agent,
             cli: session.cli ?? agent?.cli ?? '',
             status: statusInfo.status,
             source: statusInfo.source,

@@ -1014,7 +1014,7 @@ export function ConversationScreen({
   // goes by its own.
   const chatTitle = parent
     ? chat.listedTitle || thread.title || appCopy.phone.conversations.conversationScreen.subagent
-    : chat.listedTitle || listedThread.chatTitle || workspaceTitle || thread.title || appCopy.phone.conversations.conversationScreen.conversation;
+    : chat.listedTitle || listedThread.agentTitle || listedThread.chatTitle || workspaceTitle || thread.title || appCopy.phone.conversations.conversationScreen.conversation;
   // What the agent touched: the chat page's rows, the subagents it started
   // with Studio among them.
   const subagents = useMemo(() => subagentCounts(chat.lanes, chat.subagents), [chat.lanes, chat.subagents]);
@@ -2239,7 +2239,6 @@ export function ConversationScreen({
           machine: session?.desktopName ?? null,
           runsOn: machineMark?.label ?? null,
           address: session?.baseUrl ?? null,
-          agent: thread.title && thread.title !== workspaceTitle ? thread.title : null,
           cliModel,
         })}
         activity={activity}
@@ -3352,7 +3351,6 @@ function placeFacts(input: {
   /** Where the chat runs when that is not the paired desktop itself: "WSL: Ubuntu". */
   runsOn: string | null;
   address: string | null;
-  agent: string | null;
   cliModel: string | null;
 }): { label: string; value: string }[] {
   const host = input.address?.replace(/^[a-z]+:\/\//iu, "").replace(/\/.*$/u, "") ?? null;
@@ -3365,7 +3363,6 @@ function placeFacts(input: {
       ? { label: input.runsOn ? appCopy.phone.conversations.conversationScreen.reachedThrough : appCopy.phone.conversations.conversationScreen.machine, value: appCopy.phone.conversations.conversationScreen.pairedOverTailscale(input.machine) }
       : null,
     host ? { label: appCopy.phone.conversations.conversationScreen.address, value: host } : null,
-    input.agent ? { label: appCopy.phone.conversations.conversationScreen.agent, value: input.agent } : null,
     input.cliModel ? { label: appCopy.phone.conversations.conversationScreen.runs, value: input.cliModel } : null,
   ].filter((fact): fact is { label: string; value: string } => fact !== null);
 }

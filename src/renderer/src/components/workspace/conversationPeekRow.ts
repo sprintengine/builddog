@@ -2,6 +2,7 @@ import { isSessionWorking } from '../../hooks/useTerminalSessions'
 import { formatRelativeMs } from '../../utils/relativeTime'
 import type { TerminalSessionSnapshot } from '../../../../shared/electron-api'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
+import { agentDisplayTitle, chatAgentTitle } from '../../../../shared/agent-state'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
 import type { AgentCli, AgentState, Workspace } from '../../../../shared/workspace'
 import type {
@@ -205,7 +206,8 @@ export function rowConversationPeekIdentities(input: {
         ...held,
         agent: {
           sessionId: session.sessionId,
-          name: agentName,
+          // What the card lists the agent as: its chat's title, never its name (`agentDisplayTitle`).
+          name: record ? agentDisplayTitle(record, input.workspace.name) : null,
           agentId: session.agentId ?? record?.id ?? null,
           cli: record?.cli ?? session.cli ?? null,
           model: record?.cliModel ?? null,
@@ -244,7 +246,9 @@ export function rowConversationPeekIdentities(input: {
                   : { kind: 'idle', label: copy.workspace.conversationPeekRow.idle2 },
         agent: {
           sessionId: session.sessionId,
-          name: agentName,
+          name: agents?.[session.agentId]
+            ? chatAgentTitle(agents[session.agentId], session.agentId, input.workspace.name, input.conversations ?? [])
+            : (session.displayName ?? null),
           agentId: session.agentId,
           cli: cliForConversationProvider(session.providerId) as AgentCli | null,
           model: session.modelId,

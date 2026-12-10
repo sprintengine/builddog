@@ -60,8 +60,8 @@ function hostFor(input: {
     () => '/Users/dev/app',
     () => Object.keys(input.threads).map((workspaceId) => ({ workspaceId, workspaceRoot: '/Users/dev/app' })),
     () => 'bypass',
-    // The agent record's name, which old clients keep reading as `title`.
-    (key) => `Agent of ${key.workspaceId}`,
+    // The chat's title, which every client reads as `title`.
+    (key) => `Chat ${key.workspaceId}`,
     async () => null,
     {},
     input.registry ?? { workspaceOf: (workspaceId) => input.records[workspaceId] ?? null, lifecycleList: true },
@@ -84,7 +84,7 @@ test('a settled chat is not listed, whether its history or a live session would 
   )
 })
 
-test('each chat names its sidebar title and its clocks, and keeps the agent name as `title`', async () => {
+test('each chat names its sidebar title and its clocks, and lists its title as `title`', async () => {
   const host = hostFor({
     threads: { chat: [indexed('agent-1', { lastTurnEndedAt: 300 })] },
     records: {
@@ -92,7 +92,7 @@ test('each chat names its sidebar title and its clocks, and keeps the agent name
     },
   })
   const [thread] = await host.list()
-  assert.equal(thread?.title, 'Agent of chat')
+  assert.equal(thread?.title, 'Chat chat')
   assert.equal(thread?.chatTitle, 'Fix the login')
   assert.equal(thread?.lastUserMessageAt, 200)
   assert.equal(thread?.lastTurnEndedAt, 300)

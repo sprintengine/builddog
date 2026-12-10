@@ -28,6 +28,7 @@ vi.mock('./otherMachines/listedChatAgents', async () => {
       }, read)
       return React.useMemo(() => (route ? (JSON.parse(key) as typeof listed.agents) : []), [key, route])
     },
+    useListedChatTitle: () => null,
   }
 })
 

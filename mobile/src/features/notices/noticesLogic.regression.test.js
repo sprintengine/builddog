@@ -141,7 +141,7 @@ test("notices are newest first, so the bell reads as a feed", () => {
   );
 });
 
-test("a notice is titled as the list titles the chat, and its chip names the agent where a workspace holds several", () => {
+test("a notice is titled as the list titles the chat, and its chip names no agent, even where a workspace holds several", () => {
   const where = { workspaceTitle: "Cleaning up the repo", workspaceChats: 2 };
   const notices = buildNotices({
     chats: [
@@ -157,7 +157,7 @@ test("a notice is titled as the list titles the chat, and its chip names the age
   );
   assert.deepEqual(
     notices.map((notice) => notice.context),
-    ["Maeve Doyle · mobile", "Aoife Ryan · mobile"],
+    ["mobile", "mobile"],
   );
 
   // One chat in its workspace: the title is enough, and the chip is the project.
