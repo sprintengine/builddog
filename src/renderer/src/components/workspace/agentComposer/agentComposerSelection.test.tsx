@@ -166,11 +166,13 @@ test('agentComposerSelection', async () => {
     )
   })
 
-  run("setup's New chat opens on an agent when one is installed, and on Terminal when none is", () => {
+  run("setup's New chat opens on Conversation, whether or not an agent is installed", () => {
     const roster = (noAgentCliInstalled: boolean) =>
       composerRosterRows({ showTerminal: true, conversationAvailable: true, noAgentCliInstalled })
-    assert.deepEqual(resolveInitialSelection(roster(false), AFTER_SETUP_NEW_CHAT_AGENT), { kind: 'general' })
-    assert.deepEqual(resolveInitialSelection(roster(true), AFTER_SETUP_NEW_CHAT_AGENT), { kind: 'terminal' })
+    // With no agent, Conversation stays chosen and the panel shows how to
+    // install one, rather than opening on Terminal agent or Terminal.
+    assert.deepEqual(resolveInitialSelection(roster(false), AFTER_SETUP_NEW_CHAT_AGENT), { kind: 'conversation' })
+    assert.deepEqual(resolveInitialSelection(roster(true), AFTER_SETUP_NEW_CHAT_AGENT), { kind: 'conversation' })
   })
 
   // ---------------------------------------------------------------------------
