@@ -386,6 +386,7 @@ export interface WorkspaceStore
   setAppearanceClockFormat: (format: ClockFormat) => void
   setAppearanceReplyStreaming: (mode: ReplyStreaming) => void
   setAppearanceAgentCharacters: (enabled: boolean) => void
+  setAppearanceDog: (enabled: boolean) => void
   setAppearanceUsageLimits: (enabled: boolean) => void
   setAppearanceChatPills: (shown: boolean) => void
   setAppearanceComposerTrayMinimised: (minimised: boolean) => void

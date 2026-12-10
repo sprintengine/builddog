@@ -761,6 +761,12 @@ export const en = {
       close: 'Close',
     },
   },
+  dog: {
+    // src/renderer/src/components/dog/ChatDog.tsx
+    chatDog: {
+      petDog: 'Pet Dog',
+    },
+  },
   environments: {
     // src/renderer/src/components/environments/NotOnMachineYet.tsx
     notOnMachineYet: {
@@ -12373,6 +12379,7 @@ export const en = {
       tinted: 'Tinted',
       solid: 'Solid',
       agentCharacters: 'Show working agents as characters in the Files tree',
+      dog: 'Show Dog on New chat and above the message box',
       showSubscriptionUsageLimits: 'Show subscription usage limits',
       chatPills: 'Show agent activity above the message box',
       quietProjectIcons: 'Gray out project icons',

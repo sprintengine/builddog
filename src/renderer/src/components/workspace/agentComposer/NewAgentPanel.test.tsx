@@ -1660,6 +1660,20 @@ test('NewAgentPanel', async () => {
       view.unmount()
     })
 
+    // With Dog turned on, Dog waits in the hound's place and can be petted.
+    await check('with Dog on, Dog waits where the hound was', async () => {
+      seedStore()
+      const settings = useWorkspaceStore.getState().appSettings
+      useWorkspaceStore.setState({ appSettings: { ...settings, appearance: { ...settings.appearance, dog: true } } })
+      const view = await render()
+      assert.equal(view.container.querySelector('img[data-new-chat-hound]'), null, 'the hound steps aside')
+      const dog = view.container.querySelector<HTMLButtonElement>('button[data-chat-dog]')
+      assert.equal(dog?.dataset.chatDog, 'waiting-for-input', 'Dog faces the person and waits')
+      await act(async () => dog?.click())
+      assert.equal(dog?.dataset.chatDog, 'pet-reaction', 'and smiles when he is petted')
+      view.unmount()
+    })
+
     // 7. Nothing installed: the install route, not live-looking controls.
     await check('with no agent CLI the surface offers the install route', async () => {
       seedStore({ plugins: [] })

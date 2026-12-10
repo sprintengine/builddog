@@ -148,6 +148,7 @@ export function defaultAppearanceSettings(): AppearanceSettings {
     clockFormat: DEFAULT_CLOCK_FORMAT,
     replyStreaming: DEFAULT_REPLY_STREAMING,
     agentCharacters: true,
+    dog: false,
     usageLimits: true,
     chatPills: true,
     composerTrayMinimised: false,
@@ -177,6 +178,7 @@ export function normalizeAppearanceSettings(value: unknown): AppearanceSettings 
     replyStreaming: isReplyStreaming(candidate.replyStreaming) ? candidate.replyStreaming : defaults.replyStreaming,
     agentCharacters:
       typeof candidate.agentCharacters === 'boolean' ? candidate.agentCharacters : defaults.agentCharacters,
+    dog: typeof candidate.dog === 'boolean' ? candidate.dog : defaults.dog,
     usageLimits: typeof candidate.usageLimits === 'boolean' ? candidate.usageLimits : defaults.usageLimits,
     chatPills: typeof candidate.chatPills === 'boolean' ? candidate.chatPills : defaults.chatPills,
     composerTrayMinimised:
@@ -1248,6 +1250,7 @@ export interface SettingsSliceActions {
   setAppearanceClockFormat: (format: ClockFormat) => void
   setAppearanceReplyStreaming: (mode: ReplyStreaming) => void
   setAppearanceAgentCharacters: (enabled: boolean) => void
+  setAppearanceDog: (enabled: boolean) => void
   setAppearanceUsageLimits: (enabled: boolean) => void
   setAppearanceChatPills: (shown: boolean) => void
   setAppearanceComposerTrayMinimised: (minimised: boolean) => void
@@ -2073,6 +2076,14 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.appSettings.appearance = normalizeAppearanceSettings({
           ...state.appSettings.appearance,
           agentCharacters: enabled,
+        })
+      }),
+
+    setAppearanceDog: (enabled) =>
+      set((state) => {
+        state.appSettings.appearance = normalizeAppearanceSettings({
+          ...state.appSettings.appearance,
+          dog: enabled,
         })
       }),
 
