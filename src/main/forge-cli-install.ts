@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import type { VersionControlForgeId, VersionControlInstallResult } from '../../packages/studio-protocol/src/public'
 import { copy } from '../shared/copy'
+import { resolveWindowsProgramOnPath } from './command-on-path'
 import { forgetSharedGhLocation } from './github/gh'
 import {
   findExecutable,
@@ -214,7 +215,8 @@ export async function findPersonalTool(
   binary: string,
   platform: NodeJS.Platform = process.platform,
 ): Promise<string | null> {
-  if (platform === 'win32') return null
+  // Windows has no login shell to ask, and its programs end in `.exe`.
+  if (platform === 'win32') return resolveWindowsProgramOnPath(binary)
   const loginPath = await sharedLoginShellPath()
     .resolve(process.env)
     .catch(() => null)
