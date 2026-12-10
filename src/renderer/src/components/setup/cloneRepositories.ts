@@ -1,4 +1,5 @@
 import type {
+  RepositoryCloneResult,
   VersionControlForgeId,
   VersionControlProviderProbe,
   VersionControlRepository,
@@ -157,4 +158,14 @@ export type ClonedProject = { name: string; path: string }
 export function addClonedProjects(before: readonly ClonedProject[], added: readonly ClonedProject[]): ClonedProject[] {
   const paths = new Set(before.map((project) => project.path))
   return [...before, ...added.filter((project) => !paths.has(project.path) && paths.add(project.path))]
+}
+
+/**
+ * The folder that a clone's answer leaves to open: the new clone, or a clone
+ * of the same repository that was already there. A different folder in its
+ * place is a failure, so it has none.
+ */
+export function clonedPath(result: RepositoryCloneResult): string | null {
+  if (result.ok) return result.path
+  return (result.reason === 'exists' && result.existingPath) || null
 }

@@ -3,6 +3,7 @@ import { test } from 'vitest'
 
 import {
   addClonedProjects,
+  clonedPath,
   filterRepositories,
   folderWords,
   forgeRow,
@@ -77,4 +78,14 @@ test('a clone joins the projects that setup hands on, each folder once', () => {
     ]),
     [...before, { name: 'api', path: '/Users/dev/code/api' }],
   )
+})
+
+test('a clone opens its own folder, or a clone of the same repository that was there, and nothing else', () => {
+  assert.equal(clonedPath({ ok: true, path: '/Users/dev/code/board' }), '/Users/dev/code/board')
+  assert.equal(
+    clonedPath({ ok: false, reason: 'exists', existingPath: '/Users/dev/code/board', message: 'already a clone' }),
+    '/Users/dev/code/board',
+  )
+  assert.equal(clonedPath({ ok: false, reason: 'exists', message: 'board already exists in that folder.' }), null)
+  assert.equal(clonedPath({ ok: false, reason: 'failed', message: 'no network' }), null)
 })

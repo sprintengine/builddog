@@ -7,7 +7,6 @@ import type {
   VersionControlRepository,
 } from '../../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../../shared/copy'
-import { pathJoin } from '../../../utils/paths'
 import { gitApi } from '../../../studio/git'
 import {
   cancelForgeSignIn,
@@ -33,6 +32,7 @@ import {
 import { useSetupContinue, useSetupState, type SetupStep } from '../setupStep'
 import {
   addClonedProjects,
+  clonedPath,
   CLONE_FORGES,
   FORGE_INSTALL_PAGES,
   filterRepositories,
@@ -377,16 +377,16 @@ function CloneBody() {
         .cloneRepository({ url: entry.cloneUrl, parentDir: folder, folderName: entry.name, cloneId })
         .catch((error: unknown) => ({ ok: false as const, message: (error as Error).message }))
       cloneRows.current.delete(cloneId)
-      if (result.ok || ('reason' in result && result.reason === 'exists')) {
-        // A folder that is already there is used as it is.
-        const path = result.ok
-          ? result.path
-          : ('existingPath' in result && result.existingPath) || pathJoin(folder, entry.name)
+      // A clone of this repository that is already there is used as it is. A
+      // different folder in its place fails the row, in the result's words.
+      const path = clonedPath(result)
+      if (path) {
         setClonedProjects((before) => addClonedProjects(before, [{ name: entry.name, path }]))
         setClones((all) => ({ ...all, [entry.key]: { kind: result.ok ? 'cloned' : 'here' } }))
-      } else {
+      } else if (!result.ok) {
         failed = true
-        setClones((all) => ({ ...all, [entry.key]: { kind: 'failed', message: result.message } }))
+        const message = result.message
+        setClones((all) => ({ ...all, [entry.key]: { kind: 'failed', message } }))
       }
     }
     return !failed
