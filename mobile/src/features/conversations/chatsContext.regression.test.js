@@ -29,7 +29,8 @@ const desktop = (deviceId) => ({
 function harness({ chatsPerDesktop = 3, threads = null } = {}) {
   // `threads`, when given, is what every desktop lists, read afresh each time.
   // `fail`, by desktop, is the error its next list reads throw.
-  const desk = { workspaceIds: ["w"], threads, fail: {} };
+  // `containers`, by desktop, is what its container list answers, or an error it throws.
+  const desk = { workspaceIds: ["w"], threads, fail: {}, containers: {} };
   const toasts = [];
   const slots = [];
   const effects = [];
@@ -86,6 +87,12 @@ function harness({ chatsPerDesktop = 3, threads = null } = {}) {
         phase: "idle",
         title: `chat ${i}`,
       }));
+    },
+    containerChats: async () => {
+      await tick();
+      const listed = desk.containers[deviceId] ?? [];
+      if (listed instanceof Error) throw listed;
+      return listed;
     },
   });
   const workspacesApi = {
@@ -561,6 +568,52 @@ test("a desktop whose list cannot be read keeps its chats, says why, and claims 
   await settle(h);
   assert.equal(h.value().stale.length, 0);
   assert.equal(h.value().chats[0].thread.phase, "running");
+});
+
+test("a desktop's container chats are listed from its own list, and kept when only that read fails", async () => {
+  const h = harness({ threads: [{ workspaceId: "w", agentId: "own", phase: "idle", title: "own" }] });
+  h.desk.containers.one = [
+    {
+      environmentId: "env-box",
+      place: null,
+      stopped: true,
+      conversations: [{ workspaceId: "cw", agentId: "boxed", phase: "idle", title: "boxed" }],
+      readAt: 1,
+    },
+  ];
+  h.render({ sessions: [desktop("one")], activeDeviceId: "one" });
+  await settle(h);
+  const ids = () => h.value().chats.map((row) => [row.deviceId, row.thread.agentId]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ids())), [
+    ["one", "own"],
+    ["one#env-box", "boxed"],
+  ]);
+  const boxed = h.value().chats[1];
+  assert.equal(boxed.thread.host.kind, "container");
+  assert.equal(boxed.settleable, false);
+
+  // The container list fails alone: its chats stay as they were, and the desktop is not stale.
+  h.desk.containers.one = new Error("The desktop did not answer.");
+  await h.value().refresh();
+  await settle(h);
+  assert.deepEqual(JSON.parse(JSON.stringify(ids())), [
+    ["one", "own"],
+    ["one#env-box", "boxed"],
+  ]);
+  assert.equal(h.value().stale.length, 0);
+
+  // The whole desktop fails: every chat it listed, its container's too, is kept as last listed.
+  h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+  await h.value().refresh();
+  await settle(h);
+  assert.equal(h.value().chats.length, 2);
+
+  // A desktop that lists no container chats any more lists none.
+  h.desk.fail = {};
+  h.desk.containers.one = [];
+  await h.value().refresh();
+  await settle(h);
+  assert.deepEqual(JSON.parse(JSON.stringify(ids())), [["one", "own"]]);
 });
 
 test("a launch whose first read fails keeps nothing, so the list says only why", async () => {

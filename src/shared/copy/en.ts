@@ -9978,6 +9978,10 @@ export const en = {
         desktopUnavailableConnectToYour: 'Desktop unavailable. Connect to your tailnet and try again.',
         openingConversation: 'Opening conversation…',
       },
+      // mobile/src/features/conversations/containerChats.ts
+      containerChats: {
+        containerOn: (where: string) => `Container on ${where}`,
+      },
       // mobile/src/features/conversations/conversationListLogic.ts
       conversationListLogic: {
         chat: 'Chat',
