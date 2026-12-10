@@ -245,7 +245,10 @@ async function mountChat(events: ConversationEvent[]) {
   // and a few macrotasks let effects and resolved promises land.
   const act = async (run: () => unknown) => {
     if (!PROD) return reactAct(async () => void (await run()))
-    flushSync(() => void run())
+    let ran: unknown
+    flushSync(() => void (ran = run()))
+    // What the run waits on (a settling timeout) is waited for too.
+    await ran
     await Promise.resolve()
   }
   const settle = async () => {
@@ -289,6 +292,17 @@ async function mountChat(events: ConversationEvent[]) {
     frames.at(-1)?.({ type: 'synchronized', seq: events.at(-1)?.seq ?? 0 })
   })
   await settle()
+  // Production React has no act() to wait out the history's highlighting, so
+  // a timed run waits until the transcript stops changing. Otherwise the
+  // history finished drawing inside the stream and was timed as streaming.
+  if (PROD) {
+    let nodes = -1
+    for (let round = 0; round < 100 && host.getElementsByTagName('*').length !== nodes; round++) {
+      nodes = host.getElementsByTagName('*').length
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await settle()
+    }
+  }
   if (PROD || process.env.CHAT_BENCH_REPORT)
     process.stderr.write(
       `\nMOUNT events=${events.length} ms=${(performance.now() - mountStarted).toFixed(0)} nodes=${host.getElementsByTagName('*').length}\n`,
