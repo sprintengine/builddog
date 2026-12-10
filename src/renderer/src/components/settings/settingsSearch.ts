@@ -86,6 +86,7 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'appearance', label: words.settingsPanel.openFilesIn, terms: 'editor window tab' },
   { tab: 'appearance', label: words.settingsPanel.windowMaterial, terms: 'glass tinted solid transparency blur' },
   { tab: 'appearance', label: words.settingsPanel.agentCharacters, terms: 'files tree' },
+  { tab: 'appearance', label: words.settingsPanel.dog, terms: 'pet mascot puppy' },
   { tab: 'appearance', label: words.settingsPanel.showSubscriptionUsageLimits, terms: 'quota plan' },
   { tab: 'appearance', label: words.settingsPanel.chatPills, terms: 'composer pills' },
   { tab: 'appearance', label: words.settingsPanel.quietProjectIcons, terms: 'grey monochrome' },

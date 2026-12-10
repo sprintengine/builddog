@@ -846,6 +846,19 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 
 ## The app around it
 
+**Dog, the app's pet** (Settings ▸ Appearance, off until turned on; the setting is `appearance.dog`, kept with the
+window's other appearance settings): he waits on New chat in the hound's place
+(`src/renderer/src/components/workspace/agentComposer/NewChatGreeting.tsx`) and sits above a chat's message box, over
+the pills (`src/renderer/src/components/dog/ChatDog.tsx`, mounted by
+`src/renderer/src/components/panels/AgentChatView.tsx`). What he does is read off the chat's transcript, so a chat on a
+paired machine shows the same (`src/renderer/src/components/dog/dogMood.ts`): reading is studying, writing a file is
+typing, searching is searching, other work is working, and between turns he waits, then sleeps after three quiet
+minutes. Clicking him pets him. He is drawn from the brand kit's sprite sheet in `resources/brand/mascot/`
+(`src/renderer/src/components/dog/dogSprites.ts`, played by `src/renderer/src/components/dog/DogSprite.tsx`), and a
+still picture stands in when the person asks for less motion. The phone does not show him: its New chat has no greeting.
+Tests: `src/renderer/src/components/dog/dogMood.test.ts`,
+`src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`.
+
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
 over the main window, which main sets to a smaller size while it shows
 (`src/main/first-run-setup-window.ts`, the `window:fit-first-run-setup` channel). The frame is
