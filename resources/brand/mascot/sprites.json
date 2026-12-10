@@ -1,0 +1,41 @@
+{
+  "frameWidth": 20,
+  "frameHeight": 20,
+  "states": {
+    "waiting-for-input": {
+      "row": 0,
+      "durationsMs": [1450, 115, 140, 125, 140, 650],
+      "loop": true
+    },
+    "working": {
+      "row": 1,
+      "durationsMs": [470, 420, 420, 110],
+      "loop": true
+    },
+    "studying": {
+      "row": 2,
+      "durationsMs": [1250, 320, 175, 175, 320],
+      "loop": true
+    },
+    "typing": {
+      "row": 3,
+      "durationsMs": [260, 120, 180, 120, 330, 110, 370],
+      "loop": true
+    },
+    "searching": {
+      "row": 4,
+      "durationsMs": [535, 260, 650, 115, 220],
+      "loop": true
+    },
+    "tail-chase": {
+      "row": 5,
+      "durationsMs": [90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90],
+      "loop": true
+    },
+    "pet-reaction": {
+      "row": 6,
+      "durationsMs": [90, 145, 200, 210, 200, 105, 125],
+      "loop": false
+    }
+  }
+}
