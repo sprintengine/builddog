@@ -210,6 +210,33 @@ export type VersionControlProviderProbe = (
   | { id: VersionControlProviderId; resolved: false; reason: VersionControlProbeFailure }
 ) & { machine?: VersionControlProbeMachine }
 
+/** A forge's own command-line tool: the providers that hold a sign-in and list repositories. */
+export type VersionControlForgeId = Exclude<VersionControlProviderId, 'git'>
+
+/**
+ * How installing a forge's tool went. `manual` is a machine where it cannot be
+ * done for the person (no Homebrew, and no release that can be checked), so
+ * the client shows the command and the tool's own page instead.
+ */
+export type VersionControlInstallResult = { ok: true } | { ok: false; reason: 'manual' | 'failed'; message: string }
+
+/** One repository that the signed-in account can clone. */
+export type VersionControlRepository = {
+  /** `owner/name`, as the forge names it. */
+  fullName: string
+  name: string
+  description: string | null
+  /** When it last changed, as an ISO date, when the forge said. */
+  updatedAt: string | null
+  /** An https URL that git clones with the forge tool's own credential helper. */
+  cloneUrl: string
+}
+
+/** One page of the account's repositories, most recently changed first where the forge can sort them. */
+export type VersionControlRepositoryPage =
+  | { ok: true; repositories: VersionControlRepository[]; more: boolean; cloneFolder: string }
+  | { ok: false; message: string }
+
 /** What one machine's `gh` is, as far as a read-only check can tell. */
 export type HostGhStatus = {
   /** False when `gh` is not on the machine's login PATH. */

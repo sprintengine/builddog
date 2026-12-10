@@ -4,7 +4,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test, vi } from 'vitest'
 
-import { createSignIns, readSignInOutput, resolveOnPath, signInCli } from './machine-sign-in'
+import { NO_TERMINAL_SIGN_IN_CLIS } from '../../shared/conversation-harness'
+import {
+  createSignIns,
+  giteaSignInFlow,
+  readSignInOutput,
+  resolveOnPath,
+  SIGN_IN_FLOWS,
+  signInCli,
+} from './machine-sign-in'
 
 // CLI sign-ins on a server's machine with no terminal (decision R34), with
 // stand-ins that print what each CLI printed when it ran with no terminal
@@ -153,3 +161,45 @@ test.skipIf(process.platform === 'win32')(
     }
   },
 )
+
+test("GitLab's code is read from its own words, and Gitea's sign-in names a server by its host alone", () => {
+  assert.deepEqual(
+    readSignInOutput(
+      '\nFirst copy your one-time code: Q7XK2M9P\nThen open this URL on any device to authorize: https://gitlab.com/oauth/device\n\nWaiting for authorization...',
+      SIGN_IN_FLOWS.gitlab.code,
+    ),
+    { url: 'https://gitlab.com/oauth/device', code: 'Q7XK2M9P', paste: false },
+  )
+  assert.equal(signInCli('gitlab'), 'gitlab')
+  assert.equal(signInCli('gitea'), 'gitea')
+  assert.equal(signInCli('gitea:git.example.com'), 'gitea:git.example.com')
+  assert.deepEqual(giteaSignInFlow('Git.Example.com:3000')?.args.slice(2, 6), [
+    '--oauth',
+    '--url',
+    'https://git.example.com:3000',
+    '--name',
+  ])
+  // Nothing that is not a host reaches tea as an argument.
+  assert.equal(giteaSignInFlow('-x'), null)
+  assert.equal(giteaSignInFlow('example.com/--insecure'), null)
+  assert.equal(signInCli('gitea:--insecure'), null)
+})
+
+test('a Gitea sign-in runs tea against the server it names, and finishes on its own', async () => {
+  const seen = join(dir, 'tea-args')
+  writeFileSync(
+    join(dir, 'tea'),
+    `#!/bin/sh\necho "$@" > '${seen}'\necho "Please authorize the application by visiting this URL in your browser:"\necho "https://codeberg.org/login/oauth/authorize?client_id=c"\nsleep 0.3\nexit 0\n`,
+  )
+  chmodSync(join(dir, 'tea'), 0o755)
+  const signIns = createSignIns({ resolve: async (binary) => join(dir, binary) })
+  const started = await signIns.start('gitea')
+  assert.equal(started.ok, true)
+  assert.equal(started.ok && started.code, null)
+  assert.deepEqual(await signIns.wait(started.ok ? started.id : ''), { ok: true })
+  assert.match(readFileSync(seen, 'utf8'), /login add --oauth --url https:\/\/codeberg\.org --name codeberg\.org/u)
+})
+
+test('every agent that first-run setup offers a sign-in for has a sign-in with no terminal here', () => {
+  for (const cli of NO_TERMINAL_SIGN_IN_CLIS) assert.ok(Object.hasOwn(SIGN_IN_FLOWS, cli), cli)
+})

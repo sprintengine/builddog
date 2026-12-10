@@ -2,14 +2,13 @@ import { useEffect, useId, useState, type JSX } from 'react'
 
 import { describeUnreadPlugin, type ScannedPlugin, type SkillSource } from '../../../../../../shared/skills'
 import { showToast } from '../../../../store/toastStore'
-import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { DescribedCheckRow, DescribedCheckRowList, GhostButton, InlineNotice, Spinner } from '../../../ui'
 import { ExtensionIcon } from '../../../ui/ExtensionIcon'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../../../ui/Modal'
 import { extensionIconProps, pluginArtwork } from '../../../workspace/globalSurface/extensions/catalogue/pluginArtwork'
 import { summarizePluginInstall } from '../../../workspace/globalSurface/extensions/plugins/pluginsSurfaceModel'
 import { describeServer, initialSelection, PRESELECT_SKILLS_UP_TO, pluginReadWhole } from './pluginOfferModel'
-import { agentSetupApi } from '../../../../studio/agentSetup'
+import { installChosenPlugin } from './installChosenPlugin'
 import { agentSkillsApi } from '../../../../studio/agentSkills'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
@@ -46,7 +45,6 @@ export function PluginInstallDialog({
 }): JSX.Element {
   const titleId = useId()
   const rowId = useId()
-  const upsertMcpServer = useWorkspaceStore((state) => state.upsertMcpServer)
   // A plugin the catalogue only listed is read whole before its parts are
   // shown: what is ticked here has to be what is installed.
   const [plugin, setPlugin] = useState<ScannedPlugin | null>(pluginReadWhole(offered) ? offered : null)
@@ -89,27 +87,10 @@ export function PluginInstallDialog({
     setBusy(true)
     setError(null)
     try {
-      // Both lists, always, even empty: a chosen install is the one that never
-      // brings a plugin's hooks along.
-      const result = await agentSkillsApi.skillsInstallPlugin({
-        sourceId: source.id,
-        pluginId: plugin.id,
-        workspaceRoot,
-        skillIds: plugin.components.skills.filter((skill) => selection.skillIds.has(skill.id)).map((s) => s.id),
-        mcpServerIds: plugin.components.mcpServers
-          .filter((server) => selection.serverIds.has(server.id))
-          .map((server) => server.id),
-      })
+      const result = await installChosenPlugin({ sourceId: source.id, plugin, workspaceRoot, selection })
       if (!result.ok) {
         setError(result.message)
         return
-      }
-      // The servers go into Studio's MCP settings, as the Extensions door's
-      // install puts them, and from there into this workspace's config.
-      for (const server of result.mcpServers) upsertMcpServer(server)
-      const settings = useWorkspaceStore.getState().appSettings.mcp
-      if (result.mcpServers.length > 0 && settings?.syncEnabled && typeof agentSetupApi.mcpSync === 'function') {
-        await agentSetupApi.mcpSync({ workspaceRoot, settings }).catch(() => {})
       }
       // What was copied, and what did not stop the install but will matter
       // (a skill that failed to copy, a server whose runtime is missing).

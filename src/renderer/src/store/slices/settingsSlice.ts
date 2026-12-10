@@ -617,6 +617,16 @@ export function normalizeConversationModel(
 // 2026-09-26). After the first pick the launcher remembers the last one.
 const FIRST_RUN_NEW_CHAT_AGENT: NewChatAgentChoice = { kind: 'terminal' }
 
+// What the New chat that first-run setup hands back on opens: an agent, when
+// one is installed (owner ruling 2026-12-09). The first thing a person sees
+// after setup is New chat, ready to type to an agent. The Terminal rule above
+// was made when a fresh profile could not know whether any agent was there,
+// and setup has just found or installed them. The composer's own fallback
+// (`resolveInitialSelection`) still lands on Terminal when no agent CLI is
+// installed. Only setup's hand-back uses this; a fresh profile that skips
+// setup keeps the rule above.
+export const AFTER_SETUP_NEW_CHAT_AGENT: NewChatAgentChoice = { kind: 'general' }
+
 // Persisted "New chat in project" agent choice. Anything that is not one of the
 // three spawn kinds — a malformed blob, a shape from an older build — falls
 // back to the first-run choice. A remembered explicit choice still wins.
@@ -760,6 +770,7 @@ export const defaultAppSettings = (): AppSettings => ({
   firstRunCliCardDismissed: false,
   hasAdoptedAgentConfig: false,
   conversationImportOffered: false,
+  firstRunSetupDone: false,
   terminalIdleSuspendMinutes: DEFAULT_TERMINAL_IDLE_SUSPEND_MINUTES,
   terminalKeepRecentAlive: DEFAULT_TERMINAL_KEEP_RECENT_ALIVE,
   settleOnPullRequestMerge: true,
@@ -856,6 +867,12 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
       typeof settings?.conversationImportOffered === 'boolean'
         ? settings.conversationImportOffered
         : workspaces.length > 0,
+    // Any settings saved before setup existed belong to a profile that was
+    // already in use, so only a profile with no saved settings at all starts
+    // out not done. The registry arrives from main after this runs, so the
+    // workspace count alone could not tell an upgrade from a fresh profile.
+    firstRunSetupDone:
+      typeof settings?.firstRunSetupDone === 'boolean' ? settings.firstRunSetupDone : settings !== undefined,
     terminalIdleSuspendMinutes: normalizeTerminalIdleSuspendMinutes(settings?.terminalIdleSuspendMinutes),
     terminalKeepRecentAlive: normalizeTerminalKeepRecentAlive(settings?.terminalKeepRecentAlive),
     // Settings ▸ Settled chats, read the way main's copy of them is read
@@ -1190,6 +1207,10 @@ export interface SettingsSliceActions {
   markAgentConfigAdopted: () => void
   /** Record that the first-run import card was answered, by an import or by "not now". */
   markConversationImportOffered: () => void
+  /** Record that first-run setup has opened, which counts as done (see
+   *  `AppSettings.firstRunSetupDone`). Setup makes the import offer itself, so
+   *  the first-run import card is recorded as answered too. */
+  markFirstRunSetupDone: () => void
   /** Set (or clear with `null`) the live outcome of the first-run adoption,
    *  read out as one line in Settings → Agents. */
   setAgentConfigAdoptionResult: (result: AgentConfigAdoptionResult | null) => void
@@ -1911,6 +1932,12 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
 
     markConversationImportOffered: () =>
       set((state) => {
+        state.appSettings.conversationImportOffered = true
+      }),
+
+    markFirstRunSetupDone: () =>
+      set((state) => {
+        state.appSettings.firstRunSetupDone = true
         state.appSettings.conversationImportOffered = true
       }),
 

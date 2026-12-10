@@ -1,0 +1,155 @@
+/* The look step of first-run setup (steps/look.tsx). A swatch and the small
+ * window on the orange side paint with the colours of the theme that they
+ * show, which the step sets as the `--look-*` variables from the theme list
+ * (shared/app-theme.ts). Everything else is setup's own brand colours. */
+
+.setup-look .setup-pick {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sem-space-md);
+}
+
+.setup-look .setup-option {
+  gap: var(--sem-space-xs);
+  padding: var(--sem-space-sm);
+  border-radius: var(--sem-radius-shell);
+}
+
+.setup-look .setup-option .setup-row-title {
+  overflow: hidden;
+  font-size: var(--sem-font-size-meta);
+  font-weight: var(--sem-font-weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A theme as a small picture of itself: two lines of its ink, and a button
+ * in its accent. */
+.setup-look-swatch {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: calc(var(--sem-size-control-lg) + var(--sem-space-sm));
+  overflow: hidden;
+  border-radius: var(--sem-radius-overlay);
+  background: var(--look-bg);
+  box-shadow: inset 0 0 0 1px var(--border-default);
+}
+
+.setup-look-swatch[data-split] {
+  background: linear-gradient(135deg, var(--look-bg) 50%, var(--look-bg-dark) 50%);
+}
+
+.setup-look-swatch i,
+.setup-look-swatch b {
+  position: absolute;
+  left: 12%;
+  height: var(--sem-space-xs);
+  border-radius: var(--sem-radius-chip);
+  background: var(--look-ink);
+  opacity: 0.3;
+}
+
+.setup-look-swatch i:first-child {
+  top: 18%;
+  width: 36%;
+}
+
+.setup-look-swatch i:nth-child(2) {
+  top: 40%;
+  width: 54%;
+}
+
+.setup-look-swatch b {
+  left: auto;
+  right: 10%;
+  bottom: 16%;
+  width: 30%;
+  height: var(--sem-space-lg);
+  background: var(--look-accent);
+  opacity: 1;
+}
+
+/* The small window under the headline: a rail and a chat. */
+.setup-look-preview {
+  display: flex;
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--sem-radius-shell);
+  background: var(--look-surface);
+  color: var(--look-ink);
+  box-shadow: 0 18px 40px -14px color-mix(in srgb, var(--brand-orange-deep) 60%, var(--brand-ink));
+  transition: background var(--motion-normal) var(--motion-ease);
+}
+
+.setup-look-preview-rail,
+.setup-look-preview-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sem-space-sm);
+}
+
+.setup-look-preview-rail {
+  flex: none;
+  width: 22%;
+  padding: var(--sem-space-lg) var(--sem-space-sm);
+  background: var(--look-bg);
+}
+
+.setup-look-preview-chat {
+  flex: 1;
+  padding: var(--sem-space-lg);
+}
+
+.setup-look-preview i,
+.setup-look-preview b,
+.setup-look-preview em {
+  display: block;
+  height: var(--sem-space-xs);
+  border-radius: var(--sem-radius-chip);
+  background: currentColor;
+  opacity: 0.22;
+}
+
+.setup-look-preview-rail i:nth-child(2) {
+  width: 70%;
+}
+
+.setup-look-preview-rail i:nth-child(3) {
+  width: 85%;
+}
+
+.setup-look-preview-rail i:nth-child(4) {
+  width: 55%;
+}
+
+.setup-look-preview-chat b {
+  align-self: flex-end;
+  width: 56%;
+  height: calc(var(--sem-space-xl) + var(--sem-space-xs));
+  border-radius: var(--sem-radius-overlay);
+  background: var(--look-accent);
+  opacity: 1;
+}
+
+.setup-look-preview-chat i:nth-child(2) {
+  width: 82%;
+}
+
+.setup-look-preview-chat i:nth-child(3) {
+  width: 64%;
+}
+
+.setup-look-preview-chat i:nth-child(4) {
+  width: 74%;
+}
+
+.setup-look-preview-chat em {
+  margin-top: auto;
+  height: var(--sem-size-control-sm);
+  border-radius: var(--sem-radius-overlay);
+  background: none;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  opacity: 0.3;
+}

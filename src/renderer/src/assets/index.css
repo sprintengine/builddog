@@ -22,6 +22,8 @@
 @import '../../../../design-system/foundations/tokens.css';
 /* Diff tours: the classes Monaco hangs on its own nodes while a tour plays. */
 @import './tours.css';
+/* First-run setup, which wears the brand in every theme. */
+@import './setup.css';
 
 /* The Tailwind mapping layer design-system/USAGE.md asks for: "map the token
  * variables into your Tailwind config instead of restating their values".
@@ -4263,6 +4265,8 @@ body[data-selection-pane-focused]
  * and the corners of the cards show no desktop through them. */
 :root[data-window-material="glass"] .sidebar-card {
   background-color: transparent;
+  /* The column under it already draws the side's lines, which show through. */
+  background-image: none;
   --bg-surface-raised: var(--bg-chrome-raised);
   --bg-hover: var(--bg-chrome-hover);
   --bg-active: var(--bg-chrome-active);
@@ -4355,6 +4359,23 @@ body[data-selection-pane-focused]
   }
 }
 
+/* The left side's lines: fine diagonal lines over the app rail and the chat
+ * list, in the colour that a theme sets as `sideLines` (--side-lines). A theme
+ * without it leaves the variable unset, so the lines are transparent and
+ * nothing shows. The pattern is fixed to the window, so the rail, the sidebar
+ * column and the card inside it line up as one surface instead of three tiles
+ * that each start the pattern again. Under a forced palette the lines go, as
+ * the tinted wash does. */
+.side-lines {
+  background-image: repeating-linear-gradient(45deg, var(--side-lines, transparent) 0 1px, transparent 1px 12px);
+  background-attachment: fixed;
+}
+@media (forced-colors: active) {
+  .side-lines {
+    background-image: none;
+  }
+}
+
 /* A live stacked progress bar's in-progress share (ui/StackedProgress.tsx,
  * design-system/components/stacked-progress): the workflow board's bar draws
  * one segment per agent, done ones in the workflow's sand, running ones at
@@ -4417,4 +4438,20 @@ body[data-selection-pane-focused]
   100% {
     mask-image: linear-gradient(to right, transparent 0, black 1em, black 100%, transparent);
   }
+}
+
+/* The brand's own colours, as the website and the launch plate (splash.html)
+   draw them. A brand wears its own colour, not the theme's
+   (design-system/foundations/principles.md, "Identity colour"), so these
+   are the same in every theme. They paint first-run setup (setup.css) and
+   nothing else. */
+:root {
+  --brand-orange: #f84924;
+  --brand-orange-light: #ff8246;
+  --brand-orange-deep: #dc3219;
+  --brand-ink: #190d08;
+  --brand-cream: #f9f1df;
+  --brand-paper: #f5eddc;
+  --brand-card: #fffaf0;
+  --brand-good: #2f6a4a;
 }

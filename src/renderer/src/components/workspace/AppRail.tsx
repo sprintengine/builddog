@@ -282,8 +282,10 @@ export function AppRail({
       // ground is the chat's opaque one under every material, so the squares
       // keep the opaque fills, and the card gap is painted with it: a strip of
       // another ground between the rail and the chat would be a second edge.
+      // A theme's diagonal lines (`side-lines`) are drawn only beside the chat
+      // list, where the rail shares the list's ground.
       className={`app-drag relative flex shrink-0 flex-col items-stretch bg-[color:var(--rail-ground)] ${
-        besideChat ? 'pr-[var(--shell-card-gap)]' : 'window-chrome'
+        besideChat ? 'pr-[var(--shell-card-gap)]' : 'window-chrome side-lines'
       }`}
     >
       {/* The title strip's height, reserved: the first glyph sits below the

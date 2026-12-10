@@ -21,6 +21,7 @@ import { delimiter } from 'node:path'
 import { promisify } from 'node:util'
 
 import { resolveWindowsProgramOnPath } from '../command-on-path'
+import { managedToolBinDir } from '../managed-runtime'
 import { gitSafetyEnv } from '../git-run'
 import {
   createLoginShellPathResolver,
@@ -117,6 +118,8 @@ export type GhRunnerEnvironment = {
   resolveWindowsProgram?: (name: string) => Promise<string | null>
   /** Where a binary is among directories; {@link findExecutable} by default. */
   findExecutable?: (binary: string, directories: string[]) => Promise<string | null>
+  /** Folders looked in after the person's PATH: where the app keeps the tools that it installed itself. */
+  toolDirectories?: () => string[]
 }
 
 export type DefaultGhRunner = GhRunner & {
@@ -204,6 +207,8 @@ export function createDefaultGhRunner(environment: GhRunnerEnvironment = {}): De
     const pending = (async (): Promise<GhLocation | null> => {
       const loginPath = await loginShellPath.resolve(process.env)
       const directories = searchDirectories(loginPath, process.env.PATH)
+      for (const extra of environment.toolDirectories?.() ?? [])
+        if (!directories.includes(extra)) directories.push(extra)
       const file = await find(binary, directories)
       // Run with the PATH it was found on, so the git and credential helpers
       // gh starts are the ones a terminal would give it.
@@ -313,7 +318,8 @@ export function sharedGhRunner(): GhRunner {
 export function sharedHostCliRunner(binary: 'gh' | 'glab' | 'tea'): GhRunner {
   let runner = shared.get(binary)
   if (!runner) {
-    runner = createDefaultGhRunner({ binary })
+    // A gh that first-run setup downloaded sits in the app's own tool folder.
+    runner = createDefaultGhRunner({ binary, toolDirectories: () => [managedToolBinDir()] })
     shared.set(binary, runner)
   }
   return runner

@@ -29,6 +29,9 @@ import { createTailnetTools, type TailnetToolsFrontDoor } from '../../main/autom
 import { createConversationAttentionListener } from '../../main/conversation-attention'
 import { setDiagnosticsLogName, writeDiagnosticLog } from '../../main/diagnostics-service'
 import { GitHubTokenStore } from '../../main/github-token-store'
+import { findPersonalTool } from '../../main/forge-cli-install'
+import { getTerminalEnv } from '../../main/terminal-launch'
+import type { SignIns } from '../machine/machine-sign-in'
 import { buildLauncherMcpServer, usableLocalLauncherRef } from '../../main/integrations/launcher'
 import { discoverAndBroadcastCliModels } from '../../main/model-discovery/discovery-pass'
 import { detectCliMachines, readCliVersionAdvisories } from '../../main/cli-version-advisory-service'
@@ -523,6 +526,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         .catch(() => [])
     },
   })
+  let signInTable: SignIns | null = null
   const studioRpc = createStudioRpc(core, gateway, {
     // The peek card and a pull request refresh, where the sessions run: here.
     terminalAgents: {
@@ -545,6 +549,14 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       },
     },
     githubTokens: githubTokenStore,
+    // A forge tool's browser sign-in for first-run setup, which covers the
+    // window, so no terminal is there to run it in. A login starts with the
+    // environment that an agent does, so it has the login shell's PATH.
+    signIns: () =>
+      import('../machine/machine-sign-in').then(
+        ({ createSignIns }) =>
+          (signInTable ??= createSignIns({ resolve: (binary) => findPersonalTool(binary), env: getTerminalEnv })),
+      ),
     // Another device's boards, through the shell's canvas service, which its
     // windows and agents draw through too (canvas-shell-bridge.ts).
     canvas: shellCanvasOverControl(rpc),
@@ -696,6 +708,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     },
     async stop({ drain, onLeg }) {
       clearTimeout(discoveryTimer)
+      // A sign-in still waiting on a person ends with the server.
+      signInTable?.stopAll()
       // not-copy-block: Shutdown legs are named for the log and matched by name against the urgent set below.
       const legs: Array<readonly [string, () => unknown]> = [
         // First, while every chat still works: the chats and sub-agents that

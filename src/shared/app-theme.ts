@@ -16,7 +16,9 @@
 // on sight; the ruling still stands for anything that is not. Rose Pine,
 // Lantern and Herbarium Dark were removed on 2026-12-08 (owner), which leaves
 // twelve. A stored setting that still names one of them falls back to the
-// default through isAppTheme and normalizeSystemTheme below.
+// default through isAppTheme and normalizeSystemTheme below. BuildDog Light
+// and BuildDog Dark, the brand's own, were added on 2026-12-09, which makes
+// fourteen.
 //
 // Adding a new built-in theme:
 //   1. Add its file to src/shared/themes/ and to BUILT_IN_THEME_FILES.
@@ -29,6 +31,8 @@ import { BUILT_IN_THEME_FILES } from './themes/built-in-themes'
 export type BuiltInTheme =
   | 'dark'
   | 'light'
+  | 'builddog-light'
+  | 'builddog-dark'
   | 'paper'
   | 'vellum'
   | 'herbarium'
@@ -96,6 +100,10 @@ function fromFile(id: FileTheme, label: string): AppThemeDescriptor {
 
 export const APP_THEMES: readonly AppThemeDescriptor[] = [
   { id: 'system', label: copy.shared.appTheme.matchSystem, resolved: null },
+  // BuildDog's own two, first after Match system: the brand's cream, ink and
+  // orange, with fine diagonal lines over the rail and the chat list.
+  fromFile('builddog-light', copy.shared.appTheme.buildDogLight),
+  fromFile('builddog-dark', copy.shared.appTheme.buildDogDark),
   // Dark and Light have no file: their swatches are the design system's
   // values for each mode, which the stylesheet's two bases alias.
   {

@@ -222,8 +222,10 @@ Tests: `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMen
 `src/renderer/src/components/workspace/agentComposer/schedule/sendTime.test.ts`, `mobile/src/features/scheduled/schedule.regression.test.js`.
 
 **Importing CLI sessions**: `src/main/conversation-import/conversation-import-service.ts`,
-`src/renderer/src/components/onboarding/ConversationImportPicker.tsx`.
-Tests: `src/main/conversation-import/conversation-import-service.test.ts`.
+`src/renderer/src/components/onboarding/ConversationImportPicker.tsx`. First-run setup's projects and chats steps
+read the same scan and call the same import (`src/renderer/src/components/setup/steps/importedChats.ts`).
+Tests: `src/main/conversation-import/conversation-import-service.test.ts`,
+`src/renderer/src/components/setup/steps/importedChats.test.ts`.
 
 **Chat export**: `src/main/chat-export/`.
 
@@ -795,6 +797,49 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 
 ## The app around it
 
+**First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
+over the main window, which main sets to a smaller size while it shows
+(`src/main/first-run-setup-window.ts`, the `window:fit-first-run-setup` channel). The frame is
+`src/renderer/src/components/setup/SetupSurface.tsx`, drawn by `src/renderer/src/components/setup/FirstRunSetupHost.tsx`
+and opened and closed by `src/renderer/src/components/setup/firstRunSetup.ts`, which the boot in
+`src/renderer/src/main.tsx` asks before the window is revealed. Each step is a file in
+`src/renderer/src/components/setup/steps/`, put in order by `src/renderer/src/components/setup/steps/index.ts`. A step's
+contract (its words, its body, Continue, sub-steps and the state that it keeps) is
+`src/renderer/src/components/setup/setupStep.ts`, and the pieces that it is drawn with are
+`src/renderer/src/components/setup/parts.tsx`, in the brand's colours from `src/renderer/src/assets/setup.css`. Its words
+are `copy.setup`, one block for each step. Whether it shows is `shouldShowFirstRunSetup` in
+`src/renderer/src/store/onboardingState.ts`, over the `firstRunSetupDone` setting. When it ends, `WorkspaceManager`
+opens one new chat with the sidebar hidden until that chat's first message. Desktop only: setup is about this
+computer, so a browser tab, the phone and a second window never show it. Tests:
+`src/renderer/src/store/firstRunSetup.test.ts`. The agents step's installs run in `src/renderer/src/components/setup/setupAgents.ts`, so that one keeps
+going after Continue; the look and behaviour steps' helpers are `setupThemes.ts` and `setupBehave.ts` beside it. Tests:
+`src/renderer/src/components/setup/setupAgents.test.ts`, `src/renderer/src/components/setup/setupThemesAndBehave.test.ts`.
+
+Setup's other-computers step (`src/renderer/src/components/setup/steps/machines.tsx`, its rules in
+`src/renderer/src/components/setup/steps/machinesModel.ts`) reuses Settings ▸ Remote's tailnet service, pairing dialog
+and machine names, and Settings ▸ Machines' SSH machines, whose connect installs the server. Its SSH parts show only
+when the SSH machines preview is on. Tests: `src/renderer/src/components/setup/steps/machinesModel.test.ts`.
+
+The pack's phone, extensions and plugins sub-steps reuse the services that Settings and the Extensions door use: the
+phone step mints the tailnet pairing code that Settings ▸ Remote makes, the extensions step installs from the extension
+catalogues that Browse reads, and the plugins step searches every plugin source and installs as the install dialog of an
+agent's plugin offer does (`src/renderer/src/components/panels/agentChat/pluginOffer/installChosenPlugin.ts`). What they
+list is `src/renderer/src/components/setup/packSetupModel.ts`, and the plugins shown before a search are the ordered list
+in `src/renderer/src/components/setup/popularPlugins.ts`. Tests:
+`src/renderer/src/components/setup/packSetupModel.test.ts`.
+
+**Setup's clone step** (opened from the projects step): `src/renderer/src/components/setup/steps/clone.tsx`, with its
+logic in `src/renderer/src/components/setup/cloneRepositories.ts`. A row for GitHub (`gh`), GitLab (`glab`) and Gitea,
+Forgejo and Codeberg (`tea`) reads the Version control probe, installs the tool (`versionControl.install`,
+`src/main/forge-cli-install.ts`: Homebrew where it is, else GitHub's checksummed release of `gh` in the app's own
+tool folder) and signs in through the browser (`providers.signIn*`, the flows in
+`src/server/machine/machine-sign-in.ts`, which the desktop's own server serves too). The repositories come a page at a
+time from `versionControl.listRepositories` (`src/main/forge-repositories.ts`), and the ticked ones are cloned with
+`github.clone` and handed to the projects step as `clonedProjects`. The window's calls are
+`src/renderer/src/studio/forgeSetup.ts`. Tests: `src/renderer/src/components/setup/cloneRepositories.test.ts`,
+`src/main/forge-cli-install.test.ts`, `src/main/forge-repositories.test.ts`,
+`src/server/machine/machine-sign-in.test.ts`.
+
 **Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):
 `src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
 `settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's
@@ -810,12 +855,13 @@ row is found once it has a line there), and the field is
 `src/renderer/src/components/settings/settingsSearch.test.ts`,
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 
-**Colour themes** (Settings ▸ Appearance: BuildDog's twelve themes, then the ones that the window's server serves from
+**Colour themes** (Settings ▸ Appearance: BuildDog's fourteen themes, then the ones that the window's server serves from
 extensions, and the theme for each side of System): Dark and Light are the base stylesheet in
-`src/renderer/src/assets/index.css`, keyed on `data-mode`. The other ten are files of colours in `src/shared/themes/`,
+`src/renderer/src/assets/index.css`, keyed on `data-mode`. The other twelve are files of colours in `src/shared/themes/`,
 read by `src/shared/themes/built-in-themes.ts` and completed from their seven required colours by
 `src/shared/themes/complete-theme.ts`. The names and the colour check are in
-`packages/extension-sdk/src/content-themes.ts`. The window sets a theme's colours as variables on the root with
+`packages/extension-sdk/src/content-themes.ts`. BuildDog Light and BuildDog Dark set `sideLines`, which the
+`.side-lines` rule in `index.css` draws as fine diagonal lines over the app rail and the chat list. The window sets a theme's colours as variables on the root with
 `src/renderer/src/hooks/useAppTheme.ts` and `src/renderer/src/utils/themePaint.ts`, and stores a copy that
 `src/renderer/public/boot-theme.js` paints before the first frame. An extension's themes are fetched and checked by
 `src/renderer/src/utils/servedThemes.ts`, listed by `src/renderer/src/components/settings/AppThemePicker.tsx` and

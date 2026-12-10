@@ -23,6 +23,11 @@ import { copy } from '../../shared/copy'
 //   muse login                  a link and a one-time code; finishes on its own
 //   gh auth login --web         a one-time code, then the link; finishes on its own
 //                               (GitHub, for git and pull requests in a container)
+//   glab auth login --device    "First copy your one-time code: …", then the link;
+//                               finishes on its own (GitLab, for first-run setup)
+//   tea login add --oauth       opens the browser itself and prints the link too;
+//                               finishes on its own within a minute (Gitea,
+//                               Forgejo and Codeberg, for first-run setup)
 //
 // A CLI with none of these (opencode's provider picker, an API-key CLI) is not
 // here: the client tells the person the command to run once over SSH.
@@ -38,6 +43,28 @@ export type SignInFlow = {
   args: readonly string[]
   env?: Readonly<Record<string, string>>
   kind: 'device-code' | 'browser' | 'paste'
+  /** How the one-time code looks, where it is not GitHub's `ABCD-1234`. */
+  code?: RegExp
+}
+
+/** GitLab's sign-in, for first-run setup's clone step. */
+export const GITLAB_SIGN_IN = 'gitlab'
+/** Gitea's, Forgejo's and Codeberg's, through `tea`; `gitea:<host>` signs in to a server of the person's own. */
+export const GITEA_SIGN_IN = 'gitea'
+const GITEA_DEFAULT_HOST = 'codeberg.org'
+const HOST = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::\d{1,5})?$/u
+
+/** The `tea` sign-in for one server, by its host name alone, or null when it is not one. */
+export function giteaSignInFlow(host: string): SignInFlow | null {
+  const name = host.trim().toLowerCase()
+  if (!HOST.test(name)) return null
+  return {
+    name: copy.setup.clone.giteaName,
+    binary: 'tea',
+    // `--git-credentials` makes tea git's credential helper for the server, so a clone needs no token here.
+    args: ['login', 'add', '--oauth', '--url', `https://${name}`, '--name', name, '--git-credentials'],
+    kind: 'browser',
+  }
 }
 
 // not-copy-block: A table of the command-line tools that sign in here, whose names are product names and not words.
@@ -54,6 +81,31 @@ export const SIGN_IN_FLOWS: Readonly<Record<string, SignInFlow>> = {
     args: ['auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web'],
     kind: 'device-code',
   },
+  [GITLAB_SIGN_IN]: {
+    name: 'GitLab',
+    binary: 'glab',
+    // The credential helper lets git clone with glab's sign-in, so no token is handed to git here.
+    args: [
+      'auth',
+      'login',
+      '--hostname',
+      'gitlab.com',
+      '--device',
+      '--git-protocol',
+      'https',
+      '--setup-git-credential-helper',
+    ],
+    kind: 'device-code',
+    code: /(?<=one-time code:\s*)[A-Za-z0-9-]{4,16}/u,
+  },
+}
+
+/** The flow a sign-in names: one in the table, or `gitea:<host>` for a server of the person's own. */
+function signInFlow(cli: string): SignInFlow | null {
+  if (Object.hasOwn(SIGN_IN_FLOWS, cli)) return SIGN_IN_FLOWS[cli]
+  if (cli === GITEA_SIGN_IN) return giteaSignInFlow(GITEA_DEFAULT_HOST)
+  if (cli.startsWith(`${GITEA_SIGN_IN}:`)) return giteaSignInFlow(cli.slice(GITEA_SIGN_IN.length + 1))
+  return null
 }
 
 /**
@@ -62,7 +114,7 @@ export const SIGN_IN_FLOWS: Readonly<Record<string, SignInFlow>> = {
  */
 export function signInCli(name: string): string | null {
   // A CLI by its own id: one with a flow here, or a chat's CLI that has none (told its command).
-  if (Object.hasOwn(SIGN_IN_FLOWS, name) || conversationClis().includes(name)) return name
+  if (signInFlow(name) || conversationClis().includes(name)) return name
   return cliForConversationProvider(name)
 }
 
@@ -80,13 +132,16 @@ const START_TIMEOUT_MS = 30_000
 const SIGN_IN_TIMEOUT_MS = 15 * 60_000
 
 /** The link, code and paste prompt in what a login has printed so far. */
-export function readSignInOutput(text: string): { url: string | null; code: string | null; paste: boolean } {
+export function readSignInOutput(
+  text: string,
+  codePattern: RegExp = DEVICE_CODE,
+): { url: string | null; code: string | null; paste: boolean } {
   const plain = text.replace(ESCAPES, '')
   const url = URL.exec(plain)?.[0]?.replace(/[).,]+$/u, '') ?? null
   const afterUrl = url ? plain.slice(plain.indexOf(url) + url.length) : plain
   // Most print the link, then the code; the GitHub CLI prints the code first.
   const code =
-    DEVICE_CODE.exec(afterUrl)?.[0] ?? (url ? DEVICE_CODE.exec(plain.slice(0, plain.indexOf(url)))?.[0] : null)
+    codePattern.exec(afterUrl)?.[0] ?? (url ? codePattern.exec(plain.slice(0, plain.indexOf(url)))?.[0] : null)
   return { url, code: code ?? null, paste: PASTE_PROMPT.test(plain) }
 }
 
@@ -95,6 +150,12 @@ type Running = { child: ChildProcessWithoutNullStreams; done: Promise<SignInDone
 export type SignInDeps = {
   /** Where a CLI's command is on this machine (the login shell's PATH), or null. */
   resolve(binary: string): Promise<string | null>
+  /**
+   * The environment that a login starts with, where it is not this process's.
+   * On the desktop that is an agent's, with the login shell's PATH, so that a
+   * CLI started through `env node` finds node.
+   */
+  env?: () => NodeJS.ProcessEnv
   spawn?: typeof spawn
   platform?: NodeJS.Platform
   /** How long a login asked to end has before it is killed. */
@@ -134,12 +195,12 @@ export function createSignIns(deps: SignInDeps) {
   }
 
   async function start(cli: string): Promise<SignInStarted> {
-    const flow = SIGN_IN_FLOWS[cli]
+    const flow = signInFlow(cli)
     if (!flow) return { ok: false, message: copy.server.machine.machineSignIn.hasNoSignInBuildDog(cli) }
     const binary = await deps.resolve(flow.binary)
     if (!binary) return { ok: false, message: copy.server.machine.machineSignIn.isNotInstalledOnThis(flow.binary) }
     const child = spawnChild(binary, [...flow.args], {
-      env: { ...process.env, ...flow.env },
+      env: { ...(deps.env?.() ?? process.env), ...flow.env },
       stdio: ['pipe', 'pipe', 'pipe'],
       detached: grouped,
     }) as ChildProcessWithoutNullStreams
@@ -149,7 +210,7 @@ export function createSignIns(deps: SignInDeps) {
     const ready = new Promise<void>((resolve) => (settleReady = resolve))
     const take = (chunk: Buffer) => {
       output = (output + chunk.toString('utf8')).slice(-16_384)
-      const read = readSignInOutput(output)
+      const read = readSignInOutput(output, flow.code)
       // Ready once the link is out, and for a device code once the code is too.
       if (read.url && (flow.kind !== 'device-code' || read.code) && (flow.kind !== 'paste' || read.paste))
         settleReady?.()
@@ -179,7 +240,7 @@ export function createSignIns(deps: SignInDeps) {
       running.delete(id)
     })
     await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, START_TIMEOUT_MS).unref?.())])
-    const read = readSignInOutput(output)
+    const read = readSignInOutput(output, flow.code)
     if (!read.url) {
       end(child)
       const finished = await done
