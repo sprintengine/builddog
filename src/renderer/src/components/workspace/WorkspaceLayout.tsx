@@ -1519,11 +1519,17 @@ function WorkspaceLayoutBody({
       // tabs restyled, never a strip turned off: `enableTabStrip` persists through
       // the model and would refit every terminal as the tab count changed.
       const pill = node.isSelected() && tabBandMarks(node) !== null
+      // A workspace with one tab draws no pill: its title stands as plain text
+      // where the pill was, with no close, so that the chat can still be told
+      // by its title while the chat list is hidden (owner ruling 2026-12-09).
+      // It is the same tab, restyled in assets/index.css, for the reason above.
+      const single = pill && countOpenTabs(modelRef.current) === 1
       const tabNameSpan = (
         <span
           className={`min-w-0 truncate ${isLiveTab ? 'font-semibold' : ''}`}
           data-tab-surface={tabSurface}
           {...(pill ? { 'data-tab-pill': '' } : {})}
+          {...(single ? { 'data-tab-single': '' } : {})}
           draggable={canDragOut}
           onDragStart={handleTabDragStart}
           onDragEnd={handleTabDragEnd}

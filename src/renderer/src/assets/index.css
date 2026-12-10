@@ -3364,6 +3364,51 @@ body[data-selection-pane-focused]
   content: none;
 }
 
+/* A workspace with one tab draws no pill and no close (owner ruling
+   2026-12-09). The title stands as plain text where the pill was
+   (`data-tab-single`, WorkspaceLayout), so that the chat can be told by its
+   title while the chat list is hidden. Over a chat it keeps the chat's own
+   ground, so that the conversation scrolling under it does not show through
+   the letters. */
+.flexlayout__layout .flexlayout__tabset_tabbar_outer .flexlayout__tab_button:has([data-tab-single]),
+.flexlayout__layout .flexlayout__tabset_tabbar_outer .flexlayout__tab_button:has([data-tab-single]):hover {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+/* Plain text takes no hover wash, which the selected tab sets with !important. */
+.flexlayout__layout .flexlayout__tab_button:has([data-tab-single]):hover {
+  background-image: none !important;
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer .flexlayout__tab_button:has([data-tab-single][data-tab-surface='agent']),
+.flexlayout__layout .flexlayout__tabset_tabbar_outer .flexlayout__tab_button:has([data-tab-single][data-tab-surface='agent']):hover {
+  background: var(--agent-surface);
+}
+
+.flexlayout__layout .flexlayout__tab_button:has([data-tab-single]) .flexlayout__tab_button_leading,
+.flexlayout__layout .flexlayout__tab_button:has([data-tab-single]) .flexlayout__tab_button_trailing {
+  display: none;
+}
+
+/* With no pill to tuck under, the "+" that hovering the title slides out is a
+   whole pill of its own beside the title, and covers none of it. */
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-tab-single]) .flexlayout__tab_toolbar_sticky_buttons_container {
+  --band-plus-tuck: 0px;
+  margin-left: var(--sem-space-2xs);
+  border-left: 1px solid var(--border-default);
+  border-radius: 999px;
+}
+
+/* A title too long for its tab fades out at the tab's edge and slides under the
+   pointer (`.truncate`). FlexLayout's content box would otherwise hold the
+   whole title's width and push it past the tab's end. */
+.flexlayout__layout .flexlayout__tab_button_content {
+  min-width: 0;
+}
+
 /* The strip's other tabs fold away behind the pill, and come forward as pills of
    their own while the pill is hovered or a key has reached one of them. They
    stay in the strip, a width of nothing, so FlexLayout still measures, drags and
@@ -4366,9 +4411,14 @@ body[data-selection-pane-focused]
    several lines (`line-clamp-*`) keeps them as well: a paragraph has no edge to
    fade into. */
 @supports (animation-timeline: scroll()) {
+  /* Longhands, never the `animation` shorthand: the build's minifier folds a
+     shorthand and its timeline into one `animation` value, which the browser
+     refuses, and the fade was lost in every built app. */
   .truncate {
     text-overflow: clip;
-    animation: truncate-fade linear both;
+    animation-name: truncate-fade;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
     animation-timeline: scroll(self inline);
   }
 
