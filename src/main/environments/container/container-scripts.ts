@@ -15,6 +15,7 @@ import {
   LOGINS_SEEDS,
   LOGINS_VOLUME,
 } from './container-logins'
+import { REPOS_LABEL, REPOS_ROOT, REPOS_VOLUME } from './container-repos'
 import { copy } from '../../../shared/copy'
 
 // The shell scripts a container's host runs (docs/design/container-chats.md),
@@ -165,6 +166,27 @@ export function buildImageScript(image: string, dockerfile: string, context: str
   ].join('\n')
 }
 
+/** The line the build prints once it has read all of itself: the context follows on stdin. */
+export const BUILD_READY_MARKER = '@@BUILD_CONTEXT'
+
+/**
+ * Build Studio's image from a context sent on stdin: a gzipped tar holding
+ * the Dockerfile and the server's files (`imageContextFiles`). The script
+ * says it is ready first, so an SSH machine's shell has read all of it before
+ * any of the context is written (`holdUntil`).
+ */
+export function buildImageFromContextScript(image: string, context: string | null = null): string {
+  return [
+    `echo ${BUILD_READY_MARKER}`,
+    `exec ${dockerCommand(context)} build -q -t ${checkImage(image)} --label ${IMAGE_LABEL}=agent -`,
+  ].join('\n')
+}
+
+/** The architecture Docker on a host runs containers for, as Go names it: `@@arch amd64` or `@@arch arm64`. */
+export function dockerArchScript(context: string | null = null): string {
+  return `echo "@@arch $(${dockerCommand(context)} version --format '{{.Server.Arch}}')"`
+}
+
 /** The volume that is a container's home: its repositories, worktrees and Studio's server, kept across a rebuild. */
 export function homeVolumeName(name: string): string {
   return `${checkName(name)}-home`
@@ -186,6 +208,8 @@ export function runContainerScript(input: {
   context?: string | null
   /** The host's logins volume; a suite names one of its own. */
   loginsVolume?: string
+  /** The host's repository cache, mounted read-only; a suite names one of its own. */
+  reposVolume?: string
 }): string {
   const name = checkName(input.name)
   // not-copy: The machine id is one that BuildDog minted, so only a programming mistake reaches this.
@@ -195,9 +219,11 @@ export function runContainerScript(input: {
   const logins = input.loginsVolume ?? LOGINS_VOLUME
   // not-copy: The logins volume is one that BuildDog named, so only a programming mistake reaches this.
   if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
+  const repos = checkReposVolume(input.reposVolume)
   return [
     `${docker} volume create --label ${CONTAINER_LABEL}=1 --label ${CONTAINER_MACHINE_LABEL}=${input.machineId} ${home} >/dev/null || exit 4`,
     `${docker} volume create --label ${LOGINS_LABEL}=1 ${logins} >/dev/null || exit 4`,
+    `${docker} volume create --label ${REPOS_LABEL}=1 ${repos} >/dev/null || exit 4`,
     [
       `${docker} run -d`,
       `--name ${name}`,
@@ -209,12 +235,22 @@ export function runContainerScript(input: {
       '--security-opt no-new-privileges',
       `-v ${home}:${CONTAINER_HOME}`,
       `-v ${logins}:${LOGINS_ROOT}`,
+      // Read-only: a container clones from the cache and can never write to it.
+      `-v ${repos}:${REPOS_ROOT}:ro`,
       ...Object.entries(LOGINS_ENV).map(([name, value]) => `-e ${name}=${value}`),
       checkImage(input.image),
       // A run that fails ends the script with its failure: nothing after it may claim the container runs.
       '>/dev/null || exit 4',
     ].join(' '),
   ].join('\n')
+}
+
+/** The host's repository cache volume, by the name BuildDog gave it. */
+function checkReposVolume(volume: string | undefined): string {
+  const repos = volume ?? REPOS_VOLUME
+  // not-copy: The cache volume is one that BuildDog named, so only a programming mistake reaches this.
+  if (!/^sprintengine-repos[a-z0-9-]{0,40}$/u.test(repos)) throw new Error('Not a repository cache BuildDog named.')
+  return repos
 }
 
 /**
@@ -231,6 +267,7 @@ export function replaceContainerScript(input: {
   machineId: string
   context?: string | null
   loginsVolume?: string
+  reposVolume?: string
 }): string {
   const name = checkName(input.name)
   const docker = dockerCommand(input.context)
@@ -354,28 +391,133 @@ export function cloneFolderName(address: string): string {
 }
 
 /**
+ * The repository cache for one clone: the host's cache volume, the image the
+ * helper runs (the container's own, so it is on the host already), and the
+ * mirror's folder in the cache (`mirrorName`).
+ */
+export type CloneCache = { volume?: string; image: string; mirror: string; loginsVolume?: string }
+
+/**
  * Clone a repository inside a container, into `CONTAINER_WORK/<folder>`, as
  * the agent's user, with the container's own credentials (none of the
  * host's). git never stops to ask for a password: a repository it cannot
  * reach fails in words. Prints `@@clone ok <path>`, `@@clone exists <path>`
  * or `@@clone failed`.
+ *
+ * With `cache`, the clone goes through the host's repository cache first:
+ * a helper container fetches the repository into its mirror
+ * (`mirrorFetchLines`), then the container clones from the mirror, mounted
+ * read-only in it, as a copy with nothing linking it to the mirror
+ * (`--no-hardlinks`, no alternates), and points `origin` at the repository
+ * itself. It prints `@@cache used` when it did, and `@@cache failed <why>`
+ * when either step failed, and then clones directly, as without a cache.
  */
-export function cloneScript(input: { name: string; address: string; folder: string; context?: string | null }): string {
+export function cloneScript(input: {
+  name: string
+  address: string
+  folder: string
+  context?: string | null
+  cache?: CloneCache | null
+}): string {
   const name = checkName(input.name)
   const docker = dockerCommand(input.context)
   if (!/^[A-Za-z0-9._-]{1,64}$/u.test(input.folder) || input.folder.startsWith('.'))
     // not-copy: The folder name is one that BuildDog derived from the address, so only a programming mistake reaches this.
     throw new Error('Not a folder name BuildDog chose.')
   const path = `${CONTAINER_WORK}/${input.folder}`
+  const exec = `${docker} exec -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} -w ${CONTAINER_HOME} ${name}`
+  const address = shellQuote(input.address)
+  // not-copy-block: This is the shell script that runs inside the container, and its @@ lines are parsed back by the app.
   const inside = [
     `mkdir -p ${CONTAINER_WORK}`,
     `if [ -e ${path} ]; then echo "@@clone exists ${path}"; exit 3; fi`,
+    'if [ -n "$2" ]; then',
+    `  if out="$(git clone -q --no-hardlinks -- "$2" ${path} 2>&1)" && git -C ${path} remote set-url origin "$1"; then`,
+    '    echo "@@cache used"',
+    `    echo "@@clone ok ${path}"`,
+    '    exit 0',
+    '  fi',
+    `  echo "@@cache failed $(printf '%s' "$out" | tail -n 1)"`,
+    `  rm -rf ${path}`,
+    'fi',
     `GIT_TERMINAL_PROMPT=0 git clone -q -- "$1" ${path} && echo "@@clone ok ${path}"`,
   ].join('\n')
+  const lines = [`${docker} start ${name} >/dev/null || exit 125`, "mirror=''"]
+  if (input.cache) {
+    const mirror = checkMirror(input.cache.mirror)
+    lines.push(
+      // A folder already there is said before the cache is fetched into for nothing.
+      `if ${exec} test -e ${path}; then echo "@@clone exists ${path}"; exit 3; fi`,
+      `if said="$(${mirrorFetchCommand(docker, input.cache)} ${address} 2>&1)"; then`,
+      `  mirror=${REPOS_ROOT}/${mirror}`,
+      'else',
+      `  echo "@@cache failed $(printf '%s' "$said" | tail -n 1)"`,
+      'fi',
+    )
+  }
+  lines.push(`${exec} sh -c ${shellQuote(inside)} sh ${address} "$mirror" || echo "@@clone failed"`)
+  return lines.join('\n')
+}
+
+/** A mirror's folder in the cache, by the name BuildDog gave it. */
+function checkMirror(mirror: string): string {
+  // not-copy: The mirror's name is one that BuildDog derived from the address, so only a programming mistake reaches this.
+  if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,80}\.git$/u.test(mirror)) throw new Error('Not a mirror name BuildDog chose.')
+  return mirror
+}
+
+/**
+ * The helper that fetches a repository into its mirror in the cache, as one
+ * command that takes the repository's address as its last word: a container
+ * removed as soon as it ends, made like every other (no capabilities, the
+ * agent's user, BuildDog's label), with the cache mounted writable and the
+ * host's sign-ins read-only. It is the only thing that ever writes to the cache.
+ *
+ * The sign-ins volume is one that every container can write to, so nothing
+ * in it may steer the helper: git reads no global or system configuration
+ * (a container could have put a command there, which would then run with the
+ * cache writable), and the one setting it needs, the GitHub CLI as its
+ * credential helper for GitHub, is given on the command line. An address it
+ * cannot reach without a prompt (an SSH key in a container's own home, say)
+ * fails here, and the clone goes on directly.
+ */
+export function mirrorFetchLines(mirror: string): string {
+  const path = `${REPOS_ROOT}/${checkMirror(mirror)}`
+  // not-copy-block: This is the shell script that the helper container runs.
   return [
-    `${docker} start ${name} >/dev/null || exit 125`,
-    `${docker} exec -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} -w ${CONTAINER_HOME} ${name} sh -c ${shellQuote(inside)} sh ${shellQuote(input.address)} || echo "@@clone failed"`,
+    'export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1',
+    "export GIT_SSH_COMMAND='ssh -o BatchMode=yes'",
+    'g() { git -c credential.helper= -c \'credential.https://github.com.helper=!/usr/local/bin/gh auth git-credential\' "$@"; }',
+    // Two clones of one repository at once take turns on its mirror.
+    `exec 9>${path}.lock && flock -w 600 9 || { echo "the cache is busy" >&2; exit 3; }`,
+    `[ -d ${path} ] || git init -q --bare ${path} || exit 3`,
+    `g -C ${path} fetch -q --prune --no-write-fetch-head "$1" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*' || exit 3`,
+    // The repository's default branch, which a clone from the mirror checks out.
+    `head="$(g ls-remote --symref "$1" HEAD | sed -n 's|^ref: refs/heads/\\(.*\\)\tHEAD$|\\1|p')"`,
+    `if [ -n "$head" ]; then git -C ${path} symbolic-ref HEAD "refs/heads/$head" || exit 3; fi`,
   ].join('\n')
+}
+
+function mirrorFetchCommand(docker: string, cache: CloneCache): string {
+  const repos = checkReposVolume(cache.volume)
+  const logins = cache.loginsVolume ?? LOGINS_VOLUME
+  // not-copy: The logins volume is one that BuildDog named, so only a programming mistake reaches this.
+  if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
+  return [
+    `${docker} volume create --label ${REPOS_LABEL}=1 ${repos} >/dev/null &&`,
+    `${docker} run --rm`,
+    `--label ${CONTAINER_LABEL}=1`,
+    '--cap-drop ALL',
+    '--security-opt no-new-privileges',
+    `-u ${CONTAINER_USER}`,
+    `-e HOME=${CONTAINER_HOME}`,
+    `-w ${CONTAINER_HOME}`,
+    `-v ${logins}:${LOGINS_ROOT}:ro`,
+    `-v ${repos}:${REPOS_ROOT}`,
+    ...Object.entries(LOGINS_ENV).map(([name, value]) => `-e ${name}=${value}`),
+    checkImage(cache.image),
+    `sh -c ${shellQuote(mirrorFetchLines(cache.mirror))} sh`,
+  ].join(' ')
 }
 
 /**

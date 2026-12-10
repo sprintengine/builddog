@@ -17,14 +17,18 @@ import { join } from 'node:path'
 import { afterAll, test } from 'vitest'
 
 import {
+  BUILD_READY_MARKER,
+  buildImageFromContextScript,
   buildImageScript,
   cloneAddress,
   cloneFolderName,
   cloneScript,
+  dockerArchScript,
   dockerCommand,
   dockerStatusScript,
   EXEC_READY_MARKER,
   execSessionScript,
+  mirrorFetchLines,
   prepareLoginsScript,
   replaceContainerScript,
   parseDockerStatus,
@@ -53,7 +57,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }))
  */
 const BASE = join(scratch, 'base')
 mkdirSync(BASE, { recursive: true })
-for (const tool of ['sed', 'cat', 'mktemp', 'rm', 'tr', 'printf']) {
+for (const tool of ['sed', 'cat', 'mktemp', 'rm', 'tr', 'printf', 'tail']) {
   const found = ['/usr/bin', '/bin']
     .map((dir) => join(dir, tool))
     .find((path) => {
@@ -180,11 +184,17 @@ test('a container is made without capabilities, with its home and the host login
   assert.match(run, /\ndocker --context colima run -d /u)
   assert.match(run, / --cap-drop ALL --security-opt no-new-privileges /u)
   assert.match(run, /--label sprintengine\.studio\.container=1 /u)
-  // Its own home and the host's logins, both Studio's volumes; nothing of the host's folders is mounted.
+  // Its own home, the host's logins and the host's repository cache, read-only: Studio's volumes.
+  // Nothing of the host's folders is mounted.
   assert.deepEqual(run.match(/-v \S+/gu), [
     '-v sprintengine-0123456789abcdef-home:/home/node',
     '-v sprintengine-logins:/studio-logins',
+    '-v sprintengine-repos:/studio-repos:ro',
   ])
+  assert.match(run, /docker --context colima volume create --label sprintengine\.studio\.repos=1 sprintengine-repos /u)
+  assert.throws(() =>
+    runContainerScript({ name: NAME, image: IMAGE, machineId: '0123456789abcdef', reposVolume: 'other; id' }),
+  )
   assert.match(
     run,
     /docker --context colima volume create --label sprintengine\.studio\.logins=1 sprintengine-logins /u,
@@ -221,6 +231,24 @@ test('the image is built from the Dockerfile carried in the script, so a host is
   )
   assert.equal(execFileSync('cat', [join(scratch, 'received-dockerfile')], { encoding: 'utf8' }), dockerfile)
   assert.throws(() => buildImageScript(IMAGE, 'FROM x\nSPRINTENGINE_DOCKERFILE_END_7f3a\n'))
+})
+
+test('an image that carries the server is built from a context sent after the script says it is ready', async () => {
+  const dir = fakeBin('build-context', {
+    docker: 'case "$1" in version) echo arm64 ;; *) cat > "$HOME/received-context"; echo "args: $*" ;; esac',
+  })
+  const script = buildImageFromContextScript(IMAGE, 'colima')
+  assert.equal(script.split('\n')[0], `echo ${BUILD_READY_MARKER}`)
+  const fakeDocker = script.replace('docker --context colima', 'docker')
+  const result = await runOnHost(runnerFor(dir), fakeDocker, { input: 'the context' })
+  assert.match(
+    result.stdout,
+    /args: build -q -t sprintengine-studio-agent:0123456789ab --label sprintengine\.studio\.image=agent -/u,
+  )
+  assert.equal(readFileSync(join(scratch, 'received-context'), 'utf8'), 'the context')
+  const arch = await runOnHost(runnerFor(dir), dockerArchScript())
+  assert.equal(arch.stdout.trim(), '@@arch arm64')
+  assert.throws(() => buildImageFromContextScript('x; id'))
 })
 
 test("a container is removed only when it carries Studio's label, and called gone only when Docker says so", async () => {
@@ -294,7 +322,8 @@ test('a clone runs inside as the agent, with no password prompt, and never over 
   )
   assert.match(result.stdout, /GIT_TERMINAL_PROMPT=0 git clone -q -- "\$1" \/home\/node\/work\/app/u)
   assert.match(result.stdout, /if \[ -e \/home\/node\/work\/app \]; then echo "@@clone exists/u)
-  assert.match(result.stdout, / sh https:\/\/github\.com\/acme\/app\.git$/mu)
+  // The address, and an empty mirror: without a cache the container clones directly.
+  assert.match(result.stdout, / sh https:\/\/github\.com\/acme\/app\.git $/mu)
 })
 
 test('what deleting a container would lose: unpushed branches, uncommitted changes, detached commits and stashes', async () => {
@@ -461,4 +490,111 @@ test('the logins volume is readied once a container is made: every folder, first
   writeFileSync(join(logins, 'claude', '.claude.json'), '{"signedIn":true}\n')
   run()
   assert.equal(readFileSync(join(logins, 'claude', '.claude.json'), 'utf8'), '{"signedIn":true}\n')
+})
+
+const CACHE = { image: IMAGE, mirror: 'app-0123456789abcdef.git' }
+
+test("a clone through the host's cache: a helper fetches into the mirror, and the container copies from it, read-only", () => {
+  const script = cloneScript({
+    name: NAME,
+    address: "https://example.com/it's $(here).git",
+    folder: 'app',
+    context: 'colima',
+    cache: CACHE,
+  })
+  const helper = script.split('\n').find((line) => line.includes(' run --rm '))!
+  // The helper: Studio's label, no capabilities, the agent's user, the cache writable and the sign-ins read-only.
+  assert.match(
+    helper,
+    /docker --context colima volume create --label sprintengine\.studio\.repos=1 sprintengine-repos /u,
+  )
+  assert.match(
+    helper,
+    / --label sprintengine\.studio\.container=1 --cap-drop ALL --security-opt no-new-privileges -u node /u,
+  )
+  assert.deepEqual(helper.match(/-v \S+/gu), [
+    '-v sprintengine-logins:/studio-logins:ro',
+    '-v sprintengine-repos:/studio-repos',
+  ])
+  assert.ok(helper.includes(` ${IMAGE} sh -c `))
+  // The address is one quoted word wherever it goes.
+  assert.equal(script.split(`'https://example.com/it'\\''s $(here).git'`).length - 1, 2)
+  // Nothing a container could have written to the shared sign-ins steers the helper's git.
+  const fetch = mirrorFetchLines(CACHE.mirror)
+  assert.match(fetch, /GIT_CONFIG_GLOBAL=\/dev\/null GIT_CONFIG_NOSYSTEM=1/u)
+  assert.match(fetch, /fetch -q --prune --no-write-fetch-head "\$1" '\+refs\/heads\/\*:refs\/heads\/\*'/u)
+  assert.match(fetch, /flock -w 600 9/u)
+  // The container's own step: a copy of the mirror, with its remote set to the repository itself.
+  assert.ok(script.includes('git clone -q --no-hardlinks -- "$2" /home/node/work/app'))
+  assert.ok(script.includes('git -C /home/node/work/app remote set-url origin "$1"'))
+  assert.ok(script.includes('mirror=/studio-repos/app-0123456789abcdef.git'))
+  // Names spelled bare are checked.
+  assert.throws(() => cloneScript({ name: NAME, address: 'x', folder: 'app', cache: { ...CACHE, mirror: '../x.git' } }))
+  assert.throws(() => cloneScript({ name: NAME, address: 'x', folder: 'app', cache: { ...CACHE, image: 'x; id' } }))
+  assert.throws(() => cloneScript({ name: NAME, address: 'x', folder: 'app', cache: { ...CACHE, volume: 'v; id' } }))
+})
+
+/** A stand-in `docker` whose helper run answers as told; `exec` runs the container's own step here, in `$HOME`. */
+function cacheDocker(name: string, helper: string): string {
+  return fakeBin(name, {
+    docker: [
+      'case "$1" in',
+      '  start|volume) exit 0 ;;',
+      `  run) ${helper} ;;`,
+      // `exec -u node -e HOME=… -w … <name> test -e <path>` or `… <name> sh -c <script> sh <address> <mirror>`.
+      '  exec) shift 8; case "$1" in test) exit 1 ;; sh) shift 3; printf "%s\n" "$@" > "$HOME/exec-args" ;; esac ;;',
+      'esac',
+    ].join('\n'),
+  })
+}
+
+test('a clone whose cache step fails says so and clones directly; one whose cache worked is given the mirror', async () => {
+  const failed = await runOnHost(
+    runnerFor(cacheDocker('cache-failed', 'echo "fatal: could not read Username" >&2; exit 3')),
+    cloneScript({ name: NAME, address: 'https://github.com/acme/app.git', folder: 'app', cache: CACHE }),
+  )
+  assert.match(failed.stdout, /^@@cache failed fatal: could not read Username$/mu)
+  // The container's step is given no mirror, so it clones the repository directly.
+  assert.equal(readFileSync(join(scratch, 'exec-args'), 'utf8'), 'sh\nhttps://github.com/acme/app.git\n\n')
+  const worked = await runOnHost(
+    runnerFor(cacheDocker('cache-worked', 'exit 0')),
+    cloneScript({ name: NAME, address: 'https://github.com/acme/app.git', folder: 'app', cache: CACHE }),
+  )
+  assert.doesNotMatch(worked.stdout, /@@cache failed/u)
+  assert.equal(
+    readFileSync(join(scratch, 'exec-args'), 'utf8'),
+    'sh\nhttps://github.com/acme/app.git\n/studio-repos/app-0123456789abcdef.git\n',
+  )
+})
+
+test("the container's step: a copy of the mirror that keeps working without it, its remote the repository itself", () => {
+  // The container's own lines, run here against a real mirror in place of the cache.
+  const script = cloneScript({ name: NAME, address: 'https://github.com/acme/app.git', folder: 'app', cache: CACHE })
+  const quoted = [...script.matchAll(/sh -c ('(?:[^']|'\\'')*') sh /gu)].at(-1)![1]!
+  const inside = execFileSync('/bin/sh', ['-c', `printf %s ${quoted}`], { encoding: 'utf8' })
+  const home = join(scratch, 'clone-home')
+  mkdirSync(home, { recursive: true })
+  const git = (args: string[], cwd = home) =>
+    execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' } }).trim()
+  git(['init', '-q', '-b', 'main', 'source'])
+  git(
+    ['-c', 'user.name=Dev', '-c', 'user.email=dev@example.com', 'commit', '-q', '--allow-empty', '-m', 'first'],
+    join(home, 'source'),
+  )
+  git(['clone', '-q', '--mirror', 'source', 'mirror.git'])
+  const local = inside.replaceAll('/home/node/work', join(home, 'work'))
+  const out = execFileSync(
+    '/bin/sh',
+    ['-c', local, 'sh', 'https://github.com/acme/app.git', join(home, 'mirror.git')],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' },
+    },
+  )
+  assert.match(out, /^@@cache used$/mu)
+  const clone = join(home, 'work', 'app')
+  assert.equal(git(['remote', 'get-url', 'origin'], clone), 'https://github.com/acme/app.git')
+  rmSync(join(home, 'mirror.git'), { recursive: true, force: true })
+  git(['fsck', '--no-progress', '--no-dangling'], clone)
+  assert.equal(git(['log', '-1', '--format=%s'], clone), 'first')
 })
