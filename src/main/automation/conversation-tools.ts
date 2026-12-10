@@ -230,6 +230,8 @@ export function installProjection(view: WorktreeDependencyInstallView): Record<s
 }
 
 export function createConversationTools(deps: ConversationToolsDeps): McpToolRegistration[] {
+  // Creates in a fresh container still in flight, by caller and request.
+  const containerCreates = new Map<string, Promise<ContainerChatOutcome>>()
   // Where a chat or project lives, by one lookup: this core, or another environment's Studio.
   const placeOf = async (
     ref: { environmentId: string | null; chatId: string | null },
@@ -620,11 +622,28 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         if (containerPlace) {
           if (!deps.createInContainer)
             return toolError('unavailable', copy.main.studioRpc.studioConversationBackend.thisComputerMakesNoContainers)
-          const made = await deps.createInContainer({
+          const input = {
             place: containerPlace,
             workspaceId: noProject ? null : (place.workspaceId ?? workspaceId),
             request,
-          })
+          }
+          // A retry of a create still in flight (a client that gave up waiting on an image build) joins it, as
+          // the router's `creating` map joins a window's, so one request makes one container.
+          const key = JSON.stringify([context?.metadata ?? null, input])
+          let pending = containerCreates.get(key)
+          if (!pending) {
+            const started = deps.createInContainer(input).catch((error: unknown): ContainerChatOutcome => ({
+              ok: false,
+              code: 'conversation_start_failed',
+              message: error instanceof Error ? error.message : String(error),
+            }))
+            pending = started
+            containerCreates.set(key, started)
+            void started.then(() => {
+              if (containerCreates.get(key) === started) containerCreates.delete(key)
+            })
+          }
+          const made = await pending
           if (!made.ok) return toolError(made.code, made.message)
           return containerAnswer(made.conversation, containerPlace)
         }

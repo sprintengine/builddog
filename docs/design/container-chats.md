@@ -527,8 +527,10 @@ there first. The answer carries the chat's address,
 `<environmentId>:<workspaceId>`, which the other conversation tools take as
 `chat`. The calling agent is not told when the chat's turn ends, because
 this desktop does not hear that chat's events. It follows the chat with
-`conversation.wait` instead. Nothing limits how many containers an agent
-makes.
+`conversation.wait` instead. A retry from the same caller with the same
+request, sent while the first is still being made (as a client that gave up
+waiting on an image build sends one), joins the first, so it makes no second
+container. Nothing limits how many containers an agent makes.
 
 The other conversation tools reach a container's chat by its `ssh:` route,
 as they reach an SSH machine's chat, and act on the server in the container.

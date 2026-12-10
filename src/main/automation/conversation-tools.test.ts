@@ -383,6 +383,26 @@ test("conversation.create refuses a container with the protocol's rules, and say
   })
 })
 
+test('a retried create in a container joins the one in flight, so one request makes one container', async () => {
+  let asked = 0
+  let finish: (outcome: { ok: false; code: string; message: string }) => void = () => undefined
+  const create = containerTool(() => {
+    asked += 1
+    return new Promise((resolve) => (finish = resolve))
+  })
+  const args = { workspaceId: 'ws-1', prompt: 'hi', container: { place: { kind: 'local' } } }
+  const first = create.handler(args, agentCaller)
+  const retry = create.handler({ ...args }, agentCaller)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(asked, 1)
+  finish({ ok: false, code: 'conversation_start_failed', message: 'Docker is not running.' })
+  assert.deepEqual(await first, await retry)
+  // Once it has answered, the same request is a new one.
+  void create.handler(args, agentCaller)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(asked, 2)
+})
+
 /** The launch requests as they were, but for who started them and what their prompt is (asserted where it matters). */
 function withoutStarter<T>(requests: T[]): T[] {
   return requests.map((request) => {
