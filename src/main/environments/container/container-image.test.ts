@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'vitest'
 
 import {
@@ -14,6 +16,23 @@ import {
 // this computer (docs/design/container-chats.md): a pinned base, one layer per
 // agent in a fixed order, pinned npm versions, scripts outside the home.
 
+/** The Claude Code that the installed Agent SDK is paired with, read from its package as npm left it. */
+const SDK_CLAUDE_CODE = (
+  JSON.parse(readFileSync(join(process.cwd(), 'node_modules/@anthropic-ai/claude-agent-sdk/package.json'), 'utf8')) as {
+    claudeCodeVersion: string
+  }
+).claudeCodeVersion
+
+test('the image’s Claude Code is the one that the Agent SDK is paired with, so the SDK never finds it too old', () => {
+  assert.match(SDK_CLAUDE_CODE, /^\d+\.\d+\.\d+$/u)
+  const image = imageFor(['claude-code'])
+  assert.deepEqual(image.agents, [{ cli: 'claude-code', name: 'Claude Code', version: SDK_CLAUDE_CODE }])
+  assert.match(
+    image.dockerfile,
+    new RegExp(`^RUN npm install -g "@anthropic-ai/claude-code@${SDK_CLAUDE_CODE.replaceAll('.', '\\.')}" `, 'mu'),
+  )
+})
+
 test('one layer per agent, in a fixed order whatever order they were set up in, after a pinned base', () => {
   const one = imageFor(['codex', 'claude-code'])
   const other = imageFor(['claude-code', 'codex'])
@@ -22,12 +41,12 @@ test('one layer per agent, in a fixed order whatever order they were set up in, 
   assert.match(one.dockerfile, /^FROM node:22-bookworm-slim@sha256:[a-f0-9]{64}$/mu)
   const layers = one.dockerfile.split('\n').filter((line) => line.startsWith('RUN npm install -g'))
   assert.deepEqual(layers, [
-    'RUN npm install -g "@anthropic-ai/claude-code@2.1.325" && npm cache clean --force',
+    `RUN npm install -g "@anthropic-ai/claude-code@${SDK_CLAUDE_CODE}" && npm cache clean --force`,
     'RUN npm install -g "@openai/codex@0.169.0" && npm cache clean --force',
   ])
   assert.deepEqual(
     one.agents.map((agent) => `${agent.name} ${agent.version}`),
-    ['Claude Code 2.1.325', 'Codex 0.169.0'],
+    [`Claude Code ${SDK_CLAUDE_CODE}`, 'Codex 0.169.0'],
   )
   // A changed set is another image; the base it starts from is the same.
   const more = imageFor(['codex', 'claude-code', 'grok'])

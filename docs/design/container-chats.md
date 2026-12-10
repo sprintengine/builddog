@@ -181,7 +181,14 @@ the container's host. A base layer (Node 22 pinned by digest, git, ripgrep,
 and the GitHub CLI checked against its published digest), then one layer per
 agent in a fixed order, so a changed set rebuilds only from its first
 difference. Claude Code, Codex, OpenCode and Grok are npm packages at the
-versions this build of BuildDog pins. Cursor, Kimi Code and Muse install only
+versions this build of BuildDog pins. Claude Code's version is not a pin of
+its own: it is the one that the Agent SDK in this build names as its pair
+(`claudeCodeVersion` in the SDK's package). The server in the container
+drives Claude Code through that SDK, and the SDK ends a session with a Claude
+Code older than it expects, so an image with its own pin would stop every
+chat once the SDK moved past it. An SDK update changes the Dockerfile, and so
+the tag, and the next container on each host gets a new image with no step
+by hand. Cursor, Kimi Code and Muse install only
 with their own scripts, which take the newest build when the image is built.
 Each script installs under `/opt`, outside
 the home volume, which a new image would never reach. An agent with no Linux

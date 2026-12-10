@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto'
 
+// The Agent SDK names the Claude Code that it is paired with. The package
+// exports no path to this file, so it is read by its place in node_modules.
+import { claudeCodeVersion as SDK_CLAUDE_CODE_VERSION } from '../../../../node_modules/@anthropic-ai/claude-agent-sdk/package.json'
 import type { ContainerImagePlan } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
 import { hexToken, NODE_RUNTIME_REL, plainToken, serverTreeName } from '../../hosts/remote-install'
@@ -65,9 +68,31 @@ type AgentRecipe = { cli: string; name: string; binary: string } & (
   { npm: string; version: string } | { script: string; dir: string; linkFrom: string }
 )
 
+/**
+ * The Claude Code that the image installs: the one that the Agent SDK in this
+ * build is paired with. The server in the container drives Claude Code
+ * through that SDK, and the SDK refuses a Claude Code that is older than it
+ * expects, so the image takes its version from the SDK rather than from a pin
+ * of its own that could fall behind. An SDK update changes the Dockerfile, and
+ * so the image's tag, and the next container on each host gets a new image.
+ */
+export const IMAGE_CLAUDE_CODE_VERSION = plainVersion(SDK_CLAUDE_CODE_VERSION)
+
+function plainVersion(version: unknown): string {
+  if (typeof version === 'string' && /^\d+\.\d+\.\d+$/u.test(version)) return version
+  // not-copy: Only a broken Agent SDK package reaches this, and the image's test fails on it first.
+  throw new Error(`The Agent SDK names no plain Claude Code version (${String(version)}).`)
+}
+
 // not-copy-block: The table holds the product names of the agent command-line tools that the image installs.
 const AGENTS: readonly AgentRecipe[] = [
-  { cli: 'claude-code', name: 'Claude Code', npm: '@anthropic-ai/claude-code', version: '2.1.325', binary: 'claude' },
+  {
+    cli: 'claude-code',
+    name: 'Claude Code',
+    npm: '@anthropic-ai/claude-code',
+    version: IMAGE_CLAUDE_CODE_VERSION,
+    binary: 'claude',
+  },
   { cli: 'codex', name: 'Codex', npm: '@openai/codex', version: '0.169.0', binary: 'codex' },
   { cli: 'opencode', name: 'OpenCode', npm: 'opencode-ai', version: '1.19.5', binary: 'opencode' },
   { cli: 'grok', name: 'Grok', npm: '@xai-official/grok', version: '1.0.77', binary: 'grok' },
