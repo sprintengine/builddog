@@ -6,7 +6,7 @@
 // artifact, and opens, updates or closes the issue that tracks a problem.
 //
 //   node scripts/perf/nightly-report.mjs --tonight <sha> [--last-night <sha>]
-//        [--launch-size <file>] [--wire <file>] [--ab <dir>] [--skip-timings <reason>]
+//        [--launch-size <file>] [--wire <file>] [--memory <file>] [--ab <dir>] [--skip-timings <reason>]
 //        [--out <file>] [--summary <file>] [--repository <owner/name>] [--run-url <url>]
 //        [--dry-run] [--open-issue <number>]
 //   node scripts/perf/nightly-report.mjs --calibrate --tonight <sha> --ab <dir> [--summary <file>]
@@ -20,6 +20,10 @@
 // the comparison uses NIGHTLY_THRESHOLD below, which comes from calibration
 // runs. With TIMINGS_CALIBRATED off, a slower timing goes to the job summary
 // only: it opens no issue and adds no comment.
+//
+// The memory of an idle app (scripts/measure-memory.mjs) is measured on
+// tonight's commit alone and only reported: it has no ceiling yet, and one
+// launch on each side would be too few to compare.
 //
 // Tonight is incomplete when a measuring step left no metrics file, left one
 // that cannot be read, or left a file with no figures in it, when a suite of
@@ -110,13 +114,16 @@ export function checkCounts(file, ceilings) {
 /**
  * Everything that tonight measured, judged. `inputs` holds what was read:
  * `counts.<key>` is a loaded metrics file (or its error) with its ceilings,
- * `ab` is the pair of comparison files (or an error), and `skipTimings` is the
- * reason that the comparison did not run, when it was skipped on purpose.
+ * `memory` is the loaded memory file (or its error), left out when memory was
+ * not part of the run, `ab` is the pair of comparison files (or an error), and
+ * `skipTimings` is the reason that the comparison did not run, when it was
+ * skipped on purpose.
  */
 export function judge({
   tonight,
   lastNight = null,
   counts,
+  memory,
   ab,
   skipTimings = null,
   timingsCalibrated = TIMINGS_CALIBRATED,
@@ -132,6 +139,19 @@ export function judge({
     const rows = checkCounts(loaded.file, loaded.ceilings)
     if (rows.length === 0) problems.push(`The ${name} figures file holds no figures.`)
     countRows.push(...rows)
+  }
+
+  let memoryReport = null
+  if (memory !== undefined) {
+    if (!memory || memory.error) {
+      problems.push(
+        `The memory figures are missing: ${memory?.error ?? 'the step did not run'}. Run \`npm run measure:memory\`.`,
+      )
+    } else {
+      const rows = Object.entries(memory.file.metrics).map(([name, { value, unit }]) => ({ name, value, unit }))
+      if (rows.length === 0) problems.push('The memory figures file holds no figures.')
+      memoryReport = { idleSeconds: memory.file.memory?.idleSeconds ?? null, rows }
+    }
   }
 
   let timings = null
@@ -168,6 +188,7 @@ export function judge({
     problems,
     counts: countRows,
     overCounts,
+    memory: memoryReport,
     failedChecks,
     timings,
     slower,
@@ -268,6 +289,13 @@ export function summaryMarkdown(report, context = {}) {
       const verdict = row.ceiling === null ? 'has no ceiling' : row.over ? 'above its ceiling' : 'within its ceiling'
       lines.push(`| ${row.name} | ${amount(row.ceiling, row.unit)} | ${amount(row.value, row.unit)} | ${verdict} |`)
     }
+    lines.push('')
+  }
+
+  if (report.memory && report.memory.rows.length > 0) {
+    const idle = report.memory.idleSeconds === null ? '' : ` after ${report.memory.idleSeconds} idle seconds`
+    lines.push(`| Memory${idle} | Tonight |`, '|---|---:|')
+    for (const row of report.memory.rows) lines.push(`| ${row.name} | ${amount(row.value, row.unit)} |`)
     lines.push('')
   }
 
@@ -427,6 +455,7 @@ function parseArgs(argv) {
     lastNight: null,
     launchSize: null,
     wire: null,
+    memory: null,
     ab: null,
     skipTimings: null,
     out: null,
@@ -445,6 +474,7 @@ function parseArgs(argv) {
     '--last-night': 'lastNight',
     '--launch-size': 'launchSize',
     '--wire': 'wire',
+    '--memory': 'memory',
     '--ab': 'ab',
     '--skip-timings': 'skipTimings',
     '--out': 'out',
@@ -585,6 +615,7 @@ function main(argv) {
       launch: loadCounts(args.launchSize, args.launchCeilings),
       wire: loadCounts(args.wire, args.wireCeilings),
     },
+    memory: loadMetrics(args.memory),
     ab: args.skipTimings ? null : loadAb(args.ab),
     skipTimings: args.skipTimings,
   })

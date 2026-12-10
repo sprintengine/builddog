@@ -14,6 +14,7 @@ import {
   type ExtensionHookSource,
   type ExtensionHooks,
 } from './extension-hooks'
+import { flushWorkerLogs } from '../workers/worker-log'
 
 // Extensions' hooks, run by the chain against real worker processes: each
 // extension that lists a point, in the order of its install key, as the
@@ -209,6 +210,7 @@ test('extensions run in the order of their install keys, each seeing the last on
     failed: false,
   })
   let thirdLog = ''
+  await flushWorkerLogs()
   try {
     thirdLog = readFileSync(join(harness!.logDir, 'local.c-third.log'), 'utf8')
   } catch {

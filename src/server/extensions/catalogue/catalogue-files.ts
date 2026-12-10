@@ -251,6 +251,11 @@ export function lockReleases(
 
 // ── The kill list ───────────────────────────────────────────────────────────
 
+/** Where the kill list is kept, so that a reader can tell from the file on disk when it was written again. */
+export function killListCachePath(dataDir: string): string {
+  return join(dataDir, FILES.killList)
+}
+
 export function readKillListCacheSync(dataDir: string): KillList | null {
   const raw = readJsonSync(dataDir, FILES.killList)
   if (raw === null) return null

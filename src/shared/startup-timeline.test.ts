@@ -110,6 +110,32 @@ test('startup-timeline', async () => {
     assert.equal(spans.has('time-to-app'), false, 'no reveal mark, no time-to-app claim')
   }
 
+  // The server's start is a span of its own, from its fork to its ready, and a
+  // boot is not complete until the server has said ready.
+  {
+    const { timeline, reports, fireTimeout } = collector()
+    timeline.record('main.process-start', ORIGIN)
+    timeline.record('main.app-ready', ORIGIN + 300)
+    timeline.record('main.server-forked', ORIGIN + 310)
+    timeline.record('main.server-ready', ORIGIN + 1_150)
+    fireTimeout()
+    const spans = new Map(reports[0].spans.map((span) => [span.id, span.ms]))
+    assert.equal(spans.get('server-start'), 840)
+    assert.equal(reports[0].missing.includes('main.server-ready'), false)
+  }
+  {
+    const { timeline, reports, fireTimeout } = collector()
+    timeline.record('main.process-start', ORIGIN)
+    timeline.record('main.server-forked', ORIGIN + 310)
+    fireTimeout()
+    assert.equal(reports[0].complete, false)
+    assert.ok(reports[0].missing.includes('main.server-ready'), 'a server that never says ready is named')
+    assert.equal(
+      reports[0].spans.some((span) => span.id === 'server-start'),
+      false,
+    )
+  }
+
   // Rows sort by measured offset, so a phase that lands out of the expected order
   // reads as exactly that.
   {

@@ -41,6 +41,7 @@ import { compileCacheBuildKey, serverCompileCacheArgs } from '../compile-cache'
 import { prefixedId } from '../../shared/random-id'
 import type { StudioBrowserTabs } from '../../server/processes/browser-tabs'
 import { copy } from '../../shared/copy'
+import { markStartup } from '../startup-timeline'
 
 // The shell's half of the Studio server, in its own process, put together: the
 // supervisor that forks and watches it, the log its output goes to, the port
@@ -119,21 +120,26 @@ export function createDesktopServerHost(options: {
     flags: { diagnostics: options.diagnosticsEnabled, sshMachines: sessionSshPreview() },
   })
   const supervisor = createServerSupervisor({
-    fork: () =>
-      forkUtilityServer({
+    fork: () => {
+      // The boot timeline keeps the first fork and the first ready, so a
+      // restart later on does not move them.
+      markStartup('main.server-forked')
+      return forkUtilityServer({
         utilityProcess,
         // Beside main in the same build; inside app.asar when packaged.
         modulePath: join(app.getAppPath(), 'out', 'main', 'studio-server.js'),
         // Where the server keeps its V8 compile cache for this build.
         args: serverCompileCacheArgs(userData, compileCacheBuildKey(mainBuildStamp.builtAt)),
         log,
-      }),
+      })
+    },
     envelope,
     log: say,
   })
   const mirror = createServerStateMirror({ rpc: supervisor.rpc, log: say })
   // Every ready (the first and each restart's) starts the mirror over.
   supervisor.onReady(() => {
+    markStartup('main.server-ready')
     // not-copy: this only goes to the server host's log, which no window shows.
     void mirror.load().catch((error: unknown) => say(`mirror did not load: ${String(error)}`))
     sendWindowHints()

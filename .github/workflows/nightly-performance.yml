@@ -7,14 +7,19 @@ name: Nightly performance
 # labelled `performance`, which it opens on the first bad night, comments on
 # while the nights stay bad, and closes on the first clean night.
 #
-# Two kinds of figure are measured:
+# Three kinds of figure are measured:
 #   - counts, on tonight's commit alone: the JavaScript that a launch loads
 #     (scripts/perf/check-launch-size.mjs) and the bytes and calls that a chat
 #     costs on the wire (scripts/measure-wire.mjs), each held to a ceiling;
 #   - timings, from the startup and time-to-typeable harnesses, with last
 #     night's commit and tonight's built side by side on the same runner and
 #     launched in alternating rounds (scripts/perf/ab.mjs), because a timing
-#     from one runner cannot be compared with a timing from another.
+#     from one runner cannot be compared with a timing from another. The
+#     startup suite includes the time from the server's fork to its ready
+#     message, timed with a cold compile cache because every launch gets a
+#     fresh profile;
+#   - the memory of each process of tonight's app after ninety idle seconds
+#     (scripts/measure-memory.mjs), which is reported and not yet judged.
 #
 # The report (scripts/perf/nightly-report.mjs) is the only judge. A measuring
 # step that fails carries on to the report, which reads the files that the
@@ -190,6 +195,15 @@ jobs:
         working-directory: tonight
         run: npm run measure:wire -- --check --json "$REPORTS/wire.json"
 
+      # One launch, ninety idle seconds, and a reading of every process's
+      # memory. The script ends itself when the app never reports its boot.
+      - name: Measure the memory of an idle app
+        if: ${{ !inputs.calibrate }}
+        timeout-minutes: 10
+        continue-on-error: true
+        working-directory: tonight
+        run: npm run measure:memory -- --json "$REPORTS/memory.json"
+
       - name: Install and build last night's commit
         if: ${{ !inputs.calibrate && needs.resolve.outputs.skip_timings == '' }}
         continue-on-error: true
@@ -232,6 +246,7 @@ jobs:
             --skip-timings "$SKIP_TIMINGS" \
             --launch-size "$REPORTS/launch-size.json" \
             --wire "$REPORTS/wire.json" \
+            --memory "$REPORTS/memory.json" \
             --ab "$REPORTS/ab" \
             --run-url "$RUN_URL" \
             --out "$REPORTS/nightly.json"

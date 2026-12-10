@@ -58,7 +58,9 @@ const words = appCopy.server.extensions.workers.workerManager
 // - Supervision: a worker must say it is ready within ten seconds and answer
 //   each call within thirty. One that crashes is started again after 500 ms,
 //   2 s and 5 s; after the third restart a crash leaves it `errored`, in
-//   Settings and as a bell row, until it is switched off and on.
+//   Settings and as a bell row, until it is switched off and on. Only crashes
+//   that come close together are counted: once it has gone five minutes
+//   without one, the next crash starts the count again.
 // - Stopping: switching it off, uninstalling it or a change to the approval
 //   it was started under stops it without a restart: two seconds for its
 //   shutdown hooks, then it is killed. A call still in flight fails with
@@ -198,6 +200,8 @@ type Entry = {
   state: WorkerRunState
   message?: string
   restarts: number
+  /** When the last failure that counted against its restarts happened, by `Date.now()`. */
+  lastFailureAt: number
   /** Bumped by every stop: a start or restart from before it gives up. */
   generation: number
   starting: Promise<Entry> | null
@@ -231,6 +235,14 @@ const EVENTS_QUEUED_MAX = 256
  * extension hears its events one at a time. The next event starts it again.
  */
 export const WORKER_EVENT_TIMEOUT_MS = 60_000
+
+/**
+ * How long a worker must go without a failure before its next one starts the
+ * count of restarts again. A worker that crashes in a loop crashes well
+ * inside it and is stopped at the usual count. One that crashes now and then
+ * over days is restarted each time instead of being switched off.
+ */
+export const WORKER_CRASH_WINDOW_MS = 5 * 60_000
 
 /**
  * Whether its worker stays running while it is on: a `background` one, and
@@ -451,6 +463,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
       log: teeToDevEvents(spec.extensionId, createWorkerLog(this.options.logDir, spec.extensionId)),
       state: 'idle',
       restarts: 0,
+      lastFailureAt: 0,
       generation: 0,
       starting: null,
       stopping: null,
@@ -1152,6 +1165,9 @@ export class ExtensionWorkers implements KernelWorkerPort {
     const maxRestarts = this.options.maxRestarts ?? WORKER_MAX_RESTARTS
     const backoff = this.options.backoffMs ?? WORKER_RESTART_BACKOFF_MS
     const id = entry.spec.extensionId
+    const now = Date.now()
+    if (now - entry.lastFailureAt >= WORKER_CRASH_WINDOW_MS) entry.restarts = 0
+    entry.lastFailureAt = now
     if (entry.restarts >= maxRestarts) {
       const message = words.stoppedAfterItCrashed(id, entry.restarts, what)
       entry.log(`[studio] ${message}`)

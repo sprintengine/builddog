@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, test } from 'vitest'
+import { afterEach, test, vi } from 'vitest'
 
 import { ownerInvoker, runAsInvoker } from '../../../main/module-host/extension-invocation'
 import type { McpToolResult } from '../../../shared/modules/mcp-tools'
@@ -16,6 +16,7 @@ import {
   WORKER_RESTART_BACKOFF_MS,
   WORKER_SHUTDOWN_GRACE_MS,
 } from './worker-protocol'
+import { flushWorkerLogs } from './worker-log'
 import {
   alive,
   startWorkerHarness,
@@ -38,6 +39,7 @@ const worker = (id: string, extra: Partial<TestExtension> = {}): TestExtension =
 
 let harness: WorkerHarness | null = null
 afterEach(async () => {
+  vi.useRealTimers()
   await harness?.close()
   harness = null
 })
@@ -133,6 +135,7 @@ test('a crash restarts it after each wait in turn; past three restarts it is err
   const refused = await ping('fragile')
   assert.equal(!refused.ok && refused.code, 'extension_unavailable')
   // The waits, in order, as its log says.
+  await flushWorkerLogs()
   const log = readFileSync(join(harness.logDir, 'local.fragile.log'), 'utf8')
   assert.deepEqual(
     [...log.matchAll(/restart (\d) in (\d+)ms/gu)].map((match) => [match[1], match[2]]),
@@ -142,6 +145,57 @@ test('a crash restarts it after each wait in turn; past three restarts it is err
       ['3', '90'],
     ],
   )
+})
+
+/** Kill its running process and wait until a new one runs in its place, or until it is errored. */
+async function crash(id: string): Promise<void> {
+  const running = harness!.workers.status(`local.${id}`)
+  assert.equal(running?.state, 'running', running?.message)
+  const before = running!.pid!
+  process.kill(before, 'SIGKILL')
+  await until(
+    () => {
+      const status = harness!.workers.status(`local.${id}`)
+      return status?.state === 'errored' || (status?.state === 'running' && status.pid !== before)
+    },
+    10_000,
+    'it to run again or be errored',
+  )
+}
+
+test('a worker that crashes once a day for a week is restarted each time and is still running at the end', async () => {
+  // Only the clock that the manager reads is faked. It moves on in real time from each jump.
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true })
+  const start = Date.now()
+  harness = startWorkerHarness([worker('daily', { background: true })], { backoffMs: [10, 10, 10] })
+  await until(() => harness!.workers.status('local.daily')?.state === 'running', 10_000, 'it to start')
+  for (let day = 1; day <= 7; day++) {
+    vi.setSystemTime(start + day * 24 * 60 * 60_000)
+    await crash('daily')
+  }
+  assert.equal(harness.workers.status('local.daily')?.state, 'running')
+  assert.equal(harness.bell.length, 0)
+  await flushWorkerLogs()
+  const log = readFileSync(join(harness.logDir, 'local.daily.log'), 'utf8')
+  assert.deepEqual(
+    [...log.matchAll(/restart (\d) in/gu)].map((match) => match[1]),
+    ['1', '1', '1', '1', '1', '1', '1'],
+    'each crash starts the count again',
+  )
+})
+
+test('crashes that come within the window of one another are counted, and the fourth leaves it errored', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true })
+  const start = Date.now()
+  harness = startWorkerHarness([worker('looping', { background: true })], { backoffMs: [10, 10, 10] })
+  await until(() => harness!.workers.status('local.looping')?.state === 'running', 10_000, 'it to start')
+  for (let minute = 1; minute <= 4; minute++) {
+    vi.setSystemTime(start + minute * 60_000)
+    await crash('looping')
+  }
+  assert.equal(harness.workers.status('local.looping')?.state, 'errored')
+  assert.match(harness.workers.status('local.looping')?.message ?? '', /crashed 4 times/)
+  assert.equal(harness.bell.length, 1)
 })
 
 test('a worker that never says it is ready is stopped at the ready timeout, and counts as a crash', async () => {
@@ -301,6 +355,7 @@ test('the bell row for a worker that keeps crashing names no place on this disk;
   const body = harness.bell[0]!.input.body ?? ''
   assert.doesNotMatch(body, /\/Users\//)
   assert.match(body, /crashed once\. Its log/)
+  await flushWorkerLogs()
   assert.match(
     readFileSync(join(harness.logDir, 'local.leaky.log'), 'utf8'),
     /\/Users\/dev\/\.sprintengine\/extensions\/local\.leaky/,
@@ -322,6 +377,7 @@ test('a call during an idle stop waits for the old process to finish, and the ca
   const again = pid('first')
   const [, after] = await Promise.all([reaping, again])
   assert.notEqual(after, before)
+  await flushWorkerLogs()
   const log = readFileSync(join(harness.logDir, 'local.first.log'), 'utf8')
   assert.ok(
     log.indexOf('worker stopped') < log.lastIndexOf(`worker started (pid ${after})`),

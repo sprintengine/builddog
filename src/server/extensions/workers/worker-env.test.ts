@@ -99,7 +99,8 @@ test('a real worker sees only the allow-list, and runs with no Node flags of Stu
   })
   assert.ok(answer.ok && answer.answer.ok)
   const { keys, execArgv } = answer.answer.result as { keys: string[]; execArgv: string[] }
-  assert.deepEqual(execArgv, [])
+  // Only the cap on its young generation reaches it, none of the flags that the test runner was started with.
+  assert.deepEqual(execArgv, ['--max-semi-space-size=4'])
   assert.ok(keys.includes('PATH'))
   for (const key of keys) {
     assert.ok(

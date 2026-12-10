@@ -212,6 +212,50 @@ test('timings skipped on purpose are not a problem, and the summary says why', (
   assert.match(summaryMarkdown(report, CONTEXT), /The timings were not compared: last night measured the same commit\./)
 })
 
+function memoryFile(metrics = { 'memory.main_mb': { value: 212.5, unit: 'mb' } }) {
+  return { schema: 1, commit: TONIGHT, metrics, memory: { idleSeconds: 90, runs: 1 } }
+}
+
+test('the memory figures are reported in the summary and never make a regression', () => {
+  const report = judge({
+    tonight: TONIGHT,
+    lastNight: LAST_NIGHT,
+    counts: counts(),
+    memory: { file: memoryFile() },
+    ab: abFiles(),
+  })
+  assert.equal(report.status, 'clean')
+  assert.deepEqual(report.memory, { idleSeconds: 90, rows: [{ name: 'memory.main_mb', value: 212.5, unit: 'mb' }] })
+  const summary = summaryMarkdown(report, CONTEXT)
+  assert.match(summary, /\| Memory after 90 idle seconds \| Tonight \|/)
+  assert.match(summary, /\| memory\.main_mb \| 212\.5 mb \|/)
+})
+
+test('a missing or empty memory file makes the night incomplete, and a run without memory is unchanged', () => {
+  const missing = judge({
+    tonight: TONIGHT,
+    lastNight: LAST_NIGHT,
+    counts: counts(),
+    memory: { error: '/tmp/memory.json was not written' },
+    ab: abFiles(),
+  })
+  assert.equal(missing.status, 'incomplete')
+  assert.match(missing.problems.join(' '), /memory figures are missing: \/tmp\/memory\.json was not written/)
+
+  const empty = judge({
+    tonight: TONIGHT,
+    lastNight: LAST_NIGHT,
+    counts: counts(),
+    memory: { file: memoryFile({}) },
+    ab: abFiles(),
+  })
+  assert.equal(empty.status, 'incomplete')
+
+  const without = judge({ tonight: TONIGHT, lastNight: LAST_NIGHT, counts: counts(), ab: abFiles() })
+  assert.equal(without.status, 'clean')
+  assert.equal(without.memory, null)
+})
+
 test('both shapes of ceilings file read the same', () => {
   assert.deepEqual(normaliseCeilings({ 'launch.x': 5 }), { 'launch.x': 5 })
   assert.deepEqual(normaliseCeilings({ schema: 1, ceilings: { 'wire.x': { value: 5, unit: 'count' } } }), {
@@ -271,4 +315,6 @@ test('a dry run prints what it would post, calls nothing, and exits 1 when the n
     /Would open an issue titled "Nightly performance check found a problem", labelled performance/,
   )
   assert.match(run.stdout, /wire figures are missing/)
+  // The workflow always names a memory file, so a run that is not given one is missing it.
+  assert.match(run.stdout, /memory figures are missing: no file was given/)
 })

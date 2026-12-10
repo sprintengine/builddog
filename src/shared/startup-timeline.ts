@@ -25,6 +25,8 @@ export type StartupMarkId =
   | 'main.reveal'
   | 'main.workspaces-prepared'
   | 'main.discovery-settled'
+  | 'main.server-forked'
+  | 'main.server-ready'
   | 'renderer.navigation-start'
   | 'renderer.script-start'
   | 'renderer.third-party-modules-settled'
@@ -46,6 +48,7 @@ const STARTUP_MARKS: readonly StartupMarkSpec[] = [
   { id: 'main.process-start', label: 'main process start', source: 'main' },
   { id: 'main.module-evaluated', label: 'main entry evaluated (modules registered)', source: 'main' },
   { id: 'main.app-ready', label: 'app ready', source: 'main' },
+  { id: 'main.server-forked', label: 'server utility process forked', source: 'main' },
   { id: 'main.splash-shown', label: 'splash window created', source: 'main' },
   { id: 'main.window-created', label: 'main window created', source: 'main' },
   { id: 'renderer.navigation-start', label: 'renderer document navigation start', source: 'renderer' },
@@ -58,6 +61,7 @@ const STARTUP_MARKS: readonly StartupMarkSpec[] = [
     label: 'workspace sync settled, or its loading-screen budget ran out',
     source: 'main',
   },
+  { id: 'main.server-ready', label: 'server said ready', source: 'main' },
   { id: 'main.reveal', label: 'splash closed, main window revealed', source: 'main' },
   { id: 'renderer.module-wiring-settled', label: 'deferred store/module wiring settled', source: 'renderer' },
   { id: 'main.discovery-settled', label: 'boot discovery settled (CLI, editors, updates)', source: 'main' },
@@ -135,6 +139,15 @@ const STARTUP_SPANS: readonly {
     label: 'first paint → app on screen',
     fromId: 'renderer.first-paint',
     toId: 'main.reveal',
+  },
+  {
+    // The server's own start: loading its bundle (from the V8 compile cache
+    // when the profile has one for this build) and composing its services,
+    // until it tells main that it is ready.
+    id: 'server-start',
+    label: 'server fork to server ready',
+    fromId: 'main.server-forked',
+    toId: 'main.server-ready',
   },
   {
     // What the user actually waits through: process start to the app on screen.

@@ -17,6 +17,13 @@ import { copy } from '../../../shared/copy'
 //   would hold a forwarded agent socket that dies with it anyway, and remote
 //   root could use it meanwhile;
 // - keepalive (15 s × 3), so a dead path is noticed within 45 s;
+// - `-C`, ssh's own compression: a session carries the relay's JSON lines and
+//   every window socket inside them, and nothing else compresses that path.
+//   It is the flag and not `Compression=yes`, because an ssh built without
+//   zlib only warns about the flag but refuses the option. A config that says
+//   `Compression no` is overridden, as the other options here are. A session
+//   that rides on a shared `ControlMaster` connection keeps whatever the
+//   master chose when it connected;
 // - `BatchMode=yes` for background reconnects only, so they never raise a
 //   prompt over whatever the person is doing (spec E1.4).
 //
@@ -108,6 +115,7 @@ export function parseDestination(input: string): DestinationCheck {
 // not-copy-block: These are ssh's own command-line options.
 export const SSH_FIXED_OPTIONS = [
   '-T',
+  '-C',
   '-o',
   'RemoteCommand=none',
   '-o',
