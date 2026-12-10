@@ -165,6 +165,14 @@ a code pasted back), as does GitHub's (`gh auth login --web`). OpenCode has
 no login BuildDog can run without a terminal; it is told the command. No
 credential on the host is ever copied in.
 
+GitHub can also be signed in at a place with no container at all. Where Docker
+runs, the place's row in Settings › Machines › Containers has Sign in to
+GitHub. It makes a short-lived container there with the place's logins volume,
+runs the same sign-in in it, and deletes it again, so every chat container made
+there later has the login. While it is signed in, the row says so, which is
+read from the volume by a helper container from the agent image. A clone that
+fails for want of a GitHub sign-in points to that button.
+
 ## The image
 
 Written by BuildDog (`container/container-image.ts`) from the agent CLIs set
@@ -438,10 +446,9 @@ deleted there.
   desktop's New chat.
 - The disk that stopped chat containers hold, with one button to clear the
   ones whose chats are settled.
-- Signing in to an agent or to GitHub at a place, for its chat containers,
-  without a container made by hand. Today that is a hand-made container's
-  Sign in, or a chat's own sign-in failure for an agent; a place that never had
-  a hand-made container has no way to sign in to GitHub.
+- Signing in to an agent at a place, for its chat containers, without a
+  container made by hand. Today that is a hand-made container's Sign in, or a
+  chat's own sign-in failure. GitHub has its own button on the place's row.
 - Copying a repository on this computer into a container.
 - Saving a container and moving it to another machine.
 - A credential proxy that keeps even the logins out.

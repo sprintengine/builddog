@@ -321,3 +321,37 @@ test.skipIf(!DOCKER_TESTS)(
   },
   15 * 60_000,
 )
+
+test.skipIf(!DOCKER_TESTS)(
+  "whether GitHub is signed in is read from the place's logins volume",
+  async () => {
+    const { machines, containers } = setup('github')
+    if (spawnSync('docker', ['image', 'inspect', IMAGE.tag], { stdio: 'ignore' }).status !== 0)
+      execFileSync('docker', ['build', '-q', '-t', IMAGE.tag, '--label', 'sprintengine.studio.image=agent', '-'], {
+        input: DOCKERFILE,
+        stdio: ['pipe', 'ignore', 'inherit'],
+        timeout: 10 * 60_000,
+      })
+    try {
+      docker('volume', 'create', LOGINS)
+      const write = (text: string) =>
+        docker(
+          'run',
+          '--rm',
+          '-v',
+          `${LOGINS}:/studio-logins`,
+          IMAGE.tag,
+          'sh',
+          '-c',
+          `mkdir -p /studio-logins/config/gh && printf '${text}' > /studio-logins/config/gh/hosts.yml`,
+        )
+      write('')
+      assert.equal(await containers.gitHubSignedIn({ kind: 'local' }), false)
+      write('github.com:\\n    user: someone\\n')
+      assert.equal(await containers.gitHubSignedIn({ kind: 'local' }), true)
+    } finally {
+      machines.shutdown()
+    }
+  },
+  15 * 60_000,
+)

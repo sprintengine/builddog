@@ -24,6 +24,7 @@ import {
   cloneAddress,
   cloneFolderName,
   clearCacheLines,
+  gitHubSignedInScript,
   clearRepoCacheScript,
   cloneScript,
   dockerArchScript,
@@ -670,4 +671,12 @@ test("the cache's size is read read-only, it is cleared writable, and a host wit
     clearRepoCacheScript(),
   )
   assert.match(noImage.stdout, /^@@cleared no-image$/mu)
+})
+
+test('whether GitHub is signed in is read from the logins volume, mounted read-only in a helper', () => {
+  const script = gitHubSignedInScript({ loginsVolume: 'sprintengine-logins-test' })
+  assert.match(script, /-v sprintengine-logins-test:\/studio-logins:ro /u)
+  assert.match(script, /\/studio-logins\/config\/gh\/hosts\.yml/u)
+  assert.match(script, /--rm /u)
+  assert.throws(() => gitHubSignedInScript({ loginsVolume: 'other' }))
 })

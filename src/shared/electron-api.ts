@@ -563,6 +563,10 @@ export type ElectronApi = {
   containerRepoCache: (host: ContainerHost) => Promise<RepoCache | null>
   /** Clear a host's repository cache, waiting for any clone that is using it. */
   containerClearRepoCache: (host: ContainerHost) => Promise<SshEnvironmentResult>
+  /** Whether GitHub is signed in on a host's logins volume; null when that could not be read. */
+  containerGitHubSignedIn: (host: ContainerHost) => Promise<boolean | null>
+  /** Sign GitHub in at a host, for every container there, in a container made for it and deleted again. */
+  containerSignInGitHub: (host: ContainerHost) => Promise<SshEnvironmentResult>
   /** What deleting a container would lose: its branches with commits no remote has. */
   containerUnpushed: (id: string) => Promise<ContainerUnpushed>
   /** Start a chat's container again because its chat is used; answered once its server answers. */

@@ -601,6 +601,35 @@ export function parseRepoCache(stdout: string): { bytes: number; mirrors: number
   return { bytes: Number.parseInt(said[1]!, 10) * 1024, mirrors: Number.parseInt(said[2]!, 10) }
 }
 
+/**
+ * Whether GitHub's CLI is signed in on the host's logins volume, read in a
+ * short-lived helper from the agent image with the volume mounted read-only:
+ * `@@github yes`, or `@@github no` (no volume, no image, or no GitHub there).
+ */
+export function gitHubSignedInScript(input: { loginsVolume?: string; context?: string | null } = {}): string {
+  const docker = dockerCommand(input.context)
+  const logins = input.loginsVolume ?? LOGINS_VOLUME
+  // not-copy: The logins volume is one that BuildDog named, so only a programming mistake reaches this.
+  if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
+  const hosts = `${LOGINS_ENV.XDG_CONFIG_HOME}/gh/hosts.yml`
+  // not-copy-block: This is the shell script that the helper container runs, and its @@ lines are parsed back by the app.
+  return [
+    `if ! ${docker} volume inspect ${logins} >/dev/null 2>&1; then echo "@@github no"; exit 0; fi`,
+    `set -- $(${docker} image ls -q --filter label=${IMAGE_LABEL}=agent)`,
+    'if [ $# -eq 0 ]; then echo "@@github no"; exit 0; fi',
+    [
+      `${docker} run --rm`,
+      `--label ${CONTAINER_LABEL}=1`,
+      '--cap-drop ALL',
+      '--security-opt no-new-privileges',
+      `-u ${CONTAINER_USER}`,
+      `-v ${logins}:${LOGINS_ROOT}:ro`,
+      '"$1"',
+      `sh -c ${shellQuote(`if grep -qs '^github.com:' ${hosts}; then echo "@@github yes"; else echo "@@github no"; fi`)}`,
+    ].join(' '),
+  ].join('\n')
+}
+
 /** How long Clear waits for a clone that is using the cache, in seconds: longer than a clone's fetch may take. */
 const CLEAR_WAIT_S = 900
 

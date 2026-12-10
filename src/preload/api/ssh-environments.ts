@@ -57,6 +57,10 @@ export const sshEnvironmentsApi = {
     ipcRenderer.invoke(SSH_ENV_CHANNELS.repoCache, { host }),
   containerClearRepoCache: (host: ContainerHost): Promise<SshEnvironmentResult> =>
     ipcRenderer.invoke(SSH_ENV_CHANNELS.clearRepoCache, { host }),
+  containerGitHubSignedIn: (host: ContainerHost): Promise<boolean | null> =>
+    ipcRenderer.invoke(SSH_ENV_CHANNELS.gitHubSignedIn, { host }),
+  containerSignInGitHub: (host: ContainerHost): Promise<SshEnvironmentResult> =>
+    ipcRenderer.invoke(SSH_ENV_CHANNELS.signInGitHub, { host }),
   containerUnpushed: (id: string): Promise<ContainerUnpushed> =>
     ipcRenderer.invoke(SSH_ENV_CHANNELS.containerUnpushed, { id }),
   containerStart: (id: string): Promise<SshEnvironmentResult> =>

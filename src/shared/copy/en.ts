@@ -2428,7 +2428,7 @@ export const en = {
           containerOn: (where: string) => `Container on ${where}`,
           startingTheChat: 'Starting the chat in it…',
           theCloneNeedsGitHubSignIn: (where: string) =>
-            `The project could not be cloned, because GitHub is not signed in for the containers on ${where}. In Settings › Machines, open a container on ${where} and use Sign in › GitHub; every container there shares that sign-in.`,
+            `The project could not be cloned, because GitHub is not signed in for the containers on ${where}. In Settings › Machines › Containers, press Sign in to GitHub beside ${where}. Every container there shares that sign-in.`,
           theChatDidNotStartIn: (where: string, said: string) =>
             `The chat did not start in its container on ${where}${said ? `: ${said}` : '.'}`,
         },
@@ -2469,6 +2469,7 @@ export const en = {
             `Homebrew did not install Colima${said ? `: ${said}` : '.'} Settings › Log has the rest.`,
           colimaDidNotStart: (said: string) =>
             `Colima did not start${said ? `: ${said}` : '.'} Settings › Log has the rest.`,
+          signingInToGitHub: 'Signing in to GitHub…',
         },
         // src/main/environments/container/container-scripts.ts
         containerScripts: {
@@ -11696,6 +11697,10 @@ export const en = {
       clearCache: 'Clear cache',
       clearCacheOn: (where: string) => `Clear the repository cache on ${where}`,
       clearing: 'Clearing the repository cache',
+      signedInToGitHub: ' Its containers are signed in to GitHub.',
+      signInToGitHub: 'Sign in to GitHub',
+      signInToGitHubOn: (where: string) => `Sign in to GitHub for the containers on ${where}`,
+      signingInToGitHub: 'Signing in to GitHub',
       noChatOwnsIt: 'No chat owns it. This happens when BuildDog stops while a chat is being started in it.',
       delete: 'Delete',
       deleteIt: (label: string) => `Delete ${label}`,

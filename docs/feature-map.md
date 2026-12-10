@@ -361,7 +361,8 @@ Install Colima, Get Docker or the Linux install command): Settings ▸ Machines 
 `src/main/environments/container/container-machines.ts`. The chat containers that no chat owns are listed there
 too, each with Delete (`unownedChatContainers` in `src/shared/containers.ts`), and each place's repository cache
 with its size and Clear cache (`repoCache` and `clearRepoCache` in
-`src/main/environments/container/container-machines.ts`). Tests:
+`src/main/environments/container/container-machines.ts`), and Sign in to GitHub for the place's containers
+(`signInGitHub` and `gitHubSignedIn` there). Tests:
 `src/renderer/src/components/settings/containerPlaces.test.ts`,
 `src/renderer/src/components/settings/ContainerPlacesSection.test.tsx`, `src/shared/containers.test.ts`,
 `src/main/environments/container/container-scripts.test.ts`,

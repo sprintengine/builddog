@@ -27,6 +27,7 @@ import {
   dockerStatusScript,
   installColimaScript,
   parseRepoCache,
+  gitHubSignedInScript,
   repoCacheScript,
   prepareLoginsScript,
   parseDockerStatus,
@@ -67,6 +68,8 @@ export type ContainerMachinesStore = {
   } | null
   disconnect(id: string): unknown
   forget(id: string): Promise<{ ok: true } | { ok: false; message: string }>
+  /** A CLI's sign-in on a connected machine, shown to the person in a dialog (ssh-environments.ts). */
+  signIn(id: string, providerId: string): Promise<{ ok: true } | { ok: false; message: string }>
   /**
    * The pinned Node for a Linux target and this build's server tree, which an
    * image's server layer is built from; null in a build without the server.
@@ -337,6 +340,47 @@ export class ContainerMachines {
     }
   }
 
+  /** Whether GitHub is signed in on the host's logins volume; null when that could not be read. */
+  async gitHubSignedIn(host: ContainerHost): Promise<boolean | null> {
+    try {
+      const result = await this.run(
+        host,
+        gitHubSignedInScript({ loginsVolume: this.deps.loginsVolume }),
+        this.timing.statusMs,
+      )
+      const said = /^@@github (yes|no)$/mu.exec(result.stdout)?.[1]
+      return said ? said === 'yes' : null
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Sign GitHub in at a place with no container of the person's own: a
+   * short-lived container is made there, with the logins volume that every
+   * container there mounts, GitHub's sign-in runs in it as it does in any
+   * container, and it is deleted again. The chat containers made there later
+   * have the login.
+   */
+  async signInGitHub(host: ContainerHost): Promise<{ ok: true } | { ok: false; message: string }> {
+    const signingIn = copy.main.environments.container.containerMachines.signingInToGitHub
+    const made = await this.create(
+      { host, label: this.deps.hostLabel(host), clone: null, forChat: true },
+      // Kept as being made, so it is never listed as a chat container that no chat owns.
+      { stayPreparing: signingIn },
+    )
+    if (!made.ok) return made
+    try {
+      // GitHub's sign-in is named `github` (server/machine/machine-sign-in.ts).
+      return await this.deps.machines.signIn(made.id, 'github')
+    } finally {
+      this.deps.machines.setPreparing(made.id, null)
+      const removed = await this.deps.machines.forget(made.id).catch(() => null)
+      if (!removed?.ok)
+        this.log(`The container made to sign in to GitHub on ${this.deps.hostLabel(host)} was not deleted.`)
+    }
+  }
+
   /**
    * A container on `host`, made for a chat: Docker must answer there; Studio's image is
    * built on first use; the container is saved as a machine before Docker is
@@ -344,7 +388,11 @@ export class ContainerMachines {
    * cloned in. Anything that fails after the container started deletes it
    * again, so nothing is left behind.
    */
-  async create(request: ContainerCreateRequest): Promise<ContainerCreateResult> {
+  async create(
+    request: ContainerCreateRequest,
+    // The words its row keeps once it is made, for a container that is used at once and then deleted.
+    options: { stayPreparing?: string } = {},
+  ): Promise<ContainerCreateResult> {
     const where = this.deps.hostLabel(request.host)
     const label = request.label.trim().slice(0, 60)
     if (!label) return { ok: false, message: copy.main.environments.container.containerMachines.giveTheContainerAName }
@@ -461,7 +509,7 @@ export class ContainerMachines {
         await this.deps.machines.forget(id).catch(() => undefined)
       return { ok: false, message: error instanceof Error ? error.message : String(error) }
     } finally {
-      this.deps.machines.setPreparing(id, null)
+      this.deps.machines.setPreparing(id, options.stayPreparing ?? null)
     }
   }
 

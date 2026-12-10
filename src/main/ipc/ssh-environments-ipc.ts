@@ -23,7 +23,14 @@ export function registerSshEnvironmentsIpc(
   machines: SshEnvironments,
   containers: Pick<
     ContainerMachines,
-    'status' | 'startDocker' | 'installDocker' | 'repoCache' | 'clearRepoCache' | 'unpushed'
+    | 'status'
+    | 'startDocker'
+    | 'installDocker'
+    | 'repoCache'
+    | 'clearRepoCache'
+    | 'gitHubSignedIn'
+    | 'signInGitHub'
+    | 'unpushed'
   >,
 ): () => void {
   const handle = (channel: string, run: (payload: unknown) => unknown) =>
@@ -111,6 +118,14 @@ export function registerSshEnvironmentsIpc(
     const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
     return host ? containers.clearRepoCache(host) : noHost
   })
+  handle(SSH_ENV_CHANNELS.gitHubSignedIn, (payload) => {
+    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
+    return host ? containers.gitHubSignedIn(host) : null
+  })
+  handle(SSH_ENV_CHANNELS.signInGitHub, (payload) => {
+    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
+    return host ? containers.signInGitHub(host) : noHost
+  })
   byId(SSH_ENV_CHANNELS.containerUnpushed, (id) => containers.unpushed(id))
   byId(SSH_ENV_CHANNELS.containerStart, (id) => machines.startChatContainer(id))
   byId(SSH_ENV_CHANNELS.containerInUse, (id) => machines.markChatContainerUsed(id))
@@ -139,6 +154,8 @@ export function registerSshEnvironmentsIpc(
       SSH_ENV_CHANNELS.installDocker,
       SSH_ENV_CHANNELS.repoCache,
       SSH_ENV_CHANNELS.clearRepoCache,
+      SSH_ENV_CHANNELS.gitHubSignedIn,
+      SSH_ENV_CHANNELS.signInGitHub,
       SSH_ENV_CHANNELS.containerUnpushed,
       SSH_ENV_CHANNELS.containerStart,
       SSH_ENV_CHANNELS.containerInUse,

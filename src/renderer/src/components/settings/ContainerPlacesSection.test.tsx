@@ -17,6 +17,7 @@ let host: HTMLDivElement
 const calls: Array<[string, unknown]> = []
 let status: DockerStatus
 let cache: { bytes: number; mirrors: number } | null = null
+let gitHub: boolean | null = false
 
 const api = {
   containerDockerStatus: async () => status,
@@ -31,6 +32,12 @@ const api = {
     cache = { bytes: 4096, mirrors: 0 }
     return { ok: true as const }
   },
+  containerGitHubSignedIn: async () => gitHub,
+  containerSignInGitHub: async (place: unknown) => (
+    calls.push(['github', place]),
+    (gitHub = true),
+    { ok: true as const }
+  ),
   openExternal: async (url: string) => (calls.push(['open', url]), { ok: true }),
   containerUnpushed: async (id: string) => (
     calls.push(['unpushed', id]),
@@ -164,4 +171,23 @@ test('where Docker answers, the line says what the repository cache holds, and C
   // Asked again: empty now, so neither the size nor Clear cache is shown.
   expect(host.textContent).not.toContain('repository cache')
   expect(buttons('Clear cache')).toEqual([])
+})
+
+test('a place where Docker runs offers Sign in to GitHub, and says so once it is signed in', async () => {
+  status = { state: 'ready', words: '', imageReady: true, canStart: null, version: '29.2.1', context: 'colima' }
+  gitHub = false
+  await render()
+  expect(host.textContent).not.toContain('signed in to GitHub')
+  await act(async () => buttons('Sign in to GitHub')[0]!.click())
+  await flush()
+  expect(calls).toContainEqual(['github', { kind: 'local' }])
+  expect(host.textContent).toContain('Its containers are signed in to GitHub.')
+  expect(buttons('Sign in to GitHub')).toEqual([])
+})
+
+test('a place where Docker does not run offers no GitHub sign-in', async () => {
+  status = { state: 'stopped', words: '', imageReady: false, canStart: 'colima', os: 'Darwin' }
+  gitHub = false
+  await render()
+  expect(buttons('Sign in to GitHub')).toEqual([])
 })

@@ -43,6 +43,10 @@ export const SSH_ENV_CHANNELS = {
   repoCache: 'environments:ssh:repo-cache',
   /** renderer → main: clear a host's repository cache, once no clone is using it `{ host }`. */
   clearRepoCache: 'environments:ssh:clear-repo-cache',
+  /** renderer → main: whether GitHub is signed in on a host's logins volume `{ host }`. */
+  gitHubSignedIn: 'environments:ssh:github-signed-in',
+  /** renderer → main: sign GitHub in at a host, in a container made for it and deleted again `{ host }`. */
+  signInGitHub: 'environments:ssh:sign-in-github',
   /** renderer → main: the branches in a container with commits no remote has `{ id }`, before it is deleted. */
   containerUnpushed: 'environments:ssh:container-unpushed',
   /** renderer → main: start a chat's container again because its chat is used `{ id }`. */

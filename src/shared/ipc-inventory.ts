@@ -239,6 +239,8 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'environments:ticket': ENVIRONMENTS('invoke'),
   'environments:ssh:add': SSH_SETUP('invoke'),
   'environments:ssh:clear-repo-cache': SSH_SETUP('invoke'),
+  'environments:ssh:github-signed-in': SSH_SETUP('invoke'),
+  'environments:ssh:sign-in-github': SSH_SETUP('invoke'),
   'environments:ssh:changed': SSH_SETUP('push'),
   'environments:ssh:connect': SSH_SETUP('invoke'),
   'environments:ssh:container-in-use': SSH_SETUP('invoke'),

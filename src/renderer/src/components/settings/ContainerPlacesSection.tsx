@@ -23,8 +23,8 @@ import { copy } from '../../../../shared/copy'
 // whether it can make containers, and its one action is the next thing that
 // BuildDog can honestly help with (`containerPlaces.ts`). Where Docker
 // answers, the line also says how much the place's repository cache holds,
-// and Clear cache empties it. After the places
-// come the chat containers that no chat owns, each with Delete.
+// and Clear cache empties it. Sign in to GitHub signs every container there
+// in, even where no container is yet. After the places come the chat containers that no chat owns, each with Delete.
 
 export type ContainerPlacesApi = Pick<
   Window['api'],
@@ -33,6 +33,8 @@ export type ContainerPlacesApi = Pick<
   | 'containerInstallDocker'
   | 'containerRepoCache'
   | 'containerClearRepoCache'
+  | 'containerGitHubSignedIn'
+  | 'containerSignInGitHub'
   | 'openExternal'
 > &
   ContainerApi
@@ -125,12 +127,14 @@ function UnownedRow({ api, machine }: { api: ContainerPlacesApi; machine: SshEnv
 
 function PlaceRow({ api, place }: { api: ContainerPlacesApi; place: FreshPlace }): React.JSX.Element {
   const [status, setStatus] = React.useState<DockerStatus | null>(null)
-  const [busy, setBusy] = React.useState<'starting' | 'installing' | 'clearing' | null>(null)
+  const [busy, setBusy] = React.useState<'starting' | 'installing' | 'clearing' | 'signing-in' | null>(null)
   // The place's repository cache, asked once Docker answers there.
   const [cache, setCache] = React.useState<RepoCache | null>(null)
   const [cacheAsked, setCacheAsked] = React.useState(0)
   // Why Install or Clear cache did not work, in words.
   const [problem, setProblem] = React.useState<string | null>(null)
+  // Whether the place's containers are signed in to GitHub; null until known, or when it could not be read.
+  const [gitHub, setGitHub] = React.useState<boolean | null>(null)
   const key = placeKey(place.place)
   React.useEffect(() => {
     let cancelled = false
@@ -175,6 +179,35 @@ function PlaceRow({ api, place }: { api: ContainerPlacesApi; place: FreshPlace }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, key, ready, cacheAsked])
 
+  React.useEffect(() => {
+    setGitHub(null)
+    if (!ready) return
+    let cancelled = false
+    void api
+      .containerGitHubSignedIn(place.place)
+      .then((next) => {
+        if (!cancelled) setGitHub(next)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, key, ready])
+
+  // A container is made for it, so this takes as long as making one; GitHub's own dialog comes up on the way.
+  const signIn = async () => {
+    setBusy('signing-in')
+    setProblem(null)
+    try {
+      const signed = await api.containerSignInGitHub(place.place)
+      if (signed.ok) setGitHub(true)
+      else setProblem(signed.message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   // Clear waits for any clone that is using the cache; it can take a while.
   const clear = async () => {
     setBusy('clearing')
@@ -214,24 +247,38 @@ function PlaceRow({ api, place }: { api: ContainerPlacesApi; place: FreshPlace }
       {placeLine(status)}
       {words.installItWith(<ProviderStateId key="command">{offer.command}</ProviderStateId>)}
     </>
-  ) : cache && cache.mirrors > 0 ? (
+  ) : (
     <>
       {placeLine(status)}
-      {words.cacheHolds(formatBytes(cache.bytes), cache.mirrors)}
+      {cache && cache.mirrors > 0 ? words.cacheHolds(formatBytes(cache.bytes), cache.mirrors) : null}
+      {ready && gitHub ? words.signedInToGitHub : null}
     </>
-  ) : (
-    placeLine(status)
   )
   const action = busy ? (
     <WorkingMark
       label={
-        busy === 'starting' ? words.startingColima : busy === 'installing' ? words.installingColima : words.clearing
+        busy === 'starting'
+          ? words.startingColima
+          : busy === 'installing'
+            ? words.installingColima
+            : busy === 'signing-in'
+              ? words.signingInToGitHub
+              : words.clearing
       }
     />
-  ) : ready && cache && cache.mirrors > 0 ? (
-    <OutlineButton size="xs" aria-label={words.clearCacheOn(place.where)} onClick={() => void clear()}>
-      {words.clearCache}
-    </OutlineButton>
+  ) : ready ? (
+    <span className="flex flex-wrap gap-2">
+      {gitHub ? null : (
+        <OutlineButton size="xs" aria-label={words.signInToGitHubOn(place.where)} onClick={() => void signIn()}>
+          {words.signInToGitHub}
+        </OutlineButton>
+      )}
+      {cache && cache.mirrors > 0 ? (
+        <OutlineButton size="xs" aria-label={words.clearCacheOn(place.where)} onClick={() => void clear()}>
+          {words.clearCache}
+        </OutlineButton>
+      ) : null}
+    </span>
   ) : offer?.kind === 'start' ? (
     <OutlineButton size="xs" onClick={() => void act('starting')}>
       {words.startColima}

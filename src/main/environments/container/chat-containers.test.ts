@@ -128,7 +128,7 @@ test('a clone that failed, or a chat that did not start, removes the container a
   })
   const needsSignIn = await signedOut.chats.create(request)
   assert.match(needsSignIn.ok ? '' : needsSignIn.message, /GitHub is not signed in for the containers on this Mac/u)
-  assert.match(needsSignIn.ok ? '' : needsSignIn.message, /Sign in › GitHub/u)
+  assert.match(needsSignIn.ok ? '' : needsSignIn.message, /Containers, press Sign in to GitHub/u)
 
   const notStarted = setup({ create: () => Promise.reject(new Error('no such CLI')) })
   const refused = await notStarted.chats.create(request)
