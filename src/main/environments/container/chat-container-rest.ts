@@ -14,11 +14,15 @@ import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
 // - settled: 2 minutes after it was settled, so a settle undone at once does
 //   not stop and start the container;
 // - either counts from the later of that and the moment the container was
-//   last connected here, so a container started again to be used (or to be
-//   checked before it is deleted) is not stopped under the person.
+//   last connected here or last used, so a container started again to be
+//   used (or to be checked before it is deleted) is not stopped under the
+//   person. A window with the chat open says so every minute, which counts as
+//   use: a person reading the chat keeps its container running.
 //
 // A chat that waits on the person (an approval, a question) counts as
-// running: stopping its container would lose what it asked.
+// running: stopping its container would lose what it asked. So does a
+// message kept to send later, or a resume set for when a usage limit resets:
+// the server in the container holds them, and stopping it would drop them.
 
 export const CHAT_CONTAINER_REST = {
   idleMs: 30 * 60_000,
@@ -81,10 +85,13 @@ export type ChatContainerRestDeps = {
         method: 'conversation.list',
         params: Record<string, never>,
       ): Promise<{ conversations: Listed['conversations'] }>
+      request(method: 'environment.work', params: Record<string, never>): Promise<{ messages: number; resumes: number }>
     }
   } | null
   /** Hear each connection made: the container counts as just used from then. */
   onConnected(listener: (connection: { id: string }) => void): void
+  /** Hear each use that a window reports (the chat is open there): it counts as just used. */
+  onUsed?(listener: (id: string) => void): void
   stop(id: string): Promise<{ ok: boolean }>
   now?(): number
   log?(message: string): void
@@ -97,6 +104,7 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
   const now = deps.now ?? Date.now
   const upSince = new Map<string, number>()
   deps.onConnected((connection) => upSince.set(connection.id, now()))
+  deps.onUsed?.((id) => upSince.set(id, now()))
   let checking: Promise<void> | null = null
   const checkOne = async (saved: SavedSshEnvironment): Promise<void> => {
     const workspaceId = saved.container?.chat?.workspaceId
@@ -104,14 +112,18 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
     const connection = deps.connection(saved.id)
     if (!connection) return
     if (!upSince.has(saved.id)) upSince.set(saved.id, now())
-    const [workspaces, conversations] = await Promise.all([
+    const [workspaces, conversations, work] = await Promise.all([
       connection.owner.request('workspaces.list', {}),
       connection.owner.request('conversation.list', {}),
+      // A server too old to say what it holds is taken to hold nothing more.
+      connection.owner.request('environment.work', {}).catch(() => ({ messages: 0, resumes: 0 })),
     ])
-    const chat = restingChatOf(workspaceId, {
+    const listed = restingChatOf(workspaceId, {
       workspaces: workspaces.workspaces,
       conversations: conversations.conversations,
     })
+    const pending = work.messages > 0 || work.resumes > 0
+    const chat = listed && pending ? { ...listed, working: true } : listed
     if (restDecision(chat, upSince.get(saved.id)!, now(), timing) !== 'stop') return
     deps.log?.(`Stopping ${saved.container!.name}: its chat is ${chat?.settledAt !== null ? 'settled' : 'idle'}.`)
     const stopped = await deps.stop(saved.id)

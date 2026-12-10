@@ -284,8 +284,11 @@ server reads the project's `origin` remote and asks the shell, through
 this. The shell gets the remote, never a path on this disk, and how the chat
 starts, already held to the caller's ceiling. The shell makes the container,
 clones the project through the repository cache, connects to its server and
-starts the chat there with the same create. A project with no `origin`
-remote is refused in words. When anything after the container is made fails,
+starts the chat there with the same create. A GitHub SSH remote is cloned
+over HTTPS, since a container holds no SSH key and the GitHub sign-in on its
+Docker host answers HTTPS; the project's own remote is not changed. When the
+host has no GitHub sign-in, the failure says so and says where to sign in. A
+project with no `origin` remote is refused in words. When anything after the container is made fails,
 the container is removed again.
 
 **The records.** The container's record names its chat
@@ -298,10 +301,16 @@ in Settings or on New chat.
 rested. The shell checks every minute. A container stops when its chat is
 settled and has been for 2 minutes, or when its chat has not worked for 30
 minutes (none of starting, running or waiting for an approval or an answer).
-A stopped container is marked so, and nothing connects to it in the
-background. Sending a message to the chat starts it again first, and the
-chat's tray says "Starting this chat's container…" while it does. A person's
-own Connect starts it too.
+A message kept to send later, or a resume set for when a usage limit resets,
+counts as work, since the server in the container holds them. Both times
+count from the later of that and the last use: a connection, or a window
+that has the chat open, which says so every minute. A stopped container is
+marked so, and nothing connects to it in the background. Sending a message
+to the chat starts it again first, and the message goes once this window's
+connection to it is open. The chat's tray says "Starting this chat's
+container…" meanwhile. After a relaunch the chat is drawn from its last-known
+copy, which is read only, so its banner offers Start. A start that fails is
+said. A person's own Connect, or a sign-in, starts it too.
 
 **Deleting.** Deleting the chat removes its container and its home volume.
 It uses the question that settled chats' worktrees already use: one dialog
@@ -316,8 +325,9 @@ has a server to put in the container. Picking one puts down any container or
 other machine that was picked, and the cube chip names it. Files, pictures
 and skills attached on this computer are refused, since the container has
 only its clone. Settings › Machines has one row, "New chats start", that
-makes a fresh container the first pick on New chat. It is shown only once a
-place can make one.
+makes a fresh container the first pick on New chat. It is off by default, and
+it is shown only once a place can make one. A chat in a container cannot be
+reached from another device until the later work that does so is done.
 
 ## Paired devices and the phone
 

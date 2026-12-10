@@ -99,6 +99,20 @@ test('a clone that failed, or a chat that did not start, removes the container a
   assert.match(failed.ok ? '' : failed.message, /denied/u)
   assert.deepEqual(cloneFailed.forgotten, ['abcdef0123456789'])
 
+  // A host with no GitHub sign-in is said so, with where to sign in.
+  const signedOut = setup({
+    made: {
+      ok: true,
+      id: 'abcdef0123456789',
+      folder: null,
+      cloneFailed:
+        "git clone did not work: fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+    },
+  })
+  const needsSignIn = await signedOut.chats.create(request)
+  assert.match(needsSignIn.ok ? '' : needsSignIn.message, /GitHub is not signed in for the containers on this Mac/u)
+  assert.match(needsSignIn.ok ? '' : needsSignIn.message, /Sign in › GitHub/u)
+
   const notStarted = setup({ create: () => Promise.reject(new Error('no such CLI')) })
   const refused = await notStarted.chats.create(request)
   assert.equal(refused.ok, false)

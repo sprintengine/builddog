@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { ChatContainerRequest } from '../../shared/containers'
-import { createChatContainerRequests } from './chat-container-requests'
+import { containerCloneAddress, createChatContainerRequests } from './chat-container-requests'
 
 // The desktop's server hands a chat that asked for a fresh container to its
 // shell: the project's remote, never a path here, and how the chat starts.
@@ -48,7 +48,8 @@ test('the shell is asked with the folder’s remote and the chat’s members, un
   assert.ok(created.ok)
   assert.deepEqual(created.ok ? created.conversation.container : null, answer.container)
   assert.equal(asked.length, 1)
-  assert.equal(asked[0]!.repository, 'git@github.com:acme/app.git')
+  // The container has no SSH key: a GitHub SSH remote is cloned over HTTPS, with the host's GitHub sign-in.
+  assert.equal(asked[0]!.repository, 'https://github.com/acme/app.git')
   assert.deepEqual(asked[0]!.chat, { cli: 'claude-code', prompt: 'Fix it', permissionPreset: 'manual' })
   assert.match(asked[0]!.commandId, /^[0-9a-f]{32}$/u)
   await requests.create(input)
@@ -73,4 +74,13 @@ test('a project with no remote is refused before anything is made', async () => 
   assert.equal(refused.ok, false)
   assert.match(refused.ok ? '' : refused.message, /no origin remote/u)
   assert.equal(asked, 0)
+})
+
+test('a GitHub SSH address is cloned over HTTPS in the container, and any other address as it is', () => {
+  assert.equal(containerCloneAddress('git@github.com:acme/app.git'), 'https://github.com/acme/app.git')
+  assert.equal(containerCloneAddress('git@github.com:acme/app'), 'https://github.com/acme/app.git')
+  assert.equal(containerCloneAddress('ssh://git@github.com/acme/app.git'), 'https://github.com/acme/app.git')
+  assert.equal(containerCloneAddress('ssh://git@ssh.github.com:443/acme/app.git'), 'https://github.com/acme/app.git')
+  assert.equal(containerCloneAddress('https://github.com/acme/app.git'), 'https://github.com/acme/app.git')
+  assert.equal(containerCloneAddress('git@git.example.com:acme/app.git'), 'git@git.example.com:acme/app.git')
 })

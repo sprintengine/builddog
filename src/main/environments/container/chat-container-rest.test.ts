@@ -83,3 +83,59 @@ test('the check stops only connected chats’ containers that rest, and counts a
   )
   rest.stop()
 })
+
+test('a kept message or a resume after a usage limit counts as work, and a window’s report of use counts as use', async () => {
+  let now = 100 * MINUTE
+  const machine = {
+    id: 'a000000000000000',
+    label: 'Container on this Mac',
+    destination: 'sprintengine-a000000000000000',
+    addedAt: 0,
+    container: {
+      host: { kind: 'local' },
+      name: 'sprintengine-a000000000000000',
+      image: 'sprintengine-studio-agent:0123456789ab',
+      createdAt: 0,
+      chat: { workspaceId: 'chat-1' },
+    },
+  } as unknown as SavedSshEnvironment
+  let work = { messages: 1, resumes: 0 }
+  const owner = {
+    request: async (method: string) =>
+      method === 'workspaces.list'
+        ? { workspaces: [{ id: 'chat-1', settledAt: 90 * MINUTE }] }
+        : method === 'environment.work'
+          ? work
+          : { conversations: [] },
+  }
+  const stopped: string[] = []
+  let used: ((id: string) => void) | null = null
+  const rest = startChatContainerRest({
+    list: () => [machine],
+    connection: () => ({ owner }) as never,
+    onConnected: () => undefined,
+    onUsed: (listener) => (used = listener),
+    stop: async (id) => {
+      stopped.push(id)
+      return { ok: true }
+    },
+    now: () => now,
+    timing: { checkEveryMs: 10 * 60 * MINUTE },
+  })
+  await rest.check()
+  now += 10 * MINUTE
+  await rest.check()
+  assert.deepEqual(stopped, [], 'a message kept to send later holds it')
+  work = { messages: 0, resumes: 1 }
+  await rest.check()
+  assert.deepEqual(stopped, [], 'so does a resume set for when a limit resets')
+  work = { messages: 0, resumes: 0 }
+  used!(machine.id)
+  now += 1 * MINUTE
+  await rest.check()
+  assert.deepEqual(stopped, [], 'a chat open in a window a minute ago counts as use')
+  now += 2 * MINUTE
+  await rest.check()
+  assert.deepEqual(stopped, [machine.id])
+  rest.stop()
+})

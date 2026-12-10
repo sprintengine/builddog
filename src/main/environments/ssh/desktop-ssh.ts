@@ -131,6 +131,7 @@ export function createDesktopSsh(deps: {
     list: () => sshEnvironments.list(),
     connection: (id) => sshEnvironments.connection(id) as ReturnType<ChatContainerRestDeps['connection']>,
     onConnected: (listener) => sshEnvironments.onConnected(listener),
+    onUsed: (listener) => sshEnvironments.onChatContainerUsed(listener),
     stop: (id) => sshEnvironments.stopChatContainer(id),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })

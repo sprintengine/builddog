@@ -213,6 +213,7 @@ export class SshEnvironments {
   private brokerReady: AskpassBroker | null = null
   private readonly prompts = new Map<string, Prompt>()
   private readonly connectedListeners: Array<(connection: SshServerConnection) => void> = []
+  private readonly usedListeners: Array<(id: string) => void> = []
   private readonly changedListeners = new Set<() => void>()
   /** What a container being made is doing now, by its id: its row's state until it is done. */
   private readonly preparing = new Map<string, string>()
@@ -230,6 +231,17 @@ export class SshEnvironments {
 
   onConnected(listener: (connection: SshServerConnection) => void): void {
     this.connectedListeners.push(listener)
+  }
+
+  /** Hear each use of a chat's container that a window reports: its chat is open there. */
+  onChatContainerUsed(listener: (id: string) => void): void {
+    this.usedListeners.push(listener)
+  }
+
+  /** A window has a chat's container's chat open: counted as use while the container runs. */
+  markChatContainerUsed(id: string): void {
+    if (!this.get(id)?.container?.chat || this.stopped(id) || !this.connection(id)) return
+    for (const listener of this.usedListeners) listener(id)
   }
 
   private machineFor(key: string): SshEnvironment {
@@ -804,6 +816,11 @@ export class SshEnvironments {
     if (!cli) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thisChatHasNoCLI }
     const over = signInOverSsh(cli, saved)
     if (!SIGN_IN_FLOWS[cli]) return { ok: false, message: over }
+    // A chat's container that rests is started for the sign-in: it is not listed in Settings to connect there.
+    if (this.stopped(id)) {
+      const started = await this.startChatContainer(id)
+      if (!started.ok) return started
+    }
     if (!this.connection(id) && !(await this.connectQuietly(id, 20_000)))
       return { ok: false, message: copy.main.environments.ssh.sshEnvironments.isNotConnectedConnectIt(saved.label) }
     const connection = this.connection(id)

@@ -39,6 +39,23 @@ export function originOf(folder: string): Promise<string | null> {
   })
 }
 
+/**
+ * The address a container clones a project from. A GitHub SSH address
+ * (`git@github.com:owner/repo.git`, `ssh://git@github.com/owner/repo`) is
+ * cloned over HTTPS: a container holds no SSH key, and the GitHub sign-in on
+ * its Docker host answers HTTPS. The project's own remote is not changed.
+ * Any other address is kept as it is.
+ */
+export function containerCloneAddress(remote: string): string {
+  const scp = /^[A-Za-z0-9_.-]+@github\.com:([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?\/?$/u.exec(remote)
+  const url =
+    /^ssh:\/\/(?:[A-Za-z0-9_.-]+@)?(?:ssh\.)?github\.com(?::\d+)?\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?\/?$/u.exec(
+      remote,
+    )
+  const path = scp?.[1] ?? url?.[1]
+  return path ? `https://github.com/${path}.git` : remote
+}
+
 /** How the chat starts in the container: the members that mean something inside a fresh one. */
 export function chatOfCreate(request: StudioConversationCreate): ChatContainerChat {
   return {
@@ -61,7 +78,8 @@ export function createChatContainerRequests(deps: {
   const remoteOf = deps.remoteOf ?? originOf
   return {
     async create({ place, folder, request, launchCommandId }) {
-      const repository = folder ? await remoteOf(folder) : null
+      const remote = folder ? await remoteOf(folder) : null
+      const repository = remote ? containerCloneAddress(remote) : null
       if (folder && !repository)
         return {
           ok: false,

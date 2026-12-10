@@ -2426,6 +2426,8 @@ export const en = {
         // src/main/environments/container/chat-containers.ts
         chatContainers: {
           containerOn: (where: string) => `Container on ${where}`,
+          theCloneNeedsGitHubSignIn: (where: string) =>
+            `The project could not be cloned, because GitHub is not signed in for the containers on ${where}. In Settings › Machines, open a container on ${where} and use Sign in › GitHub; every container there shares that sign-in.`,
           theChatDidNotStartIn: (where: string, said: string) =>
             `The chat did not start in its container on ${where}${said ? `: ${said}` : '.'}`,
         },
@@ -14158,6 +14160,8 @@ export const en = {
   studio: {
     // src/renderer/src/studio/chatContainers.ts
     chatContainers: {
+      theContainerDidNotAnswer: "This chat's container started, but its server did not answer. Try again in a moment.",
+      theContainerDidNotStart: "This chat's container did not start",
       containersAreOff: 'Containers are off in this window, so the chat’s container cannot be removed from here.',
     },
     // src/renderer/src/studio/agentSettings.double.ts

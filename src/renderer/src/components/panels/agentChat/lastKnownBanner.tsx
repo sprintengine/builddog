@@ -8,6 +8,7 @@ import { OutlineButton } from '../../ui'
 import { ComposerTrayRow } from './composerTray'
 import { formatMessageTime } from './liveElapsed'
 import { readyEnvironmentForSend } from '../../../studio/chatContainers'
+import { showToast } from '../../../store/toastStore'
 
 // What a chat drawn from its last-known conversation says in its composer
 // tray, in place of the connection notice: how its machine stands, as the
@@ -48,7 +49,19 @@ export function LastKnownBanner({
       tone="warn"
       actions={
         route !== null && reach?.kind === 'container-stopped' ? (
-          <OutlineButton size="xs" onClick={() => void readyEnvironmentForSend(route).catch(() => undefined)}>
+          <OutlineButton
+            size="xs"
+            onClick={() =>
+              void readyEnvironmentForSend(route).catch((error: unknown) =>
+                // Said where the person looks, never swallowed: the banner stays as it was.
+                showToast({
+                  tone: 'error',
+                  title: appCopy.studio.chatContainers.theContainerDidNotStart,
+                  description: error instanceof Error ? error.message : String(error),
+                }),
+              )
+            }
+          >
             {words.startContainer}
           </OutlineButton>
         ) : retries ? (

@@ -19,6 +19,10 @@ import { copy } from '../../../shared/copy'
 // and started again when the chat is used (chat-container-rest.ts), and it is
 // removed with the chat.
 
+/** What git says when a clone needs a sign-in that the host does not have. */
+const SIGNED_OUT =
+  /could not read Username|Authentication failed|terminal prompts disabled|Permission denied \(publickey\)/iu
+
 export type ChatContainersDeps = {
   containers: { create(request: ContainerCreateRequest): Promise<ContainerCreateResult> }
   machines: {
@@ -63,7 +67,12 @@ export class ChatContainers {
       if (!removed.ok) this.log(`The container made for a chat that did not start was not removed: ${id}`)
       return { ok: false, code: 'conversation_start_failed', message }
     }
-    if (made.cloneFailed) return fail(made.cloneFailed)
+    if (made.cloneFailed)
+      return fail(
+        SIGNED_OUT.test(made.cloneFailed)
+          ? copy.main.environments.container.chatContainers.theCloneNeedsGitHubSignIn(where)
+          : made.cloneFailed,
+      )
     const owner = await this.deps.machines.ownerClient(id, STUDIO_CONVERSATION_CREATE_CAPABILITY)
     if (!owner.ok) return fail(owner.message)
     let created: Awaited<ReturnType<StudioClient['rpc']['conversation.create']>>

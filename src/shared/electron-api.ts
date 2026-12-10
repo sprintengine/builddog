@@ -571,6 +571,8 @@ export type ElectronApi = {
   containerUnpushed: (id: string) => Promise<ContainerUnpushed>
   /** Start a chat's container again because its chat is used; answered once its server answers. */
   containerStart: (id: string) => Promise<SshEnvironmentResult>
+  /** Say that a chat's container's chat is open in this window, so its container is not stopped as unused. */
+  containerInUse: (id: string) => Promise<void>
   onSshEnvironmentsChanged: (cb: () => void) => () => void
   /** ssh asks something; answer with `sshPromptAnswer`. */
   onSshPrompt: (cb: (request: SshPromptRequest) => void) => () => void

@@ -2,7 +2,8 @@ import { parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/
 import type { ContainerUnpushed } from '../../../shared/containers'
 import type { EnvironmentEntry } from '../../../shared/environments'
 import { currentEnvironments } from '../hooks/useEnvironments'
-import { wakeEnvironmentStudio } from './environmentStudio'
+import { useEffect } from 'react'
+import { holdEnvironmentStudio } from './environmentStudio'
 import { copy } from '../../../shared/copy'
 
 // A chat's own container, as this window meets it (docs/design/container-chats.md):
@@ -12,6 +13,9 @@ import { copy } from '../../../shared/copy'
 // that it is starting meanwhile (`useEnvironmentReach`).
 
 type StartApi = { containerStart?: (id: string) => Promise<{ ok: true } | { ok: false; message: string }> }
+
+/** How long a started container's server has to answer this window. */
+const OPEN_WAIT_MS = 90_000
 
 /** The chat's container a route reaches, as the environment list holds it; null for any other route. */
 export function chatContainerOfRoute(
@@ -28,8 +32,11 @@ export function chatContainerOfRoute(
 
 /**
  * Ready the environment a chat runs in for a message: a chat's container
- * that is stopped is started, and this window's connection to it tries again
- * at once. Rejects in words when it did not start. Nothing for any other.
+ * that is stopped is started, and this window's connection to it is opened
+ * (or made to try again at once). It resolves only once that connection is
+ * open, so a message never goes before the window can send it. Rejects in
+ * words when the container did not start or did not answer. Nothing for any
+ * other environment.
  */
 export async function readyEnvironmentForSend(
   route: string,
@@ -40,7 +47,59 @@ export async function readyEnvironmentForSend(
   if (!container?.stopped || typeof api.containerStart !== 'function') return
   const started = await api.containerStart(container.machine)
   if (!started.ok) throw new Error(started.message)
-  if (typeof window !== 'undefined' && window.api) wakeEnvironmentStudio(route)
+  if (typeof window !== 'undefined' && window.api) await openedEnvironment(route)
+}
+
+/** Open this window's connection to a route, or have it try again now, and wait until it is open. */
+async function openedEnvironment(route: string): Promise<void> {
+  const hold = holdEnvironmentStudio({ route, name: route })
+  let timer: ReturnType<typeof setTimeout> | null = null
+  try {
+    const opened = (async () => {
+      const client = await hold.client
+      if (client.state === 'open') return
+      await new Promise<void>((resolve) => {
+        const off = hold.onState((state) => {
+          if (state !== 'open') return
+          off()
+          resolve()
+        })
+        client.wake()
+        if (client.state === 'open') {
+          off()
+          resolve()
+        }
+      })
+    })()
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(copy.studio.chatContainers.theContainerDidNotAnswer)), OPEN_WAIT_MS)
+    })
+    await Promise.race([opened, late])
+  } finally {
+    if (timer) clearTimeout(timer)
+    hold.release()
+  }
+}
+
+/**
+ * While a chat is open in this window, tell main every minute, so that its
+ * own container is not stopped as unused under the person reading it. Main
+ * ignores it for any other machine, and for a container that is stopped.
+ */
+export function useChatContainerInUse(route: string | null): void {
+  useEffect(() => {
+    if (!route || typeof window === 'undefined') return
+    const api = window.api as { containerInUse?: (id: string) => Promise<void> } | undefined
+    if (typeof api?.containerInUse !== 'function') return
+    const report = () => {
+      const container = chatContainerOfRoute(route)
+      if (container && !container.stopped && document.visibilityState !== 'hidden')
+        void api.containerInUse!(container.machine).catch(() => undefined)
+    }
+    report()
+    const timer = setInterval(report, 60_000)
+    return () => clearInterval(timer)
+  }, [route])
 }
 
 type DeleteApi = {
