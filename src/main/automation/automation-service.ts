@@ -25,7 +25,7 @@ import type { McpHttpCreateResult, McpHttpStatus } from '../../shared/mcp-http'
 import { isStudioGatewayMutation } from './studio-gateway-tools'
 import { createTailnetMeshService, type TailnetMeshService } from './tailnet/tailnet-mesh-service'
 import { createTailnetRemoteService, type TailnetRemoteService } from './tailnet/tailnet-service'
-import type { TailnetStudioHost } from './tailnet/tailnet-studio-endpoint'
+import type { TailnetContainerRelay, TailnetStudioHost } from './tailnet/tailnet-studio-endpoint'
 import { copy } from '../../shared/copy'
 
 // Owns the always-on Studio MCP gateway lifecycle, local socket endpoint, and
@@ -137,6 +137,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
   let audit: GatewayAuditStore | null = null
   let tailnet: TailnetRemoteService | null = null
   let studioHost: TailnetStudioHost | null = null
+  let containerRelay: TailnetContainerRelay | null = null
   // The outbound half. Independent of the listener above: driving
   // another machine does not require having opened your own door, and a build
   // with remote control off can still be a Mesh client.
@@ -235,8 +236,9 @@ export function createAutomationService(options: AutomationServiceOptions) {
       // Read when a device's Studio socket opens: the Studio server is built
       // after this gateway, and links itself with `linkStudio`.
       studio: () => studioHost,
-      // The machines this desktop holds behind their front doors, linked by
-      // whoever holds their sessions (main), read when a device's socket opens.
+      // The chat containers this desktop made, linked by the server that
+      // follows them (`linkContainers`), read when a device asks for one.
+      containers: () => containerRelay,
       ...(options.tailnetBindAddress === undefined
         ? {}
         : { resolveBindAddress: () => options.tailnetBindAddress ?? null }),
@@ -473,6 +475,10 @@ export function createAutomationService(options: AutomationServiceOptions) {
      */
     linkStudio: (host: TailnetStudioHost): void => {
       studioHost = host
+    },
+    /** The chat containers that a paired device's socket on `/tailnet/v1/environments/<id>/studio` is carried to. */
+    linkContainers: (relay: TailnetContainerRelay): void => {
+      containerRelay = relay
     },
     /** The one mutation audit, shared with every other listener (the Studio RPC's owner socket). */
     gatewayAudit: (): GatewayAuditStore => auditStore(),

@@ -87,6 +87,7 @@ import type {
 } from '../../../packages/studio-protocol/src/environment-access'
 import { createShellEnvironmentClients } from './shell-environment-clients'
 import { createContainerChatRows } from './container-chat-rows'
+import { createContainerRelay } from './container-relay'
 import { createChatContainerRequests } from './chat-container-requests'
 import { parseChatContainerEntries, type ChatContainerAnswer } from '../../shared/containers'
 import { readStudioEnv } from '../../shared/studio-env'
@@ -188,11 +189,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     ? createShellEnvironmentClients({
         // Main may connect, install and start the machine's server first:
         // as long as a first install takes, not the control channel's default.
-        open: (route) =>
+        open: (route, purpose) =>
           rpc
             .call<{ clientId: string; label: string }>(
               SHELL_METHODS.sshOpen,
-              { key: route, purpose: 'studio' },
+              { key: route, purpose },
               { timeoutMs: SSH_OPEN_TIMEOUT_MS },
             )
             .catch((error: unknown) => {
@@ -476,6 +477,31 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     ],
   })
   tailnetFrontDoor = gateway
+  // A paired device that opens one of these chats is carried to the server
+  // in its container, which admits it on this desktop's word (container-relay.ts).
+  if (shellEnvironments && containerChatRows)
+    gateway.linkContainers(
+      createContainerRelay({
+        containerOf: (environmentId) => containerChatRows.containerOf(environmentId),
+        // Main waits up to two minutes for the container's server to answer.
+        start: (machine) =>
+          rpc
+            .call<{ ok: true } | { ok: false; message: string }>(
+              SHELL_METHODS.chatContainerStart,
+              { machine },
+              { timeoutMs: 150_000 },
+            )
+            .catch((error: unknown) => ({
+              ok: false as const,
+              message: copy.server.desktop.containerRelay.couldNotStart(
+                error instanceof Error ? error.message : String(error),
+              ),
+            })),
+        owner: (route) => shellEnvironments.owner(route),
+        openWindowStream: (route) => shellEnvironments.openWindowStream(route),
+        used: (machine) => rpc.emit(SERVER_EVENTS.chatContainerUsed, { machine }),
+      }),
+    )
   // A chat agent in WSL reaches its own server's gateway: the shell's six
   // toolsets are offered there too, and run through this registry, and so
   // are this server's own core tools of the families that the WSL server

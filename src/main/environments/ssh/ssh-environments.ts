@@ -661,7 +661,7 @@ export class SshEnvironments {
    * (`purpose` as the front door names it), connecting in the background
    * first when it must.
    */
-  async openStream(key: string, purpose: 'studio'): Promise<{ stream: Duplex; label: string }> {
+  async openStream(key: string, purpose: 'studio' | 'ws'): Promise<{ stream: Duplex; label: string }> {
     const machine = this.machineFor(key)
     if (this.stopped(key.startsWith('ssh:') ? key.slice(4) : key))
       throw new Error(copy.main.environments.ssh.sshEnvironments.thisChatsContainerIsStopped)

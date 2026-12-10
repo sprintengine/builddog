@@ -3666,6 +3666,10 @@ export const en = {
             `This device is not granted "${permission}", which "${toolName}" requires. Re-pair the device with that scope in Settings.`,
           tooManyRequestsAreWaiting: 'Too many requests are waiting for an answer.',
           thisDeviceHasBeenRevoked: 'This device has been revoked.',
+          notAnEnvironmentId: 'That is not the id of a chat’s container.',
+          carriesNoContainer: 'This desktop has no chat containers to open.',
+          mayNotFollowChats: 'This device may not follow chats on this desktop, so it cannot open one in a container.',
+          unusableContainerTicket: 'The chat’s container answered with a ticket that this desktop cannot use.',
           requestIsNotValidJSON: 'Request is not valid JSON.',
           theRequestFailed: 'The request failed.',
           thisDeviceOpenedANewer: 'This device opened a newer connection.',
@@ -16511,6 +16515,15 @@ export const en = {
         thatProjectHasNoRemote:
           "That project's folder has no origin remote, so there is nothing to clone into a fresh container.",
         theContainerWasNotMade: (said: string) => `The chat's container was not made: ${said}`,
+      },
+      // src/server/desktop/container-relay.ts
+      containerRelay: {
+        notAContainerHere:
+          "That chat's container is not on this computer any more. It may have been removed or made again.",
+        didNotAnswer: (reason: string) => `The chat's container did not answer: ${reason}`,
+        tooOld:
+          "The BuildDog server in that chat's container is too old to let other devices in. Update it on this computer.",
+        couldNotStart: (reason: string) => `The chat's container could not be started: ${reason}`,
       },
       // src/server/desktop/shell-environment-clients.ts
       shellEnvironmentClients: {

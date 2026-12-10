@@ -1,0 +1,381 @@
+import { removeTestFolder, testDatabaseAt } from '../../../../tests/studio-database'
+import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+import { connect as connectTcp } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { duplexPair } from 'node:stream'
+import { afterEach, test } from 'vitest'
+
+import {
+  connect,
+  webSocketTransport,
+  type StudioClient,
+  type StudioWebSocketConstructor,
+} from '../../../../packages/client-runtime/src/public'
+import { createContainerRelay } from '../../../server/desktop/container-relay'
+import { createFakeAuthenticator, createFakeBackend } from '../../../server/rpc/studio-rpc.test-helper'
+import { createStudioRpcServer } from '../../../server/rpc/studio-rpc-server'
+import { createStudioWindowListener } from '../../../server/rpc/studio-window-listener'
+import type { ChatContainerEntry } from '../../../shared/containers'
+import type { TailnetScope } from '../../../shared/tailnet'
+import { createTailnetDeviceStore } from './tailnet-devices'
+import { createTailnetGatewayServer } from './tailnet-gateway-server'
+import { TAILNET_STUDIO_PATH, TAILNET_WS_TICKET_PATH, tailnetEnvironmentStudioPath } from './tailnet-routes'
+
+// A paired device carried by this desktop to the server in one of its chat
+// containers: the real tailnet listener on loopback, the relay that the
+// desktop's server links to it, and a real Studio server with its window
+// listener standing in for the container. The device names only the
+// container's environment id. Everything else (which machine, the route to
+// it, the path and headers of the socket there) is this desktop's.
+
+const CONTAINER_ENV = '7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f'
+const REMADE_ENV = '0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d'
+const SSH_MACHINE_ENV = '99999999-8888-4777-8666-555555555555'
+const MACHINE = 'chat0123456789ab'
+
+const cleanups: Array<() => Promise<unknown> | unknown> = []
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
+})
+
+async function until(check: () => boolean, what: string): Promise<void> {
+  for (let tries = 0; tries < 300; tries++) {
+    if (check()) return
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  assert.fail(`timed out waiting for ${what}`)
+}
+
+type RigOptions = { stopped?: boolean; serverId?: string; deviceTickets?: boolean }
+
+async function rig(options: RigOptions = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'tailnet-relay-'))
+  const devices = createTailnetDeviceStore({ database: testDatabaseAt(dir) })
+  // The container's own server and window listener.
+  const container = createStudioRpcServer({
+    dataDir: '/nonexistent/container',
+    version: '0.0.0-test',
+    environmentId: options.serverId ?? CONTAINER_ENV,
+    backend: createFakeBackend(),
+    authenticator: createFakeAuthenticator(),
+  })
+  const listener = createStudioWindowListener({
+    attach: (stream, authenticator) => container.attach(stream, { authenticator, ownWindow: true }),
+    attachDevice: (stream, authenticator) =>
+      container.attach(stream, { authenticator, ownWindow: false, audited: true }),
+  })
+  // What the desktop's relay was asked, and what reached the container.
+  const seen = {
+    ownerRoutes: [] as string[],
+    windowRoutes: [] as string[],
+    started: [] as string[],
+    used: [] as string[],
+    asked: [] as Array<Record<string, unknown>>,
+    requestHeads: [] as string[],
+    containerIds: [] as string[],
+  }
+  // This desktop's own record of its chat containers (main's, as told to the server).
+  const entries: ChatContainerEntry[] = [
+    {
+      machine: MACHINE,
+      environmentId: CONTAINER_ENV,
+      workspaceId: 'chat-1',
+      stopped: options.stopped ?? false,
+      place: 'build-box',
+    },
+  ]
+  // The owner connection to the container's server, as the desktop holds it.
+  // Its `environment.deviceTicket` is the router's: refused for any other id.
+  const ownerClient = {
+    welcome: { environment: { id: options.serverId ?? CONTAINER_ENV } },
+    supports: (capability: string) => capability !== 'device-tickets' || options.deviceTickets !== false,
+    request: async (method: string, params: Record<string, unknown>) => {
+      assert.equal(method, 'environment.deviceTicket')
+      seen.asked.push(params)
+      if (params.environmentId !== (options.serverId ?? CONTAINER_ENV)) throw new Error('not_found')
+      const minted = await listener.deviceTicket({
+        deviceId: params.deviceId as string,
+        name: params.name as string,
+        scopes: params.scopes as never,
+        owner: 'shell-1',
+      })
+      const url = new URL(minted.url)
+      return { token: minted.token, path: `${url.pathname}${url.search}` }
+    },
+  } as unknown as StudioClient
+  const relay = createContainerRelay({
+    containerOf: (environmentId) => {
+      seen.containerIds.push(environmentId)
+      return entries.find((entry) => entry.environmentId === environmentId) ?? null
+    },
+    start: async (machine) => {
+      seen.started.push(machine)
+      entries[0] = { ...entries[0]!, stopped: false }
+      return { ok: true }
+    },
+    owner: async (route) => {
+      seen.ownerRoutes.push(route)
+      return { client: ownerClient }
+    },
+    openWindowStream: async (route) => {
+      seen.windowRoutes.push(route)
+      const [gatewaySide, containerSide] = duplexPair()
+      listener.accept(containerSide)
+      let head = ''
+      containerSide.on('data', (chunk: Buffer) => {
+        if (!head.includes('\r\n\r\n')) {
+          head += chunk.toString('latin1')
+          if (head.includes('\r\n\r\n')) seen.requestHeads.push(head.split('\r\n\r\n')[0]!)
+        }
+      })
+      return gatewaySide
+    },
+    used: (machine) => seen.used.push(machine),
+  })
+  const gateway = createTailnetGatewayServer({
+    bindAddress: '127.0.0.1',
+    port: 0,
+    serverName: 'sprintengine-studio',
+    serverVersion: '9.9.9',
+    resolveTools: () => [],
+    isMutation: () => false,
+    devices,
+    peers: { identify: async () => null, resolve: async () => null },
+    containers: () => relay,
+  })
+  await gateway.start()
+  cleanups.push(async () => {
+    await gateway.stop()
+    await container.stop(1)
+    await listener.stop()
+    await removeTestFolder(dir)
+  })
+  const port = () => gateway.address()!.port
+  return {
+    devices,
+    listener,
+    seen,
+    port,
+    pair(scopes: TailnetScope[]) {
+      const minted = devices.mintDevice({ name: 'android-phone', scopes, origin: { kind: 'code', by: null } })
+      return { id: minted.device.id, token: minted.deviceToken }
+    },
+  }
+}
+
+type Rig = Awaited<ReturnType<typeof rig>>
+
+async function ticketFor(port: number, token: string, body: Record<string, unknown>) {
+  const response = await fetch(`http://127.0.0.1:${port}${TAILNET_WS_TICKET_PATH}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return {
+    status: response.status,
+    body: (await response.json()) as {
+      ticket?: string
+      studioPath?: string
+      error?: { code: string; message: string }
+    },
+  }
+}
+
+async function carriedClient(r: Rig, token: string, environmentId = CONTAINER_ENV): Promise<StudioClient> {
+  const NodeWebSocket = (globalThis as unknown as { WebSocket: StudioWebSocketConstructor }).WebSocket
+  const client = await connect({
+    client: { name: 'Phone' },
+    transport: webSocketTransport({
+      WebSocket: NodeWebSocket,
+      ticket: async () => {
+        const minted = await ticketFor(r.port(), token, { environmentId })
+        if (!minted.body.ticket) throw new Error(`ticket refused: ${minted.status}`)
+        return {
+          url: `ws://127.0.0.1:${r.port()}${minted.body.studioPath}?ticket=${encodeURIComponent(minted.body.ticket)}`,
+          token: minted.body.ticket,
+        }
+      },
+    }),
+    reconnect: false,
+  })
+  cleanups.push(() => client.close())
+  return client
+}
+
+/** An upgrade by hand: the status line it is answered with. */
+function rawUpgrade(port: number, path: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const socket = connectTcp(port, '127.0.0.1', () => {
+      socket.write(
+        [
+          `GET ${path} HTTP/1.1`,
+          `Host: 127.0.0.1:${port}`,
+          'Upgrade: websocket',
+          'Connection: Upgrade',
+          'Sec-WebSocket-Version: 13',
+          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+          '',
+          '',
+        ].join('\r\n'),
+      )
+    })
+    let heard = ''
+    socket.on('data', (chunk) => {
+      heard += chunk.toString('utf8')
+      if (heard.includes('\r\n')) {
+        resolve(heard.split('\r\n')[0]!)
+        socket.destroy()
+      }
+    })
+    socket.on('error', reject)
+  })
+}
+
+test("a device opens a container's chat on that container's server, as itself, with no more than it holds here and never an owner", async () => {
+  const r = await rig()
+  const phone = r.pair(['workspace:operate', 'conversation:operate', 'backlog:operate'])
+  const client = await carriedClient(r, phone.token)
+  assert.equal(client.state, 'open')
+  assert.equal(client.welcome?.environment?.id, CONTAINER_ENV)
+  assert.equal(client.grant.owner, false)
+  assert.equal(client.grant.clientId, `carried:${phone.id}`)
+  assert.deepEqual(
+    [...client.grant.scopes].sort(),
+    [
+      'backlog:operate',
+      'backlog:read',
+      'conversation:create',
+      'conversation:operate',
+      'conversation:read',
+      'extensions:operate',
+      'extensions:read',
+      'workspaces:operate',
+      'workspaces:read',
+    ].sort(),
+  )
+  // A read-only device stays read-only there.
+  const reader = r.pair(['conversation:read'])
+  const readOnly = await carriedClient(r, reader.token)
+  assert.deepEqual([...readOnly.grant.scopes].sort(), ['conversation:read', 'extensions:read'])
+  // The route is this desktop's own record of the container, and its open chat counts as use.
+  assert.deepEqual(r.seen.ownerRoutes, [`ssh:${MACHINE}`, `ssh:${MACHINE}`])
+  assert.deepEqual(r.seen.windowRoutes, [`ssh:${MACHINE}`, `ssh:${MACHINE}`])
+  assert.deepEqual(r.seen.used, [MACHINE, MACHINE])
+})
+
+test('a device names no machine, address or command: whatever else it sends, it reaches the container that the id names, on the path and headers that this desktop writes', async () => {
+  const r = await rig()
+  const phone = r.pair(['conversation:operate'])
+  const minted = await ticketFor(r.port(), phone.token, {
+    environmentId: CONTAINER_ENV,
+    machine: 'build-box',
+    route: 'ssh:build-box',
+    address: '100.64.0.9:22',
+    command: 'sh -c id',
+    path: '/ws',
+    scopes: ['access:manage', 'tools:offer'],
+  })
+  assert.equal(minted.status, 200)
+  assert.equal(minted.body.studioPath, tailnetEnvironmentStudioPath(CONTAINER_ENV))
+  // The relay was told the id and the device, nothing it sent besides.
+  assert.deepEqual(Object.keys(r.seen.asked[0]!).sort(), ['deviceId', 'environmentId', 'name', 'scopes'])
+  assert.deepEqual(r.seen.asked[0]!.scopes, [
+    'conversation:read',
+    'conversation:operate',
+    'conversation:create',
+    'extensions:read',
+    'extensions:operate',
+  ])
+  // A query or path of the device's own does not reach the container's request line.
+  assert.match(
+    await rawUpgrade(
+      r.port(),
+      `${minted.body.studioPath}?ticket=${encodeURIComponent(minted.body.ticket!)}&path=/ws&host=build-box`,
+    ),
+    / 101 /u,
+  )
+  await until(() => r.seen.requestHeads.length === 1, 'the carried request')
+  const lines = r.seen.requestHeads[0]!.split('\r\n')
+  assert.match(lines[0]!, /^GET \/device\?ticket=[A-Za-z0-9_%.~-]+ HTTP\/1\.1$/u)
+  assert.ok(lines.includes('Host: 127.0.0.1'))
+  assert.ok(!lines.some((line) => /^origin:/iu.test(line)))
+})
+
+test('an id that is not a chat container that this desktop made is refused, and a ticket opens only the path that it was minted for', async () => {
+  const r = await rig()
+  const phone = r.pair(['conversation:operate'])
+  // An SSH machine's server, a container made by hand, or any id this desktop does not hold.
+  const unknown = await ticketFor(r.port(), phone.token, { environmentId: SSH_MACHINE_ENV })
+  assert.equal(unknown.status, 404)
+  assert.equal(unknown.body.ticket, undefined)
+  assert.deepEqual(r.seen.ownerRoutes, [])
+  // A machine's own name is looked up as an id like any other, and is not one.
+  assert.equal((await ticketFor(r.port(), phone.token, { environmentId: MACHINE })).status, 404)
+  assert.deepEqual(r.seen.ownerRoutes, [])
+  // A route, a path or an address in its place is no environment id.
+  for (const named of [`ssh:${MACHINE}`, '../studio', '127.0.0.1'])
+    assert.equal((await ticketFor(r.port(), phone.token, { environmentId: named })).status, 400)
+  // A ticket of this desktop's own opens no container's path.
+  const plain = await ticketFor(r.port(), phone.token, {})
+  assert.match(
+    await rawUpgrade(r.port(), `${tailnetEnvironmentStudioPath(CONTAINER_ENV)}?ticket=${plain.body.ticket}`),
+    / 401 /u,
+  )
+  // A container's ticket opens neither this desktop's Studio nor another container's path.
+  const carried = await ticketFor(r.port(), phone.token, { environmentId: CONTAINER_ENV })
+  assert.match(await rawUpgrade(r.port(), `${TAILNET_STUDIO_PATH}?ticket=${carried.body.ticket}`), / 401 /u)
+  const again = await ticketFor(r.port(), phone.token, { environmentId: CONTAINER_ENV })
+  assert.match(
+    await rawUpgrade(r.port(), `${tailnetEnvironmentStudioPath(SSH_MACHINE_ENV)}?ticket=${again.body.ticket}`),
+    / 401 /u,
+  )
+  assert.equal(r.seen.windowRoutes.length, 0)
+  // A device that may not read chats is carried nowhere.
+  const none = r.pair(['workspace:read'])
+  assert.equal((await ticketFor(r.port(), none.token, { environmentId: CONTAINER_ENV })).status, 403)
+})
+
+test('a container made again has a server of another id, and a ticket for the one that was paired is refused', async () => {
+  const r = await rig({ serverId: REMADE_ENV })
+  const phone = r.pair(['conversation:operate'])
+  const refused = await ticketFor(r.port(), phone.token, { environmentId: CONTAINER_ENV })
+  assert.equal(refused.status, 404)
+  assert.equal(refused.body.ticket, undefined)
+  // Asked nothing of the server that answers there now.
+  assert.deepEqual(r.seen.asked, [])
+})
+
+test('opening a chat whose container is stopped starts it first; a container server that admits no device says so in words', async () => {
+  const stopped = await rig({ stopped: true })
+  const phone = stopped.pair(['conversation:operate'])
+  const client = await carriedClient(stopped, phone.token)
+  assert.equal(client.state, 'open')
+  assert.deepEqual(stopped.seen.started, [MACHINE])
+
+  const old = await rig({ deviceTickets: false })
+  const other = old.pair(['conversation:operate'])
+  const refused = await ticketFor(old.port(), other.token, { environmentId: CONTAINER_ENV })
+  assert.equal(refused.status, 503)
+  assert.equal(refused.body.error?.code, 'outdated')
+  assert.ok(refused.body.error?.message)
+})
+
+test('a device removed, or its grant changed, while its socket is open loses the socket; a ticket minted before the removal opens nothing', async () => {
+  const r = await rig()
+  const phone = r.pair(['conversation:operate'])
+  const client = await carriedClient(r, phone.token)
+  const unspent = await ticketFor(r.port(), phone.token, { environmentId: CONTAINER_ENV })
+  r.devices.revokeDevice(phone.id)
+  await until(() => client.state !== 'open', 'the carried socket to close')
+  assert.match(
+    await rawUpgrade(r.port(), `${tailnetEnvironmentStudioPath(CONTAINER_ENV)}?ticket=${unspent.body.ticket}`),
+    / 401 /u,
+  )
+
+  const narrowed = r.pair(['conversation:operate'])
+  const held = await carriedClient(r, narrowed.token)
+  r.devices.updateDeviceScopes(narrowed.id, ['conversation:read'])
+  await until(() => held.state !== 'open', 'the carried socket to close on a narrowed grant')
+})

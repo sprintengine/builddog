@@ -19,7 +19,12 @@ import type { ShellServerLink } from '../../server-supervisor/remote-core'
 import { splicePort } from '../../../server/ipc/port-duplex'
 import { SERVER_EVENTS, SHELL_METHODS } from '../../../server/desktop/server-methods'
 import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
-import { chatContainerEntriesOf, parseChatContainerRequest, type ContainerHost } from '../../../shared/containers'
+import {
+  chatContainerEntriesOf,
+  isChatContainer,
+  parseChatContainerRequest,
+  type ContainerHost,
+} from '../../../shared/containers'
 import { PanePartitions, sshMachineOfRoute } from './pane-partitions'
 import { SshEnvironments } from './ssh-environments'
 import { broadcastToAllWindows } from '../../window-broadcast'
@@ -209,8 +214,11 @@ function serveSshToServer(
     const { key, purpose } = (params ?? {}) as { key?: unknown; purpose?: unknown }
     // not-copy: The desktop's own server always sends a machine key, so only a broken caller reaches this.
     if (typeof key !== 'string' || !/^ssh:[A-Za-z0-9_-]+$/u.test(key)) throw new Error('That is not an SSH machine.')
-    // not-copy: The desktop's own server always asks for the studio stream, so only a broken caller reaches this.
-    if (purpose !== 'studio') throw new Error('That is not a stream the server opens.')
+    // The window listener is opened for the server only to a chat's own
+    // container, whose paired devices it carries there.
+    const windowOfChatContainer = purpose === 'ws' && isChatContainer(environments.get(key.slice(4)))
+    // not-copy: The desktop's own server asks only for these streams, so only a broken caller reaches this.
+    if (purpose !== 'studio' && !windowOfChatContainer) throw new Error('That is not a stream the server opens.')
     const { stream, label } = await environments.openStream(key, purpose)
     const { port1, port2 } = new MessageChannelMain()
     const clientId = prefixedId('ssh', 6)
@@ -221,6 +229,17 @@ function serveSshToServer(
     }
     splicePort(port1, stream)
     return { clientId, label }
+  })
+  // A paired device opened the chat of a chat container that is stopped.
+  server.rpc.handle(SHELL_METHODS.chatContainerStart, async (params) => {
+    const machine = (params as { machine?: unknown } | null)?.machine
+    if (typeof machine !== 'string' || !isChatContainer(environments.get(machine)))
+      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
+    return environments.startChatContainer(machine)
+  })
+  server.rpc.on(SERVER_EVENTS.chatContainerUsed, (payload) => {
+    const machine = (payload as { machine?: unknown } | null)?.machine
+    if (typeof machine === 'string') environments.markChatContainerUsed(machine)
   })
   environments.onConnected((connection) => server.rpc.emit(SERVER_EVENTS.sshConnected, { key: connection.key }))
   // The chat containers this desktop made, for the server to list to its

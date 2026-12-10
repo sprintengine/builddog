@@ -168,6 +168,8 @@ export type TailnetRemoteServiceOptions = {
   machine?: TailnetGatewayServerOptions['machine']
   /** This machine's Studio server, for a device's Studio socket; see the gateway's own option. */
   studio?: TailnetGatewayServerOptions['studio']
+  /** The chat containers this desktop carries its paired devices to; see the gateway's own option. */
+  containers?: TailnetGatewayServerOptions['containers']
   /**
    * The live-state push: fired on every observable change
    * — listener up/down, a pair request arriving or resolving, a device's
@@ -642,6 +644,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       // folder beside a browser's uploads: they go with the device.
       fileUploads: createTailnetFileUploads({ root: join(options.resolveUserDataDir(), TAILNET_UPLOADS_DIRNAME) }),
       ...(options.studio ? { studio: options.studio } : {}),
+      ...(options.containers ? { containers: options.containers } : {}),
       onToolCall: options.onToolCall,
       onPairRequested: () => announcePairRequests(),
       onReverseGrant: (input) => {

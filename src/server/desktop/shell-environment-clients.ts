@@ -25,8 +25,12 @@ import { copy } from '../../shared/copy'
 // (`wsl-tool-relay.ts`, on a `studio` stream of their own).
 
 export type ShellEnvironmentClientsDeps = {
-  /** Ask main for a stream on the machine's `studio` door; its port arrives on the control channel as `clientId`. */
-  open(route: string): Promise<{ clientId: string; label: string }>
+  /**
+   * Ask main for a stream on the machine's door (`studio`, or `ws` for its
+   * window listener, which main opens only to a chat's own container); its
+   * port arrives on the control channel as `clientId`.
+   */
+  open(route: string, purpose: 'studio' | 'ws'): Promise<{ clientId: string; label: string }>
   /** The port main attached for `clientId`, once it has arrived. */
   takePort(clientId: string): MessagePortLike | null
   log?(message: string): void
@@ -42,14 +46,19 @@ export type ShellEnvironmentClients = EnvironmentClients & {
   owner(route: string): Promise<{ client: StudioClient; label: string }>
   /** A fresh stream on the machine's `studio` door. */
   openStudio(route: string): Promise<Duplex>
+  /** A fresh stream to the window listener of a chat's own container (its door's `ws`). */
+  openWindowStream(route: string): Promise<Duplex>
 }
 
 export function createShellEnvironmentClients(deps: ShellEnvironmentClientsDeps): ShellEnvironmentClients {
   const live = new Map<string, { client: Promise<StudioClient>; label: string }>()
   const listeners = new Set<(route: string) => void>()
 
-  async function stream(route: string): Promise<{ stream: Duplex; label: string }> {
-    const { clientId, label } = await deps.open(route)
+  async function stream(
+    route: string,
+    purpose: 'studio' | 'ws' = 'studio',
+  ): Promise<{ stream: Duplex; label: string }> {
+    const { clientId, label } = await deps.open(route, purpose)
     const deadline = Date.now() + PORT_WAIT_MS
     let port = deps.takePort(clientId)
     while (!port && Date.now() < deadline) {
@@ -95,6 +104,7 @@ export function createShellEnvironmentClients(deps: ShellEnvironmentClientsDeps)
   return {
     owner: (route) => ownerOf(route),
     openStudio: async (route) => (await stream(route)).stream,
+    openWindowStream: async (route) => (await stream(route, 'ws')).stream,
     /** Main said the machine's server connected anew (`SERVER_EVENTS.sshConnected`): an old client of it is spent. */
     machineConnected(route) {
       for (const listener of listeners) listener(route)
