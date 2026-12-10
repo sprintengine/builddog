@@ -4405,6 +4405,18 @@ body[data-selection-pane-focused]
   }
 }
 
+/* The nightly build's hound in the window (brand/BuildDogMark): white on a
+ * dark theme, and ink on a light one, where white would not show. */
+.build-dog-on-light {
+  display: none;
+}
+:root[data-mode="light"] .build-dog-on-dark {
+  display: none;
+}
+:root[data-mode="light"] .build-dog-on-light {
+  display: block;
+}
+
 /* The left side's lines: fine diagonal lines over the app rail and the chat
  * list, in the colour that a theme sets as `sideLines` (--side-lines). A theme
  * without it leaves the variable unset, so the lines are transparent and

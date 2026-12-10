@@ -126,9 +126,11 @@ the registry to point at:
 rendered from the brand kit's vector hound (`resources/brand/kit/`) and
 generated with the icons by `scripts/generate-icons.js`. It is the one mark in
 the product that is an image rather than `currentColor` line work, because the
-hound is a gradient the icon ramp's single ink cannot carry. A brand mark is
-not themed: the hound keeps its orange in both modes, and a nightly build's
-(`channel="nightly"`) keeps the nightly icon's lavender. It is not a workspace type, so the dispatcher never
+hound is a gradient the icon ramp's single ink cannot carry. The stable mark
+is not themed: the hound keeps its orange in both modes. A nightly build's
+(`channel="nightly"`) is white with a soft gradient on a dark theme, and the
+same hound in ink on a light theme, where white would not show. It is not a
+workspace type, so the dispatcher never
 resolves to it. The brand accent tokens `--tool-sprintengine` and
 `--tool-sprintengine-ink` stay defined for brand ink on themed chrome; the mark
 does not read them.

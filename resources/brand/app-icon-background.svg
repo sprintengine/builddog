@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">BuildDog app icon, Android adaptive background</title>
+  <!-- Derived from app-icon-stable.svg: its tile's tones and lines without the hound, for the background layer of Android's adaptive icon. The square is the layer's whole 108dp, and the lines are scaled so that they match the card's once the launcher has masked it (the card fills 66.24dp of the 108, see FOREGROUND_SCALE in mobile/scripts/generate-brand-icons.mjs). -->
+  <defs>
+    <linearGradient id="tile-tones" x2="60%" y2="100%"><stop stop-color="#372F30"/><stop offset="1" stop-color="#161316"/></linearGradient>
+    <pattern id="tile-lines" width="26.17" height="26.17" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="2.62" height="26.17" fill="#F9F1DF"/></pattern>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#tile-tones)"/>
+  <rect width="1024" height="1024" fill="url(#tile-lines)" opacity=".07"/>
+</svg>

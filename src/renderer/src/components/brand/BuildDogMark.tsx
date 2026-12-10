@@ -5,31 +5,42 @@
 //
 // The image is rendered from the brand kit's vector hound
 // (resources/brand/kit/hound-color.svg) and generated with the icons by
-// scripts/generate-icons.js; never edit it by hand. The nightly build's mark is
-// the same hound in the kit's lavender, as the nightly icon wears it.
+// scripts/generate-icons.js; never edit it by hand.
 //
-// A brand mark is not themed: the hound keeps its orange (or lavender) in both
-// modes, as the application icon does.
+// The stable mark is not themed: the hound keeps its orange in both modes, as
+// the application icon does. The nightly's hound is white, lit by a soft
+// gradient, and white would vanish on a light theme's rail. So a light theme
+// draws the same hound in ink, the way the nightly icon draws it on its cream.
+// Both images are in the page and the stylesheet shows one by the theme's
+// mode, so a theme change swaps them with no render.
 
 import figure from '../../assets/brand/build-dog-figure.png'
 import nightlyFigure from '../../assets/brand/build-dog-figure-nightly.png'
+import nightlyInkFigure from '../../assets/brand/build-dog-figure-nightly-ink.png'
 
 type BuildDogMarkProps = {
   /** Size it with the icon ramp (`icon-xs`, `icon-md`, …) or a size utility. */
   className?: string
-  /** Which build's hound: the orange stable one, or the nightly's lavender. */
+  /** Which build's hound: the orange stable one, or the nightly's white one. */
   channel?: 'stable' | 'nightly'
 }
 
 export function BuildDogMark({ className = '', channel = 'stable' }: BuildDogMarkProps) {
-  return (
+  const image = (src: string, look = '') => (
     <img
-      src={channel === 'nightly' ? nightlyFigure : figure}
+      src={src}
       alt=""
       aria-hidden="true"
       draggable={false}
-      className={`select-none object-contain ${className}`}
+      className={`select-none object-contain ${look} ${className}`}
     />
+  )
+  if (channel !== 'nightly') return image(figure)
+  return (
+    <>
+      {image(nightlyFigure, 'build-dog-on-dark')}
+      {image(nightlyInkFigure, 'build-dog-on-light')}
+    </>
   )
 }
 

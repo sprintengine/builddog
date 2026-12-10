@@ -8,8 +8,8 @@ import { afterEach, beforeEach, test } from 'vitest'
 import type { AppUpdateChannel, AppUpdateState, AppUpdateTrack } from '../../../../shared/electron-api'
 import { BrandMark, useBuildIdentity } from './BrandMark'
 
-// The dog that the signed-out account button wears: it is the lavender head
-// only when main says the BUILD is a nightly, whatever channel the updater has
+// The dog that the signed-out account button wears: it is the white head
+// (with an ink one for a light theme) only when main says the BUILD is a nightly, whatever channel the updater has
 // been pointed at since. Neither build draws the icon's square tile.
 
 const NIGHTLY = '0.6.0-nightly.20260923.41'
@@ -120,7 +120,7 @@ test('a stable build following nightly is still not drawn as a nightly', async (
   assert.equal(nightlyHead(), false)
 })
 
-test('a nightly build is the lavender head, with no tile behind it', async () => {
+test('a nightly build is the white head, with no tile behind it', async () => {
   install(stateFor(NIGHTLY, 'nightly', 'nightly'))
   await mount()
   assert.equal(mark().dataset.build, 'nightly')
@@ -128,7 +128,21 @@ test('a nightly build is the lavender head, with no tile behind it', async () =>
   assert.ok(mark().querySelector(':scope > img.icon-lg'), 'the head sits straight in the mark')
 })
 
-test('a nightly switched to stable keeps the lavender head until the stable build installs', async () => {
+test('a nightly carries an ink head that a light theme shows in place of the white one', async () => {
+  install(stateFor(NIGHTLY, 'nightly', 'nightly'))
+  await mount()
+  const heads = [...mark().querySelectorAll('img')]
+  assert.deepEqual(
+    heads.map((head) => [head.classList.contains('build-dog-on-dark'), head.classList.contains('build-dog-on-light')]),
+    [
+      [true, false],
+      [false, true],
+    ],
+  )
+  assert.ok(heads.every((head) => head.classList.contains('icon-lg')))
+})
+
+test('a nightly switched to stable keeps the white head until the stable build installs', async () => {
   install(stateFor(NIGHTLY, 'nightly', 'nightly'))
   await mount()
   await act(async () => push?.(stateFor(NIGHTLY, 'nightly', 'stable')))
