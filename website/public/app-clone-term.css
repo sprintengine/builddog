@@ -22,6 +22,16 @@
   --term-input-border: #5a5a5a;
 }
 
+/* BuildDog Dark's terminal, on the laptop: the theme's own ground, ink and
+   ANSI colours from builddog-dark.json. Bold text takes the bright colours,
+   the dim text is the theme's subtle ink, and the input's edge is its
+   selection, as in Tokyo Night's terminal below. */
+.ac[data-mode='builddog-dark'] {
+  --term-bg: #0a0807; --term-fg: #f9f1df; --term-bold: #f9f1df; --term-dim: #998c79; --term-input-border: #3e342d;
+  --term-green: #a8d49a; --term-green-bold: #bce0b0; --term-red: #f27591; --term-red-bold: #ff8f9f;
+  --term-yellow: #f0c060; --term-cyan: #8fd0c8; --term-cyan-bold: #a6dcd5;
+}
+
 /* Tokyo Night's terminal: its own ground and ink, with the dark ANSI
    colours above. */
 .ac[data-mode='tokyo'] { --term-bg: #10101c; --term-fg: #c0c8dc; --term-bold: #dfe4f2; --term-dim: #787c9c; --term-input-border: #444868; }

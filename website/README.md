@@ -19,8 +19,10 @@ it.
     card points at the thing that matters. After the chart scene, a phone
     comes up in front of the laptop with the same chat on it. With reduced
     motion the laptop shows a still of the first scene.
-  - The `app-clone*` files draw the clone of the app, which wears the Tokyo
-    Night theme on the laptop. `app-clone.js` writes the window, the rail and
+  - The `app-clone*` files draw the clone of the app, which wears the
+    brand's BuildDog Dark theme on the laptop, with the fine diagonal lines
+    that the theme draws over the rail and the chat list. The phone wears
+    Tokyo Night. `app-clone.js` writes the window, the rail and
     the chat list, and the scene files write what plays in it.
     `app-clone-motion.js` is the clock that the scenes play by. A scene plays
     only while it is on screen and the page is in view.
