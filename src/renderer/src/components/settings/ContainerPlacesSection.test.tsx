@@ -34,7 +34,7 @@ const api = {
   openExternal: async (url: string) => (calls.push(['open', url]), { ok: true }),
   containerUnpushed: async (id: string) => (
     calls.push(['unpushed', id]),
-    { ok: true, branches: [], dirty: [], detached: [], stashes: [], chatsRunning: null }
+    { ok: true, branches: [], dirty: [], detached: [], stashes: [], chats: null }
   ),
   sshEnvironmentForget: async (id: string) => (calls.push(['forget', id]), { ok: true as const }),
 } as unknown as ContainerPlacesApi
@@ -127,7 +127,7 @@ test('the chat containers that no chat owns are listed with Delete, which says w
   await act(async () => buttons('Delete')[0]!.click())
   await flush()
   expect(calls).toEqual([['unpushed', '0123456789abcdef']])
-  expect(document.body.textContent).toContain('BuildDog could not ask its server whether a chat is running in it.')
+  expect(document.body.textContent).toContain('BuildDog could not ask its server whether a chat is in it.')
   await act(async () => buttons('Delete container').at(-1)!.click())
   await flush()
   expect(calls).toEqual([

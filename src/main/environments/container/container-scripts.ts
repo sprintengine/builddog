@@ -675,9 +675,9 @@ export function unpushedScript(name: string, context: string | null = null): str
 }
 
 /** What `unpushedScript` printed: null when it did not finish (Docker did not answer). */
-export function parseUnpushed(stdout: string): Omit<ContainerWork, 'chatsRunning'> | null {
+export function parseUnpushed(stdout: string): Omit<ContainerWork, 'chats'> | null {
   if (!/^@@done$/mu.test(stdout)) return null
-  const work: Omit<ContainerWork, 'chatsRunning'> = { branches: [], dirty: [], detached: [], stashes: [] }
+  const work: Omit<ContainerWork, 'chats'> = { branches: [], dirty: [], detached: [], stashes: [] }
   for (const line of stdout.split('\n')) {
     const said = /^@@(branch|dirty|detached|stash) (\d+)\t([^\t]+)(?:\t(.+))?$/u.exec(line.trimEnd())
     if (!said) continue

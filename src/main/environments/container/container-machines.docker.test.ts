@@ -171,7 +171,7 @@ test.skipIf(!DOCKER_TESTS)(
       dirty: [],
       detached: [],
       stashes: [],
-      chatsRunning: 0,
+      chats: 0,
     })
     // A clone never lands over a folder already there.
     const over = await containers.clone(created.id, 'acme/app')

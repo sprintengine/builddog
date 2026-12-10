@@ -11643,8 +11643,8 @@ export const en = {
       forgettingItsRecordLeavesWhatever: (reason: unknown) =>
         `${reason} Forgetting its record leaves whatever Docker has untouched, and BuildDog stops listing it.`,
       forgetItsRecord: 'Forget its record',
-      studioCouldNotAskIts: 'BuildDog could not ask its server whether a chat is running in it.',
-      noChatIsRunningIn: 'No chat is running in it.',
+      studioCouldNotAskIts: 'BuildDog could not ask its server whether a chat is in it.',
+      noChatIsInIt: 'No chat is in it.',
       dockerName: 'Docker name',
       signIn: 'Sign in',
       gitHub: 'GitHub',
@@ -11661,8 +11661,8 @@ export const en = {
           `: ${commits} ${commits === 1 ? 'commit' : 'commits'} on a detached HEAD, on no branch or remote`,
         ] as const,
       stashCount: <T>(repo: T, count: number) => [repo, `: ${count} ${count === 1 ? 'stash' : 'stashes'}`] as const,
-      chatsRunningInItNow: (count: number) =>
-        `${count} ${count === 1 ? 'chat is' : 'chats are'} running in it now, and stop with it.`,
+      chatsInIt: (count: number) =>
+        `${count} ${count === 1 ? 'chat is in it, and goes' : 'chats are in it, and go'} with it.`,
       signedInToEveryContainer: (name: unknown, host: unknown) =>
         `Signed in to ${name}. Every container on ${host} has it.`,
       lookingForUnpushedWork: 'Looking for unpushed work…',

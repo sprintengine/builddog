@@ -11,7 +11,7 @@ import { ContainerMachineDetail, type ContainerApi } from './ContainerMachinesSe
 let root: Root
 let host: HTMLDivElement
 const calls: Array<[string, unknown]> = []
-const nothing = { branches: [], dirty: [], detached: [], stashes: [], chatsRunning: 0 }
+const nothing = { branches: [], dirty: [], detached: [], stashes: [], chats: 0 }
 let unpushed: ContainerUnpushed = { ok: true, ...nothing }
 let forgetAnswers: Array<{ ok: true } | { ok: false; message: string; containers?: string[] }> = []
 
@@ -117,7 +117,7 @@ test('Delete container first lists what exists only in it, and deletes only when
     dirty: [{ worktree: '/home/node/work/.sprintengine-worktrees/app/one', files: 3 }],
     detached: [{ worktree: '/home/node/work/.sprintengine-worktrees/app/two', commits: 1 }],
     stashes: [{ repo: '/home/node/work/app', count: 1 }],
-    chatsRunning: 1,
+    chats: 1,
   }
   await renderDetail()
   await act(async () => button('Delete container')!.click())
@@ -130,7 +130,7 @@ test('Delete container first lists what exists only in it, and deletes only when
     '~/work/.sprintengine-worktrees/app/two: 1 commit on a detached HEAD, on no branch or remote',
     '~/work/app: 1 stash',
   ])
-  expect(document.body.textContent).toContain('1 chat is running in it now, and stop with it.')
+  expect(document.body.textContent).toContain('1 chat is in it, and goes with it.')
   expect(calls).toEqual([['unpushed', '0123456789abcdef']])
   // The dialog's own Delete container confirms; the row's button is the first match.
   const confirmButtons = [...document.querySelectorAll<HTMLButtonElement>('button')].filter(
@@ -158,14 +158,14 @@ test('a container Studio could not look inside says so before it is deleted', as
 })
 
 test('nothing found is said as what was looked at, not as everything pushed', async () => {
-  unpushed = { ok: true, ...nothing, chatsRunning: null }
+  unpushed = { ok: true, ...nothing, chats: null }
   await renderDetail()
   await act(async () => button('Delete container')!.click())
   await flush()
   expect(document.body.textContent).toContain(
     'No unpushed commits, uncommitted changes or stashes found in its repositories (up to three folders deep in its home, outside hidden folders) or their worktrees.',
   )
-  expect(document.body.textContent).toContain('BuildDog could not ask its server whether a chat is running in it.')
+  expect(document.body.textContent).toContain('BuildDog could not ask its server whether a chat is in it.')
   expect(document.body.textContent).not.toContain('Every branch')
 })
 

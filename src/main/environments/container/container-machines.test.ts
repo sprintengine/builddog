@@ -115,3 +115,27 @@ test("an install that did not work says Homebrew's last line", async () => {
   expect(after.words).toMatch(/^Homebrew did not install Colima/u)
   expect(host.logged.some((line) => line.startsWith('brew install colima docker'))).toBe(true)
 })
+
+test('the check before Delete counts every chat in the container, not only the running ones', async () => {
+  const runner = () => spawn('/bin/sh', ['-c', 'printf "@@done\\n"'])
+  const store = {
+    get: () => ({
+      id: 'c1',
+      container: { host: { kind: 'local' }, name: 'sprintengine-0123456789abcdef', context: null },
+    }),
+    list: () => [],
+    hostRunner: () => runner,
+    readyToAsk: () => Promise.resolve(),
+    // A chat whose start was cut short sits in a phase that is not running.
+    connection: () => ({
+      owner: { request: () => Promise.resolve({ conversations: [{ phase: 'idle' }, { phase: 'running' }] }) },
+    }),
+  } as unknown as ContainerMachinesStore
+  const containers = new ContainerMachines({
+    machines: store,
+    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    hostLabel: () => 'this Mac',
+  })
+  const work = await containers.unpushed('c1')
+  expect(work).toMatchObject({ ok: true, chats: 2 })
+})

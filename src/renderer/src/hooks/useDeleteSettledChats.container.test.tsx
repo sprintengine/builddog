@@ -102,7 +102,7 @@ test('the work that exists only in the chat’s container is said, and the conta
     dirty: [{ worktree: '/home/node/work/app', files: 3 }],
     detached: [],
     stashes: [],
-    chatsRunning: 0,
+    chats: 0,
   })
   const unwatch = watchEnvironments(() => undefined)
   await settle()

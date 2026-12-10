@@ -110,9 +110,6 @@ const TIMING = {
   unpushedMs: 60_000,
 }
 
-/** A chat in one of these is doing something deleting its container would cut short. */
-const RUNNING = new Set(['starting', 'running', 'waiting_for_approval', 'waiting_for_input'])
-
 /** Whether an address carries a credential: a token or a password before its host (`https://token@…`, `ssh://user:password@…`). */
 export function carriesCredential(address: string): boolean {
   return /^https?:\/\/[^/]*@/iu.test(address) || /^[a-z][a-z0-9+.-]*:\/\/[^/@]*:[^/@]*@/iu.test(address)
@@ -546,19 +543,23 @@ export class ContainerMachines {
             lastLine(result),
           ),
         }
-      return { ok: true, ...work, chatsRunning: await this.chatsRunning(id) }
+      return { ok: true, ...work, chats: await this.chats(id) }
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) }
     }
   }
 
-  /** How many chats its own Studio is running now; null when it is not connected or did not answer. */
-  private async chatsRunning(id: string): Promise<number | null> {
+  /**
+   * How many chats its own server holds, in any phase: a chat whose start was
+   * cut short is in it too, and goes with it. Null when it is not connected
+   * or did not answer.
+   */
+  private async chats(id: string): Promise<number | null> {
     const connection = this.deps.machines.connection(id)
     if (!connection) return null
     try {
       const listed = await connection.owner.request('conversation.list', {})
-      return listed.conversations.filter((each) => RUNNING.has(each.phase)).length
+      return listed.conversations.length
     } catch {
       return null
     }

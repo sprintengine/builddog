@@ -105,11 +105,11 @@ export function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React
     })),
   ]
   const chats =
-    work.chatsRunning === null
+    work.chats === null
       ? copy.settings.containerMachinesSection.studioCouldNotAskIts
-      : work.chatsRunning > 0
-        ? copy.settings.containerMachinesSection.chatsRunningInItNow(work.chatsRunning)
-        : copy.settings.containerMachinesSection.noChatIsRunningIn
+      : work.chats > 0
+        ? copy.settings.containerMachinesSection.chatsInIt(work.chats)
+        : copy.settings.containerMachinesSection.noChatIsInIt
   return (
     <>
       {found.length > 0 ? (

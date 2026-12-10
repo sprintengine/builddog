@@ -77,14 +77,14 @@ export type ContainerCreateResult =
  * What exists only inside a container, which deleting it would lose: branches
  * with commits no remote has, worktrees with uncommitted or untracked changes,
  * commits on a detached HEAD on no branch or remote, and stashes; and how many
- * chats are running in it (null when its server could not be asked).
+ * chats are in it, in any phase (null when its server could not be asked).
  */
 export type ContainerWork = {
   branches: Array<{ repo: string; branch: string; commits: number }>
   dirty: Array<{ worktree: string; files: number }>
   detached: Array<{ worktree: string; commits: number }>
   stashes: Array<{ repo: string; count: number }>
-  chatsRunning: number | null
+  chats: number | null
 }
 
 /** What deleting a container would lose, or why that could not be read. */
