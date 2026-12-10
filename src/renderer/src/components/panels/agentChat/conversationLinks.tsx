@@ -1,3 +1,4 @@
+import { SiteIcon } from './siteIcon'
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { classifyLinkToken, type LinkTokenContext } from '../../../../../shared/links/classifyLinkToken'
 import { ChipButton, LinkButton, Tooltip } from '../../ui'
@@ -175,6 +176,9 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
         rel="noreferrer"
         className={`underline text-[color:var(--sem-color-accent-primary)] ${FOCUS_RING_CLASS}`}
       >
+        {/* The site's icon in front of the link, so where it leads reads at
+            a glance (owner ruling 2026-12-10). */}
+        <SiteIcon href={href} className="mr-1 inline-block size-[1em] align-[-0.125em]" />
         {givenLabel ?? token}
       </a>
     )
