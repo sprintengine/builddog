@@ -23,6 +23,9 @@ import {
   buildImageScript,
   cloneAddress,
   cloneFolderName,
+  clearCacheLines,
+  gitHubSignedInScript,
+  clearRepoCacheScript,
   cloneScript,
   dockerArchScript,
   dockerCommand,
@@ -31,11 +34,12 @@ import {
   execSessionScript,
   mirrorFetchLines,
   prepareLoginsScript,
-  replaceContainerScript,
   parseDockerStatus,
+  parseRepoCache,
   parseUnpushed,
   removalOutcome,
   removeContainerScript,
+  repoCacheScript,
   runContainerScript,
   unpushedScript,
 } from './container-scripts'
@@ -137,6 +141,7 @@ test('Docker on a host, in words: running, Colima stopped, not running, missing'
     imageReady: true,
     canStart: null,
     context: 'colima',
+    version: '29.2.1',
   })
   const stopped = await statusWith(fakeBin('stopped', { docker: 'exit 1', colima: 'exit 1' }))
   assert.deepEqual(stopped, {
@@ -162,6 +167,17 @@ test('Docker on a host, in words: running, Colima stopped, not running, missing'
   // A login profile's greeting before the answer is not the answer.
   assert.equal(parseDockerStatus('Welcome to build-box\n@@docker missing\n', 'build-box').state, 'missing')
   assert.equal(parseDockerStatus('', 'build-box').state, 'unreachable')
+  // What a place can be offered: its system, and whether Homebrew is there.
+  const mac = parseDockerStatus('@@os Darwin\n@@brew yes\n@@docker missing\n', 'this Mac')
+  assert.equal(mac.os, 'Darwin')
+  assert.equal(mac.homebrew, true)
+  const linux = parseDockerStatus('@@os Linux\n@@docker missing\n', 'build-box')
+  assert.equal(linux.os, 'Linux')
+  assert.equal(linux.homebrew, undefined)
+  const withBrew = await statusWith(fakeBin('with-brew', { brew: 'exit 0', uname: 'echo Darwin' }))
+  assert.equal(withBrew.state, 'missing')
+  assert.equal(withBrew.os, 'Darwin')
+  assert.equal(withBrew.homebrew, true)
 })
 
 test('only names Studio minted are spelled bare in a script', () => {
@@ -409,56 +425,12 @@ test("a container's session is a shell inside it, as the agent's user, once Dock
   )
 })
 
-test('made again on a new image: only a container Studio made is replaced, and one Docker no longer has is made', async () => {
-  const run = (inspect: string) =>
-    fakeBin(`replace-${Math.random().toString(36).slice(2)}`, {
-      docker: ['echo "$*" >> "$HOME/replace-calls"', 'case "$1" in', `  inspect) ${inspect} ;;`, 'esac'].join('\n'),
-    })
-  const input = { name: NAME, image: IMAGE, machineId: '0123456789abcdef' }
-  const ours = await runOnHost(runnerFor(run('echo 1')), replaceContainerScript(input))
-  assert.match(ours.stdout, /^@@replaced$/mu)
-  const theirs = await runOnHost(runnerFor(run('echo ""')), replaceContainerScript(input))
-  assert.match(theirs.stdout, /@@replaced not-ours/u)
-  const gone = await runOnHost(
-    runnerFor(run(`echo "Error: No such object: ${NAME}" >&2; exit 1`)),
-    replaceContainerScript(input),
+test('a container that did not start is never said to run', async () => {
+  const docker = fakeBin('run-fails', { docker: ['case "$1" in', '  run) exit 125 ;;', 'esac'].join('\n') })
+  const made = await runOnHost(
+    runnerFor(docker),
+    runContainerScript({ name: NAME, image: IMAGE, machineId: '0123456789abcdef' }),
   )
-  assert.match(gone.stdout, /^@@replaced$/mu)
-  const calls = execFileSync('cat', [join(scratch, 'replace-calls')], { encoding: 'utf8' })
-  // The home volume is created again (a no-op when it is there) and never removed.
-  assert.doesNotMatch(calls, /volume rm/u)
-  assert.match(calls, /^rm -f sprintengine-0123456789abcdef$/mu)
-})
-
-test('a Rebuild touches nothing until the new image is there, and never says it ran a container that did not start', async () => {
-  const docker = (image: string, run: string) =>
-    fakeBin(`replace-${Math.random().toString(36).slice(2)}`, {
-      docker: [
-        'echo "$*" >> "$HOME/replace-fail-calls"',
-        'case "$1" in',
-        `  image) ${image} ;;`,
-        '  inspect) echo 1 ;;',
-        `  run) ${run} ;;`,
-        'esac',
-      ].join('\n'),
-    })
-  const input = { name: NAME, image: IMAGE, machineId: '0123456789abcdef' }
-  const noImage = await runOnHost(runnerFor(docker('exit 1', 'exit 0')), replaceContainerScript(input))
-  assert.match(noImage.stdout, /^@@replaced no-image$/mu)
-  assert.doesNotMatch(
-    execFileSync('cat', [join(scratch, 'replace-fail-calls')], { encoding: 'utf8' }),
-    /rm -f/u,
-    'the old container is left',
-  )
-  const runFails = await runOnHost(
-    runnerFor(docker('exit 0', 'echo "no space left" >&2; exit 125')),
-    replaceContainerScript(input),
-  )
-  assert.doesNotMatch(runFails.stdout, /@@replaced/u)
-  assert.notEqual(runFails.code, 0)
-  assert.match(runFails.stderr, /no space left/u)
-  // Making one fails the same way.
-  const made = await runOnHost(runnerFor(docker('exit 0', 'exit 125')), runContainerScript(input))
   assert.notEqual(made.code, 0)
 })
 
@@ -637,4 +609,74 @@ test('a new mirror whose repository names no default branch fails, and is remove
   const named = fetchInto('named-0123456789abcdef.git')
   assert.equal(named.status, 0, named.stderr)
   assert.equal(git(['symbolic-ref', 'HEAD'], join(home, 'named-0123456789abcdef.git')), 'refs/heads/main')
+})
+
+test('every use of the repository cache holds its lock shared, and Clear takes it alone', () => {
+  // The helper's fetch: the whole cache shared, before its own mirror's lock.
+  const fetch = mirrorFetchLines(CACHE.mirror)
+  const shared = fetch.indexOf('exec 8>/studio-repos/.cache.lock && flock -s -w 600 8')
+  assert.ok(shared >= 0, 'the fetch holds the cache shared')
+  assert.ok(shared < fetch.indexOf('flock -w 600 9'), 'before it takes its mirror')
+  // The container's copy of a mirror, which reads the cache read-only, holds it shared too.
+  const clone = cloneScript({ name: NAME, address: 'https://github.com/acme/app.git', folder: 'app', cache: CACHE })
+  assert.ok(clone.includes('exec 8</studio-repos/.cache.lock; flock -s -w 600 8'))
+  // Clear: alone, and only then anything removed, the lock itself kept.
+  const clear = clearCacheLines()
+  assert.ok(clear.indexOf('flock -x -w 900 9') < clear.indexOf('rm -rf'))
+  assert.match(clear, /! -name \.cache\.lock /u)
+})
+
+test('Clear waits for a clone that holds the cache, then removes everything in it but the lock', async () => {
+  const cache = mkdtempSync(join(scratch, 'clear-'))
+  mkdirSync(join(cache, 'app-0123456789abcdef.git'))
+  writeFileSync(join(cache, 'app-0123456789abcdef.git.lock'), '')
+  const released = join(scratch, 'clear-released')
+  // A stand-in flock that waits as the real one would while a clone holds the lock shared.
+  const bin = fakeBin('clear-bin', {
+    flock: `echo "$*" > "${join(scratch, 'clear-flock')}"; while [ ! -e "${released}" ]; do sleep 0.05; done`,
+  })
+  const child = spawn('/bin/sh', ['-c', clearCacheLines().replaceAll('/studio-repos', cache)], {
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+  })
+  let out = ''
+  child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString('utf8')))
+  const done = new Promise((resolve) => child.once('close', resolve))
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  assert.equal(readFileSync(join(scratch, 'clear-flock'), 'utf8').trim(), '-x -w 900 9')
+  assert.ok(existsSync(join(cache, 'app-0123456789abcdef.git')), 'nothing is removed while the clone holds it')
+  writeFileSync(released, '')
+  await done
+  assert.match(out, /^@@cleared yes$/mu)
+  assert.equal(existsSync(join(cache, 'app-0123456789abcdef.git')), false)
+  assert.equal(existsSync(join(cache, 'app-0123456789abcdef.git.lock')), false)
+  assert.ok(existsSync(join(cache, '.cache.lock')), 'the lock itself stays')
+})
+
+test("the cache's size is read read-only, it is cleared writable, and a host with no cache has nothing to read", async () => {
+  const size = repoCacheScript({ context: 'colima' })
+  assert.match(size, / -v sprintengine-repos:\/studio-repos:ro "\$1" /u)
+  assert.match(
+    size,
+    /--label sprintengine\.studio\.container=1 --cap-drop ALL --security-opt no-new-privileges -u node /u,
+  )
+  assert.match(size, /image ls -q --filter label=sprintengine\.studio\.image=agent/u)
+  assert.match(clearRepoCacheScript(), / -v sprintengine-repos:\/studio-repos "\$1" /u)
+  assert.throws(() => repoCacheScript({ volume: 'other; id' }))
+  assert.deepEqual(parseRepoCache('@@cache 2048 3\n'), { bytes: 2048 * 1024, mirrors: 3 })
+  assert.equal(parseRepoCache('@@cache none\n'), null)
+  const none = await runOnHost(runnerFor(fakeBin('no-cache', { docker: 'exit 1' })), repoCacheScript())
+  assert.match(none.stdout, /^@@cache none$/mu)
+  const noImage = await runOnHost(
+    runnerFor(fakeBin('no-cache-image', { docker: 'case "$1" in volume) exit 0 ;; image) exit 0 ;; esac' })),
+    clearRepoCacheScript(),
+  )
+  assert.match(noImage.stdout, /^@@cleared no-image$/mu)
+})
+
+test('whether GitHub is signed in is read from the logins volume, mounted read-only in a helper', () => {
+  const script = gitHubSignedInScript({ loginsVolume: 'sprintengine-logins-test' })
+  assert.match(script, /-v sprintengine-logins-test:\/studio-logins:ro /u)
+  assert.match(script, /\/studio-logins\/config\/gh\/hosts\.yml/u)
+  assert.match(script, /--rm /u)
+  assert.throws(() => gitHubSignedInScript({ loginsVolume: 'other' }))
 })

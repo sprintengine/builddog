@@ -24,6 +24,12 @@ export type DockerStatus = {
   imageReady: boolean
   /** What starting it would run, when Studio can: Colima's own `colima start`. */
   canStart: 'colima' | null
+  /** Docker's own version (`ready` only). */
+  version?: string
+  /** The host's system, as `uname -s` names it (`Darwin`, `Linux`); absent when it did not say. */
+  os?: string
+  /** Homebrew is there, so a Mac with no Docker can be offered Colima from it. */
+  homebrew?: true
   /** The Docker context that answered (`ready` only); a container made now is kept on it. */
   context?: string | null
   /** The image a container made now gets: from the agents set up in Studio. */
@@ -37,6 +43,9 @@ export type DockerStatus = {
   noServer?: true
 }
 
+/** What a host's repository cache holds: its size on disk, and how many repositories. */
+export type RepoCache = { bytes: number; mirrors: number }
+
 /** One agent in a container's image: its name and its version in words. */
 export type ContainerImageAgent = { cli: string; name: string; version: string }
 
@@ -47,7 +56,7 @@ export type ContainerImagePlan = {
   refused: Array<{ cli: string; why: string }>
 }
 
-/** New container: where it runs, its name, and a repository to clone into it, if any. */
+/** A container to make: where it runs, its name, and a repository to clone into it, if any. */
 export type ContainerCreateRequest = {
   host: ContainerHost
   label: string
@@ -68,14 +77,14 @@ export type ContainerCreateResult =
  * What exists only inside a container, which deleting it would lose: branches
  * with commits no remote has, worktrees with uncommitted or untracked changes,
  * commits on a detached HEAD on no branch or remote, and stashes; and how many
- * chats are running in it (null when its server could not be asked).
+ * chats are in it, in any phase (null when its server could not be asked).
  */
 export type ContainerWork = {
   branches: Array<{ repo: string; branch: string; commits: number }>
   dirty: Array<{ worktree: string; files: number }>
   detached: Array<{ worktree: string; commits: number }>
   stashes: Array<{ repo: string; count: number }>
-  chatsRunning: number | null
+  chats: number | null
 }
 
 /** What deleting a container would lose, or why that could not be read. */
@@ -132,6 +141,19 @@ export function isChatContainer(
   saved: { container?: Pick<SavedContainer, 'chat'> | null } | null | undefined,
 ): boolean {
   return Boolean(saved?.container?.chat)
+}
+
+/**
+ * The chat containers that no chat owns: one that was being made for a chat
+ * when BuildDog quit or crashed, or one whose chat started but was never
+ * written down as its owner. Each is listed for the person to delete, never
+ * swept, since the second kind may hold a chat's work. One being made now
+ * (`working`) is not among them, nor is any that a chat owns.
+ */
+export function unownedChatContainers<T extends { container?: Pick<SavedContainer, 'chat'> | null; working?: boolean }>(
+  machines: readonly T[],
+): T[] {
+  return machines.filter((machine) => machine.container?.chat?.workspaceId === null && machine.working !== true)
 }
 
 /** Docker's names for what Studio makes: `sprintengine-` and sixteen hex digits. */

@@ -297,64 +297,6 @@ test('a container whose logins cannot be readied is removed again, and says why'
   machines.shutdown()
 })
 
-/** A saved container under the Colima context, on an older image than `STAND_IN_IMAGE`. */
-const olderContainer = () => {
-  const entry = localContainer('0123456789abcdef')
-  entry.container = { ...entry.container!, context: 'colima', image: 'sprintengine-studio-agent:aaaaaaaaaaaa' }
-  return entry
-}
-const NEXT = { ...STAND_IN_IMAGE, agents: [{ cli: 'codex', name: 'Codex', version: '0.169.0' }] }
-
-test('Rebuild looks for the new image under the container’s own context, and builds nothing already there', async () => {
-  const { machines, dir } = setup(
-    // Not under the default context, but there under the container's.
-    loggingDocker({ image: 'exit 1', contextImage: 'exit 0', build: 'exit 0', exec: 'exit 0' }),
-    [olderContainer()],
-  )
-  const containers = new ContainerMachines({
-    machines,
-    image: async () => NEXT,
-    hostLabel: () => 'this Mac',
-    timing: { runMs: 5_000 },
-  })
-  await containers.rebuild('0123456789abcdef')
-  const calls = readFileSync(join(dir, 'calls'), 'utf8')
-  assert.doesNotMatch(calls, / build /u, 'nothing built')
-  assert.match(calls, /--context colima image inspect sprintengine-studio-agent:0123456789ab/u)
-  machines.shutdown()
-}, 60_000)
-
-test('a Rebuild whose new container does not start says so, and keeps the old image on the record so it is offered again', async () => {
-  const { machines } = setup(
-    loggingDocker({
-      image: 'exit 0',
-      build: 'exit 0',
-      exec: 'exit 0',
-      run: 'echo "port is already allocated" >&2; exit 125',
-    }),
-    [olderContainer()],
-  )
-  const containers = new ContainerMachines({ machines, image: async () => NEXT, hostLabel: () => 'this Mac' })
-  const rebuilt = await containers.rebuild('0123456789abcdef')
-  assert.equal(rebuilt.ok, false)
-  assert.match(rebuilt.ok ? '' : rebuilt.message, /was not made again on this Mac: port is already allocated/u)
-  assert.equal(machines.get('0123456789abcdef')?.container?.image, 'sprintengine-studio-agent:aaaaaaaaaaaa')
-  machines.shutdown()
-})
-
-test('a Rebuild whose server cannot be reached afterwards says so, the record on the new image it now runs', async () => {
-  const { machines } = setup(
-    loggingDocker({ image: 'exit 0', build: 'exit 0', exec: 'echo "exec failed" >&2; exit 1', prepare: 'exit 0' }),
-    [olderContainer()],
-  )
-  const containers = new ContainerMachines({ machines, image: async () => NEXT, hostLabel: () => 'this Mac' })
-  const rebuilt = await containers.rebuild('0123456789abcdef')
-  assert.equal(rebuilt.ok, false)
-  assert.equal(machines.get('0123456789abcdef')?.container?.image, STAND_IN_IMAGE.tag)
-  assert.deepEqual(machines.get('0123456789abcdef')?.container?.agents, ['codex'])
-  machines.shutdown()
-}, 60_000)
-
 test('which agents are set up cannot be told: no container is made, and New container says why', async () => {
   const { machines, dir } = setup(loggingDocker({ image: 'exit 0', build: 'exit 0', exec: 'exit 0' }))
   const containers = new ContainerMachines({

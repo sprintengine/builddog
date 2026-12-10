@@ -336,10 +336,12 @@ Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studi
 **SSH machines**: `src/main/environments/ssh/` (`ssh-environments.ts`, `ssh-connect-script.ts`), Settings in
 `src/renderer/src/components/settings/SshMachinesSection.tsx`. Doc: `docs/ssh-machines-checklist.md`.
 
-**Containers** (a machine reached with `docker exec`): `src/main/environments/container/`, Settings in
-`src/renderer/src/components/settings/ContainerMachinesSection.tsx`. In New chat, "+" ▸ Container slides to where
-the chat runs and to New container… (`src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx`), and
-the cube takes the machine chip's place once one is picked
+**Containers** (a machine reached with `docker exec`, made for one chat): `src/main/environments/container/`.
+Containers that a person made by hand before 2026-12-09 are still listed, with sign-ins, diagnostics and Delete
+only, in `src/renderer/src/components/settings/ContainerMachinesSection.tsx`; nothing makes one by hand any more. In
+New chat, "+" ▸ Container slides to where the chat runs
+(`src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx`), and the cube takes the machine chip's
+place once one is picked
 (`src/renderer/src/components/workspace/agentComposer/ContainerChip.tsx`). Doc: `docs/design/container-chats.md`.
 Tests: `src/renderer/src/components/workspace/agentComposer/ContainerMenu.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`,
@@ -352,6 +354,20 @@ A chat's own container (made for it, stopped while it rests, started on send, re
 `src/server/desktop/chat-container-requests.test.ts`, `src/renderer/src/studio/chatContainers.test.ts`,
 `src/renderer/src/hooks/useDeleteSettledChats.container.test.tsx` and
 `packages/studio-protocol/test/chat-containers.test.ts`.
+Setting up a place (this computer or a connected SSH machine: whether it can make containers, and Start Colima,
+Install Colima, Get Docker or the Linux install command): Settings ▸ Machines ▸ Containers,
+`src/renderer/src/components/settings/ContainerPlacesSection.tsx` and
+`src/renderer/src/components/settings/containerPlaces.ts`, with `installDocker` in
+`src/main/environments/container/container-machines.ts`. The chat containers that no chat owns are listed there
+too, each with Delete (`unownedChatContainers` in `src/shared/containers.ts`), and each place's repository cache
+with its size and Clear cache (`repoCache` and `clearRepoCache` in
+`src/main/environments/container/container-machines.ts`), and Sign in to GitHub for the place's containers
+(`signInGitHub` and `gitHubSignedIn` there). Tests:
+`src/renderer/src/components/settings/containerPlaces.test.ts`,
+`src/renderer/src/components/settings/ContainerPlacesSection.test.tsx`, `src/shared/containers.test.ts`,
+`src/main/environments/container/container-scripts.test.ts`,
+`src/main/environments/container/container-machines.docker.test.ts` and
+`src/main/environments/container/container-machines.test.ts`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").

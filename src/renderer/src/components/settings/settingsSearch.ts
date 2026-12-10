@@ -134,7 +134,7 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
 
   // Machines
   { tab: 'machines', label: words.machinesSettingsTab.newChatsStart, terms: 'fresh container docker new chat' },
-  { tab: 'machines', label: words.machinesSettingsTab.newContainer, terms: 'docker image' },
+  { tab: 'machines', label: words.containerPlaces.containers, terms: 'docker colima image repository cache' },
   { tab: 'machines', label: words.machinesSettingsTab.addAnSSHMachine, terms: 'host server' },
 
   // Worktrees

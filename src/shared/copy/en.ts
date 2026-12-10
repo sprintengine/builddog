@@ -2426,15 +2426,14 @@ export const en = {
         // src/main/environments/container/chat-containers.ts
         chatContainers: {
           containerOn: (where: string) => `Container on ${where}`,
+          startingTheChat: 'Starting the chat in it…',
           theCloneNeedsGitHubSignIn: (where: string) =>
-            `The project could not be cloned, because GitHub is not signed in for the containers on ${where}. In Settings › Machines, open a container on ${where} and use Sign in › GitHub; every container there shares that sign-in.`,
+            `The project could not be cloned, because GitHub is not signed in for the containers on ${where}. In Settings › Machines › Containers, press Sign in to GitHub beside ${where}. Every container there shares that sign-in.`,
           theChatDidNotStartIn: (where: string, said: string) =>
             `The chat did not start in its container on ${where}${said ? `: ${said}` : '.'}`,
         },
         // src/main/environments/container/container-machines.ts
         containerMachines: {
-          notMadeAgainOn: (label: string, where: string, said: string) =>
-            `${label} was not made again on ${where}: ${said || 'Docker said nothing.'} Its repositories and logins are kept on their volumes; Rebuild again once Docker answers.`,
           gitCloneDidNotWork: (said: string) => `git clone did not work: ${said || 'it said nothing.'}`,
           giveTheContainerAName: 'Give the container a name.',
           isAlreadyOneOfYour: (label: unknown) =>
@@ -2446,11 +2445,6 @@ export const en = {
           theContainerDidNotStart: (where: unknown, said: unknown) =>
             `The container did not start on ${where}: ${said}`,
           thatContainerIsNoLonger: 'That container is no longer one of your machines.',
-          onIsNotAContainer: (name: unknown, where: unknown) =>
-            `${name} on ${where} is not a container BuildDog made, so it was left alone.`,
-          theNewImageIsNot: (where: unknown, label: unknown) =>
-            `The new image is not on ${where}, so ${label} was left as it is.`,
-          rebuildAgainToRetry: (unprepared: unknown) => `${unprepared} Rebuild again to retry.`,
           isAlreadyThereInThe: (folder: unknown) => `${folder} is already there in the container.`,
           theCloneDidNotFinish: 'The clone did not finish in time.',
           buildDogCouldNotLookInside: (where: unknown, said: string) =>
@@ -2462,13 +2456,20 @@ export const en = {
           startingTheContainerOn: (where: unknown) => `Starting the container on ${where}…`,
           installingBuildDogsServerInThe: `Installing BuildDog's server in the container…`,
           cloning: (address: unknown) => `Cloning ${address}…`,
-          makingAgainOnTheNew: (label: unknown) => `Making ${label} again on the new image…`,
-          startingBuildDogsServerInThe: `Starting BuildDog's server in the container…`,
           theLoginsCouldNotBe: (why: unknown) => `The logins could not be readied in the container: ${why}`,
           buildDogsContainerImageDidNot: (where: unknown, lastLine: unknown) =>
             `BuildDog's container image did not build on ${where}: ${lastLine}`,
           noServerForArch: (where: string, arch: string) =>
             `BuildDog's server has no build for ${where}, whose Docker runs ${arch || 'an architecture it did not name'} containers.`,
+          theCacheIsStillInUse: (where: string) =>
+            `A clone on ${where} is still using the repository cache, so it was not cleared. Clear it again once the clone is done.`,
+          theCacheWasNotCleared: (where: string, said: string) =>
+            `The repository cache on ${where} was not cleared${said ? `: ${said}` : '.'}`,
+          homebrewDidNotInstall: (said: string) =>
+            `Homebrew did not install Colima${said ? `: ${said}` : '.'} Settings › Log has the rest.`,
+          colimaDidNotStart: (said: string) =>
+            `Colima did not start${said ? `: ${said}` : '.'} Settings › Log has the rest.`,
+          signingInToGitHub: 'Signing in to GitHub…',
         },
         // src/main/environments/container/container-scripts.ts
         containerScripts: {
@@ -4843,8 +4844,6 @@ export const en = {
         typeAHost: 'Type a host.',
         whichChatToSignIn: 'Which chat to sign in was not said.',
         thatIsNotAMachine: 'That is not a machine Docker can run on.',
-        giveTheContainerAName: 'Give the container a name.',
-        typeTheRepositoryToClone: 'Type the repository to clone.',
       },
       // src/main/ipc/studio-window-ticket-ipc.ts
       studioWindowTicketIpc: {
@@ -11635,26 +11634,6 @@ export const en = {
     // src/renderer/src/components/settings/ContainerMachinesSection.tsx
     containerMachinesSection: {
       runsOn: 'Runs on',
-      whereTheContainerRuns: 'Where the container runs',
-      addAnSSHMachineWith: 'Add an SSH machine with Docker first.',
-      // Docker on the host in one word beside where it runs; the full sentence is its tooltip.
-      dockerWord: {
-        colima: 'Colima',
-        docker: 'Docker',
-        stopped: 'Stopped',
-        'not-running': 'Not running',
-        missing: 'No Docker',
-        unreachable: "Can't reach",
-      } as Record<'colima' | 'docker' | 'stopped' | 'not-running' | 'missing' | 'unreachable', string>,
-      startingColima: 'Starting Colima',
-      lookingForDocker: 'Looking for Docker',
-      startColima: 'Start Colima',
-      name: 'Name',
-      clone: 'Clone',
-      ownerRepoOrAddress: 'owner/repo or a git address',
-      giveItAName: 'Give it a name first',
-      makeContainer: 'Make container',
-      makingTheContainer: 'Making the container',
       deletingItRemovesItsRepositories: 'Deleting it removes its repositories and everything else in it.',
       thisExistsOnlyInThe: 'These changes exist only in the container and will be deleted:',
       inItsRepositoriesInThe:
@@ -11667,18 +11646,12 @@ export const en = {
       forgettingItsRecordLeavesWhatever: (reason: unknown) =>
         `${reason} Forgetting its record leaves whatever Docker has untouched, and BuildDog stops listing it.`,
       forgetItsRecord: 'Forget its record',
-      rebuild: (label: unknown) => `Rebuild ${label}?`,
-      studioCouldNotAskIts: 'BuildDog could not ask its server whether a chat is running in it.',
-      noChatIsRunningIn: 'No chat is running in it.',
-      itsRepositoriesWorktreesStudioS: (chats: unknown) =>
-        `${chats} Repositories, worktrees, BuildDog's server, and logins are kept. Packages installed outside the home directory will be removed.`,
-      rebuild2: 'Rebuild',
+      studioCouldNotAskIts: 'BuildDog could not ask its server whether a chat is in it.',
+      noChatIsInIt: 'No chat is in it.',
       dockerName: 'Docker name',
-      image: 'Image',
       signIn: 'Sign in',
       gitHub: 'GitHub',
       studioServer: 'BuildDog server',
-      cloneARepository: 'Clone a repository',
       diagnostics: 'Diagnostics',
       couldNotCheckForUnsavedWork: (message: unknown) => `Couldn't check this container for unsaved work: ${message}`,
       branchCommitsOnNoRemote: <T>(branch: T, repo: T, commits: number) =>
@@ -11691,26 +11664,46 @@ export const en = {
           `: ${commits} ${commits === 1 ? 'commit' : 'commits'} on a detached HEAD, on no branch or remote`,
         ] as const,
       stashCount: <T>(repo: T, count: number) => [repo, `: ${count} ${count === 1 ? 'stash' : 'stashes'}`] as const,
-      chatsRunningInItNow: (count: number) =>
-        `${count} ${count === 1 ? 'chat is' : 'chats are'} running in it now, and stop with it.`,
-      sandbox: 'sandbox',
-      isMadeAgainOnThe: (label: unknown) =>
-        `${label} is made again on the new image, with its repositories and logins.`,
+      chatsInIt: (count: number) =>
+        `${count} ${count === 1 ? 'chat is in it, and goes' : 'chats are in it, and go'} with it.`,
       signedInToEveryContainer: (name: unknown, host: unknown) =>
         `Signed in to ${name}. Every container on ${host} has it.`,
-      clonedInto: (folder: unknown) => `Cloned into ${folder}.`,
-      rebuilding: 'Rebuilding…',
-      cloning: 'Cloning…',
       lookingForUnpushedWork: 'Looking for unpushed work…',
-      chatsCurrentlyRunning: (count: number) =>
-        `${count === 1 ? '1 chat is' : `${count} chats are`} currently running and will stop during rebuild.`,
       thisMac: 'this Mac',
       thisPC: 'this PC',
       thisComputer: 'this computer',
       anSSHMachineNoLongerSaved: 'an SSH machine no longer saved',
       image2: (image: unknown) => `Image ${image}`,
-      theAgentsSetUpIn:
-        'BuildDog or the agents set up in it have changed since this container was made. Rebuilding it keeps its repositories, worktrees and logins.',
+    },
+    // src/renderer/src/components/settings/containerPlaces.ts and ContainerPlacesSection.tsx
+    containerPlaces: {
+      containers: 'Containers',
+      ready: (version: string, colima: boolean) =>
+        `Docker${version ? ` ${version}` : ''} is running${colima ? ' (Colima)' : ''}, so it can make containers.`,
+      colimaStopped: 'Colima is installed but stopped, so it cannot make containers yet.',
+      notRunning: 'Docker is installed but not running, so it cannot make containers yet.',
+      missing: 'Nothing that runs containers is installed.',
+      unreachable: 'BuildDog could not ask it about Docker.',
+      asking: 'Asking about Docker',
+      startColima: 'Start Colima',
+      startingColima: 'Starting Colima',
+      installColima: 'Install Colima',
+      installingColima: 'Installing Colima',
+      installColimaTip: 'Runs brew install colima docker on this Mac. It can take a few minutes.',
+      getDocker: 'Get Docker',
+      installItWith: <T>(command: T) => [' Install Docker with ', command, '.'] as const,
+      cacheHolds: (size: string, repositories: number) =>
+        ` Its repository cache holds ${size} for ${repositories} ${repositories === 1 ? 'repository' : 'repositories'}.`,
+      clearCache: 'Clear cache',
+      clearCacheOn: (where: string) => `Clear the repository cache on ${where}`,
+      clearing: 'Clearing the repository cache',
+      signedInToGitHub: ' Its containers are signed in to GitHub.',
+      signInToGitHub: 'Sign in to GitHub',
+      signInToGitHubOn: (where: string) => `Sign in to GitHub for the containers on ${where}`,
+      signingInToGitHub: 'Signing in to GitHub',
+      noChatOwnsIt: 'No chat owns it. This happens when BuildDog stops while a chat is being started in it.',
+      delete: 'Delete',
+      deleteIt: (label: string) => `Delete ${label}`,
     },
     // src/renderer/src/components/settings/ConversationApprovalSettings.tsx
     conversationApprovalSettings: {
@@ -12039,7 +12032,6 @@ export const en = {
       wSLDidNotAnswer: "WSL didn't respond. Check that WSL is running.",
       wSLDistributionsNotTurnedOn: 'WSL distributions not turned on',
       wslInstall: 'wsl --install',
-      newContainer: 'New container',
       addAnSSHMachine: 'Add an SSH machine',
       pairedOverTheTailnetManage: 'This machine is paired over the tailnet.',
       remoteSettings: 'Remote settings',
@@ -18027,9 +18019,6 @@ export const en = {
         whereThisChatRuns: 'Where this chat runs',
         chipLabel: (label: string, where: string) => `Container: ${label}, on ${where}`,
         onWhere: (where: string) => `on ${where}`,
-        newContainer: 'New container…',
-        newContainerTitle: 'New container',
-        cloneFailed: (label: string) => `${label} is made, but the clone did not work`,
         freshContainer: 'A fresh container',
         freshContainerOn: (where: string) => `A fresh container on ${where}`,
         aFreshContainerOn: (where: string) => `a fresh container on ${where}`,

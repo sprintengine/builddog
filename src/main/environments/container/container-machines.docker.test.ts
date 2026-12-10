@@ -35,8 +35,6 @@ const IMAGE: ContainerImage = {
   agents: [],
   refused: [],
 }
-// The same stand-in under another tag: what a changed set of agents builds.
-const NEXT_IMAGE = { ...IMAGE, tag: `${IMAGE.tag.slice(0, -4)}beef`, dockerfile: `${DOCKERFILE}# next\n` }
 let image = IMAGE
 // A logins volume of this suite's own: Studio's real one on this Docker is never touched.
 const LOGINS = `sprintengine-logins-suite-${randomBytes(4).toString('hex')}`
@@ -68,7 +66,7 @@ afterAll(() => {
   }
   // The stand-in image is this suite's own: removed with it. Studio's real image is never touched here.
   if (DOCKER_TESTS)
-    for (const tag of [IMAGE.tag, NEXT_IMAGE.tag, ...(serverImage ? [serverImage.tag] : [])])
+    for (const tag of [IMAGE.tag, ...(serverImage ? [serverImage.tag] : [])])
       spawnSync('docker', ['image', 'rm', tag], { stdio: 'ignore' })
   if (DOCKER_TESTS) spawnSync('docker', ['volume', 'rm', LOGINS, REPOS], { stdio: 'ignore' })
   if (scratch) rmSync(scratch, { recursive: true, force: true })
@@ -173,25 +171,8 @@ test.skipIf(!DOCKER_TESTS)(
       dirty: [],
       detached: [],
       stashes: [],
-      chatsRunning: 0,
+      chats: 0,
     })
-    // Made again on a new image (the agents set up in Studio changed): its repositories and the logins stay.
-    const marker = `.suite-${randomBytes(4).toString('hex')}`
-    docker('exec', '-u', 'node', name, 'sh', '-c', `echo kept > /studio-logins/${marker}`)
-    image = NEXT_IMAGE
-    try {
-      const rebuilt = await containers.rebuild(created.id)
-      assert.ok(rebuilt.ok, rebuilt.ok ? '' : rebuilt.message)
-    } finally {
-      image = IMAGE
-    }
-    assert.equal(docker('inspect', '-f', '{{.Config.Image}}', name), NEXT_IMAGE.tag)
-    assert.equal(machines.get(created.id)?.container?.image, NEXT_IMAGE.tag)
-    assert.equal(docker('exec', '-u', 'node', name, 'cat', `/studio-logins/${marker}`), 'kept')
-    docker('exec', '-u', 'node', name, 'rm', '-f', `/studio-logins/${marker}`)
-    assert.equal(inside('git -C work/app log --format=%s agent/fix'), 'fix\nfirst')
-    assert.ok(machines.connection(created.id), 'its server is reached again')
-
     // A clone never lands over a folder already there.
     const over = await containers.clone(created.id, 'acme/app')
     assert.equal(over.ok, false)
@@ -274,6 +255,101 @@ test.skipIf(!DOCKER_TESTS)(
     } finally {
       image = IMAGE
       for (const id of machines.list().map((entry) => entry.id)) await machines.forget(id).catch(() => undefined)
+      machines.shutdown()
+    }
+  },
+  15 * 60_000,
+)
+
+test.skipIf(!DOCKER_TESTS)(
+  'the repository cache: its size is read, and Clear waits for a clone that holds it before it empties it',
+  async () => {
+    const { machines, containers } = setup('cache')
+    // The stand-in image, labelled as BuildDog's, is what the cache's helpers run.
+    if (spawnSync('docker', ['image', 'inspect', IMAGE.tag], { stdio: 'ignore' }).status !== 0)
+      execFileSync('docker', ['build', '-q', '-t', IMAGE.tag, '--label', 'sprintengine.studio.image=agent', '-'], {
+        input: DOCKERFILE,
+        stdio: ['pipe', 'ignore', 'inherit'],
+        timeout: 10 * 60_000,
+      })
+    const holder = `sprintengine-suite-holder-${randomBytes(4).toString('hex')}`
+    try {
+      docker('volume', 'create', '--label', 'sprintengine.studio.repos=1', REPOS)
+      docker(
+        'run',
+        '--rm',
+        '-u',
+        'node',
+        '-v',
+        `${REPOS}:/studio-repos`,
+        IMAGE.tag,
+        'sh',
+        '-c',
+        'mkdir -p /studio-repos/suite-0123456789abcdef.git && head -c 200000 /dev/urandom > /studio-repos/suite-0123456789abcdef.git/pack && touch /studio-repos/.cache.lock',
+      )
+      const before = await containers.repoCache({ kind: 'local' })
+      assert.ok(before && before.mirrors >= 1 && before.bytes > 100_000, JSON.stringify(before))
+      // A container copying a mirror holds the cache shared, through its read-only mount, for four seconds.
+      docker(
+        'run',
+        '-d',
+        '--name',
+        holder,
+        '--label',
+        `${CONTAINER_LABEL}=1`,
+        '-u',
+        'node',
+        '-v',
+        `${REPOS}:/studio-repos:ro`,
+        IMAGE.tag,
+        'sh',
+        '-c',
+        'exec 8</studio-repos/.cache.lock; flock -s 8; echo held; sleep 4',
+      )
+      made.push(holder)
+      for (let i = 0; i < 50 && !docker('logs', holder).includes('held'); i++)
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      const started = Date.now()
+      const cleared = await containers.clearRepoCache({ kind: 'local' })
+      assert.ok(cleared.ok, cleared.ok ? '' : cleared.message)
+      assert.ok(Date.now() - started >= 2_500, `Clear waited for the clone (${Date.now() - started} ms)`)
+      const after = await containers.repoCache({ kind: 'local' })
+      assert.equal(after?.mirrors, 0)
+    } finally {
+      machines.shutdown()
+    }
+  },
+  15 * 60_000,
+)
+
+test.skipIf(!DOCKER_TESTS)(
+  "whether GitHub is signed in is read from the place's logins volume",
+  async () => {
+    const { machines, containers } = setup('github')
+    if (spawnSync('docker', ['image', 'inspect', IMAGE.tag], { stdio: 'ignore' }).status !== 0)
+      execFileSync('docker', ['build', '-q', '-t', IMAGE.tag, '--label', 'sprintengine.studio.image=agent', '-'], {
+        input: DOCKERFILE,
+        stdio: ['pipe', 'ignore', 'inherit'],
+        timeout: 10 * 60_000,
+      })
+    try {
+      docker('volume', 'create', LOGINS)
+      const write = (text: string) =>
+        docker(
+          'run',
+          '--rm',
+          '-v',
+          `${LOGINS}:/studio-logins`,
+          IMAGE.tag,
+          'sh',
+          '-c',
+          `mkdir -p /studio-logins/config/gh && printf '${text}' > /studio-logins/config/gh/hosts.yml`,
+        )
+      write('')
+      assert.equal(await containers.gitHubSignedIn({ kind: 'local' }), false)
+      write('github.com:\\n    user: someone\\n')
+      assert.equal(await containers.gitHubSignedIn({ kind: 'local' }), true)
+    } finally {
       machines.shutdown()
     }
   },

@@ -15,7 +15,7 @@ import {
   LOGINS_SEEDS,
   LOGINS_VOLUME,
 } from './container-logins'
-import { REPOS_LABEL, REPOS_ROOT, REPOS_VOLUME } from './container-repos'
+import { REPOS_LABEL, REPOS_LOCK, REPOS_ROOT, REPOS_VOLUME } from './container-repos'
 import { copy } from '../../../shared/copy'
 
 // The shell scripts a container's host runs (docs/design/container-chats.md),
@@ -65,9 +65,12 @@ function checkImage(image: string): string {
 /** Docker on the host, and whether `image` is there: `@@docker <state> …` and `@@image present|absent`. */
 export function dockerStatusScript(image: string, context: string | null = null): string {
   const tag = checkImage(image)
-  // The image is looked for under the context asked (a container's own, for Rebuild), else the default.
+  // The image is looked for under the context asked (a container's own), else the default.
   const inContext = dockerCommand(context)
   return [
+    // What a place can be offered to set it up: its system, and whether Homebrew is there.
+    'echo "@@os $(uname -s 2>/dev/null)"',
+    'if command -v brew >/dev/null 2>&1; then echo "@@brew yes"; fi',
     'if ! command -v docker >/dev/null 2>&1; then',
     '  if command -v colima >/dev/null 2>&1; then echo "@@docker missing colima"; else echo "@@docker missing"; fi',
     '  exit 0',
@@ -96,6 +99,16 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
     .find((each) => each.startsWith('@@docker '))
   const imageReady = /^@@image present$/mu.test(stdout)
   const parts = (line ?? '').split(/\s+/u).slice(1)
+  const status = parseDockerState(parts, stdout, where, imageReady)
+  const os = /^@@os (\S+)$/mu.exec(stdout)?.[1]
+  return {
+    ...status,
+    ...(os ? { os } : {}),
+    ...(/^@@brew yes$/mu.test(stdout) ? { homebrew: true as const } : {}),
+  }
+}
+
+function parseDockerState(parts: string[], stdout: string, where: string, imageReady: boolean): DockerStatus {
   const state = parts[0]
   if (state === 'ready') {
     const version = parts[1] ?? ''
@@ -108,6 +121,7 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
       imageReady,
       canStart: null,
       context,
+      ...(version ? { version } : {}),
     }
   }
   if (state === 'stopped')
@@ -149,6 +163,16 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
 export function startColimaScript(): string {
   // not-copy: This is the shell command that starts Colima.
   return 'colima start'
+}
+
+/**
+ * Install Colima and Docker's command with Homebrew, on a Mac where Homebrew
+ * is there and no Docker is, once the person pressed Install. It runs as the
+ * person and asks for no administrator rights.
+ */
+export function installColimaScript(): string {
+  // not-copy: This is the shell command that installs Colima with Homebrew.
+  return 'brew install colima docker'
 }
 
 /**
@@ -254,39 +278,8 @@ function checkReposVolume(volume: string | undefined): string {
 }
 
 /**
- * Make a container again from a new image, keeping its volumes: the home
- * (repositories, worktrees, Studio's server) and the host's logins. The old
- * container goes only when it carries Studio's label, and only once the new
- * image is there under the container's own context; one Docker no longer has
- * is simply made again. Prints `@@replaced` only once the new one runs,
- * `@@replaced no-image` or `@@replaced not-ours` when nothing was touched.
- */
-export function replaceContainerScript(input: {
-  name: string
-  image: string
-  machineId: string
-  context?: string | null
-  loginsVolume?: string
-  reposVolume?: string
-}): string {
-  const name = checkName(input.name)
-  const docker = dockerCommand(input.context)
-  return [
-    `if ! ${docker} image inspect ${checkImage(input.image)} >/dev/null 2>&1; then echo "@@replaced no-image"; exit 5; fi`,
-    `if said="$(${docker} inspect -f '{{index .Config.Labels "${CONTAINER_LABEL}"}}' ${name} 2>&1)"; then`,
-    '  if [ "$said" != "1" ]; then echo "@@replaced not-ours"; exit 3; fi',
-    `  ${docker} rm -f ${name} >/dev/null || exit 4`,
-    'else',
-    '  case "$said" in *"No such object"*|*"No such container"*) ;; *) echo "$said" >&2; exit 4 ;; esac',
-    'fi',
-    runContainerScript(input),
-    'echo "@@replaced"',
-  ].join('\n')
-}
-
-/**
- * Ready the host's logins volume in a container once it is made or made
- * again (Rebuild), as the agent's user: every CLI's folder there (`LOGINS_ENV`), the files it starts
+ * Ready the host's logins volume in a container once it is made, as the
+ * agent's user: every CLI's folder there (`LOGINS_ENV`), the files it starts
  * with where none is yet (`LOGINS_SEEDS`), and each CLI's login folder in the
  * home linked into it (`LOGINS_HOME_LINKS`; a folder already there, a login
  * made before it was linked, is moved in first). Nothing is overwritten.
@@ -454,6 +447,8 @@ export function cloneScript(input: {
     `mkdir -p ${CONTAINER_WORK}`,
     `if [ -e ${path} ]; then echo "@@clone exists ${path}"; exit 3; fi`,
     'if [ -n "$2" ]; then',
+    // The copy holds the cache's lock shared, so Clear waits for it (a cache made before the lock has none).
+    `  if [ -r ${REPOS_LOCK} ]; then exec 8<${REPOS_LOCK}; flock -s -w 600 8; fi`,
     `  if out="$(git clone -q --no-hardlinks -- "$2" ${path} 2>&1)" && git -C ${path} remote set-url origin "$1"; then`,
     '    echo "@@cache used"',
     `    echo "@@clone ok ${path}"`,
@@ -461,6 +456,7 @@ export function cloneScript(input: {
     '  fi',
     `  echo "@@cache failed $(printf '%s' "$out" | tail -n 1)"`,
     `  rm -rf ${path}`,
+    '  exec 8<&-',
     'fi',
     `GIT_TERMINAL_PROMPT=0 git clone -q -- "$1" ${path} && echo "@@clone ok ${path}"`,
   ].join('\n')
@@ -513,7 +509,8 @@ export function mirrorFetchLines(mirror: string): string {
     'export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1',
     "export GIT_SSH_COMMAND='ssh -o BatchMode=yes'",
     `g() { git ${options} "$@"; }`,
-    // Two clones of one repository at once take turns on its mirror.
+    // The whole cache shared, so Clear waits for this fetch; then two clones of one repository take turns on its mirror.
+    `exec 8>${REPOS_LOCK} && flock -s -w 600 8 || { echo "the cache is being cleared" >&2; exit 3; }`,
     `exec 9>${path}.lock && flock -w 600 9 || { echo "the cache is busy" >&2; exit 3; }`,
     // A mirror made here that did not get its default branch is removed: a copy of it would check nothing out.
     'fresh=0',
@@ -551,6 +548,110 @@ function mirrorFetchCommand(docker: string, cache: CloneCache): string {
     checkImage(cache.image),
     `sh -c ${shellQuote(mirrorFetchLines(cache.mirror))} sh`,
   ].join(' ')
+}
+
+/**
+ * A short-lived container on a host's repository cache, made like the helper
+ * that fetches into it: BuildDog's label, no capabilities, the agent's user.
+ * It runs from any image that BuildDog built there, since the cache was only
+ * ever filled from one. `writable` mounts the cache so; otherwise read-only.
+ * Prints `@@<what> none` when there is no cache, and `@@<what> no-image` when
+ * there is no image to run.
+ */
+function cacheHelper(input: {
+  volume?: string
+  context?: string | null
+  writable: boolean
+  what: string
+  lines: string
+}) {
+  const docker = dockerCommand(input.context)
+  const repos = checkReposVolume(input.volume)
+  return [
+    `if ! ${docker} volume inspect ${repos} >/dev/null 2>&1; then echo "@@${input.what} none"; exit 0; fi`,
+    `set -- $(${docker} image ls -q --filter label=${IMAGE_LABEL}=agent)`,
+    `if [ $# -eq 0 ]; then echo "@@${input.what} no-image"; exit 0; fi`,
+    [
+      `${docker} run --rm`,
+      `--label ${CONTAINER_LABEL}=1`,
+      '--cap-drop ALL',
+      '--security-opt no-new-privileges',
+      `-u ${CONTAINER_USER}`,
+      `-v ${repos}:${REPOS_ROOT}${input.writable ? '' : ':ro'}`,
+      '"$1"',
+      `sh -c ${shellQuote(input.lines)}`,
+    ].join(' '),
+  ].join('\n')
+}
+
+/** How much the repository cache holds: `@@cache <kilobytes> <mirrors>`, or `@@cache none|no-image`. */
+export function repoCacheScript(input: { volume?: string; context?: string | null } = {}): string {
+  return cacheHelper({
+    ...input,
+    writable: false,
+    what: 'cache',
+    lines: `echo "@@cache $(du -sk ${REPOS_ROOT} | cut -f1) $(find ${REPOS_ROOT} -mindepth 1 -maxdepth 1 -name '*.git' | wc -l)"`,
+  })
+}
+
+/** What `repoCacheScript` printed: the cache's size and how many repositories it holds, or null for none. */
+export function parseRepoCache(stdout: string): { bytes: number; mirrors: number } | null {
+  const said = /^@@cache (\d+)\s+(\d+)$/mu.exec(stdout)
+  if (!said) return null
+  return { bytes: Number.parseInt(said[1]!, 10) * 1024, mirrors: Number.parseInt(said[2]!, 10) }
+}
+
+/**
+ * Whether GitHub's CLI is signed in on the host's logins volume, read in a
+ * short-lived helper from the agent image with the volume mounted read-only:
+ * `@@github yes`, or `@@github no` (no volume, no image, or no GitHub there).
+ */
+export function gitHubSignedInScript(input: { loginsVolume?: string; context?: string | null } = {}): string {
+  const docker = dockerCommand(input.context)
+  const logins = input.loginsVolume ?? LOGINS_VOLUME
+  // not-copy: The logins volume is one that BuildDog named, so only a programming mistake reaches this.
+  if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
+  const hosts = `${LOGINS_ENV.XDG_CONFIG_HOME}/gh/hosts.yml`
+  // not-copy-block: This is the shell script that the helper container runs, and its @@ lines are parsed back by the app.
+  return [
+    `if ! ${docker} volume inspect ${logins} >/dev/null 2>&1; then echo "@@github no"; exit 0; fi`,
+    `set -- $(${docker} image ls -q --filter label=${IMAGE_LABEL}=agent)`,
+    'if [ $# -eq 0 ]; then echo "@@github no"; exit 0; fi',
+    [
+      `${docker} run --rm`,
+      `--label ${CONTAINER_LABEL}=1`,
+      '--cap-drop ALL',
+      '--security-opt no-new-privileges',
+      `-u ${CONTAINER_USER}`,
+      `-v ${logins}:${LOGINS_ROOT}:ro`,
+      '"$1"',
+      `sh -c ${shellQuote(`if grep -qs '^github.com:' ${hosts}; then echo "@@github yes"; else echo "@@github no"; fi`)}`,
+    ].join(' '),
+  ].join('\n')
+}
+
+/** How long Clear waits for a clone that is using the cache, in seconds: longer than a clone's fetch may take. */
+const CLEAR_WAIT_S = 900
+
+/**
+ * The lines that clear the cache, run inside the helper with it writable: the
+ * cache's lock taken alone, waiting for every fetch and copy that holds it
+ * shared, then everything in the cache but the lock itself removed. Prints
+ * `@@cleared yes`, or `@@cleared busy` when a clone held it too long.
+ */
+export function clearCacheLines(): string {
+  // not-copy-block: This is the shell script that the helper container runs, and its @@ lines are parsed back by the app.
+  return [
+    `exec 9>${REPOS_LOCK} || exit 4`,
+    `flock -x -w ${CLEAR_WAIT_S} 9 || { echo "@@cleared busy"; exit 3; }`,
+    `find ${REPOS_ROOT} -mindepth 1 -maxdepth 1 ! -name ${REPOS_LOCK.slice(REPOS_ROOT.length + 1)} -exec rm -rf {} + || { echo "@@cleared failed"; exit 4; }`,
+    'echo "@@cleared yes"',
+  ].join('\n')
+}
+
+/** Clear the host's repository cache: `@@cleared yes|busy|failed|none|no-image`. Clones keep working: each is a full copy. */
+export function clearRepoCacheScript(input: { volume?: string; context?: string | null } = {}): string {
+  return cacheHelper({ ...input, writable: true, what: 'cleared', lines: clearCacheLines() })
 }
 
 /**
@@ -603,9 +704,9 @@ export function unpushedScript(name: string, context: string | null = null): str
 }
 
 /** What `unpushedScript` printed: null when it did not finish (Docker did not answer). */
-export function parseUnpushed(stdout: string): Omit<ContainerWork, 'chatsRunning'> | null {
+export function parseUnpushed(stdout: string): Omit<ContainerWork, 'chats'> | null {
   if (!/^@@done$/mu.test(stdout)) return null
-  const work: Omit<ContainerWork, 'chatsRunning'> = { branches: [], dirty: [], detached: [], stashes: [] }
+  const work: Omit<ContainerWork, 'chats'> = { branches: [], dirty: [], detached: [], stashes: [] }
   for (const line of stdout.split('\n')) {
     const said = /^@@(branch|dirty|detached|stash) (\d+)\t([^\t]+)(?:\t(.+))?$/u.exec(line.trimEnd())
     if (!said) continue
