@@ -60,10 +60,11 @@ test('NewAgentPanel', async () => {
   //   2. the invocation main renders rides Start's hover, not a line of chrome;
   //   3. Start hands the host a confirm plus the typed prompt — and creates
   //      nothing itself;
-  //   4. a suggestion card spawns on click, carrying its own full prompt;
+  //   4. a suggested task types itself into the empty box, and Tab puts its
+  //      whole prompt in the box;
   //   5. the skill trigger is the CLI's declared one, and a CLI that declares
   //      none still gets the Skills & MCPs picker, which every launch has;
-  //   6. there is no greeting, signed in or not;
+  //   6. the greeting is the hound and one line, above the box;
   //   7. with no agent CLI installed the surface offers the install route rather
   //      than controls that would fail on click.
 
@@ -915,8 +916,7 @@ test('NewAgentPanel', async () => {
       // A shell runs nothing on your behalf: no suggested tasks, and no text
       // field turned off — the box is the shell's prompt, and the whole line
       // opens it.
-      const { SUGGESTION_BANK } = await import('./suggestionBank')
-      assert.ok(!SUGGESTION_BANK.some((entry) => text.includes(entry.title)), 'no suggestion cards for a plain shell')
+      assert.equal(view.container.querySelector('[data-composer-suggestion]'), null, 'no suggestions for a plain shell')
       assert.equal(view.container.querySelector('.cm-content'), null, 'and no prompt to type into')
       const promptLine = view.container.querySelector('[data-terminal-launch-prompt]')
       assert.ok(promptLine?.querySelector('.terminal-launch-caret'), 'the box draws a shell prompt with its caret')
@@ -935,10 +935,9 @@ test('NewAgentPanel', async () => {
         ),
         'picking Terminal agent brings the engine chip — and the permission control inside it — back',
       )
-      const back = view.text()
       assert.equal(composerDisabled(composerField(view.container)), false, 'and the prompt is typeable again')
       assert.ok(
-        SUGGESTION_BANK.some((entry) => back.includes(entry.title)),
+        composerField(view.container).getAttribute('aria-description')?.includes('Tab'),
         'and the suggested tasks return',
       )
       view.unmount()
@@ -954,8 +953,7 @@ test('NewAgentPanel', async () => {
       seedStore()
       const view = await render({ initialSelection: { kind: 'conversation' } })
       assert.equal(view.container.querySelector('[role="radiogroup"]'), null, 'no switch above the box')
-      assert.equal(view.container.querySelector('h1'), null, 'and no greeting or heading over it')
-      assert.ok(!view.text().includes("What's up"), 'the greeting is gone')
+      assert.ok(!view.text().includes("What's up"), 'the old greeting is gone')
       const menu = await openOptions(view)
       const checked = menu?.querySelector('[data-start-as][aria-checked="true"]')
       assert.equal(checked?.getAttribute('data-start-as'), 'conversation', 'Conversation is the default')
@@ -1275,56 +1273,109 @@ test('NewAgentPanel', async () => {
       view.unmount()
     })
 
-    // 4. A card is a launch button, and it carries the bank's real prompt.
-    await check('a suggestion card spawns on click with its full prompt', async () => {
-      seedStore()
-      const { SUGGESTION_BANK } = await import('./suggestionBank')
-      const view = await render()
-
-      const card = [...view.container.querySelectorAll('button')].find((button) =>
-        SUGGESTION_BANK.some((entry) => (button.textContent ?? '').startsWith(entry.title)),
-      )
-      assert.ok(card, 'the surface drew cards')
+    // 4. The suggested tasks type themselves into the empty box, drawn over
+    // the field and never in it; Tab takes the one showing.
+    // The quiet wait and a few letters; and the wait and a whole title, which
+    // is at most 48 letters and sits four seconds before it is erased.
+    const SUGGESTION_SHOWN_MS = 4000 + 45 * 6
+    const SUGGESTION_TYPED_MS = 4000 + 45 * 50
+    const shownSuggestion = (view: Harness): string =>
+      view.container.querySelector('[data-composer-suggestion]')?.firstChild?.textContent ?? ''
+    const pressKey = async (field: HTMLElement, key: string): Promise<KeyboardEvent> => {
+      const event = new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
       await act(async () => {
-        card!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        field.dispatchEvent(event)
       })
+      return event
+    }
+    // The panel is drawn on the real clock (its first render waits on it), then
+    // the clock is faked and a key in the box starts the quiet wait again on it.
+    const withSuggestionClock = async (
+      view: Harness,
+      fn: (advance: (ms: number) => Promise<void>) => Promise<void>,
+    ): Promise<void> => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await pressKey(composerField(view.container), 'Shift')
+        await fn(async (ms) => {
+          await act(async () => {
+            vi.advanceTimersByTime(ms)
+          })
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+    }
 
-      assert.equal(view.launches.length, 1, 'one click, one launch')
-      const prompt = String(view.launches[0]?.prompt ?? '')
-      const matched = SUGGESTION_BANK.find((entry) => entry.prompt === prompt)
-      assert.ok(matched, 'the card sent the bank’s real instruction, not its title')
-      assert.notEqual(prompt, matched?.title, 'and never the label')
-      view.unmount()
-    })
-
-    await check('the cards leave once the box holds words or attachments, and come back when it is empty', async () => {
+    await check('a suggestion types itself in after a quiet wait, and Tab takes its whole prompt', async () => {
       seedStore()
       const { SUGGESTION_BANK } = await import('./suggestionBank')
       const view = await render({ initialSelection: { kind: 'conversation' } })
-      const cards = () =>
-        [...view.container.querySelectorAll('button')].filter((button) =>
-          SUGGESTION_BANK.some((entry) => (button.textContent ?? '').startsWith(entry.title)),
-        )
-      assert.ok(cards().length > 0, 'an empty box offers cards')
-      const field = composerField(view.container)
-      await act(async () => {
-        typeIntoComposer(field, 'my own task')
+      await withSuggestionClock(view, async (advance) => {
+        const field = composerField(view.container)
+        assert.ok(field.getAttribute('aria-description')?.includes('Tab'), 'the field says once that Tab takes one')
+        assert.equal(composerPlaceholder(field), CHAT_COMPOSER_PLACEHOLDER, 'the placeholder shows before one starts')
+        const early = await pressKey(field, 'Tab')
+        assert.equal(early.defaultPrevented, false, 'before a suggestion shows, Tab keeps its meaning')
+        assert.equal(composerText(field), '')
+
+        await advance(SUGGESTION_TYPED_MS)
+        const ghost = view.container.querySelector('[data-composer-suggestion]')
+        assert.ok(ghost, 'a suggestion is drawn after the wait')
+        assert.equal(ghost!.getAttribute('aria-hidden'), 'true', 'and a screen reader does not hear it typed')
+        const typed = shownSuggestion(view)
+        const entry = SUGGESTION_BANK.find((candidate) => candidate.title === typed)
+        assert.ok(entry, `a bank title has typed itself in; got ${typed}`)
+        assert.ok(ghost!.textContent?.includes('Tab to accept'), 'with the hint while it shows')
+        assert.equal(composerText(field), '', 'the suggestion is never the field’s value')
+        assert.equal(composerPlaceholder(field), '', 'and the placeholder steps aside for it')
+
+        const accepted = await pressKey(field, 'Tab')
+        assert.equal(accepted.defaultPrevented, true, 'Tab takes it')
+        assert.equal(composerText(field), entry!.prompt, 'as the whole prompt that its card used to start')
+        assert.equal(view.container.querySelector('[data-composer-suggestion]'), null, 'and the grey goes')
+        assert.equal(view.launches.length, 0, 'taking one starts nothing')
+        await pressKey(field, 'Enter')
+        assert.equal(view.launches[0]?.prompt, entry!.prompt.trim(), 'Enter sends what Tab put in the box')
+        view.unmount()
       })
-      assert.equal(cards().length, 0, 'a card would throw the typed words away')
-      await act(async () => {
-        typeIntoComposer(field, '')
+    })
+
+    await check('typing or pasting replaces a suggestion at once, and none is ever sent', async () => {
+      seedStore()
+      const view = await render({ initialSelection: { kind: 'conversation' } })
+      await withSuggestionClock(view, async (advance) => {
+        const field = composerField(view.container)
+        await advance(SUGGESTION_SHOWN_MS)
+        assert.notEqual(shownSuggestion(view), '', 'a suggestion is showing')
+        await pressKey(field, 'm')
+        assert.equal(shownSuggestion(view), '', 'a key hides it before its letter lands')
+        await act(async () => {
+          typeIntoComposer(field, 'my own task')
+        })
+        await advance(60_000)
+        assert.equal(shownSuggestion(view), '', 'it does not come back while the box has words')
+        assert.equal(composerText(field), 'my own task', 'and never mixes with them')
+        const tab = await pressKey(field, 'Tab')
+        assert.equal(tab.defaultPrevented, false, 'Tab with words in the box keeps its meaning')
+        await pressKey(field, 'Enter')
+        assert.equal(view.launches[0]?.prompt, 'my own task', 'only the person’s words are sent')
+
+        await act(async () => {
+          typeIntoComposer(field, '')
+        })
+        await advance(SUGGESTION_SHOWN_MS)
+        assert.notEqual(shownSuggestion(view), '', 'cleared and left alone, the box suggests again')
+        const paste = new dom.window.Event('paste', { bubbles: true, cancelable: true })
+        Object.defineProperty(paste, 'clipboardData', {
+          value: { items: [], files: [], types: ['text/plain'], getData: () => 'pasted words' },
+        })
+        await act(async () => {
+          field.dispatchEvent(paste)
+        })
+        assert.equal(shownSuggestion(view), '', 'a paste replaces it at once')
+        view.unmount()
       })
-      assert.ok(cards().length > 0, 'cleared, the box offers them again')
-      const input = view.container.querySelector<HTMLInputElement>('input[type="file"]')!
-      const file = new dom.window.File([new Uint8Array([137, 80, 78, 71])], 'shot.png', { type: 'image/png' })
-      Object.defineProperty(input, 'files', { value: [file], configurable: true })
-      await act(async () => {
-        input.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
-      })
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
-      assert.equal(cards().length, 0, 'nor send a staged image with a card’s text')
-      assert.equal(view.launches.length, 0)
-      view.unmount()
     })
 
     // 5. Skills are offered by the picker whatever the CLI can type, and a
@@ -1600,11 +1651,12 @@ test('NewAgentPanel', async () => {
       )
     })
 
-    // 6. No greeting (owner ruling 2026-10-04): the composer is the page.
-    await check('there is no greeting', async () => {
+    // 6. The greeting (owner, 2026-12-09): the hound and one line above the box.
+    await check('the greeting is the hound and one line', async () => {
       seedStore()
       const view = await render()
-      assert.equal(view.container.querySelector('h1'), null, 'no heading')
+      assert.equal(view.container.querySelector('h1')?.textContent, 'What should we build?')
+      assert.ok(view.container.querySelector('img[data-new-chat-hound]'), 'with the hound over it')
       view.unmount()
     })
 

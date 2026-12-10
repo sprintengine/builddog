@@ -56,7 +56,7 @@ export function bootComposerLive(): boolean {
   return Boolean(live && live.host.isConnected)
 }
 
-/** The suggestion draw the box was captured with, so the panel replacing it draws the same cards. */
+/** The suggestion draw the box was captured with, so the panel replacing it suggests the same tasks. */
 export function bootComposerSeed(): number | null {
   return bootComposerLive() ? (bridge()?.seed ?? null) : null
 }

@@ -17835,7 +17835,9 @@ export const en = {
         startAgent: 'Start agent',
         extensionIdeas: 'Extension ideas',
         startFromAnIdea: 'Start from an idea',
-        thingsToTry: 'Things to try',
+        whatShouldWeBuild: 'What should we build?',
+        tabToAccept: 'Tab to accept',
+        suggestionsAcceptWithTab: 'While the box is empty, a suggested task may appear in it. Press Tab to use it.',
         alreadyExistsOnThisMachine: (name: string) => `${name} already exists on this machine and will be used.`,
         project: 'Project',
         resume: 'Resume',
@@ -17871,10 +17873,6 @@ export const en = {
           }`,
         makesTheExtensionAndStarts: (extensionName: string, folderName: string | null, cliLabel: string) =>
           `Makes ${extensionName || 'the extension'} in ${folderName ?? 'a new folder in Extensions'} and starts ${cliLabel} there`,
-      },
-      // src/renderer/src/components/workspace/agentComposer/NewChatCards.tsx
-      newChatCards: {
-        try: 'Try',
       },
       // src/renderer/src/components/workspace/agentComposer/ProjectScopePicker.tsx
       projectScopePicker: {
@@ -18129,31 +18127,17 @@ export const en = {
       // src/renderer/src/components/workspace/agentComposer/suggestionBank.ts
       suggestionBank: {
         reviewTheCodebase: 'Review the codebase',
-        bugsDeadCodeAndDrift: 'Bugs, dead code, and drift between modules.',
         reviewTheLastWeekOf: 'Review the last week of commits',
-        whatLandedWhatBrokeWhat: 'What landed, what broke, what is half-done.',
         auditTheUIAgainstThe: 'Audit the UI against the design system',
-        driftInTokensSpacingAnd: 'Drift in tokens, spacing, and states.',
         checkTheCopyAgainstThe: 'Check the copy against the voice rules',
-        oneSurfaceJudgedAgainstThe: 'One surface, judged against the voice guide.',
         findPerformanceProblems: 'Find performance problems',
-        renderIPCAndStartupWith: 'Render, IPC, and startup, with the cost of each.',
         findWhatTheAppLoads: 'Find what the app loads and never uses',
-        bundleWeightDeadImportsUnused: 'Bundle weight, dead imports, unused assets.',
         reviewTheAppForSecurity: 'Review the app for security holes',
-        iPCFileAccessAndCredentials: 'IPC, file access, and credentials.',
         findTheUntestedPaths: 'Find the untested paths',
-        whatTheTestsClaimTo: 'What the tests claim to cover vs. what runs.',
         huntFlakyTests: 'Hunt flaky tests',
-        theOnesThatPassOn: 'The ones that pass on retry and hide a real race.',
         triageTheBacklog: 'Triage the backlog',
-        mergeDuplicatesAndRankWhat: 'Merge duplicates and rank what comes next.',
         checkTheDocsAgainstThe: 'Check the docs against the code',
-        whereTheWrittenRecordAnd: 'Where the written record and the repo disagree.',
         auditDependencies: 'Audit dependencies',
-        outdatedUnusedOrDuplicatedPackages: 'Outdated, unused, or duplicated packages.',
-        filesBacklogItems: 'Files backlog items',
-        updatesBacklogItems: 'Updates backlog items',
       },
       // src/renderer/src/components/workspace/agentComposer/WorktreeChip.tsx
       worktreeChip: {

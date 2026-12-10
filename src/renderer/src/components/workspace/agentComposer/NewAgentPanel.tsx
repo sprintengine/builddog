@@ -29,7 +29,7 @@ import type { MeshNewChatWorktree } from '../../../../../shared/tailnet-mesh'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 import { sameRepository, type RepositoryIdentity } from '../../../../../shared/repository-identity'
 import { folderIdentityKey, useFolderRepositoryIdentities } from '../useFolderRepositoryIdentities'
-import { ExtensionsGlyph, GitBranchGlyph, SparkGlyph } from '../../AppIcons'
+import { ExtensionsGlyph, GitBranchGlyph } from '../../AppIcons'
 import {
   distroOfHostId,
   executionHostLabel,
@@ -80,7 +80,6 @@ import {
   FOCUS_RING_WITHIN_EDITOR_CLASS,
   HiddenFileInput,
   EmptyState,
-  CardScroller,
   GhostButton,
   InlineSkillPicker,
   LinkButton,
@@ -143,7 +142,9 @@ import { StartAsGlyph, startAsLabel, type StartAs } from './ComposerOptionsMenu'
 import { ComposerPlusMenu } from './ComposerPlusMenu'
 import { useFocusSuccessor, type FocusSuccession } from './useFocusSuccessor'
 import { FixedMachineLine, MachineScopePicker } from './MachineScopePicker'
-import { ExtensionIdeaCard, SuggestionCard } from './NewChatCards'
+import { ExtensionIdeaCard } from './NewChatCards'
+import { NewChatGreeting } from './NewChatGreeting'
+import { useTypedSuggestion } from './typedSuggestion'
 import {
   browseOf,
   defaultNewChatHostId,
@@ -1708,7 +1709,10 @@ export default function NewAgentPanel({
     // previewKey is previewInput's identity; the object would re-run every render.
   }, [previewKey])
 
+  // The tasks that type themselves into the empty box, in the order of the
+  // tab's draw; each shows its title, and Tab gives its whole prompt.
   const suggestions = React.useMemo(() => drawSuggestions(seed), [seed])
+  const suggestionTitles = React.useMemo(() => suggestions.map((entry) => entry.title), [suggestions])
 
   // ── Extension ─────────────────────────────────────────────────────────────
   // An extension is made in a folder of its own, never inside the project the
@@ -1806,15 +1810,17 @@ export default function NewAgentPanel({
       !extensionNameProblem &&
       (extensionTargetState === 'free' || extensionTargetState === 'extension') &&
       prompt.trim() !== '')
-  const pickIdea = (idea: ExtensionIdea): void => {
-    setPrompt(idea.prompt)
+  // Words put in the box for the person to carry on from: the caret at their end.
+  const fillPrompt = (text: string): void => {
+    setPrompt(text)
     window.requestAnimationFrame(() => {
       const field = promptRef.current
       if (!field) return
       field.focus()
-      field.setSelectionRange(idea.prompt.length, idea.prompt.length)
+      field.setSelectionRange(text.length, text.length)
     })
   }
+  const pickIdea = (idea: ExtensionIdea): void => fillPrompt(idea.prompt)
   // Every chat runtime runs on a WSL machine as well as on this one, so the
   // machine never keeps a chat from starting (owner ruling 2026-10-01).
   const canLaunch =
@@ -2520,6 +2526,23 @@ export default function NewAgentPanel({
     // A key in the real field is the person carrying on: an Enter held from
     // the static box no longer speaks for what the field now says.
     bootLaunchPendingRef.current = null
+    // Tab takes the suggestion that is showing in the box, as the words the
+    // person would have typed. At any other time Tab keeps its usual meaning.
+    // Every other key is the person at the box: the suggestion goes at once,
+    // and the quiet wait before the next one starts again.
+    if (
+      shownSuggestion &&
+      event.key === 'Tab' &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
+      event.preventDefault()
+      fillPrompt(shownSuggestion.prompt)
+      return
+    }
+    suggestion.interrupt()
     // The Enter that commits an input method's composition belongs to the
     // input method: it picks the characters, it does not send them half-typed.
     if (isImeKey(event)) return
@@ -2612,6 +2635,21 @@ export default function NewAgentPanel({
     onDrop: dropFiles,
   })
   const boxHasContent = prompt.trim() !== '' || images.length > 0 || files.length > 0 || attachingCount > 0
+  // The typed suggestions (typedSuggestion.ts) are for a box that is going to
+  // start a task: not a plain shell, a schedule or an extension. They run only
+  // while the box is empty and nothing is open over it, and they are drawn
+  // over the field, never put in it, so nothing that reads the prompt sees one.
+  const suggestionsOffered = !terminalUnavailable && !isTerminalLaunch && !scheduled && !extensionMode
+  const suggestion = useTypedSuggestion(
+    suggestionTitles,
+    suggestionsOffered &&
+      prompt === '' &&
+      !boxHasContent &&
+      slashQuery === null &&
+      mentionQuery === null &&
+      !stashPicker.picker,
+  )
+  const shownSuggestion = suggestion.index !== null ? (suggestions[suggestion.index] ?? null) : null
 
   // The capture: this panel, untouched, in a window with no chats, is what
   // the next launch opens on. Taken after paint and again whenever the region
@@ -2620,6 +2658,8 @@ export default function NewAgentPanel({
   const bootCapturable =
     bootComposer &&
     mode === 'chat' &&
+    // A suggestion half typed is not what the next launch opens on.
+    !suggestion.running &&
     !editing &&
     prompt === '' &&
     images.length === 0 &&
@@ -3008,31 +3048,34 @@ export default function NewAgentPanel({
               : appCopy.workspace.agentComposer.newAgentPanel.readingThisAgentsLaunchCommand
 
   return (
-    <div
-      ref={rootRef}
-      className="relative flex h-full min-h-0 flex-col overflow-auto bg-[color:var(--agent-surface)] px-6 pb-8 pt-8"
-    >
+    <div ref={rootRef} className="relative flex h-full min-h-0 flex-col overflow-auto bg-[color:var(--agent-surface)]">
       {showCloseButton ? (
         <div className="absolute right-3 top-3">
           <CloseIconButton onClick={onClose} aria-label={appCopy.workspace.agentComposer.newAgentPanel.cancel} />
         </div>
       ) : null}
-      {/* Centred in the pane while it fits, and scrolling from the top when it
-          does not: auto margins in a column collapse to nothing once the
-          content outgrows it. */}
-      <div className="@container m-auto flex w-full max-w-[680px] flex-col">
-        {/* No mark and no greeting above the box (owner ruling 2026-10-04):
-            the composer is the page. An extension keeps its question, which
-            says what the box is for when it is not the usual task. */}
+      {/* The greeting, centred both ways in the space above the box (owner,
+          2026-12-09). It gives way first when the pane is short, and nothing
+          here overlaps the box. An extension asks its own question in the
+          same place. */}
+      <div className="new-chat-greeting flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 pt-8">
         {extensionMode ? (
-          <div className="mb-5 text-center">
-            <ExtensionsGlyph className="icon-lg mx-auto text-[color:var(--text-strong)]" />
-            <h1 className="mt-2.5 text-title font-semibold tracking-[-0.01em] text-[color:var(--text-strong)]">
+          <>
+            <ExtensionsGlyph className="new-chat-greeting-hound icon-lg shrink-0 text-[color:var(--text-strong)]" />
+            <h1 className="new-chat-greeting-line mt-2.5 shrink-0 text-center text-title font-semibold tracking-[-0.01em] text-[color:var(--text-strong)]">
               {appCopy.workspace.agentComposer.newAgentPanel.whatShouldYourExtensionDo}
             </h1>
-          </div>
-        ) : null}
-
+          </>
+        ) : terminalUnavailable ? null : (
+          <NewChatGreeting />
+        )}
+      </div>
+      {/* The box sits at the foot of the pane, with the width, margins and
+          spacing of an open chat's composer, so it stays where it is when the
+          first message is sent and the chat opens around it. What goes with
+          the box (its tray, the strip under it, the notes and the cards)
+          moves with it. */}
+      <div className="@container chat-column-gutter relative flex shrink-0 flex-col pb-4 pt-1">
         {terminalUnavailable ? (
           <EmptyState
             density="list"
@@ -3135,7 +3178,7 @@ export default function NewAgentPanel({
               <span className="terminal-launch-caret shrink-0" />
             </div>
           ) : (
-            <div className="px-5 pb-1 pt-4">
+            <div className="relative px-5 pb-1 pt-4">
               {/* Grows with its content from the three-row floor to a ceiling,
                 then scrolls — a box that showed two lines of a six-line prompt
                 was hiding what the person was about to send. The chat
@@ -3147,6 +3190,8 @@ export default function NewAgentPanel({
                 value={prompt}
                 leavesDrop={dataTransferHasDroppableFiles}
                 onPaste={(event, field) => {
+                  // A paste is the person's own words: the suggestion goes at once.
+                  suggestion.interrupt()
                   // A pasted screenshot only exists as a clipboard item; a text
                   // paste reports no image and falls through to the default —
                   // unless the text is only paths to images outside the project,
@@ -3181,14 +3226,36 @@ export default function NewAgentPanel({
                 // moved straight after an edit arrives before the re-render.
                 onSelectionChange={(caret) => setPromptCaretAt({ value: promptRef.current?.value ?? prompt, caret })}
                 onKeyDown={onPromptKeyDown}
-                placeholder={placeholder}
+                // A suggestion stands where the placeholder does, so the
+                // placeholder steps aside while the suggestions run.
+                placeholder={suggestion.running ? '' : placeholder}
                 adoptInput={bootComposer ? adoptBootInput : undefined}
                 contentAttributes={{
                   'aria-label': appCopy.workspace.agentComposer.newAgentPanel.whatThisAgentShouldDo,
+                  // Said once, as part of the field: a screen reader hears no
+                  // suggestion being typed (the one drawn is hidden from it).
+                  'aria-description': suggestionsOffered
+                    ? appCopy.workspace.agentComposer.newAgentPanel.suggestionsAcceptWithTab
+                    : undefined,
                   ...stashPicker.comboboxProps,
                 }}
                 className="max-h-[280px] min-h-[66px] w-full font-mono text-body"
               />
+              {suggestion.text ? (
+                // Grey, over the empty field and never in it: it takes no
+                // pointer, so a click lands in the field and accepts nothing.
+                <div
+                  aria-hidden="true"
+                  data-composer-suggestion=""
+                  className="pointer-events-none absolute inset-x-5 top-4 whitespace-pre-wrap break-words font-mono text-body leading-5 text-[color:var(--text-disabled)]"
+                >
+                  {suggestion.text}
+                  <span className="composer-suggestion-caret" />
+                  <span className="ml-3 whitespace-nowrap font-sans text-meta">
+                    {appCopy.workspace.agentComposer.newAgentPanel.tabToAccept}
+                  </span>
+                </div>
+              ) : null}
             </div>
           )}
 
@@ -3583,25 +3650,6 @@ export default function NewAgentPanel({
         {editing && scheduled && onOpenScheduledRun ? (
           <ScheduledRuns runs={scheduledRuns} onOpen={onOpenScheduledRun} />
         ) : null}
-        {/* The cards are for an empty box: each starts its own prompt, so
-            beside words or attachments of the person's one would throw the
-            words away and send the attachments with a stranger's text. */}
-        {terminalUnavailable || isTerminalLaunch || scheduled || extensionMode || boxHasContent ? null : (
-          <CardScroller
-            title={appCopy.workspace.agentComposer.newAgentPanel.thingsToTry}
-            glyph={<SparkGlyph className="icon-xs" />}
-            className="mt-6"
-          >
-            {suggestions.map((entry) => (
-              <SuggestionCard
-                key={entry.id}
-                entry={entry}
-                disabled={!canLaunch}
-                onLaunch={() => launch(entry.prompt)}
-              />
-            ))}
-          </CardScroller>
-        )}
       </div>
     </div>
   )

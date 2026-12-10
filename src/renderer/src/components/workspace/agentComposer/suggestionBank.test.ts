@@ -3,10 +3,10 @@ import { SUGGESTION_BANK, SUGGESTION_DRAW_SIZE, drawSuggestions, type Suggestion
 import { test } from 'vitest'
 
 test('suggestionBank', async () => {
-  // A card is a launch button, so two properties matter more than the
-  // copy: the draw is STABLE for the life of a tab (a re-render must not move what
-  // someone is reading), and it is SPREAD (four cards that are four flavours of
-  // "review the code" waste the surface).
+  // The draw is the order New chat's suggestions come round in, so two
+  // properties matter more than the copy: it is STABLE for the life of a tab
+  // (a re-render must not reshuffle it), and it is SPREAD (four suggestions in a
+  // row that are four flavours of "review the code" waste the person's wait).
 
   // 1. Deterministic in the seed, and only in the seed.
   {
@@ -64,9 +64,7 @@ test('suggestionBank', async () => {
     for (const entry of SUGGESTION_BANK) {
       assert.ok(!ids.has(entry.id), `duplicate suggestion id: ${entry.id}`)
       ids.add(entry.id)
-      assert.ok(entry.title.length > 0 && entry.title.length <= 48, `${entry.id}: the title is a button label`)
-      assert.ok(entry.description.length > 0, `${entry.id}: needs a description`)
-      assert.ok(entry.outcome.length > 0, `${entry.id}: needs to say what it leaves behind`)
+      assert.ok(entry.title.length > 0 && entry.title.length <= 48, `${entry.id}: the title fits one line of the box`)
       // The prompt is what an agent receives with no other brief — a one-liner
       // that restates the title would produce a different run every time.
       assert.ok(entry.prompt.length > 200, `${entry.id}: the prompt must be the real instruction`)
@@ -75,15 +73,15 @@ test('suggestionBank', async () => {
     }
   }
 
-  // 6. A survey card must not quietly start changing the code — the boundary is
-  //    in the prompt, and it is the difference between what the user pressed and
-  //    an unrequested refactor.
+  // 6. A survey must not quietly start changing the code — the boundary is in
+  //    the prompt, and it is the difference between what the person took and an
+  //    unrequested refactor. Triage alone changes the backlog, after approval.
   {
     for (const entry of SUGGESTION_BANK) {
-      if (entry.outcome !== 'Files backlog items') continue
+      if (entry.category === 'backlog') continue
       assert.ok(
         entry.prompt.includes('Do not fix anything you find'),
-        `${entry.id}: a card that files findings must say it is not fixing them`,
+        `${entry.id}: a survey that files findings must say it is not fixing them`,
       )
       assert.ok(entry.prompt.includes('Backlog'), `${entry.id}: must say where findings go`)
     }
