@@ -1027,6 +1027,8 @@ export const en = {
   hooks: {
     // src/renderer/src/hooks/useDeleteSettledChats.tsx
     useDeleteSettledChats: {
+      itsContainerGoesWithIt:
+        'It runs in a container of its own, which is removed with it: the container, its home and everything in them.',
       theChatWasNotDeleted: 'The chat was not deleted',
       theChatsWereNotDeleted: 'The chats were not deleted',
       thisChatIsNotHere: 'This chat is not here any more.',
@@ -14146,6 +14148,10 @@ export const en = {
     },
   },
   studio: {
+    // src/renderer/src/studio/chatContainers.ts
+    chatContainers: {
+      containersAreOff: 'Containers are off in this window, so the chat’s container cannot be removed from here.',
+    },
     // src/renderer/src/studio/agentSettings.double.ts
     agentSettingsDouble: {
       noVersionChecksHere: 'No version checks here.',

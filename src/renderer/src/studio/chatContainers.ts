@@ -1,7 +1,9 @@
 import { parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
+import type { ContainerUnpushed } from '../../../shared/containers'
 import type { EnvironmentEntry } from '../../../shared/environments'
 import { currentEnvironments } from '../hooks/useEnvironments'
 import { wakeEnvironmentStudio } from './environmentStudio'
+import { copy } from '../../../shared/copy'
 
 // A chat's own container, as this window meets it (docs/design/container-chats.md):
 // stopped while its chat rests, so nothing in the background starts it, and
@@ -39,4 +41,46 @@ export async function readyEnvironmentForSend(
   const started = await api.containerStart(container.machine)
   if (!started.ok) throw new Error(started.message)
   if (typeof window !== 'undefined' && window.api) wakeEnvironmentStudio(route)
+}
+
+type DeleteApi = {
+  containerUnpushed?: (id: string) => Promise<ContainerUnpushed>
+  sshEnvironmentForget?: (id: string) => Promise<{ ok: true } | { ok: false; message: string }>
+}
+
+const windowApi = (): DeleteApi => (typeof window !== 'undefined' ? (window.api as DeleteApi) : {})
+
+/**
+ * What deleting a chat whose container it owns would lose, before it is
+ * asked: what exists only in that container (commits that no remote has,
+ * uncommitted changes, stashes), or why it could not be looked at. Null for a
+ * chat that owns no container. A container that was stopped is stopped again
+ * once it has been looked in.
+ */
+export async function chatContainerWorkOf(
+  route: string,
+  api: DeleteApi = windowApi(),
+  environments: readonly EnvironmentEntry[] = currentEnvironments(),
+): Promise<{ machine: string; work: ContainerUnpushed } | null> {
+  const container = chatContainerOfRoute(route, environments)
+  if (!container || typeof api.containerUnpushed !== 'function') return null
+  const work = await api.containerUnpushed(container.machine).catch((error: unknown): ContainerUnpushed => ({
+    ok: false,
+    message: error instanceof Error ? error.message : String(error),
+  }))
+  return { machine: container.machine, work }
+}
+
+/**
+ * Remove a chat's container with the chat: the container and its home
+ * volume, which hold the chat's history, go, and with its record the chat
+ * leaves every window. The place's logins volume and repository cache stay.
+ */
+export async function removeChatContainer(
+  machine: string,
+  api: DeleteApi = windowApi(),
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (typeof api.sshEnvironmentForget !== 'function')
+    return { ok: false, message: copy.studio.chatContainers.containersAreOff }
+  return api.sshEnvironmentForget(machine)
 }

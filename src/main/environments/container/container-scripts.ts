@@ -591,8 +591,13 @@ export function unpushedScript(name: string, context: string | null = null): str
     'echo "@@done"',
   ].join('\n')
   return [
+    // One that was stopped (a chat's, while its chat rests) is stopped again once it has been looked in.
+    `was="$(${docker} inspect -f '{{.State.Running}}' ${checked} 2>/dev/null)"`,
     `${docker} start ${checked} >/dev/null || exit 125`,
     `${docker} exec -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} ${checked} sh -c ${shellQuote(inside)}`,
+    'said=$?',
+    `if [ "$was" = "false" ]; then ${docker} stop -t 10 ${checked} >/dev/null 2>&1; fi`,
+    'exit $said',
   ].join('\n')
 }
 
