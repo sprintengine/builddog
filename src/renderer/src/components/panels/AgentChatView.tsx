@@ -4200,8 +4200,8 @@ function ConversationChatBodyAt({
   // Settings ▸ Agents on the machine the chat runs on; another machine's
   // chat (an SSH machine's, a paired desktop's) says where in words instead.
   // A WSL distribution's CLIs are this PC's Settings ▸ Agents' to update.
-  const onOpenAgentSettings =
-    chatRoute?.kind === 'ssh' || chatRoute?.kind === 'tailnet' ? undefined : openAgentSettingsForChat // chat-locality-allow: Agent settings are this PC's and its distributions'
+  const elsewhere = chatRoute?.kind === 'ssh' || chatRoute?.kind === 'tailnet' || chatRoute?.kind === 'relay' // chat-locality-allow: Agent settings are this PC's and its distributions'
+  const onOpenAgentSettings = elsewhere ? undefined : openAgentSettingsForChat
   const onCompact = operate ? compactFromCard : undefined
   const chrome: TimelineChrome =
     oldChrome &&

@@ -30,6 +30,8 @@ import type { TailnetPeerIdentity } from './tailnet-peer-identity'
 import { createPeerStudios, peerRefusal, peerStudioTicket, type PeerStudioTarget } from './tailnet-peer-studio'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import type { UsageWireArgs } from '../../../../packages/studio-protocol/src/chat-stores'
+import { STUDIO_CONTAINER_CHAT_LIST_CAPABILITY } from '../../../../packages/studio-protocol/src/handshake'
+import { containerChatsOf } from '../../../../packages/studio-protocol/src/environment-access'
 import {
   formatTailnetEndpoint,
   collectPairingFromMachine,
@@ -173,7 +175,7 @@ export type TailnetMeshService = {
    * seconds, from the window's `origin` alone. The window spends it and keeps
    * nothing; the token never leaves this process.
    */
-  windowTicket(connectionId: unknown, origin: string): Promise<EnvironmentTicketResult>
+  windowTicket(connectionId: unknown, origin: string, environmentId?: string): Promise<EnvironmentTicketResult>
   /**
    * The requests still waiting and each machine's last reachability answer,
    * stamped with the same revision the events carry — the initial read behind
@@ -753,6 +755,10 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
             options.log?.(`A listener to a reachable machine failed: ${message(error)}`)
           }
         }
+        // The answer is in: a check asked from here on is a new one, not a
+        // wait on this probe's read of its chat containers.
+        settle()
+        await readContainerChats(stored)
         return
       }
       recordReachability(connection, {
@@ -763,6 +769,33 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     })().finally(settle)
     probes.set(connection.id, probe)
     return probe
+  }
+
+  /**
+   * The chat containers that a paired desktop made and lists to this pairing
+   * (`containerChats.list`), kept with its reachability, so this desktop's
+   * environment list names each as a `relay:` route. A Studio that does not
+   * serve the list has none, and a read that fails keeps what was last heard.
+   */
+  async function readContainerChats(connection: StoredMeshConnection): Promise<void> {
+    let listed: NonNullable<MeshMachineReachability['containerChats']>
+    try {
+      listed = await peerStudios.ask(peerTarget(connection), async (client) =>
+        client.supports(STUDIO_CONTAINER_CHAT_LIST_CAPABILITY)
+          ? containerChatsOf(await client.request('containerChats.list', {})).map(
+              ({ environmentId, place, stopped }) => ({ environmentId, place, stopped }),
+            )
+          : [],
+      )
+    } catch {
+      return
+    }
+    const known = reachability.get(connection.id)
+    if (!known || !store.find(connection.id)) return
+    if (JSON.stringify(known.containerChats ?? []) === JSON.stringify(listed)) return
+    const next = { ...known, containerChats: listed }
+    reachability.set(connection.id, next)
+    broadcast({ kind: 'machine-reachability', ...next })
   }
 
   async function checkAllReachability(): Promise<void> {
@@ -863,12 +896,16 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
   // The window asks that machine's Studio itself;
   // what it needs from here is a ticket for each connection, bought with the
   // device token kept here, good once and from its origin alone.
-  async function windowTicket(connectionId: unknown, origin: string): Promise<EnvironmentTicketResult> {
+  async function windowTicket(
+    connectionId: unknown,
+    origin: string,
+    environmentId?: string,
+  ): Promise<EnvironmentTicketResult> {
     const connection = connectionFor(connectionId)
     if (!connection)
       return { ok: false, code: 'unknown_route', message: copy.server.tailnetMesh.thatMachineIsNotPaired }
     try {
-      return { ok: true, ...(await peerStudioTicket(peerTarget(connection), origin)) }
+      return { ok: true, ...(await peerStudioTicket(peerTarget(connection), origin, environmentId)) }
     } catch (error) {
       const refused = peerRefusal(connection, error)
       // A pairing that machine no longer knows is one this machine shows as

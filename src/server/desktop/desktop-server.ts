@@ -88,6 +88,7 @@ import type {
 import { createShellEnvironmentClients } from './shell-environment-clients'
 import { createContainerChatRows } from './container-chat-rows'
 import { createContainerRelay } from './container-relay'
+import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
 import { createChatContainerRequests } from './chat-container-requests'
 import { parseChatContainerEntries, type ChatContainerAnswer } from '../../shared/containers'
 import { readStudioEnv } from '../../shared/studio-env'
@@ -1039,10 +1040,17 @@ function serveShellRequests(deps: {
     await deps.gateway.mesh().checkReachability(typeof connectionId === 'string' ? connectionId : undefined)
   })
   rpc.handle(SERVER_METHODS.meshWindowTicket, (params) => {
-    const { connectionId, origin } = (params ?? {}) as { connectionId?: unknown; origin?: unknown }
+    const { connectionId, origin, environmentId } = (params ?? {}) as {
+      connectionId?: unknown
+      origin?: unknown
+      environmentId?: unknown
+    }
     // not-copy: Only a shell that breaks the control channel's protocol sends this, so no person reads it.
     if (typeof origin !== 'string') throw new Error('A window ticket names its window’s origin.')
-    return deps.gateway.mesh().windowTicket(connectionId, origin)
+    // A chat container that the paired desktop made, named by the environment id of its server.
+    return deps.gateway
+      .mesh()
+      .windowTicket(connectionId, origin, isEnvironmentId(environmentId) ? environmentId : undefined)
   })
   // A window's ticket to a WSL distribution's own Studio: the servers are
   // this process's, so main asks here (`wsl:` routes).

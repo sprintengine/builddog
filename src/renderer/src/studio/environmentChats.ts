@@ -1,9 +1,11 @@
 import { copy } from '../../../shared/copy'
 import { StudioError, type StudioClient, type StudioClientState } from '../../../../packages/client-runtime/src/public'
 import {
+  STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
   type StudioWelcomeFrame,
 } from '../../../../packages/studio-protocol/src/public'
+import { containerChatsOf, type StudioContainerChat } from '../../../../packages/studio-protocol/src/environment-access'
 import {
   formatChatAddress,
   formatEnvironmentRoute,
@@ -118,6 +120,12 @@ export type EnvironmentRows = {
   listAskedAt?: number
   /** Why the newest read of its chats did not replace them, or null when it did: they are then a last-known list. */
   listFailure?: EnvironmentListFailure | null
+  /**
+   * A paired desktop's chat containers and their chats, as it last listed
+   * them (`containerChats.list`). Each container's chats are drawn from here
+   * while its own `relay:` route rests.
+   */
+  containerChats?: readonly StudioContainerChat[]
 }
 
 export type EnvironmentChatSource = {
@@ -455,6 +463,15 @@ export function createEnvironmentChatSource(
       // or a Studio that does not serve them, lists none.
       const listed =
         wantList && (result === null || result.reachable) ? await listEnvironmentChatsThrough(target, ask) : null
+      // A paired desktop's chat containers, read with its own chats. A read that fails keeps the last list.
+      const containers =
+        listed?.ok && parseEnvironmentRoute(target.route)?.kind === 'tailnet'
+          ? await ask(async (client) =>
+              client.supports(STUDIO_CONTAINER_CHAT_LIST_CAPABILITY)
+                ? containerChatsOf(await client.request('containerChats.list', {}))
+                : [],
+            ).catch(() => undefined)
+          : undefined
       // What this read says of the chats: listed (or a refusal that is the
       // answer, which lists none), or why the rows it had are kept.
       const failure: EnvironmentListFailure | null | undefined =
@@ -487,6 +504,7 @@ export function createEnvironmentChatSource(
           next.listAskedAt = askedAt
         }
         if (listed?.ok) next.access = listed.access
+        if (containers) next.containerChats = containers
         if (failure !== undefined) next.listFailure = failure
         return next
       })
@@ -745,9 +763,16 @@ export type FollowedEnvironment = EnvironmentTarget & { resting?: boolean }
  * PCs that run it, just to list its chats. Whether it runs is main's reading
  * of `wsl.exe --list --verbose`, which starts nothing; once it runs, or a chat
  * there is opened or started, it is followed like any other.
+ *
+ * A paired desktop's chat container (`relay:`) rests too, unless its chat is
+ * the one that this window shows (`awake`). Its socket is carried by that
+ * desktop and counts against this device's sockets there, and opening it
+ * starts the container. Its chats are drawn from the desktop's own list.
  */
-function restsUntilRunning(entry: Pick<EnvironmentEntry, 'routes' | 'connection'>): boolean {
-  return entry.routes[0]?.kind === 'wsl' && entry.connection.state !== 'up'
+function restsUntilRunning(entry: Pick<EnvironmentEntry, 'routes' | 'connection'>, awake: string | null): boolean {
+  const best = entry.routes[0]
+  if (best?.kind === 'relay') return formatEnvironmentRoute(best) !== awake
+  return best?.kind === 'wsl' && entry.connection.state !== 'up'
 }
 
 /** The window's own Studio, as it is followed before the environment list has named it. */
@@ -768,6 +793,8 @@ export const WINDOW_STUDIO_TARGET: FollowedEnvironment = Object.freeze({
  */
 export function environmentTargetsToFollow(
   entries: readonly Pick<EnvironmentEntry, 'routes' | 'displayName' | 'connection'>[],
+  /** The `relay:` route of the chat that the window shows, which is followed live. */
+  awake: string | null = null,
 ): FollowedEnvironment[] {
   const targets = new Map<string, FollowedEnvironment>([[WINDOW_STUDIO_ROUTE, WINDOW_STUDIO_TARGET]])
   for (const entry of entries) {
@@ -782,7 +809,7 @@ export function environmentTargetsToFollow(
     targets.set(formatted, {
       route: formatted,
       name: entry.displayName,
-      ...(restsUntilRunning(entry) ? { resting: true } : {}),
+      ...(restsUntilRunning(entry, awake) ? { resting: true } : {}),
     })
   }
   return [...targets.values()]
@@ -886,7 +913,9 @@ export function followEnvironmentChats(
   let changed = false
   for (const [route, entry] of followed) {
     const want = wanted.get(route)
-    if (want && (entry.pinned || entry.resting || want.resting !== true)) continue
+    // A chat container's chat that is no longer shown lets its socket go, opened by a chat view or not.
+    const pinned = entry.pinned && !route.startsWith('relay:')
+    if (want && (pinned || entry.resting || want.resting !== true)) continue
     // Gone from the list, or a distribution that stopped: its connection goes,
     // and one still listed is drawn again from its last-known rows.
     entry.stop()

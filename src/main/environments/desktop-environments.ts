@@ -1,5 +1,10 @@
 import { formatEnvironmentRoute, type EnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
-import { meshEnvironmentSource, sshEnvironmentSource, wslEnvironmentSources } from '../../shared/environment-keys'
+import {
+  meshEnvironmentSource,
+  relayEnvironmentSource,
+  sshEnvironmentSource,
+  wslEnvironmentSources,
+} from '../../shared/environment-keys'
 import { meshConnection, sshConnection, wslConnectionReport } from '../../shared/environment-connections'
 import type { ExecutionHostId, ExecutionHostSettings, ExecutionHostSummary } from '../../shared/execution-host'
 import type { MeshConnection, MeshMachineReachability } from '../../shared/tailnet-mesh'
@@ -128,6 +133,31 @@ export function createDesktopEnvironments(deps: {
           connection: meshConnection(reach.get(connection.id)),
         })),
       )
+      // The chat containers that each paired desktop made and lists to this
+      // one: a `relay:` route each, up while that desktop answers. An id that
+      // names a machine this desktop reaches itself is not taken from another.
+      const own = new Set(
+        registry
+          .list()
+          .filter((entry) => entry.routes.some((route) => route.kind !== 'relay'))
+          .map((entry) => entry.environmentId),
+      )
+      const relays = (mesh?.list() ?? []).flatMap((connection) =>
+        (reach.get(connection.id)?.containerChats ?? []).flatMap((container) => {
+          const source = relayEnvironmentSource(connection, container)
+          return source && !own.has(container.environmentId)
+            ? [{ source, connection: meshConnection(reach.get(connection.id)) }]
+            : []
+        }),
+      )
+      registry.observe(
+        'relay',
+        relays.map(({ source }) => source),
+      )
+      registry.report(
+        'relay',
+        relays.map(({ source, connection }) => ({ route: source.route, connection })),
+      )
     }
     reportMesh()
     meshReachability.onChanged(reportMesh)
@@ -155,6 +185,9 @@ export function createDesktopEnvironments(deps: {
         return
       case 'tailnet':
         await meshReachability?.check?.(route.connection)
+        return
+      case 'relay':
+        await meshReachability?.check?.(route.via)
         return
     }
   }

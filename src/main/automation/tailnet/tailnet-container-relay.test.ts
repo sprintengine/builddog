@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { connect as connectTcp } from 'node:net'
 import { tmpdir } from 'node:os'
+import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { duplexPair } from 'node:stream'
 import { afterEach, test } from 'vitest'
@@ -21,6 +22,7 @@ import type { ChatContainerEntry } from '../../../shared/containers'
 import type { TailnetScope } from '../../../shared/tailnet'
 import { createTailnetDeviceStore } from './tailnet-devices'
 import { createTailnetGatewayServer } from './tailnet-gateway-server'
+import { peerStudioTicket } from './tailnet-peer-studio'
 import { TAILNET_STUDIO_PATH, TAILNET_WS_TICKET_PATH, tailnetEnvironmentStudioPath } from './tailnet-routes'
 
 // A paired device carried by this desktop to the server in one of its chat
@@ -378,4 +380,31 @@ test('a device removed, or its grant changed, while its socket is open loses the
   const held = await carriedClient(r, narrowed.token)
   r.devices.updateDeviceScopes(narrowed.id, ['conversation:read'])
   await until(() => held.state !== 'open', 'the carried socket to close on a narrowed grant')
+})
+
+test("a paired desktop's window buys a container's ticket by its id; an older desktop, or a container that is gone, says so in words", async () => {
+  const r = await rig()
+  const desktop = r.pair(['conversation:operate'])
+  const target = (port: number) => ({
+    endpoint: { host: '127.0.0.1', port },
+    deviceToken: desktop.token,
+    machineName: 'mac-mini',
+  })
+  const bought = await peerStudioTicket(target(r.port()), 'file://', CONTAINER_ENV)
+  assert.ok(bought.url.includes(`${tailnetEnvironmentStudioPath(CONTAINER_ENV)}?ticket=`))
+  const gone = await peerStudioTicket(target(r.port()), 'file://', SSH_MACHINE_ENV).catch((error: unknown) => error)
+  assert.equal((gone as { code?: string }).code, 'not_found')
+  assert.match((gone as Error).message, /not on this computer any more/u)
+
+  // A desktop from before carried sockets answers with a ticket to its own Studio.
+  const older = createServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ ticket: 'mctk_old', studioPath: TAILNET_STUDIO_PATH }))
+  })
+  await new Promise<void>((resolve) => older.listen(0, '127.0.0.1', resolve))
+  cleanups.push(() => new Promise((resolve) => older.close(resolve)))
+  const port = (older.address() as { port: number }).port
+  const refused = await peerStudioTicket(target(port), 'file://', CONTAINER_ENV).catch((error: unknown) => error)
+  assert.equal((refused as { code?: string }).code, 'outdated')
+  assert.match((refused as Error).message, /mac-mini/u)
 })

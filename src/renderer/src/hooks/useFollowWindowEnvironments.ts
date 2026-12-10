@@ -34,10 +34,16 @@ export function windowEnvironmentTargets(state: {
     if (view.route === null || targets.has(view.route)) continue
     // A route that does not read (kept as its text) reaches nothing.
     const kind = parseEnvironmentRoute(view.route)?.kind // chat-locality-allow: a pairing is followed by its own link
-    if (!kind || kind === 'tailnet') continue
+    if (!kind || kind === 'tailnet' || kind === 'relay') continue
     targets.set(view.route, { route: view.route, name: machineNameOfRoute(view.route) })
   }
   return [...targets.values()]
+}
+
+/** The `relay:` route of the chat that the window shows, or null: the one paired container followed live. */
+function shownRelayRoute(state: { activeChat: string | null; chatViews: readonly ChatView[] }): string | null {
+  const route = state.chatViews.find((view) => view.key === state.activeChat)?.route ?? null
+  return route?.startsWith('relay:') ? route : null
 }
 
 const keyOf = (targets: readonly FollowedEnvironment[]) =>
@@ -58,14 +64,15 @@ export function useFollowWindowEnvironments(): void {
       .join('\u0001'),
   )
   const environments = useEnvironments()
-  const listed = keyOf(environmentTargetsToFollow(environments))
+  const awake = useWorkspaceStore(shownRelayRoute)
+  const listed = keyOf(environmentTargetsToFollow(environments, awake))
   useEffect(() => {
     if (!chatSourcesAvailable()) return
     // A page that reaches no other environment (a web tab) follows its own Studio's chats.
     followEnvironmentChats(
       environmentStudioAvailable()
         ? withRecordedTargets(
-            environmentTargetsToFollow(currentEnvironments()),
+            environmentTargetsToFollow(currentEnvironments(), shownRelayRoute(useWorkspaceStore.getState())),
             windowEnvironmentTargets(useWorkspaceStore.getState()),
           )
         : [WINDOW_STUDIO_TARGET],

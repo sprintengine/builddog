@@ -524,6 +524,13 @@ export type MeshMachineReachability = {
   lastReachedAt: number | null
   /** The failure in a sentence when not reachable; null otherwise. */
   detail: string | null
+  /**
+   * The chat containers that it made, as it last listed them to this pairing
+   * (`containerChats.list`): each a `relay:<connection>.<environmentId>`
+   * route here. `place` is the machine that it runs on, or null for that
+   * desktop itself. Absent until a Studio that serves the list has answered.
+   */
+  containerChats?: Array<{ environmentId: string; place: string | null; stopped: boolean }>
 }
 
 export type MeshRequestPairingResult =
