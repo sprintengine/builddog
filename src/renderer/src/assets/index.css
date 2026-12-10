@@ -1888,6 +1888,23 @@ samp,
   vertical-align: text-bottom;
   background-color: var(--text-muted);
 }
+/* New chat's greeting (agentComposer/NewChatGreeting.tsx) stands in the space
+   above the box and gives way as that space runs short: the hound goes first,
+   then the line, so neither is ever drawn cut in half or over the box. */
+.new-chat-greeting {
+  container-type: size;
+}
+@container (max-height: 5.5rem) {
+  .new-chat-greeting-hound {
+    display: none;
+  }
+}
+@container (max-height: 2rem) {
+  .new-chat-greeting-line {
+    display: none;
+  }
+}
+
 /* The caret at the end of a suggestion typing itself into New chat's empty box
    (agentComposer/typedSuggestion.ts): a thin bar in the suggestion's own grey,
    steady, as a caret is while it types. */

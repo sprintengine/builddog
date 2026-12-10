@@ -143,6 +143,7 @@ import { ComposerPlusMenu } from './ComposerPlusMenu'
 import { useFocusSuccessor, type FocusSuccession } from './useFocusSuccessor'
 import { FixedMachineLine, MachineScopePicker } from './MachineScopePicker'
 import { ExtensionIdeaCard } from './NewChatCards'
+import { NewChatGreeting } from './NewChatGreeting'
 import { useTypedSuggestion } from './typedSuggestion'
 import {
   browseOf,
@@ -3047,31 +3048,34 @@ export default function NewAgentPanel({
               : appCopy.workspace.agentComposer.newAgentPanel.readingThisAgentsLaunchCommand
 
   return (
-    <div
-      ref={rootRef}
-      className="relative flex h-full min-h-0 flex-col overflow-auto bg-[color:var(--agent-surface)] px-6 pb-8 pt-8"
-    >
+    <div ref={rootRef} className="relative flex h-full min-h-0 flex-col overflow-auto bg-[color:var(--agent-surface)]">
       {showCloseButton ? (
         <div className="absolute right-3 top-3">
           <CloseIconButton onClick={onClose} aria-label={appCopy.workspace.agentComposer.newAgentPanel.cancel} />
         </div>
       ) : null}
-      {/* Centred in the pane while it fits, and scrolling from the top when it
-          does not: auto margins in a column collapse to nothing once the
-          content outgrows it. */}
-      <div className="@container m-auto flex w-full max-w-[680px] flex-col">
-        {/* No mark and no greeting above the box (owner ruling 2026-10-04):
-            the composer is the page. An extension keeps its question, which
-            says what the box is for when it is not the usual task. */}
+      {/* The greeting, centred both ways in the space above the box (owner,
+          2026-12-09). It gives way first when the pane is short, and nothing
+          here overlaps the box. An extension asks its own question in the
+          same place. */}
+      <div className="new-chat-greeting flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 pt-8">
         {extensionMode ? (
-          <div className="mb-5 text-center">
-            <ExtensionsGlyph className="icon-lg mx-auto text-[color:var(--text-strong)]" />
-            <h1 className="mt-2.5 text-title font-semibold tracking-[-0.01em] text-[color:var(--text-strong)]">
+          <>
+            <ExtensionsGlyph className="new-chat-greeting-hound icon-lg shrink-0 text-[color:var(--text-strong)]" />
+            <h1 className="new-chat-greeting-line mt-2.5 shrink-0 text-center text-title font-semibold tracking-[-0.01em] text-[color:var(--text-strong)]">
               {appCopy.workspace.agentComposer.newAgentPanel.whatShouldYourExtensionDo}
             </h1>
-          </div>
-        ) : null}
-
+          </>
+        ) : terminalUnavailable ? null : (
+          <NewChatGreeting />
+        )}
+      </div>
+      {/* The box sits at the foot of the pane, with the width, margins and
+          spacing of an open chat's composer, so it stays where it is when the
+          first message is sent and the chat opens around it. What goes with
+          the box (its tray, the strip under it, the notes and the cards)
+          moves with it. */}
+      <div className="@container chat-column-gutter relative flex shrink-0 flex-col pb-4 pt-1">
         {terminalUnavailable ? (
           <EmptyState
             density="list"

@@ -64,7 +64,7 @@ test('NewAgentPanel', async () => {
   //      whole prompt in the box;
   //   5. the skill trigger is the CLI's declared one, and a CLI that declares
   //      none still gets the Skills & MCPs picker, which every launch has;
-  //   6. there is no greeting, signed in or not;
+  //   6. the greeting is the hound and one line, above the box;
   //   7. with no agent CLI installed the surface offers the install route rather
   //      than controls that would fail on click.
 
@@ -953,8 +953,7 @@ test('NewAgentPanel', async () => {
       seedStore()
       const view = await render({ initialSelection: { kind: 'conversation' } })
       assert.equal(view.container.querySelector('[role="radiogroup"]'), null, 'no switch above the box')
-      assert.equal(view.container.querySelector('h1'), null, 'and no greeting or heading over it')
-      assert.ok(!view.text().includes("What's up"), 'the greeting is gone')
+      assert.ok(!view.text().includes("What's up"), 'the old greeting is gone')
       const menu = await openOptions(view)
       const checked = menu?.querySelector('[data-start-as][aria-checked="true"]')
       assert.equal(checked?.getAttribute('data-start-as'), 'conversation', 'Conversation is the default')
@@ -1652,11 +1651,12 @@ test('NewAgentPanel', async () => {
       )
     })
 
-    // 6. No greeting (owner ruling 2026-10-04): the composer is the page.
-    await check('there is no greeting', async () => {
+    // 6. The greeting (owner, 2026-12-09): the hound and one line above the box.
+    await check('the greeting is the hound and one line', async () => {
       seedStore()
       const view = await render()
-      assert.equal(view.container.querySelector('h1'), null, 'no heading')
+      assert.equal(view.container.querySelector('h1')?.textContent, 'What should we build?')
+      assert.ok(view.container.querySelector('img[data-new-chat-hound]'), 'with the hound over it')
       view.unmount()
     })
 

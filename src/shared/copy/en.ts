@@ -17833,6 +17833,7 @@ export const en = {
         startAgent: 'Start agent',
         extensionIdeas: 'Extension ideas',
         startFromAnIdea: 'Start from an idea',
+        whatShouldWeBuild: 'What should we build?',
         tabToAccept: 'Tab to accept',
         suggestionsAcceptWithTab: 'While the box is empty, a suggested task may appear in it. Press Tab to use it.',
         alreadyExistsOnThisMachine: (name: string) => `${name} already exists on this machine and will be used.`,
