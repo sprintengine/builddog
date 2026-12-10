@@ -328,7 +328,7 @@ test('a container made after its menu was closed is not picked', async () => {
 // A fresh container, made for the chat as it starts: offered only at a place
 // where Docker answers, and picking one leaves a container or another machine.
 test('a fresh container is offered only where Docker answers, and picking it is remembered', async () => {
-  const view = mount({ docker: (host) => (host.kind === 'ssh' ? 'ready' : 'missing') })
+  const view = mount({ docker: (host) => (menu.placeKey(host) === 'local' ? 'missing' : 'ready') })
   await view.list()
   await act(async () => new Promise((resolve) => dom.window.setTimeout(resolve, 0)))
   const rows = [...view.host.querySelectorAll('[data-container-fresh]')].map((row) => row.textContent)
