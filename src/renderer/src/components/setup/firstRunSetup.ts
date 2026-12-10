@@ -24,9 +24,14 @@ type FirstRunSetupState = {
   open: boolean
   /** Counts the times that setup has handed the window back to the app. */
   handBacks: number
+  /**
+   * Whether the profile had no chats when setup opened. Only then does the
+   * hand-back hide the chat list: someone who runs setup again keeps theirs.
+   */
+  firstRun: boolean
 }
 
-export const useFirstRunSetup = create<FirstRunSetupState>(() => ({ open: false, handBacks: 0 }))
+export const useFirstRunSetup = create<FirstRunSetupState>(() => ({ open: false, handBacks: 0, firstRun: false }))
 
 function fitWindow(setup: boolean): Promise<void> {
   const api = typeof window === 'undefined' ? undefined : window.api
@@ -37,15 +42,16 @@ function fitWindow(setup: boolean): Promise<void> {
 /** Show setup. Records it as done, and sets the window to setup's size. */
 export function openFirstRunSetup(): Promise<void> {
   if (useFirstRunSetup.getState().open) return Promise.resolve()
-  useWorkspaceStore.getState().markFirstRunSetupDone()
-  useFirstRunSetup.setState({ open: true })
+  const state = useWorkspaceStore.getState()
+  state.markFirstRunSetupDone()
+  useFirstRunSetup.setState({ open: true, firstRun: state.workspaces.length + state.chatViews.length === 0 })
   return fitWindow(true)
 }
 
 /**
- * Hand the window back to the app. The app opens on one new chat with the
- * chat list hidden until that chat's first message is sent (WorkspaceManager
- * watches `handBacks`).
+ * Hand the window back to the app. The app opens on one new chat. On a first
+ * run the chat list is hidden until that chat's first message is sent
+ * (WorkspaceManager watches `handBacks`).
  */
 export function leaveFirstRunSetup(): void {
   if (!useFirstRunSetup.getState().open) return

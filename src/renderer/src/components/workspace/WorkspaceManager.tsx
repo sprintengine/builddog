@@ -3213,26 +3213,35 @@ export default function WorkspaceManager() {
     },
     [showNewChatPanel, workspaceWindowId],
   )
-  // First-run setup hands the window back on one new chat, with the chat list
-  // hidden (the sidebar's own hide) and the app rail still showing. The list
-  // comes back when this window gains a chat after that, which is the first
-  // message of the new chat being sent. Chats that setup itself brought in were
-  // already counted, so they do not bring it back early (owner ruling
-  // 2026-12-09: hidden until the first message).
+  // First-run setup hands the window back on one new chat. The New chat panel
+  // may have opened under setup, before setup added any project, so the
+  // hand-back starts a fresh draft on the first project that setup added.
+  // Which agent it opens on is still `lastNewChatAgent`, which is Terminal
+  // until the person picks something else. On a first run the chat list
+  // is hidden too (the sidebar's own hide), with the app rail still showing.
+  // The list comes back when this window gains a chat after that, which is the
+  // first message of the new chat being sent. Chats that setup itself brought
+  // in were already counted, so they do not bring it back early (owner ruling
+  // 2026-12-09: hidden until the first message). Run setup again leaves the
+  // chat list as it was.
   const setupHandBacks = useFirstRunSetup((state) => state.handBacks)
   const chatCountAtSetupHandBack = useRef<number | null>(null)
   const windowChatCountRef = useRef(windowChatCount)
   windowChatCountRef.current = windowChatCount
   // Read through a ref, so the hand-back runs once for each time that setup
   // ends rather than again whenever the opener's identity changes.
-  const openNewChatPanelRef = useRef(openNewChatPanel)
-  openNewChatPanelRef.current = openNewChatPanel
+  const showNewChatPanelRef = useRef(showNewChatPanel)
+  showNewChatPanelRef.current = showNewChatPanel
   useEffect(() => {
     if (setupHandBacks === 0) return
-    chatCountAtSetupHandBack.current = windowChatCountRef.current
-    setSidebarCollapsed(true)
-    openNewChatPanelRef.current()
-  }, [setupHandBacks, setSidebarCollapsed])
+    if (useFirstRunSetup.getState().firstRun) {
+      chatCountAtSetupHandBack.current = windowChatCountRef.current
+      setSidebarCollapsed(true)
+    }
+    startAnotherNewChatDraft(workspaceWindowId)
+    setNewChatDraftGeneration((generation) => generation + 1)
+    showNewChatPanelRef.current(useWorkspaceStore.getState().appSettings.recentWorkspaceFolders[0])
+  }, [setupHandBacks, setSidebarCollapsed, workspaceWindowId])
   useEffect(() => {
     const before = chatCountAtSetupHandBack.current
     if (before === null || windowChatCount <= before) return
