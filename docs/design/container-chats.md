@@ -353,8 +353,8 @@ other machine that was picked, and the cube chip names it. Files, pictures
 and skills attached on this computer are refused, since the container has
 only its clone. Settings › Machines has one row, "New chats start", that
 makes a fresh container the first pick on New chat. It is off by default, and
-it is shown only once a place can make one. A chat in a container cannot be
-reached from another device until the later work that does so is done.
+it is shown only once a place can make one. A paired desktop lists the chat
+and can open it ("Paired devices and the phone").
 
 ## Setting up a place
 
@@ -387,13 +387,61 @@ trust its earlier answer.
 
 ## Paired devices and the phone
 
-A container's chats behave like an SSH machine's: paired devices do not reach
-SSH machines through the desktop (owner ruling), so nothing extra is built
-for them. A paired client with `conversation:create` can ask the desktop for
-a chat in a fresh container, since the server, not a window, asks the shell.
-The chat runs on that desktop, and reaching it from the device that asked is
-left for later. New chat offers fresh containers only at this computer's
-places, and the phone's New chat does not offer them yet.
+Paired devices still do not reach SSH machines or containers made by hand
+through the desktop (owner ruling). A chat's own container is the one
+exception, because the chat is one of the desktop's chats that happens to run
+somewhere else. It works in four parts.
+
+**The desktop lists the container's chat among its own chats.** The desktop's
+server follows each chat container that it made, on the owner connection that
+it already holds to the server in the container
+(`server/desktop/container-chat-rows.ts`). It keeps the chat's row and
+conversations, and writes them to `chat-container-rows.json` in its data
+directory, so a stopped container's row is the one from the last time it ran.
+A device reads them with `containerChats.list`, behind the capability
+`container-chat-list`, with `conversation:read`. This is the one record that
+names another machine's chat; AGENTS.md notes the exception.
+
+**The desktop vouches for its devices.** When a device opens such a chat, it
+asks the desktop's tailnet listener for a ticket that names the container by
+the environment id of its server (`ws-ticket` with `environmentId`). The
+desktop looks the id up among the chat containers that it made, and refuses
+any other id, so an SSH machine or a container made by hand stays out of
+reach. It starts a stopped container, checks that the server there still has
+that id, and asks it for a device ticket on its owner connection
+(`environment.deviceTicket`, the shell's alone, behind `device-tickets`). The
+device's scopes there are its scopes on the desktop, cut to a fixed ceiling
+(`STUDIO_CARRIED_DEVICE_SCOPES`): chats, files, projects, backlog and
+extensions, but never `tools:offer`, `environment:maintain`, `settings:write`
+or `access:manage`. The server in the container admits it as
+`carried:<deviceId>`, never as an owner.
+
+**The desktop carries the traffic.** The device's socket on
+`/tailnet/v1/environments/<id>/studio` is carried through the container's
+front door to its window listener's `/device` path
+(`server/desktop/container-relay.ts`). The desktop writes the request line and
+the headers there; the device names nothing but the id. Main opens that front
+door only for a chat container. The socket counts against the device's 32
+sockets, keeps the container from resting while it is open, and closes when
+the device is removed or its grant changes, or when the desktop's owner
+connection to the container ends.
+
+**A stale grant is refused.** A container that was made again has a server
+with another id, so a ticket for the old id is refused, both by the desktop
+and by the server in the container.
+
+A paired desktop's window lists those chats under "Container on <place>"
+(`relay:<pairing>.<environmentId>` routes). It reads them from the desktop's
+list, and opens a socket to a container only while that container's chat is
+the one that the window shows, since opening it starts the container. An older
+desktop answers without the capability, and its containers are simply not
+listed. A ticket that an older desktop answers with its own path is refused
+with the words to update it.
+
+New chat offers fresh containers only at this computer's places. The phone
+does not list or open container chats yet: it would call
+`containerChats.list` and ask `ws-ticket` with the container's id, as the
+paired desktop does.
 
 ## Threat model
 
@@ -429,6 +477,13 @@ places, and the phone's New chat does not offer them yet.
   computer or at a connected SSH machine. It is held to the same ceiling as
   any chat it starts. Nothing new reaches the container: it gets the same
   logins volume and cache as one a person makes.
+- **A paired device in a chat's own container:** the desktop vouches for it,
+  so the server in the container trusts the desktop's word about who the
+  device is and what it may do. A device that is removed loses its socket at
+  once. A device reaches only containers that this desktop made for a chat,
+  by id, and only with the carried ceiling of scopes. An agent in the
+  container can drive that container's server (the known gap below), so it
+  can see what a carried device does there, as it can see the chat itself.
 - **Known gap:** the agent and BuildDog's server run as the same user, so an
   agent can drive its own container's server. The desktop already holds that
   server to what it holds an SSH machine's server to.
@@ -441,9 +496,10 @@ deleted there.
 
 ## Left for later
 
-- Reaching a chat's own container from a device that is not driving that
-  computer, and offering fresh containers on the phone and on a paired
-  desktop's New chat.
+- The phone listing and opening a chat's own container, and fresh containers
+  on the phone's and a paired desktop's New chat.
+- A paired desktop keeps the socket to a container only for the chat that it
+  shows, so a chat open in a pane beside it reconnects when it is shown.
 - The disk that stopped chat containers hold, with one button to clear the
   ones whose chats are settled.
 - Signing in to an agent at a place, for its chat containers, without a

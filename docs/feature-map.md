@@ -368,6 +368,15 @@ with its size and Clear cache (`repoCache` and `clearRepoCache` in
 `src/main/environments/container/container-scripts.test.ts`,
 `src/main/environments/container/container-machines.docker.test.ts` and
 `src/main/environments/container/container-machines.test.ts`.
+A chat's own container from a paired desktop (its chats listed by the desktop that made it, and a device's socket
+carried there): `src/server/desktop/container-chat-rows.ts`, `src/server/desktop/container-relay.ts`, the
+`relay` route in `src/main/automation/tailnet/tailnet-gateway-server.ts`, the path for carried devices in the window listener,
+`src/server/rpc/studio-window-listener.ts`, and on the paired desktop `relayEnvironmentSource` in
+`src/shared/environment-keys.ts` and the resting `relay:` sources in `src/renderer/src/studio/environmentChats.ts`
+and `src/renderer/src/components/workspace/otherMachines/environmentChatsNow.ts`. Tests:
+`src/server/desktop/container-chat-rows.test.ts`, `src/main/automation/tailnet/tailnet-container-relay.test.ts`,
+`src/server/rpc/studio-window-listener.test.ts`, `src/server/rpc/studio-environment-access.test.ts`,
+`src/main/environments/desktop-environments.test.ts` and `src/renderer/src/studio/environmentChats.test.ts`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").
