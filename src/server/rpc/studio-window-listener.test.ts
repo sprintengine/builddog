@@ -359,12 +359,16 @@ function deviceHost(): Host {
 
 const carried = { deviceId: 'phone-1', name: 'android-phone', scopes: ['conversation:read'] as const }
 
-async function deviceClient(ticket: () => ReturnType<StudioWindowListener['ticket']>): Promise<StudioClient> {
+async function deviceClient(
+  ticket: () => ReturnType<StudioWindowListener['ticket']>,
+  states: string[] = [],
+): Promise<StudioClient> {
   const NodeWebSocket = (globalThis as unknown as { WebSocket: StudioWebSocketConstructor }).WebSocket
   const client = await connect({
     transport: webSocketTransport({ ticket, WebSocket: NodeWebSocket }),
     client: { name: 'android-phone' },
     reconnect: { initialDelayMs: 5, maxDelayMs: 20 },
+    onStateChange: (state) => states.push(state),
   })
   cleanups.push(() => client.close())
   return client
@@ -396,13 +400,17 @@ test('a device ticket is refused with an origin, spent once, and is no window ti
   })
 })
 
-test('a device carried here goes with the desktop connection that asked for it; another one stays', async () => {
+test('a device carried here goes with the desktop connection that asked for it, and connects again; another one stays', async () => {
   const { listener } = deviceHost()
-  const gone = await deviceClient(() => listener.deviceTicket({ ...carried, owner: 'shell-1' }))
+  const states: string[] = []
+  const gone = await deviceClient(() => listener.deviceTicket({ ...carried, owner: 'shell-1' }), states)
   const kept = await deviceClient(() => listener.deviceTicket({ ...carried, owner: 'shell-2' }))
   const unspent = await listener.deviceTicket({ ...carried, owner: 'shell-1' })
+  const before = states.length
   listener.revokeOwner('shell-1')
-  await until(() => gone.state === 'parked')
+  // Not a revoke: the client is not parked, and comes back on a fresh ticket.
+  await until(() => states.length > before && gone.state === 'open')
+  assert.ok(!states.includes('parked'), states.join(' '))
   assert.equal(kept.state, 'open')
   assert.deepEqual(await upgrade(unspent.url, { Origin: null }), { status: 401, code: 'ticket_spent_or_expired' })
 })

@@ -107,6 +107,9 @@ export type StudioWindowListener = {
   stop(): Promise<void>
 }
 
+/** How long a carried device waits before it connects again, once the desktop that carried it has gone. */
+const OWNER_GONE_RETRY_MS = 1_000
+
 type Outstanding = { windowKey: string; origin: string; mintedAt: number }
 type OutstandingDevice = StudioDeviceTicketRequest & { mintedAt: number }
 
@@ -312,8 +315,13 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
     },
     revokeOwner(owner) {
       for (const [hash, entry] of devices) if (entry.owner === owner) devices.delete(hash)
+      // Not a revoke: the device's client connects again, through the desktop's next connection here.
       for (const connection of carried.get(owner) ?? [])
-        connection.bye('revoked', copy.server.rpc.studioWindowListener.theDesktopCarryingThisDeviceLeft)
+        connection.bye(
+          'shutting_down',
+          copy.server.rpc.studioWindowListener.theDesktopCarryingThisDeviceLeft,
+          OWNER_GONE_RETRY_MS,
+        )
       carried.delete(owner)
     },
     revokeWindow(windowKey) {
