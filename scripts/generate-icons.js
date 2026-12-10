@@ -2,9 +2,10 @@
 /**
  * Generates app icon files for electron-builder using only Node.js built-ins.
  *
- * The icons are the BuildDog brand kit's: the orange hound on a graphite tile
- * for stable, the lavender hound on a midnight tile for nightly. The kit is
- * vector art (resources/brand/kit/), which this script cannot draw, so
+ * The icons are the BuildDog brand's: the orange hound on a graphite tile with
+ * faint diagonal lines for stable, and the black hound on the website's lined
+ * cream for nightly. The art is vector (resources/brand/), which this script
+ * cannot draw, so
  * scripts/brand/render-brand-masters.cjs renders it once into the 1024px PNG
  * masters in resources/brand/masters/, and everything here is derived from
  * those. Changing the icon is changing the SVG, running `npm run brand:render`,
@@ -157,16 +158,20 @@ const MASTER = {
   nightly: path.join(masters, 'icon-nightly-1024.png'),
   fullBleed: path.join(masters, 'icon-full-bleed-1024.png'),
   foreground: path.join(masters, 'icon-foreground-1024.png'),
+  background: path.join(masters, 'icon-background-1024.png'),
   hound: path.join(masters, 'hound-1024.png'),
   houndNightly: path.join(masters, 'hound-nightly-1024.png'),
+  houndNightlyInk: path.join(masters, 'hound-nightly-ink-1024.png'),
 }
 const phoneBrand = path.join(root, 'mobile', 'scripts', 'brand')
 // The phone's icons are cut from these (mobile/scripts/generate-brand-icons.mjs):
 // the stable icon full bleed, for the launchers that round it themselves, and
-// the hound alone, for Android's adaptive foreground.
+// the hound alone and the lined tile alone, for Android's adaptive foreground
+// and background.
 const phoneMasters = [
   { from: MASTER.fullBleed, to: path.join(phoneBrand, 'build-dog-card-1024.png'), opaque: true },
   { from: MASTER.foreground, to: path.join(phoneBrand, 'build-dog-foreground-1024.png') },
+  { from: MASTER.background, to: path.join(phoneBrand, 'build-dog-background-1024.png'), opaque: true },
   { from: MASTER.hound, to: path.join(phoneBrand, 'build-dog-hound-1024.png') },
 ]
 // The hound at the sizes the apps draw it: the desktop's rail and chips
@@ -236,11 +241,14 @@ for (const { file, size } of figureOutputs) {
   fs.writeFileSync(file, resample(hound, size))
   process.stdout.write(`  ✓ ${path.relative(root, file)}  (${size}×${size})\n`)
 }
-// The nightly build's mark, on its night tile: the hound in lavender, as the
-// nightly icon wears it. Only the desktop has a nightly channel.
-{
-  const file = path.join(root, 'src', 'renderer', 'src', 'assets', 'brand', 'build-dog-figure-nightly.png')
-  fs.writeFileSync(file, resample(readMaster(MASTER.houndNightly), 128))
+// The nightly build's mark: the hound in white for a dark theme and in ink for
+// a light one. Only the desktop has a nightly channel.
+for (const [master, name] of [
+  [MASTER.houndNightly, 'build-dog-figure-nightly.png'],
+  [MASTER.houndNightlyInk, 'build-dog-figure-nightly-ink.png'],
+]) {
+  const file = path.join(root, 'src', 'renderer', 'src', 'assets', 'brand', name)
+  fs.writeFileSync(file, resample(readMaster(master), 128))
   process.stdout.write(`  ✓ ${path.relative(root, file)}  (128×128)\n`)
 }
 

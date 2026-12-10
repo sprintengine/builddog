@@ -34,22 +34,20 @@ const NO_PRESET = 'custom'
 
 type PresetValue = ScopePreset | typeof NO_PRESET
 
-export function ScopePicker({
+/**
+ * The preset strip on its own, for a host that draws it apart from the rows:
+ * the Pair a device dialog puts it beside its buttons, so that the dialog
+ * fits a short window without a scroll bar.
+ */
+export function ScopePresetControl({
   value,
   onChange,
   disabled = false,
-  /** Names the row inputs and the list, so two pickers on one page never share an id. */
-  idPrefix,
-  className,
 }: {
   value: TailnetScope[]
   onChange: (next: TailnetScope[]) => void
   disabled?: boolean
-  idPrefix?: string
-  className?: string
 }) {
-  const generatedId = React.useId()
-  const prefix = idPrefix ?? generatedId
   // Derived, never stored: a preset is a NAME for a set, so the strip lights
   // when the set matches and goes dark the moment a row is touched, with no
   // second copy of the truth to fall out of step.
@@ -61,25 +59,51 @@ export function ScopePicker({
     ],
     [disabled],
   )
+  return (
+    <SegmentedControl<PresetValue>
+      ariaLabel={appCopy.remote.scopePicker.permissionPreset}
+      size="sm"
+      items={items}
+      // `NO_PRESET` matches no segment, so a hand-picked set leaves both
+      // unmarked rather than claiming one of them.
+      value={preset ?? NO_PRESET}
+      onChange={(next) => {
+        if (next !== NO_PRESET) onChange(scopesForPreset(next))
+      }}
+    />
+  )
+}
+
+export function ScopePicker({
+  value,
+  onChange,
+  disabled = false,
+  /** Names the row inputs and the list, so two pickers on one page never share an id. */
+  idPrefix,
+  /** False when the host draws the preset strip itself (`ScopePresetControl`). */
+  withPreset = true,
+  className,
+}: {
+  value: TailnetScope[]
+  onChange: (next: TailnetScope[]) => void
+  disabled?: boolean
+  idPrefix?: string
+  withPreset?: boolean
+  className?: string
+}) {
+  const generatedId = React.useId()
+  const prefix = idPrefix ?? generatedId
 
   return (
     <div className={['flex flex-col gap-2', className ?? ''].join(' ')}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-body font-medium text-[color:var(--text-default)]">
-          {appCopy.remote.scopePicker.permissions}
-        </span>
-        <SegmentedControl<PresetValue>
-          ariaLabel={appCopy.remote.scopePicker.permissionPreset}
-          size="sm"
-          items={items}
-          // `NO_PRESET` matches no segment, so a hand-picked set leaves both
-          // unmarked rather than claiming one of them.
-          value={preset ?? NO_PRESET}
-          onChange={(next) => {
-            if (next !== NO_PRESET) onChange(scopesForPreset(next))
-          }}
-        />
-      </div>
+      {withPreset ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-body font-medium text-[color:var(--text-default)]">
+            {appCopy.remote.scopePicker.permissions}
+          </span>
+          <ScopePresetControl value={value} onChange={onChange} disabled={disabled} />
+        </div>
+      ) : null}
       <DescribedCheckRowList ariaLabel={appCopy.remote.scopePicker.permissions}>
         {SCOPE_ROWS.map((row) => (
           <DescribedCheckRow

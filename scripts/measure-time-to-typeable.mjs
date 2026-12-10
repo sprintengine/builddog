@@ -37,6 +37,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
+import { MOCK_KEYCHAIN } from './perf/launch-env.mjs'
 
 // The app can still be writing to its profile for a moment after it has
 // closed, which made a single attempt fail now and then with ENOTEMPTY.
@@ -45,9 +46,12 @@ const REMOVE_PROFILE = { recursive: true, force: true, maxRetries: 10, retryDela
 const require = createRequire(import.meta.url)
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const TYPED = 'refactor the parser so every token keeps its source span and nothing is dropped'
-// Antialiasing on the composer's rounded border differs by a pixel or two
-// between a layer of its own and the panel's; a shift moves thousands.
-const MAX_DIFFERING_PIXELS = 16
+// The pixels that may differ once a shift of less than a pixel is forgiven
+// (see `differingPixels`). What is left then is a few dozen pixels on the
+// diagonal edges of icons. Each difference that a person could see moves more
+// than a thousand: a placeholder in another grey moved 1,220, and a send button
+// that stayed grey while the panel's turned green moved 2,345.
+const MAX_DIFFERING_PIXELS = 100
 
 let runs = 5
 let jsonPath = null
@@ -98,7 +102,12 @@ async function launch(profileDir) {
   // The boot timeline says when main revealed the window (the splash covers
   // it until then); see src/shared/startup-timeline.ts.
   env.SPRINTENGINE_STARTUP_TIMELINE = '1'
-  const app = await electronDriver.launch({ executablePath: electronBinary(), args: [appRoot], env, cwd: appRoot })
+  const app = await electronDriver.launch({
+    executablePath: electronBinary(),
+    args: [MOCK_KEYCHAIN, appRoot],
+    env,
+    cwd: appRoot,
+  })
   let output = ''
   app.timeline = new Promise((resolve) => {
     const onData = (data) => {
@@ -276,6 +285,8 @@ async function handoff(profileDir) {
     await page.evaluate((text) => {
       const input = document.querySelector('[data-static-composer-input]')
       input.value = text
+      // As typing would, so that the box shows what it shows for typed words.
+      input.dispatchEvent(new Event('input', { bubbles: true }))
       input.blur()
     }, TYPED)
     await page.waitForTimeout(200)
@@ -300,11 +311,40 @@ async function handoff(profileDir) {
           context.clearRect(0, 0, canvas.width, canvas.height)
           context.drawImage(second, 0, 0)
           const two = context.getImageData(0, 0, canvas.width, canvas.height).data
+          const { width, height } = canvas
+          // A pixel matches when each of its channels lies within the range of
+          // the other image's pixels around it, one device pixel each way, with
+          // a little slack. The box copies the panel's position to a fraction
+          // of a pixel, and the two round that fraction a little differently,
+          // so every edge of every letter is blended a shade apart. Such a
+          // shift stays inside the range. A shift of two pixels or more, or a
+          // colour that the panel does not have, falls outside it.
+          const SLACK = 8
+          const fits = (from, into, x, y) => {
+            const at = (y * width + x) * 4
+            for (let channel = 0; channel < 3; channel += 1) {
+              let low = 255
+              let high = 0
+              for (let dy = -1; dy <= 1; dy += 1) {
+                for (let dx = -1; dx <= 1; dx += 1) {
+                  const nx = x + dx
+                  const ny = y + dy
+                  if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+                  const value = into[(ny * width + nx) * 4 + channel]
+                  if (value < low) low = value
+                  if (value > high) high = value
+                }
+              }
+              const value = from[at + channel]
+              if (value < low - SLACK || value > high + SLACK) return false
+            }
+            return true
+          }
           let count = 0
-          for (let i = 0; i < one.length; i += 4) {
-            const delta =
-              Math.abs(one[i] - two[i]) + Math.abs(one[i + 1] - two[i + 1]) + Math.abs(one[i + 2] - two[i + 2])
-            if (delta > 24) count += 1
+          for (let y = 0; y < height; y += 1) {
+            for (let x = 0; x < width; x += 1) {
+              if (!fits(one, two, x, y) || !fits(two, one, x, y)) count += 1
+            }
           }
           return count
         },

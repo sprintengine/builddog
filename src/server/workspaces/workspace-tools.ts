@@ -55,6 +55,23 @@ export type WorkspaceToolsDeps = {
   workspaceCheckout: StudioWorkspaceReads['checkout']
   /** A project's skills and a CLI's MCP servers there: the core's own read, as `workspaces.extensions` answers. */
   workspaceExtensions: StudioWorkspaceReads['extensions']
+  /**
+   * The chats in the containers that this desktop made for them, each by its
+   * address, which the conversation tools take. None where it makes none.
+   */
+  listContainerChats?(): ContainerChatListing[]
+}
+
+/** A chat in its own container, as `workspace.list` lists it. */
+export type ContainerChatListing = {
+  /** Its address, `<environmentId>:<chatId>`. */
+  chat: string
+  name: string | null
+  /** The SSH machine the container runs on; null for this computer. */
+  place: string | null
+  /** Its container rests; a message, or a read, starts it again. */
+  stopped: boolean
+  agentIds: string[]
 }
 
 const DEVICE_FOLDER_REFUSED = copy.server.workspaces.workspaceTools.aPairedDeviceNamesOnly
@@ -80,11 +97,17 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
     description:
       'List the workspaces visible to the user in the running BuildDog instance, with window assignment and agent ids. ' +
       'Workspaces that survived a restart are listed like any other: main owns the registry, so their name, ' +
-      'folder, mode, and agents are real whether or not a window is open.',
+      'folder, mode, and agents are real whether or not a window is open. "containerChats" lists the chats ' +
+      'that run in a container of their own, each by its address ("chat"), which the conversation tools take.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     // A paired device is not listed this desktop's copies of another
     // environment's chats: it reaches those on that machine, not through here.
-    handler: async (_args, context) => success(await deps.listWorkspaces({ ownOnly: isPairedDevice(context) })),
+    // Nor the chats in this desktop's containers, which it reaches only through here.
+    handler: async (_args, context) => {
+      const listed = await deps.listWorkspaces({ ownOnly: isPairedDevice(context) })
+      const containerChats = isPairedDevice(context) ? [] : (deps.listContainerChats?.() ?? [])
+      return success(containerChats.length > 0 ? { ...listed, containerChats } : listed)
+    },
   }
 
   const workspaceStatus: McpToolRegistration = {

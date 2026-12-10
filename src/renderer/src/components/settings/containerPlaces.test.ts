@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
-import type { DockerStatus } from '../../../../shared/containers'
-import { DOCKER_INSTALL_URL, DOCKER_LINUX_INSTALL, placeLine, placeOffer, placeState } from './containerPlaces'
+import { placeLine, type DockerStatus } from '../../../../shared/containers'
+import { DOCKER_INSTALL_URL, DOCKER_LINUX_INSTALL, placeOffer, placeState } from './containerPlaces'
 
 const status = (patch: Partial<DockerStatus>): DockerStatus => ({
   state: 'ready',

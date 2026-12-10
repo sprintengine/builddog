@@ -1,5 +1,4 @@
 import type { DockerStatus } from '../../../../shared/containers'
-import { copy } from '../../../../shared/copy'
 
 // Setting up a place (docs/design/container-chats.md): this computer, or an
 // SSH machine that is set up, says in one line whether it can make
@@ -37,24 +36,4 @@ export function placeOffer(status: DockerStatus, local: boolean): PlaceOffer {
   if (local && status.os === 'Darwin')
     return status.homebrew ? { kind: 'install' } : { kind: 'link', url: DOCKER_INSTALL_URL }
   return null
-}
-
-/** The place's one line: whether it can make containers, in words. */
-export function placeLine(status: DockerStatus): string {
-  const words = copy.settings.containerPlaces
-  switch (status.state) {
-    case 'ready':
-      return words.ready(
-        status.version ?? '',
-        status.context === 'colima' || status.context?.startsWith('colima-') === true,
-      )
-    case 'stopped':
-      return words.colimaStopped
-    case 'not-running':
-      return words.notRunning
-    case 'missing':
-      return words.missing
-    default:
-      return words.unreachable
-  }
 }

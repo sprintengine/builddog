@@ -14,6 +14,7 @@ import {
   type StudioClient,
   type StudioWebSocketConstructor,
 } from '../../../packages/client-runtime/src/public'
+import { STUDIO_CHAT_CONTAINERS_CAPABILITY } from '../../../packages/studio-protocol/src/public'
 import type { StudioWindowTicket } from '../../shared/studio-connection'
 import { createControlRpc } from '../bootstrap/control-rpc'
 import { createMessageHub, type ServerControlChannel } from '../bootstrap/control-channel'
@@ -147,6 +148,9 @@ test('the desktop server composes, serves a window over its listener and the she
   assert.ok(Array.isArray(snapshot.state.workspaces))
   const hosts = await studio.request('hosts.list', {})
   assert.equal(hosts.hosts[0]?.id, 'local', JSON.stringify(hosts))
+  // Containers are on wherever this computer makes them, with SSH machines off: the one value that gates a
+  // window's create gates the agents' too (`chatContainerRequests`).
+  assert.equal(studio.supports(STUDIO_CHAT_CONTAINERS_CAPABILITY), process.platform !== 'win32')
 
   // The terminals are this server's: their list reaches the shell once it is
   // serving, and a launch the shell asks for goes through the server's own

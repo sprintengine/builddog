@@ -397,7 +397,16 @@ const CommandPalette = React.lazy(() => import('../ui/CommandPalette'))
 // reserved in the registry.
 //
 // Settings' sections take the sidebar's column.
-const SettingsPage = React.lazy(() => import('../settings/SettingsPage'))
+//
+// Settings is preloadable, and its chunk is fetched once the window has
+// settled after launch (see SETTINGS_PRELOAD_DELAY_MS). A plain lazy mount
+// showed its loading state on the first open and then held Settings back for
+// 300 ms, which people noticed as a pause the first time they opened it.
+const settingsPageChunk = preloadableLazy(() => import('../settings/SettingsPage'))
+const SettingsPage = settingsPageChunk.Component
+// Long enough that the launch and the first chat's mount have finished, so
+// that reading the Settings chunk competes with nothing that a person waits on.
+const SETTINGS_PRELOAD_DELAY_MS = 3_000
 const CORE_SETTINGS_SURFACE = {
   id: SETTINGS_SURFACE_ID,
   moduleId: 'core',
@@ -2301,6 +2310,14 @@ export default function WorkspaceManager() {
     else dropBootComposerSnapshot()
   }, [opensOnNewChat])
 
+  // Settings is opened from the rail, a shortcut and the command palette, so
+  // its chunk is fetched in the background once the launch is over rather
+  // than on any one of those.
+  useEffect(() => {
+    const timer = window.setTimeout(() => settingsPageChunk.preload(), SETTINGS_PRELOAD_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
+
   useEffect(() => {
     let disposed = false
 
@@ -3217,8 +3234,8 @@ export default function WorkspaceManager() {
   // First-run setup hands the window back on one new chat. The New chat panel
   // may have opened under setup, before setup added any project, so the
   // hand-back starts a fresh draft on the first project that setup added.
-  // It opens on an agent when one is installed, and on Terminal only when none
-  // is (AFTER_SETUP_NEW_CHAT_AGENT, owner ruling 2026-12-09). The selection is
+  // It opens on Conversation, the chat agent (AFTER_SETUP_NEW_CHAT_AGENT,
+  // owner ruling 2026-12-10). The selection is
   // this panel's alone and is not remembered. On a first run the chat list
   // is hidden too (the sidebar's own hide), with the app rail still showing.
   // The list comes back when this window gains a chat after that, which is the

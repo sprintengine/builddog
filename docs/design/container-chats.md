@@ -220,7 +220,7 @@ with their own scripts, which take the newest build when the image is built.
 Each script installs under `/opt`, outside
 the home volume, which a new image would never reach. An agent with no Linux
 build at all is left out and said so. The image is tagged by a digest of its
-Dockerfile, so a changed set builds a new one and an unchanged one is reused. When which agents
+Dockerfile, so a changed set builds a new one and an unchanged one is reused. Containers that are made together at one place share one build of the image. When which agents
 are set up cannot be told (a check failed, or a CLI was being updated), no
 image is worked out and the chat's start says why, rather than build one of
 a guess.
@@ -360,7 +360,7 @@ that has the chat open, which says so every minute. A stopped container is
 marked so, and nothing connects to it in the background. Sending a message
 to the chat starts it again first, and the message goes once this window's
 connection to it is open. The chat's tray says "Starting this chat's
-container…" meanwhile. The server's run lock lives in the home volume, so it
+container…" meanwhile. An agent's message, or its read, starts it too (Agents, below). The server's run lock lives in the home volume, so it
 outlives the stop, and the new processes in the container reuse the same low
 ids. The connect therefore takes the server that the lock names for alive only
 when the lock was written since the container's process 1 started, as the
@@ -518,8 +518,73 @@ as "Container on <desktop>", and Worktree and the branch leave it. Nothing
 can be attached or scheduled while it is picked, since the container has
 only its clone. The first version offers only the desktop's own computer as
 the place, not its SSH machines. The phone cannot ask whether Docker
-answers there, since the desktop does not publish its places. A desktop
+answers there, since the desktop does not publish its places on the Studio
+protocol, and the agents' `container.places` is not served to a paired
+device. A desktop
 whose Docker is not running refuses the create in its own words.
+
+## Agents
+
+An agent starts a chat in a fresh container with the MCP tool
+`conversation.create` and its `container: { place }`. It has the same shape
+and rules as the protocol's create: no worktree, no `environment`, no skills
+from this computer, and a project whose `origin` remote is cloned in. The
+desktop's server sends it through the same request that New chat and the
+phone make (`chat-container-requests.ts`), so the chat owns its container,
+which rests and starts again as every chat's container does. The tool's
+description says that each call makes a new container, and that the first
+container at a place can take several minutes, because the image is built
+there first. The answer carries the chat's address,
+`<environmentId>:<workspaceId>`, which the other conversation tools take as
+`chat`. The calling agent is not told when the chat's turn ends, because
+this desktop does not hear that chat's events. It follows the chat with
+`conversation.wait` instead. A retry from the same caller with the same
+request, sent while the first is still being made (as a client that gave up
+waiting on an image build sends one), joins the first, so it makes no second
+container. Nothing limits how many containers an agent makes.
+
+The other conversation tools reach a container's chat by its `ssh:` route,
+as they reach an SSH machine's chat, and act on the server in the container.
+A container that rests cannot be asked anything, so the tools treat it the
+way a window does (`studio-gateway.ts`):
+
+- `conversation.send` starts the container first, as a message from a window
+  does, and then sends.
+- `conversation.read` starts it too, since the agent has no other copy of
+  the chat to read. The container then rests again on its own clock.
+- `conversation.settle`, `visit`, `mark_unread`, `snooze`, `highlight` and
+  `auto_settle` start it, because the chat's record is in the container
+  (`environment-chat-calls.ts`).
+- `conversation.wait` and `conversation.interrupt` start nothing. The chat
+  is found from its row as this desktop last read it
+  (`container-chat-rows.ts`), and it reads as at rest, so a wait answers
+  "idle" and an interrupt stops nothing.
+- `conversation.create` with `environment` set to a chat's container is
+  refused, because the container belongs to its chat alone.
+
+`workspace.list` lists the chats in this desktop's containers under
+`containerChats`, each by its address, so that an agent finds them where it
+looks for chats. A paired device is not given them.
+
+The read-only tool `container.places` lists where a container can be made:
+this computer and each connected SSH machine, as Settings › Machines ›
+Containers lists them (`container/container-places.ts`, asked through the
+shell method `shell.container.places`). Each place says whether it is ready,
+as New chat decides it (Docker answers and this build has a server for a
+container), the line that Settings shows for it (`placeLine` in
+`shared/containers.ts`), and whether its image is built already. It runs
+only the status script, quietly, so it never starts Docker, installs
+anything, signs in, or asks the person for a passphrase. It is served only
+to this computer's own callers and the owner's own device, never to a
+paired guest device, because it names every SSH machine that this desktop
+reaches and runs ssh to each one (`tailnet-scopes.ts`). Starting Docker,
+installing it, signing in to GitHub, the repository cache and deleting a
+container have no tool: the owner has not decided what an agent may do
+there without a person.
+
+The agents' tools follow the gate that New chat's Container row follows:
+the server's one `chatContainerRequests`, made only while containers are
+on (`desktop-server.ts`). When they are off, the tool says so.
 
 ## Threat model
 
@@ -554,7 +619,9 @@ whose Docker is not running refuses the create in its own words.
   build the image there and clone the project from its remote, at this
   computer or at a connected SSH machine. It is held to the same ceiling as
   any chat it starts. Nothing new reaches the container: it gets the same
-  logins volume and cache as one a person makes.
+  logins volume and cache as one a person makes. An agent on this desktop
+  can do the same through its `conversation.create` tool, held to its own
+  ceiling, and with no limit on how many containers it makes.
 - **A paired device in a chat's own container:** the desktop vouches for it,
   so the server in the container trusts the desktop's word about who the
   device is and what it may do. Nothing in the container says who the device

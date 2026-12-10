@@ -4,8 +4,8 @@
 //
 //   node scripts/generate-brand-icons.mjs      (or: npm run brand:icons)
 //
-// The phone wears the same icon as the desktop app: the brand kit's orange
-// hound on its graphite tile. Nothing is drawn here. The masters are read from
+// The phone wears the same icon as the desktop app: the brand's orange hound
+// on its graphite tile with faint diagonal lines. Nothing is drawn here. The masters are read from
 // scripts/brand/, which the desktop's icon generator (scripts/generate-icons.js
 // at the repository root) writes byte for byte from the kit's vector art
 // (resources/brand/). To change the icon, change the art there, run
@@ -16,6 +16,8 @@
 //                                  edges: what every launcher icon is cut from
 //   build-dog-foreground-1024.png  the hound alone on transparency, placed as
 //                                  on the card: Android's adaptive foreground
+//   build-dog-background-1024.png  the lined tile alone, RGB, the whole 108dp
+//                                  layer: Android's adaptive background
 //   build-dog-hound-1024.png       the hound alone, centred: the splash logo
 //
 // Every cut output takes its own silhouette: coverage is supersampled 4x and
@@ -35,15 +37,16 @@
 //        ic_launcher_round.png       the card clipped to a circle (API < 26)
 //        ic_launcher_foreground.png  the adaptive icon's foreground: the hound
 //                                    alone on transparency, see FOREGROUND below
-//        The adaptive background is one flat colour, @color/ic_launcher_background
-//        in res/values/colors.xml, which must stay equal to CARD_HEX.
+//        ic_launcher_tile.png        the adaptive icon's background: the tile's
+//                                    tones and lines, opaque, no hound
 //        android/app/src/main/res/drawable{,-night}-<density>/splashscreen_logo.png
 //        The hound, centred, for both appearances.
 //   App  src/assets/brand/build-dog-card{,@2x,@3x}.png — the rounded card at
 //        128pt, the mark the welcome screen draws. (The header's hound,
 //        build-dog-figure*.png, comes from the desktop generator.)
 //   Expo mirrors (inert while ios/ and android/ are checked in, kept honest):
-//        src/assets/brand/app-icon.png, android-adaptive-foreground.png.
+//        src/assets/brand/app-icon.png, android-adaptive-foreground.png,
+//        android-adaptive-background.png.
 
 import { Buffer } from 'node:buffer'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -55,16 +58,13 @@ import { decodePNG, encodePNG } from './brand/png.mjs'
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const MASTER = join(repoRoot, 'scripts/brand/build-dog-card-1024.png')
 const FOREGROUND_MASTER = join(repoRoot, 'scripts/brand/build-dog-foreground-1024.png')
+const BACKGROUND_MASTER = join(repoRoot, 'scripts/brand/build-dog-background-1024.png')
 const HOUND_MASTER = join(repoRoot, 'scripts/brand/build-dog-hound-1024.png')
 const SPLASH = join(repoRoot, 'ios/SprintEngine/Images.xcassets/SplashScreenLogo.imageset')
 const RES = join(repoRoot, 'android/app/src/main/res')
 const IOS_ICON = join(repoRoot, 'ios/SprintEngine/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png')
 const BRAND = join(repoRoot, 'src/assets/brand')
 
-// The adaptive icon's background. The card is a gradient (#372f30 to #161316)
-// that a colour resource cannot carry, so Android gets the kit's charcoal, the
-// card's middle tone.
-const CARD_HEX = '#211d1c'
 const RADIUS_RATIO = 236 / 1024 // the desktop icon's corner
 const SS = 4 // coverage supersampling
 
@@ -121,8 +121,8 @@ function readPNG(file) {
   return { n: width, bpp, pixels }
 }
 
-function readMaster() {
-  const { n, bpp, pixels } = readPNG(MASTER)
+function readMaster(file = MASTER) {
+  const { n, bpp, pixels } = readPNG(file)
   const rgb = new Float32Array(n * n * 3)
   for (let i = 0; i < n * n; i++) {
     for (let c = 0; c < 3; c++) rgb[i * 3 + c] = pixels[i * bpp + c]
@@ -245,6 +245,10 @@ function main() {
     Math.round((n * ADAPTIVE_CANVAS_DP) / ADAPTIVE_VISIBLE_DP / FOREGROUND_SCALE),
   )
 
+  // The adaptive background is drawn for the whole 108dp layer, so it is
+  // written as it is, square and opaque, with no cut.
+  const tile = cardLayer(readMaster(BACKGROUND_MASTER), null)
+
   write(IOS_ICON, square, 1024, { opaque: true })
 
   const hound = imageLayer(HOUND_MASTER)
@@ -263,6 +267,7 @@ function main() {
     write(join(dir, 'ic_launcher.png'), rounded, LEGACY_DP * factor)
     write(join(dir, 'ic_launcher_round.png'), round, LEGACY_DP * factor)
     write(join(dir, 'ic_launcher_foreground.png'), foreground, ADAPTIVE_CANVAS_DP * factor)
+    write(join(dir, 'ic_launcher_tile.png'), tile, ADAPTIVE_CANVAS_DP * factor, { opaque: true })
   }
 
   for (const [suffix, factor] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
@@ -271,10 +276,13 @@ function main() {
 
   write(join(BRAND, 'app-icon.png'), square, 1024, { opaque: true })
   write(join(BRAND, 'android-adaptive-foreground.png'), foreground, 1024)
+  write(join(BRAND, 'android-adaptive-background.png'), tile, 1024, { opaque: true })
 
-  const colors = readFileSync(join(RES, 'values/colors.xml'), 'utf8')
-  if (!colors.includes(`<color name="ic_launcher_background">${CARD_HEX}</color>`)) {
-    throw new Error(`res/values/colors.xml: ic_launcher_background must be ${CARD_HEX}, the adaptive icon's background`)
+  for (const name of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
+    const xml = readFileSync(join(RES, 'mipmap-anydpi-v26', name), 'utf8')
+    if (!xml.includes('<background android:drawable="@mipmap/ic_launcher_tile"/>')) {
+      throw new Error(`res/mipmap-anydpi-v26/${name}: the adaptive background must be @mipmap/ic_launcher_tile`)
+    }
   }
   process.stdout.write('Done.\n')
 }

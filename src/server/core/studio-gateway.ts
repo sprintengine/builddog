@@ -32,7 +32,12 @@ import { studioGrantPrincipal, studioPrincipal } from '../../../packages/studio-
 import { createStudioGatewayTools } from '../../main/automation/studio-gateway-tools'
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
 import { toolSuccess, toolError } from '../../shared/modules/mcp-tools'
-import type { StudioListChange, StudioToolReach } from '../../../packages/studio-protocol/src/public'
+import type {
+  StudioContainerChat,
+  StudioConversationCreate,
+  StudioListChange,
+  StudioToolReach,
+} from '../../../packages/studio-protocol/src/public'
 import { createClientToolRegistry, type ClientToolRegistry } from '../tools/client-tool-registry'
 import { createClientToolGateway, type ExpectedShellToolsets } from '../tools/client-tool-gateway'
 import { cancelClientCallsAtTurnEnd } from '../tools/client-tool-turns'
@@ -43,9 +48,16 @@ import { studioPullRequestCreationDeps } from '../pull-requests/pull-request-cre
 import { createLocalServerTools } from '../local-servers/local-server-tools'
 import { createFileViewTools } from '../file-views/file-view-tools'
 import { createAgentSurfaceTools } from '../agent-surfaces/agent-surface-tools'
-import { createWorkspaceTools } from '../workspaces/workspace-tools'
+import { createWorkspaceTools, type ContainerChatListing } from '../workspaces/workspace-tools'
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
 import { createCliRuntimeTools } from './cli-runtime-tools'
+import { createContainerTools } from './container-tools'
+import type { ChatContainerEntry, ContainerPlaceView } from '../../shared/containers'
+import {
+  formatChatAddress,
+  isChatAddress,
+  parseEnvironmentRoute,
+} from '../../../packages/studio-protocol/src/environment'
 import type { StudioCore } from './studio-core'
 import { studioBridgeScriptPath } from '../platform/studio-paths'
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
@@ -54,7 +66,8 @@ import { readStudioEnvironmentId } from '../environment/environment-id'
 import { projectFolders, workspaceFolders } from '../files/known-folders'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { chatEnvironments, environmentCommand, environmentPage } from './environment-chat-calls'
-import type { ConversationEnvironments } from '../../main/automation/conversation-tools'
+import type { ContainerChatOutcome, ConversationEnvironments } from '../../main/automation/conversation-tools'
+import type { ChatContainerCreateInput } from '../desktop/chat-container-requests'
 import { copy } from '../../shared/copy'
 
 // The Studio MCP gateway over a core: the always-on socket agents reach the
@@ -140,6 +153,67 @@ export type StudioGatewayOptions = Pick<
   linkLaunchedAgent?: ConversationToolsDeps['linkLaunchedAgent']
   /** Drop the notice a sub-agent's end would send, its parent having heard from a `wait`. */
   dismissLaunchNotice?: (childSessionId: string, chat?: { workspaceId: string; agentId: string }) => void
+  /**
+   * A chat's own container (docs/design/container-chats.md), while this
+   * desktop makes them: the same requests that a window's and the phone's
+   * `conversation.create` make. Absent where it makes none.
+   */
+  chatContainers?: GatewayChatContainers
+}
+
+/** What the agents' tools reach of a desktop's chat containers. */
+export type GatewayChatContainers = {
+  /** Make a container for a chat and start the chat there (`chat-container-requests.ts`). */
+  create(input: ChatContainerCreateInput): Promise<ContainerChatOutcome>
+  /** The places where one can be made, asked of the shell quietly (`shell.container.places`). */
+  places(): Promise<ContainerPlaceView[]>
+  /** A chat container that this desktop made, by its machine id, as main last said; null for any other machine. */
+  entryOf(machine: string): ChatContainerEntry | null
+  /** Start a chat's container that rests, because its chat is used; answered once its server answers. */
+  start(machine: string): Promise<{ ok: true } | { ok: false; message: string }>
+  /** The chats in them, as this desktop last read them (`container-chat-rows.ts`). */
+  chats(): StudioContainerChat[]
+}
+
+/** The chats in this desktop's containers, each by the address that the conversation tools take. */
+function containerChatLister(containers: GatewayChatContainers) {
+  return (): ContainerChatListing[] =>
+    containers.chats().flatMap((row) => {
+      const address = { environmentId: row.environmentId, chatId: row.workspace?.id }
+      if (!isChatAddress(address)) return []
+      return [
+        {
+          chat: formatChatAddress(address),
+          name: row.workspace?.name || null,
+          place: row.place,
+          stopped: row.stopped,
+          agentIds: row.workspace?.agentIds ?? row.conversations.map((thread) => thread.agentId),
+        },
+      ]
+    })
+}
+
+/**
+ * The chat container a route reaches, when it is one; null for any other.
+ * Its chat is reached by an `ssh:` route, as an SSH machine's is.
+ */
+function chatContainerOfRoute(containers: GatewayChatContainers | undefined, route: string) {
+  const parsed = parseEnvironmentRoute(route)
+  return containers && parsed?.kind === 'ssh' ? containers.entryOf(parsed.machine) : null
+}
+
+/**
+ * Ready a route for a call that has to reach the chat's server: a chat's
+ * container that rests is started first, as a message from a window starts
+ * it (docs/design/container-chats.md).
+ */
+function wakeRoute(containers: GatewayChatContainers | undefined) {
+  return async (route: string): Promise<{ ok: true } | { ok: false; code: string; message: string }> => {
+    const entry = chatContainerOfRoute(containers, route)
+    if (!containers || !entry?.stopped) return { ok: true }
+    const started = await containers.start(entry.machine)
+    return started.ok ? started : { ok: false, code: 'unavailable', message: started.message }
+  }
 }
 
 export type StudioGateway = ReturnType<typeof createStudioGateway>
@@ -160,11 +234,15 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // Where a chat an agent names lives, by its address: one lookup for every chat tool.
   let ownEnvironmentId: string | null = null
   const environments = chatEnvironments({
+    containers: {
+      wake: wakeRoute(options.chatContainers),
+      isChatContainer: (route) => chatContainerOfRoute(options.chatContainers, route) !== null,
+    },
     clients: core.environmentClients,
     ownEnvironmentId: () => (ownEnvironmentId ??= readStudioEnvironmentId(core.platform.paths.dataDir())),
     routesOf: options.environmentRoutes ?? null,
   })
-  const chats = studioChatControl(core, environments)
+  const chats = studioChatControl(core, environments, options.chatContainers)
   const coreTools = [
     ...createConversationTools({
       launch: (request) => core.conversationLaunchService.launch(request),
@@ -181,6 +259,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       // never into another chat's folder (its worktree, a projectless chat's).
       deviceMayName: async (folder) => (await confineToRoots(folder, projectFolders(core.workspaceRegistry))).ok,
       ...(options.linkLaunchedAgent ? { linkLaunchedAgent: options.linkLaunchedAgent } : {}),
+      ...(options.chatContainers ? { createInContainer: containerChatStarter(core, options.chatContainers) } : {}),
     }),
     // One chat's agent sending to, reading, waiting on and stopping another
     // chat here, through the same host a paired device's commands go through.
@@ -286,8 +365,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       workspaceCheckout: (workspaceId, readOptions) => core.workspaceReads.checkout(workspaceId, readOptions),
       workspaceExtensions: (workspaceId, cli, readOptions) =>
         core.workspaceReads.extensions(workspaceId, cli, readOptions),
+      ...(options.chatContainers ? { listContainerChats: containerChatLister(options.chatContainers) } : {}),
     }),
     ...createCliRuntimeTools({ listCliRuntimes: (cli) => core.cliRuntimes.list(cli) }),
+    // `container.places`: where a chat's fresh container can be made, while this desktop makes them.
+    ...createContainerTools(options.chatContainers ? { places: () => options.chatContainers!.places() } : {}),
   ]
 
   const callerInvoker = (context: McpConnectionContext | undefined): ExtensionInvoker => {
@@ -564,11 +646,17 @@ function createListChangePush() {
  * never through this core's runtime (orchestrator ruling 1). A machine that
  * cannot be reached is said so in words.
  */
-function studioChatControl(core: StudioCore, environments: ConversationEnvironments): ConversationChatControl {
+function studioChatControl(
+  core: StudioCore,
+  environments: ConversationEnvironments,
+  containers?: GatewayChatContainers,
+): ConversationChatControl {
   let host: ReturnType<StudioCore['createConversationHost']> | null = null
   const hostOf = () => (host ??= core.createConversationHost({ origin: LAUNCH_NOTICE_ORIGIN }))
   const localSession = localSessionOf(core)
   const remoteSession = async (route: string, workspaceId: string, agentId: string) => {
+    // A chat whose container rests is at rest, and asking would start nothing.
+    if (chatContainerOfRoute(containers, route)?.stopped) return undefined
     const reached = await core.environmentClients?.clientFor(route)
     if (!reached?.ok) return undefined
     const listed = await reached.client.request('session.list', { workspaceId, agentId }).catch(() => null)
@@ -622,12 +710,40 @@ function studioChatControl(core: StudioCore, environments: ConversationEnvironme
     }
     return { ok: true as const, chat }
   }
+  // A chat whose container rests, from its row as this desktop last read it: nothing there can be asked.
+  const resting = (route: string, chatId: string) => {
+    const entry = chatContainerOfRoute(containers, route)
+    const row = entry?.environmentId
+      ? containers?.chats().find((chat) => chat.environmentId === entry.environmentId)
+      : undefined
+    const workspace = row?.workspace?.id === chatId ? row.workspace : undefined
+    if (!entry?.stopped || !row || !workspace) return null
+    const folder = workspace.folderPath
+    const chat: FoundChat = {
+      route,
+      workspaceId: chatId,
+      agents: workspace.agentIds ?? row.conversations.map((thread) => thread.agentId),
+      title: workspace.name || null,
+      keyOf: (agentId) => (folder ? { workspaceId: chatId, agentId, workspaceRoot: folder } : null),
+    }
+    return { ok: true as const, chat }
+  }
+  const wake = wakeRoute(containers)
   return {
-    find: async (ref) => {
+    find: async (ref, options) => {
       const place = await environments.place(ref)
       if (!place.ok) return place
       const chatId = place.workspaceId ?? ref.chatId
-      return place.route ? there(place.route, chatId) : here(chatId)
+      if (!place.route) return here(chatId)
+      // A call that has to reach the chat starts its container; one that only looks answers from its row.
+      if (options?.wake) {
+        const woken = await wake(place.route)
+        if (!woken.ok) return woken
+      } else {
+        const found = resting(place.route, chatId)
+        if (found) return found
+      }
+      return there(place.route, chatId)
     },
     chatTitle: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId)?.name,
     session: ({ route, key }) =>
@@ -657,6 +773,39 @@ function studioChatControl(core: StudioCore, environments: ConversationEnvironme
 }
 
 const UNREACHABLE = copy.server.core.studioGateway.thatMachineCannotBeReached
+
+/**
+ * An agent's chat in a fresh container, asked as a window's create asks it
+ * (`studio-conversation-backend.ts`): the project's folder here, whose remote
+ * is cloned in, and how the chat starts, already held to the caller's ceiling.
+ */
+function containerChatStarter(
+  core: StudioCore,
+  containers: GatewayChatContainers,
+): NonNullable<ConversationToolsDeps['createInContainer']> {
+  return async ({ place, workspaceId, request }) => {
+    const folder = workspaceId ? (core.workspaceRegistry.getRecord(workspaceId)?.folderPath ?? null) : null
+    if (workspaceId && !folder)
+      return {
+        ok: false,
+        code: 'conversation_start_failed',
+        message: copy.main.studioRpc.studioConversationBackend.thatProjectHasNoFolder,
+      }
+    const create = {
+      ...(workspaceId ? { workspaceId } : { noProject: true as const }),
+      ...(request.cli ? { cli: request.cli } : {}),
+      ...(request.cliModel ? { model: request.cliModel } : {}),
+      ...(request.prompt ? { prompt: request.prompt } : {}),
+      ...(request.name ? { name: request.name } : {}),
+      ...(request.permissionPreset ? { permissionPreset: request.permissionPreset } : {}),
+      ...(request.permissionMode ? { permissionMode: request.permissionMode } : {}),
+      ...(request.reasoningEffort ? { effort: request.reasoningEffort } : {}),
+      ...(request.mode ? { mode: request.mode } : {}),
+      container: { place },
+    } as StudioConversationCreate
+    return containers.create({ place, folder, request: create, launchCommandId: randomUUID() })
+  }
+}
 
 /** Who a sub-agent's later tasks come from, as the command's client: Studio itself. */
 const SUBAGENT_TASK_CLIENT_ID = 'studio-subagent-tasks'

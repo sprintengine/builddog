@@ -7,10 +7,14 @@
  *
  *   npm run brand:render        (electron scripts/brand/render-brand-masters.cjs)
  *
- * Inputs: resources/brand/kit/ is the brand kit as delivered, unedited.
- * resources/brand/app-icon-full-bleed.svg and app-icon-foreground.svg are
- * derived from kit/stable-app-icon.svg for the phone, and hound-nightly.svg
- * from kit/hound-color.svg for the nightly build's mark (see their comments).
+ * Inputs: resources/brand/kit/ is the brand kit as delivered, unedited. The
+ * rest of resources/brand/ is derived from it (see each file's comment).
+ * app-icon-stable.svg is the kit's stable icon with faint diagonal lines on its
+ * tile, and app-icon-nightly.svg is the black hound on the website's lined
+ * cream. app-icon-full-bleed.svg, app-icon-foreground.svg and
+ * app-icon-background.svg are cut from the stable icon for the phone.
+ * hound-nightly.svg and hound-nightly-ink.svg are the nightly build's mark in
+ * the app, for a dark theme and for a light one.
  *
  * Each SVG is drawn onto a canvas through an <img>, centred and scaled to fit,
  * so alpha survives (a window capture would flatten it onto the window).
@@ -28,13 +32,15 @@ const readme = path.join(root, 'docs', 'images', 'readme')
 
 // [svg, png, width, height]. A non-square box fits the art inside it, centred.
 const JOBS = [
-  ['kit/stable-app-icon.svg', path.join(masters, 'icon-stable-1024.png'), 1024, 1024],
-  ['kit/nightly-app-icon.svg', path.join(masters, 'icon-nightly-1024.png'), 1024, 1024],
+  ['app-icon-stable.svg', path.join(masters, 'icon-stable-1024.png'), 1024, 1024],
+  ['app-icon-nightly.svg', path.join(masters, 'icon-nightly-1024.png'), 1024, 1024],
   ['app-icon-full-bleed.svg', path.join(masters, 'icon-full-bleed-1024.png'), 1024, 1024],
   ['app-icon-foreground.svg', path.join(masters, 'icon-foreground-1024.png'), 1024, 1024],
+  ['app-icon-background.svg', path.join(masters, 'icon-background-1024.png'), 1024, 1024],
   // The hound alone, centred in a square, for the in-app marks and splashes.
   ['kit/hound-color.svg', path.join(masters, 'hound-1024.png'), 1024, 1024],
   ['hound-nightly.svg', path.join(masters, 'hound-nightly-1024.png'), 1024, 1024],
+  ['hound-nightly-ink.svg', path.join(masters, 'hound-nightly-ink-1024.png'), 1024, 1024],
   // The README's heading draws these at 64px high; 3x for sharp screens.
   ['kit/lockup-color-on-light.svg', path.join(readme, 'logo-light.png'), 1338, 192],
   ['kit/lockup-color-on-dark.svg', path.join(readme, 'logo-dark.png'), 1338, 192],

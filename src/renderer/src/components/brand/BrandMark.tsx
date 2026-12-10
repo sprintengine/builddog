@@ -6,8 +6,8 @@
 //
 // Only the dog's head is drawn, never the square tile of the application icon.
 // The icon belongs to the operating system's dock and taskbar (owner,
-// 2026-12-06). A stable build shows the orange head, and a nightly shows the
-// lavender one. Both stand on the rail's own canvas.
+// 2026-12-06). A stable build shows the orange head, and a nightly shows a
+// white one (an ink one on a light theme). Both stand on the rail's own canvas.
 //
 // It says what the BUILD is, never what the updater follows. Main reads both
 // (`AppUpdateState.buildChannel` from the version it was cut with, `channel`
@@ -45,7 +45,7 @@ export function useBuildIdentity(): BuildIdentity | null {
   return identity
 }
 
-/** The hound, in lavender when the build is a nightly. Size it with `className` (an icon step). */
+/** The hound, in white when the build is a nightly. Size it with `className` (an icon step). */
 export function BrandMark({ identity, className }: { identity: BuildIdentity | null; className: string }) {
   const nightly = identity?.buildChannel === 'nightly'
   return (

@@ -2436,6 +2436,11 @@ export const en = {
             `${name} has no Linux build BuildDog can install, so a container cannot run it.`,
           theNewestWhenTheImage: 'the newest when the image was built',
         },
+        // src/main/environments/container/container-places.ts
+        containerPlaces: {
+          thisBuildHasNoServer:
+            'Docker is running, but this build of BuildDog has no server to put in a container, so it cannot make one.',
+        },
         // src/main/environments/container/chat-containers.ts
         chatContainers: {
           containerOn: (where: string) => `Container on ${where}`,
@@ -3929,6 +3934,8 @@ export const en = {
             `"${toolName}" hands the calling agent a worktree on this machine and holds it for that agent, and a paired device is not an agent. Run it from an agent on that machine.`,
           letsAnAgentOnThis: (toolName: unknown) =>
             `"${toolName}" lets an agent on this machine drive another chat here. A paired device follows and drives this machine's chats through this machine's BuildDog (\`conversation.*\`) instead.`,
+          listsThisComputersMachines: (toolName: unknown) =>
+            `"${toolName}" lists the SSH machines that this computer reaches and asks each of them about Docker. It is for an agent on this machine.`,
           drivesTheInAppBrowser: (toolName: unknown) =>
             `"${toolName}" drives the in-app browser pane on this machine, which holds the person's own pages and sign-ins, and is served only on its local socket. Run it from an agent on that machine.`,
           drawsAnAgentsVisualIn: (toolName: unknown) =>
@@ -4037,6 +4044,14 @@ export const en = {
         thisMachineCannotCompactA: 'This machine cannot compact a chat from here.',
         yourChatIsCompactedOnce:
           'Your chat is compacted once your current turn completes. Finish your reply as usual, saying what you are waiting for; it is left as it is if the turn fails or is stopped, or a message reaches the chat first.',
+        containerIsAPlace: '"container" is { place }: { "kind": "local" }, or { "kind": "ssh", "machine": <id> }.',
+        aContainerTakesNoWorktree: 'A chat in a fresh container takes no worktree. It works in its own clone.',
+        aContainerTakesNoSkills:
+          'A chat in a fresh container takes no skills from this computer, because the container has only its clone.',
+        aContainerIsMadeAtItsPlace:
+          'A fresh container is made at its "place". Leave out "environment", and name a project on this computer.',
+        aContainerChatIsNotTold:
+          'A chat in a container does not tell its caller when a turn ends. Follow it with conversation.wait.',
       },
       // src/main/automation/editor-tools.ts
       editorTools: {
@@ -11322,6 +11337,7 @@ export const en = {
       aPhoneOrAnotherDevice: 'A phone or another device — make a link',
       pairADevice: 'Pair a device',
       pairWith: 'Pair with',
+      pairWithMachine: (name: string) => `Pair with ${name}`,
       cancel: 'Cancel',
       askToPair: 'Ask to pair',
       createLink: 'Create link',
@@ -13326,6 +13342,9 @@ export const en = {
       running: 'BuildDog is running there',
       pair: 'Pair',
       asking: (name: string) => `Asking ${name} to pair`,
+      declined: (name: string) => `${name} said no to pairing. Press Pair to ask again.`,
+      lapsed: (name: string) => `The code was not typed on ${name} in time. Press Pair for a new one.`,
+      didNotComplete: (name: string) => `Pairing with ${name} did not complete. Press Pair to try again.`,
       install: 'Install',
       canInstall: 'No BuildDog there yet. We can install it over SSH.',
       notAnswering: 'BuildDog is not answering there.',
@@ -13335,7 +13354,6 @@ export const en = {
       byHand: 'Or add a machine by hand, as user@host',
       byHandLabel: 'Add a machine by its SSH address',
       note: "Install puts BuildDog's server on that computer over SSH. Pair links to a BuildDog that is already running there.",
-      linkInSettings: 'A pairing link for a phone or another device is made in Settings, under Remote.',
       didNotWork: 'That did not work.',
     },
 
@@ -16285,6 +16303,8 @@ export const en = {
       },
       // src/server/core/environment-chat-calls.ts
       environmentChatCalls: {
+        thatIsAChatsOwnContainer:
+          'That environment is the container of another chat, and a container belongs to its chat alone. Ask conversation.create for a fresh container with "container" instead.',
         aChatOnAnotherMachine: (kind: unknown) => `A chat on another machine cannot ${kind} from here.`,
         thatMachineCannotBeReached: 'That machine cannot be reached from this computer.',
         thisComputerKnowsNoMachine: (environmentId: unknown) =>
@@ -16362,6 +16382,10 @@ export const en = {
       // src/server/core/cli-runtime-tools.ts
       cliRuntimeTools: {
         mustBeAStringWhen: (key: unknown) => `"${key}" must be a string when provided.`,
+      },
+      // src/server/core/container-tools.ts
+      containerTools: {
+        thePlacesCouldNotBeAsked: (said: string) => `BuildDog could not ask where containers can be made: ${said}`,
       },
       // src/server/core/conversation-backend.ts
       conversationBackend: {
