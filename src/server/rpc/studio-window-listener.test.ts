@@ -336,3 +336,73 @@ test('a listener serves no path for paired devices: a window ticket on `/device`
   const windowTicket = await listener.ticket({ windowKey: 'w', origin: APP_ORIGIN })
   assert.deepEqual(await upgrade(windowTicket.url.replace('/ws?', '/device?')), { status: 404, code: 'not_found' })
 })
+
+function deviceHost(): Host {
+  const backend = createFakeBackend()
+  const server = createStudioRpcServer({
+    dataDir: '/nonexistent/window-listener',
+    version: '0.0.0-test',
+    environmentId: 'env-container',
+    backend,
+    authenticator: createFakeAuthenticator(),
+  })
+  const listener = createStudioWindowListener({
+    attach: (stream, authenticator) => server.attach(stream, { authenticator, ownWindow: true }),
+    attachDevice: (stream, authenticator) => server.attach(stream, { authenticator, ownWindow: false, audited: true }),
+  })
+  cleanups.push(async () => {
+    await server.stop(1)
+    await listener.stop()
+  })
+  return { backend, server, listener, clock: { now: Date.now() } }
+}
+
+const carried = { deviceId: 'phone-1', name: 'android-phone', scopes: ['conversation:read'] as const }
+
+async function deviceClient(ticket: () => ReturnType<StudioWindowListener['ticket']>): Promise<StudioClient> {
+  const NodeWebSocket = (globalThis as unknown as { WebSocket: StudioWebSocketConstructor }).WebSocket
+  const client = await connect({
+    transport: webSocketTransport({ ticket, WebSocket: NodeWebSocket }),
+    client: { name: 'android-phone' },
+    reconnect: { initialDelayMs: 5, maxDelayMs: 20 },
+  })
+  cleanups.push(() => client.close())
+  return client
+}
+
+test('a device that the desktop carries connects on `/device` with its ticket, as itself and never an owner', async () => {
+  const { listener } = deviceHost()
+  const client = await deviceClient(() => listener.deviceTicket({ ...carried, owner: 'shell-1' }))
+  assert.equal(client.state, 'open')
+  assert.equal(client.grant.owner, false)
+  assert.deepEqual(client.grant.scopes, ['conversation:read'])
+  assert.equal(client.grant.clientId, 'carried:phone-1')
+})
+
+test('a device ticket is refused with an origin, spent once, and is no window ticket', async () => {
+  const { listener } = deviceHost()
+  const fromPage = await listener.deviceTicket({ ...carried, owner: 'shell-1' })
+  assert.deepEqual(await upgrade(fromPage.url), { status: 403, code: 'origin_refused' })
+  assert.deepEqual(await upgrade(fromPage.url, { Origin: null }), { status: 401, code: 'ticket_spent_or_expired' })
+  const asWindow = await listener.deviceTicket({ ...carried, owner: 'shell-1' })
+  assert.deepEqual(await upgrade(asWindow.url.replace('/device?', '/ws?')), {
+    status: 401,
+    code: 'ticket_spent_or_expired',
+  })
+  const windowTicket = await listener.ticket({ windowKey: 'w', origin: APP_ORIGIN })
+  assert.deepEqual(await upgrade(windowTicket.url.replace('/ws?', '/device?'), { Origin: null }), {
+    status: 401,
+    code: 'ticket_spent_or_expired',
+  })
+})
+
+test('a device carried here goes with the desktop connection that asked for it; another one stays', async () => {
+  const { listener } = deviceHost()
+  const gone = await deviceClient(() => listener.deviceTicket({ ...carried, owner: 'shell-1' }))
+  const kept = await deviceClient(() => listener.deviceTicket({ ...carried, owner: 'shell-2' }))
+  const unspent = await listener.deviceTicket({ ...carried, owner: 'shell-1' })
+  listener.revokeOwner('shell-1')
+  await until(() => gone.state === 'parked')
+  assert.equal(kept.state, 'open')
+  assert.deepEqual(await upgrade(unspent.url, { Origin: null }), { status: 401, code: 'ticket_spent_or_expired' })
+})

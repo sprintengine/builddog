@@ -33,6 +33,7 @@ import {
   createStudioWindowListener,
   type StudioWindowListener,
   type StudioWindowTicketRequest,
+  type StudioDeviceTicketRequest,
 } from '../../server/rpc/studio-window-listener'
 import type { StudioWindowTicket } from '../../shared/studio-connection'
 import { inProcessStudioTransport } from '../../server/rpc/studio-in-process-port'
@@ -328,6 +329,14 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
 
   function windowListener(): StudioWindowListener {
     windows ??= createStudioWindowListener({
+      // A device the desktop that holds this Studio carries here (a chat's own
+      // container): a client of this server, audited, never an owner.
+      ...(options.hostKind === 'ssh'
+        ? {
+            attachDevice: (stream: Duplex, deviceAuthenticator: StudioAuthenticator) =>
+              hub().attach(stream, { authenticator: deviceAuthenticator, ownWindow: false, audited: true }),
+          }
+        : {}),
       attach: (stream, windowAuthenticator, windowKey) =>
         hub().attach(stream, {
           authenticator: windowAuthenticator,
@@ -557,6 +566,15 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
               windowTicket: async (request: StudioWindowTicketRequest) =>
                 grantOf(await windowListener().ticket(request)),
               revokeWindow: (windowKey: string) => windows?.revokeWindow(windowKey),
+              // A chat's own container runs on an SSH machine's kind of server;
+              // its desktop carries its paired devices here.
+              ...(options.hostKind === 'ssh'
+                ? {
+                    deviceTicket: async (request: StudioDeviceTicketRequest) =>
+                      grantOf(await windowListener().deviceTicket(request)),
+                    ownerClosed: (owner: string) => windows?.revokeOwner(owner),
+                  }
+                : {}),
             },
           }
         : {}),

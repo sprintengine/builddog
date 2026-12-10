@@ -29,6 +29,7 @@ import type {
   StudioWindowTicketGrant,
   StudioChatSeen,
   StudioContainerChat,
+  StudioScope,
 } from '../../../packages/studio-protocol/src/public'
 import type { AgentStarter } from '../../shared/agent-state'
 import type {
@@ -493,6 +494,20 @@ export type StudioEnvironmentAccess = {
   windowTicket(request: { windowKey: string; origin: string }): Promise<StudioWindowTicketGrant>
   /** A window of its has gone: its unspent tickets are void and its connections end. */
   revokeWindow(windowKey: string): void
+  /**
+   * A ticket for one connection of a paired device that the desktop carries
+   * here, never an owner's, held to the scopes named. Its connections end with
+   * the desktop's connection `owner`, which asked for it. Absent from a Studio
+   * that admits no device (`device-tickets`).
+   */
+  deviceTicket?(request: {
+    deviceId: string
+    name: string
+    scopes: readonly StudioScope[]
+    owner: string
+  }): Promise<StudioWindowTicketGrant>
+  /** The desktop's connection `owner` has closed: the devices it carried here are let go. */
+  ownerClosed?(owner: string): void
 }
 
 /**

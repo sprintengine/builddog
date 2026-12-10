@@ -14959,6 +14959,8 @@ export const en = {
     },
     // src/server/rpc/studio-rpc-router.ts
     studioRpcRouter: {
+      notTheContainerPaired:
+        'This is not the container that the device was paired with. It was made again, so open the chat again.',
       framesDesktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
       chatRunsLooserThanApp: (ceiling: string) =>
         `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
@@ -15940,6 +15942,8 @@ export const en = {
         buildDogIsClosingSoThis: 'BuildDog is closing, so this window cannot connect to it now.',
         thisWindowOpenedANewer: 'This window opened a newer connection to BuildDog.',
         thisWindowHasClosedIts: 'This window has closed its connection to BuildDog.',
+        admitsNoDevice: 'This BuildDog admits no paired device.',
+        theDesktopCarryingThisDeviceLeft: 'The desktop that this device reached this container through has let it go.',
       },
       // src/server/rpc/studio-workspace-sync.ts
       studioWorkspaceSync: {

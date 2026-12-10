@@ -328,7 +328,10 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
         'a window’s ticket, the shell’s alone: it admits a window of Studio’s own, shown what an owner is shown',
         ['environment.windowTicket', 'environment.revokeWindow'],
       ],
-
+      [
+        'a carried device’s ticket, the shell’s alone: the desktop that made the container vouches for its own paired device',
+        ['environment.deviceTicket'],
+      ],
       [
         'what stopping the Studio would end, the shell’s alone: the desktop that holds it asks before stopping it',
         ['environment.work'],

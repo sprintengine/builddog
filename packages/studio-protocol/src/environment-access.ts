@@ -7,9 +7,11 @@ import {
 } from './contract.js'
 import type { ConversationThread } from './conversation.js'
 import { isEnvironmentId } from './environment.js'
+import type { StudioScope } from './scopes.js'
 import type { StudioWorkspace } from './workspaces.js'
 import {
   STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
+  STUDIO_DEVICE_TICKETS_CAPABILITY,
   STUDIO_ENVIRONMENT_LAUNCH_TOKENS_CAPABILITY,
   STUDIO_ENVIRONMENT_MACHINE_CAPABILITY,
   STUDIO_ENVIRONMENT_TERMINAL_HOST_CAPABILITY,
@@ -170,6 +172,32 @@ export type StudioSignInStarted =
 export type StudioSignInDone = { ok: true } | { ok: false; message: string }
 
 /**
+ * The most a paired device may do on a chat's own container that its desktop
+ * carries it to: follow, drive and start its chats, read and write their
+ * files, read the workspaces they are in and run what a chat keeps beside it,
+ * its backlog and its extensions. It is never an owner there. What stays the
+ * desktop's own is left out: offering tools to agents, updating the server,
+ * changing its settings and deciding who else reaches it. A ticket asked for
+ * anything beyond this list is refused.
+ */
+export const STUDIO_CARRIED_DEVICE_SCOPES = [
+  'conversation:read',
+  'conversation:operate',
+  'conversation:create',
+  'providers:read',
+  'files:read',
+  'workspaces:read',
+  'backlog:read',
+  'backlog:operate',
+  'files:write',
+  'extensions:read',
+  'extensions:operate',
+  'workspaces:operate',
+] as const satisfies readonly StudioScope[]
+
+export type StudioCarriedDeviceScope = (typeof STUDIO_CARRIED_DEVICE_SCOPES)[number]
+
+/**
  * One chat of a chat container that this desktop made (`containerChats.list`),
  * as the server in that container last listed it. A device opens it through
  * this desktop by `environmentId`, the id of the server in the container.
@@ -240,6 +268,20 @@ export type StudioEnvironmentAccessMethodMap = {
    * grant.
    */
   'containerChats.list': { params: Record<string, never>; result: { chats: StudioContainerChat[] } }
+  /**
+   * A ticket for one connection of a paired device that the desktop's shell
+   * carries here: never an owner's, with exactly the scopes named, each one of
+   * `STUDIO_CARRIED_DEVICE_SCOPES`. `environmentId` is the id of the Studio the
+   * desktop paired the device with, and a Studio of any other id refuses, so a
+   * container made again never takes a ticket meant for the one before. The
+   * device's connections end with the shell connection that asked. The
+   * desktop's shell alone asks.
+   */
+  'environment.deviceTicket': {
+    params: { deviceId: string; name: string; scopes: StudioCarriedDeviceScope[]; environmentId: string }
+    result: StudioWindowTicketGrant
+    errors: 'not_found'
+  }
   /**
    * What stopping this Studio would end, asked by the desktop that holds it:
    * before it stops a WSL distribution's server for being idle, and for the
@@ -333,6 +375,7 @@ const text = (value: unknown, max: number): value is string =>
 const commandId = (value: Record<string, unknown>) => text(value.commandId, 200)
 const signInId = (value: Record<string, unknown>) => text(value.id, 200)
 
+const CARRIES = 'It admits a device that the desktop holding this BuildDog carries here, so only that desktop asks.'
 const OWN_WINDOW =
   'It admits a window of BuildDog’s own, shown what an owner is shown, so only the desktop that holds this BuildDog asks.'
 const WINDOW_KEY = '"windowKey" names the window: 1 to 200 characters.'
@@ -429,7 +472,33 @@ export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironm
     capability: STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
     params: () => studioParams({}),
   },
-
+  'environment.deviceTicket': {
+    scope: null,
+    mutation: false,
+    capability: STUDIO_DEVICE_TICKETS_CAPABILITY,
+    owner: CARRIES,
+    shell: CARRIES,
+    params: (value) => {
+      if (!(typeof value.deviceId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(value.deviceId)))
+        return studioParamsRefused('"deviceId" is the paired device\'s id on the desktop that carries it.')
+      if (!text(value.name, 200)) return studioParamsRefused('"name" is the device\'s name: 1 to 200 characters.')
+      if (!isEnvironmentId(value.environmentId))
+        return studioParamsRefused('"environmentId" is the id of the BuildDog that the device was paired with.')
+      const scopes = value.scopes
+      if (!Array.isArray(scopes) || scopes.length === 0)
+        return studioParamsRefused('"scopes" lists what the device may do here: at least one.')
+      const allowed: readonly string[] = STUDIO_CARRIED_DEVICE_SCOPES
+      for (const scope of scopes)
+        if (typeof scope !== 'string' || !allowed.includes(scope))
+          return studioParamsRefused(`A carried device holds at most ${STUDIO_CARRIED_DEVICE_SCOPES.join(', ')}.`)
+      return studioParams({
+        deviceId: value.deviceId,
+        name: value.name,
+        scopes: STUDIO_CARRIED_DEVICE_SCOPES.filter((scope) => scopes.includes(scope)),
+        environmentId: value.environmentId,
+      })
+    },
+  },
   'environment.work': {
     scope: null,
     mutation: false,

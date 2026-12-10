@@ -241,6 +241,14 @@ export const STUDIO_ENVIRONMENT_READINESS_CAPABILITY = 'environment-readiness' a
 export const STUDIO_WINDOW_TICKETS_CAPABILITY = 'window-tickets' as const
 
 /**
+ * `environment.deviceTicket` (`environment-access.ts`): a ticket for one
+ * connection of a paired device that the desktop holding this Studio carries
+ * here, never an owner's, asked for by that desktop's shell alone. Served by
+ * the Studio in a chat's own container.
+ */
+export const STUDIO_DEVICE_TICKETS_CAPABILITY = 'device-tickets' as const
+
+/**
  * `environment.work` (`environment-access.ts`): whether a chat works here and
  * what this Studio does on its own, asked by the desktop that holds it before
  * it stops the server for being idle and for its quit question.
@@ -624,6 +632,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_AGENT_SETUP_CAPABILITY,
   STUDIO_ENVIRONMENT_READINESS_CAPABILITY,
   STUDIO_WINDOW_TICKETS_CAPABILITY,
+  STUDIO_DEVICE_TICKETS_CAPABILITY,
   STUDIO_ENVIRONMENT_WORK_CAPABILITY,
   STUDIO_ENVIRONMENT_LAUNCH_TOKENS_CAPABILITY,
   STUDIO_ENVIRONMENT_TERMINAL_HOST_CAPABILITY,

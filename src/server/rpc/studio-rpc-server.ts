@@ -57,6 +57,7 @@ import {
   STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
   STUDIO_ENVIRONMENT_READINESS_CAPABILITY,
   STUDIO_WINDOW_TICKETS_CAPABILITY,
+  STUDIO_DEVICE_TICKETS_CAPABILITY,
   STUDIO_ENVIRONMENT_WORK_CAPABILITY,
   STUDIO_ENVIRONMENT_LAUNCH_TOKENS_CAPABILITY,
   STUDIO_ENVIRONMENT_TERMINAL_HOST_CAPABILITY,
@@ -371,6 +372,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
           options.modules !== undefined) &&
         (capability !== STUDIO_ENVIRONMENT_READINESS_CAPABILITY || options.readiness !== undefined) &&
         (capability !== STUDIO_WINDOW_TICKETS_CAPABILITY || options.environmentAccess !== undefined) &&
+        (capability !== STUDIO_DEVICE_TICKETS_CAPABILITY || options.environmentAccess?.deviceTicket !== undefined) &&
         (capability !== STUDIO_ENVIRONMENT_WORK_CAPABILITY || options.work !== undefined) &&
         (capability !== STUDIO_ENVIRONMENT_LAUNCH_TOKENS_CAPABILITY || options.launchTokens !== undefined) &&
         (capability !== STUDIO_ENVIRONMENT_TERMINAL_HOST_CAPABILITY || options.terminalHost !== undefined) &&

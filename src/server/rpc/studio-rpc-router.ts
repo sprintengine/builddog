@@ -2311,6 +2311,23 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         return refuse('unavailable', error instanceof Error ? error.message : String(error))
       }
     },
+    // The validator held the scopes to the carried ceiling, and the grant is
+    // never an owner's. A ticket names the Studio the desktop paired the device
+    // with: a container made again has another id, and refuses it.
+    'environment.deviceTicket': async ({ deviceId, name, scopes, environmentId }, { context }) => {
+      const access = options.environmentAccess
+      if (!access?.deviceTicket) return unserved('environment.deviceTicket')
+      if (environmentId !== options.info().environment.id)
+        return refuse('not_found', copy.server.studioRpcRouter.notTheContainerPaired)
+      try {
+        return {
+          ok: true,
+          result: await access.deviceTicket({ deviceId, name, scopes, owner: context.connectionId }),
+        }
+      } catch (error) {
+        return refuse('unavailable', error instanceof Error ? error.message : String(error))
+      }
+    },
     'environment.work': () => {
       if (!options.work) return unserved('environment.work')
       return { ok: true, result: options.work() }
@@ -2661,6 +2678,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     updateStatus,
     connectionClosed: (connectionId, slot) => {
       uploads.release(connectionId)
+      // The devices the desktop carried here on this connection go with it.
+      options.environmentAccess?.ownerClosed?.(connectionId)
       // An export is read page by page on one connection. With it gone, its
       // pages wait only for the reconnect that asks for the next one again.
       let orphaned = false
