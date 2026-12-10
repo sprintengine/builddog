@@ -72,7 +72,16 @@ export type AgentConversationRuntime = {
 export type AgentStarter =
   | { kind: 'person' }
   | { kind: 'client'; clientId: string }
-  | { kind: 'agent'; ceiling: CliPermissionPreset | null }
+  | {
+      kind: 'agent'
+      ceiling: CliPermissionPreset | null
+      /**
+       * Dog started it, himself or through an agent he started: it may not
+       * message him (`dog.message`), so that he and the agents under him
+       * cannot ping each other forever.
+       */
+      viaDog?: true
+    }
   | { kind: 'nobody' }
 
 export type AgentState = {
@@ -234,6 +243,9 @@ export type AgentState = {
   launchCommandId?: string
   // Who started it (`AgentStarter`). Set once at launch and never edited.
   startedBy?: AgentStarter
+  // Dog's own chat (shared/dog.ts): the one the Studio opens for him and holds
+  // to his settings. Set once at launch and never edited.
+  dog?: true
   // The key the owning module opened this chat under (`openChat`'s
   // `dedupeKey`), so asking again focuses it instead of opening another. Set
   // once, beside `ownerModuleId`, and never edited.

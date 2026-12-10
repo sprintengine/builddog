@@ -19,6 +19,7 @@ import type {
 import { STUDIO_AGENT_RUNTIMES_CAPABILITY, STUDIO_AGENT_SETTINGS_CAPABILITY } from './handshake.js'
 import type { AgentFailure } from './conversation.js'
 import type { ProjectKnowledgeValue } from './agent-setup.js'
+import type { DogSettings } from './dog.js'
 
 // How a Studio runs its agents' CLIs, and the settings every launch reads.
 //
@@ -484,6 +485,13 @@ export type AgentLaunchSettings = {
    * the switch where it was left (owner ruling 2026-12-03).
    */
   projectNewChatWorktree: Record<string, boolean>
+  /**
+   * Dog's settings (Settings ▸ Dog): his model, the size above which his chat
+   * compacts, and what he may do without asking. Absent until someone
+   * chooses, which reads as the defaults. Kept here because the Studio holds
+   * his tool calls to them with no window open (`dog.ts`).
+   */
+  dog?: DogSettings
 }
 
 /** The schema of the record the Studio keeps. */
@@ -530,6 +538,8 @@ export type AgentLaunchSettingsRecord = {
  *   chosen", which reads as off.
  * - `projectNewChatWorktree`: per project root, a value sets where its New
  *   chat leaves the Worktree switch and `null` removes the entry.
+ * - `dog`: each member named replaces Dog's setting; `null` returns it to its
+ *   default. Members it does not name are untouched.
  */
 export type AgentLaunchSettingsPatch = {
   cliRuntimes?: Record<string, AgentLaunchCliRuntimeSettings | null>
@@ -550,6 +560,7 @@ export type AgentLaunchSettingsPatch = {
   worktreeBranchPrefix?: string | null
   autoCompactChats?: boolean | null
   projectNewChatWorktree?: Record<string, boolean | null>
+  dog?: Partial<DogSettings>
 }
 
 /** What a client reads first: the record (null until anything was written) and what launches use either way. */

@@ -641,6 +641,7 @@ test('every method the server serves has its call in the SDK, under the same sco
     // And the files a chat's agent showed, which the chat's view reads and saves, by name.
     'fileViews.read': 'request',
     'fileViews.write': 'request',
+    'dog.chat': 'request',
     // And the agents' instructions kept the same across paired machines, which Settings and the diff window use, by name.
     'agentSync.versions': 'request',
     'agentSync.read': 'request',
