@@ -170,3 +170,22 @@ test('the check before Delete counts every chat in the container, not only the r
   const work = await containers.unpushed('c1')
   expect(work).toMatchObject({ ok: true, chats: 2 })
 })
+
+test('containers made together at a place share one build of their image', async () => {
+  const host = installHost(() => '@@docker ready 29.2.1\n', { out: '', code: 0 })
+  const image = { tag: 'sprintengine-studio-agent:test', dockerfile: 'FROM scratch', agents: [], refused: [] }
+  const docker = { state: 'ready', words: '', imageReady: false, canStart: null, context: null } as const
+  const ensure = (host.containers as unknown as { ensureImage: (...args: unknown[]) => Promise<string | null> })
+    .ensureImage
+  const build = (where: { kind: 'local' } | { kind: 'ssh'; machine: string }) =>
+    ensure.call(host.containers, where, image, docker, () => undefined)
+  expect(await Promise.all([build({ kind: 'local' }), build({ kind: 'local' }), build({ kind: 'local' })])).toEqual([
+    null,
+    null,
+    null,
+  ])
+  expect(host.scripts).toHaveLength(1)
+  // Another place builds its own; a build that has ended is not reused.
+  await Promise.all([build({ kind: 'ssh', machine: 'build-box' }), build({ kind: 'local' })])
+  expect(host.scripts).toHaveLength(3)
+})

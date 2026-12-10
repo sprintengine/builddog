@@ -130,6 +130,8 @@ export class ContainerMachines {
   private readonly timing: typeof TIMING
   private readonly log: (message: string) => void
   private toldNoServer = false
+  /** Image builds under way, by place, Docker context and tag. */
+  private readonly builds = new Map<string, Promise<string | null>>()
 
   constructor(private readonly deps: ContainerMachinesDeps) {
     this.timing = { ...TIMING, ...deps.timing }
@@ -233,9 +235,23 @@ export class ContainerMachines {
     step: (words: string) => void,
   ): Promise<string | null> {
     if (docker.imageReady) return null
+    step(
+      copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(this.deps.hostLabel(host)),
+    )
+    // Containers made together at a place share one build of their image, rather than each running its own.
+    const key = JSON.stringify([host, docker.context ?? null, image.tag])
+    const known = this.builds.get(key)
+    if (known) return known
+    const build = this.buildImage(host, image, docker.context ?? null).finally(() => {
+      if (this.builds.get(key) === build) this.builds.delete(key)
+    })
+    this.builds.set(key, build)
+    return build
+  }
+
+  /** Build the image on a host; why not, in words, when it was not built. */
+  private async buildImage(host: ContainerHost, image: ContainerImage, context: string | null): Promise<string | null> {
     const where = this.deps.hostLabel(host)
-    const context = docker.context ?? null
-    step(copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(where))
     let built: HostResult
     if (image.server) {
       // The server's layers are copied from a context sent with the build:

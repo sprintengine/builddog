@@ -220,7 +220,7 @@ with their own scripts, which take the newest build when the image is built.
 Each script installs under `/opt`, outside
 the home volume, which a new image would never reach. An agent with no Linux
 build at all is left out and said so. The image is tagged by a digest of its
-Dockerfile, so a changed set builds a new one and an unchanged one is reused. When which agents
+Dockerfile, so a changed set builds a new one and an unchanged one is reused. Containers that are made together at one place share one build of the image. When which agents
 are set up cannot be told (a check failed, or a CLI was being updated), no
 image is worked out and the chat's start says why, rather than build one of
 a guess.
