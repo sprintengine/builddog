@@ -1888,6 +1888,17 @@ samp,
   vertical-align: text-bottom;
   background-color: var(--text-muted);
 }
+/* The caret at the end of a suggestion typing itself into New chat's empty box
+   (agentComposer/typedSuggestion.ts): a thin bar in the suggestion's own grey,
+   steady, as a caret is while it types. */
+.composer-suggestion-caret {
+  display: inline-block;
+  width: 1px;
+  height: 1.15em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background-color: currentColor;
+}
 @media (prefers-reduced-motion: no-preference) {
   .terminal-launch-caret {
     animation: terminal-launch-caret 1.1s steps(1, end) infinite;

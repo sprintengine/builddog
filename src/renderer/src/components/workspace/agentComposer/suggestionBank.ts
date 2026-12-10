@@ -1,13 +1,14 @@
-// The starting points the new-agent tab offers.
+// The tasks New chat suggests, in one list so that it is easy to change.
 //
-// A card is a launch button: one click spawns the agent shown above it with the
-// entry's `prompt` as its startup prompt. So the prompt is the real thing — the
-// title is a label for a button, and never what gets sent. Each prompt names its
-// scope, where findings go, and the boundary that keeps a survey from turning
-// into an unrequested refactor.
+// While the box is empty, each entry's `title` types itself into the box in
+// grey (typedSuggestion.ts), and Tab puts the entry's whole `prompt` in the box
+// as the person's own words. So the prompt is the real thing — the title is a
+// short name for it, and never what gets sent. Each prompt names its scope,
+// where findings go, and the boundary that keeps a survey from turning into an
+// unrequested refactor.
 //
 // Pure and React-free: the draw is a function of a seed, so a test can pin it
-// and a re-render cannot reshuffle what someone is reading.
+// and a re-render cannot reshuffle the order the suggestions come round in.
 
 import { copy as appCopy } from '../../../../../shared/copy'
 
@@ -18,15 +19,8 @@ export type SuggestionCategory =
 export type SuggestionEntry = {
   id: string
   category: SuggestionCategory
-  /** Verb-first, the task in the user's terms. Not the prompt. */
+  /** Verb-first, the task in the user's terms: what types itself into the box. Not the prompt. */
   title: string
-  /** One line of what the agent will actually do. */
-  description: string
-  /**
-   * What the run leaves behind — the one fact a person cannot infer from the
-   * title, and the reason these are worth a click.
-   */
-  outcome: string
   /** What is actually sent. Complete on its own: an agent gets no other brief. */
   prompt: string
 }
@@ -48,8 +42,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'review-codebase',
     category: 'review',
     title: appCopy.workspace.agentComposer.suggestionBank.reviewTheCodebase,
-    description: appCopy.workspace.agentComposer.suggestionBank.bugsDeadCodeAndDrift,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Review this codebase and report what is wrong with it.',
@@ -64,8 +56,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'review-recent-commits',
     category: 'review',
     title: appCopy.workspace.agentComposer.suggestionBank.reviewTheLastWeekOf,
-    description: appCopy.workspace.agentComposer.suggestionBank.whatLandedWhatBrokeWhat,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Review what landed in this repo over the last seven days.',
@@ -79,8 +69,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'design-system-audit',
     category: 'design',
     title: appCopy.workspace.agentComposer.suggestionBank.auditTheUIAgainstThe,
-    description: appCopy.workspace.agentComposer.suggestionBank.driftInTokensSpacingAnd,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Audit this app's UI against its design system.",
@@ -95,8 +83,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'copy-voice-audit',
     category: 'design',
     title: appCopy.workspace.agentComposer.suggestionBank.checkTheCopyAgainstThe,
-    description: appCopy.workspace.agentComposer.suggestionBank.oneSurfaceJudgedAgainstThe,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Check this app's user-visible copy against its documented voice rules.",
@@ -110,8 +96,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'performance-problems',
     category: 'performance',
     title: appCopy.workspace.agentComposer.suggestionBank.findPerformanceProblems,
-    description: appCopy.workspace.agentComposer.suggestionBank.renderIPCAndStartupWith,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Find this application's real performance problems.",
@@ -126,8 +110,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'unused-weight',
     category: 'performance',
     title: appCopy.workspace.agentComposer.suggestionBank.findWhatTheAppLoads,
-    description: appCopy.workspace.agentComposer.suggestionBank.bundleWeightDeadImportsUnused,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Find what this app pays to load and never uses.',
@@ -141,8 +123,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'security-review',
     category: 'security',
     title: appCopy.workspace.agentComposer.suggestionBank.reviewTheAppForSecurity,
-    description: appCopy.workspace.agentComposer.suggestionBank.iPCFileAccessAndCredentials,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Review this application for security weaknesses.',
@@ -157,8 +137,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'untested-paths',
     category: 'tests',
     title: appCopy.workspace.agentComposer.suggestionBank.findTheUntestedPaths,
-    description: appCopy.workspace.agentComposer.suggestionBank.whatTheTestsClaimTo,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Find the parts of this codebase the test suite does not actually exercise.',
@@ -172,8 +150,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'flaky-tests',
     category: 'tests',
     title: appCopy.workspace.agentComposer.suggestionBank.huntFlakyTests,
-    description: appCopy.workspace.agentComposer.suggestionBank.theOnesThatPassOn,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       'Hunt for flaky tests in this repo.',
@@ -188,8 +164,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'triage-backlog',
     category: 'backlog',
     title: appCopy.workspace.agentComposer.suggestionBank.triageTheBacklog,
-    description: appCopy.workspace.agentComposer.suggestionBank.mergeDuplicatesAndRankWhat,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.updatesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Triage this project's backlog.",
@@ -205,8 +179,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'docs-drift',
     category: 'docs',
     title: appCopy.workspace.agentComposer.suggestionBank.checkTheDocsAgainstThe,
-    description: appCopy.workspace.agentComposer.suggestionBank.whereTheWrittenRecordAnd,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Check this project's documentation against the code it describes.",
@@ -220,8 +192,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
     id: 'dependency-audit',
     category: 'deps',
     title: appCopy.workspace.agentComposer.suggestionBank.auditDependencies,
-    description: appCopy.workspace.agentComposer.suggestionBank.outdatedUnusedOrDuplicatedPackages,
-    outcome: appCopy.workspace.agentComposer.suggestionBank.filesBacklogItems,
     // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
     prompt: [
       "Audit this project's dependencies.",
@@ -233,7 +203,7 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
   },
 ]
 
-/** How many cards the surface shows. */
+/** How many of the bank's tasks one New chat suggests. */
 export const SUGGESTION_DRAW_SIZE = 8
 
 // A tiny deterministic PRNG (mulberry32). The draw must be stable for the life

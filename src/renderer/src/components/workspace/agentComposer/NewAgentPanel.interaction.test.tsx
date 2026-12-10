@@ -37,7 +37,7 @@ test('NewAgentPanel interaction', async () => {
   //   2. the invocation main renders rides Start's hover, not a line of chrome;
   //   3. Start hands the host a confirm plus the typed prompt — and creates
   //      nothing itself;
-  //   4. a suggestion card spawns on click, carrying its own full prompt;
+  //   4. (the suggested tasks are tested in NewAgentPanel.test.tsx);
   //   5. the skill trigger is the CLI's declared one, and a CLI that declares
   //      none still gets the Skills & MCPs picker, which every launch has;
   //   6. there is no greeting, signed in or not;
