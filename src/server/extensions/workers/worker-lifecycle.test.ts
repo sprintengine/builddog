@@ -16,6 +16,7 @@ import {
   WORKER_RESTART_BACKOFF_MS,
   WORKER_SHUTDOWN_GRACE_MS,
 } from './worker-protocol'
+import { flushWorkerLogs } from './worker-log'
 import {
   alive,
   startWorkerHarness,
@@ -134,6 +135,7 @@ test('a crash restarts it after each wait in turn; past three restarts it is err
   const refused = await ping('fragile')
   assert.equal(!refused.ok && refused.code, 'extension_unavailable')
   // The waits, in order, as its log says.
+  await flushWorkerLogs()
   const log = readFileSync(join(harness.logDir, 'local.fragile.log'), 'utf8')
   assert.deepEqual(
     [...log.matchAll(/restart (\d) in (\d+)ms/gu)].map((match) => [match[1], match[2]]),
@@ -173,6 +175,7 @@ test('a worker that crashes once a day for a week is restarted each time and is 
   }
   assert.equal(harness.workers.status('local.daily')?.state, 'running')
   assert.equal(harness.bell.length, 0)
+  await flushWorkerLogs()
   const log = readFileSync(join(harness.logDir, 'local.daily.log'), 'utf8')
   assert.deepEqual(
     [...log.matchAll(/restart (\d) in/gu)].map((match) => match[1]),
@@ -352,6 +355,7 @@ test('the bell row for a worker that keeps crashing names no place on this disk;
   const body = harness.bell[0]!.input.body ?? ''
   assert.doesNotMatch(body, /\/Users\//)
   assert.match(body, /crashed once\. Its log/)
+  await flushWorkerLogs()
   assert.match(
     readFileSync(join(harness.logDir, 'local.leaky.log'), 'utf8'),
     /\/Users\/dev\/\.sprintengine\/extensions\/local\.leaky/,
@@ -373,6 +377,7 @@ test('a call during an idle stop waits for the old process to finish, and the ca
   const again = pid('first')
   const [, after] = await Promise.all([reaping, again])
   assert.notEqual(after, before)
+  await flushWorkerLogs()
   const log = readFileSync(join(harness.logDir, 'local.first.log'), 'utf8')
   assert.ok(
     log.indexOf('worker stopped') < log.lastIndexOf(`worker started (pid ${after})`),

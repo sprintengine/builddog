@@ -19,6 +19,7 @@ import { watchDevFolders } from './dev/dev-folder-watch'
 import type { ExtensionDevBackend } from '../../main/automation/extension-dev-tools'
 import type { ExtensionHookPoint } from '../../../packages/extension-sdk/src/hooks'
 import { readDevFoldersSync } from '../../main/modules/extension-dev-folders'
+import { flushWorkerLogs } from './workers/worker-log'
 import { createExtensionWorkers } from './workers/worker-manager'
 import { resolveExtensionSdkRoot, resolveWorkerEntryPath } from './workers/worker-process'
 import { join } from 'node:path'
@@ -507,6 +508,8 @@ export function createServerModules(deps: {
       await lifecycle.catalogue.dispose()
       await (load?.kernel.runShutdown() ?? Promise.resolve())
       await workers.close()
+      // The workers' last lines, such as each one's stop, are still on their way to disk.
+      await flushWorkerLogs()
     },
   }
 }

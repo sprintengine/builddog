@@ -25,6 +25,7 @@ import {
   type ExtensionWorkersOptions,
   type InstalledStanding,
 } from '../src/server/extensions/workers/worker-manager'
+import { flushWorkerLogs } from '../src/server/extensions/workers/worker-log'
 
 export type TestExtension = {
   id: string
@@ -191,7 +192,10 @@ export function startWorkerHarness(
     toolsChanged: () => toolsChanged,
     logDir,
     folders,
-    close: () => workers.close(),
+    close: async () => {
+      await workers.close()
+      await flushWorkerLogs()
+    },
   }
 }
 
