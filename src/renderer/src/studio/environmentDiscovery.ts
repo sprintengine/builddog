@@ -415,44 +415,54 @@ export async function createEnvironmentChat(
     ...(skills.length > 0 && images.length === 0 ? { skills } : {}),
     ...(launch.container ? { container: launch.container } : {}),
   }
-  const answer = await askEnvironment(
-    target,
-    STUDIO_WORKSPACES_CAPABILITY,
-    (machineName) => ({
-      code: 'outdated',
-      message: copy.studio.environmentDiscovery.canTStartChatAgents(machineName),
-    }),
-    async (client) => {
-      // A Studio from before a folder could be named: said in words, never a chat somewhere else.
-      if (folder && !client.supports(STUDIO_NEW_CHAT_FOLDER_CAPABILITY))
-        throw new Error(copy.studio.environmentDiscovery.updateToStartInAFolder(target.name))
-      // A server that does not make chats' containers would start the chat where it is.
-      if (launch.container && !client.supports(STUDIO_CHAT_CONTAINERS_CAPABILITY))
-        throw new Error(copy.studio.environmentDiscovery.makesNoChatContainers(target.name))
-      const environmentId = client.welcome.environment?.id ?? null
-      const created = await client.rpc['conversation.create'](
-        create as Parameters<StudioClient['rpc']['conversation.create']>[0],
-      )
-      if (images.length === 0) return { created, first: null, environmentId }
-      // The first message, with its pictures, the way a chat here sends one.
-      const sessionId = created.conversation.sessionId
-      const first = sessionId
-        ? await createStudioConversationParts(async () => client)
-            .send({
-              sessionId,
-              message: launch.prompt ?? '',
-              attachments: images,
-              ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),
-            })
-            .then(
-              (sent) => (sent.ok ? null : sent.message),
-              (error: unknown) => (error instanceof Error ? error.message : String(error)),
-            )
-        : copy.studio.environmentDiscovery.theChatDidNotStart
-      return { created, first, environmentId }
-    },
-    { timeoutMs: launch.container ? CONTAINER_CREATE_TIMEOUT_MS : CREATE_TIMEOUT_MS },
-  )
+  const start = async (client: StudioClient) => {
+    // A Studio from before a folder could be named: said in words, never a chat somewhere else.
+    if (folder && !client.supports(STUDIO_NEW_CHAT_FOLDER_CAPABILITY))
+      throw new Error(copy.studio.environmentDiscovery.updateToStartInAFolder(target.name))
+    // A server that does not make chats' containers would start the chat where it is.
+    if (launch.container && !client.supports(STUDIO_CHAT_CONTAINERS_CAPABILITY))
+      throw new Error(copy.studio.environmentDiscovery.makesNoChatContainers(target.name))
+    const environmentId = client.welcome.environment?.id ?? null
+    const created = await client.rpc['conversation.create'](
+      create as Parameters<StudioClient['rpc']['conversation.create']>[0],
+    )
+    if (images.length === 0) return { created, first: null, environmentId }
+    // The first message, with its pictures, the way a chat here sends one.
+    const sessionId = created.conversation.sessionId
+    const first = sessionId
+      ? await createStudioConversationParts(async () => client)
+          .send({
+            sessionId,
+            message: launch.prompt ?? '',
+            attachments: images,
+            ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),
+          })
+          .then(
+            (sent) => (sent.ok ? null : sent.message),
+            (error: unknown) => (error instanceof Error ? error.message : String(error)),
+          )
+      : copy.studio.environmentDiscovery.theChatDidNotStart
+    return { created, first, environmentId }
+  }
+  const ask = (options: { timeoutMs: number; fresh?: boolean }) =>
+    askEnvironment(
+      target,
+      STUDIO_WORKSPACES_CAPABILITY,
+      (machineName) => ({
+        code: 'outdated',
+        message: copy.studio.environmentDiscovery.canTStartChatAgents(machineName),
+      }),
+      start,
+      options,
+    )
+  let answer = await ask({ timeoutMs: launch.container ? CONTAINER_CREATE_TIMEOUT_MS : CREATE_TIMEOUT_MS })
+  // Not answered in time, the chat may have started there all the same. The
+  // same create, under the same command id, is answered with the chat that it
+  // made, or starts it now. It is asked on a connection of its own, because
+  // the one that did not answer may still be stuck. A chat with pictures is
+  // not asked again, because its first message would go a second time.
+  if (!answer.ok && answer.unanswered && !launch.container && images.length === 0)
+    answer = await ask({ timeoutMs: CREATE_TIMEOUT_MS, fresh: true })
   if (!answer.ok) return answer
   const { created, first, environmentId } = answer.value
   const conversation = created.conversation
