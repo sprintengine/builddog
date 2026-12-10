@@ -82,6 +82,13 @@ test('markdown links keep their label', () => {
   expect(render('[plain words](not a link)')).toContain('plain words')
 })
 
+test("a web link wears its site's icon, asked of the site itself, and stays underlined", () => {
+  const html = render('Read [the setup guide](https://example.com/setup).')
+  expect(html).toContain('src="https://example.com/favicon.ico"')
+  expect(html).toContain('no-referrer')
+  expect(html).toMatch(/<a[^>]*class="underline[^"]*"[^>]*><img[^>]*data-site-icon=""/u)
+})
+
 test('a host and port in inline code is not a file reference', () => {
   expect(render('Serve on `localhost:3000`, `127.0.0.1:8080` or `example.com:443`.')).not.toContain('aria-label="Open ')
   expect(render('`server.ts:3000`')).toContain('aria-label="Open server.ts:3000"')

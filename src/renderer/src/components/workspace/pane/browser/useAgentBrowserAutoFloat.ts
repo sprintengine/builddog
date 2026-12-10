@@ -36,7 +36,7 @@ export function useBrowserLiveState(tabId: string): BrowserTabState | null {
 /** Float `tabId` for its agent, when the rules and the person's setting allow it. */
 export function floatForAgent(workspaceId: WorkspaceId, tabId: string, now: number): boolean {
   const store = useWorkspaceStore.getState()
-  if (!store.appSettings.browserAutoFloatAgentPreview) return false
+  if (!store.appSettings.browserFloatAgentPage) return false
   if (agentBrowserTracker.isSuppressed(tabId, now)) return false
   const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
   if (!shouldFloatForAgent(pane, tabId)) return false

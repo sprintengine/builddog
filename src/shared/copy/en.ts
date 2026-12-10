@@ -7842,6 +7842,13 @@ export const en = {
         startedASubagent: 'Started a subagent',
         readOnly: 'Read-only',
       },
+      // src/renderer/src/components/panels/agentChat/browserSessionCard.tsx
+      browserSessionCard: {
+        inAppBrowser: 'In-app browser',
+        newTab: 'New tab',
+        agentIsUsingIt: 'The agent is using the page',
+        showThePage: (title: unknown) => `${title}. Show the page`,
+      },
       // src/renderer/src/components/panels/agentChat/subagentStatus.tsx
       subagentStatus: {
         now: 'Now: ',

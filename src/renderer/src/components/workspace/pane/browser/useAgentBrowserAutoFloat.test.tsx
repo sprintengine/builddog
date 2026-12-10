@@ -85,7 +85,7 @@ async function renderColumn(paneState: WorkspacePaneState, options: { autoFloat?
       { id: WS, name: 'Chat', folderPath: '/Users/dev/app', agents: {}, paneState } as unknown as Workspace,
     ] as SeedRecord[]),
     workspacePaneMaximised: false,
-    appSettings: { ...state.appSettings, browserAutoFloatAgentPreview: options.autoFloat ?? true },
+    appSettings: { ...state.appSettings, browserFloatAgentPage: options.autoFloat ?? true },
   }))
   const { WorkspacePaneColumn } = await import('../WorkspacePaneColumn')
   host = dom.window.document.createElement('div')
@@ -209,14 +209,16 @@ test('an agent opening a URL with the pane open brings it to the front of the pa
   assert.equal(after.open, true)
 })
 
-test('with the setting off, an agent opening a URL opens the pane, as before', async () => {
+test('with the setting off, an agent opening a URL opens its tab behind the closed pane', async () => {
   const tabId = freshTabId()
   await renderColumn(closedPaneWith(tabId), { autoFloat: false })
   const listener = listeners.get('onBrowserOpenRequest')
   assert.ok(listener)
   act(() => listener({ workspaceId: WS, url: 'http://localhost:4000/', tabId: null }))
   const after = await pane()
-  assert.equal(after.open, true)
+  // The chat shows the page as a card; the pane stays out of the way.
+  assert.equal(after.open, false)
+  assert.ok(after.tabs.some((tab) => tab.url === 'http://localhost:4000/'))
   assert.equal(
     after.tabs.some((tab) => tab.floating),
     false,

@@ -1,17 +1,21 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { ConversationApi, ConversationFileView } from "../../api/desktopConversations";
 import type { PhoneChatOffers } from "../../api/chatOffers";
+import { SiteIcon } from "../../components/document/SiteIcon";
 import { SourceBlock } from "../../components/document/SourceBlock";
-import { FileTypeGlyph, LibraryGlyph, WorkflowGlyph, iconSize } from "../../components/glyphs";
+import { WorkingMark } from "../../components/WorkingMark";
+import { BrowserGlyph, FileTypeGlyph, LibraryGlyph, WorkflowGlyph, iconSize } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
-import { workflowBoard, type RowTool } from "../../../../packages/conversation-timeline/src/public";
+import { workflowBoard, type BrowserSession, type RowTool } from "../../../../packages/conversation-timeline/src/public";
 import type { ConversationWorkflow } from "../../../../packages/conversation-protocol/src/public";
 import { attachedFileType } from "./attachedFiles";
 import {
+  browserPageHost,
+  browserPageToOpen,
   fileViewExcerpt,
   fileViewFiles,
   fileViewLabels,
@@ -38,6 +42,7 @@ import { copy } from "../../../../src/shared/copy";
 
 const t = copy.phone.conversations.shownStepCards;
 const workflowWords = copy.panels.agentChat.workflows;
+const browserWords = copy.panels.agentChat.browserSessionCard;
 
 /** One chat's shown files, read from the desktop by the path its `file.view` answer named. */
 export type ChatFileViews = { read(path: string): Promise<ConversationFileView> };
@@ -134,6 +139,55 @@ function WorkflowCallRow({ workflow, onOpen }: { workflow: ConversationWorkflow;
     </Pressable>
   );
 }
+
+// ── The page an agent used in the in-app browser ───────────────────────────
+
+/**
+ * A turn's work in Studio's in-app browser, as one card in front of the
+ * turn's first browser step, as the desktop draws it (owner ruling
+ * 2026-12-10): the page's site icon on a quiet tile, its title (else its
+ * host), and the words "In-app browser". The browser steps themselves still
+ * fold with the turn's other work.
+ *
+ * The desktop's browser pane is not on the phone, so a tap opens the page in
+ * the phone's own browser. A page that the phone cannot reach (one on the
+ * desktop's loopback, or not on the web) draws the card without the tap. The
+ * desktop's card shows the newest screenshot of the page, but the desktop
+ * does not serve a browser step's pictures to a paired device, so the phone
+ * shows the site's icon.
+ */
+export const BrowserSessionCard = memo(function BrowserSessionCard({ session }: { session: BrowserSession }) {
+  const styles = useThemedStyles(createStyles);
+  const title = session.title ?? browserPageHost(session.url) ?? browserWords.newTab;
+  const page = browserPageToOpen(session.url);
+  return (
+    <Pressable
+      accessibilityRole={page ? "link" : undefined}
+      accessibilityLabel={`${title}, ${browserWords.inAppBrowser}`}
+      disabled={!page}
+      onPress={() => {
+        if (page) void Linking.openURL(page).catch(() => undefined);
+      }}
+      style={({ pressed }) => [styles.card, styles.browser, pressed ? styles.pressed : null]}
+    >
+      <View style={styles.browserTile}>
+        {page ? <SiteIcon href={page} size={iconSize.md} /> : <BrowserGlyph size={iconSize.md} tone="textSubtle" />}
+      </View>
+      <View style={styles.headWords}>
+        <Text numberOfLines={1} style={styles.name}>
+          {title}
+        </Text>
+        <View style={styles.browserMeta}>
+          <BrowserGlyph size={iconSize.xs} tone="textMuted" />
+          <Text numberOfLines={1} style={styles.meta}>
+            {browserWords.inAppBrowser}
+          </Text>
+          {session.live ? <WorkingMark label={browserWords.agentIsUsingIt} /> : null}
+        </View>
+      </View>
+    </Pressable>
+  );
+});
 
 // ── Files shown in the chat ────────────────────────────────────────────────
 
@@ -357,6 +411,19 @@ const createStyles = ({ colors }: Theme) =>
       overflow: "hidden",
     },
     plugin: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },
+    browser: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.sm, paddingRight: space.md },
+    // The quiet tile where the desktop's card shows a picture of the page.
+    browserTile: {
+      width: 64,
+      height: 40,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.borderSubtle,
+      backgroundColor: colors.bgHover,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    browserMeta: { flexDirection: "row", alignItems: "center", gap: space.xs },
     tabs: {
       flexDirection: "row",
       flexWrap: "wrap",

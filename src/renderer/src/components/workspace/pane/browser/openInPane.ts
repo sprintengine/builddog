@@ -47,3 +47,34 @@ export function rewriteUnroutableHost(url: string): string {
     return url
   }
 }
+
+function hostOf(url: string | null | undefined): string | null {
+  if (!url) return null
+  try {
+    return new URL(/^[a-z]+:\/\//iu.test(url) ? url : `http://${url}`).host || url
+  } catch {
+    return url
+  }
+}
+
+/**
+ * Show the page that an agent used: the tab that it drove, found by the
+ * page's host while that tab is still open, else a new tab on the page. The
+ * pane opens on it, since the person asked to see it.
+ */
+export function showAgentPage(workspaceId: string, url: string | null): void {
+  const store = useWorkspaceStore.getState()
+  const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
+  const host = hostOf(url)
+  const tab = pane?.tabs.find((candidate) => candidate.kind === 'browser' && host && hostOf(candidate.url) === host)
+  if (tab) {
+    showPaneTab(workspaceId, tab.id, { focus: true })
+    // A tab out in a window of its own is shown there, not in the pane.
+    if (!tab.poppedOut) store.setPaneOpen(workspaceId, true)
+    return
+  }
+  store.openPaneTab(workspaceId, {
+    kind: 'browser',
+    ...(url ? { url: rewriteUnroutableHost(/^[a-z]+:\/\//iu.test(url) ? url : `http://${url}`) } : {}),
+  })
+}

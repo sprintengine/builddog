@@ -1,8 +1,14 @@
 import {
   isFileView,
   isPluginOffer,
+  isStudioBrowserStep,
+  turnBrowserSession,
+  type BrowserSession,
+  type ConversationRow,
   type RowTool,
+  type TranscriptToolEntry,
 } from "../../../../packages/conversation-timeline/src/public";
+import { listensOnLoopbackOnly } from "../../../../src/shared/browser";
 import { clipLines, EXPANDED_LINES, type ClippedText } from "./toolOutput";
 
 // The steps an agent took to show the person something, drawn as cards of
@@ -200,4 +206,94 @@ export function pluginOffer(tool: Pick<RowTool, "output" | "status">): PluginOff
     description: typeof answer.description === "string" ? answer.description.trim() : "",
     source: typeof answer.source === "string" ? answer.source.trim() : "",
   };
+}
+
+// ── The page an agent used in the in-app browser ───────────────────────────
+
+/**
+ * A browser step of the phone's rows, as the transcript entry that the shared
+ * `turnBrowserSession` reads. A row's step carries no pictures, so the card
+ * on the phone never has a screenshot: the desktop serves a step's picture to
+ * a paired device only for a picture that the agent generated or read.
+ */
+function browserStep(tool: RowTool): TranscriptToolEntry {
+  const status = tool.status;
+  const ended = status === undefined || status === "running" || status === "done" ? undefined : status;
+  return {
+    kind: "tool",
+    id: tool.id,
+    turnId: "",
+    name: tool.name,
+    status: tool.status === "running" ? "running" : "done",
+    ...(ended ? { outputStatus: ended } : {}),
+    ...(tool.input !== undefined ? { input: tool.input } : {}),
+    ...(tool.output !== undefined ? { output: tool.output } : {}),
+    ...(tool.serverName ? { serverName: tool.serverName } : {}),
+  };
+}
+
+/**
+ * Each turn's work in Studio's in-app browser, by the turn, as the desktop
+ * reads it (`turnBrowserSession`): one card for the turn, drawn in front of
+ * its first browser step, even when the turn's steps fall in several rows.
+ * Only the browser steps are read, so a long chat costs little on each change.
+ */
+export function turnBrowserSessions(rows: readonly ConversationRow[]): Map<string, BrowserSession> {
+  const steps = new Map<string, TranscriptToolEntry[]>();
+  for (const row of rows) {
+    if (row.kind !== "tools" || !row.turn) continue;
+    for (const tool of row.tools) {
+      if (!isStudioBrowserStep(tool)) continue;
+      const turn = steps.get(row.turn) ?? [];
+      turn.push(browserStep(tool));
+      steps.set(row.turn, turn);
+    }
+  }
+  const sessions = new Map<string, BrowserSession>();
+  for (const [turn, tools] of steps) {
+    const session = turnBrowserSession(tools);
+    if (session) sessions.set(turn, session);
+  }
+  return sessions;
+}
+
+/**
+ * The turn's card for a row of its steps, handed only to the row that holds
+ * the turn's first browser step, so that the other rows keep their props.
+ */
+export function browserOfRow(
+  row: Extract<ConversationRow, { kind: "tools" }>,
+  sessions: ReadonlyMap<string, BrowserSession>,
+): BrowserSession | undefined {
+  const session = row.turn ? sessions.get(row.turn) : undefined;
+  return session && row.tools.some((tool) => tool.id === session.firstToolId) ? session : undefined;
+}
+
+/**
+ * The address that a tap on the card opens in the phone's own browser, or
+ * null where there is none that the phone can reach. The desktop's browser
+ * pane is not on the phone, so the system browser is the nearest thing. A
+ * page on the desktop's own loopback (a dev server on `localhost`) would be
+ * the phone's own there, and a page that is not on the web cannot open at all.
+ */
+export function browserPageToOpen(url: string | null): string | null {
+  if (!url) return null;
+  const absolute = /^[a-z][a-z0-9+.-]*:\/\//iu.test(url) ? url : `http://${url}`;
+  try {
+    const parsed = new URL(absolute);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return listensOnLoopbackOnly(absolute) ? null : absolute;
+  } catch {
+    return null;
+  }
+}
+
+/** The page's host, which the card names when the page gave no title. */
+export function browserPageHost(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//iu.test(url) ? url : `http://${url}`).host || url;
+  } catch {
+    return url;
+  }
 }

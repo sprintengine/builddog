@@ -472,11 +472,12 @@ export type AppSettings = {
   /**
    * Float the pane's browser over the workspace when an agent opens or drives
    * a page while the pane is closed, so the person sees what it is doing
-   * without giving up the chat's width. On by default. Off, an agent's
-   * `browser.open` opens the pane, as it did before the player existed, and
-   * driving a tab in a closed pane shows nothing.
+   * without giving up the chat's width. Off by default: the chat shows the
+   * page as a card where the agent used it, and an agent's `browser.open`
+   * into a closed pane opens its tab there without opening the pane. With
+   * the pane open, the agent's tab comes to the front of it.
    */
-  browserAutoFloatAgentPreview: boolean
+  browserFloatAgentPage: boolean
   /**
    * What Enter does in a chat whose agent is working (Settings ▸ Agents).
    * `queue`, the default and every message's rule before the choice existed,

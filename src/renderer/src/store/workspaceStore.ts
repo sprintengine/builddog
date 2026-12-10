@@ -358,7 +358,7 @@ export interface WorkspaceStore
   setSidebarWorkingSection: (enabled: boolean) => void
   setSidebarHoverReveal: (enabled: boolean) => void
   setAutoSettleAfterDays: (days: number) => void
-  setBrowserAutoFloatAgentPreview: (enabled: boolean) => void
+  setBrowserFloatAgentPage: (enabled: boolean) => void
   /** What Enter does in a chat whose agent is working: queue the message, or steer the turn with it. */
   setFollowUpBehavior: (behavior: FollowUpBehavior) => void
   /** Where new chats start: null for this computer, or a place that makes each a fresh container. */

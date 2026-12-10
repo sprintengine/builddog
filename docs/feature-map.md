@@ -473,6 +473,18 @@ the chat's own (`src/shared/chat-quotes.ts`, `page`). Doc: `docs/conversations.m
 `src/renderer/src/components/workspace/pane/browser/BrowserTab.quote.test.tsx`, `browserPick.test.ts`,
 `src/shared/chat-quotes.test.ts`.
 
+The page that an agent used, as one card in its turn (a picture of the page, its title, "In-app browser"; clicking it
+shows the page in the pane): the turn's browser work read by
+`packages/conversation-timeline/src/browserSessions.ts` (`turnBrowserSession`), drawn by
+`src/renderer/src/components/panels/agentChat/browserSessionCard.tsx` and placed by `turnRuns` in `timelineRows.tsx`;
+the page shown by `showAgentPage` in `src/renderer/src/components/workspace/pane/browser/openInPane.ts`. An agent's
+`browser.open` into a closed pane opens its tab without opening the pane, and the floating player comes up only with
+Settings → Agents' `browserFloatAgentPage` on. Tests: `packages/conversation-timeline/test/browserSessions.test.ts`,
+`src/renderer/src/components/workspace/pane/browser/useAgentBrowserAutoFloat.test.tsx`.
+
+A web link's site icon in a message: `src/renderer/src/components/panels/agentChat/siteIcon.tsx`, drawn by
+`ConversationFileLink` in `conversationLinks.tsx`. Tests: `conversationLinks.test.tsx`.
+
 **Canvas boards**: `src/main/canvas/canvas-service.ts`, `src/server/canvas/canvas-domain.ts`,
 `src/main/automation/canvas-tools.ts`. Doc: `docs/design/canvas-pane.md`.
 

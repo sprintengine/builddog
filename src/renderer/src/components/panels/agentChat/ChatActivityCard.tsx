@@ -8,6 +8,7 @@ import { openSubagentList } from './subagentViewStack'
 import { openPairedChanges } from './pairedChanges'
 import type { TranscriptEntry } from './conversationProjection'
 import { openDiffTab } from '../../workspace/pane/popout/panePopOutHost'
+import { showAgentPage } from '../../workspace/pane/browser/openInPane'
 import { deriveChatActivity, sharedEditFolder, type ChatActivity, type ChatActivityKind } from './chatActivity'
 import {
   markRowSeen,
@@ -180,29 +181,9 @@ export function useChatActivityCard({
           if (folder && folder.startsWith('/')) dispatchFileReveal({ workspaceId, path: folder })
           return
         }
-        case 'browser': {
-          // The tab the agent drove, when it is still open; otherwise one on
-          // the page it was last on.
-          const host = hostOf(activity.browser?.url ?? null)
-          const tab = pane?.tabs.find(
-            (candidate) => candidate.kind === 'browser' && host && hostOf(candidate.url ?? null) === host,
-          )
-          if (tab) {
-            setActivePaneTab(workspaceId, tab.id)
-            useWorkspaceStore.getState().setPaneOpen(workspaceId, true)
-          } else
-            openPaneTab(workspaceId, {
-              kind: 'browser',
-              ...(activity.browser?.url
-                ? {
-                    url: /^[a-z]+:\/\//iu.test(activity.browser.url)
-                      ? activity.browser.url
-                      : `http://${activity.browser.url}`,
-                  }
-                : {}),
-            })
+        case 'browser':
+          showAgentPage(workspaceId, activity.browser?.url ?? null)
           return
-        }
         case 'canvas': {
           // The board's tab, by its name; the canvas picker when it is not open.
           const board = activity.canvas?.board?.replace(/\.excalidraw$/u, '') ?? null
