@@ -35,7 +35,12 @@ export type ContainerRelayDeps = {
   used(machine: string): void
   /** How often a carried socket counts as use while it is open. */
   usedEveryMs?: number
+  /** How long the server in the container has to mint a device's ticket. */
+  ticketTimeoutMs?: number
 }
+
+/** How long the server in a container has to mint a device's ticket, once it has answered. */
+const TICKET_TIMEOUT_MS = 30_000
 
 const routeOf = (machine: string) => `ssh:${machine}`
 
@@ -64,13 +69,23 @@ export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainer
         return { ok: false, code: 'unknown_route', message: words.notAContainerHere }
       if (!client.supports(STUDIO_DEVICE_TICKETS_CAPABILITY))
         return { ok: false, code: 'outdated', message: words.tooOld }
+      // A server that answers its pings but never this is not waited on for ever.
+      let timer: ReturnType<typeof setTimeout> | undefined
       try {
-        const grant = await client.request('environment.deviceTicket', {
-          deviceId: device.deviceId,
-          name: device.name,
-          scopes: device.scopes,
-          environmentId,
-        })
+        const grant = await Promise.race([
+          client.request('environment.deviceTicket', {
+            deviceId: device.deviceId,
+            name: device.name,
+            scopes: device.scopes,
+            environmentId,
+          }),
+          new Promise<never>((_resolve, reject) => {
+            timer = setTimeout(
+              () => reject(new Error(words.didNotMintInTime)),
+              deps.ticketTimeoutMs ?? TICKET_TIMEOUT_MS,
+            )
+          }),
+        ])
         return { ok: true, token: grant.token, path: grant.path }
       } catch (error) {
         return {
@@ -78,6 +93,8 @@ export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainer
           code: 'unavailable',
           message: words.didNotAnswer(error instanceof Error ? error.message : String(error)),
         }
+      } finally {
+        clearTimeout(timer)
       }
     },
     async open(environmentId) {
