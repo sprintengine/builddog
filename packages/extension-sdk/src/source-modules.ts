@@ -194,8 +194,17 @@ function lineAndColumn(source: string, offset: number): { line: number; column: 
  * what it imports. A bare import, a missing file, a file outside the
  * extension, an import cycle or a syntax error is a problem at its file and
  * line, and nothing loads.
+ *
+ * `transpile` is called with each file's path and the text that `read`
+ * returned for it. A caller that has already transpiled the same bytes may
+ * hand back what it kept; it must return what `transpileExtensionSource`
+ * would, and throw what it would.
  */
-export function buildSurfaceModules(entry: string, read: ExtensionFileReader): SurfaceModuleGraph {
+export function buildSurfaceModules(
+  entry: string,
+  read: ExtensionFileReader,
+  transpile: (path: string, source: string) => string = (path, source) => transpileExtensionSource(path, source),
+): SurfaceModuleGraph {
   type Node = { path: string; code: string; imports: Array<{ start: number; end: number; path: string }> }
   const nodes = new Map<string, Node>()
   const order: string[] = []
@@ -216,7 +225,7 @@ export function buildSurfaceModules(entry: string, read: ExtensionFileReader): S
       }
     let code: string
     try {
-      code = transpileExtensionSource(path, source)
+      code = transpile(path, source)
     } catch (problem) {
       return problem as SourceProblem
     }

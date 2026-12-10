@@ -196,6 +196,16 @@ were settled:
   per-agent files and unlocks it. A lease never seen in use is left alone for
   an hour. Dirty returns are held, and the Worktree manager offers Commit,
   Stash, Discard and Keep on them.
+- **The sweep runs on the server, not in a window** (2026-12-09). The Studio
+  core sweeps on a timer (`agent-worktree-sweeps.ts`): a little after start,
+  a minute after an agent is removed or a chat is settled or removed, an hour
+  after the latest settle, and every six hours. It used to be scheduled by the
+  primary window, and its failures were swallowed: a window that was not open,
+  or whose sweep never came back, swept nothing, and leases piled up until the
+  pool was full. Every sweep now writes its start, each project's outcome or
+  error, and its end to the diagnostics log under `worktree-cleanup`. A sweep
+  that is due while the last one still runs says so, and runs once that one
+  ends. The Worktree manager's "Clean up" asks for the same sweep.
 - **Merged agent branches are deleted** by the same sweep once no worktree has
   them checked out, no chat or worktree entry records them, and their work is
   on the default branch, squash merges included (question 7). A branch a chat

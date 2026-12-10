@@ -19,6 +19,8 @@ export type UtilityServerOptions = {
   utilityProcess: UtilityForker
   /** The bundled server entry (`out/main/studio-server.js`). */
   modulePath: string
+  /** Read by the entry before the server is loaded, so they carry what the envelope arrives too late for. */
+  args?: string[]
   log: ServerLog
   env?: NodeJS.ProcessEnv
   /** Defaults to process.kill, so a hung server is ended with SIGKILL rather than asked. */
@@ -30,7 +32,7 @@ export type UtilityServerOptions = {
 export const SERVER_SERVICE_NAME = `${STUDIO_PRODUCT_NAME} Server`
 
 export function forkUtilityServer(options: UtilityServerOptions): ServerChild {
-  const child = options.utilityProcess.fork(options.modulePath, [], {
+  const child = options.utilityProcess.fork(options.modulePath, options.args ?? [], {
     serviceName: SERVER_SERVICE_NAME,
     stdio: 'pipe',
     ...(options.env ? { env: options.env } : {}),

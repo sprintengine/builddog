@@ -124,11 +124,11 @@ async function pair(): Promise<{ cookie: string; sessionId: string }> {
   }
 }
 
-/** A raw upgrade: the status line, and the socket for reading what follows. */
+/** A raw upgrade: the status line, the response's first bytes, and the socket for reading what follows. */
 function upgrade(
   path: string,
   headers: Record<string, string>,
-): Promise<{ status: number; socket: ReturnType<typeof connect> }> {
+): Promise<{ status: number; head: string; socket: ReturnType<typeof connect> }> {
   return new Promise((resolve, reject) => {
     const socket = connect(port, '127.0.0.1', () => {
       const lines = [
@@ -146,7 +146,7 @@ function upgrade(
     })
     socket.once('data', (chunk: Buffer) => {
       const status = Number(/^HTTP\/1\.1 (\d+)/u.exec(chunk.toString('latin1'))?.[1] ?? 0)
-      resolve({ status, socket })
+      resolve({ status, head: chunk.toString('latin1'), socket })
     })
     socket.once('error', reject)
   })
@@ -263,6 +263,22 @@ test('a ticket opens one socket, once', async () => {
   const replay = await upgrade(`/ws?ticket=${ticket}`, {})
   replay.socket.destroy()
   expect(replay.status).toBe(401)
+})
+
+test('a socket through tailscale serve is compressed when its browser offers it, and one on loopback is not', async () => {
+  const { sessionId } = await pair()
+  const offer = { 'Sec-WebSocket-Extensions': 'permessage-deflate; client_max_window_bits' }
+  const local = await upgrade(`/ws?ticket=${sessions.mintTicket({ kind: 'session', sessionId }).ticket}`, offer)
+  expect(local.status).toBe(101)
+  expect(local.head.toLowerCase()).not.toContain('sec-websocket-extensions')
+  local.socket.destroy()
+  const forwarded = await upgrade(`/ws?ticket=${sessions.mintTicket({ kind: 'session', sessionId }).ticket}`, {
+    ...offer,
+    'X-Forwarded-For': '100.64.0.7',
+  })
+  expect(forwarded.status).toBe(101)
+  expect(forwarded.head).toContain('Sec-WebSocket-Extensions: permessage-deflate; client_no_context_takeover\r\n')
+  forwarded.socket.destroy()
 })
 
 test('revoking a browser closes its sockets with 4401', async () => {

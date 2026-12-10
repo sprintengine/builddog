@@ -56,11 +56,11 @@ export default defineConfig({
       rollupOptions: {
         // Two entries: the app's main process, and the Studio server it forks
         // as a utility process when the server runs in a process of its own
-        // (src/server/desktop-main.ts). One build, so both carry one stamp,
+        // (src/server/desktop-entry.ts). One build, so both carry one stamp,
         // and the server is packed in app.asar beside main.
         input: {
           index: resolve('src/main/index.ts'),
-          'studio-server': resolve('src/server/desktop-main.ts'),
+          'studio-server': resolve('src/server/desktop-entry.ts'),
           // The usage scan's worker thread (src/main/usage/usage-service.ts
           // starts it from beside main's entry), so reading gigabytes of agent
           // session logs never runs on the main thread.

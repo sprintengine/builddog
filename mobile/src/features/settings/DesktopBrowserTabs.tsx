@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { AppState, StyleSheet, Text, View } from "react-native";
 
 import { closeDesktopBrowserTab, readDesktopBrowserTabs } from "../../api/desktopReads";
 import { studioTargetOf } from "../../api/desktopStudio";
@@ -36,7 +36,10 @@ export function DesktopBrowserTabs({ session }: { session: MobileSession }) {
 
   useEffect(() => {
     void read();
-    const timer = setInterval(() => void read(), POLL_MS);
+    // A phone with the app out of front does not ask: nobody is looking.
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") void read();
+    }, POLL_MS);
     return () => clearInterval(timer);
   }, [read]);
 

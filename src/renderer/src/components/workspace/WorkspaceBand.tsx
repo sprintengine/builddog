@@ -38,7 +38,7 @@
 import React from 'react'
 import { IconButton, Tooltip } from '../ui'
 import { BandPanelToggle } from './BandPanelToggle'
-import { TRAFFIC_LIGHT_RESERVE, appRailWidth, trafficLightOverhang } from './AppRail'
+import { TRAFFIC_LIGHT_RESERVE, trafficLightOverhang } from './AppRail'
 import { AppMenuButton } from './SidebarChrome'
 import { WindowCaptionReserve } from './WindowControls'
 import type { WorkspaceId } from '../../../../shared/workspace'
@@ -50,10 +50,9 @@ type WorkspaceBandProps = {
   // no workspace is active).
   activeWorkspaceId: WorkspaceId | null
   // Collapsed-sidebar launcher: when the sidebar is hidden, the window's left
-  // controls (traffic-light inset / app-menu on win-linux, search, and a New
-  // Agent "+") relocate here so they stay at the window's top-left corner. The
-  // open-sidebar glyph joins them only while the rail is hidden too: beside
-  // the rail, the rail's own first square shows the sidebar.
+  // controls (traffic-light inset, app-menu on win-linux, and the open-sidebar
+  // glyph) relocate here so they stay at the window's top-left corner, where
+  // the sidebar's own row holds them while it shows.
   isMac: boolean
   isFullScreen: boolean
   sidebarCollapsed: boolean
@@ -69,8 +68,6 @@ type WorkspaceBandProps = {
   // stays here (paneStripOwnsCaptionCorner).
   captionReserve: number
   onToggleSidebar: () => void
-  onOpenSearch: () => void
-  onNewChat: () => void
   menuItems: readonly AppMenuBarId[]
   onShowMenu: (event: React.MouseEvent<HTMLButtonElement>, menuId: AppMenuBarId) => void
   // What modules put in the band (BandActions), filled by WorkspaceManager.
@@ -105,40 +102,11 @@ function OpenSidebarButton({ onToggle }: { onToggle: () => void }) {
   )
 }
 
-function LauncherSearchButton({ onOpen }: { onOpen: () => void }) {
-  return (
-    <Tooltip content={copy.workspace.workspaceBand.search} placement="bottom">
-      <IconButton onClick={onOpen} aria-label={copy.workspace.workspaceBand.search} className="app-no-drag">
-        <svg viewBox="0 0 16 16" fill="none" className="icon-sm" aria-hidden="true">
-          <circle cx="7" cy="7" r="4.25" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M10.5 10.5L13.5 13.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-      </IconButton>
-    </Tooltip>
-  )
-}
-
-// "New" + — the collapsed launcher's creation entry, opening New chat exactly as
-// the sidebar cluster does.
-function NewChatButton({ onClick }: { onClick: () => void }) {
-  return (
-    <Tooltip content={copy.workspace.workspaceBand.newChat} placement="bottom">
-      <IconButton onClick={onClick} aria-label={copy.workspace.workspaceBand.newChat} className="app-no-drag">
-        <svg viewBox="0 0 16 16" fill="none" className="icon-sm" aria-hidden="true">
-          <path d="M8 3.5V12.5M3.5 8H12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
-      </IconButton>
-    </Tooltip>
-  )
-}
-
 /**
  * The room the band's left end leaves for the macOS traffic lights: what
- * they run past the rail's edge while the rail stands beside the strip —
- * nothing, now that a rail beside a collapsed sidebar widens to the lights'
- * whole reserve (appRailWidth) — and all of their reserve when the narrow
- * layout has hidden the rail (a window at its narrowest, zoomed in) and the
- * strip starts at the window's edge.
+ * they run past the rail's edge while the rail stands beside the strip, and
+ * all of their reserve when the narrow layout has hidden the rail (a window at
+ * its narrowest, zoomed in) and the strip starts at the window's edge.
  */
 export function bandTrafficLightInset({
   isMac,
@@ -153,11 +121,7 @@ export function bandTrafficLightInset({
 }): number {
   if (!isMac || isFullScreen || !sidebarCollapsed) return 0
   if (!besideRail) return TRAFFIC_LIGHT_RESERVE
-  return trafficLightOverhang({
-    isMac,
-    isFullScreen,
-    railWidth: appRailWidth({ isMac, isFullScreen, sidebarCollapsed }),
-  })
+  return trafficLightOverhang({ isMac, isFullScreen })
 }
 
 /** The band's ground and drag region, under the layout's strips. */
@@ -195,8 +159,6 @@ export function WorkspaceBand({
   besideRail = true,
   captionReserve,
   onToggleSidebar,
-  onOpenSearch,
-  onNewChat,
   menuItems,
   onShowMenu,
   actionsSlot,
@@ -204,15 +166,14 @@ export function WorkspaceBand({
   globalSurfaceActive,
   surfaceBarSlotRef,
 }: WorkspaceBandProps) {
-  // With the sidebar hidden, the app-menu (win-linux) and the open-sidebar /
-  // search / New Agent launcher relocate here. The app rail stays put when the
-  // sidebar collapses (app shell, 2026-09-05), so this strip starts at the rail's
-  // edge. The macOS traffic lights end at TRAFFIC_LIGHT_RESERVE (78), past the
-  // rail's own 56px, and the rail beside a collapsed sidebar widens to cover them
-  // (appRailWidth): the strip, and the card under it, start after the lights
-  // rather than under the green one. Only when the narrow layout hides the rail
-  // does the strip itself start at the window's edge and inset for all of them.
-  // In fullscreen the lights are hidden and the inset collapses.
+  // With the sidebar hidden, the app-menu (win-linux) and the open-sidebar
+  // glyph relocate here. The app rail stays put when the sidebar collapses (app
+  // shell, 2026-09-05), so this strip starts at the rail's edge. The macOS
+  // traffic lights end at TRAFFIC_LIGHT_RESERVE (78), past the rail's own 56px,
+  // on the ground the rail and the chat share, and the strip insets for the
+  // rest. When the narrow layout hides the rail the strip starts at the
+  // window's edge and insets for all of them. In fullscreen the lights are
+  // hidden and the inset collapses.
   const trafficLightInset = bandTrafficLightInset({ isMac, isFullScreen, sidebarCollapsed, besideRail })
   const leftRef = useBandInset('--band-inset-left')
   const rightRef = useBandInset('--band-inset-right')
@@ -222,17 +183,19 @@ export function WorkspaceBand({
         {trafficLightInset > 0 ? (
           // No control stands here: the traffic lights do, and a press on the
           // window's own band reaches them.
-          <div aria-hidden="true" className="app-drag h-[36px] shrink-0" style={{ width: trafficLightInset }} />
+          // Beside the rail the strip starts past the rail's card gap, so the
+          // inset gives that back: the open-sidebar glyph stands exactly where
+          // the sidebar's own collapse glyph stood.
+          <div
+            aria-hidden="true"
+            className="app-drag h-[36px] shrink-0"
+            style={{ width: besideRail ? `calc(${trafficLightInset}px - var(--shell-card-gap))` : trafficLightInset }}
+          />
         ) : null}
         {sidebarCollapsed ? (
           <div className="flex shrink-0 items-center gap-0.5 pl-1.5 pr-1">
             {!isMac && menuItems.length > 0 ? <AppMenuButton menuItems={menuItems} onShowMenu={onShowMenu} /> : null}
-            {/* Beside the rail, the rail's first square shows the sidebar
-                (owner ruling 2026-12-04), so the band does not offer it twice.
-                Only where the narrow layout hid the rail is this the way back. */}
-            {besideRail ? null : <OpenSidebarButton onToggle={onToggleSidebar} />}
-            <LauncherSearchButton onOpen={onOpenSearch} />
-            <NewChatButton onClick={onNewChat} />
+            <OpenSidebarButton onToggle={onToggleSidebar} />
           </div>
         ) : null}
       </div>

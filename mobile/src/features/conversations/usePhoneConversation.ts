@@ -73,6 +73,7 @@ import {
 } from "./queuedSends";
 import { studioTargetOf } from "../../api/desktopStudio";
 import { copy as appCopy } from "../../../../src/shared/copy";
+import { watchForeground } from "../../components/appForeground";
 
 /**
  * How long a streamed delta may wait to be drawn with the ones behind it. A
@@ -103,16 +104,7 @@ AppState.addEventListener("memoryWarning", () => conversationTranscripts.shed())
 const queuedSends = createQueuedSendCourier({
   load: loadConversationCache,
   update: updateConversationCache,
-  watchForeground(onForeground) {
-    let backgroundAt: number | null = AppState.currentState === "active" ? null : Date.now();
-    const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "active" && backgroundAt !== null) {
-        onForeground(Date.now() - backgroundAt);
-        backgroundAt = null;
-      } else if (next !== "active" && backgroundAt === null) backgroundAt = Date.now();
-    });
-    return () => subscription.remove();
-  },
+  watchForeground: (onForeground) => watchForeground(AppState, onForeground),
 });
 
 const isWireEvent = (value: unknown): value is ConversationEvent => parseConversationWireEvent(value) !== null;

@@ -23,7 +23,32 @@ import { createExtensionDiscovery } from '../../server/extensions/extension-disc
 import { frameStandingOf } from '../../server/extensions/extension-plan'
 import { approvalOf } from './extension-approvals.test-helper'
 import { NO_EXTENSION_RUN } from './third-party-module-view'
+import { copy } from '../../shared/copy'
 import { MODULE_APP_STATE_FILE, moduleAppStateMirrorFor } from '../module-host/module-app-state-mirror'
+
+// What the frame caches save is counted here: every transpile (sucrase's
+// transform) and every frame document built. Each passes through unchanged.
+const counts = vi.hoisted(() => ({ transpiles: 0, builds: 0 }))
+vi.mock('sucrase', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('sucrase')>()
+  return {
+    ...actual,
+    transform: (...args: Parameters<typeof actual.transform>) => {
+      counts.transpiles += 1
+      return actual.transform(...args)
+    },
+  }
+})
+vi.mock('../../server/extensions/frames/frame-document', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../server/extensions/frames/frame-document')>()
+  return {
+    ...actual,
+    buildExtensionFrameDocument: (...args: Parameters<typeof actual.buildExtensionFrameDocument>) => {
+      counts.builds += 1
+      return actual.buildExtensionFrameDocument(...args)
+    },
+  }
+})
 
 // The lifecycle's own rules: which switches apply at once, how a module is
 // listed, and that switches arriving together are each kept. Its whole path
@@ -277,6 +302,73 @@ test('a frame is refused once a file deep in its installed folder changes, thoug
   }
   assert.equal(refreshed, 1)
   assert.equal(frameStandingOf(discovery.current(), 'local.deck')?.runnable, false, 'discovery read it again')
+})
+
+test('a surface opened again unchanged is neither transpiled nor built again; a theme or a changed file gives its own document', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'module-lifecycle-'))
+  keepTestApprovalsIn(dataDir)
+  dirs.push(dataDir)
+  const root = join(dataDir, 'modules')
+  const folder = writeExtensionFolder(join(root, 'local.deck'), {
+    manifest: extensionManifest({
+      id: 'deck',
+      tier: 'ui',
+      main: undefined,
+      contributes: { doors: [{ id: 'deck', title: 'Deck', entry: 'src/door.ts' }] },
+    }),
+    files: {
+      'src/door.ts':
+        "import { label } from './part'\nexport function mount(root: HTMLElement): void { root.textContent = label }\n",
+      'src/part.ts': "export const label: string = 'Hello'\n",
+    },
+  })
+  await writeExtensionApproval(dataDir, 'local.deck', approvalOf(folder))
+  const lifecycle = createModuleLifecycle({
+    dataDir,
+    moduleRoot: () => root,
+    view: () => null,
+    applyEnablement: async () => ({ ok: true }),
+    changed: () => undefined,
+    ...quiet(),
+    registry: createModuleRegistryMirror(),
+  })
+  const open = async (theme: string) => {
+    const before = { ...counts }
+    const frame = await lifecycle.frame({ moduleId: 'local.deck', point: 'doors', id: 'deck', theme })
+    return { frame, transpiles: counts.transpiles - before.transpiles, builds: counts.builds - before.builds }
+  }
+
+  const first = await open('nord')
+  assert.ok(first.frame.ok)
+  assert.deepEqual([first.transpiles, first.builds], [2, 1], 'the first open transpiles both files and builds once')
+  const again = await open('nord')
+  assert.deepEqual([again.transpiles, again.builds], [0, 0], 'the second open transpiles and builds nothing')
+  assert.deepEqual(again.frame, first.frame, 'the same document under the same hash')
+
+  // Another theme is another document, drawn from the same transpiled code.
+  const light = await open('light')
+  assert.ok(light.frame.ok)
+  assert.deepEqual([light.transpiles, light.builds], [0, 1])
+  assert.notEqual(light.frame.hash, first.frame.hash)
+  assert.equal(light.frame.hash, extensionFrameHash(light.frame.html))
+  assert.ok(light.frame.html.includes(`--bg-app:${EXTENSION_FRAME_THEMES.light!.tokens['--bg-app']}`), 'drawn in light')
+  assert.deepEqual((await open('nord')).frame, first.frame, 'and the first theme is still kept')
+
+  // A file that no longer matches its approval is refused, as it is with nothing kept.
+  writeFileSync(join(folder, 'src', 'part.ts'), "export const label: string = 'Swapped'\n")
+  assert.deepEqual((await open('nord')).frame, {
+    ok: false,
+    message: copy.main.modules.moduleLifecycle.extensionIsNotAvailableHere2('local.deck'),
+  })
+
+  // Approved as it is now: a new document, and only the changed file is transpiled.
+  await writeExtensionApproval(dataDir, 'local.deck', approvalOf(folder))
+  const changed = await open('nord')
+  assert.ok(changed.frame.ok)
+  assert.deepEqual([changed.transpiles, changed.builds], [1, 1])
+  assert.notEqual(changed.frame.hash, first.frame.hash)
+  assert.equal(changed.frame.hash, extensionFrameHash(changed.frame.html))
+  assert.ok(changed.frame.html.includes('Swapped'))
 })
 
 test('a development folder registered over an installed extension waits for the person, who approves it in its place; removing it forgets its approval under every key', async () => {

@@ -105,6 +105,18 @@ export function staticImports(source) {
 }
 
 /**
+ * The chunks that a file loads through a dynamic `import()`, which the build
+ * writes as `.then(() => require("./x.js"))`, or as `import("./x.js")` in an
+ * ES module.
+ */
+export function deferredImports(source) {
+  const found = []
+  const deferred = /(?:=>\s*require|\bimport)\(\s*(["'])(\.{1,2}\/[^"']+)\1\s*\)/g
+  for (const match of source.matchAll(deferred)) found.push(match[2])
+  return found
+}
+
+/**
  * The chunks that a process loads at start, from its entry file in `mainDir`
  * (normally `out/main`): the entry, and every chunk that it reaches by
  * following static imports, each counted once.
@@ -116,9 +128,21 @@ export function staticImports(source) {
  * modules, or the other entries in the same folder, such as the usage scan's
  * worker and the extension worker.
  */
-export function processLaunch(mainDir, entryFile) {
+export function processLaunch(mainDir, entryFile, { entryLoadsAtOnce = false } = {}) {
   const seen = new Map()
   const queue = [entryFile]
+  if (entryLoadsAtOnce) {
+    // The server's entry only turns on the compile cache and then loads the
+    // server through a dynamic import in the same turn, so what that import
+    // reaches is loaded at start as well.
+    let entry = ''
+    try {
+      entry = readFileSync(join(mainDir, entryFile), 'utf8')
+    } catch {
+      // The loop below reports the missing entry.
+    }
+    for (const specifier of deferredImports(entry)) queue.push(posix.normalize(specifier))
+  }
   while (queue.length > 0) {
     const file = queue.shift()
     if (seen.has(file)) continue
@@ -148,7 +172,7 @@ export function processLaunch(mainDir, entryFile) {
 export function measureLaunch(outDir) {
   const renderer = rendererLaunch(join(outDir, 'renderer'))
   const main = processLaunch(join(outDir, 'main'), 'index.js')
-  const server = processLaunch(join(outDir, 'main'), 'studio-server.js')
+  const server = processLaunch(join(outDir, 'main'), 'studio-server.js', { entryLoadsAtOnce: true })
   return {
     'launch.renderer.eager_bytes': { value: renderer.eagerBytes, unit: 'bytes' },
     'launch.renderer.entry_bytes': { value: renderer.entry.size, unit: 'bytes' },

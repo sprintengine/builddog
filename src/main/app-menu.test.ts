@@ -8,8 +8,15 @@ vi.mock('electron', () => ({
 }))
 
 const { APP_MENU_BAR_IDS, appMenuBarLabel } = await import('../shared/app-menu-bar')
-const { createAppMenu, setAfterWindowZoom, setChatWindowsForCloseChord, zoomWindowContents, zoomWithWheel } =
-  await import('./app-menu')
+const {
+  DEFAULT_WINDOW_ZOOM_FACTOR,
+  DEFAULT_WINDOW_ZOOM_LEVEL,
+  createAppMenu,
+  setAfterWindowZoom,
+  setChatWindowsForCloseChord,
+  zoomWindowContents,
+  zoomWithWheel,
+} = await import('./app-menu')
 
 type Item = {
   id?: string
@@ -80,7 +87,7 @@ test('the numeric keypad zooms the window too, through items the menu does not l
     press('CmdOrCtrl+numsub')
     expect(level).toBe(0.5)
     press('CmdOrCtrl+num0')
-    expect(level).toBe(0)
+    expect(level).toBe(DEFAULT_WINDOW_ZOOM_LEVEL)
   } finally {
     windows.delete(7)
   }
@@ -159,11 +166,27 @@ test("zooming a window steps its own zoom, then lets the browser pane put its pa
     zoomWindowContents(contents, -1)
     expect(level).toBe(0.5)
     zoomWindowContents(contents, 0)
-    expect(level).toBe(0)
-    expect(after).toEqual([0.5, 1, 0.5, 0])
+    expect(level, 'Actual Size comes back to the default').toBe(DEFAULT_WINDOW_ZOOM_LEVEL)
+    expect(after).toEqual([0.5, 1, 0.5, DEFAULT_WINDOW_ZOOM_LEVEL])
   } finally {
     setAfterWindowZoom(null)
   }
+})
+
+test('a window opens one zoom step below 100%, and steps from there land on whole steps', () => {
+  expect(DEFAULT_WINDOW_ZOOM_LEVEL).toBe(-0.5)
+  expect(DEFAULT_WINDOW_ZOOM_FACTOR).toBeCloseTo(0.913, 3)
+  // The level Chromium reads back from the default factor is a hair off the
+  // grid; one step in must still be exactly 100%.
+  let level = Math.log(DEFAULT_WINDOW_ZOOM_FACTOR) / Math.log(1.2)
+  const contents = {
+    getZoomLevel: () => level,
+    setZoomLevel: (next: number) => {
+      level = next
+    },
+  } as unknown as Electron.WebContents
+  zoomWindowContents(contents, 1)
+  expect(level).toBe(0)
 })
 
 test('on Windows and Linux Ctrl+W leaves the last chat window open, and the menu item still closes it', () => {

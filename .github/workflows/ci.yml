@@ -263,7 +263,9 @@ jobs:
   # forwarding turned off, the system ssh, the askpass shim, the pinned Node
   # downloaded and streamed, a managed server started, a session dropped
   # mid-turn, and the relay's tcp streams; and the install scripts under
-  # busybox. Docker is on the hosted Linux runners.
+  # busybox. Also the WebSocket codec's compression through an SSH tunnel in
+  # the same container, driven by Node and by headless Chromium. Docker is on
+  # the hosted Linux runners.
   ssh-machines:
     name: SSH machines (dockerized sshd)
     if: ${{ inputs.release_gate || github.event_name == 'workflow_dispatch' || github.event.repository.private == false }}
@@ -301,6 +303,10 @@ jobs:
           done
           exit 1
 
+      # The compression suite drives a real browser through the tunnel.
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+
       - name: SSH machine suites
         env:
           STUDIO_TEST_DOCKER: '1'
@@ -311,6 +317,7 @@ jobs:
           src/main/environments/ssh/ssh-environment.docker.test.ts
           src/main/environments/ssh/ssh-variants.docker.test.ts
           src/main/environments/ssh/ssh-extensions.docker.test.ts
+          src/main/environments/ssh/ssh-websocket-deflate.docker.test.ts
           src/main/environments/container/container-machines.docker.test.ts
 
   # The cut-overs' proof (tests/cross-client/main.ts): one real server build

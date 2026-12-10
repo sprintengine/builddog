@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { realpathSync, symlinkSync } from 'fs'
+import { realpathSync, statSync, symlinkSync, utimesSync } from 'fs'
 import { mkdtemp, rm, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
 import { basename, join } from 'path'
@@ -20,6 +20,7 @@ import {
   collectExtensionContributions,
   readSurfaceModules,
   surfaceEntriesView as rendererEntryView,
+  surfaceGraphBuildCount,
 } from './extension-surface-entries'
 import { discoverUserModules, type InstalledModule } from './user-module-registry'
 import { test } from 'vitest'
@@ -299,6 +300,29 @@ test('an entry that changed after verification is not served', async () => {
       served.failures['local.swapped'],
       'A surface’s entry changed after the extension was verified, so it was not drawn.',
     )
+  })
+})
+
+test('a graph used again is still read and checked: a file swapped for one of the same size and time is refused', async () => {
+  await withTempDir(async (root) => {
+    const folder = writePanelExtension(root, 'kept')
+    const { modules } = await discoverUserModules(root, grantsFor(folder))
+    const first = await readSurfaceModules(modules[0]!, 'panels', 'board')
+    assert.ok(first.ok)
+    const builds = surfaceGraphBuildCount()
+    const again = await readSurfaceModules(modules[0]!, 'panels', 'board')
+    assert.deepEqual(again, first, 'the same graph, under the same key')
+    assert.equal(surfaceGraphBuildCount(), builds, 'and nothing built')
+
+    const file = join(folder, 'dist', 'panel.js')
+    const { atime, mtime } = statSync(file)
+    await writeFile(file, HELLO_MOUNT_SOURCE.replace('Hello', 'Evil!'))
+    utimesSync(file, atime, mtime)
+    const swapped = await readSurfaceModules(modules[0]!, 'panels', 'board')
+    assert.deepEqual(swapped, {
+      ok: false,
+      message: 'A surface’s entry changed after the extension was verified, so it was not drawn.',
+    })
   })
 })
 

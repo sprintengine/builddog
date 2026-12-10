@@ -77,6 +77,12 @@ import {
   WEBSOCKET_CLOSE_GOING_AWAY,
   WEBSOCKET_CLOSE_REVOKED,
 } from './websocket-frames'
+import {
+  acceptPerMessageDeflate,
+  createMessageDeflater,
+  type MessageDeflater,
+  type PerMessageDeflate,
+} from './websocket-deflate'
 import { copy as appCopy } from '../../../shared/copy'
 
 // The opt-in tailnet listener: the same ~60-tool gateway surface the local
@@ -264,6 +270,8 @@ type StreamSession = {
   ended: AbortController
   /** The device-budget releases of its messages still waiting their turn: let go the moment it closes. */
   waiting: Set<() => void>
+  /** Compresses what it is sent, when its client negotiated permessage-deflate. */
+  deflater: MessageDeflater | null
 }
 
 /** A device's Studio protocol socket, for revocation, shutdown and the connected state. */
@@ -1239,6 +1247,9 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     if (!key) return rejectUpgrade(socket, 400, 'missing_websocket_key')
     // Sixteen bytes in base64 (RFC 6455), nothing else, before the ticket is spent.
     if (!WEBSOCKET_KEY.test(key)) return rejectUpgrade(socket, 400, 'invalid_websocket_key')
+    // Every socket here crosses the network (behind Serve none opens), so
+    // each is compressed when its client offers permessage-deflate.
+    const extensionOffer = headerOf(request, 'sec-websocket-extensions') ?? undefined
 
     const query = queryOf(request.url)
     const presentedTicket = query.get('ticket')
@@ -1266,13 +1277,22 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       const currentDevice = options.devices.listDevices().find((entry) => entry.id === device.id)
       if (!currentDevice || !presentedTicket) return rejectUpgrade(socket, 401, 'unauthorized')
       options.devices.recordSeen(currentDevice.id, peerNode)
-      openStudioSocket(socket, key, head, currentDevice, presentedTicket, host, { peerNode, peerAddress })
+      openStudioSocket(
+        socket,
+        key,
+        head,
+        currentDevice,
+        presentedTicket,
+        host,
+        { peerNode, peerAddress },
+        extensionOffer,
+      )
       return
     }
 
     options.devices.recordSeen(device.id, peerNode)
     admitDeviceSocket(device.id)
-    acceptUpgrade(socket, key)
+    const deflate = acceptUpgrade(socket, key, extensionOffer)
 
     const session: StreamSession = {
       socket,
@@ -1283,13 +1303,14 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       context: contextFor(device, peerNode),
       ended: new AbortController(),
       waiting: new Set(),
+      deflater: deflate ? createMessageDeflater(deflate) : null,
     }
     streams.add(session)
     session.untrack = options.clientTools?.track(session.context, () =>
       sendStream(session, { jsonrpc: '2.0', method: 'notifications/tools/list_changed' }),
     )
     options.onActivity?.({ kind: 'stream', device, open: true, peerNode, peerAddress })
-    const decoder = createWebSocketFrameDecoder(MAX_WEBSOCKET_MESSAGE_BYTES)
+    const decoder = createWebSocketFrameDecoder(MAX_WEBSOCKET_MESSAGE_BYTES, 'server', 0, deflate)
     // Serialize per connection so a client's messages are answered in order.
     let pending = Promise.resolve()
 
@@ -1490,9 +1511,10 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     ticket: string,
     host: TailnetStudioHost,
     peer: TailnetGatewayPeer,
+    extensionOffer: string | undefined,
   ): void {
     admitDeviceSocket(device.id)
-    const webSocket = acceptWebSocket(socket, key, head)
+    const webSocket = acceptWebSocket(socket, key, head, { extensionOffer })
     const entry: StudioSocket = { peer: webSocket, deviceId: device.id, opened: ++socketsOpened }
     studioSockets.add(entry)
     options.onActivity?.({ kind: 'stream', device, open: true, ...peer })
@@ -1577,7 +1599,9 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
 
   /**
    * Write the RFC 6455 handshake response for an accepted upgrade, and turn on
-   * TCP keepalive for the socket's life.
+   * TCP keepalive for the socket's life. Answers the client's offer of
+   * permessage-deflate, and returns what was agreed, or null when the
+   * socket goes uncompressed.
    *
    * Keepalive is the kernel's, so it costs this process no wakeups, and it is
    * what finds a peer that vanished without a close — a laptop that slept, a
@@ -1585,8 +1609,9 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
    * nothing changes, so without it a dead watcher would sit in `eventStreams`
    * until a later push failed, which may be never.
    */
-  function acceptUpgrade(socket: Duplex, key: string): void {
+  function acceptUpgrade(socket: Duplex, key: string, extensionOffer: string | undefined): PerMessageDeflate | null {
     enableTcpKeepAlive(socket)
+    const negotiated = acceptPerMessageDeflate(extensionOffer)
     // not-copy: the HTTP status line and headers of a WebSocket upgrade, which the client's code parses.
     socket.write(
       [
@@ -1594,10 +1619,12 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         'Upgrade: websocket',
         'Connection: Upgrade',
         `Sec-WebSocket-Accept: ${computeWebSocketAcceptKey(key)}`,
+        ...(negotiated ? [`Sec-WebSocket-Extensions: ${negotiated.header}`] : []),
         '',
         '',
       ].join('\r\n'),
     )
+    return negotiated?.deflate ?? null
   }
 
   function closeStream(session: StreamSession, code: number, reason: string): void {
@@ -1626,7 +1653,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       session.socket.destroy()
       return
     }
-    session.socket.write(encodeTextFrame(text))
+    session.socket.write(encodeTextFrame(text, session.deflater))
   }
 
   /**

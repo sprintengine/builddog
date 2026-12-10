@@ -1918,7 +1918,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       () => conversationOwner.shutdown(),
       // A lease or return in flight finishes its write, and each pool's
       // container lock is given up so another Studio can take it over.
-      () => worktrees.pool.shutdown({ waitMs: WORKTREE_QUIT_WAIT_MS }),
+      () => {
+        worktrees.stopSweeps()
+        return worktrees.pool.shutdown({ waitMs: WORKTREE_QUIT_WAIT_MS })
+      },
       () => {
         for (const stop of stopFollowingWatchedChats.splice(0)) stop()
         pullRequests.dispose()

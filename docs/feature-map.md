@@ -284,10 +284,12 @@ Tests: `src/main/automation/conversation-chat-tools.test.ts`, `src/main/automati
 **Worktree pool** (`worktree.lease`, Settings ▸ Worktrees): `src/main/worktree-pool/worktree-pool-service.ts`
 (lease `pool-lease.ts`, return `pool-return.ts`, give-back `pool-idle.ts`), wired in
 `src/server/core/studio-worktree-pool.ts`; the agent worktree cleanup in `src/main/agent-worktree-cleanup.ts`,
-scheduled by `src/renderer/src/hooks/useAgentWorktreeCleanup.ts`; Settings in
+scheduled by `src/main/agent-worktree-sweeps.ts` on the server, with its plan in
+`src/shared/agent-worktree-cleanup-plan.ts`; Settings in
 `src/renderer/src/components/settings/WorktreesSettingsTab.tsx`. Wire: `worktrees.*`
 (`packages/studio-protocol/src/worktrees.ts`). Doc: `docs/design/worktree-pool.md`.
-Tests: `src/main/worktree-pool/worktree-pool-service.test.ts`, `src/main/agent-worktree-cleanup.test.ts`.
+Tests: `src/main/worktree-pool/worktree-pool-service.test.ts`, `src/main/agent-worktree-cleanup.test.ts`,
+`src/main/agent-worktree-sweeps.test.ts`.
 
 ## Other machines
 
@@ -927,7 +929,9 @@ was last counted and asks again once the logs are read (`src/renderer/src/compon
 
 **App rail** (Home, Extensions, and at its foot the update glyph, Settings and the account):
 `src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
-`SidebarAccountBar.tsx` at its foot; the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
+`SidebarAccountBar.tsx` at its foot. With the chat list hidden, Home brings it out beside the rail (the hover and
+keyboard reveal in `src/renderer/src/components/workspace/sidebarHoverReveal.tsx`, which the window's left edge
+also calls); the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
 to update waits for the agents that are working, ten minutes at most, and a press while it waits is Update now
 (`src/main/update-service.ts`, counted by `whatQuitStops` in `src/main/app-services.ts`). The
 account button's face (the app's logo; there is nothing to sign in to) in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu

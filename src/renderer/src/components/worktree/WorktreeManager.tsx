@@ -606,7 +606,7 @@ export default function WorktreeManager({
     })
   }
 
-  // The same sweep the app runs unattended (useAgentWorktreeCleanup), run now.
+  // The same sweep the server runs unattended (main/agent-worktree-sweeps.ts), run now.
   const handleCleanup = async () => {
     await runWorktreeAction(appCopy.worktree.worktreeManager.cleaningUpMergedAgentWorktrees, async () => {
       const store = useWorkspaceStore.getState()

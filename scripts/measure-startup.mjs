@@ -37,6 +37,10 @@ import vm from 'node:vm'
 import { rendererLaunch } from './perf/launch-size.mjs'
 import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
 
+// The app can still be writing to its profile for a moment after it has
+// closed, which made a single attempt fail now and then with ENOTEMPTY.
+const REMOVE_PROFILE = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }
+
 const require = createRequire(import.meta.url)
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const RUN_TIMEOUT_MS = 60_000
@@ -104,11 +108,11 @@ async function reportStartup() {
             `${report.complete ? '' : ` (incomplete: ${report.missing.join(', ')})`}`,
         )
       } finally {
-        if (!sharedProfile) rmSync(profileDir, { recursive: true, force: true })
+        if (!sharedProfile) rmSync(profileDir, REMOVE_PROFILE)
       }
     }
   } finally {
-    if (sharedProfile) rmSync(sharedProfile, { recursive: true, force: true })
+    if (sharedProfile) rmSync(sharedProfile, REMOVE_PROFILE)
   }
 
   const summary = summarize(runs, chunk)

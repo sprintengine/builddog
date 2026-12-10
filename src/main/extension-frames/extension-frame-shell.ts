@@ -37,6 +37,14 @@ export function createStagedFrames(): StagedFrames {
   return {
     stage(hash, html) {
       if (typeof hash !== 'string' || !EXTENSION_FRAME_HASH_PATTERN.test(hash) || typeof html !== 'string') return false
+      // The same text as a document already kept under this hash, whose bytes
+      // were hashed when it was kept: equal text is equal bytes, so it is not
+      // hashed again. Anything else is hashed below.
+      if (documents.get(hash) === html) {
+        documents.delete(hash)
+        documents.set(hash, html)
+        return true
+      }
       if (Buffer.byteLength(html, 'utf8') > MAX_DOCUMENT_BYTES) return false
       if (createHash('sha256').update(html, 'utf8').digest('hex') !== hash) return false
       documents.delete(hash)

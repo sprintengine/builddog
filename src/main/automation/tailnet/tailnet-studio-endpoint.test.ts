@@ -399,6 +399,8 @@ async function toolStream(port: number, token: string): Promise<{ socket: WebSoc
     socket.addEventListener('open', () => resolve())
     socket.addEventListener('error', () => reject(new Error('the stream did not open')))
   })
+  // Node's WebSocket offers permessage-deflate, and a socket over the tailnet takes it.
+  assert.equal(socket.extensions, 'permessage-deflate; client_no_context_takeover')
   cleanups.push(() => socket.close())
   return { socket, closed }
 }

@@ -720,9 +720,18 @@ walks. Its anatomy:
    `border-r`: the traffic lights are wider than the rail, so an edge that ran
    the whole height drew a line straight through the green light. Across the
    title row the rail and the chrome beside it are one unbroken band. With
-   the sidebar hidden the rail stays, the same hairline is its own right
-   edge from the same height, and its first square shows the sidebar again.
-8. **A square with news wears the badge's corner count** (2026-09-07) — an
+   the sidebar hidden the rail stays, and the same hairline is its own right
+   edge from the same height. Resting on Home, or reaching it with the
+   keyboard, brings the sidebar out beside the rail for a moment; the
+   control that shows it for good stands in the title strip beside the
+   traffic lights, in both states.
+8. **The rail has no ground of its own** (ruled 2026-12-09). It takes the
+   ground of whatever stands beside it, in every theme and window material:
+   the sidebar's while the sidebar shows, so the rail, the sidebar and the
+   title strip above them read as one surface, and the chat's while the
+   sidebar is hidden, so the rail, the title strip and the chat read as one.
+   That is why the rail need not be as wide as the traffic lights.
+9. **A square with news wears the badge's corner count** (2026-09-07) — an
    unread activity count. Home counts chats wanting you (blocked on a prompt, crashed, or
    finished while you were away) other than the one on screen; Automations
    counts scheduled runs that ended while its door was closed; Extensions
@@ -732,7 +741,7 @@ walks. Its anatomy:
    thing still waiting on the person stays counted. Never a toast: a glass card for every
    chat that finished would be over the top, and the count is what says "come
    back here" without interrupting.
-9. **Each product drawer row wears its own count, and the square is their sum**
+10. **Each product drawer row wears its own count, and the square is their sum**
    (2026-09-08). The Extensions square used to read everything under it the
    moment the section opened, and the drawer that appeared said nothing about
    which row the news belonged to — a count that vanished on the click it
@@ -752,7 +761,7 @@ walks. Its anatomy:
    reads its own cards as it mounts, and marks the ones that were new with
    the New mark, so what the count pointed at is still on screen when the
    person arrives.
-10. **The Settings gear counts the updates waiting inside Settings** (owner
+11. **The Settings gear counts the updates waiting inside Settings** (owner
    ruling 2026-09-25): an agent CLI behind its release, and a newer
    BuildDog. The same corner counter, and the same count follows the
    person in — onto General or Agents in the Settings nav, onto the machine's

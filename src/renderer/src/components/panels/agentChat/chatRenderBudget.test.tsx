@@ -7,6 +7,7 @@ import type {
   ConversationSessionFrame,
   ConversationSubscribeInput,
 } from '../../../../../shared/conversation-runtime'
+import { copy } from '../../../../../shared/copy'
 import { installRenderCounter, type RenderCounter } from '../../../../../../tests/render-counter'
 import { installStudioLoopback } from '../../../../../../tests/studio-chat-loopback'
 
@@ -325,6 +326,8 @@ async function mountChat(events: ConversationEvent[]) {
         userEvent: 'input.type',
       })
     },
+    // The caret alone, as an arrow key or a click moves it.
+    moveCaret: (position: number) => editor().dispatch({ selection: { anchor: position }, userEvent: 'select' }),
     enter: () =>
       host
         .querySelector<HTMLElement>('.cm-content')!
@@ -570,6 +573,56 @@ test('typing into a long chat redraws the composer, not the transcript', async (
       // memoized).
       expect(chat.counter.totalRenders()).toBeLessThanOrEqual(700)
     }
+  } finally {
+    await chat.unmount()
+  }
+}, 120_000)
+
+test('moving the caret in a long chat redraws nothing until it enters or leaves a trigger word', async () => {
+  const chat = await mountChat(history(200))
+  try {
+    const text = 'Why does the cache miss on @src and the second checkout?'
+    await chat.act(async () => chat.type(text))
+    await chat.settle()
+    const mentionMenu = () =>
+      chat.dom.window.document.querySelector(
+        `[aria-label="${copy.panels.agentChat.composerContextPicker.mentionAWorkspaceFile}"]`,
+      )
+    expect(mentionMenu()).toBeNull()
+    chat.counter?.reset()
+    // Twenty presses of the left arrow through plain words.
+    for (let step = 1; step <= 20; step++) await chat.act(async () => chat.moveCaret(text.length - step))
+    await chat.settle()
+    if (process.env.CHAT_BENCH_REPORT) {
+      process.stderr.write(
+        `\nCARET commits=${chat.counter?.commits} renders=${chat.counter?.totalRenders()} body=${chat.counter?.renders('ConversationChatBody')}\n`,
+      )
+      process.stderr.write(
+        (chat.counter?.table() ?? [])
+          .slice(0, 40)
+          .map(([name, count]) => `  ${name}: ${count}`)
+          .join('\n') + '\n',
+      )
+    }
+    if (chat.counter) {
+      expect(chat.counter.renders('ConversationChatBody')).toBe(0)
+      expect(chat.counter.totalRenders()).toBe(0)
+    }
+    // Into the mention, out of it, and back, with the text unchanged: the menu
+    // opens, filters on what lies before the caret, and closes again.
+    const mention = text.indexOf('@src')
+    await chat.act(async () => chat.moveCaret(mention + 3))
+    await chat.settle()
+    expect(mentionMenu()).not.toBeNull()
+    await chat.act(async () => chat.moveCaret(mention + 4))
+    await chat.settle()
+    expect(mentionMenu()).not.toBeNull()
+    await chat.act(async () => chat.moveCaret(text.length))
+    await chat.settle()
+    expect(mentionMenu()).toBeNull()
+    await chat.act(async () => chat.moveCaret(mention + 1))
+    await chat.settle()
+    expect(mentionMenu()).not.toBeNull()
   } finally {
     await chat.unmount()
   }

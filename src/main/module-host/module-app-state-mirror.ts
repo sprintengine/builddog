@@ -1,5 +1,5 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 
 // Every extension's Settings values: the `module:<id>` namespaces its
 // Settings section writes from its frame (`settings.set`, through the host's
@@ -15,7 +15,14 @@ import { dirname, join } from 'node:path'
 
 export const MODULE_APP_STATE_FILE = 'module-app-state.json'
 const NAMESPACE_PREFIX = 'module:'
+/** How often the file is checked when its folder cannot be watched. */
 const WATCH_INTERVAL_MS = 1000
+/**
+ * How often the file is checked while its folder is watched. A file watch can
+ * miss a change (a network drive, a burst of events coalesced away), so a slow
+ * check stays behind it.
+ */
+const WATCHED_FALLBACK_INTERVAL_MS = 30_000
 
 type Namespaces = Record<string, Record<string, unknown>>
 
@@ -63,12 +70,14 @@ export function createModuleAppStateMirror(options: {
   filePath: string
   /** Watch the file for a push another process wrote. Defaults to true. */
   watchFile?: boolean
+  /** How often the file is checked, whether or not its folder is watched (tests). */
   watchIntervalMs?: number
 }): ModuleAppStateStore & { dispose(): void } {
   let namespaces: Namespaces | null = null
   const listeners = new Map<string, Set<(values: Readonly<Record<string, unknown>>) => void>>()
   const anyListeners = new Set<(moduleId: string) => void>()
   let watching: ReturnType<typeof setInterval> | null = null
+  let folderWatch: FSWatcher | null = null
   // What the file looked like when last read or written, so a read with no
   // watch running still notices a push another process wrote since.
   let seen: string | null = null
@@ -118,19 +127,41 @@ export function createModuleAppStateMirror(options: {
     return changed
   }
 
-  // Poll the file's signature against the one last read or written rather
+  // Compare the file's signature with the one last read or written rather
   // than using fs.watchFile: watchFile takes its baseline from its first
   // asynchronous stat, so a push another process writes before that stat lands
   // becomes the baseline and is never reported. Comparing against `seen` has
   // no baseline to race.
+  //
+  // The check runs when the folder says the file changed. A write replaces the
+  // file by a rename, so the folder is watched rather than the file, whose
+  // watch would end with the first rename. Where the folder cannot be watched
+  // the check runs every second, as it always did before.
+  const check = (): void => {
+    if (fileSignature() !== seen) adopt(read())
+  }
   const startWatching = (): void => {
     if (watching || options.watchFile === false) return
-    watching = setInterval(() => {
-      if (fileSignature() !== seen) adopt(read())
-    }, options.watchIntervalMs ?? WATCH_INTERVAL_MS)
+    const name = basename(options.filePath)
+    try {
+      folderWatch = watch(dirname(options.filePath), { persistent: false }, (_event, changed) => {
+        if (!changed || changed.toString() === name) check()
+      })
+      // A watch that fails later leaves the slow check to carry on alone.
+      folderWatch.on('error', () => {
+        folderWatch?.close()
+        folderWatch = null
+      })
+    } catch {
+      folderWatch = null
+    }
+    const interval = options.watchIntervalMs ?? (folderWatch ? WATCHED_FALLBACK_INTERVAL_MS : WATCH_INTERVAL_MS)
+    watching = setInterval(check, interval)
     watching.unref?.()
   }
   const stopWatching = (): void => {
+    folderWatch?.close()
+    folderWatch = null
     if (!watching) return
     clearInterval(watching)
     watching = null

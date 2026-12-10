@@ -44,6 +44,8 @@ function harness() {
   const backlogWatchers = new Set();
   let nextTimer = 0;
   const appState = new Set();
+  // The clock that the app-state watch reads, moved by the test.
+  let clock = 0;
   const react = {
     createContext: () => ({ Provider: "Provider" }),
     useContext: () => provided,
@@ -105,12 +107,20 @@ function harness() {
         if (name === "react-native")
           return {
             AppState: {
+              currentState: "active",
               addEventListener: (_event, listener) => {
                 appState.add(listener);
                 return { remove: () => appState.delete(listener) };
               },
             },
           };
+        if (name.endsWith("/components/appForeground")) {
+          const real = localRequire(name);
+          return {
+            ...real,
+            watchReturnFromBackground: (source, onReturn) => real.watchReturnFromBackground(source, onReturn, () => clock),
+          };
+        }
         if (name.endsWith("/components/Toast")) return { useToast: () => ({ show() {} }) };
         if (name.endsWith("/api/desktopReads")) {
           return {
@@ -169,7 +179,10 @@ function harness() {
       for (const fn of [...backlogWatchers]) fn();
     },
     backlogWatchers,
-    foreground() {
+    /** The app leaves the front in `state` for `awayMs`, and comes back. */
+    foreground({ awayMs = 60_000, state = "background" } = {}) {
+      for (const listener of [...appState]) listener(state);
+      clock += awayMs;
       for (const listener of [...appState]) listener("active");
     },
   };
@@ -214,6 +227,11 @@ test("a screen that draws from the snapshot has it read at once, again when the 
   await tick();
   h.render();
   assert.equal(h.reads.snapshot, 3, "read when the desktop says it moved, and on foreground, while it is open");
+  h.foreground({ awayMs: 500, state: "inactive" });
+  h.foreground({ awayMs: 5_000 });
+  await tick();
+  h.render();
+  assert.equal(h.reads.snapshot, 3, "a glance at the notification shade, or a few seconds away, reads nothing");
   release();
   release();
   h.render();

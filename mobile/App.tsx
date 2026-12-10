@@ -13,6 +13,7 @@ import { NoticesProvider } from "./src/features/notices/NoticesContext";
 import { readTailnetIdentity, withTailnetScopes } from "./src/api/tailnetControlClient";
 import { withEnvironmentId, withMachineMark, withTransportDeclaration } from "./src/api/tailnetTransport";
 import { ToastProvider } from "./src/components/Toast";
+import { watchReturnFromBackground } from "./src/components/appForeground";
 import { AppUpdateProvider } from "./src/features/updates/useAppUpdate";
 import { startSentPhotoCopies } from "./src/storage/sentPhotoCopies";
 import { RichRendererHost } from "./src/components/document/rich/RichRendererHost";
@@ -182,12 +183,12 @@ function AppShell() {
       );
     };
     void refreshDeclarations();
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void refreshDeclarations();
-    });
+    // Only a return from a real spell in the background asks again. A glance
+    // at the notification shade leaves every desktop as it was.
+    const stopWatching = watchReturnFromBackground(AppState, () => void refreshDeclarations());
     return () => {
       live = false;
-      subscription.remove();
+      stopWatching();
     };
     // Reads the ref, so a new pairing is picked up on the next foreground
     // rather than re-running for every list change.

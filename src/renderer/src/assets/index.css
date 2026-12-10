@@ -3176,6 +3176,14 @@ body[data-selection-pane-focused]
   border-bottom-right-radius: 0;
 }
 
+/* With the chat list hidden, the rail, the title strip and the chat are one
+   ground (owner ruling 2026-12-09), so the card's top-left corner is not a
+   corner either: the tab at the top row's left end squares it, and no notch of
+   another colour shows beside the traffic lights. */
+[data-rail-joined] .flexlayout__layout .flexlayout__tab:has(.band-clear[data-band-start-corner]) {
+  border-top-left-radius: 0;
+}
+
 /* The strips on the layout's top row (WorkspaceLayout marks them) float over
    their card rather than standing above it (owner ruling 2026-11-08), so a chat
    has the whole height of the window to write on. Taken out of the flow, the

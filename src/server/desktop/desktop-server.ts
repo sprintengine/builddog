@@ -755,7 +755,13 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         // A lease or return in flight finishes its write, and each pool's
         // container lock is given up so another Studio can take it over.
         // Within the shell's drain budget, so the legs after it still run.
-        ['worktree pool', () => core.worktrees.pool.shutdown({ waitMs: WORKTREE_QUIT_WAIT_MS })],
+        [
+          'worktree pool',
+          () => {
+            core.worktrees.stopSweeps()
+            return core.worktrees.pool.shutdown({ waitMs: WORKTREE_QUIT_WAIT_MS })
+          },
+        ],
         ['command lists', () => domains.conversationCommands.dispose()],
         ['workspace registry (final)', () => workspaceSyncService.flush()],
         ['modules', () => modules.shutdown()],
