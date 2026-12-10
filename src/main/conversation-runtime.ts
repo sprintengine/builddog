@@ -427,6 +427,10 @@ export type ConversationRuntimeOptions = {
   // every chat, from whichever client, is told where it is. Left out, chats
   // start without one.
   knowledgeBaseFor?: (chat: { workspaceId: string; workspaceRoot: string }) => Promise<ChatKnowledgeBase | null>
+  // What answers a chat's request yes on the chat's own account, after a
+  // remembered rule and its permission mode: the label the answer is shown
+  // with, or null to leave it to the person. Dog's switches (shared/dog.ts).
+  chatApproves?: (chat: { workspaceId: string; agentId: string }, request: PermissionModeRequest) => string | null
   // Extensions' agent hooks (server/extensions/hooks/extension-hooks.ts), run
   // on a chat's tool calls as the chat's starter (`chatInvoker`).
   extensionHooks?: ExtensionHooks
@@ -604,6 +608,7 @@ export class ConversationRuntime {
   private readonly resolveSkills: ConversationSkillsResolver
   private readonly prepareChatFolder: NonNullable<ConversationRuntimeOptions['prepareChatFolder']>
   private readonly knowledgeBaseFor: ConversationRuntimeOptions['knowledgeBaseFor']
+  private readonly chatApproves: ConversationRuntimeOptions['chatApproves']
   // The knowledge-base notices each chat has been told, by its transcript.
   private readonly knowledgeNoticesSaid = new Set<string>()
   private readonly heldChatMode: ConversationRuntimeOptions['heldChatMode']
@@ -749,6 +754,7 @@ export class ConversationRuntime {
     this.starterInvoker = options.starterInvoker
     this.prepareChatFolder = options.prepareChatFolder ?? (() => Promise.resolve({ ok: true }))
     this.knowledgeBaseFor = options.knowledgeBaseFor
+    this.chatApproves = options.chatApproves
     this.worktreeLeases = options.worktreeLeases ?? worktreeLeases
     this.approvalRules = options.approvalRules ?? new ConversationApprovalRuleStore()
     this.attachmentStore = options.attachmentStore ?? new ConversationAttachmentStore()
@@ -3455,7 +3461,9 @@ export class ConversationRuntime {
       const mode = session.permissionPreset
       const label =
         rule?.label ??
-        (permissionModeAllows(mode, request, session.workspaceRoot) ? permissionModeApprovalLabel(mode!) : null)
+        (permissionModeAllows(mode, request, session.workspaceRoot) ? permissionModeApprovalLabel(mode!) : null) ??
+        this.chatApproves?.({ workspaceId: session.workspaceId, agentId: session.agentId }, request) ??
+        null
       if (
         label &&
         session.approvalRequests.has(requestId) &&

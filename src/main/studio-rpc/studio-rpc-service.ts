@@ -1,5 +1,6 @@
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { StudioTerminalAgents } from '../../server/terminals/terminal-agents'
+import type { StudioDog } from '../../server/core/studio-dog'
 import type { FileViews } from '../../server/file-views/file-views'
 import type { AgentSurfaces } from '../../server/agent-surfaces/agent-surfaces'
 import type { AgentSyncService } from '../../server/agent-sync/agent-sync-service'
@@ -279,6 +280,8 @@ export type StudioRpcServiceOptions = {
   chatLifecycle?: StudioChatLifecycleDomain
   /** The files chats' agents showed, read and saved from the chat (`file-views`). */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** Dog's chat. Advertised as `dog` only when given. */
+  dog?: Pick<StudioDog, 'ensure'>
   /** The surfaces that chats' agents drew, for every client. */
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
   /** Sync of the agents' instructions with the paired machines (`agent-sync`): a desktop's. */
@@ -588,6 +591,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.schedules ? { schedules: options.schedules } : {}),
       ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
       ...(options.fileViews ? { fileViews: options.fileViews } : {}),
+      ...(options.dog ? { dog: options.dog } : {}),
       ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
       ...(options.agentSync ? { agentSync: options.agentSync } : {}),
       ...(options.canvas ? { canvas: options.canvas } : {}),

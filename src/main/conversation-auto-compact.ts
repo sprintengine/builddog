@@ -24,7 +24,8 @@ import { AUTO_COMPACT_MIN_TOKENS, type PromptCacheTtl } from '../shared/prompt-c
 
 // Its size floor, AUTO_COMPACT_MIN_TOKENS, lives beside the prompt cache's
 // reading (shared/prompt-cache.ts), where the marks that say a chat compacts
-// by itself read it too.
+// by itself read it too. Dog's chat has a floor of its own, from his settings
+// (shared/dog.ts).
 
 /**
  * How long before the cache expires a compaction is sent, by its lifetime. A
@@ -55,6 +56,8 @@ export type AutoCompactChat = {
   /** The chat's own choice, or null to follow the app-wide default. */
   autoCompactEnabled: boolean | null
   settled: boolean
+  /** The size floor for this chat, where it has one of its own (Dog's); AUTO_COMPACT_MIN_TOKENS otherwise. */
+  minTokens?: number
 }
 
 export type AutoCompactDeps = {
@@ -97,7 +100,8 @@ export function autoCompactPlan(
   const reading = session.promptCache
   // not-copy: a skip reason that only the scheduler and its tests read, and nothing shows it.
   if (!reading?.ttl || reading.expiresAt === null) return { kind: 'skip', reason: 'nothing cached' }
-  if ((reading.recacheTokens ?? 0) < AUTO_COMPACT_MIN_TOKENS) return { kind: 'skip', reason: 'small' }
+  if ((reading.recacheTokens ?? 0) < (chat.minTokens ?? AUTO_COMPACT_MIN_TOKENS))
+    return { kind: 'skip', reason: 'small' }
   const expiresAt = reading.expiresAt - AUTO_COMPACT_EXPIRY_SKEW_MS
   // not-copy: a skip reason that only the scheduler and its tests read, and nothing shows it.
   if (expiresAt - now < AUTO_COMPACT_MIN_REMAINING_MS) return { kind: 'skip', reason: 'too late' }

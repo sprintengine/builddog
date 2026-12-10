@@ -201,6 +201,14 @@ export type ConversationLaunchRequest = {
   prompt?: string
   name?: string
   /**
+   * A new chat's own name, kept as given: its first message does not title it
+   * (the registry locks a name that is not app-minted). Read only with
+   * `newChat` or `newChatIn`. Absent, the name the first message gives.
+   */
+  chatName?: string
+  /** The chat is Dog's (shared/dog.ts), marked on its agent's record. */
+  dog?: boolean
+  /**
    * Skill ids installed into the chat's working root before its session
    * starts, attached to the first message and kept on the chat as its skill
    * chips. An id no skill answers to refuses the launch (`unknown_skill`).
@@ -732,16 +740,18 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     let worktreeBranch = planned?.branchName ?? null
     let worktreeBase: string | null = null
     if (newChat) {
+      const chatName = request.chatName?.trim()
       derivedName =
-        firstTitle ??
-        nextNewChatName(
-          planned
-            ? []
-            : deps
-                .listWorkspaces()
-                .filter((other) => other.folderPath === chatFolder)
-                .map((other) => other.name ?? ''),
-        )
+        chatName ||
+        (firstTitle ??
+          nextNewChatName(
+            planned
+              ? []
+              : deps
+                  .listWorkspaces()
+                  .filter((other) => other.folderPath === chatFolder)
+                  .map((other) => other.name ?? ''),
+          ))
       try {
         const hooked = await runExtensionHook(
           deps.extensionHooks,
@@ -845,6 +855,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       ...(request.ownerModuleId?.trim() ? { ownerModuleId: request.ownerModuleId.trim() } : {}),
       ...(request.launchCommandId ? { launchCommandId: request.launchCommandId } : {}),
       startedBy,
+      ...(request.dog ? { dog: true as const } : {}),
       ...(newChat && request.scheduledAgentId?.trim() && request.scheduledAgentTag?.trim()
         ? { scheduledAgentTag: request.scheduledAgentTag.trim() }
         : {}),

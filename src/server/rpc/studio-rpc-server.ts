@@ -1,4 +1,5 @@
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
+import type { StudioDog } from '../core/studio-dog'
 import type { FileViews } from '../file-views/file-views'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { StudioEditorSaveHooks } from './studio-file-system'
@@ -72,6 +73,7 @@ import {
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_FILE_VIEWS_CAPABILITY,
+  STUDIO_DOG_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_CANVAS_BOARDS_CAPABILITY,
@@ -252,6 +254,8 @@ export type StudioRpcServerOptions = {
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
   /** The files chats' agents showed. Advertised as `file-views` only when given. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** Dog's chat. Advertised as `dog` only when given. */
+  dog?: Pick<StudioDog, 'ensure'>
   /** Sync of the agents' instructions with the paired machines. Advertised as `agent-sync` only when given. */
   agentSync?: AgentSyncService
   /** The machine's boards, for another device. Advertised as `canvas-boards` only when given. */
@@ -397,6 +401,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_CHAT_REST_SEEN_CAPABILITY ||
           (options.chatLifecycle !== undefined && options.backend.followed?.settle !== undefined)) &&
         (capability !== STUDIO_FILE_VIEWS_CAPABILITY || options.fileViews !== undefined) &&
+        (capability !== STUDIO_DOG_CAPABILITY || options.dog !== undefined) &&
         (capability !== STUDIO_AGENT_SURFACES_CAPABILITY || options.agentSurfaces !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_CANVAS_BOARDS_CAPABILITY || options.canvas !== undefined) &&
@@ -465,6 +470,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.schedules ? { schedules: options.schedules } : {}),
     ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
     ...(options.fileViews ? { fileViews: options.fileViews } : {}),
+    ...(options.dog ? { dog: options.dog } : {}),
     ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
     ...(options.agentSync ? { agentSync: options.agentSync } : {}),
     ...(options.canvas ? { canvas: options.canvas } : {}),
