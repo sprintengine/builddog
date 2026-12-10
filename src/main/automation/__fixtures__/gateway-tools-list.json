@@ -313,6 +313,10 @@
       "sha256": "68ad77672bd2ab7ae4eae846b9bd582d69e493f8bba664a0157061478f8e86a6"
     },
     {
+      "name": "container.places",
+      "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
+    },
+    {
       "name": "agent.launch",
       "sha256": "98f4d95e85e5a708a8e8ec1137856d726f00b20b0c0bf15e0018b1f40b6c166f"
     },
@@ -807,6 +811,10 @@
       "sha256": "68ad77672bd2ab7ae4eae846b9bd582d69e493f8bba664a0157061478f8e86a6"
     },
     {
+      "name": "container.places",
+      "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
+    },
+    {
       "name": "agent.launch",
       "sha256": "98f4d95e85e5a708a8e8ec1137856d726f00b20b0c0bf15e0018b1f40b6c166f"
     },
@@ -1019,6 +1027,10 @@
     {
       "name": "cli.runtime.list",
       "sha256": "68ad77672bd2ab7ae4eae846b9bd582d69e493f8bba664a0157061478f8e86a6"
+    },
+    {
+      "name": "container.places",
+      "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
     },
     {
       "name": "agent.status",

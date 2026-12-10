@@ -138,15 +138,16 @@ export class ContainerMachines {
 
   /**
    * Run a script on a host. On an SSH machine ssh may need to ask (a
-   * passphrase), so the dialogs listen first.
+   * passphrase), so the dialogs listen first, unless the run is `quiet`, when
+   * nothing may ask the person anything.
    */
   private run(
     host: ContainerHost,
     script: string,
     timeoutMs: number,
-    options: { input?: Buffer; holdUntil?: string } = {},
+    { quiet, ...options }: { input?: Buffer; holdUntil?: string; quiet?: boolean } = {},
   ) {
-    const ask = host.kind === 'ssh'
+    const ask = host.kind === 'ssh' && quiet !== true
     return (ask ? this.deps.machines.readyToAsk() : Promise.resolve()).then(() =>
       runOnHost(this.deps.machines.hostRunner(host), script, { timeoutMs, interactive: ask, ...options }),
     )
@@ -164,10 +165,15 @@ export class ContainerMachines {
   /**
    * Docker on a host, in words, whether the image a container gets now is
    * built there (under `context`, a container's own, else the host's default),
-   * and what is in it, or why that image cannot be worked out.
+   * and what is in it, or why that image cannot be worked out. A `quiet` ask
+   * never prompts the person, for a caller that is not a person (an agent).
    */
-  async status(host: ContainerHost, context: string | null = null): Promise<DockerStatus> {
-    const status = await this.dockerStatus(host, context)
+  async status(
+    host: ContainerHost,
+    context: string | null = null,
+    options: { quiet?: boolean } = {},
+  ): Promise<DockerStatus> {
+    const status = await this.dockerStatus(host, context, options.quiet === true)
     return this.serverMissing() ? { ...status, noServer: true } : status
   }
 
@@ -184,7 +190,7 @@ export class ContainerMachines {
     return true
   }
 
-  private async dockerStatus(host: ContainerHost, context: string | null): Promise<DockerStatus> {
+  private async dockerStatus(host: ContainerHost, context: string | null, quiet = false): Promise<DockerStatus> {
     const where = this.deps.hostLabel(host)
     const planned = await this.plannedImage()
     const plan = planned.ok
@@ -195,6 +201,7 @@ export class ContainerMachines {
         host,
         dockerStatusScript(planned.ok ? planned.image.tag : 'sprintengine-studio-agent:none', context),
         this.timing.statusMs,
+        { quiet },
       )
       const status = parseDockerStatus(result.stdout, where)
       if (status.state === 'unreachable' && lastLine(result)) this.log(`Docker on ${where}: ${lastLine(result)}`)

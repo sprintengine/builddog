@@ -90,7 +90,7 @@ import { createContainerChatRows } from './container-chat-rows'
 import { createContainerRelay } from './container-relay'
 import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
 import { createChatContainerRequests } from './chat-container-requests'
-import { parseChatContainerEntries, type ChatContainerAnswer } from '../../shared/containers'
+import { parseChatContainerEntries, type ChatContainerAnswer, type ContainerPlaceView } from '../../shared/containers'
 import { readStudioEnv } from '../../shared/studio-env'
 import { copy } from '../../shared/copy'
 
@@ -413,7 +413,20 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     panelOpenBudgets,
   })
   gateway = createStudioGateway(core, {
-    ...(chatContainerRequests ? { chatContainers: chatContainerRequests } : {}),
+    ...(chatContainerRequests
+      ? {
+          chatContainers: {
+            create: (input) => chatContainerRequests.create(input),
+            // Each place's status script has 30 seconds, and they are asked together.
+            places: () =>
+              rpc.call<ContainerPlaceView[]>(
+                SHELL_METHODS.containerPlaces,
+                {},
+                { timeoutMs: CONTAINER_PLACES_TIMEOUT_MS },
+              ),
+          },
+        }
+      : {}),
     // A chat's address is routed by the shell's environment registry, asked
     // each time: one registry, read where it is kept (environment-registry.ts).
     environmentRoutes: async (environmentId) => {
@@ -926,6 +939,8 @@ function serveShellAgentRequests(rpc: Parameters<ServerStart>[0]['rpc'], agents:
 const SSH_OPEN_TIMEOUT_MS = 20 * 60_000
 /** A chat's container: the image built on a place's first one, the clone, and the chat started in it. */
 const CHAT_CONTAINER_TIMEOUT_MS = 50 * 60_000
+/** How long the shell has to say where containers can be made. */
+const CONTAINER_PLACES_TIMEOUT_MS = 90_000
 /** An SSH stream's port that no `shell.ssh.open` answer claims within this is closed. */
 const SSH_PORT_UNCLAIMED_MS = 10_000
 

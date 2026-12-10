@@ -357,7 +357,7 @@ A chat's own container (made for it, stopped while it rests, started on send, re
 Setting up a place (this computer or a connected SSH machine: whether it can make containers, and Start Colima,
 Install Colima, Get Docker or the Linux install command): Settings ▸ Machines ▸ Containers,
 `src/renderer/src/components/settings/ContainerPlacesSection.tsx` and
-`src/renderer/src/components/settings/containerPlaces.ts`, with `installDocker` in
+`src/renderer/src/components/settings/containerPlaces.ts` (its line, `placeLine`, in `src/shared/containers.ts`), with `installDocker` in
 `src/main/environments/container/container-machines.ts`. The chat containers that no chat owns are listed there
 too, each with Delete (`unownedChatContainers` in `src/shared/containers.ts`), and each place's repository cache
 with its size and Clear cache (`repoCache` and `clearRepoCache` in
@@ -388,8 +388,10 @@ held by `ConversationScreen.tsx`). New chat's "+" offers a fresh container on th
 `mobile/src/api/conversationLaunch.regression.test.js`, `mobile/src/features/conversations/composerOptions.regression.test.js`
 and the phone's `list` row in `tests/cross-client/main.ts`.
 For agents: `conversation.create` takes `container: { place }` (`src/main/automation/conversation-tools.ts`), sent
-through the same request as New chat's (`containerChatStarter` in `src/server/core/studio-gateway.ts`). Tests:
-`src/main/automation/conversation-tools.test.ts`.
+through the same request as New chat's (`containerChatStarter` in `src/server/core/studio-gateway.ts`), and
+`container.places` lists where one can be made (`src/server/core/container-tools.ts`, answered by
+`src/main/environments/container/container-places.ts`). Tests: `src/main/automation/conversation-tools.test.ts`,
+`src/server/core/container-tools.test.ts` and `src/main/environments/container/container-places.test.ts`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").

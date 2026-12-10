@@ -2430,6 +2430,11 @@ export const en = {
             `${name} has no Linux build BuildDog can install, so a container cannot run it.`,
           theNewestWhenTheImage: 'the newest when the image was built',
         },
+        // src/main/environments/container/container-places.ts
+        containerPlaces: {
+          thisBuildHasNoServer:
+            'Docker is running, but this build of BuildDog has no server to put in a container, so it cannot make one.',
+        },
         // src/main/environments/container/chat-containers.ts
         chatContainers: {
           containerOn: (where: string) => `Container on ${where}`,
@@ -16337,6 +16342,10 @@ export const en = {
       // src/server/core/cli-runtime-tools.ts
       cliRuntimeTools: {
         mustBeAStringWhen: (key: unknown) => `"${key}" must be a string when provided.`,
+      },
+      // src/server/core/container-tools.ts
+      containerTools: {
+        thePlacesCouldNotBeAsked: (said: string) => `BuildDog could not ask where containers can be made: ${said}`,
       },
       // src/server/core/conversation-backend.ts
       conversationBackend: {

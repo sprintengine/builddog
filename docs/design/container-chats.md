@@ -502,6 +502,19 @@ this desktop does not hear that chat's events. It follows the chat with
 `conversation.wait` instead. Nothing limits how many containers an agent
 makes.
 
+The read-only tool `container.places` lists where a container can be made:
+this computer and each connected SSH machine, as Settings › Machines ›
+Containers lists them (`container/container-places.ts`, asked through the
+shell method `shell.container.places`). Each place says whether it is ready,
+as New chat decides it (Docker answers and this build has a server for a
+container), the line that Settings shows for it (`placeLine` in
+`shared/containers.ts`), and whether its image is built already. It runs
+only the status script, quietly, so it never starts Docker, installs
+anything, signs in, or asks the person for a passphrase. Starting Docker,
+installing it, signing in to GitHub, the repository cache and deleting a
+container have no tool: the owner has not decided what an agent may do
+there without a person.
+
 The agents' tools follow the gate that New chat's Container row follows:
 the server's one `chatContainerRequests`, made only while containers are
 on (`desktop-server.ts`). When they are off, the tool says so.

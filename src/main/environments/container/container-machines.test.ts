@@ -57,6 +57,29 @@ test('a build with the server asks nothing more of Docker', async () => {
   expect(logged).toEqual([])
 })
 
+test('a quiet status on an SSH machine asks the person nothing', async () => {
+  const asks: { readied: number; interactive: unknown[] } = { readied: 0, interactive: [] }
+  const store = {
+    hostRunner:
+      () =>
+      (_script: string, options: { interactive?: boolean } = {}) => {
+        asks.interactive.push(options.interactive)
+        return colimaAnswers()
+      },
+    readyToAsk: () => ((asks.readied += 1), Promise.resolve()),
+  } as unknown as ContainerMachinesStore
+  const containers = new ContainerMachines({
+    machines: store,
+    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    hostLabel: () => 'build-box',
+  })
+  await containers.status({ kind: 'ssh', machine: 'build-box' }, null, { quiet: true })
+  expect(asks).toEqual({ readied: 0, interactive: [false] })
+  // Settings' own ask may prompt for a passphrase, as before.
+  await containers.status({ kind: 'ssh', machine: 'build-box' })
+  expect(asks).toEqual({ readied: 1, interactive: [false, true] })
+})
+
 /** A host whose scripts are answered in turn: the status script with `status`, anything else with `other`. */
 function installHost(status: () => string, other: { out: string; code: number }) {
   const scripts: string[] = []

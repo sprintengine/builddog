@@ -50,6 +50,8 @@ import { createAgentSurfaceTools } from '../agent-surfaces/agent-surface-tools'
 import { createWorkspaceTools } from '../workspaces/workspace-tools'
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
 import { createCliRuntimeTools } from './cli-runtime-tools'
+import { createContainerTools } from './container-tools'
+import type { ContainerPlaceView } from '../../shared/containers'
 import type { StudioCore } from './studio-core'
 import { studioBridgeScriptPath } from '../platform/studio-paths'
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
@@ -157,6 +159,8 @@ export type StudioGatewayOptions = Pick<
 export type GatewayChatContainers = {
   /** Make a container for a chat and start the chat there (`chat-container-requests.ts`). */
   create(input: ChatContainerCreateInput): Promise<ContainerChatOutcome>
+  /** The places where one can be made, asked of the shell quietly (`shell.container.places`). */
+  places(): Promise<ContainerPlaceView[]>
 }
 
 export type StudioGateway = ReturnType<typeof createStudioGateway>
@@ -306,6 +310,8 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         core.workspaceReads.extensions(workspaceId, cli, readOptions),
     }),
     ...createCliRuntimeTools({ listCliRuntimes: (cli) => core.cliRuntimes.list(cli) }),
+    // `container.places`: where a chat's fresh container can be made, while this desktop makes them.
+    ...createContainerTools(options.chatContainers ? { places: () => options.chatContainers!.places() } : {}),
   ]
 
   const callerInvoker = (context: McpConnectionContext | undefined): ExtensionInvoker => {
