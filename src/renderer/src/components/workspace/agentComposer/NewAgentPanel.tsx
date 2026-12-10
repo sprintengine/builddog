@@ -3542,6 +3542,9 @@ export default function NewAgentPanel({
                   size="sm"
                   onClick={() => launch(prompt)}
                   disabled={!canLaunch || !extensionReady || !chatHasMessage(prompt)}
+                  // The static New chat box finds this button in its copy and
+                  // shows it ready while its field holds words, as this one does.
+                  data-composer-send=""
                   aria-label={appCopy.workspace.agentComposer.newAgentPanel.startAgent}
                   // not-copy: a key name that assistive tech reads as a shortcut, not a word that is shown.
                   aria-keyshortcuts="Enter"

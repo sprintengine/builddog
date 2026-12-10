@@ -173,6 +173,17 @@
     input.addEventListener('input', function () {
       live.enterPending = false
     })
+    // The send button was copied while the field was empty, so it was copied
+    // greyed out. The panel shows it ready once the field holds words, and so
+    // does the box, so that it does not turn from grey to green at the moment
+    // that the panel takes over.
+    var send = host.querySelector('[data-composer-send]')
+    if (send) {
+      input.addEventListener('input', function () {
+        if (input.value.trim() !== '') send.removeAttribute('disabled')
+        else send.setAttribute('disabled', '')
+      })
+    }
     // Every control in the copy is inert; a press anywhere on it keeps the
     // caret in the field rather than dropping focus onto nothing.
     host.addEventListener('mousedown', function (event) {
