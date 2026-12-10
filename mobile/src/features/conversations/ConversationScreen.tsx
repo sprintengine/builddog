@@ -232,9 +232,9 @@ export function ConversationScreen({
   onOpenPlan,
   onOpenChanges,
   onOpenPullRequest,
-  onOpenCanvas,
-  onOpenCanvases,
-  onOpenPanel,
+  onOpenCanvas: openCanvas,
+  onOpenCanvases: openCanvases,
+  onOpenPanel: openPanel,
   opening,
   onOpeningTaken,
   initialSheet,
@@ -308,6 +308,11 @@ export function ConversationScreen({
     if (!container || !baseUrl || !deviceToken) return;
     return holdContainerWhileInFront(AppState, { baseUrl, deviceToken, container });
   }, [baseUrl, deviceToken, container]);
+  // The phone opens panels and canvases from the desktop itself, not from a
+  // container, so a container chat offers none rather than a broken screen.
+  const onOpenCanvas = container ? undefined : openCanvas;
+  const onOpenCanvases = container ? undefined : openCanvases;
+  const onOpenPanel = container ? undefined : openPanel;
   const chat = usePhoneConversation(session, thread, apiOverride ?? conversationsApiOverride ?? undefined, offersOverride);
   // Files of any type, beside photos, where the desktop takes them.
   const filesOffered = chat.offers.attachFiles;
