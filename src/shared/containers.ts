@@ -7,6 +7,7 @@
 // Pure and shared: no fs, no electron.
 
 import type { SavedSshEnvironment } from './ssh-environments'
+import { copy } from './copy'
 
 /** The machine a container runs on: this computer, or one of its saved SSH machines by id. */
 export type ContainerHost = { kind: 'local' } | { kind: 'ssh'; machine: string }
@@ -43,6 +44,45 @@ export type DockerStatus = {
    * the server build), so none can be made; the log says how to fix it.
    */
   noServer?: true
+}
+
+/**
+ * A place's one line, as Settings › Machines › Containers shows it: whether
+ * it can make containers, in words. The agents' `container.places` says the
+ * same line.
+ */
+export function placeLine(status: DockerStatus): string {
+  const words = copy.settings.containerPlaces
+  switch (status.state) {
+    case 'ready':
+      return words.ready(
+        status.version ?? '',
+        status.context === 'colima' || status.context?.startsWith('colima-') === true,
+      )
+    case 'stopped':
+      return words.colimaStopped
+    case 'not-running':
+      return words.notRunning
+    case 'missing':
+      return words.missing
+    default:
+      return words.unreachable
+  }
+}
+
+/**
+ * A place where a chat's fresh container can be made, as the agents'
+ * `container.places` lists it: ready when Docker answers there and this build
+ * has a server to put in a container, with the words that Settings shows.
+ */
+export type ContainerPlaceView = {
+  place: ContainerHost
+  /** "this Mac", or the SSH machine's label. */
+  name: string
+  ready: boolean
+  words: string
+  /** Whether the image is built there already; the first container there builds it, which takes minutes. */
+  imageReady: boolean
 }
 
 /** What a host's repository cache holds: its size on disk, and how many repositories. */

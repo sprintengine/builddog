@@ -101,7 +101,17 @@ export type ConversationChatControl = {
    * Studio's own, or another this computer reaches. Refused in words for one
    * not there, or on an environment it cannot reach.
    */
-  find(chat: ChatRef): Promise<{ ok: true; chat: FoundChat } | { ok: false; code: string; message: string }>
+  find(
+    chat: ChatRef,
+    options?: {
+      /**
+       * The call has to reach the chat (a send, a read): a chat's container
+       * that rests is started first. Without it, such a chat is found from
+       * its last-known row, and its session reads as at rest.
+       */
+      wake?: boolean
+    },
+  ): Promise<{ ok: true; chat: FoundChat } | { ok: false; code: string; message: string }>
   /** The name of a chat this Studio holds, as its sidebar row shows it: the caller's own. */
   chatTitle(workspaceId: string): string | undefined
   /** The chat's live (or resting) session, if it has one, asked of the environment that holds it. */
@@ -202,12 +212,13 @@ export function chatRefOf(
 async function resolveTarget(
   chats: ConversationChatControl,
   args: Record<string, unknown>,
+  options: { wake?: boolean } = {},
 ): Promise<{ ok: true; target: Target } | { ok: false; code: string; message: string }> {
   const named = chatRefOf(args)
   if (!named.ok) return named
   if (args.agentId !== undefined && (typeof args.agentId !== 'string' || !ID.test(args.agentId.trim())))
     return { ok: false, code: 'invalid_arguments', message: copy.server.conversationChatTools.agentIdMustBeAnAgent }
-  const found = await chats.find(named.ref)
+  const found = await chats.find(named.ref, options)
   if (!found.ok) return found
   const { chat } = found
   const { workspaceId, agents } = chat
@@ -319,7 +330,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         '`mode` "queue" (the default) sends it now when the chat is not in a turn, and otherwise holds it here ' +
         'and sends it the moment the turn ends (kept across a restart). "steer" delivers it into the running ' +
         "turn where the chat's CLI takes a message mid-turn, and is queued otherwise. A chat at rest is resumed " +
-        'for it. Called by an agent of this app, the message is headed with which chat it came from, and the ' +
+        'for it, and a chat whose container rests has its container started first. Called by an agent of this app, the message is headed with which chat it came from, and the ' +
         "chat may run no looser than the caller's own permission preset: one that does is refused with " +
         '"permission_escalation". Answers `queued` (held for the turn\'s end) and `sentAt`, which ' +
         'conversation.wait takes as `since`. An agent cannot send to its own chat.',
@@ -340,7 +351,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
           return toolError('invalid_arguments', copy.server.conversationChatTools.messageMustBe1To(CHAT_SEND_MAX_CHARS))
         if (args.mode !== undefined && args.mode !== 'queue' && args.mode !== 'steer')
           return toolError('invalid_arguments', copy.server.conversationChatTools.modeMustBeQueueOr)
-        const resolved = await resolveTarget(chats, args)
+        const resolved = await resolveTarget(chats, args, { wake: true })
         if (!resolved.ok) return toolError(resolved.code, resolved.message)
         const { target } = resolved
         if (isCallersOwnChat(context, target))
@@ -420,7 +431,8 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         'does not fit is cut to its end (`cut`), and older ones are counted in `omitted`; ask for fewer turns ' +
         'to see them. `state` says whether the chat is working or waiting on a person. A chat link in a message ' +
         '(`sprintengine://chat/<environmentId>/<id>`, what dragging a chat into the composer writes) is passed ' +
-        'as `chat` as it is. Changes nothing.',
+        'as `chat` as it is. A chat whose container rests has its container started for the read; nothing ' +
+        'else changes.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -456,7 +468,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
           )
         if (before === null)
           return toolError('invalid_arguments', copy.server.conversationChatTools.beforeMustBeACursor)
-        const resolved = await resolveTarget(chats, args)
+        const resolved = await resolveTarget(chats, args, { wake: true })
         if (!resolved.ok) return toolError(resolved.code, resolved.message)
         const { target } = resolved
         const page = await chats.readPage(target, { turns, ...(before >= 0 ? { before } : {}) })

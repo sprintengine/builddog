@@ -491,3 +491,91 @@ test('conversation.create starts a chat on an SSH machine by its environment', a
   const bad = await call('conversation.create', { environment: 'not an id', workspaceId: 'ws-deploy' })
   assert.equal(body(bad).error.code, 'invalid_arguments')
 })
+
+test("a chat's own container: found and looked at while it rests, started for a call that reaches its chat", async () => {
+  const dataDir = join(scratch, 'data-container')
+  const machine = sshMachine()
+  const core = createStudioCore(createNodeStudioPlatform({ dataDir, packaged: false, version: '0.0.0-test' }), {
+    role: 'server',
+    environmentClients: machine.clients,
+  })
+  // The container is reached at `ssh:build-box`, as every chat container is reached by an `ssh:` route.
+  const entry = { machine: 'build-box', environmentId: 'env-ssh', workspaceId: 'ws-deploy', stopped: true, place: null }
+  const started: string[] = []
+  const created: Array<{ folder: string | null; place: unknown }> = []
+  const gateway = createStudioGateway(core, {
+    environmentRoutes: async (environmentId) => (environmentId === 'env-ssh' ? [SSH_ROUTE] : []),
+    chatContainers: {
+      create: async ({ folder, place }) => {
+        created.push({ folder, place })
+        return { ok: false, code: 'conversation_start_failed', message: 'Docker is not running.' }
+      },
+      places: async () => [],
+      entryOf: (id) => (id === entry.machine ? entry : null),
+      start: async (id) => {
+        started.push(id)
+        entry.stopped = false
+        return { ok: true }
+      },
+      chats: () => [
+        {
+          environmentId: 'env-ssh',
+          place: null,
+          stopped: entry.stopped,
+          workspace: { id: 'ws-deploy', name: 'Deploy fix', folderPath: SSH_ROOT, agentIds: ['agent-1'] } as never,
+          conversations: [],
+          readAt: 1,
+        },
+      ],
+    },
+  })
+  try {
+    const tool = (name: string) => gateway.ownTools().find((each) => each.name === name)!
+    const call = (name: string, args: Record<string, unknown>) =>
+      tool(name).handler(args, script) as Promise<McpToolResult>
+    const chat = 'env-ssh:ws-deploy'
+
+    // An agent finds it where it looks for chats, by the address the tools take.
+    const listed = await call('workspace.list', {})
+    assert.deepEqual(body(listed).containerChats, [
+      { chat, name: 'Deploy fix', place: null, stopped: true, agentIds: ['agent-1'] },
+    ])
+
+    // Looking at it while it rests starts nothing: it is at rest, and nothing is asked of it.
+    const asked = machine.asked.length
+    const waited = await call('conversation.wait', { chat, timeoutMs: 0 })
+    assert.equal(body(waited).reached, 'idle', JSON.stringify(body(waited)))
+    assert.equal(body(waited).state.phase, 'at_rest')
+    const stopped = await call('conversation.interrupt', { chat })
+    assert.equal(body(stopped).interrupted, false)
+    assert.deepEqual(started, [])
+    assert.equal(machine.asked.length, asked)
+
+    // A message starts it first, as a message from a window does, and then goes.
+    const sent = await call('conversation.send', { chat, message: 'Ship it.' })
+    assert.equal(sent.isError, undefined, JSON.stringify(body(sent)))
+    assert.deepEqual(started, ['build-box'])
+    assert.ok(machine.asked.some((each) => each.method === 'conversation.send'))
+
+    // A lifecycle call starts a rested container too.
+    entry.stopped = true
+    const settled = await call('conversation.settle', { chat })
+    assert.equal(settled.isError, undefined, JSON.stringify(body(settled)))
+    assert.deepEqual(started, ['build-box', 'build-box'])
+
+    // A container belongs to its chat alone: no second chat is started in it.
+    const second = await call('conversation.create', { environment: 'env-ssh', workspaceId: 'ws-deploy' })
+    assert.equal(body(second).error.code, 'invalid_arguments')
+    assert.ok(!machine.asked.some((each) => each.method === 'conversation.create'))
+
+    // A fresh one is asked for through the same request as New chat's; under no project it clones nothing.
+    const fresh = await call('conversation.create', { noProject: true, container: { place: { kind: 'local' } } })
+    assert.equal(body(fresh).error.message, 'Docker is not running.')
+    assert.deepEqual(created, [{ folder: null, place: { kind: 'local' } }])
+  } finally {
+    stopLater(async () => {
+      await gateway.shutdown()
+      await core.shutdown()
+    })
+  }
+})

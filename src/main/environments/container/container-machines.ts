@@ -130,6 +130,8 @@ export class ContainerMachines {
   private readonly timing: typeof TIMING
   private readonly log: (message: string) => void
   private toldNoServer = false
+  /** Image builds under way, by place, Docker context and tag. */
+  private readonly builds = new Map<string, Promise<string | null>>()
 
   constructor(private readonly deps: ContainerMachinesDeps) {
     this.timing = { ...TIMING, ...deps.timing }
@@ -138,15 +140,16 @@ export class ContainerMachines {
 
   /**
    * Run a script on a host. On an SSH machine ssh may need to ask (a
-   * passphrase), so the dialogs listen first.
+   * passphrase), so the dialogs listen first, unless the run is `quiet`, when
+   * nothing may ask the person anything.
    */
   private run(
     host: ContainerHost,
     script: string,
     timeoutMs: number,
-    options: { input?: Buffer; holdUntil?: string } = {},
+    { quiet, ...options }: { input?: Buffer; holdUntil?: string; quiet?: boolean } = {},
   ) {
-    const ask = host.kind === 'ssh'
+    const ask = host.kind === 'ssh' && quiet !== true
     return (ask ? this.deps.machines.readyToAsk() : Promise.resolve()).then(() =>
       runOnHost(this.deps.machines.hostRunner(host), script, { timeoutMs, interactive: ask, ...options }),
     )
@@ -164,10 +167,15 @@ export class ContainerMachines {
   /**
    * Docker on a host, in words, whether the image a container gets now is
    * built there (under `context`, a container's own, else the host's default),
-   * and what is in it, or why that image cannot be worked out.
+   * and what is in it, or why that image cannot be worked out. A `quiet` ask
+   * never prompts the person, for a caller that is not a person (an agent).
    */
-  async status(host: ContainerHost, context: string | null = null): Promise<DockerStatus> {
-    const status = await this.dockerStatus(host, context)
+  async status(
+    host: ContainerHost,
+    context: string | null = null,
+    options: { quiet?: boolean } = {},
+  ): Promise<DockerStatus> {
+    const status = await this.dockerStatus(host, context, options.quiet === true)
     return this.serverMissing() ? { ...status, noServer: true } : status
   }
 
@@ -184,7 +192,7 @@ export class ContainerMachines {
     return true
   }
 
-  private async dockerStatus(host: ContainerHost, context: string | null): Promise<DockerStatus> {
+  private async dockerStatus(host: ContainerHost, context: string | null, quiet = false): Promise<DockerStatus> {
     const where = this.deps.hostLabel(host)
     const planned = await this.plannedImage()
     const plan = planned.ok
@@ -195,6 +203,7 @@ export class ContainerMachines {
         host,
         dockerStatusScript(planned.ok ? planned.image.tag : 'sprintengine-studio-agent:none', context),
         this.timing.statusMs,
+        { quiet },
       )
       const status = parseDockerStatus(result.stdout, where)
       if (status.state === 'unreachable' && lastLine(result)) this.log(`Docker on ${where}: ${lastLine(result)}`)
@@ -226,9 +235,23 @@ export class ContainerMachines {
     step: (words: string) => void,
   ): Promise<string | null> {
     if (docker.imageReady) return null
+    step(
+      copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(this.deps.hostLabel(host)),
+    )
+    // Containers made together at a place share one build of their image, rather than each running its own.
+    const key = JSON.stringify([host, docker.context ?? null, image.tag])
+    const known = this.builds.get(key)
+    if (known) return known
+    const build = this.buildImage(host, image, docker.context ?? null).finally(() => {
+      if (this.builds.get(key) === build) this.builds.delete(key)
+    })
+    this.builds.set(key, build)
+    return build
+  }
+
+  /** Build the image on a host; why not, in words, when it was not built. */
+  private async buildImage(host: ContainerHost, image: ContainerImage, context: string | null): Promise<string | null> {
     const where = this.deps.hostLabel(host)
-    const context = docker.context ?? null
-    step(copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(where))
     let built: HostResult
     if (image.server) {
       // The server's layers are copied from a context sent with the build:

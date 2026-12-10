@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { unownedChatContainers, type DockerStatus, type RepoCache } from '../../../../shared/containers'
+import { placeLine, unownedChatContainers, type DockerStatus, type RepoCache } from '../../../../shared/containers'
 import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
 import {
   ContainerGlyph,
@@ -13,7 +13,7 @@ import {
 } from '../ui'
 import { deleteContainer, type ContainerApi } from './ContainerMachinesSection'
 import { containerPlaces, forgetPlaceAnswer, placeKey, type FreshPlace } from '../workspace/agentComposer/ContainerMenu'
-import { placeLine, placeOffer, placeState } from './containerPlaces'
+import { placeOffer, placeState } from './containerPlaces'
 import { SettingCard, SettingsSectionTitle } from './SettingsAtoms'
 import { formatBytes } from './worktreesSettingsModel'
 import { copy } from '../../../../shared/copy'

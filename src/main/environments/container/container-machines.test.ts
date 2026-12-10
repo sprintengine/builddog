@@ -57,6 +57,29 @@ test('a build with the server asks nothing more of Docker', async () => {
   expect(logged).toEqual([])
 })
 
+test('a quiet status on an SSH machine asks the person nothing', async () => {
+  const asks: { readied: number; interactive: unknown[] } = { readied: 0, interactive: [] }
+  const store = {
+    hostRunner:
+      () =>
+      (_script: string, options: { interactive?: boolean } = {}) => {
+        asks.interactive.push(options.interactive)
+        return colimaAnswers()
+      },
+    readyToAsk: () => ((asks.readied += 1), Promise.resolve()),
+  } as unknown as ContainerMachinesStore
+  const containers = new ContainerMachines({
+    machines: store,
+    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    hostLabel: () => 'build-box',
+  })
+  await containers.status({ kind: 'ssh', machine: 'build-box' }, null, { quiet: true })
+  expect(asks).toEqual({ readied: 0, interactive: [false] })
+  // Settings' own ask may prompt for a passphrase, as before.
+  await containers.status({ kind: 'ssh', machine: 'build-box' })
+  expect(asks).toEqual({ readied: 1, interactive: [false, true] })
+})
+
 /** A host whose scripts are answered in turn: the status script with `status`, anything else with `other`. */
 function installHost(status: () => string, other: { out: string; code: number }) {
   const scripts: string[] = []
@@ -146,4 +169,23 @@ test('the check before Delete counts every chat in the container, not only the r
   })
   const work = await containers.unpushed('c1')
   expect(work).toMatchObject({ ok: true, chats: 2 })
+})
+
+test('containers made together at a place share one build of their image', async () => {
+  const host = installHost(() => '@@docker ready 29.2.1\n', { out: '', code: 0 })
+  const image = { tag: 'sprintengine-studio-agent:test', dockerfile: 'FROM scratch', agents: [], refused: [] }
+  const docker = { state: 'ready', words: '', imageReady: false, canStart: null, context: null } as const
+  const ensure = (host.containers as unknown as { ensureImage: (...args: unknown[]) => Promise<string | null> })
+    .ensureImage
+  const build = (where: { kind: 'local' } | { kind: 'ssh'; machine: string }) =>
+    ensure.call(host.containers, where, image, docker, () => undefined)
+  expect(await Promise.all([build({ kind: 'local' }), build({ kind: 'local' }), build({ kind: 'local' })])).toEqual([
+    null,
+    null,
+    null,
+  ])
+  expect(host.scripts).toHaveLength(1)
+  // Another place builds its own; a build that has ended is not reused.
+  await Promise.all([build({ kind: 'ssh', machine: 'build-box' }), build({ kind: 'local' })])
+  expect(host.scripts).toHaveLength(3)
 })
