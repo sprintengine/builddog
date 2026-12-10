@@ -331,7 +331,7 @@ test('a resting environment is drawn and not asked until it runs or a chat on it
   assert.equal(made[1]!.closed, true)
 })
 
-test("a paired desktop's chat container rests unless its chat is the one shown, and lets its socket go once it is not", () => {
+test("a paired desktop's chat container rests unless its chat is the one shown, and lets its socket go once it is not", async () => {
   const CHAT = '0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d'
   const route = `relay:conn-mini.${CHAT}`
   const up = { state: 'up', detail: null, lastReachedAt: null } as const
@@ -349,35 +349,35 @@ test("a paired desktop's chat container rests unless its chat is the one shown, 
   })
   assert.deepEqual(environmentTargetsToFollow(entries, route).at(-1), { route, name: 'Container on mac-mini' })
 
-  const made: Array<{ followed: boolean; closed: boolean }> = []
-  const make = () => {
-    const entry = { followed: false, closed: false }
-    made.push(entry)
-    return {
-      route,
-      snapshot: () => ({}) as never,
-      subscribe: () => {
-        entry.followed = true
-        return () => undefined
-      },
-      watch: () => () => undefined,
-      close: () => {
-        entry.closed = true
-      },
-      loadCached: () => undefined,
-    } as unknown as EnvironmentChatSource
+  const box = fakeEnvironment(CHAT, [session('w-1')])
+  const made: EnvironmentChatSource[] = []
+  const make = (target: { route: string; name: string }) => {
+    const source = createEnvironmentChatSource(target, {
+      hold: () => box.hold,
+      settleMs: 1,
+      cache: null,
+      snapshots: null,
+    })
+    made.push(source)
+    return source
   }
   const container = { route, name: 'Container on mac-mini' }
   followEnvironmentChats([{ ...container, resting: true }], make)
-  assert.deepEqual(made, [{ followed: false, closed: false }])
-  // Its chat is opened, and shown.
-  environmentChatSourceFor(container)
+  // Its chat is opened, and shown: the chat view reads and sends through this source.
+  const held = environmentChatSourceFor(container)
   followEnvironmentChats([container], make)
-  assert.deepEqual(made, [{ followed: true, closed: false }])
-  // Another chat is shown: the chat view still holds the source, but its socket goes.
+  await settle()
+  assert.equal(held.snapshot().sessions.length, 1)
+  // Another chat is shown: its socket goes, but it stays the source that the chat view holds.
   followEnvironmentChats([{ ...container, resting: true }], make)
-  assert.equal(made[0]!.closed, true)
-  assert.deepEqual(made[1], { followed: false, closed: false })
+  assert.equal(box.released(), 1)
   assert.equal(environmentResting(route), true)
+  assert.equal(held.snapshot().sessions.length, 1, 'its chat keeps its rows while it rests')
+  // Its chat is shown again: the chat view's send goes through the same source, on a connection taken again.
+  followEnvironmentChats([container], make)
+  assert.equal(environmentResting(route), false)
+  const client = await held.client()
+  assert.equal(client.welcome?.environment?.id, CHAT)
+  assert.equal(made.length, 1)
   followEnvironmentChats([], make)
 })

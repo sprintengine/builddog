@@ -172,6 +172,12 @@ export type EnvironmentChatSource = {
    * if the source closes first.
    */
   whenEnvironmentId(): Promise<string | null>
+  /**
+   * Stop following the environment and let its connection go, but stay the
+   * same source: what a chat view holds of it still works, and taking it
+   * again (a read, a send) opens a connection again.
+   */
+  rest(): void
   /** Stop following the environment and let its connection go. */
   close(): void
 }
@@ -725,6 +731,17 @@ export function createEnvironmentChatSource(
     client,
     welcome: () => current?.welcome ?? null,
     watchOpen,
+    rest() {
+      if (closed) return
+      if (timer !== null) clearTimeout(timer)
+      timer = null
+      if (changeTimer !== null) clearTimeout(changeTimer)
+      changeTimer = null
+      following?.()
+      following = null
+      release()
+      markStale()
+    },
     close() {
       if (closed) return
       closed = true
@@ -916,6 +933,15 @@ export function followEnvironmentChats(
     // A chat container's chat that is no longer shown lets its socket go, opened by a chat view or not.
     const pinned = entry.pinned && !route.startsWith('relay:')
     if (want && (pinned || entry.resting || want.resting !== true)) continue
+    // It rests as the same source, since a chat view that is kept for when it is shown again holds it.
+    if (want && route.startsWith('relay:')) {
+      entry.stop()
+      entry.stop = entry.source.watch(tellFollowed)
+      entry.resting = true
+      entry.source.rest()
+      changed = true
+      continue
+    }
     // Gone from the list, or a distribution that stopped: its connection goes,
     // and one still listed is drawn again from its last-known rows.
     entry.stop()
