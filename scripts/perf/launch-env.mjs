@@ -41,6 +41,12 @@ const PASSTHROUGH_ENV_KEYS = [
   'NUMBER_OF_PROCESSORS',
 ]
 
+// The app keeps its secrets with the system keychain. On a Mac where a person
+// is signed in, a measured launch asked for the keychain, put a prompt on
+// their screen and waited for an answer. This switch keeps every measured
+// launch off the real keychain.
+export const MOCK_KEYCHAIN = '--use-mock-keychain'
+
 export function launchEnv(profileDir, source = process.env) {
   const env = {}
   for (const key of PASSTHROUGH_ENV_KEYS) {

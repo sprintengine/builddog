@@ -33,7 +33,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
-import { electronBinary, launchEnv } from './perf/launch-env.mjs'
+import { electronBinary, launchEnv, MOCK_KEYCHAIN } from './perf/launch-env.mjs'
 import { MEMORY_METRICS, memoryFigures, memoryMetricsFile, parseMemoryArgs, withDeadline } from './perf/memory.mjs'
 
 const REMOVE_PROFILE = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }
@@ -90,7 +90,7 @@ async function measureOnce(index) {
   try {
     app = await electronDriver.launch({
       executablePath: electronBinary(APP_ROOT),
-      args: [APP_ROOT],
+      args: [MOCK_KEYCHAIN, APP_ROOT],
       env: launchEnv(profileDir),
       cwd: APP_ROOT,
       timeout: BOOT_TIMEOUT_MS,

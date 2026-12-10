@@ -4506,3 +4506,13 @@ body[data-selection-pane-focused]
   --brand-card: #fffaf0;
   --brand-good: #2f6a4a;
 }
+
+/* The static New chat box (public/boot-composer.js) stands in for the composer
+   until the app takes over. Its field is a plain text area, whose placeholder
+   the browser paints in its own grey, so it is given the colour that the
+   composer's placeholder has (`.cm-placeholder` in ComposerField). Otherwise
+   the words change shade at the moment that the composer takes over. */
+[data-static-composer-input]::placeholder {
+  color: var(--text-disabled);
+  opacity: 1;
+}

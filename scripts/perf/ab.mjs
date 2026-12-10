@@ -251,7 +251,7 @@ export async function measureRounds(args, sides, scratch, run = runSuite) {
         // The typeable script writes its timings before its handoff check, so a
         // failed check still gives a sample; it is reported rather than dropped.
         recordFailure(side, round + 1, suite, code, output)
-        const note = code === 0 ? '' : ` (exited ${code} after writing its timings: ${lastLine(output)})`
+        const note = code === 0 ? '' : ` (exited ${code} after writing its timings: ${failureMessage(output)})`
         console.log(`  round ${round + 1} ${label} ${suite}: ${seconds} s, load ${load.toFixed(1)}${note}`)
       }
     }
@@ -262,14 +262,45 @@ export async function measureRounds(args, sides, scratch, run = runSuite) {
 // its own: the typeable suite's handoff check, which fails on a lost keystroke
 // or on a box and a panel that do not match. The timings are kept as a sample,
 // and the failure goes into the side's output file with the check's own words,
-// so that the nightly report can name it rather than leave it in a log.
+// so that the nightly report can name it rather than leave it in a log. The
+// end of the run's output goes in with it, because a check that threw says
+// where it threw only there, and the scratch folder that held it is removed.
 function recordFailure(side, round, suite, code, output) {
   if (code === 0) return
-  ;(side.failures ??= []).push({ round, suite, code, message: lastLine(output).replace(/^\[[\w-]+\]\s*/, '') })
+  ;(side.failures ??= []).push({
+    round,
+    suite,
+    code,
+    message: failureMessage(output),
+    log: failureLog(output),
+  })
 }
 
-function lastLine(output) {
-  return output.trimEnd().split('\n').at(-1) ?? ''
+const FAILURE_LOG_LINES = 60
+
+// The part of a failed run's output that says where it failed: from a thrown
+// error's first line on, since the stack follows it, or else the end.
+export function failureLog(output) {
+  const lines = output.trimEnd().split('\n')
+  const thrown = lines.findIndex((line) => /^\w*(Error|Exception)\b.*:/.test(line.trim()))
+  return (thrown >= 0 ? lines.slice(thrown, thrown + FAILURE_LOG_LINES) : lines.slice(-FAILURE_LOG_LINES)).join('\n')
+}
+
+// The words that say why a run failed. A script that threw ends its output
+// with Node's version line, and the reason is the error's own first line
+// further up, such as `TimeoutError: page.waitForSelector: ...`. A check that
+// failed prints its reason last, on a line under the script's name.
+export function failureMessage(output) {
+  const lines = output
+    .trimEnd()
+    .split('\n')
+    .map((line) => line.trim())
+  if (/^Node\.js v\d/.test(lines.at(-1) ?? '')) {
+    const thrown = lines.find((line) => /^\w*(Error|Exception)\b.*:/.test(line))
+    if (thrown) return thrown
+  }
+  const last = lines.findLast((line) => line && !/^Node\.js v\d/.test(line)) ?? ''
+  return last.replace(/^\[[\w-]+\]\s*/, '')
 }
 
 function runCompare(args) {

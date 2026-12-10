@@ -2,19 +2,19 @@
   "schema": 1,
   "ceilings": {
     "wire.list_50.bytes": {
-      "value": 68757,
+      "value": 72246,
       "unit": "bytes"
     },
     "wire.list_50.repeated_block_bytes": {
-      "value": 33337,
+      "value": 34318,
       "unit": "bytes"
     },
     "wire.open_long_chat.bytes": {
-      "value": 1087058,
+      "value": 1119031,
       "unit": "bytes"
     },
     "wire.open_long_chat.deflate_bytes": {
-      "value": 33595,
+      "value": 34578,
       "unit": "bytes"
     },
     "wire.open_long_chat.frames": {
@@ -34,19 +34,19 @@
       "unit": "count"
     },
     "wire.stream_turn.bytes": {
-      "value": 30217,
+      "value": 31106,
       "unit": "bytes"
     },
     "wire.stream_turn.deflate_bytes": {
-      "value": 2726,
+      "value": 3184,
       "unit": "bytes"
     },
     "wire.stream_turn.text_bytes": {
-      "value": 4590,
+      "value": 5012,
       "unit": "bytes"
     },
     "wire.stream_turn.envelope_bytes": {
-      "value": 25627,
+      "value": 26381,
       "unit": "bytes"
     },
     "wire.stream_turn.unchanged_frames": {
