@@ -4,6 +4,7 @@ import type { EnvironmentEntry } from '../../../shared/environments'
 import { currentEnvironments } from '../hooks/useEnvironments'
 import { useEffect } from 'react'
 import { holdEnvironmentStudio } from './environmentStudio'
+import { isWindowVisible } from '../utils/windowActivity'
 import { copy } from '../../../shared/copy'
 
 // A chat's own container, as this window meets it (docs/design/container-chats.md):
@@ -93,7 +94,7 @@ export function useChatContainerInUse(route: string | null): void {
     if (typeof api?.containerInUse !== 'function') return
     const report = () => {
       const container = chatContainerOfRoute(route)
-      if (container && !container.stopped && document.visibilityState !== 'hidden')
+      if (container && !container.stopped && isWindowVisible())
         void api.containerInUse!(container.machine).catch(() => undefined)
     }
     report()
