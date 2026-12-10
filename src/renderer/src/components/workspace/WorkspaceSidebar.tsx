@@ -89,6 +89,7 @@ import { Modal, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { ChatListGroupingMenu } from './sidebar/ChatListGroupingMenu'
+import { DogSidebarButton } from '../dog/DogSidebarButton'
 import {
   type HighlightColor,
   type LayoutTemplate,
@@ -4142,6 +4143,8 @@ function WorkspaceSidebar({
                 </IconButton>
               </Tooltip>
             ) : null}
+            {/* Dog's chat, while Dog is on (dog/DogSidebarButton.tsx). */}
+            <DogSidebarButton />
             {/* How this window groups its chats (sidebar/ChatListGroupingMenu.tsx). */}
             <ChatListGroupingMenu />
           </div>

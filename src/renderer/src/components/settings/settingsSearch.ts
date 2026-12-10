@@ -45,6 +45,7 @@ const SECTION_TERMS: Readonly<Record<string, string>> = {
   shortcuts: 'keyboard keybindings hotkeys keys bindings',
   'settled-chats': 'archive archived done finished old chats',
   agents: 'cli runtime models permissions terminals',
+  dog: 'orchestrator mascot pet assistant',
   machines: 'computers hosts ssh docker wsl environments',
   worktrees: 'git branches pool disk space checkout',
   github: 'git github gh token pull requests source control',
@@ -139,6 +140,13 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'machines', label: words.machinesSettingsTab.addAnSSHMachine, terms: 'host server' },
 
   // Worktrees
+  // Dog
+  { tab: 'dog', label: words.dogSettingsTab.model, terms: 'orchestrator' },
+  { tab: 'dog', label: words.dogSettingsTab.compactHisChatAbove, terms: 'compaction cache tokens' },
+  { tab: 'dog', label: words.dogSettingsTab.startAgents, terms: 'permissions launch' },
+  { tab: 'dog', label: words.dogSettingsTab.messageOtherChats, terms: 'permissions send' },
+  { tab: 'dog', label: words.dogSettingsTab.stopChats, terms: 'permissions interrupt' },
+  { tab: 'dog', label: words.dogSettingsTab.mergePullRequests, terms: 'permissions pr' },
   { tab: 'worktrees', label: words.worktreesSettingsTab.pool },
   { tab: 'worktrees', label: words.worktreesSettingsTab.reuseWorktreesForNewChats },
   { tab: 'worktrees', label: words.worktreesSettingsTab.readyWorktreesToKeep },
