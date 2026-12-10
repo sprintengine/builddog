@@ -150,6 +150,12 @@ type Running = { child: ChildProcessWithoutNullStreams; done: Promise<SignInDone
 export type SignInDeps = {
   /** Where a CLI's command is on this machine (the login shell's PATH), or null. */
   resolve(binary: string): Promise<string | null>
+  /**
+   * The environment that a login starts with, where it is not this process's.
+   * On the desktop that is an agent's, with the login shell's PATH, so that a
+   * CLI started through `env node` finds node.
+   */
+  env?: () => NodeJS.ProcessEnv
   spawn?: typeof spawn
   platform?: NodeJS.Platform
   /** How long a login asked to end has before it is killed. */
@@ -194,7 +200,7 @@ export function createSignIns(deps: SignInDeps) {
     const binary = await deps.resolve(flow.binary)
     if (!binary) return { ok: false, message: copy.server.machine.machineSignIn.isNotInstalledOnThis(flow.binary) }
     const child = spawnChild(binary, [...flow.args], {
-      env: { ...process.env, ...flow.env },
+      env: { ...(deps.env?.() ?? process.env), ...flow.env },
       stdio: ['pipe', 'pipe', 'pipe'],
       detached: grouped,
     }) as ChildProcessWithoutNullStreams
