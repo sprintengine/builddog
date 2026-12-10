@@ -223,6 +223,7 @@ export function createEnvironmentRegistry(options: {
       descriptor: id ? (stored.descriptors.get(id) ?? null) : null,
       connection: connectionOf(routes),
       compatibility: compatibilityOf(id, routes),
+      ...(best.chatContainer ? { chatContainer: { ...best.chatContainer } } : {}),
     }
   }
 
@@ -357,6 +358,7 @@ function copy(entry: KnownEnvironment): KnownEnvironment {
     routes: entry.routes.map((route) => ({ ...route })),
     machine: { ...entry.machine },
     connection: { ...entry.connection },
+    ...(entry.chatContainer ? { chatContainer: { ...entry.chatContainer } } : {}),
     descriptor: entry.descriptor ? { ...entry.descriptor, capabilities: [...entry.descriptor.capabilities] } : null,
   }
 }

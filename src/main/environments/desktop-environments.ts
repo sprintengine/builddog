@@ -46,7 +46,7 @@ export function createDesktopEnvironments(deps: {
   ssh:
     | (ObservedList<
         Pick<SavedSshFields, 'id' | 'label' | 'destination' | 'resolved' | 'environmentId'> &
-          Partial<Pick<SshEnvironmentSummary, 'state' | 'stateText' | 'protocol'>>
+          Partial<Pick<SshEnvironmentSummary, 'state' | 'stateText' | 'protocol' | 'container'>>
       > & { connect?(id: string): Promise<unknown> })
     | null
   /** The desktops paired over the tailnet, wherever the mesh runs. */

@@ -13,7 +13,7 @@ import {
   type WslServerSummary,
 } from '../../../../shared/execution-host'
 import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
-import { retryEnvironment, useEnvironments } from '../../hooks/useEnvironments'
+import { retryEnvironment, useListedMachines } from '../../hooks/useEnvironments'
 import { useExecutionHosts } from '../../hooks/useExecutionHosts'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -105,7 +105,7 @@ export function MachinesSettingsTab({
 } = {}): React.JSX.Element {
   const { listing, refresh } = useExecutionHosts({ all: true, refreshOnMount: true })
   // A container is a machine, listed with the rest (docs/design/container-chats.md).
-  const environments = useEnvironments()
+  const environments = useListedMachines()
   const nameMachine = useMachineNamer()
   const sshOn = window.api?.sshMachinesEnabled === true
   const { machines: sshMachines } = useSshMachines(sshOn ? window.api : null)

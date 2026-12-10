@@ -104,7 +104,11 @@ export function useContainerMenu<Aim extends { target: EnvironmentTarget }>({
   ) => void
 }): ContainerMenuModel | null {
   const { machines } = useSshMachines(api)
-  const containers = React.useMemo(() => machines.filter((machine) => machine.container), [machines])
+  // A chat's own container belongs to that chat, and is never offered as a machine to pick.
+  const containers = React.useMemo(
+    () => machines.filter((machine) => machine.container && !machine.container.chat),
+    [machines],
+  )
   const containerAt = (route: string | null | undefined) =>
     route ? (containers.find((container) => containerRoute(container.id) === route) ?? null) : null
   const selected = containerAt(aimed?.target.route)

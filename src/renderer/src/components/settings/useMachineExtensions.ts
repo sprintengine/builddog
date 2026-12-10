@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { environmentStatus } from '../../../../../packages/client-runtime/src/environments/environmentStatus'
 import { orderEnvironmentsForPicking, type EnvironmentEntry } from '../../../../shared/environments'
-import { useEnvironments } from '../../hooks/useEnvironments'
+import { useListedMachines } from '../../hooks/useEnvironments'
 import { environmentStudioAvailable, WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
 import { holdMachineExtensions, type MachineExtensions } from '../../studio/machineExtensions'
 
@@ -12,7 +12,7 @@ import { holdMachineExtensions, type MachineExtensions } from '../../studio/mach
 
 /** Every machine the page may show, in the order that every machine picker lists them. */
 export function useExtensionsMachines(): EnvironmentEntry[] {
-  const environments = useEnvironments()
+  const environments = useListedMachines()
   return useMemo(() => (environmentStudioAvailable() ? orderEnvironmentsForPicking(environments) : []), [environments])
 }
 

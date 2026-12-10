@@ -50,6 +50,7 @@ import {
   execSessionScript,
   removalOutcome,
   removeContainerScript,
+  stopContainerScript,
 } from '../container/container-scripts'
 import {
   holdStdinUntil,
@@ -215,6 +216,8 @@ export class SshEnvironments {
   private readonly changedListeners = new Set<() => void>()
   /** What a container being made is doing now, by its id: its row's state until it is done. */
   private readonly preparing = new Map<string, string>()
+  /** The chats' containers being started again now, by id. */
+  private readonly starting = new Set<string>()
   private tree: { dir: string; digest: string } | null | undefined
   private readonly path: string
   private readonly log: (message: string) => void
@@ -599,6 +602,8 @@ export class SshEnvironments {
   async connect(id: string): Promise<SshEnvironmentResult> {
     const machine = this.machine(id)
     if (!machine) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
+    // The person asked for it: a chat's container that was stopped is started again.
+    if (this.stopped(id)) this.updateContainer(id, { stopped: false })
     // The person asked: ssh may ask them things, so the broker listens first.
     try {
       await this.askpass()
@@ -646,6 +651,8 @@ export class SshEnvironments {
    */
   async openStream(key: string, purpose: 'studio'): Promise<{ stream: Duplex; label: string }> {
     const machine = this.machineFor(key)
+    if (this.stopped(key.startsWith('ssh:') ? key.slice(4) : key))
+      throw new Error(copy.main.environments.ssh.sshEnvironments.thisChatsContainerIsStopped)
     const connection = await machine.connect({ interactive: false })
     return { stream: await connection.open(purpose), label: connection.label }
   }
@@ -668,6 +675,12 @@ export class SshEnvironments {
         ok: false,
         code: 'unknown_route',
         message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo,
+      }
+    if (this.stopped(id))
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: copy.main.environments.ssh.sshEnvironments.thisChatsContainerIsStopped,
       }
     if (!this.connection(id) && !(await this.connectQuietly(id, 20_000)))
       return {
@@ -873,6 +886,8 @@ export class SshEnvironments {
   async connectQuietly(id: string, ms: number): Promise<boolean> {
     const machine = this.machine(id)
     if (!machine) return false
+    // A chat's container stopped while its chat rests: nothing in the background starts it.
+    if (this.stopped(id)) return false
     if (machine.current()) return true
     const timer = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms).unref?.())
     return Promise.race([
@@ -952,6 +967,77 @@ export class SshEnvironments {
     this.dropRecord(id)
     if (saved) await this.deps.onForget?.(saved, { clearBrowsingData: options.clearBrowsingData === true })
     return { ok: true }
+  }
+
+  /** Whether a chat's container is stopped while its chat rests. */
+  private stopped(id: string): boolean {
+    return this.get(id)?.container?.stopped === true
+  }
+
+  /**
+   * Stop a chat's container while its chat is idle or settled: marked stopped
+   * first, so nothing in the background starts it again, then its session is
+   * let go and Docker stops it. Its files stay.
+   */
+  async stopChatContainer(id: string): Promise<SshEnvironmentResult> {
+    const saved = this.get(id)
+    if (!saved?.container?.chat)
+      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
+    this.updateContainer(id, { stopped: true })
+    this.machines.get(id)?.rest()
+    const where = this.hostWords(saved.container.host)
+    const result = await runOnHost(
+      this.hostRunner(saved.container.host),
+      stopContainerScript(saved.container.name, saved.container.context ?? null),
+      // In the background: an SSH machine that would ask a question is left as it is.
+      { timeoutMs: 60_000, interactive: false },
+    ).catch((error: unknown) => ({
+      code: 1,
+      stdout: '',
+      stderr: error instanceof Error ? error.message : String(error),
+    }))
+    const said = /^@@stopped (\S+)/mu.exec(result.stdout)?.[1]
+    if (said === 'yes' || said === 'absent') return { ok: true }
+    const last = result.stderr.trim().split('\n').filter(Boolean).pop()?.trim() ?? ''
+    this.log(`The container ${saved.container.name} on ${where} was not stopped (${said ?? 'no answer'}): ${last}`)
+    return { ok: false, message: copy.main.environments.ssh.sshEnvironments.theContainerWasNotStopped(where, last) }
+  }
+
+  /**
+   * Start a chat's container again because its chat is used: no longer
+   * stopped, and connected, which starts it (the exec channel's `docker
+   * start`). Answered once its server answers, or with why not.
+   */
+  async startChatContainer(id: string, ms = 120_000): Promise<SshEnvironmentResult> {
+    const saved = this.get(id)
+    if (!saved?.container?.chat)
+      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
+    if (this.stopped(id)) this.updateContainer(id, { stopped: false })
+    if (this.connection(id)) return { ok: true }
+    this.starting.add(id)
+    this.changed()
+    try {
+      if (await this.connectQuietly(id, ms)) return { ok: true }
+      const view = this.machines.get(id)?.summary()
+      return {
+        ok: false,
+        message: copy.main.environments.ssh.sshEnvironments.theContainerDidNotStartAgain(view?.stateText ?? ''),
+      }
+    } finally {
+      this.starting.delete(id)
+      this.changed()
+    }
+  }
+
+  /** Whether a chat's container is being started again now. */
+  isStarting(id: string): boolean {
+    return this.starting.has(id)
+  }
+
+  private hostWords(host: ContainerHost): string {
+    return host.kind === 'local'
+      ? copy.main.environments.ssh.sshEnvironments.thisComputer
+      : (this.get(host.machine)?.label ?? copy.main.environments.ssh.sshEnvironments.itsMachine)
   }
 
   /** The saved containers whose host is the SSH machine `id`. */

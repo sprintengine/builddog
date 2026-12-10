@@ -53,6 +53,8 @@ export type ContainerCreateRequest = {
   label: string
   /** A repository's address (`https://…`, `git@…`, or `owner/repo` on GitHub); null for none. */
   clone: string | null
+  /** Made for a chat, which then owns it: its name need not be unique, since it is never listed as a machine. */
+  forChat?: boolean
 }
 
 /**
@@ -110,6 +112,26 @@ export type SavedContainer = {
   /** It has the host's repository cache mounted read-only, so a clone into it goes through the cache. */
   repoCache?: boolean
   createdAt: number
+  /**
+   * The chat that owns it: a container made for one chat, which is never
+   * listed as a machine, is stopped while its chat is idle or settled, and is
+   * removed with it. `workspaceId` is the chat's id on the container's own
+   * server, null while that chat is still being started. Unset on a
+   * container that a person made by hand.
+   */
+  chat?: { workspaceId: string | null }
+  /**
+   * Stopped because its chat is idle or settled. Nothing connects to it in
+   * the background while this is set; sending its chat a message starts it.
+   */
+  stopped?: boolean
+}
+
+/** Whether a saved machine is a container that a chat owns. */
+export function isChatContainer(
+  saved: { container?: Pick<SavedContainer, 'chat'> | null } | null | undefined,
+): boolean {
+  return Boolean(saved?.container?.chat)
 }
 
 /** Docker's names for what Studio makes: `sprintengine-` and sixteen hex digits. */

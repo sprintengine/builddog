@@ -2497,6 +2497,11 @@ export const en = {
             `${label} has ${containers.length === 1 ? 'a container' : `${containers.length} containers`} BuildDog made (${containers.join(', ')}). Delete ${containers.length === 1 ? 'it' : 'them'} first, or forget only ${containers.length === 1 ? 'its record' : 'their records'} if ${label} is gone.`,
           thatSSHMachineIsNo: 'That SSH machine is no longer saved in Settings › Machines.',
           itsMakingWasCutShort: 'Its making was cut short. Delete it, and make it again.',
+          thisChatsContainerIsStopped: "This chat's container is stopped. Send the chat a message to start it again.",
+          theContainerWasNotStopped: (where: string, said: string) =>
+            `The chat's container on ${where} was not stopped${said ? `: ${said}` : '.'}`,
+          theContainerDidNotStartAgain: (said: string) =>
+            `The chat's container did not start again${said ? `: ${said}` : '.'}`,
           notConnected: 'Not connected',
           isAlreadyOneOfYour: (destination: unknown) => `${destination} is already one of your machines.`,
           thatSSHMachineIsNo2: 'That SSH machine is no longer saved.',

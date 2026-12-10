@@ -40,6 +40,11 @@ export type EnvironmentEntry = {
   descriptor: EnvironmentDescriptor | null
   connection: EnvironmentConnection
   compatibility: EnvironmentCompatibility
+  /**
+   * A container that one chat owns (`SavedContainer.chat`): never listed as
+   * a machine, and `stopped` while its chat rests. Absent on every other.
+   */
+  chatContainer?: { stopped: boolean }
 }
 
 export const UNKNOWN_CONNECTION: EnvironmentConnection = { state: 'unknown', detail: null, lastReachedAt: null }

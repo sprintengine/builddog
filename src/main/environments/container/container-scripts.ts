@@ -358,6 +358,27 @@ export function removeContainerScript(name: string, context: string | null = nul
   ].join('\n')
 }
 
+/**
+ * Stop a chat's container while its chat is idle or settled, only when it
+ * carries Studio's label. Its files stay; the exec channel starts it again.
+ * Prints `@@stopped yes|absent|not-ours|failed`.
+ */
+export function stopContainerScript(name: string, context: string | null = null): string {
+  const checked = checkName(name)
+  const docker = dockerCommand(context)
+  return [
+    `if ! said="$(${docker} inspect -f '{{index .Config.Labels "${CONTAINER_LABEL}"}}' ${checked} 2>&1)"; then`,
+    '  case "$said" in',
+    '    *"No such object"*|*"No such container"*) echo "@@stopped absent"; exit 0 ;;',
+    '  esac',
+    '  echo "@@stopped failed"; echo "$said" >&2; exit 4',
+    'fi',
+    'if [ "$said" != "1" ]; then echo "@@stopped not-ours"; exit 3; fi',
+    `${docker} stop -t 10 ${checked} >/dev/null || { echo "@@stopped failed"; exit 4; }`,
+    'echo "@@stopped yes"',
+  ].join('\n')
+}
+
 /** The container's home volume goes with it, only when it carries Studio's label; one already gone is fine. */
 function removeHomeVolume(docker: string, name: string): string {
   const home = homeVolumeName(name)

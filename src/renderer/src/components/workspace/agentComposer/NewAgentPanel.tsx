@@ -10,7 +10,7 @@ import {
   type EnvironmentBrowse,
 } from '../../../studio/environmentDiscovery'
 import { environmentCommandId, WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../../studio/environmentStudio'
-import { useEnvironments } from '../../../hooks/useEnvironments'
+import { useListedMachines } from '../../../hooks/useEnvironments'
 import {
   environmentOnThisComputer,
   environmentRouteOf,
@@ -611,7 +611,7 @@ export default function NewAgentPanel({
   // is fixed once it exists. One entry on macOS and Linux, which draws exactly
   // what it drew.
   const hostChoosable = Boolean(onBrowseProject || onSelectProject)
-  const environments = useEnvironments()
+  const environments = useListedMachines()
   const hereEnvironments = React.useMemo(
     () => (hostChoosable ? environments.filter(environmentOnThisComputer) : []),
     [environments, hostChoosable],

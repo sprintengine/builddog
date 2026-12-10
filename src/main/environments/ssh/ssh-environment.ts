@@ -939,6 +939,15 @@ export class SshEnvironment {
     this.supervisor.stop(copy.main.environments.ssh.sshEnvironment.disconnected)
   }
 
+  /**
+   * Let the session go without holding the machine, as a chat's container is
+   * let go before it is stopped: no reconnect follows, and the next connect,
+   * a background one included, makes a new session.
+   */
+  rest(): void {
+    this.supervisor.stop(copy.main.environments.ssh.sshEnvironment.disconnected)
+  }
+
   /** The person said yes to updating an older external server in place: connect once with the upgrade. */
   upgradeOnce(): Promise<SshServerConnection> {
     this.upgradeAsked = true
