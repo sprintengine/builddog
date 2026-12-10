@@ -202,7 +202,16 @@ and checks again as the command runs. A BuildDog before it reads the call
 without the member and would carry it out under the connection's ceiling
 alone, so the client runtime refuses a call with a limit to it
 (`ceiling_exceeded`) before anything is sent; an agent here asked to drive
-a chat on such a machine is told to update it. Every `conversation-`
+a chat on such a machine is told to update it. A BuildDog that serves
+`chat-containers` (2026-12-10) takes `container` (`{ place }`, where `place`
+is `{ kind: 'local' }` or `{ kind: 'ssh', machine }`) on `conversation.create`:
+its desktop makes the chat a fresh container of its own at that place, clones
+the project there from its `origin` remote, and starts the chat in it. The
+answer's `conversation.container` names the container's machine and the
+environment id of its server. A create with `container` takes no `worktree`,
+`worktreeName` or `inWorktree`. Only a desktop with SSH machines turned on
+says the capability, and a client never sends `container` to one that does
+not, since a BuildDog before it would start the chat where it is. Every `conversation-`
 capability a BuildDog advertises
 is one `@builddog/conversation-protocol` names, since its welcome lists
 them from the package (`studioRpcConversationCapabilities`).

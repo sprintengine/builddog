@@ -369,7 +369,8 @@ export function stopContainerScript(name: string, context: string | null = null)
   return [
     `if ! said="$(${docker} inspect -f '{{index .Config.Labels "${CONTAINER_LABEL}"}}' ${checked} 2>&1)"; then`,
     '  case "$said" in',
-    '    *"No such object"*|*"No such container"*) echo "@@stopped absent"; exit 0 ;;',
+    // Docker 29 says it in lower case.
+    '    *[Nn]"o such object"*|*[Nn]"o such container"*) echo "@@stopped absent"; exit 0 ;;',
     '  esac',
     '  echo "@@stopped failed"; echo "$said" >&2; exit 4',
     'fi',

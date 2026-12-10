@@ -342,6 +342,14 @@ the cube takes the machine chip's place once one is picked
 Tests: `src/renderer/src/components/workspace/agentComposer/ContainerMenu.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`,
 `src/renderer/src/components/settings/ContainerMachinesSection.test.tsx`.
+A chat's own container (made for it, stopped while it rests, started on send, removed with it):
+`src/main/environments/container/chat-containers.ts`, `src/main/environments/container/chat-container-rest.ts`,
+`src/server/desktop/chat-container-requests.ts` and `src/renderer/src/studio/chatContainers.ts`. Tests:
+`src/main/environments/container/chat-containers.test.ts`,
+`src/main/environments/container/chat-container-rest.test.ts`,
+`src/server/desktop/chat-container-requests.test.ts`, `src/renderer/src/studio/chatContainers.test.ts`,
+`src/renderer/src/hooks/useDeleteSettledChats.container.test.tsx` and
+`packages/studio-protocol/test/chat-containers.test.ts`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").
