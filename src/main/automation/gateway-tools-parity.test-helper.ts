@@ -19,6 +19,7 @@ import { createFileViewTools } from '../../server/file-views/file-view-tools'
 import { createAgentSurfaceTools } from '../../server/agent-surfaces/agent-surface-tools'
 import { createWorkspaceTools } from '../../server/workspaces/workspace-tools'
 import { createCliRuntimeTools } from '../../server/core/cli-runtime-tools'
+import { createContainerTools } from '../../server/core/container-tools'
 import { desktopGatewayTools } from './desktop-gateway-tools'
 import { createEditorTools } from './editor-tools'
 import { createMcpDispatcher, type McpDispatchGate } from './mcp-dispatch'
@@ -80,6 +81,7 @@ export function desktopToolParts(): Parameters<typeof desktopGatewayTools>[0] & 
       ...createWorktreePoolTools(stub),
       ...createWorkspaceTools(stub),
       ...createCliRuntimeTools(stub),
+      ...createContainerTools(stub),
       ...createDogTools(stub),
     ],
   }

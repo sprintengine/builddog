@@ -363,7 +363,7 @@ A chat's own container (made for it, stopped while it rests, started on send, re
 Setting up a place (this computer or a connected SSH machine: whether it can make containers, and Start Colima,
 Install Colima, Get Docker or the Linux install command): Settings ▸ Machines ▸ Containers,
 `src/renderer/src/components/settings/ContainerPlacesSection.tsx` and
-`src/renderer/src/components/settings/containerPlaces.ts`, with `installDocker` in
+`src/renderer/src/components/settings/containerPlaces.ts` (its line, `placeLine`, in `src/shared/containers.ts`), with `installDocker` in
 `src/main/environments/container/container-machines.ts`. The chat containers that no chat owns are listed there
 too, each with Delete (`unownedChatContainers` in `src/shared/containers.ts`), and each place's repository cache
 with its size and Clear cache (`repoCache` and `clearRepoCache` in
@@ -376,7 +376,8 @@ with its size and Clear cache (`repoCache` and `clearRepoCache` in
 `src/main/environments/container/container-machines.test.ts`.
 A chat's own container from a paired desktop (its chats listed by the desktop that made it, and a device's socket
 carried there): `src/server/desktop/container-chat-rows.ts`, `src/server/desktop/container-relay.ts`, the
-`relay` route in `src/main/automation/tailnet/tailnet-gateway-server.ts`, the path for carried devices in the window listener,
+`relay` route in `src/main/automation/tailnet/tailnet-gateway-server.ts`, the grant that a device carries there (what it holds
+on the desktop, `carriedDeviceGrant` in `src/main/automation/tailnet/tailnet-studio-endpoint.ts`), the path for carried devices in the window listener,
 `src/server/rpc/studio-window-listener.ts`, and on the paired desktop `relayEnvironmentSource` in
 `src/shared/environment-keys.ts` and the resting `relay:` sources in `src/renderer/src/studio/environmentChats.ts`
 and `src/renderer/src/components/workspace/otherMachines/environmentChatsNow.ts`. Tests:
@@ -393,6 +394,14 @@ held by `ConversationScreen.tsx`). New chat's "+" offers a fresh container on th
 `mobile/src/api/containerStudio.regression.test.js`, `mobile/src/features/conversations/chatsContext.regression.test.js`,
 `mobile/src/api/conversationLaunch.regression.test.js`, `mobile/src/features/conversations/composerOptions.regression.test.js`
 and the phone's `list` row in `tests/cross-client/main.ts`.
+For agents: `conversation.create` takes `container: { place }` (`src/main/automation/conversation-tools.ts`), sent
+through the same request as New chat's (`containerChatStarter` in `src/server/core/studio-gateway.ts`), and
+`container.places` lists where one can be made (`src/server/core/container-tools.ts`, answered by
+`src/main/environments/container/container-places.ts`). The conversation tools start a resting container where a
+call has to reach its chat, and `workspace.list` lists container chats (`src/server/core/studio-gateway.ts`,
+`src/server/core/environment-chat-calls.ts`, `src/server/workspaces/workspace-tools.ts`). Tests:
+`src/server/core/studio-gateway-chat-tools.test.ts`, `src/main/automation/conversation-tools.test.ts`,
+`src/server/core/container-tools.test.ts` and `src/main/environments/container/container-places.test.ts`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").
@@ -897,7 +906,10 @@ going after Continue; the look and behaviour steps' helpers are `setupThemes.ts`
 Setup's other-computers step (`src/renderer/src/components/setup/steps/machines.tsx`, its rules in
 `src/renderer/src/components/setup/steps/machinesModel.ts`) reuses Settings ▸ Remote's tailnet service, pairing dialog
 and machine names, and Settings ▸ Machines' SSH machines, whose connect installs the server. Its SSH parts show only
-when the SSH machines preview is on. Tests: `src/renderer/src/components/setup/steps/machinesModel.test.ts`.
+when the SSH machines preview is on. A row says Connected only when this computer holds a pairing for that machine and
+the machine answers it. While a request from a row waits, the row shows the code to type over there, and a request that
+ends without pairing says why on the row, since setup is drawn over the toasts. Tests:
+`src/renderer/src/components/setup/steps/machinesModel.test.ts`.
 
 The pack's phone, extensions and plugins sub-steps reuse the services that Settings and the Extensions door use: the
 phone step mints the tailnet pairing code that Settings ▸ Remote makes, the extensions step installs from the extension

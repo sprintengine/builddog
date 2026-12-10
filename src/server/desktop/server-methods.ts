@@ -158,6 +158,13 @@ export const SHELL_METHODS = {
    */
   chatContainerStart: 'shell.chat-container.start',
   /**
+   * `{}` → `ContainerPlaceView[]`: the places where a chat's fresh container
+   * can be made, as Settings lists them, each asked quietly how Docker stands
+   * there, for the agents' `container.places`. Main starts, installs and
+   * signs in to nothing for it.
+   */
+  containerPlaces: 'shell.container.places',
+  /**
    * `{ environmentId }` → `string[]`: the routes this desktop reaches that
    * environment by, best first (`formatEnvironmentRoute`), from the
    * environment registry the shell keeps; none for one it does not know. The

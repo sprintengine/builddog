@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
 import type { MachineRef } from '../../../../../shared/machine-identity'
 import type { SshEnvironmentSummary } from '../../../../../shared/ssh-environments'
+import type { MeshPairRequestView } from '../../../../../shared/tailnet-mesh'
 import type { TailnetRemoteStatus, TailnetScope } from '../../../../../shared/tailnet'
 import { mergeMachines, relativeSeen } from '../../../../../shared/tailnet-machines'
 import type { TailnetPeerScan } from '../../../../../shared/tailnet-peers'
@@ -11,7 +12,6 @@ import { tailnetApi } from '../../../studio/tailnet'
 import { isImeKey } from '../../../utils/imeKey'
 import { machineRowNameRef } from '../../remote/MachineRow'
 import { MachineNameField } from '../../remote/MachineNameField'
-import { requestIsFor } from '../../remote/machineRowModel'
 import { OutboundPairRequestCard } from '../../remote/OutboundPairRequestCard'
 import { PairDeviceModal, type PairDeviceTarget } from '../../remote/PairDeviceModal'
 import { useSshMachines } from '../../settings/SshMachinesSection'
@@ -20,6 +20,8 @@ import { useTailnetPresence } from '../../workspace/topbar/useTailnetPresence'
 import { SetupCard, SetupGlyphTile, SetupNote, SetupOk, SetupProgressBar, SetupRow, SetupSmallButton } from '../parts'
 import type { SetupStep } from '../setupStep'
 import {
+  pairedUp,
+  pairOutcome,
   peerOf,
   sshConnected,
   sshRows,
@@ -30,6 +32,7 @@ import {
   type SshRow,
   type TailnetRow,
   type TailscaleStage,
+  waitingRequest,
 } from './machinesModel'
 
 // The other-computers sub-step of the pack (owner's design, 2026-12-09).
@@ -94,10 +97,11 @@ function MachinesBody() {
   const [turningOn, setTurningOn] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [pairTarget, setPairTarget] = useState<PairDeviceTarget | null>(null)
-  const [linkChosen, setLinkChosen] = useState(false)
   // The rows that have an action under way, and the words of one that failed.
   const [busyRows, setBusyRows] = useState<ReadonlySet<string>>(() => new Set())
   const [rowErrors, setRowErrors] = useState<Readonly<Record<string, string>>>({})
+  // The request that each row's Pair made, by the row's key, until it ends.
+  const [asked, setAsked] = useState<Readonly<Record<string, MeshPairRequestView>>>({})
   const [now, setNow] = useState(() => Date.now())
   const presence = useTailnetPresence()
   const { machines: sshMachines } = useSshMachines(sshApi)
@@ -137,7 +141,7 @@ function MachinesBody() {
   }, [watching, look])
 
   // A pairing code counts down while it waits to be typed over there.
-  const asking = presence.meshRequests.length > 0
+  const asking = presence.meshRequests.length > 0 || Object.keys(asked).length > 0
   useEffect(() => {
     if (!asking) return
     const timer = setInterval(() => setNow(Date.now()), 1000)
@@ -203,13 +207,30 @@ function MachinesBody() {
       return next
     })
 
+  // How a request from a row ended. Approved shows as the row turning to
+  // Connected, and the rest is said in words on the row.
+  const askedRef = useRef(asked)
+  askedRef.current = asked
+  useEffect(
+    () =>
+      tailnetApi.onMeshEvent((event) => {
+        if (event.kind !== 'pair-request' || event.phase === 'waiting') return
+        const current = askedRef.current
+        const key = Object.keys(current).find((each) => current[each]?.requestId === event.request.requestId)
+        if (key === undefined) return
+        setRowError(key, pairOutcome(event.phase, event.request.machineName, event.detail))
+        setAsked(({ [key]: _ended, ...rest }) => rest)
+      }),
+    // The two setters that it calls do not change between renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
   const pair = (scopes: TailnetScope[], target: PairDeviceTarget) => {
     setPairTarget(null)
-    if (target.kind !== 'peer') {
-      // A link is shown and copied in Settings › Remote, not here.
-      setLinkChosen(true)
-      return
-    }
+    // The dialog opens on the row's machine and offers no other, so it never
+    // asks for a link here. A link is made in Settings › Remote.
+    if (target.kind !== 'peer') return
     const key = tailnet.find((row) => row.endpoint === target.endpoint)?.machine.key ?? target.endpoint
     markBusy(key, true)
     setRowError(key, null)
@@ -217,7 +238,10 @@ function MachinesBody() {
     // for over there and what is granted back here.
     void tailnetApi
       .meshRequestPairing(target.endpoint, { scopes, reverseScopes: scopes })
-      .then((result) => setRowError(key, result.ok ? null : result.message))
+      .then((result) => {
+        if (result.ok) setAsked((current) => ({ ...current, [key]: result.request }))
+        else setRowError(key, result.message)
+      })
       .catch((error: unknown) => setRowError(key, errorText(error)))
       .finally(() => markBusy(key, false))
   }
@@ -268,12 +292,16 @@ function MachinesBody() {
           {tailnet.map((row) => {
             const key = row.machine.key
             const address = peerOf(row.machine, scan)?.address ?? null
-            const request = presence.meshRequests.find((each) => requestIsFor(each, row.machine, address))
+            const request = waitingRequest(presence.meshRequests, asked[key] ?? null, row.machine, address)
+            const outbound = row.machine.outbound
+            const reach = outbound ? presence.meshReachability.get(outbound.connectionId) : undefined
             return (
               <TailnetMachineRow
                 key={key}
                 row={row}
                 now={now}
+                up={pairedUp(row.machine, reach)}
+                upDetail={reach?.detail ?? null}
                 busy={busyRows.has(key)}
                 error={rowErrors[key] ?? null}
                 waiting={request ? <OutboundPairRequestCard request={request} now={now} variant="row" /> : null}
@@ -309,7 +337,6 @@ function MachinesBody() {
         />
       ) : null}
 
-      {linkChosen ? <SetupNote>{words.linkInSettings}</SetupNote> : null}
       {sshOn ? <SetupNote>{words.note}</SetupNote> : null}
 
       {/* The dialog is drawn on <body>, but its keys still bubble through
@@ -328,6 +355,7 @@ function MachinesBody() {
           peers={pairable}
           onClose={() => setPairTarget(null)}
           onCreate={pair}
+          chooseMachine={false}
         />
       </div>
     </>
@@ -432,6 +460,8 @@ function sshDescription(
 function TailnetMachineRow({
   row,
   now,
+  up,
+  upDetail,
   busy,
   error,
   waiting,
@@ -440,6 +470,10 @@ function TailnetMachineRow({
 }: {
   row: TailnetRow
   now: number
+  /** A pairing from here answers now. Only then is the row Connected. */
+  up: boolean
+  /** Why a pairing from here does not answer, when main has said. */
+  upDetail: string | null
   busy: boolean
   error: string | null
   /** The pairing code that waits to be typed on that machine. */
@@ -458,8 +492,8 @@ function TailnetMachineRow({
         <SetupRow
           glyph={MACHINE_GLYPH}
           title={title}
-          description={machine.online || machine.live ? words.running : seen}
-          trailing={<SetupOk>{words.connected}</SetupOk>}
+          description={up ? words.running : upDetail ? <Wrapped>{upDetail}</Wrapped> : seen}
+          trailing={up ? <SetupOk>{words.connected}</SetupOk> : null}
         />
       )
     case 'asleep':

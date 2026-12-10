@@ -96,6 +96,8 @@ function legacyLocalOnly(toolName: string): boolean {
     toolName.startsWith('file.') ||
     // Since agents draw surfaces in their chats: a device follows and answers them with `agentSurfaces.*`.
     toolName.startsWith('surface.') ||
+    // Since agents list the places for a chat's container: it names this desktop's SSH machines and runs ssh to them.
+    toolName === 'container.places' ||
     // Since Dog took messages from agents: a device talks to his chat as to any chat.
     toolName === 'dog.message'
   )

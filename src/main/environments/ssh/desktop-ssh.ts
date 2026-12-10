@@ -9,6 +9,7 @@ import { allowMachinePartitions } from '../../browser/guest-policy'
 import { registerSshEnvironmentsIpc } from '../../ipc/ssh-environments-ipc'
 import { ContainerMachines } from '../container/container-machines'
 import { ChatContainers } from '../container/chat-containers'
+import { containerPlacesNow } from '../container/container-places'
 import { startChatContainerRest, type ChatContainerRestDeps } from '../container/chat-container-rest'
 import { imageForSetUp, type ContainerImage } from '../container/container-image'
 import { detectAgentCliAvailability } from '../../cli-availability'
@@ -194,7 +195,18 @@ export function createDesktopSsh(deps: {
     poll.unref?.()
   })
 
-  if (deps.server) serveSshToServer(deps.server, sshEnvironments, chatContainers)
+  if (deps.server) {
+    serveSshToServer(deps.server, sshEnvironments, chatContainers)
+    // The places where a chat's container can be made, for the agents' `container.places`.
+    deps.server.rpc.handle(SHELL_METHODS.containerPlaces, () =>
+      containerPlacesNow({
+        platform: process.platform,
+        machines: sshEnvironments.list(),
+        hostLabel,
+        status: (host) => containers.status(host, null, { quiet: true }),
+      }),
+    )
+  }
   return { environments: sshEnvironments, panes: panePartitions, containers, chatContainers }
 }
 

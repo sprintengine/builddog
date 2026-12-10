@@ -91,7 +91,12 @@ import { createContainerChatRows } from './container-chat-rows'
 import { createContainerRelay } from './container-relay'
 import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
 import { createChatContainerRequests } from './chat-container-requests'
-import { parseChatContainerEntries, type ChatContainerAnswer } from '../../shared/containers'
+import {
+  parseChatContainerEntries,
+  type ChatContainerAnswer,
+  type ChatContainerEntry,
+  type ContainerPlaceView,
+} from '../../shared/containers'
 import { readStudioEnv } from '../../shared/studio-env'
 import { copy } from '../../shared/copy'
 
@@ -235,10 +240,38 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         },
       })
     : null
+  // Main's chat containers as it last said, for the agents' tools to tell one that rests.
+  let chatContainerEntries: ChatContainerEntry[] = []
   if (containerChatRows)
-    rpc.on(SERVER_EVENTS.chatContainers, (payload) =>
-      containerChatRows.setContainers(parseChatContainerEntries(payload)),
-    )
+    rpc.on(SERVER_EVENTS.chatContainers, (payload) => {
+      chatContainerEntries = parseChatContainerEntries(payload)
+      containerChatRows.setContainers(chatContainerEntries)
+    })
+  // Start a chat's container that rests, because its chat is used; main waits up to two minutes for its server.
+  const startChatContainer = (machine: string) =>
+    rpc
+      .call<{ ok: true } | { ok: false; message: string }>(
+        SHELL_METHODS.chatContainerStart,
+        { machine },
+        { timeoutMs: 150_000 },
+      )
+      .catch((error: unknown) => ({
+        ok: false as const,
+        message: copy.server.desktop.containerRelay.couldNotStart(
+          error instanceof Error ? error.message : String(error),
+        ),
+      }))
+  // A chat's own container is the shell's to make, while its containers are
+  // on. This is the one gate that a window's and the phone's create and the
+  // agents' tools all follow.
+  const chatContainerRequests = containersHere
+    ? createChatContainerRequests({
+        ask: (request) =>
+          rpc.call<ChatContainerAnswer>(SHELL_METHODS.chatContainerCreate, request, {
+            timeoutMs: CHAT_CONTAINER_TIMEOUT_MS,
+          }),
+      })
+    : null
 
   // The terminal agents' pull request marks (below), bound once the Studio
   // socket they are read over exists.
@@ -406,6 +439,23 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     panelOpenBudgets,
   })
   gateway = createStudioGateway(core, {
+    ...(chatContainerRequests
+      ? {
+          chatContainers: {
+            create: (input) => chatContainerRequests.create(input),
+            // Each place's status script has 30 seconds, and they are asked together.
+            entryOf: (machine) => chatContainerEntries.find((entry) => entry.machine === machine) ?? null,
+            start: startChatContainer,
+            chats: () => containerChatRows?.list({ workspaces: true }) ?? [],
+            places: () =>
+              rpc.call<ContainerPlaceView[]>(
+                SHELL_METHODS.containerPlaces,
+                {},
+                { timeoutMs: CONTAINER_PLACES_TIMEOUT_MS },
+              ),
+          },
+        }
+      : {}),
     // A chat's address is routed by the shell's environment registry, asked
     // each time: one registry, read where it is kept (environment-registry.ts).
     environmentRoutes: async (environmentId) => {
@@ -488,20 +538,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     gateway.linkContainers(
       createContainerRelay({
         containerOf: (environmentId) => containerChatRows.containerOf(environmentId),
-        // Main waits up to two minutes for the container's server to answer.
-        start: (machine) =>
-          rpc
-            .call<{ ok: true } | { ok: false; message: string }>(
-              SHELL_METHODS.chatContainerStart,
-              { machine },
-              { timeoutMs: 150_000 },
-            )
-            .catch((error: unknown) => ({
-              ok: false as const,
-              message: copy.server.desktop.containerRelay.couldNotStart(
-                error instanceof Error ? error.message : String(error),
-              ),
-            })),
+        start: startChatContainer,
         owner: (route) => shellEnvironments.owner(route),
         openWindowStream: (route) => shellEnvironments.openWindowStream(route),
         used: (machine) => rpc.emit(SERVER_EVENTS.chatContainerUsed, { machine }),
@@ -583,16 +620,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const studioRpc = createStudioRpc(core, gateway, {
     ...(containerChatRows ? { containerChats: { list: (options) => containerChatRows.list(options) } } : {}),
     // A chat's own container is the shell's to make, while its containers are on.
-    ...(containersHere
-      ? {
-          chatContainers: createChatContainerRequests({
-            ask: (request) =>
-              rpc.call<ChatContainerAnswer>(SHELL_METHODS.chatContainerCreate, request, {
-                timeoutMs: CHAT_CONTAINER_TIMEOUT_MS,
-              }),
-          }),
-        }
-      : {}),
+    ...(chatContainerRequests ? { chatContainers: chatContainerRequests } : {}),
     // The peek card and a pull request refresh, where the sessions run: here.
     terminalAgents: {
       peek: (sessionId) => conversationPeek.readConversationPeek(sessionId),
@@ -927,6 +955,8 @@ function serveShellAgentRequests(rpc: Parameters<ServerStart>[0]['rpc'], agents:
 const SSH_OPEN_TIMEOUT_MS = 20 * 60_000
 /** A chat's container: the image built on a place's first one, the clone, and the chat started in it. */
 const CHAT_CONTAINER_TIMEOUT_MS = 50 * 60_000
+/** How long the shell has to say where containers can be made. */
+const CONTAINER_PLACES_TIMEOUT_MS = 90_000
 /** An SSH stream's port that no `shell.ssh.open` answer claims within this is closed. */
 const SSH_PORT_UNCLAIMED_MS = 10_000
 

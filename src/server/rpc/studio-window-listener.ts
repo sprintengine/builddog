@@ -31,9 +31,10 @@ import { copy } from '../../shared/copy'
 // opened from the desktop's paired phone or another computer's window) comes in
 // on `/device`, with a ticket the desktop's shell asked for on its own
 // connection. It carries no origin, since only the desktop writes that upgrade,
-// and its grant is the device's, never an owner's. Its connections end with the
-// desktop's connection that asked, so the device can reach this server only for
-// as long as the desktop can.
+// and its grant is what the device holds on that desktop: the owner's own only
+// where it is the owner's own there. Its connections end with the desktop's
+// connection that asked, so the device can reach this server only for as long
+// as the desktop can.
 //
 // The window holds nothing longer-lived than a ticket, so there is no token to
 // renew: each reconnect asks main for a fresh one, and main asks the server it
@@ -56,9 +57,8 @@ export type StudioWindowListenerOptions = {
   attach(stream: Duplex, authenticator: StudioAuthenticator, windowKey: string): StudioRpcConnection
   /**
    * Serve a connection admitted on `/device`: a paired device that the
-   * desktop holding this Studio carries here, never an owner, its hello
-   * presenting the given authenticator's ticket. Without it, `/device` is not
-   * served.
+   * desktop holding this Studio carries here, its hello presenting the given
+   * authenticator's ticket. Without it, `/device` is not served.
    */
   attachDevice?(stream: Duplex, authenticator: StudioAuthenticator): StudioRpcConnection
   now?: () => number
@@ -78,6 +78,8 @@ export type StudioDeviceTicketRequest = {
   name: string
   /** Exactly what it may do here: the protocol's validator held these to the carried ceiling. */
   scopes: readonly StudioScope[]
+  /** The device is the owner's own on the desktop that carries it, and so here. */
+  asOwner: boolean
   /** The desktop's connection that asked: the device's connections end with it. */
   owner: string
 }
@@ -90,7 +92,7 @@ export type StudioWindowListener = {
   /**
    * Mint a ticket for one connection of a carried device on `/device`: good
    * once, for thirty seconds, with no `Origin`, served with the device's grant
-   * and never an owner's.
+   * as the desktop named it.
    */
   deviceTicket(request: StudioDeviceTicketRequest): Promise<StudioWindowTicket>
   /** The desktop's connection `owner` has closed: the devices it asked for are let go. */
@@ -212,7 +214,7 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
     if (!connection.isClosed()) admit(entry.windowKey, connection)
   }
 
-  /** A carried device's socket: the ticket the shell asked for it, no origin at all, never an owner. */
+  /** A carried device's socket: the ticket the shell asked for it, no origin at all, and the grant the shell named. */
   function handleDevice(url: URL, request: IncomingMessage, socket: Duplex, head: Buffer): void {
     if (hostName(request.headers.host) !== '127.0.0.1') return refuse(socket, 403, 'wrong_host')
     const key = webSocketKeyOf(request)
@@ -229,7 +231,7 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
     const grant: StudioGrant = {
       clientId: `carried:${entry.deviceId}`,
       name: entry.name,
-      owner: false,
+      owner: entry.asOwner,
       scopes: [...entry.scopes],
       // As a device paired with the desktop: the person who paired it let it drive that desktop's chats.
       ceiling: 'bypass',

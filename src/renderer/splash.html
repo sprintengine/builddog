@@ -19,9 +19,9 @@
       pre-paint is deliberately NOT ported here. A stable build opens on the
       orange gradient of the homepage's hero, with the brand kit's black hound
       in the middle. A nightly build opens on the website's cream with its
-      faint diagonal lines, with the nightly's lavender hound and a "Nightly"
-      word under the wordmark. The wordmark is the brand's own BUILDDOG, from
-      the kit's outlines. Both grounds are CSS gradients, so they paint
+      faint diagonal lines and the kit's black hound, as the nightly app icon
+      is, with a "Nightly" word under the wordmark. The wordmark is the
+      brand's own BUILDDOG, from the kit's outlines. Both grounds are CSS gradients, so they paint
       with the first frame and stay crisp at any pixel density. Main says which
       build this is in the URL (`?channel=nightly`, splash-window.ts
       splashQuery), and the script below reads it before <body> is parsed, so
@@ -112,20 +112,14 @@
       }
 
       /* The hound, drawn from the brand's own vectors, so it stays crisp at
-         any pixel density. Each is a CSS background that only its own
-         channel's rule selects, so a launch fetches only the hound that it
-         shows. The stable build shows the kit's black hound on the orange,
-         as the website's closing section does. The nightly shows its lavender
-         hound, the one that its app icon wears, on the cream. */
+         any pixel density. Both builds show the kit's black hound: the stable
+         on the orange, as the website's closing section does, and the nightly
+         on the cream, as its app icon does. */
       .mark {
         width: 88px;
         aspect-ratio: 1700 / 1098;
         margin-bottom: var(--space-xl);
         background: url('../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
-      }
-
-      :root[data-channel='nightly'] .mark {
-        background-image: url('../../resources/brand/hound-nightly.svg');
       }
 
       /* The brand's wordmark: the kit's outlines of BUILDDOG, heavy and

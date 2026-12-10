@@ -77,6 +77,7 @@ export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainer
             deviceId: device.deviceId,
             name: device.name,
             scopes: device.scopes,
+            owner: device.owner,
             environmentId,
           }),
           new Promise<never>((_resolve, reject) => {

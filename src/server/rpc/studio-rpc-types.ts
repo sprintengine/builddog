@@ -496,7 +496,7 @@ export type StudioEnvironmentAccess = {
   revokeWindow(windowKey: string): void
   /**
    * A ticket for one connection of a paired device that the desktop carries
-   * here, never an owner's, held to the scopes named. Its connections end with
+   * here, held to the scopes named, and an owner's only with `asOwner`. Its connections end with
    * the desktop's connection `owner`, which asked for it. Absent from a Studio
    * that admits no device (`device-tickets`).
    */
@@ -504,6 +504,7 @@ export type StudioEnvironmentAccess = {
     deviceId: string
     name: string
     scopes: readonly StudioScope[]
+    asOwner: boolean
     owner: string
   }): Promise<StudioWindowTicketGrant>
   /** The desktop's connection `owner` has closed: the devices it carried here are let go. */

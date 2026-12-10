@@ -10,9 +10,11 @@
 //   npm run measure:wire -- --check               # fail on any figure over its ceiling
 //   npm run measure:wire -- --write-ceilings      # record the figures as the ceilings
 //
-// A count's ceiling is the count itself. A byte figure's has about 2 percent
-// of room, so that a small change to a frame's wording does not fail the
-// check while a real growth does.
+// A count's ceiling is the count itself. A byte figure's has 5 percent of
+// room, and never less than 512 bytes, so that a field added to a frame or a
+// change to its wording does not fail the check while a real growth does. With
+// 2 percent, the 2.7 KB that a streamed turn costs compressed had 54 bytes of
+// room, and one new field used it up.
 
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -22,7 +24,8 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const CEILINGS = join(ROOT, 'tests', 'measure', 'wire-ceilings.json')
-const BYTES_MARGIN = 0.02
+const BYTES_MARGIN = 0.05
+const BYTES_MIN_ROOM = 512
 
 function fail(message) {
   console.error(`[measure-wire] ${message}`)
@@ -69,7 +72,7 @@ function measure() {
 }
 
 function ceilingOf({ value, unit }) {
-  return unit === 'bytes' ? Math.ceil(value * (1 + BYTES_MARGIN)) : value
+  return unit === 'bytes' ? Math.max(Math.ceil(value * (1 + BYTES_MARGIN)), value + BYTES_MIN_ROOM) : value
 }
 
 /** Every figure over its ceiling, and every figure or ceiling that has no partner, in words. */

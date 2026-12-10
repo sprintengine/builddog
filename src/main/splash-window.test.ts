@@ -39,10 +39,8 @@ test('splash.html picks its plate before the first paint', () => {
   )
   assert.match(html, /:root\[data-channel='nightly'\] body\s*\{[^}]*background: var\(--paper\)/)
   assert.match(html, /url\('\.\.\/\.\.\/resources\/brand\/kit\/hound-mono-on-light\.svg'\)/)
-  assert.match(
-    html,
-    /:root\[data-channel='nightly'\] \.mark\s*\{[^}]*url\('\.\.\/\.\.\/resources\/brand\/hound-nightly\.svg'\)/,
-  )
+  // The nightly plate is the nightly icon: the same black hound on the cream.
+  assert.doesNotMatch(html, /:root\[data-channel='nightly'\] \.mark/)
   assert.doesNotMatch(html, /<img /)
 })
 

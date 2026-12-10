@@ -154,7 +154,7 @@
     },
     {
       "name": "conversation.create",
-      "sha256": "6b1081b2c57c7418ca3ad9151853742c1d5e288edfab5fb5d29fe9d9b5a95876"
+      "sha256": "b9207fe14c097b4d905b60f4953cf0128aaeaaa120b1f309434e6cd367ba0bcd"
     },
     {
       "name": "conversation.settle",
@@ -190,11 +190,11 @@
     },
     {
       "name": "conversation.send",
-      "sha256": "1e31d96f4756f89bbaf9d3fe37d7af9dabfecf8ba54c7561de26e88b00fee323"
+      "sha256": "fd326910bb661b5f345a3efc61f89b0efe06e3e31f14a723f2f0c28aa505ced1"
     },
     {
       "name": "conversation.read",
-      "sha256": "d2f4c4269d0127c03f706a8d08f2bf0d2499b614925b926c7c472554cdf1db15"
+      "sha256": "bc362fef23011f4e9a2389d69d9a4436f2052f6b6d90fb938b32784d75489c0b"
     },
     {
       "name": "conversation.wait",
@@ -302,7 +302,7 @@
     },
     {
       "name": "workspace.list",
-      "sha256": "6176bb77c3bffd5f42f3ca0b5dbc9082ee46cab1d1d064d0fde81b655d4fc97a"
+      "sha256": "e406bcdea28a031963afc9a2c14392836a5df7bca4cf2a32c0e1e6ed9465bf17"
     },
     {
       "name": "workspace.status",
@@ -311,6 +311,10 @@
     {
       "name": "cli.runtime.list",
       "sha256": "68ad77672bd2ab7ae4eae846b9bd582d69e493f8bba664a0157061478f8e86a6"
+    },
+    {
+      "name": "container.places",
+      "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
     },
     {
       "name": "dog.message",
@@ -652,7 +656,7 @@
     },
     {
       "name": "conversation.create",
-      "sha256": "6b1081b2c57c7418ca3ad9151853742c1d5e288edfab5fb5d29fe9d9b5a95876"
+      "sha256": "b9207fe14c097b4d905b60f4953cf0128aaeaaa120b1f309434e6cd367ba0bcd"
     },
     {
       "name": "conversation.settle",
@@ -688,11 +692,11 @@
     },
     {
       "name": "conversation.send",
-      "sha256": "1e31d96f4756f89bbaf9d3fe37d7af9dabfecf8ba54c7561de26e88b00fee323"
+      "sha256": "fd326910bb661b5f345a3efc61f89b0efe06e3e31f14a723f2f0c28aa505ced1"
     },
     {
       "name": "conversation.read",
-      "sha256": "d2f4c4269d0127c03f706a8d08f2bf0d2499b614925b926c7c472554cdf1db15"
+      "sha256": "bc362fef23011f4e9a2389d69d9a4436f2052f6b6d90fb938b32784d75489c0b"
     },
     {
       "name": "conversation.wait",
@@ -800,7 +804,7 @@
     },
     {
       "name": "workspace.list",
-      "sha256": "6176bb77c3bffd5f42f3ca0b5dbc9082ee46cab1d1d064d0fde81b655d4fc97a"
+      "sha256": "e406bcdea28a031963afc9a2c14392836a5df7bca4cf2a32c0e1e6ed9465bf17"
     },
     {
       "name": "workspace.status",
@@ -809,6 +813,10 @@
     {
       "name": "cli.runtime.list",
       "sha256": "68ad77672bd2ab7ae4eae846b9bd582d69e493f8bba664a0157061478f8e86a6"
+    },
+    {
+      "name": "container.places",
+      "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
     },
     {
       "name": "dog.message",
@@ -1018,7 +1026,7 @@
     },
     {
       "name": "workspace.list",
-      "sha256": "6176bb77c3bffd5f42f3ca0b5dbc9082ee46cab1d1d064d0fde81b655d4fc97a"
+      "sha256": "e406bcdea28a031963afc9a2c14392836a5df7bca4cf2a32c0e1e6ed9465bf17"
     },
     {
       "name": "workspace.status",

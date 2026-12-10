@@ -1335,11 +1335,15 @@ no such machine. `parseEnvironmentRoute` reads a `relay:` string as no route.
 `container-chat-list` and `device-tickets` (2026-12-10) bring back the two for a chat's
 own container alone. `containerChats.list` (`{}` → `{ chats }`, `conversation:read`) lists
 the chat containers that the desktop made and their chats. `environment.deviceTicket`
-(`{ deviceId, name, scopes, environmentId }` → `{ token, path }`, the shell's) is served by
+(`{ deviceId, name, scopes, owner?, environmentId }` → `{ token, path }`, the shell's) is served by
 the server in such a container. A device asks `ws-ticket` with `environmentId` and opens
 `/tailnet/v1/environments/<id>/studio`, and the desktop carries the socket to that server,
-which admits it as `carried:<deviceId>` with its scopes cut to
-`STUDIO_CARRIED_DEVICE_SCOPES`. An id that is not one of that desktop's chat containers is
+which admits it as `carried:<deviceId>` with the grant that the device holds on that
+desktop: its scopes, held to `STUDIO_CARRIED_DEVICE_SCOPES` (every scope but
+`access:manage`), and an owner's only with `owner: true`, which the desktop sends for a
+device that is the owner's own there. A server from the same day before `owner` was added
+ignores it and refuses the wider scopes; a desktop installs its own server in the
+container before it asks, so the two match. An id that is not one of that desktop's chat containers is
 refused `404`. A desktop before it leaves the capability out, so a client lists no such
 container. One that ignores `environmentId` answers with its own `studioPath`, which a
 client refuses as outdated. `parseEnvironmentRoute` reads `relay:` routes again.

@@ -10,7 +10,17 @@ import type { WorkspaceRegistryActor } from '../../shared/workspace-registry'
 import type { ConversationLifecycle } from './conversation-lifecycle'
 import { chatRefOf, chatRefSchema, type ChatRef } from './conversation-chat-tools'
 import { parseChatLink } from '../../../packages/studio-protocol/src/chat-link'
-import { isEnvironmentId, parseChatAddress } from '../../../packages/studio-protocol/src/environment'
+import {
+  formatChatAddress,
+  isChatAddress,
+  isEnvironmentId,
+  parseChatAddress,
+} from '../../../packages/studio-protocol/src/environment'
+import {
+  parseStudioContainerPlace,
+  type StudioContainerPlace,
+  type StudioCreatedConversation,
+} from '../../../packages/studio-protocol/src/methods'
 import type { ConversationMove } from './conversation-move'
 import type { ConversationSelfCompact } from './conversation-self-compact'
 import {
@@ -118,6 +128,17 @@ export type ConversationEnvironments = {
   launch(route: string, request: EnvironmentLaunchRequest): ReturnType<ConversationLaunchService['launch']>
 }
 
+/** A new chat in a fresh container of its own, as `conversation.create`'s `container` asks for one. */
+export type ContainerChatInput = {
+  place: StudioContainerPlace
+  /** The project on this computer whose remote is cloned in; null for a chat under no project. */
+  workspaceId: string | null
+  request: Omit<ConversationLaunchRequest, 'workspaceId' | 'newChat' | 'newChatIn'>
+}
+
+export type ContainerChatOutcome =
+  { ok: true; conversation: StudioCreatedConversation } | { ok: false; code: string; message: string }
+
 export type ConversationToolsDeps = {
   /** Makes the folder a chat with no project runs in. Absent, the one on this machine's disk. */
   makeProjectlessFolder?: (prompt: string | null) => Promise<string>
@@ -161,6 +182,13 @@ export type ConversationToolsDeps = {
    * (conversation-self-compact.ts). Absent, the tool says this machine cannot.
    */
   compactOwnChat?: ConversationSelfCompact['request']
+  /**
+   * Start a chat in a fresh container of its own, through the same request
+   * that New chat's Container row and the phone make
+   * (`shell.chat-container.create`). Absent where this computer makes no
+   * containers, and the tool says so.
+   */
+  createInContainer?: (input: ContainerChatInput) => Promise<ContainerChatOutcome>
 }
 
 /**
@@ -202,6 +230,8 @@ export function installProjection(view: WorktreeDependencyInstallView): Record<s
 }
 
 export function createConversationTools(deps: ConversationToolsDeps): McpToolRegistration[] {
+  // Creates in a fresh container still in flight, by caller and request.
+  const containerCreates = new Map<string, Promise<ContainerChatOutcome>>()
   // Where a chat or project lives, by one lookup: this core, or another environment's Studio.
   const placeOf = async (
     ref: { environmentId: string | null; chatId: string | null },
@@ -268,6 +298,27 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
       ...(launched.worktree ? { worktree: launched.worktree } : {}),
     })
   }
+  // A chat started in a fresh container, as the caller is told of it: its
+  // address, which every chat tool takes, since it lives on the server in
+  // the container. Its turns are not heard here, so the caller is not told.
+  const containerAnswer = (chat: StudioCreatedConversation, place: StudioContainerPlace) => {
+    const address = { environmentId: chat.container?.environmentId, chatId: chat.workspaceId }
+    return toolSuccess({
+      conversation: {
+        workspaceId: chat.workspaceId,
+        agentId: chat.agentId,
+        name: chat.name,
+        cli: chat.cli,
+        providerId: chat.providerId,
+        modelId: chat.modelId,
+        sessionId: chat.sessionId,
+      },
+      ...(isChatAddress(address) ? { chat: formatChatAddress(address) } : {}),
+      container: { place },
+      notifyParent: false,
+      notifyParentReason: copy.main.automation.conversationTools.aContainerChatIsNotTold,
+    })
+  }
   return [
     {
       name: 'conversation.create',
@@ -282,7 +333,9 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         '"notifyParent" says whether the caller will be told, and "notifyParentReason" why not. A new worktree ' +
         "whose project installs its dependencies first (an opt-in in this machine's Settings) answers while the " +
         'install runs, with "dependencyInstall" saying so: the chat and its session are there, and `prompt` is ' +
-        'sent once the install ends, however it ends.',
+        'sent once the install ends, however it ends. With "container", the chat starts in a fresh container of ' +
+        'its own. Each call makes a new container. The first container at a place can take several minutes, ' +
+        'because the image is built there first.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -393,6 +446,35 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
               'Tell the calling agent when the chat finishes a turn, fails or closes, with a short notice that ' +
               'arrives as a new message once the caller is idle. Defaults to true.',
           },
+          container: {
+            type: 'object',
+            description:
+              "Start the chat in a fresh container of its own, as New chat's Container row does. A new container " +
+              'is made at `place` for this chat alone, and the project that workspaceId names is cloned into it ' +
+              'from its `origin` remote, so the project must be a git repository with one. With noProject the ' +
+              'container starts empty. It takes no worktree, no skills and no environment. Each call makes a new ' +
+              'container. The first container at a place can take several minutes, because the image is built ' +
+              'there first; later ones take seconds. container.places lists the places and whether each is ' +
+              'ready. The answer\'s "chat" is the chat\'s address, which conversation.send, read, wait, interrupt ' +
+              'and settle take as `chat`. The container stops while its chat rests, and the next message to the ' +
+              'chat starts it again.',
+            properties: {
+              place: {
+                type: 'object',
+                description:
+                  'Where the container is made: {"kind": "local"} for this computer, or {"kind": "ssh", ' +
+                  '"machine": <id>} for an SSH machine, by the id that container.places gives.',
+                properties: {
+                  kind: { type: 'string', enum: ['local', 'ssh'] },
+                  machine: { type: 'string' },
+                },
+                required: ['kind'],
+                additionalProperties: false,
+              },
+            },
+            required: ['place'],
+            additionalProperties: false,
+          },
         },
         additionalProperties: false,
       },
@@ -462,6 +544,22 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         if (typeof args.effort === 'string' && !EFFORT_ID.test(args.effort.trim())) {
           return toolError('invalid_arguments', copy.main.automation.conversationTools.effortMustBeAnEffort)
         }
+        // A fresh container: the protocol's shape and rules (`parseStudioConversationCreate`).
+        const containerPlace =
+          args.container === undefined
+            ? null
+            : parseStudioContainerPlace((args.container as { place?: unknown } | null)?.place)
+        if (args.container !== undefined && !containerPlace)
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.containerIsAPlace)
+        if (
+          containerPlace &&
+          (args.worktree === true || args.worktreeName !== undefined || args.inWorktree !== undefined)
+        )
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.aContainerTakesNoWorktree)
+        if (containerPlace && Array.isArray(args.skills) && args.skills.length > 0)
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.aContainerTakesNoSkills)
+        if (containerPlace && environmentId)
+          return toolError('invalid_arguments', copy.main.automation.conversationTools.aContainerIsMadeAtItsPlace)
         const permissionPreset =
           args.permissionPreset === undefined ? undefined : parseCliPermissionPreset(args.permissionPreset)
         if (permissionPreset === null) {
@@ -520,6 +618,34 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         const project = {
           workspaceId: place.workspaceId ?? workspaceId,
           ...(args.newChat === true ? { newChat: true } : {}),
+        }
+        if (containerPlace) {
+          if (!deps.createInContainer)
+            return toolError('unavailable', copy.main.studioRpc.studioConversationBackend.thisComputerMakesNoContainers)
+          const input = {
+            place: containerPlace,
+            workspaceId: noProject ? null : (place.workspaceId ?? workspaceId),
+            request,
+          }
+          // A retry of a create still in flight (a client that gave up waiting on an image build) joins it, as
+          // the router's `creating` map joins a window's, so one request makes one container.
+          const key = JSON.stringify([context?.metadata ?? null, input])
+          let pending = containerCreates.get(key)
+          if (!pending) {
+            const started = deps.createInContainer(input).catch((error: unknown): ContainerChatOutcome => ({
+              ok: false,
+              code: 'conversation_start_failed',
+              message: error instanceof Error ? error.message : String(error),
+            }))
+            pending = started
+            containerCreates.set(key, started)
+            void started.then(() => {
+              if (containerCreates.get(key) === started) containerCreates.delete(key)
+            })
+          }
+          const made = await pending
+          if (!made.ok) return toolError(made.code, made.message)
+          return containerAnswer(made.conversation, containerPlace)
         }
         if (place.route && deps.environments) {
           const launchedThere = await deps.environments.launch(place.route, {

@@ -4405,6 +4405,18 @@ body[data-selection-pane-focused]
   }
 }
 
+/* The nightly build's hound in the window (brand/BuildDogMark): white on a
+ * dark theme, and ink on a light one, where white would not show. */
+.build-dog-on-light {
+  display: none;
+}
+:root[data-mode="light"] .build-dog-on-dark {
+  display: none;
+}
+:root[data-mode="light"] .build-dog-on-light {
+  display: block;
+}
+
 /* The left side's lines: fine diagonal lines over the app rail and the chat
  * list, in the colour that a theme sets as `sideLines` (--side-lines). A theme
  * without it leaves the variable unset, so the lines are transparent and
@@ -4505,4 +4517,14 @@ body[data-selection-pane-focused]
   --brand-paper: #f5eddc;
   --brand-card: #fffaf0;
   --brand-good: #2f6a4a;
+}
+
+/* The static New chat box (public/boot-composer.js) stands in for the composer
+   until the app takes over. Its field is a plain text area, whose placeholder
+   the browser paints in its own grey, so it is given the colour that the
+   composer's placeholder has (`.cm-placeholder` in ComposerField). Otherwise
+   the words change shade at the moment that the composer takes over. */
+[data-static-composer-input]::placeholder {
+  color: var(--text-disabled);
+  opacity: 1;
 }
