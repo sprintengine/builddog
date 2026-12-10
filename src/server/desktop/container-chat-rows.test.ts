@@ -146,3 +146,13 @@ test('a server whose environment id is not the one main recorded is not read, an
   assert.deepEqual(gone.rows.list({ workspaces: true }), [])
   assert.equal(gone.rows.containerOf(ENV), null)
 })
+
+test('an environment id that two chat containers both report names neither of them', async () => {
+  const { rows, container } = setup()
+  const other = { ...container, machine: 'fedcba9876543210', workspaceId: 'chat-2' }
+  rows.setContainers([container])
+  assert.equal(rows.containerOf(ENV)?.machine, container.machine)
+  // An agent in the other container made its server say this one's id.
+  rows.setContainers([container, other])
+  assert.equal(rows.containerOf(ENV), null)
+})

@@ -242,7 +242,10 @@ export function createContainerChatRows(deps: ContainerChatRowsDeps): ContainerC
     },
     settled: () => loaded.then(() => writing),
     containerOf(environmentId) {
-      return containers.find((entry) => entry.environmentId === environmentId) ?? null
+      // Each id is what a container's own server said, and an agent there can drive that server: an id
+      // that two containers share names neither, so a device is never carried to the wrong one.
+      const named = containers.filter((entry) => entry.environmentId === environmentId)
+      return named.length === 1 ? named[0]! : null
     },
     close() {
       closed = true
