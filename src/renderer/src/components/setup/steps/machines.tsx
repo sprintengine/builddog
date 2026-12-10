@@ -97,7 +97,6 @@ function MachinesBody() {
   const [turningOn, setTurningOn] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [pairTarget, setPairTarget] = useState<PairDeviceTarget | null>(null)
-  const [linkChosen, setLinkChosen] = useState(false)
   // The rows that have an action under way, and the words of one that failed.
   const [busyRows, setBusyRows] = useState<ReadonlySet<string>>(() => new Set())
   const [rowErrors, setRowErrors] = useState<Readonly<Record<string, string>>>({})
@@ -229,11 +228,9 @@ function MachinesBody() {
 
   const pair = (scopes: TailnetScope[], target: PairDeviceTarget) => {
     setPairTarget(null)
-    if (target.kind !== 'peer') {
-      // A link is shown and copied in Settings › Remote, not here.
-      setLinkChosen(true)
-      return
-    }
+    // The dialog opens on the row's machine and offers no other, so it never
+    // asks for a link here. A link is made in Settings › Remote.
+    if (target.kind !== 'peer') return
     const key = tailnet.find((row) => row.endpoint === target.endpoint)?.machine.key ?? target.endpoint
     markBusy(key, true)
     setRowError(key, null)
@@ -340,7 +337,6 @@ function MachinesBody() {
         />
       ) : null}
 
-      {linkChosen ? <SetupNote>{words.linkInSettings}</SetupNote> : null}
       {sshOn ? <SetupNote>{words.note}</SetupNote> : null}
 
       {/* The dialog is drawn on <body>, but its keys still bubble through
@@ -359,6 +355,7 @@ function MachinesBody() {
           peers={pairable}
           onClose={() => setPairTarget(null)}
           onCreate={pair}
+          chooseMachine={false}
         />
       </div>
     </>

@@ -11299,6 +11299,7 @@ export const en = {
       aPhoneOrAnotherDevice: 'A phone or another device — make a link',
       pairADevice: 'Pair a device',
       pairWith: 'Pair with',
+      pairWithMachine: (name: string) => `Pair with ${name}`,
       cancel: 'Cancel',
       askToPair: 'Ask to pair',
       createLink: 'Create link',
@@ -13305,7 +13306,6 @@ export const en = {
       byHand: 'Or add a machine by hand, as user@host',
       byHandLabel: 'Add a machine by its SSH address',
       note: "Install puts BuildDog's server on that computer over SSH. Pair links to a BuildDog that is already running there.",
-      linkInSettings: 'A pairing link for a phone or another device is made in Settings, under Remote.',
       didNotWork: 'That did not work.',
     },
 
