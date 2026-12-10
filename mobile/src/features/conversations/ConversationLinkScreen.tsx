@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Text } from "react-native";
+import { AppState, Text } from "react-native";
 import { createDesktopConversationsApi, type ConversationThread } from "../../api/desktopConversations";
+import { holdContainerWhileInFront } from "../../api/desktopStudio";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { Screen } from "../../components/Screen";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme } from "../../theme/ThemeProvider";
+import { chatSessionOf } from "./containerChats";
 import type { ConversationLink } from "./conversationLogic";
 import { ConversationScreen } from "./ConversationScreen";
 import { copy } from "../../../../src/shared/copy";
@@ -24,7 +26,9 @@ export function ConversationLinkScreen({
 }) {
   const { sessions } = useSessionData();
   const theme = useTheme();
-  const session = sessions.find((candidate) => candidate.deviceId === target.deviceId);
+  // A fork made in a container chat is in the same container, so it is found
+  // and opened there, and the container is held while its chats are read.
+  const session = chatSessionOf(sessions, target.deviceId);
   // The pairing's address, token and grant, not the session object: that is
   // rebuilt whenever anything about the pairing is re-read (its declaration
   // on every foreground), and finding the chat again each time unmounted the
@@ -32,6 +36,7 @@ export function ConversationLinkScreen({
   const enabled = !!session && session.status !== "revoked";
   const baseUrl = session?.baseUrl;
   const deviceToken = session?.deviceToken;
+  const container = session?.container;
   const [thread, setThread] = useState<ConversationThread | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -43,7 +48,8 @@ export function ConversationLinkScreen({
       setError(copy.phone.conversations.conversationLinkScreen.pairThisDesktopAgainTo);
       return;
     }
-    const api = createDesktopConversationsApi({ baseUrl, deviceToken });
+    const api = createDesktopConversationsApi({ baseUrl, deviceToken, container });
+    const release = container ? holdContainerWhileInFront(AppState, { baseUrl, deviceToken, container }) : undefined;
     void api
       .list()
       .then((threads) => {
@@ -64,8 +70,9 @@ export function ConversationLinkScreen({
       });
     return () => {
       disposed = true;
+      release?.();
     };
-  }, [enabled, baseUrl, deviceToken, target.workspaceId, target.agentId, attempt]);
+  }, [enabled, baseUrl, deviceToken, container, target.workspaceId, target.agentId, attempt]);
   if (thread)
     return <ConversationScreen deviceId={target.deviceId} thread={thread} onBack={onBack} onPairAgain={onPairAgain} {...navigation} />;
   return (
