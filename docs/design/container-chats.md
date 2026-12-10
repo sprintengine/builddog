@@ -1,25 +1,39 @@
 # Containers
 
-Status: owner's design of 2026-11-15 (the second one: "a container is just a
-machine"). It replaces the first cut, which made a disposable container for
-each chat. Where the code and this file disagree, fix one of them in the same
-change.
+Status: owner's design of 2026-12-09: a container is made for one chat and
+removed with it. Before that, from 2026-11-15, "a container is a machine" that a
+person made by hand, and before that a first cut made a disposable container
+for each chat. Where the code and this file disagree, fix one of them in the
+same change.
 
 ## What it is
 
-A container is a machine. It is exactly like an SSH machine, except that
-BuildDog reaches it with `docker exec` rather than `ssh`. A person makes one
-with **New container** (in Settings › Machines, or New chat's "+" ▸
-Container), on this computer or on any SSH machine that has
-Docker (Colima on a Mac is just a Docker host). It is listed in Settings ›
-Machines and in New chat's machine picker. Repositories are cloned inside it,
-chats there use worktrees, and a chat there has everything a chat on an SSH
-machine has, because it is a machine: what SSH machines gain (Files and
-terminals in the pane are still to come for them), containers gain with them.
-A container lives until the person deletes it.
+A container runs one chat. It is exactly like an SSH machine, except that
+BuildDog reaches it with `docker exec` rather than `ssh`, and that it belongs to
+the chat that it was made for (A chat's own container, below). It is made at a
+place: this computer, or an SSH machine that has Docker (Colima on a Mac is
+just a Docker host). Everything that a chat on an SSH machine has, a chat in a
+container has, because the container runs BuildDog's server as a machine does.
 
-There is one way to run a chat in a container: pick the container as the
-chat's machine.
+## Containers made by hand
+
+Until 2026-12-09 a person made a container by hand with **New container**, and
+it lived until the person deleted it. Nothing makes one now (owner, 2026-12-09:
+"the containers that people make by hand go away", with the pushback that they
+cost nothing to keep recorded). One that exists keeps working as it did, so
+nobody loses work:
+
+- it is still listed in Settings › Machines, with its sign-ins, its
+  diagnostics and Delete, which first says what would be lost (Deleting one,
+  below);
+- nothing offers to make it again or change it: Rebuild and Clone a
+  repository are gone;
+- its existing chats keep working, and it can still be picked as a chat's
+  machine in New chat (the "+" ▸ Container page and the machine chip), since
+  connecting to it and using it stay. The decided design removes these rows
+  from the machine picker; they stay because the brief for this change says
+  that a kept container keeps working exactly as it did, and they show only
+  while such a container exists.
 
 ## New chat: "+" ▸ Container, and the cube
 
@@ -29,17 +43,12 @@ The way in is New chat's "+" menu (one sliding menu everywhere, owner ruling
 - the machine the chat is on outside a container: this computer (or the WSL
   distribution picked), or the SSH or paired machine picked, with the folder
   picked there;
-- each container, with the machine it runs on ("on this Mac", "on
-  build-box"); one still being made says its step and can be picked once
-  it is made;
-- **New container…**, which slides to the three questions below on a page
-  of its own and picks the container it made.
+- each container made by hand, with the machine it runs on ("on this Mac",
+  "on build-box");
+- "A fresh container on this Mac", and one row for each place that can make
+  one (A chat's own container, below).
 
-A row picks and closes the menu. A container whose clone did not work is
-still made and picked, and a notice says why the clone failed. When the menu
-is closed while a container is being made, the container is made and listed
-but not picked, since the chat may be aimed elsewhere by then. Only New chat
-has the row: a chat cannot
+A row picks and closes the menu. Only New chat has the row: a chat cannot
 change machine once it has started (owner, 2026-12-03).
 
 The cube chip, wearing the still isometric cube (`ContainerGlyph`,
@@ -59,30 +68,17 @@ computer. Back on this computer, that is the project the door was on, even
 when a project picked in the container has a copy here; the machine chip's
 This device is where a project is carried from one machine to another.
 
-Picking a container is the same as picking it in the machine chip, which
-lists containers among the other machines: the folder is typed as for an SSH
-machine (`/home/node/work/<repo>`), and Worktree is offered when that folder
-is a git repository. Code: `agentComposer/ContainerMenu.tsx` (the row, the
-pages and their state) and `agentComposer/ContainerChip.tsx` (the cube).
+Picking a container made by hand is the same as picking it in the machine
+chip, which lists those containers among the other machines: the folder is
+typed as for an SSH machine (`/home/node/work/<repo>`), and Worktree is
+offered when that folder is a git repository. Code:
+`agentComposer/ContainerMenu.tsx` (the row, the page and its state) and
+`agentComposer/ContainerChip.tsx` (the cube).
 
 ## Making one
 
-New container asks three things: where it runs (this computer, or an SSH
-machine), a name, and optionally a repository to clone into
-`/home/node/work`. The page shows those three and Make container, and nothing
-else (owner, 2026-12-04). Docker on that machine is one quiet word beside
-where it runs, never a dot: "Colima" or "Docker" while it answers, and
-"Stopped", "Not running", "No Docker" or "Can't reach" when it does not. The
-full sentence ("Docker 29.2.1 is running on this Mac (Colima).") is the
-word's tooltip. Where Colima is installed and stopped, the word is a **Start
-Colima** button. Make container is off until it can work, and its tooltip
-says why: Docker's sentence, a name still to type, or a build without the
-server a container runs. That last one has a developer's fix, so it is
-written to the log and never shown. A failure is one line under the fields,
-with the whole message in Settings ▸ Log. The image's agents and their
-versions are not listed on the page.
-
-Then BuildDog:
+A container is made for a chat (`ContainerMachines.create`, asked by
+`ChatContainers`). Then BuildDog:
 
 1. builds the image on that machine if it is not there yet (below);
 2. saves the container as a machine (`SavedSshEnvironment.container` in
@@ -99,8 +95,7 @@ no-new-privileges`, as the image's unprivileged `node` user, on Docker's
 5. clones the repository, if one was given, through the repository cache.
 
 If any step after the start fails, the container and its home volume are
-removed again. Each step is said in words on the container's row while it
-runs.
+removed again.
 
 The container is kept on the Docker context it was made under (`docker
 context show` then), and that context is named on every later call. A
@@ -141,14 +136,14 @@ One Docker volume per Docker host, `sprintengine-logins` (labelled
 `sprintengine.studio.logins=1`), is mounted at `/studio-logins` in every
 container BuildDog makes on that host. It holds every agent's login and the git
 and GitHub credentials, so signing in once on a host serves every container
-there, and a container that is deleted or made again keeps them. Each CLI is
+there, and a container that is deleted keeps them. Each CLI is
 pointed there by its own variable, set on the container, read from where that
 CLI really writes inside the image (`container/container-logins.ts`). Each
 is the CLI's whole folder, not only its login (see Threat model). Once a
-container is made or made again, BuildDog readies the volume: every folder, the
+container is made, BuildDog readies the volume: every folder, the
 first files (Claude Code's first-run answers, `gh` as git's credential helper)
-only where none is yet, and the home's links; a failure there fails the make
-or the Rebuild, in words:
+only where none is yet, and the home's links; a failure there fails the make, in
+words:
 
 | CLI         | Where its login is kept                                                |
 | ----------- | ---------------------------------------------------------------------- |
@@ -163,12 +158,20 @@ or the Rebuild, in words:
 | git         | `XDG_CONFIG_HOME/git/config`: `gh` is its credential helper for GitHub |
 
 Signing in uses the machine sign-in dialog (`providers.signInStart`,
-`server/machine/machine-sign-in.ts`), from a container's Sign in row in
-Settings › Machines or a chat's sign-in failure: each CLI's own login runs
+`server/machine/machine-sign-in.ts`), from a hand-made container's Sign in
+row in Settings › Machines or a chat's sign-in failure: each CLI's own login runs
 inside the container and its link and code show in BuildDog (a device code, or
 a code pasted back), as does GitHub's (`gh auth login --web`). OpenCode has
 no login BuildDog can run without a terminal; it is told the command. No
 credential on the host is ever copied in.
+
+GitHub can also be signed in at a place with no container at all. Where Docker
+runs, the place's row in Settings › Machines › Containers has Sign in to
+GitHub. It makes a short-lived container there with the place's logins volume,
+runs the same sign-in in it, and deletes it again, so every chat container made
+there later has the login. While it is signed in, the row says so, which is
+read from the volume by a helper container from the agent image. A clone that
+fails for want of a GitHub sign-in points to that button.
 
 ## The image
 
@@ -179,14 +182,14 @@ and the GitHub CLI checked against its published digest), then one layer per
 agent in a fixed order, so a changed set rebuilds only from its first
 difference. Claude Code, Codex, OpenCode and Grok are npm packages at the
 versions this build of BuildDog pins. Cursor, Kimi Code and Muse install only
-with their own scripts, which take the newest build when the image is built:
-New container says so beside them. Each script installs under `/opt`, outside
+with their own scripts, which take the newest build when the image is built.
+Each script installs under `/opt`, outside
 the home volume, which a new image would never reach. An agent with no Linux
 build at all is left out and said so. The image is tagged by a digest of its
 Dockerfile, so a changed set builds a new one and an unchanged one is reused. When which agents
 are set up cannot be told (a check failed, or a CLI was being updated), no
-image is worked out and New container says why, rather than build one of a
-guess.
+image is worked out and the chat's start says why, rather than build one of
+a guess.
 
 **BuildDog's server is the image's last layers.** After the agents come the
 pinned Node, then this version's server tree, each copied into
@@ -213,15 +216,10 @@ keeps its install in its home, as before. After an app update, a container's
 server is installed again in the image's folder, as on an SSH machine, until
 the container is rebuilt.
 
-A container made before the set or a version changed says so in its detail,
-and **Rebuild** makes it again on the new image, keeping its home volume
-(repositories, worktrees, BuildDog's server) and the logins. It first says
-whether a chat is running in it (one would stop) and asks. The new image must
-be there, under the container's own Docker context, before the old container
-is removed; the record names the new image only once the new container runs
-and its logins are readied, so a Rebuild that fails is offered again. Its server's run
-lock, kept in the home, is from before the container started again, and is
-taken over (`server/core/data-dir.ts`).
+A container made before the set or a version changed keeps its image. A chat's
+own container is made on the image of its day and goes with its chat. A
+container made by hand was offered **Rebuild** until 2026-12-09; nothing
+makes one again now.
 
 ## The repository cache
 
@@ -251,9 +249,28 @@ A clone into a container goes in two steps, in one script on its host
 When either step fails (a repository that the helper cannot reach, such as one
 over SSH with a key in a container's own home), the clone is made directly, as
 before, and the log says why. A container made before the cache is cloned
-into directly. The cache is never removed with a container. Cloning a
+into directly. The cache is never removed with a container; it is cleared only when a person
+presses Clear cache (below). Cloning a
 repository again that is already in the cache takes about two seconds for a
 medium-sized repository, where a direct clone took about nine.
+
+**Showing and clearing it.** Where Docker answers at a place, its row in
+Settings › Machines › Containers also says how much the cache holds and for how
+many repositories, and offers **Clear cache** (`repoCacheScript` and
+`clearRepoCacheScript`). Both run in a short-lived helper made like the one
+that fetches, from any image that BuildDog built on that host, since only such
+a helper ever filled the cache. The size is read with the cache mounted
+read-only. Clear removes everything in the volume, never the volume itself,
+which every container there has mounted. Every clone keeps working, because
+each is a full copy, and the next clone of a repository fetches it again.
+
+Clear never runs under a clone. The cache has one lock, `.cache.lock` at its
+root. The helper holds it shared while it fetches, and a container holds it
+shared, through its read-only mount, while it copies a mirror. Clear takes it
+alone, so it waits for both, for up to fifteen minutes, and says so when a
+clone held it longer. Between the helper's fetch and the container's copy
+nothing holds the lock. A Clear that lands in that moment removes the mirror,
+the copy fails, and the clone is made directly, as when the cache fails.
 
 ## Deleting one
 
@@ -318,6 +335,16 @@ that says what would be lost, then Delete or Cancel. For a container that is
 what Delete container already checks: commits no remote has, changes that are
 not committed, stashes, and a chat running in it.
 
+**A container that no chat owns.** The record names its chat only once the
+chat has started in it. Until then the container is marked as being made, so
+it is never taken for one that nothing owns. A container that was being made
+for a chat when BuildDog quit or crashed is left with no owner. So is one
+whose chat started just before a crash, before the record named it, and that
+one may hold the chat's work. So these are never removed on their own. Each is
+listed in Settings › Machines › Containers, after the places, with Delete,
+which first says what would be lost, as Delete container does
+(`unownedChatContainers` in `shared/containers.ts`).
+
 **New chat.** The Container page, the one control that already says where a
 chat runs, lists "A fresh container on this Mac" and one row for each
 connected SSH machine. A row is shown only where Docker answers and the build
@@ -328,6 +355,35 @@ only its clone. Settings › Machines has one row, "New chats start", that
 makes a fresh container the first pick on New chat. It is off by default, and
 it is shown only once a place can make one. A chat in a container cannot be
 reached from another device until the later work that does so is done.
+
+## Setting up a place
+
+A place is where containers can be made: this computer (not Windows itself,
+where BuildDog does not drive Docker yet), or an SSH machine that is set up
+and connected. Settings › Machines lists each place under Containers, in one
+row. Its line says whether it can make containers: Docker answers there,
+something is installed but not running, nothing is installed, or BuildDog
+could not ask. The status script also says the place's system (`uname -s`)
+and whether Homebrew is there, so the row can offer the one next thing that
+BuildDog can honestly help with (`settings/containerPlaces.ts`):
+
+| How the place stands                     | What is offered                                      |
+| ---------------------------------------- | ---------------------------------------------------- |
+| Docker answers                           | nothing                                              |
+| Colima installed and stopped             | **Start Colima** (`colima start`), here or over SSH  |
+| Docker installed and not running         | nothing: BuildDog does not know how to start it      |
+| Nothing installed, this Mac, Homebrew    | **Install Colima** (`brew install colima docker`)    |
+| Nothing installed, this Mac, no Homebrew | **Get Docker**, which opens Docker's installers page |
+| Nothing installed, Linux                 | the install command, shown and never run             |
+| Nothing installed, a Mac over SSH        | nothing                                              |
+| Could not be asked                       | nothing                                              |
+
+Nothing is installed or started unless the person presses it. Homebrew runs
+as the person and asks for no administrator rights. On Linux, the install
+asks for them, so BuildDog only shows `curl -fsSL https://get.docker.com |
+sh`. When Homebrew fails, its last line is said under the row and the rest is
+in the log. After Start or Install, New chat asks the place again rather than
+trust its earlier answer.
 
 ## Paired devices and the phone
 
@@ -388,7 +444,11 @@ deleted there.
 - Reaching a chat's own container from a device that is not driving that
   computer, and offering fresh containers on the phone and on a paired
   desktop's New chat.
-- Setting up places, and showing or clearing the repository cache.
+- The disk that stopped chat containers hold, with one button to clear the
+  ones whose chats are settled.
+- Signing in to an agent at a place, for its chat containers, without a
+  container made by hand. Today that is a hand-made container's Sign in, or a
+  chat's own sign-in failure. GitHub has its own button on the place's row.
 - Copying a repository on this computer into a container.
 - Saving a container and moving it to another machine.
 - A credential proxy that keeps even the logins out.

@@ -37,12 +37,16 @@ export const SSH_ENV_CHANNELS = {
   dockerStatus: 'environments:ssh:docker-status',
   /** renderer → main: start Colima on a host where it is installed and stopped `{ host }`. */
   startDocker: 'environments:ssh:start-docker',
-  /** renderer → main: New container `{ host, label, clone }`, saved as a machine. */
-  containerCreate: 'environments:ssh:container-create',
-  /** renderer → main: make a container again on the image a container gets now, keeping its volumes `{ id }`. */
-  containerRebuild: 'environments:ssh:container-rebuild',
-  /** renderer → main: clone a repository into a container `{ id, address }`. */
-  containerClone: 'environments:ssh:container-clone',
+  /** renderer → main: install Colima with Homebrew on this computer, once the person pressed Install `{ host }`. */
+  installDocker: 'environments:ssh:install-docker',
+  /** renderer → main: how much a host's repository cache holds `{ host }`. */
+  repoCache: 'environments:ssh:repo-cache',
+  /** renderer → main: clear a host's repository cache, once no clone is using it `{ host }`. */
+  clearRepoCache: 'environments:ssh:clear-repo-cache',
+  /** renderer → main: whether GitHub is signed in on a host's logins volume `{ host }`. */
+  gitHubSignedIn: 'environments:ssh:github-signed-in',
+  /** renderer → main: sign GitHub in at a host, in a container made for it and deleted again `{ host }`. */
+  signInGitHub: 'environments:ssh:sign-in-github',
   /** renderer → main: the branches in a container with commits no remote has `{ id }`, before it is deleted. */
   containerUnpushed: 'environments:ssh:container-unpushed',
   /** renderer → main: start a chat's container again because its chat is used `{ id }`. */

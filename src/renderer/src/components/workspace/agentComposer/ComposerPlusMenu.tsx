@@ -98,8 +98,8 @@ export type ComposerPlusMenuProps = {
   onAddServer?: () => void
   /**
    * Where a new chat runs, in or out of a container: a row that slides to the
-   * machine outside a container, each container, and New container…. New
-   * chat only, since a chat cannot change machine once it has started.
+   * machine outside a container, each container, and each place that can
+   * make a fresh one. New chat only, since a chat cannot change machine once it has started.
    */
   container?: ContainerMenuModel | null
 }

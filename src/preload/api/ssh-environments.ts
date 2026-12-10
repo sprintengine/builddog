@@ -9,13 +9,7 @@ import {
   type SshResolveResult,
 } from '../../shared/ssh-environments'
 import { SSH_PREVIEW_CHANNELS, type SshPreviewStatus } from '../../shared/ssh-preview'
-import type {
-  ContainerCreateRequest,
-  ContainerCreateResult,
-  ContainerHost,
-  ContainerUnpushed,
-  DockerStatus,
-} from '../../shared/containers'
+import type { ContainerHost, ContainerUnpushed, DockerStatus, RepoCache } from '../../shared/containers'
 
 // SSH machines (phase 8): main holds their sessions and asks their questions.
 export const sshEnvironmentsApi = {
@@ -57,15 +51,16 @@ export const sshEnvironmentsApi = {
     ipcRenderer.invoke(SSH_ENV_CHANNELS.dockerStatus, { host }),
   containerStartDocker: (host: ContainerHost): Promise<DockerStatus> =>
     ipcRenderer.invoke(SSH_ENV_CHANNELS.startDocker, { host }),
-  containerCreate: (request: ContainerCreateRequest): Promise<ContainerCreateResult> =>
-    ipcRenderer.invoke(SSH_ENV_CHANNELS.containerCreate, request),
-  containerClone: (
-    id: string,
-    address: string,
-  ): Promise<{ ok: true; folder: string } | { ok: false; message: string }> =>
-    ipcRenderer.invoke(SSH_ENV_CHANNELS.containerClone, { id, address }),
-  containerRebuild: (id: string): Promise<SshEnvironmentResult> =>
-    ipcRenderer.invoke(SSH_ENV_CHANNELS.containerRebuild, { id }),
+  containerInstallDocker: (host: ContainerHost): Promise<DockerStatus> =>
+    ipcRenderer.invoke(SSH_ENV_CHANNELS.installDocker, { host }),
+  containerRepoCache: (host: ContainerHost): Promise<RepoCache | null> =>
+    ipcRenderer.invoke(SSH_ENV_CHANNELS.repoCache, { host }),
+  containerClearRepoCache: (host: ContainerHost): Promise<SshEnvironmentResult> =>
+    ipcRenderer.invoke(SSH_ENV_CHANNELS.clearRepoCache, { host }),
+  containerGitHubSignedIn: (host: ContainerHost): Promise<boolean | null> =>
+    ipcRenderer.invoke(SSH_ENV_CHANNELS.gitHubSignedIn, { host }),
+  containerSignInGitHub: (host: ContainerHost): Promise<SshEnvironmentResult> =>
+    ipcRenderer.invoke(SSH_ENV_CHANNELS.signInGitHub, { host }),
   containerUnpushed: (id: string): Promise<ContainerUnpushed> =>
     ipcRenderer.invoke(SSH_ENV_CHANNELS.containerUnpushed, { id }),
   containerStart: (id: string): Promise<SshEnvironmentResult> =>

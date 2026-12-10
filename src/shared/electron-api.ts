@@ -12,13 +12,7 @@ import type {
   SshResolveResult,
 } from './ssh-environments'
 import type { EnvironmentEntry, EnvironmentTicketResult } from './environments'
-import type {
-  ContainerCreateRequest,
-  ContainerCreateResult,
-  ContainerHost,
-  ContainerUnpushed,
-  DockerStatus,
-} from './containers'
+import type { ContainerHost, ContainerUnpushed, DockerStatus, RepoCache } from './containers'
 import type { SshPreviewStatus } from './ssh-preview'
 import type { ChatExportInput, ChatExportResult } from './chat-export'
 import type { StudioServerInfo, StudioServerStatus } from './studio-server-status'
@@ -563,15 +557,16 @@ export type ElectronApi = {
   containerDockerStatus: (host: ContainerHost) => Promise<DockerStatus>
   /** Start Colima where it is installed and stopped. */
   containerStartDocker: (host: ContainerHost) => Promise<DockerStatus>
-  /** New container: made, saved as a machine and connected; may take minutes (a first image build). */
-  containerCreate: (request: ContainerCreateRequest) => Promise<ContainerCreateResult>
-  /** Clone a repository into a container, with the container's own credentials. */
-  containerClone: (
-    id: string,
-    address: string,
-  ) => Promise<{ ok: true; folder: string } | { ok: false; message: string }>
-  /** Make a container again on the image a container gets now, keeping its repositories and logins. */
-  containerRebuild: (id: string) => Promise<SshEnvironmentResult>
+  /** Install Colima and Docker's command with Homebrew on this computer, when it is a Mac with Homebrew and no Docker. */
+  containerInstallDocker: (host: ContainerHost) => Promise<DockerStatus>
+  /** How much a host's repository cache holds; null when it has none or could not be read. */
+  containerRepoCache: (host: ContainerHost) => Promise<RepoCache | null>
+  /** Clear a host's repository cache, waiting for any clone that is using it. */
+  containerClearRepoCache: (host: ContainerHost) => Promise<SshEnvironmentResult>
+  /** Whether GitHub is signed in on a host's logins volume; null when that could not be read. */
+  containerGitHubSignedIn: (host: ContainerHost) => Promise<boolean | null>
+  /** Sign GitHub in at a host, for every container there, in a container made for it and deleted again. */
+  containerSignInGitHub: (host: ContainerHost) => Promise<SshEnvironmentResult>
   /** What deleting a container would lose: its branches with commits no remote has. */
   containerUnpushed: (id: string) => Promise<ContainerUnpushed>
   /** Start a chat's container again because its chat is used; answered once its server answers. */

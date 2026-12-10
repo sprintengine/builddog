@@ -1204,7 +1204,7 @@ test('NewAgentPanel launch paths', async () => {
     })
 
     await check(
-      '"+" ▸ Container: a container is a machine, picked from its page or the machine chip, the cube takes the machine chip\'s place, and New container picks the one it made',
+      '"+" ▸ Container: a container is a machine, picked from its page or the machine chip, the cube takes the machine chip\'s place, and nothing makes one by hand',
       async () => {
         seedStore()
         const api = (dom.window as unknown as { api: Record<string, unknown> }).api
@@ -1234,7 +1234,6 @@ test('NewAgentPanel launch paths', async () => {
               createdAt: 0,
             },
           })
-        const created: Array<Record<string, unknown>> = []
         api.sshMachinesEnabled = true
         api.sshEnvironmentsList = async () => [
           machine('ssh-1', 'build-box'),
@@ -1247,10 +1246,6 @@ test('NewAgentPanel launch paths', async () => {
           imageReady: true,
           canStart: null,
         })
-        api.containerCreate = async (request: Record<string, unknown>) => {
-          created.push(request)
-          return { ok: true, id: 'fedcba9876543210', folder: '/home/node/work/app' }
-        }
         try {
           // The Container page of the "+" menu, opened from a fresh menu.
           const containerPage = async (view: Harness): Promise<Element> => {
@@ -1279,15 +1274,15 @@ test('NewAgentPanel launch paths', async () => {
             'listed as a machine',
           )
           await click(machineChip(view)!)
-          // The page: the machine outside a container, ticked, each container
-          // with where it runs, and New container….
+          // The page: the machine outside a container, ticked, and each container
+          // with where it runs. Nothing makes a container by hand any more.
           const page = await containerPage(view)
           const none = page.querySelector('[data-container-option="none"]')!
           assert.equal(none.textContent, 'This device')
           assert.equal(none.getAttribute('aria-checked'), 'true')
           assert.match(page.textContent ?? '', /sandboxon this /u)
           assert.match(page.textContent ?? '', /scratchon build-box/u)
-          assert.ok(page.querySelector('[data-container-new="true"]'), 'New container… slides from the page')
+          assert.equal(page.querySelector('[data-container-new="true"]'), null, 'no New container…')
           await click(page.querySelector('[data-container-option="0123456789abcdef"]')!)
           await settle()
           assert.equal(
@@ -1420,49 +1415,10 @@ test('NewAgentPanel launch paths', async () => {
           assert.equal(machineChip(fromMachines), null)
           assert.ok(focused(cube(fromMachines)), 'and the cube takes focus with it')
           fromMachines.unmount()
-
-          // New container… slides to the three questions, makes one and picks
-          // it, with the folder its clone landed in.
-          resetRememberedMachineForTests()
-          const again = await render(scheduleProps())
-          await settle()
-          const newPage = await containerPage(again)
-          await click(newPage.querySelector('[data-container-new="true"]')!)
-          await settle()
-          const formPage = dom.window.document.querySelector(
-            '[data-sliding-menu-page="container:new"][data-active="true"]',
-          )
-          assert.ok(formPage, 'New container… slides to its own page')
-          const form = formPage!.querySelector('[data-new-container="true"]')!
-          // Docker is one word beside where it runs; its sentence is the word's tooltip.
-          assert.ok(form.querySelector('[data-container-docker="ready"]'), 'Docker in a word')
-          assert.doesNotMatch(form.textContent ?? '', /29\.2\.1/u)
-          const inputs = [...form.querySelectorAll<HTMLInputElement>('input')]
-          assert.equal(dom.window.document.activeElement, inputs[0], 'typing starts at the name')
-          await act(async () => {
-            const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!
-            setter.call(inputs[0], 'scratch2')
-            inputs[0]!.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
-            setter.call(inputs[1], 'acme/app')
-            inputs[1]!.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
-          })
-          const make = [...form.querySelectorAll('button')].find((button) => button.textContent === 'Make container')!
-          await click(make)
-          await settle()
-          assert.deepEqual(created, [{ host: { kind: 'local' }, label: 'scratch2', clone: 'acme/app' }])
-          assert.equal(
-            dom.window.document.querySelector('[aria-label="Options"][role="menu"]'),
-            null,
-            'made, the menu closes',
-          )
-          assert.equal(cube(again)?.querySelector('[data-container-name="true"]')?.textContent, 'scratch')
-          assert.equal(typedFolderOf(again), '/home/node/work/app')
-          again.unmount()
         } finally {
           delete api.sshMachinesEnabled
           delete api.sshEnvironmentsList
           delete api.containerDockerStatus
-          delete api.containerCreate
           resetRememberedMachineForTests()
         }
       },

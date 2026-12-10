@@ -21,7 +21,17 @@ const unknown = { ok: false as const, message: copy.main.ipc.sshEnvironmentsIpc.
 export function registerSshEnvironmentsIpc(
   ipcMain: IpcMain,
   machines: SshEnvironments,
-  containers: Pick<ContainerMachines, 'status' | 'startDocker' | 'create' | 'rebuild' | 'clone' | 'unpushed'>,
+  containers: Pick<
+    ContainerMachines,
+    | 'status'
+    | 'startDocker'
+    | 'installDocker'
+    | 'repoCache'
+    | 'clearRepoCache'
+    | 'gitHubSignedIn'
+    | 'signInGitHub'
+    | 'unpushed'
+  >,
 ): () => void {
   const handle = (channel: string, run: (payload: unknown) => unknown) =>
     ipcMain.handle(channel, (_event, payload) => run(payload))
@@ -94,25 +104,29 @@ export function registerSshEnvironmentsIpc(
       ? containers.startDocker(host)
       : { state: 'unreachable', words: noHost.message, imageReady: false, canStart: null }
   })
-  handle(SSH_ENV_CHANNELS.containerCreate, (payload) => {
-    const record = (payload ?? {}) as { host?: unknown; label?: unknown; clone?: unknown }
-    const host = parseContainerHost(record.host)
-    if (!host) return noHost
-    if (typeof record.label !== 'string')
-      return { ok: false, message: copy.main.ipc.sshEnvironmentsIpc.giveTheContainerAName }
-    return containers.create({
-      host,
-      label: record.label.slice(0, 200),
-      clone: typeof record.clone === 'string' ? record.clone.slice(0, 2048) : null,
-    })
+  handle(SSH_ENV_CHANNELS.installDocker, (payload) => {
+    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
+    return host
+      ? containers.installDocker(host)
+      : { state: 'unreachable', words: noHost.message, imageReady: false, canStart: null }
   })
-  byId(SSH_ENV_CHANNELS.containerClone, (id, payload) =>
-    typeof payload.address === 'string'
-      ? containers.clone(id, payload.address.slice(0, 2048))
-      : { ok: false, message: copy.main.ipc.sshEnvironmentsIpc.typeTheRepositoryToClone },
-  )
+  handle(SSH_ENV_CHANNELS.repoCache, (payload) => {
+    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
+    return host ? containers.repoCache(host) : null
+  })
+  handle(SSH_ENV_CHANNELS.clearRepoCache, (payload) => {
+    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
+    return host ? containers.clearRepoCache(host) : noHost
+  })
+  handle(SSH_ENV_CHANNELS.gitHubSignedIn, (payload) => {
+    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
+    return host ? containers.gitHubSignedIn(host) : null
+  })
+  handle(SSH_ENV_CHANNELS.signInGitHub, (payload) => {
+    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
+    return host ? containers.signInGitHub(host) : noHost
+  })
   byId(SSH_ENV_CHANNELS.containerUnpushed, (id) => containers.unpushed(id))
-  byId(SSH_ENV_CHANNELS.containerRebuild, (id) => containers.rebuild(id))
   byId(SSH_ENV_CHANNELS.containerStart, (id) => machines.startChatContainer(id))
   byId(SSH_ENV_CHANNELS.containerInUse, (id) => machines.markChatContainerUsed(id))
   const onAnswer = (_event: unknown, payload: unknown) => {
@@ -137,10 +151,12 @@ export function registerSshEnvironmentsIpc(
       SSH_ENV_CHANNELS.forget,
       SSH_ENV_CHANNELS.dockerStatus,
       SSH_ENV_CHANNELS.startDocker,
-      SSH_ENV_CHANNELS.containerCreate,
-      SSH_ENV_CHANNELS.containerClone,
+      SSH_ENV_CHANNELS.installDocker,
+      SSH_ENV_CHANNELS.repoCache,
+      SSH_ENV_CHANNELS.clearRepoCache,
+      SSH_ENV_CHANNELS.gitHubSignedIn,
+      SSH_ENV_CHANNELS.signInGitHub,
       SSH_ENV_CHANNELS.containerUnpushed,
-      SSH_ENV_CHANNELS.containerRebuild,
       SSH_ENV_CHANNELS.containerStart,
       SSH_ENV_CHANNELS.containerInUse,
     ])

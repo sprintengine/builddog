@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { copy } from '../../../shared/copy'
 
 import type {
+  RepoCache,
   ContainerCreateRequest,
   ContainerCreateResult,
   ContainerHost,
@@ -22,22 +23,26 @@ import {
   cloneFolderName,
   cloneScript,
   dockerArchScript,
+  clearRepoCacheScript,
   dockerStatusScript,
+  installColimaScript,
+  parseRepoCache,
+  gitHubSignedInScript,
+  repoCacheScript,
   prepareLoginsScript,
   parseDockerStatus,
   parseUnpushed,
-  replaceContainerScript,
   runContainerScript,
   startColimaScript,
   unpushedScript,
 } from './container-scripts'
 import { runOnHost, type HostResult, type HostRunner } from './docker-host'
 
-// Containers as machines (docs/design/container-chats.md), in main: Docker on
-// a host in words, New container (the image built on first use, the
-// container started and saved as a machine with the host's logins, Studio's
-// server installed in it, a repository cloned), a clone into one later,
-// Rebuild on a new image, and what deleting one would lose. Once made, a container is one more saved machine
+// Containers in main (docs/design/container-chats.md): Docker on a host in
+// words, setting a place up, making a container for a chat (the image built on
+// first use, the container started and saved as a machine with the host's
+// logins, Studio's server in it, a repository cloned), and what deleting one
+// would lose. Once made, a container is one more saved machine
 // (`SavedSshEnvironment.container`): the SSH machines' code connects to it,
 // reconnects, signs its CLIs in and deletes it, over `docker exec`.
 
@@ -63,6 +68,8 @@ export type ContainerMachinesStore = {
   } | null
   disconnect(id: string): unknown
   forget(id: string): Promise<{ ok: true } | { ok: false; message: string }>
+  /** A CLI's sign-in on a connected machine, shown to the person in a dialog (ssh-environments.ts). */
+  signIn(id: string, providerId: string): Promise<{ ok: true } | { ok: false; message: string }>
   /**
    * The pinned Node for a Linux target and this build's server tree, which an
    * image's server layer is built from; null in a build without the server.
@@ -97,14 +104,14 @@ export type ContainerMachinesDeps = {
 const TIMING = {
   statusMs: 30_000,
   startDockerMs: 5 * 60_000,
+  installMs: 20 * 60_000,
+  // Clear may wait for a clone that is using the cache (fifteen minutes), then removes it.
+  clearMs: 17 * 60_000,
   buildMs: 30 * 60_000,
   runMs: 120_000,
   cloneMs: 15 * 60_000,
   unpushedMs: 60_000,
 }
-
-/** A chat in one of these is doing something deleting its container would cut short. */
-const RUNNING = new Set(['starting', 'running', 'waiting_for_approval', 'waiting_for_input'])
 
 /** Whether an address carries a credential: a token or a password before its host (`https://token@…`, `ssh://user:password@…`). */
 export function carriesCredential(address: string): boolean {
@@ -271,18 +278,121 @@ export class ContainerMachines {
     const before = await this.status(host)
     if (before.canStart !== 'colima') return before
     const result = await this.run(host, startColimaScript(), this.timing.startDockerMs)
-    if (result.code !== 0) this.log(`colima start on ${this.deps.hostLabel(host)}: ${lastLine(result)}`)
-    return this.status(host)
+    if (result.code === 0) return this.status(host)
+    const said = lastLine(result)
+    this.log(`colima start on ${this.deps.hostLabel(host)}: ${said}`)
+    const after = await this.status(host)
+    return after.state === 'ready'
+      ? after
+      : { ...after, words: copy.main.environments.container.containerMachines.colimaDidNotStart(said) }
   }
 
   /**
-   * New container on `host`: Docker must answer there; Studio's image is
+   * Install Colima and Docker's command with Homebrew, on this computer only,
+   * when it is a Mac with Homebrew and no Docker. The person pressed Install;
+   * nothing else calls this. Docker as it stands afterwards, with what
+   * Homebrew said when the install did not work.
+   */
+  async installDocker(host: ContainerHost): Promise<DockerStatus> {
+    const before = await this.status(host)
+    if (host.kind !== 'local' || before.state !== 'missing' || before.os !== 'Darwin' || !before.homebrew) return before
+    const result = await this.run(host, installColimaScript(), this.timing.installMs)
+    if (result.code === 0) return this.status(host)
+    const said = lastLine(result)
+    this.log(`brew install colima docker on ${this.deps.hostLabel(host)}: ${said}`)
+    const after = await this.status(host)
+    return after.state === 'missing'
+      ? { ...after, words: copy.main.environments.container.containerMachines.homebrewDidNotInstall(said) }
+      : after
+  }
+
+  /** How much the host's repository cache holds, or null when it has none or could not be read. */
+  async repoCache(host: ContainerHost): Promise<RepoCache | null> {
+    try {
+      const result = await this.run(host, repoCacheScript({ volume: this.deps.reposVolume }), this.timing.statusMs)
+      const cache = parseRepoCache(result.stdout)
+      if (!cache && result.code !== 0)
+        this.log(`The repository cache on ${this.deps.hostLabel(host)} could not be read: ${lastLine(result)}`)
+      return cache
+    } catch (error) {
+      this.log(`The repository cache on ${this.deps.hostLabel(host)} could not be read: ${String(error)}`)
+      return null
+    }
+  }
+
+  /**
+   * Clear the host's repository cache, once no clone is using it: Clear waits
+   * for the lock that each one holds. Every clone keeps working, since each is
+   * a full copy; the next clone of a repository fetches it again.
+   */
+  async clearRepoCache(host: ContainerHost): Promise<{ ok: true } | { ok: false; message: string }> {
+    const where = this.deps.hostLabel(host)
+    const result = await this.run(host, clearRepoCacheScript({ volume: this.deps.reposVolume }), this.timing.clearMs)
+    const said = /^@@cleared (\S+)/mu.exec(result.stdout)?.[1]
+    if (said === 'yes' || said === 'none') return { ok: true }
+    this.log(`The repository cache on ${where} was not cleared (${said ?? 'no answer'}): ${lastLine(result)}`)
+    return {
+      ok: false,
+      message:
+        said === 'busy'
+          ? copy.main.environments.container.containerMachines.theCacheIsStillInUse(where)
+          : copy.main.environments.container.containerMachines.theCacheWasNotCleared(where, lastLine(result)),
+    }
+  }
+
+  /** Whether GitHub is signed in on the host's logins volume; null when that could not be read. */
+  async gitHubSignedIn(host: ContainerHost): Promise<boolean | null> {
+    try {
+      const result = await this.run(
+        host,
+        gitHubSignedInScript({ loginsVolume: this.deps.loginsVolume }),
+        this.timing.statusMs,
+      )
+      const said = /^@@github (yes|no)$/mu.exec(result.stdout)?.[1]
+      return said ? said === 'yes' : null
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Sign GitHub in at a place with no container of the person's own: a
+   * short-lived container is made there, with the logins volume that every
+   * container there mounts, GitHub's sign-in runs in it as it does in any
+   * container, and it is deleted again. The chat containers made there later
+   * have the login.
+   */
+  async signInGitHub(host: ContainerHost): Promise<{ ok: true } | { ok: false; message: string }> {
+    const signingIn = copy.main.environments.container.containerMachines.signingInToGitHub
+    const made = await this.create(
+      { host, label: this.deps.hostLabel(host), clone: null, forChat: true },
+      // Kept as being made, so it is never listed as a chat container that no chat owns.
+      { stayPreparing: signingIn },
+    )
+    if (!made.ok) return made
+    try {
+      // GitHub's sign-in is named `github` (server/machine/machine-sign-in.ts).
+      return await this.deps.machines.signIn(made.id, 'github')
+    } finally {
+      this.deps.machines.setPreparing(made.id, null)
+      const removed = await this.deps.machines.forget(made.id).catch(() => null)
+      if (!removed?.ok)
+        this.log(`The container made to sign in to GitHub on ${this.deps.hostLabel(host)} was not deleted.`)
+    }
+  }
+
+  /**
+   * A container on `host`, made for a chat: Docker must answer there; Studio's image is
    * built on first use; the container is saved as a machine before Docker is
    * asked to start it, gets Studio's server, and the repository asked for is
    * cloned in. Anything that fails after the container started deletes it
    * again, so nothing is left behind.
    */
-  async create(request: ContainerCreateRequest): Promise<ContainerCreateResult> {
+  async create(
+    request: ContainerCreateRequest,
+    // The words its row keeps once it is made, for a container that is used at once and then deleted.
+    options: { stayPreparing?: string } = {},
+  ): Promise<ContainerCreateResult> {
     const where = this.deps.hostLabel(request.host)
     const label = request.label.trim().slice(0, 60)
     if (!label) return { ok: false, message: copy.main.environments.container.containerMachines.giveTheContainerAName }
@@ -399,82 +509,7 @@ export class ContainerMachines {
         await this.deps.machines.forget(id).catch(() => undefined)
       return { ok: false, message: error instanceof Error ? error.message : String(error) }
     } finally {
-      this.deps.machines.setPreparing(id, null)
-    }
-  }
-
-  /**
-   * Make a container again on the image a container gets now (the agents set
-   * up in Studio changed, or this build moved a version), keeping its home
-   * volume (repositories, worktrees, Studio's server) and the host's logins.
-   * Its chats' server stops with the old container and starts in the new one.
-   */
-  async rebuild(id: string): Promise<{ ok: true } | { ok: false; message: string }> {
-    const saved = this.deps.machines.get(id)
-    const container = saved?.container
-    if (!saved || !container)
-      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
-    const planned = await this.plannedImage()
-    if (!planned.ok) return { ok: false, message: planned.message }
-    const image = planned.image
-    const context = container.context ?? null
-    // Asked under the container's own context: the image is built, and the container made again, there.
-    const docker = await this.status(container.host, context)
-    if (docker.state !== 'ready') return { ok: false, message: docker.words }
-    const where = this.deps.hostLabel(container.host)
-    const step = (words: string) => this.deps.machines.setPreparing(id, words)
-    try {
-      const unbuilt = await this.ensureImage(container.host, image, { ...docker, context }, step)
-      if (unbuilt) return { ok: false, message: unbuilt }
-      step(copy.main.environments.container.containerMachines.makingAgainOnTheNew(saved.label))
-      this.deps.machines.disconnect(id)
-      const replaced = await this.run(
-        container.host,
-        replaceContainerScript({
-          name: container.name,
-          image: image.tag,
-          machineId: id,
-          context,
-          loginsVolume: this.deps.loginsVolume,
-          reposVolume: this.deps.reposVolume,
-        }),
-        this.timing.runMs,
-      )
-      if (!/^@@replaced$/mu.test(replaced.stdout)) {
-        const said = /^@@replaced (\S+)$/mu.exec(replaced.stdout)?.[1]
-        return {
-          ok: false,
-          message:
-            said === 'not-ours'
-              ? copy.main.environments.container.containerMachines.onIsNotAContainer(container.name, where)
-              : said === 'no-image'
-                ? copy.main.environments.container.containerMachines.theNewImageIsNot(where, saved.label)
-                : copy.main.environments.container.containerMachines.notMadeAgainOn(
-                    saved.label,
-                    where,
-                    lastLine(replaced),
-                  ),
-        }
-      }
-      const unprepared = await this.prepareLogins(container.host, container.name, context)
-      if (unprepared)
-        return {
-          ok: false,
-          message: copy.main.environments.container.containerMachines.rebuildAgainToRetry(unprepared),
-        }
-      // Only now is it on the new image: a failure above leaves Rebuild offered.
-      this.deps.machines.updateContainer(id, {
-        image: image.tag,
-        agents: image.agents.map((agent) => agent.cli),
-        serverInImage: image.server !== undefined,
-        repoCache: true,
-      })
-      step(copy.main.environments.container.containerMachines.startingBuildDogsServerInThe)
-      return await this.deps.machines.connect(id)
-    } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) }
-    } finally {
-      this.deps.machines.setPreparing(id, null)
+      this.deps.machines.setPreparing(id, options.stayPreparing ?? null)
     }
   }
 
@@ -561,19 +596,23 @@ export class ContainerMachines {
             lastLine(result),
           ),
         }
-      return { ok: true, ...work, chatsRunning: await this.chatsRunning(id) }
+      return { ok: true, ...work, chats: await this.chats(id) }
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) }
     }
   }
 
-  /** How many chats its own Studio is running now; null when it is not connected or did not answer. */
-  private async chatsRunning(id: string): Promise<number | null> {
+  /**
+   * How many chats its own server holds, in any phase: a chat whose start was
+   * cut short is in it too, and goes with it. Null when it is not connected
+   * or did not answer.
+   */
+  private async chats(id: string): Promise<number | null> {
     const connection = this.deps.machines.connection(id)
     if (!connection) return null
     try {
       const listed = await connection.owner.request('conversation.list', {})
-      return listed.conversations.filter((each) => RUNNING.has(each.phase)).length
+      return listed.conversations.length
     } catch {
       return null
     }
