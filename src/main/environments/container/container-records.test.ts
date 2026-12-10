@@ -458,3 +458,46 @@ test('an address that carries a credential is cloned directly, never through the
   assert.equal(helperRuns(), 1, 'a plain address goes through the cache')
   machines.shutdown()
 })
+
+const chatContainer = (id: string) => {
+  const saved = localContainer(id)
+  return { ...saved, container: { ...saved.container!, chat: { workspaceId: 'chat-1' } } }
+}
+
+test('a chat’s container is stopped while its chat rests, and nothing in the background starts it until it is used', async () => {
+  const id = 'abcdef0123456789'
+  const { machines, dir } = setup(
+    `echo "$@" >> "${join(scratch, 'chat-calls')}"\ncase "$1" in inspect) echo 1 ;; start) exit 1 ;; esac`,
+    [chatContainer(id)],
+  )
+  const stopped = await machines.stopChatContainer(id)
+  assert.equal(stopped.ok, true)
+  assert.equal(machines.get(id)?.container?.stopped, true, 'marked stopped before Docker is asked')
+  const saved = JSON.parse(readFileSync(join(dir, 'ssh-environments.json'), 'utf8')) as {
+    environments: SavedSshEnvironment[]
+  }
+  assert.equal(saved.environments[0]?.container?.stopped, true, 'kept across a restart of the app')
+  assert.match(readFileSync(join(scratch, 'chat-calls'), 'utf8'), /^stop -t 10 sprintengine-abcdef0123456789$/mu)
+
+  // A window's reconnect, the pane and the server's streams are all background asks: refused, never a start.
+  assert.equal(await machines.connectQuietly(id, 1_000), false)
+  await assert.rejects(machines.openStream(`ssh:${id}`, 'studio'), /container is stopped/u)
+  const ticket = await machines.windowTicket(id, { windowKey: 'w1', origin: 'app://studio' })
+  assert.equal(ticket.ok, false)
+  assert.equal(ticket.ok ? '' : ticket.code, 'unavailable')
+  assert.doesNotMatch(readFileSync(join(scratch, 'chat-calls'), 'utf8'), /^start /mu, 'nothing started it')
+
+  // Used again: no longer stopped, and the exec channel's `docker start` is run.
+  const started = await machines.startChatContainer(id, 5_000)
+  assert.equal(machines.get(id)?.container?.stopped, false)
+  assert.equal(started.ok, false, 'the stand-in Docker does not start it')
+  assert.match(readFileSync(join(scratch, 'chat-calls'), 'utf8'), /^start sprintengine-abcdef0123456789$/mu)
+  machines.shutdown()
+})
+
+test('a container made by hand is never stopped as a chat’s', async () => {
+  const { machines } = setup('exit 0', [localContainer('1111222233334444')])
+  assert.equal((await machines.stopChatContainer('1111222233334444')).ok, false)
+  assert.equal(machines.get('1111222233334444')?.container?.stopped, undefined)
+  machines.shutdown()
+})

@@ -68,6 +68,23 @@ export function useEnvironments(): readonly EnvironmentEntry[] {
   )
 }
 
+/**
+ * The machines a person picks and manages: every environment but the
+ * containers that chats own, which are never listed as machines (their chats
+ * are still followed, by `useEnvironments`).
+ */
+export function useListedMachines(): readonly EnvironmentEntry[] {
+  const environments = useEnvironments()
+  return React.useMemo(() => listedMachines(environments), [environments])
+}
+
+/** Every environment but the containers that chats own. */
+export function listedMachines(environments: readonly EnvironmentEntry[]): readonly EnvironmentEntry[] {
+  return environments.some((entry) => entry.chatContainer)
+    ? environments.filter((entry) => !entry.chatContainer)
+    : environments
+}
+
 /** The machines as this window last read them, outside React; empty until a subscriber's first read lands. */
 export function currentEnvironments(): readonly EnvironmentEntry[] {
   return store.environments

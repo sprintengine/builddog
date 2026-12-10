@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { afterEach, beforeAll, test } from 'vitest'
 
+import type { ContainerHost } from '../../../../../shared/containers'
+
 // New chat's "+" ▸ Container page (docs/design/container-chats.md): the
 // machine the chat is on outside a container, each container with where it
 // runs, and New container…. Leaving a container goes back to where the chat
@@ -80,7 +82,7 @@ const SAVED = [
 
 type Aim = { target: { route: string; name: string }; folder: string }
 
-function mount(options: { api?: boolean } = {}) {
+function mount(options: { api?: boolean; docker?: (host: ContainerHost) => string } = {}) {
   let release: (() => void) | null = null
   const listed = new Promise<void>((resolve) => {
     release = resolve
@@ -91,13 +93,22 @@ function mount(options: { api?: boolean } = {}) {
       return SAVED
     },
     onSshEnvironmentsChanged: () => () => undefined,
+    // Docker answers nowhere unless the test says where it does.
+    containerDockerStatus: async (host: ContainerHost) => ({
+      state: options.docker?.(host) ?? 'missing',
+      words: '',
+      imageReady: true,
+      canStart: null,
+    }),
   }
+  const freshes: Array<ContainerHost | null> = []
   const picks: Array<{ route: string; name: string }> = []
   const leaves: Array<Aim | null> = []
   let setAimed: (aim: Aim | null) => void = () => undefined
   let model: ReturnType<ContainerMenuModule['useContainerMenu']> = null
   function Harness() {
     const [aimed, set] = React.useState<Aim | null>(null)
+    const [fresh, setFresh] = React.useState<ContainerHost | null>(null)
     setAimed = set
     model = menu.useContainerMenu<Aim>({
       api: options.api === false ? null : (api as never),
@@ -113,6 +124,11 @@ function mount(options: { api?: boolean } = {}) {
         set(back)
       },
       onMade: () => undefined,
+      freshPlace: fresh,
+      onFresh: (place) => {
+        freshes.push(place)
+        setFresh(place)
+      },
     })
     return model ? (
       <SlidingMenu root={<menu.ContainerOptions model={model} close={() => undefined} />} page={() => null} />
@@ -130,6 +146,7 @@ function mount(options: { api?: boolean } = {}) {
     host,
     picks,
     leaves,
+    freshes,
     model: () => model,
     aim: async (aim: Aim | null) => act(async () => setAimed(aim)),
     list: async () => {
@@ -238,6 +255,8 @@ function mountNewContainerPage(cloneFailed?: string) {
       onLeave: () => undefined,
       onMade: ({ container: made, cloneFailed: failed }, pick) =>
         results.push({ route: made.route, cloneFailed: failed, pick }),
+      freshPlace: null,
+      onFresh: () => undefined,
     })
     if (!model || !shown) return null
     return (
@@ -304,4 +323,39 @@ test('a container made after its menu was closed is not picked', async () => {
   await view.finish()
   assert.deepEqual(view.results, [{ route: 'ssh:bbbbbbbbbbbbbbbb', cloneFailed: null, pick: false }])
   assert.equal(view.closed(), 0, 'nothing is closed: the menu already is')
+})
+
+// A fresh container, made for the chat as it starts: offered only at a place
+// where Docker answers, and picking one leaves a container or another machine.
+test('a fresh container is offered only where Docker answers, and picking it is remembered', async () => {
+  const view = mount({ docker: (host) => (menu.placeKey(host) === 'local' ? 'missing' : 'ready') })
+  await view.list()
+  await act(async () => new Promise((resolve) => dom.window.setTimeout(resolve, 0)))
+  const rows = [...view.host.querySelectorAll('[data-container-fresh]')].map((row) => row.textContent)
+  assert.deepEqual(rows, ['A fresh container on build-box'])
+  await view.click(view.host.querySelector('[data-container-fresh="ssh:ssh-1"]')!)
+  assert.deepEqual(view.freshes, [{ kind: 'ssh', machine: 'ssh-1' }])
+  assert.equal(view.model()?.fresh.selected?.where, 'build-box')
+  assert.equal(view.option('none')?.getAttribute('aria-checked'), 'false')
+  // Picking a container, or this computer, puts the fresh one down.
+  await view.click(view.option('0123456789abcdef')!)
+  assert.deepEqual(view.freshes, [{ kind: 'ssh', machine: 'ssh-1' }, null])
+  assert.equal(view.model()?.fresh.selected, null)
+})
+
+test('a fresh container picked while aimed at another machine goes back to this computer', async () => {
+  const view = mount({ docker: () => 'ready' })
+  await view.list()
+  await act(async () => new Promise((resolve) => dom.window.setTimeout(resolve, 0)))
+  await view.aim({ target: { route: 'ssh:ssh-1', name: 'build-box' }, folder: '/home/dev/app' })
+  await view.click(view.host.querySelector('[data-container-fresh="local"]')!)
+  assert.deepEqual(view.leaves, [null])
+  assert.deepEqual(view.freshes, [{ kind: 'local' }])
+})
+
+test('no fresh container is offered where Docker answers nowhere', async () => {
+  const view = mount()
+  await view.list()
+  await act(async () => new Promise((resolve) => dom.window.setTimeout(resolve, 0)))
+  assert.equal(view.host.querySelectorAll('[data-container-fresh]').length, 0)
 })

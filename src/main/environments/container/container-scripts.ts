@@ -358,6 +358,28 @@ export function removeContainerScript(name: string, context: string | null = nul
   ].join('\n')
 }
 
+/**
+ * Stop a chat's container while its chat is idle or settled, only when it
+ * carries Studio's label. Its files stay; the exec channel starts it again.
+ * Prints `@@stopped yes|absent|not-ours|failed`.
+ */
+export function stopContainerScript(name: string, context: string | null = null): string {
+  const checked = checkName(name)
+  const docker = dockerCommand(context)
+  return [
+    `if ! said="$(${docker} inspect -f '{{index .Config.Labels "${CONTAINER_LABEL}"}}' ${checked} 2>&1)"; then`,
+    '  case "$said" in',
+    // Docker 29 says it in lower case.
+    '    *[Nn]"o such object"*|*[Nn]"o such container"*) echo "@@stopped absent"; exit 0 ;;',
+    '  esac',
+    '  echo "@@stopped failed"; echo "$said" >&2; exit 4',
+    'fi',
+    'if [ "$said" != "1" ]; then echo "@@stopped not-ours"; exit 3; fi',
+    `${docker} stop -t 10 ${checked} >/dev/null || { echo "@@stopped failed"; exit 4; }`,
+    'echo "@@stopped yes"',
+  ].join('\n')
+}
+
 /** The container's home volume goes with it, only when it carries Studio's label; one already gone is fine. */
 function removeHomeVolume(docker: string, name: string): string {
   const home = homeVolumeName(name)
@@ -570,8 +592,13 @@ export function unpushedScript(name: string, context: string | null = null): str
     'echo "@@done"',
   ].join('\n')
   return [
+    // One that was stopped (a chat's, while its chat rests) is stopped again once it has been looked in.
+    `was="$(${docker} inspect -f '{{.State.Running}}' ${checked} 2>/dev/null)"`,
     `${docker} start ${checked} >/dev/null || exit 125`,
     `${docker} exec -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} ${checked} sh -c ${shellQuote(inside)}`,
+    'said=$?',
+    `if [ "$was" = "false" ]; then ${docker} stop -t 10 ${checked} >/dev/null 2>&1; fi`,
+    'exit $said',
   ].join('\n')
 }
 

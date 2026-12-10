@@ -1027,6 +1027,8 @@ export const en = {
   hooks: {
     // src/renderer/src/hooks/useDeleteSettledChats.tsx
     useDeleteSettledChats: {
+      itsContainerGoesWithIt:
+        'It runs in a container of its own, which is removed with it: the container, its home and everything in them.',
       theChatWasNotDeleted: 'The chat was not deleted',
       theChatsWereNotDeleted: 'The chats were not deleted',
       thisChatIsNotHere: 'This chat is not here any more.',
@@ -1047,6 +1049,8 @@ export const en = {
         `${called} isn't connected. Messages you send will wait until you connect it in Settings → Machines.`,
       signedOut: (called: unknown) => `${called} rejected this device. Reconnect or re-pair it in Settings → Machines.`,
       forgotten: (called: unknown) => `${called} was removed from Settings → Machines, so this chat can't reconnect.`,
+      containerStopped: "This chat's container is stopped while the chat rests. Sending a message starts it again.",
+      containerStarting: "Starting this chat's container… Your message sends once it is up.",
     },
     // src/renderer/src/hooks/useExtensionOpenRequests.ts
     useExtensionOpenRequests: {
@@ -2419,6 +2423,14 @@ export const en = {
             `${name} has no Linux build BuildDog can install, so a container cannot run it.`,
           theNewestWhenTheImage: 'the newest when the image was built',
         },
+        // src/main/environments/container/chat-containers.ts
+        chatContainers: {
+          containerOn: (where: string) => `Container on ${where}`,
+          theCloneNeedsGitHubSignIn: (where: string) =>
+            `The project could not be cloned, because GitHub is not signed in for the containers on ${where}. In Settings › Machines, open a container on ${where} and use Sign in › GitHub; every container there shares that sign-in.`,
+          theChatDidNotStartIn: (where: string, said: string) =>
+            `The chat did not start in its container on ${where}${said ? `: ${said}` : '.'}`,
+        },
         // src/main/environments/container/container-machines.ts
         containerMachines: {
           notMadeAgainOn: (label: string, where: string, said: string) =>
@@ -2497,6 +2509,11 @@ export const en = {
             `${label} has ${containers.length === 1 ? 'a container' : `${containers.length} containers`} BuildDog made (${containers.join(', ')}). Delete ${containers.length === 1 ? 'it' : 'them'} first, or forget only ${containers.length === 1 ? 'its record' : 'their records'} if ${label} is gone.`,
           thatSSHMachineIsNo: 'That SSH machine is no longer saved in Settings › Machines.',
           itsMakingWasCutShort: 'Its making was cut short. Delete it, and make it again.',
+          thisChatsContainerIsStopped: "This chat's container is stopped. Send the chat a message to start it again.",
+          theContainerWasNotStopped: (where: string, said: string) =>
+            `The chat's container on ${where} was not stopped${said ? `: ${said}` : '.'}`,
+          theContainerDidNotStartAgain: (said: string) =>
+            `The chat's container did not start again${said ? `: ${said}` : '.'}`,
           notConnected: 'Not connected',
           isAlreadyOneOfYour: (destination: unknown) => `${destination} is already one of your machines.`,
           thatSSHMachineIsNo2: 'That SSH machine is no longer saved.',
@@ -5069,6 +5086,9 @@ export const en = {
       },
       // src/main/studio-rpc/studio-conversation-backend.ts
       studioConversationBackend: {
+        thisComputerMakesNoContainers:
+          'This computer does not make containers for chats. Turn on containers in its Settings.',
+        thatProjectHasNoFolder: 'That project has no folder on this computer to clone into a container.',
         noEligibleConversationOnThis: 'No eligible conversation on this machine has that id.',
         thatPictureIsNotIn: 'That picture is not in this conversation.',
         theChatsFolderCouldNot: (message: unknown) => `The chat's folder could not be made: ${message}`,
@@ -8177,6 +8197,11 @@ export const en = {
       waitingForMachineToList: (machineName: unknown) => `Waiting for ${machineName} to list this chat…`,
       showingLastKnownConversation: (machineName: unknown, savedAt: unknown) =>
         `${machineName} is not connected. Showing the conversation as of ${savedAt}.`,
+      containerStoppedShowingLastKnown: (savedAt: string) =>
+        `This chat's container is stopped while the chat rests. Showing the conversation as of ${savedAt}.`,
+      containerStartingShowingLastKnown: (savedAt: string) =>
+        `Starting this chat's container. Showing the conversation as of ${savedAt}.`,
+      startContainer: 'Start',
       connectingShowingLastKnown: (machineName: unknown, savedAt: unknown) =>
         `Connecting to ${machineName}. Showing the conversation as of ${savedAt}.`,
       turnedAwayShowingLastKnown: (machineName: unknown, savedAt: unknown) =>
@@ -12005,6 +12030,9 @@ export const en = {
     },
     // src/renderer/src/components/settings/MachinesSettingsTab.tsx
     machinesSettingsTab: {
+      newChatsStart: 'New chats start',
+      onThisComputer: 'On this computer',
+      inAFreshContainerOn: (where: string) => `In a fresh container on ${where}`,
       loopbackElseTheBridge: 'Loopback, else the bridge',
       alwaysTheBridge: 'Always the bridge',
       machines: 'Machines',
@@ -14452,6 +14480,12 @@ export const en = {
     },
   },
   studio: {
+    // src/renderer/src/studio/chatContainers.ts
+    chatContainers: {
+      theContainerDidNotAnswer: "This chat's container started, but its server did not answer. Try again in a moment.",
+      theContainerDidNotStart: "This chat's container did not start",
+      containersAreOff: 'Containers are off in this window, so the chat’s container cannot be removed from here.',
+    },
     // src/renderer/src/studio/agentSettings.double.ts
     agentSettingsDouble: {
       noVersionChecksHere: 'No version checks here.',
@@ -14564,6 +14598,8 @@ export const en = {
     },
     // src/renderer/src/studio/environmentDiscovery.ts
     environmentDiscovery: {
+      makesNoChatContainers: (machine: string) =>
+        `${machine} does not make chats their own containers. Turn on SSH machines in its Settings, or update it.`,
       updateToStartInAFolder: (machineName: unknown) =>
         `${machineName} can't start a chat in a folder named from here yet. Update BuildDog there, or pick one of its projects.`,
       thisPairingMayNotRead: "This pairing may not read that machine's workspaces.",
@@ -16472,6 +16508,12 @@ export const en = {
       serverModules: {
         extensionIsNotRunningOn: (moduleId: unknown) => `Extension "${moduleId}" is not running on this BuildDog.`,
       },
+      // src/server/desktop/chat-container-requests.ts
+      chatContainerRequests: {
+        thatProjectHasNoRemote:
+          "That project's folder has no origin remote, so there is nothing to clone into a fresh container.",
+        theContainerWasNotMade: (said: string) => `The chat's container was not made: ${said}`,
+      },
       // src/server/desktop/shell-environment-clients.ts
       shellEnvironmentClients: {
         theConnectionToDidNot: (label: unknown) => `The connection to ${label} did not arrive from the app.`,
@@ -17986,6 +18028,14 @@ export const en = {
         newContainer: 'New container…',
         newContainerTitle: 'New container',
         cloneFailed: (label: string) => `${label} is made, but the clone did not work`,
+        freshContainer: 'A fresh container',
+        freshContainerOn: (where: string) => `A fresh container on ${where}`,
+        aFreshContainerOn: (where: string) => `a fresh container on ${where}`,
+        freshChipLabel: (where: string) => `A fresh container, on ${where}`,
+        onlyAChatRunsInAFreshContainer: 'Only a chat runs in a fresh container',
+        pickAChatOrThisComputer: 'Pick a chat, or run this one on this computer.',
+        removeTheAttachedFilesPicturesAndSkills:
+          'Remove the attached files, pictures and skills, or run the chat on this computer.',
       },
       // src/renderer/src/components/workspace/agentComposer/enginePicker.tsx
       enginePicker: {
@@ -20382,6 +20432,9 @@ export const en = {
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but couldn't open the chat pane`,
       findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,
       chatStartedOn: (machineName: unknown) => `Chat started on ${machineName}`,
+      makingTheChatsContainer: (where: string) => `Making ${where} for the chat`,
+      theFirstContainerThereBuilds:
+        "The first container in a place builds BuildDog's image there, which can take several minutes. The chat opens when it is ready.",
       in: (title: unknown, remoteWorkspaceName: unknown, value: unknown) =>
         `${title} in ${remoteWorkspaceName}${value}`,
       noOtherChatsAreWaiting: 'No other chats are waiting on you',

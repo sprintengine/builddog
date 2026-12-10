@@ -11,6 +11,7 @@ import {
 } from './conversationTransport'
 import { machineRouteOfPath } from '../../../../../shared/machine-spelling'
 import { createStudioChatServices, createStudioConversationParts } from './studioChat'
+import { readyEnvironmentForSend } from '../../../studio/chatContainers'
 
 // A chat that another environment's Studio holds, as this window's chat view
 // follows and drives it: the same Studio transport the window's own chats
@@ -38,7 +39,15 @@ export function environmentConversationTransport(target: EnvironmentTarget): Con
   if (known && known.source === source) return known.transport
   const client = async () => windowClientOfRoute(await source.client(), target.route)
   // The chat runs over there: a file attached here goes up to it, never as a path of this disk.
-  const parts = createStudioConversationParts(client, { filesFromThisDisk: true })
+  const made = createStudioConversationParts(client, { filesFromThisDisk: true })
+  // A message is what starts a chat's container that rests (`chatContainers.ts`).
+  const parts = {
+    ...made,
+    send: async (input: Parameters<typeof made.send>[0]) => {
+      await readyEnvironmentForSend(target.route)
+      return made.send(input)
+    },
+  }
   const services = createStudioChatServices(client, (listener) => source.watchOpen(listener))
   const transport = studioConversationTransport(() => source.welcome(), {
     label: target.name,

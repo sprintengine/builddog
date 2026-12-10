@@ -11,7 +11,7 @@ import {
 } from './topbar/remoteGlyph'
 import { SESSIONS_PAGE_WIDTH, SessionsPopover, type SessionGroup, type SessionItem } from './topbar/SessionsPopover'
 import { useTailnetPresence } from './topbar/useTailnetPresence'
-import { useEnvironments } from '../../hooks/useEnvironments'
+import { useEnvironments, useListedMachines } from '../../hooks/useEnvironments'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { PROCESSES_PAGE_WIDTH, ProcessesPopover } from './topbar/ProcessesPopover'
 import type { KnownChat } from './topbar/processesModel'
@@ -83,7 +83,7 @@ function RemotePage({
   onLeave: () => void
 }) {
   const openRemoteSettings = useOpenRemoteSettings()
-  const environments = useEnvironments()
+  const environments = useListedMachines()
   return (
     <React.Suspense fallback={null}>
       <RemotePopover

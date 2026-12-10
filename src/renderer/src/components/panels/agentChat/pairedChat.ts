@@ -23,6 +23,7 @@ import { environmentConversationTransport } from './environmentChat'
 import { studioPullRequestHost } from './pullRequestHost'
 import { ask, askUntilAnswered, commanded, createStudioConversationParts, outcome, upload } from './studioChat'
 import { copy } from '../../../../../shared/copy'
+import { readyEnvironmentForSend } from '../../../studio/chatContainers'
 
 // A chat on a paired desktop, as this window's chat view follows and drives
 // it: over this window's own client of that machine's Studio (the route
@@ -133,6 +134,8 @@ export function createPairedChatTransport(input: {
   ): Promise<Result> => {
     let uploadIds: string[] = []
     try {
+      // A message is what starts a chat's container that rests (`chatContainers.ts`).
+      await readyEnvironmentForSend(target.route)
       uploadIds = await staged(turn.attachments, turn.files)
     } catch (error) {
       return failed(error)

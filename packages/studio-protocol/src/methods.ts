@@ -318,6 +318,28 @@ export type StudioCreatedConversation = {
   permissionMode?: string
   /** The worktree it runs in, when that is one (cut for it, or named by `inWorktree`), with its branch. */
   worktree?: { path: string; branch: string | null }
+  /**
+   * Its own container, when it was asked for one (`chat-containers`): the
+   * chat lives on the server inside it, whose environment id this names, and
+   * `machine` is that container's id among this desktop's machines.
+   */
+  container?: { machine: string; environmentId: string | null }
+}
+
+/**
+ * Where a chat's own container is made (`chat-containers`): this machine's
+ * Docker, or one of its SSH machines' by the id this machine saved it under.
+ */
+export type StudioContainerPlace = { kind: 'local' } | { kind: 'ssh'; machine: string }
+
+/** A place as a client sends it, checked; null for anything else. */
+export function parseStudioContainerPlace(value: unknown): StudioContainerPlace | null {
+  if (value === null || typeof value !== 'object') return null
+  const record = value as Record<string, unknown>
+  if (record.kind === 'local') return { kind: 'local' }
+  if (record.kind === 'ssh' && typeof record.machine === 'string' && /^[A-Za-z0-9_-]{1,64}$/u.test(record.machine))
+    return { kind: 'ssh', machine: record.machine }
+  return null
 }
 
 /** What `server.info` answers: the welcome without the per-connection parts. */
@@ -665,6 +687,8 @@ export type StudioNewChatOptions = {
   inWorktree?: string
   effort?: string
   mode?: ConversationSendMode
+  /** A fresh container of its own, made in this place, that the project is cloned into (`chat-containers`). */
+  container?: { place: StudioContainerPlace }
 }
 
 /**
@@ -712,6 +736,7 @@ export function parseStudioConversationCreate(
     inWorktree,
     effort,
     mode,
+    container,
     ...request
   } = value
   if (noProject !== undefined && noProject !== true) return { ok: false, message: '"noProject", when given, is true.' }
@@ -739,6 +764,13 @@ export function parseStudioConversationCreate(
     return { ok: false, message: '"effort" is an effort level id, such as "high".' }
   if (mode !== undefined && !CONVERSATION_SEND_MODES.includes(mode as never))
     return { ok: false, message: '"mode" is "default", "plan" or "ask".' }
+  const place =
+    container === undefined ? null : parseStudioContainerPlace((container as { place?: unknown } | null)?.place)
+  if (container !== undefined && !place)
+    return { ok: false, message: '"container" is { place }: { kind: "local" }, or { kind: "ssh", machine }.' }
+  // A fresh container is a checkout of its own: it takes no worktree of the project's.
+  if (place && (worktree || worktreeName !== undefined || inWorktree !== undefined))
+    return { ok: false, message: 'A chat in a fresh container takes no worktree.' }
   if (noProject) {
     if (request.workspaceId !== undefined)
       return { ok: false, message: '"noProject" takes the place of "workspaceId".' }
@@ -767,6 +799,7 @@ export function parseStudioConversationCreate(
     ...(typeof effort === 'string' ? { effort: effort.trim() } : {}),
     // `default` is the same as naming none, and is read as none.
     ...(mode === 'plan' || mode === 'ask' ? { mode } : {}),
+    ...(place ? { container: { place } } : {}),
   }
   if (noProject) {
     const { workspaceId: _standIn, ...rest } = parsed.request

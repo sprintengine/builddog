@@ -271,11 +271,73 @@ since Docker may still be starting it. An SSH machine with containers on it
 is not forgotten silently: each is deleted first, the same way, or, when the
 person says the machine is gone, only their records are dropped.
 
+## A chat's own container
+
+A chat can own a container that is made for it, at a place: this computer's
+Docker, or Docker on an SSH machine that is already set up and connected.
+One chat has one container, and the container belongs to that chat alone.
+
+**Asking for one.** `conversation.create` takes `container: { place }` from
+any client of the desktop (the `chat-containers` capability). The desktop's
+server reads the project's `origin` remote and asks the shell, through
+`shell.chat-container.create`, the one shell method beside `sshOpen` for
+this. The shell gets the remote, never a path on this disk, and how the chat
+starts, already held to the caller's ceiling. The shell makes the container,
+clones the project through the repository cache, connects to its server and
+starts the chat there with the same create. A GitHub SSH remote is cloned
+over HTTPS, since a container holds no SSH key and the GitHub sign-in on its
+Docker host answers HTTPS; the project's own remote is not changed. When the
+host has no GitHub sign-in, the failure says so and says where to sign in. A
+project with no `origin` remote is refused in words. When anything after the container is made fails,
+the container is removed again.
+
+**The records.** The container's record names its chat
+(`SavedContainer.chat.workspaceId`), and says when it is stopped. The chat
+names its container by where it runs: its route is the container's
+`ssh:<id>`. A chat's own container is not listed among the machines to pick,
+in Settings or on New chat.
+
+**Resting.** A chat's container is stopped, never removed, when its chat has
+rested. The shell checks every minute. A container stops when its chat is
+settled and has been for 2 minutes, or when its chat has not worked for 30
+minutes (none of starting, running or waiting for an approval or an answer).
+A message kept to send later, or a resume set for when a usage limit resets,
+counts as work, since the server in the container holds them. Both times
+count from the later of that and the last use: a connection, or a window
+that has the chat open, which says so every minute. A stopped container is
+marked so, and nothing connects to it in the background. Sending a message
+to the chat starts it again first, and the message goes once this window's
+connection to it is open. The chat's tray says "Starting this chat's
+container…" meanwhile. After a relaunch the chat is drawn from its last-known
+copy, which is read only, so its banner offers Start. A start that fails is
+said. A person's own Connect, or a sign-in, starts it too.
+
+**Deleting.** Deleting the chat removes its container and its home volume.
+It uses the question that settled chats' worktrees already use: one dialog
+that says what would be lost, then Delete or Cancel. For a container that is
+what Delete container already checks: commits no remote has, changes that are
+not committed, stashes, and a chat running in it.
+
+**New chat.** The Container page, the one control that already says where a
+chat runs, lists "A fresh container on this Mac" and one row for each
+connected SSH machine. A row is shown only where Docker answers and the build
+has a server to put in the container. Picking one puts down any container or
+other machine that was picked, and the cube chip names it. Files, pictures
+and skills attached on this computer are refused, since the container has
+only its clone. Settings › Machines has one row, "New chats start", that
+makes a fresh container the first pick on New chat. It is off by default, and
+it is shown only once a place can make one. A chat in a container cannot be
+reached from another device until the later work that does so is done.
+
 ## Paired devices and the phone
 
 A container's chats behave like an SSH machine's: paired devices do not reach
 SSH machines through the desktop (owner ruling), so nothing extra is built
-for them.
+for them. A paired client with `conversation:create` can ask the desktop for
+a chat in a fresh container, since the server, not a window, asks the shell.
+The chat runs on that desktop, and reaching it from the device that asked is
+left for later. New chat offers fresh containers only at this computer's
+places, and the phone's New chat does not offer them yet.
 
 ## Threat model
 
@@ -305,6 +367,12 @@ for them.
 - **BuildDog's server** sits in the image's `/opt/sprintengine-studio`, owned
   by the agent's user, as it was in the home before. This is no change: the
   agent could already change its own container's server (the known gap below).
+- **A chat's own container:** any client allowed to start a chat
+  (`conversation:create`) can now cause the desktop to make a container,
+  build the image there and clone the project from its remote, at this
+  computer or at a connected SSH machine. It is held to the same ceiling as
+  any chat it starts. Nothing new reaches the container: it gets the same
+  logins volume and cache as one a person makes.
 - **Known gap:** the agent and BuildDog's server run as the same user, so an
   agent can drive its own container's server. The desktop already holds that
   server to what it holds an SSH machine's server to.
@@ -317,7 +385,10 @@ deleted there.
 
 ## Left for later
 
-- Disposable per-chat containers.
+- Reaching a chat's own container from a device that is not driving that
+  computer, and offering fresh containers on the phone and on a paired
+  desktop's New chat.
+- Setting up places, and showing or clearing the repository cache.
 - Copying a repository on this computer into a container.
 - Saving a container and moving it to another machine.
 - A credential proxy that keeps even the logins out.

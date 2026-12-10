@@ -50,6 +50,7 @@ import type {
   FollowUpBehavior,
   Workspace,
 } from '../../../../shared/workspace'
+import { parseContainerHost, type ContainerHost } from '../../../../shared/containers'
 import type { DiscoveredCliModel, DiscoveredCliModelCatalog } from '../../../../shared/cli-model-catalog'
 import {} from '../onboardingState'
 import { SIDEBAR_DEFAULT_WIDTH, clampSidebarWidth } from '../../components/workspace/sidebarWidth'
@@ -718,6 +719,11 @@ export function normalizeTerminalKeepRecentAlive(value: unknown): number {
   return Math.max(MIN_TERMINAL_KEEP_RECENT_ALIVE, Math.min(MAX_TERMINAL_KEEP_RECENT_ALIVE, Math.round(value)))
 }
 
+/** A stored place for new chats' fresh containers; null for anything that is not one. */
+export function normalizeNewChatContainer(value: unknown): ContainerHost | null {
+  return value ? parseContainerHost(value) : null
+}
+
 export function normalizeFollowUpBehavior(value: unknown): FollowUpBehavior {
   return value === 'steer' ? 'steer' : 'queue'
 }
@@ -782,6 +788,8 @@ export const defaultAppSettings = (): AppSettings => ({
   // A message sent mid-turn waits for the turn, as every one did before the
   // choice: a steer is something a person asks for.
   followUpBehavior: 'queue',
+  // New chats run on this computer unless the person picks a place for fresh containers.
+  newChatContainer: null,
   // Off is the rule from before background mode exactly; keeping a process alive is a choice
   // the user has to make, never one an upgrade makes for them.
   keepRunningInBackground: false,
@@ -889,6 +897,7 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     // Only an explicit stored `steer` steers. A profile from before the choice
     // has none, and keeps queueing, which is what its Enter always did.
     followUpBehavior: normalizeFollowUpBehavior(settings?.followUpBehavior),
+    newChatContainer: normalizeNewChatContainer(settings?.newChatContainer),
     // Only an explicit stored `true` keeps the app alive past its last window;
     // anything else (fresh profile, corrupt value) reads as off.
     keepRunningInBackground: settings?.keepRunningInBackground === true,
@@ -1226,6 +1235,8 @@ export interface SettingsSliceActions {
   setAutoSettleAfterDays: (days: number) => void
   setBrowserAutoFloatAgentPreview: (enabled: boolean) => void
   setFollowUpBehavior: (behavior: FollowUpBehavior) => void
+  /** Where new chats start: null for this computer, or a place that makes each a fresh container. */
+  setNewChatContainer: (place: ContainerHost | null) => void
   /** Keep the app (and its running agents) alive after the last window closes. */
   setKeepRunningInBackground: (enabled: boolean) => void
   setAppearanceTheme: (theme: AppTheme) => void
@@ -1989,6 +2000,11 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     setFollowUpBehavior: (behavior) =>
       set((state) => {
         state.appSettings.followUpBehavior = normalizeFollowUpBehavior(behavior)
+      }),
+
+    setNewChatContainer: (place) =>
+      set((state) => {
+        state.appSettings.newChatContainer = normalizeNewChatContainer(place)
       }),
 
     setKeepRunningInBackground: (enabled) =>

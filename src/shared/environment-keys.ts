@@ -85,6 +85,8 @@ export type EnvironmentSource = {
   displayName: string
   machine: MachineRef
   environmentId: EnvironmentId | null
+  /** A container that one chat owns, and whether it is stopped while that chat rests. */
+  chatContainer?: { stopped: boolean }
 }
 
 /** This machine. */
@@ -123,9 +125,11 @@ export function wslEnvironmentSources(
 
 /** A saved SSH machine, under its label, with the id its server last reported. */
 export function sshEnvironmentSource(
-  saved: Pick<SavedSshEnvironment, 'id' | 'label' | 'destination' | 'resolved' | 'environmentId'>,
+  saved: Pick<SavedSshEnvironment, 'id' | 'label' | 'destination' | 'resolved' | 'environmentId'> &
+    Partial<Pick<SavedSshEnvironment, 'container'>>,
 ): EnvironmentSource {
   return {
+    ...(saved.container?.chat ? { chatContainer: { stopped: saved.container.stopped === true } } : {}),
     route: { kind: 'ssh', machine: saved.id },
     displayName: saved.label,
     // The host and port every device keys its mark by: what its SSH config

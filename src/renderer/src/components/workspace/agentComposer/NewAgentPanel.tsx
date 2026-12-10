@@ -10,7 +10,7 @@ import {
   type EnvironmentBrowse,
 } from '../../../studio/environmentDiscovery'
 import { environmentCommandId, WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../../studio/environmentStudio'
-import { useEnvironments } from '../../../hooks/useEnvironments'
+import { useListedMachines } from '../../../hooks/useEnvironments'
 import {
   environmentOnThisComputer,
   environmentRouteOf,
@@ -49,6 +49,7 @@ import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../../
 import { workspaceProjectRootOf } from '../../../../../shared/worktree-paths'
 import { composerTokenAt } from '../../../../../shared/conversation/composerTrigger'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import type { ContainerHost } from '../../../../../shared/containers'
 import {
   dataTransferHasDroppableFiles,
   filesFromDataTransfer,
@@ -130,7 +131,7 @@ import { newChatWorktreePlaceKey, useNewChatWorktreeMemory } from './useNewChatW
 import { KnowledgeBaseChip } from './KnowledgeBaseChip'
 import { knowledgeBaseShown, useKnowledgeBase } from './KnowledgeBaseMenu'
 import { ContainerChip } from './ContainerChip'
-import { useContainerMenu } from './ContainerMenu'
+import { samePlace, useContainerMenu } from './ContainerMenu'
 import { useNewChatWorktreeReservation } from './useNewChatWorktreeReservation'
 import { readPickedSchedule, ScheduleFailureRow, SchedulePausedRow, ScheduleTag } from './schedule/SchedulePicker'
 import type { ScheduleMenuModel } from './schedule/ScheduleMenu'
@@ -426,6 +427,11 @@ export type NewAgentPanelMode = 'chat' | 'scheduled' | 'extension'
 export type RemoteNewChatLaunch = {
   /** The environment's route (`environmentRouteOf`). */
   route: string
+  /**
+   * Make the chat a fresh container of its own at this place, and start it
+   * there, with the project cloned from its remote (`chat-containers`).
+   */
+  container?: { place: ContainerHost }
   machineName: string
   /** Start it in a folder of its own there: `remoteWorkspaceId` then names nothing. */
   noProject?: true
@@ -611,7 +617,7 @@ export default function NewAgentPanel({
   // is fixed once it exists. One entry on macOS and Linux, which draws exactly
   // what it drew.
   const hostChoosable = Boolean(onBrowseProject || onSelectProject)
-  const environments = useEnvironments()
+  const environments = useListedMachines()
   const hereEnvironments = React.useMemo(
     () => (hostChoosable ? environments.filter(environmentOnThisComputer) : []),
     [environments, hostChoosable],
@@ -665,6 +671,12 @@ export default function NewAgentPanel({
   // have to describe the folder the agent will actually run in.
   const workspaceRoot = folderPath !== undefined ? folderPath : activeWorkspaceRoot
   const [remoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(null)
+  // A fresh container made for the chat as it starts, at the place picked
+  // (docs/design/container-chats.md). Settings ▸ Machines can make one the
+  // first pick, until the person picks anything else here.
+  const newChatContainer = useWorkspaceStore((s) => s.appSettings.newChatContainer ?? null)
+  const [freshPlace, setFreshPlace] = React.useState<ContainerHost | null>(null)
+  const freshPicked = React.useRef(false)
   // Where the chat would start, for an agent that names its own models: the
   // machine picked (another environment's Studio, or a WSL one on this
   // computer, by its route) and the folder there. New chat asks that machine,
@@ -2235,6 +2247,53 @@ export default function NewAgentPanel({
     // A chat opens on the message that starts it. With nothing to send, New
     // chat stays where it is rather than opening a chat with nothing in it.
     if (!chatHasMessage(text)) return
+    const fresh = containerMenu?.fresh.selected ?? null
+    if (fresh) {
+      const confirm = buildLaunchConfirm(selection)
+      const words = appCopy.workspace.agentComposer.containerMenu
+      if (confirm.kind !== 'conversation') {
+        showToast({
+          tone: 'warn',
+          title: words.onlyAChatRunsInAFreshContainer,
+          description: words.pickAChatOrThisComputer,
+        })
+        return
+      }
+      if (!onLaunchRemote || remoteLaunching) return
+      // The files, pictures and skills attached here are this computer's; the
+      // container has a clone of the project and nothing else from this disk.
+      if (files.length > 0 || images.length > 0 || confirm.skills?.length) {
+        showToast({
+          tone: 'warn',
+          title: appCopy.workspace.agentComposer.newAgentPanel.thatChatCannotTravelYet,
+          description: words.removeTheAttachedFilesPicturesAndSkills,
+        })
+        return
+      }
+      const folder = workspaceRoot && !projectless ? workspaceRoot : null
+      setRemoteLaunching(true)
+      // Asked of this computer's own server, which asks the shell to make the
+      // container, clone the project there and start the chat in it.
+      onLaunchRemote({
+        route: WINDOW_STUDIO_ROUTE,
+        machineName: words.aFreshContainerOn(fresh.where),
+        container: { place: fresh.place },
+        ...(folder !== null ? { folder } : { noProject: true as const }),
+        remoteWorkspaceId: '',
+        remoteWorkspaceName: folder !== null ? basename(folder) : fresh.where,
+        remoteWorkspaceRoot: null,
+        prompt: text.trim(),
+        cli: confirm.cli,
+        cliModel: confirm.model ?? null,
+        permissionPreset: effectivePreset,
+        ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
+        branch: null,
+        remoteRepository: null,
+      })
+        .finally(() => setRemoteLaunching(false))
+        .catch(() => {})
+      return
+    }
     if (remoteTarget) {
       if (!remoteTarget.picked || !onLaunchRemote || remoteLaunching) return
       const confirm = buildLaunchConfirm(selection)
@@ -2816,8 +2875,21 @@ export default function NewAgentPanel({
       const listed = environments.find((entry) => environmentRouteOf(entry) === container.route)
       pickRemoteMachine(listed ? { route: container.route, name: listed.displayName } : container)
     },
+    freshPlace,
+    onFresh: (place) => {
+      freshPicked.current = true
+      setFreshPlace(place)
+    },
   })
-  const containerPicked = containerMenu?.selected ? containerMenu : null
+  const containerPicked = containerMenu?.selected || containerMenu?.fresh.selected ? containerMenu : null
+  // The first pick, from Settings ▸ Machines, once that place has said it can
+  // make one; never over a pick the person made here, nor another machine.
+  const freshDefault = containerMenu?.fresh.places.find((each) => samePlace(each.place, newChatContainer)) ?? null
+  React.useEffect(() => {
+    if (freshPicked.current || !freshDefault || remoteTarget) return
+    freshPicked.current = true
+    setFreshPlace(freshDefault.place)
+  }, [freshDefault, remoteTarget])
   const plusSkills = React.useMemo(
     () =>
       skillsOffered

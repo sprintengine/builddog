@@ -9,6 +9,7 @@ import { writeDiagnosticLog } from '../../main/diagnostics-service'
 import {
   conversationStartedBy,
   createStudioConversationBackend,
+  type StudioConversationBackendDeps,
 } from '../../main/studio-rpc/studio-conversation-backend'
 import {
   createStudioRpcService,
@@ -95,6 +96,8 @@ export function createStudioRpc(
     browserTabs?: StudioBrowserTabs
     /** The peek card and a pull request refresh for its sessions, where it runs terminals. */
     terminalAgents?: StudioTerminalAgents
+    /** A chat's own container, where the shell around this Studio makes them (a desktop with containers on). */
+    chatContainers?: StudioConversationBackendDeps['chatContainers']
   } = {},
 ): StudioRpcService {
   // The dev servers this machine publishes on the tailnet: Settings and the
@@ -199,6 +202,7 @@ export function createStudioRpc(
         // A paired device's files sent with a message, kept where the tailnet's
         // upload route keeps them, so one store prunes both.
         fileUploads: createTailnetFileUploads({ root: join(core.platform.paths.dataDir(), TAILNET_UPLOADS_DIRNAME) }),
+        ...(options.chatContainers ? { chatContainers: options.chatContainers } : {}),
       }),
     audit: () => gateway.gatewayAudit(),
     tools: gateway.clientTools,

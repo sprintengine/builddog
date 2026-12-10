@@ -1,5 +1,6 @@
 import React from 'react'
 
+import type { ContainerHost } from '../../../../../shared/containers'
 import type { MachineRef } from '../../../../../shared/machine-identity'
 import type { SshEnvironmentSummary } from '../../../../../shared/ssh-environments'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
@@ -45,6 +46,82 @@ export type MadeContainer = { id: string; label: string; folder: string | null; 
 /** The machine a chat runs on outside a container: its name, and its mark (none for this computer). */
 export type OutsideMachine = { name: string; machine: MachineRef }
 
+/** A place that can make a chat its own container now: this computer's Docker, or a set-up SSH machine's. */
+export type FreshPlace = { place: ContainerHost; where: string }
+
+/** Whether two places are the same one. */
+export function samePlace(a: ContainerHost | null | undefined, b: ContainerHost | null | undefined): boolean {
+  if (!a || !b) return false
+  return placeKey(a) === placeKey(b)
+}
+
+/** How long a place's Docker answer is trusted before it is asked again. */
+const PLACE_ANSWER_MS = 5 * 60_000
+const placeAnswers = new WeakMap<object, Map<string, { at: number; ready: Promise<boolean> }>>()
+
+/** A place as one string, for a list's key or a select's value. */
+export function placeKey(place: ContainerHost): string {
+  return place.kind === 'local' ? 'local' : `ssh:${place.machine}` // chat-locality-allow: a container's host machine, not a chat's
+}
+
+/** Whether Docker answers at a place, and a container's server is in this build; asked at most every few minutes. */
+function placeReady(api: Pick<ContainerApi, 'containerDockerStatus'>, place: ContainerHost): Promise<boolean> {
+  const key = placeKey(place)
+  const answers = placeAnswers.get(api) ?? new Map<string, { at: number; ready: Promise<boolean> }>()
+  placeAnswers.set(api, answers)
+  const known = answers.get(key)
+  if (known && Date.now() - known.at < PLACE_ANSWER_MS) return known.ready
+  const ready = Promise.resolve()
+    .then(() => api.containerDockerStatus(place))
+    .then((status) => status.state === 'ready' && !status.noServer)
+    .catch(() => false)
+  answers.set(key, { at: Date.now(), ready })
+  return ready
+}
+
+/**
+ * The places that can make a chat a fresh container: this computer (not
+ * Windows itself, where Studio does not drive Docker yet), and each SSH
+ * machine that is connected, wherever Docker answers. Empty until they have
+ * answered, and empty where containers are not offered.
+ */
+export function useFreshPlaces(
+  api: Pick<ContainerApi, 'containerDockerStatus'> | null,
+  machines: readonly SshEnvironmentSummary[],
+): FreshPlace[] {
+  const candidates = React.useMemo<FreshPlace[]>(() => {
+    if (!api) return []
+    const here = thisComputerWords()
+    return [
+      ...(here === copy.settings.containerMachinesSection.thisPC
+        ? []
+        : [{ place: { kind: 'local' as const }, where: here }]),
+      ...machines
+        .filter((machine) => !machine.container && machine.state === 'connected')
+        .map((machine) => ({ place: { kind: 'ssh' as const, machine: machine.id }, where: machine.label })),
+    ]
+  }, [api, machines])
+  const key = candidates.map((candidate) => placeKey(candidate.place)).join('|')
+  const [ready, setReady] = React.useState<readonly string[]>([])
+  React.useEffect(() => {
+    if (!api) return
+    let cancelled = false
+    void Promise.all(candidates.map((candidate) => placeReady(api, candidate.place))).then((answers) => {
+      if (!cancelled)
+        setReady(candidates.filter((_, index) => answers[index]).map((candidate) => placeKey(candidate.place)))
+    })
+    return () => {
+      cancelled = true
+    }
+    // The candidates are read by their key: a new list with the same places asks nothing again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, key])
+  return React.useMemo(
+    () => candidates.filter((candidate) => ready.includes(placeKey(candidate.place))),
+    [candidates, ready],
+  )
+}
+
 export type ContainerMenuModel = {
   /** Every saved machine, containers among them. */
   machines: readonly SshEnvironmentSummary[]
@@ -61,6 +138,11 @@ export type ContainerMenuModel = {
    * being made, since the chat may be aimed elsewhere by then.
    */
   made: (made: MadeContainer, pick: boolean) => void
+  /**
+   * A container made for the chat as it starts, which belongs to that chat:
+   * the places that can make one now, and the one picked.
+   */
+  fresh: { places: readonly FreshPlace[]; selected: FreshPlace | null; pick: (place: ContainerHost) => void }
   api: ContainerApi
 }
 
@@ -85,6 +167,8 @@ export function useContainerMenu<Aim extends { target: EnvironmentTarget }>({
   onPick,
   onLeave,
   onMade,
+  freshPlace,
+  onFresh,
 }: {
   api: ContainerMenuApi | null
   /** The machine away from this computer that the chat is aimed at, and where on it; null for this computer. */
@@ -102,9 +186,19 @@ export function useContainerMenu<Aim extends { target: EnvironmentTarget }>({
     made: { container: EnvironmentTarget; folder: string | null; cloneFailed: string | null },
     pick: boolean,
   ) => void
+  /** The place picked for a fresh container, or null for none. */
+  freshPlace: ContainerHost | null
+  /** Pick a place for a fresh container, or null to run the chat as it is aimed. */
+  onFresh: (place: ContainerHost | null) => void
 }): ContainerMenuModel | null {
   const { machines } = useSshMachines(api)
-  const containers = React.useMemo(() => machines.filter((machine) => machine.container), [machines])
+  const places = useFreshPlaces(api, machines)
+  const freshSelected = places.find((candidate) => samePlace(candidate.place, freshPlace)) ?? null
+  // A chat's own container belongs to that chat, and is never offered as a machine to pick.
+  const containers = React.useMemo(
+    () => machines.filter((machine) => machine.container && !machine.container.chat),
+    [machines],
+  )
   const containerAt = (route: string | null | undefined) =>
     route ? (containers.find((container) => containerRoute(container.id) === route) ?? null) : null
   const selected = containerAt(aimed?.target.route)
@@ -124,6 +218,7 @@ export function useContainerMenu<Aim extends { target: EnvironmentTarget }>({
     selected,
     outside: rememberedShown ?? home,
     pick: (id) => {
+      if (freshPlace) onFresh(null)
       const container = id ? containers.find((candidate) => candidate.id === id) : null
       if (container) onPick({ route: containerRoute(container.id), name: container.label })
       // Outside a container is where the chat already is, unless a container was picked.
@@ -138,6 +233,16 @@ export function useContainerMenu<Aim extends { target: EnvironmentTarget }>({
         },
         pick,
       ),
+    fresh: {
+      places,
+      selected: freshSelected,
+      // A fresh container is made on this computer's side, for the project
+      // open here, so a container or another machine picked before is left.
+      pick: (place) => {
+        if (selected || aimed) onLeave(null)
+        onFresh(place)
+      },
+    },
     api,
   }
 }
@@ -148,7 +253,11 @@ export function ContainerMenuRow({ model }: { model: ContainerMenuModel }): Reac
     <SlidingMenuRow
       to={CONTAINER_PAGE}
       icon={<ContainerGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />}
-      hint={model.selected ? <span className="block max-w-[150px] truncate">{model.selected.label}</span> : undefined}
+      hint={
+        model.selected || model.fresh.selected ? (
+          <span className="block max-w-[150px] truncate">{model.selected?.label ?? words.freshContainer}</span>
+        ) : undefined
+      }
       data-composer-container="true"
     >
       {words.container}
@@ -170,7 +279,7 @@ export function ContainerOptions({ model, close }: { model: ContainerMenuModel; 
     <>
       <MenuOption
         role="menuitemradio"
-        selected={!model.selected}
+        selected={!model.selected && !model.fresh.selected}
         data-menu-item="true"
         data-container-option="none"
         tabIndex={-1}
@@ -206,6 +315,23 @@ export function ContainerOptions({ model, close }: { model: ContainerMenuModel; 
           }
         >
           <span className="block min-w-0 truncate">{container.label}</span>
+        </MenuOption>
+      ))}
+      {model.fresh.places.map((fresh) => (
+        <MenuOption
+          key={placeKey(fresh.place)}
+          role="menuitemradio"
+          selected={samePlace(fresh.place, model.fresh.selected?.place)}
+          data-menu-item="true"
+          data-container-fresh={placeKey(fresh.place)}
+          tabIndex={-1}
+          onClick={() => {
+            model.fresh.pick(fresh.place)
+            close()
+          }}
+          icon={<ContainerGlyph className="icon-xs shrink-0" />}
+        >
+          <span className="block min-w-0 truncate">{words.freshContainerOn(fresh.where)}</span>
         </MenuOption>
       ))}
       <div className={MENU_DIVIDER_CLASS} role="separator" />

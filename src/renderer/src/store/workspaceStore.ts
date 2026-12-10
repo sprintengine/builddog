@@ -1,3 +1,4 @@
+import type { ContainerHost } from '../../../shared/containers'
 import type { ProjectIconSetting } from '../../../shared/project-icon'
 import { create, type Mutate, type StoreApi, type UseBoundStore } from 'zustand'
 import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware'
@@ -360,6 +361,8 @@ export interface WorkspaceStore
   setBrowserAutoFloatAgentPreview: (enabled: boolean) => void
   /** What Enter does in a chat whose agent is working: queue the message, or steer the turn with it. */
   setFollowUpBehavior: (behavior: FollowUpBehavior) => void
+  /** Where new chats start: null for this computer, or a place that makes each a fresh container. */
+  setNewChatContainer: (place: ContainerHost | null) => void
   /** Keep the app (and its running agents) alive after the last window closes. */
   setKeepRunningInBackground: (enabled: boolean) => void
   setModuleEnabled: (moduleId: string, enabled: boolean) => void

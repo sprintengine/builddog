@@ -421,7 +421,7 @@ export function NewContainerForm({
 const homePath = (path: string) => path.replace(/^\/home\/node\//u, '~/')
 
 /** What deleting a container would lose, in words: only what was looked at, and what was found. */
-function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React.JSX.Element {
+export function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React.JSX.Element {
   if (!work.ok)
     return (
       <>

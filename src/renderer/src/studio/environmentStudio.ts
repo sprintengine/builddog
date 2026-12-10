@@ -163,6 +163,19 @@ function close(api: EnvironmentApi, route: string): void {
   entry.end()
 }
 
+/**
+ * Have a route's connection try again now, if this window holds one: its
+ * environment has just come back (a chat's container started again), and the
+ * backoff's wait would only keep the person waiting.
+ */
+export function wakeEnvironmentStudio(route: string, api: EnvironmentApi = window.api): void {
+  const entry = registries.get(api)?.held.get(route)
+  void entry?.opening.then(
+    (client) => client.wake(),
+    () => undefined,
+  )
+}
+
 /** Close a route's connection from this window, if one is open. */
 export function closeEnvironmentStudio(route: string, api: EnvironmentApi = window.api): void {
   close(api, route)

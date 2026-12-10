@@ -3,7 +3,11 @@ import { mkdtemp, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import type { StudioCreatedConversation } from '../../../packages/studio-protocol/src/public'
+import type {
+  StudioContainerPlace,
+  StudioConversationCreate,
+  StudioCreatedConversation,
+} from '../../../packages/studio-protocol/src/public'
 import type { AgentState } from '../../shared/agent-state'
 import { cliForConversationProvider } from '../../shared/conversation-harness'
 import type {
@@ -39,7 +43,25 @@ export type StudioConversationBackendDeps = {
   listSessions: (input?: ConversationListSessionsInput) => ConversationListSessionsResult
   stopSession: (input: ConversationStopSessionInput) => Promise<ConversationSessionActionResult>
   /** Every workspace with its agent records, read fresh on each call. */
-  getWorkspaceAgents: () => ReadonlyArray<{ id: string; agents: Record<string, AgentState> }>
+  getWorkspaceAgents: () => ReadonlyArray<{
+    id: string
+    agents: Record<string, AgentState>
+    folderPath?: string | null
+  }>
+  /**
+   * A chat in a fresh container of its own (`chat-containers`), made by the
+   * shell around this Studio: the chat lives on the server inside it. Absent
+   * where the shell makes none.
+   */
+  chatContainers?: {
+    create(input: {
+      place: StudioContainerPlace
+      /** The project's folder on this machine, whose remote is cloned in; null for a chat under no project. */
+      folder: string | null
+      request: StudioConversationCreate
+      launchCommandId: string
+    }): Promise<{ ok: true; conversation: StudioCreatedConversation } | { ok: false; code: string; message: string }>
+  }
   /**
    * A chat's rest and visit clock, written to Studio's own record as the
    * gateway's `conversation.settle` and `conversation.visit` write it: an
@@ -280,7 +302,28 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
       }
       return null
     },
+    ...(deps.chatContainers ? { chatContainers: true } : {}),
     async create(request, launchCommandId, startedBy) {
+      if (request.container) {
+        if (!deps.chatContainers)
+          return {
+            ok: false,
+            code: 'conversation_start_failed',
+            message: copy.main.studioRpc.studioConversationBackend.thisComputerMakesNoContainers,
+          }
+        const folder = request.noProject
+          ? null
+          : request.folder !== undefined
+            ? request.folder
+            : (deps.getWorkspaceAgents().find((workspace) => workspace.id === request.workspaceId)?.folderPath ?? null)
+        if (!request.noProject && !folder)
+          return {
+            ok: false,
+            code: 'conversation_start_failed',
+            message: copy.main.studioRpc.studioConversationBackend.thatProjectHasNoFolder,
+          }
+        return deps.chatContainers.create({ place: request.container.place, folder, request, launchCommandId })
+      }
       // Made last before the launch, so a create refused above leaves no empty folder.
       let projectlessFolder: string | null = null
       if (request.noProject) {

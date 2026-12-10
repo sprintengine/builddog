@@ -23,6 +23,7 @@ import {
   STUDIO_BOARD_FILES_CAPABILITY,
   STUDIO_FILE_SYSTEM_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
+  STUDIO_CHAT_CONTAINERS_CAPABILITY,
   STUDIO_GIT_CAPABILITY,
   STUDIO_WORKTREES_CAPABILITY,
   STUDIO_WORKSPACE_SYNC_CAPABILITY,
@@ -404,7 +405,9 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         // An export is read only where the chat surface was given a reader.
         (capability !== STUDIO_CHAT_EXPORT_CAPABILITY || chat()?.exportSource !== undefined) &&
         // A file sent up with a session's message is kept only where there is a place for it.
-        (capability !== STUDIO_SESSION_FILE_UPLOADS_CAPABILITY || options.backend.followed?.keepFile !== undefined),
+        (capability !== STUDIO_SESSION_FILE_UPLOADS_CAPABILITY || options.backend.followed?.keepFile !== undefined) &&
+        // A chat's own container is made by the shell around this Studio, where it makes them.
+        (capability !== STUDIO_CHAT_CONTAINERS_CAPABILITY || options.backend.chatContainers === true),
     ),
     conversation: {
       protocolVersion: CONVERSATION_PROTOCOL_VERSION,

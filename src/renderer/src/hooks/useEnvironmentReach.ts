@@ -26,6 +26,10 @@ export type EnvironmentReach =
   | { kind: 'signed-out'; name: string }
   /** The environment list no longer holds the route: the machine was forgotten. */
   | { kind: 'forgotten'; name: string }
+  /** The chat's own container, stopped while the chat rests: a message starts it. */
+  | { kind: 'container-stopped'; name: string }
+  /** The chat's own container, being started again. */
+  | { kind: 'container-starting'; name: string }
 
 /**
  * The reach of the environment a route names, from the environment list.
@@ -43,6 +47,9 @@ export function environmentReachOf(
   const entry = environmentOfRoute(environments, parsed)
   if (!entry) return { kind: 'forgotten', name }
   const called = entry.displayName || name
+  if (entry.chatContainer?.stopped) return { kind: 'container-stopped', name: called }
+  if (entry.chatContainer && entry.connection.state === 'connecting')
+    return { kind: 'container-starting', name: called }
   switch (entry.connection.state) {
     case 'up':
       return { kind: 'up', name: called }
@@ -78,6 +85,10 @@ export function environmentReachWords(reach: EnvironmentReach | null, away: bool
       return copy.hooks.useEnvironmentReach.signedOut(called)
     case 'forgotten':
       return copy.hooks.useEnvironmentReach.forgotten(called)
+    case 'container-stopped':
+      return copy.hooks.useEnvironmentReach.containerStopped
+    case 'container-starting':
+      return copy.hooks.useEnvironmentReach.containerStarting
   }
 }
 

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added (a chat in a fresh container of its own)
+
+- `STUDIO_CHAT_CONTAINERS_CAPABILITY` (`chat-containers`). A BuildDog that
+  says it takes `container: { place }` on `conversation.create`
+  (`StudioNewChatOptions.container`, `StudioContainerPlace`,
+  `parseStudioContainerPlace`). Its desktop makes the container, clones the
+  project and starts the chat there. `StudioCreatedConversation.container`
+  names the container's machine and its server's environment id. A create
+  with `container` and a worktree member is refused.
+
 ### Added (a usage report that does not wait, by agent, and where the cost went)
 
 - `usage.report` takes `quick: true`: the answer comes at once from the last
@@ -122,6 +132,7 @@
   a viewer that falls 32 envelopes or 2 MiB behind starts again from a fresh
   snapshot. `parseStudioSurfaceUp` and `parseStudioSurfaceDown` read the two
   envelopes.
+
 ### Added (the code a failed update exited with)
 
 - `CliInstallResult.exitCode`: the code that an update's command exited with,

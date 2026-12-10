@@ -12,6 +12,9 @@ import { useConfirmDialog } from '../components/ui/ConfirmDialog'
 import type { SettledChatEntry } from '../components/settings/settledChatsModel'
 import { deletionConfirmation, deletionToast } from '../utils/settledChatDeletion'
 import { worktreesApi } from '../studio/worktrees'
+import { chatContainerWorkOf, removeChatContainer } from '../studio/chatContainers'
+import { ContainerWorkWords } from '../components/settings/ContainerMachinesSection'
+import type { ContainerUnpushed } from '../../../shared/containers'
 import { copy as appCopy } from '../../../shared/copy'
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -20,7 +23,13 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 export type SettledChatToDelete = Pick<SettledChatEntry, 'key' | 'chatId' | 'title' | 'environment'>
 
 /** One chat's plan, keyed by its entry: what deleting it would do, as the Studio that holds it says. */
-type Planned = { chat: SettledChatToDelete; plan: SettledChatDeletionPlan; gone: boolean }
+type Planned = {
+  chat: SettledChatToDelete
+  plan: SettledChatDeletionPlan
+  gone: boolean
+  /** The container the chat owns, which goes with it, and what exists only in it. */
+  container?: { machine: string; work: ContainerUnpushed }
+}
 
 const targetOf = (chat: SettledChatToDelete): EnvironmentTarget | null =>
   chat.environment ? { route: chat.environment.route, name: chat.environment.machineName } : null
@@ -51,6 +60,9 @@ async function planThere(chat: SettledChatToDelete, target: EnvironmentTarget): 
     gone: false,
   })
   try {
+    // A chat that owns its container goes with it: what would be lost is what exists only in there.
+    const container = await chatContainerWorkOf(target.route)
+    if (container) return { chat, plan: { workspaceId: chat.key, worktrees: [] }, gone: false, container }
     const plan = await environmentChatDeletePlan(target, chat.chatId)
     if (!plan.ok) return refused(plan.message)
     return {
@@ -81,12 +93,20 @@ async function deleteThere(
   chat: SettledChatToDelete,
   target: EnvironmentTarget,
   gone: boolean,
+  container: Planned['container'],
 ): Promise<SettledChatDeletionOutcome> {
   // Gone there, so its view goes from this desktop's windows (`chat_view.close`).
   const closeHere = () =>
     useWorkspaceStore.getState().closeChatAtAddress({ chatId: chat.chatId, route: target.route, environmentId: null })
   // Gone there already (its machine's plan said so): nothing left to delete there.
   if (gone) {
+    closeHere()
+    return { workspaceId: chat.key, ok: true, worktrees: [] }
+  }
+  // Its container holds the whole chat: removing it deletes the chat, its worktrees and all.
+  if (container) {
+    const removed = await removeChatContainer(container.machine)
+    if (!removed.ok) return { workspaceId: chat.key, ok: false, message: removed.message }
     closeHere()
     return { workspaceId: chat.key, ok: true, worktrees: [] }
   }
@@ -101,7 +121,9 @@ async function deleteThere(
 }
 
 /** The line that says where chats on other machines are deleted, when any are. */
-function whereSentence(chats: readonly SettledChatToDelete[]): string[] {
+function whereSentence(planned: readonly Planned[]): string[] {
+  // A chat in its own container is said by what goes with the container, below.
+  const chats = planned.filter((each) => !each.container).map((each) => each.chat)
   const machines = [...new Set(chats.flatMap((chat) => (chat.environment ? [chat.environment.machineName] : [])))]
   if (machines.length === 0) return []
   if (chats.length === 1) return [appCopy.hooks.useDeleteSettledChats.itRunsOnAndIs(machines[0])]
@@ -178,9 +200,20 @@ export function useDeleteSettledChats(
         title: confirmation.title,
         body: (
           <div className="space-y-2">
-            {[...whereSentence(deletable.map((each) => each.chat)), ...confirmation.paragraphs].map((paragraph) => (
+            {[...whereSentence(deletable), ...confirmation.paragraphs].map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
+            {deletable.flatMap((each) =>
+              each.container
+                ? [
+                    <div key={each.chat.key} data-chat-container-work="true">
+                      {deletable.length > 1 ? <p className="font-medium">{titleOf(each.chat.key)}</p> : null}
+                      <p>{appCopy.hooks.useDeleteSettledChats.itsContainerGoesWithIt}</p>
+                      <ContainerWorkWords work={each.container.work} />
+                    </div>,
+                  ]
+                : [],
+            )}
           </div>
         ),
         confirmLabel: confirmation.confirmLabel,
@@ -195,7 +228,9 @@ export function useDeleteSettledChats(
             deleteHere(deletable.filter((each) => !each.chat.environment).map((each) => each.chat)),
             ...deletable.flatMap((each) => {
               const target = targetOf(each.chat)
-              return target ? [deleteThere(each.chat, target, each.gone).then((outcome) => [outcome])] : []
+              return target
+                ? [deleteThere(each.chat, target, each.gone, each.container).then((outcome) => [outcome])]
+                : []
             }),
           ])
         ).flat()

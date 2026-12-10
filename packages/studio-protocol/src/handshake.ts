@@ -466,6 +466,18 @@ export const STUDIO_NEW_CHAT_FOLDER_CAPABILITY = 'new-chat-folder' as const
 export const STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY = 'new-chat-folder-browse' as const
 
 /**
+ * `conversation.create` takes `container` (`{ place }`): the chat runs in a
+ * fresh container of its own, made for it on this machine's Docker or on one
+ * of its SSH machines, and its project is cloned into it from the project's
+ * remote. The answer's `conversation.container` names the container's
+ * machine and its server's environment id, since the chat lives there.
+ * Offered by a desktop whose containers are on. A Studio before it would
+ * drop the member and start the chat on its own disk, so a client asks only
+ * one that lists it.
+ */
+export const STUDIO_CHAT_CONTAINERS_CAPABILITY = 'chat-containers' as const
+
+/**
  * `conversation.create` takes `mode` (`plan` or `ask`): the mode every turn of
  * the new chat runs in, its first included, kept on the chat, as a create on
  * that machine's own window or gateway applies it. A Studio before it reads
@@ -644,6 +656,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
+  STUDIO_CHAT_CONTAINERS_CAPABILITY,
 ] as const
 
 /**

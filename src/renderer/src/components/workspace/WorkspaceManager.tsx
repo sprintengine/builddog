@@ -196,6 +196,7 @@ import { useNarrowViewport } from '../../hooks/useNarrowViewport'
 import { type RemoteSessionOpenSpec, type RemoteWindowPlace } from './otherMachines/remoteSessionsModel'
 import { useSurfaceView } from './surfaceView'
 import type { NewAgentPanelMode, RemoteNewChatLaunch } from './agentComposer/NewAgentPanel'
+import { containerRoute } from './agentComposer/ContainerMenu'
 import { useScheduledAgents } from '../../store/scheduledAgentsStore'
 import {
   remoteScheduledAgentNow,
@@ -3933,6 +3934,14 @@ export default function WorkspaceManager() {
   // machine's message as a toast; no phantom row.
   const confirmEnvironmentNewChat = useCallback(
     async (launch: RemoteNewChatLaunch): Promise<void> => {
+      // Making a container takes a while, and the first one at a place builds
+      // the image there too, so the person is told that it has begun.
+      if (launch.container)
+        showToast({
+          tone: 'neutral',
+          title: appCopy.workspace.workspaceManager.makingTheChatsContainer(launch.machineName),
+          description: appCopy.workspace.workspaceManager.theFirstContainerThereBuilds,
+        })
       // Asked of that machine's Studio by this window itself.
       const created = await createEnvironmentChat(
         { route: launch.route, name: launch.machineName },
@@ -3956,6 +3965,8 @@ export default function WorkspaceManager() {
           ...(launch.images?.length ? { images: launch.images } : {}),
           // That machine's skills, installed and run over there.
           ...(launch.skills?.length ? { skills: launch.skills } : {}),
+          // A fresh container of its own, made by that machine at the place picked.
+          ...(launch.container ? { container: launch.container } : {}),
         },
       )
       if (!created.ok) {
@@ -3993,9 +4004,12 @@ export default function WorkspaceManager() {
       // it, whatever kind of machine it is (`chat_view.open`), on the agent it
       // started with.
       closeNewChatPanel()
+      // A chat in a fresh container runs in that container, reached as any
+      // saved machine is, by the machine that the answer names.
+      const route = created.container ? containerRoute(created.container.machine) : launch.route
       const { landed } = openEnvironmentChatAt(
         {
-          route: launch.route,
+          route,
           machineName: launch.machineName,
           chatId: created.workspaceId,
           environmentId: null,

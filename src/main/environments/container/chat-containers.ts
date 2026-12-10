@@ -1,0 +1,111 @@
+import type { StudioClient } from '../../../../packages/client-runtime/src/public'
+import { STUDIO_CONVERSATION_CREATE_CAPABILITY } from '../../../../packages/studio-protocol/src/handshake'
+import type {
+  ChatContainerAnswer,
+  ChatContainerRequest,
+  ContainerCreateRequest,
+  ContainerCreateResult,
+  ContainerHost,
+} from '../../../shared/containers'
+import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
+import { copy } from '../../../shared/copy'
+
+// A chat's own container (docs/design/container-chats.md): made for one chat
+// when the server asks the shell for it (`SHELL_METHODS.chatContainerCreate`),
+// so a chat started from any client can have one. The container is made the
+// way New container makes one, with the project cloned in through the place's
+// repository cache; the chat is then started on the server inside it, and
+// the container's record names the chat. It is stopped while its chat rests
+// and started again when the chat is used (chat-container-rest.ts), and it is
+// removed with the chat.
+
+/** What git says when a clone needs a sign-in that the host does not have. */
+const SIGNED_OUT =
+  /could not read Username|Authentication failed|terminal prompts disabled|Permission denied \(publickey\)/iu
+
+export type ChatContainersDeps = {
+  containers: { create(request: ContainerCreateRequest): Promise<ContainerCreateResult> }
+  machines: {
+    get(id: string): SavedSshEnvironment | null
+    updateContainer(id: string, patch: Partial<NonNullable<SavedSshEnvironment['container']>>): void
+    ownerClient(
+      id: string,
+      capability: typeof STUDIO_CONVERSATION_CREATE_CAPABILITY,
+    ): Promise<{ ok: true; client: StudioClient; label: string } | { ok: false; code: string; message: string }>
+    connection(id: string): { environmentId: string | null } | null
+    forget(id: string): Promise<{ ok: boolean }>
+  }
+  /** "this Mac", or an SSH machine's label. */
+  hostLabel(host: ContainerHost): string
+  log?(message: string): void
+}
+
+export class ChatContainers {
+  private readonly log: (message: string) => void
+
+  constructor(private readonly deps: ChatContainersDeps) {
+    this.log = deps.log ?? (() => undefined)
+  }
+
+  /**
+   * Make a container for a chat and start the chat in it. Anything that fails
+   * once the container exists removes it again, so a chat that did not start
+   * leaves nothing behind.
+   */
+  async create(request: ChatContainerRequest): Promise<ChatContainerAnswer> {
+    const where = this.deps.hostLabel(request.place)
+    const made = await this.deps.containers.create({
+      host: request.place,
+      label: copy.main.environments.container.chatContainers.containerOn(where),
+      clone: request.repository,
+      forChat: true,
+    })
+    if (!made.ok) return { ok: false, code: 'conversation_start_failed', message: made.message }
+    const id = made.id
+    const fail = async (message: string): Promise<ChatContainerAnswer> => {
+      const removed = await this.deps.machines.forget(id).catch(() => ({ ok: false }))
+      if (!removed.ok) this.log(`The container made for a chat that did not start was not removed: ${id}`)
+      return { ok: false, code: 'conversation_start_failed', message }
+    }
+    if (made.cloneFailed)
+      return fail(
+        SIGNED_OUT.test(made.cloneFailed)
+          ? copy.main.environments.container.chatContainers.theCloneNeedsGitHubSignIn(where)
+          : made.cloneFailed,
+      )
+    const owner = await this.deps.machines.ownerClient(id, STUDIO_CONVERSATION_CREATE_CAPABILITY)
+    if (!owner.ok) return fail(owner.message)
+    let created: Awaited<ReturnType<StudioClient['rpc']['conversation.create']>>
+    try {
+      created = await owner.client.rpc['conversation.create']({
+        commandId: request.commandId,
+        ...(made.folder ? { folder: made.folder } : { noProject: true as const }),
+        ...request.chat,
+      } as Parameters<StudioClient['rpc']['conversation.create']>[0])
+    } catch (error) {
+      return fail(
+        copy.main.environments.container.chatContainers.theChatDidNotStartIn(
+          where,
+          error instanceof Error ? error.message : String(error),
+        ),
+      )
+    }
+    const conversation = created.conversation
+    this.deps.machines.updateContainer(id, { chat: { workspaceId: conversation.workspaceId } })
+    return {
+      ok: true,
+      conversation: {
+        workspaceId: conversation.workspaceId,
+        agentId: conversation.agentId,
+        sessionId: conversation.sessionId,
+        name: conversation.name,
+        cli: conversation.cli,
+        providerId: conversation.providerId,
+        modelId: conversation.modelId,
+        ...(conversation.permissionPreset ? { permissionPreset: conversation.permissionPreset } : {}),
+        ...(conversation.permissionMode ? { permissionMode: conversation.permissionMode } : {}),
+      },
+      container: { machine: id, environmentId: this.deps.machines.connection(id)?.environmentId ?? null },
+    }
+  }
+}

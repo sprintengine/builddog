@@ -286,7 +286,8 @@ export class ContainerMachines {
     const where = this.deps.hostLabel(request.host)
     const label = request.label.trim().slice(0, 60)
     if (!label) return { ok: false, message: copy.main.environments.container.containerMachines.giveTheContainerAName }
-    if (this.deps.machines.list().some((entry) => entry.label === label))
+    // A chat's container is never listed as a machine, so its name need not be told apart.
+    if (!request.forChat && this.deps.machines.list().some((entry) => entry.label === label))
       return { ok: false, message: copy.main.environments.container.containerMachines.isAlreadyOneOfYour(label) }
     const address = request.clone?.trim() ? cloneAddress(request.clone) : null
     if (request.clone?.trim() && !address)
@@ -319,6 +320,7 @@ export class ContainerMachines {
         provisioning: true,
         ...(image.server ? { serverInImage: true } : {}),
         repoCache: true,
+        ...(request.forChat ? { chat: { workspaceId: null } } : {}),
       }
       this.deps.machines.addContainer({
         id,
