@@ -21,7 +21,10 @@ const unknown = { ok: false as const, message: copy.main.ipc.sshEnvironmentsIpc.
 export function registerSshEnvironmentsIpc(
   ipcMain: IpcMain,
   machines: SshEnvironments,
-  containers: Pick<ContainerMachines, 'status' | 'startDocker' | 'installDocker' | 'unpushed'>,
+  containers: Pick<
+    ContainerMachines,
+    'status' | 'startDocker' | 'installDocker' | 'repoCache' | 'clearRepoCache' | 'unpushed'
+  >,
 ): () => void {
   const handle = (channel: string, run: (payload: unknown) => unknown) =>
     ipcMain.handle(channel, (_event, payload) => run(payload))
@@ -100,6 +103,14 @@ export function registerSshEnvironmentsIpc(
       ? containers.installDocker(host)
       : { state: 'unreachable', words: noHost.message, imageReady: false, canStart: null }
   })
+  handle(SSH_ENV_CHANNELS.repoCache, (payload) => {
+    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
+    return host ? containers.repoCache(host) : null
+  })
+  handle(SSH_ENV_CHANNELS.clearRepoCache, (payload) => {
+    const host = parseContainerHost((payload as { host?: unknown } | null)?.host)
+    return host ? containers.clearRepoCache(host) : noHost
+  })
   byId(SSH_ENV_CHANNELS.containerUnpushed, (id) => containers.unpushed(id))
   byId(SSH_ENV_CHANNELS.containerStart, (id) => machines.startChatContainer(id))
   byId(SSH_ENV_CHANNELS.containerInUse, (id) => machines.markChatContainerUsed(id))
@@ -126,6 +137,8 @@ export function registerSshEnvironmentsIpc(
       SSH_ENV_CHANNELS.dockerStatus,
       SSH_ENV_CHANNELS.startDocker,
       SSH_ENV_CHANNELS.installDocker,
+      SSH_ENV_CHANNELS.repoCache,
+      SSH_ENV_CHANNELS.clearRepoCache,
       SSH_ENV_CHANNELS.containerUnpushed,
       SSH_ENV_CHANNELS.containerStart,
       SSH_ENV_CHANNELS.containerInUse,

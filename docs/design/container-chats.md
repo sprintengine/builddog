@@ -241,9 +241,28 @@ A clone into a container goes in two steps, in one script on its host
 When either step fails (a repository that the helper cannot reach, such as one
 over SSH with a key in a container's own home), the clone is made directly, as
 before, and the log says why. A container made before the cache is cloned
-into directly. The cache is never removed with a container. Cloning a
+into directly. The cache is never removed with a container; it is cleared only when a person
+presses Clear cache (below). Cloning a
 repository again that is already in the cache takes about two seconds for a
 medium-sized repository, where a direct clone took about nine.
+
+**Showing and clearing it.** Where Docker answers at a place, its row in
+Settings › Machines › Containers also says how much the cache holds and for how
+many repositories, and offers **Clear cache** (`repoCacheScript` and
+`clearRepoCacheScript`). Both run in a short-lived helper made like the one
+that fetches, from any image that BuildDog built on that host, since only such
+a helper ever filled the cache. The size is read with the cache mounted
+read-only. Clear removes everything in the volume, never the volume itself,
+which every container there has mounted. Every clone keeps working, because
+each is a full copy, and the next clone of a repository fetches it again.
+
+Clear never runs under a clone. The cache has one lock, `.cache.lock` at its
+root. The helper holds it shared while it fetches, and a container holds it
+shared, through its read-only mount, while it copies a mirror. Clear takes it
+alone, so it waits for both, for up to fifteen minutes, and says so when a
+clone held it longer. Between the helper's fetch and the container's copy
+nothing holds the lock. A Clear that lands in that moment removes the mirror,
+the copy fails, and the clone is made directly, as when the cache fails.
 
 ## Deleting one
 
@@ -417,7 +436,12 @@ deleted there.
 - Reaching a chat's own container from a device that is not driving that
   computer, and offering fresh containers on the phone and on a paired
   desktop's New chat.
-- Setting up places, and showing or clearing the repository cache.
+- The disk that stopped chat containers hold, with one button to clear the
+  ones whose chats are settled.
+- Signing in to an agent or to GitHub at a place, for its chat containers,
+  without a container made by hand. Today that is a hand-made container's
+  Sign in, or a chat's own sign-in failure for an agent; a place that never had
+  a hand-made container has no way to sign in to GitHub.
 - Copying a repository on this computer into a container.
 - Saving a container and moving it to another machine.
 - A credential proxy that keeps even the logins out.

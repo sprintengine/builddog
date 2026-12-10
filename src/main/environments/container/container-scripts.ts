@@ -15,7 +15,7 @@ import {
   LOGINS_SEEDS,
   LOGINS_VOLUME,
 } from './container-logins'
-import { REPOS_LABEL, REPOS_ROOT, REPOS_VOLUME } from './container-repos'
+import { REPOS_LABEL, REPOS_LOCK, REPOS_ROOT, REPOS_VOLUME } from './container-repos'
 import { copy } from '../../../shared/copy'
 
 // The shell scripts a container's host runs (docs/design/container-chats.md),
@@ -447,6 +447,8 @@ export function cloneScript(input: {
     `mkdir -p ${CONTAINER_WORK}`,
     `if [ -e ${path} ]; then echo "@@clone exists ${path}"; exit 3; fi`,
     'if [ -n "$2" ]; then',
+    // The copy holds the cache's lock shared, so Clear waits for it (a cache made before the lock has none).
+    `  if [ -r ${REPOS_LOCK} ]; then exec 8<${REPOS_LOCK}; flock -s -w 600 8; fi`,
     `  if out="$(git clone -q --no-hardlinks -- "$2" ${path} 2>&1)" && git -C ${path} remote set-url origin "$1"; then`,
     '    echo "@@cache used"',
     `    echo "@@clone ok ${path}"`,
@@ -454,6 +456,7 @@ export function cloneScript(input: {
     '  fi',
     `  echo "@@cache failed $(printf '%s' "$out" | tail -n 1)"`,
     `  rm -rf ${path}`,
+    '  exec 8<&-',
     'fi',
     `GIT_TERMINAL_PROMPT=0 git clone -q -- "$1" ${path} && echo "@@clone ok ${path}"`,
   ].join('\n')
@@ -506,7 +509,8 @@ export function mirrorFetchLines(mirror: string): string {
     'export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1',
     "export GIT_SSH_COMMAND='ssh -o BatchMode=yes'",
     `g() { git ${options} "$@"; }`,
-    // Two clones of one repository at once take turns on its mirror.
+    // The whole cache shared, so Clear waits for this fetch; then two clones of one repository take turns on its mirror.
+    `exec 8>${REPOS_LOCK} && flock -s -w 600 8 || { echo "the cache is being cleared" >&2; exit 3; }`,
     `exec 9>${path}.lock && flock -w 600 9 || { echo "the cache is busy" >&2; exit 3; }`,
     // A mirror made here that did not get its default branch is removed: a copy of it would check nothing out.
     'fresh=0',
@@ -544,6 +548,81 @@ function mirrorFetchCommand(docker: string, cache: CloneCache): string {
     checkImage(cache.image),
     `sh -c ${shellQuote(mirrorFetchLines(cache.mirror))} sh`,
   ].join(' ')
+}
+
+/**
+ * A short-lived container on a host's repository cache, made like the helper
+ * that fetches into it: BuildDog's label, no capabilities, the agent's user.
+ * It runs from any image that BuildDog built there, since the cache was only
+ * ever filled from one. `writable` mounts the cache so; otherwise read-only.
+ * Prints `@@<what> none` when there is no cache, and `@@<what> no-image` when
+ * there is no image to run.
+ */
+function cacheHelper(input: {
+  volume?: string
+  context?: string | null
+  writable: boolean
+  what: string
+  lines: string
+}) {
+  const docker = dockerCommand(input.context)
+  const repos = checkReposVolume(input.volume)
+  return [
+    `if ! ${docker} volume inspect ${repos} >/dev/null 2>&1; then echo "@@${input.what} none"; exit 0; fi`,
+    `set -- $(${docker} image ls -q --filter label=${IMAGE_LABEL}=agent)`,
+    `if [ $# -eq 0 ]; then echo "@@${input.what} no-image"; exit 0; fi`,
+    [
+      `${docker} run --rm`,
+      `--label ${CONTAINER_LABEL}=1`,
+      '--cap-drop ALL',
+      '--security-opt no-new-privileges',
+      `-u ${CONTAINER_USER}`,
+      `-v ${repos}:${REPOS_ROOT}${input.writable ? '' : ':ro'}`,
+      '"$1"',
+      `sh -c ${shellQuote(input.lines)}`,
+    ].join(' '),
+  ].join('\n')
+}
+
+/** How much the repository cache holds: `@@cache <kilobytes> <mirrors>`, or `@@cache none|no-image`. */
+export function repoCacheScript(input: { volume?: string; context?: string | null } = {}): string {
+  return cacheHelper({
+    ...input,
+    writable: false,
+    what: 'cache',
+    lines: `echo "@@cache $(du -sk ${REPOS_ROOT} | cut -f1) $(find ${REPOS_ROOT} -mindepth 1 -maxdepth 1 -name '*.git' | wc -l)"`,
+  })
+}
+
+/** What `repoCacheScript` printed: the cache's size and how many repositories it holds, or null for none. */
+export function parseRepoCache(stdout: string): { bytes: number; mirrors: number } | null {
+  const said = /^@@cache (\d+)\s+(\d+)$/mu.exec(stdout)
+  if (!said) return null
+  return { bytes: Number.parseInt(said[1]!, 10) * 1024, mirrors: Number.parseInt(said[2]!, 10) }
+}
+
+/** How long Clear waits for a clone that is using the cache, in seconds: longer than a clone's fetch may take. */
+const CLEAR_WAIT_S = 900
+
+/**
+ * The lines that clear the cache, run inside the helper with it writable: the
+ * cache's lock taken alone, waiting for every fetch and copy that holds it
+ * shared, then everything in the cache but the lock itself removed. Prints
+ * `@@cleared yes`, or `@@cleared busy` when a clone held it too long.
+ */
+export function clearCacheLines(): string {
+  // not-copy-block: This is the shell script that the helper container runs, and its @@ lines are parsed back by the app.
+  return [
+    `exec 9>${REPOS_LOCK} || exit 4`,
+    `flock -x -w ${CLEAR_WAIT_S} 9 || { echo "@@cleared busy"; exit 3; }`,
+    `find ${REPOS_ROOT} -mindepth 1 -maxdepth 1 ! -name ${REPOS_LOCK.slice(REPOS_ROOT.length + 1)} -exec rm -rf {} + || { echo "@@cleared failed"; exit 4; }`,
+    'echo "@@cleared yes"',
+  ].join('\n')
+}
+
+/** Clear the host's repository cache: `@@cleared yes|busy|failed|none|no-image`. Clones keep working: each is a full copy. */
+export function clearRepoCacheScript(input: { volume?: string; context?: string | null } = {}): string {
+  return cacheHelper({ ...input, writable: true, what: 'cleared', lines: clearCacheLines() })
 }
 
 /**

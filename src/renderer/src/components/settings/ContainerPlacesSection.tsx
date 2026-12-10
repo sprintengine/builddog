@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { unownedChatContainers, type DockerStatus } from '../../../../shared/containers'
+import { unownedChatContainers, type DockerStatus, type RepoCache } from '../../../../shared/containers'
 import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
 import {
   ContainerGlyph,
@@ -15,17 +15,25 @@ import { deleteContainer, type ContainerApi } from './ContainerMachinesSection'
 import { containerPlaces, forgetPlaceAnswer, placeKey, type FreshPlace } from '../workspace/agentComposer/ContainerMenu'
 import { placeLine, placeOffer, placeState } from './containerPlaces'
 import { SettingCard, SettingsSectionTitle } from './SettingsAtoms'
+import { formatBytes } from './worktreesSettingsModel'
 import { copy } from '../../../../shared/copy'
 
 // Settings ▸ Machines ▸ Containers (docs/design/container-chats.md): each
 // place, this computer or a connected SSH machine, in one row. Its line says
 // whether it can make containers, and its one action is the next thing that
-// BuildDog can honestly help with (`containerPlaces.ts`). After the places
+// BuildDog can honestly help with (`containerPlaces.ts`). Where Docker
+// answers, the line also says how much the place's repository cache holds,
+// and Clear cache empties it. After the places
 // come the chat containers that no chat owns, each with Delete.
 
 export type ContainerPlacesApi = Pick<
   Window['api'],
-  'containerDockerStatus' | 'containerStartDocker' | 'containerInstallDocker' | 'openExternal'
+  | 'containerDockerStatus'
+  | 'containerStartDocker'
+  | 'containerInstallDocker'
+  | 'containerRepoCache'
+  | 'containerClearRepoCache'
+  | 'openExternal'
 > &
   ContainerApi
 
@@ -117,8 +125,11 @@ function UnownedRow({ api, machine }: { api: ContainerPlacesApi; machine: SshEnv
 
 function PlaceRow({ api, place }: { api: ContainerPlacesApi; place: FreshPlace }): React.JSX.Element {
   const [status, setStatus] = React.useState<DockerStatus | null>(null)
-  const [busy, setBusy] = React.useState<'starting' | 'installing' | null>(null)
-  // Why Install did not work, in Homebrew's own words.
+  const [busy, setBusy] = React.useState<'starting' | 'installing' | 'clearing' | null>(null)
+  // The place's repository cache, asked once Docker answers there.
+  const [cache, setCache] = React.useState<RepoCache | null>(null)
+  const [cacheAsked, setCacheAsked] = React.useState(0)
+  // Why Install or Clear cache did not work, in words.
   const [problem, setProblem] = React.useState<string | null>(null)
   const key = placeKey(place.place)
   React.useEffect(() => {
@@ -145,6 +156,38 @@ function PlaceRow({ api, place }: { api: ContainerPlacesApi; place: FreshPlace }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, key])
 
+  const ready = status?.state === 'ready'
+  React.useEffect(() => {
+    if (!ready) {
+      setCache(null)
+      return
+    }
+    let cancelled = false
+    void api
+      .containerRepoCache(place.place)
+      .then((next) => {
+        if (!cancelled) setCache(next)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, key, ready, cacheAsked])
+
+  // Clear waits for any clone that is using the cache; it can take a while.
+  const clear = async () => {
+    setBusy('clearing')
+    setProblem(null)
+    try {
+      const cleared = await api.containerClearRepoCache(place.place)
+      if (!cleared.ok) setProblem(cleared.message)
+    } finally {
+      setBusy(null)
+      setCacheAsked((count) => count + 1)
+    }
+  }
+
   const act = async (kind: 'starting' | 'installing') => {
     setBusy(kind)
     setProblem(null)
@@ -170,11 +213,24 @@ function PlaceRow({ api, place }: { api: ContainerPlacesApi; place: FreshPlace }
       {placeLine(status)}
       {words.installItWith(<ProviderStateId key="command">{offer.command}</ProviderStateId>)}
     </>
+  ) : cache && cache.mirrors > 0 ? (
+    <>
+      {placeLine(status)}
+      {words.cacheHolds(formatBytes(cache.bytes), cache.mirrors)}
+    </>
   ) : (
     placeLine(status)
   )
   const action = busy ? (
-    <WorkingMark label={busy === 'starting' ? words.startingColima : words.installingColima} />
+    <WorkingMark
+      label={
+        busy === 'starting' ? words.startingColima : busy === 'installing' ? words.installingColima : words.clearing
+      }
+    />
+  ) : ready && cache && cache.mirrors > 0 ? (
+    <OutlineButton size="xs" aria-label={words.clearCacheOn(place.where)} onClick={() => void clear()}>
+      {words.clearCache}
+    </OutlineButton>
   ) : offer?.kind === 'start' ? (
     <OutlineButton size="xs" onClick={() => void act('starting')}>
       {words.startColima}

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { copy } from '../../../shared/copy'
 
 import type {
+  RepoCache,
   ContainerCreateRequest,
   ContainerCreateResult,
   ContainerHost,
@@ -22,8 +23,11 @@ import {
   cloneFolderName,
   cloneScript,
   dockerArchScript,
+  clearRepoCacheScript,
   dockerStatusScript,
   installColimaScript,
+  parseRepoCache,
+  repoCacheScript,
   prepareLoginsScript,
   parseDockerStatus,
   parseUnpushed,
@@ -98,6 +102,8 @@ const TIMING = {
   statusMs: 30_000,
   startDockerMs: 5 * 60_000,
   installMs: 20 * 60_000,
+  // Clear may wait for a clone that is using the cache (fifteen minutes), then removes it.
+  clearMs: 17 * 60_000,
   buildMs: 30 * 60_000,
   runMs: 120_000,
   cloneMs: 15 * 60_000,
@@ -293,6 +299,40 @@ export class ContainerMachines {
     return after.state === 'missing'
       ? { ...after, words: copy.main.environments.container.containerMachines.homebrewDidNotInstall(said) }
       : after
+  }
+
+  /** How much the host's repository cache holds, or null when it has none or could not be read. */
+  async repoCache(host: ContainerHost): Promise<RepoCache | null> {
+    try {
+      const result = await this.run(host, repoCacheScript({ volume: this.deps.reposVolume }), this.timing.statusMs)
+      const cache = parseRepoCache(result.stdout)
+      if (!cache && result.code !== 0)
+        this.log(`The repository cache on ${this.deps.hostLabel(host)} could not be read: ${lastLine(result)}`)
+      return cache
+    } catch (error) {
+      this.log(`The repository cache on ${this.deps.hostLabel(host)} could not be read: ${String(error)}`)
+      return null
+    }
+  }
+
+  /**
+   * Clear the host's repository cache, once no clone is using it: Clear waits
+   * for the lock that each one holds. Every clone keeps working, since each is
+   * a full copy; the next clone of a repository fetches it again.
+   */
+  async clearRepoCache(host: ContainerHost): Promise<{ ok: true } | { ok: false; message: string }> {
+    const where = this.deps.hostLabel(host)
+    const result = await this.run(host, clearRepoCacheScript({ volume: this.deps.reposVolume }), this.timing.clearMs)
+    const said = /^@@cleared (\S+)/mu.exec(result.stdout)?.[1]
+    if (said === 'yes' || said === 'none') return { ok: true }
+    this.log(`The repository cache on ${where} was not cleared (${said ?? 'no answer'}): ${lastLine(result)}`)
+    return {
+      ok: false,
+      message:
+        said === 'busy'
+          ? copy.main.environments.container.containerMachines.theCacheIsStillInUse(where)
+          : copy.main.environments.container.containerMachines.theCacheWasNotCleared(where, lastLine(result)),
+    }
   }
 
   /**

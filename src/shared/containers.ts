@@ -43,6 +43,9 @@ export type DockerStatus = {
   noServer?: true
 }
 
+/** What a host's repository cache holds: its size on disk, and how many repositories. */
+export type RepoCache = { bytes: number; mirrors: number }
+
 /** One agent in a container's image: its name and its version in words. */
 export type ContainerImageAgent = { cli: string; name: string; version: string }
 

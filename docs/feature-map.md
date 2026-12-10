@@ -359,9 +359,13 @@ Install Colima, Get Docker or the Linux install command): Settings ▸ Machines 
 `src/renderer/src/components/settings/ContainerPlacesSection.tsx` and
 `src/renderer/src/components/settings/containerPlaces.ts`, with `installDocker` in
 `src/main/environments/container/container-machines.ts`. The chat containers that no chat owns are listed there
-too, each with Delete (`unownedChatContainers` in `src/shared/containers.ts`). Tests:
+too, each with Delete (`unownedChatContainers` in `src/shared/containers.ts`), and each place's repository cache
+with its size and Clear cache (`repoCache` and `clearRepoCache` in
+`src/main/environments/container/container-machines.ts`). Tests:
 `src/renderer/src/components/settings/containerPlaces.test.ts`,
-`src/renderer/src/components/settings/ContainerPlacesSection.test.tsx`, `src/shared/containers.test.ts` and
+`src/renderer/src/components/settings/ContainerPlacesSection.test.tsx`, `src/shared/containers.test.ts`,
+`src/main/environments/container/container-scripts.test.ts`,
+`src/main/environments/container/container-machines.docker.test.ts` and
 `src/main/environments/container/container-machines.test.ts`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:

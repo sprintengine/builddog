@@ -16,6 +16,7 @@ let root: Root
 let host: HTMLDivElement
 const calls: Array<[string, unknown]> = []
 let status: DockerStatus
+let cache: { bytes: number; mirrors: number } | null = null
 
 const api = {
   containerDockerStatus: async () => status,
@@ -24,6 +25,12 @@ const api = {
     return { ...status, state: 'ready', canStart: null, version: '29.2.1', context: 'colima' }
   },
   containerInstallDocker: async (place: unknown) => (calls.push(['install', place]), status),
+  containerRepoCache: async () => cache,
+  containerClearRepoCache: async (place: unknown) => {
+    calls.push(['clear', place])
+    cache = { bytes: 4096, mirrors: 0 }
+    return { ok: true as const }
+  },
   openExternal: async (url: string) => (calls.push(['open', url]), { ok: true }),
   containerUnpushed: async (id: string) => (
     calls.push(['unpushed', id]),
@@ -64,6 +71,7 @@ const buttons = (text: string) =>
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   calls.length = 0
+  cache = null
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -126,4 +134,19 @@ test('the chat containers that no chat owns are listed with Delete, which says w
     ['unpushed', '0123456789abcdef'],
     ['forget', '0123456789abcdef'],
   ])
+})
+
+test('where Docker answers, the line says what the repository cache holds, and Clear cache empties it', async () => {
+  status = { state: 'ready', words: '', imageReady: true, canStart: null, version: '29.2.1', context: 'colima' }
+  cache = { bytes: 120 * 1024 * 1024, mirrors: 2 }
+  await render()
+  expect(host.textContent).toContain(
+    'Docker 29.2.1 is running (Colima), so it can make containers. Its repository cache holds 120 MB for 2 repositories.',
+  )
+  await act(async () => buttons('Clear cache')[0]!.click())
+  await flush()
+  expect(calls).toEqual([['clear', { kind: 'local' }]])
+  // Asked again: empty now, so neither the size nor Clear cache is shown.
+  expect(host.textContent).not.toContain('repository cache')
+  expect(buttons('Clear cache')).toEqual([])
 })

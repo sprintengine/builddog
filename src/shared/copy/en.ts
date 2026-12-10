@@ -2461,6 +2461,10 @@ export const en = {
             `BuildDog's container image did not build on ${where}: ${lastLine}`,
           noServerForArch: (where: string, arch: string) =>
             `BuildDog's server has no build for ${where}, whose Docker runs ${arch || 'an architecture it did not name'} containers.`,
+          theCacheIsStillInUse: (where: string) =>
+            `A clone on ${where} is still using the repository cache, so it was not cleared. Clear it again once the clone is done.`,
+          theCacheWasNotCleared: (where: string, said: string) =>
+            `The repository cache on ${where} was not cleared${said ? `: ${said}` : '.'}`,
           homebrewDidNotInstall: (said: string) =>
             `Homebrew did not install Colima${said ? `: ${said}` : '.'} Settings › Log has the rest.`,
         },
@@ -11685,6 +11689,11 @@ export const en = {
       installColimaTip: 'Runs brew install colima docker on this Mac. It can take a few minutes.',
       getDocker: 'Get Docker',
       installItWith: <T>(command: T) => [' Install Docker with ', command, '.'] as const,
+      cacheHolds: (size: string, repositories: number) =>
+        ` Its repository cache holds ${size} for ${repositories} ${repositories === 1 ? 'repository' : 'repositories'}.`,
+      clearCache: 'Clear cache',
+      clearCacheOn: (where: string) => `Clear the repository cache on ${where}`,
+      clearing: 'Clearing the repository cache',
       noChatOwnsIt: 'No chat owns it. This happens when BuildDog stops while a chat is being started in it.',
       delete: 'Delete',
       deleteIt: (label: string) => `Delete ${label}`,

@@ -39,6 +39,10 @@ export const SSH_ENV_CHANNELS = {
   startDocker: 'environments:ssh:start-docker',
   /** renderer → main: install Colima with Homebrew on this computer, once the person pressed Install `{ host }`. */
   installDocker: 'environments:ssh:install-docker',
+  /** renderer → main: how much a host's repository cache holds `{ host }`. */
+  repoCache: 'environments:ssh:repo-cache',
+  /** renderer → main: clear a host's repository cache, once no clone is using it `{ host }`. */
+  clearRepoCache: 'environments:ssh:clear-repo-cache',
   /** renderer → main: the branches in a container with commits no remote has `{ id }`, before it is deleted. */
   containerUnpushed: 'environments:ssh:container-unpushed',
   /** renderer → main: start a chat's container again because its chat is used `{ id }`. */

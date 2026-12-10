@@ -23,6 +23,8 @@ import {
   buildImageScript,
   cloneAddress,
   cloneFolderName,
+  clearCacheLines,
+  clearRepoCacheScript,
   cloneScript,
   dockerArchScript,
   dockerCommand,
@@ -32,9 +34,11 @@ import {
   mirrorFetchLines,
   prepareLoginsScript,
   parseDockerStatus,
+  parseRepoCache,
   parseUnpushed,
   removalOutcome,
   removeContainerScript,
+  repoCacheScript,
   runContainerScript,
   unpushedScript,
 } from './container-scripts'
@@ -604,4 +608,66 @@ test('a new mirror whose repository names no default branch fails, and is remove
   const named = fetchInto('named-0123456789abcdef.git')
   assert.equal(named.status, 0, named.stderr)
   assert.equal(git(['symbolic-ref', 'HEAD'], join(home, 'named-0123456789abcdef.git')), 'refs/heads/main')
+})
+
+test('every use of the repository cache holds its lock shared, and Clear takes it alone', () => {
+  // The helper's fetch: the whole cache shared, before its own mirror's lock.
+  const fetch = mirrorFetchLines(CACHE.mirror)
+  const shared = fetch.indexOf('exec 8>/studio-repos/.cache.lock && flock -s -w 600 8')
+  assert.ok(shared >= 0, 'the fetch holds the cache shared')
+  assert.ok(shared < fetch.indexOf('flock -w 600 9'), 'before it takes its mirror')
+  // The container's copy of a mirror, which reads the cache read-only, holds it shared too.
+  const clone = cloneScript({ name: NAME, address: 'https://github.com/acme/app.git', folder: 'app', cache: CACHE })
+  assert.ok(clone.includes('exec 8</studio-repos/.cache.lock; flock -s -w 600 8'))
+  // Clear: alone, and only then anything removed, the lock itself kept.
+  const clear = clearCacheLines()
+  assert.ok(clear.indexOf('flock -x -w 900 9') < clear.indexOf('rm -rf'))
+  assert.match(clear, /! -name \.cache\.lock /u)
+})
+
+test('Clear waits for a clone that holds the cache, then removes everything in it but the lock', async () => {
+  const cache = mkdtempSync(join(scratch, 'clear-'))
+  mkdirSync(join(cache, 'app-0123456789abcdef.git'))
+  writeFileSync(join(cache, 'app-0123456789abcdef.git.lock'), '')
+  const released = join(scratch, 'clear-released')
+  // A stand-in flock that waits as the real one would while a clone holds the lock shared.
+  const bin = fakeBin('clear-bin', {
+    flock: `echo "$*" > "${join(scratch, 'clear-flock')}"; while [ ! -e "${released}" ]; do sleep 0.05; done`,
+  })
+  const child = spawn('/bin/sh', ['-c', clearCacheLines().replaceAll('/studio-repos', cache)], {
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+  })
+  let out = ''
+  child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString('utf8')))
+  const done = new Promise((resolve) => child.once('close', resolve))
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  assert.equal(readFileSync(join(scratch, 'clear-flock'), 'utf8').trim(), '-x -w 900 9')
+  assert.ok(existsSync(join(cache, 'app-0123456789abcdef.git')), 'nothing is removed while the clone holds it')
+  writeFileSync(released, '')
+  await done
+  assert.match(out, /^@@cleared yes$/mu)
+  assert.equal(existsSync(join(cache, 'app-0123456789abcdef.git')), false)
+  assert.equal(existsSync(join(cache, 'app-0123456789abcdef.git.lock')), false)
+  assert.ok(existsSync(join(cache, '.cache.lock')), 'the lock itself stays')
+})
+
+test("the cache's size is read read-only, it is cleared writable, and a host with no cache has nothing to read", async () => {
+  const size = repoCacheScript({ context: 'colima' })
+  assert.match(size, / -v sprintengine-repos:\/studio-repos:ro "\$1" /u)
+  assert.match(
+    size,
+    /--label sprintengine\.studio\.container=1 --cap-drop ALL --security-opt no-new-privileges -u node /u,
+  )
+  assert.match(size, /image ls -q --filter label=sprintengine\.studio\.image=agent/u)
+  assert.match(clearRepoCacheScript(), / -v sprintengine-repos:\/studio-repos "\$1" /u)
+  assert.throws(() => repoCacheScript({ volume: 'other; id' }))
+  assert.deepEqual(parseRepoCache('@@cache 2048 3\n'), { bytes: 2048 * 1024, mirrors: 3 })
+  assert.equal(parseRepoCache('@@cache none\n'), null)
+  const none = await runOnHost(runnerFor(fakeBin('no-cache', { docker: 'exit 1' })), repoCacheScript())
+  assert.match(none.stdout, /^@@cache none$/mu)
+  const noImage = await runOnHost(
+    runnerFor(fakeBin('no-cache-image', { docker: 'case "$1" in volume) exit 0 ;; image) exit 0 ;; esac' })),
+    clearRepoCacheScript(),
+  )
+  assert.match(noImage.stdout, /^@@cleared no-image$/mu)
 })

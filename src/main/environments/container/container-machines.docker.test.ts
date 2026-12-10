@@ -260,3 +260,64 @@ test.skipIf(!DOCKER_TESTS)(
   },
   15 * 60_000,
 )
+
+test.skipIf(!DOCKER_TESTS)(
+  'the repository cache: its size is read, and Clear waits for a clone that holds it before it empties it',
+  async () => {
+    const { machines, containers } = setup('cache')
+    // The stand-in image, labelled as BuildDog's, is what the cache's helpers run.
+    if (spawnSync('docker', ['image', 'inspect', IMAGE.tag], { stdio: 'ignore' }).status !== 0)
+      execFileSync('docker', ['build', '-q', '-t', IMAGE.tag, '--label', 'sprintengine.studio.image=agent', '-'], {
+        input: DOCKERFILE,
+        stdio: ['pipe', 'ignore', 'inherit'],
+        timeout: 10 * 60_000,
+      })
+    const holder = `sprintengine-suite-holder-${randomBytes(4).toString('hex')}`
+    try {
+      docker('volume', 'create', '--label', 'sprintengine.studio.repos=1', REPOS)
+      docker(
+        'run',
+        '--rm',
+        '-u',
+        'node',
+        '-v',
+        `${REPOS}:/studio-repos`,
+        IMAGE.tag,
+        'sh',
+        '-c',
+        'mkdir -p /studio-repos/suite-0123456789abcdef.git && head -c 200000 /dev/urandom > /studio-repos/suite-0123456789abcdef.git/pack && touch /studio-repos/.cache.lock',
+      )
+      const before = await containers.repoCache({ kind: 'local' })
+      assert.ok(before && before.mirrors >= 1 && before.bytes > 100_000, JSON.stringify(before))
+      // A container copying a mirror holds the cache shared, through its read-only mount, for four seconds.
+      docker(
+        'run',
+        '-d',
+        '--name',
+        holder,
+        '--label',
+        `${CONTAINER_LABEL}=1`,
+        '-u',
+        'node',
+        '-v',
+        `${REPOS}:/studio-repos:ro`,
+        IMAGE.tag,
+        'sh',
+        '-c',
+        'exec 8</studio-repos/.cache.lock; flock -s 8; echo held; sleep 4',
+      )
+      made.push(holder)
+      for (let i = 0; i < 50 && !docker('logs', holder).includes('held'); i++)
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      const started = Date.now()
+      const cleared = await containers.clearRepoCache({ kind: 'local' })
+      assert.ok(cleared.ok, cleared.ok ? '' : cleared.message)
+      assert.ok(Date.now() - started >= 2_500, `Clear waited for the clone (${Date.now() - started} ms)`)
+      const after = await containers.repoCache({ kind: 'local' })
+      assert.equal(after?.mirrors, 0)
+    } finally {
+      machines.shutdown()
+    }
+  },
+  15 * 60_000,
+)

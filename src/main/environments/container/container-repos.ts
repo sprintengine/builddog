@@ -14,6 +14,12 @@ export const REPOS_VOLUME = 'sprintengine-repos'
 export const REPOS_LABEL = 'sprintengine.studio.repos'
 /** Where it is mounted, read-only in a container and writable only in the helper. */
 export const REPOS_ROOT = '/studio-repos'
+/**
+ * The lock that Clear takes alone, and every use of the cache takes shared: the
+ * helper while it fetches, and a container while it copies a mirror. So the
+ * cache is never cleared under a clone; Clear waits for it.
+ */
+export const REPOS_LOCK = `${REPOS_ROOT}/.cache.lock`
 
 /**
  * A mirror's folder in the cache for an address: the repository's own name,

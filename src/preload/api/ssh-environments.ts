@@ -9,7 +9,7 @@ import {
   type SshResolveResult,
 } from '../../shared/ssh-environments'
 import { SSH_PREVIEW_CHANNELS, type SshPreviewStatus } from '../../shared/ssh-preview'
-import type { ContainerHost, ContainerUnpushed, DockerStatus } from '../../shared/containers'
+import type { ContainerHost, ContainerUnpushed, DockerStatus, RepoCache } from '../../shared/containers'
 
 // SSH machines (phase 8): main holds their sessions and asks their questions.
 export const sshEnvironmentsApi = {
@@ -53,6 +53,10 @@ export const sshEnvironmentsApi = {
     ipcRenderer.invoke(SSH_ENV_CHANNELS.startDocker, { host }),
   containerInstallDocker: (host: ContainerHost): Promise<DockerStatus> =>
     ipcRenderer.invoke(SSH_ENV_CHANNELS.installDocker, { host }),
+  containerRepoCache: (host: ContainerHost): Promise<RepoCache | null> =>
+    ipcRenderer.invoke(SSH_ENV_CHANNELS.repoCache, { host }),
+  containerClearRepoCache: (host: ContainerHost): Promise<SshEnvironmentResult> =>
+    ipcRenderer.invoke(SSH_ENV_CHANNELS.clearRepoCache, { host }),
   containerUnpushed: (id: string): Promise<ContainerUnpushed> =>
     ipcRenderer.invoke(SSH_ENV_CHANNELS.containerUnpushed, { id }),
   containerStart: (id: string): Promise<SshEnvironmentResult> =>
