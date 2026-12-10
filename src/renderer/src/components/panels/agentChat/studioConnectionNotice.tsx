@@ -71,7 +71,7 @@ export const StudioConnectionNotice = React.memo(function StudioConnectionNotice
     ? environmentReachWords(reach && chosen ? { ...reach, name: chosen } : reach, away, chosen || label || route)
     : studioConnectionWords(state)
   const reconnecting = route
-    ? reach === null || reach.kind === 'up' || reach.kind === 'connecting'
+    ? reach === null || reach.kind === 'up' || reach.kind === 'connecting' || reach.kind === 'container-starting'
     : state === 'reconnecting'
   const down = words !== null
   // Whether the connection has been down for longer than a blip.

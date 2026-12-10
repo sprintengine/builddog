@@ -45,6 +45,8 @@ export const SSH_ENV_CHANNELS = {
   containerClone: 'environments:ssh:container-clone',
   /** renderer → main: the branches in a container with commits no remote has `{ id }`, before it is deleted. */
   containerUnpushed: 'environments:ssh:container-unpushed',
+  /** renderer → main: start a chat's container again because its chat is used `{ id }`. */
+  containerStart: 'environments:ssh:container-start',
   /** renderer → main: the diagnostics for one machine `{ id }`, redacted for copying. */
   diagnostics: 'environments:ssh:diagnostics',
   /** main → renderer: the list changed; carries nothing, a window asks again. */

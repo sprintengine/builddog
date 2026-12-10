@@ -113,6 +113,7 @@ export function registerSshEnvironmentsIpc(
   )
   byId(SSH_ENV_CHANNELS.containerUnpushed, (id) => containers.unpushed(id))
   byId(SSH_ENV_CHANNELS.containerRebuild, (id) => containers.rebuild(id))
+  byId(SSH_ENV_CHANNELS.containerStart, (id) => machines.startChatContainer(id))
   const onAnswer = (_event: unknown, payload: unknown) => {
     const id = (payload as { id?: unknown } | null)?.id
     const answer = (payload as { answer?: unknown } | null)?.answer
@@ -139,6 +140,7 @@ export function registerSshEnvironmentsIpc(
       SSH_ENV_CHANNELS.containerClone,
       SSH_ENV_CHANNELS.containerUnpushed,
       SSH_ENV_CHANNELS.containerRebuild,
+      SSH_ENV_CHANNELS.containerStart,
     ])
       ipcMain.removeHandler(channel)
     ipcMain.removeListener(SSH_ENV_CHANNELS.answer, onAnswer)

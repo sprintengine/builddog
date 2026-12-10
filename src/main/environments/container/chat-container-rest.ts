@@ -1,0 +1,141 @@
+import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
+
+// When a chat's own container is stopped (docs/design/container-chats.md): it
+// is stopped, never removed, while its chat rests, since the chat's history
+// is kept by the server inside it. Settled, it is stopped once nothing runs
+// in it; idle, once nothing has happened in the chat for a while. Its files
+// stay, and the chat's next message starts it again.
+//
+// The design gives no times, so these are chosen here:
+//
+// - idle: 30 minutes with no turn running and nothing new in the chat, twice
+//   the 15 minutes after which an idle chat's agent process is already ended
+//   (`terminalIdleSuspendMinutes`), so a person reading a reply is not cut off;
+// - settled: 2 minutes after it was settled, so a settle undone at once does
+//   not stop and start the container;
+// - either counts from the later of that and the moment the container was
+//   last connected here, so a container started again to be used (or to be
+//   checked before it is deleted) is not stopped under the person.
+//
+// A chat that waits on the person (an approval, a question) counts as
+// running: stopping its container would lose what it asked.
+
+export const CHAT_CONTAINER_REST = {
+  idleMs: 30 * 60_000,
+  settledMs: 2 * 60_000,
+  /** How often each connected chat's container is asked how its chat stands. */
+  checkEveryMs: 60_000,
+}
+
+/** A chat in a container, as its own server lists it. */
+export type RestingChat = {
+  /** When it was settled; null while it is in the list. */
+  settledAt: number | null
+  /** When anything last happened in it; null when its server does not say. */
+  activityAt: number | null
+  /** A turn runs, or the chat waits on the person. */
+  working: boolean
+}
+
+/** Whether a chat's container is stopped now, from how its chat stands and when it was last connected here. */
+export function restDecision(
+  chat: RestingChat | null,
+  upSince: number,
+  now: number,
+  timing: Pick<typeof CHAT_CONTAINER_REST, 'idleMs' | 'settledMs'> = CHAT_CONTAINER_REST,
+): 'stop' | 'keep' {
+  // A chat its server does not list (being started, or gone another way) is left as it is.
+  if (!chat || chat.working) return 'keep'
+  if (chat.settledAt !== null) return now - Math.max(chat.settledAt, upSince) >= timing.settledMs ? 'stop' : 'keep'
+  return now - Math.max(chat.activityAt ?? 0, upSince) >= timing.idleMs ? 'stop' : 'keep'
+}
+
+/** The phases in which a chat is working or waits on the person. */
+const WORKING = new Set(['starting', 'running', 'waiting_for_approval', 'waiting_for_input'])
+
+type Listed = {
+  workspaces: Array<{ id: string; settledAt?: number | null; activityAt?: number; recencyAt?: number }>
+  conversations: Array<{ workspaceId: string; phase: string; workingSince?: number }>
+}
+
+/** How a chat stands, from its server's two lists; null when it lists no such chat. */
+export function restingChatOf(workspaceId: string, listed: Listed): RestingChat | null {
+  const workspace = listed.workspaces.find((each) => each.id === workspaceId)
+  if (!workspace) return null
+  return {
+    settledAt: typeof workspace.settledAt === 'number' ? workspace.settledAt : null,
+    activityAt: workspace.activityAt ?? workspace.recencyAt ?? null,
+    working: listed.conversations.some(
+      (each) => each.workspaceId === workspaceId && (WORKING.has(each.phase) || each.workingSince !== undefined),
+    ),
+  }
+}
+
+export type ChatContainerRestDeps = {
+  list(): SavedSshEnvironment[]
+  /** The container's server, through main's own connection to it; null when it is not connected. */
+  connection(id: string): {
+    owner: {
+      request(method: 'workspaces.list', params: Record<string, never>): Promise<{ workspaces: Listed['workspaces'] }>
+      request(
+        method: 'conversation.list',
+        params: Record<string, never>,
+      ): Promise<{ conversations: Listed['conversations'] }>
+    }
+  } | null
+  /** Hear each connection made: the container counts as just used from then. */
+  onConnected(listener: (connection: { id: string }) => void): void
+  stop(id: string): Promise<{ ok: boolean }>
+  now?(): number
+  log?(message: string): void
+  timing?: Partial<typeof CHAT_CONTAINER_REST>
+}
+
+/** The check that stops each chat's container while its chat rests, on a clock. Returns the stopper. */
+export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): Promise<void>; stop(): void } {
+  const timing = { ...CHAT_CONTAINER_REST, ...deps.timing }
+  const now = deps.now ?? Date.now
+  const upSince = new Map<string, number>()
+  deps.onConnected((connection) => upSince.set(connection.id, now()))
+  let checking: Promise<void> | null = null
+  const checkOne = async (saved: SavedSshEnvironment): Promise<void> => {
+    const workspaceId = saved.container?.chat?.workspaceId
+    if (!workspaceId || saved.container?.stopped || saved.container?.provisioning) return
+    const connection = deps.connection(saved.id)
+    if (!connection) return
+    if (!upSince.has(saved.id)) upSince.set(saved.id, now())
+    const [workspaces, conversations] = await Promise.all([
+      connection.owner.request('workspaces.list', {}),
+      connection.owner.request('conversation.list', {}),
+    ])
+    const chat = restingChatOf(workspaceId, {
+      workspaces: workspaces.workspaces,
+      conversations: conversations.conversations,
+    })
+    if (restDecision(chat, upSince.get(saved.id)!, now(), timing) !== 'stop') return
+    deps.log?.(`Stopping ${saved.container!.name}: its chat is ${chat?.settledAt !== null ? 'settled' : 'idle'}.`)
+    const stopped = await deps.stop(saved.id)
+    if (stopped.ok) upSince.delete(saved.id)
+  }
+  const check = (): Promise<void> => {
+    checking ??= Promise.all(
+      deps
+        .list()
+        .map((saved) =>
+          checkOne(saved).catch((error: unknown) =>
+            deps.log?.(
+              `Could not tell whether ${saved.container?.name ?? saved.id} rests: ${error instanceof Error ? error.message : String(error)}`,
+            ),
+          ),
+        ),
+    )
+      .then(() => undefined)
+      .finally(() => {
+        checking = null
+      })
+    return checking
+  }
+  const timer = setInterval(() => void check(), timing.checkEveryMs)
+  timer.unref?.()
+  return { check, stop: () => clearInterval(timer) }
+}

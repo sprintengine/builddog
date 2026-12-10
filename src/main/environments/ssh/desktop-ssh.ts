@@ -9,6 +9,7 @@ import { allowMachinePartitions } from '../../browser/guest-policy'
 import { registerSshEnvironmentsIpc } from '../../ipc/ssh-environments-ipc'
 import { ContainerMachines } from '../container/container-machines'
 import { ChatContainers } from '../container/chat-containers'
+import { startChatContainerRest, type ChatContainerRestDeps } from '../container/chat-container-rest'
 import { imageForSetUp, type ContainerImage } from '../container/container-image'
 import { detectAgentCliAvailability } from '../../cli-availability'
 import { listPluginRegistryEntries } from '../../plugin-registry-instance'
@@ -125,6 +126,17 @@ export function createDesktopSsh(deps: {
     },
   })
   registerSshEnvironmentsIpc(ipcMain, sshEnvironments, containers)
+  // A chat's container is stopped while its chat rests, and started again when the chat is used.
+  const rest = startChatContainerRest({
+    list: () => sshEnvironments.list(),
+    connection: (id) => sshEnvironments.connection(id) as ReturnType<ChatContainerRestDeps['connection']>,
+    onConnected: (listener) => sshEnvironments.onConnected(listener),
+    stop: (id) => sshEnvironments.stopChatContainer(id),
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
+    },
+  })
+  app.on('before-quit', () => rest.stop())
   // The pane's tabs for a workspace on an SSH machine: that machine's own
   // partition, behind an authenticated proxy on loopback that sends their
   // traffic through the machine (phase 8 spec, 6.8; decisions R75, R76).

@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+
+import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
+import { CHAT_CONTAINER_REST, restDecision, restingChatOf, startChatContainerRest } from './chat-container-rest'
+
+// When a chat's own container is stopped: settled, once nothing runs in it;
+// idle, after a while with nothing new; never while a turn runs or the chat
+// waits on the person, and never just after it was connected to be used.
+
+const MINUTE = 60_000
+const idle = (activityAt: number) => ({ settledAt: null, activityAt, working: false })
+
+test('an idle chat’s container is stopped after the idle time, counted from its last activity or its last start', () => {
+  const now = 100 * MINUTE
+  assert.equal(CHAT_CONTAINER_REST.idleMs, 30 * MINUTE)
+  assert.equal(restDecision(idle(now - 31 * MINUTE), 0, now), 'stop')
+  assert.equal(restDecision(idle(now - 29 * MINUTE), 0, now), 'keep')
+  assert.equal(restDecision(idle(now - 60 * MINUTE), now - 5 * MINUTE, now), 'keep', 'just started again to be used')
+  assert.equal(restDecision({ ...idle(now - 60 * MINUTE), working: true }, 0, now), 'keep', 'a turn runs')
+})
+
+test('a settled chat’s container is stopped soon after the settle, unless it was just started again', () => {
+  const now = 100 * MINUTE
+  const settled = (at: number) => ({ settledAt: at, activityAt: now, working: false })
+  assert.equal(restDecision(settled(now - 3 * MINUTE), 0, now), 'stop')
+  assert.equal(restDecision(settled(now - 1 * MINUTE), 0, now), 'keep')
+  assert.equal(restDecision(settled(now - 60 * MINUTE), now - MINUTE, now), 'keep')
+  assert.equal(restDecision(null, 0, now), 'keep', 'a chat its server does not list is left as it is')
+})
+
+test('a chat that waits on the person counts as working, and a settle is read off the workspace list', () => {
+  const listed = (phase: string) => ({
+    workspaces: [{ id: 'chat-1', settledAt: 5, activityAt: 4 }],
+    conversations: [{ workspaceId: 'chat-1', phase }],
+  })
+  assert.deepEqual(restingChatOf('chat-1', listed('idle')), { settledAt: 5, activityAt: 4, working: false })
+  assert.equal(restingChatOf('chat-1', listed('waiting_for_approval'))?.working, true)
+  assert.equal(restingChatOf('chat-2', listed('idle')), null)
+})
+
+test('the check stops only connected chats’ containers that rest, and counts a connection as use', async () => {
+  let now = 100 * MINUTE
+  const saved = (id: string, container: Partial<NonNullable<SavedSshEnvironment['container']>>) =>
+    ({
+      id,
+      container: { name: `sprintengine-${id}`, chat: { workspaceId: 'chat-1' }, ...container },
+    }) as SavedSshEnvironment
+  const machines = [
+    saved('a000000000000000', {}),
+    saved('b000000000000000', { stopped: true }),
+    saved('c000000000000000', { chat: undefined }),
+    saved('d000000000000000', {}),
+  ]
+  const stopped: string[] = []
+  let connected: ((connection: { id: string }) => void) | null = null
+  const owner = {
+    request: async (method: string) =>
+      method === 'workspaces.list'
+        ? { workspaces: [{ id: 'chat-1', settledAt: null, activityAt: 0 }] }
+        : { conversations: [] },
+  }
+  const rest = startChatContainerRest({
+    list: () => machines,
+    connection: (id) => (id === 'd000000000000000' ? null : ({ owner } as never)),
+    onConnected: (listener) => (connected = listener),
+    stop: async (id) => {
+      stopped.push(id)
+      return { ok: true }
+    },
+    now: () => now,
+    timing: { checkEveryMs: 10 * 60 * MINUTE },
+  })
+  connected!({ id: 'a000000000000000' })
+  await rest.check()
+  assert.deepEqual(stopped, [], 'just connected: counted as used')
+  now += 31 * MINUTE
+  await rest.check()
+  assert.deepEqual(
+    stopped,
+    ['a000000000000000'],
+    'one stopped already, one made by hand and one not connected are left',
+  )
+  rest.stop()
+})

@@ -1047,6 +1047,8 @@ export const en = {
         `${called} isn't connected. Messages you send will wait until you connect it in Settings → Machines.`,
       signedOut: (called: unknown) => `${called} rejected this device. Reconnect or re-pair it in Settings → Machines.`,
       forgotten: (called: unknown) => `${called} was removed from Settings → Machines, so this chat can't reconnect.`,
+      containerStopped: "This chat's container is stopped while the chat rests. Sending a message starts it again.",
+      containerStarting: "Starting this chat's container… Your message sends once it is up.",
     },
     // src/renderer/src/hooks/useExtensionOpenRequests.ts
     useExtensionOpenRequests: {
