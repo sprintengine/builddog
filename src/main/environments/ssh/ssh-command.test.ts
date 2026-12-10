@@ -72,6 +72,7 @@ test('the argv: fixed overrides, the destination after --, batch only when asked
   const args = buildSshArgs(destination('dev@build-box:2222'), { batch: false })
   assert.deepEqual(args, [
     '-T',
+    '-C',
     '-o',
     'RemoteCommand=none',
     '-o',
