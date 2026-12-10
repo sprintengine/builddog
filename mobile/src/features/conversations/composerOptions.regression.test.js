@@ -226,3 +226,23 @@ test("a chat at rest, with no live session, still offers pictures and files on i
   assert.equal(chatAttach({ capabilities: { images: false } }, false, tray), null);
   assert.equal(chatAttach({}, false, tray), null);
 });
+
+test("New's fresh container is one row, which leaves nothing to attach and no schedule while it is picked", () => {
+  const container = (on) => ({ on, label: "A fresh container on mac-mini" });
+  const off = composerOptions({ startAs: phone, attach: { held: 0, max: 4, busy: false }, schedule: { on: false, busy: false }, container: container(false) });
+  assert.deepEqual(off.at(-1), { kind: "container", label: "A fresh container on mac-mini", on: false, disabledReason: null });
+  assert.ok(off.every((row) => !("disabledReason" in row) || row.disabledReason === null));
+  assert.equal(composerOptionsLabel(off), "Options");
+
+  const on = composerOptions({ startAs: phone, attach: { held: 0, max: 4, busy: false }, schedule: { on: false, busy: false }, container: container(true) });
+  assert.equal(on.find((row) => row.kind === "attach").disabledReason, "A fresh container has only its clone of the project.");
+  assert.equal(on.find((row) => row.kind === "schedule").disabledReason, "A scheduled run cannot start in a fresh container.");
+  assert.equal(on.at(-1).disabledReason, null, "a picked container can always be put down");
+
+  const holding = composerOptions({ startAs: phone, attach: { held: 1, max: 4, busy: false }, container: container(false) });
+  assert.equal(holding.at(-1).disabledReason, "Remove the attachments to start in a fresh container.");
+  const scheduled = composerOptions({ startAs: phone, attach: { held: 0, max: 4, busy: false }, schedule: { on: true, busy: false }, container: container(false) });
+  assert.equal(scheduled.at(-1).disabledReason, "A scheduled run cannot start in a fresh container.");
+  // A desktop that offers no containers has no row.
+  assert.equal(composerOptions({ startAs: phone, attach: { held: 0, max: 4, busy: false }, container: null }).some((row) => row.kind === "container"), false);
+});

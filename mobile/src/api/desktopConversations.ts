@@ -1,6 +1,12 @@
 import * as LegacyFileSystem from "expo-file-system/legacy";
 
-import { StudioError, isStudioVersionFailure, presentStudioFailure, type StudioClient } from "../../../packages/client-runtime/src/public";
+import {
+  StudioError,
+  isStudioVersionFailure,
+  presentStudioFailure,
+  studioOffers,
+  type StudioClient,
+} from "../../../packages/client-runtime/src/public";
 import { chatSkillOffered } from "../../../packages/conversation-timeline/src/chatSkills";
 import {
   readConversationSkillArtwork,
@@ -21,7 +27,9 @@ import type {
 import {
   STUDIO_COMMAND_METHODS,
   STUDIO_CONVERSATIONS_CAPABILITY,
+  containerChatsOf,
   studioGrantAllowsTopic,
+  type StudioContainerChat,
   type StudioCommandMethod,
   type StudioMethod,
 } from "../../../packages/studio-protocol/src/public";
@@ -174,6 +182,12 @@ export type ConversationPicture = { ok: true; uri: string } | { ok: false; probl
 
 export interface ConversationApi {
   list(): Promise<ConversationThread[]>;
+  /**
+   * The chats in the desktop's own chat containers, as the desktop last read
+   * them (`containerChats.list`), so that listing them starts no container.
+   * None from a desktop that does not list them to this pairing.
+   */
+  containerChats?(): Promise<StudioContainerChat[]>;
   open(
     key: ConversationWireKey,
     afterSeq: number,
@@ -365,6 +379,12 @@ export function createDesktopConversationsApi(
   const studio = () => desktopStudio(target, input);
   return {
     list: async () => (await (await studio()).request("conversation.list", {})).conversations,
+    containerChats: async () => {
+      const client = await studio();
+      return studioOffers(client.welcome, "containerChats.list")
+        ? containerChatsOf(await client.request("containerChats.list", {}))
+        : [];
+    },
     open: (key, afterSeq, handlers, options) => openStream({ key, afterSeq, handlers, options, studio, now, target }),
     uploadImage: async (file) => upload(await studio(), file, "picture"),
     uploadFile: async (file) => upload(await studio(), file, "attachment"),

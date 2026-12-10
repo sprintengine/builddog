@@ -377,6 +377,16 @@ and `src/renderer/src/components/workspace/otherMachines/environmentChatsNow.ts`
 `src/server/desktop/container-chat-rows.test.ts`, `src/main/automation/tailnet/tailnet-container-relay.test.ts`,
 `src/server/rpc/studio-window-listener.test.ts`, `src/server/rpc/studio-environment-access.test.ts`,
 `src/main/environments/desktop-environments.test.ts` and `src/renderer/src/studio/environmentChats.test.ts`.
+On the phone: the list reads the desktop's container chats and draws each with the container as where it runs
+(`mobile/src/features/conversations/containerChats.ts`, read in `ChatsContext.tsx` through `containerChats` in
+`mobile/src/api/desktopConversations.ts`). A chat opens on a second connection that names the container and is held
+only while the chat is open and the app is in front (`holdContainerStudio` in `mobile/src/api/desktopStudio.ts`,
+held by `ConversationScreen.tsx`). New chat's "+" offers a fresh container on the desktop
+(`mobile/src/features/conversations/composerOptions.ts`, `NewChatScreen.tsx`, `container` in
+`mobile/src/api/conversationLaunch.ts`). Tests: `mobile/src/features/conversations/containerChats.regression.test.js`,
+`mobile/src/api/containerStudio.regression.test.js`, `mobile/src/features/conversations/chatsContext.regression.test.js`,
+`mobile/src/api/conversationLaunch.regression.test.js`, `mobile/src/features/conversations/composerOptions.regression.test.js`
+and the phone's `list` row in `tests/cross-client/main.ts`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").

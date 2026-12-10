@@ -645,7 +645,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     return { chat: read.chat, events, attachments, nextOffset: at < total ? at : null }
   }
   // Creates still starting, by namespaced id: a retry that arrives while the
-  // first attempt is launching shares it, so one id makes one chat.
+  // first attempt is launching shares it, so one id makes one chat. A create
+  // that made a chat its own container stays here once it is done (below).
   const creating = new Map<
     string,
     Promise<{ ok: true; conversation: StudioCreatedConversation } | { ok: false; code: string; message: string }>
@@ -842,7 +843,12 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       }))
       creating.set(launchCommandId, pending)
       const settled = pending
-      void settled.then(() => {
+      void settled.then((answer) => {
+        // A chat in its own container lives on the server there, so `findCreated`, which reads this
+        // desktop's own chats, never finds it again. Its answer is kept for this server's run instead,
+        // so a client that sends the create again after a dropped connection gets it and makes no
+        // second container.
+        if (answer.ok && answer.conversation.container) return
         if (creating.get(launchCommandId) === settled) creating.delete(launchCommandId)
       })
     }

@@ -52,6 +52,7 @@ import {
   type PendingSnoozes,
 } from "./snoozeLogic";
 import { studioTargetOf } from "../../api/desktopStudio";
+import { containerChatRows, desktopIdOf } from "./containerChats";
 import { copy } from "../../../../src/shared/copy";
 
 /** One paired desktop whose projects this phone may read. */
@@ -360,7 +361,7 @@ export function ChatsProvider({
         // id nobody chose.
         const reads = workspaceReads.get(session.deviceId);
         let listError: unknown = null;
-        let [threads, workspaces] = await Promise.all([
+        let [threads, workspaces, containers] = await Promise.all([
           // A refusal that is the answer (a pairing that may not read them, a
           // desktop that does not serve them) lists none, and is current.
           // Within a bound: a desktop that takes the socket and never answers
@@ -370,6 +371,12 @@ export function ChatsProvider({
             return chatListFailureKind(error) === null ? [] : null;
           }),
           reads?.[workspacesFrom]().catch(() => null) ?? Promise.resolve(null),
+          // The chats in the desktop's own chat containers, from its list:
+          // none is started to list them. A read that fails keeps the rows
+          // last listed.
+          api.containerChats
+            ? chatListWithin(api.containerChats(), CHAT_LIST_READ_TIMEOUT_MS).catch(() => null)
+            : Promise.resolve([]),
         ]);
         // A workspace list kept from the last minute names every chat it knew
         // of; one opened since needs the desktop's list as it is now.
@@ -385,15 +392,21 @@ export function ChatsProvider({
         if (threads && !offers.follow) threads = [];
         return {
           session,
-          rows: buildChatRows({
-            deviceId: session.deviceId,
-            desktopName: session.desktopName,
-            ...(session.environmentId ? { environmentId: session.environmentId } : {}),
-            threads: threads ?? [],
-            workspaces: workspaces?.ok ? (workspaces.data ?? []) : null,
-            manage: offers.manage,
-            move: offers.move,
-          }),
+          rows: [
+            ...buildChatRows({
+              deviceId: session.deviceId,
+              desktopName: session.desktopName,
+              ...(session.environmentId ? { environmentId: session.environmentId } : {}),
+              threads: threads ?? [],
+              workspaces: workspaces?.ok ? (workspaces.data ?? []) : null,
+              manage: offers.manage,
+              move: offers.move,
+            }),
+            ...(offers.follow && containers
+              ? containerChatRows({ deviceId: session.deviceId, desktopName: session.desktopName, chats: containers })
+              : []),
+          ],
+          containersFailed: offers.follow && containers === null,
           markUnread: offers.manage,
           failed: threads === null,
           failure: threads === null ? chatListFailureKind(listError) : null,
@@ -444,19 +457,29 @@ export function ChatsProvider({
     // A desktop this phone knows has revoked it is not asked at all; its
     // chats are kept as last listed, and the list says it refused this phone.
     const revoked = sessions.filter((session) => session.status === "revoked");
-    const kept = (deviceId: string) => chatsRef.current.some((row) => row.deviceId === deviceId);
+    const kept = (deviceId: string) => chatsRef.current.some((row) => desktopIdOf(row.deviceId) === deviceId);
     // Rows that read as they did stay the objects the list holds, so a read
     // that found one new chat draws one row, not every row again.
     const keptRows = (previous: ChatListRow[], deviceId: string) =>
-      previous.filter((row) => row.deviceId === deviceId).map(lastKnownChatRow);
+      previous.filter((row) => desktopIdOf(row.deviceId) === deviceId).map(lastKnownChatRow);
     setChats((previous) =>
       keepUnchanged(
         previous,
         [
           ...chatClients.flatMap(({ session }) => {
-            if (!askedIds.has(session.deviceId)) return previous.filter((row) => row.deviceId === session.deviceId);
+            if (!askedIds.has(session.deviceId))
+              return previous.filter((row) => desktopIdOf(row.deviceId) === session.deviceId);
             const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
-            return answer.failed ? keptRows(previous, session.deviceId) : answer.rows;
+            if (answer.failed) return keptRows(previous, session.deviceId);
+            // The container chats last listed, where only their read failed.
+            return answer.containersFailed
+              ? [
+                  ...answer.rows,
+                  ...previous.filter(
+                    (row) => row.deviceId !== session.deviceId && desktopIdOf(row.deviceId) === session.deviceId,
+                  ),
+                ]
+              : answer.rows;
           }),
           ...revoked.flatMap((session) => keptRows(previous, session.deviceId)),
         ],

@@ -9231,6 +9231,8 @@ export const en = {
         couldNotMakeAWorktree: (machine: unknown) => `${machine} could not make a worktree for the chat.`,
         doesNotOfferThatEffort: (machine: unknown) => `${machine} does not offer that effort for this CLI.`,
         couldNotStartTheChat: (machine: unknown) => `${machine} could not start the chat.`,
+        makesNoChatContainers: (machine: string) =>
+          `${machine} does not make chats their own containers. Turn on SSH machines in its Settings, or update it.`,
       },
       // mobile/src/api/desktopConversations.ts
       desktopConversations: {
@@ -9804,6 +9806,10 @@ export const en = {
         attachAPhotoOrFile: 'Attach a photo or file',
         attachAFile: 'Attach a file',
         attachAPhoto: 'Attach a photo',
+        freshContainerOn: (machine: string) => `A fresh container on ${machine}`,
+        aFreshContainerHasOnly: 'A fresh container has only its clone of the project.',
+        removeTheAttachmentsFor: 'Remove the attachments to start in a fresh container.',
+        aScheduledRunCannotStart: 'A scheduled run cannot start in a fresh container.',
       },
       // mobile/src/features/conversations/ComposerStrip.tsx
       composerStrip: {
@@ -9977,6 +9983,10 @@ export const en = {
         thisConversationIsNoLonger: 'This conversation is no longer available on the paired desktop.',
         desktopUnavailableConnectToYour: 'Desktop unavailable. Connect to your tailnet and try again.',
         openingConversation: 'Opening conversation…',
+      },
+      // mobile/src/features/conversations/containerChats.ts
+      containerChats: {
+        containerOn: (where: string) => `Container on ${where}`,
       },
       // mobile/src/features/conversations/conversationListLogic.ts
       conversationListLogic: {
@@ -10201,6 +10211,7 @@ export const en = {
           `Moves it to Settled on ${desktop ?? 'the desktop'}, and off the list.`,
         connecting: 'Connecting…',
         catchingUp: 'Catching up…',
+        openingItsContainer: "Opening this chat's container. A stopped one can take a few minutes to start.",
         offline: 'Offline',
         unavailable: 'Unavailable',
         noAccess: 'No access',
@@ -10349,6 +10360,9 @@ export const en = {
         finishingDictation: 'Finishing dictation',
         scheduling: 'Scheduling',
         startingTheChat: 'Starting the chat',
+        makingItsContainer: 'Making its container',
+        didNotSayWhereItsContainer: (machine: string) =>
+          `${machine} started the chat in a container but did not say which. Find it under Chats.`,
         schedule: 'Schedule',
         startChat: 'Start chat',
         describeATaskIn: (projectName: unknown) => `Describe a task in ${projectName}`,

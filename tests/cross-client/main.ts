@@ -618,6 +618,15 @@ async function main(): Promise<number> {
     await matrix.run('phone', 'list', async () => {
       await staleSettleRefused(byPhone, reaches, listed.workspaceId)
       await settleReadsBack(byPhone, reaches, listed.workspaceId)
+      // This desktop makes no chat containers: the phone lists none of them, and
+      // a container that it names is refused as gone, in the desktop's words.
+      const containers = await phone.device!.containerChats!()
+      if (containers.length) throw new Error(`phone: a desktop with no chat containers listed ${containers.length}`)
+      const refused = await phone.device!.openContainer!('gate-no-such-container')
+      if (refused?.code !== 'not_found' || !refused.message.trim())
+        throw new Error(
+          `phone: a container that is not there was ${JSON.stringify(refused)}, not refused as gone in words`,
+        )
     })
 
     // open: each client is handed the link Copy link writes for the shared
