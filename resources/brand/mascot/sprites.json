@@ -121,11 +121,6 @@
       "row": 23,
       "durationsMs": [180, 90, 180, 360, 130, 260],
       "loop": false
-    },
-    "portrait": {
-      "row": 24,
-      "durationsMs": [200, 125, 225],
-      "loop": false
     }
   }
 }

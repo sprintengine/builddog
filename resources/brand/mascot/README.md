@@ -7,17 +7,17 @@ dog's activity.
 
 ## Conversation and coding
 
-| Asset               | When to show it                                                                           | Playback       |
-| ------------------- | ----------------------------------------------------------------------------------------- | -------------- |
-| `portrait`          | Side-pane entry to the dog's chat. Use the still by default and play the blink on demand. | Once, 550 ms   |
-| `waiting-for-input` | Ready for a prompt or reply. The dog faces the person and blinks.                         | Loop           |
-| `working`           | A turn is in progress and the client only knows that the agent is busy.                   | Loop           |
-| `studying`          | The agent is reading or reviewing something.                                              | Loop           |
-| `typing`            | The agent is writing or coding.                                                           | Loop           |
-| `searching`         | The agent is searching.                                                                   | Loop           |
-| `speak`             | The dog has something to say. The illustrated bubble is an empty speech glyph.            | Loop           |
-| `celebrate`         | The checks passed. The dog hops and a check appears.                                      | Once, 860 ms   |
-| `test-failed`       | A check failed. The dog gives a curious look with a question mark.                        | Once, 1,200 ms |
+| Asset               | When to show it                                                                | Playback       |
+| ------------------- | ------------------------------------------------------------------------------ | -------------- |
+| `portrait`          | Static, front-facing side-pane entry to the dog's chat.                        | Still          |
+| `waiting-for-input` | Ready for a prompt or reply. The dog faces the person and blinks.              | Loop           |
+| `working`           | A turn is in progress and the client only knows that the agent is busy.        | Loop           |
+| `studying`          | The agent is reading or reviewing something.                                   | Loop           |
+| `typing`            | The agent is writing or coding.                                                | Loop           |
+| `searching`         | The agent is searching.                                                        | Loop           |
+| `speak`             | The dog has something to say. The illustrated bubble is an empty speech glyph. | Loop           |
+| `celebrate`         | The checks passed. The dog hops and a check appears.                           | Once, 860 ms   |
+| `test-failed`       | A check failed. The dog gives a curious look with a question mark.             | Once, 1,200 ms |
 
 ## Pet activities
 
@@ -44,7 +44,7 @@ face right and can be flipped horizontally to face left.
 ## Side-pane handoff
 
 - Use the transparent `portrait-16.png` at a native 16 px slot or
-  `portrait.png` at 20 px. Put it inside the app's normal button with an
+  `portrait.png` at 20 px. Both are still PNGs. Put the portrait inside the app's normal button with an
   accessible name such as “Open Dog chat.” Activation should create the
   dedicated conversation on first use and focus the same conversation on
   later clicks. Keep the saved conversation address on the owning
