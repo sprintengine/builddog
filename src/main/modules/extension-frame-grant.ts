@@ -29,7 +29,7 @@
 //   and a change deep in an installed folder can go unheard. So each call
 //   also takes the folder's content digest and compares it with the one
 //   discovery judged. A match is trusted for two seconds, and on macOS for as
-//   long as a watch on the folder hears nothing, up to five minutes. When they
+//   long as a watch on the folder hears nothing, up to thirty seconds. When they
 //   differ, discovery reads the folder again (`refresh`) and the call is
 //   judged by that reading, so an extension whose files stopped matching its approval
 //   is refused at once.
@@ -80,10 +80,30 @@ export type ExtensionFrameStanding = {
 const FOLDER_DIGEST_TTL_MS = 2_000
 /**
  * How long it is trusted while a watch on the folder has heard nothing since
- * it was taken. A watch can miss a change (events dropped while the system
- * restarts its watch), so a slow check stays behind it.
+ * it was taken. A watch can miss a change, so this check stays behind it: the
+ * system starts a watch a moment after it is asked to, and drops events while
+ * it restarts its watch.
  */
-const WATCHED_FOLDER_DIGEST_TTL_MS = 5 * 60_000
+const WATCHED_FOLDER_DIGEST_TTL_MS = 30_000
+const MAX_WATCHED_FOLDERS = 64
+
+/**
+ * Starts watching `root` and everything in it. It calls `changed` on any
+ * change and `failed` when the watch ends, and answers how to stop it, or null
+ * when the folder cannot be watched.
+ */
+type FolderWatch = (root: string, changed: () => void, failed: () => void) => (() => void) | null
+
+const systemFolderWatch: FolderWatch = (root, changed, failed) => {
+  let watcher: FSWatcher
+  try {
+    watcher = watch(root, { recursive: true, persistent: false }, changed)
+  } catch {
+    return null
+  }
+  watcher.on('error', failed)
+  return () => watcher.close()
+}
 /**
  * Folders are watched only on macOS, whose recursive watch is the system's
  * own. Elsewhere a recursive watch is either pieced together from one watch
@@ -91,10 +111,17 @@ const WATCHED_FOLDER_DIGEST_TTL_MS = 5 * 60_000
  * or holds the folder open so that it cannot be removed. There the digest is
  * taken again every two seconds, as it always was.
  */
-const WATCH_FOLDERS = process.platform === 'darwin'
-const MAX_WATCHED_FOLDERS = 64
+const platformFolderWatch = (): FolderWatch | null => (process.platform === 'darwin' ? systemFolderWatch : null)
+let folderWatch = platformFolderWatch()
 const matchedAt = new Map<string, { digest: string; at: number; watched: boolean }>()
-const folderWatches = new Map<string, FSWatcher>()
+const folderWatches = new Map<string, () => void>()
+
+/** Tests choose how folders are watched, given the system's watch; with no choice, as this platform does. */
+export function __setFolderWatchForTest(choose?: (system: FolderWatch) => FolderWatch | null): void {
+  for (const root of [...folderWatches.keys()]) unwatchFolder(root)
+  matchedAt.clear()
+  folderWatch = choose ? choose(systemFolderWatch) : platformFolderWatch()
+}
 
 /** Anything heard in the folder: its digest is trusted for two seconds from when it was taken, as without a watch. */
 function folderChanged(root: string): void {
@@ -103,7 +130,7 @@ function folderChanged(root: string): void {
 }
 
 function unwatchFolder(root: string): void {
-  folderWatches.get(root)?.close()
+  folderWatches.get(root)?.()
   folderWatches.delete(root)
   folderChanged(root)
 }
@@ -111,15 +138,13 @@ function unwatchFolder(root: string): void {
 /** Watch `root` and everything in it; false when it is not watched. */
 function watchFolder(root: string): boolean {
   if (folderWatches.has(root)) return true
-  if (!WATCH_FOLDERS) return false
-  let watcher: FSWatcher
-  try {
-    watcher = watch(root, { recursive: true, persistent: false }, () => folderChanged(root))
-  } catch {
-    return false
-  }
-  watcher.on('error', () => unwatchFolder(root))
-  folderWatches.set(root, watcher)
+  const stop = folderWatch?.(
+    root,
+    () => folderChanged(root),
+    () => unwatchFolder(root),
+  )
+  if (!stop) return false
+  folderWatches.set(root, stop)
   while (folderWatches.size > MAX_WATCHED_FOLDERS) unwatchFolder(folderWatches.keys().next().value!)
   return true
 }
@@ -132,7 +157,9 @@ function digestNow(standing: ExtensionFrameStanding, now = Date.now()): string |
     const trustedFor = cached.watched ? WATCHED_FOLDER_DIGEST_TTL_MS : FOLDER_DIGEST_TTL_MS
     if (now - cached.at < trustedFor) return cached.digest
   }
-  // The watch starts before the folder is read, so that a change made while it is read is heard.
+  // Asked for before the folder is read. The system starts the watch a
+  // moment later, so a change made in that moment can go unheard, and the
+  // thirty-second check above is what catches it.
   const watched = watchFolder(root)
   const content = extensionContentSync(root, { development: standing.development })
   const digest = content.ok ? content.fingerprint : null

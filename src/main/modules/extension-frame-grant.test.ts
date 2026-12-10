@@ -12,7 +12,12 @@ import { createMainKernel } from '../module-host/main-host'
 import * as serviceTokens from '../module-host/service-tokens'
 import { createExtensionApprovalReader, writeExtensionApproval, type ExtensionAccess } from './extension-approvals'
 import { writeKillListCache } from '../../server/extensions/catalogue/catalogue-files'
-import { createExtensionFrameGrant, pinExtensionFrame, type ExtensionFrameStanding } from './extension-frame-grant'
+import {
+  __setFolderWatchForTest,
+  createExtensionFrameGrant,
+  pinExtensionFrame,
+  type ExtensionFrameStanding,
+} from './extension-frame-grant'
 import { extensionContentSync } from './module-signature'
 
 // Every file read and every folder hash, counted, so a test can show what a call costs.
@@ -50,6 +55,7 @@ vi.mock('./module-signature', async (importOriginal) => {
 const dirs: string[] = []
 afterEach(() => {
   vi.useRealTimers()
+  __setFolderWatchForTest()
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -275,7 +281,21 @@ function bareGrant() {
 
 const served = { grant: ['backlog:read'], outdated: false }
 
-test('a panel that calls the host every half second for a minute reads no file and hashes no folder after its first call', async () => {
+/** A watch on folders that the test drives itself: `change(root)` is a change heard in that folder. */
+function fakeFolderWatch() {
+  const heard = new Map<string, () => void>()
+  __setFolderWatchForTest(() => (root, changed) => {
+    heard.set(root, changed)
+    return () => void heard.delete(root)
+  })
+  return {
+    watching: (root: string) => heard.has(root),
+    change: (root: string) => heard.get(root)?.(),
+  }
+}
+
+test('a panel that calls the host every half second for a minute reads no file and hashes no folder between the checks', async () => {
+  fakeFolderWatch()
   const { dataDir, grant } = bareGrant()
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
   await writeKillListCache(dataDir, { killListVersion: 1, generatedAt: '2026-11-24T00:00:00.000Z', extensions: [] })
@@ -284,15 +304,18 @@ test('a panel that calls the host every half second for a minute reads no file a
   vi.useFakeTimers({ toFake: ['Date'] })
   const start = Date.now()
   const before = { ...counted }
+  const since = () => ({ reads: counted.reads - before.reads, hashes: counted.hashes - before.hashes })
   assert.deepEqual(grant('local.fresh', V1), served)
-  const first = { reads: counted.reads - before.reads, hashes: counted.hashes - before.hashes }
+  const first = since()
   for (let call = 1; call < 120; call += 1) {
     vi.setSystemTime(start + call * 500)
     assert.deepEqual(grant('local.fresh', V1), served)
+    if (call === 59) assert.deepEqual(since(), first, 'nothing in the first thirty seconds after the first call')
   }
-  const all = { reads: counted.reads - before.reads, hashes: counted.hashes - before.hashes }
+  const all = since()
   console.info(`120 calls over 60 seconds: ${all.reads} file reads and ${all.hashes} folder hashes`)
-  assert.deepEqual(all, first, 'nothing after the first call reads a file or hashes the folder')
+  assert.equal(all.hashes, 2, 'the folder is hashed at the first call and once more at thirty seconds')
+  assert.equal(all.reads - first.reads, 1, 'and the one file in it is the only file read again')
 })
 
 test('a kill and a switch written while a panel polls apply at its very next call', async () => {
@@ -321,21 +344,107 @@ test('a kill and a switch written while a panel polls apply at its very next cal
   assert.equal(grant('local.fresh', V1), null, 'switched off by hand')
 })
 
-test('a file changed in the extension’s folder is noticed, and the folder is judged again', async () => {
+test('a change that the folder’s watch hears is judged again after two seconds, as it always was', async () => {
+  const watch = fakeFolderWatch()
   const { dataDir, grant, discovered, refreshed } = bareGrant()
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
   pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const start = Date.now()
+  assert.deepEqual(grant('local.fresh', V1), served)
+  assert.equal(watch.watching(discovered.moduleRoot), true)
+
+  writeFileSync(join(discovered.moduleRoot, 'index.js'), 'export {}')
+  watch.change(discovered.moduleRoot)
+  vi.setSystemTime(start + 1_900)
+  assert.deepEqual(grant('local.fresh', V1), served, 'a match is trusted for two seconds, as before')
+  assert.deepEqual(refreshed, [])
+  vi.setSystemTime(start + 2_000)
+  assert.equal(grant('local.fresh', V1), null, 'its files no longer match what discovery judged')
+  assert.deepEqual(refreshed, ['local.fresh'], 'discovery was asked to read the folder again')
+})
+
+test('a change that the folder’s watch misses is caught within thirty seconds', async () => {
+  fakeFolderWatch()
+  const { dataDir, grant, discovered, refreshed } = bareGrant()
+  await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
+  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const start = Date.now()
   assert.deepEqual(grant('local.fresh', V1), served)
 
-  vi.useFakeTimers({ toFake: ['Date'] })
   writeFileSync(join(discovered.moduleRoot, 'index.js'), 'export {}')
-  // Past the two seconds that a matching digest has always been trusted for.
-  vi.setSystemTime(Date.now() + 2_100)
-  // The folder's watch is heard on a later turn of the event loop.
-  for (let tries = 0; tries < 250 && refreshed.length === 0; tries += 1) {
-    if (grant('local.fresh', V1) === null) break
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
-  assert.deepEqual(refreshed, ['local.fresh'], 'discovery was asked to read the folder again')
-  assert.equal(grant('local.fresh', V1), null, 'its files no longer match what discovery judged')
+  vi.setSystemTime(start + 29_900)
+  assert.deepEqual(grant('local.fresh', V1), served)
+  vi.setSystemTime(start + 30_000)
+  assert.equal(grant('local.fresh', V1), null)
+  assert.deepEqual(refreshed, ['local.fresh'])
 })
+
+test('with no watch on the folder, its digest is taken again every two seconds', async () => {
+  __setFolderWatchForTest(() => null)
+  const { dataDir, grant, discovered, refreshed } = bareGrant()
+  await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
+  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const start = Date.now()
+  assert.deepEqual(grant('local.fresh', V1), served)
+
+  writeFileSync(join(discovered.moduleRoot, 'index.js'), 'export {}')
+  vi.setSystemTime(start + 2_000)
+  assert.equal(grant('local.fresh', V1), null)
+  assert.deepEqual(refreshed, ['local.fresh'])
+})
+
+test.runIf(process.platform === 'darwin')(
+  'the system’s watch on the folder hears a file changed in it',
+  async () => {
+    let heard = 0
+    __setFolderWatchForTest(
+      (system) => (root, changed, failed) =>
+        system(
+          root,
+          () => {
+            heard += 1
+            changed()
+          },
+          failed,
+        ),
+    )
+    const { dataDir, grant, discovered, refreshed } = bareGrant()
+    const root = discovered.moduleRoot
+    await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
+    pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+    assert.deepEqual(grant('local.fresh', V1), served)
+    const until = async (done: () => boolean, touch?: () => void) => {
+      for (let tries = 0; tries < 500 && !done(); tries += 1) {
+        touch?.()
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+      assert.ok(done(), 'the watch heard the folder')
+    }
+
+    // The system starts its watch a moment after it is asked to: a probe file
+    // is written until the watch is heard, so the change below cannot fall in
+    // that moment.
+    let probe = 0
+    await until(
+      () => heard > 0,
+      () => writeFileSync(join(root, 'probe.txt'), String((probe += 1))),
+    )
+    const probed = extensionContentSync(root)
+    discovered.set('local.fresh', { contentDigest: probed.ok ? probed.fingerprint : undefined })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 2_000)
+    assert.deepEqual(grant('local.fresh', V1), served, 'judged again with the probe in the folder')
+    const judged = Date.now()
+
+    heard = 0
+    writeFileSync(join(root, 'index.js'), 'export {}')
+    await until(() => heard > 0)
+    vi.setSystemTime(judged + 2_000)
+    assert.equal(grant('local.fresh', V1), null, 'its files no longer match what discovery judged')
+    assert.deepEqual(refreshed, ['local.fresh'])
+  },
+  20_000,
+)
