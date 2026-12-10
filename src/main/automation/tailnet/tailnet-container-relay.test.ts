@@ -14,6 +14,7 @@ import {
   type StudioClient,
   type StudioWebSocketConstructor,
 } from '../../../../packages/client-runtime/src/public'
+import { STUDIO_SCOPES } from '../../../../packages/studio-protocol/src/public'
 import { createContainerRelay } from '../../../server/desktop/container-relay'
 import { createFakeAuthenticator, createFakeBackend } from '../../../server/rpc/studio-rpc.test-helper'
 import { createStudioRpcServer } from '../../../server/rpc/studio-rpc-server'
@@ -72,8 +73,15 @@ async function rig(options: RigOptions = {}) {
   })
   const listener = createStudioWindowListener({
     attach: (stream, authenticator) => container.attach(stream, { authenticator, ownWindow: true }),
+    // As the server in a container serves a carried device (`studio-rpc-service.ts`).
     attachDevice: (stream, authenticator) =>
-      container.attach(stream, { authenticator, ownWindow: false, audited: true }),
+      container.attach(stream, {
+        authenticator,
+        ownWindow: false,
+        ownViewFor: (grant) => grant.owner,
+        pairedDevice: true,
+        audited: true,
+      }),
   })
   // What the desktop's relay was asked, and what reached the container.
   const seen = {
@@ -109,6 +117,7 @@ async function rig(options: RigOptions = {}) {
         deviceId: params.deviceId as string,
         name: params.name as string,
         scopes: params.scopes as never,
+        asOwner: params.owner === true,
         owner: 'shell-1',
       })
       const url = new URL(minted.url)
@@ -249,6 +258,18 @@ function rawUpgrade(port: number, path: string): Promise<string> {
   })
 }
 
+/** The code a request is refused with, or null for one that is not refused for who asked. */
+async function refusal(client: StudioClient, method: 'terminal.list' | 'files.read'): Promise<string | null> {
+  const params = method === 'files.read' ? { path: '/home/dev/project/README.md' } : {}
+  try {
+    await (client.request as (name: string, value: unknown) => Promise<unknown>)(method, params)
+    return null
+  } catch (error) {
+    const code = (error as { code?: string }).code ?? null
+    return code === 'owner_required' || code === 'scope_required' ? code : null
+  }
+}
+
 test("a device opens a container's chat on that container's server, as itself, with no more than it holds here and never an owner", async () => {
   const r = await rig()
   const phone = r.pair(['workspace:operate', 'conversation:operate', 'backlog:operate'])
@@ -271,6 +292,9 @@ test("a device opens a container's chat on that container's server, as itself, w
       'workspaces:read',
     ].sort(),
   )
+  // What it may not do here it may not do there: no owner's method, and no file it may not read here.
+  assert.equal(await refusal(client, 'terminal.list'), 'owner_required')
+  assert.equal(await refusal(client, 'files.read'), 'scope_required')
   // A read-only device stays read-only there.
   const reader = r.pair(['conversation:read'])
   const readOnly = await carriedClient(r, reader.token)
@@ -279,6 +303,28 @@ test("a device opens a container's chat on that container's server, as itself, w
   assert.deepEqual(r.seen.ownerRoutes, [`ssh:${MACHINE}`, `ssh:${MACHINE}`])
   assert.deepEqual(r.seen.windowRoutes, [`ssh:${MACHINE}`, `ssh:${MACHINE}`])
   assert.deepEqual(r.seen.used, [MACHINE, MACHINE])
+})
+
+test("the owner's own device here is the owner's own there, with every scope that it holds here", async () => {
+  const r = await rig()
+  // A Standard pairing: the device is used as the owner's own on this desktop.
+  const desktop = r.pair(['workspace:operate', 'conversation:operate', 'backlog:operate', 'machine:operate'])
+  const client = await carriedClient(r, desktop.token)
+  assert.equal(client.grant.owner, true)
+  assert.equal(client.grant.clientId, `carried:${desktop.id}`)
+  // Every scope but deciding who else reaches the machine, as on this desktop.
+  assert.deepEqual([...client.grant.scopes].sort(), STUDIO_SCOPES.filter((scope) => scope !== 'access:manage').sort())
+  assert.equal(r.seen.asked[0]!.owner, true)
+  // An owner's method is not refused for who asks, nor a file for a scope.
+  assert.equal(await refusal(client, 'terminal.list'), null)
+  assert.equal(await refusal(client, 'files.read'), null)
+
+  // The same device paired again as less than the owner's own loses the socket, and is carried as less.
+  r.devices.updateDeviceScopes(desktop.id, ['conversation:operate'])
+  await until(() => client.state !== 'open', "the carried socket to close when the device stops being the owner's own")
+  const again = await carriedClient(r, desktop.token)
+  assert.equal(again.grant.owner, false)
+  assert.equal(await refusal(again, 'terminal.list'), 'owner_required')
 })
 
 test('a device names no machine, address or command: whatever else it sends, it reaches the container that the id names, on the path and headers that this desktop writes', async () => {
@@ -296,7 +342,8 @@ test('a device names no machine, address or command: whatever else it sends, it 
   assert.equal(minted.status, 200)
   assert.equal(minted.body.studioPath, tailnetEnvironmentStudioPath(CONTAINER_ENV))
   // The relay was told the id and the device, nothing it sent besides.
-  assert.deepEqual(Object.keys(r.seen.asked[0]!).sort(), ['deviceId', 'environmentId', 'name', 'scopes'])
+  assert.deepEqual(Object.keys(r.seen.asked[0]!).sort(), ['deviceId', 'environmentId', 'name', 'owner', 'scopes'])
+  assert.equal(r.seen.asked[0]!.owner, false)
   assert.deepEqual(r.seen.asked[0]!.scopes, [
     'conversation:read',
     'conversation:operate',

@@ -51,7 +51,8 @@ import type { TailnetCollectOutcome, TailnetDeviceStore, TailnetPeerCheck } from
 import type { TailnetPeerResolver } from './tailnet-peer-identity'
 import { acceptWebSocket, webSocketStream, type WebSocketPeer } from '../../../server/web/web-socket'
 import {
-  carriedDeviceScopes,
+  carriedDeviceGrant,
+  type CarriedDeviceGrant,
   createTailnetDeviceAuthenticator,
   isDesktopWindowOrigin,
   tailnetStudioClientId,
@@ -359,7 +360,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       origin: string | null
       environmentId: string | null
       relayPath?: string
-      /** The scopes that the container's ticket names, as one sorted string. */
+      /** The grant that the container's ticket names, as one string (`carriedGrantKey`). */
       carriedScopes?: string
     }
   >()
@@ -1322,7 +1323,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         !currentDevice ||
         !carried ||
         !redeemed.relayPath ||
-        redeemed.carriedScopes !== carriedScopesKey(carriedDeviceScopes(currentDevice))
+        redeemed.carriedScopes !== carriedGrantKey(carriedDeviceGrant(currentDevice))
       )
         return rejectUpgrade(socket, 401, 'unauthorized')
       const relay = options.containers?.() ?? null
@@ -1607,13 +1608,13 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       writeJson(response, 404, { error: { code: 'environment_unknown', message: words.carriesNoContainer } })
       return
     }
-    const scopes = carriedDeviceScopes(device)
-    if (!scopes.includes('conversation:read')) {
+    const grant = carriedDeviceGrant(device)
+    if (!grant.scopes.includes('conversation:read')) {
       writeJson(response, 403, { error: { code: 'tailnet_scope_required', message: words.mayNotFollowChats } })
       return
     }
     const minted = await relay
-      .ticket(environmentId, { deviceId: device.id, name: device.name, scopes })
+      .ticket(environmentId, { deviceId: device.id, name: device.name, ...grant })
       .catch((error: unknown) => ({ ok: false as const, code: 'unavailable', message: message(error) }))
     if (!minted.ok) {
       writeJson(response, minted.code === 'unknown_route' ? 404 : 503, {
@@ -1633,8 +1634,8 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       writeJson(response, 401, { error: { code: 'unauthorized', message: words.thisDeviceHasBeenRevoked } })
       return
     }
-    const carriedScopes = carriedScopesKey(scopes)
-    if (carriedScopesKey(carriedDeviceScopes(current)) !== carriedScopes) {
+    const carriedScopes = carriedGrantKey(grant)
+    if (carriedGrantKey(carriedDeviceGrant(current)) !== carriedScopes) {
       writeJson(response, 409, { error: { code: 'grant_changed', message: words.grantChangedWhileAsked } })
       return
     }
@@ -1715,9 +1716,9 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     socket.once('close', () => options.onActivity?.({ kind: 'stream', device, open: false }))
   }
 
-  /** A carried grant's scopes as one string, whatever their order. */
-  function carriedScopesKey(scopes: readonly string[]): string {
-    return [...scopes].sort().join(' ')
+  /** A carried grant as one string, whatever the order of its scopes: whether it is an owner's, then its scopes. */
+  function carriedGrantKey(grant: CarriedDeviceGrant): string {
+    return [grant.owner ? 'owner' : 'client', ...[...grant.scopes].sort()].join(' ')
   }
 
   function closeRelaysFor(deviceId: string): void {

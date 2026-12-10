@@ -46,23 +46,43 @@ export type TailnetStudioHost = {
  * finds the container by that id among its own chat containers, and refuses
  * any other id: an SSH machine, a container made by hand and every other
  * machine stay unreachable. The server there admits the device by a ticket
- * that the desktop asks it for, with the device's grant cut to the carried
- * ceiling.
+ * that the desktop asks it for, with the grant that the device holds here
+ * (`carriedDeviceGrant`).
  */
 export type TailnetContainerRelay = {
   /** A device ticket on the container whose server has this environment id, or why there is none. Starts a stopped one. */
   ticket(
     environmentId: string,
-    device: { deviceId: string; name: string; scopes: StudioCarriedDeviceScope[] },
+    device: { deviceId: string; name: string } & CarriedDeviceGrant,
   ): Promise<{ ok: true; token: string; path: string } | { ok: false; code: string; message: string }>
   /** A fresh stream to that container's window listener (the front door's `ws`). */
   open(environmentId: string): Promise<Duplex>
 }
 
-/** What a paired device may do on a chat container that this desktop carries it to: its own scopes here, cut to the carried ceiling. */
-export function carriedDeviceScopes(device: TailnetDevice): StudioCarriedDeviceScope[] {
+/** What a paired device may do on a chat container that this desktop carries it to. */
+export type CarriedDeviceGrant = { owner: boolean; scopes: StudioCarriedDeviceScope[] }
+
+/**
+ * What a paired device may do on a chat container that this desktop carries
+ * it to: what it may do here, no less and no more (owner ruling 2026-12-10).
+ * A chat in such a container is one of this desktop's chats that runs
+ * elsewhere, so a device does there what it does in any chat here. The owner's
+ * own device here (`machine:operate`) is the owner's own there too, which
+ * gives it a terminal, git and the rest of an owner's methods in the
+ * container. That is safe because the container is the sandbox: it holds only
+ * its clone and the logins that every container on its host shares, and the
+ * device already holds every one of those rights on this desktop, which is the
+ * less protected machine and can reach the container itself. A device that is
+ * not the owner's own here is not the owner's own there, and holds the same
+ * scopes there as here, never one more. Deciding who else reaches a machine
+ * (`access:manage`) is no device's here, so it is no device's there.
+ */
+export function carriedDeviceGrant(device: TailnetDevice): CarriedDeviceGrant {
   const held = new Set<string>(tailnetDeviceStudioScopes(device.scopes))
-  return STUDIO_CARRIED_DEVICE_SCOPES.filter((scope) => held.has(scope))
+  return {
+    owner: tailnetDeviceIsOwners(device.scopes),
+    scopes: STUDIO_CARRIED_DEVICE_SCOPES.filter((scope) => held.has(scope)),
+  }
 }
 
 /** A device's client id on the Studio protocol: its own, kept apart from apps and browsers. */
