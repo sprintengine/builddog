@@ -105,6 +105,13 @@ export type SshEnvironmentsDeps = {
    * Studio it reached.
    */
   onRemoved?(saved: SavedSshEnvironment): void
+  /**
+   * Whether SSH machines are on this session (shared/ssh-preview.ts); on when
+   * not given. With them off, only the containers on this computer are listed
+   * and reached. The SSH machines' records, and the containers on them, stay
+   * saved untouched, nothing reaches them, and no SSH command runs.
+   */
+  sshMachines?: boolean
   log?(message: string): void
 }
 
@@ -279,7 +286,24 @@ export class SshEnvironments {
   }
 
   get(id: string): SavedSshEnvironment | null {
-    return this.saved.find((entry) => entry.id === id) ?? null
+    const entry = this.saved.find((each) => each.id === id)
+    return entry && this.shown(entry) ? entry : null
+  }
+
+  /** Whether SSH machines are off this session, so that only this computer's containers are reached. */
+  private sshOff(): boolean {
+    return this.deps.sshMachines === false
+  }
+
+  /** Whether a record is reached this session: every one, or with SSH machines off only a container on this computer. */
+  private shown(entry: SavedSshEnvironment): boolean {
+    return !this.sshOff() || entry.container?.host.kind === 'local'
+  }
+
+  /** Whether a saved record is kept out of reach because SSH machines are off this session. */
+  hidden(id: string): boolean {
+    const entry = this.saved.find((each) => each.id === id)
+    return entry !== undefined && !this.shown(entry)
   }
 
   /**
@@ -290,6 +314,7 @@ export class SshEnvironments {
   hostRunner(host: ContainerHost): HostRunner {
     if (host.kind === 'local') return this.deps.localRunner ?? localHostRunner()
     return (script, options = {}) => {
+      if (this.sshOff()) throw new Error(copy.main.environments.ssh.sshEnvironments.sshMachinesAreOff)
       const entry = this.get(host.machine)
       if (!entry || entry.container) throw new Error(copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo)
       // `sh -s`, the script on stdin (sshScriptBody); what the caller writes after it waits for `holdUntil`.
@@ -308,6 +333,7 @@ export class SshEnvironments {
 
   /** Make sure the dialogs ssh asks through are listening before an interactive host script runs. */
   async readyToAsk(): Promise<void> {
+    if (this.sshOff()) return
     await this.askpass()
   }
 
@@ -508,37 +534,40 @@ export class SshEnvironments {
   }
 
   list(): SshEnvironmentSummary[] {
-    return this.saved.map((saved) => {
-      const view = this.machines.get(saved.id)?.summary()
-      const preparing = this.preparing.get(saved.id)
-      // A container being made says what it is doing; one whose making was cut short says so.
-      if (preparing || (saved.container?.provisioning && !view))
+    return this.saved
+      .filter((saved) => this.shown(saved))
+      .map((saved) => {
+        const view = this.machines.get(saved.id)?.summary()
+        const preparing = this.preparing.get(saved.id)
+        // A container being made says what it is doing; one whose making was cut short says so.
+        if (preparing || (saved.container?.provisioning && !view))
+          return {
+            ...saved,
+            state: preparing ? 'starting' : 'failed',
+            stateText: preparing ?? copy.main.environments.ssh.sshEnvironments.itsMakingWasCutShort,
+            working: Boolean(preparing),
+            action: null,
+            server: null,
+            protocol: null,
+            notes: [],
+            gh: null,
+          }
         return {
           ...saved,
-          state: preparing ? 'starting' : 'failed',
-          stateText: preparing ?? copy.main.environments.ssh.sshEnvironments.itsMakingWasCutShort,
-          working: Boolean(preparing),
-          action: null,
-          server: null,
-          protocol: null,
-          notes: [],
-          gh: null,
+          state: view?.state ?? 'idle',
+          stateText: view?.stateText ?? copy.main.environments.ssh.sshEnvironments.notConnected,
+          working: view?.working ?? false,
+          action: view ? view.action : 'connect',
+          server: view?.server ?? null,
+          protocol: view?.protocol ?? null,
+          notes: view?.notes ?? [],
+          gh: view?.gh ?? null,
         }
-      return {
-        ...saved,
-        state: view?.state ?? 'idle',
-        stateText: view?.stateText ?? copy.main.environments.ssh.sshEnvironments.notConnected,
-        working: view?.working ?? false,
-        action: view ? view.action : 'connect',
-        server: view?.server ?? null,
-        protocol: view?.protocol ?? null,
-        notes: view?.notes ?? [],
-        gh: view?.gh ?? null,
-      }
-    })
+      })
   }
 
   async suggestions(): Promise<string[]> {
+    if (this.sshOff()) return []
     try {
       return configHostNames(await readFile(join(homedir(), '.ssh', 'config'), 'utf8'))
     } catch {
@@ -547,6 +576,7 @@ export class SshEnvironments {
   }
 
   async resolve(destination: string): Promise<SshResolveResult> {
+    if (this.sshOff()) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.sshMachinesAreOff }
     const parsed = parseDestination(destination)
     if (!parsed.ok) return parsed
     const resolved = await resolveDestination(this.ssh(), parsed.destination, {
@@ -936,6 +966,8 @@ export class SshEnvironments {
       recordOnly?: boolean
     } = {},
   ): Promise<SshEnvironmentResult & { containers?: string[] }> {
+    // A record kept out of reach while SSH machines are off is kept, not dropped as an unknown id would be.
+    if (this.hidden(id)) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.sshMachinesAreOff }
     const machine = this.machines.get(id)
     const saved = this.get(id)
     if (saved?.container && options.recordOnly) {

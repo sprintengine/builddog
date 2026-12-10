@@ -26,6 +26,7 @@ import { isMachinePath } from '../shared/machine-paths'
 import { workspaceProjectRootOf } from '../shared/worktree-paths'
 import { ownChatIdsHeld } from '../shared/workspace-sync'
 import { sessionSshPreview } from './environments/ssh/ssh-preview'
+import { containersOn } from '../shared/ssh-preview'
 import { cliTakesLaunchPlugins } from './agent-launch-render'
 import {
   appLaunchPluginsActive,
@@ -602,15 +603,17 @@ export function createAppServices(
   // server builds under plain Node (src/server/core/studio-core.ts); built here
   // because a chat's agent is handed this app's gateway and the launch
   // cap reads this app's terminals.
-  // SSH machines (phase 8), a preview off by default: with it off, none of
-  // this exists. Main holds their sessions, because their prompts are dialogs
-  // and the pane's forward is a session proxy.
+  // SSH machines (phase 8) and containers. Containers are always on, but on
+  // Windows itself, and SSH machines are a preview off by default. With
+  // neither, none of this exists. Main holds their sessions, because their
+  // prompts are dialogs and the pane's forward is a session proxy.
   // A machine removed, whoever asked: decided against every route once the
   // environment registry below exists (environment-removals.ts).
   let environmentRemovals: EnvironmentRemovals | null = null
-  const ssh: DesktopSsh | null = sessionSshPreview()
+  const ssh: DesktopSsh | null = containersOn(process.platform, sessionSshPreview())
     ? createDesktopSsh({
         version: platform.identity.version(),
+        sshMachines: sessionSshPreview(),
         server,
         onMachineRemoved: (saved) =>
           environmentRemovals?.removed({ kind: 'ssh', machine: saved.id }, saved.environmentId),
@@ -1217,7 +1220,9 @@ export function createAppServices(
       // An SSH machine's own window listener mints it, asked over main's
       // owner connection; the window's socket goes to main's loopback route.
       if (route.kind === 'ssh') {
-        if (!ssh)
+        // A chat on an SSH machine, or in a container on one, is refused as it
+        // was before containers were on while SSH machines are off.
+        if (!ssh || ssh.environments.hidden(route.machine))
           return { ok: false, code: 'unsupported_route', message: copy.main.appServices.sSHMachinesAreNotTurned }
         return ssh.environments.windowTicket(route.machine, { windowKey, origin })
       }
@@ -1506,7 +1511,7 @@ export function createAppServices(
   }
 
   return {
-    /** SSH machines (phase 8), when their preview is on this session. */
+    /** SSH machines (phase 8) and containers, when either is on this session. */
     ssh,
     /** Every Studio this desktop knows, by environment id, with its routes. */
     environments,
