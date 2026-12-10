@@ -145,10 +145,13 @@ async function makeHarness() {
   const reset = () =>
     useWorkspaceStore.setState({
       chatListView: 'all',
+      chatListRowStyle: 'full',
+      chatLineDetail: 'project',
       workspaces,
     } as never)
 
   return {
+    container,
     act,
     useWorkspaceStore,
     base,
@@ -257,4 +260,29 @@ test('a pick from the menu beside New chat regroups the list and is saved as the
   assert.equal(byStatus(), null)
   assert.ok(tree()!.querySelector('section header'), 'folders, one header per project')
   assert.equal(useWorkspaceStore.getState().chatListView, 'projects')
+})
+
+test('by connection files every chat under the machine it runs on, this computer first', async () => {
+  const { useWorkspaceStore, render, tree, idsIn } = harness
+  useWorkspaceStore.setState({ chatListView: 'machines' } as never)
+  await render()
+  const section = tree()!.querySelector('section[aria-label="Chats by connection"]')
+  assert.ok(section, 'the stream is drawn as the by-connection list')
+  const fold = section.querySelector<HTMLButtonElement>('button[aria-controls^="ws-connection-"]')
+  assert.match(fold?.textContent ?? '', /This computer\s*4/u, 'one fold for this computer, with its count')
+  assert.deepEqual(idsIn(section), ['w1', 'w2', 'w3', 'w4'], "in the stream's own order, newest message first")
+})
+
+test('one line per chat: the project before the title as chosen, and no line under it', async () => {
+  const { container, useWorkspaceStore, render, settle } = harness
+  useWorkspaceStore.setState({ chatListRowStyle: 'line', chatLineDetail: 'project' } as never)
+  await render()
+  const row = () => container.querySelector<HTMLElement>('[role="treeitem"][data-workspace-id="w1"]')!
+  assert.equal(row().querySelectorAll(':scope > div.h-5').length, 0, 'no project line above the title')
+  assert.match(row().textContent ?? '', /projA/u, 'the project is said on the title line')
+
+  useWorkspaceStore.setState({ chatLineDetail: 'title' } as never)
+  await settle()
+  assert.doesNotMatch(row().textContent ?? '', /projA/u, 'the title alone, when that is the choice')
+  assert.match(row().textContent ?? '', /Alpha/u)
 })

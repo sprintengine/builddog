@@ -234,6 +234,8 @@ import {
   BranchChip,
   ChatJumpHint,
   ProjectLine,
+  ConnectionFoldRow,
+  LineProject,
   MachineRowGlyph,
   RemoteLastKnownMark,
   ScheduledRunGlyph,
@@ -246,6 +248,7 @@ import {
   type FlatProjectLine,
   type RowMachine,
 } from './sidebar/rowParts'
+import { sectionChatsByConnection } from './sidebar/connectionSections'
 import { TerminalLineView } from './sidebar/TerminalLineView'
 import { chatMenuTooltips } from './sidebar/chatMenuTooltips'
 import {
@@ -1945,6 +1948,8 @@ function WorkspaceSidebar({
   // menu folds into a glyph on New chat's own row, the way the scheduled
   // clock does, and Settings keeps the default.
   const chatListView = useWorkspaceStore((s) => s.chatListView)
+  const chatListRowStyle = useWorkspaceStore((s) => s.chatListRowStyle)
+  const chatLineDetail = useWorkspaceStore((s) => s.chatLineDetail)
 
   const groupByKey = useMemo(() => {
     const map = new Map<string, FolderGroup>()
@@ -3060,7 +3065,7 @@ function WorkspaceSidebar({
   // the Snoozed shelf, when it wakes where the idle time would be.
   const renderRemoteConversationRow = (
     conversation: RemoteConversation,
-    options?: { flatProject?: FlatProjectLine; snoozed?: boolean; keyPrefix?: string },
+    options?: { flatProject?: FlatProjectLine; snoozed?: boolean; keyPrefix?: string; inConnectionFold?: boolean },
   ) => {
     const rowKey = `${options?.keyPrefix ?? ''}remote-session-${conversation.key}`
     const open = () => onOpenRemoteSession?.(openSpecOfConversation(conversation))
@@ -3071,6 +3076,11 @@ function WorkspaceSidebar({
     const scheduledAgentId = conversation.scheduledAgentId
     const working = conversation.activity === 'working'
     const flatProject = options?.flatProject ?? null
+    // One line per chat, as a local row draws it (`WorkspaceRow`).
+    const oneLine = chatListRowStyle === 'line'
+    const lineProject = oneLine && (chatLineDetail === 'project' || chatLineDetail === 'both') ? flatProject : null
+    const lineMachine =
+      oneLine && !options?.inConnectionFold && (chatLineDetail === 'connection' || chatLineDetail === 'both')
     const starred = conversation.highlight?.starred === true
     const highlighted = hasHighlightOverride(conversation.highlight)
     const asleepUntil = options?.snoozed ? conversation.snoozedUntil : null
@@ -3214,7 +3224,7 @@ function WorkspaceSidebar({
         } ${surface} ${FOCUS_RING_CLASS}`}
         role="treeitem"
       >
-        {flatProject ? (
+        {flatProject && !oneLine ? (
           <ProjectLine project={flatProject} machine={machine}>
             {flatSeat}
           </ProjectLine>
@@ -3234,7 +3244,14 @@ function WorkspaceSidebar({
             {/* In the tree the project header is above and carries no machine,
                 so the row wears the glyph; in the flat stream the project line
                 already wears it, right of the folder icon. */}
-            {flatProject ? null : <MachineRowGlyph machine={machine} />}
+            {oneLine ? (
+              lineMachine ? (
+                <MachineRowGlyph machine={machine} />
+              ) : null
+            ) : flatProject ? null : (
+              <MachineRowGlyph machine={machine} />
+            )}
+            {lineProject ? <LineProject project={lineProject} /> : null}
             {/* A schedule over there started this chat: the clock its own
                 machine's row wears beside the title, in both shapes of the list. */}
             {scheduledAgentId ? <ScheduledRunGlyph scheduledAgentId={scheduledAgentId} /> : null}
@@ -3301,11 +3318,12 @@ function WorkspaceSidebar({
               <span className="sr-only">{appCopy.workspace.workspaceSidebar.finishedWhileYouWereAway}</span>
             ) : null}
           </ConversationPeekPopover>
+          {oneLine ? flatSeat : null}
         </div>
         {/* One line per agent, the way a local chat draws its chats.
             `disambiguate` is what makes a row of three say WHICH of them is
             the one waiting on a person. */}
-        {lines.map((line, index) => (
+        {(oneLine ? [] : lines).map((line, index) => (
           <TerminalLineView
             key={line.key}
             line={line}
@@ -3644,7 +3662,7 @@ function WorkspaceSidebar({
   // while nobody was looking. By date cuts it, in the same order, into a fold
   // per day the person last wrote in (`sidebar/dateSections.ts`), each open
   // until they close it.
-  const renderChatStream = (view: 'status' | 'date' | 'all') => {
+  const renderChatStream = (view: 'status' | 'date' | 'machines' | 'all') => {
     const byStatus = view === 'status'
     const snoozedRows = sortByWake(localRailWorkspaces.filter((w) => !isShelved(w) && isAsleep(w)))
     const streamRows = sortWorkspacesByUserMessage(
@@ -3656,14 +3674,19 @@ function WorkspaceSidebar({
     const sleeping = sleepingByWake(snoozedRows, sleepingRemote)
     const snoozeExpanded = expandedShelves[ALL_CHATS_SNOOZE_SHELF_KEY] === true
     const stream = interleaveChats(streamRows, remoteStream, chatRecency)
+    // Under a By connection fold the fold names the machine, so a row does
+    // not say it again.
+    const inConnectionFold = view === 'machines'
     const renderStreamRow = (entry: ChatListEntry) =>
       entry.kind === 'local'
         ? renderWorkspaceRow(entry.workspace, keyOf(entry.workspace), {
             keyPrefix: 'all-',
             flatProject: flatProjectOf(entry.workspace),
+            inConnectionFold,
           })
         : renderRemoteConversationRow(entry.conversation, {
             flatProject: flatProjectOfRemote(entry.conversation),
+            inConnectionFold,
           })
     return (
       <section
@@ -3674,9 +3697,33 @@ function WorkspaceSidebar({
             ? appCopy.workspace.workspaceSidebar.chatsByStatus
             : view === 'date'
               ? appCopy.workspace.workspaceSidebar.chatsByDate
-              : appCopy.workspace.workspaceSidebar.allChats
+              : view === 'machines'
+                ? appCopy.workspace.workspaceSidebar.chatsByConnection
+                : appCopy.workspace.workspaceSidebar.allChats
         }
       >
+        {view === 'machines'
+          ? sectionChatsByConnection(stream).map(({ connection, entries }) => {
+              const shelfKey = `connection:${connection.key}`
+              const shelfId = `ws-connection-${connection.key.replace(/[^a-z0-9]+/giu, '-')}`
+              const expanded = expandedShelves[shelfKey] !== false
+              return (
+                <React.Fragment key={shelfKey}>
+                  <ConnectionFoldRow
+                    machine={connection.machine}
+                    machineName={connection.name}
+                    count={entries.length}
+                    expanded={expanded}
+                    controlsId={shelfId}
+                    onToggle={() => setExpandedShelves((prev) => ({ ...prev, [shelfKey]: !expanded }))}
+                  />
+                  <div id={shelfId} role="group" hidden={!expanded}>
+                    {expanded ? entries.map(renderStreamRow) : null}
+                  </div>
+                </React.Fragment>
+              )
+            })
+          : null}
         {view === 'date'
           ? sectionChatsByDate(stream, now).map(({ section, entries }) => {
               const expanded = expandedShelves[dateSectionShelfKey(section)] !== false
@@ -3704,7 +3751,9 @@ function WorkspaceSidebar({
                 </React.Fragment>
               )
             })
-          : (byStatus ? orderByStatus(stream, statusRankOf) : stream).map(renderStreamRow)}
+          : view === 'machines'
+            ? null
+            : (byStatus ? orderByStatus(stream, statusRankOf) : stream).map(renderStreamRow)}
         {byStatus ? renderStatusWorkingShelf() : null}
         {sleeping.length > 0 ? (
           <>
@@ -4718,6 +4767,11 @@ type WorkspaceRowOptions = {
    * tree, where the header says the project once for all its chats.
    */
   flatProject?: FlatProjectLine
+  /**
+   * The row sits under a By connection fold, which names its machine, so a
+   * one-line row leaves the machine out even where it would show it.
+   */
+  inConnectionFold?: boolean
 }
 
 const NO_SESSIONS: TerminalSessionSnapshot[] = []
@@ -4747,6 +4801,7 @@ function rowOptionsEqual(left: WorkspaceRowOptions, right: WorkspaceRowOptions):
   return (
     left.keyPrefix === right.keyPrefix &&
     left.snoozed === right.snoozed &&
+    left.inConnectionFold === right.inConnectionFold &&
     (a === b ||
       (a !== undefined &&
         b !== undefined &&
@@ -4916,6 +4971,17 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   const rowMachineName = chatMachineName(null, workspace.hostId) // chat-locality-allow: the row's name for where its terminals run
   const rowMachine: RowMachine | null =
     rowMachineName && workspaceMachineRef ? { ref: workspaceMachineRef, name: rowMachineName } : null
+  // One line per chat (owner request 2026-12-10): the title, with the project
+  // or the machine before it as the person chose, and the seat at its end.
+  // The lines under the title go, and the peek that opens on hover carries
+  // what they said. The machine never shows under a By connection fold, which
+  // already names it, and the project only where the row has no folder
+  // header above it to say it.
+  const oneLine = useWorkspaceStore((s) => s.chatListRowStyle) === 'line'
+  const lineDetail = useWorkspaceStore((s) => s.chatLineDetail)
+  const lineProject = oneLine && (lineDetail === 'project' || lineDetail === 'both') ? flatProject : null
+  const lineMachine =
+    oneLine && !options?.inConnectionFold && (lineDetail === 'connection' || lineDetail === 'both') ? rowMachine : null
   // A chat whose agent has Studio watching a pull request reads as working
   // between its turns, the way a chat with a monitor running does: it is
   // waiting to be woken, not done. Its seat wears the working mark, and Settle
@@ -5413,7 +5479,14 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       {/* Where the row runs, when it is not here. In the flat stream the
           project line above already carries this mark after the project's
           name, so the title does not say it twice. */}
-      {rowMachine && !flatProject ? <MachineRowGlyph machine={rowMachine} /> : null}
+      {oneLine ? (
+        lineMachine ? (
+          <MachineRowGlyph machine={lineMachine} />
+        ) : null
+      ) : rowMachine && !flatProject ? (
+        <MachineRowGlyph machine={rowMachine} />
+      ) : null}
+      {lineProject ? <LineProject project={lineProject} dim={emphasis === 'quiet'} /> : null}
       {/* A schedule started this chat. Beside the title in both shapes of the
           list: the project line says where a chat is, not how it began. */}
       {isScheduledRunChat(workspace) ? <ScheduledRunGlyph scheduledAgentId={workspace.scheduledAgentId} /> : null}
@@ -5568,7 +5641,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
           header that names the project (reversed 2026-09-02 for
           exactly this — a project's mark once per chat is repetition), and
           this line is a row's filing, not a heading. */}
-      {flatProject ? (
+      {flatProject && !oneLine ? (
         <ProjectLine
           project={flatProject}
           // A chat on another machine wears that machine's mark here too: in
@@ -5669,7 +5742,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
           the two diverged the moment a lineless row could have a line 2,
           and asking the wrong one drew the glyph twice on any row whose
           module hands it one. */}
-        {rowLines.lines.length > 0 && runGlyph && runGlyphLabel ? (
+        {!oneLine && rowLines.lines.length > 0 && runGlyph && runGlyphLabel ? (
           <RowTooltip content={runGlyphLabel}>
             <LifecycleGlyph state={runGlyph.state} live={runGlyph.live} label={runGlyphLabel} />
           </RowTooltip>
@@ -5677,9 +5750,9 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
         {/* A lineless row has no line to carry the seat, so it keeps it
           here — the one-liner it always was. Never in the flat stream,
           where the project line above already took it. */}
-        {metaHasSubstance || flatProject ? null : statusSeat}
+        {oneLine ? statusSeat : metaHasSubstance || flatProject ? null : statusSeat}
       </div>
-      {parkedLine ? (
+      {parkedLine && !oneLine ? (
         // The same line container a terminal's line uses, so a parked
         // worktree row is exactly as tall as a live one and its seat sits
         // where every other seat sits.
@@ -5709,7 +5782,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
           {flatProject ? null : statusSeat}
         </div>
       ) : null}
-      {rowLines.lines.map((line, index) => {
+      {(oneLine ? [] : rowLines.lines).map((line, index) => {
         // An agent line's ±count is that agent's own work, so pressing it
         // opens that agent's changelist. The agent id comes from the row's
         // sessions rather than from the line, because a line is a drawing of
@@ -5745,7 +5818,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
           />
         )
       })}
-      {visibleConversations.map((session, index) => {
+      {(oneLine ? NO_CONVERSATIONS : visibleConversations).map((session, index) => {
         const mark = conversationLineMark(session)
         return (
           <div
@@ -5818,7 +5891,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
           </div>
         )
       })}
-      {rowLines.overflow > 0 ? (
+      {!oneLine && rowLines.overflow > 0 ? (
         <div
           className={`flex h-5 items-center text-micro ${
             emphasis === 'quiet' ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-muted)]'

@@ -989,7 +989,18 @@ export interface SettingsSliceState {
   // both in Settings ▸ Appearance and from the rail's grouping menu beside New
   // chat: it is how this person reads their work, so a pick from either is
   // kept, and every window opens in it (owner request 2026-12-06).
+  // `machines` is the stream cut into a fold per connection, this computer's
+  // chats first and then each machine they run on (owner request 2026-12-10).
   chatListView: ChatListView
+  // How tall each chat's row is: `full` is the row with its lines under the
+  // title, `line` is one line per chat, with everything else in the peek that
+  // opens on hover (owner request 2026-12-10). Kept beside `chatListView` for
+  // the same reason, and set from the same two places.
+  chatListRowStyle: ChatListRowStyle
+  // What a one-line row shows before its title: nothing, the project, the
+  // connection, or both. The title always shows. Read only while
+  // `chatListRowStyle` is `line`.
+  chatLineDetail: ChatLineDetail
   sidebarCollapsed: boolean
   // User-resizable expanded width of the workspace sidebar, in px. Persisted so
   // the rail reopens at the width the user dragged it to. Only meaningful while
@@ -1026,14 +1037,30 @@ export interface SettingsSliceState {
 }
 
 // The shapes the chat rail can take. See `chatListView` above.
-export type ChatListView = 'projects' | 'status' | 'date' | 'all'
+export type ChatListView = 'projects' | 'status' | 'date' | 'machines' | 'all'
 
 export function isChatListView(value: unknown): value is ChatListView {
-  return value === 'projects' || value === 'status' || value === 'date' || value === 'all'
+  return value === 'projects' || value === 'status' || value === 'date' || value === 'machines' || value === 'all'
+}
+
+// How tall a chat's row is. See `chatListRowStyle` above.
+export type ChatListRowStyle = 'full' | 'line'
+
+export function isChatListRowStyle(value: unknown): value is ChatListRowStyle {
+  return value === 'full' || value === 'line'
+}
+
+// What a one-line row shows beside its title. See `chatLineDetail` above.
+export type ChatLineDetail = 'title' | 'project' | 'connection' | 'both'
+
+export function isChatLineDetail(value: unknown): value is ChatLineDetail {
+  return value === 'title' || value === 'project' || value === 'connection' || value === 'both'
 }
 
 export interface SettingsSliceActions {
   setChatListView: (view: ChatListView) => void
+  setChatListRowStyle: (style: ChatListRowStyle) => void
+  setChatLineDetail: (detail: ChatLineDetail) => void
   setSidebarCollapsed: (collapsed: boolean) => void
   setSidebarWidth: (width: number) => void
   setWorkspacePaneWidth: (width: number) => void
@@ -1307,6 +1334,8 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     activeModalSurface: null,
     activeModalSurfaceWorkspaceId: null,
     chatListView: 'all',
+    chatListRowStyle: 'full',
+    chatLineDetail: 'project',
     sidebarCollapsed: false,
     sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
     workspacePaneWidth: WORKSPACE_ASIDE_DEFAULT_WIDTH,
@@ -1320,6 +1349,16 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     setChatListView: (view) =>
       set((state) => {
         state.chatListView = view
+      }),
+
+    setChatListRowStyle: (style) =>
+      set((state) => {
+        state.chatListRowStyle = style
+      }),
+
+    setChatLineDetail: (detail) =>
+      set((state) => {
+        state.chatLineDetail = detail
       }),
 
     setSidebarCollapsed: (collapsed) =>
