@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
@@ -219,6 +220,18 @@ export function NewChatScreen({
   // the same setting there, so a desktop that offers none offers none here.
   const [inContainer, setInContainer] = useState(false);
   const containerOffered = offers.chatContainers;
+  // Whether New is still the screen in front. A container can take many
+  // minutes to make, and a person who has left New meanwhile is not pulled
+  // into the chat when it is ready: it is in the list.
+  const inFront = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      inFront.current = true;
+      return () => {
+        inFront.current = false;
+      };
+    }, []),
+  );
   useEffect(() => {
     if (!containerOffered) setInContainer(false);
   }, [containerOffered]);
@@ -562,7 +575,7 @@ export function NewChatScreen({
     const thread = threadFromLaunch(result.conversation, { now: Date.now(), permissionPreset: preset ?? undefined });
     markChatOpened(chatOpenedKey(deviceId, thread.agentId));
     setState({ status: "editing" });
-    onStarted(deviceId, thread);
+    if (inFront.current) onStarted(deviceId, thread);
   };
 
   // `worktree: false` is "Start without a worktree", after the desktop could
