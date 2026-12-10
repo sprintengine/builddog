@@ -5,8 +5,8 @@ import { copy } from '../../../shared/copy'
 
 // Lazy so the editor panel's own code only loads when the panel renders —
 // never, when the module is disabled. Monaco is not behind this boundary: it is
-// loaded at boot (utils/monacoRuntime.ts), so the panel opens onto an editor
-// that is already there.
+// fetched after the window's first paint (utils/monacoLoader.ts), and the
+// editor holds its place until it is there.
 const EditorPanel = React.lazy(() => import('../components/panels/EditorPanel'))
 
 // Dev Tools (file explorer + editor) as a renderer-only

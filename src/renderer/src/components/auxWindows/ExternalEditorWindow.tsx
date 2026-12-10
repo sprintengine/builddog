@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import MonacoEditor from '@monaco-editor/react'
+import MonacoEditor from '../editor/MonacoEditor'
 import type * as Monaco from 'monaco-editor'
 import { detectLanguage } from '../../utils/files'
 import {

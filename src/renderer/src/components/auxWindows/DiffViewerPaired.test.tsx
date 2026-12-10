@@ -19,7 +19,7 @@ import { DiffViewer } from './DiffViewer'
 // machine says the checkout moved, and lines quoted into that chat.
 
 // Monaco needs a canvas; the diff it would draw is its two texts.
-vi.mock('@monaco-editor/react', () => ({
+vi.mock('../editor/MonacoEditor', () => ({
   DiffEditor: (props: { original: string; modified: string }) => (
     <div data-diff-editor="" data-original={props.original} data-modified={props.modified} />
   ),

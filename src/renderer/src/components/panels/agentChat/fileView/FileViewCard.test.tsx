@@ -16,7 +16,10 @@ import type { TranscriptToolEntry } from '../conversationProjection'
 import { FileViewCard } from './FileViewCard'
 import { FILE_VIEW_SAVE_PAUSE_MS, fileViewFiles, fileViewHeightLines, fileViewTabLabels } from './fileViewModel'
 
-vi.mock('@monaco-editor/react', () => import('../../../../../../../tests/fake-monaco-editor'))
+vi.mock('../../../editor/MonacoEditor', () => import('../../../../../../../tests/fake-monaco-editor'))
+// Whether this window serves the app's own Monaco, as main.tsx marks it at boot.
+const monacoHere = vi.hoisted(() => ({ served: true }))
+vi.mock('../../../../utils/monacoLoader', () => ({ monacoServedHere: () => monacoHere.served }))
 
 // The files an agent showed with `file.view`: an editor of each, in tabs,
 // saved through the chat's own Studio after a pause or on Cmd/Ctrl+S, never
@@ -65,8 +68,7 @@ let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
-  // As the app's Monaco sets it when the window boots (utils/monacoRuntime.ts).
-  ;(globalThis as { MonacoEnvironment?: unknown }).MonacoEnvironment = {}
+  monacoHere.served = true
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -265,7 +267,7 @@ test('a view that cannot change the chat shows the file read only, and saves not
 })
 
 test('a window without the app’s Monaco (an embedded chat) keeps the tool row', async () => {
-  delete (globalThis as { MonacoEnvironment?: unknown }).MonacoEnvironment
+  monacoHere.served = false
   const disk: Disk = new Map([[APP, { text: 'code\n', hash: 'a0' }]])
   await render(toolShowing([{ path: APP, name: 'app.ts' }]), fakeTransport(disk, []))
   expect(container.textContent).toBe('tool row')

@@ -376,6 +376,29 @@ export type EnvironmentChatCreated = MeshCreateConversationResult & {
 }
 
 /**
+ * Resolves once a new chat's feed shows a message from the person, which
+ * means that its first message was taken and its turn has begun.
+ */
+function firstMessageTaken(
+  client: StudioClient,
+  chat: { workspaceId: string; agentId: string },
+): { promise: Promise<void>; stop: () => void } {
+  let stop: () => void = () => undefined
+  const promise = new Promise<void>((resolve) => {
+    const isFromPerson = (event: { type: string }) => event.type === 'user_message'
+    stop = client.conversations.follow(chat, undefined, (frame) => {
+      if (
+        frame.type === 'event'
+          ? isFromPerson(frame.event)
+          : frame.type === 'snapshot' && frame.page.events.some(isFromPerson)
+      )
+        resolve()
+    })
+  })
+  return { promise, stop: () => stop() }
+}
+
+/**
  * Start a chat agent on another environment, the one way New chat starts one
  * anywhere but this computer. It runs there, in that machine's conversation
  * runtime; a pane here follows it by the address this answers. With
@@ -429,19 +452,24 @@ export async function createEnvironmentChat(
     if (images.length === 0) return { created, first: null, environmentId }
     // The first message, with its pictures, the way a chat here sends one.
     const sessionId = created.conversation.sessionId
-    const first = sessionId
-      ? await createStudioConversationParts(async () => client)
-          .send({
-            sessionId,
-            message: launch.prompt ?? '',
-            attachments: images,
-            ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),
-          })
-          .then(
-            (sent) => (sent.ok ? null : sent.message),
-            (error: unknown) => (error instanceof Error ? error.message : String(error)),
-          )
-      : copy.studio.environmentDiscovery.theChatDidNotStart
+    if (!sessionId) return { created, first: copy.studio.environmentDiscovery.theChatDidNotStart, environmentId }
+    const sent = createStudioConversationParts(async () => client)
+      .send({
+        sessionId,
+        message: launch.prompt ?? '',
+        attachments: images,
+        ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),
+      })
+      .then(
+        (answer) => (answer.ok ? null : answer.message),
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      )
+    // A send is answered only when its turn ends, which can be many minutes
+    // later. The chat has started once its feed shows the person's message,
+    // so the window opens it then. A send that is refused before that, such
+    // as a picture that is too large, still says why.
+    const taken = firstMessageTaken(client, created.conversation)
+    const first = await Promise.race([sent, taken.promise.then(() => null)]).finally(taken.stop)
     return { created, first, environmentId }
   }
   const ask = (options: { timeoutMs: number; fresh?: boolean }) =>

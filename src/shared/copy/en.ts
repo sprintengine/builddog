@@ -1030,6 +1030,13 @@ export const en = {
       closeFind: 'Close find',
     },
   },
+  editor: {
+    // src/renderer/src/components/editor/MonacoEditor.tsx
+    monacoEditor: {
+      theEditorCouldNotLoad: 'The editor could not load.',
+      tryAgain: 'Try again',
+    },
+  },
   hooks: {
     // src/renderer/src/hooks/useDeleteSettledChats.tsx
     useDeleteSettledChats: {

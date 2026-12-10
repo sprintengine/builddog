@@ -36,8 +36,8 @@ import { defaultDiffSource } from './defaultDiffSource'
 
 const FileExplorer = React.lazy(() => import('../../panels/FileExplorer'))
 const PlainTerminalPanel = React.lazy(() => import('../../panels/PlainTerminalPanel'))
-// The diff viewer's own UI (Monaco itself is loaded at boot, see
-// utils/monacoRuntime.ts); lazy so a pane without a Diff tab never evaluates it.
+// The diff viewer's own UI (Monaco itself is fetched after the first paint, see
+// utils/monacoLoader.ts); lazy so a pane without a Diff tab never evaluates it.
 const DiffViewer = React.lazy(() =>
   import('../../auxWindows/DiffViewer').then((module) => ({ default: module.DiffViewer })),
 )
