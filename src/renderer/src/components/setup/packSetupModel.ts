@@ -30,15 +30,19 @@ export type SetupExtensionChoice = {
 }
 
 /**
- * The extensions that setup offers: every one that a catalogue lists and that
- * this copy of the app can install, each once. One that cannot be installed
- * here (too new, withdrawn, or installed from somewhere else) is left out
- * rather than shown as a card that does nothing.
+ * The extensions that setup offers: every one that the official catalogue
+ * lists and that this copy of the app can install, each once. A tick installs
+ * and approves an extension without showing its permissions, and that is
+ * consent enough only for the official catalogue, so the community one and
+ * the ones the person added are not offered here. One that cannot be
+ * installed here (too new, withdrawn, or installed from somewhere else) is
+ * left out rather than shown as a card that does nothing.
  */
 export function setupExtensionChoices(catalogues: readonly StudioCatalogueView[]): SetupExtensionChoice[] {
   const seen = new Set<string>()
   const choices: SetupExtensionChoice[] = []
   for (const catalogue of catalogues) {
+    if (catalogue.kind !== 'official') continue
     for (const listing of catalogue.entries) {
       if (seen.has(listing.id)) continue
       const state = installState(listing)

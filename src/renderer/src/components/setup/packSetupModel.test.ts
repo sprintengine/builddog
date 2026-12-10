@@ -142,7 +142,7 @@ function catalogue(id: string, entries: StudioCatalogueListing[]): StudioCatalog
   return { id, kind: id === 'official' ? 'official' : 'community', name: id, entries }
 }
 
-test('extension choices leave out what cannot be installed here, and list each extension once', () => {
+test('extension choices come from the official catalogue only, without what cannot be installed here', () => {
   const choices = setupExtensionChoices([
     catalogue('official', [
       listing('a.board'),
@@ -158,7 +158,6 @@ test('extension choices leave out what cannot be installed here, and list each e
     [
       ['official', 'a.board', false],
       ['official', 'a.mine', true],
-      ['community', 'b.radar', false],
     ],
   )
   assert.equal(choices[0]!.sentence, 'a.board adds a panel.')

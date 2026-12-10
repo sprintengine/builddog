@@ -12,12 +12,14 @@ import { setupExtensionChoices, type SetupExtensionChoice } from '../packSetupMo
 import { SetupNote, SetupOk, SetupTick } from '../parts'
 import { useSetupContinue, useSetupState, type SetupStep } from '../setupStep'
 
-// The extensions sub-step of the pack: the extensions that the app's extension
-// catalogues list, as Settings ▸ Extensions ▸ Browse reads them, one card
-// each. The app's built-in features are not here, because nothing needs to be
-// installed for them. A ticked card is installed when the person presses
+// The extensions sub-step of the pack: the extensions that the official
+// extension catalogue lists, as Settings ▸ Extensions ▸ Browse reads it, one
+// card each. The app's built-in features are not here, because nothing needs
+// to be installed for them. A ticked card is installed when the person presses
 // Done, approved and switched on, because ticking it is the person's yes: the
-// step's sentence says that what is turned on here is installed.
+// step's sentence says that what is turned on here is installed. That yes is
+// enough only for the official catalogue, so community extensions are added
+// from Settings, where their permissions show.
 
 const words = copy.setup.extensions
 
@@ -73,13 +75,20 @@ function ExtensionsBody() {
   const toggle = (id: string): void =>
     setTicked((previous) => (previous.includes(id) ? previous.filter((other) => other !== id) : [...previous, id]))
 
-  // Nothing is said until the catalogues' last copies are read, so the step
-  // does not flash an empty answer while they load.
-  if (catalogues.catalogues.length === 0)
-    return catalogues.error ? <SetupNote>{words.couldNotRead(catalogues.error)}</SetupNote> : null
+  // On a first run the last copies are all unread and empty while the real
+  // read runs, so the step says it is reading rather than that there is none.
+  const reading =
+    catalogues.loading ||
+    catalogues.catalogues.length === 0 ||
+    catalogues.catalogues.every((catalogue) => catalogue.unread)
+  if (choices.length === 0 && catalogues.error && !catalogues.loading)
+    return <SetupNote>{words.couldNotRead(catalogues.error)}</SetupNote>
+  if (choices.length === 0 && reading) return <SetupNote>{words.reading}</SetupNote>
 
   if (choices.length === 0) {
-    const failure = catalogues.catalogues.find((catalogue) => catalogue.error && !catalogue.unread)?.error
+    const failure = catalogues.catalogues.find(
+      (catalogue) => catalogue.kind === 'official' && catalogue.error && !catalogue.unread,
+    )?.error
     return <SetupNote>{failure ? words.couldNotRead(failure) : words.nothingYet}</SetupNote>
   }
 

@@ -13285,6 +13285,7 @@ export const en = {
       name: 'Extensions',
       summary: 'Add panels and tools to the app.',
       nothingYet: 'There are no extensions to add yet.',
+      reading: 'Reading the extension catalogue.',
       couldNotRead: (message: string) => `The extension catalogue could not be read. ${message}`,
       couldNotInstall: (name: string, message: string) => `${name} could not be installed. ${message}`,
       installed: 'Installed',
