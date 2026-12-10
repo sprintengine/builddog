@@ -3394,26 +3394,6 @@ body[data-selection-pane-focused]
   content: none;
 }
 
-/* A workspace with one tab shows the chat's title in the pill, with no close
-   (`data-tab-single`, WorkspaceLayout), so that the chat can be told by its
-   title while the chat list is hidden. Plain text read badly: the conversation
-   scrolled under it, and the title looked like a stray line of the chat
-   (owner ruling 2026-12-10, which brings back the pill of 2026-12-09's ruling
-   but keeps its "no close"). */
-.flexlayout__layout .flexlayout__tab_button:has([data-tab-single]) .flexlayout__tab_button_leading,
-.flexlayout__layout .flexlayout__tab_button:has([data-tab-single]) .flexlayout__tab_button_trailing {
-  display: none;
-}
-
-/* The title's pill has no close for the "+" to tuck under, so the "+" that
-   hovering the title slides out is a whole pill of its own beside it. */
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-tab-single]) .flexlayout__tab_toolbar_sticky_buttons_container {
-  --band-plus-tuck: 0px;
-  margin-left: var(--sem-space-2xs);
-  border-left: 1px solid var(--border-default);
-  border-radius: 999px;
-}
-
 /* A title too long for its tab fades out at the tab's edge and slides under the
    pointer (`.truncate`). FlexLayout's content box would otherwise hold the
    whole title's width and push it past the tab's end. */
