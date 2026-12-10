@@ -8195,6 +8195,11 @@ export const en = {
       waitingForMachineToList: (machineName: unknown) => `Waiting for ${machineName} to list this chat…`,
       showingLastKnownConversation: (machineName: unknown, savedAt: unknown) =>
         `${machineName} is not connected. Showing the conversation as of ${savedAt}.`,
+      containerStoppedShowingLastKnown: (savedAt: string) =>
+        `This chat's container is stopped while the chat rests. Showing the conversation as of ${savedAt}.`,
+      containerStartingShowingLastKnown: (savedAt: string) =>
+        `Starting this chat's container. Showing the conversation as of ${savedAt}.`,
+      startContainer: 'Start',
       connectingShowingLastKnown: (machineName: unknown, savedAt: unknown) =>
         `Connecting to ${machineName}. Showing the conversation as of ${savedAt}.`,
       turnedAwayShowingLastKnown: (machineName: unknown, savedAt: unknown) =>

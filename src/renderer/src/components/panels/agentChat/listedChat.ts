@@ -50,6 +50,8 @@ import { pairedForkOpener } from './forkFromHere'
 import type { PaneChat } from './paneChat'
 import { createPairedChatTransport, pairedCommandsKey } from './pairedChat'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { chatContainerOfRoute } from '../../../studio/chatContainers'
+import { useEnvironments } from '../../../hooks/useEnvironments'
 
 // A chat this window keeps no record of (a paired desktop's), as the one chat
 // pane reads it (`AgentChatView`): what its environment lists of it.
@@ -105,7 +107,11 @@ function remoteConversationReadiness(
   access: MeshConversationAccess | null,
   machineName: string,
   refusal: EnvironmentRefusal | undefined,
+  resting = false,
 ): ChatReadiness {
+  // A chat's own container that rests is stopped, not away: a message sent
+  // starts it, and goes once it answers (`chatContainers.ts`).
+  if (link !== 'live' && resting && access === 'operate') return { kind: 'ready' }
   // A machine whose Studio is from before the protocol (it speaks only the
   // older paired lane) cannot be followed from here until it is updated, nor
   // one this app is too old for, nor by a pairing it no longer admits: said in
@@ -572,9 +578,11 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     [liveSession, thread, key, features, modelSwitch],
   )
   const engine = useMemo(() => remoteConversationEngine(thread, modelSwitch), [thread, modelSwitch])
+  const environments = useEnvironments()
+  const resting = chatContainerOfRoute(route, environments)?.stopped === true
   const readiness = useMemo(
-    () => remoteConversationReadiness(link, access, machineName, refusal),
-    [link, access, machineName, refusal],
+    () => remoteConversationReadiness(link, access, machineName, refusal, resting),
+    [link, access, machineName, refusal, resting],
   )
   const binding = useMemo<ChatBinding>(
     () => ({
