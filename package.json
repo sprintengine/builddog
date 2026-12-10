@@ -79,6 +79,7 @@
     "measure:launch-size": "node scripts/perf/check-launch-size.mjs",
     "measure:ab": "node scripts/perf/ab.mjs",
     "measure:wire": "node scripts/measure-wire.mjs",
+    "measure:memory": "node scripts/measure-memory.mjs",
     "smoke:studio-server": "node scripts/smoke-studio-server.mjs",
     "report:source-size": "node scripts/report-source-size.mjs",
     "report:copy": "node scripts/report-copy.mjs",

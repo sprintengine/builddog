@@ -25,9 +25,16 @@
 // Neither can purge the OS page cache, so run 1 of a `fresh` series after a
 // build is the closest thing to a cold start this harness can produce — the
 // numbers say which is which rather than pretending.
+//
+// The `server-start` span runs from the fork of the server's utility process to
+// its ready message. The server keeps a V8 compile cache in the profile, so a
+// `fresh` profile times every server start with a cold cache, which is what the
+// A/B runner and the nightly measure. A `reuse` profile times run 1 cold and
+// the later runs with the cache that the earlier runs left, so its median is
+// the warm case once there are three runs or more. The output says which case
+// it measured.
 
 import { spawn } from 'node:child_process'
-import { createRequire } from 'node:module'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -36,12 +43,12 @@ import vm from 'node:vm'
 
 import { rendererLaunch } from './perf/launch-size.mjs'
 import { gitCommit, writeMetricsFile } from './perf/compare.mjs'
+import { electronBinary, launchEnv } from './perf/launch-env.mjs'
 
 // The app can still be writing to its profile for a moment after it has
 // closed, which made a single attempt fail now and then with ENOTEMPTY.
 const REMOVE_PROFILE = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }
 
-const require = createRequire(import.meta.url)
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const RUN_TIMEOUT_MS = 60_000
 
@@ -93,6 +100,7 @@ async function reportStartup() {
     `[measure-startup] ${args.runs} run(s), ${args.profile} profile — eager chunk ${chunk.file} ` +
       `(${Math.round(chunk.size / 1024)} KB of a ${chunk.eagerTotalKb} KB boot graph)`,
   )
+  console.log(`[measure-startup] ${serverCacheCase(args.profile, args.runs)}`)
 
   const sharedProfile = args.profile === 'reuse' ? mkdtempSync(join(tmpdir(), 'sprintengine-startup-')) : null
   const runs = []
@@ -103,8 +111,10 @@ async function reportStartup() {
         const report = await launchOnce(profileDir)
         runs.push(report)
         const revealMs = span(report, 'time-to-app')
+        const serverMs = span(report, 'server-start')
         console.log(
           `  run ${index + 1}: ${revealMs === null ? '—' : `${revealMs} ms`} to app on screen` +
+            `${serverMs === null ? '' : `, server ready ${serverMs} ms after its fork`}` +
             `${report.complete ? '' : ` (incomplete: ${report.missing.join(', ')})`}`,
         )
       } finally {
@@ -142,69 +152,8 @@ function metricsFile(summary) {
   return { schema: 1, commit: gitCommit(APP_ROOT), metrics }
 }
 
-// A launch is measured under an ALLOWLISTED environment, not this process's.
-// The harness is usually run from an agent terminal inside a running studio
-// dev host, whose environment carries `ELECTRON_RENDERER_URL`,
-// `NODE_ENV=development` and friends — inherit those and the app under
-// measurement quietly loads the host's vite dev server instead of the build you
-// asked it to measure, and reports numbers for somebody else's renderer. Only
-// the OS-level variables Electron and the shell need are passed through.
-const PASSTHROUGH_ENV_KEYS = [
-  'PATH',
-  'HOME',
-  'SHELL',
-  'USER',
-  'LOGNAME',
-  'LANG',
-  'LC_ALL',
-  'TMPDIR',
-  'TERM',
-  'DISPLAY',
-  'XDG_RUNTIME_DIR',
-  'XDG_CONFIG_HOME',
-  'APPDATA',
-  'LOCALAPPDATA',
-  'USERPROFILE',
-  'ProgramData',
-  'ProgramFiles',
-  'SystemRoot',
-  'windir',
-  'COMSPEC',
-  'PATHEXT',
-  'TEMP',
-  'TMP',
-  'NUMBER_OF_PROCESSORS',
-]
-
-function launchEnv(profileDir) {
-  const env = {}
-  for (const key of PASSTHROUGH_ENV_KEYS) {
-    if (process.env[key] !== undefined) env[key] = process.env[key]
-  }
-  env.SPRINTENGINE_STARTUP_TIMELINE = '1'
-  env.SPRINTENGINE_USER_DATA_DIR = profileDir
-  env.SPRINTENGINE_ALLOW_MULTI_INSTANCE = '1'
-  // A fresh profile scans Claude Code's and Codex's saved sessions for the
-  // import offer; on a machine with thousands of them that scan is part of the
-  // boot being timed. Empty directories inside the profile keep the numbers
-  // about the build rather than about whose machine ran it.
-  env.CLAUDE_CONFIG_DIR = join(profileDir, 'claude-config')
-  env.CODEX_HOME = join(profileDir, 'codex-home')
-  return env
-}
-
-// The measured checkout's own Electron, so that its native modules match the
-// runtime that loads them; this harness's copy when the checkout has none.
-function electronBinary() {
-  try {
-    return createRequire(join(APP_ROOT, 'package.json'))('electron')
-  } catch {
-    return require('electron')
-  }
-}
-
 function launchOnce(profileDir) {
-  const electron = electronBinary()
+  const electron = electronBinary(APP_ROOT)
 
   return new Promise((resolve, reject) => {
     const child = spawn(electron, [APP_ROOT], {
@@ -262,6 +211,15 @@ function launchOnce(profileDir) {
       if (!settled) finish(new Error(`app exited (code ${code}) before reporting a timeline`))
     })
   })
+}
+
+// Which state of the server's compile cache the `server-start` span measured.
+function serverCacheCase(profile, runs) {
+  if (profile === 'fresh') return 'server start is timed with a cold compile cache on every run (fresh profile).'
+  if (runs < 3) {
+    return 'server start: run 1 has a cold compile cache and later runs a warm one, so a median of fewer than three runs mixes the two.'
+  }
+  return 'server start: run 1 has a cold compile cache and later runs a warm one, so the median is the warm case.'
 }
 
 function span(report, id) {
