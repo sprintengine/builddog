@@ -341,6 +341,43 @@ test("the probe finds a gh a package manager put off the plain ssh PATH, and gh 
   }
 })
 
+/** The probe, run once in a plain shell over `home`, with a run lock that names `lock` written there first. */
+function probeWithLock(home: string, lock: Record<string, unknown>): Probe {
+  const run = join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run')
+  mkdirSync(run, { recursive: true })
+  writeFileSync(join(run, 'studio.lock'), JSON.stringify(lock))
+  // Its stdin ends after the script, so it stops at the decision it never gets.
+  const result = spawnSync('/bin/sh', ['-s'], {
+    cwd: home,
+    env: { PATH: process.env.PATH, HOME: home, SHELL: '/bin/sh' },
+    input: script('b1'),
+    encoding: 'utf8',
+  })
+  const probe = parseProbe(result.stdout.split('\n'))
+  assert.ok(probe, result.stderr)
+  return probe
+}
+
+/** When this machine's process 1 started, as the server writes it into its lock (`pidBoot`); null off Linux. */
+function bootNow(): string | null {
+  if (!existsSync('/proc/1/stat')) return null
+  const stat = readFileSync('/proc/1/stat', 'utf8')
+  return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] ?? null
+}
+
+test('a lock that names a running process is alive, and one written before process 1 last started is not', () => {
+  const lock = { role: 'server', pid: process.pid, hostname: 'build-box', startedAt: '' }
+  assert.equal(probeWithLock(join(scratch, 'lock-plain'), lock).lock.alive, true, 'a lock with no start says nothing')
+  const boot = bootNow()
+  // Where process 1 has no start to read (not Linux), the lock's own start cannot be checked.
+  if (boot === null) return
+  assert.equal(probeWithLock(join(scratch, 'lock-same'), { ...lock, boot }).lock.alive, true)
+  // A container started again keeps its home's lock, and a new process has the old server's id.
+  const before = probeWithLock(join(scratch, 'lock-before'), { ...lock, boot: `${boot}0` })
+  assert.equal(before.lock.alive, false, 'its server is gone, whatever process has the id now')
+  assert.equal(locateServer(before, { version: VERSION }, 'build-box').action, 'start')
+})
+
 test('a home shared with another machine is refused, naming it', () => {
   const probe = probeOfFields({ hostname: 'build-box', lock_alive: '1', lock_host: 'build-box-2', lock_pid: '42' }, [
     `@@SPRINTENGINE_PROBE server_json=${JSON.stringify({ version: VERSION, hostId: 'host:build-box-2', origin: 'bootstrap' })}`,
