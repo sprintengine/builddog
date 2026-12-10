@@ -36,6 +36,7 @@ import {
 import type { SoloChatSeed } from '../../store/slices/workspacesSlice'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import {
+  AFTER_SETUP_NEW_CHAT_AGENT,
   DEFAULT_AGENT_SPAWN_PERMISSION_PRESET,
   normalizeSelectedCli,
   SETTINGS_SURFACE_ID,
@@ -3216,8 +3217,9 @@ export default function WorkspaceManager() {
   // First-run setup hands the window back on one new chat. The New chat panel
   // may have opened under setup, before setup added any project, so the
   // hand-back starts a fresh draft on the first project that setup added.
-  // Which agent it opens on is still `lastNewChatAgent`, which is Terminal
-  // until the person picks something else. On a first run the chat list
+  // It opens on an agent when one is installed, and on Terminal only when none
+  // is (AFTER_SETUP_NEW_CHAT_AGENT, owner ruling 2026-12-09). The selection is
+  // this panel's alone and is not remembered. On a first run the chat list
   // is hidden too (the sidebar's own hide), with the app rail still showing.
   // The list comes back when this window gains a chat after that, which is the
   // first message of the new chat being sent. Chats that setup itself brought
@@ -3240,7 +3242,11 @@ export default function WorkspaceManager() {
     }
     startAnotherNewChatDraft(workspaceWindowId)
     setNewChatDraftGeneration((generation) => generation + 1)
-    showNewChatPanelRef.current(useWorkspaceStore.getState().appSettings.recentWorkspaceFolders[0])
+    showNewChatPanelRef.current(
+      useWorkspaceStore.getState().appSettings.recentWorkspaceFolders[0],
+      null,
+      AFTER_SETUP_NEW_CHAT_AGENT,
+    )
   }, [setupHandBacks, setSidebarCollapsed, workspaceWindowId])
   useEffect(() => {
     const before = chatCountAtSetupHandBack.current

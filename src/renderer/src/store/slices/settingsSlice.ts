@@ -617,6 +617,16 @@ export function normalizeConversationModel(
 // 2026-09-26). After the first pick the launcher remembers the last one.
 const FIRST_RUN_NEW_CHAT_AGENT: NewChatAgentChoice = { kind: 'terminal' }
 
+// What the New chat that first-run setup hands back on opens: an agent, when
+// one is installed (owner ruling 2026-12-09). The first thing a person sees
+// after setup is New chat, ready to type to an agent. The Terminal rule above
+// was made when a fresh profile could not know whether any agent was there,
+// and setup has just found or installed them. The composer's own fallback
+// (`resolveInitialSelection`) still lands on Terminal when no agent CLI is
+// installed. Only setup's hand-back uses this; a fresh profile that skips
+// setup keeps the rule above.
+export const AFTER_SETUP_NEW_CHAT_AGENT: NewChatAgentChoice = { kind: 'general' }
+
 // Persisted "New chat in project" agent choice. Anything that is not one of the
 // three spawn kinds — a malformed blob, a shape from an older build — falls
 // back to the first-run choice. A remembered explicit choice still wins.
