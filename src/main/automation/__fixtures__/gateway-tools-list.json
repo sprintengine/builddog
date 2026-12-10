@@ -154,7 +154,7 @@
     },
     {
       "name": "conversation.create",
-      "sha256": "6b1081b2c57c7418ca3ad9151853742c1d5e288edfab5fb5d29fe9d9b5a95876"
+      "sha256": "b9207fe14c097b4d905b60f4953cf0128aaeaaa120b1f309434e6cd367ba0bcd"
     },
     {
       "name": "conversation.settle",
@@ -648,7 +648,7 @@
     },
     {
       "name": "conversation.create",
-      "sha256": "6b1081b2c57c7418ca3ad9151853742c1d5e288edfab5fb5d29fe9d9b5a95876"
+      "sha256": "b9207fe14c097b4d905b60f4953cf0128aaeaaa120b1f309434e6cd367ba0bcd"
     },
     {
       "name": "conversation.settle",

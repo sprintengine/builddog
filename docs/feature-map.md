@@ -387,6 +387,9 @@ held by `ConversationScreen.tsx`). New chat's "+" offers a fresh container on th
 `mobile/src/api/containerStudio.regression.test.js`, `mobile/src/features/conversations/chatsContext.regression.test.js`,
 `mobile/src/api/conversationLaunch.regression.test.js`, `mobile/src/features/conversations/composerOptions.regression.test.js`
 and the phone's `list` row in `tests/cross-client/main.ts`.
+For agents: `conversation.create` takes `container: { place }` (`src/main/automation/conversation-tools.ts`), sent
+through the same request as New chat's (`containerChatStarter` in `src/server/core/studio-gateway.ts`). Tests:
+`src/main/automation/conversation-tools.test.ts`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").

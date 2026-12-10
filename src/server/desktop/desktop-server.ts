@@ -235,6 +235,17 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     rpc.on(SERVER_EVENTS.chatContainers, (payload) =>
       containerChatRows.setContainers(parseChatContainerEntries(payload)),
     )
+  // A chat's own container is the shell's to make, while its containers are
+  // on. This is the one gate that a window's and the phone's create and the
+  // agents' tools all follow.
+  const chatContainerRequests = envelope.flags.sshMachines
+    ? createChatContainerRequests({
+        ask: (request) =>
+          rpc.call<ChatContainerAnswer>(SHELL_METHODS.chatContainerCreate, request, {
+            timeoutMs: CHAT_CONTAINER_TIMEOUT_MS,
+          }),
+      })
+    : null
 
   // The terminal agents' pull request marks (below), bound once the Studio
   // socket they are read over exists.
@@ -402,6 +413,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     panelOpenBudgets,
   })
   gateway = createStudioGateway(core, {
+    ...(chatContainerRequests ? { chatContainers: chatContainerRequests } : {}),
     // A chat's address is routed by the shell's environment registry, asked
     // each time: one registry, read where it is kept (environment-registry.ts).
     environmentRoutes: async (environmentId) => {
@@ -579,16 +591,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const studioRpc = createStudioRpc(core, gateway, {
     ...(containerChatRows ? { containerChats: { list: (options) => containerChatRows.list(options) } } : {}),
     // A chat's own container is the shell's to make, while its containers are on.
-    ...(envelope.flags.sshMachines
-      ? {
-          chatContainers: createChatContainerRequests({
-            ask: (request) =>
-              rpc.call<ChatContainerAnswer>(SHELL_METHODS.chatContainerCreate, request, {
-                timeoutMs: CHAT_CONTAINER_TIMEOUT_MS,
-              }),
-          }),
-        }
-      : {}),
+    ...(chatContainerRequests ? { chatContainers: chatContainerRequests } : {}),
     // The peek card and a pull request refresh, where the sessions run: here.
     terminalAgents: {
       peek: (sessionId) => conversationPeek.readConversationPeek(sessionId),

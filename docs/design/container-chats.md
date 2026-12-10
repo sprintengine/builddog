@@ -484,6 +484,28 @@ the place, not its SSH machines. The phone cannot ask whether Docker
 answers there, since the desktop does not publish its places. A desktop
 whose Docker is not running refuses the create in its own words.
 
+## Agents
+
+An agent starts a chat in a fresh container with the MCP tool
+`conversation.create` and its `container: { place }`. It has the same shape
+and rules as the protocol's create: no worktree, no `environment`, no skills
+from this computer, and a project whose `origin` remote is cloned in. The
+desktop's server sends it through the same request that New chat and the
+phone make (`chat-container-requests.ts`), so the chat owns its container,
+which rests and starts again as every chat's container does. The tool's
+description says that each call makes a new container, and that the first
+container at a place can take several minutes, because the image is built
+there first. The answer carries the chat's address,
+`<environmentId>:<workspaceId>`, which the other conversation tools take as
+`chat`. The calling agent is not told when the chat's turn ends, because
+this desktop does not hear that chat's events. It follows the chat with
+`conversation.wait` instead. Nothing limits how many containers an agent
+makes.
+
+The agents' tools follow the gate that New chat's Container row follows:
+the server's one `chatContainerRequests`, made only while containers are
+on (`desktop-server.ts`). When they are off, the tool says so.
+
 ## Threat model
 
 - **Kept out:** the host's folders (no bind mounts), the host's credentials
@@ -517,7 +539,9 @@ whose Docker is not running refuses the create in its own words.
   build the image there and clone the project from its remote, at this
   computer or at a connected SSH machine. It is held to the same ceiling as
   any chat it starts. Nothing new reaches the container: it gets the same
-  logins volume and cache as one a person makes.
+  logins volume and cache as one a person makes. An agent on this desktop
+  can do the same through its `conversation.create` tool, held to its own
+  ceiling, and with no limit on how many containers it makes.
 - **A paired device in a chat's own container:** the desktop vouches for it,
   so the server in the container trusts the desktop's word about who the
   device is and what it may do. A device that is removed loses its socket at

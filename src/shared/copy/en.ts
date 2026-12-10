@@ -4029,6 +4029,14 @@ export const en = {
         thisMachineCannotCompactA: 'This machine cannot compact a chat from here.',
         yourChatIsCompactedOnce:
           'Your chat is compacted once your current turn completes. Finish your reply as usual, saying what you are waiting for; it is left as it is if the turn fails or is stopped, or a message reaches the chat first.',
+        containerIsAPlace: '"container" is { place }: { "kind": "local" }, or { "kind": "ssh", "machine": <id> }.',
+        aContainerTakesNoWorktree: 'A chat in a fresh container takes no worktree. It works in its own clone.',
+        aContainerTakesNoSkills:
+          'A chat in a fresh container takes no skills from this computer, because the container has only its clone.',
+        aContainerIsMadeAtItsPlace:
+          'A fresh container is made at its "place". Leave out "environment", and name a project on this computer.',
+        aContainerChatIsNotTold:
+          'A chat in a container does not tell its caller when a turn ends. Follow it with conversation.wait.',
       },
       // src/main/automation/editor-tools.ts
       editorTools: {

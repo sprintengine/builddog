@@ -32,7 +32,11 @@ import { studioGrantPrincipal, studioPrincipal } from '../../../packages/studio-
 import { createStudioGatewayTools } from '../../main/automation/studio-gateway-tools'
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
 import { toolSuccess, toolError } from '../../shared/modules/mcp-tools'
-import type { StudioListChange, StudioToolReach } from '../../../packages/studio-protocol/src/public'
+import type {
+  StudioConversationCreate,
+  StudioListChange,
+  StudioToolReach,
+} from '../../../packages/studio-protocol/src/public'
 import { createClientToolRegistry, type ClientToolRegistry } from '../tools/client-tool-registry'
 import { createClientToolGateway, type ExpectedShellToolsets } from '../tools/client-tool-gateway'
 import { cancelClientCallsAtTurnEnd } from '../tools/client-tool-turns'
@@ -54,7 +58,8 @@ import { readStudioEnvironmentId } from '../environment/environment-id'
 import { projectFolders, workspaceFolders } from '../files/known-folders'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { chatEnvironments, environmentCommand, environmentPage } from './environment-chat-calls'
-import type { ConversationEnvironments } from '../../main/automation/conversation-tools'
+import type { ContainerChatOutcome, ConversationEnvironments } from '../../main/automation/conversation-tools'
+import type { ChatContainerCreateInput } from '../desktop/chat-container-requests'
 import { copy } from '../../shared/copy'
 
 // The Studio MCP gateway over a core: the always-on socket agents reach the
@@ -140,6 +145,18 @@ export type StudioGatewayOptions = Pick<
   linkLaunchedAgent?: ConversationToolsDeps['linkLaunchedAgent']
   /** Drop the notice a sub-agent's end would send, its parent having heard from a `wait`. */
   dismissLaunchNotice?: (childSessionId: string, chat?: { workspaceId: string; agentId: string }) => void
+  /**
+   * A chat's own container (docs/design/container-chats.md), while this
+   * desktop makes them: the same requests that a window's and the phone's
+   * `conversation.create` make. Absent where it makes none.
+   */
+  chatContainers?: GatewayChatContainers
+}
+
+/** What the agents' tools reach of a desktop's chat containers. */
+export type GatewayChatContainers = {
+  /** Make a container for a chat and start the chat there (`chat-container-requests.ts`). */
+  create(input: ChatContainerCreateInput): Promise<ContainerChatOutcome>
 }
 
 export type StudioGateway = ReturnType<typeof createStudioGateway>
@@ -181,6 +198,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       // never into another chat's folder (its worktree, a projectless chat's).
       deviceMayName: async (folder) => (await confineToRoots(folder, projectFolders(core.workspaceRegistry))).ok,
       ...(options.linkLaunchedAgent ? { linkLaunchedAgent: options.linkLaunchedAgent } : {}),
+      ...(options.chatContainers ? { createInContainer: containerChatStarter(core, options.chatContainers) } : {}),
     }),
     // One chat's agent sending to, reading, waiting on and stopping another
     // chat here, through the same host a paired device's commands go through.
@@ -657,6 +675,39 @@ function studioChatControl(core: StudioCore, environments: ConversationEnvironme
 }
 
 const UNREACHABLE = copy.server.core.studioGateway.thatMachineCannotBeReached
+
+/**
+ * An agent's chat in a fresh container, asked as a window's create asks it
+ * (`studio-conversation-backend.ts`): the project's folder here, whose remote
+ * is cloned in, and how the chat starts, already held to the caller's ceiling.
+ */
+function containerChatStarter(
+  core: StudioCore,
+  containers: GatewayChatContainers,
+): NonNullable<ConversationToolsDeps['createInContainer']> {
+  return async ({ place, workspaceId, request }) => {
+    const folder = workspaceId ? (core.workspaceRegistry.getRecord(workspaceId)?.folderPath ?? null) : null
+    if (workspaceId && !folder)
+      return {
+        ok: false,
+        code: 'conversation_start_failed',
+        message: copy.main.studioRpc.studioConversationBackend.thatProjectHasNoFolder,
+      }
+    const create = {
+      ...(workspaceId ? { workspaceId } : { noProject: true as const }),
+      ...(request.cli ? { cli: request.cli } : {}),
+      ...(request.cliModel ? { model: request.cliModel } : {}),
+      ...(request.prompt ? { prompt: request.prompt } : {}),
+      ...(request.name ? { name: request.name } : {}),
+      ...(request.permissionPreset ? { permissionPreset: request.permissionPreset } : {}),
+      ...(request.permissionMode ? { permissionMode: request.permissionMode } : {}),
+      ...(request.reasoningEffort ? { effort: request.reasoningEffort } : {}),
+      ...(request.mode ? { mode: request.mode } : {}),
+      container: { place },
+    } as StudioConversationCreate
+    return containers.create({ place, folder, request: create, launchCommandId: randomUUID() })
+  }
+}
 
 /** Who a sub-agent's later tasks come from, as the command's client: Studio itself. */
 const SUBAGENT_TASK_CLIENT_ID = 'studio-subagent-tasks'

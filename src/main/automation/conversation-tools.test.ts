@@ -4,7 +4,11 @@ import { test } from 'vitest'
 import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
 import type { LaunchedAgentLink } from '../agent-launch-notices'
 import type { ConversationLaunchRequest, ConversationLaunchResult } from '../conversation-launch-service'
-import { CONVERSATION_MUTATION_TOOL_NAMES, createConversationTools } from './conversation-tools'
+import {
+  CONVERSATION_MUTATION_TOOL_NAMES,
+  createConversationTools,
+  type ConversationToolsDeps,
+} from './conversation-tools'
 import { isStudioGatewayMutation } from './studio-gateway-tools'
 import { requiredScopeForTool } from './tailnet/tailnet-scopes'
 
@@ -290,6 +294,93 @@ test("conversation.create takes a mode its chat runs, at that mode's level and u
     code(await capped.handler({ workspaceId: 'ws-1', cli: 'claude-code', permissionMode: 'acceptEdits' }, agentCaller)),
     'permission_escalation',
   )
+})
+
+function containerTool(
+  createInContainer?: ConversationToolsDeps['createInContainer'],
+  ceiling: CliPermissionPreset = 'bypass',
+) {
+  const [registration] = createConversationTools({
+    launch: async () => assert.fail('a chat in a container is not launched here'),
+    resolveAgentPermissionPreset: () => ceiling,
+    lifecycle: noLifecycle,
+    ...(createInContainer ? { createInContainer } : {}),
+  })
+  return registration!
+}
+
+test('conversation.create with a container asks for one through the shared request, and answers with its address', async () => {
+  const asked: Parameters<NonNullable<ConversationToolsDeps['createInContainer']>>[0][] = []
+  const create = containerTool(async (input) => {
+    asked.push(input)
+    return {
+      ok: true,
+      conversation: {
+        workspaceId: 'chat-1',
+        agentId: 'agent-claude-1',
+        sessionId: 'conv_9',
+        name: 'Ada',
+        cli: 'claude-code',
+        providerId: 'claude-agent',
+        modelId: 'default',
+        container: { machine: 'ctr-1', environmentId: 'env_container_1' },
+      },
+    }
+  }, 'manual')
+  const result = await create.handler(
+    {
+      workspaceId: 'ws-1',
+      prompt: 'hi',
+      cli: 'claude-code',
+      container: { place: { kind: 'ssh', machine: 'build-box' } },
+    },
+    agentCaller,
+  )
+  assert.equal(result.isError, undefined, JSON.stringify(result.structuredContent))
+  assert.equal(asked.length, 1)
+  assert.deepEqual(asked[0]!.place, { kind: 'ssh', machine: 'build-box' })
+  assert.equal(asked[0]!.workspaceId, 'ws-1')
+  // Held to the calling agent's ceiling before the shell is asked.
+  assert.equal(asked[0]!.request.permissionPreset, 'manual')
+  assert.equal(asked[0]!.request.prompt, 'hi')
+  const answer = result.structuredContent as Record<string, unknown>
+  assert.equal(answer.chat, 'env_container_1:chat-1')
+  assert.deepEqual(answer.container, { place: { kind: 'ssh', machine: 'build-box' } })
+  assert.equal(answer.notifyParent, false)
+  assert.equal(typeof answer.notifyParentReason, 'string')
+  assert.equal((answer.conversation as { agentId: string }).agentId, 'agent-claude-1')
+
+  // Under no project, the container starts empty.
+  await create.handler({ noProject: true, container: { place: { kind: 'local' } } }, agentCaller)
+  assert.equal(asked[1]!.workspaceId, null)
+})
+
+test("conversation.create refuses a container with the protocol's rules, and says where none is made", async () => {
+  const create = containerTool(async () => assert.fail('a refused create asks for no container'))
+  const code = async (args: Record<string, unknown>) =>
+    ((await create.handler(args)).structuredContent as { error?: { code?: string } }).error?.code
+  const local = { place: { kind: 'local' } }
+  assert.equal(await code({ workspaceId: 'ws-1', container: {} }), 'invalid_arguments')
+  assert.equal(await code({ workspaceId: 'ws-1', container: { place: { kind: 'ssh' } } }), 'invalid_arguments')
+  assert.equal(
+    await code({ workspaceId: 'ws-1', newChat: true, worktree: true, container: local }),
+    'invalid_arguments',
+  )
+  assert.equal(await code({ workspaceId: 'ws-1', skills: ['review'], container: local }), 'invalid_arguments')
+  assert.equal(
+    await code({ workspaceId: 'ws-1', environment: 'env_0123456789abcdef', container: local }),
+    'invalid_arguments',
+  )
+  const off = containerTool()
+  const refused = await off.handler({ workspaceId: 'ws-1', container: local })
+  assert.equal((refused.structuredContent as { error?: { code?: string } }).error?.code, 'unavailable')
+  // A refusal from the shell is passed on as it is.
+  const failing = containerTool(async () => ({ ok: false, code: 'conversation_start_failed', message: 'no remote' }))
+  const failed = await failing.handler({ workspaceId: 'ws-1', container: local })
+  assert.deepEqual((failed.structuredContent as { error: unknown }).error, {
+    code: 'conversation_start_failed',
+    message: 'no remote',
+  })
 })
 
 /** The launch requests as they were, but for who started them and what their prompt is (asserted where it matters). */
