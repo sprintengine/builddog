@@ -15,6 +15,33 @@ place: this computer, or an SSH machine that has Docker (Colima on a Mac is
 just a Docker host). Everything that a chat on an SSH machine has, a chat in a
 container has, because the container runs BuildDog's server as a machine does.
 
+## Always on
+
+Containers are always on (owner, 2026-12-10). They are not behind the SSH
+machines preview in Settings › Agents › BuildDog server, which a person who
+wants a container would have no reason to look for. Containers are built on
+the SSH machines' machinery: the same records, the same channels in main
+(`SSH_ENV_CHANNELS`), the same `ssh:<id>` route. So that machinery is built
+whenever this computer makes containers, and the preview decides only whether
+the SSH machines in it are reached:
+
+- `containersOn` (`shared/ssh-preview.ts`) answers whether this computer makes
+  containers: always, but on Windows itself, where BuildDog does not drive
+  Docker, only with SSH machines on, since there a container can only be made
+  on an SSH machine. Main builds its SSH machines and containers by it, the
+  desktop's server serves `chat-containers` and `container-chat-list` by it,
+  and a window offers containers by `window.api.containersEnabled`, which the
+  preload sets from it. A browser tab offers none.
+- With SSH machines off, `SshEnvironments` lists and reaches only the
+  containers on this computer. An SSH machine's record, and the record of a
+  container on an SSH machine, stay saved as they are, but nothing lists,
+  connects, deletes or forgets them, and no `ssh` runs: adding a machine and a
+  place on an SSH machine are refused in words. A chat on an SSH machine, or
+  in a container on one, is refused as it was before containers were on.
+  Turning SSH machines on again brings every record back.
+- With SSH machines on, everything is as before: SSH machines, the places on
+  them, and their containers.
+
 ## Containers made by hand
 
 Until 2026-12-09 a person made a container by hand with **New container**, and
@@ -298,7 +325,8 @@ person says the machine is gone, only their records are dropped.
 ## A chat's own container
 
 A chat can own a container that is made for it, at a place: this computer's
-Docker, or Docker on an SSH machine that is already set up and connected.
+Docker, or, with SSH machines on, Docker on an SSH machine that is already set
+up and connected.
 One chat has one container, and the container belongs to that chat alone.
 
 **Asking for one.** `conversation.create` takes `container: { place }` from
@@ -358,8 +386,8 @@ which first says what would be lost, as Delete container does
 (`unownedChatContainers` in `shared/containers.ts`).
 
 **New chat.** The Container page, the one control that already says where a
-chat runs, lists "A fresh container on this Mac" and one row for each
-connected SSH machine. A row is shown only where Docker answers and the build
+chat runs, lists "A fresh container on this Mac" and, with SSH machines on,
+one row for each connected SSH machine. A row is shown only where Docker answers and the build
 has a server to put in the container. Picking one puts down any container or
 other machine that was picked, and the cube chip names it. Files, pictures
 and skills attached on this computer are refused, since the container has
@@ -371,8 +399,8 @@ and can open it ("Paired devices and the phone").
 ## Setting up a place
 
 A place is where containers can be made: this computer (not Windows itself,
-where BuildDog does not drive Docker yet), or an SSH machine that is set up
-and connected. Settings › Machines lists each place under Containers, in one
+where BuildDog does not drive Docker yet), or, with SSH machines on, an SSH
+machine that is set up and connected. Settings › Machines lists each place under Containers, in one
 row. Its line says whether it can make containers: Docker answers there,
 something is installed but not running, nothing is installed, or BuildDog
 could not ask. The status script also says the place's system (`uname -s`)

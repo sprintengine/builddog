@@ -1929,8 +1929,13 @@ test('NewAgentPanel', async () => {
     // An SSH machine to aim at, as Settings ▸ Machines lists one, for the checks below.
     const withSshMachine = async (run: () => Promise<void>) => {
       const api = (dom.window as unknown as { api: Record<string, unknown> }).api
-      const before = { enabled: api.sshMachinesEnabled, list: api.sshEnvironmentsList }
+      const before = {
+        enabled: api.sshMachinesEnabled,
+        containers: api.containersEnabled,
+        list: api.sshEnvironmentsList,
+      }
       api.sshMachinesEnabled = true
+      api.containersEnabled = true
       api.sshEnvironmentsList = async () => [
         { id: 'm1', label: 'dev@build-box', destination: 'dev@build-box', resolved: null, state: 'connected' },
       ]
@@ -1946,6 +1951,7 @@ test('NewAgentPanel', async () => {
         await run()
       } finally {
         api.sshMachinesEnabled = before.enabled
+        api.containersEnabled = before.containers
         api.sshEnvironmentsList = before.list
       }
     }
@@ -4388,8 +4394,13 @@ test('NewAgentPanel', async () => {
           gaps: [],
         })
         const api = (dom.window as unknown as { api: Record<string, unknown> }).api
-        const before = { enabled: api.sshMachinesEnabled, list: api.sshEnvironmentsList }
+        const before = {
+          enabled: api.sshMachinesEnabled,
+          containers: api.containersEnabled,
+          list: api.sshEnvironmentsList,
+        }
         api.sshMachinesEnabled = true
+        api.containersEnabled = true
         api.sshEnvironmentsList = async () => [
           { id: 'm1', label: 'dev@build-box', destination: 'dev@build-box', resolved: null, state: 'connected' },
         ]
@@ -4451,6 +4462,7 @@ test('NewAgentPanel', async () => {
           door.view.unmount()
         } finally {
           api.sshMachinesEnabled = before.enabled
+          api.containersEnabled = before.containers
           api.sshEnvironmentsList = before.list
         }
       },

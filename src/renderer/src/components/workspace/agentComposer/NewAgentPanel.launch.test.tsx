@@ -227,6 +227,7 @@ test('NewAgentPanel launch paths', async () => {
     const { createRoot } = await import('react-dom/client')
     const NewAgentPanel = (await import('./NewAgentPanel')).default
     const { resetRememberedMachineForTests: resetMachine } = await import('./NewAgentPanel')
+    const { forgetPlaceAnswer } = await import('./ContainerMenu')
     const { resetEnvironmentsForTests } = await import('../../../hooks/useEnvironments')
     const resetRememberedMachineForTests = () => {
       resetMachine()
@@ -554,6 +555,7 @@ test('NewAgentPanel launch paths', async () => {
         return { ok: true, agent: { ...draft, id: 'sa-2', nextRunAt: null } }
       }
       api.sshMachinesEnabled = true
+      api.containersEnabled = true
       api.sshEnvironmentsList = async () => [
         {
           id: 'ssh-1',
@@ -608,6 +610,7 @@ test('NewAgentPanel launch paths', async () => {
         view.unmount()
       } finally {
         delete api.sshMachinesEnabled
+        delete api.containersEnabled
         delete api.sshEnvironmentsList
         resetRememberedMachineForTests()
       }
@@ -619,6 +622,7 @@ test('NewAgentPanel launch paths', async () => {
         seedStore()
         const api = (dom.window as unknown as { api: Record<string, unknown> }).api
         api.sshMachinesEnabled = true
+        api.containersEnabled = true
         api.sshEnvironmentsList = async () => [
           {
             id: 'ssh-1',
@@ -673,6 +677,7 @@ test('NewAgentPanel launch paths', async () => {
           view.unmount()
         } finally {
           delete api.sshMachinesEnabled
+          delete api.containersEnabled
           delete api.sshEnvironmentsList
           delete api.extensionScaffoldTarget
           resetRememberedMachineForTests()
@@ -942,6 +947,7 @@ test('NewAgentPanel launch paths', async () => {
       }
       remoteLaunches.length = 0
       api.sshMachinesEnabled = true
+      api.containersEnabled = true
       api.sshEnvironmentsList = async () => [
         {
           id: 'ssh-1',
@@ -988,6 +994,7 @@ test('NewAgentPanel launch paths', async () => {
       } finally {
         delete pairedStudio.answers['files.repoRoot']
         delete api.sshMachinesEnabled
+        delete api.containersEnabled
         delete api.sshEnvironmentsList
         resetRememberedMachineForTests()
         resetNewChatDraftsForTests()
@@ -1012,6 +1019,7 @@ test('NewAgentPanel launch paths', async () => {
         return { projectRoot: String(params.folder), worktree: params.worktree }
       }
       api.sshMachinesEnabled = true
+      api.containersEnabled = true
       api.sshEnvironmentsList = async () => [
         {
           id: 'ssh-1',
@@ -1046,6 +1054,7 @@ test('NewAgentPanel launch paths', async () => {
         delete pairedStudio.answers['newChatMemory.get']
         delete pairedStudio.answers['newChatMemory.set']
         delete api.sshMachinesEnabled
+        delete api.containersEnabled
         delete api.sshEnvironmentsList
         resetRememberedMachineForTests()
         resetNewChatDraftsForTests()
@@ -1075,6 +1084,7 @@ test('NewAgentPanel launch paths', async () => {
         }
       }
       api.sshMachinesEnabled = true
+      api.containersEnabled = true
       api.sshEnvironmentsList = async () => [
         {
           id: 'ssh-1',
@@ -1197,11 +1207,73 @@ test('NewAgentPanel launch paths', async () => {
         delete pairedStudio.answers['newChatMemory.get']
         delete pairedStudio.answers['knowledgeBase.get']
         delete api.sshMachinesEnabled
+        delete api.containersEnabled
         delete api.sshEnvironmentsList
         resetRememberedMachineForTests()
         resetNewChatDraftsForTests()
       }
     })
+
+    await check(
+      '"+" ▸ Container is there with SSH machines off: a fresh container on this computer, and one made here before',
+      async () => {
+        seedStore()
+        const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+        // Containers are on and SSH machines are not, so main lists only the containers on this computer.
+        api.containersEnabled = true
+        api.sshEnvironmentsList = async () => [
+          {
+            id: '0123456789abcdef',
+            label: 'sandbox',
+            destination: 'sprintengine-0123456789abcdef',
+            resolved: null,
+            environmentId: null,
+            settings: {},
+            addedAt: 0,
+            state: 'idle',
+            stateText: 'Not connected',
+            working: false,
+            action: 'connect',
+            server: null,
+            notes: [],
+            container: {
+              host: { kind: 'local' },
+              name: 'sprintengine-0123456789abcdef',
+              image: 'sprintengine-studio-agent:0123456789ab',
+              createdAt: 0,
+            },
+          },
+        ]
+        api.containerDockerStatus = async () => ({ state: 'ready', words: '', imageReady: true, canStart: null })
+        // An earlier check's answer from this computer, which had no Docker, is not kept.
+        forgetPlaceAnswer(api, { kind: 'local' })
+        try {
+          const view = await render(scheduleProps())
+          await settle()
+          const menu = await openOptions(view)
+          const row = menu?.querySelector('[data-composer-container="true"]')
+          assert.ok(row, 'the "+" has a Container row')
+          await click(row!)
+          await settle()
+          const page = dom.window.document.querySelector('[data-sliding-menu-page="container"][data-active="true"]')
+          assert.ok(page, 'the row slides to where this chat runs')
+          assert.match(page!.textContent ?? '', /sandboxon this /u)
+          assert.deepEqual(
+            [...page!.querySelectorAll('[data-container-fresh]')].map((each) =>
+              each.getAttribute('data-container-fresh'),
+            ),
+            ['local'],
+            'a fresh container on this computer, and at no SSH machine',
+          )
+          view.unmount()
+        } finally {
+          delete api.containersEnabled
+          delete api.sshEnvironmentsList
+          delete api.containerDockerStatus
+          resetRememberedMachineForTests()
+        }
+      },
+    )
 
     await check(
       '"+" ▸ Container: a container is a machine, picked from its page or the machine chip, the cube takes the machine chip\'s place, and nothing makes one by hand',
@@ -1235,6 +1307,7 @@ test('NewAgentPanel launch paths', async () => {
             },
           })
         api.sshMachinesEnabled = true
+        api.containersEnabled = true
         api.sshEnvironmentsList = async () => [
           machine('ssh-1', 'build-box'),
           container('0123456789abcdef', 'sandbox', { kind: 'local' }),
@@ -1417,6 +1490,7 @@ test('NewAgentPanel launch paths', async () => {
           fromMachines.unmount()
         } finally {
           delete api.sshMachinesEnabled
+          delete api.containersEnabled
           delete api.sshEnvironmentsList
           delete api.containerDockerStatus
           resetRememberedMachineForTests()

@@ -334,9 +334,15 @@ Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studi
 `packages/studio-protocol/test/agent-sync.test.ts`.
 
 **SSH machines**: `src/main/environments/ssh/` (`ssh-environments.ts`, `ssh-connect-script.ts`), Settings in
-`src/renderer/src/components/settings/SshMachinesSection.tsx`. Doc: `docs/ssh-machines-checklist.md`.
+`src/renderer/src/components/settings/SshMachinesSection.tsx`. They show only with the SSH machines preview on
+(`src/shared/ssh-preview.ts`, the switch in `src/renderer/src/components/settings/StudioServerSettings.tsx`). Doc:
+`docs/ssh-machines-checklist.md`.
 
 **Containers** (a machine reached with `docker exec`, made for one chat): `src/main/environments/container/`.
+Containers are always on, but on Windows itself, where they need SSH machines; with the SSH machines preview off, only
+this computer's containers are listed and reached (`containersOn` in `src/shared/ssh-preview.ts`, and `sshMachines` in
+`src/main/environments/ssh/ssh-environments.ts`). Tests: `src/main/environments/container/container-records.test.ts`
+and `src/main/environments/ssh/ssh-preview.test.ts`.
 Containers that a person made by hand before 2026-12-09 are still listed, with sign-ins, diagnostics and Delete
 only, in `src/renderer/src/components/settings/ContainerMachinesSection.tsx`; nothing makes one by hand any more. In
 New chat, "+" ▸ Container slides to where the chat runs

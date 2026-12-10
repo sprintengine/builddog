@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
 
-import { sshPreviewFromArgv, SSH_PREVIEW_FILENAME } from '../../../shared/ssh-preview'
+import { containersOn, sshPreviewFromArgv, SSH_PREVIEW_FILENAME } from '../../../shared/ssh-preview'
 import { readSshPreview, writeSshPreview } from './ssh-preview'
 
 test('the SSH machines preview is off unless the switch or the environment turns it on', () => {
@@ -27,4 +27,11 @@ test('the SSH machines preview is off unless the switch or the environment turns
   assert.equal(sshPreviewFromArgv(['electron', '--studio-ssh-machines=on']), true)
   assert.equal(sshPreviewFromArgv(['electron', '--studio-ssh-machines=off']), false)
   assert.equal(sshPreviewFromArgv(['electron']), false)
+})
+
+test('containers are on whatever the preview says, but on Windows itself, where they need SSH machines', () => {
+  assert.equal(containersOn('darwin', false), true)
+  assert.equal(containersOn('linux', false), true)
+  assert.equal(containersOn('win32', false), false)
+  assert.equal(containersOn('win32', true), true)
 })

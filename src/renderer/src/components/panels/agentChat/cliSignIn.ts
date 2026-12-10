@@ -26,7 +26,8 @@ import { copy } from '../../../../../shared/copy'
 export function chatSignInProviderId(input: {
   providerId: string | null | undefined
   machineId: string | null
-  sshMachinesOn: boolean
+  /** Whether this window reaches the saved machines, SSH machines and containers, that a chat with `machineId` runs on. */
+  machinesOn: boolean
   providerSignIn: boolean | undefined
   /** The WSL distribution the chat runs in, or null for none. */
   wslHostId?: ExecutionHostId | null
@@ -35,7 +36,7 @@ export function chatSignInProviderId(input: {
 }): string | undefined {
   const cli = cliForConversationProvider(input.providerId)
   const offered = input.machineId
-    ? input.sshMachinesOn && Boolean(cli)
+    ? input.machinesOn && Boolean(cli)
     : input.wslHostId
       ? Boolean(input.localSignIn) && Boolean(conversationSignIn(cli))
       : Boolean(input.providerSignIn) && Boolean(conversationSignIn(cli))

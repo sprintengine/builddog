@@ -3026,19 +3026,18 @@ function ConversationChatBodyAt({
   // Only this machine's chats on a CLI Studio can open a sign-in for (Claude
   // Code, Kimi Code) sign in through it; a paired machine's chat would need
   // signing in over there.
-  // A chat on an SSH machine signs in there, whichever CLI it runs (phase 8).
-  // With the SSH machines preview off, such a chat has nowhere to sign in:
-  // this computer's CLI is not the one the chat runs.
+  // A chat on an SSH machine or in a container signs in there, whichever CLI
+  // it runs (phase 8). Where this window reaches neither, such a chat has
+  // nowhere to sign in: this computer's CLI is not the one the chat runs.
   const chatRoute = environment.route ? parseEnvironmentRoute(environment.route) : null
   const machineId = chatRoute?.kind === 'ssh' ? chatRoute.machine : null // chat-locality-allow: an SSH machine's chat signs in by its saved id
   // A chat in a WSL distribution signs in there, in a terminal this PC's
   // Studio opens in the distribution: the distribution's own Studio has none.
   const wslSignInHostId = isWslHostId(chatHostId) ? chatHostId : null
-  const sshMachinesOn = window.api?.sshMachinesEnabled === true
   const signInProviderId = chatSignInProviderId({
     providerId: conversation?.providerId,
     machineId,
-    sshMachinesOn,
+    machinesOn: window.api?.containersEnabled === true,
     providerSignIn: transport.capabilities.providerSignIn,
     wslHostId: wslSignInHostId,
     localSignIn: localConversationTransport.capabilities.providerSignIn,
