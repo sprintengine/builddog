@@ -61,6 +61,8 @@ import { ForkMessageAction, ForkReplyAction, type ForkFromHereTarget } from './f
 import { ResolvedPlanCard } from './planCard'
 import { SubagentLaneResult, subagentRunsOn } from './subagentResult'
 import { isSubagentStart, SubagentStartRow } from './subagentStartRow'
+import { BrowserSessionCard } from './browserSessionCard'
+import { turnBrowserSession } from '../../../../../../packages/conversation-timeline/src/browserSessions'
 import {
   AgentCardContent,
   AgentLaneSummary,
@@ -724,6 +726,8 @@ export const WorkTimeline = memo(function WorkTimeline({
     () => partitionWorkTimeline(tools, intermediateText, reasoning),
     [tools, intermediateText, reasoning],
   )
+  // The turn's work in the in-app browser: one card, drawn where it began.
+  const browser = useMemo(() => (inTurn ? turnBrowserSession(tools) : null), [inTurn, tools])
   // A part's words are the ones said before its first step, in order.
   const timesBefore = useMemo(() => {
     const times = new Map<string, (number | undefined)[]>()
@@ -756,8 +760,12 @@ export const WorkTimeline = memo(function WorkTimeline({
             />
           ))}
           {inTurn ? (
-            turnRuns(part.tools).map((run) =>
-              run.shown ? (
+            turnRuns(part.tools, browser?.firstToolId).map((run) =>
+              run.browser ? (
+                browser ? (
+                  <BrowserSessionCard key={`browser:${browser.firstToolId}`} session={browser} />
+                ) : null
+              ) : run.shown ? (
                 <WorkTimelineStep key={run.shown.id} tool={run.shown} />
               ) : (
                 <WorkTimelineSteps key={run.tools[0].id} tools={run.tools} />
@@ -775,12 +783,18 @@ export const WorkTimeline = memo(function WorkTimeline({
 // A part of a turn's steps as it is drawn: its agents left out (they are
 // cards under the turn), and what it showed the person standing on its own
 // between the runs folded around it.
-function turnRuns(
-  tools: readonly TranscriptToolEntry[],
-): ({ shown: TranscriptToolEntry; tools?: never } | { shown?: never; tools: TranscriptToolEntry[] })[] {
-  const runs: ({ shown: TranscriptToolEntry; tools?: never } | { shown?: never; tools: TranscriptToolEntry[] })[] = []
+type TurnRun =
+  | { shown: TranscriptToolEntry; tools?: never; browser?: never }
+  | { shown?: never; tools: TranscriptToolEntry[]; browser?: never }
+  | { shown?: never; tools?: never; browser: true }
+
+// The turn's browser card stands in front of its first browser step, which
+// starts a new run, so the steps before it and the ones after fold apart.
+function turnRuns(tools: readonly TranscriptToolEntry[], browserBefore?: string): TurnRun[] {
+  const runs: TurnRun[] = []
   for (const tool of tools) {
     if (tool.subagentLane) continue
+    if (tool.id === browserBefore) runs.push({ browser: true })
     if (stepShownToUser(tool)) {
       runs.push({ shown: tool })
       continue

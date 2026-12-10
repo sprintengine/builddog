@@ -9,8 +9,8 @@ import { copy } from '../../../../shared/copy'
 // tabs nobody uses any more are closed.
 
 export function AgentBrowserSettings() {
-  const autoFloat = useWorkspaceStore((s) => s.appSettings.browserAutoFloatAgentPreview)
-  const setAutoFloat = useWorkspaceStore((s) => s.setBrowserAutoFloatAgentPreview)
+  const autoFloat = useWorkspaceStore((s) => s.appSettings.browserFloatAgentPage)
+  const setAutoFloat = useWorkspaceStore((s) => s.setBrowserFloatAgentPage)
   return (
     <section className="space-y-3 pt-2" aria-labelledby="agent-browser-settings-title">
       <SettingsSectionTitle id="agent-browser-settings-title">

@@ -40,9 +40,9 @@ type WorkspacePaneColumnProps = {
 }
 
 /**
- * An agent's `browser.open` with the pane closed: its page comes up as the
- * floating player rather than opening the pane. Nothing is activated or opened
- * on the way, so the pane never opens under the player.
+ * An agent's `browser.open` with the pane closed: its tab opens behind the
+ * closed pane, and with `float` its page comes up as the floating player too.
+ * Nothing is activated or opened on the way, so the pane never opens.
  *
  * The player is the person's once it is up. A page the person floated
  * themselves stays where it is — the agent's page opens behind it, in the
@@ -53,6 +53,7 @@ type WorkspacePaneColumnProps = {
 function floatAgentOpen(
   workspaceId: WorkspaceId,
   request: { url: string | null; tabId: string | null; floatingTabId: string | null },
+  float: boolean,
 ): void {
   const store = useWorkspaceStore.getState()
   const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
@@ -77,7 +78,7 @@ function floatAgentOpen(
       pane?.tabs.find((tab) => tab.kind === 'browser' && !tab.poppedOut)?.id ??
       store.openPaneTab(workspaceId, { kind: 'browser', activate: false })
   }
-  if (!target || agentBrowserTracker.isSuppressed(target, Date.now())) return
+  if (!target || !float || agentBrowserTracker.isSuppressed(target, Date.now())) return
   store.setPaneTabFloating(workspaceId, target, true)
 }
 
@@ -129,9 +130,10 @@ export function WorkspacePaneColumn({
   // out of it, so no orphan tabs appear in a second window; with no window
   // showing it, the tool reports that honestly.
   //
-  // With the pane closed the page comes up as the floating player instead
-  // (Settings → Agents, on by default): the person sees the agent work without
-  // the pane taking the chat's width. An open pane keeps the old answer.
+  // With the pane closed the tab opens behind it and the pane stays closed:
+  // the chat shows the page as a card where the agent used it (owner ruling
+  // 2026-12-10). With the player on (Settings → Agents, off by default) the
+  // page floats over the workspace as well. An open pane keeps the old answer.
   useEffect(
     () =>
       window.api.onBrowserOpenRequest(({ workspaceId, url, tabId }) => {
@@ -146,8 +148,12 @@ export function WorkspacePaneColumn({
         // Out in a window of its own: that window brings it forward, and the
         // pane stays as it is rather than opening on a placeholder.
         if (tabId && revealPoppedOutTab(workspaceId, tabId)) return
-        if (shouldFloatAgentOpen(pane, store.appSettings.browserAutoFloatAgentPreview)) {
-          floatAgentOpen(workspaceId, { url, tabId, floatingTabId })
+        if (!(pane?.open ?? false)) {
+          floatAgentOpen(
+            workspaceId,
+            { url, tabId, floatingTabId },
+            shouldFloatAgentOpen(pane, store.appSettings.browserFloatAgentPage),
+          )
           return
         }
         if (tabId) {

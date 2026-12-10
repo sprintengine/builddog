@@ -784,7 +784,7 @@ export const defaultAppSettings = (): AppSettings => ({
   sidebarWorkingSection: false,
   sidebarHoverReveal: true,
   autoSettleAfterDays: DEFAULT_AUTO_SETTLE_AFTER_DAYS,
-  browserAutoFloatAgentPreview: true,
+  browserFloatAgentPage: false,
   // A message sent mid-turn waits for the turn, as every one did before the
   // choice: a steer is something a person asks for.
   followUpBehavior: 'queue',
@@ -891,9 +891,11 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     // Only an explicit stored `false` turns it off: a profile from before the
     // switch existed gets the default, like every other window behaviour here.
     sidebarHoverReveal: settings?.sidebarHoverReveal !== false,
-    // Only an explicit stored `false` turns the player off: it is the
-    // feature's default, and an unreadable value should not hide an agent.
-    browserAutoFloatAgentPreview: settings?.browserAutoFloatAgentPreview !== false,
+    // Off unless the person turned it on. The page that an agent uses is a
+    // card in the chat now (owner ruling 2026-12-10), so the player no longer
+    // comes up over the chat by itself. The key is new, so a profile that
+    // kept the old player's `true` starts with it off as well.
+    browserFloatAgentPage: settings?.browserFloatAgentPage === true,
     // Only an explicit stored `steer` steers. A profile from before the choice
     // has none, and keeps queueing, which is what its Enter always did.
     followUpBehavior: normalizeFollowUpBehavior(settings?.followUpBehavior),
@@ -1233,7 +1235,7 @@ export interface SettingsSliceActions {
   /** Show the collapsed sidebar while the pointer rests at the window's left edge. */
   setSidebarHoverReveal: (enabled: boolean) => void
   setAutoSettleAfterDays: (days: number) => void
-  setBrowserAutoFloatAgentPreview: (enabled: boolean) => void
+  setBrowserFloatAgentPage: (enabled: boolean) => void
   setFollowUpBehavior: (behavior: FollowUpBehavior) => void
   /** Where new chats start: null for this computer, or a place that makes each a fresh container. */
   setNewChatContainer: (place: ContainerHost | null) => void
@@ -1987,9 +1989,9 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.appSettings.autoSettleAfterDays = normalizeAutoSettleAfterDays(days)
       }),
 
-    setBrowserAutoFloatAgentPreview: (enabled) =>
+    setBrowserFloatAgentPage: (enabled) =>
       set((state) => {
-        state.appSettings.browserAutoFloatAgentPreview = enabled === true
+        state.appSettings.browserFloatAgentPage = enabled === true
       }),
 
     setTerminalKeepRecentAlive: (count) =>
