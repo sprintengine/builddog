@@ -16265,6 +16265,8 @@ export const en = {
       },
       // src/server/core/environment-chat-calls.ts
       environmentChatCalls: {
+        thatIsAChatsOwnContainer:
+          'That environment is the container of another chat, and a container belongs to its chat alone. Ask conversation.create for a fresh container with "container" instead.',
         aChatOnAnotherMachine: (kind: unknown) => `A chat on another machine cannot ${kind} from here.`,
         thatMachineCannotBeReached: 'That machine cannot be reached from this computer.',
         thisComputerKnowsNoMachine: (environmentId: unknown) =>

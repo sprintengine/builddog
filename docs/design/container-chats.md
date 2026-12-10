@@ -332,7 +332,7 @@ that has the chat open, which says so every minute. A stopped container is
 marked so, and nothing connects to it in the background. Sending a message
 to the chat starts it again first, and the message goes once this window's
 connection to it is open. The chat's tray says "Starting this chat's
-container…" meanwhile. The server's run lock lives in the home volume, so it
+container…" meanwhile. An agent's message, or its read, starts it too (Agents, below). The server's run lock lives in the home volume, so it
 outlives the stop, and the new processes in the container reuse the same low
 ids. The connect therefore takes the server that the lock names for alive only
 when the lock was written since the container's process 1 started, as the
@@ -501,6 +501,29 @@ there first. The answer carries the chat's address,
 this desktop does not hear that chat's events. It follows the chat with
 `conversation.wait` instead. Nothing limits how many containers an agent
 makes.
+
+The other conversation tools reach a container's chat by its `ssh:` route,
+as they reach an SSH machine's chat, and act on the server in the container.
+A container that rests cannot be asked anything, so the tools treat it the
+way a window does (`studio-gateway.ts`):
+
+- `conversation.send` starts the container first, as a message from a window
+  does, and then sends.
+- `conversation.read` starts it too, since the agent has no other copy of
+  the chat to read. The container then rests again on its own clock.
+- `conversation.settle`, `visit`, `mark_unread`, `snooze`, `highlight` and
+  `auto_settle` start it, because the chat's record is in the container
+  (`environment-chat-calls.ts`).
+- `conversation.wait` and `conversation.interrupt` start nothing. The chat
+  is found from its row as this desktop last read it
+  (`container-chat-rows.ts`), and it reads as at rest, so a wait answers
+  "idle" and an interrupt stops nothing.
+- `conversation.create` with `environment` set to a chat's container is
+  refused, because the container belongs to its chat alone.
+
+`workspace.list` lists the chats in this desktop's containers under
+`containerChats`, each by its address, so that an agent finds them where it
+looks for chats. A paired device is not given them.
 
 The read-only tool `container.places` lists where a container can be made:
 this computer and each connected SSH machine, as Settings › Machines ›

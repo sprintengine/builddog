@@ -390,7 +390,10 @@ and the phone's `list` row in `tests/cross-client/main.ts`.
 For agents: `conversation.create` takes `container: { place }` (`src/main/automation/conversation-tools.ts`), sent
 through the same request as New chat's (`containerChatStarter` in `src/server/core/studio-gateway.ts`), and
 `container.places` lists where one can be made (`src/server/core/container-tools.ts`, answered by
-`src/main/environments/container/container-places.ts`). Tests: `src/main/automation/conversation-tools.test.ts`,
+`src/main/environments/container/container-places.ts`). The conversation tools start a resting container where a
+call has to reach its chat, and `workspace.list` lists container chats (`src/server/core/studio-gateway.ts`,
+`src/server/core/environment-chat-calls.ts`, `src/server/workspaces/workspace-tools.ts`). Tests:
+`src/server/core/studio-gateway-chat-tools.test.ts`, `src/main/automation/conversation-tools.test.ts`,
 `src/server/core/container-tools.test.ts` and `src/main/environments/container/container-places.test.ts`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:

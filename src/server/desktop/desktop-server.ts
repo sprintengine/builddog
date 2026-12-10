@@ -90,7 +90,12 @@ import { createContainerChatRows } from './container-chat-rows'
 import { createContainerRelay } from './container-relay'
 import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
 import { createChatContainerRequests } from './chat-container-requests'
-import { parseChatContainerEntries, type ChatContainerAnswer, type ContainerPlaceView } from '../../shared/containers'
+import {
+  parseChatContainerEntries,
+  type ChatContainerAnswer,
+  type ChatContainerEntry,
+  type ContainerPlaceView,
+} from '../../shared/containers'
 import { readStudioEnv } from '../../shared/studio-env'
 import { copy } from '../../shared/copy'
 
@@ -231,10 +236,27 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         },
       })
     : null
+  // Main's chat containers as it last said, for the agents' tools to tell one that rests.
+  let chatContainerEntries: ChatContainerEntry[] = []
   if (containerChatRows)
-    rpc.on(SERVER_EVENTS.chatContainers, (payload) =>
-      containerChatRows.setContainers(parseChatContainerEntries(payload)),
-    )
+    rpc.on(SERVER_EVENTS.chatContainers, (payload) => {
+      chatContainerEntries = parseChatContainerEntries(payload)
+      containerChatRows.setContainers(chatContainerEntries)
+    })
+  // Start a chat's container that rests, because its chat is used; main waits up to two minutes for its server.
+  const startChatContainer = (machine: string) =>
+    rpc
+      .call<{ ok: true } | { ok: false; message: string }>(
+        SHELL_METHODS.chatContainerStart,
+        { machine },
+        { timeoutMs: 150_000 },
+      )
+      .catch((error: unknown) => ({
+        ok: false as const,
+        message: copy.server.desktop.containerRelay.couldNotStart(
+          error instanceof Error ? error.message : String(error),
+        ),
+      }))
   // A chat's own container is the shell's to make, while its containers are
   // on. This is the one gate that a window's and the phone's create and the
   // agents' tools all follow.
@@ -418,6 +440,9 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           chatContainers: {
             create: (input) => chatContainerRequests.create(input),
             // Each place's status script has 30 seconds, and they are asked together.
+            entryOf: (machine) => chatContainerEntries.find((entry) => entry.machine === machine) ?? null,
+            start: startChatContainer,
+            chats: () => containerChatRows?.list({ workspaces: true }) ?? [],
             places: () =>
               rpc.call<ContainerPlaceView[]>(
                 SHELL_METHODS.containerPlaces,
@@ -509,20 +534,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     gateway.linkContainers(
       createContainerRelay({
         containerOf: (environmentId) => containerChatRows.containerOf(environmentId),
-        // Main waits up to two minutes for the container's server to answer.
-        start: (machine) =>
-          rpc
-            .call<{ ok: true } | { ok: false; message: string }>(
-              SHELL_METHODS.chatContainerStart,
-              { machine },
-              { timeoutMs: 150_000 },
-            )
-            .catch((error: unknown) => ({
-              ok: false as const,
-              message: copy.server.desktop.containerRelay.couldNotStart(
-                error instanceof Error ? error.message : String(error),
-              ),
-            })),
+        start: startChatContainer,
         owner: (route) => shellEnvironments.owner(route),
         openWindowStream: (route) => shellEnvironments.openWindowStream(route),
         used: (machine) => rpc.emit(SERVER_EVENTS.chatContainerUsed, { machine }),

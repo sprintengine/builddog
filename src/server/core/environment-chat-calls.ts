@@ -149,6 +149,15 @@ export function chatEnvironments(deps: {
   ownEnvironmentId: () => string
   /** The routes this computer reaches an environment by, best first; none for one it does not know. */
   routesOf: ((environmentId: string) => Promise<readonly string[]>) | null
+  /**
+   * The chats' own containers this desktop made, reached by `ssh:` routes:
+   * one that rests is started before a call that has to reach its chat, and
+   * none takes a second chat. Absent where this computer makes none.
+   */
+  containers?: {
+    wake(route: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>
+    isChatContainer(route: string): boolean
+  }
 }): ConversationEnvironments {
   const place = async (
     where: { environmentId: string | null; chatId: string | null },
@@ -185,6 +194,8 @@ export function chatEnvironments(deps: {
     method: M,
     params: StudioMethodParams<M>,
   ): Promise<{ ok: true; answer: StudioMethodResult<M> } | { ok: false; code: string; message: string }> => {
+    const woken = (await deps.containers?.wake(route)) ?? { ok: true }
+    if (!woken.ok) return woken
     const reached = await deps.clients?.clientFor(route, capability)
     if (!reached) return { ok: false, code: 'unavailable', message: UNREACHABLE }
     if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
@@ -251,6 +262,13 @@ export function chatEnvironments(deps: {
   })
 
   const launch = async (route: string, request: EnvironmentLaunchRequest): Promise<ConversationLaunchResult> => {
+    // A chat's container belongs to that chat alone: its rest and its removal follow that chat.
+    if (deps.containers?.isChatContainer(route))
+      return {
+        ok: false,
+        code: 'invalid_arguments',
+        message: copy.server.core.environmentChatCalls.thatIsAChatsOwnContainer,
+      }
     // A machine too old to hold the caller's limit is told to update first.
     if (request.limit) {
       const reached = await deps.clients?.clientFor(route, STUDIO_CALLER_LIMIT_CAPABILITY)
