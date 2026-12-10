@@ -483,20 +483,31 @@ function checkMirror(mirror: string): string {
  */
 export function mirrorFetchLines(mirror: string): string {
   const path = `${REPOS_ROOT}/${checkMirror(mirror)}`
+  // A transfer that stalls gives up after a minute below a kilobyte a second.
+  const options =
+    "-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 -c credential.helper= -c 'credential.https://github.com.helper=!/usr/local/bin/gh auth git-credential'"
   // not-copy-block: This is the shell script that the helper container runs.
   return [
     'export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1',
     "export GIT_SSH_COMMAND='ssh -o BatchMode=yes'",
-    'g() { git -c credential.helper= -c \'credential.https://github.com.helper=!/usr/local/bin/gh auth git-credential\' "$@"; }',
+    `g() { git ${options} "$@"; }`,
     // Two clones of one repository at once take turns on its mirror.
     `exec 9>${path}.lock && flock -w 600 9 || { echo "the cache is busy" >&2; exit 3; }`,
-    `[ -d ${path} ] || git init -q --bare ${path} || exit 3`,
-    `g -C ${path} fetch -q --prune --no-write-fetch-head "$1" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*' || exit 3`,
+    // A mirror made here that did not get its default branch is removed: a copy of it would check nothing out.
+    'fresh=0',
+    `fail() { [ "$fresh" = 1 ] && rm -rf ${path}; exit 3; }`,
+    `if [ ! -d ${path} ]; then git init -q --bare ${path} || exit 3; fresh=1; fi`,
+    // The fetch has a deadline well inside the clone's own, so the direct clone still has time.
+    `timeout ${MIRROR_FETCH_LIMIT_S} git ${options} -C ${path} fetch -q --prune --no-write-fetch-head "$1" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*' || fail`,
     // The repository's default branch, which a clone from the mirror checks out.
     `head="$(g ls-remote --symref "$1" HEAD | sed -n 's|^ref: refs/heads/\\(.*\\)\tHEAD$|\\1|p')"`,
-    `if [ -n "$head" ]; then git -C ${path} symbolic-ref HEAD "refs/heads/$head" || exit 3; fi`,
+    `if [ -n "$head" ]; then git -C ${path} symbolic-ref HEAD "refs/heads/$head" || fail`,
+    'elif [ "$fresh" = 1 ]; then echo "the repository named no default branch" >&2; fail; fi',
   ].join('\n')
 }
+
+/** How long the helper's fetch may take, in seconds: a third of the clone's fifteen minutes. */
+const MIRROR_FETCH_LIMIT_S = 300
 
 function mirrorFetchCommand(docker: string, cache: CloneCache): string {
   const repos = checkReposVolume(cache.volume)

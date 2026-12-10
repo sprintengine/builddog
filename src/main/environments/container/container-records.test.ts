@@ -435,3 +435,26 @@ test('a container made now records that its image carries the server and that it
   )
   machines.shutdown()
 }, 60_000)
+
+test('an address that carries a credential is cloned directly, never through the cache', async () => {
+  const { machines, dir } = setup(['echo "$*" >> "$HOME/calls"', 'case "$1" in exec) exit 1 ;; esac'].join('\n'), [
+    container('0123456789abcdef', {
+      host: { kind: 'local' },
+      name: 'sprintengine-0123456789abcdef',
+      image: 'sprintengine-studio-agent:0123456789ab',
+      createdAt: 0,
+      repoCache: true,
+    }),
+  ])
+  const containers = new ContainerMachines({ machines, image: async () => STAND_IN_IMAGE, hostLabel: () => 'this Mac' })
+  const helperRuns = () =>
+    readFileSync(join(dir, 'calls'), 'utf8')
+      .split('\n')
+      .filter((line) => line.startsWith('run --rm')).length
+  await containers.clone('0123456789abcdef', 'https://x-access-token:ghp_secret@github.com/acme/app.git')
+  await containers.clone('0123456789abcdef', 'https://ghp_secret@github.com/acme/app.git')
+  assert.equal(helperRuns(), 0, 'no helper saw the credential')
+  await containers.clone('0123456789abcdef', 'https://github.com/acme/app.git')
+  assert.equal(helperRuns(), 1, 'a plain address goes through the cache')
+  machines.shutdown()
+})

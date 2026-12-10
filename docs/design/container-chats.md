@@ -293,8 +293,9 @@ for them.
   stays when a container is deleted. Delete says so.
 - **Inside, read-only:** the host's repository cache, so an agent in any
   container on that host can read every repository that a container there has
-  cloned. It could already fetch each of them with the shared logins, except a
-  repository that was cloned with a credential typed into its address. No
+  cloned. It could already fetch each of them with the shared logins. An
+  address that carries a token or a password is cloned directly, never through
+  the cache, so neither the credential nor that repository reaches it. No
   container can write to the cache: it is mounted read-only. The helper that
   writes to it mounts the logins volume read-only, and its git reads no
   configuration from there, so a git setting that a container put there cannot

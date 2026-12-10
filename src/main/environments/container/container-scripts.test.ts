@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -597,4 +598,43 @@ test("the container's step: a copy of the mirror that keeps working without it, 
   rmSync(join(home, 'mirror.git'), { recursive: true, force: true })
   git(['fsck', '--no-progress', '--no-dangling'], clone)
   assert.equal(git(['log', '-1', '--format=%s'], clone), 'first')
+})
+
+test("the helper's fetch gives up on a stalled transfer, and within a deadline that leaves the direct clone time", () => {
+  const fetch = mirrorFetchLines(CACHE.mirror)
+  assert.match(fetch, /^timeout 300 git -c http\.lowSpeedLimit=1000 -c http\.lowSpeedTime=60 .* fetch -q /mu)
+  // ls-remote goes through `g`, which has the same stall limit.
+  assert.match(fetch, /^g\(\) \{ git -c http\.lowSpeedLimit=1000 -c http\.lowSpeedTime=60 /mu)
+  assert.match(fetch, /\$\(g ls-remote --symref /u)
+})
+
+test('a new mirror whose repository names no default branch fails, and is removed, so the clone goes direct', () => {
+  const home = join(scratch, 'mirror-head')
+  const bin = fakeBin('mirror-head-bin', { flock: 'exit 0', timeout: 'shift; exec "$@"' })
+  mkdirSync(home, { recursive: true })
+  const git = (args: string[], cwd = home) =>
+    execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' } }).trim()
+  git(['init', '-q', '-b', 'main', 'source'])
+  git(
+    ['-c', 'user.name=Dev', '-c', 'user.email=dev@example.com', 'commit', '-q', '--allow-empty', '-m', 'first'],
+    join(home, 'source'),
+  )
+  const fetchInto = (mirror: string) => {
+    const script = mirrorFetchLines(mirror).replaceAll('/studio-repos', home)
+    return spawnSync('/bin/sh', ['-c', script, 'sh', join(home, 'source')], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    })
+  }
+  // A detached HEAD: ls-remote names no branch for it.
+  git(['checkout', '-q', '--detach'], join(home, 'source'))
+  const headless = fetchInto('headless-0123456789abcdef.git')
+  assert.equal(headless.status, 3)
+  assert.match(headless.stderr, /the repository named no default branch/u)
+  assert.equal(existsSync(join(home, 'headless-0123456789abcdef.git')), false, 'the empty mirror is not kept')
+  // With a default branch, the mirror is kept and its HEAD names it.
+  git(['checkout', '-q', 'main'], join(home, 'source'))
+  const named = fetchInto('named-0123456789abcdef.git')
+  assert.equal(named.status, 0, named.stderr)
+  assert.equal(git(['symbolic-ref', 'HEAD'], join(home, 'named-0123456789abcdef.git')), 'refs/heads/main')
 })

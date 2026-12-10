@@ -106,6 +106,11 @@ const TIMING = {
 /** A chat in one of these is doing something deleting its container would cut short. */
 const RUNNING = new Set(['starting', 'running', 'waiting_for_approval', 'waiting_for_input'])
 
+/** Whether an address carries a credential: a token or a password before its host (`https://token@…`, `ssh://user:password@…`). */
+export function carriesCredential(address: string): boolean {
+  return /^https?:\/\/[^/]*@/iu.test(address) || /^[a-z][a-z0-9+.-]*:\/\/[^/@]*:[^/@]*@/iu.test(address)
+}
+
 const lastLine = (result: HostResult): string =>
   result.stderr
     .trim()
@@ -488,6 +493,8 @@ export class ContainerMachines {
         message: copy.main.environments.container.containerMachines.isNotARepositoryAddress(typed.trim()),
       }
     const folder = cloneFolderName(address)
+    // A credential in the address would reach the helper and a mirror every container there reads: cloned directly.
+    const useCache = container.repoCache === true && !carriesCredential(address)
     const result = await this.run(
       container.host,
       cloneScript({
@@ -495,7 +502,7 @@ export class ContainerMachines {
         address,
         folder,
         context: container.context,
-        cache: container.repoCache
+        cache: useCache
           ? {
               volume: this.deps.reposVolume,
               loginsVolume: this.deps.loginsVolume,
