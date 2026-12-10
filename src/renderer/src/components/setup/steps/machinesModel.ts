@@ -1,8 +1,14 @@
 import { copy } from '../../../../../shared/copy'
 import type { SshEnvironmentSummary } from '../../../../../shared/ssh-environments'
 import type { TailnetRemoteStatus } from '../../../../../shared/tailnet'
+import type {
+  MeshMachineReachability,
+  MeshPairRequestPhase,
+  MeshPairRequestView,
+} from '../../../../../shared/tailnet-mesh'
 import type { TailnetMachine } from '../../../../../shared/tailnet-machines'
 import type { TailnetPeer, TailnetPeerScan } from '../../../../../shared/tailnet-peers'
+import { requestIsFor } from '../../remote/machineRowModel'
 import { pairRoute } from '../../remote/pairRouteModel'
 import { tailnetReadiness } from '../../settings/tailnetPanelModel'
 
@@ -45,7 +51,8 @@ export function tailscaleStage(status: TailnetRemoteStatus | null, scan: Tailnet
 export type TailnetRow = {
   machine: TailnetMachine
   /**
-   * `paired` is paired already; `pair` answers as BuildDog; `install` does not,
+   * `paired` is paired from here already (this computer holds a credential
+   * for it); `pair` answers as BuildDog; `install` does not,
    * and can have BuildDog installed over SSH (or already has an SSH machine,
    * in `ssh`); `asleep` is offline; `elsewhere` does not answer as BuildDog
    * and SSH machines are not on in this session.
@@ -99,10 +106,19 @@ export function tailnetRows(input: {
 }): TailnetRow[] {
   const rows: TailnetRow[] = []
   for (const machine of input.machines) {
-    const route = pairRoute(machine)
+    // Paired means that this computer can reach that one, which only a
+    // credential held here gives. A device granted here is the other
+    // direction: one that a pairing from there left behind, or the half that
+    // a request from here mints for that machine before it is asked. Read as
+    // paired, it turned a row to Connected the moment Pair was pressed and
+    // hid the code that waited to be typed there.
+    const route = pairRoute({ ...machine, inbound: null })
     // This computer is not another computer, and a phone has a step of its own.
     if (machine.isSelf || route.route === 'link') continue
     const peer = peerOf(machine, input.scan)
+    // Known only from a device granted here, and not on the tailnet: there is
+    // nothing here to pair with or to show as connected.
+    if (!peer && !machine.outbound) continue
     const ssh = peer && input.sshOn ? sshMachineFor(peer, input.sshMachines) : null
     const row = { machine, endpoint: null, destination: null, ssh }
     if (route.route === 'none') rows.push({ ...row, route: 'paired' })
@@ -114,6 +130,52 @@ export function tailnetRows(input: {
     else rows.push({ ...row, route: 'elsewhere' })
   }
   return rows
+}
+
+/**
+ * Whether a machine that is paired from here answers now: main's last check
+ * of the pairing when it has made one, else Tailscale's view of the machine.
+ */
+export function pairedUp(machine: TailnetMachine, reachability: MeshMachineReachability | undefined): boolean {
+  if (!machine.outbound) return false
+  return reachability && reachability.checkedAt !== null ? reachability.reachable : machine.online
+}
+
+/**
+ * The request that a row waits on, with the code to type over there. Main's
+ * copy comes first, because each poll restates the code and its expiry. The
+ * answer that the row's own Pair got back stands in until main's copy has
+ * arrived, so that the code shows as soon as Pair has an answer.
+ */
+export function waitingRequest(
+  requests: readonly MeshPairRequestView[],
+  asked: MeshPairRequestView | null,
+  machine: TailnetMachine,
+  address: string | null,
+): MeshPairRequestView | null {
+  if (asked) return requests.find((request) => request.requestId === asked.requestId) ?? asked
+  return requests.find((request) => requestIsFor(request, machine, address)) ?? null
+}
+
+/**
+ * What a row says when the request that its Pair made has ended, or null when
+ * there is nothing to say. Setup is drawn over the toasts that say the same in
+ * the rest of the app, so the row is the only place where it can be read.
+ */
+export function pairOutcome(phase: MeshPairRequestPhase, machineName: string, detail?: string): string | null {
+  const words = copy.setup.machines
+  switch (phase) {
+    case 'denied':
+      return words.declined(machineName)
+    case 'expired':
+      return words.lapsed(machineName)
+    case 'failed':
+      return detail || words.didNotComplete(machineName)
+    case 'waiting':
+    case 'approved':
+    case 'cancelled':
+      return null
+  }
 }
 
 export type SshRow = {

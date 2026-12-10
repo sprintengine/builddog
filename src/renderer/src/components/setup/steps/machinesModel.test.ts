@@ -3,9 +3,18 @@ import { describe, expect, test } from 'vitest'
 import { copy } from '../../../../../shared/copy'
 import type { SshEnvironmentSummary } from '../../../../../shared/ssh-environments'
 import type { TailnetRemoteStatus } from '../../../../../shared/tailnet'
+import type { MeshMachineReachability, MeshPairRequestView } from '../../../../../shared/tailnet-mesh'
 import type { TailnetMachine } from '../../../../../shared/tailnet-machines'
 import type { TailnetPeer, TailnetPeerScan } from '../../../../../shared/tailnet-peers'
-import { sshRows, sshTrouble, tailnetRows, tailscaleStage } from './machinesModel'
+import {
+  pairedUp,
+  pairOutcome,
+  sshRows,
+  sshTrouble,
+  tailnetRows,
+  tailscaleStage,
+  waitingRequest,
+} from './machinesModel'
 
 function status(patch: Partial<TailnetRemoteStatus> = {}): TailnetRemoteStatus {
   return {
@@ -152,6 +161,84 @@ describe('tailnetRows', () => {
     })
     expect(rows[0]?.route).toBe('install')
     expect(rows[0]?.ssh).toBe(saved)
+  })
+})
+
+describe('pairing a machine from its row', () => {
+  const studio = { product: 'x', transportVersion: 1, protocolVersions: [] }
+  const reverseHalf = { deviceId: 'tnd_1', scopes: [] }
+
+  function request(patch: Partial<MeshPairRequestView> = {}): MeshPairRequestView {
+    return {
+      requestId: 'req-1',
+      endpoint: '100.64.0.7:7420',
+      machineName: 'mac-mini.tail1234.ts.net',
+      comparisonCode: '481972',
+      expiresAt: '2026-12-10T12:05:00.000Z',
+      reverseOffered: true,
+      ...patch,
+    }
+  }
+
+  function reach(patch: Partial<MeshMachineReachability> = {}): MeshMachineReachability {
+    return {
+      connectionId: 'c1',
+      machineName: 'mac-mini',
+      checking: false,
+      reachable: true,
+      unauthorized: false,
+      checkedAt: 1,
+      lastReachedAt: 1,
+      detail: null,
+      ...patch,
+    }
+  }
+
+  test('a device granted here is not a pairing from here, so the row keeps Pair and its code', () => {
+    // Pressing Pair mints the reverse half here before the machine is asked,
+    // and an earlier pairing from there leaves the same kind of record.
+    const rows = tailnetRows({
+      machines: [
+        machine('mac-mini', { studio: true, inbound: reverseHalf }),
+        machine('100.64.0.9', { key: 'device:tnd_2', online: false, inbound: { deviceId: 'tnd_2', scopes: [] } }),
+      ],
+      scan: scanOf([peer('mac-mini', { studio })]),
+      sshMachines: [],
+      sshOn: true,
+    })
+    expect(rows.map((row) => [row.machine.name, row.route])).toEqual([['mac-mini', 'pair']])
+  })
+
+  test('the row shows the code from the answer to its Pair until main restates it', () => {
+    const mini = machine('mac-mini', { studio: true })
+    const asked = request()
+    expect(waitingRequest([], asked, mini, '100.64.0.7')).toBe(asked)
+    const restated = request({ comparisonCode: '120334' })
+    expect(waitingRequest([restated], asked, mini, '100.64.0.7')).toBe(restated)
+    // A request made elsewhere for the same machine is found by its address.
+    const elsewhere = request({ requestId: 'req-2', machineName: '100.64.0.7' })
+    expect(waitingRequest([elsewhere], null, mini, '100.64.0.7')).toBe(elsewhere)
+    expect(waitingRequest([elsewhere], null, machine('build-box'), '100.64.0.8')).toBeNull()
+  })
+
+  test('Connected needs a credential held here and a machine that answers it', () => {
+    const outbound = { connectionId: 'c1', scopes: [] }
+    expect(pairedUp(machine('mac-mini', { inbound: reverseHalf }), undefined)).toBe(false)
+    expect(pairedUp(machine('mac-mini', { outbound }), reach())).toBe(true)
+    expect(pairedUp(machine('mac-mini', { outbound }), reach({ reachable: false, detail: 'Refused.' }))).toBe(false)
+    // Before main has checked the pairing, Tailscale's view stands in.
+    expect(pairedUp(machine('mac-mini', { outbound, online: false }), reach({ checkedAt: null }))).toBe(false)
+    expect(pairedUp(machine('mac-mini', { outbound }), undefined)).toBe(true)
+  })
+
+  test('a request that ends without pairing says so in words', () => {
+    const words = copy.setup.machines
+    expect(pairOutcome('denied', 'mac-mini')).toBe(words.declined('mac-mini'))
+    expect(pairOutcome('expired', 'mac-mini')).toBe(words.lapsed('mac-mini'))
+    expect(pairOutcome('failed', 'mac-mini', 'The pairing could not be saved.')).toBe('The pairing could not be saved.')
+    expect(pairOutcome('failed', 'mac-mini')).toBe(words.didNotComplete('mac-mini'))
+    expect(pairOutcome('approved', 'mac-mini')).toBeNull()
+    expect(pairOutcome('cancelled', 'mac-mini')).toBeNull()
   })
 })
 

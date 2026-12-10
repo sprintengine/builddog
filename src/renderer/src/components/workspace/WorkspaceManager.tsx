@@ -3217,8 +3217,8 @@ export default function WorkspaceManager() {
   // First-run setup hands the window back on one new chat. The New chat panel
   // may have opened under setup, before setup added any project, so the
   // hand-back starts a fresh draft on the first project that setup added.
-  // It opens on an agent when one is installed, and on Terminal only when none
-  // is (AFTER_SETUP_NEW_CHAT_AGENT, owner ruling 2026-12-09). The selection is
+  // It opens on Conversation, the chat agent (AFTER_SETUP_NEW_CHAT_AGENT,
+  // owner ruling 2026-12-10). The selection is
   // this panel's alone and is not remembered. On a first run the chat list
   // is hidden too (the sidebar's own hide), with the app rail still showing.
   // The list comes back when this window gains a chat after that, which is the

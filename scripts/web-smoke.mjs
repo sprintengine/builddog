@@ -312,13 +312,14 @@ try {
   await step('a file dropped on the composer is uploaded and typed as its server path', async () => {
     // A fresh data directory has no chat yet: New chat opens the composer that starts one.
     await owner.getByRole('button', { name: 'New chat' }).last().click()
-    // A tab has terminals, and a first run's New chat starts one, as the
-    // desktop's does: the smoke asks for a chat instead.
-    const asChat = owner.getByRole('button', { name: 'Start as a conversation instead of terminal' })
-    await asChat.waitFor({ timeout: 15_000 })
-    await asChat.click()
+    // New chat opens on a conversation. One that a tab remembers opening on a
+    // terminal or a terminal agent offers to start as a conversation instead,
+    // and the smoke takes that, so that the drop goes to a chat either way.
     const composer = owner.locator('textarea, [contenteditable="true"]').last()
     await composer.waitFor({ timeout: 15_000 })
+    const asChat = owner.getByRole('button', { name: /^Start as a conversation instead of /u })
+    if (await asChat.count()) await asChat.click()
+    await asChat.waitFor({ state: 'detached', timeout: 15_000 })
     const box = await composer.boundingBox()
     const transfer = await owner.evaluateHandle(() => {
       const data = new DataTransfer()

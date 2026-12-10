@@ -3,7 +3,7 @@ import React from 'react'
 import { TAILNET_SCOPES, type TailnetScope } from '../../../../shared/tailnet'
 import { Field, GhostButton, PrimaryButton, Select, type SelectItem } from '../ui'
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../ui/Modal'
-import { ScopePicker } from './ScopePicker'
+import { ScopePicker, ScopePresetControl } from './ScopePicker'
 import { STANDARD_SCOPES } from './scopePickerModel'
 import { copy } from '../../../../shared/copy'
 
@@ -50,6 +50,7 @@ export function PairDeviceModal({
   onClose,
   onCreate,
   busy = false,
+  chooseMachine = true,
 }: {
   open: boolean
   /** The choice the dialog opens on. */
@@ -60,6 +61,12 @@ export function PairDeviceModal({
   /** Mint the code, or send the request. The tab owns the IPC and the errors. */
   onCreate: (scopes: TailnetScope[], target: PairDeviceTarget) => void
   busy?: boolean
+  /**
+   * False when the dialog opens on one machine from that machine's own row,
+   * as every Pair in first-run setup does. The title names the machine, and
+   * there is no list to choose another from.
+   */
+  chooseMachine?: boolean
 }) {
   const titleId = React.useId()
   const choiceId = React.useId()
@@ -102,13 +109,21 @@ export function PairDeviceModal({
     <Modal open={open} onClose={onClose} labelledBy={titleId} size="standard">
       {/* No subtitle: the eight rows say what the dialog is for, and a
           sentence above them would only be a worse version of them. */}
-      <ModalHeader title={copy.remote.pairDeviceModal.pairADevice} titleId={titleId} onClose={onClose} />
+      <ModalHeader
+        title={
+          !chooseMachine && target.kind === 'peer'
+            ? copy.remote.pairDeviceModal.pairWithMachine(target.machineName)
+            : copy.remote.pairDeviceModal.pairADevice
+        }
+        titleId={titleId}
+        onClose={onClose}
+      />
       <ModalBody>
         <div className="flex flex-col gap-4">
           {/* Only when there is a choice to make: with no Studio answering on
               the tailnet, a one-item select would be a control that does
               nothing, and the button below already says "Create link". */}
-          {choices.length > 0 ? (
+          {chooseMachine && choices.length > 0 ? (
             <Field label={copy.remote.pairDeviceModal.pairWith} htmlFor={choiceId}>
               <Select
                 ariaLabel={copy.remote.pairDeviceModal.pairWith}
@@ -119,10 +134,15 @@ export function PairDeviceModal({
               />
             </Field>
           ) : null}
-          <ScopePicker value={scopes} onChange={setScopes} disabled={busy} idPrefix="pair-device" />
+          <ScopePicker value={scopes} onChange={setScopes} disabled={busy} idPrefix="pair-device" withPreset={false} />
         </div>
       </ModalBody>
+      {/* The preset strip sits beside the buttons rather than over the rows.
+          Over the rows it made the dialog taller than the window that setup
+          runs in, which gave the dialog a scroll bar. */}
       <ModalFooter>
+        <ScopePresetControl value={scopes} onChange={setScopes} disabled={busy} />
+        <span className="flex-1" />
         <GhostButton size="md" onClick={onClose} disabled={busy}>
           {copy.remote.pairDeviceModal.cancel}
         </GhostButton>

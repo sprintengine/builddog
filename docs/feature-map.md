@@ -881,7 +881,10 @@ going after Continue; the look and behaviour steps' helpers are `setupThemes.ts`
 Setup's other-computers step (`src/renderer/src/components/setup/steps/machines.tsx`, its rules in
 `src/renderer/src/components/setup/steps/machinesModel.ts`) reuses Settings ▸ Remote's tailnet service, pairing dialog
 and machine names, and Settings ▸ Machines' SSH machines, whose connect installs the server. Its SSH parts show only
-when the SSH machines preview is on. Tests: `src/renderer/src/components/setup/steps/machinesModel.test.ts`.
+when the SSH machines preview is on. A row says Connected only when this computer holds a pairing for that machine and
+the machine answers it. While a request from a row waits, the row shows the code to type over there, and a request that
+ends without pairing says why on the row, since setup is drawn over the toasts. Tests:
+`src/renderer/src/components/setup/steps/machinesModel.test.ts`.
 
 The pack's phone, extensions and plugins sub-steps reuse the services that Settings and the Extensions door use: the
 phone step mints the tailnet pairing code that Settings ▸ Remote makes, the extensions step installs from the extension
