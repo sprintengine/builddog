@@ -135,6 +135,9 @@ const CHAT_TO_CHAT_TOOLS: ReadonlySet<string> = new Set([
  * The `plugin.*` family finds a plugin and draws it as a card in the calling
  * agent's chat, for the person at this machine to install or not.
  *
+ * `container.places` names every SSH machine that this desktop is connected
+ * to, and runs ssh to each of them on every call, for an agent here.
+ *
  * Settling, visiting, marking, snoozing and highlighting a chat are an
  * agent's tools; a paired device does each through the Studio's own method
  * of the same purpose (`conversation.settle` and the rest), so a device has
@@ -207,6 +210,10 @@ export function localOnlyGatewayToolReason(toolName: string, ownersDevice = fals
   }
   if (CHAT_TO_CHAT_TOOLS.has(toolName)) {
     return copy.main.automation.tailnet.tailnetScopes.letsAnAgentOnThis(toolName)
+  }
+  // It names every SSH machine this desktop is connected to, and asks each one over ssh on every call.
+  if (toolName === 'container.places') {
+    return copy.main.automation.tailnet.tailnetScopes.listsThisComputersMachines(toolName)
   }
   if (toolName.startsWith('browser.')) {
     return copy.main.automation.tailnet.tailnetScopes.drivesTheInAppBrowser(toolName)

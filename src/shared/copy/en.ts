@@ -3934,6 +3934,8 @@ export const en = {
             `"${toolName}" hands the calling agent a worktree on this machine and holds it for that agent, and a paired device is not an agent. Run it from an agent on that machine.`,
           letsAnAgentOnThis: (toolName: unknown) =>
             `"${toolName}" lets an agent on this machine drive another chat here. A paired device follows and drives this machine's chats through this machine's BuildDog (\`conversation.*\`) instead.`,
+          listsThisComputersMachines: (toolName: unknown) =>
+            `"${toolName}" lists the SSH machines that this computer reaches and asks each of them about Docker. It is for an agent on this machine.`,
           drivesTheInAppBrowser: (toolName: unknown) =>
             `"${toolName}" drives the in-app browser pane on this machine, which holds the person's own pages and sign-ins, and is served only on its local socket. Run it from an agent on that machine.`,
           drawsAnAgentsVisualIn: (toolName: unknown) =>

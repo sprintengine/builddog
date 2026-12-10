@@ -1029,10 +1029,6 @@
       "sha256": "68ad77672bd2ab7ae4eae846b9bd582d69e493f8bba664a0157061478f8e86a6"
     },
     {
-      "name": "container.places",
-      "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
-    },
-    {
       "name": "agent.status",
       "sha256": "5b945502be77364d361f23f39f156dc6eabda0029062a4b7937967540f756595"
     },

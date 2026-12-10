@@ -509,7 +509,9 @@ as "Container on <desktop>", and Worktree and the branch leave it. Nothing
 can be attached or scheduled while it is picked, since the container has
 only its clone. The first version offers only the desktop's own computer as
 the place, not its SSH machines. The phone cannot ask whether Docker
-answers there, since the desktop does not publish its places. A desktop
+answers there, since the desktop does not publish its places on the Studio
+protocol, and the agents' `container.places` is not served to a paired
+device. A desktop
 whose Docker is not running refuses the create in its own words.
 
 ## Agents
@@ -563,7 +565,10 @@ as New chat decides it (Docker answers and this build has a server for a
 container), the line that Settings shows for it (`placeLine` in
 `shared/containers.ts`), and whether its image is built already. It runs
 only the status script, quietly, so it never starts Docker, installs
-anything, signs in, or asks the person for a passphrase. Starting Docker,
+anything, signs in, or asks the person for a passphrase. It is served only
+to this computer's own callers and the owner's own device, never to a
+paired guest device, because it names every SSH machine that this desktop
+reaches and runs ssh to each one (`tailnet-scopes.ts`). Starting Docker,
 installing it, signing in to GitHub, the repository cache and deleting a
 container have no tool: the owner has not decided what an agent may do
 there without a person.
