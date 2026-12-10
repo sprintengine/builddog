@@ -161,6 +161,7 @@ export function ComposerOptionsSheet({
   onAttach,
   onSchedule,
   onStartAs,
+  onContainer,
   schedule,
   thisChat,
   knowledge,
@@ -173,6 +174,8 @@ export function ComposerOptionsSheet({
   /** The schedule's own sheet: the Schedule row without a page, or the page's Custom…. */
   onSchedule?: () => void;
   onStartAs?: (kind: StartAs) => void;
+  /** New's Container row: a fresh container on the desktop, turned on or off. */
+  onContainer?: () => void;
   /** The Schedule row's page of quick times, as the desktop's "+" menu has it. */
   schedule?: PhoneScheduleMenu | null;
   /** An open chat's This chat group, and the pages it leads to; absent on New. */
@@ -278,6 +281,16 @@ export function ComposerOptionsSheet({
               />
             ))}
           </View>
+        ) : row.kind === "container" ? (
+          <SheetOption
+            disabled={row.disabledReason !== null}
+            icon={<MachineGlyph colour="neutral" ink={colors.textMuted} kind="container" size={iconSize.sm} />}
+            key="container"
+            label={row.label}
+            onPress={() => onContainer?.()}
+            selected={row.on}
+            sub={row.disabledReason ?? undefined}
+          />
         ) : row.kind === "schedule" ? (
           <SheetOption
             disabled={row.disabledReason !== null}

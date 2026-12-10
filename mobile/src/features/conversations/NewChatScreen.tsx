@@ -34,6 +34,8 @@ import { monoFontFamily } from "../../theme/fonts";
 import { projectHueColor } from "../../theme/projectHue";
 import { radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { DesktopGlyph } from "./ChatMarkViews";
+import { MachineGlyph } from "../../components/glyphs/MachineGlyph";
+import { containerChatDeviceId } from "./containerChats";
 import { ChatComposer } from "./ChatComposer";
 import { usePhoneKnowledgeBase } from "./KnowledgeBaseSheet";
 import { ComposerStrip, STRIP_ITEM_HEIGHT, type ComposerStripEntry } from "./ComposerStrip";
@@ -212,6 +214,14 @@ export function NewChatScreen({
   const [scheduled, setScheduled] = useState<PickedSchedule | null>(() =>
     initialScheduled ? { cron: DEFAULT_SCHEDULE_CRON, once: null } : null,
   );
+  // A fresh container of the chat's own on the desktop's computer, picked in
+  // the "+" (`chat-containers`). Only where the desktop offers it: behind
+  // the same setting there, so a desktop that offers none offers none here.
+  const [inContainer, setInContainer] = useState(false);
+  const containerOffered = offers.chatContainers;
+  useEffect(() => {
+    if (!containerOffered) setInContainer(false);
+  }, [containerOffered]);
   const toast = useToast();
   useEffect(() => {
     if (initialSheet) setSheet(initialSheet);
@@ -347,6 +357,7 @@ export function NewChatScreen({
   const canSend =
     availability.available &&
     (scheduled ? hasWords && images.length === 0 && scheduleReads : hasContent) &&
+    !(inContainer && (images.length > 0 || scheduled)) &&
     state.status !== "pending" &&
     !picking;
   // The trigger names the model (the CLI's mark beside it names the CLI),
@@ -373,6 +384,9 @@ export function NewChatScreen({
       files: offers.attachFiles,
     },
     schedule: scheduleOffered ? { on: scheduled !== null, busy: picking } : null,
+    container: containerOffered
+      ? { on: inContainer, label: appCopy.phone.conversations.composerOptions.freshContainerOn(target.desktopName) }
+      : null,
   });
 
   // The "+"'s Schedule page, as the desktop's "+" menu has it: a quick time
@@ -435,6 +449,10 @@ export function NewChatScreen({
 
   const startChat = async (paired: MobileSession, draft: string, options: { worktree: boolean }) => {
     const text = draft.trim();
+    if (inContainer) {
+      await startInContainer(paired, text);
+      return;
+    }
     const carrying = images;
     const launchTarget = { ...studioTargetOf(paired), machineName: target.desktopName };
     const launchInput = {
@@ -514,6 +532,39 @@ export function NewChatScreen({
     onStarted(target.deviceId, thread, opening ?? undefined);
   };
 
+  // A chat in a fresh container: the desktop makes the container, clones the
+  // project into it and starts the chat there, which can take minutes, and
+  // the chat opens in it as any container chat does. Nothing is attached.
+  const startInContainer = async (paired: MobileSession, text: string) => {
+    const result = await createConversation(
+      { ...studioTargetOf(paired), machineName: target.desktopName },
+      {
+        workspaceId: target.workspaceId,
+        newChat: true,
+        container: true,
+        prompt: text,
+        cli: selection.cli ?? undefined,
+        cliModel: selection.cli ? (selection.model ?? undefined) : undefined,
+        effort: pickedEffort ?? undefined,
+        permissionPreset: preset ?? undefined,
+      },
+    );
+    if (!result.ok) {
+      setState({ status: "error", message: [result.title, result.message].filter(Boolean).join(" ") });
+      return;
+    }
+    const environmentId = result.conversation.container?.environmentId;
+    if (!environmentId) {
+      setState({ status: "error", message: appCopy.phone.conversations.newChatScreen.didNotSayWhereItsContainer(target.desktopName) });
+      return;
+    }
+    const deviceId = containerChatDeviceId(target.deviceId, environmentId);
+    const thread = threadFromLaunch(result.conversation, { now: Date.now(), permissionPreset: preset ?? undefined });
+    markChatOpened(chatOpenedKey(deviceId, thread.agentId));
+    setState({ status: "editing" });
+    onStarted(deviceId, thread);
+  };
+
   // `worktree: false` is "Start without a worktree", after the desktop could
   // not make one.
   const start = async (overrides: { worktree?: boolean } = {}) => {
@@ -538,7 +589,7 @@ export function NewChatScreen({
           return;
         }
       }
-      const worktreeChosen = overrides.worktree ?? (worktreeOffered && worktreeOn);
+      const worktreeChosen = !inContainer && (overrides.worktree ?? (worktreeOffered && worktreeOn));
       if (scheduled) await scheduleRun(session, draft, scheduled, { worktree: worktreeChosen });
       else await startChat(session, draft, { worktree: worktreeChosen });
     } catch (error) {
@@ -604,6 +655,8 @@ export function NewChatScreen({
       return;
     }
     setTarget({ deviceId: next.deviceId, desktopName: next.name, workspaceId: match.workspaceId, projectName: match.projectName });
+    // A fresh container is picked on one desktop: another is asked again.
+    setInContainer(false);
     // Models, efforts and presets are the other machine's to offer.
     setRuntimes([]);
     setSelection({ cli: null, model: null });
@@ -618,7 +671,7 @@ export function NewChatScreen({
   // With Worktree on, the branch is the one the new worktree is cut from:
   // the main checkout's, even where the project was asked about through one
   // of its worktrees.
-  const cutting = worktreeOffered && worktreeOn;
+  const cutting = worktreeOffered && worktreeOn && !inContainer;
   const fromBranch = cutting ? (place.checkout?.mainBranch ?? null) : null;
   const toggleWorktree = () => {
     const next = !worktreeOn;
@@ -639,34 +692,43 @@ export function NewChatScreen({
   // the worktree is cut from while Worktree is on, else the folder's, with
   // the worktree's mark where the folder is one. One line: the branch shrinks
   // from the front, then items leave for the "⋮".
+  // With a fresh container picked, the machine is the container, as the
+  // desktop's cube chip takes the machine chip's place.
+  const machineName = inContainer ? appCopy.phone.conversations.containerChats.containerOn(target.desktopName) : target.desktopName;
+  const machineGlyph = (size?: number) =>
+    inContainer ? (
+      <MachineGlyph colour="neutral" ink={colors.textSubtle} kind="container" size={size ?? iconSize.xs} />
+    ) : (
+      <DesktopGlyph desktop={desktop} {...(size ? { size } : {})} />
+    );
   const stripEntries: ComposerStripEntry[] = [
     {
       id: "machine",
       drop: STRIP_DROP_ORDER.machine,
-      overflowLabel: appCopy.phone.conversations.newChatScreen.runsOn(target.desktopName),
-      overflowIcon: <DesktopGlyph desktop={desktop} size={iconSize.sm} />,
+      overflowLabel: appCopy.phone.conversations.newChatScreen.runsOn(machineName),
+      overflowIcon: machineGlyph(iconSize.sm),
       onOverflowPress: machines.length > 1 ? pickMachine : undefined,
       render: () =>
         machines.length > 1 ? (
           <Pressable
             accessibilityHint={appCopy.phone.conversations.newChatScreen.chooseTheMachineItRuns}
-            accessibilityLabel={appCopy.phone.conversations.newChatScreen.runsOn(target.desktopName)}
+            accessibilityLabel={appCopy.phone.conversations.newChatScreen.runsOn(machineName)}
             accessibilityRole="button"
             hitSlop={touchSlop(STRIP_ITEM_HEIGHT)}
             onPress={pickMachine}
             style={({ pressed }) => [styles.stripItem, pressed ? styles.ghostPressed : null]}
           >
-            <DesktopGlyph desktop={desktop} />
+            {machineGlyph()}
             <Text numberOfLines={1} style={styles.stripText}>
-              {target.desktopName}
+              {machineName}
             </Text>
             <ChevronIcon direction="down" size={iconSize.xs - 2} tone="textSubtle" />
           </Pressable>
         ) : (
-          <View accessible accessibilityLabel={appCopy.phone.conversations.newChatScreen.runsOn(target.desktopName)} style={styles.stripItem}>
-            <DesktopGlyph desktop={desktop} />
+          <View accessible accessibilityLabel={appCopy.phone.conversations.newChatScreen.runsOn(machineName)} style={styles.stripItem}>
+            {machineGlyph()}
             <Text numberOfLines={1} style={styles.stripText}>
-              {target.desktopName}
+              {machineName}
             </Text>
           </View>
         ),
@@ -685,7 +747,7 @@ export function NewChatScreen({
         </View>
       ),
     },
-    ...(worktreeOffered
+    ...(worktreeOffered && !inContainer
       ? [
           {
             id: "worktree",
@@ -720,7 +782,10 @@ export function NewChatScreen({
           },
         ]
       : []),
-    ...(cutting
+    // A fresh container clones the project afresh: no folder's branch is its.
+    ...(inContainer
+      ? []
+      : cutting
       ? fromBranch
         ? [
             {
@@ -807,7 +872,9 @@ export function NewChatScreen({
                 : state.status === "pending"
                   ? scheduled
                     ? appCopy.phone.conversations.newChatScreen.scheduling
-                    : appCopy.phone.conversations.newChatScreen.startingTheChat
+                    : inContainer
+                      ? appCopy.phone.conversations.newChatScreen.makingItsContainer
+                      : appCopy.phone.conversations.newChatScreen.startingTheChat
                   : scheduled
                     ? appCopy.phone.conversations.newChatScreen.schedule
                     : appCopy.phone.conversations.newChatScreen.startChat,
@@ -844,6 +911,10 @@ export function NewChatScreen({
               busy: picking,
               onAttach: (source) => void attach(source),
               onSchedule: openSchedule,
+              onContainer: () => {
+                setInContainer((on) => !on);
+                if (state.status === "error") setState({ status: "editing" });
+              },
               schedule: scheduleMenu,
               knowledge,
             }}

@@ -15,6 +15,7 @@ import {
   CONVERSATION_SUBAGENTS_CAPABILITY,
 } from "../../../packages/conversation-protocol/src/public";
 import {
+  STUDIO_CHAT_CONTAINERS_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
   studioGrantAllowsTopic,
   type StudioWelcomeFrame,
@@ -57,6 +58,11 @@ export type PhoneChatOffers = ChatCapabilities & {
   fork: boolean;
   /** Move to project: the Studio moves its chats to another of its projects (`chat-move`) and the grant reaches it. */
   move: boolean;
+  /**
+   * New chat may ask for a fresh container on the desktop (`chat-containers`):
+   * the desktop offers it only while its containers are on, and the grant may start chats.
+   */
+  chatContainers: boolean;
 };
 
 /** The phone's chat flags from a desktop's welcome; everything off before there is one. */
@@ -83,6 +89,10 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
     rewind: chat.operate && serves(CONVERSATION_REWIND_CAPABILITY) && studioOffers(welcome!, "conversation.rewind"),
     fork: chat.operate && serves(CONVERSATION_FORK_CAPABILITY) && studioOffers(welcome!, "conversation.fork"),
     move: !!welcome && studioOffers(welcome, "conversation.move"),
+    chatContainers:
+      !!welcome &&
+      welcome.capabilities.includes(STUDIO_CHAT_CONTAINERS_CAPABILITY) &&
+      studioOffers(welcome, "conversation.create"),
   };
 }
 
