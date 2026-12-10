@@ -36,6 +36,96 @@
       "row": 6,
       "durationsMs": [90, 145, 200, 210, 200, 105, 125],
       "loop": false
+    },
+    "eat": {
+      "row": 7,
+      "durationsMs": [130, 130, 150, 125, 190, 310],
+      "loop": false
+    },
+    "walk-east": {
+      "row": 8,
+      "durationsMs": [125, 125, 150, 125, 125, 150],
+      "loop": true
+    },
+    "walk-west": {
+      "row": 9,
+      "durationsMs": [125, 125, 150, 125, 125, 150],
+      "loop": true
+    },
+    "run-east": {
+      "row": 10,
+      "durationsMs": [75, 70, 65, 75, 70, 65],
+      "loop": true
+    },
+    "run-northeast": {
+      "row": 11,
+      "durationsMs": [75, 70, 65, 75, 70, 65],
+      "loop": true
+    },
+    "run-north": {
+      "row": 12,
+      "durationsMs": [75, 70, 65, 75, 70, 65],
+      "loop": true
+    },
+    "run-northwest": {
+      "row": 13,
+      "durationsMs": [75, 70, 65, 75, 70, 65],
+      "loop": true
+    },
+    "run-west": {
+      "row": 14,
+      "durationsMs": [75, 70, 65, 75, 70, 65],
+      "loop": true
+    },
+    "run-southwest": {
+      "row": 15,
+      "durationsMs": [75, 70, 65, 75, 70, 65],
+      "loop": true
+    },
+    "run-south": {
+      "row": 16,
+      "durationsMs": [75, 70, 65, 75, 70, 65],
+      "loop": true
+    },
+    "run-southeast": {
+      "row": 17,
+      "durationsMs": [75, 70, 65, 75, 70, 65],
+      "loop": true
+    },
+    "pick-up-ball": {
+      "row": 18,
+      "durationsMs": [105, 110, 150, 115, 145, 245],
+      "loop": false
+    },
+    "carry-ball": {
+      "row": 19,
+      "durationsMs": [75, 70, 65, 75, 70, 65],
+      "loop": true
+    },
+    "speak": {
+      "row": 20,
+      "durationsMs": [260, 145, 175, 250],
+      "loop": true
+    },
+    "sleep": {
+      "row": 21,
+      "durationsMs": [625, 520, 520, 650],
+      "loop": true
+    },
+    "celebrate": {
+      "row": 22,
+      "durationsMs": [95, 90, 145, 145, 145, 240],
+      "loop": false
+    },
+    "test-failed": {
+      "row": 23,
+      "durationsMs": [180, 90, 180, 360, 130, 260],
+      "loop": false
+    },
+    "portrait": {
+      "row": 24,
+      "durationsMs": [200, 125, 225],
+      "loop": false
     }
   }
 }
