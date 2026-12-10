@@ -169,16 +169,17 @@ export async function phoneClient(input: {
     device: {
       // The phone's one connection to the desktop's Studio, which its screens share.
       ask: async (work) => work(await input.protocol.desktopStudio({ baseUrl, deviceToken })),
-      // Bought with its device token as the phone buys one, naming the
-      // environment as its removed relay code did.
+      // Bought with its device token as the phone buys one (its body is
+      // empty), or naming the environment as its removed relay code did.
       async ticket(environmentId) {
         const response = await fetch(`${baseUrl}/tailnet/v1/ws-ticket`, {
           method: 'POST',
           headers: { authorization: `Bearer ${deviceToken}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ environmentId }),
+          body: JSON.stringify(environmentId === undefined ? {} : { environmentId }),
         })
         const body = (await response.json().catch(() => null)) as { ticket?: string; studioPath?: string } | null
-        if (!response.ok || !body?.ticket) throw new Error(`phone: no ticket (${response.status})`)
+        if (!response.ok) return { refused: response.status }
+        if (!body?.ticket) throw new Error(`phone: no ticket (${response.status})`)
         const socketBase = baseUrl.replace(/^http/u, 'ws')
         return {
           url: `${socketBase}${body.studioPath ?? '/'}?ticket=${encodeURIComponent(body.ticket)}`,
