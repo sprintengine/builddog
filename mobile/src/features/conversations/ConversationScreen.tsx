@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  AppState,
   FlatList,
   Pressable,
   ScrollView,
@@ -17,6 +18,8 @@ import {
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
 import { PEER_MISMATCH_SENTENCE } from "../../api/tailnetTransport";
+import { holdContainerWhileInFront } from "../../api/desktopStudio";
+import { chatSessionOf, desktopIdOf } from "./containerChats";
 import type { ConversationApi, ConversationConnectionState } from "../../api/desktopConversations";
 import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
@@ -294,7 +297,17 @@ export function ConversationScreen({
     recentWorkspaces,
     settleChat,
   } = useChats();
-  const session = sessions.find((entry) => entry.deviceId === deviceId);
+  // A chat in one of the desktop's chat containers is reached through the
+  // desktop, on a connection of its own that is held only while the chat is
+  // open and the app is in front: opening it starts the container.
+  const session = chatSessionOf(sessions, deviceId);
+  const container = session?.container;
+  const baseUrl = session?.baseUrl;
+  const deviceToken = session?.deviceToken;
+  useEffect(() => {
+    if (!container || !baseUrl || !deviceToken) return;
+    return holdContainerWhileInFront(AppState, { baseUrl, deviceToken, container });
+  }, [baseUrl, deviceToken, container]);
   const chat = usePhoneConversation(session, thread, apiOverride ?? conversationsApiOverride ?? undefined, offersOverride);
   // Files of any type, beside photos, where the desktop takes them.
   const filesOffered = chat.offers.attachFiles;
@@ -506,7 +519,7 @@ export function ConversationScreen({
   // A revoked phone is recorded against its desktop; when that desktop is the
   // active one the session gate takes over and offers pairing again.
   useEffect(() => {
-    if (chat.state === "revoked") markDeviceRevoked(deviceId);
+    if (chat.state === "revoked") markDeviceRevoked(desktopIdOf(deviceId));
   }, [chat.state, deviceId, markDeviceRevoked]);
   // Where the chat runs, as the chat list names it: the project (the
   // folder's name, from the desktop's workspace list, read once) and the
@@ -1009,7 +1022,9 @@ export function ConversationScreen({
   // The header says how the link is and nothing else. What went wrong with
   // an action is said where it happened: on its request's card, or in the
   // composer's tray, where it can be dismissed.
-  const status = linkWords;
+  // A container that is stopped is started by the desktop first, which can take minutes.
+  const status =
+    container && chat.state === "connecting" ? appCopy.phone.conversations.conversationScreen.openingItsContainer : linkWords;
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
   const chatTitle = parent

@@ -26,6 +26,8 @@ export type FakeDesktopStudio = {
   requests: Array<{ method: string; params: Record<string, unknown> }>;
   /** Every ticket request's headers. */
   ticketHeaders: Array<Record<string, string>>;
+  /** Every ticket request's body, as sent. */
+  ticketBodies: Array<Record<string, unknown>>;
   /** Every socket's URL. */
   socketUrls: string[];
   /** Drop every open socket, as a backgrounded phone's are. */
@@ -52,6 +54,12 @@ export function fakeDesktopStudio(input: {
   /** A desktop from before the Studio protocol: its tickets name no Studio path. */
   outdated?: boolean;
   /**
+   * A ticket that names a chat container (`environmentId`): what the desktop
+   * answers. Absent, it answers as for its own Studio, as a desktop from
+   * before carried sockets does.
+   */
+  container?: (environmentId: string) => { status: number; message?: string };
+  /**
    * The protocol window its Studio speaks; the phone's unless given. A hello
    * outside it is closed as the desktop closes one: `bye`
    * `unsupported_protocol_version`, naming this window.
@@ -69,6 +77,7 @@ export function fakeDesktopStudio(input: {
 }): FakeDesktopStudio {
   const requests: FakeDesktopStudio["requests"] = [];
   const ticketHeaders: FakeDesktopStudio["ticketHeaders"] = [];
+  const ticketBodies: FakeDesktopStudio["ticketBodies"] = [];
   const socketUrls: string[] = [];
   type Open = {
     drop(): void;
@@ -82,8 +91,22 @@ export function fakeDesktopStudio(input: {
   const subscriptions = new Map<string, string>();
   let minted = 0;
 
-  const fetchImpl = (async (_url: string, init: { headers: Record<string, string> }) => {
+  const fetchImpl = (async (_url: string, init: { headers: Record<string, string>; body?: string }) => {
     ticketHeaders.push(init.headers);
+    const sent = JSON.parse(init.body ?? "{}") as Record<string, unknown>;
+    ticketBodies.push(sent);
+    const environmentId = typeof sent.environmentId === "string" ? sent.environmentId : null;
+    const carried = environmentId && input.container ? input.container(environmentId) : null;
+    if (carried && carried.status !== 200) {
+      const refusal = { error: { code: "environment_unknown", message: carried.message ?? "No." } };
+      return { ok: false, status: carried.status, json: async () => refusal };
+    }
+    if (carried && environmentId)
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ticket: `mctk_${++minted}`, studioPath: `/tailnet/v1/environments/${environmentId}/studio` }),
+      };
     const status = input.ticketStatus?.() ?? 200;
     const body =
       status === 200
@@ -218,6 +241,7 @@ export function fakeDesktopStudio(input: {
     WebSocket: FakeSocket as unknown as StudioWebSocketConstructor,
     requests,
     ticketHeaders,
+    ticketBodies,
     socketUrls,
     cut: () => {
       for (const socket of [...open]) socket.drop();

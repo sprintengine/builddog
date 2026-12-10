@@ -10205,6 +10205,7 @@ export const en = {
           `Moves it to Settled on ${desktop ?? 'the desktop'}, and off the list.`,
         connecting: 'Connecting…',
         catchingUp: 'Catching up…',
+        openingItsContainer: "Opening this chat's container. A stopped one can take a few minutes to start.",
         offline: 'Offline',
         unavailable: 'Unavailable',
         noAccess: 'No access',
