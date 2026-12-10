@@ -275,8 +275,13 @@ export class ContainerMachines {
     const before = await this.status(host)
     if (before.canStart !== 'colima') return before
     const result = await this.run(host, startColimaScript(), this.timing.startDockerMs)
-    if (result.code !== 0) this.log(`colima start on ${this.deps.hostLabel(host)}: ${lastLine(result)}`)
-    return this.status(host)
+    if (result.code === 0) return this.status(host)
+    const said = lastLine(result)
+    this.log(`colima start on ${this.deps.hostLabel(host)}: ${said}`)
+    const after = await this.status(host)
+    return after.state === 'ready'
+      ? after
+      : { ...after, words: copy.main.environments.container.containerMachines.colimaDidNotStart(said) }
   }
 
   /**

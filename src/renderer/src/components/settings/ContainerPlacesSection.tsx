@@ -199,7 +199,8 @@ function PlaceRow({ api, place }: { api: ContainerPlacesApi; place: FreshPlace }
       // New chat asks again, rather than trust what it heard before.
       forgetPlaceAnswer(api, place.place)
       setStatus(next)
-      if (kind === 'installing' && next.state === 'missing') setProblem(next.words)
+      // What went wrong is said on the row: Install's when Docker is still missing, Start's when it is still not running.
+      if (kind === 'installing' ? next.state === 'missing' : next.state !== 'ready') setProblem(next.words)
     } finally {
       setBusy(null)
     }

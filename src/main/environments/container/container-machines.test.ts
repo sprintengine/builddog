@@ -116,6 +116,14 @@ test("an install that did not work says Homebrew's last line", async () => {
   expect(host.logged.some((line) => line.startsWith('brew install colima docker'))).toBe(true)
 })
 
+test('a Start that did not work says so, where Colima is still not running', async () => {
+  const host = installHost(() => '@@os Darwin\n@@docker stopped colima\n', { out: '', code: 1 })
+  const after = await host.containers.startDocker({ kind: 'local' })
+  expect(after.state).toBe('stopped')
+  expect(after.words).toMatch(/^Colima did not start/u)
+  expect(host.logged.some((line) => line.startsWith('colima start'))).toBe(true)
+})
+
 test('the check before Delete counts every chat in the container, not only the running ones', async () => {
   const runner = () => spawn('/bin/sh', ['-c', 'printf "@@done\\n"'])
   const store = {

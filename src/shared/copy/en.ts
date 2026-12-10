@@ -2467,6 +2467,8 @@ export const en = {
             `The repository cache on ${where} was not cleared${said ? `: ${said}` : '.'}`,
           homebrewDidNotInstall: (said: string) =>
             `Homebrew did not install Colima${said ? `: ${said}` : '.'} Settings › Log has the rest.`,
+          colimaDidNotStart: (said: string) =>
+            `Colima did not start${said ? `: ${said}` : '.'} Settings › Log has the rest.`,
         },
         // src/main/environments/container/container-scripts.ts
         containerScripts: {

@@ -103,6 +103,21 @@ test('a place with Colima stopped says so in one line and offers Start Colima, w
   expect(buttons('Start Colima')).toEqual([])
 })
 
+test('a Start that did not work says why on the place row', async () => {
+  status = { state: 'stopped', words: '', imageReady: false, canStart: 'colima', os: 'Darwin' }
+  const start = api.containerStartDocker
+  api.containerStartDocker = async () =>
+    ({ ...status, words: 'Colima did not start: the VM could not boot. Settings › Log has the rest.' }) as DockerStatus
+  try {
+    await render()
+    await act(async () => buttons('Start Colima')[0]!.click())
+    await flush()
+    expect(host.textContent).toContain('Colima did not start: the VM could not boot.')
+  } finally {
+    api.containerStartDocker = start
+  }
+})
+
 test('a Linux place with nothing installed is shown the command, and nothing is pressed for it', async () => {
   status = { state: 'missing', words: '', imageReady: false, canStart: null, os: 'Linux' }
   await render()
