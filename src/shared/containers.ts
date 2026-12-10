@@ -152,3 +152,99 @@ export function parseContainerHost(value: unknown): ContainerHost | null {
     return { kind: 'ssh', machine: record.machine }
   return null
 }
+
+/**
+ * What a chat that asked for a fresh container passes on to the server in
+ * that container: how the chat starts there. Its folder is the clone's, and
+ * the rest of a create (worktrees, this computer's skills and tool lists)
+ * means nothing inside a fresh container.
+ */
+export type ChatContainerChat = {
+  cli?: string
+  model?: string
+  prompt?: string
+  name?: string
+  permissionPreset?: string
+  permissionMode?: string
+  effort?: string
+  mode?: 'plan' | 'ask'
+}
+
+/**
+ * The server's request to the shell (`SHELL_METHODS.chatContainerCreate`):
+ * make a container in `place`, clone `repository` into it, and start the chat
+ * there under the create's own id, so a retry is the same chat there.
+ */
+export type ChatContainerRequest = {
+  place: ContainerHost
+  /** The project's repository, as its remote names it; null for a chat under no project. */
+  repository: string | null
+  chat: ChatContainerChat
+  commandId: string
+}
+
+/** A chat started in its own container, or why not, in words. */
+export type ChatContainerAnswer =
+  | {
+      ok: true
+      /** As `conversation.create` answers it there, without its container. */
+      conversation: {
+        workspaceId: string
+        agentId: string
+        sessionId: string | null
+        name: string
+        cli: string
+        providerId: string
+        modelId: string
+        permissionPreset?: string
+        permissionMode?: string
+      }
+      /** The container's id among this desktop's machines, and its server's environment id. */
+      container: { machine: string; environmentId: string | null }
+    }
+  | { ok: false; code: string; message: string }
+
+const CHAT_TEXT_MEMBERS = ['cli', 'model', 'name', 'permissionPreset', 'permissionMode', 'effort'] as const
+
+/**
+ * The server's request as main reads it: every member checked, and nothing
+ * else passed on. The reason, for a request only a broken caller sends.
+ */
+export function parseChatContainerRequest(
+  value: unknown,
+): { ok: true; request: ChatContainerRequest } | { ok: false; reason: string } {
+  // not-copy: The desktop's own server builds the request, so only a broken caller is told this.
+  if (value === null || typeof value !== 'object') return { ok: false, reason: 'not an object' }
+  const record = value as Record<string, unknown>
+  const place = parseContainerHost(record.place)
+  // not-copy: The desktop's own server builds the request, so only a broken caller is told this.
+  if (!place) return { ok: false, reason: 'no place' }
+  const repository = record.repository
+  if (repository !== null && (typeof repository !== 'string' || !repository.trim() || repository.length > 2048))
+    // not-copy: The desktop's own server builds the request, so only a broken caller is told this.
+    return { ok: false, reason: 'no repository' }
+  const commandId = record.commandId
+  if (typeof commandId !== 'string' || !/^[\w:.-]{1,200}$/u.test(commandId))
+    // not-copy: The desktop's own server builds the request, so only a broken caller is told this.
+    return { ok: false, reason: 'no command id' }
+  const given = record.chat
+  // not-copy: The desktop's own server builds the request, so only a broken caller is told this.
+  if (given === null || typeof given !== 'object') return { ok: false, reason: 'no chat' }
+  const asked = given as Record<string, unknown>
+  const chat: ChatContainerChat = {}
+  for (const member of CHAT_TEXT_MEMBERS) {
+    const text = asked[member]
+    if (text === undefined) continue
+    if (typeof text !== 'string' || !text.trim() || text.length > 200) return { ok: false, reason: member }
+    chat[member] = text
+  }
+  if (asked.prompt !== undefined) {
+    if (typeof asked.prompt !== 'string' || asked.prompt.length > 200_000) return { ok: false, reason: 'prompt' }
+    if (asked.prompt) chat.prompt = asked.prompt
+  }
+  if (asked.mode !== undefined) {
+    if (asked.mode !== 'plan' && asked.mode !== 'ask') return { ok: false, reason: 'mode' }
+    chat.mode = asked.mode
+  }
+  return { ok: true, request: { place, repository: repository === null ? null : repository.trim(), chat, commandId } }
+}

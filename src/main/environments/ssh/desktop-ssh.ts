@@ -8,6 +8,7 @@ import { writeDiagnosticLog } from '../../diagnostics-service'
 import { allowMachinePartitions } from '../../browser/guest-policy'
 import { registerSshEnvironmentsIpc } from '../../ipc/ssh-environments-ipc'
 import { ContainerMachines } from '../container/container-machines'
+import { ChatContainers } from '../container/chat-containers'
 import { imageForSetUp, type ContainerImage } from '../container/container-image'
 import { detectAgentCliAvailability } from '../../cli-availability'
 import { listPluginRegistryEntries } from '../../plugin-registry-instance'
@@ -17,6 +18,7 @@ import type { ShellServerLink } from '../../server-supervisor/remote-core'
 import { splicePort } from '../../../server/ipc/port-duplex'
 import { SERVER_EVENTS, SHELL_METHODS } from '../../../server/desktop/server-methods'
 import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
+import { parseChatContainerRequest, type ContainerHost } from '../../../shared/containers'
 import { PanePartitions, sshMachineOfRoute } from './pane-partitions'
 import { SshEnvironments } from './ssh-environments'
 import { broadcastToAllWindows } from '../../window-broadcast'
@@ -33,6 +35,7 @@ export type DesktopSsh = {
   environments: SshEnvironments
   panes: PanePartitions
   containers: ContainerMachines
+  chatContainers: ChatContainers
 }
 
 export function createDesktopSsh(deps: {
@@ -97,16 +100,26 @@ export function createDesktopSsh(deps: {
       tree ? { version: deps.version, digest: tree.digest } : null,
     )
   }
+  const hostLabel = (host: ContainerHost): string =>
+    host.kind === 'local'
+      ? process.platform === 'darwin'
+        ? copy.main.environments.ssh.desktopSsh.thisMac
+        : copy.main.environments.ssh.desktopSsh.thisComputer
+      : (sshEnvironments.get(host.machine)?.label ?? copy.main.environments.ssh.desktopSsh.thatSSHMachine)
   const containers = new ContainerMachines({
     machines: sshEnvironments,
     image: agentImage,
-    hostLabel: (host) =>
-      host.kind === 'local'
-        ? process.platform === 'darwin'
-          ? copy.main.environments.ssh.desktopSsh.thisMac
-          : copy.main.environments.ssh.desktopSsh.thisComputer
-        : (sshEnvironments.get(host.machine)?.label ?? copy.main.environments.ssh.desktopSsh.thatSSHMachine),
+    hostLabel,
     hasServer: () => sshEnvironments.hasServer(),
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
+    },
+  })
+  // A chat's own container, which the server asks for on a chat's behalf.
+  const chatContainers = new ChatContainers({
+    containers,
+    machines: sshEnvironments,
+    hostLabel,
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
     },
@@ -158,8 +171,8 @@ export function createDesktopSsh(deps: {
     poll.unref?.()
   })
 
-  if (deps.server) serveSshToServer(deps.server, sshEnvironments)
-  return { environments: sshEnvironments, panes: panePartitions, containers }
+  if (deps.server) serveSshToServer(deps.server, sshEnvironments, chatContainers)
+  return { environments: sshEnvironments, panes: panePartitions, containers, chatContainers }
 }
 
 /**
@@ -168,7 +181,17 @@ export function createDesktopSsh(deps: {
  * Main tells it when a machine connects, so it follows that machine's chats,
  * and again for each one connected when a restarted server comes up.
  */
-function serveSshToServer(server: ShellServerLink, environments: SshEnvironments): void {
+function serveSshToServer(
+  server: ShellServerLink,
+  environments: SshEnvironments,
+  chatContainers: ChatContainers,
+): void {
+  server.rpc.handle(SHELL_METHODS.chatContainerCreate, async (params) => {
+    const parsed = parseChatContainerRequest(params)
+    // not-copy: The desktop's own server builds the request, so only a broken caller reaches this.
+    if (!parsed.ok) throw new Error(`That is not a request for a chat's container (${parsed.reason}).`)
+    return chatContainers.create(parsed.request)
+  })
   server.rpc.handle(SHELL_METHODS.sshOpen, async (params) => {
     const { key, purpose } = (params ?? {}) as { key?: unknown; purpose?: unknown }
     // not-copy: The desktop's own server always sends a machine key, so only a broken caller reaches this.

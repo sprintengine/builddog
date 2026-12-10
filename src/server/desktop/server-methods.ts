@@ -141,6 +141,15 @@ export const SHELL_METHODS = {
    */
   sshOpen: 'shell.ssh.open',
   /**
+   * `ChatContainerRequest` → `ChatContainerAnswer`: a chat that asked for a
+   * fresh container (`conversation.create`'s `container`), from whichever
+   * client. Main makes the container in the place asked for, clones the
+   * project into it through the place's repository cache, connects to the
+   * server inside it and starts the chat there; the container's record names
+   * the chat. Minutes on a place whose image is not built yet.
+   */
+  chatContainerCreate: 'shell.chat-container.create',
+  /**
    * `{ environmentId }` → `string[]`: the routes this desktop reaches that
    * environment by, best first (`formatEnvironmentRoute`), from the
    * environment registry the shell keeps; none for one it does not know. The

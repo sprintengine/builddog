@@ -82,6 +82,8 @@ import type {
   StudioEnvironmentRunAsk,
 } from '../../../packages/studio-protocol/src/environment-access'
 import { createShellEnvironmentClients } from './shell-environment-clients'
+import { createChatContainerRequests } from './chat-container-requests'
+import type { ChatContainerAnswer } from '../../shared/containers'
 import { readStudioEnv } from '../../shared/studio-env'
 import { copy } from '../../shared/copy'
 
@@ -524,6 +526,17 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     },
   })
   const studioRpc = createStudioRpc(core, gateway, {
+    // A chat's own container is the shell's to make, while its containers are on.
+    ...(envelope.flags.sshMachines
+      ? {
+          chatContainers: createChatContainerRequests({
+            ask: (request) =>
+              rpc.call<ChatContainerAnswer>(SHELL_METHODS.chatContainerCreate, request, {
+                timeoutMs: CHAT_CONTAINER_TIMEOUT_MS,
+              }),
+          }),
+        }
+      : {}),
     // The peek card and a pull request refresh, where the sessions run: here.
     terminalAgents: {
       peek: (sessionId) => conversationPeek.readConversationPeek(sessionId),
@@ -845,6 +858,8 @@ function serveShellAgentRequests(rpc: Parameters<ServerStart>[0]['rpc'], agents:
 
 /** How long main may take to open an SSH machine's stream: a first connect may install and start its server. */
 const SSH_OPEN_TIMEOUT_MS = 20 * 60_000
+/** A chat's container: the image built on a place's first one, the clone, and the chat started in it. */
+const CHAT_CONTAINER_TIMEOUT_MS = 50 * 60_000
 /** An SSH stream's port that no `shell.ssh.open` answer claims within this is closed. */
 const SSH_PORT_UNCLAIMED_MS = 10_000
 

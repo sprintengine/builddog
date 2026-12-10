@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+
+import type { ContainerCreateRequest, ContainerCreateResult } from '../../../shared/containers'
+import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
+import { ChatContainers } from './chat-containers'
+
+// A chat's own container, made when the server asks the shell: the container
+// is made with the project cloned in, the chat is started on the server
+// inside it, and the container's record names the chat. A chat that did not
+// start leaves no container behind.
+
+const request = {
+  place: { kind: 'local' as const },
+  repository: 'https://github.com/acme/app.git',
+  chat: { cli: 'claude-code', prompt: 'Fix the build' },
+  commandId: '0123456789abcdef0123456789abcdef',
+}
+
+function setup(options: { made?: ContainerCreateResult; create?: () => Promise<unknown> } = {}) {
+  const asked: ContainerCreateRequest[] = []
+  const created: unknown[] = []
+  const forgotten: string[] = []
+  const patches: Array<[string, unknown]> = []
+  const chats = new ChatContainers({
+    containers: {
+      create: async (given) => {
+        asked.push(given)
+        return options.made ?? { ok: true, id: 'abcdef0123456789', folder: '/home/node/work/app' }
+      },
+    },
+    machines: {
+      get: () => null as SavedSshEnvironment | null,
+      updateContainer: (id, patch) => patches.push([id, patch]),
+      ownerClient: async () => ({
+        ok: true as const,
+        label: 'Container on this Mac',
+        client: {
+          rpc: {
+            'conversation.create': async (params: unknown) => {
+              created.push(params)
+              if (options.create) return options.create()
+              return {
+                conversation: {
+                  workspaceId: 'chat-1',
+                  agentId: 'agent-1',
+                  sessionId: 's-1',
+                  name: 'Fix the build',
+                  cli: 'claude-code',
+                  providerId: 'claude',
+                  modelId: 'opus',
+                },
+              }
+            },
+          },
+        } as never,
+      }),
+      connection: () => ({ environmentId: 'env-container-1' }),
+      forget: async (id) => {
+        forgotten.push(id)
+        return { ok: true }
+      },
+    },
+    hostLabel: () => 'this Mac',
+  })
+  return { chats, asked, created, forgotten, patches }
+}
+
+test('a chat’s container is made for that chat, the chat starts in its clone, and the record names it', async () => {
+  const { chats, asked, created, patches, forgotten } = setup()
+  const answer = await chats.create(request)
+  assert.ok(answer.ok)
+  assert.deepEqual(asked, [
+    { host: { kind: 'local' }, label: 'Container on this Mac', clone: request.repository, forChat: true },
+  ])
+  assert.deepEqual(created, [
+    { commandId: request.commandId, folder: '/home/node/work/app', cli: 'claude-code', prompt: 'Fix the build' },
+  ])
+  assert.deepEqual(patches, [['abcdef0123456789', { chat: { workspaceId: 'chat-1' } }]])
+  assert.deepEqual(answer.ok ? answer.container : null, {
+    machine: 'abcdef0123456789',
+    environmentId: 'env-container-1',
+  })
+  assert.deepEqual(forgotten, [])
+})
+
+test('a chat under no project starts in a container with nothing cloned', async () => {
+  const { chats, created } = setup({ made: { ok: true, id: 'abcdef0123456789', folder: null } })
+  assert.ok((await chats.create({ ...request, repository: null })).ok)
+  assert.equal((created[0] as { noProject?: boolean }).noProject, true)
+})
+
+test('a clone that failed, or a chat that did not start, removes the container again', async () => {
+  const cloneFailed = setup({
+    made: { ok: true, id: 'abcdef0123456789', folder: null, cloneFailed: 'git clone did not work: denied' },
+  })
+  const failed = await cloneFailed.chats.create(request)
+  assert.equal(failed.ok, false)
+  assert.match(failed.ok ? '' : failed.message, /denied/u)
+  assert.deepEqual(cloneFailed.forgotten, ['abcdef0123456789'])
+
+  const notStarted = setup({ create: () => Promise.reject(new Error('no such CLI')) })
+  const refused = await notStarted.chats.create(request)
+  assert.equal(refused.ok, false)
+  assert.match(refused.ok ? '' : refused.message, /did not start in its container on this Mac: no such CLI/u)
+  assert.deepEqual(notStarted.forgotten, ['abcdef0123456789'])
+  assert.deepEqual(notStarted.patches, [], 'no chat is named by a container that is gone')
+})
+
+test('a container that was not made is said in its own words, and nothing is removed', async () => {
+  const { chats, forgotten } = setup({ made: { ok: false, message: 'Docker was not found on this Mac.' } })
+  const answer = await chats.create(request)
+  assert.deepEqual(answer, {
+    ok: false,
+    code: 'conversation_start_failed',
+    message: 'Docker was not found on this Mac.',
+  })
+  assert.deepEqual(forgotten, [])
+})

@@ -149,6 +149,11 @@ export type StudioConversationBackend = {
    */
   redact<T>(value: T): T
   /**
+   * A create may ask for a fresh container of its own (`chat-containers`):
+   * true where this Studio's shell makes them.
+   */
+  chatContainers?: boolean
+  /**
    * What a follower of one chat reads and does beside its stream
    * (`followed.ts` in the protocol): the conversation host's own, as the
    * tailnet lane serves them, so a chat offers the same wherever it is

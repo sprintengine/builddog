@@ -2419,6 +2419,12 @@ export const en = {
             `${name} has no Linux build BuildDog can install, so a container cannot run it.`,
           theNewestWhenTheImage: 'the newest when the image was built',
         },
+        // src/main/environments/container/chat-containers.ts
+        chatContainers: {
+          containerOn: (where: string) => `Container on ${where}`,
+          theChatDidNotStartIn: (where: string, said: string) =>
+            `The chat did not start in its container on ${where}${said ? `: ${said}` : '.'}`,
+        },
         // src/main/environments/container/container-machines.ts
         containerMachines: {
           notMadeAgainOn: (label: string, where: string, said: string) =>
@@ -5074,6 +5080,9 @@ export const en = {
       },
       // src/main/studio-rpc/studio-conversation-backend.ts
       studioConversationBackend: {
+        thisComputerMakesNoContainers:
+          'This computer does not make containers for chats. Turn on containers in its Settings.',
+        thatProjectHasNoFolder: 'That project has no folder on this computer to clone into a container.',
         noEligibleConversationOnThis: 'No eligible conversation on this machine has that id.',
         thatPictureIsNotIn: 'That picture is not in this conversation.',
         theChatsFolderCouldNot: (message: unknown) => `The chat's folder could not be made: ${message}`,
@@ -16154,6 +16163,12 @@ export const en = {
       // src/server/desktop/server-modules.ts
       serverModules: {
         extensionIsNotRunningOn: (moduleId: unknown) => `Extension "${moduleId}" is not running on this BuildDog.`,
+      },
+      // src/server/desktop/chat-container-requests.ts
+      chatContainerRequests: {
+        thatProjectHasNoRemote:
+          "That project's folder has no origin remote, so there is nothing to clone into a fresh container.",
+        theContainerWasNotMade: (said: string) => `The chat's container was not made: ${said}`,
       },
       // src/server/desktop/shell-environment-clients.ts
       shellEnvironmentClients: {
