@@ -1,5 +1,6 @@
 import { appendFile, mkdir, rename, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { copy } from '../../../shared/copy'
 
 // One extension's worker log: its own output and what Studio did with its
 // process, one line each, under the logs folder. Kept to about a megabyte; the
@@ -68,7 +69,7 @@ function enqueue(writer: Writer, text: string): void {
 // Where lines were dropped, the log says how many.
 function noteDropped(writer: Writer): void {
   if (writer.dropped === 0) return
-  push(writer, `${new Date().toISOString()} [studio] ${writer.dropped} lines were not written because the disk was slow\n`)
+  push(writer, `${new Date().toISOString()} [studio] ${copy.server.extensions.workerLogLinesDropped(writer.dropped)}\n`)
   writer.dropped = 0
 }
 

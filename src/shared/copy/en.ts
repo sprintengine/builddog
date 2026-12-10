@@ -15205,6 +15205,8 @@ export const en = {
       theChatWasNotStopped: 'The chat was not stopped.',
     },
     extensions: {
+      // src/server/extensions/workers/worker-log.ts: the line in a worker's log that stands for lines a slow disk made it drop.
+      workerLogLinesDropped: (count: number) => `${count} lines were not written because the disk was slow`,
       // src/server/extensions/server-modules.ts: why a server with no window of its own refuses a module registry.
       // src/server/studio-server.ts: why a server that shares the desktop's data directory runs no extensions.
       // src/server/extensions/workers/worker-manager.ts: why a worker is refused on a Node without the module hooks.
