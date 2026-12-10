@@ -1,5 +1,6 @@
 import { createPanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
 import { homedir, hostname } from 'node:os'
+import { join } from 'node:path'
 import { machineSchedulesOf, withDefinedMachineSchedules } from '../../shared/machine-schedules'
 import type { ConversationPromptHookAs } from '../../shared/conversation-runtime'
 import { EXTENSION_PROMPT_INPUT_KINDS } from '../../../packages/extension-sdk/src/hooks'
@@ -85,8 +86,11 @@ import type {
   StudioEnvironmentRunAsk,
 } from '../../../packages/studio-protocol/src/environment-access'
 import { createShellEnvironmentClients } from './shell-environment-clients'
+import { createContainerChatRows } from './container-chat-rows'
+import { createContainerRelay } from './container-relay'
+import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
 import { createChatContainerRequests } from './chat-container-requests'
-import type { ChatContainerAnswer } from '../../shared/containers'
+import { parseChatContainerEntries, type ChatContainerAnswer } from '../../shared/containers'
 import { readStudioEnv } from '../../shared/studio-env'
 import { copy } from '../../shared/copy'
 
@@ -186,11 +190,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     ? createShellEnvironmentClients({
         // Main may connect, install and start the machine's server first:
         // as long as a first install takes, not the control channel's default.
-        open: (route) =>
+        open: (route, purpose) =>
           rpc
             .call<{ clientId: string; label: string }>(
               SHELL_METHODS.sshOpen,
-              { key: route, purpose: 'studio' },
+              { key: route, purpose },
               { timeoutMs: SSH_OPEN_TIMEOUT_MS },
             )
             .catch((error: unknown) => {
@@ -213,6 +217,24 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       const key = (payload as { key?: unknown } | null)?.key
       if (typeof key === 'string' && /^ssh:[A-Za-z0-9_-]+$/u.test(key)) shellEnvironments.machineConnected(key)
     })
+  // The chats of the chat containers this desktop made, for its paired
+  // devices: followed on this process's owner connection to each container
+  // while it runs, and kept from the last time it ran.
+  const containerChatRows = shellEnvironments
+    ? createContainerChatRows({
+        owner: (route) => shellEnvironments.owner(route),
+        onConnected: (listener) => shellEnvironments.onConnected(listener),
+        storePath: join(envelope.dataDir, 'chat-container-rows.json'),
+        onChanged: () => gateway?.tellListChanged('conversations'),
+        log: (message) => {
+          void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat containers', message })
+        },
+      })
+    : null
+  if (containerChatRows)
+    rpc.on(SERVER_EVENTS.chatContainers, (payload) =>
+      containerChatRows.setContainers(parseChatContainerEntries(payload)),
+    )
 
   // The terminal agents' pull request marks (below), bound once the Studio
   // socket they are read over exists.
@@ -456,6 +478,31 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     ],
   })
   tailnetFrontDoor = gateway
+  // A paired device that opens one of these chats is carried to the server
+  // in its container, which admits it on this desktop's word (container-relay.ts).
+  if (shellEnvironments && containerChatRows)
+    gateway.linkContainers(
+      createContainerRelay({
+        containerOf: (environmentId) => containerChatRows.containerOf(environmentId),
+        // Main waits up to two minutes for the container's server to answer.
+        start: (machine) =>
+          rpc
+            .call<{ ok: true } | { ok: false; message: string }>(
+              SHELL_METHODS.chatContainerStart,
+              { machine },
+              { timeoutMs: 150_000 },
+            )
+            .catch((error: unknown) => ({
+              ok: false as const,
+              message: copy.server.desktop.containerRelay.couldNotStart(
+                error instanceof Error ? error.message : String(error),
+              ),
+            })),
+        owner: (route) => shellEnvironments.owner(route),
+        openWindowStream: (route) => shellEnvironments.openWindowStream(route),
+        used: (machine) => rpc.emit(SERVER_EVENTS.chatContainerUsed, { machine }),
+      }),
+    )
   // A chat agent in WSL reaches its own server's gateway: the shell's six
   // toolsets are offered there too, and run through this registry, and so
   // are this server's own core tools of the families that the WSL server
@@ -530,6 +577,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   })
   let signInTable: SignIns | null = null
   const studioRpc = createStudioRpc(core, gateway, {
+    ...(containerChatRows ? { containerChats: { list: (options) => containerChatRows.list(options) } } : {}),
     // A chat's own container is the shell's to make, while its containers are on.
     ...(envelope.flags.sshMachines
       ? {
@@ -723,6 +771,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       clearTimeout(discoveryTimer)
       // A sign-in still waiting on a person ends with the server.
       signInTable?.stopAll()
+      containerChatRows?.close()
       // not-copy-block: Shutdown legs are named for the log and matched by name against the urgent set below.
       const legs: Array<readonly [string, () => unknown]> = [
         // First, while every chat still works: the chats and sub-agents that
@@ -991,10 +1040,17 @@ function serveShellRequests(deps: {
     await deps.gateway.mesh().checkReachability(typeof connectionId === 'string' ? connectionId : undefined)
   })
   rpc.handle(SERVER_METHODS.meshWindowTicket, (params) => {
-    const { connectionId, origin } = (params ?? {}) as { connectionId?: unknown; origin?: unknown }
+    const { connectionId, origin, environmentId } = (params ?? {}) as {
+      connectionId?: unknown
+      origin?: unknown
+      environmentId?: unknown
+    }
     // not-copy: Only a shell that breaks the control channel's protocol sends this, so no person reads it.
     if (typeof origin !== 'string') throw new Error('A window ticket names its window’s origin.')
-    return deps.gateway.mesh().windowTicket(connectionId, origin)
+    // A chat container that the paired desktop made, named by the environment id of its server.
+    return deps.gateway
+      .mesh()
+      .windowTicket(connectionId, origin, isEnvironmentId(environmentId) ? environmentId : undefined)
   })
   // A window's ticket to a WSL distribution's own Studio: the servers are
   // this process's, so main asks here (`wsl:` routes).

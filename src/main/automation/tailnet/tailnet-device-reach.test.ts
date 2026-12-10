@@ -51,6 +51,8 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
 
   // Chat list, following a chat, its changes, side reads, search, approval rules.
   'conversation.list': CHAT_READ,
+  // The chats of the chat containers that this desktop made, kept from the last time each ran.
+  'containerChats.list': CHAT_READ,
   'conversation.loadEarlier': CHAT_READ,
   'conversation.toolDetail': CHAT_READ,
   'conversation.event': CHAT_READ,
@@ -325,6 +327,10 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
       [
         'a window’s ticket, the shell’s alone: it admits a window of Studio’s own, shown what an owner is shown',
         ['environment.windowTicket', 'environment.revokeWindow'],
+      ],
+      [
+        'a carried device’s ticket, the shell’s alone: the desktop that made the container vouches for its own paired device',
+        ['environment.deviceTicket'],
       ],
       [
         'what stopping the Studio would end, the shell’s alone: the desktop that holds it asks before stopping it',

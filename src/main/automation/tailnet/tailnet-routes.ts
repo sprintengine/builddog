@@ -1,6 +1,7 @@
 // The tailnet listener's route table, in its own module so both the gateway
 // server and the remote client can name a path without importing each other.
 
+import { isEnvironmentId } from '../../../../packages/studio-protocol/src/environment'
 import { copy } from '../../../shared/copy'
 
 const TAILNET_ROUTE_PREFIX = '/tailnet/v1'
@@ -33,6 +34,36 @@ export const TAILNET_STREAM_PATH = `${TAILNET_ROUTE_PREFIX}/stream`
  * ticket and carries exactly that origin; every other socket carries none.
  */
 export const TAILNET_STUDIO_PATH = `${TAILNET_ROUTE_PREFIX}/studio`
+/**
+ * The Studio protocol of a chat's own container that this desktop made, for a
+ * paired device: `<prefix><environmentId>/studio`, by the environment id of
+ * the server in the container. The device proves itself here as on
+ * `TAILNET_STUDIO_PATH`, with a ticket from `ws-ticket` that names the
+ * environment, and this desktop carries the socket to that server, which
+ * admits it with the device's grant cut to what a carried device may hold.
+ */
+const TAILNET_ENVIRONMENTS_PREFIX = `${TAILNET_ROUTE_PREFIX}/environments/`
+
+/**
+ * How long a ticket to a chat container may take to come. One that is stopped
+ * is started first, and the desktop that carries it waits up to 150 seconds
+ * for that (`desktop-server.ts`). It then connects to the server there and
+ * gives it 30 seconds to mint the ticket (`container-relay.ts`). This wait is longer than all of that, so a
+ * slow start still opens the chat on the first try.
+ */
+export const CARRIED_TICKET_TIMEOUT_MS = 240_000
+
+/** The path a paired device opens to reach a chat container that this desktop carries it to. */
+export function tailnetEnvironmentStudioPath(environmentId: string): string {
+  return `${TAILNET_ENVIRONMENTS_PREFIX}${environmentId}/studio`
+}
+
+/** The environment a carried Studio path names, or null for any other path. */
+export function tailnetCarriedEnvironmentOf(path: string): string | null {
+  if (!path.startsWith(TAILNET_ENVIRONMENTS_PREFIX) || !path.endsWith('/studio')) return null
+  const id = path.slice(TAILNET_ENVIRONMENTS_PREFIX.length, -'/studio'.length)
+  return isEnvironmentId(id) ? id : null
+}
 // OAuth for the MCP endpoint (`tailnet-oauth-http.ts`). Unauthenticated, as
 // pairing is: they are how a client without a credential gets one. The
 // well-known documents that name them sit at the root, where RFC 8414 and

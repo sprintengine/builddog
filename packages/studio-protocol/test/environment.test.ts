@@ -73,8 +73,8 @@ test('a route string that names nothing is not a route, and formatting one throw
   assert.throws(() => formatEnvironmentRoute({ kind: 'wsl', distro: '' }))
 })
 
-test('routes are ordered this machine, WSL, tailnet, SSH, keeping the order within a kind and each once', () => {
-  assert.deepEqual([...ENVIRONMENT_ROUTE_KINDS], ['local', 'wsl', 'tailnet', 'ssh'])
+test('routes are ordered this machine, WSL, tailnet, SSH, then a paired desktop’s container, keeping the order within a kind and each once', () => {
+  assert.deepEqual([...ENVIRONMENT_ROUTE_KINDS], ['local', 'wsl', 'tailnet', 'ssh', 'relay'])
   const given: EnvironmentRoute[] = [
     { kind: 'ssh', machine: 'b' },
     { kind: 'tailnet', connection: 't2' },
@@ -111,9 +111,12 @@ test('a chat address round-trips through its key, and the key has exactly one co
   assert.throws(() => formatChatAddress({ environmentId: 'a:b', chatId: 'c' }))
 })
 
-test('no route reaches a machine through a paired desktop: SSH and WSL machines are reached only from the desktop that holds them', () => {
-  for (const gone of ['relay:pair-1.0b9f-4c', 'relay:pair-1']) assert.equal(parseEnvironmentRoute(gone), null, gone)
-  assert.equal(isEnvironmentRoute({ kind: 'relay', via: 'pair-1', environment: '0b9f-4c' }), false)
+test('a route through a paired desktop names a chat container by its id alone; SSH and WSL machines are reached only from the desktop that holds them', () => {
+  const relay = { kind: 'relay', via: 'pair-1', environment: ENV } as const
+  assert.equal(formatEnvironmentRoute(relay), `relay:pair-1.${ENV}`)
+  assert.deepEqual(parseEnvironmentRoute(`relay:pair-1.${ENV}`), relay)
+  for (const bad of ['relay:pair-1', 'relay:.x', 'relay:pair-1.', 'relay:pair-1.a/b', 'relay:pair 1.x'])
+    assert.equal(parseEnvironmentRoute(bad), null, bad)
+  assert.equal(isEnvironmentRoute({ kind: 'relay', via: 'pair-1', environment: 'a:b' }), false)
   assert.equal(STUDIO_METHODS['environment.relayed' as keyof typeof STUDIO_METHODS], undefined)
-  assert.equal(STUDIO_METHODS['environment.deviceTicket' as keyof typeof STUDIO_METHODS], undefined)
 })

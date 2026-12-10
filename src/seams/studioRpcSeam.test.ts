@@ -390,6 +390,7 @@ test('every method the server serves has its call in the SDK, under the same sco
     'server.info': 'request',
     'server.ping': 'request',
     'conversation.list': 'conversations.list',
+    'containerChats.list': 'request',
     'conversation.create': 'conversations.create',
     'conversation.send': 'conversations.send',
     'conversation.interrupt': 'conversations.interrupt',
@@ -542,6 +543,7 @@ test('every method the server serves has its call in the SDK, under the same sco
     // What the machine lacks for its schedules and watches, asked like any read.
     'environment.readiness': 'request',
     'environment.windowTicket': 'request',
+    'environment.deviceTicket': 'request',
     'environment.revokeWindow': 'request',
     'environment.work': 'request',
     'environment.launchTokens': 'request',

@@ -32,6 +32,8 @@ import {
   TAILNET_RETIRED_PATHS,
   TAILNET_STREAM_PATH,
   TAILNET_STUDIO_PATH,
+  tailnetCarriedEnvironmentOf,
+  tailnetEnvironmentStudioPath,
   TAILNET_TRANSPORT_VERSION,
   TAILNET_WS_TICKET_PATH,
 } from './tailnet-routes'
@@ -49,11 +51,14 @@ import type { TailnetCollectOutcome, TailnetDeviceStore, TailnetPeerCheck } from
 import type { TailnetPeerResolver } from './tailnet-peer-identity'
 import { acceptWebSocket, webSocketStream, type WebSocketPeer } from '../../../server/web/web-socket'
 import {
+  carriedDeviceScopes,
   createTailnetDeviceAuthenticator,
   isDesktopWindowOrigin,
   tailnetStudioClientId,
+  type TailnetContainerRelay,
   type TailnetStudioHost,
 } from './tailnet-studio-endpoint'
+import { isEnvironmentId } from '../../../../packages/studio-protocol/src/environment'
 import { TAILNET_PEER_REFUSED_AUDIT_TOOL } from '../gateway-audit'
 import { normalizeAddress } from './tailnet-peer-identity'
 import { parseTailnetEndpoint } from './tailnet-remote-client'
@@ -226,6 +231,12 @@ export type TailnetGatewayServerOptions = {
    * gateway, and a Studio without one answers the socket unavailable.
    */
   studio?: () => TailnetStudioHost | null
+  /**
+   * The chat containers that this desktop made, for a paired device's socket
+   * on `/tailnet/v1/environments/<id>/studio`, read when one is asked for.
+   * Absent, those paths are not found.
+   */
+  containers?: () => TailnetContainerRelay | null
 }
 
 type TailnetGatewayPeer = { peerNode: string | null; peerAddress: string }
@@ -338,8 +349,25 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
   const streams = new Set<StreamSession>()
   // `origin`: the one a desktop window's Studio socket will say, named when
   // the ticket was asked for; null for every other socket, which says none.
-  const tickets = new Map<string, { deviceId: string; expiresAtMs: number; origin: string | null }>()
+  // `environmentId` and `relayPath`: a ticket that a chat container's server
+  // minted, which opens that container's path and no other.
+  const tickets = new Map<
+    string,
+    {
+      deviceId: string
+      expiresAtMs: number
+      origin: string | null
+      environmentId: string | null
+      relayPath?: string
+      /** The scopes that the container's ticket names, as one sorted string. */
+      carriedScopes?: string
+    }
+  >()
   const studioSockets = new Set<StudioSocket>()
+  // A device's sockets that this desktop carries to a chat container: closed
+  // when the device is removed or its grant changes, since the server there
+  // holds the grant that its ticket named.
+  const relaySockets = new Set<{ socket: Duplex; stream: Duplex | null; deviceId: string; opened: number }>()
   // Each device's requests waiting or running, on every route (MAX_DEVICE_OUTSTANDING_REQUESTS).
   const deviceWork = new Map<string, number>()
   // Each socket's place in its device's budget: newer is larger.
@@ -405,8 +433,14 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       }
     })
     // A narrowed grant needs no push to the RPC stream or the Studio socket:
-    // each re-reads the device on every message it answers.
-    unsubscribeRevocations = unsubscribeRevoked
+    // each re-reads the device on every message it answers. A carried socket
+    // is held by its container to the grant that its ticket named, so it is
+    // closed, and the device's client connects again with a new ticket.
+    const unsubscribeScopes = options.devices.onDeviceScopesChanged((device) => closeRelaysFor(device.id))
+    unsubscribeRevocations = () => {
+      unsubscribeRevoked()
+      unsubscribeScopes()
+    }
     server = next
   }
 
@@ -495,6 +529,11 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     for (const studio of [...studioSockets])
       studio.peer.close(WEBSOCKET_CLOSE_GOING_AWAY, appCopy.main.automation.tailnet.tailnetGatewayServer.serverStopping)
     studioSockets.clear()
+    for (const relayed of [...relaySockets]) {
+      relayed.socket.destroy()
+      relayed.stream?.destroy()
+    }
+    relaySockets.clear()
     await Promise.all(
       [current, behindServe].map((listener) =>
         listener
@@ -740,13 +779,15 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         })
         return
       }
+      const environmentId =
+        body && typeof body === 'object' ? (body as Record<string, unknown>).environmentId : undefined
+      if (environmentId !== undefined) {
+        await carriedTicket(response, device, environmentId, origin ?? null)
+        return
+      }
       const ticket = `mctk_${randomBytes(24).toString('base64url')}`
       const expiresAtMs = now() + WS_TICKET_TTL_MS
-      pruneTickets()
-      // A device asking for ticket after ticket holds only its newest few.
-      const held = [...tickets].filter(([, entry]) => entry.deviceId === device.id)
-      for (const [stale] of held.slice(0, Math.max(0, held.length - MAX_TICKETS_PER_DEVICE + 1))) tickets.delete(stale)
-      tickets.set(ticket, { deviceId: device.id, expiresAtMs, origin: origin ?? null })
+      keepTicket(ticket, { deviceId: device.id, expiresAtMs, origin: origin ?? null, environmentId: null })
       // `studioPath` says this machine serves the Studio protocol: a device
       // that finds it missing is talking to a build from before it.
       writeJson(response, 200, {
@@ -1230,7 +1271,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     // An empty one is none, as on the HTTP side: React Native says `Origin: `
     // when the phone tells it to say no origin of its own.
     const origin = request.headers.origin ? request.headers.origin : null
-    if (origin !== null && (route !== 'studio' || !isDesktopWindowOrigin(origin)))
+    if (origin !== null && ((route !== 'studio' && route !== 'relay') || !isDesktopWindowOrigin(origin)))
       return rejectUpgrade(socket, 403, 'origin_not_allowed')
     // No stream opens behind Serve: see the loopback listener's rule above.
     if (via === 'serve') return rejectUpgrade(socket, 404, 'not_served_over_https')
@@ -1258,8 +1299,12 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     const { device } = redeemed
     // A ticket asked for a window's origin opens that window's Studio socket
     // and nothing else, and a socket says exactly the origin its ticket names.
-    if (redeemed.origin !== origin || (redeemed.origin !== null && route !== 'studio'))
+    if (redeemed.origin !== origin || (redeemed.origin !== null && route !== 'studio' && route !== 'relay'))
       return rejectUpgrade(socket, 403, 'origin_not_allowed')
+    // A ticket that a chat container's server minted opens that container's
+    // path, and a ticket of this desktop's opens no container's.
+    const carried = route === 'relay' ? tailnetCarriedEnvironmentOf(path) : null
+    if (redeemed.environmentId !== carried) return rejectUpgrade(socket, 401, 'unauthorized')
     // The ticket was minted behind `admitPeer`, but it rides in a URL; the
     // socket presenting it is held to the device's node all the same.
     const admitted = await admitPeer(device, normalizeAddress(remoteAddressOf(socket)), path)
@@ -1268,6 +1313,27 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     // What the socket needs, judged as every HTTP route is.
     if (!authorizeStudioAccess(tailnetDevicePrincipal(device.scopes), TAILNET_ROUTE_ACCESS[route]).ok)
       return rejectUpgrade(socket, 403, 'tailnet_scope_required')
+
+    if (route === 'relay') {
+      // A revoke during the awaits above must not open a socket after its listener has fired, and a
+      // grant narrowed meanwhile must not open one with the wider scopes that the container holds.
+      const currentDevice = options.devices.listDevices().find((entry) => entry.id === device.id)
+      if (
+        !currentDevice ||
+        !carried ||
+        !redeemed.relayPath ||
+        redeemed.carriedScopes !== carriedScopesKey(carriedDeviceScopes(currentDevice))
+      )
+        return rejectUpgrade(socket, 401, 'unauthorized')
+      const relay = options.containers?.() ?? null
+      if (!relay) return rejectUpgrade(socket, 404, 'not_found')
+      options.devices.recordSeen(currentDevice.id, peerNode)
+      await carryToContainer(socket, head, key, currentDevice, carried, redeemed.relayPath, relay, {
+        peerNode,
+        peerAddress,
+      })
+      return
+    }
 
     if (route === 'studio') {
       const host = options.studio?.() ?? null
@@ -1484,7 +1550,13 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     }
   }
 
-  function redeemTicket(ticket: string | null): { device: TailnetDevice; origin: string | null } | null {
+  function redeemTicket(ticket: string | null): {
+    device: TailnetDevice
+    origin: string | null
+    environmentId: string | null
+    relayPath?: string
+    carriedScopes?: string
+  } | null {
     pruneTickets()
     if (!ticket) return null
     const entry = tickets.get(ticket)
@@ -1493,7 +1565,170 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     tickets.delete(ticket)
     if (entry.expiresAtMs <= now()) return null
     const device = options.devices.listDevices().find((candidate) => candidate.id === entry.deviceId)
-    return device ? { device, origin: entry.origin } : null
+    return device
+      ? {
+          device,
+          origin: entry.origin,
+          environmentId: entry.environmentId,
+          ...(entry.relayPath ? { relayPath: entry.relayPath } : {}),
+          ...(entry.carriedScopes !== undefined ? { carriedScopes: entry.carriedScopes } : {}),
+        }
+      : null
+  }
+
+  /** Keep a ticket until it is spent: a device asking for ticket after ticket holds only its newest few. */
+  function keepTicket(ticket: string, entry: typeof tickets extends Map<string, infer E> ? E : never): void {
+    pruneTickets()
+    const held = [...tickets].filter(([, kept]) => kept.deviceId === entry.deviceId)
+    for (const [stale] of held.slice(0, Math.max(0, held.length - MAX_TICKETS_PER_DEVICE + 1))) tickets.delete(stale)
+    tickets.set(ticket, entry)
+  }
+
+  /**
+   * `ws-ticket` naming a chat container: its server mints the ticket, with the
+   * device's grant cut to the carried ceiling, and this desktop keeps it, so
+   * the socket that presents it is the device's and opens that container's
+   * path alone. An id that is not one of this desktop's own chat containers
+   * is refused, whatever else it names.
+   */
+  async function carriedTicket(
+    response: ServerResponse,
+    device: TailnetDevice,
+    environmentId: unknown,
+    origin: string | null,
+  ): Promise<void> {
+    const words = appCopy.main.automation.tailnet.tailnetGatewayServer
+    if (!isEnvironmentId(environmentId)) {
+      writeJson(response, 400, { error: { code: 'invalid_environment', message: words.notAnEnvironmentId } })
+      return
+    }
+    const relay = options.containers?.() ?? null
+    if (!relay) {
+      writeJson(response, 404, { error: { code: 'environment_unknown', message: words.carriesNoContainer } })
+      return
+    }
+    const scopes = carriedDeviceScopes(device)
+    if (!scopes.includes('conversation:read')) {
+      writeJson(response, 403, { error: { code: 'tailnet_scope_required', message: words.mayNotFollowChats } })
+      return
+    }
+    const minted = await relay
+      .ticket(environmentId, { deviceId: device.id, name: device.name, scopes })
+      .catch((error: unknown) => ({ ok: false as const, code: 'unavailable', message: message(error) }))
+    if (!minted.ok) {
+      writeJson(response, minted.code === 'unknown_route' ? 404 : 503, {
+        error: { code: minted.code, message: minted.message },
+      })
+      return
+    }
+    // What goes on the container's request line: its device path and the ticket, nothing a header could hide in.
+    // And its ticket never replaces one that is held here.
+    if (!/^\/device\?ticket=[A-Za-z0-9_%.~-]+$/u.test(minted.path) || tickets.has(minted.token)) {
+      writeJson(response, 502, { error: { code: 'unavailable', message: words.unusableContainerTicket } })
+      return
+    }
+    // Revoked, or its grant changed, while the container minted it: the ticket names the old scopes.
+    const current = options.devices.listDevices().find((entry) => entry.id === device.id)
+    if (!current) {
+      writeJson(response, 401, { error: { code: 'unauthorized', message: words.thisDeviceHasBeenRevoked } })
+      return
+    }
+    const carriedScopes = carriedScopesKey(scopes)
+    if (carriedScopesKey(carriedDeviceScopes(current)) !== carriedScopes) {
+      writeJson(response, 409, { error: { code: 'grant_changed', message: words.grantChangedWhileAsked } })
+      return
+    }
+    const expiresAtMs = now() + WS_TICKET_TTL_MS
+    keepTicket(minted.token, {
+      deviceId: device.id,
+      expiresAtMs,
+      origin,
+      environmentId,
+      relayPath: minted.path,
+      carriedScopes,
+    })
+    writeJson(response, 200, {
+      ticket: minted.token,
+      expiresAt: new Date(expiresAtMs).toISOString(),
+      studioPath: tailnetEnvironmentStudioPath(environmentId),
+    })
+  }
+
+  /**
+   * Carry an admitted device's socket to the chat container: a fresh
+   * front-door stream, the upgrade written again for the container's own
+   * listener (its device path and ticket, its own host, the device's
+   * WebSocket key, no origin), then the bytes both ways. The container
+   * answers the handshake.
+   */
+  async function carryToContainer(
+    socket: Duplex,
+    head: Buffer,
+    key: string,
+    device: TailnetDevice,
+    environmentId: string,
+    relayPath: string,
+    relay: TailnetContainerRelay,
+    peer: TailnetGatewayPeer,
+  ): Promise<void> {
+    admitDeviceSocket(device.id)
+    const entry = { socket, stream: null as Duplex | null, deviceId: device.id, opened: ++socketsOpened }
+    relaySockets.add(entry)
+    socket.on('error', () => undefined)
+    socket.once('close', () => {
+      relaySockets.delete(entry)
+      entry.stream?.destroy()
+    })
+    let stream: Duplex
+    try {
+      stream = await relay.open(environmentId)
+    } catch (error) {
+      relaySockets.delete(entry)
+      options.log?.(`tailnet carry to ${environmentId} did not open: ${message(error)}`)
+      return rejectUpgrade(socket, 503, 'environment_unavailable')
+    }
+    // Revoked, or gone, while it opened.
+    if (!relaySockets.has(entry) || socket.destroyed) {
+      stream.destroy()
+      return
+    }
+    entry.stream = stream
+    stream.on('error', () => undefined)
+    stream.once('close', () => socket.destroy())
+    // not-copy: the request line and headers of a WebSocket upgrade, which the container's listener parses.
+    stream.write(
+      [
+        `GET ${relayPath} HTTP/1.1`,
+        'Host: 127.0.0.1',
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        `Sec-WebSocket-Key: ${key}`,
+        'Sec-WebSocket-Version: 13',
+        '',
+        '',
+      ].join('\r\n'),
+    )
+    if (head.length) stream.write(head)
+    socket.pipe(stream)
+    stream.pipe(socket)
+    options.onActivity?.({ kind: 'stream', device, open: true, ...peer })
+    socket.once('close', () => options.onActivity?.({ kind: 'stream', device, open: false }))
+  }
+
+  /** A carried grant's scopes as one string, whatever their order. */
+  function carriedScopesKey(scopes: readonly string[]): string {
+    return [...scopes].sort().join(' ')
+  }
+
+  function closeRelaysFor(deviceId: string): void {
+    for (const relayed of [...relaySockets]) {
+      if (relayed.deviceId !== deviceId) continue
+      relaySockets.delete(relayed)
+      relayed.socket.destroy()
+      relayed.stream?.destroy()
+    }
+    for (const [ticket, entry] of tickets)
+      if (entry.deviceId === deviceId && entry.environmentId) tickets.delete(ticket)
   }
 
   /**
@@ -1550,6 +1785,16 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
               appCopy.main.automation.tailnet.tailnetGatewayServer.thisDeviceOpenedANewer,
             ),
         })),
+      ...[...relaySockets]
+        .filter((entry) => entry.deviceId === deviceId)
+        .map((entry) => ({
+          opened: entry.opened,
+          close: () => {
+            relaySockets.delete(entry)
+            entry.socket.destroy()
+            entry.stream?.destroy()
+          },
+        })),
       ...[...streams]
         .filter((entry) => entry.deviceId === deviceId)
         .map((entry) => ({
@@ -1594,6 +1839,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       timer.unref?.()
     }
     for (const [ticket, entry] of tickets) if (entry.deviceId === deviceId) tickets.delete(ticket)
+    closeRelaysFor(deviceId)
     for (const [id, session] of mcpSessions) if (session.deviceId === deviceId) mcpSessions.delete(id)
   }
 
@@ -2038,6 +2284,7 @@ export function tailnetDeviceRouteOf(method: string, path: string): TailnetHttpR
 export function tailnetUpgradeRouteOf(path: string): TailnetUpgradeRoute | null {
   if (path === TAILNET_STREAM_PATH) return 'stream'
   if (path === TAILNET_STUDIO_PATH) return 'studio'
+  if (tailnetCarriedEnvironmentOf(path)) return 'relay'
   return null
 }
 

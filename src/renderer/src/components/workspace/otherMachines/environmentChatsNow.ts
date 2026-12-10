@@ -1,10 +1,14 @@
-import { formatEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
+import {
+  formatEnvironmentRoute,
+  parseEnvironmentRoute,
+} from '../../../../../../packages/studio-protocol/src/environment'
+import type { StudioContainerChat } from '../../../../../../packages/studio-protocol/src/environment-access'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 import { copy as appCopy } from '../../../../../shared/copy'
 import type { Workspace } from '../../../../../shared/workspace'
 import type { ChatView } from '../../../../../shared/chat-views'
-import { currentEnvironments } from '../../../hooks/useEnvironments'
-import { tailnetScopesOfGrant } from '../../../studio/environmentDiscovery'
+import { currentEnvironments, retryEnvironmentRoute } from '../../../hooks/useEnvironments'
+import { meshWorkspaceOf, tailnetScopesOfGrant } from '../../../studio/environmentDiscovery'
 import {
   environmentResting,
   followedEnvironmentChats,
@@ -63,6 +67,59 @@ function browseEntryOf(snapshot: EnvironmentChatsSnapshot): RemoteBrowseEntry {
 const made = new WeakMap<EnvironmentChatsSnapshot, EnvironmentChatSourceView>()
 
 /**
+ * A resting chat container's rows, as the paired desktop that made it lists
+ * them (`containerChats.list`): its one chat, and what this device may do
+ * there as that desktop's list said. A running container's rows are live on
+ * that desktop, so they are drawn as current.
+ */
+function containerEntryOf(chat: StudioContainerChat, via: EnvironmentChatsSnapshot): RemoteBrowseEntry {
+  const grantScopes = via.rows.browse?.grantScopes ?? []
+  return {
+    browse: {
+      connectionId: via.route,
+      reachable: true,
+      unreachableReason: null,
+      unauthorized: false,
+      scopes: tailnetScopesOfGrant(grantScopes),
+      workspaces: chat.workspace ? meshWorkspaceOf(chat.workspace, true) : [],
+      gaps: [],
+    },
+    loading: false,
+    error: null,
+    at: chat.readAt,
+    conversations: [...chat.conversations],
+    ...(via.rows.access !== undefined ? { access: via.rows.access } : {}),
+    listedAt: chat.readAt,
+  }
+}
+
+// A resting container's view for the listed chat it was made of.
+const madeOfContainer = new WeakMap<StudioContainerChat, EnvironmentChatSourceView>()
+// The container ids already asked about, so an unlisted one asks its desktop's route once.
+const nudged = new Set<string>()
+
+/** Each paired desktop's chat containers, by environment id, with the snapshot that listed them. */
+function listedContainers(): Map<string, { chat: StudioContainerChat; via: EnvironmentChatsSnapshot }> {
+  const listed = new Map<string, { chat: StudioContainerChat; via: EnvironmentChatsSnapshot }>()
+  for (const source of followedEnvironmentChats()) {
+    const via = source.snapshot()
+    for (const chat of via.rows.containerChats ?? []) listed.set(chat.environmentId, { chat, via })
+  }
+  return listed
+}
+
+/** A container that a paired desktop lists, and this desktop's environment list does not yet: it asks that desktop again. */
+function nudgeUnlisted(listed: ReadonlyMap<string, { via: EnvironmentChatsSnapshot }>): void {
+  if (listed.size === 0) return
+  const known = new Set(currentEnvironments().map((entry) => entry.environmentId))
+  for (const [id, { via }] of listed) {
+    if (known.has(id) || nudged.has(id)) continue
+    nudged.add(id)
+    void retryEnvironmentRoute(via.route)
+  }
+}
+
+/**
  * Each followed environment's rows now, in the order the window follows them,
  * the window's own Studio's included.
  */
@@ -71,9 +128,27 @@ export function environmentChatSourceViews(): EnvironmentChatSourceView[] {
   // follows no environment.
   if (!chatSourcesAvailable()) return []
   const targets = followedEnvironmentTargets()
+  const containers = listedContainers()
+  nudgeUnlisted(containers)
   const views = followedEnvironmentChats().map((source, index) => {
     const snapshot = source.snapshot()
     const live = !environmentResting(source.route)
+    const route = live ? null : parseEnvironmentRoute(source.route)
+    const container = route?.kind === 'relay' ? containers.get(route.environment) : undefined
+    if (container) {
+      const known = madeOfContainer.get(container.chat)
+      if (known && known.route === source.route) return known
+      const view: EnvironmentChatSourceView = {
+        route: source.route,
+        machineName: targets[index]?.name ?? source.route,
+        environmentId: container.chat.environmentId,
+        connectionId: null,
+        live: !container.chat.stopped,
+        entry: containerEntryOf(container.chat, container.via),
+      }
+      madeOfContainer.set(container.chat, view)
+      return view
+    }
     let view = made.get(snapshot)
     if (!view || view.live !== live) {
       const connectionId = pairedConnectionOf(source.route) // chat-locality-allow: a paired row's calls go over its pairing

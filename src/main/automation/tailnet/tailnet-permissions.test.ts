@@ -112,6 +112,8 @@ const LEGACY_ROUTES: { [R in TailnetDeviceRoute]: (scopes: TailnetScope[]) => bo
   stream: () => true,
   // Newer still: the Studio protocol, whose methods are judged one by one by the Studio router.
   studio: () => true,
+  // A chat container's Studio, carried by this desktop: judged there, by the grant its ticket names.
+  relay: (scopes) => tailnetDevicePrincipal(scopes).owner || scopes.some((scope) => scope.startsWith('conversation:')),
 }
 
 test('each of the six family scopes carries only permissions from the closed set, and none a device was never given', () => {
@@ -180,11 +182,17 @@ test('each upgrade path names its route, and every declared route is one some re
     assert.equal(tailnetUpgradeRouteOf(gone), null, gone)
   assert.equal(tailnetUpgradeRouteOf(TAILNET_STUDIO_PATH), 'studio')
   assert.equal(tailnetUpgradeRouteOf(TAILNET_MCP_PATH), null)
-  // No path reaches a machine this desktop holds: SSH and WSL machines are reached from this desktop only.
-  assert.equal(tailnetUpgradeRouteOf('/tailnet/v1/environments/env-build-box/studio'), null)
+  // A chat container that this desktop made is reached by its environment id. Its studio path
+  // alone is served, and an SSH or WSL machine is refused when its ticket is asked for.
+  assert.equal(tailnetUpgradeRouteOf('/tailnet/v1/environments/env-build-box/studio'), 'relay')
+  assert.equal(tailnetUpgradeRouteOf('/tailnet/v1/environments/env-build-box/terminal'), null)
+  assert.equal(tailnetUpgradeRouteOf('/tailnet/v1/environments/../studio'), null)
+  assert.equal(tailnetUpgradeRouteOf('/tailnet/v1/environments/a/b/studio'), null)
   // No entry in the table goes unconsulted: each is what some request is judged by.
   const resolved = new Set<string>([
-    ...[TAILNET_STREAM_PATH, TAILNET_STUDIO_PATH].map((path) => tailnetUpgradeRouteOf(path)!),
+    ...[TAILNET_STREAM_PATH, TAILNET_STUDIO_PATH, '/tailnet/v1/environments/env-build-box/studio'].map((path) =>
+      tailnetUpgradeRouteOf(path)!,
+    ),
     tailnetDeviceRouteOf('GET', TAILNET_IDENTITY_PATH)!,
     tailnetDeviceRouteOf('POST', TAILNET_WS_TICKET_PATH)!,
     tailnetDeviceRouteOf('POST', TAILNET_MCP_PATH)!,

@@ -106,7 +106,8 @@ export function meshWorkspaceRowOf(record: Record<string, unknown>): MeshWorkspa
   return row
 }
 
-function meshWorkspaceOf(entry: unknown, rows: boolean): MeshWorkspace[] {
+/** A listed workspace, as a browse holds it; none for an entry that is not one. */
+export function meshWorkspaceOf(entry: unknown, rows: boolean): MeshWorkspace[] {
   const record = asRecord(entry)
   if (!record || typeof record.id !== 'string') return []
   const repository = asRecord(record.repository)

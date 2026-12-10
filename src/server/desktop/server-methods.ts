@@ -137,7 +137,8 @@ export const SHELL_METHODS = {
   /**
    * `{ key, purpose }` → `{ clientId, label }`: a stream on an SSH machine's
    * relay (phase 8), which main holds; its port follows on the control
-   * channel as an `ssh-stream` attach with that client id.
+   * channel as an `ssh-stream` attach with that client id. `purpose` is
+   * `studio`, or `ws` (the window listener) for a chat's own container only.
    */
   sshOpen: 'shell.ssh.open',
   /**
@@ -149,6 +150,13 @@ export const SHELL_METHODS = {
    * the chat. Minutes on a place whose image is not built yet.
    */
   chatContainerCreate: 'shell.chat-container.create',
+  /**
+   * `{ machine }` → `{ ok: true } | { ok: false, message }`: start a chat's own
+   * container that is stopped, because a paired device opened its chat.
+   * Answered once its server answers. Main refuses any machine that is not a
+   * chat container.
+   */
+  chatContainerStart: 'shell.chat-container.start',
   /**
    * `{ environmentId }` → `string[]`: the routes this desktop reaches that
    * environment by, best first (`formatEnvironmentRoute`), from the
@@ -249,6 +257,20 @@ export const SERVER_EVENTS = {
   updateState: 'update.state',
   /** Shell → server: an SSH machine connected or reconnected `{ key }`; the server follows its chats (phase 8). */
   sshConnected: 'ssh.connected',
+  /**
+   * Shell → server: the chat containers that this desktop made
+   * (`ChatContainerEntry[]`), whole, on every change and to a server that has
+   * just started. The server lists their chats for its paired devices
+   * (`containerChats.list`) and carries a device's socket only to one of them.
+   */
+  chatContainers: 'chat-containers.list',
+  /**
+   * Server → shell: `{ machine }`, a paired device has the chat of this chat
+   * container open, through a socket that this desktop carries: it counts as
+   * used, as a window that has the chat open does, so it is not stopped under
+   * the device.
+   */
+  chatContainerUsed: 'chat-containers.used',
   /** Shell → server: `{ subscriberId, channel, payload }`, what the canvas service pushed to one of the server's subscribers. */
   canvasPush: 'canvas.push',
   /** Shell → server: a `CanvasBoardRef`, an agent's `canvas.open`, for the clients that follow its workspace. */

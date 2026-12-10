@@ -330,3 +330,54 @@ test('a resting environment is drawn and not asked until it runs or a chat on it
   followEnvironmentChats([], make)
   assert.equal(made[1]!.closed, true)
 })
+
+test("a paired desktop's chat container rests unless its chat is the one shown, and lets its socket go once it is not", async () => {
+  const CHAT = '0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d'
+  const route = `relay:conn-mini.${CHAT}`
+  const up = { state: 'up', detail: null, lastReachedAt: null } as const
+  const entries = [
+    {
+      displayName: 'Container on mac-mini',
+      routes: [{ kind: 'relay', via: 'conn-mini', environment: CHAT }] as never,
+      connection: up,
+    },
+  ]
+  assert.deepEqual(environmentTargetsToFollow(entries).at(-1), {
+    route,
+    name: 'Container on mac-mini',
+    resting: true,
+  })
+  assert.deepEqual(environmentTargetsToFollow(entries, route).at(-1), { route, name: 'Container on mac-mini' })
+
+  const box = fakeEnvironment(CHAT, [session('w-1')])
+  const made: EnvironmentChatSource[] = []
+  const make = (target: { route: string; name: string }) => {
+    const source = createEnvironmentChatSource(target, {
+      hold: () => box.hold,
+      settleMs: 1,
+      cache: null,
+      snapshots: null,
+    })
+    made.push(source)
+    return source
+  }
+  const container = { route, name: 'Container on mac-mini' }
+  followEnvironmentChats([{ ...container, resting: true }], make)
+  // Its chat is opened, and shown: the chat view reads and sends through this source.
+  const held = environmentChatSourceFor(container)
+  followEnvironmentChats([container], make)
+  await settle()
+  assert.equal(held.snapshot().sessions.length, 1)
+  // Another chat is shown: its socket goes, but it stays the source that the chat view holds.
+  followEnvironmentChats([{ ...container, resting: true }], make)
+  assert.equal(box.released(), 1)
+  assert.equal(environmentResting(route), true)
+  assert.equal(held.snapshot().sessions.length, 1, 'its chat keeps its rows while it rests')
+  // Its chat is shown again: the chat view's send goes through the same source, on a connection taken again.
+  followEnvironmentChats([container], make)
+  assert.equal(environmentResting(route), false)
+  const client = await held.client()
+  assert.equal(client.welcome?.environment?.id, CHAT)
+  assert.equal(made.length, 1)
+  followEnvironmentChats([], make)
+})

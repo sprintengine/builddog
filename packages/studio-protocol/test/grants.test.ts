@@ -79,6 +79,7 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'designSystem.lint',
   'environment.cliPathsChanged',
   'environment.detectClis',
+  'environment.deviceTicket',
   'environment.git',
   'environment.home',
   'environment.launchFiles',
@@ -374,6 +375,7 @@ test('what only the desktop’s own shell may call is an owner’s too, so every
   const shellOnly = (Object.keys(STUDIO_METHODS) as StudioMethod[]).filter((name) => STUDIO_METHODS[name].shell)
   assert.deepEqual(shellOnly.sort(), [
     'environment.detectClis',
+    'environment.deviceTicket',
     'environment.git',
     'environment.home',
     'environment.launchFiles',

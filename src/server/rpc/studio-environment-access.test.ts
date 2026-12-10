@@ -230,7 +230,7 @@ test('a Studio with a terminal beside it offers no sign-in without one', async (
   )
 })
 
-test('a window is revoked only for the shell, and no device is ever given a ticket here', async () => {
+test('a window is revoked only for the shell, and a Studio that admits no device mints no device ticket', async () => {
   const revoked: string[] = []
   const started = await startTestServer({
     environmentAccess: {
@@ -240,12 +240,15 @@ test('a window is revoked only for the shell, and no device is ever given a tick
   })
   cleanups.push(() => started.dispose())
   const shell = await shellOf(started.server)
-  // A machine's Studio admits only the windows of the desktop that holds it.
+  // A Studio that admits no device says so, and mints none.
   assert.ok(!(shell.welcome.capabilities as string[]).includes('device-tickets'))
-  assert.equal(
-    errorCode(await shell.request('environment.deviceTicket', { deviceId: 'phone-1', name: 'Phone', scopes: [] })),
-    'unknown_method',
-  )
+  const asked = await shell.request('environment.deviceTicket', {
+    deviceId: 'phone-1',
+    name: 'Phone',
+    scopes: ['conversation:read'],
+    environmentId: 'env-test',
+  })
+  assert.equal(asked.ok, false, JSON.stringify(asked))
 
   assert.deepEqual((await shell.request('environment.revokeWindow', { windowKey: 'window-3-2' })).result, {
     revoked: true,
@@ -541,4 +544,50 @@ test('a paired device is told of no machine this desktop holds: an SSH or WSL ma
   const phone = await lineClient(started.path, pairFakeClient(started.auth, 'phone', ['conversation:read']))
   assert.ok(!(phone.welcome.capabilities as string[]).includes('relayed-environments'))
   assert.equal(errorCode(await phone.request('environment.relayed', {})), 'unknown_method')
+})
+
+test('a device ticket is the shell’s alone, never beyond the carried ceiling, only for this Studio’s id, and goes with the shell', async () => {
+  const asked: Array<{ deviceId: string; scopes: readonly string[]; owner: string }> = []
+  const closedOwners: string[] = []
+  const started = await startTestServer({
+    environmentAccess: {
+      windowTicket: async () => ({ token: 't', path: '/ws?ticket=t' }),
+      revokeWindow: () => undefined,
+      deviceTicket: async (request) => {
+        asked.push(request)
+        return { token: 'device-1', path: '/device?ticket=device-1' }
+      },
+      ownerClosed: (owner) => closedOwners.push(owner),
+    },
+  })
+  cleanups.push(() => started.dispose())
+  const shell = await shellOf(started.server)
+  assert.ok((shell.welcome.capabilities as string[]).includes('device-tickets'))
+  const ask = { deviceId: 'phone-1', name: 'android-phone', scopes: ['conversation:read'], environmentId: 'env-test' }
+
+  const minted = await shell.request('environment.deviceTicket', ask)
+  assert.deepEqual(minted.result, { token: 'device-1', path: '/device?ticket=device-1' })
+  assert.deepEqual(asked[0]!.scopes, ['conversation:read'])
+
+  // A container made again has another id: a ticket for the one before is refused.
+  assert.equal(
+    errorCode(await shell.request('environment.deviceTicket', { ...ask, environmentId: 'env-made-again' })),
+    'not_found',
+  )
+  // The desktop's own rights are never carried.
+  for (const scope of ['access:manage', 'settings:write', 'environment:maintain', 'tools:offer'])
+    assert.equal(
+      errorCode(await shell.request('environment.deviceTicket', { ...ask, scopes: ['conversation:read', scope] })),
+      'invalid_params',
+    )
+  const owner = await lineClient(started.path, OWNER_TOKEN)
+  assert.equal(errorCode(await owner.request('environment.deviceTicket', ask)), 'owner_required')
+  assert.equal(asked.length, 1)
+
+  // The shell connection that asked closes: the devices it carried go with it.
+  shell.send({ t: 'bye' })
+  for (let tries = 0; tries < 200 && closedOwners.length === 0; tries++)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.equal(closedOwners.length > 0, true)
+  assert.equal(closedOwners.includes(asked[0]!.owner), true)
 })

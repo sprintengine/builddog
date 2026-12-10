@@ -120,6 +120,7 @@ import type {
   StudioRequestContext,
   StudioChatExportRead,
   StudioEnvironmentAccess,
+  StudioContainerChats,
 } from './studio-rpc-types'
 
 // The Studio RPC's methods, transport-free: given the grant a client holds at
@@ -264,6 +265,8 @@ export type StudioRpcRouterOptions = {
   processes?: StudioProcesses
   /** The built-in browser's tabs, the shell's; without it, `browserTabs.*` is answered `unavailable`. */
   browserTabs?: StudioBrowserTabs
+  /** The chats of the chat containers this desktop made; without it, `containerChats.list` is answered `unavailable`. */
+  containerChats?: StudioContainerChats
   /**
    * What a window asks of a session beside its pty: the peek card and a fresh
    * read of its pull requests. Without it, `terminal.peek` and
@@ -2156,6 +2159,19 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
             },
           }
         : unserved('browserTabs.list'),
+    // A chat container's chats, as this desktop last read them: the workspace
+    // only to a grant that may read workspaces, as that server would answer.
+    'containerChats.list': (_params, { grant, voice }) =>
+      options.containerChats
+        ? {
+            ok: true,
+            result: voice.redact({
+              chats: options.containerChats.list({
+                workspaces: grant.owner || studioScopesGrant(grant.scopes, 'workspaces:read'),
+              }),
+            }),
+          }
+        : unserved('containerChats.list'),
     'browserTabs.close': async ({ tabId }) =>
       options.browserTabs
         ? { ok: true, result: { closed: await options.browserTabs.close(tabId) } }
@@ -2291,6 +2307,23 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!options.environmentAccess) return unserved('environment.windowTicket')
       try {
         return { ok: true, result: await options.environmentAccess.windowTicket(params) }
+      } catch (error) {
+        return refuse('unavailable', error instanceof Error ? error.message : String(error))
+      }
+    },
+    // The validator held the scopes to the carried ceiling, and the grant is
+    // never an owner's. A ticket names the Studio the desktop paired the device
+    // with: a container made again has another id, and refuses it.
+    'environment.deviceTicket': async ({ deviceId, name, scopes, environmentId }, { context }) => {
+      const access = options.environmentAccess
+      if (!access?.deviceTicket) return unserved('environment.deviceTicket')
+      if (environmentId !== options.info().environment.id)
+        return refuse('not_found', copy.server.studioRpcRouter.notTheContainerPaired)
+      try {
+        return {
+          ok: true,
+          result: await access.deviceTicket({ deviceId, name, scopes, owner: context.connectionId }),
+        }
       } catch (error) {
         return refuse('unavailable', error instanceof Error ? error.message : String(error))
       }
@@ -2645,6 +2678,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     updateStatus,
     connectionClosed: (connectionId, slot) => {
       uploads.release(connectionId)
+      // The devices the desktop carried here on this connection go with it.
+      options.environmentAccess?.ownerClosed?.(connectionId)
       // An export is read page by page on one connection. With it gone, its
       // pages wait only for the reconnect that asks for the next one again.
       let orphaned = false

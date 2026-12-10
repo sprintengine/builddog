@@ -5,7 +5,13 @@ import {
   type StudioMethodTable,
   type StudioTopicTable,
 } from './contract.js'
+import type { ConversationThread } from './conversation.js'
+import { isEnvironmentId } from './environment.js'
+import type { StudioScope } from './scopes.js'
+import type { StudioWorkspace } from './workspaces.js'
 import {
+  STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
+  STUDIO_DEVICE_TICKETS_CAPABILITY,
   STUDIO_ENVIRONMENT_LAUNCH_TOKENS_CAPABILITY,
   STUDIO_ENVIRONMENT_MACHINE_CAPABILITY,
   STUDIO_ENVIRONMENT_TERMINAL_HOST_CAPABILITY,
@@ -26,9 +32,15 @@ import {
 // for each connection of each window. Only that connection may ask: a ticket
 // admits a window of Studio's own, which is shown what an owner is shown.
 //
-// A paired device (the phone, another desktop's window) does not reach the
-// machine: an SSH machine or a WSL distribution is reached only from the
-// desktop that holds its connection.
+// A paired device (the phone, another desktop's window) does not reach an SSH
+// machine or a WSL distribution: those are reached only from the desktop that
+// holds their connection. The one exception is a chat's own container, which
+// the desktop made for one of its chats. The desktop lists those chats among
+// its own (`containerChats.list`), and when a device opens one, the desktop
+// asks the server in the container for a ticket for that device
+// (`environment.deviceTicket`) and carries the device's socket there. The
+// device never names the container, only the environment id of its server,
+// and the desktop finds the container by that id in its own records.
 //
 // Signing a chat's CLI in on the machine (decision R34) runs the CLI's own
 // login there as a plain child and reads its link, its one-time code and
@@ -159,7 +171,117 @@ export type StudioSignInStarted =
 /** How a sign-in ended. */
 export type StudioSignInDone = { ok: true } | { ok: false; message: string }
 
+/**
+ * The most a paired device may do on a chat's own container that its desktop
+ * carries it to: follow, drive and start its chats, read and write their
+ * files, read the workspaces they are in and run what a chat keeps beside it,
+ * its backlog and its extensions. It is never an owner there. What stays the
+ * desktop's own is left out: offering tools to agents, updating the server,
+ * changing its settings and deciding who else reaches it. A ticket asked for
+ * anything beyond this list is refused.
+ */
+export const STUDIO_CARRIED_DEVICE_SCOPES = [
+  'conversation:read',
+  'conversation:operate',
+  'conversation:create',
+  'providers:read',
+  'files:read',
+  'workspaces:read',
+  'backlog:read',
+  'backlog:operate',
+  'files:write',
+  'extensions:read',
+  'extensions:operate',
+  'workspaces:operate',
+] as const satisfies readonly StudioScope[]
+
+export type StudioCarriedDeviceScope = (typeof STUDIO_CARRIED_DEVICE_SCOPES)[number]
+
+/**
+ * One chat of a chat container that this desktop made (`containerChats.list`),
+ * as the server in that container last listed it. A device opens it through
+ * this desktop by `environmentId`, the id of the server in the container.
+ */
+export type StudioContainerChat = {
+  /** The environment id of the server in the container: the chat's address there, and what a device opens. */
+  environmentId: string
+  /** The SSH machine the container runs on, by the name this desktop gives it; null for this desktop itself. */
+  place: string | null
+  /** The container is stopped while its chat rests; opening the chat starts it. */
+  stopped: boolean
+  /** The chat's workspace as that server's `workspaces.list` gave it; absent for a grant that may not read workspaces. */
+  workspace?: StudioWorkspace
+  /** The chat's agents as that server's `conversation.list` gave them. */
+  conversations: ConversationThread[]
+  /** When this desktop last read them, ms epoch. */
+  readAt: number
+}
+
+/**
+ * A desktop's `containerChats.list` answer as a client may use it: each chat
+ * whose environment id is one, with only the rows of its own workspace.
+ * Anything else is dropped rather than refused, so that one bad entry does not
+ * hide the rest.
+ */
+export function containerChatsOf(value: unknown): StudioContainerChat[] {
+  const list = value && typeof value === 'object' ? (value as { chats?: unknown }).chats : undefined
+  if (!Array.isArray(list)) return []
+  const seen = new Set<string>()
+  const read: StudioContainerChat[] = []
+  for (const entry of list as unknown[]) {
+    if (!entry || typeof entry !== 'object') continue
+    const chat = entry as Record<string, unknown>
+    if (!isEnvironmentId(chat.environmentId) || seen.has(chat.environmentId)) continue
+    const workspace =
+      chat.workspace &&
+      typeof chat.workspace === 'object' &&
+      typeof (chat.workspace as { id?: unknown }).id === 'string'
+        ? (chat.workspace as StudioWorkspace)
+        : undefined
+    const conversations = (Array.isArray(chat.conversations) ? chat.conversations : []).filter(
+      (thread): thread is ConversationThread =>
+        Boolean(thread) &&
+        typeof thread === 'object' &&
+        typeof (thread as { workspaceId?: unknown }).workspaceId === 'string' &&
+        (!workspace || (thread as { workspaceId: string }).workspaceId === workspace.id),
+    )
+    if (!workspace && conversations.length === 0) continue
+    seen.add(chat.environmentId)
+    read.push({
+      environmentId: chat.environmentId,
+      place: typeof chat.place === 'string' && chat.place.trim() ? chat.place.slice(0, 200) : null,
+      stopped: chat.stopped === true,
+      ...(workspace ? { workspace } : {}),
+      conversations,
+      readAt: typeof chat.readAt === 'number' && Number.isFinite(chat.readAt) ? chat.readAt : 0,
+    })
+  }
+  return read
+}
+
 export type StudioEnvironmentAccessMethodMap = {
+  /**
+   * The chats of the chat containers that this desktop made, from the last
+   * time each container ran, so that a device lists them without any
+   * container being started. Listed to whoever may read chats here; opening
+   * one still takes a ticket that its server mints, held to that device's
+   * grant.
+   */
+  'containerChats.list': { params: Record<string, never>; result: { chats: StudioContainerChat[] } }
+  /**
+   * A ticket for one connection of a paired device that the desktop's shell
+   * carries here: never an owner's, with exactly the scopes named, each one of
+   * `STUDIO_CARRIED_DEVICE_SCOPES`. `environmentId` is the id of the Studio the
+   * desktop paired the device with, and a Studio of any other id refuses, so a
+   * container made again never takes a ticket meant for the one before. The
+   * device's connections end with the shell connection that asked. The
+   * desktop's shell alone asks.
+   */
+  'environment.deviceTicket': {
+    params: { deviceId: string; name: string; scopes: StudioCarriedDeviceScope[]; environmentId: string }
+    result: StudioWindowTicketGrant
+    errors: 'not_found'
+  }
   /**
    * What stopping this Studio would end, asked by the desktop that holds it:
    * before it stops a WSL distribution's server for being idle, and for the
@@ -253,6 +375,7 @@ const text = (value: unknown, max: number): value is string =>
 const commandId = (value: Record<string, unknown>) => text(value.commandId, 200)
 const signInId = (value: Record<string, unknown>) => text(value.id, 200)
 
+const CARRIES = 'It admits a device that the desktop holding this BuildDog carries here, so only that desktop asks.'
 const OWN_WINDOW =
   'It admits a window of BuildDog’s own, shown what an owner is shown, so only the desktop that holds this BuildDog asks.'
 const WINDOW_KEY = '"windowKey" names the window: 1 to 200 characters.'
@@ -343,6 +466,39 @@ const signIn = {
 } as const
 
 export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironmentAccessMethodMap> = {
+  'containerChats.list': {
+    scope: 'conversation:read',
+    mutation: false,
+    capability: STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
+    params: () => studioParams({}),
+  },
+  'environment.deviceTicket': {
+    scope: null,
+    mutation: false,
+    capability: STUDIO_DEVICE_TICKETS_CAPABILITY,
+    owner: CARRIES,
+    shell: CARRIES,
+    params: (value) => {
+      if (!(typeof value.deviceId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(value.deviceId)))
+        return studioParamsRefused('"deviceId" is the paired device\'s id on the desktop that carries it.')
+      if (!text(value.name, 200)) return studioParamsRefused('"name" is the device\'s name: 1 to 200 characters.')
+      if (!isEnvironmentId(value.environmentId))
+        return studioParamsRefused('"environmentId" is the id of the BuildDog that the device was paired with.')
+      const scopes = value.scopes
+      if (!Array.isArray(scopes) || scopes.length === 0)
+        return studioParamsRefused('"scopes" lists what the device may do here: at least one.')
+      const allowed: readonly string[] = STUDIO_CARRIED_DEVICE_SCOPES
+      for (const scope of scopes)
+        if (typeof scope !== 'string' || !allowed.includes(scope))
+          return studioParamsRefused(`A carried device holds at most ${STUDIO_CARRIED_DEVICE_SCOPES.join(', ')}.`)
+      return studioParams({
+        deviceId: value.deviceId,
+        name: value.name,
+        scopes: STUDIO_CARRIED_DEVICE_SCOPES.filter((scope) => scopes.includes(scope)),
+        environmentId: value.environmentId,
+      })
+    },
+  },
   'environment.work': {
     scope: null,
     mutation: false,

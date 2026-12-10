@@ -43,6 +43,7 @@ import { liveGatewayLaunchTokens, onGatewayLaunchTokenChange } from '../server/c
 import { createModuleRegistryMirror } from './modules/registry-mirror'
 import type { StudioPluginStatus } from '../../packages/studio-protocol/src/public'
 import { formatEnvironmentRoute, isEnvironmentId } from '../../packages/studio-protocol/src/environment'
+import { CARRIED_TICKET_TIMEOUT_MS } from './automation/tailnet/tailnet-routes'
 import {
   ensureSkillInstalled,
   setDefaultSkillManager,
@@ -1229,6 +1230,14 @@ export function createAppServices(
           windowKey,
           origin,
         })
+      // A chat container that a paired desktop made: that pairing buys the
+      // ticket there, naming the container, and that desktop carries the socket.
+      if (route.kind === 'relay')
+        return server.rpc.call<EnvironmentTicketResult>(
+          SERVER_METHODS.meshWindowTicket,
+          { connectionId: route.via, origin, environmentId: route.environment },
+          { timeoutMs: CARRIED_TICKET_TIMEOUT_MS + 5_000 },
+        )
       if (route.kind !== 'tailnet')
         return { ok: false, code: 'unsupported_route', message: copy.main.appServices.thisWindowReachesThatMachine }
       return server.rpc.call<EnvironmentTicketResult>(SERVER_METHODS.meshWindowTicket, {

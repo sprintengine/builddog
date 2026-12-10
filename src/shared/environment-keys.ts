@@ -21,6 +21,7 @@ import { isMachinePath, machinePath, parseMachinePath } from './machine-paths'
 import type { MachineRef } from './machine-identity'
 import type { SavedSshEnvironment } from './ssh-environments'
 import type { MeshConnection } from './tailnet-mesh'
+import { copy } from './copy'
 
 // ── Keys to routes, and back ────────────────────────────────────────────────
 
@@ -138,6 +139,26 @@ export function sshEnvironmentSource(
       ? { kind: 'ssh', host: saved.resolved.hostname, port: saved.resolved.port }
       : { kind: 'ssh', host: saved.destination },
     environmentId: isEnvironmentId(saved.environmentId) ? saved.environmentId : null,
+  }
+}
+
+/**
+ * A chat container that a paired desktop made, as the environment list names
+ * it: a `relay:` route through that pairing, by the environment id of the
+ * server in the container. It is marked as that desktop is, and kept out of
+ * the machine pickers as every chat container is.
+ */
+export function relayEnvironmentSource(
+  via: Pick<MeshConnection, 'id' | 'machineName'>,
+  container: { environmentId: string; place: string | null; stopped: boolean },
+): EnvironmentSource | null {
+  if (!isEnvironmentId(container.environmentId)) return null
+  return {
+    route: { kind: 'relay', via: via.id, environment: container.environmentId },
+    displayName: copy.main.environments.container.chatContainers.containerOn(container.place ?? via.machineName),
+    machine: { kind: 'paired', name: via.machineName },
+    environmentId: container.environmentId,
+    chatContainer: { stopped: container.stopped },
   }
 }
 

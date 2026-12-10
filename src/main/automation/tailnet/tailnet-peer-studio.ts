@@ -9,7 +9,7 @@ import {
   type StudioWebSocketConstructor,
 } from '../../../../packages/client-runtime/src/public'
 import { requestTailnetJson, type TailnetEndpoint } from './tailnet-remote-client'
-import { TAILNET_WS_TICKET_PATH } from './tailnet-routes'
+import { CARRIED_TICKET_TIMEOUT_MS, TAILNET_WS_TICKET_PATH, tailnetEnvironmentStudioPath } from './tailnet-routes'
 import { copy } from '../../../shared/copy'
 
 // This Studio's client of a paired machine's Studio: the protocol every
@@ -43,6 +43,8 @@ export function peerStudioOutdated(machineName: string): string {
 export async function peerStudioTicket(
   target: Omit<PeerStudioTarget, 'id'>,
   origin?: string,
+  /** A chat container that machine made: the ticket is the container's, and may start it first. */
+  environmentId?: string,
 ): Promise<{ url: string; token: string }> {
   let answer: Awaited<ReturnType<typeof requestTailnetJson>>
   try {
@@ -51,7 +53,11 @@ export async function peerStudioTicket(
       method: 'POST',
       path: TAILNET_WS_TICKET_PATH,
       token: target.deviceToken,
-      body: origin === undefined ? {} : { origin },
+      body: {
+        ...(origin === undefined ? {} : { origin }),
+        ...(environmentId === undefined ? {} : { environmentId }),
+      },
+      ...(environmentId === undefined ? {} : { timeoutMs: CARRIED_TICKET_TIMEOUT_MS }),
     })
   } catch {
     throw new StudioError(
@@ -64,13 +70,19 @@ export async function peerStudioTicket(
       'unauthorized',
       copy.main.automation.tailnet.tailnetPeerStudio.noLongerKnowsThisPairing(target.machineName),
     )
-  const body = answer.body as { ticket?: unknown; studioPath?: unknown } | null
+  const body = answer.body as { ticket?: unknown; studioPath?: unknown; error?: { message?: unknown } } | null
+  // A container that is not there any more, or will not let this device in, says why in words.
+  if (environmentId !== undefined && answer.status !== 200 && typeof body?.error?.message === 'string')
+    throw new StudioError(answer.status === 404 ? 'not_found' : 'unavailable', body.error.message)
   if (answer.status !== 200 || typeof body?.ticket !== 'string')
     throw new StudioError(
       'unavailable',
       copy.main.automation.tailnet.tailnetPeerStudio.answered(target.machineName, answer.status),
     )
   if (typeof body.studioPath !== 'string') throw new StudioError('outdated', peerStudioOutdated(target.machineName))
+  // A desktop from before carried sockets ignores the container and answers with its own path.
+  if (environmentId !== undefined && body.studioPath !== tailnetEnvironmentStudioPath(environmentId))
+    throw new StudioError('outdated', peerStudioOutdated(target.machineName))
   const host = target.endpoint.host.includes(':') ? `[${target.endpoint.host}]` : target.endpoint.host
   return {
     url: `ws://${host}:${target.endpoint.port}${body.studioPath}?ticket=${encodeURIComponent(body.ticket)}`,

@@ -849,17 +849,15 @@ test('a hello that presents another ticket than the socket was opened with is re
   assert.equal(outcome, 'unauthorized')
 })
 
-test('a device reaches no machine through this desktop: naming one buys only this Studio, and no machine path is served', async () => {
+test('a desktop that carries no chat container reaches no machine for a device: naming one buys no ticket, and its ticket opens no machine path', async () => {
   const r = await rig()
   const phone = r.pair(['conversation:read', 'conversation:operate'])
   const named = await ticketFor(r.port(), phone.token, { environmentId: '7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f' })
-  assert.equal(named.status, 200)
-  assert.equal((named.body as { studioPath?: string }).studioPath, TAILNET_STUDIO_PATH)
+  assert.equal(named.status, 404)
+  assert.equal(named.body.ticket, undefined)
+  const plain = (await ticketFor(r.port(), phone.token)).body.ticket!
   assert.match(
-    await rawUpgrade(
-      r.port(),
-      `/tailnet/v1/environments/7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f/studio?ticket=${named.body.ticket}`,
-    ),
-    / 404 /u,
+    await rawUpgrade(r.port(), `/tailnet/v1/environments/7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f/studio?ticket=${plain}`),
+    / 401 /u,
   )
 })

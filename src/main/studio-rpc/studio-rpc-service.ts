@@ -33,6 +33,7 @@ import {
   createStudioWindowListener,
   type StudioWindowListener,
   type StudioWindowTicketRequest,
+  type StudioDeviceTicketRequest,
 } from '../../server/rpc/studio-window-listener'
 import type { StudioWindowTicket } from '../../shared/studio-connection'
 import { inProcessStudioTransport } from '../../server/rpc/studio-in-process-port'
@@ -82,6 +83,7 @@ import type {
   StudioChatBackend,
   StudioConversationBackend,
   StudioDiscovery,
+  StudioContainerChats,
 } from '../../server/rpc/studio-rpc-types'
 import type { GatewayAuditStore } from '../automation/gateway-audit'
 import { createStudioLocalAppStore, type StudioLocalAppStore } from './studio-local-app-store'
@@ -237,6 +239,8 @@ export type StudioRpcServiceOptions = {
   processes?: StudioProcesses
   /** The built-in browser's tabs, the desktop shell's (`browser-tabs`). */
   browserTabs?: StudioBrowserTabs
+  /** The chats of the chat containers this desktop made (`container-chat-list`). */
+  containerChats?: StudioContainerChats
   /** The peek card and a pull request refresh for its sessions (`terminal.*`). */
   terminalAgents?: StudioTerminalAgents
   /** The machines this desktop's computer offers, for owners (`execution-hosts`). */
@@ -325,6 +329,14 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
 
   function windowListener(): StudioWindowListener {
     windows ??= createStudioWindowListener({
+      // A device the desktop that holds this Studio carries here (a chat's own
+      // container): a client of this server, audited, never an owner.
+      ...(options.hostKind === 'ssh'
+        ? {
+            attachDevice: (stream: Duplex, deviceAuthenticator: StudioAuthenticator) =>
+              hub().attach(stream, { authenticator: deviceAuthenticator, ownWindow: false, audited: true }),
+          }
+        : {}),
       attach: (stream, windowAuthenticator, windowKey) =>
         hub().attach(stream, {
           authenticator: windowAuthenticator,
@@ -535,6 +547,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.localServers ? { localServers: options.localServers } : {}),
       ...(options.processes ? { processes: options.processes } : {}),
       ...(options.browserTabs ? { browserTabs: options.browserTabs } : {}),
+      ...(options.containerChats ? { containerChats: options.containerChats } : {}),
       ...(options.terminalAgents ? { terminalAgents: options.terminalAgents } : {}),
       ...(options.hosts ? { hosts: options.hosts } : {}),
       ...(options.discovery ? { discovery: options.discovery } : {}),
@@ -553,6 +566,15 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
               windowTicket: async (request: StudioWindowTicketRequest) =>
                 grantOf(await windowListener().ticket(request)),
               revokeWindow: (windowKey: string) => windows?.revokeWindow(windowKey),
+              // A chat's own container runs on an SSH machine's kind of server;
+              // its desktop carries its paired devices here.
+              ...(options.hostKind === 'ssh'
+                ? {
+                    deviceTicket: async (request: StudioDeviceTicketRequest) =>
+                      grantOf(await windowListener().deviceTicket(request)),
+                    ownerClosed: (owner: string) => windows?.revokeOwner(owner),
+                  }
+                : {}),
             },
           }
         : {}),

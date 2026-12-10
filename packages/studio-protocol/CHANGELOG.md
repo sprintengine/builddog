@@ -12,6 +12,24 @@
   names the container's machine and its server's environment id. A create
   with `container` and a worktree member is refused.
 
+### Added (a chat's own container, from a paired device)
+
+- `STUDIO_CONTAINER_CHAT_LIST_CAPABILITY` (`container-chat-list`) and
+  `containerChats.list` (`{}` → `{ chats }`, `conversation:read`): the chat
+  containers that a desktop made, each with its server's environment id, the
+  place that it runs on, whether it is stopped, its chat's workspace and
+  conversations, and when they were read (`StudioContainerChat`,
+  `containerChatsOf`).
+- `STUDIO_DEVICE_TICKETS_CAPABILITY` (`device-tickets`) and
+  `environment.deviceTicket` (`{ deviceId, name, scopes, environmentId }` →
+  `{ token, path }`, the shell's alone): a ticket for a paired device that the
+  desktop carries to the server in a chat container, on the window
+  listener's `/device` path. The scopes are held to
+  `STUDIO_CARRIED_DEVICE_SCOPES`, and an `environmentId` that is not the
+  server's own is refused `not_found`.
+- The `relay:<pairing>.<environmentId>` route kind again, now for a chat
+  container that a paired desktop made.
+
 ### Added (a usage report that does not wait, by agent, and where the cost went)
 
 - `usage.report` takes `quick: true`: the answer comes at once from the last

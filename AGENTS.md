@@ -40,6 +40,11 @@ built on.
   `workspace/`, `palette/`, `settings/` and `hooks/`. The exceptions are the
   lines marked `chat-locality-allow:` with their reason (a `hostId` read for
   where the chat's terminals run says so there).
+  The one record on a desktop that names another server's chat is its list of
+  the chats in the chat containers that it made
+  (`src/server/desktop/container-chat-rows.ts`), which its paired devices read
+  because only that desktop reaches those containers. It is kept by the
+  desktop's server, never by a window, and goes with its container.
 - When a feature needs something the wire does not carry, carry it. Add it
   behind a capability (`docs/compatibility.md`). The fallback for an older peer
   is for that peer only, and it says so in words or stays as good as it was.

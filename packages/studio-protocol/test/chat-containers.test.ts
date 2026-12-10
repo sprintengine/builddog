@@ -38,3 +38,37 @@ test('a place that is not one, or a worktree asked beside a fresh container, is 
   assert.equal(both.ok, false)
   assert.match(both.ok ? '' : both.message, /takes no worktree/u)
 })
+
+test('a desktop’s list of its container chats is read entry by entry, and a bad one is dropped', async () => {
+  const { containerChatsOf, STUDIO_ENVIRONMENT_ACCESS_METHODS } = await import('../src/environment-access')
+  const id = '11111111-2222-3333-4444-555555555555'
+  const read = containerChatsOf({
+    chats: [
+      {
+        environmentId: id,
+        place: 'build-box',
+        stopped: true,
+        workspace: { id: 'chat-1', name: 'Fix it', folderPath: '/home/node/work/app' },
+        conversations: [
+          { workspaceId: 'chat-1', agentId: 'a-1' },
+          { workspaceId: 'another-chat', agentId: 'a-2' },
+        ],
+        readAt: 5,
+      },
+      { environmentId: id, conversations: [{ workspaceId: 'chat-1' }] },
+      { environmentId: 'not an id', conversations: [{ workspaceId: 'chat-1' }] },
+      { environmentId: '22222222-2222-3333-4444-555555555555', conversations: [] },
+      null,
+    ],
+  })
+  assert.equal(read.length, 1, 'a second entry of one id, a bad id and an empty entry are dropped')
+  assert.equal(read[0]!.place, 'build-box')
+  assert.equal(read[0]!.stopped, true)
+  assert.deepEqual(
+    read[0]!.conversations.map((thread) => thread.workspaceId),
+    ['chat-1'],
+    'only the rows of its own chat are kept',
+  )
+  assert.deepEqual(containerChatsOf(null), [])
+  assert.equal(STUDIO_ENVIRONMENT_ACCESS_METHODS['containerChats.list'].scope, 'conversation:read')
+})

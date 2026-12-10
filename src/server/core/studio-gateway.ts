@@ -499,6 +499,12 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     coreToolNames: (): ReadonlySet<string> => resolveGatewayTools.coreToolNames(),
     /** Hear that the chat or workspace list may read differently now (`conversations.changed`). */
     onListChanged: listChanges.listen,
+    /**
+     * Say that a list reads differently now for a reason the core does not
+     * see: a chat container's row, which this desktop reads from the server
+     * in the container (`containerChats.list`).
+     */
+    tellListChanged: (what: StudioListChange['what']) => listChanges.tell(what),
     /** Link in what the registry reads from the RPC that pairs apps. */
     linkClientTools: (links: ClientToolLinks) => Object.assign(clientToolLinks, links),
     shutdown: async () => {

@@ -1,7 +1,11 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { Duplex } from 'node:stream'
 
-import type { StudioGrant } from '../../../../packages/studio-protocol/src/public'
+import {
+  STUDIO_CARRIED_DEVICE_SCOPES,
+  type StudioCarriedDeviceScope,
+  type StudioGrant,
+} from '../../../../packages/studio-protocol/src/public'
 import type { StudioAuthenticator, StudioWorkBudget } from '../../../server/rpc/studio-rpc-types'
 import { tailnetDeviceIsOwners, tailnetDeviceStudioScopes, type TailnetDevice } from '../../../shared/tailnet'
 import type { TailnetDeviceStore } from './tailnet-devices'
@@ -33,6 +37,32 @@ export type TailnetStudioHost = {
    * over all its sockets and tool streams.
    */
   attach(stream: Duplex, authenticator: StudioAuthenticator, budget: StudioWorkBudget): void
+}
+
+/**
+ * The chat containers that this desktop made, for a paired device to reach
+ * through this desktop (`/tailnet/v1/environments/<id>/studio`). The device
+ * names only the environment id of the server in the container. The desktop
+ * finds the container by that id among its own chat containers, and refuses
+ * any other id: an SSH machine, a container made by hand and every other
+ * machine stay unreachable. The server there admits the device by a ticket
+ * that the desktop asks it for, with the device's grant cut to the carried
+ * ceiling.
+ */
+export type TailnetContainerRelay = {
+  /** A device ticket on the container whose server has this environment id, or why there is none. Starts a stopped one. */
+  ticket(
+    environmentId: string,
+    device: { deviceId: string; name: string; scopes: StudioCarriedDeviceScope[] },
+  ): Promise<{ ok: true; token: string; path: string } | { ok: false; code: string; message: string }>
+  /** A fresh stream to that container's window listener (the front door's `ws`). */
+  open(environmentId: string): Promise<Duplex>
+}
+
+/** What a paired device may do on a chat container that this desktop carries it to: its own scopes here, cut to the carried ceiling. */
+export function carriedDeviceScopes(device: TailnetDevice): StudioCarriedDeviceScope[] {
+  const held = new Set<string>(tailnetDeviceStudioScopes(device.scopes))
+  return STUDIO_CARRIED_DEVICE_SCOPES.filter((scope) => held.has(scope))
 }
 
 /** A device's client id on the Studio protocol: its own, kept apart from apps and browsers. */

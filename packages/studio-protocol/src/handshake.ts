@@ -241,6 +241,14 @@ export const STUDIO_ENVIRONMENT_READINESS_CAPABILITY = 'environment-readiness' a
 export const STUDIO_WINDOW_TICKETS_CAPABILITY = 'window-tickets' as const
 
 /**
+ * `environment.deviceTicket` (`environment-access.ts`): a ticket for one
+ * connection of a paired device that the desktop holding this Studio carries
+ * here, never an owner's, asked for by that desktop's shell alone. Served by
+ * the Studio in a chat's own container.
+ */
+export const STUDIO_DEVICE_TICKETS_CAPABILITY = 'device-tickets' as const
+
+/**
  * `environment.work` (`environment-access.ts`): whether a chat works here and
  * what this Studio does on its own, asked by the desktop that holds it before
  * it stops the server for being idle and for its quit question.
@@ -478,6 +486,17 @@ export const STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY = 'new-chat-folder-browse'
 export const STUDIO_CHAT_CONTAINERS_CAPABILITY = 'chat-containers' as const
 
 /**
+ * `containerChats.list` (`environment-access.ts`): the chats of the chat
+ * containers that this desktop made, each with the environment id of the
+ * server in its container, read from the last time that container ran. A
+ * paired device opens one at `/tailnet/v1/environments/<environmentId>/studio`
+ * on this desktop's tailnet listener, which carries its socket to that
+ * server. Offered by a desktop whose containers are on. A Studio before it
+ * lists none, and a device shows none of its container chats.
+ */
+export const STUDIO_CONTAINER_CHAT_LIST_CAPABILITY = 'container-chat-list' as const
+
+/**
  * `conversation.create` takes `mode` (`plan` or `ask`): the mode every turn of
  * the new chat runs in, its first included, kept on the chat, as a create on
  * that machine's own window or gateway applies it. A Studio before it reads
@@ -613,6 +632,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_AGENT_SETUP_CAPABILITY,
   STUDIO_ENVIRONMENT_READINESS_CAPABILITY,
   STUDIO_WINDOW_TICKETS_CAPABILITY,
+  STUDIO_DEVICE_TICKETS_CAPABILITY,
   STUDIO_ENVIRONMENT_WORK_CAPABILITY,
   STUDIO_ENVIRONMENT_LAUNCH_TOKENS_CAPABILITY,
   STUDIO_ENVIRONMENT_TERMINAL_HOST_CAPABILITY,
@@ -657,6 +677,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
+  STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
 ] as const
 
 /**

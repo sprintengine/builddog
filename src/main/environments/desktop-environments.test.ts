@@ -266,3 +266,50 @@ test('a machine this desktop holds over SSH is reached by its own route alone, n
   assert.equal(box?.displayName, 'build-box')
   assert.deepEqual(environments.get(MINI)?.routes.map(formatEnvironmentRoute), ['tailnet:tnc_1'])
 })
+
+test("a paired desktop's chat containers are listed through it, as chat containers, and never in place of a machine reached here", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'desktop-environments-'))
+  directories.push(dir)
+  const BOX = '7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f'
+  const CHAT = '0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d'
+  const ssh = owned<{ id: string; label: string; destination: string; resolved: null; environmentId: string | null }>([
+    { id: 'm_box', label: 'build-box', destination: 'dev@build-box', resolved: null, environmentId: BOX },
+  ])
+  const mesh = owned<{ id: string; machineName: string; environmentId?: string }>([
+    { id: 'tnc_1', machineName: 'mac-mini', environmentId: MINI },
+  ])
+  const reach = owned<MeshMachineReachability>([
+    {
+      connectionId: 'tnc_1',
+      machineName: 'mac-mini',
+      checking: false,
+      reachable: true,
+      unauthorized: false,
+      checkedAt: 20,
+      lastReachedAt: 20,
+      detail: null,
+      containerChats: [
+        { environmentId: CHAT, place: null, stopped: true },
+        // What that desktop says of a machine this one reaches itself is not taken.
+        { environmentId: BOX, place: 'build-box', stopped: false },
+        { environmentId: 'not an id', place: null, stopped: false },
+      ],
+    },
+  ])
+  const environments = createDesktopEnvironments({
+    userDataDir: dir,
+    platform: 'darwin',
+    hosts: { get: () => ({}), onChanged: () => () => undefined },
+    ssh,
+    mesh,
+    meshReachability: { ...reach, check: async () => undefined },
+  })
+  await settle()
+  const chat = environments.get(CHAT)
+  assert.deepEqual(chat?.routes.map(formatEnvironmentRoute), [`relay:tnc_1.${CHAT}`])
+  assert.equal(chat?.displayName, 'Container on mac-mini')
+  assert.deepEqual(chat?.chatContainer, { stopped: true })
+  assert.equal(chat?.connection.state, 'up')
+  assert.deepEqual(environments.get(BOX)?.routes.map(formatEnvironmentRoute), ['ssh:m_box'])
+  assert.equal(environments.list().length, 4)
+})

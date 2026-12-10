@@ -111,7 +111,7 @@ export type PaneReach = {
 export function chatHostIdOf(route: string | null, folderPath: string | null | undefined): ExecutionHostId | undefined {
   const parsed = route ? parseEnvironmentRoute(route) : null
   if (parsed?.kind === 'wsl') return wslHostId(parsed.distro) // chat-locality-allow: what this window opens beside a chat is read off its route here
-  if (parsed?.kind === 'ssh' || parsed?.kind === 'tailnet') return undefined // chat-locality-allow: a chat on another computer runs its own CLI there
+  if (parsed?.kind === 'ssh' || parsed?.kind === 'tailnet' || parsed?.kind === 'relay') return undefined // chat-locality-allow: a chat on another computer runs its own CLI there
   return hostIdForFolder(folderPath) ?? LOCAL_HOST_ID
 }
 
