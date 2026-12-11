@@ -1,3 +1,4 @@
+import { isDogFolder } from '../../../../../shared/dog'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../../shared/projectless-chats'
 import type { RepositoryIdentity } from '../../../../../shared/repository-identity'
 import type { MeshWorkspace } from '../../../../../shared/tailnet-mesh'
@@ -112,11 +113,12 @@ function folderName(folderPath: string): string {
  * row's `worktree.projectFolder`) or, from a machine that did not say, as an
  * app-made worktree's container names it. That machine's own picker files its
  * chats the same way (`workspaceProjectRootOf`). Null for a chat with no
- * folder and for one started without a project.
+ * folder, for one started without a project, and for Dog's own chat and his
+ * working directory, which is not a project.
  */
 function projectFolderOf(workspace: MeshWorkspace | undefined): string | null {
   const folderPath = workspace?.folderPath?.trim()
-  if (!folderPath) return null
+  if (!folderPath || workspace?.dog === 'marked' || isDogFolder(folderPath)) return null
   const repoRoot = workspace?.row?.worktree?.projectFolder?.trim()
   const project = workspaceProjectRootOf({ folderPath, ...(repoRoot ? { worktree: { repoRoot } } : {}) })
   if (!project || isProjectlessChatsRoot(project)) return null

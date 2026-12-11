@@ -63,6 +63,13 @@ export type ChatBinding = {
   /** This machine's folder the chat works in; null for one on another machine. */
   workspaceRoot: string | null
   /**
+   * The chat is Dog's own (shared/dog.ts), by the mark that its Studio keeps:
+   * on its agent's record for a chat this window keeps a record of, in its
+   * environment's list for any other. It is drawn as his thread, and shows no
+   * folder or project of its own.
+   */
+  dog?: boolean
+  /**
    * The root the session subscription is keyed by when it is not the
    * workspace folder: a remote transport names its conversation itself.
    */
@@ -231,6 +238,7 @@ export function useLocalChatBinding(workspaceId: string, agentId: string): ChatB
             // A chat started in a run worktree is keyed by that worktree; the
             // workspace folder would start a second session beside it.
             workspaceRoot: pendingGate ? null : conversationWorkingRoot(agent, workspace?.folderPath),
+            ...(agent.dog === true ? { dog: true } : {}),
             recordUserMessage,
             rememberModel,
             ...held,

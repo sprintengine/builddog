@@ -75,6 +75,13 @@ export interface DesktopWorkspace {
    * well, so a list read a moment apart from this one cannot bring one back.
    */
   settledAt?: number | null;
+  /**
+   * The chat is Dog's own, as the desktop marks it (`dog-mark`). He is not one
+   * of the conversations and has no project, so the chat list and New's
+   * projects both leave the row out. Absent from a desktop that does not mark
+   * him, which lists his chat as any other.
+   */
+  dog?: true;
 }
 
 /**
@@ -236,6 +243,7 @@ export function readDesktopWorkspaces(rows: readonly unknown[]): DesktopWorkspac
         ? { projectFrecency: entry.projectFrecency, projectLastUsedAt: Number.isFinite(lastUsedAt) ? lastUsedAt : null }
         : {}),
       ...(settledAt !== null ? { settledAt } : {}),
+      ...(entry.dog === true ? { dog: true as const } : {}),
     });
   }
   return oneHuePerProject(workspaces);

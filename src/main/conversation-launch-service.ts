@@ -71,6 +71,7 @@ import { firstMessageCommandId, firstMessageSettled, type PendingFirstMessages }
 import type { WorkspaceWorktree } from '../shared/workspace'
 import type { WorkspaceCreateRequest } from './workspace-registry-service'
 import { isMachinePath } from '../shared/machine-paths'
+import { isDogFolder } from '../shared/dog'
 import {
   effectiveAgentLaunchSettings,
   resolveAgentSpawnPermission,
@@ -595,6 +596,16 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
         ok: false,
         code: 'unavailable',
         message: copy.main.conversationLaunchService.thatFolderIsOnAn,
+      }
+    }
+    // Dog's working directory is not a project: the one chat that starts
+    // there is his own. An agent joining his chat (a sub-agent of his) is not
+    // a new chat and starts as it would anywhere.
+    if (newChat && !request.dog && isDogFolder(workspaceRoot)) {
+      return {
+        ok: false,
+        code: 'invalid_arguments',
+        message: copy.main.conversationLaunchService.thatFolderIsDogs,
       }
     }
     // A chat agent in a WSL distribution is that distribution's own chat, made

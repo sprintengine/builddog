@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, test, vi } from 'vitest'
 
 import { closeEnvironmentStudios, configureEnvironmentStudio } from './environmentStudio'
-import { createEnvironmentChat } from './environmentDiscovery'
+import { browseEnvironmentThrough, createEnvironmentChat } from './environmentDiscovery'
 
 // A chat started on another machine whose answer never came back. The machine
 // may have made it all the same, so the window asks once more, under the same
@@ -160,4 +160,36 @@ test('a first message that is refused before its turn begins still says why', as
   assert.equal(created.ok, false)
   assert.match(created.ok ? '' : created.message, /That picture is too large/u)
   assert.equal(air.stopped.length, 1)
+})
+
+test('a browse reads which chat is Dog’s from its mark, and from his folder only on a Studio before the mark', async () => {
+  const listed = [
+    { id: 'w-dog', name: 'Dog', folderPath: '/Users/dev/.builddog/dog', dog: true },
+    // A chat that lost his mark still stands in his folder.
+    { id: 'w-old', name: 'Dog', folderPath: '/Users/dev/.builddog/dog' },
+    { id: 'w-app', name: 'Port the parser', folderPath: '/Users/dev/app' },
+  ]
+  const browseWith = async (capabilities: string[]) => {
+    const browse = await browseEnvironmentThrough(MACHINE, (work) =>
+      work({
+        supports: (capability: string) => capabilities.includes(capability),
+        grant: { scopes: ['workspaces:read'], owner: true },
+        rpc: { 'workspaces.list': async () => ({ workspaces: listed }) },
+      } as never),
+    )
+    return Object.fromEntries(browse.workspaces.map((workspace) => [workspace.id, workspace.dog]))
+  }
+  assert.deepEqual(await browseWith(['workspaces', 'dog', 'dog-mark']), {
+    'w-dog': 'marked',
+    'w-old': undefined,
+    'w-app': undefined,
+  })
+  // Before the mark, the Studio cannot say which chat is his: both in his folder read as his thread.
+  assert.deepEqual(await browseWith(['workspaces', 'dog']), {
+    'w-dog': 'marked',
+    'w-old': 'by-folder',
+    'w-app': undefined,
+  })
+  // A Studio with no Dog at all has no chat of his.
+  assert.deepEqual(await browseWith(['workspaces']), { 'w-dog': 'marked', 'w-old': undefined, 'w-app': undefined })
 })

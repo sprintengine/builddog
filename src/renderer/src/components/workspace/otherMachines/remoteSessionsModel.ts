@@ -677,6 +677,10 @@ function chatOf(
  * a chat with one is a row of it, as before. A chat its environment lists by
  * its agents before what it holds has been read is a row too.
  *
+ * Dog's own chat is never a row, settled or not (`MeshWorkspace.dog`): he is
+ * not one of the conversations, and his button opens him. The sidebar, the
+ * palette and Settled chats all read these rows, so none of them lists him.
+ *
  * Off the tailnet (`onTailnet` false), nothing a paired desktop lists is
  * drawn (owner, 2026-09-13): it cannot be reached, opened or typed into from
  * here, and its rows come back with the link. Its environment says whether it
@@ -743,9 +747,12 @@ export function environmentChatRows(input: {
         .filter((workspace) => typeof workspace.settledAt === 'number')
         .map((workspace) => workspace.id),
     )
+    const dogs = new Set(
+      (browse?.workspaces ?? []).filter((workspace) => workspace.dog === 'marked').map((workspace) => workspace.id),
+    )
     const agentsByChat = new Map<string, RemoteSessionRow[]>()
     for (const conversation of entry.conversations ?? []) {
-      if (resting.has(conversation.workspaceId)) continue
+      if (resting.has(conversation.workspaceId) || dogs.has(conversation.workspaceId)) continue
       const row = remoteChatRowOf(source, conversation, browse, writes, lastKnown !== null)
       const agents = agentsByChat.get(conversation.workspaceId)
       if (agents) agents.push(row)
@@ -757,14 +764,25 @@ export function environmentChatRows(input: {
     const chats: RemoteConversation[] = []
     if (settled) {
       for (const workspace of browse?.workspaces ?? [])
-        if (typeof workspace.settledAt === 'number' && !hiddenMode?.(workspace.mode) && !elsewhere?.has(workspace.id))
+        if (
+          typeof workspace.settledAt === 'number' &&
+          !dogs.has(workspace.id) &&
+          !hiddenMode?.(workspace.mode) &&
+          !elsewhere?.has(workspace.id)
+        )
           chats.push({ ...chatOf(source, workspace, [], rest), settledAt: workspace.settledAt })
       lists.push(chats)
       continue
     }
     const drawn = new Set<string>()
     for (const workspace of browse?.workspaces ?? []) {
-      if (resting.has(workspace.id) || hiddenMode?.(workspace.mode) || elsewhere?.has(workspace.id)) continue
+      if (
+        resting.has(workspace.id) ||
+        dogs.has(workspace.id) ||
+        hiddenMode?.(workspace.mode) ||
+        elsewhere?.has(workspace.id)
+      )
+        continue
       const agents = agentsByChat.get(workspace.id) ?? []
       if (!workspace.row && agents.length === 0) continue
       drawn.add(workspace.id)

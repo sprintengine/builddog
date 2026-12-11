@@ -148,6 +148,11 @@ function chatFolderOf(snapshot: EnvironmentChatsSnapshot, chatId: string): strin
   return snapshot.rows.browse?.workspaces.find((workspace) => workspace.id === chatId)?.folderPath ?? null
 }
 
+/** Whether its environment's list says the chat is Dog's own, by his mark or, from a Studio before the mark, by his folder. */
+function chatIsDogOf(snapshot: EnvironmentChatsSnapshot, chatId: string): boolean {
+  return snapshot.rows.browse?.workspaces.find((workspace) => workspace.id === chatId)?.dog !== undefined
+}
+
 /** The machine's welcome, its chat source's snapshot, and how the window reaches it: read as they change. */
 function usePairedSource(source: EnvironmentChatSource): {
   welcome: StudioWelcomeFrame | null
@@ -379,6 +384,11 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     () => chatFolderOf(source.snapshot(), remoteWorkspaceId),
     () => chatFolderOf(source.snapshot(), remoteWorkspaceId),
   )
+  const dog = useSyncExternalStore(
+    (listener) => source.subscribe(listener),
+    () => chatIsDogOf(source.snapshot(), remoteWorkspaceId),
+    () => chatIsDogOf(source.snapshot(), remoteWorkspaceId),
+  )
   const seedThread = useMemo(() => (subagent ? threadOfSubagent(subagent.row) : null), [subagent])
   const [listedThread, setThread] = useState<MeshConversation | null>(null)
   const thread = listedThread ?? seedThread
@@ -603,6 +613,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       update,
       workspace: null,
       workspaceRoot: null,
+      ...(dog ? { dog: true } : {}),
       // No folder of this disk: the chat itself, which its `/` list is kept under here.
       sessionRoot: pairedCommandsKey(route, key),
       readiness,
@@ -647,6 +658,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       capabilities.hostSchedule,
       capabilities.hostUsageLimits,
       listed,
+      dog,
     ],
   )
 

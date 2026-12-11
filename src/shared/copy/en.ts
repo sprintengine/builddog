@@ -3102,6 +3102,8 @@ export const en = {
         `Workspace "${workspaceId}" has no project folder, so there is nowhere to start the chat.`,
       thatFolderIsOnAn:
         'That folder is on an SSH machine: its chats start on that machine’s BuildDog, not on this computer.',
+      thatFolderIsDogs:
+        'That folder is where Dog works, not a project, so no other chat starts there. Start the chat in a project’s own folder.',
       noCLIWasRequestedAnd: 'No CLI was requested and no last-selected CLI is set.',
       cannotRunAsAChat: (cli: unknown) =>
         `"${cli}" cannot run as a chat agent here. Pick another CLI, or start it as a terminal agent.`,
@@ -4182,6 +4184,8 @@ export const en = {
         thatIsTheFolderEvery:
           'That is the folder every chat with no project is made in, not a project. Name the project’s own folder.',
         thereIsNoFolderAt: (folderPath: unknown) => `There is no folder at ${folderPath} on this machine.`,
+        thatIsWhereDogWorks:
+          'That folder is where Dog works, not a project, so no chat moves there. Name a project’s own folder.',
         anAgentInThisChat: 'An agent in this chat is still working. Move it once it has finished.',
         theChatsHistoryCouldNot: (reason: unknown) =>
           `The chat's history could not be moved, so the chat stays where it was: ${reason}`,
@@ -19927,6 +19931,7 @@ export const en = {
         `A chat agent in ${machineName} runs on that distribution’s own BuildDog server. Start it from New chat with ${machineName} picked, or start a terminal agent here.`,
       thatFolderIsOnAnSshMachine:
         'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
+      thatFolderIsWhereDogWorks: 'That folder is where Dog works, not a project. Pick a project’s own folder.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but couldn't open the chat pane`,
       findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,
       chatStartedOn: (machineName: unknown) => `Chat started on ${machineName}`,

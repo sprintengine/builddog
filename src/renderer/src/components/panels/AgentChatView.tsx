@@ -14,7 +14,6 @@
 import { parseMachinePath } from '../../../../shared/machine-paths'
 import { isWslHostId } from '../../../../shared/execution-host'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
-import { isDogFolder } from '../../../../shared/dog'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -784,10 +783,11 @@ function ConversationChatBodyAt({
   // that environment lists it, else its record's folder.
   const chatFolder = binding.listed?.folder ?? workspace?.folderPath ?? null
   // Dog's chat reads as a text-message thread (dogThread.ts). It is known by
-  // his folder, which every machine's listing names, so his chat reads the
-  // same wherever it is opened. A sub-agent working in his folder is not him.
-  const dogThread = isDogFolder(chatFolder) && binding.subagent === undefined
-  const chatProject = environment.route ? remoteProjectName(chatFolder, environment.label ?? '') : null
+  // his mark, which his Studio's record and every machine's listing carry, so
+  // his chat reads the same wherever it is opened. A sub-agent of his is not him.
+  const dogThread = binding.dog === true && binding.subagent === undefined
+  // His working directory is plumbing, never a project that his chat names.
+  const chatProject = environment.route && !dogThread ? remoteProjectName(chatFolder, environment.label ?? '') : null
 
   const [localReadiness, setReadiness] = useState<ChatReadiness>({ kind: 'loading' })
   // A transport that decides readiness itself (a remote link) replaces this
