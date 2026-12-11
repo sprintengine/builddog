@@ -58,7 +58,7 @@ export type StudioDog = {
   /** Whether an agent is Dog's own. */
   isDogChat(agent: { workspaceId?: string; agentId: string }): boolean
   /** His standing instructions, for a session starting in his chat; null for any other chat. */
-  instructionFor(chat: { workspaceId: string }): Promise<string | null>
+  instructionFor(chat: { workspaceId: string; agentId: string }): Promise<string | null>
   settings(): EffectiveDogSettings
 }
 
@@ -143,11 +143,12 @@ export function createStudioDog(deps: StudioDogDeps): StudioDog {
       if (workspaceId) return deps.record(workspaceId)?.agents?.[agentId]?.dog === true
       return deps.records().some((record) => record.agents?.[agentId]?.dog === true)
     },
-    async instructionFor({ workspaceId }) {
-      const record = deps.record(workspaceId)
-      if (!dogAgentOf(record)) return null
-      const folder = record?.folderPath?.trim() || deps.folder()
-      const notesPath = join(folder, DOG_NOTES_FILE)
+    async instructionFor({ workspaceId, agentId }) {
+      // His own agent alone: a sub-agent that he starts runs in his chat's
+      // workspace, and it is not Dog.
+      if (deps.record(workspaceId)?.agents?.[agentId]?.dog !== true) return null
+      // Always his own folder, wherever his chat's folder is now.
+      const notesPath = join(deps.folder(), DOG_NOTES_FILE)
       return dogInstruction({ notesPath, notes: await readNotes(notesPath), settings: deps.settings() })
     },
     settings: deps.settings,

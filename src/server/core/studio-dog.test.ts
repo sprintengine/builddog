@@ -85,9 +85,31 @@ test('only his chat is his, and only his chat gets his prompt with his notes', a
   assert.equal(dog.isDogChat({ workspaceId: 'w-1', agentId: 'd' }), true)
   assert.equal(dog.isDogChat({ agentId: 'd' }), true)
   assert.equal(dog.isDogChat({ workspaceId: 'w-other', agentId: 'a' }), false)
-  assert.equal(await dog.instructionFor({ workspaceId: 'w-other' }), null)
-  const prompt = await dog.instructionFor({ workspaceId: 'w-1' })
+  assert.equal(await dog.instructionFor({ workspaceId: 'w-other', agentId: 'a' }), null)
+  const prompt = await dog.instructionFor({ workspaceId: 'w-1', agentId: 'd' })
   assert.match(prompt ?? '', /You are Dog/u)
   assert.match(prompt ?? '', /Remember the release train\./u)
   assert.match(prompt ?? '', /\/Users\/dev\/\.builddog\/dog\/notes\.md/u)
+})
+
+test('a sub-agent in his chat is not Dog, and his notes stay in his own folder', async () => {
+  const { dog, records } = harness()
+  await dog.ensure()
+  const his = records.find((record) => record.id === 'w-1')!
+  his.agents.sub = {}
+  his.folderPath = '/Users/dev/projects/app'
+  assert.equal(await dog.instructionFor({ workspaceId: 'w-1', agentId: 'sub' }), null)
+  assert.match(
+    (await dog.instructionFor({ workspaceId: 'w-1', agentId: 'd' })) ?? '',
+    /\/Users\/dev\/\.builddog\/dog\/notes\.md/u,
+  )
+})
+
+test("a CLI chosen with no model starts on that CLI's own default", async () => {
+  const { dog, launches } = harness({
+    settings: () => ({ ...effectiveDogSettings(undefined), model: { cli: 'cursor', model: '' } }),
+  })
+  await dog.ensure()
+  assert.equal(launches[0].cli, 'cursor')
+  assert.equal('cliModel' in launches[0], false)
 })

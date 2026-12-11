@@ -426,7 +426,11 @@ export type ConversationRuntimeOptions = {
   // (server/agent-setup/knowledge-bases.ts): asked as each session starts, so
   // every chat, from whichever client, is told where it is. Left out, chats
   // start without one.
-  knowledgeBaseFor?: (chat: { workspaceId: string; workspaceRoot: string }) => Promise<ChatKnowledgeBase | null>
+  knowledgeBaseFor?: (chat: {
+    workspaceId: string
+    agentId: string
+    workspaceRoot: string
+  }) => Promise<ChatKnowledgeBase | null>
   // What answers a chat's request yes on the chat's own account, after a
   // remembered rule and its permission mode: the label the answer is shown
   // with, or null to leave it to the person. Dog's switches (shared/dog.ts).
@@ -1019,6 +1023,7 @@ export class ConversationRuntime {
     if (!this.knowledgeBaseFor) return {}
     const knowledge = await this.knowledgeBaseFor({
       workspaceId: session.workspaceId,
+      agentId: session.agentId,
       workspaceRoot: session.workspaceRoot,
     }).catch(() => null)
     if (!knowledge?.instruction) return knowledge?.notice ? { notice: knowledge.notice } : {}
