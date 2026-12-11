@@ -19,7 +19,10 @@ import { STUDIO_DOG_CAPABILITY } from './handshake.js'
  * its default (`src/shared/dog.ts`).
  */
 export type DogSettings = {
-  /** The CLI and model his chat starts on; null for the default, chosen when the chat is made. */
+  /**
+   * The CLI and model his chat starts on; null for the default, chosen when the
+   * chat is made. An empty `model` is the CLI's own default.
+   */
   model: { cli: string; model: string } | null
   /** Compact his idle chat before its cache expires once it is larger than this many tokens. */
   compactFloorTokens: number | null

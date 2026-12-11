@@ -46,6 +46,9 @@ test('the default model is pinned by id: Opus 5.5 with Claude signed in, GPT 6.2
 
 test('a patch keeps what is well formed, holds the floor to its range, and null returns a member to its default', () => {
   assert.equal(normalizeDogSettingsPatch({ model: { cli: '', model: 'x' }, stopChats: 'yes' }), null)
+  assert.deepEqual(normalizeDogSettingsPatch({ model: { cli: 'cursor', model: '' } }), {
+    model: { cli: 'cursor', model: '' },
+  })
   assert.deepEqual(normalizeDogSettingsPatch({ compactFloorTokens: 5 }), { compactFloorTokens: DOG_COMPACT_FLOOR_MIN })
   assert.deepEqual(normalizeDogSettingsPatch({ compactFloorTokens: 9e9 }), {
     compactFloorTokens: DOG_COMPACT_FLOOR_MAX,

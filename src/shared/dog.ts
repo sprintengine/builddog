@@ -104,7 +104,8 @@ function modelOf(value: unknown): { cli: string; model: string } | null | undefi
   if (!isRecord(value)) return undefined
   const cli = typeof value.cli === 'string' ? value.cli.trim() : ''
   const model = typeof value.model === 'string' ? value.model.trim() : ''
-  return cli && model && cli.length <= 100 && model.length <= 200 ? { cli, model } : undefined
+  // An empty model is the CLI's own default, which is all that some CLIs offer.
+  return cli && cli.length <= 100 && model.length <= 200 ? { cli, model } : undefined
 }
 
 function floorOf(value: unknown): number | null | undefined {

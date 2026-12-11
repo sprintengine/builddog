@@ -113,7 +113,8 @@ export function createStudioDog(deps: StudioDogDeps): StudioDog {
     const launched = await deps.launch({
       newChatIn: { folderPath: folder },
       cli: model.cli,
-      cliModel: model.model,
+      // An empty model is the CLI's own default.
+      ...(model.model ? { cliModel: model.model } : {}),
       permissionPreset: DOG_PERMISSION_PRESET,
       name: copy.server.core.studioDog.dog,
       chatName: copy.server.core.studioDog.dog,

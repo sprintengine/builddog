@@ -150,9 +150,8 @@ function DogModelRow({
         cli={model.cli as AgentCli}
         effectiveModelFor={(cli) => (cli === model.cli ? model.model : undefined)}
         onSelectCli={(cli) => onChange({ cli, model: model.cli === cli ? model.model : '' })}
-        onSelectModel={(cli, picked) => {
-          if (picked) onChange({ cli, model: picked })
-        }}
+        // No model picked is the CLI's own default, kept as an empty model.
+        onSelectModel={(cli, picked) => onChange({ cli, model: picked ?? '' })}
       />
     </SettingsRow>
   )
