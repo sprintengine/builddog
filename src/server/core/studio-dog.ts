@@ -37,7 +37,10 @@ export const DOG_PERMISSION_PRESET: CliPermissionPreset = 'bypass'
 type DogRecord = {
   folderPath?: string | null
   createdAt?: number
-  agents: Record<string, Pick<AgentState, 'dog' | 'conversation' | 'cli' | 'cliPermissionPreset' | 'cliPermissionMode'> | undefined>
+  agents: Record<
+    string,
+    Pick<AgentState, 'dog' | 'conversation' | 'cli' | 'cliPermissionPreset' | 'cliPermissionMode'> | undefined
+  >
 }
 
 export type StudioDogDeps = {
