@@ -3,7 +3,15 @@ import { describe, expect, test } from 'vitest'
 import { copy } from '../../../../../shared/copy'
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection'
 import { deriveConversationTimelineRows } from './conversationTimeline'
-import { dogReplyParts, dogStepLabel, dogThreadRows } from './dogThread'
+import {
+  DOG_LONG_STEP_MS,
+  dogLineFor,
+  dogReplyParts,
+  dogStatusLine,
+  dogStepActivity,
+  dogThreadRows,
+  type DogWorkingRow,
+} from './dogThread'
 
 const t = copy.panels.agentChat.dogThread
 
@@ -87,14 +95,16 @@ describe('dogThreadRows', () => {
       tool('a', 't1', 'Read', { status: 'running' }),
     ]
     const rows = dogThreadRows(deriveConversationTimelineRows(working, true))
-    expect(rows.filter((row) => row.kind === 'working').map((row) => row.kind === 'working' && row.label)).toEqual([
-      t.readingFiles,
-    ])
+    const lines = rows.flatMap((row) => (row.kind === 'working' ? [row.label] : []))
+    expect(lines).toHaveLength(1)
+    expect(t.readingFiles).toContain(lines[0])
 
     const thinking = dogThreadRows(
       deriveConversationTimelineRows([user('u1', 'Hi'), turn('t1', '', { status: 'streaming' })], true),
     )
-    expect(thinking.at(-1)).toMatchObject({ kind: 'working', label: t.thinking })
+    const last = thinking.at(-1)
+    expect(last?.kind).toBe('working')
+    expect(t.thinking).toContain(last?.kind === 'working' ? last.label : null)
 
     const done = dogThreadRows(deriveConversationTimelineRows([user('u1', 'Hi'), turn('t1', 'Hello')], false))
     expect(done.some((row) => row.kind === 'working')).toBe(false)
@@ -128,28 +138,30 @@ describe('dogReplyParts', () => {
   })
 })
 
-describe('dogStepLabel', () => {
+describe('dogStepActivity', () => {
   test.each([
-    ['Read', t.readingFiles],
-    ['Glob', t.readingFiles],
-    ['Grep', t.searchingFiles],
-    ['Edit', t.editingFiles],
-    ['Bash', t.runningACommand],
-    ['WebSearch', t.searchingTheWeb],
-    ['Task', t.checkingAgents],
-    ['TodoWrite', t.planning],
-    ['mcp__sprintengine-studio__agent_launch', t.checkingAgents],
-    ['mcp__sprintengine-studio__conversation_read', t.checkingAgents],
-    ['sprintengine-studio.subagent_status', t.checkingAgents],
-    ['mcp__sprintengine-studio__schedule_list', t.checkingBuildDog],
-    ['mcp__other-server__lookup', t.working],
-    ['SomethingNew', t.working],
-  ])('%s reads as %s', (name, label) => {
-    expect(dogStepLabel(tool('x', 't1', name, { status: 'running' }))).toBe(label)
+    ['Read', 'readingFiles'],
+    ['Glob', 'readingFiles'],
+    ['Grep', 'searchingFiles'],
+    ['Edit', 'editingFiles'],
+    ['Bash', 'runningACommand'],
+    ['WebSearch', 'searchingTheWeb'],
+    ['Task', 'checkingAgents'],
+    ['TodoWrite', 'planning'],
+    ['mcp__sprintengine-studio__agent_launch', 'checkingAgents'],
+    ['mcp__sprintengine-studio__conversation_read', 'checkingAgents'],
+    ['sprintengine-studio.subagent_status', 'checkingAgents'],
+    ['mcp__sprintengine-studio__schedule_list', 'checkingBuildDog'],
+    ['mcp__other-server__lookup', 'working'],
+    ['SomethingNew', 'working'],
+  ] as const)('%s reads as %s', (name, activity) => {
+    expect(dogStepActivity(tool('x', 't1', name, { status: 'running' }))).toBe(activity)
   })
 
   test('a BuildDog tool named beside its server reads as one', () => {
-    expect(dogStepLabel(tool('x', 't1', 'agent_status', { serverName: 'sprintengine-studio' }))).toBe(t.checkingAgents)
+    expect(dogStepActivity(tool('x', 't1', 'agent_status', { serverName: 'sprintengine-studio' }))).toBe(
+      'checkingAgents',
+    )
   })
 
   test('a question that he drew waits on the person', () => {
@@ -157,6 +169,78 @@ describe('dogStepLabel', () => {
       status: 'running',
       input: { surfaceId: 'srf_1', components: [] },
     })
-    expect(dogStepLabel(ask)).toBe(t.waitingForYou)
+    expect(dogStepActivity(ask)).toBe('waitingForYou')
+  })
+})
+
+describe('dogStatusLine', () => {
+  const streaming = (tools: TranscriptToolEntry[], startedAt = 1_000) => ({
+    entry: turn('t1', '', { status: 'streaming', startedAt }),
+    tools,
+  })
+
+  test('a step keeps its line, and the line comes from the list for its kind', () => {
+    const read = streaming([tool('a', 't1', 'Read', { status: 'running', startedAt: 5_000 })])
+    const first = dogStatusLine('tool', read)
+    expect(t.readingFiles).toContain(first.label)
+    expect(dogStatusLine('tool', read)).toEqual(first)
+    expect(dogStatusLine('tool', { ...read, tools: [...read.tools] }).label).toBe(first.label)
+  })
+
+  test('the line is chosen by the step id, and every line in a list is used', () => {
+    expect(dogLineFor(t.thinking, 'step-1')).toBe(dogLineFor(t.thinking, 'step-1'))
+    const used = new Set(Array.from({ length: 50 }, (_, index) => dogLineFor(t.thinking, `step-${index}`)))
+    expect([...used].sort()).toEqual([...t.thinking].sort())
+  })
+
+  test('a tool step turns into a long one 30 seconds after it started', () => {
+    const line = dogStatusLine('tool', streaming([tool('a', 't1', 'Bash', { status: 'running', startedAt: 5_000 })]))
+    expect(line.long?.at).toBe(5_000 + DOG_LONG_STEP_MS)
+    expect(t.longStep).toContain(line.long?.label)
+  })
+
+  test('thinking counts from the end of the last step, else from the start of the turn', () => {
+    expect(dogStatusLine('thinking', streaming([], 2_000)).long?.at).toBe(2_000 + DOG_LONG_STEP_MS)
+    const afterStep = streaming([tool('a', 't1', 'Read', { completedAt: 9_000 })], 2_000)
+    expect(dogStatusLine('thinking', afterStep).long?.at).toBe(9_000 + DOG_LONG_STEP_MS)
+    // Each stretch of thinking between two steps is a step of its own.
+    expect(dogLineFor(t.thinking, 't1:thinking:1')).toBe(dogStatusLine('thinking', afterStep).label)
+  })
+
+  test('waiting on the person, typing, and a step with no start never run long', () => {
+    const ask = tool('x', 't1', 'mcp__sprintengine-studio__surface_ask', {
+      status: 'running',
+      startedAt: 5_000,
+      input: { surfaceId: 'srf_1', components: [] },
+    })
+    const waiting = dogStatusLine('tool', streaming([ask]))
+    expect(t.waitingForYou).toContain(waiting.label)
+    expect(waiting.long).toBeUndefined()
+    const typing = dogStatusLine('responding', streaming([]))
+    expect(t.typing).toContain(typing.label)
+    expect(typing.long).toBeUndefined()
+    expect(dogStatusLine('tool', streaming([tool('a', 't1', 'Bash', { status: 'running' })])).long).toBeUndefined()
+  })
+
+  test('a turn that has only just started thinks on its own turn, before it has a row', () => {
+    // The previous turn is done; the new one has started but has nothing to show yet.
+    const previous = { entry: turn('t0', 'Hello'), tools: [tool('a', 't0', 'Read')] }
+    const gap = dogStatusLine('thinking', previous, { turnId: 't1', startedAt: 20_000 })
+    expect(gap.label).toBe(dogLineFor(t.thinking, 't1:thinking:0'))
+    expect(gap.long?.at).toBe(20_000 + DOG_LONG_STEP_MS)
+    // Once the turn has a row, the line and its clock stay the same.
+    const later = dogStatusLine('thinking', streaming([], 20_000), { turnId: 't1', startedAt: 20_000 })
+    expect(later).toEqual(gap)
+  })
+
+  test('the thread carries the long line on its working row', () => {
+    const entries: TranscriptEntry[] = [
+      turn('t1', '', { status: 'streaming', startedAt: 1_000 }),
+      tool('a', 't1', 'Bash', { status: 'running', startedAt: 4_000 }),
+    ]
+    const row = dogThreadRows(deriveConversationTimelineRows(entries, true)).at(-1) as DogWorkingRow
+    expect(row.kind).toBe('working')
+    expect(t.runningACommand).toContain(row.label)
+    expect(row.long?.at).toBe(4_000 + DOG_LONG_STEP_MS)
   })
 })
