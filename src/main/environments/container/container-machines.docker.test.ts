@@ -24,7 +24,15 @@ import { toThirdPartyModuleView } from '../../modules/third-party-module-view'
 import { discoverUserModules } from '../../modules/user-module-registry'
 import { SshEnvironments } from '../ssh/ssh-environments'
 import { serverTreeDigest } from '../ssh/ssh-install'
-import { containerImage, SERVER_BASE, withServerLayer, type ContainerImage } from './container-image'
+import {
+  containerImage,
+  publishedImageName,
+  RECIPE_LABEL,
+  recipeDigest,
+  SERVER_BASE,
+  withServerLayer,
+  type ContainerImage,
+} from './container-image'
 import { startChatContainerRest } from './chat-container-rest'
 import { ContainerExtensions } from './container-extensions'
 import { ContainerMachines } from './container-machines'
@@ -83,7 +91,7 @@ afterAll(() => {
   if (scratch) rmSync(scratch, { recursive: true, force: true })
 })
 
-function setup(profile: string, options: { agents?: string; network?: string } = {}) {
+function setup(profile: string, options: { agents?: string; network?: string; published?: string } = {}) {
   const userData = join(scratch, profile)
   mkdirSync(userData, { recursive: true })
   mkdirSync(CACHE, { recursive: true })
@@ -112,6 +120,7 @@ function setup(profile: string, options: { agents?: string; network?: string } =
     reposVolume: REPOS,
     agentsVolume: options.agents ?? AGENTS,
     agentInstallNetwork: options.network ?? null,
+    publishedImages: options.published ?? null,
     log: (message) => logged.push(message),
   })
   return { machines, containers, changes, logged }
@@ -272,6 +281,100 @@ test.skipIf(!DOCKER_TESTS)(
       image = IMAGE
       for (const id of machines.list().map((entry) => entry.id)) await machines.forget(id).catch(() => undefined)
       machines.shutdown()
+    }
+  },
+  15 * 60_000,
+)
+
+test.skipIf(!DOCKER_TESTS)(
+  "a place pulls its build's image from where it is published, and builds it when there is none or it is not this build's",
+  async () => {
+    const tree = serverTreeDigest(join(scratch, 'app', 'out', 'wsl-server'))
+    serverImage = withServerLayer(IMAGE, { version: VERSION, digest: tree })
+    image = serverImage
+    const local = serverImage.tag
+    // A registry of this suite's own on loopback, which Docker trusts without TLS; a port that Docker picks.
+    const registry = `sprintengine-suite-registry-${randomBytes(4).toString('hex')}`
+    docker('run', '-d', '--name', registry, '-p', '127.0.0.1::5000', 'registry:2')
+    const port = docker('port', registry, '5000/tcp').split('\n')[0]!.split(':').pop()
+    const repository = `127.0.0.1:${port}/sprintengine-suite-published`
+    const published = publishedImageName(serverImage, repository)
+    const untag = (...names: string[]) => spawnSync('docker', ['image', 'rm', ...names], { stdio: 'ignore' })
+    // Publish the image that was built here under its published name, with the recipe label given.
+    const publish = (recipe: string) => {
+      execFileSync('docker', ['build', '-q', '-t', published, '--label', `${RECIPE_LABEL}=${recipe}`, '-'], {
+        input: `FROM ${local}\n`,
+        stdio: ['pipe', 'ignore', 'inherit'],
+        timeout: 5 * 60_000,
+      })
+      docker('push', '-q', published)
+      untag(published, local)
+    }
+    const { machines, containers, logged } = setup('published', { published: repository })
+    const make = async (label: string) => {
+      const steps: string[] = []
+      const created = await containers.create(
+        { host: { kind: 'local' }, label, clone: null, forChat: true },
+        { onStep: (words) => steps.push(words) },
+      )
+      assert.ok(created.ok, created.ok ? '' : created.message)
+      made.push(machines.get(created.id)!.container!.name)
+      assert.ok(machines.connection(created.id), 'connected after create')
+      assert.equal(machines.get(created.id)?.container?.serverInImage, true)
+      // Deleted again, so that the image that it runs can be taken away for the next case.
+      assert.ok((await machines.forget(created.id)).ok)
+      return steps
+    }
+    const getting = "Downloading BuildDog's container image to this Mac…"
+    const building = "Building BuildDog's container image on this Mac (the first time takes a few minutes)…"
+    try {
+      untag(local)
+      // Nothing published under this build's tag (a development build): it is built, and the chat says both.
+      assert.deepEqual(await make('published-none'), [
+        'Checking Docker on this Mac…',
+        getting,
+        building,
+        'Starting the container on this Mac…',
+        "Starting BuildDog's server in the container…",
+      ])
+      assert.match(
+        logged.join('\n'),
+        /was not pulled to this Mac from 127\.0\.0\.1:\d+\/sprintengine-suite-published:/u,
+      )
+
+      // Published under this tag from another recipe: never used, and built instead.
+      publish('cd'.repeat(32))
+      assert.ok((await make('published-other')).includes(building))
+      assert.match(logged.at(-1) ?? '', /its recipe label is not the one that this build works out/u)
+      assert.notEqual(spawnSync('docker', ['image', 'inspect', published], { stdio: 'ignore' }).status, 0)
+
+      // Published as this build's: pulled, kept under the build's own tag, and nothing is built.
+      publish(recipeDigest(serverImage))
+      assert.deepEqual(await make('published-pulled'), [
+        'Checking Docker on this Mac…',
+        getting,
+        'Starting the container on this Mac…',
+        "Starting BuildDog's server in the container…",
+      ])
+      assert.equal(
+        docker('image', 'inspect', '-f', `{{index .Config.Labels "${RECIPE_LABEL}"}}`, local),
+        recipeDigest(serverImage),
+      )
+      assert.equal(
+        docker('image', 'inspect', '-f', '{{index .Config.Labels "sprintengine.studio.image"}}', local),
+        'agent',
+      )
+      assert.notEqual(spawnSync('docker', ['image', 'inspect', published], { stdio: 'ignore' }).status, 0)
+
+      // The place has it now: the next container neither downloads nor builds.
+      const again = await make('published-again')
+      assert.ok(!again.includes(getting) && !again.includes(building), again.join('\n'))
+    } finally {
+      image = IMAGE
+      for (const id of machines.list().map((entry) => entry.id)) await machines.forget(id).catch(() => undefined)
+      machines.shutdown()
+      spawnSync('docker', ['rm', '-f', '-v', registry], { stdio: 'ignore' })
+      untag(published)
     }
   },
   15 * 60_000,

@@ -2302,6 +2302,8 @@ export const en = {
           itSaidNothing: 'it said nothing.',
           buildingBuildDogsContainerImageOn: (where: unknown) =>
             `Building BuildDog's container image on ${where} (the first time takes a few minutes)…`,
+          downloadingBuildDogsContainerImageTo: (where: unknown) =>
+            `Downloading BuildDog's container image to ${where}…`,
           startingTheContainerOn: (where: unknown) => `Starting the container on ${where}…`,
           startingBuildDogsServerInThe: `Starting BuildDog's server in the container…`,
           checkingDockerOn: (where: string) => `Checking Docker on ${where}…`,

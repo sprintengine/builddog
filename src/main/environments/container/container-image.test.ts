@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import { AGENTS, agentKey } from './container-agents'
-import { containerImage, imageContextFiles, withServerLayer } from './container-image'
+import { containerImage, imageContextFiles, publishedImageName, recipeDigest, withServerLayer } from './container-image'
 
 // The image a container gets (docs/design/container-chats.md): a pinned base
 // and BuildDog's server, with no agent CLI in it, so it changes only with the
@@ -90,4 +90,18 @@ test("the build's context adds the Dockerfile and the install's markers to the S
     ],
   )
   assert.throws(() => imageContextFiles(containerImage(), 'ef'.repeat(32)))
+})
+
+test('the published image has the tag that the app works out, and its recipe label is the digest that the tag shortens', () => {
+  const image = containerImage(SERVER)
+  const tag = image.tag.slice(image.tag.indexOf(':') + 1)
+  assert.equal(publishedImageName(image), `ghcr.io/sprintengine/builddog-container:${tag}`)
+  assert.equal(publishedImageName(image, '127.0.0.1:5000/suite'), `127.0.0.1:5000/suite:${tag}`)
+  assert.match(recipeDigest(image), /^[a-f0-9]{64}$/u)
+  assert.ok(recipeDigest(image).startsWith(tag))
+  // Another version is another image, so a nightly and the stable promoted from it each have their own.
+  assert.notEqual(
+    publishedImageName(containerImage({ ...SERVER, version: '0.4.0-nightly.20261211.7' })),
+    publishedImageName(image),
+  )
 })

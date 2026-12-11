@@ -14,7 +14,7 @@ import { defaultUserModuleRoot } from '../../modules/user-module-registry'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { containerPlacesNow } from '../container/container-places'
 import { startChatContainerRest, type ChatContainerRestDeps } from '../container/chat-container-rest'
-import { containerImage, type ContainerImage } from '../container/container-image'
+import { containerImage, PUBLISHED_IMAGE_REPOSITORY, type ContainerImage } from '../container/container-image'
 import { listPluginRegistryEntries } from '../../plugin-registry-instance'
 import { channelForVersion } from '../../update-channel-store'
 import { readStudioEnv } from '../../../shared/studio-env'
@@ -117,6 +117,8 @@ export function createDesktopSsh(deps: {
   const containers = new ContainerMachines({
     machines: sshEnvironments,
     image: agentImage,
+    // A place pulls this build's image from where releases publish it, and builds it when there is none.
+    publishedImages: PUBLISHED_IMAGE_REPOSITORY,
     agentEntries: () => listPluginRegistryEntries(),
     ...(suffix
       ? {

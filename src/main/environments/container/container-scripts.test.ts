@@ -39,6 +39,7 @@ import {
   execSessionScript,
   mirrorFetchLines,
   prepareLoginsScript,
+  pullImageScript,
   parseDockerStatus,
   parseRepoCache,
   parseUnpushed,
@@ -297,6 +298,46 @@ test('an image that carries the server is built from a context sent after the sc
   const arch = await runOnHost(runnerFor(dir), dockerArchScript())
   assert.equal(arch.stdout.trim(), '@@arch arm64')
   assert.throws(() => buildImageFromContextScript('x; id'))
+})
+
+test("a published image is kept under the build's own tag only when its recipe label is this build's, and a pull never fails the script", async () => {
+  const published = '127.0.0.1:5000/builddog-container:0123456789ab'
+  const recipe = 'ab'.repeat(32)
+  // A Docker whose pull answers as told, and which says what was tagged and removed.
+  const dockerWith = (name: string, pull: string, label: string) =>
+    fakeBin(name, {
+      docker: [
+        'case "$1" in',
+        `  pull) ${pull} ;;`,
+        `  image) if [ "$2" = inspect ]; then echo '${label}'; else echo "removed $3" >> "$0.did"; fi ;;`,
+        '  tag) echo "tagged $2 as $3" >> "$0.did" ;;',
+        'esac',
+      ].join('\n'),
+    })
+  const pull = (dir: string) =>
+    runOnHost(runnerFor(dir), pullImageScript({ published, image: IMAGE, recipe }), { timeoutMs: 10_000 })
+  const did = (dir: string) =>
+    existsSync(join(dir, 'docker.did')) ? readFileSync(join(dir, 'docker.did'), 'utf8') : ''
+
+  const okDocker = dockerWith('pull-ok', `echo ${published}`, recipe)
+  const ok = await pull(okDocker)
+  assert.equal(ok.code, 0)
+  assert.equal(ok.stdout.trim(), '@@pull ok')
+  assert.equal(did(okDocker), `tagged ${published} as ${IMAGE}\nremoved ${published}\n`)
+
+  const refused = await pull(dockerWith('pull-refused', 'echo "Error response from daemon: denied" >&2; exit 1', ''))
+  assert.equal(refused.code, 0)
+  assert.equal(refused.stdout.trim(), '@@pull failed')
+  assert.match(refused.stderr, /denied/u)
+
+  // Pushed under this tag, but built from another recipe: removed, and never tagged as this build's.
+  const otherDocker = dockerWith('pull-other', `echo ${published}`, 'cd'.repeat(32))
+  const other = await pull(otherDocker)
+  assert.equal(other.stdout.trim(), '@@pull mismatch')
+  assert.equal(did(otherDocker), `removed ${published}\n`)
+
+  assert.throws(() => pullImageScript({ published: 'ghcr.io/acme/x:tag; id', image: IMAGE, recipe }))
+  assert.throws(() => pullImageScript({ published, image: IMAGE, recipe: 'not a digest' }))
 })
 
 test("a container is removed only when it carries Studio's label, and called gone only when Docker says so", async () => {

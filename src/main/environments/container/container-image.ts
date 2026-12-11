@@ -9,8 +9,9 @@ import { REPOS_ROOT } from './container-repos'
 // Studio's image for a container (docs/design/container-chats.md): the base
 // system (a pinned Debian with Node, git, the GitHub CLI and what agents reach
 // for) and BuildDog's server, with no agent CLI in it. It is written here,
-// built on the container's host the first time that it is needed there, and
-// tagged by a digest of what went into it, so it changes only with the base
+// pulled from the registry that releases publish it to, or built on the
+// container's host when it was never published, the first time that it is
+// needed there, and tagged by a digest of what went into it, so it changes only with the base
 // or with the app's version. Docker keeps it, so every later container on that
 // host starts at once, and an app update builds a new one beside the old (the
 // old one is Docker's to prune, never Studio's).
@@ -22,6 +23,24 @@ import { REPOS_ROOT } from './container-repos'
 // at each place (container-agents.ts), not into the image.
 
 export const IMAGE_REPOSITORY = 'sprintengine-studio-agent'
+
+/**
+ * Where the release workflow publishes each release's and each nightly's
+ * image (scripts/release/container-image.mjs), under the same tag that the
+ * app works out for it here. A place pulls its build's image from here before
+ * it builds one, so an app finds exactly the image that holds its own server:
+ * the tag is a digest of the recipe, which names the server's version and its
+ * payload's digest, and the release builds the installers and the image from
+ * one server tree.
+ */
+export const PUBLISHED_IMAGE_REPOSITORY = 'ghcr.io/sprintengine/builddog-container'
+
+/**
+ * The label that a published image carries with the full digest of the
+ * recipe it was built from. A place checks it after a pull, so an image
+ * pushed under the wrong tag is never used as this build's.
+ */
+export const RECIPE_LABEL = 'sprintengine.studio.recipe'
 
 /**
  * Where the image keeps BuildDog's server and its Node: the install directory
@@ -103,9 +122,22 @@ export function containerImage(server?: ImageServer | null): ContainerImage {
   return server ? withServerLayer(image, server) : image
 }
 
+/** The full digest of an image's Dockerfile: what its recipe label holds. */
+export function recipeDigest(image: Pick<ContainerImage, 'dockerfile'>): string {
+  return createHash('sha256').update(image.dockerfile).digest('hex')
+}
+
 /** The image's tag: a digest of its Dockerfile, which names the server's version and payload when it has one. */
 function tagFor(dockerfile: string): string {
-  return `${IMAGE_REPOSITORY}:${createHash('sha256').update(dockerfile).digest('hex').slice(0, 12)}`
+  return `${IMAGE_REPOSITORY}:${recipeDigest({ dockerfile }).slice(0, 12)}`
+}
+
+/** The name that the image is published under: the published repository, with the image's own tag. */
+export function publishedImageName(
+  image: Pick<ContainerImage, 'tag'>,
+  repository = PUBLISHED_IMAGE_REPOSITORY,
+): string {
+  return `${repository}:${image.tag.slice(image.tag.lastIndexOf(':') + 1)}`
 }
 
 /**
