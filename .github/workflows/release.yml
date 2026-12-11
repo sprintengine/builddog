@@ -29,6 +29,10 @@ name: Release
 # only then makes the release visible. When the packages were published by each
 # build job on its own, the two macOS legs overwrote each other's
 # latest-mac.yml, and a failed leg left a public half-release behind it.
+# The one exception is the chat container's image, which the container-image
+# job pushes to the GitHub container registry once it has passed its scan,
+# before the release is made visible, so that the image is there when the app
+# that looks for it is.
 on:
   push:
     tags:
@@ -132,9 +136,92 @@ jobs:
       ref: ${{ needs.validate.outputs.ref }}
       release_gate: true
 
+  # The server tree that a WSL distribution, an SSH machine and a chat
+  # container run, built ONCE for the release and handed to every package leg
+  # and to the container image. The published image is found by a tag that is
+  # a digest of the tree (container-image.ts), so the installers and the image
+  # must carry the same bytes: a tree built on each runner differs in its build
+  # time, and on Windows in its line endings, and an app would then never find
+  # its image. Guarded like the package steps: a promotion may build a commit
+  # from before the WSL tree existed, and then nothing is built or handed on.
+  server-tree:
+    name: Build the server tree
+    needs: validate
+    if: needs.validate.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      built: ${{ steps.tree.outputs.built }}
+      image_tag: ${{ steps.plan.outputs.tag }}
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.ref }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The version is in the tree's build.json and its server, as in the app.
+      - name: Stamp the release version
+        run: npm pkg set "version=${VERSION}"
+
+      # The tree carries the SDK's tarball that a new extension project depends on.
+      - name: Pack the module SDK the tree carries
+        shell: bash
+        run: |
+          if [ -f scripts/pack-extension-sdk.mjs ]; then
+            npm run sdk:bundle
+          else
+            echo "This commit predates the bundled module SDK; building the tree without it."
+          fi
+
+      - name: Build the server tree
+        id: tree
+        shell: bash
+        run: |
+          if grep -q -- "--wsl" scripts/build-server.mjs 2>/dev/null; then
+            npm run build:server:wsl
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "This commit predates the WSL server tree; packaging without it."
+            echo "built=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The image's tag, which each package leg checks its copy of the tree against.
+      - name: Work out the container image's tag
+        id: plan
+        if: steps.tree.outputs.built == 'true'
+        shell: bash
+        run: |
+          if [ -f scripts/release/container-image.mjs ]; then
+            node scripts/release/container-image.mjs plan --server-dir out/wsl-server --expect-version "${VERSION}" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "This commit predates the published container image."
+          fi
+
+      # Hidden files included: the tree's plugins carry .claude-plugin folders and a .mcp.json.
+      - name: Upload the server tree
+        if: steps.tree.outputs.built == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-tree-${{ needs.validate.outputs.version }}
+          path: out/wsl-server
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
   package:
     name: Package (${{ matrix.name }})
-    needs: validate
+    needs: [validate, server-tree]
     if: needs.validate.outputs.should_build == 'true'
     # The Apple Silicon leg runs on the self-hosted Mac while the source repo is
     # private (macOS minutes bill at 10x) and on a GitHub-hosted Mac once it is
@@ -260,17 +347,32 @@ jobs:
       - name: Build renderer and main process
         run: npm run build
 
-      # The Studio server a WSL distribution (phase 7) or an SSH machine
-      # (phase 8) runs, shipped in every installer's resources. Guarded like
-      # the icon step: a promotion may build a commit from before the script
-      # could build it.
-      - name: Build the server tree
+      # The Studio server a WSL distribution (phase 7), an SSH machine
+      # (phase 8) or a chat container runs, shipped in every installer's
+      # resources: the one tree that the server-tree job built for this
+      # release, which the published container image carries too. A commit
+      # from before the WSL tree packages without it, as before.
+      - name: Download the server tree
+        if: needs.server-tree.outputs.built == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: server-tree-${{ needs.validate.outputs.version }}
+          path: out/wsl-server
+
+      # The tree as it arrived here must name the image that the release
+      # publishes, or this app would never find it and would build its image
+      # at every place instead. A file lost on the way (a hidden one, say)
+      # changes the tag. Guarded like the icon step.
+      - name: Check the server tree names the published image
+        if: needs.server-tree.outputs.built == 'true' && needs.server-tree.outputs.image_tag != ''
         shell: bash
+        env:
+          EXPECTED_TAG: ${{ needs.server-tree.outputs.image_tag }}
         run: |
-          if grep -q -- "--wsl" scripts/build-server.mjs 2>/dev/null; then
-            npm run build:server:wsl
-          else
-            echo "This commit predates the WSL server tree; packaging without it."
+          tag="$(node scripts/release/container-image.mjs plan --server-dir out/wsl-server --expect-version "${VERSION}" | sed -n 's/^tag=//p')"
+          if [ "$tag" != "$EXPECTED_TAG" ]; then
+            echo "The server tree here names image ${tag}, not ${EXPECTED_TAG}, which the release publishes." >&2
+            exit 1
           fi
 
       # Packaging is split by platform ONLY so each platform's signing variables
@@ -416,9 +518,123 @@ jobs:
         if: always() && !startsWith(runner.name, 'GitHub Actions')
         run: rm -rf dist out resources/runtime
 
+  # The image that a chat container runs (docs/design/container-chats.md),
+  # built from this release's server tree for both architectures, scanned, and
+  # only then pushed to the GitHub container registry, so that a place pulls
+  # it instead of building it. Its tag is the one the app works out for itself
+  # (scripts/release/container-image.mjs), with the version as a second tag
+  # for people. The publish job waits for it: a scan that finds something
+  # stops the release, since the installers carry the same tree.
+  #
+  # The image is public, like the repository. Nothing secret goes into the
+  # build: no build arguments, no secrets and no credentials, only the
+  # context that the app itself sends a place. The registry is signed in to
+  # with this job's own token, after the build and the scan, and this is the
+  # only job that may write packages. No provenance attestation is attached,
+  # since one would record the runner's details.
+  container-image:
+    name: Container image
+    needs: [validate, server-tree]
+    if: needs.validate.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # To push the image to this organisation's container registry.
+      packages: write
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      PUBLISH: ${{ needs.validate.outputs.publish }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.ref }}
+
+      # Guarded like the package steps: a promotion may build a commit from
+      # before the script, or before the server tree, and then publishes no image.
+      - name: Decide whether this commit publishes an image
+        id: can
+        shell: bash
+        env:
+          BUILT: ${{ needs.server-tree.outputs.built }}
+        run: |
+          if [ "$BUILT" = "true" ] && [ -f scripts/release/container-image.mjs ]; then
+            echo "image=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "This commit predates the published container image; its places build their own."
+            echo "image=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node
+        if: steps.can.outputs.image == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # For esbuild only, which bundles the app's own recipe into the script.
+      - name: Install dependencies
+        if: steps.can.outputs.image == 'true'
+        run: npm ci --ignore-scripts
+
+      - name: Download the server tree
+        if: steps.can.outputs.image == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: server-tree-${{ needs.validate.outputs.version }}
+          path: out/wsl-server
+
+      - name: Work out the image's names
+        id: plan
+        if: steps.can.outputs.image == 'true'
+        run: node scripts/release/container-image.mjs plan --server-dir out/wsl-server --expect-version "${VERSION}" | tee -a "$GITHUB_OUTPUT"
+
+      # The arm64 image is built under emulation on this runner.
+      - name: Set up emulation for arm64
+        if: steps.can.outputs.image == 'true'
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+
+      - name: Build and scan the image for each architecture
+        if: steps.can.outputs.image == 'true'
+        shell: bash
+        env:
+          PUBLISHED: ${{ steps.plan.outputs.published }}
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            echo "::group::Build ${arch}"
+            node scripts/release/container-image.mjs build --server-dir out/wsl-server --arch "$arch" --name "${PUBLISHED}-${arch}"
+            echo "::endgroup::"
+            echo "::group::Scan ${arch}"
+            node scripts/release/container-image.mjs scan --name "${PUBLISHED}-${arch}" --arch "$arch"
+            echo "::endgroup::"
+          done
+
+      # Each architecture is pushed exactly as it was scanned, under a tag of
+      # its own, and the image's two tags then name both: Docker pulls the one
+      # for its own architecture.
+      - name: Push the image
+        if: steps.can.outputs.image == 'true' && env.PUBLISH == 'true'
+        shell: bash
+        env:
+          REPOSITORY: ${{ steps.plan.outputs.repository }}
+          PUBLISHED: ${{ steps.plan.outputs.published }}
+          REGISTRY_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          for arch in amd64 arm64; do docker push -q "${PUBLISHED}-${arch}"; done
+          docker buildx imagetools create -t "$PUBLISHED" -t "${REPOSITORY}:${VERSION}" "${PUBLISHED}-amd64" "${PUBLISHED}-arm64"
+          docker buildx imagetools inspect "$PUBLISHED"
+          docker logout ghcr.io
+
   publish:
     name: Publish release
-    needs: [validate, quality, package]
+    needs: [validate, quality, package, container-image]
     if: needs.validate.outputs.should_build == 'true' && needs.validate.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
