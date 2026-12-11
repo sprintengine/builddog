@@ -18,9 +18,11 @@ import {
   type ReadSkillsResult,
   type SkillDirectoryReader,
 } from './workspace-skills-service'
-import { test } from 'vitest'
+import { onTestFinished, test } from 'vitest'
+import { shipFixtureSkill } from '../../tests/fixture-skill'
 
 test('workspace-skills-service', async () => {
+  onTestFinished(shipFixtureSkill())
   async function writeSkillDir(
     workspaceRoot: string,
     harnessDir: string,
@@ -66,14 +68,13 @@ test('workspace-skills-service', async () => {
     await writeSkillDir(workspaceRoot, '.agents', 'react-best-practices')
 
     // Installed builtin, up to date.
-    const backlogDir = await writeSkillDir(workspaceRoot, '.agents', 'backlog')
-    const backlogBuiltin = BUILTIN_SKILLS.find((skill) => skill.id === 'backlog')
-    assert.ok(backlogBuiltin)
+    const skillDir = await writeSkillDir(workspaceRoot, '.agents', 'sample-skill')
+    const fixtureBuiltin = BUILTIN_SKILLS.find((skill) => skill.id === 'sample-skill')
+    assert.ok(fixtureBuiltin)
     // Installed builtin with a stale manifest version → update-available.
-    // (`backlog` is the only built-in now; `debug` was one until Debug Mode went.)
     await writeFile(
-      join(backlogDir, '.sprintengine-skill.json'),
-      JSON.stringify({ id: 'backlog', source: 'sprintengine-builtin', version: '0.0.1' }),
+      join(skillDir, '.sprintengine-skill.json'),
+      JSON.stringify({ id: 'sample-skill', source: 'sprintengine-builtin', version: '0.0.1' }),
       'utf-8',
     )
 
@@ -101,18 +102,18 @@ test('workspace-skills-service', async () => {
     assert.equal(fromSource.source, 'custom')
     assert.equal(fromSource.installState, 'installed')
 
-    const backlog = byId.get('backlog')
-    assert.ok(backlog)
-    assert.equal(backlog.source, 'builtin')
-    assert.equal(backlog.installState, 'update-available')
+    const fixture = byId.get('sample-skill')
+    assert.ok(fixture)
+    assert.equal(fixture.source, 'builtin')
+    assert.equal(fixture.installState, 'update-available')
     // No SKILL.md written → BUILTIN_SKILLS metadata fallback.
-    assert.equal(backlog.name, backlogBuiltin.name)
+    assert.equal(fixture.name, fixtureBuiltin.name)
 
     // Every builtin appears exactly once; uninstalled ones are 'available'.
     for (const builtin of BUILTIN_SKILLS) {
       const entries = skills.filter((skill) => skill.id === builtin.id)
       assert.equal(entries.length, 1, `builtin ${builtin.id} listed once`)
-      if (builtin.id !== 'backlog') {
+      if (builtin.id !== 'sample-skill') {
         assert.equal(entries[0].installState, 'available')
       }
     }
@@ -160,15 +161,15 @@ test('workspace-skills-service', async () => {
     // Real directories: a built-in copy, a copy installed from a source, and a
     // hand-made one, so provenance is read from the marker rather than assumed.
     const claudeSkills = join(workspaceRoot, '.claude', 'skills')
-    await mkdir(join(claudeSkills, 'backlog'), { recursive: true })
+    await mkdir(join(claudeSkills, 'sample-skill'), { recursive: true })
     await writeFile(
-      join(claudeSkills, 'backlog', 'SKILL.md'),
-      '---\nname: Backlog\ndescription: Work a backlog item.\n---\n\n# Backlog\n',
+      join(claudeSkills, 'sample-skill', 'SKILL.md'),
+      '---\nname: Sample skill\ndescription: Work a sample item.\n---\n\n# Sample skill\n',
       'utf-8',
     )
     await writeFile(
-      join(claudeSkills, 'backlog', '.sprintengine-skill.json'),
-      JSON.stringify({ id: 'backlog', source: 'sprintengine-builtin', version: '1.0.0' }),
+      join(claudeSkills, 'sample-skill', '.sprintengine-skill.json'),
+      JSON.stringify({ id: 'sample-skill', source: 'sprintengine-builtin', version: '1.0.0' }),
       'utf-8',
     )
     await mkdir(join(claudeSkills, 'from-github'), { recursive: true })
@@ -198,15 +199,15 @@ test('workspace-skills-service', async () => {
     assert.deepEqual(
       claude.skills.map((skill) => [skill.id, skill.source, skill.invocation]),
       [
-        ['backlog', 'builtin', '/backlog'],
         ['from-github', 'source', '/from-github'],
         ['hand-made', 'local', '/hand-made'],
+        ['sample-skill', 'builtin', '/sample-skill'],
       ],
     )
-    assert.equal(claude.skills[0].name, 'Backlog', 'name comes from SKILL.md')
-    assert.equal(claude.skills[0].description, 'Work a backlog item.')
-    assert.equal(claude.skills[2].name, 'hand-made', 'no entry document → the directory name')
-    assert.equal(claude.skills[2].description, '')
+    assert.equal(claude.skills[2].name, 'Sample skill', 'name comes from SKILL.md')
+    assert.equal(claude.skills[2].description, 'Work a sample item.')
+    assert.equal(claude.skills[1].name, 'hand-made', 'no entry document → the directory name')
+    assert.equal(claude.skills[1].description, '')
 
     // Every CLI on the claude harness is attributed the same skills.
     assert.deepEqual([...claude.skills[0].pluginIds].sort(), ['claude-code', 'kimi-claude', 'zai'])

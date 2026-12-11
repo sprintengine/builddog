@@ -11,7 +11,8 @@ import { existsSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { test } from 'vitest'
+import { afterAll, beforeAll, test } from 'vitest'
+import { FIXTURE_SKILL_ID, shipFixtureSkill, writeFixtureSkillSource } from '../../tests/fixture-skill'
 
 import type { McpSyncInput } from '../shared/electron-api'
 import type { LoadedPlugin, PluginAgentStateSpec } from '../shared/plugin-manifest'
@@ -43,7 +44,13 @@ import { applyAgentIdentityEnv } from './terminal-launch'
 const RESOURCES = resolve(process.cwd(), 'resources')
 const REPORTER_SOURCE = join(RESOURCES, 'hooks', 'sprintengine-agent-state.mjs')
 const STATUS_LINE_SOURCE = join(RESOURCES, 'hooks', 'sprintengine-status-line.mjs')
-const STUDIO_SKILLS_SOURCE = join(RESOURCES, 'builtin-skills')
+const SHIPPED_SKILLS = join(RESOURCES, 'builtin-skills')
+const STUDIO_SKILLS_SOURCE = writeFixtureSkillSource()
+let unshipFixtureSkill: () => void = () => undefined
+beforeAll(() => {
+  unshipFixtureSkill = shipFixtureSkill()
+})
+afterAll(() => unshipFixtureSkill())
 const TEMPLATE_ROOT = join(RESOURCES, 'studio-plugin')
 
 async function bundledSpec(id: string): Promise<PluginAgentStateSpec> {
@@ -201,14 +208,13 @@ test('a launch-injected CLI tidies the workspace instead of installing into it',
 
 // ── Skills ──────────────────────────────────────────────────────────────────
 
-test('the bundled skill is the one a prompt invokes, and ships where the launch plugins are written from', async () => {
-  const shipped = (await readdir(STUDIO_SKILLS_SOURCE)).sort()
+test('the app ships no bundled skill of its own, and no retired one is left in the bundle', async () => {
+  const shipped = (await readdir(SHIPPED_SKILLS)).filter((entry) => entry !== 'README.md')
   assert.deepEqual(
-    BUILTIN_SKILLS.map((skill) => skill.id),
-    ['backlog'],
-    'backlog (the Backlog handoff), and nothing a prompt does not invoke',
+    BUILTIN_SKILLS.filter((skill) => skill.id !== FIXTURE_SKILL_ID),
+    [],
   )
-  assert.deepEqual(shipped, ['backlog'], 'and no retired skill — debug included — is left in the bundle')
+  assert.deepEqual(shipped, [], 'no retired skill, debug and backlog included, is left in the bundle')
 })
 
 test('a bundled skill is not copied for a CLI whose launch carries it, and still is for one that does not', async () => {
@@ -216,14 +222,14 @@ test('a bundled skill is not copied for a CLI whose launch carries it, and still
   setDefaultSkillManager(createBuiltinSkillManager({ sourceRoot: STUDIO_SKILLS_SOURCE, listPlugins: () => [] }))
   setLaunchDeliversBundledSkillResolver((cli) => cli === 'claude-code')
   try {
-    assert.deepEqual(await ensureSkillInstalled(workspace, 'backlog', { cli: 'claude-code' }), {
+    assert.deepEqual(await ensureSkillInstalled(workspace, FIXTURE_SKILL_ID, { cli: 'claude-code' }), {
       ok: true,
       status: 'delivered-at-launch',
     })
     assert.deepEqual(await readdir(workspace), [], 'a Claude launch leaves the repository as it found it')
 
-    assert.equal((await ensureSkillInstalled(workspace, 'backlog', { cli: 'codex' })).ok, true)
-    assert.equal(existsSync(join(workspace, '.agents', 'skills', 'backlog', 'SKILL.md')), true)
+    assert.equal((await ensureSkillInstalled(workspace, FIXTURE_SKILL_ID, { cli: 'codex' })).ok, true)
+    assert.equal(existsSync(join(workspace, '.agents', 'skills', FIXTURE_SKILL_ID, 'SKILL.md')), true)
   } finally {
     setLaunchDeliversBundledSkillResolver(null)
     setDefaultSkillManager(null)
@@ -242,9 +248,9 @@ test('a launch is asked about the skill by id: one it is not handed is still cop
     return false
   })
   try {
-    assert.equal((await ensureSkillInstalled(workspace, 'backlog', { cli: 'claude-code' })).status, 'installed')
-    assert.equal(asked[0], 'backlog')
-    assert.equal(existsSync(join(workspace, '.agents', 'skills', 'backlog', 'SKILL.md')), true)
+    assert.equal((await ensureSkillInstalled(workspace, FIXTURE_SKILL_ID, { cli: 'claude-code' })).status, 'installed')
+    assert.equal(asked[0], FIXTURE_SKILL_ID)
+    assert.equal(existsSync(join(workspace, '.agents', 'skills', FIXTURE_SKILL_ID, 'SKILL.md')), true)
   } finally {
     setLaunchDeliversBundledSkillResolver(null)
     setDefaultSkillManager(null)
@@ -283,18 +289,18 @@ test("another CLI's launch-time install leaves out the directory Claude now gets
   setDefaultSkillManager(createBuiltinSkillManager({ sourceRoot: STUDIO_SKILLS_SOURCE, listPlugins: () => plugins }))
   setLaunchDeliversBundledSkillResolver((cli) => cli === 'claude-code')
   try {
-    // A Backlog handoff on a Codex launch: `backlog` is all-native, so it used to land in
+    // A handoff on a Codex launch: the skill is all-native, so it used to land in
     // every CLI's directory, `.claude/skills` included.
-    assert.equal((await ensureSkillInstalled(workspace, 'backlog', { cli: 'codex' })).ok, true)
-    assert.equal(existsSync(join(workspace, '.codex', 'skills', 'backlog', 'SKILL.md')), true)
-    assert.equal(existsSync(join(workspace, '.agents', 'skills', 'backlog', 'SKILL.md')), true)
+    assert.equal((await ensureSkillInstalled(workspace, FIXTURE_SKILL_ID, { cli: 'codex' })).ok, true)
+    assert.equal(existsSync(join(workspace, '.codex', 'skills', FIXTURE_SKILL_ID, 'SKILL.md')), true)
+    assert.equal(existsSync(join(workspace, '.agents', 'skills', FIXTURE_SKILL_ID, 'SKILL.md')), true)
     assert.equal(existsSync(join(workspace, '.claude')), false, 'no copy for the CLI whose launch carries it')
 
     // Where the launch cannot carry the plugin (the copy failed, or Windows),
     // the fan-out is exactly what it was.
     setLaunchDeliversBundledSkillResolver(() => false)
-    assert.equal((await ensureSkillInstalled(workspace, 'backlog', { cli: 'codex' })).ok, true)
-    assert.equal(existsSync(join(workspace, '.claude', 'skills', 'backlog', 'SKILL.md')), true)
+    assert.equal((await ensureSkillInstalled(workspace, FIXTURE_SKILL_ID, { cli: 'codex' })).ok, true)
+    assert.equal(existsSync(join(workspace, '.claude', 'skills', FIXTURE_SKILL_ID, 'SKILL.md')), true)
   } finally {
     setLaunchDeliversBundledSkillResolver(null)
     setDefaultSkillManager(null)
@@ -316,7 +322,7 @@ test("whether a launch carries the bundled skills is asked of the launch's machi
   const integration = { pluginDirs: ['/home/dev/.local/share/sprintengine-studio/0.4.0/plugin-x/sprintengine-studio'] }
   try {
     assert.deepEqual(
-      await ensureSkillInstalled(workspace, 'backlog', {
+      await ensureSkillInstalled(workspace, FIXTURE_SKILL_ID, {
         cli: 'claude-code',
         hostId: 'wsl:Ubuntu',
         integration: integration as never,
@@ -327,15 +333,18 @@ test("whether a launch carries the bundled skills is asked of the launch's machi
     assert.deepEqual(await readdir(workspace), [], 'the WSL launch carries it: nothing is copied')
 
     // The same CLI on this PC: its launch carries nothing, so the skill is copied.
-    assert.equal((await ensureSkillInstalled(workspace, 'backlog', { cli: 'claude-code', hostId: 'local' })).ok, true)
-    assert.equal(existsSync(join(workspace, '.claude', 'skills', 'backlog', 'SKILL.md')), true)
+    assert.equal(
+      (await ensureSkillInstalled(workspace, FIXTURE_SKILL_ID, { cli: 'claude-code', hostId: 'local' })).ok,
+      true,
+    )
+    assert.equal(existsSync(join(workspace, '.claude', 'skills', FIXTURE_SKILL_ID, 'SKILL.md')), true)
 
     // A Codex launch on the WSL machine leaves out `.claude`, which that
     // machine's Claude launches carry, asking with the same machine.
     const other = (await scratch('skills-machine-codex')).workspace
     assert.equal(
       (
-        await ensureSkillInstalled(other, 'backlog', {
+        await ensureSkillInstalled(other, FIXTURE_SKILL_ID, {
           cli: 'codex',
           hostId: 'wsl:Ubuntu',
           integration: integration as never,
@@ -343,15 +352,20 @@ test("whether a launch carries the bundled skills is asked of the launch's machi
       ).ok,
       true,
     )
-    assert.equal(existsSync(join(other, '.codex', 'skills', 'backlog', 'SKILL.md')), true)
+    assert.equal(existsSync(join(other, '.codex', 'skills', FIXTURE_SKILL_ID, 'SKILL.md')), true)
     assert.equal(existsSync(join(other, '.claude')), false)
     assert.ok(asked.some((entry) => entry.cli === 'claude-code' && entry.hostId === 'wsl:Ubuntu'))
 
     // A helper that was not up when the launch was prepared: no copy there.
     const third = (await scratch('skills-machine-down')).workspace
     assert.equal(
-      (await ensureSkillInstalled(third, 'backlog', { cli: 'claude-code', hostId: 'wsl:Ubuntu', integration: null }))
-        .status,
+      (
+        await ensureSkillInstalled(third, FIXTURE_SKILL_ID, {
+          cli: 'claude-code',
+          hostId: 'wsl:Ubuntu',
+          integration: null,
+        })
+      ).status,
       'installed',
     )
   } finally {

@@ -456,7 +456,7 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
 
   // The offers land one toolset after another; a new connection lists what is offered by then.
   const wanted = ['browser', 'canvas', 'editor', 'tour', 'terminal', 'agent']
-  wanted.push('backlog', 'schedule', 'marketplace')
+  wanted.push('schedule', 'marketplace')
   let names: string[] = []
   await waitFor(
     () => wanted.every((toolset) => names.some((name) => name.startsWith(`${toolset}.`))),
@@ -471,7 +471,7 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
   )
   for (const name of ['editor.open', 'tour.create', 'terminal.create', 'agent.launch', 'agent.status'])
     assert.ok(names.includes(name), `${name} is listed; listed: ${names.join(', ')}`)
-  for (const name of ['backlog.work', 'schedule.list']) assert.ok(names.includes(name), `${name} is listed`)
+  for (const name of ['schedule.run', 'schedule.list']) assert.ok(names.includes(name), `${name} is listed`)
   // Its extension tools are the distribution's own Studio's, over the extensions that run there: the Windows
   // side's, which describe and make the extensions that run on Windows, are not relayed.
   for (const name of [

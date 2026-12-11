@@ -122,13 +122,6 @@ function harness(
       return { ok: true, workspaceId: 'ws-1', agentId, sessionId, cli: 'claude-code', executionId: sessionId }
     },
     listPlugins: () => [],
-    ensureBuiltinSkillInstalled: async () => true,
-    readBacklogItem: async (_root: string, relativePath: string) => ({
-      ok: true,
-      item: { relativePath, title: 'T', isEpic: false, status: 'ready' },
-      body: '',
-    }),
-    backlogWrite: { addOrUpdateLink: async () => ({ ok: true, store: { schemaVersion: 1, items: [] } }) },
     defaultChatCli: () => 'claude-code',
     getScheduledAgents: () => ({
       list: () => options.scheduled ?? [],
@@ -175,11 +168,10 @@ function harness(
   return h
 }
 
-// The four tools that start an agent now, with the arguments each needs.
+// The three tools that start an agent now, with the arguments each needs.
 const LAUNCHING_TOOLS: ReadonlyArray<{ tool: string; args: Record<string, unknown> }> = [
   { tool: 'agent.launch', args: { workspaceId: 'ws-1' } },
   { tool: 'terminal.create', args: { workspaceId: 'ws-1' } },
-  { tool: 'backlog.work', args: { path: 'backlog/unfiled/item.md' } },
   { tool: 'conversation.create', args: { workspaceId: 'ws-1' } },
 ]
 
@@ -281,19 +273,15 @@ for (const { tool, args } of LAUNCHING_TOOLS) {
 
   test(`${tool}: a caller with no agent identity launches as it did before`, async () => {
     const h = harness('none')
-    // backlog.work finds its project from the caller's workspace or from a
-    // folder it names; an external caller names the folder.
-    const external = tool === 'backlog.work' ? { ...args, projectRoot: APP_FOLDER } : args
-    await h.call(tool, { ...external, permissionPreset: 'bypass' }, EXTERNAL_CALLER)
-    await h.call(tool, external, EXTERNAL_CALLER)
+    await h.call(tool, { ...args, permissionPreset: 'bypass' }, EXTERNAL_CALLER)
+    await h.call(tool, args, EXTERNAL_CALLER)
     assert.deepEqual(forwarded(h), ['bypass', undefined])
     assert.equal(h.resolved, 0, 'no agent was looked up')
   })
 
   test(`${tool}: a paired device launches as it did before`, async () => {
     const h = harness('none')
-    const remote = tool === 'backlog.work' ? { ...args, projectRoot: APP_FOLDER } : args
-    await h.call(tool, { ...remote, permissionPreset: 'bypass' }, PAIRED_DEVICE)
+    await h.call(tool, { ...args, permissionPreset: 'bypass' }, PAIRED_DEVICE)
     assert.deepEqual(forwarded(h), ['bypass'])
     assert.equal(h.resolved, 0)
   })

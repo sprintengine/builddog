@@ -89,8 +89,8 @@ export function isGuestDevice(context: McpConnectionContext | undefined): boolea
 
 /**
  * The name an MCP client files a tool under. Several clients take no dot in a
- * tool name and write `backlog_list` for `backlog.list`, so a module's
- * `backlog_list` and the core's `backlog.list` are one name to the agent.
+ * tool name and write `schedule_list` for `schedule.list`, so a module's
+ * `schedule_list` and the core's `schedule.list` are one name to the agent.
  * Collisions are judged on this form, never on the raw strings.
  */
 export function mcpToolWireName(name: string): string {
@@ -100,7 +100,7 @@ export function mcpToolWireName(name: string): string {
 /**
  * The core gateway tool a module tool name would collide with, or null. A
  * collision is the same wire name as a core tool, or a name in one of the
- * families that Studio keeps for its own tools (`browser_*`, `backlog.*`, …).
+ * families that Studio keeps for its own tools (`browser_*`, `schedule.*`, …).
  */
 export function coreMcpToolConflict(name: string, coreToolNames: Iterable<string>): string | null {
   const wire = mcpToolWireName(name)
@@ -111,7 +111,7 @@ export function coreMcpToolConflict(name: string, coreToolNames: Iterable<string
   // not this server serves it now. The shell's toolsets (the browser, the
   // canvas, the editor, diff tours, terminals) may not be offered yet, and a
   // module tool in one would shadow a shell tool once the window connects.
-  // The desktop offers a WSL server the backlog, scheduled agents and the
+  // The desktop offers a WSL server its scheduled agents and the
   // marketplace index, and a server that served one tool of such a family
   // itself would refuse the desktop's whole family.
   const family = wire.split('_')[0]

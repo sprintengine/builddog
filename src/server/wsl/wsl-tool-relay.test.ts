@@ -223,17 +223,11 @@ test('the Windows side’s own families go too, but not its extensions, nor what
   // machine, its workspaces and the CLIs it runs. Not `extension`, nor the
   // tools that this desktop's extensions add: an extension belongs to the
   // server that it is installed on, and the WSL server runs its own.
-  assert.deepEqual(offers.map((offer) => offer.name).sort(), [
-    'agent',
-    'backlog',
-    'marketplace',
-    'schedule',
-    'terminal',
-  ])
+  assert.deepEqual(offers.map((offer) => offer.name).sort(), ['agent', 'marketplace', 'schedule', 'terminal'])
   for (const offer of offers) assert.equal(offer.reach, 'all', `${offer.name} reaches every agent on the server`)
-  const backlog = offers.find((offer) => offer.name === 'backlog')!
-  assert.equal(backlog.tools.find((tool) => tool.name === 'work')?.mutates, true)
-  assert.equal(backlog.tools.find((tool) => tool.name === 'list')?.mutates, false)
+  const schedule = offers.find((offer) => offer.name === 'schedule')!
+  assert.equal(schedule.tools.find((tool) => tool.name === 'run')?.mutates, true)
+  assert.equal(schedule.tools.find((tool) => tool.name === 'list')?.mutates, false)
 })
 
 test('an extension tool named in a family that the relay offers is not offered with the core’s', async () => {
@@ -249,11 +243,11 @@ test('an extension tool named in a family that the relay offers is not offered w
   const { offers } = await relayed(
     [],
     [...parts.core, ...parts.automation],
-    [extension('backlog.extra'), extension('marketplace.peek')],
+    [extension('schedule.extra'), extension('marketplace.peek')],
   )
   const wire = offers.flatMap((offer) => offer.tools.map((tool) => `${offer.name}.${tool.name}`))
-  assert.ok(wire.includes('backlog.list'), `the core's backlog is offered; offered: ${wire.join(', ')}`)
-  assert.ok(!wire.includes('backlog.extra'), 'an extension tool in the backlog family stays on Windows')
+  assert.ok(wire.includes('schedule.list'), `the core's schedules are offered; offered: ${wire.join(', ')}`)
+  assert.ok(!wire.includes('schedule.extra'), 'an extension tool in the schedule family stays on Windows')
   assert.ok(!wire.includes('marketplace.peek'), 'an extension tool in the marketplace family stays on Windows')
 })
 
@@ -326,24 +320,24 @@ test('a toolset is offered with each tool name once, and offered again when its 
     inputSchema: { type: 'object' },
     handler: async () => ({ content: [{ type: 'text', text: name }] }),
   })
-  // `backlog.read_all` and `backlog.read.all` cross under one name; a
+  // `schedule.read_all` and `schedule.read.all` cross under one name; a
   // toolset naming a tool twice would be refused whole. An extension's
-  // `backlog_list` does not cross at all.
+  // `schedule_list` does not cross at all.
   const { offers } = await relayed(
     [],
-    [own('backlog.read_all'), own('backlog.read.all'), own('backlog.list')],
-    [own('backlog_list')],
+    [own('schedule.read_all'), own('schedule.read.all'), own('schedule.list')],
+    [own('schedule_list')],
   )
-  const backlog = offers.find((offer) => offer.name === 'backlog')
-  assert.deepEqual(backlog?.tools.map((tool) => tool.name).sort(), ['list', 'read_all'])
+  const schedule = offers.find((offer) => offer.name === 'schedule')
+  assert.deepEqual(schedule?.tools.map((tool) => tool.name).sort(), ['list', 'read_all'])
   assert.deepEqual(
-    await backlog?.tools[0].handler({}, agentCall('backlog', 'read_all')),
-    { content: [{ type: 'text', text: 'backlog.read_all' }] },
+    await schedule?.tools[0].handler({}, agentCall('schedule', 'read_all')),
+    { content: [{ type: 'text', text: 'schedule.read_all' }] },
     'the first registered wins',
   )
   assert.deepEqual(
-    await backlog?.tools.find((tool) => tool.name === 'list')?.handler({}, agentCall('backlog', 'list')),
-    { content: [{ type: 'text', text: 'backlog.list' }] },
+    await schedule?.tools.find((tool) => tool.name === 'list')?.handler({}, agentCall('schedule', 'list')),
+    { content: [{ type: 'text', text: 'schedule.list' }] },
     'the core’s own tool, not the extension’s',
   )
 

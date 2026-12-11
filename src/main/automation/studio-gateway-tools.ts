@@ -40,10 +40,6 @@ const APP_MUTATION_TOOLS = new Set([
   // Pausing and resuming change when this machine starts agents on its own.
   'schedule.pause',
   'schedule.resume',
-  'backlog.assign',
-  'backlog.repair',
-  'backlog.update',
-  'backlog.work',
   // An agent's message to another chat, and stopping its turn.
   'conversation.send',
   'conversation.interrupt',

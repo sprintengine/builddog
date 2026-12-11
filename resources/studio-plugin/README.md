@@ -22,15 +22,13 @@ reaches the running app at all. It ships no skills — see
 [No skills](#no-skills).
 
 This marketplace used to list a second plugin, `studio-skills`: nine general
-workflow skills (debug, backlog, frontend-design, prototype, handoff and the
-rest), which the launch then handed to every Claude session whole. It was
-removed on 2026-09-28 — an agent follows a skill it can see, and those were
-instructions nobody had asked for. The one a prompt the app composes still
-invokes, `backlog` (the Backlog handoff), lives in `resources/builtin-skills`,
-outside this marketplace, and reaches only the launch that invokes it
-(`src/main/builtin-skills.ts`). The other eight no longer ship — `debug` went
-with Debug Mode, which agents do for themselves — and copies an earlier build
-wrote are taken out of each workspace.
+workflow skills (debug, frontend-design, prototype, handoff and the rest),
+which the launch then handed to every Claude session whole. It was removed on
+2026-09-28 — an agent follows a skill it can see, and those were instructions
+nobody had asked for. None of the nine ship now: `debug` went with Debug Mode,
+which agents do for themselves, and the last one, `backlog`, went with the
+backlog feature on 2026-12-11. Copies that an earlier build wrote are taken
+out of each workspace.
 
 Anything published to `sprintengine/studio-releases` and installed from the
 catalogue lives in that repository, not here. This directory carries only what

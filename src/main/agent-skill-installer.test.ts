@@ -9,9 +9,11 @@ import { hashSkillDirectory } from './builtin-skills'
 import { createPluginRegistry, type PluginRegistry } from './plugin-registry'
 import { createAppPluginRegistryOptions } from './plugin-registry-instance'
 import { createAgentSkillInstaller, createFsSkillCopyIo, type SkillCopyIo } from './agent-skill-installer'
-import { test } from 'vitest'
+import { onTestFinished, test } from 'vitest'
+import { shipFixtureSkill } from '../../tests/fixture-skill'
 
 test('agent-skill-installer', async () => {
+  onTestFinished(shipFixtureSkill())
   function bundledRegistry(): PluginRegistry {
     const registry = createPluginRegistry(createAppPluginRegistryOptions(join(process.cwd(), 'resources', 'plugins')))
     registry.loadSync()
@@ -48,8 +50,8 @@ test('agent-skill-installer', async () => {
     const temp = await mkdtemp(join(tmpdir(), 'sprintengine-agent-skill-installer-'))
     const builtinRoot = join(temp, 'builtin-skills')
     await writeSkillSource(
-      join(builtinRoot, 'backlog'),
-      '---\nname: Backlog\ndescription: Work an item.\n---\n\n# Backlog\n',
+      join(builtinRoot, 'sample-skill'),
+      '---\nname: Sample skill\ndescription: Work an item.\n---\n\n# Sample skill\n',
     )
 
     const installer = (
@@ -75,22 +77,22 @@ test('agent-skill-installer', async () => {
     const invalidated: string[] = []
     const full = await installer({
       invalidate: (root, harnessId) => invalidated.push(`${root}::${harnessId}`),
-    }).attach({ workspaceRoot: fullRoot, skillId: 'backlog' })
+    }).attach({ workspaceRoot: fullRoot, skillId: 'sample-skill' })
 
     assert.ok(full.ok)
     assert.deepEqual(
       full.targets.map((target) => target.path).sort(),
       [
-        '.agents/skills/backlog',
-        '.claude/skills/backlog',
-        '.codex/skills/backlog',
-        '.grok/skills/backlog',
-        '.opencode/skills/backlog',
+        '.agents/skills/sample-skill',
+        '.claude/skills/sample-skill',
+        '.codex/skills/sample-skill',
+        '.grok/skills/sample-skill',
+        '.opencode/skills/sample-skill',
       ],
       'the bundled manifests resolve to exactly five skill directories',
     )
     assert.ok(full.targets.every((target) => target.status === 'written'))
-    const claudeTarget = byPath(full.targets).get('.claude/skills/backlog')
+    const claudeTarget = byPath(full.targets).get('.claude/skills/sample-skill')
     assert.deepEqual(
       [...(claudeTarget?.pluginIds ?? [])].sort(),
       ['claude-code', 'kimi-claude', 'zai'],
@@ -99,21 +101,21 @@ test('agent-skill-installer', async () => {
     // The bytes really landed, subdirectories included, with the managed marker
     // the built-in status reader keys off.
     const installedEntry = await readFile(
-      join(fullRoot, '.codex', 'skills', 'backlog', 'reference', 'notes.md'),
+      join(fullRoot, '.codex', 'skills', 'sample-skill', 'reference', 'notes.md'),
       'utf-8',
     )
     assert.equal(installedEntry, 'notes\n')
     const marker = JSON.parse(
-      await readFile(join(fullRoot, '.claude', 'skills', 'backlog', '.sprintengine-skill.json'), 'utf-8'),
+      await readFile(join(fullRoot, '.claude', 'skills', 'sample-skill', '.sprintengine-skill.json'), 'utf-8'),
     ) as { source?: string; id?: string; sourceHash?: string }
     assert.equal(marker.source, 'sprintengine-builtin')
-    assert.equal(marker.id, 'backlog')
+    assert.equal(marker.id, 'sample-skill')
     // The interop that makes this one install path rather than two: the marker an
     // attach writes is the one the built-in status reader verifies, so a copy
     // attached here reads as `installed` rather than as somebody else's directory.
     assert.equal(
       marker.sourceHash,
-      await hashSkillDirectory(join(builtinRoot, 'backlog')),
+      await hashSkillDirectory(join(builtinRoot, 'sample-skill')),
       'the attach marker carries the hash the built-in manager computes',
     )
     assert.deepEqual(
@@ -131,13 +133,13 @@ test('agent-skill-installer', async () => {
     // Re-attaching the same bytes writes nothing and invalidates nothing.
     const again = await installer({
       invalidate: () => assert.fail('an unchanged attach must not invalidate'),
-    }).attach({ workspaceRoot: fullRoot, skillId: 'backlog' })
+    }).attach({ workspaceRoot: fullRoot, skillId: 'sample-skill' })
     assert.ok(again.ok)
     assert.ok(again.targets.every((target) => target.status === 'unchanged'))
 
     // Restart truth rides the outcome, from the manifest rather than a constant.
-    assert.equal(byPath(again.targets).get('.claude/skills/backlog')?.restartRequired, false)
-    assert.equal(byPath(again.targets).get('.opencode/skills/backlog')?.restartRequired, true)
+    assert.equal(byPath(again.targets).get('.claude/skills/sample-skill')?.restartRequired, false)
+    assert.equal(byPath(again.targets).get('.opencode/skills/sample-skill')?.restartRequired, true)
 
     // ---------------------------------------------------------------------
     // A CLI that is not installed gets no directory.
@@ -148,11 +150,11 @@ test('agent-skill-installer', async () => {
       availability: {
         'claude-code': { cli: 'claude-code', installed: true, resolvedPath: '/bin/claude', version: '1' },
       },
-    }).attach({ workspaceRoot: partialRoot, skillId: 'backlog' })
+    }).attach({ workspaceRoot: partialRoot, skillId: 'sample-skill' })
     assert.ok(claudeOnly.ok)
     assert.deepEqual(
       claudeOnly.targets.map((target) => target.path),
-      ['.claude/skills/backlog'],
+      ['.claude/skills/sample-skill'],
     )
     assert.deepEqual(claudeOnly.targets[0].pluginIds, ['claude-code'])
     assert.deepEqual(await readdir(partialRoot), ['.claude'], 'no .opencode in a workspace without OpenCode')
@@ -162,7 +164,7 @@ test('agent-skill-installer', async () => {
     await mkdir(noneRoot, { recursive: true })
     const none = await installer({ availability: {} }).attach({
       workspaceRoot: noneRoot,
-      skillId: 'backlog',
+      skillId: 'sample-skill',
     })
     assert.equal(none.ok, false)
 
@@ -182,21 +184,25 @@ test('agent-skill-installer', async () => {
     }
     const flaky = await installer({ io: flakyIo }).attach({
       workspaceRoot: flakyRoot,
-      skillId: 'backlog',
+      skillId: 'sample-skill',
     })
     assert.ok(flaky.ok, 'one failed directory is not a failed attach')
     const flakyByPath = byPath(flaky.targets)
-    assert.equal(flakyByPath.get('.grok/skills/backlog')?.status, 'failed')
-    assert.match(flakyByPath.get('.grok/skills/backlog')?.message ?? '', /permission denied/)
-    assert.equal(flakyByPath.get('.claude/skills/backlog')?.status, 'written')
-    assert.equal(flakyByPath.get('.opencode/skills/backlog')?.status, 'written')
-    await readFile(join(flakyRoot, '.claude', 'skills', 'backlog', 'SKILL.md'), 'utf-8')
+    assert.equal(flakyByPath.get('.grok/skills/sample-skill')?.status, 'failed')
+    assert.match(flakyByPath.get('.grok/skills/sample-skill')?.message ?? '', /permission denied/)
+    assert.equal(flakyByPath.get('.claude/skills/sample-skill')?.status, 'written')
+    assert.equal(flakyByPath.get('.opencode/skills/sample-skill')?.status, 'written')
+    await readFile(join(flakyRoot, '.claude', 'skills', 'sample-skill', 'SKILL.md'), 'utf-8')
     // A write that died part-way must not leave a marker-less directory behind:
     // the next attach would read it as the user's and refuse it forever.
-    await assert.rejects(readdir(join(flakyRoot, '.grok', 'skills', 'backlog')))
-    const retry = await installer().attach({ workspaceRoot: flakyRoot, skillId: 'backlog' })
+    await assert.rejects(readdir(join(flakyRoot, '.grok', 'skills', 'sample-skill')))
+    const retry = await installer().attach({ workspaceRoot: flakyRoot, skillId: 'sample-skill' })
     assert.ok(retry.ok)
-    assert.equal(byPath(retry.targets).get('.grok/skills/backlog')?.status, 'written', 'a failed target retries clean')
+    assert.equal(
+      byPath(retry.targets).get('.grok/skills/sample-skill')?.status,
+      'written',
+      'a failed target retries clean',
+    )
 
     // ---------------------------------------------------------------------
     // A skill nobody ships: copied from the harness that already holds it, and
@@ -227,7 +233,7 @@ test('agent-skill-installer', async () => {
     await assert.rejects(readFile(join(handRoot, '.codex', 'skills', 'mine', 'SKILL.md'), 'utf-8'))
 
     // Removing what was never there is every target saying so, not an error.
-    const removeNothing = await installer().remove({ workspaceRoot: handRoot, skillId: 'backlog' })
+    const removeNothing = await installer().remove({ workspaceRoot: handRoot, skillId: 'sample-skill' })
     assert.ok(removeNothing.ok)
     assert.ok(removeNothing.targets.every((target) => target.status === 'skipped' && target.reason === 'absent'))
 
@@ -255,16 +261,16 @@ test('agent-skill-installer', async () => {
     // A directory the user wrote where a built-in would go is reported, not
     // replaced, while its neighbours still receive the skill.
     const collisionRoot = join(temp, 'collision')
-    await writeSkillSource(join(collisionRoot, '.codex', 'skills', 'backlog'), '# mine, not yours\n')
+    await writeSkillSource(join(collisionRoot, '.codex', 'skills', 'sample-skill'), '# mine, not yours\n')
     const collision = await installer().attach({
       workspaceRoot: collisionRoot,
-      skillId: 'backlog',
+      skillId: 'sample-skill',
     })
     assert.ok(collision.ok)
-    assert.equal(byPath(collision.targets).get('.codex/skills/backlog')?.reason, 'not-ours')
-    assert.equal(byPath(collision.targets).get('.claude/skills/backlog')?.status, 'written')
+    assert.equal(byPath(collision.targets).get('.codex/skills/sample-skill')?.reason, 'not-ours')
+    assert.equal(byPath(collision.targets).get('.claude/skills/sample-skill')?.status, 'written')
     assert.equal(
-      await readFile(join(collisionRoot, '.codex', 'skills', 'backlog', 'SKILL.md'), 'utf-8'),
+      await readFile(join(collisionRoot, '.codex', 'skills', 'sample-skill', 'SKILL.md'), 'utf-8'),
       '# mine, not yours\n',
     )
 
@@ -298,10 +304,10 @@ test('agent-skill-installer', async () => {
       listPlugins: () => withFixture,
       detectAvailability: async () => allInstalled(withFixture),
       builtinSourceRoot: () => builtinRoot,
-    }).attach({ workspaceRoot: fixtureRoot, skillId: 'backlog' })
+    }).attach({ workspaceRoot: fixtureRoot, skillId: 'sample-skill' })
     assert.ok(fixture.ok)
-    assert.equal(byPath(fixture.targets).get('.fictional/skills/backlog')?.status, 'written')
-    await readFile(join(fixtureRoot, '.fictional', 'skills', 'backlog', 'SKILL.md'), 'utf-8')
+    assert.equal(byPath(fixture.targets).get('.fictional/skills/sample-skill')?.status, 'written')
+    await readFile(join(fixtureRoot, '.fictional', 'skills', 'sample-skill', 'SKILL.md'), 'utf-8')
 
     // ---------------------------------------------------------------------
     // Requests that cannot be attempted at all.
@@ -310,7 +316,7 @@ test('agent-skill-installer', async () => {
     assert.equal(traversal.ok, false)
     const missingWorkspace = await installer().attach({
       workspaceRoot: join(temp, 'not-a-workspace'),
-      skillId: 'backlog',
+      skillId: 'sample-skill',
     })
     assert.equal(missingWorkspace.ok, false)
     const nothingToCopy = await installer().attach({ workspaceRoot: fullRoot, skillId: 'never-heard-of-it' })
