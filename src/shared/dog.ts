@@ -183,8 +183,9 @@ export function isPullRequestMergeCommand(command: unknown): boolean {
     : typeof command === 'string'
       ? command
       : ''
-  if (!/^\s*gh\s+pr\s+merge(?:\s+[\w#./:=@-]+)*\s*$/u.test(text)) return false
-  // A long flag by any prefix that gh would complete, and `F` in a run of short flags.
+  // Spaces and tabs only between the words: a new line would start a second command.
+  if (!/^[ \t]*gh[ \t]+pr[ \t]+merge(?:[ \t]+[\w#./:=@-]+)*[ \t]*$/u.test(text)) return false
+  // The two long flags, and `F` in a run of short flags.
   return !text
     .trim()
     .split(/\s+/u)

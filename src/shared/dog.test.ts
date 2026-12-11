@@ -75,6 +75,7 @@ test('only a bare gh pr merge counts as a merge', () => {
   assert.equal(isPullRequestMergeCommand(['gh', 'pr', 'merge', '12']), true)
   assert.equal(isPullRequestMergeCommand('gh pr merge 12 && rm -rf ~'), false)
   assert.equal(isPullRequestMergeCommand('gh pr merge 12; echo'), false)
+  assert.equal(isPullRequestMergeCommand('gh pr merge 12\nrm -rf /Users/dev'), false)
   assert.equal(isPullRequestMergeCommand('gh pr view 12'), false)
   // Past the branch's protection, or with a file from this machine, is the person's to allow.
   assert.equal(isPullRequestMergeCommand('gh pr merge 12 --merge --repo acme/app'), true)
