@@ -3951,8 +3951,7 @@ export const en = {
       },
       // src/main/automation/dog-tools.ts
       dogTools: {
-        startedByDog:
-          'Dog started this agent, himself or through another agent, so it cannot message him. That keeps Dog and his agents from messaging each other forever.',
+        dogIsTurnedOff: 'Dog is turned off. The person can turn him on in Settings, under Appearance.',
         dogIsBusy: 'Dog is answering another message. Try again when his turn ends.',
       },
       // src/main/automation/launch-permission-cap.ts
@@ -9265,6 +9264,7 @@ export const en = {
         couldnTMarkUnread: (title: unknown) => `Couldn't mark “${title}” unread.`,
         couldnTMove: (title: unknown) => `Couldn't move “${title}”.`,
         movedTo: (title: unknown, project: unknown) => `Moved “${title}” to ${project}.`,
+        couldnTChange: (title: unknown) => `Couldn't change “${title}”.`,
       },
       // mobile/src/features/conversations/ChooseProjectScreen.tsx
       chooseProjectScreen: {
@@ -9614,7 +9614,6 @@ export const en = {
         working: 'Working',
         seeSubagents: 'See subagents',
         loading: 'Loading',
-        loading2: 'Loading…',
         pairAgain: 'Pair again',
         tryAgain: 'Try again',
         previousRequest: 'Previous request',
@@ -9684,7 +9683,6 @@ export const en = {
         fileUploadFailed: 'File upload failed.',
         imageUploadFailed: 'Image upload failed.',
         sendAMessageToContinue: 'Send a message to continue this conversation.',
-        loadingConversation: 'Loading conversation…',
         imageAttachment: 'Image attachment',
         notSent: (reason: unknown) => `Not sent: ${reason}`,
         thisDesktopRevokedThisPhone: 'This desktop revoked this phone. Pair again to continue.',
@@ -9702,7 +9700,7 @@ export const en = {
         settleSub: (desktop: string | null | undefined) =>
           `Moves it to Settled on ${desktop ?? 'the desktop'}, and off the list.`,
         connecting: 'Connecting…',
-        catchingUp: 'Catching up…',
+        updating: 'Updating…',
         openingItsContainer: "Opening this chat's container. A stopped one can take a few minutes to start.",
         offline: 'Offline',
         unavailable: 'Unavailable',
@@ -9751,6 +9749,17 @@ export const en = {
         settle: 'Settle',
         snooze2: (title: unknown) => `Snooze “${title}”`,
         moveToProject: 'Move to project',
+        rename: 'Rename',
+        renameTitle: (title: unknown) => `Rename “${title}”`,
+        chatName: 'Chat name',
+        save: 'Save',
+        star: 'Star',
+        unstar: 'Unstar',
+        autoSettle: 'Auto-settle',
+        autoCompact: 'Auto compact',
+        claudeOnly: 'Claude only',
+        noColor: 'No color',
+        highlightColor: (color: string, chosen: boolean) => `Highlight ${color}${chosen ? ', chosen' : ''}`,
         moveTitle: (title: unknown) => `Move “${title}” to`,
         inAWorktree: 'In a worktree of its project, where it stays',
         readingProjects: 'Reading the desktop’s projects',
@@ -10850,11 +10859,6 @@ export const en = {
     // src/renderer/src/components/settings/DogSettingsTab.tsx
     dogSettingsTab: {
       dog: 'Dog',
-      withoutAsking: 'What Dog may do without asking',
-      startAgents: 'Start agents',
-      messageOtherChats: 'Message other chats',
-      stopChats: 'Stop chats',
-      mergePullRequests: 'Merge pull requests',
       model: 'Model',
       compactHisChatAbove: 'Compact his chat above this many tokens',
       onlyAClaudeChatCompacts: 'Only a Claude chat compacts before its cache expires.',
@@ -11214,7 +11218,8 @@ export const en = {
       signInToGitHub: 'Sign in to GitHub',
       signInToGitHubOn: (where: string) => `Sign in to GitHub for the containers on ${where}`,
       signingInToGitHub: 'Signing in to GitHub',
-      noChatOwnsIt: 'No chat owns it. This happens when BuildDog stops while a chat is being started in it.',
+      noChatOwnsIt:
+        'No chat owns it. This happens when its chat is deleted on another device, or when BuildDog stops while a chat is being started in it.',
       delete: 'Delete',
       deleteIt: (label: string) => `Delete ${label}`,
     },
@@ -15757,13 +15762,6 @@ export const en = {
       studioDog: {
         dog: 'Dog',
         couldNotMakeHisFolder: (reason: unknown) => `Dog's folder could not be made: ${reason}`,
-        allowedInDogsSettings: "Allowed in Dog's settings",
-        notAllowed: (action: unknown) =>
-          `The person has not let Dog ${action} without asking. Ask them in your reply. They can allow it in Settings, under Dog.`,
-        startAgents: 'start agents',
-        messageChats: 'message other chats',
-        stopChats: 'stop chats',
-        mergePullRequests: 'merge pull requests',
       },
       // src/server/core/studio-cli-runtimes.ts
       studioCliRuntimes: {

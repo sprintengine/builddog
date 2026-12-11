@@ -78,6 +78,16 @@ that changed since is refused rather than approved unseen.
 - An extension that only carries content (`tier: "content"`) needs no
   approval.
 - Uninstalling forgets the approval.
+- A chat's own container has the extensions that are installed and switched
+  on at the desktop that made it, with the approvals that the person gave
+  there. The desktop copies their files in, the container's server installs
+  them and works out their fingerprints itself, and the desktop approves each
+  one there only when that fingerprint is the one that the person approved.
+  So a file that changes inside the container makes the extension wait there,
+  as it would on the desktop. One that is switched off at the desktop is
+  switched off in the container, which keeps its data there. Development
+  folders are not carried, and the container's server installs each
+  extension under the `local` publisher.
 - `extension.sig` is a badge, not a gate: a signature by a key BuildDog trusts
   shows as verified, and the extension still waits for the person's approval.
   A signature its files do not match keeps it from running at all.

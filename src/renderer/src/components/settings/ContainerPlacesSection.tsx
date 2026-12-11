@@ -78,8 +78,9 @@ export function ContainerPlacesSection({
 
 /**
  * A chat container that no chat owns: made for a chat when BuildDog quit or
- * crashed. Listed to be deleted, after what would be lost is said, never
- * swept: a crash after its chat started also leaves it with no owner.
+ * crashed, or one whose chat was deleted on another device. Listed to be
+ * deleted, after what would be lost is said, never swept: a crash after its
+ * chat started also leaves it with no owner.
  */
 function UnownedRow({ api, machine }: { api: ContainerPlacesApi; machine: SshEnvironmentSummary }) {
   const { confirm: askFirst } = useConfirmDialog()

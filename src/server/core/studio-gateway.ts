@@ -10,7 +10,6 @@ import {
 } from '../../main/automation/conversation-chat-tools'
 import { createSubagentTools } from '../../main/automation/subagent-tools'
 import { createDogTools } from '../../main/automation/dog-tools'
-import { dogSwitchForTool } from '../../shared/dog'
 import { LAUNCH_NOTICE_ORIGIN } from '../../main/agent-launch-notices'
 import { SUBAGENT_TASK_ORIGIN } from '../../main/conversation-launch-service'
 import { randomUUID } from 'node:crypto'
@@ -268,6 +267,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ...createConversationChatTools({
       resolveAgentPermissionPreset: core.resolveAgentPermissionPreset,
       chats,
+      openToAll: (target) => target.route === null && core.dog.isDogChat(target.key),
       promptHook: ({ workspaceId, agentId, message, context }) =>
         core.extensionHooks.wants('agent.prompt.before')
           ? core.extensionHooks
@@ -290,12 +290,6 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
                   ? { ok: false as const, message: extensionHookRefusal(outcome) }
                   : { ok: true as const, message: outcome.event.prompt },
               )
-          : null,
-      // The loop guard of `dog.message`, held on the plain send too: an agent
-      // that Dog started may not message his chat by either tool.
-      refuseSend: (context, chat) =>
-        core.dog.isDogChat(chat) && startedByDog(core, context)
-          ? { code: 'loop', message: copy.main.automation.dogTools.startedByDog }
           : null,
     }),
     // A chat starting a sub-agent of its own, on the same chats and launch.
@@ -381,7 +375,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     // `dog.message`: an agent asks Dog to orchestrate, through the chat tools above.
     ...createDogTools({
       ensureChat: () => core.dog.ensure(),
-      startedByDog: (context) => startedByDog(core, context),
+      enabled: () => core.dog.settings().enabled,
       session: ({ workspaceId, agentId }) => localSessionOf(core)(workspaceId, agentId),
       chatTool: (name) => coreTools.find((tool) => tool.name === name),
     }),
@@ -493,11 +487,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // (extension-dev-tools.ts), whether this process serves them or the shell does.
   const resolveTools = (context?: McpConnectionContext) =>
     bindDevToolsToCaller(
-      holdDogToSettings(core, [
+      [
         ...clientGateway.builtIns(context),
         ...(hideTool ? resolveGatewayTools().filter((tool) => !hideTool(tool.name)) : resolveGatewayTools()),
         ...clientGateway.apps(context),
-      ]),
+      ],
       callerInvoker,
     )
 
@@ -849,48 +843,6 @@ function subagentTaskSender(core: StudioCore) {
       ? { ok: true }
       : { ok: false, message: sent.message ?? copy.server.core.studioGateway.theSubAgentDidNot }
   }
-}
-
-/** Whether a gateway caller is Dog, or an agent that he started at any depth (`AgentStarter.viaDog`). */
-function startedByDog(core: StudioCore, context: McpConnectionContext | undefined): boolean {
-  const metadata = context?.metadata
-  if (metadata?.kind !== 'studio-agent' || !metadata.agentId) return false
-  const starter = core.agentStarterOf({
-    agentId: metadata.agentId,
-    ...(metadata.workspaceId ? { workspaceId: metadata.workspaceId } : {}),
-  })
-  return starter?.kind === 'agent' && starter.viaDog === true
-}
-
-/**
- * Dog's switches, held where his tool calls are handled (shared/dog.ts): a
- * tool that a switch covers is refused to his chat while that switch is off,
- * whatever his prompt or his chat's permission mode says. Every other caller,
- * and every other tool, goes through as before.
- */
-function holdDogToSettings(core: StudioCore, tools: McpToolRegistration[]): McpToolRegistration[] {
-  return tools.map((tool) => {
-    const governedBy = dogSwitchForTool(tool.name)
-    if (!governedBy) return tool
-    return {
-      ...tool,
-      handler: (args, context) => {
-        const metadata = context?.metadata
-        const fromDog =
-          metadata?.kind === 'studio-agent' &&
-          Boolean(metadata.agentId) &&
-          core.dog.isDogChat({
-            agentId: metadata.agentId!,
-            ...(metadata.workspaceId ? { workspaceId: metadata.workspaceId } : {}),
-          })
-        if (fromDog && !core.dog.settings()[governedBy])
-          return Promise.resolve(
-            toolError('not_allowed', copy.server.core.studioDog.notAllowed(copy.server.core.studioDog[governedBy])),
-          )
-        return tool.handler(args, context)
-      },
-    }
-  })
 }
 
 /** This core's own sessions of a chat, newest first: what a sub-agent here is read by. */

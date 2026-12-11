@@ -26,7 +26,7 @@ test('a settled chat’s container is stopped soon after the settle, unless it w
   assert.equal(restDecision(settled(now - 3 * MINUTE), 0, now), 'stop')
   assert.equal(restDecision(settled(now - 1 * MINUTE), 0, now), 'keep')
   assert.equal(restDecision(settled(now - 60 * MINUTE), now - MINUTE, now), 'keep')
-  assert.equal(restDecision(null, 0, now), 'keep', 'a chat its server does not list is left as it is')
+  assert.equal(restDecision(null, now, now), 'gone', 'a chat that its server answered for and does not list is gone')
 })
 
 test('a chat that waits on the person counts as working, and a settle is read off the workspace list', () => {
@@ -68,6 +68,7 @@ test('the check stops only connected chats’ containers that rest, and counts a
       stopped.push(id)
       return { ok: true }
     },
+    disown: () => assert.fail('no chat is gone'),
     now: () => now,
     timing: { checkEveryMs: 10 * 60 * MINUTE },
   })
@@ -119,6 +120,7 @@ test('a kept message or a resume after a usage limit counts as work, and a windo
       stopped.push(id)
       return { ok: true }
     },
+    disown: () => assert.fail('no chat is gone'),
     now: () => now,
     timing: { checkEveryMs: 10 * 60 * MINUTE },
   })
@@ -137,5 +139,87 @@ test('a kept message or a resume after a usage limit counts as work, and a windo
   now += 2 * MINUTE
   await rest.check()
   assert.deepEqual(stopped, [machine.id])
+  rest.stop()
+})
+
+test('a chat that its own server no longer lists leaves its container with no owner, and stopped', async () => {
+  const now = 100 * MINUTE
+  const machine = (id: string, container: Record<string, unknown>) =>
+    ({
+      id,
+      container: {
+        name: `sprintengine-${id}`,
+        chat: { workspaceId: 'chat-1', environmentId: 'env-in-container' },
+        ...container,
+      },
+    }) as unknown as SavedSshEnvironment
+  const machines = [
+    machine('a000000000000000', {}),
+    machine('b000000000000000', { stopped: true }),
+    machine('c000000000000000', { provisioning: true }),
+    machine('d000000000000000', { chat: { workspaceId: null } }),
+    machine('e000000000000000', {}),
+    machine('f000000000000000', {}),
+    machine('0000000000000001', { chat: { workspaceId: 'chat-1' } }),
+    machine('0000000000000002', {}),
+    machine('0000000000000003', {}),
+  ]
+  const empty = async (method: string) =>
+    method === 'workspaces.list'
+      ? { workspaces: [] }
+      : method === 'environment.work'
+        ? { messages: 0, resumes: 0 }
+        : { conversations: [] }
+  const servers: Record<
+    string,
+    { environmentId: string | null; owner: { request(method: string): Promise<unknown> } }
+  > = {
+    // Its own server answers, and lists no chat.
+    a000000000000000: { environmentId: 'env-in-container', owner: { request: empty } },
+    // Resting, still being made, or still starting its chat: never asked.
+    b000000000000000: { environmentId: 'env-in-container', owner: { request: empty } },
+    c000000000000000: { environmentId: 'env-in-container', owner: { request: empty } },
+    d000000000000000: { environmentId: 'env-in-container', owner: { request: empty } },
+    // Its server does not answer the list.
+    e000000000000000: {
+      environmentId: 'env-in-container',
+      owner: {
+        request: async (method) =>
+          method === 'workspaces.list' ? Promise.reject(new Error('gone away')) : empty(method),
+      },
+    },
+    // Another server answers in the container: it never held the chat.
+    f000000000000000: { environmentId: 'env-of-another-data-folder', owner: { request: empty } },
+    // A record from before the server was written down: it cannot be told from
+    // another data folder's server, so its container is left as it is.
+    '0000000000000001': { environmentId: 'env-in-container', owner: { request: empty } },
+    // The chat is settled, and still listed.
+    '0000000000000002': {
+      environmentId: 'env-in-container',
+      owner: {
+        request: async (method) =>
+          method === 'workspaces.list' ? { workspaces: [{ id: 'chat-1', settledAt: now }] } : empty(method),
+      },
+    },
+  }
+  const stopped: string[] = []
+  const disowned: string[] = []
+  const rest = startChatContainerRest({
+    list: () => machines,
+    // The last one is not connected.
+    connection: (id) => (servers[id] ?? null) as never,
+    onConnected: () => undefined,
+    stop: async (id) => {
+      stopped.push(id)
+      return { ok: true }
+    },
+    disown: (id) => disowned.push(id),
+    now: () => now,
+    timing: { checkEveryMs: 10 * 60 * MINUTE },
+  })
+  // Just connected: a chat that rests would be kept, but one that is gone is not.
+  await rest.check()
+  assert.deepEqual(disowned, ['a000000000000000'])
+  assert.deepEqual(stopped, ['a000000000000000'])
   rest.stop()
 })

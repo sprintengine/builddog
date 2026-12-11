@@ -16,3 +16,12 @@ test('the chat containers that no chat owns: owner unset, never one that a chat 
   expect(unownedChatContainers([unowned, owned, beingMade, byHand, sshMachine])).toEqual([unowned])
   expect(unownedChatContainers([owned])).toEqual([])
 })
+
+test('a container whose chat was deleted elsewhere is listed once its record forgets the chat, even stopped', () => {
+  const chatGone = { container: { chat: { workspaceId: null, environmentId: 'env-1' }, stopped: true }, working: false }
+  const resting = {
+    container: { chat: { workspaceId: 'chat-1', environmentId: 'env-1' }, stopped: true },
+    working: false,
+  }
+  expect(unownedChatContainers([chatGone, resting])).toEqual([chatGone])
+})

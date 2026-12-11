@@ -52,7 +52,7 @@ function harness(
     callerPreset?: CliPermissionPreset | null
     answers?: ConversationGatewayCommandResult[]
     clock?: { now: number }
-    refuseSend?: NonNullable<Parameters<typeof createConversationChatTools>[0]['refuseSend']>
+    openToAll?: (target: { route: string | null; key: { workspaceId: string } }) => boolean
   } = {},
 ) {
   const sent: Sent[] = []
@@ -101,7 +101,7 @@ function harness(
   const tools = createConversationChatTools({
     resolveAgentPermissionPreset: () => (options.callerPreset === undefined ? 'auto' : options.callerPreset),
     chats,
-    ...(options.refuseSend ? { refuseSend: options.refuseSend } : {}),
+    ...(options.openToAll ? { openToAll: options.openToAll } : {}),
   })
   const call = (name: string, args: Record<string, unknown>, context: McpConnectionContext = agent) =>
     tools.find((tool) => tool.name === name)!.handler(args, context) as Promise<McpToolResult>
@@ -205,6 +205,16 @@ test("an agent's message carries its ceiling, and a chat that runs looser refuse
   assert.equal(own.sent[0]?.limit, undefined)
 })
 
+test("a send to Dog's chat carries no ceiling, so an agent in a stricter mode still reaches him", async () => {
+  const dog = harness({
+    callerPreset: 'manual',
+    preset: 'bypass',
+    openToAll: (target) => target.route === null && target.key.workspaceId === 'ws-target',
+  })
+  assert.equal((await dog.call('conversation.send', { workspaceId: 'ws-target', message: 'ok' })).isError, undefined)
+  assert.equal(dog.sent[0]?.limit, undefined)
+})
+
 test('an agent cannot send to, wait on or stop its own chat', async () => {
   const h = harness()
   for (const name of ['conversation.send', 'conversation.wait', 'conversation.interrupt']) {
@@ -212,17 +222,6 @@ test('an agent cannot send to, wait on or stop its own chat', async () => {
     assert.equal(errorCode(result), 'own_chat', name)
   }
   assert.equal(h.sent.length, 0)
-})
-
-test('a send that the process refuses is not sent, and a chat on another machine is not its to refuse', async () => {
-  const h = harness({
-    refuseSend: (_context, chat) => (chat.workspaceId === 'ws-target' ? { code: 'loop', message: 'No.' } : null),
-  })
-  assert.equal(errorCode(await h.call('conversation.send', { workspaceId: 'ws-target', message: 'hi' })), 'loop')
-  assert.equal(h.sent.length, 0)
-  const away = await h.call('conversation.send', { chat: 'env-ssh:ws-target', message: 'hi' })
-  assert.equal(away.isError, undefined)
-  assert.equal(h.sent.length, 1)
 })
 
 test('a chat is named by its workspace, and by its agent where the workspace holds several', async () => {

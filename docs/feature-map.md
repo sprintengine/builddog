@@ -369,6 +369,12 @@ A chat's own container (made for it, stopped while it rests, started on send, re
 `src/server/desktop/chat-container-requests.test.ts`, `src/renderer/src/studio/chatContainers.test.ts`,
 `src/renderer/src/hooks/useDeleteSettledChats.container.test.tsx` and
 `packages/studio-protocol/test/chat-containers.test.ts`.
+A chat's own container is given the desktop's installed, switched-on and approved extensions when it is made and
+each time that it connects again, installed and approved by its own server:
+`src/main/environments/container/container-extensions.ts`, with `carriedExtensionsScript` in
+`src/main/environments/container/container-scripts.ts`. Tests:
+`src/main/environments/container/container-extensions.test.ts` and the carry in
+`src/main/environments/container/container-machines.docker.test.ts`.
 Setting up a place (this computer or a connected SSH machine: whether it can make containers, and Start Colima,
 Install Colima, Get Docker or the Linux install command): Settings ▸ Machines ▸ Containers,
 `src/renderer/src/components/settings/ContainerPlacesSection.tsx` and
@@ -539,7 +545,8 @@ capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibilit
 `installed-extensions`). The app's own `extension.*` agent tools, which every such server offers its agents over its
 own extensions and disk: `src/server/extensions/extension-agent-tools.ts` (`extension.open` only where the server has
 a window). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
-`extension.installed`, which names the machine. Tests: `src/server/studio-server.extensions.test.ts`, and
+`extension.installed`, which names the machine. A chat's own container is given the desktop's extensions through
+those same methods (`src/main/environments/container/container-extensions.ts`). Tests: `src/server/studio-server.extensions.test.ts`, and
 `src/main/environments/ssh/ssh-extensions.docker.test.ts` for an SSH machine in a container.
 
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator
@@ -633,7 +640,7 @@ The wire from the worker to every client: the `surfaces.*` protocol and its limi
 `src/server/rpc/extension-invokers.ts`; the client that every window and browser tab draws a panel through in
 `src/renderer/src/components/extensions/surfaces/` (`surfacePanelSession.ts`, `SurfacePanelView.tsx`,
 `SurfacePanelPane.tsx`), and the panels that a pane's add-tab menu lists, from the machine that its chat belongs
-to, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
+to and only those switched on there, read again when that machine's extensions change, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
 `src/server/extensions/surfaces/surface-hub.test.ts`,
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`,
 `src/renderer/src/components/extensions/surfaces/machinePanelRows.test.ts`,
@@ -879,17 +886,23 @@ chat of the window's own BuildDog's that sees and runs the person's agents throu
 asks for his chat (`dog.chat`, `packages/studio-protocol/src/dog.ts`, capability `dog`, an owner's) and opens it by its
 address (`src/renderer/src/studio/dogChat.ts`, the button in `src/renderer/src/components/dog/DogSidebarButton.tsx`).
 The BuildDog finds his chat by the mark on its agent's record, or makes it the first time through the normal launch, in
-the `dog` folder in the home's `.builddog`, at Auto (`src/server/core/studio-dog.ts`). His prompt and his notes (`notes.md` in that folder,
+the `dog` folder in the home's `.builddog`, in the full-access mode that never asks (`src/server/core/studio-dog.ts`).
+He has full permissions: nothing on the BuildDog MCP is held back from him, and a chat of his that was made in another
+mode is moved to full access when the BuildDog starts. With no model chosen he starts on Claude Code where it is
+installed, else on Codex (`dogDefaultModel`, from the server's CLI detection). His prompt and his notes (`notes.md` in that folder,
 which he edits himself) reach him as standing instructions each time his chat starts, where a project's knowledge base
 does (`src/shared/dog.ts`). His settings ride in the launch settings (`AgentLaunchSettings.dog`; Settings in
 `src/renderer/src/components/settings/DogSettingsTab.tsx`): his model (pinned ids in `src/shared/cli-model-catalog.ts`),
-the floor above which his Claude chat auto-compacts (`src/main/conversation-auto-compact.ts`), and four switches. A
-switch that is off is refused where his tool calls are handled (`holdDogToSettings` in
-`src/server/core/studio-gateway.ts`); one that is on runs without a card (`chatApproves` in
-`src/main/conversation-runtime.ts`). Other agents ask him with `dog.message` (`src/main/automation/dog-tools.ts`), which
-an agent he started, at any depth, may not call (`viaDog`, passed down by `gatewayCallerStarter` in
-`src/main/automation/launch-permission-cap.ts`). The phone has no button for him.
-Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`.
+which a change moves his existing chat to by the command that a chat's own model picker sends, when it names the CLI
+that the chat runs on (`followModel`). One on another CLI, or his CLI gone, makes his button start a new chat, and the
+old one loses his mark. The floor above which his Claude chat
+auto-compacts (`src/main/conversation-auto-compact.ts`); and whether he is turned on, which each window writes from its
+own Dog switch (`tellStudioDogIs` in `src/renderer/src/studio/dogChat.ts`). Other agents ask him with `dog.message`
+(`src/main/automation/dog-tools.ts`), the ones that he started included, in any mode: a send to his chat is not held
+to the sender's permission ceiling (`openToAll` in `src/main/automation/conversation-chat-tools.ts`). While he is
+turned off it is refused and makes no chat. The phone has no button for him.
+Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`,
+`src/renderer/src/components/dog/DogSidebarButton.test.tsx`.
 
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
 over the main window, which main sets to a smaller size while it shows

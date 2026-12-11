@@ -4191,7 +4191,7 @@ function WorkspaceSidebar({
               </Tooltip>
             ) : null}
             {/* Dog's chat, while Dog is on (dog/DogSidebarButton.tsx). */}
-            <DogSidebarButton />
+            <DogSidebarButton onSelect={onSelectWorkspace} />
             {/* How this window groups its chats (sidebar/ChatListGroupingMenu.tsx). */}
             <ChatListGroupingMenu />
           </div>

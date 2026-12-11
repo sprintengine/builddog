@@ -148,10 +148,6 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   // Dog
   { tab: 'dog', label: words.dogSettingsTab.model, terms: 'orchestrator' },
   { tab: 'dog', label: words.dogSettingsTab.compactHisChatAbove, terms: 'compaction cache tokens' },
-  { tab: 'dog', label: words.dogSettingsTab.startAgents, terms: 'permissions launch' },
-  { tab: 'dog', label: words.dogSettingsTab.messageOtherChats, terms: 'permissions send' },
-  { tab: 'dog', label: words.dogSettingsTab.stopChats, terms: 'permissions interrupt' },
-  { tab: 'dog', label: words.dogSettingsTab.mergePullRequests, terms: 'permissions pr' },
   { tab: 'worktrees', label: words.worktreesSettingsTab.pool },
   { tab: 'worktrees', label: words.worktreesSettingsTab.reuseWorktreesForNewChats },
   { tab: 'worktrees', label: words.worktreesSettingsTab.readyWorktreesToKeep },

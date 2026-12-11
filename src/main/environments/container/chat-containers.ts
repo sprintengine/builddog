@@ -39,6 +39,8 @@ export type ChatContainersDeps = {
   }
   /** "this Mac", or an SSH machine's label. */
   hostLabel(host: ContainerHost): string
+  /** The desktop's extensions, carried into a container before its chat starts (container-extensions.ts). */
+  extensions?: { carry(id: string): Promise<void> }
   log?(message: string): void
 }
 
@@ -92,6 +94,8 @@ export class ChatContainers {
       )
     const owner = await this.deps.machines.ownerClient(id, STUDIO_CONVERSATION_CREATE_CAPABILITY)
     if (!owner.ok) return fail(owner.message)
+    // The chat starts with the desktop's extensions there; one that could not be carried does not stop it.
+    await this.deps.extensions?.carry(id)
     let created: Awaited<ReturnType<StudioClient['rpc']['conversation.create']>>
     try {
       created = await owner.client.rpc['conversation.create']({
@@ -108,7 +112,11 @@ export class ChatContainers {
       )
     }
     const conversation = created.conversation
-    this.deps.machines.updateContainer(id, { chat: { workspaceId: conversation.workspaceId } })
+    // The server that the chat was started on is written down with it: only that one can say that it is gone.
+    const environmentId = this.deps.machines.connection(id)?.environmentId ?? null
+    this.deps.machines.updateContainer(id, {
+      chat: { workspaceId: conversation.workspaceId, ...(environmentId ? { environmentId } : {}) },
+    })
     return {
       ok: true,
       conversation: {
