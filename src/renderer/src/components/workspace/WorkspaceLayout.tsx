@@ -26,6 +26,8 @@ import 'flexlayout-react/style/combined.css'
 import { AgentRevealStrip } from './AgentRevealStrip'
 import { FLEX_LAYOUT_ICONS } from './flexLayoutIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { showToast } from '../../store/toastStore'
+import { askChatChange } from '../../studio/pendingChatChanges'
 import { selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { openExternalFileWindow } from '../auxWindows/openFileWindow'
@@ -115,7 +117,7 @@ import { agentPanelChunk, AgentChatView } from '../panels/agentPanelChunks'
 import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'
 import { paneChatOfPairedTab, usePaneChat, type PairedChatTabConfig } from '../panels/agentChat/paneChat'
 import { filesApi } from '../../studio/files'
-import { chatAgentTitle, isFirstChatAgent } from '../../../../shared/agent-state'
+import { chatAgentTitle, isFirstChatAgent, terminalAgentTabName } from '../../../../shared/agent-state'
 import { copy } from '../../../../shared/copy'
 
 const EMPTY_LAYOUT_MODEL: IJsonModel = { global: {}, borders: [], layout: { type: 'row', children: [] } }
@@ -536,19 +538,36 @@ function WorkspaceLayoutBody({
   const agentTabTitle = useCallback(
     (node: TabNode) => {
       const agentId = (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId()
-      return chatAgentTitle(workspaceAgents[agentId], agentId, chatTitle, conversationSessions)
+      return (
+        terminalAgentTabName(workspaceAgents, agentId, conversationSessions) ??
+        chatAgentTitle(workspaceAgents[agentId], agentId, chatTitle, conversationSessions)
+      )
     },
     [chatTitle, conversationSessions, workspaceAgents],
+  )
+  // A terminal agent that is not its chat's first goes by its own name, which
+  // its tab renames (`terminalAgentTabName`).
+  const terminalTabName = useCallback(
+    (node: TabNode) =>
+      node.getComponent() === 'agent'
+        ? terminalAgentTabName(
+            workspaceAgents,
+            (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId(),
+            conversationSessions,
+          )
+        : null,
+    [conversationSessions, workspaceAgents],
   )
   const renameable = useCallback(
     (node: TabNode) =>
       node.getComponent() === 'agent'
-        ? isFirstChatAgent(
+        ? terminalTabName(node) !== null ||
+          isFirstChatAgent(
             (node.getConfig() as { agentId?: string } | undefined)?.agentId ?? node.getId(),
             conversationSessions,
           )
         : node.getComponent() !== 'file-editor',
-    [conversationSessions],
+    [conversationSessions, terminalTabName],
   )
   const editorOpenFiles = useWorkspaceStore(
     (s) => selectChatViewOfWorkspace(s, workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
@@ -748,9 +767,11 @@ function WorkspaceLayoutBody({
 
   // A chat's tab says its chat's title, so renaming it renames the chat. The
   // agent's own name is an address (`agentDisplayTitle`) and is left alone.
+  // Another machine's chat has no record here, so its machine is asked to
+  // rename it, as its row in the chat list asks.
   const renamesChat = useCallback(
-    (node: TabNode) => node.getComponent() === 'agent' && ownChatTitle !== null,
-    [ownChatTitle],
+    (node: TabNode) => node.getComponent() === 'agent' && chatTitle !== null && terminalTabName(node) === null,
+    [chatTitle, terminalTabName],
   )
 
   const startRename = useCallback(
@@ -759,9 +780,9 @@ function WorkspaceLayoutBody({
       event.stopPropagation()
       skipNextRenameCommitRef.current = false
       setRenamingTabId(node.getId())
-      setRenameValue(renamesChat(node) ? (ownChatTitle ?? '') : node.getName())
+      setRenameValue(renamesChat(node) ? (chatTitle ?? '') : (terminalTabName(node) ?? node.getName()))
     },
-    [ownChatTitle, renamesChat],
+    [chatTitle, renamesChat, terminalTabName],
   )
 
   const commitRename = useCallback(() => {
@@ -779,7 +800,21 @@ function WorkspaceLayoutBody({
 
     if (nextName && node instanceof TabNode) {
       if (renamesChat(node)) {
-        renameWorkspace(workspaceId, nextName)
+        const there = paneChat.environment
+        if (!there) renameWorkspace(workspaceId, nextName)
+        else if (nextName !== chatTitle) {
+          const refused = (message: string) =>
+            showToast({
+              tone: 'error',
+              title: copy.workspace.workspaceSidebar.wasNotRenamed(chatTitle ?? nextName),
+              description: message,
+            })
+          void askChatChange(there, paneChat.chatId, { kind: 'rename', name: nextName }, { title: nextName })
+            .then((answer) => {
+              if (!answer.ok) refused(answer.message)
+            })
+            .catch((error: unknown) => refused(error instanceof Error ? error.message : String(error)))
+        }
       } else {
         model?.doAction(Actions.renameTab(node.getId(), nextName))
 
@@ -791,7 +826,7 @@ function WorkspaceLayoutBody({
     }
 
     setRenamingTabId(null)
-  }, [renameValue, renameWorkspace, renamesChat, renamingTabId, updateAgent, workspaceId])
+  }, [chatTitle, paneChat, renameValue, renameWorkspace, renamesChat, renamingTabId, updateAgent, workspaceId])
 
   useEffect(() => {
     const model = modelRef.current

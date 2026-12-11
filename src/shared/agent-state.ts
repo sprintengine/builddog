@@ -375,6 +375,32 @@ export function isFirstChatAgent(agentId: string, conversations: readonly ChatCo
 }
 
 /**
+ * The name that a terminal agent's tab goes by, or null where the tab goes by
+ * the chat's title. A terminal agent has no conversation, so it has no first
+ * message to be called by and is never among `conversations`. It goes by its
+ * own name, which its tab can change, unless it is its chat's first agent:
+ * the first of a chat that holds no conversation.
+ */
+export function terminalAgentTabName(
+  agents: Readonly<Record<string, { name?: string; runtimeKind?: AgentRuntimeKind; subagentOf?: unknown }>>,
+  agentId: string,
+  conversations: readonly ChatConversation[],
+): string | null {
+  const isTerminal = (id: string): boolean => {
+    const agent = agents[id]
+    return (
+      !!agent &&
+      agent.runtimeKind !== 'conversation' &&
+      !isSubagentRecord(agent) &&
+      !conversations.some((conversation) => conversation.agentId === id)
+    )
+  }
+  if (!isTerminal(agentId)) return null
+  if (conversations.length === 0 && Object.keys(agents).find(isTerminal) === agentId) return null
+  return agents[agentId]?.name?.trim() || null
+}
+
+/**
  * What one agent of a chat is called where a chat can hold several, so that
  * no two of its tabs or rows say the same thing. The chat's first agent goes
  * by the chat's title (`agentDisplayTitle`). Each later one goes by its own
