@@ -170,7 +170,9 @@ export function dogSwitchForTool(name: string): DogSwitch | null {
 /**
  * A shell command that merges a pull request and does nothing else: `gh pr
  * merge` with plain arguments, so no second command can ride along on the
- * approval it gets.
+ * approval it gets. Two of its flags are left to the person: `--admin`, which
+ * merges past the branch's protection, and `--body-file` (`-F`), which puts a
+ * file from this machine into the merge commit.
  */
 export function isPullRequestMergeCommand(command: unknown): boolean {
   const text = Array.isArray(command)
@@ -180,7 +182,12 @@ export function isPullRequestMergeCommand(command: unknown): boolean {
     : typeof command === 'string'
       ? command
       : ''
-  return /^\s*gh\s+pr\s+merge(?:\s+[\w#./:=@-]+)*\s*$/u.test(text)
+  if (!/^\s*gh\s+pr\s+merge(?:\s+[\w#./:=@-]+)*\s*$/u.test(text)) return false
+  // A long flag by any prefix that gh would complete, and `F` in a run of short flags.
+  return !text
+    .trim()
+    .split(/\s+/u)
+    .some((part) => /^--(?:ad|body-)/u.test(part) || /^-[A-Za-z]*F/u.test(part))
 }
 
 /**
