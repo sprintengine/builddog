@@ -7618,6 +7618,21 @@ export const en = {
         nextTurn: 'Next turn',
         promptWithAttachmentsOnly: 'Prompt with attachments only',
       },
+      // src/renderer/src/components/panels/agentChat/dogThread.ts: the line under Dog's last bubble while he works.
+      dogThread: {
+        thinking: 'Thinking…',
+        typing: 'Typing…',
+        working: 'Working…',
+        readingFiles: 'Reading files…',
+        searchingFiles: 'Searching files…',
+        editingFiles: 'Editing files…',
+        runningACommand: 'Running a command…',
+        searchingTheWeb: 'Searching the web…',
+        checkingAgents: 'Checking agents…',
+        checkingBuildDog: 'Checking BuildDog…',
+        planning: 'Planning…',
+        waitingForYou: 'Waiting for you…',
+      },
       // src/renderer/src/components/panels/agentChat/timelineRows.tsx
       timelineRows: {
         handoff: 'Handoff',

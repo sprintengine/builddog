@@ -14,6 +14,7 @@
 import { parseMachinePath } from '../../../../shared/machine-paths'
 import { isWslHostId } from '../../../../shared/execution-host'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
+import { isDogFolder } from '../../../../shared/dog'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -323,6 +324,8 @@ import { WorktreeInstallTrayRow } from './agentChat/worktreeInstallRow'
 import { StudioConnectionNotice } from './agentChat/studioConnectionNotice'
 import { tellOfTurnFailure } from './agentChat/turnFailureNotices'
 import { TimelineRow, type TimelineChrome } from './agentChat/timelineRows'
+import { dogThreadRows } from './agentChat/dogThread'
+import { DogThreadRow } from './agentChat/dogThreadRow'
 import { UnreadDivider } from './agentChat/turnMeta'
 import { editFromHereDraft, type EditFromHereDraft } from './agentChat/editFromHere'
 import { forkChat, type ForkFromHereTarget } from './agentChat/forkFromHere'
@@ -780,6 +783,10 @@ function ConversationChatBodyAt({
   // not the window's own Studio (whose chats the sidebar's groups name): as
   // that environment lists it, else its record's folder.
   const chatFolder = binding.listed?.folder ?? workspace?.folderPath ?? null
+  // Dog's chat reads as a text-message thread (dogThread.ts). It is known by
+  // his folder, which every machine's listing names, so his chat reads the
+  // same wherever it is opened. A sub-agent working in his folder is not him.
+  const dogThread = isDogFolder(chatFolder) && binding.subagent === undefined
   const chatProject = environment.route ? remoteProjectName(chatFolder, environment.label ?? '') : null
 
   const [localReadiness, setReadiness] = useState<ChatReadiness>({ kind: 'loading' })
@@ -1219,8 +1226,14 @@ function ConversationChatBodyAt({
   const timelineRows = useMemo(() => {
     const rows = deriveConversationTimelineRows(projection.entries, projection.activeTurn, previousRowsRef.current)
     previousRowsRef.current = rows
-    return withRequestedTurn(rows, turnRequestedAt, sending, requestedTurnRowRef, waitingOn)
-  }, [projection.entries, projection.activeTurn, turnRequestedAt, sending, waitingOn])
+    return withRequestedTurn(
+      dogThread ? dogThreadRows(rows) : rows,
+      turnRequestedAt,
+      sending,
+      requestedTurnRowRef,
+      waitingOn,
+    )
+  }, [projection.entries, projection.activeTurn, turnRequestedAt, sending, waitingOn, dogThread])
   // Back, the waiting message goes now: its turn is counted from here, not
   // from when it was written.
   const wasAwayRef = useRef(environmentAway)
@@ -4250,9 +4263,9 @@ function ConversationChatBodyAt({
   // changing, never with a token.
   // `chrome` is the previous object while nothing in it changed (above).
   const rowContext = useMemo(
-    () => ({ chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat }),
+    () => ({ chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, dogThread }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat],
+    [chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, dogThread],
   )
 
   const latestCompletedTurnId = shape.latestCompletedTurnId ?? null
@@ -5346,7 +5359,11 @@ function ConversationChatBodyAt({
                         <SubagentStopProvider value={stopSubagent}>
                           <PluginOfferChatProvider value={pluginOfferChat}>
                             <ChatQuoteActionsProvider value={quoteActions}>
-                              <TimelineRow key={item.id} row={item} chrome={chrome} />
+                              {dogThread ? (
+                                <DogThreadRow key={item.id} row={item} chrome={chrome} />
+                              ) : (
+                                <TimelineRow key={item.id} row={item} chrome={chrome} />
+                              )}
                             </ChatQuoteActionsProvider>
                           </PluginOfferChatProvider>
                         </SubagentStopProvider>
