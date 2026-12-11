@@ -110,6 +110,10 @@ const NO_EVENTS: ConversationEvent[] = [];
  * this set and in the remembered transcripts opens without reading the disk.
  */
 const quietOutboxes = new Set<string>();
+// How many screens of each chat have opened in this run. A screen marks its
+// chat quiet only if no other screen of it opened after this one: a screen
+// above it in the stack may have queued a send that this one never saw.
+const chatOpens = new Map<string, number>();
 
 // Short of memory, the transcripts held for going back to a chat are the
 // first thing to give up: each is a whole chat's log, and every one can be
@@ -724,6 +728,8 @@ export function usePhoneConversation(
     // handed the outbox when it opens.
     const quiet = memoryKey !== null && quietOutboxes.delete(memoryKey) && recalled !== null;
     let outboxKnown = quiet;
+    const openNumber = memoryKey !== null ? (chatOpens.get(memoryKey) ?? 0) + 1 : 0;
+    if (memoryKey !== null) chatOpens.set(memoryKey, openNumber);
     eventsRef.current = recalled?.events ?? NO_EVENTS;
     pendingRef.current = [];
     const queue = (unsaved.current = { latest: 0, acknowledged: new Set<string>(), reset: false });
@@ -1257,7 +1263,7 @@ export function usePhoneConversation(
         });
       // Nothing left in the outbox and nothing being written to it: the next
       // screen of this chat need not read the disk to open.
-      else if (memoryKey !== null && outboxKnown) quietOutboxes.add(memoryKey);
+      else if (memoryKey !== null && outboxKnown && chatOpens.get(memoryKey) === openNumber) quietOutboxes.add(memoryKey);
       actionRequests.current.clear();
       abandonThreadChanges(switches, appCopy.phone.conversations.usePhoneConversation.conversationClosed);
       for (const settle of takingBack.values()) settle({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationClosed });
