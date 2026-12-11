@@ -4,24 +4,24 @@ import { createHash } from 'node:crypto'
 // exports no path to this file, so it is read by its place in node_modules.
 import { claudeCodeVersion as SDK_CLAUDE_CODE_VERSION } from '../../../../node_modules/@anthropic-ai/claude-agent-sdk/package.json'
 import type { ContainerImagePlan } from '../../../shared/containers'
-import { copy } from '../../../shared/copy'
 import { hexToken, NODE_RUNTIME_REL, plainToken, serverTreeName } from '../../hosts/remote-install'
 import { LOGINS_ROOT } from './container-logins'
 import { REPOS_ROOT } from './container-repos'
 
-// Studio's image for a container (docs/design/container-chats.md): written
-// here from the agents the person has set up in Studio, at the versions this
-// build of Studio pins, built on the container's host the first time it is
-// needed there, and tagged by a digest of what went into it. Docker keeps it,
-// so every later container on that host with the same agents starts at once,
-// and a changed set of agents (or an app update that moves a version) builds
-// a new one beside the old (the old one is Docker's to prune, never Studio's).
+// Studio's image for a container (docs/design/container-chats.md): the base
+// system (a pinned Debian with Node, git, the GitHub CLI and what agents reach
+// for) and BuildDog's server, with no agent CLI in it. It is written here,
+// built on the container's host the first time that it is needed there, and
+// tagged by a digest of what went into it, so it changes only with the base
+// or with the app's version. Docker keeps it, so every later container on that
+// host starts at once, and an app update builds a new one beside the old (the
+// old one is Docker's to prune, never Studio's).
 //
-// One layer per agent, in a fixed order after the base, so adding or
-// dropping an agent rebuilds only the layers after it. BuildDog's own server
-// and the pinned Node it runs on are the last layers (`withServerLayer`), so
-// an app update rebuilds only those, once on each host, and a container that
-// starts from the image has its server there already.
+// BuildDog's own server and the pinned Node it runs on are the last layers
+// (`withServerLayer`), so an app update rebuilds only those, once on each
+// host, and a container that starts from the image has its server there
+// already. The agent CLIs are installed when a chat needs one, into a cache
+// at each place (container-agents.ts), not into the image.
 
 export const IMAGE_REPOSITORY = 'sprintengine-studio-agent'
 
@@ -134,56 +134,10 @@ export function containerAgentFor(binary: string): string | null {
 /** Commands every image has already (a plain shell agent runs `sh`): nothing to install, nothing to refuse. */
 export const IMAGE_BASE_COMMANDS: ReadonlySet<string> = new Set(['sh', 'bash', 'node', 'npm', 'git', 'gh'])
 
-/**
- * The image for the agent CLIs set up on this computer: each registered agent
- * whose command was found (`installed`, keyed by its id), by the command it
- * runs. One whose check gave no answer (it failed, or the CLI was being
- * updated) refuses the lot, in words: an image of a guess would differ from
- * the next one, and build an image for nothing.
- */
-export function imageForSetUp(
-  entries: ReadonlyArray<{ id: string; displayName: string; binary?: string | null }>,
-  installed: Readonly<Record<string, { installed?: boolean } | undefined>>,
-  server?: ImageServer | null,
-): ContainerImage {
-  const clis = new Set<string>()
-  const without = new Set<string>()
-  const unknown: string[] = []
-  for (const entry of entries) {
-    if (!entry.binary) continue
-    const found = installed[entry.id]
-    if (!found) {
-      unknown.push(entry.displayName)
-      continue
-    }
-    if (!found.installed || IMAGE_BASE_COMMANDS.has(entry.binary)) continue
-    const cli = containerAgentFor(entry.binary)
-    if (cli) clis.add(cli)
-    else without.add(entry.displayName)
-  }
-  if (unknown.length > 0)
-    throw new Error(copy.main.environments.container.containerImage.couldNotTellWhetherSetUp(unknown))
-  return imageFor([...clis], [...without], server)
-}
-
 const lines = (...each: string[]) => each.join('\n')
 
-/**
- * The Dockerfile for these agents (`containerAgentFor` ids, any order).
- * `without` names agents set up in Studio that have no Linux build Studio can
- * install: left out, and said so.
- */
-export function imageFor(
-  clis: readonly string[],
-  without: readonly string[] = [],
-  server?: ImageServer | null,
-): ContainerImage {
-  const wanted = new Set(clis)
-  const installed = AGENTS.filter((agent) => wanted.has(agent.cli))
-  const refused: ContainerImage['refused'] = [...new Set(without)].sort().map((name) => ({
-    cli: name,
-    why: copy.main.environments.container.containerImage.hasNoLinuxBuildBuildDog(name),
-  }))
+/** The image a container gets: the base system, and BuildDog's server as its last layers when there is one. */
+export function containerImage(server?: ImageServer | null): ContainerImage {
   // not-copy-block: The Dockerfile is read by Docker and its digest names the image, so its lines are not words that the app shows.
   const dockerfile = lines(
     "# Studio's image for a container: written by Studio (container-image.ts), not edited.",
@@ -200,14 +154,7 @@ export function imageFor(
     ' && echo "$sum  /tmp/gh.tgz" | sha256sum -c - \\',
     ` && tar -xzf /tmp/gh.tgz -C /tmp && mv /tmp/gh_${GH.version}_linux_$arch/bin/gh /usr/local/bin/gh && rm -rf /tmp/gh*`,
     '',
-    // One layer each, so a changed set rebuilds only from the first difference.
-    ...installed.map((agent) =>
-      'npm' in agent
-        ? `RUN npm install -g "${agent.npm}@${agent.version}" && npm cache clean --force`
-        : `RUN mkdir -p /opt/${agent.dir} && HOME=/opt/${agent.dir} bash -o pipefail -c '${agent.script}' </dev/null && ln -sf /opt/${agent.dir}/${agent.linkFrom} /usr/local/bin/${agent.binary} && chmod -R a+rX /opt/${agent.dir}`,
-    ),
-    '',
-    '# The CLIs are pinned here: they do not update themselves inside a container that is kept.',
+    '# The agent CLIs that a container is given are pinned: they do not update themselves inside it.',
     'ENV DISABLE_AUTOUPDATER=1',
     '',
     "# Agents run as the image's own unprivileged user, which owns where the logins volume is",
@@ -223,16 +170,7 @@ export function imageFor(
     'CMD ["sleep", "infinity"]',
     '',
   )
-  const image: ContainerImage = {
-    tag: tagFor(dockerfile),
-    dockerfile,
-    agents: installed.map((agent) => ({
-      cli: agent.cli,
-      name: agent.name,
-      version: 'npm' in agent ? agent.version : copy.main.environments.container.containerImage.theNewestWhenTheImage,
-    })),
-    refused,
-  }
+  const image: ContainerImage = { tag: tagFor(dockerfile), dockerfile, agents: [], refused: [] }
   return server ? withServerLayer(image, server) : image
 }
 

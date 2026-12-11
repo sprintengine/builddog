@@ -2436,11 +2436,8 @@ export const en = {
       container: {
         // src/main/environments/container/container-image.ts
         containerImage: {
-          couldNotTellWhetherSetUp: (agents: string[]) =>
-            `BuildDog could not tell whether ${agents.join(', ')} ${agents.length === 1 ? 'is' : 'are'} set up on this computer, so it cannot work out a container's image. Try again in a moment.`,
           hasNoLinuxBuildBuildDog: (name: unknown) =>
             `${name} has no Linux build BuildDog can install, so a container cannot run it.`,
-          theNewestWhenTheImage: 'the newest when the image was built',
         },
         // src/main/environments/container/container-places.ts
         containerPlaces: {
@@ -2687,8 +2684,6 @@ export const en = {
         },
         // src/main/environments/ssh/desktop-ssh.ts
         desktopSsh: {
-          buildDogCouldNotTellWhich: (reason: unknown) =>
-            `BuildDog could not tell which agents are set up on this computer (${reason}), so it cannot work out a container's image. Try again in a moment.`,
           buildDogServerIsRestarting: 'BuildDog server is restarting.',
           thisMac: 'this Mac',
           thisComputer: 'this computer',

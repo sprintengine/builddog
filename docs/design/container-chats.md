@@ -202,30 +202,18 @@ fails for want of a GitHub sign-in points to that button.
 
 ## The image
 
-Written by BuildDog (`container/container-image.ts`) from the agent CLIs set
-up on this computer (what Settings › Agents shows as installed), and built on
-the container's host. A base layer (Node 22 pinned by digest, git, ripgrep,
-and the GitHub CLI checked against its published digest), then one layer per
-agent in a fixed order, so a changed set rebuilds only from its first
-difference. Claude Code, Codex, OpenCode and Grok are npm packages at the
-versions this build of BuildDog pins. Claude Code's version is not a pin of
-its own: it is the one that the Agent SDK in this build names as its pair
-(`claudeCodeVersion` in the SDK's package). The server in the container
-drives Claude Code through that SDK, and the SDK ends a session with a Claude
-Code older than it expects, so an image with its own pin would stop every
-chat once the SDK moved past it. An SDK update changes the Dockerfile, and so
-the tag, and the next container on each host gets a new image with no step
-by hand. Cursor, Kimi Code and Muse install only
-with their own scripts, which take the newest build when the image is built.
-Each script installs under `/opt`, outside
-the home volume, which a new image would never reach. An agent with no Linux
-build at all is left out and said so. The image is tagged by a digest of its
-Dockerfile, so a changed set builds a new one and an unchanged one is reused. Containers that are made together at one place share one build of the image. When which agents
-are set up cannot be told (a check failed, or a CLI was being updated), no
-image is worked out and the chat's start says why, rather than build one of
-a guess.
+Written by BuildDog (`container/container-image.ts`) and built on the
+container's host. It is slim: a base layer (Node 22 pinned by digest, git,
+ripgrep, and the GitHub CLI checked against its published digest), then
+BuildDog's server (below), and no agent CLI (owner ruling 2026-12-11). The
+image is tagged by a digest of its Dockerfile, which does not depend on which
+agents are set up on this computer, so it changes only with the base or with
+the app's version, and an unchanged one is reused. Containers that are made
+together at one place share one build of the image. Until 2026-12-11 the
+image held every agent CLI that the person had set up, one layer each; one
+with six agents was about 3.8 GB and took four minutes to build.
 
-**BuildDog's server is the image's last layers.** After the agents come the
+**BuildDog's server is the image's last layers.** After the base come the
 pinned Node, then this version's server tree, each copied into
 `/opt/sprintengine-studio` (owned by the agent's user, as an SSH machine's
 install directory is; outside the home volume, which would hide it), and then
@@ -250,7 +238,8 @@ keeps its install in its home, as before. After an app update, a container's
 server is installed again in the image's folder, as on an SSH machine, until
 the container is rebuilt.
 
-A container made before the set or a version changed keeps its image. A chat's
+A container made before an app update keeps its image. One made from an older
+image that holds its agents keeps working as it is, with those agents. A chat's
 own container is made on the image of its day and goes with its chat. A
 container made by hand was offered **Rebuild** until 2026-12-09; nothing
 makes one again now.

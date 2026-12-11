@@ -14,9 +14,7 @@ import { defaultUserModuleRoot } from '../../modules/user-module-registry'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { containerPlacesNow } from '../container/container-places'
 import { startChatContainerRest, type ChatContainerRestDeps } from '../container/chat-container-rest'
-import { imageForSetUp, type ContainerImage } from '../container/container-image'
-import { detectAgentCliAvailability } from '../../cli-availability'
-import { listPluginRegistryEntries } from '../../plugin-registry-instance'
+import { containerImage, type ContainerImage } from '../container/container-image'
 import { channelForVersion } from '../../update-channel-store'
 import { readStudioEnv } from '../../../shared/studio-env'
 import type { ShellServerLink } from '../../server-supervisor/remote-core'
@@ -99,23 +97,11 @@ export function createDesktopSsh(deps: {
   })
   // Containers (docs/design/container-chats.md): each one a saved machine of
   // the list above, reached over `docker exec` on its host.
-  // The image a container gets: the agent CLIs set up on this computer (what
-  // Settings › Agents shows as installed), each by the command it runs, and
-  // this build's server as its last layers.
+  // The image a container gets: the base system and this build's server as
+  // its last layers. The agent CLIs are not in it (container-agents.ts).
   const agentImage = async (): Promise<ContainerImage> => {
-    const installed = await detectAgentCliAvailability().catch((error: unknown) => {
-      throw new Error(
-        copy.main.environments.ssh.desktopSsh.buildDogCouldNotTellWhich(
-          error instanceof Error ? error.message : String(error),
-        ),
-      )
-    })
     const tree = sshEnvironments.serverTree()
-    return imageForSetUp(
-      listPluginRegistryEntries(),
-      installed,
-      tree ? { version: deps.version, digest: tree.digest } : null,
-    )
+    return containerImage(tree ? { version: deps.version, digest: tree.digest } : null)
   }
   const hostLabel = (host: ContainerHost): string =>
     host.kind === 'local'
