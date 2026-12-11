@@ -151,7 +151,6 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'dog', label: words.dogSettingsTab.startAgents, terms: 'permissions launch' },
   { tab: 'dog', label: words.dogSettingsTab.messageOtherChats, terms: 'permissions send' },
   { tab: 'dog', label: words.dogSettingsTab.stopChats, terms: 'permissions interrupt' },
-  { tab: 'dog', label: words.dogSettingsTab.mergePullRequests, terms: 'permissions pr' },
   { tab: 'worktrees', label: words.worktreesSettingsTab.pool },
   { tab: 'worktrees', label: words.worktreesSettingsTab.reuseWorktreesForNewChats },
   { tab: 'worktrees', label: words.worktreesSettingsTab.readyWorktreesToKeep },

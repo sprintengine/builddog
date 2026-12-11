@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Removed (Dog's merge switch)
+
+- `DogSettings.mergePullRequests`. Dog has no switch for merging pull
+  requests, so the launch settings no longer carry one. No version moved: a
+  reader takes a missing member as its default. A BuildDog from now on drops the member from a patch that an
+  older window sends and from settings stored by an older build. An older
+  BuildDog keeps the value that it stored until it is updated.
+
 ### Added (a chat in a fresh container of its own)
 
 - `STUDIO_CHAT_CONTAINERS_CAPABILITY` (`chat-containers`). A BuildDog that

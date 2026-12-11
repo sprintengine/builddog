@@ -882,14 +882,18 @@ chat of the window's own BuildDog's that sees and runs the person's agents throu
 asks for his chat (`dog.chat`, `packages/studio-protocol/src/dog.ts`, capability `dog`, an owner's) and opens it by its
 address (`src/renderer/src/studio/dogChat.ts`, the button in `src/renderer/src/components/dog/DogSidebarButton.tsx`).
 The BuildDog finds his chat by the mark on its agent's record, or makes it the first time through the normal launch, in
-the `dog` folder in the home's `.builddog`, at Auto (`src/server/core/studio-dog.ts`). His prompt and his notes (`notes.md` in that folder,
+the `dog` folder in the home's `.builddog`, at Auto (`src/server/core/studio-dog.ts`). With no model chosen he starts
+on Claude Code where it is installed, else on Codex (`dogDefaultModel`, from the server's CLI detection). A model chosen
+on his chat's CLI is switched to as the chat's model picker does; one on another CLI, or his CLI gone, makes his button
+start a new chat, and the old one loses his mark. His prompt and his notes (`notes.md` in that folder,
 which he edits himself) reach him as standing instructions each time his chat starts, where a project's knowledge base
 does (`src/shared/dog.ts`). His settings ride in the launch settings (`AgentLaunchSettings.dog`; Settings in
 `src/renderer/src/components/settings/DogSettingsTab.tsx`): his model (pinned ids in `src/shared/cli-model-catalog.ts`),
-the floor above which his Claude chat auto-compacts (`src/main/conversation-auto-compact.ts`), and four switches. A
+the floor above which his Claude chat auto-compacts (`src/main/conversation-auto-compact.ts`), and three switches. A
 switch that is off is refused where his tool calls are handled (`holdDogToSettings` in
-`src/server/core/studio-gateway.ts`); one that is on runs without a card (`chatApproves` in
-`src/main/conversation-runtime.ts`). Other agents ask him with `dog.message` (`src/main/automation/dog-tools.ts`), which
+`src/server/core/studio-gateway.ts`); a launch with Start agents on runs without a card (`chatApproves` in
+`src/main/conversation-runtime.ts`). He has no switch for merging pull requests (owner ruling 2026-12-11): his prompt
+has him show the person a card to press (`surface.ask`, `surface.show`) when he wants one merged. Other agents ask him with `dog.message` (`src/main/automation/dog-tools.ts`), which
 an agent he started, at any depth, may not call (`viaDog`, passed down by `gatewayCallerStarter` in
 `src/main/automation/launch-permission-cap.ts`). The phone has no button for him.
 Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`.

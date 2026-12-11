@@ -19,7 +19,7 @@ import {
 import { conversationProviderForCli } from '../../../../shared/conversation-harness'
 import type { AgentCli } from '../../../../shared/workspace'
 import { agentSettingsApi } from '../../studio/agentSettings'
-import { windowClaudeSignedIn, windowServesDog } from '../../studio/dogChat'
+import { windowInstalledClis, windowServesDog } from '../../studio/dogChat'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showToast } from '../../store/toastStore'
 import { isImeKey } from '../../utils/imeKey'
@@ -34,13 +34,12 @@ const SWITCH_LABELS: ReadonlyArray<[DogSwitch, string]> = [
   ['startAgents', words.startAgents],
   ['messageChats', words.messageOtherChats],
   ['stopChats', words.stopChats],
-  ['mergePullRequests', words.mergePullRequests],
 ]
 
 export function DogSettingsTab(): JSX.Element {
   const [served, setServed] = useState<boolean | null>(null)
   const [stored, setStored] = useState<DogSettings | undefined>(undefined)
-  const [claudeSignedIn, setClaudeSignedIn] = useState(true)
+  const [installedClis, setInstalledClis] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     let live = true
@@ -51,8 +50,8 @@ export function DogSettingsTab(): JSX.Element {
       void agentSettingsApi.launchSettingsGet().then((snapshot) => {
         if (live) setStored(snapshot.settings.dog)
       })
-      void windowClaudeSignedIn().then((signedIn) => {
-        if (live) setClaudeSignedIn(signedIn)
+      void windowInstalledClis().then((installed) => {
+        if (live) setInstalledClis(installed)
       })
     })
     const stop = agentSettingsApi.onLaunchSettingsChanged((record) => setStored(record.settings.dog))
@@ -86,10 +85,7 @@ export function DogSettingsTab(): JSX.Element {
     <section className="space-y-3 pt-2">
       <SettingsSectionTitle>{words.dog}</SettingsSectionTitle>
       <SettingCard>
-        <DogModelRow
-          model={settings.model ?? dogDefaultModel(claudeSignedIn)}
-          onChange={(model) => update({ model })}
-        />
+        <DogModelRow model={settings.model ?? dogDefaultModel(installedClis)} onChange={(model) => update({ model })} />
         <FloorRow
           value={settings.compactFloorTokens}
           onCommit={(compactFloorTokens) => update({ compactFloorTokens })}
@@ -112,7 +108,6 @@ function effectiveNulls(settings: DogSettings | undefined): DogSettings {
     startAgents: null,
     messageChats: null,
     stopChats: null,
-    mergePullRequests: null,
     ...settings,
   }
 }

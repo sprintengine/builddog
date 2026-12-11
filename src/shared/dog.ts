@@ -9,12 +9,13 @@
  *
  * His settings (`DogSettings`, kept in the launch settings) say which model his
  * chat starts on, the size above which it compacts before its cache goes cold,
- * and four switches for what he may do without asking. A switch that is off is
+ * and three switches for what he may do without asking. A switch that is off is
  * enforced where his tool calls are handled: the gateway refuses the call
- * (`dogSwitchForTool`). A switch that is on lets the call run without a card
- * in his chat (`dogApprovesUnasked`), where Auto would otherwise ask. Merging
- * has no gateway tool, since he merges with `gh pr merge` in his shell, so its
- * switch works on that command alone.
+ * (`dogSwitchForTool`). Start agents, when it is on, also lets a launch run
+ * without a card in his chat (`dogApprovesUnasked`), where Auto would otherwise
+ * ask. He has no switch for merging pull requests, because he belongs to no
+ * one project (owner ruling 2026-12-11). When he wants something merged, or
+ * wants the person to do or decide something, he shows them a card to press.
  *
  * String-only, no Node `path`, so the renderer, main and the server share it.
  */
@@ -22,12 +23,7 @@ import type { DogSettings } from '../../packages/studio-protocol/src/public'
 import { STUDIO_HOME_DIR } from './data-folder-names'
 import { pathJoin } from './paths'
 import { PINNED_MODELS } from './cli-model-catalog'
-import {
-  AGENT_LAUNCHING_GATEWAY_TOOLS,
-  approvalInput,
-  isAgentLaunchingGatewayTool,
-  mcpCallOf,
-} from './conversation/approvalRules'
+import { AGENT_LAUNCHING_GATEWAY_TOOLS, isAgentLaunchingGatewayTool, mcpCallOf } from './conversation/approvalRules'
 import type { PermissionModeRequest } from './conversation/permissionModes'
 import { inferConversationToolKind } from './conversation/toolKind'
 
@@ -62,16 +58,15 @@ export const DOG_COMPACT_FLOOR_MIN = 10_000
 export const DOG_COMPACT_FLOOR_MAX = 1_000_000
 
 /** What he may do without asking. */
-export type DogSwitch = 'startAgents' | 'messageChats' | 'stopChats' | 'mergePullRequests'
+export type DogSwitch = 'startAgents' | 'messageChats' | 'stopChats'
 
-export const DOG_SWITCHES: readonly DogSwitch[] = ['startAgents', 'messageChats', 'stopChats', 'mergePullRequests']
+export const DOG_SWITCHES: readonly DogSwitch[] = ['startAgents', 'messageChats', 'stopChats']
 
-/** Starting agents and messaging chats are what he is for; stopping work and merging are the person's until they say. */
+/** Starting agents and messaging chats are what he is for; stopping work is the person's until they say. */
 export const DOG_SWITCH_DEFAULTS: Readonly<Record<DogSwitch, boolean>> = {
   startAgents: true,
   messageChats: true,
   stopChats: false,
-  mergePullRequests: false,
 }
 
 export type EffectiveDogSettings = {
@@ -90,9 +85,21 @@ export function effectiveDogSettings(settings: DogSettings | null | undefined): 
   }
 }
 
-/** The model his chat starts on when nobody chose one: Opus 5.5 where Claude is signed in, else GPT 6.2 Sol. */
-export function dogDefaultModel(claudeSignedIn: boolean): { cli: string; model: string } {
-  const pinned = claudeSignedIn ? PINNED_MODELS.opus55 : PINNED_MODELS.gpt62Sol
+/**
+ * The model his chat starts on when nobody chose one, from the agent CLIs that
+ * are installed on the machine that runs him: Opus 5.5 where Claude Code is
+ * installed, else GPT 6.2 Sol where Codex is. With neither, Opus 5.5, and the
+ * launch says that Claude Code is not installed. `installed` maps a CLI's id to
+ * whether its command was found; a CLI that could not be checked is absent.
+ */
+export function dogDefaultModel(installed: Readonly<Record<string, boolean | undefined>>): {
+  cli: string
+  model: string
+} {
+  const pinned =
+    installed[PINNED_MODELS.opus55.cli] !== true && installed[PINNED_MODELS.gpt62Sol.cli] === true
+      ? PINNED_MODELS.gpt62Sol
+      : PINNED_MODELS.opus55
   return { cli: pinned.cli, model: pinned.model }
 }
 
@@ -135,7 +142,6 @@ const NO_CHOICES: DogSettings = {
   startAgents: null,
   messageChats: null,
   stopChats: null,
-  mergePullRequests: null,
 }
 
 /** His settings as stored, from any payload; undefined when nothing was ever chosen. */
@@ -169,48 +175,17 @@ export function dogSwitchForTool(name: string): DogSwitch | null {
 }
 
 /**
- * A shell command that merges a pull request and does nothing else: `gh pr
- * merge` with plain arguments, so no second command can ride along on the
- * approval it gets. Two of its flags are left to the person: `--admin`, which
- * merges past the branch's protection, and `--body-file` (`-F`), which puts a
- * file from this machine into the merge commit.
- */
-export function isPullRequestMergeCommand(command: unknown): boolean {
-  const text = Array.isArray(command)
-    ? command.every((part) => typeof part === 'string')
-      ? command.join(' ')
-      : ''
-    : typeof command === 'string'
-      ? command
-      : ''
-  // Spaces and tabs only between the words: a new line would start a second command.
-  if (!/^[ \t]*gh[ \t]+pr[ \t]+merge(?:[ \t]+[\w#./:=@-]+)*[ \t]*$/u.test(text)) return false
-  // The two long flags, and `F` in a run of short flags.
-  return !text
-    .trim()
-    .split(/\s+/u)
-    .some((part) => /^--(?:ad|body-)/u.test(part) || /^-[A-Za-z]*F/u.test(part))
-}
-
-/**
  * Whether a request in his chat runs without a card because one of his
- * switches says so: a gateway tool that starts an agent with Start agents on,
- * and a pull request merge with Merge on. Never a request the runtime says a
- * person has to answer, nor a question or a plan.
+ * switches says so: a gateway tool that starts an agent, with Start agents on.
+ * Never a request the runtime says a person has to answer, nor a question or a
+ * plan.
  */
 export function dogApprovesUnasked(request: PermissionModeRequest, settings: EffectiveDogSettings): boolean {
   if (request.requestKind && request.requestKind !== 'tool') return false
   if (request.mustAsk || request.defaultToNo) return false
-  const kind = request.toolKind ?? inferConversationToolKind(request.action)
-  if (kind === 'mcp') {
-    const call = mcpCallOf(request.action)
-    return settings.startAgents && call !== null && isAgentLaunchingGatewayTool(call.server, call.tool)
-  }
-  if (kind === 'command') {
-    const input = approvalInput(request.input)
-    return settings.mergePullRequests && isPullRequestMergeCommand(input.command ?? input.cmd)
-  }
-  return false
+  if ((request.toolKind ?? inferConversationToolKind(request.action)) !== 'mcp') return false
+  const call = mcpCallOf(request.action)
+  return settings.startAgents && call !== null && isAgentLaunchingGatewayTool(call.server, call.tool)
 }
 
 // not-copy-block: lines of Dog's prompt, which his agent reads as its input.
@@ -218,7 +193,6 @@ const SWITCH_LINES: Readonly<Record<DogSwitch, string>> = {
   startAgents: 'start agents and chats (agent.launch, conversation.create, subagent.start and the like)',
   messageChats: 'send messages to other chats (conversation.send)',
   stopChats: "stop other chats' turns or put chats away (conversation.interrupt, subagent.cancel, conversation.settle)",
-  mergePullRequests: 'merge pull requests (gh pr merge)',
 }
 
 /**
@@ -247,6 +221,10 @@ export function dogInstruction(input: {
       ? 'Ask the person first, in your reply, before you do any of these. BuildDog refuses the call if you try, ' +
         `and the person can allow it in Settings, under Dog:\n${asked.join('\n')}`
       : '',
+    'You do not merge pull requests yourself. When you want a pull request merged, or want the person to do or ' +
+      'decide something, show them a card to press with the surface tools: surface.ask when you need their answer ' +
+      'before you go on, which waits and returns the button that they pressed, or surface.show for a card that ' +
+      'stays in your chat, whose presses reach you as your next message. Say on the card what each button does.',
     'Messages that you send to other chats arrive headed as yours. Never set up two agents to message each other ' +
       'back and forth, and never ask an agent to message you: an agent that you started cannot reach you.',
     `Your notes are in ${input.notesPath}. They are your memory between chats. When the person tells you ` +

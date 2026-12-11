@@ -11434,7 +11434,6 @@ export const en = {
       startAgents: 'Start agents',
       messageOtherChats: 'Message other chats',
       stopChats: 'Stop chats',
-      mergePullRequests: 'Merge pull requests',
       model: 'Model',
       compactHisChatAbove: 'Compact his chat above this many tokens',
       onlyAClaudeChatCompacts: 'Only a Claude chat compacts before its cache expires.',
@@ -16361,7 +16360,6 @@ export const en = {
         startAgents: 'start agents',
         messageChats: 'message other chats',
         stopChats: 'stop chats',
-        mergePullRequests: 'merge pull requests',
       },
       // src/server/core/studio-cli-runtimes.ts
       studioCliRuntimes: {
