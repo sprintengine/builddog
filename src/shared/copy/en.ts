@@ -11444,7 +11444,6 @@ export const en = {
       startAgents: 'Start agents',
       messageOtherChats: 'Message other chats',
       stopChats: 'Stop chats',
-      mergePullRequests: 'Merge pull requests',
       model: 'Model',
       compactHisChatAbove: 'Compact his chat above this many tokens',
       onlyAClaudeChatCompacts: 'Only a Claude chat compacts before its cache expires.',
@@ -11804,7 +11803,8 @@ export const en = {
       signInToGitHub: 'Sign in to GitHub',
       signInToGitHubOn: (where: string) => `Sign in to GitHub for the containers on ${where}`,
       signingInToGitHub: 'Signing in to GitHub',
-      noChatOwnsIt: 'No chat owns it. This happens when BuildDog stops while a chat is being started in it.',
+      noChatOwnsIt:
+        'No chat owns it. This happens when its chat is deleted on another device, or when BuildDog stops while a chat is being started in it.',
       delete: 'Delete',
       deleteIt: (label: string) => `Delete ${label}`,
     },
@@ -16371,7 +16371,6 @@ export const en = {
         startAgents: 'start agents',
         messageChats: 'message other chats',
         stopChats: 'stop chats',
-        mergePullRequests: 'merge pull requests',
       },
       // src/server/core/studio-cli-runtimes.ts
       studioCliRuntimes: {

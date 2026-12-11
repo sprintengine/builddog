@@ -1209,6 +1209,12 @@ can run is `providers:read`; a title or a commit message is
 `command` (in `cliRuntimes` or `runtime`), and names a commit message's
 checkout only inside the folders the BuildDog knows. The desktop's own windows,
 Settings included, reach all of them only this way: their window IPC is gone.
+Dog's settings (`AgentLaunchSettings.dog`) lost the member `mergePullRequests`
+on 2026-12-11, since Dog has no merge switch. No version moved: a BuildDog
+drops the member from a patch that an older window sends and from settings
+that an older build stored, and an older window that reads settings without it
+shows its own default, off. An older BuildDog keeps the value that it stored
+until it is updated.
 An update's answer (`cliRuntimes.update`) carries optional members since
 2026-11-29: `outcome` (`updated`, `up_to_date`, `unchanged`, `manual`,
 `failed`), the `command` that ran, the `manualCommand` to run by hand, and

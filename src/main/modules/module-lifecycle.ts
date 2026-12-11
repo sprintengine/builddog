@@ -794,6 +794,9 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
         // Kept for the next start even when applying it now fails.
         const applied = await deps.applyEnablement(overrides).catch(failed)
         if (!applied.ok) return { ok: false, message: applied.message }
+        // A switch changes what a window offers (a machine's panels in the
+        // pane's "+" menu), so the windows are told, as for an install.
+        changed()
         const view = deps.view()
         const manifest = view?.manifests().find((candidate) => candidate.id === moduleId)
         return { ok: true, module: view && manifest ? summarize(view, manifest) : null }

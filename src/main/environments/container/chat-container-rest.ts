@@ -23,6 +23,13 @@ import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
 // running: stopping its container would lose what it asked. So does a
 // message kept to send later, or a resume set for when a usage limit resets:
 // the server in the container holds them, and stopping it would drop them.
+//
+// A chat can be deleted through its container's own server, from a paired
+// desktop or the phone, which leaves the container behind. When that server
+// answers and no longer lists the chat, no chat owns the container: its
+// record forgets the chat, so that Settings lists it with Delete, and it is
+// stopped. Nothing is removed. A server that does not answer, or a list that
+// could not be read, changes nothing.
 
 export const CHAT_CONTAINER_REST = {
   idleMs: 30 * 60_000,
@@ -41,15 +48,19 @@ export type RestingChat = {
   working: boolean
 }
 
-/** Whether a chat's container is stopped now, from how its chat stands and when it was last connected here. */
+/**
+ * Whether a chat's container is stopped now, from how its chat stands and
+ * when it was last connected here. `chat` is null when its server answered
+ * and does not list it: the chat is gone, and no chat owns the container.
+ */
 export function restDecision(
   chat: RestingChat | null,
   upSince: number,
   now: number,
   timing: Pick<typeof CHAT_CONTAINER_REST, 'idleMs' | 'settledMs'> = CHAT_CONTAINER_REST,
-): 'stop' | 'keep' {
-  // A chat its server does not list (being started, or gone another way) is left as it is.
-  if (!chat || chat.working) return 'keep'
+): 'stop' | 'keep' | 'gone' {
+  if (!chat) return 'gone'
+  if (chat.working) return 'keep'
   if (chat.settledAt !== null) return now - Math.max(chat.settledAt, upSince) >= timing.settledMs ? 'stop' : 'keep'
   return now - Math.max(chat.activityAt ?? 0, upSince) >= timing.idleMs ? 'stop' : 'keep'
 }
@@ -79,6 +90,8 @@ export type ChatContainerRestDeps = {
   list(): SavedSshEnvironment[]
   /** The container's server, through main's own connection to it; null when it is not connected. */
   connection(id: string): {
+    /** The environment id that the server answered as. */
+    environmentId: string | null
     owner: {
       request(method: 'workspaces.list', params: Record<string, never>): Promise<{ workspaces: Listed['workspaces'] }>
       request(
@@ -93,6 +106,8 @@ export type ChatContainerRestDeps = {
   /** Hear each use that a window reports (the chat is open there): it counts as just used. */
   onUsed?(listener: (id: string) => void): void
   stop(id: string): Promise<{ ok: boolean }>
+  /** Write down that no chat owns the container any more: its chat is gone from its server. */
+  disown(id: string): void
   now?(): number
   log?(message: string): void
   timing?: Partial<typeof CHAT_CONTAINER_REST>
@@ -107,11 +122,13 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
   deps.onUsed?.((id) => upSince.set(id, now()))
   let checking: Promise<void> | null = null
   const checkOne = async (saved: SavedSshEnvironment): Promise<void> => {
+    // A container whose chat is still being started names no chat yet, so it is never asked about one.
     const workspaceId = saved.container?.chat?.workspaceId
     if (!workspaceId || saved.container?.stopped || saved.container?.provisioning) return
     const connection = deps.connection(saved.id)
     if (!connection) return
     if (!upSince.has(saved.id)) upSince.set(saved.id, now())
+    // Both lists must be read for an answer: a request that fails throws, and nothing changes.
     const [workspaces, conversations, work] = await Promise.all([
       connection.owner.request('workspaces.list', {}),
       connection.owner.request('conversation.list', {}),
@@ -124,8 +141,20 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
     })
     const pending = work.messages > 0 || work.resumes > 0
     const chat = listed && pending ? { ...listed, working: true } : listed
-    if (restDecision(chat, upSince.get(saved.id)!, now(), timing) !== 'stop') return
-    deps.log?.(`Stopping ${saved.container!.name}: its chat is ${chat?.settledAt !== null ? 'settled' : 'idle'}.`)
+    const decision = restDecision(chat, upSince.get(saved.id)!, now(), timing)
+    if (decision === 'keep') return
+    if (decision === 'gone') {
+      // Only the server that the chat was started on can say that it is gone.
+      // Another one answering in the container (a data folder named for
+      // another release of the app) has never held the chat.
+      // A record from before the id was kept cannot tell the two apart, so its
+      // container is left as it is.
+      const startedOn = saved.container?.chat?.environmentId
+      if (!startedOn || connection.environmentId !== startedOn) return
+      deps.log?.(`Stopping ${saved.container!.name}: its chat is no longer on its server, so no chat owns it.`)
+      deps.disown(saved.id)
+    } else
+      deps.log?.(`Stopping ${saved.container!.name}: its chat is ${chat?.settledAt !== null ? 'settled' : 'idle'}.`)
     const stopped = await deps.stop(saved.id)
     if (stopped.ok) upSince.delete(saved.id)
   }
