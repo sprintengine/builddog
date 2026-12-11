@@ -8,9 +8,8 @@ import { rememberedVisualHeight, rememberVisualHeight } from '../../lib/visual/v
 // inside itself.
 //
 // Measuring the document means reading it, so the frame shares this
-// document's origin: the sandbox is `allow-same-origin` and nothing else, as
-// a measured design preview's is (`PreviewFrame`). Without `allow-scripts`
-// nothing in the document can run, so the shared origin has no one to use
+// document's origin: the sandbox is `allow-same-origin` and nothing else.
+// Without `allow-scripts` nothing in the document can run, so the shared origin has no one to use
 // it; and without `allow-top-navigation` or `allow-popups` a link in it,
 // should one survive the sanitizer, cannot take the app anywhere.
 

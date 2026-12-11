@@ -29,7 +29,6 @@ test('the catalogue returns to the Extensions page only when the page opened it'
 
 test('a part reads its news while its own page is on screen, and the Extensions page reads none', () => {
   assert.equal(openExtensionsRow(EXTENSIONS_PAGE_SURFACE_ID, null), null)
-  assert.equal(openExtensionsRow('design', null), 'design')
   assert.equal(openExtensionsRow(EXTENSIONS_CATALOGUE_SURFACE_ID, 'skills'), 'skills')
   assert.equal(openExtensionsRow(EXTENSIONS_CATALOGUE_SURFACE_ID, null), null, 'no view yet reads neither')
   assert.equal(openExtensionsRow('acme.radar', null, new Map([['acme.radar', 'acme']])), 'acme.radar')

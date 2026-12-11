@@ -266,7 +266,12 @@ function scriptOf(config: { startupScriptPath?: string; hostFiles?: Array<{ path
 // An agent launch on a WSL machine, the way the terminal runtime makes one:
 // the host's launch target rides as the last argument, carrying the helper's
 // directories unless a case says otherwise.
-function launchInWsl(cwd: string, sessionId: string, target: WslTarget): ReturnType<typeof getShellLaunchConfig> {
+function launchInWsl(
+  cwd: string,
+  sessionId: string,
+  target: WslTarget,
+  agentContext?: readonly string[],
+): ReturnType<typeof getShellLaunchConfig> {
   return getShellLaunchConfig(
     cwd,
     sessionId,
@@ -283,6 +288,7 @@ function launchInWsl(cwd: string, sessionId: string, target: WslTarget): ReturnT
     undefined,
     undefined,
     { sessionDir: SESSION_DIR, pidDir: PID_DIR, ...target },
+    agentContext ? { agentContext } : undefined,
   )
 }
 
@@ -375,7 +381,11 @@ test("a WSL agent's MCP channel token is exported by its startup script and by n
 test("a WSL agent's host-context document goes into the distribution with its script", () => {
   const cwd = join(temp, 'workspace-context')
   mkdirSync(join(cwd, 'design-system'), { recursive: true })
-  const config = launchInWsl(cwd, 'sid-context', { kind: 'wsl', distro: 'Ubuntu', env: {}, integration: INTEGRATION })
+  // A section that an installed extension added for the project, naming a folder in it.
+  const section = `## Design\n\nA design system is attached at \`${join(cwd, 'design-system')}\`.`
+  const config = launchInWsl(cwd, 'sid-context', { kind: 'wsl', distro: 'Ubuntu', env: {}, integration: INTEGRATION }, [
+    section,
+  ])
   const contextPath = config.hostContextPath ?? ''
   assert.ok(contextPath.startsWith(`${SESSION_DIR}/host-context-`), contextPath)
   const file = config.hostFiles?.find((entry) => entry.path === contextPath)

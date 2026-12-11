@@ -329,8 +329,6 @@ export interface WorkspaceStore
   setTextGenerationEngine: (selection: AgentCliModelSelection | null) => void
   setTextGenerationWritingStyle: (style: Partial<TextGenerationWritingStyle>) => void
   setLastNewChatAgent: (choice: NewChatAgentChoice) => void
-  /** The Design door's viewing scope. Null returns it to following the active workspace. */
-  setDesignProjectScopePath: (path: string | null) => void
   /**
    * Set one project's colour, keyed by `projectColorKey` (utils/projectColor).
    * `'none'` is a stored "no colour"; `null` deletes the override, returning the
@@ -339,12 +337,6 @@ export interface WorkspaceStore
   setProjectColor: (key: string, color: ProjectColorSetting | null) => void
   /** Set one project's icon, keyed by its folder; `null` returns it to the detected one. */
   setProjectIcon: (folderPath: string, icon: ProjectIconSetting | null) => void
-  /**
-   * Stamp a design system as seen, now — the Design door's "New" marker reads
-   * against it. Called AFTER the render that computed the markers, so the visit
-   * that reveals them is the visit that clears them.
-   */
-  markDesignSystemSeen: (bundleId: string, at?: string) => void
   setLastAgentSpawnPermissionPreset: (preset: CliPermissionPreset) => void
   /** The preset spawns on one CLI launch with; `null` returns it to the app-wide default. */
   setCliPermissionPreset: (cli: AgentCli, preset: CliPermissionPreset | null, mode?: string | null) => void

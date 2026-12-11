@@ -1285,20 +1285,18 @@ desktop of any build draws it with nothing new to read.
 `mcp.sync` and `agentConfig.adopt` are an owner's: they write what the agent
 CLIs run. Every BuildDog advertises
 `agent-setup` too, about its own machine; the first builds with it did so only
-in process. `agent-skills` (2026-11-12) adds the skills, design systems and
-cards a BuildDog's agents are given: `skillSources.*` with
-`skillSources.updated`, `skills.*`, `skillPlugins.*`, `workspaceSkills.list`,
-`installedSkills.*`, `agentCapabilities.resolve`, `agentSkills.attach`,
-`designSystem.*` and `cards.run`. Every folder a client that is not an owner
-names, by its path or by an
-id that stands for it (a workspace, a local source, a bundle, a library
-entry's registered folder, a card's workspace), is held to the folders the
-BuildDog knows, on the path it resolves to (where a skill, plugin or bundle is
-written, to the ones such a client may change: never the BuildDog's own
-stores), and the design library, the
-source list and an update check, asked or pushed, show such a client only
-those. A plugin's
-install and uninstall, a bundle's lint (it runs the bundle's own script) and a
+in process. `agent-skills` (2026-11-12) adds the skills and cards a
+BuildDog's agents are given: `skillSources.*` with `skillSources.updated`,
+`skills.*`, `skillPlugins.*`, `workspaceSkills.list`, `installedSkills.*`,
+`agentCapabilities.resolve`, `agentSkills.attach` and `cards.run`. It carried
+the design system methods too until the built-in Design became an extension
+(2026-12-11), and a BuildDog from then on answers them `unknown_method`. Every folder a client that is not an owner names, by its
+path or by an id that stands for it (a workspace, a local source, a card's
+workspace), is held to the folders the BuildDog knows, on the path it resolves
+to (where a skill or plugin is written, to the ones such a client may change:
+never the BuildDog's own stores), and the source list and an update check,
+asked or pushed, show such a client only those. A plugin's install and
+uninstall and a
 card's Go are an owner's. A BuildDog without the desktop's shell beside it (on a
 WSL or SSH machine) answers an installed skill's removal to the Trash in
 words. The `install.module` card verb is gone with extension.json:

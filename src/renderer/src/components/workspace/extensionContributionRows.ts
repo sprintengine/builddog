@@ -3,9 +3,8 @@ import { doorLabelForSurfaceId } from './globalSurface/absentDoorSurface'
 import { EXTENSIONS_CATALOGUE_SURFACE_ID, EXTENSIONS_PAGE_SURFACE_ID } from './extensionsPage'
 
 // The surfaces that are not an installed extension's door: the Extensions
-// page itself, the catalogue it browses, and Design, which the page lists
-// first under its own name.
-const NOT_CONTRIBUTIONS = new Set([EXTENSIONS_PAGE_SURFACE_ID, EXTENSIONS_CATALOGUE_SURFACE_ID, 'design'])
+// page itself and the catalogue it browses.
+const NOT_CONTRIBUTIONS = new Set([EXTENSIONS_PAGE_SURFACE_ID, EXTENSIONS_CATALOGUE_SURFACE_ID])
 
 // An installed door's row on the Extensions page. Its `rowId` is its surface
 // id, which is the one name that its module's door badge, its `notify` targets

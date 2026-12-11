@@ -14,7 +14,6 @@ function surface(id: string, extra: Partial<RegisteredGlobalSurface> = {}): Regi
 test('each installed door is one row, keyed by its surface id, and the app’s own surfaces stay out', () => {
   const rows = extensionContributionRows({
     surfaces: [
-      surface('design', { label: 'Design', Icon }),
       surface('extensions', { label: 'Plugins', Icon }),
       surface('extensions-home'),
       surface('acme.compass', { label: 'Compass', Icon }),

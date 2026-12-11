@@ -79,8 +79,8 @@ test('railBadges', async () => {
     'an unnamed notice falls to the module’s own row via the contributed source map',
   )
   assert.equal(
-    extensionsRowOfNotification(note({ source: 'agents', extensionsRow: 'design' })),
-    'design',
+    extensionsRowOfNotification(note({ source: 'agents', extensionsRow: 'plugins' })),
+    'plugins',
     'an emitter that knows wins',
   )
   assert.equal(extensionsRowOfNotification(note({ source: 'marketplace', extensionsRow: 'skills' })), 'skills')
@@ -91,8 +91,8 @@ test('railBadges', async () => {
   )
   assert.equal(extensionsRowOfNotification(note({ source: 'terminal' })), null, 'a terminal crash badges no row')
   assert.equal(
-    extensionsRowOfNotification(note({ source: 'terminal', extensionsRow: 'design' })),
-    'design',
+    extensionsRowOfNotification(note({ source: 'terminal', extensionsRow: 'skills' })),
+    'skills',
     'any source may name a row',
   )
   assert.equal(CORE_NOTIFICATION_SOURCE_ROWS.agents, undefined, 'the core map has no module rows')
@@ -103,14 +103,14 @@ test('railBadges', async () => {
     [
       ...list,
       note({ id: 'g', source: 'cli', read: true }),
-      note({ id: 'h', source: 'agents', extensionsRow: 'design' }),
+      note({ id: 'h', source: 'agents', extensionsRow: 'plugins' }),
       note({ id: 'i', source: 'agents' }),
     ],
     MODULE_SOURCE_ROWS,
   )
   assert.deepEqual(
     Object.fromEntries(Object.entries(byRow).map(([row, rows]) => [row, rows.map((n) => n.id)])),
-    { design: ['h'], plugins: ['c'], skills: ['i'] },
+    { plugins: ['c', 'h'], skills: ['i'] },
     'every row is present; read rows and rows from other sources do not count',
   )
 
@@ -148,8 +148,7 @@ test('railBadges', async () => {
     extensionsRailBadge({
       rows: {
         plugins: { count: 1, tone: 'accent', label: 'Plugins: 1 new' },
-        design: { count: 2, tone: 'accent', label: 'Design: 2 new' },
-        skills: null,
+        skills: { count: 2, tone: 'accent', label: 'Skills: 2 new' },
       },
     }),
     { count: 3, tone: 'accent', label: '3 new in Extensions' },
@@ -217,7 +216,7 @@ test("a module's notify rows badge only that module's own door rows", () => {
     'the badge claimed the untargeted news',
   )
   assert.equal(
-    extensionsRowOfNotification(moduleRow({ extensionsRow: 'design' })),
+    extensionsRowOfNotification(moduleRow({ extensionsRow: 'plugins' })),
     null,
     'a module row never lands on a fixed row',
   )
@@ -233,7 +232,6 @@ test("a module's notify rows badge only that module's own door rows", () => {
     moduleRows,
   )
   assert.deepEqual(Object.fromEntries(Object.entries(byRow).map(([row, rows]) => [row, rows.map((n) => n.id)])), {
-    design: [],
     plugins: ['c'],
     skills: [],
     'acme.radar': ['a'],

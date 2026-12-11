@@ -1,7 +1,7 @@
 import type * as AgentSkills from './agentSkills'
 import { copy } from '../../../shared/copy'
 
-// A stand-in for the window's skills, design systems and cards
+// A stand-in for the window's skills and cards
 // (`agentSkills.ts`), for tests of what calls it. A test mocks the module with
 // this one:
 //
@@ -11,7 +11,7 @@ import { copy } from '../../../shared/copy'
 // of the same name there, as it stands when the call is made. A suite written
 // when these were the preload's may set them on `window.api` instead, and a
 // member set there is called first. Unset, a call answers as a Studio with no
-// sources, skills or bundles would.
+// sources or skills would.
 
 type Api = AgentSkills.AgentSkillsApi
 
@@ -44,30 +44,6 @@ function blank(): Api {
     agentCapabilities: async () => none as unknown as Awaited<ReturnType<Api['agentCapabilities']>>,
     agentSkillAttach: async () => none,
     ensureDefaultUserSkillsDir: async () => '/Users/dev/.agents/skills',
-    seedDesignSystemBundle: async () =>
-      ({ ok: false, message: copy.studio.agentSkillsDouble.nothingHere }) as Awaited<
-        ReturnType<Api['seedDesignSystemBundle']>
-      >,
-    lintDesignSystemBundle: async () => ({
-      ok: false,
-      kind: 'error',
-      message: copy.studio.agentSkillsDouble.nothingHere,
-    }),
-    readDesignSystemBundle: async (bundleDir) =>
-      ({
-        ok: false,
-        reason: 'missing',
-        path: bundleDir,
-        message: copy.studio.agentSkillsDouble.nothingHere,
-      }) as Awaited<ReturnType<Api['readDesignSystemBundle']>>,
-    listDesignSystemLibrary: async () => ({ entries: [] }),
-    registerDesignSystemFolder: async () => none,
-    forgetDesignSystemFolder: async () => ({ ok: true, forgotten: false }),
-    attachDesignSystemBundle: async () =>
-      ({ ok: false, stage: 'request', message: copy.studio.agentSkillsDouble.nothingHere }) as Awaited<
-        ReturnType<Api['attachDesignSystemBundle']>
-      >,
-    detachDesignSystemBundle: async () => none,
   }
 }
 

@@ -316,10 +316,10 @@ export const STUDIO_PULL_REQUEST_READS_CAPABILITY = 'pull-request-reads' as cons
 export const STUDIO_PULL_REQUEST_CREATE_CAPABILITY = 'pull-request-create' as const
 
 /**
- * The skills, design systems and cards a Studio's agents are given:
- * `skillSources.*`, `skills.*`, `skillPlugins.*`, `workspaceSkills.list`,
- * `installedSkills.*`, `agentCapabilities.resolve`, `agentSkills.attach`,
- * `designSystem.*` and `cards.run`, with `skillSources.updated`.
+ * The skills and cards a Studio's agents are given: `skillSources.*`,
+ * `skills.*`, `skillPlugins.*`, `workspaceSkills.list`, `installedSkills.*`,
+ * `agentCapabilities.resolve`, `agentSkills.attach` and `cards.run`, with
+ * `skillSources.updated`.
  */
 export const STUDIO_AGENT_SKILLS_CAPABILITY = 'agent-skills' as const
 

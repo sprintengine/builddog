@@ -285,7 +285,7 @@
     "fs": 1
   },
   "src/main/terminal-launch.ts": {
-    "fs": 18
+    "fs": 17
   },
   "src/main/terminal-runtime.ts": {
     "setInterval": 1

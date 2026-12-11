@@ -4,14 +4,6 @@ import {
   type AgentCapabilitiesResult,
   type AgentSkillWriteInput,
   type AgentSkillWriteResult,
-  type DesignSystemAttachResult,
-  type DesignSystemAttachSource,
-  type DesignSystemBundleLintRunResult,
-  type DesignSystemBundleReadResult,
-  type DesignSystemDetachResult,
-  type DesignSystemLibraryListResult,
-  type DesignSystemRegisterResult,
-  type DesignSystemScaffoldResult,
   type InstalledSkillRemoveInput,
   type InstalledSkillRemoveResult,
   type InstalledSkillsInput,
@@ -54,11 +46,11 @@ import { followWindowStudioPush } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
 
-// The window's way to the skills, design systems and cards its Studio's agents
-// are given: the Studio protocol's `agent-skills` methods, over the window's
-// own connection, as every other client reaches them. The members keep the
-// names the window has always called them by, so a caller changes only where
-// it imports them from. A follow (`on…`) is kept across reconnects and returns
+// The window's way to the skills and cards its Studio's agents are given: the
+// Studio protocol's `agent-skills` methods, over the window's own connection,
+// as every other client reaches them. The members keep the names the window
+// has always called them by, so a caller changes only where it imports them
+// from. A follow (`on…`) is kept across reconnects and returns
 // its unsubscriber.
 
 export type AgentSkillsApi = {
@@ -87,19 +79,6 @@ export type AgentSkillsApi = {
   agentSkillAttach(input: AgentSkillWriteInput): Promise<AgentSkillWriteResult>
   /** The folder hand-written skills are kept in, made when it is not there yet. */
   ensureDefaultUserSkillsDir(): Promise<string>
-  seedDesignSystemBundle(
-    sourceDir: string | null,
-    targetDir: string,
-    name: string,
-    summary: string,
-  ): Promise<DesignSystemScaffoldResult>
-  lintDesignSystemBundle(bundleDir: string): Promise<DesignSystemBundleLintRunResult>
-  readDesignSystemBundle(bundleDir: string): Promise<DesignSystemBundleReadResult>
-  listDesignSystemLibrary(): Promise<DesignSystemLibraryListResult>
-  registerDesignSystemFolder(folderPath: string): Promise<DesignSystemRegisterResult>
-  forgetDesignSystemFolder(id: string): Promise<{ ok: true; forgotten: boolean }>
-  attachDesignSystemBundle(source: DesignSystemAttachSource, workspaceRoot: string): Promise<DesignSystemAttachResult>
-  detachDesignSystemBundle(workspaceRoot: string): Promise<DesignSystemDetachResult>
 }
 
 const UNSERVED = copy.studio.agentSkills.thisCopyOfBuildDogIs
@@ -174,19 +153,4 @@ export const agentSkillsApi: AgentSkillsApi = {
   agentSkillAttach: ({ workspaceRoot, skillId }) =>
     call('agentSkills.attach', { workspaceFolder: workspaceRoot, skillId, ...commandId() }),
   ensureDefaultUserSkillsDir: async () => (await call('skills.ensureUserFolder', commandId())).folder,
-  seedDesignSystemBundle: (sourceDir, targetDir, name, summary) =>
-    call('designSystem.seed', { sourceFolder: sourceDir, targetFolder: targetDir, name, summary, ...commandId() }),
-  lintDesignSystemBundle: (bundleDir) => call('designSystem.lint', { bundleFolder: bundleDir, ...commandId() }),
-  readDesignSystemBundle: (bundleDir) => call('designSystem.read', { bundleFolder: bundleDir }),
-  listDesignSystemLibrary: () => call('designSystem.library', {}),
-  registerDesignSystemFolder: (folderPath) => call('designSystem.register', { folder: folderPath, ...commandId() }),
-  forgetDesignSystemFolder: (id) => call('designSystem.forget', { id, ...commandId() }),
-  attachDesignSystemBundle: (source, workspaceRoot) =>
-    call('designSystem.attach', {
-      source: source.kind === 'library' ? source : { kind: 'folder', folder: source.path },
-      workspaceFolder: workspaceRoot,
-      ...commandId(),
-    }),
-  detachDesignSystemBundle: (workspaceRoot) =>
-    call('designSystem.detach', { workspaceFolder: workspaceRoot, ...commandId() }),
 }

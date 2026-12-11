@@ -212,8 +212,10 @@ test('terminal-launch', async () => {
   // manifests in agent-launch-render.test.ts, through the same renderer the spawn
   // uses.
 
+  // A document with a section that an installed extension added for the
+  // project, which names a folder in it absolutely.
   const DESIGN_SYSTEM_DOCUMENT = buildHostContextDocument({
-    designSystem: { bundlePath: 'C:/repo/design-system' },
+    extensionSections: ['## Design\n\nA design system is attached at `C:/repo/design-system`.'],
   }) as string
 
   function delivery(overrides: Partial<HostContextDelivery> = {}): HostContextDelivery {
@@ -261,7 +263,7 @@ test('terminal-launch', async () => {
     assert.ok(!bootstrap.includes('TERM'), 'protected keys stay core-owned')
   }
 
-  // A plain repo — no design system, no knowledge folder — launches exactly as it
+  // A plain repo — no extension section, no knowledge folder — launches exactly as it
   // did: no flag, no env, no wrapping.
   function testNothingIsDeliveredWhenTheHostHasNothingToSay(): void {
     assert.equal(buildHostContextDocument({}), null)
@@ -301,7 +303,7 @@ test('terminal-launch', async () => {
     assert.equal(applyHostContextToPrompt(prompt, '   '), '   ')
   }
 
-  // The document names the design-system folder absolutely and the file itself is
+  // The document names a project folder absolutely and the file itself is
   // under the app's own userData. A Windows path handed to a CLI running under WSL
   // points at nothing, so both are rewritten for the shell that will read them.
   function testWslAndWindowsNormalizeTheContextPaths(): void {
@@ -313,7 +315,9 @@ test('terminal-launch', async () => {
     const windows = hostContextRenderInputs(
       {
         mode: 'argv',
-        document: buildHostContextDocument({ designSystem: { bundlePath: '/mnt/c/repo/design-system' } }),
+        document: buildHostContextDocument({
+          extensionSections: ['## Design\n\nA design system is attached at `/mnt/c/repo/design-system`.'],
+        }),
         filePath: '/mnt/c/ctx/s1.md',
       },
       'windows',

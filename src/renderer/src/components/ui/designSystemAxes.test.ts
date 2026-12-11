@@ -345,7 +345,9 @@ test('designSystemAxes', async () => {
       // 14 → 13, 2026-12-04: the Extensions drawer left the sidebar, and its
       // rule under the add-extension row went with it.
       // 13 → 12, 2026-12-04: the hosted cards left the catalogue's foot.
-      'components/workspace': 11, // 2026-12-06: the skill offer's rule left with the area skills
+      // 12 → 11, 2026-12-06: the skill offer's rule left with the area skills.
+      // 11 → 10, 2026-12-11: the built-in Design door left for its extension.
+      'components/workspace': 10,
       'components/worktree': 1,
       utils: 5,
     },
@@ -363,18 +365,7 @@ test('designSystemAxes', async () => {
    * Keep these rare. An exception that is really "we have not got to it yet"
    * belongs in BASELINE, where it stays visible as debt.
    */
-  const ALLOWED: Partial<Record<Axis, Record<string, { count: number; why: string }>>> = {
-    icon: {
-      'components/workspace/globalSurface/design/DesignRail.tsx': {
-        count: 1,
-        why:
-          "the Design door's identity chip is a ruled 12px square — deliberately " +
-          'NOT the 6px status circle, and not an icon at all. The icon ramp starts at ' +
-          '`xs` = 13px, so it cannot be expressed on the ramp; adding a 12px icon step for ' +
-          'a non-icon would be the wrong fix.',
-      },
-    },
-  }
+  const ALLOWED: Partial<Record<Axis, Record<string, { count: number; why: string }>>> = {}
 
   /**
    * Hard rules: axes the KIT must be at zero on, forever.
@@ -758,11 +749,7 @@ test('designSystemAxes', async () => {
     /(?:function|const)\s+(?:[A-Z]\w*)?(?:Empty\w*|Centered(?:Message|State|Error)\w*)\s*[({=]/g
 
   /** Named like an empty state, ruled to be something else. */
-  const EMPTY_STATE_RULED: Record<string, string> = {
-    'components/workspace/globalSurface/design/NewDesignSystemScreen.tsx':
-      'RULED 2026-08-05 — `EmptySystemStage` is a card’s dashed PREVIEW placeholder at a fixed ' +
-      'preview height, inside a card that is not empty. Not a surface with nothing to show.',
-  }
+  const EMPTY_STATE_RULED: Record<string, string> = {}
 
   run('an empty state is the kit’s, or it is ruled not to be one', () => {
     const offenders: string[] = []

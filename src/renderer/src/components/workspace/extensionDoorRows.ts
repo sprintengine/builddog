@@ -8,8 +8,8 @@ import { extensionContributionRows } from './extensionContributionRows'
 import { BacklogGlyph } from './pane/paneKinds'
 import { copy } from '../../../../shared/copy'
 
-// The rows under "Extensions" on the Extensions page: Design, the Backlog,
-// then every installed extension's door, resolved against the live registry
+// The rows under "Extensions" on the Extensions page: the Backlog, then every
+// installed extension's door, resolved against the live registry
 // (what each is called, what it looks like, and what Open does). A row whose
 // module is off is simply not there, because every lookup goes through the
 // host's enablement filter.
@@ -18,8 +18,8 @@ export type ExtensionDoorRow = {
   /** Stable and unique in the list; a React key. */
   key: string
   /**
-   * The name its count and news are filed under: `design`, or an installed
-   * door's surface id. Null for the Backlog, which has no news of its own.
+   * The name its count and news are filed under: an installed door's surface
+   * id. Null for the Backlog, which has no news of its own.
    */
   rowId: string | null
   /** The module that contributed the row. */
@@ -50,21 +50,6 @@ export function useExtensionDoorRows(): ExtensionDoorRow[] {
 
   return useMemo(() => {
     const rows: ExtensionDoorRow[] = []
-    const design = globalSurfaces.find((surface) => surface.id === 'design')
-    if (design) {
-      rows.push({
-        key: 'design',
-        rowId: 'design',
-        moduleId: design.moduleId,
-        label: design.label ?? copy.workspace.extensionDoorRows.design,
-        summary: copy.workspace.extensionDoorRows.designSummary,
-        ...(design.Icon ? { Icon: design.Icon } : {}),
-        open: () => {
-          design.onOpen?.()
-          openGlobalSurface(design.id)
-        },
-      })
-    }
     // The Backlog is a tab of the chat's pane rather than a door (owner
     // ruling 2026-11-07). Open leaves the page for the chat beside it and
     // opens the tab there. With no chat in the window there is nothing to

@@ -30,8 +30,8 @@ export const EXTENSIONS_CATALOGUE_SURFACE_ID = 'extensions'
 /**
  * Whether the main area is showing Extensions: the page, or the catalogue that
  * the page browses. The rail's Extensions glyph stays selected while either
- * is up. An extension that the page opened (Design, say) is its own place and
- * does not light the glyph.
+ * is up. An extension that the page opened is its own place and does not
+ * light the glyph.
  */
 export function isExtensionsPageSurface(surfaceId: string | null): boolean {
   return surfaceId === EXTENSIONS_PAGE_SURFACE_ID || surfaceId === EXTENSIONS_CATALOGUE_SURFACE_ID
@@ -44,9 +44,9 @@ export function isExtensionsPageSurface(surfaceId: string | null): boolean {
  * belongs to. Plugins and Skills are two views of one catalogue surface, so a
  * count keyed on the surface would light both.
  */
-export type ExtensionsRowId = 'design' | 'plugins' | 'skills'
+export type ExtensionsRowId = 'plugins' | 'skills'
 
-export const EXTENSIONS_ROW_IDS: readonly ExtensionsRowId[] = ['design', 'plugins', 'skills']
+export const EXTENSIONS_ROW_IDS: readonly ExtensionsRowId[] = ['plugins', 'skills']
 
 export function isExtensionsRowId(value: unknown): value is ExtensionsRowId {
   return typeof value === 'string' && (EXTENSIONS_ROW_IDS as readonly string[]).includes(value)
@@ -73,7 +73,6 @@ export function openExtensionsRow(
   installedDoorRows: InstalledDoorRows = NO_INSTALLED_DOOR_ROWS,
 ): string | null {
   if (!activeGlobalSurface) return null
-  if (activeGlobalSurface === 'design') return 'design'
   if (activeGlobalSurface === EXTENSIONS_CATALOGUE_SURFACE_ID) {
     return activeView === 'plugins' || activeView === 'skills' ? activeView : null
   }
@@ -83,8 +82,8 @@ export function openExtensionsRow(
 
 /**
  * Whether this door's rail replaces the sidebar column or renders beside its
- * own canvas. The default is `sidebar`. Design declares `inline`, because the
- * sidebar keeps the chats while an extension is open.
+ * own canvas. The default is `sidebar`. A door declares `inline` when the
+ * sidebar should keep the chats while it is open.
  */
 export function surfaceTakesSidebarColumn(
   surface: Pick<RegisteredGlobalSurface, 'railPlacement'> | null | undefined,

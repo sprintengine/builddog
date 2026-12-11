@@ -11,9 +11,10 @@
  * CLI manifest says how it is delivered (`contextInjection`).
  *
  * This module is the document, and nothing else: pure, no I/O, no Electron. It
- * deliberately reuses `DESIGN_SYSTEM_ATTACHED_PROMPT_LINE` and
- * `knowledgeLaunchContext` verbatim — the agent's instructions do not change,
- * only the channel they arrive on.
+ * deliberately reuses `knowledgeLaunchContext` verbatim — the agent's
+ * instructions do not change, only the channel they arrive on. The design
+ * section that used to sit here now comes from the Design extension, as one of
+ * the `extensionSections` that `contributes.agentContext` supplies.
  *
  * Every delivery mode marks the boundary. Even on a flag or an env var the
  * document opens with {@link HOST_CONTEXT_BOUNDARY_LINE}, because a system
@@ -23,7 +24,6 @@
  * hook titles the workspace from the first words it sees, and those have to be
  * the person's request, not the host's.
  */
-import { DESIGN_SYSTEM_ATTACHED_PROMPT_LINE } from '../design-system/attach'
 import { STUDIO_PRODUCT_NAME } from '../product-identity'
 import { knowledgeLaunchContext } from '../project-knowledge'
 
@@ -47,19 +47,11 @@ export const HOST_CONTEXT_CLOSE_TAG = '</host-context>'
 /**
  * What the host knows about this launch.
  *
- * `designSystem` is present when — and only when — `<executionRoot>/design-system/`
- * exists. That predicate is unchanged and stays KG-independent: a repo with a
- * design system and no knowledge folder must still get its design section.
- *
  * `knowledge` mirrors what a launch already resolves: `ok` false with a
  * `relativeRoot` is the configured-but-unreadable case, which still has to be
  * SAID — silence there leaves the agent free to guess another knowledge folder.
  */
 export type HostContextInput = {
-  designSystem?: {
-    /** Absolute path of the attached bundle directory. */
-    bundlePath: string
-  }
   knowledge?: {
     ok: boolean
     rootPath?: string
@@ -99,18 +91,6 @@ export const EDITOR_TOOLS_HOST_CONTEXT_SECTION = [
  */
 export function buildHostContextDocument(input: HostContextInput): string | null {
   const sections: string[] = []
-
-  if (input.designSystem?.bundlePath) {
-    // not-copy: this is part of the host-context document, which the agent reads as standing instructions.
-    sections.push(
-      [
-        '## Design system',
-        '',
-        DESIGN_SYSTEM_ATTACHED_PROMPT_LINE,
-        `Its absolute path on this machine is \`${input.designSystem.bundlePath}\`.`,
-      ].join('\n'),
-    )
-  }
 
   for (const section of input.extensionSections ?? []) if (section.trim()) sections.push(section)
 

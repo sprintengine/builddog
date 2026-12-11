@@ -37,6 +37,14 @@ const { windowChatView } = await import('../../store/windowChatViews')
 const { lendChatMcpReach } = await import('../panels/agentChat/chatMcpReach')
 const { consumePendingExtensionsSurfaceTarget } =
   await import('../workspace/globalSurface/extensions/extensionsSurfaceTarget')
+const { getRendererHost } = await import('../../modules')
+
+// No bundled module brings a door of its own any more, so a bundled module
+// lends one here: the page lists it under Extensions as it lists an installed
+// extension's door.
+getRendererHost()
+  .hostFor('canvas')
+  .registerGlobalSurface({ id: 'probe-door', label: 'Probe', Component: () => null })
 
 let root: Root
 let host: HTMLDivElement
@@ -158,8 +166,8 @@ test('All lists each kind that has something, and Open opens an extension in the
   expect(sections()).toEqual(['Extensions', 'MCP servers', 'Skills'])
   expect(filter('All').getAttribute('aria-selected')).toBe('true')
   expect(filter('MCP servers').textContent).toContain('3')
-  await act(async () => button('Open Design').click())
-  expect(useWorkspaceStore.getState().activeGlobalSurface).toBe('design')
+  await act(async () => button('Open Probe').click())
+  expect(useWorkspaceStore.getState().activeGlobalSurface).toBe('probe-door')
   expect(useWorkspaceStore.getState().activeModalSurface).toBeNull()
 })
 

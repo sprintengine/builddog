@@ -7,7 +7,6 @@ import { JSDOM } from 'jsdom'
 import type { ExtensionsSurfaceTarget } from './extensions/extensionsSurfaceTarget'
 import { test, vi } from 'vitest'
 import { adoptExtensionsDouble } from '../../../studio/extensions.double'
-import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 
 // What the window's Studio is extended with: answered from this test's own stand-in for the window.
@@ -23,9 +22,8 @@ test('globalDoorsIntegration', async () => {
   //
   //  1. The doors coexist on the REAL renderer kernel — each with a surface
   //     behind it, and each vanishing with its module.
-  //  2. The Design door's empty first run and its populated rail, a contained
-  //     door failure, the Extensions catalogues, and the absent / workspace-less
-  //     door contract.
+  //  2. A contained door failure, the Extensions catalogues, and the absent /
+  //     workspace-less door contract.
   //
   // (The Backlog door and its section here retired on 2026-09-05: the workspace
   // pane's Backlog tab is the one Backlog surface.)
@@ -79,106 +77,11 @@ test('globalDoorsIntegration', async () => {
   const multiauth = '/work/multiauth'
   const mobile = '/work/sprintengine-mobile'
 
-  // The Design door's world: an empty library first, then one real
-  // bundle, so the door can be driven through both its first-run empty state and
-  // its populated rail.
-  let designLibrary: Array<{
-    path: string
-    name: string
-    version: string
-    summary: string
-    releasedAt: string | null
-  }> = []
-  const designBundlePath = `${sprintengine}/design-system`
-  const designLibraryOnlyPath = '/work/harbor/design-system'
-  const designBundles: Record<string, unknown> = {
-    ['/work/harbor/design-system']: {
-      identity: {
-        path: '/work/harbor/design-system',
-        name: 'harbor',
-        version: '1.2.0',
-        summary: 'A cloned system.',
-        accent: { light: null, dark: null },
-      },
-      manifest: {
-        schemaVersion: 1,
-        name: 'harbor',
-        version: '1.2.0',
-        summary: 'A cloned system.',
-        modes: ['light', 'dark'],
-        namingGrammar: {},
-        contents: { foundations: ['tokens'], components: ['card'], patterns: [], glyphs: [], assets: [] },
-        derived: {},
-        provenance: {},
-      },
-      // design-tokens-allow: a PREVIEWED bundle's own tokens are content under test, not app chrome — the point is that they are not ours.
-      specimen: {
-        tokensCss: ':root{--sem-color-bg-app:#08080c}',
-        ramp: [],
-        fontFamilyUi: null,
-        fontFamilyMono: null,
-        problems: [],
-      },
-      groups: [
-        { key: 'foundations', label: 'Foundations', entries: ['tokens'], count: 1 },
-        { key: 'components', label: 'Components', entries: ['card'], count: 1 },
-      ],
-      components: [],
-      patterns: [],
-      glyphs: [],
-      assetBudgetExhausted: false,
-    },
-    [designBundlePath]: {
-      identity: {
-        path: 'SPRINTENGINE_PLACEHOLDER/design-system',
-        name: 'sprintengine',
-        version: '2.4.0',
-        summary: 'The in-house system.',
-        // design-tokens-allow: a PREVIEWED bundle's own tokens are content under test, not app chrome — the point is that they are not ours.
-        accent: { light: '#2f6a4a', dark: '#4daf7d' },
-      },
-      manifest: {
-        schemaVersion: 1,
-        name: 'sprintengine',
-        version: '2.4.0',
-        summary: 'The in-house system.',
-        modes: ['light', 'dark'],
-        namingGrammar: {},
-        contents: { foundations: ['tokens'], components: ['button', 'input'], patterns: [], glyphs: [], assets: [] },
-        derived: {},
-        provenance: {},
-      },
-      // design-tokens-allow: a PREVIEWED bundle's own tokens are content under test, not app chrome — the point is that they are not ours.
-      specimen: {
-        tokensCss: ':root{--sem-color-bg-app:#08080c}',
-        ramp: [],
-        fontFamilyUi: null,
-        fontFamilyMono: null,
-        problems: [],
-      },
-      groups: [
-        { key: 'foundations', label: 'Foundations', entries: ['tokens'], count: 1 },
-        { key: 'components', label: 'Components', entries: ['button', 'input'], count: 2 },
-      ],
-      components: [],
-      patterns: [],
-      glyphs: [],
-      assetBudgetExhausted: false,
-    },
-  }
-
   const api: Record<string, unknown> = {
     platform: 'darwin',
     // The shared backlog scan watches each project's `backlog/`; the preload
     // contract hands back the watcher's disposer, so the stub must too.
     watchPath: async () => async () => {},
-    // The Design door's library index and per-bundle reader. `designLibrary` is
-    // switchable so the door can be driven through "nothing pointed at yet".
-    listDesignSystemLibrary: async () => ({ entries: designLibrary, rejected: [] }),
-    readDesignSystemBundle: async (bundleDir: string) =>
-      designBundles[bundleDir]
-        ? { ok: true, view: designBundles[bundleDir] }
-        : { ok: false, reason: 'missing', path: bundleDir, message: `gone: ${bundleDir}` },
     readfile: async (path: string) => {
       if (path.startsWith(sprintengine)) return JSON.stringify({ key: 'MC' })
       if (path.startsWith(multiauth)) return JSON.stringify({ key: 'MA' })
@@ -202,7 +105,6 @@ test('globalDoorsIntegration', async () => {
     const { createRoot } = await import('react-dom/client')
     const { useWorkspaceStore } = await import('../../../store/workspaceStore')
     const { getRendererHost } = await import('../../../modules')
-    const { ConfirmDialogProvider } = await import('../../ui/ConfirmDialog')
     const { __resetBacklogScanSubscriptionsForTests: resetScans } = await import('../../../hooks/useSharedBacklogScan')
 
     async function settle(times = 8): Promise<void> {
@@ -220,14 +122,14 @@ test('globalDoorsIntegration', async () => {
 
     // ═══ 1. The doors, and the one modal surface left, on the real kernel ══════
     // Registration is module-owned and eager, so this reads the SAME host the app
-    // boots with — not a hand-built one. Extensions (user-facing "Plugins") and
-    // Design spent 2026-09-01 to 2026-09-05 in the modal registry and are doors
+    // boots with — not a hand-built one. Extensions (user-facing "Plugins")
+    // spent 2026-09-01 to 2026-09-05 in the modal registry and is a door
     // again (Extensions drawer ruling: a destination the shell's own chrome
     // offers routes the card region, it does not float over it). The modal
     // registry is now EMPTY in a stock build — Reviews, its last member,
     // left for the installable Reviews module (2026-09-10), which registers its
-    // own modal surface and pane-row launcher when installed. Design is owned by
-    // its OWN bundled `design` module.
+    // own modal surface and pane-row launcher when installed. Design left the
+    // same way for its installable extension (2026-12-11).
     {
       const host = getRendererHost()
       // The door registry, with the user-facing labels the drawer and the rail
@@ -241,35 +143,23 @@ test('globalDoorsIntegration', async () => {
         .map((surface) => [surface.id, surface.label ?? null, surface.railPlacement ?? 'sidebar'] as const)
       assert.deepEqual(
         doorSurfaces,
-        [
-          ['design', 'Design', 'inline'],
-          ['extensions', 'Plugins', 'sidebar'],
-        ],
+        [['extensions', 'Plugins', 'sidebar']],
         // Extensions reads `sidebar` — the default — and still leaves the drawer
         // alone: it declares NO rail since the source-tabs ruling (2026-09-05),
         // and GlobalSurfaceShell's contract for a surface that brings none is
-        // that the host keeps its own column. `inline` is for a drawer door that
-        // does bring one, which is Design.
-        'every card-region destination is a door, and the one drawer door that brings a rail keeps it inline',
+        // that the host keeps its own column.
+        'every card-region destination is a door',
       )
       // A drawer row that took the sidebar column would delete the drawer that
-      // opened it. There are two ways not to take it, and both are asserted:
-      // Design brings a rail and declares `inline`; Extensions brings none at all
-      // (its rail became the source tabs, 2026-09-05), which the shell already
-      // reads as "leave the host's column alone".
-      assert.equal(
-        host.getGlobalSurface('design')?.railPlacement,
-        'inline',
-        'the design door renders its rail beside its canvas, so the drawer survives it',
-      )
+      // opened it. Extensions brings no rail at all (its rail became the source
+      // tabs, 2026-09-05), which the shell already reads as "leave the host's
+      // column alone".
       assert.equal(
         host.getGlobalSurface('extensions')?.railPlacement,
         undefined,
         'the extensions door declares no rail, so there is nothing to take the drawer’s column',
       )
-      for (const id of ['design', 'extensions']) {
-        assert.ok(host.getGlobalSurface(id)?.Icon, `the ${id} door offers a glyph for its drawer row`)
-      }
+      assert.ok(host.getGlobalSurface('extensions')?.Icon, 'the extensions door offers a glyph for its drawer row')
       // A stock build registers no modal surface at all, and no bundled module
       // contributes a pane-strip launcher row.
       assert.deepEqual(
@@ -281,17 +171,6 @@ test('globalDoorsIntegration', async () => {
         host.getModalSurfaceLaunchers(),
         [],
         'and no bundled module contributes a pane-strip launcher row',
-      )
-      // A door is only as present as its module: turning the module off must take
-      // BOTH the row and the page, or the row routes to a page that cannot mount.
-      // The Design row
-      // and its page leave with the design module (registering a surface from a
-      // module that does not own it throws, so this also pins WHICH module owns
-      // Design).
-      const withoutDesign = (moduleId: string): boolean => moduleId !== 'design'
-      assert.ok(
-        !host.getGlobalSurfaces(withoutDesign).some((surface) => surface.id === 'design'),
-        'the Design row leaves with the design module',
       )
       console.log('ok - the doors, each backed by and gated on its module')
     }
@@ -320,79 +199,6 @@ test('globalDoorsIntegration', async () => {
       ] as SeedRecord[]),
       activeGlobalSurface: null,
     } as never)
-
-    // ═══ 5b. The Design door: empty first-run, then two real groups ══════════
-    // Two things only a real mount can prove. First, the double-mount trap: the door
-    // must mount exactly ONE rail — Extensions grew a second nested SurfaceRail
-    // after the context-rail move, and a door with two navigation columns is the
-    // shape the context rail forbids outright. Second, an empty library must offer the
-    // create path rather than leaving a bare column.
-    const { default: DesignGlobalSurface } = await import('./design/DesignGlobalSurface')
-    useWorkspaceStore.setState({ activeGlobalSurface: 'design' } as never)
-    // First run proper: nothing pointed at, and no project open — so there is no
-    // attached system either. Anything less is not the empty state.
-    const residentWorkspaces = useWorkspaceStore.getState().workspaces
-    useWorkspaceStore.setState({ activeChat: null })
-    designLibrary = []
-    const designRoot = createRoot(container)
-    await act(async () => {
-      designRoot.render(React.createElement(ConfirmDialogProvider, null, React.createElement(DesignGlobalSurface)))
-    })
-    await settle()
-    {
-      const text = container.textContent ?? ''
-      assert.match(text, /No design systems yet/, 'the empty library says so')
-      assert.match(text, /Point at a folder/, 'and offers the create path')
-      // The rail is DECLARED, so it is present even with nothing in it — and it
-      // is present exactly once.
-      const newRows = [...container.querySelectorAll('button')].filter((button) =>
-        (button.textContent ?? '').includes('New design system'),
-      )
-      assert.equal(newRows.length, 1, 'one rail, so one New affordance — never a nested second rail')
-      assert.equal(
-        container.querySelectorAll('input[aria-label="Search your design systems"]').length,
-        1,
-        'and one search field',
-      )
-    }
-    await act(async () => {
-      designRoot.unmount()
-    })
-    console.log('ok - the Design door’s empty library offers the create path behind exactly one rail')
-
-    // Now with a project open that carries an attached system AND a separate one
-    // in the library: two groups, so the headings earn their place.
-    const designProjectWorkspace = residentWorkspaces.find((workspace) => workspace.folderPath === sprintengine)
-    assert.ok(designProjectWorkspace, 'the fixture keeps a workspace rooted at the sprintengine project')
-    useWorkspaceStore.setState({
-      activeChat: chatViewOfWorkspace(useWorkspaceStore.getState(), designProjectWorkspace.id)?.key ?? null,
-    })
-    designLibrary = [
-      { path: designLibraryOnlyPath, name: 'harbor', version: '1.2.0', summary: 'A cloned system.', releasedAt: null },
-    ]
-    const designRoot2 = createRoot(container)
-    await act(async () => {
-      designRoot2.render(React.createElement(ConfirmDialogProvider, null, React.createElement(DesignGlobalSurface)))
-    })
-    await settle()
-    {
-      const text = container.textContent ?? ''
-      assert.match(text, /sprintengine/, 'the attached system is listed by its own name')
-      assert.match(text, /harbor/, 'beside the one that is only in the library')
-      // Two groups with rows, so the headings separate something from something.
-      assert.match(text, /In this project/)
-      assert.match(text, /Library/)
-      // Sentence case, never uppercase letter-spaced labels.
-      assert.ok(!text.includes('IN THIS PROJECT'))
-      // The canvas shows the groups the MANIFEST declares, with their counts, and
-      // does not draw a group the manifest declares empty.
-      assert.match(text, /Components/, 'a declared, non-empty group renders')
-      assert.ok(!text.includes('Patterns'), 'a group the manifest declares empty is not drawn')
-    }
-    await act(async () => {
-      designRoot2.unmount()
-    })
-    console.log('ok - the Design door groups the attached system and the library, headings and all')
 
     // ═══ 6. A door failure is contained to the door ═════════════════
     // A surface that throws during render must land in the boundary's fallback —

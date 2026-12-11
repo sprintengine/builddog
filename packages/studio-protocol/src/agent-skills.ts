@@ -12,32 +12,26 @@ import type { SkillHarness } from './agent-setup.js'
 import type { ConversationSkillArtwork } from './conversation.js'
 import { STUDIO_AGENT_SKILLS_CAPABILITY } from './handshake.js'
 
-// The skills, design systems and cards a Studio's agents are given, offered as
-// `agent-skills` by every Studio, about its own machine:
+// The skills and cards a Studio's agents are given, offered as `agent-skills`
+// by every Studio, about its own machine:
 //
 // - Skill sources and what they hold (`skillSources.*`, `skills.*`,
 //   `skillPlugins.*`): the repositories and folders skills are read from, a
 //   skill installed into a workspace or the home folder, a source's plugins.
 // - What each workspace's agents have (`workspaceSkills.list`,
 //   `installedSkills.*`, `agentCapabilities.resolve`, `agentSkills.attach`).
-// - Design systems (`designSystem.*`): the library of bundle folders, a
-//   bundle read for the Design door, seeded, linted, attached to a workspace
-//   and detached again.
 // - A card's Go on the Extensions home (`cards.run`).
 //
 // Grants. Reading what can be installed, and what a workspace's agents have,
-// is `providers:read`; reading a bundle is `files:read`. Changing the list of
-// sources or the design library is `settings:write`; installing or removing a
-// skill is `environment:maintain`, as installing a CLI is; seeding, attaching
-// and detaching a bundle is `files:write`. Owner-only, each with its reason in
-// the table: a plugin's install and uninstall (it writes the hooks and MCP
-// servers the CLIs run), a bundle's lint (it runs the bundle's own script)
-// and a card's Go (it installs plugins and MCP servers in one press).
+// is `providers:read`. Changing the list of sources is `settings:write`;
+// installing or removing a skill is `environment:maintain`, as installing a
+// CLI is. Owner-only, each with its reason in the table: a plugin's install
+// and uninstall (it writes the hooks and MCP servers the CLIs run) and a
+// card's Go (it installs plugins and MCP servers in one press).
 //
 // Folders. A client that is not an owner names folders only inside the ones
-// the Studio knows, checked on the path each one resolves to (a design library
-// entry's registered folder included); a library listing shows it only those.
-// A folder on an SSH machine is refused in words for now.
+// the Studio knows, checked on the path each one resolves to. A folder on an
+// SSH machine is refused in words for now.
 //
 // `src/shared` re-exports each type under the name the app has always used.
 
@@ -1201,370 +1195,6 @@ export type InstalledSkillRemoveInput = InstalledSkillsInput & { installationId:
 
 export type InstalledSkillRemoveResult = { ok: true } | { ok: false; message: string }
 
-// ── From shared/design-system/bundle-lint-run.ts ──
-// Result shape for running a bundle's own scripts/lint.mjs on demand
-// (main-process runner ↔ preload ↔ renderer). A bundle author runs it
-// as its validating preview — `findings` is the lint report the UI renders
-// inline; `error` means the lint could not run at all (missing script,
-// misconfiguration), which reads differently to the user.
-export type DesignSystemBundleLintRunResult =
-  { ok: true } | { ok: false; kind: 'findings'; findings: string } | { ok: false; kind: 'error'; message: string }
-
-// ── From shared/design-system/bundle-scaffold.ts ──
-export interface DesignSystemScaffoldResult {
-  /** False when the layout could not be written; `message` explains why. */
-  ok: boolean
-  /** Absolute path of the bundle directory (set on success). */
-  bundleDir?: string
-  /**
-   * True when a bundle already existed at the target (its manifest is
-   * present). The scaffold never overwrites an existing bundle — reopening a
-   * design-system workspace resumes it instead.
-   */
-  alreadyExisted?: boolean
-  /** Human-readable failure summary when ok is false. */
-  message?: string
-}
-
-// ── Retired: the Design count's arrival dates ──
-/**
- * One bundle's arrival dates. Retired with the Extensions drawer's Design
- * count: `designSystem.arrivals` stays so that an older client that asks still
- * gets an answer, and it is always empty now.
- */
-export type DesignSystemBundleArrivals = {
-  bundleId: string
-  path: string
-  addedAt: Record<string, string>
-}
-
-/** What `designSystem.arrivals` answers: no bundles, since nothing reads it any more. */
-export type DesignSystemArrivalsResult = { bundles: DesignSystemBundleArrivals[] }
-
-// ── From shared/design-system/bundle-view.ts ──
-/**
- * Why a bundle directory could not be read. Distinct cases, because a folder we
- * cannot read must never render identically to a system with no components —
- * the rail names which one it is, with the path visible.
- */
-export type DesignSystemBundleReadFailure =
-  /** The path is gone, or is not a directory (moved, renamed, unmounted). */
-  | 'missing'
-  /** The directory exists but carries no `design-system.json`. */
-  | 'no-manifest'
-  /** The manifest is present and does not parse against schema v1. */
-  | 'invalid-manifest'
-  /** Permission denied, or an I/O error. */
-  | 'unreadable'
-
-/** A bundle's identity, as a rail row shows it. */
-export interface DesignSystemBundleIdentity {
-  /** Absolute path of the bundle directory — the row's stable identity. */
-  path: string
-  name: string
-  version: string
-  summary: string
-  /**
-   * The bundle's own `sem.color.accent.primary`, resolved from
-   * `foundations/tokens.tokens.json` per mode. Null when the bundle declares no
-   * accent or its alias chain is broken — the row then shows no identity chip
-   * rather than a fabricated colour.
-   */
-  accent: { light: string | null; dark: string | null }
-}
-
-/** One swatch of the specimen's colour bar. */
-export interface DesignSystemRampSwatch {
-  /** Dotted token path, e.g. `ref.color.green.600`. */
-  path: string
-  light: string
-  dark: string
-}
-
-/**
- * One resolved token, per mode — the shape every specimen row on the Colour,
- * Type and Spacing tabs is drawn from.
- *
- * Both modes are carried for the same reason the ramp carries both: the door
- * paints whichever the app is in, and a shadow (the one family that really does
- * differ) would otherwise be drawn in the light value on a dark ground. A token
- * with no dark override simply repeats its light value.
- */
-export interface DesignSystemTokenView {
-  /** Dotted token path, e.g. `sem.space.md` — the only string the tab prints. */
-  path: string
-  light: string
-  dark: string
-}
-
-/**
- * The `sem` families the door draws as specimens, beside the colour ramp.
- *
- * Resolved by the reader through the same `resolveTokenValue` the ramp uses, so
- * the renderer never re-parses `tokens.tokens.json` — the door has one source
- * for what a token is worth, and it is the reader.
- *
- * Each list is in the token document's own order (the author's), empty when the
- * bundle declares no such family. A bundle is not required to ship any of them.
- */
-export interface DesignSystemTokenFamiliesView {
-  /** `sem.font.size.*` */
-  fontSize: DesignSystemTokenView[]
-  /** `sem.font.weight.*` */
-  fontWeight: DesignSystemTokenView[]
-  /** `sem.font.line.*` */
-  fontLine: DesignSystemTokenView[]
-  /** `sem.font.tracking.*` */
-  fontTracking: DesignSystemTokenView[]
-  /** `sem.space.*` */
-  space: DesignSystemTokenView[]
-  /** `sem.size.control.*` */
-  size: DesignSystemTokenView[]
-  /** `sem.radius.*` */
-  radius: DesignSystemTokenView[]
-  /** `sem.shadow.*` */
-  shadow: DesignSystemTokenView[]
-}
-
-export interface DesignSystemSpecimenView {
-  /**
-   * The emitted `:root` / `[data-mode="dark"]` block, shared by the specimen and
-   * every component preview. Emitted from the token SOURCE, so a stale
-   * `foundations/tokens.css` cannot make the door draw the wrong colours.
-   */
-  tokensCss: string
-  /** The raw colour ramp, in document order — the specimen's one continuous bar. */
-  ramp: DesignSystemRampSwatch[]
-  /**
-   * The bundle's own faces. A specimen set in OUR font is not a specimen, so the
-   * display line uses these; null falls back to app chrome and must stay legible.
-   */
-  fontFamilyUi: string | null
-  fontFamilyMono: string | null
-  /**
-   * The non-colour token families the Type and Spacing tabs draw.
-   *
-   * Beside the ramp rather than inside it: the ramp is the palette — the one
-   * thing a system is recognised by — and these are the measurements. Both are
-   * resolved the same way and neither is derived in the renderer.
-   */
-  tokens: DesignSystemTokenFamiliesView
-  /** Token problems, surfaced rather than swallowed (see emitTokensCss). */
-  problems: string[]
-}
-
-/** `component.md`'s five fixed sections, as authored. */
-export interface DesignSystemComponentDoc {
-  anatomy: string
-  variants: string
-  states: string
-  usage: string
-  accessibility: string
-}
-
-/** One top-level stage in a component's demo document. */
-export interface DesignSystemStage {
-  /** The stage's `data-mode`, when it declares one. */
-  mode: string | null
-  html: string
-}
-
-export interface DesignSystemComponentView {
-  /** Directory name under `components/` — the component's id and its name. */
-  name: string
-  /** `component.css`, with bundle-relative `url()` refs inlined as data URIs. */
-  css: string
-  /** `<style>` blocks lifted from `component.html`, in document order. */
-  inlineStyles: string[]
-  /** Top-level `<body>` children of `component.html`, in order. */
-  stages: DesignSystemStage[]
-  /**
-   * Counts read from `component.md`'s fixed Variants/States sections. Null when
-   * the section is absent or unparseable — the tile then shows no count line
-   * rather than a wrong number. The bundle format declares no variant MARKUP
-   * contract, so prose is the only honest source.
-   */
-  variantCount: number | null
-  stateCount: number | null
-  doc: DesignSystemComponentDoc | null
-  /** Bundle-relative refs that could not be inlined; reported, never silent. */
-  unresolvedRefs: string[]
-}
-
-/** A pattern: one HTML file, rendered whole. */
-export interface DesignSystemPatternView {
-  name: string
-  html: string
-  inlineStyles: string[]
-  unresolvedRefs: string[]
-}
-
-/** A glyph: one SVG file, inlined. `currentColor` by convention. */
-export interface DesignSystemGlyphView {
-  name: string
-  svg: string
-}
-
-/** One section of the canvas, mirroring one `manifest.contents` key. */
-export interface DesignSystemGroupView {
-  /** The manifest `contents` key, preserving manifest (JSON) order. */
-  key: string
-  /** Sentence-case heading derived from the key. */
-  label: string
-  /** The entries the manifest declares for this group. */
-  entries: string[]
-  count: number
-}
-
-export interface DesignSystemBundleView {
-  identity: DesignSystemBundleIdentity
-  manifest: DesignSystemManifest
-  specimen: DesignSystemSpecimenView
-  /** One per NON-EMPTY declared `contents` key, in manifest order. */
-  groups: DesignSystemGroupView[]
-  components: DesignSystemComponentView[]
-  patterns: DesignSystemPatternView[]
-  glyphs: DesignSystemGlyphView[]
-  /**
-   * When each declared entry ARRIVED in this bundle: entry key
-   * (`designSystemEntryKey(groupKey, manifestEntry)`) → ISO date. What the
-   * door's "New since you last looked" marker reads.
-   *
-   * DERIVED, never declared. `design-system.json` gains no field for it — the
-   * schema is a contract user-authored bundles already satisfy, and a marker
-   * that needed a new manifest key would only ever light up for bundles we
-   * generated. The reader resolves it from the bundle's git history, or from
-   * file birthtime outside a repo.
-   *
-   * Optional, and sparse: an entry with no resolvable date is simply absent, and
-   * a bundle with no dates at all carries an empty map. An unknown date is never
-   * rendered as new (`shared/design-system/new-entries.ts`).
-   */
-  addedAt?: Record<string, string>
-  /**
-   * True when the data-URI inlining budget was exhausted, so some refs were
-   * dropped for size rather than because they were missing. Said out loud —
-   * a preview that silently lost its assets would look like a broken component.
-   */
-  assetBudgetExhausted: boolean
-}
-
-export type DesignSystemBundleReadResult =
-  | { ok: true; view: DesignSystemBundleView }
-  | {
-      ok: false
-      reason: DesignSystemBundleReadFailure
-      /** Always carried, so a broken row can name the path it was pointed at. */
-      path: string
-      message: string
-    }
-
-// ── From shared/design-system/manifest.ts ──
-export interface DesignSystemContents extends Record<string, unknown> {
-  foundations: string[]
-  components: string[]
-  patterns: string[]
-  glyphs: string[]
-  assets: string[]
-}
-
-export interface DesignSystemProvenance extends Record<string, unknown> {
-  authoredBy?: string | null
-  sourceLibraryId?: string | null
-  sourceLibraryVersion?: string | null
-  releasedAt?: string | null
-  attachedAt?: string | null
-}
-
-export interface DesignSystemManifest extends Record<string, unknown> {
-  schemaVersion: number
-  name: string
-  version: string
-  summary: string
-  modes: string[]
-  namingGrammar: Record<string, string>
-  contents: DesignSystemContents
-  derived: Record<string, string>
-  provenance: DesignSystemProvenance
-}
-
-// ── From shared/design-system/library.ts ──
-/**
- * Why a registered folder cannot be read right now.
- *
- * Distinct states, because a folder that moved, a folder that never was a
- * bundle, a bundle whose manifest broke, and a folder we lack permission for are
- * four different problems with four different fixes. A row shows which one it
- * is, with its path — never a disappeared row and never a generic error.
- */
-export type DesignSystemSourceState = 'ok' | 'missing' | 'no-manifest' | 'invalid-manifest' | 'unreadable'
-
-/** One design system in the library, as the rail lists it. */
-export interface DesignSystemLibraryEntry {
-  /** The registration id — the entry's stable identity. */
-  id: string
-  /** Absolute path of the bundle directory. */
-  path: string
-  /** From the manifest when readable, else the last cached value, else null. */
-  name: string | null
-  version: string | null
-  summary: string
-  /** The bundle manifest's own `provenance.releasedAt`, when it carries one.
-   *  A field of the bundle format we read, not an app-owned release record. */
-  releasedAt: string | null
-  /** Whether this folder can be read, and if not, how it is broken. */
-  sourceState: DesignSystemSourceState
-  addedAt: string
-}
-
-export interface DesignSystemLibraryListResult {
-  /** Sorted by display name (cached for a broken entry), then by path. */
-  entries: DesignSystemLibraryEntry[]
-}
-
-export type DesignSystemRegisterResult = { ok: true; entry: DesignSystemLibraryEntry } | { ok: false; message: string }
-
-// ── From shared/design-system/attach.ts ──
-/**
- * Where the bundle comes from: an entry in the user-global library
- * (name+version resolve under the library root), or any browsed folder as the
- * escape hatch (validated as a bundle before anything is copied).
- */
-export type DesignSystemAttachSource =
-  /** A folder registered in the library, addressed by its registration id. */
-  | { kind: 'library'; id: string }
-  /** Any folder on disk, addressed directly (the new-workspace browse row). */
-  | { kind: 'folder'; path: string }
-
-/**
- * Stage that refused the attach. Nothing is written into the workspace on any
- * failure: `source` is an unreadable/invalid bundle, `target` a missing
- * workspace root, `conflict` an existing design-system/ in the workspace.
- */
-export type DesignSystemAttachFailureStage = 'request' | 'source' | 'target' | 'conflict' | 'copy'
-
-export type DesignSystemAttachResult =
-  | {
-      ok: true
-      name: string
-      version: string
-      /** ISO timestamp stamped into the attached copy's provenance. */
-      attachedAt: string
-      /** Absolute path of the attached copy (<workspace>/design-system). */
-      path: string
-    }
-  | {
-      ok: false
-      stage: DesignSystemAttachFailureStage
-      message: string
-    }
-
-/**
- * Result of removing `<workspace>/design-system/`. `removed: false` means
- * there was nothing to remove — detach is idempotent, so that is still ok.
- */
-export type DesignSystemDetachResult = { ok: true; removed: boolean } | { ok: false; message: string }
-
 // ── The methods ─────────────────────────────────────────────────────────────
 
 type Commanded<T> = { commandId: string } & T
@@ -1660,50 +1290,8 @@ export type StudioAgentSkillsMethodMap = {
     result: AgentSkillWriteResult
     errors: 'not_found'
   }
-  'designSystem.library': { params: Record<string, never>; result: DesignSystemLibraryListResult }
-  /** Retired: always `{ bundles: [] }`, kept for older clients (see `DesignSystemBundleArrivals`). */
-  'designSystem.arrivals': { params: Record<string, never>; result: DesignSystemArrivalsResult }
-  'designSystem.register': {
-    params: Commanded<{ folder: string }>
-    result: DesignSystemRegisterResult
-    errors: 'not_found'
-  }
-  'designSystem.forget': {
-    params: Commanded<{ id: string }>
-    result: { ok: true; forgotten: boolean }
-    errors: 'not_found'
-  }
-  'designSystem.read': { params: { bundleFolder: string }; result: DesignSystemBundleReadResult; errors: 'not_found' }
-  /** A new bundle in `targetFolder`, seeded from `sourceFolder` or bare from the shipped templates. */
-  'designSystem.seed': {
-    params: Commanded<{ sourceFolder: string | null; targetFolder: string; name: string; summary: string }>
-    result: DesignSystemScaffoldResult
-    errors: 'not_found'
-  }
-  /** The bundle's own `scripts/lint.mjs`, run in a process of its own. */
-  'designSystem.lint': {
-    params: Commanded<{ bundleFolder: string }>
-    result: DesignSystemBundleLintRunResult
-    errors: 'not_found'
-  }
-  'designSystem.attach': {
-    params: Commanded<DesignSystemAttachRequest>
-    result: DesignSystemAttachResult
-    errors: 'not_found'
-  }
-  'designSystem.detach': {
-    params: Commanded<{ workspaceFolder: string }>
-    result: DesignSystemDetachResult
-    errors: 'not_found'
-  }
   /** Go on a card: its actions, re-read by the Studio's own parser, run in order. */
   'cards.run': { params: Commanded<CardRunInput>; result: CardRunResult; errors: 'not_found' }
-}
-
-/** Where an attach takes its bundle from, and the workspace it goes into. */
-export type DesignSystemAttachRequest = {
-  source: { kind: 'library'; id: string } | { kind: 'folder'; folder: string }
-  workspaceFolder: string
 }
 
 export type StudioAgentSkillsMethod = keyof StudioAgentSkillsMethodMap
@@ -1838,7 +1426,6 @@ function cardRun(value: Record<string, unknown>): StudioParsed<CardRunInput> {
 
 const WRITES_PLUGIN =
   'It writes a plugin into the agent CLIs on this machine: hooks and MCP servers they run on their own.'
-const RUNS_BUNDLE_SCRIPT = "It runs the bundle's own script on this machine."
 const RUNS_A_CARD = 'It installs plugins, skills and MCP servers on this machine and clones repositories, in one press.'
 
 type Scope = 'providers:read' | 'files:read' | 'files:write' | 'settings:write' | 'environment:maintain'
@@ -2024,64 +1611,6 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
         : refuse('"skillId" names a built-in skill.')
     }),
   },
-  'designSystem.library': { ...held('files:read'), params: studioNoParams },
-  'designSystem.arrivals': { ...held('files:read'), params: studioNoParams },
-  'designSystem.register': {
-    ...changes('settings:write'),
-    params: commanded((value) =>
-      folder(value.folder) ? studioParams({ folder: value.folder }) : refuse('"folder" is the bundle\'s folder.'),
-    ),
-  },
-  'designSystem.forget': {
-    ...changes('settings:write'),
-    params: commanded((value) =>
-      id(value.id) ? studioParams({ id: value.id }) : refuse('"id" names a library entry.'),
-    ),
-  },
-  'designSystem.read': {
-    ...held('files:read'),
-    params: (value) =>
-      folder(value.bundleFolder)
-        ? studioParams({ bundleFolder: value.bundleFolder })
-        : refuse('"bundleFolder" is the bundle\'s folder.'),
-  },
-  'designSystem.seed': {
-    ...changes('files:write'),
-    params: commanded((value) => {
-      if (value.sourceFolder !== null && !folder(value.sourceFolder))
-        return refuse('"sourceFolder" is the bundle to seed from, or null for the shipped templates.')
-      if (!folder(value.targetFolder)) return refuse('"targetFolder" is where the new bundle goes.')
-      if (!text(value.name, 200) || !text(value.summary, 2000)) return refuse('"name" and "summary" are text.')
-      return studioParams({
-        sourceFolder: value.sourceFolder as string | null,
-        targetFolder: value.targetFolder,
-        name: value.name,
-        summary: value.summary,
-      })
-    }),
-  },
-  'designSystem.lint': {
-    ...owners('files:read', RUNS_BUNDLE_SCRIPT),
-    params: commanded((value) =>
-      folder(value.bundleFolder)
-        ? studioParams({ bundleFolder: value.bundleFolder })
-        : refuse('"bundleFolder" is the bundle\'s folder.'),
-    ),
-  },
-  'designSystem.attach': {
-    ...changes('files:write'),
-    params: commanded((value): StudioParsed<DesignSystemAttachRequest> => {
-      const at = workspace(value)
-      if (!at.ok) return at
-      const from = value.source
-      if (record(from) && from.kind === 'library' && id(from.id))
-        return studioParams({ source: { kind: 'library' as const, id: from.id }, ...at.params })
-      if (record(from) && from.kind === 'folder' && folder(from.folder))
-        return studioParams({ source: { kind: 'folder' as const, folder: from.folder }, ...at.params })
-      return refuse('"source" is { kind: "library", id } or { kind: "folder", folder }.')
-    }),
-  },
-  'designSystem.detach': { ...changes('files:write'), params: commanded(workspace) },
   'cards.run': { ...owners('environment:maintain', RUNS_A_CARD), params: commanded(cardRun) },
 }
 

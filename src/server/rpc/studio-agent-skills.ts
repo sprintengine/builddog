@@ -14,22 +14,19 @@ import { copy } from '../../shared/copy'
 
 // The router's answers to `agent-skills` (`skillSources.*`, `skills.*`,
 // `skillPlugins.*`, `workspaceSkills.list`, `installedSkills.*`,
-// `agentCapabilities.resolve`, `agentSkills.attach`, `designSystem.*` and
-// `cards.run`): each method's domain call, once the router has held the grant
-// to the method's scope and refused an owner's method to anyone else.
+// `agentCapabilities.resolve`, `agentSkills.attach` and `cards.run`): each
+// method's domain call, once the router has held the grant to the method's
+// scope and refused an owner's method to anyone else.
 //
 // The rule of their own: every folder a client that is not an owner names is
 // held to the folders the Studio knows, on the path it resolves to (the
 // router's `mayName`, which follows links): a workspace, a local source, a
-// bundle, where a new bundle goes and what it is seeded from, a card's
-// workspace, and the folder an id stands for: a library entry's registered
-// folder (an attach or a forget), a local source's own (anything naming the
-// source). A folder a method writes into (the workspace a skill, plugin or
-// bundle goes into, where a bundle is seeded, a card's workspace) is held to
-// the folders such a client may change, never Studio's own stores. A listing
-// (the library, the sources) shows such a client only the entries it could
-// name. A folder on an SSH machine is answered in words until that machine's
-// own server serves it.
+// card's workspace, and a local source's own folder (anything naming the
+// source). A folder a method writes into (the workspace a skill or plugin
+// goes into, a card's workspace) is held to the folders such a client may
+// change, never Studio's own stores. The list of sources shows such a client
+// only the entries it could name. A folder on an SSH machine is answered in
+// words until that machine's own server serves it.
 
 type Asking = { grant: StudioGrant; context: StudioRequestContext }
 /** A folder a method names: null for none, or the home folder's. */
@@ -134,18 +131,6 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
     return ok(await answer(skills))
   }
 
-  /** The entries of a listing the asker may see: those whose folder it may name. */
-  async function visible<E extends { path: string }>(entries: readonly E[], asking: Asking): Promise<E[]> {
-    const shown: E[] = []
-    for (const entry of entries) if (await options.mayName(entry.path, asking, 'read')) shown.push(entry)
-    return shown
-  }
-
-  /** The folder a library entry was registered at, or undefined for an id the library does not hold. */
-  async function libraryFolder(domain: StudioAgentSkills, id: string): Promise<string | undefined> {
-    return (await domain.designSystem.library()).entries.find((candidate) => candidate.id === id)?.path
-  }
-
   return {
     'skillSources.list': (_params, asking) =>
       served('skillSources.list', async (d) => {
@@ -245,48 +230,6 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       at('agentSkills.attach', { write: [workspaceFolder] }, asking, (d) =>
         d.agentSkillInstaller.attach({ workspaceRoot: workspaceFolder, skillId }),
       ),
-    'designSystem.library': (_params, asking) =>
-      served('designSystem.library', async (d) => ({
-        entries: await visible((await d.designSystem.library()).entries, asking),
-      })),
-    // Retired with the Design count: an older client that still asks is told
-    // there is nothing new, without a library read.
-    'designSystem.arrivals': () => served('designSystem.arrivals', () => ({ bundles: [] })),
-    'designSystem.register': ({ folder }, asking) =>
-      at('designSystem.register', { read: [folder] }, asking, (d) => d.designSystem.register(folder)),
-    // A library entry is the folder it was registered at: forgetting it is naming that folder.
-    'designSystem.forget': async ({ id }, asking) => {
-      if (!skills) return refuse('unavailable', copy.server.rpc.studioAgentSkills.thisBuildDogDoesNotServe2)
-      return at('designSystem.forget', { read: [await libraryFolder(skills, id)] }, asking, (d) =>
-        d.designSystem.forget(id),
-      )
-    },
-    'designSystem.read': ({ bundleFolder }, asking) =>
-      at('designSystem.read', { read: [bundleFolder] }, asking, (d) => d.designSystem.read(bundleFolder)),
-    'designSystem.seed': ({ commandId: _commandId, ...input }, asking) =>
-      at('designSystem.seed', { read: [input.sourceFolder], write: [input.targetFolder] }, asking, (d) =>
-        d.designSystem.seed(input),
-      ),
-    // Owner-only (the table says why).
-    'designSystem.lint': ({ bundleFolder }, asking) =>
-      at('designSystem.lint', { read: [bundleFolder] }, asking, (d) => d.designSystem.lint(bundleFolder)),
-    'designSystem.attach': async ({ source, workspaceFolder }, asking) => {
-      if (source.kind === 'folder')
-        return at('designSystem.attach', { read: [source.folder], write: [workspaceFolder] }, asking, (d) =>
-          d.designSystem.attach({ kind: 'folder', path: source.folder }, workspaceFolder),
-        )
-      // A library entry is the folder it was registered at: that folder is
-      // what the attach copies from, so it is what the asker must be able to name.
-      if (!skills) return refuse('unavailable', copy.server.rpc.studioAgentSkills.thisBuildDogDoesNotServe3)
-      return at(
-        'designSystem.attach',
-        { read: [await libraryFolder(skills, source.id)], write: [workspaceFolder] },
-        asking,
-        (d) => d.designSystem.attach({ kind: 'library', id: source.id }, workspaceFolder),
-      )
-    },
-    'designSystem.detach': ({ workspaceFolder }, asking) =>
-      at('designSystem.detach', { write: [workspaceFolder] }, asking, (d) => d.designSystem.detach(workspaceFolder)),
     // Owner-only (the table says why): the workspace a card installs into. A
     // clone only makes a new folder beside it (run-card.ts refuses to adopt one
     // that is not that repository's).

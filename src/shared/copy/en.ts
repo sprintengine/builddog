@@ -2348,77 +2348,6 @@ export const en = {
       cLIIsNotInstalledInstall: (name: unknown) =>
         `${name} CLI is not installed. Install it (or set a command override in Settings) to sign in.`,
     },
-    designSystem: {
-      // src/main/design-system/bundle-lint-run.ts
-      bundleLintRun: {
-        lintCouldNotRun: (exitCode: number | null | undefined, output: string) =>
-          `The design-system lint could not run (exit ${exitCode ?? 'none'}): ${output || 'no output'}`,
-        theBundleIsMissingIts:
-          'The bundle is missing its lint script (scripts/lint.mjs); it is not a complete design-system bundle.',
-      },
-      // src/main/design-system/attach.ts
-      attach: {
-        notAFolder: (path: unknown) => `Not a folder: ${path}`,
-        theFolderIsNotA: (manifest: unknown, reason: unknown) =>
-          `The folder is not a design-system bundle (${manifest} is missing or invalid): ${reason}`,
-        theBundleContainsASymlink: (escapingLink: unknown) =>
-          `The bundle contains a symlink that points outside the bundle (${escapingLink}). Attach refuses bundles with escaping symlinks — nothing was copied.`,
-        theTargetWorkspaceFolderDoes: (workspaceRoot: unknown) =>
-          `The target workspace folder does not exist: ${workspaceRoot}`,
-        alreadyExistsInThisProject: (folder: unknown) =>
-          `${folder}/ already exists in this project. Attach never overwrites or merges — move it aside first if you want to replace it.`,
-        couldNotStampAttachProvenance: (reason: unknown) => `Could not stamp attach provenance: ${reason}`,
-        appearedInThisProjectWhile: (folder: unknown) =>
-          `${folder}/ appeared in this project while attaching. Attach never overwrites or merges.`,
-        couldNotCopyTheBundle: (reason: unknown) => `Could not copy the bundle into the project: ${reason}`,
-        theAttachedCopyFailedRead: (reason: unknown) => `The attached copy failed read-back verification: ${reason}`,
-        theWorkspaceFolderDoesNot: (workspaceRoot: unknown) => `The workspace folder does not exist: ${workspaceRoot}`,
-        couldNotRemove: (folder: unknown, reason: unknown) => `Could not remove ${folder}/: ${reason}`,
-      },
-      // src/main/design-system/bundle-read.ts
-      bundleRead: {
-        theManifestIsALink: 'The manifest is a link out of the bundle.',
-        noBundleDirectoryProvided: 'No bundle directory provided.',
-        notADirectory: (bundleDir: unknown) => `Not a directory: ${bundleDir}`,
-        thatFolderIsNoLonger: (bundleDir: unknown) => `That folder is no longer there: ${bundleDir}`,
-        couldNotOpen: (bundleDir: unknown, error: unknown) => `Could not open ${bundleDir}: ${error}`,
-        thatFolderHasNoSo: (manifest: unknown) => `That folder has no ${manifest}, so it is not a design system.`,
-        couldNotReadIn: (manifest: unknown, bundleDir: unknown, error: unknown) =>
-          `Could not read ${manifest} in ${bundleDir}: ${error}`,
-      },
-      // src/main/design-system/bundle-scaffold.ts
-      bundleScaffold: {
-        noWorkspaceRootProvided: 'No workspace root provided.',
-        designSystemTemplateMissingLooked: (file: unknown, templatesDir: unknown) =>
-          `Design-system template missing: ${file} (looked in ${templatesDir})`,
-        designSystemScriptTemplatesMissing: (scriptsDir: unknown) =>
-          `Design-system script templates missing (looked in ${scriptsDir})`,
-        couldNotScaffoldTheDesign: (reason: unknown) => `Could not scaffold the design-system bundle: ${reason}`,
-        noFolderChosen: 'No folder chosen.',
-        aDesignSystemNeedsA: 'A design system needs a name.',
-        scaffoldFailed: 'scaffold failed',
-        thatFolderIsNotA: (sourceDir: unknown) => `That folder is not a design system: ${sourceDir}`,
-        couldNotCreateTheDesign: (reason: unknown) => `Could not create the design system: ${reason}`,
-        designSystemAuthoredInBuildDog: 'Design system authored in BuildDog.',
-      },
-      // src/main/design-system/library-registry.ts
-      libraryRegistry: {
-        thatFolderIsNoLonger: (path: unknown) => `That folder is no longer there: ${path}`,
-        couldNotOpen: (path: unknown) => `Could not open ${path}`,
-        thatFolderHasNoSo: (manifest: unknown) => `That folder has no ${manifest}, so it is not a design system.`,
-        couldNotReadIn: (manifest: unknown, path: unknown) => `Could not read ${manifest} in ${path}`,
-        noDesignSystemIsRegistered: (id: unknown) => `No design system is registered under ${id}.`,
-        couldNotRead: (path: unknown) => `Could not read ${path}.`,
-        noFolderProvided: 'No folder provided.',
-        couldNotRead2: (folderPath: unknown) => `Could not read ${folderPath}.`,
-      },
-      // src/main/design-system/bundle-script-process.ts
-      bundleScriptProcess: {
-        failedToStart: (scriptPath: string, reason: string) => `failed to start ${scriptPath}: ${reason}`,
-        nDesignSystemTimedOut: (stderr: string, scriptPath: string, timeoutMs: number) =>
-          `${stderr}\n[design-system] ${scriptPath} timed out after ${timeoutMs}ms and was killed`,
-      },
-    },
     // src/main/plugin-registry.ts
     pluginRegistry: {
       couldNotReadPluginJson: (err: unknown) => `Could not read plugin.json: ${err}`,
@@ -6609,11 +6538,6 @@ export const en = {
           : `Couldn't read the Backlog for "${workspaceId}".`,
       couldnTFindWorkspace: (workspaceId: unknown, value: unknown) =>
         `Couldn't find workspace "${workspaceId}": ${value}`,
-    },
-    // src/renderer/src/modules/design-module.ts
-    designModule: {
-      design: 'Design',
-      theDesignDoorSeeThe: 'The Design door: see the design systems you have, rendered, and point at new ones on disk.',
     },
     // src/renderer/src/modules/index.ts
     index: {
@@ -11820,32 +11744,6 @@ export const en = {
       importing: 'Importing…',
       importSessions: (count: number) => (count === 1 ? 'Import 1 session' : `Import ${count} sessions`),
     },
-    // src/renderer/src/components/settings/DesignSystemSettings.tsx
-    designSystemSettings: {
-      detachThisDesignSystem: 'Detach this design system?',
-      deletesDesignSystemTheOnly:
-        'Deletes design-system/, the only source of this bundle. Agents here stop following it.',
-      deletesDesignSystemAndAny: 'Deletes design-system/ and any local edits. Agents here stop following it.',
-      detach: 'Detach',
-      replaceTheAttachedDesignSystem: 'Replace the attached design system?',
-      deletesDesignSystemAndAny2: 'Deletes design-system/ and any local edits, then you pick a replacement.',
-      removeAndChoose: 'Remove and choose',
-      updateToV: (version: unknown) => `Update to v${version}?`,
-      replacesDesignSystemWithThe: 'Replaces design-system/ with the library release. Local edits are lost.',
-      update: 'Update',
-      openAWorkspaceFirst: 'Open a workspace first.',
-      dS: 'DS',
-      replace: 'Replace',
-      designSystemIsnTA: "design-system/ isn't a readable bundle",
-      noDesignSystemAttached: 'No design system attached.',
-      attach: 'Attach',
-      cancel: 'Cancel',
-      componentCount: (count: number) => `${count} ${count === 1 ? 'component' : 'components'}`,
-      versionAvailable: <T>(version: T) => [version, ' available'] as const,
-      detaching: 'Detaching…',
-      updating: 'Updating…',
-      attaching: 'Attaching…',
-    },
     // src/renderer/src/components/settings/extensionContributions.ts
     extensionContributions: {
       skill: (id: unknown) => `Skill “${id}”`,
@@ -12416,7 +12314,6 @@ export const en = {
       versionControl: 'Version control',
       ticketTrackers: 'Ticket trackers',
       knowledge: 'Knowledge',
-      designSystem: 'Design system',
       extensions: 'Extensions',
       remote: 'Remote',
       reCheckEveryCLIAnd: 'Re-check every CLI and its models now',
@@ -13125,12 +13022,6 @@ export const en = {
     // src/renderer/src/components/settings/SettingsAtoms.tsx
     settingsAtoms: {
       none: 'None',
-    },
-    // src/renderer/src/components/settings/designSystemSettingsModel.ts
-    designSystemSettingsModel: {
-      fromYourLibrary: 'from your library',
-      fromAnImportedFolder: 'from an imported folder',
-      createdInThisProject: 'created in this project',
     },
   },
   // First-run setup: src/renderer/src/components/setup/. The frame's own words
@@ -14090,23 +13981,6 @@ export const en = {
         pluginsMustBeAnArray: 'plugins must be an array.',
       },
     },
-    designSystem: {
-      // src/shared/design-system/manifest.ts
-      manifest: {
-        designSystemJsonMustBe: (field: unknown) => `design-system.json: "${field}" must be an object of string values`,
-        designSystemJsonIsNot: (message: unknown) => `design-system.json is not valid JSON: ${message}`,
-        designSystemJsonTopLevel: 'design-system.json: top level must be an object',
-        designSystemJsonSchemaVersionMust: 'design-system.json: "schemaVersion" must be a positive integer',
-        designSystemJsonNameMust: 'design-system.json: "name" must be a non-empty kebab-case string',
-        designSystemJsonVersionMust: 'design-system.json: "version" must be a semver string',
-        designSystemJsonSummaryMust: 'design-system.json: "summary" must be a non-empty string',
-        designSystemJsonModesMust: 'design-system.json: "modes" must be a string array including "light" and "dark"',
-        designSystemJsonContentsMust: 'design-system.json: "contents" must be an object',
-        designSystemJsonProvenanceMust: 'design-system.json: "provenance" must be an object',
-        designSystemJsonContentsKeyMust: (key: unknown) =>
-          `design-system.json: "contents.${key}" must be an array of strings`,
-      },
-    },
     // src/shared/editor-reveal.ts
     editorReveal: {
       rangeMustBeAnObject: '`range` must be an object with a 1-based `startLine`.',
@@ -14822,7 +14696,7 @@ export const en = {
     // src/renderer/src/studio/agentSkills.ts
     agentSkills: {
       thisCopyOfBuildDogIs:
-        'This copy of BuildDog is older than this app and does not serve skills, design systems or cards. Update it to use them here.',
+        'This copy of BuildDog is older than this app and does not serve skills or cards. Update it to use them here.',
     },
     // src/renderer/src/studio/backlog.ts
     backlog: {
@@ -16067,8 +15941,6 @@ export const en = {
         thatFolderIsNotOne: 'That folder is not one BuildDog knows.',
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
         notAvailableForSSHMachines: (method: unknown) => `Not available for SSH machines yet (BuildDog's ${method}).`,
-        thisBuildDogDoesNotServe2: 'This BuildDog does not serve designSystem.forget.',
-        thisBuildDogDoesNotServe3: 'This BuildDog does not serve designSystem.attach.',
       },
       // src/server/rpc/studio-browser-reach.ts
       studioBrowserReach: {
@@ -18747,106 +18619,10 @@ export const en = {
     },
     // src/renderer/src/components/workspace/extensionDoorRows.ts
     extensionDoorRows: {
-      design: 'Design',
-      designSummary: 'Design systems, rendered from disk',
       backlog: 'Backlog',
       backlogSummary: 'What is planned for this project',
     },
     globalSurface: {
-      design: {
-        // src/renderer/src/components/workspace/globalSurface/design/DesignCanvas.tsx
-        designCanvas: {
-          contents: (name: unknown) => `${name} contents`,
-          someAssetsWereTooLarge: 'Some assets were too large to preview',
-          thisSystemDeclaresNothingTo: 'This system declares nothing to show yet.',
-          noPreviewInThisComponent: 'No preview in this component',
-          showingOf: (value: unknown, to: unknown, total: unknown) => `Showing ${value}–${to} of ${total}`,
-          in: (noun: unknown, systemName: unknown) => `${noun} in ${systemName}`,
-          glyphs: (mode: unknown) => `Glyphs — ${mode}`,
-          size: 'Size',
-          weight: 'Weight',
-          lineHeight: 'Line height',
-          tracking: 'Tracking',
-          space: 'Space',
-          radius: 'Radius',
-          shadow: 'Shadow',
-          tokensCouldNotBeRead: (count: number) => `${count} token${count === 1 ? '' : 's'} could not be read`,
-          referencesCouldNotBeLoaded: (count: number) =>
-            `${count} reference${count === 1 ? '' : 's'} could not be loaded`,
-          declaredButNotOnDiskList: (count: number, missing: string) => `${count} declared but not on disk: ${missing}`,
-          colour: 'Colour',
-          type: 'Type',
-          spacing: 'Spacing',
-          components: 'Components',
-          patterns: 'Patterns',
-          glyphs2: 'Glyphs',
-        },
-        // src/renderer/src/components/workspace/globalSurface/design/DesignGlobalSurface.tsx
-        designGlobalSurface: {
-          chooseAProject: 'Choose a project',
-          projectThisDoorIsShowing: 'Selected project',
-          design: 'Design',
-          pointAtAFolder: 'Point at a folder',
-          reveal: 'Reveal',
-          thatFolderIsNotA: 'That folder is not a design system.',
-          pointAtTheFolderThat: 'Point at the folder that holds design-system.json.',
-          chooseAnotherFolder: 'Choose another folder',
-          readingYourDesignSystems: 'Reading your design systems…',
-          couldnTReadYourDesign: 'Couldn’t read your design system library.',
-          noDesignSystemsYet: 'No design systems yet',
-          cloneADesignSystemS: 'Clone a design system’s Git repo, then point at its folder to see it here.',
-          selectADesignSystemTo: 'Select a design system to see it.',
-          readItAgain: 'Read it again',
-          rePoint: 'Change folder…',
-          forget: 'Forget',
-          reading: (path: unknown) => `Reading ${path}…`,
-          reloading: 'Reloading…',
-          reload: 'Reload',
-          seededFrom: (name: unknown) => `Seeded from ${name}.`,
-          aNewDesignSystem: 'A new design system.',
-          couldNotCreateTheDesign: 'Could not create the design system.',
-          emptySystem: 'Empty system',
-          thatFolderIsNoLonger: 'That folder is no longer there.',
-          thisDesignSystemsManifestCould: 'This design system’s manifest could not be read.',
-          thisFolderCouldNotBe: 'This folder could not be opened.',
-          aDesignSystemIsA: 'A design system is a folder holding design-system.json.',
-          checkTheFoldersPermissionsOr: 'Check the folder’s permissions, or forget it.',
-        },
-        // src/renderer/src/components/workspace/globalSurface/design/DesignRail.tsx
-        designRail: {
-          new: (title: unknown, stateLine: unknown, newCount: unknown) => `${title} — ${stateLine} · ${newCount} new`,
-          status: 'Status',
-          designSystems: 'Design systems',
-          newDesignSystem: 'New design system',
-          searchDesignSystems: 'Search design systems…',
-          searchYourDesignSystems: 'Search your design systems',
-          filterDesignSystems: 'Filter design systems',
-          new2: (newCount: unknown) => `${newCount} new`,
-          noDesignSystemsMatch: 'No design systems match.',
-        },
-        // src/renderer/src/components/workspace/globalSurface/design/designRailState.ts
-        designRailState: {
-          all: 'All',
-          readable: 'Readable',
-          needsAttention: 'Needs attention',
-          inThisProject: 'In this project',
-          library: 'Library',
-          reading: 'Reading…',
-          folderNotFound: (path: string) => `Folder not found · ${path}`,
-          noDesignSystemJson: (path: string) => `No design-system.json · ${path}`,
-          manifestCouldNotBeRead: (path: string) => `Manifest could not be read · ${path}`,
-          folderCouldNotBeRead: (path: string) => `Folder could not be read · ${path}`,
-        },
-        // src/renderer/src/components/workspace/globalSurface/design/NewDesignSystemScreen.tsx
-        newDesignSystemScreen: {
-          chooseAnotherFolder: 'Choose another folder',
-          startFrom: (name: unknown) => `Start from ${name}`,
-          startFromAnEmptySystem: 'Start from an empty system',
-          specimen: (name: unknown) => `${name} specimen`,
-          creating: 'Creating…',
-          emptySystem: 'Empty system',
-        },
-      },
       extensions: {
         catalogue: {
           // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/catalogueSearch.ts
@@ -19444,22 +19220,6 @@ export const en = {
       findItInPlugins: 'Find it in Plugins',
     },
     newWorkspace: {
-      // src/renderer/src/components/workspace/newWorkspace/DesignSystemAttachStep.tsx
-      designSystemAttachStep: {
-        couldNotReadTheDesign: 'Could not read the design-system library.',
-        designSystemToAttach: 'Design system to attach',
-        none: 'None',
-        readingYourLibrary: 'Reading your library…',
-        theDesignSystemLibraryCould: (message: unknown) => `The design-system library could not be read: ${message}`,
-        noDesignSystemsInYour: 'No design systems in your library yet. Browse to a bundle below.',
-        browseToABundleFolder: 'Browse to a bundle folder…',
-        chooseADifferentFolder: 'Choose a different folder…',
-        releasesInTheLibraryCouldNotBeRead: (count: number) =>
-          `${count} release${count === 1 ? '' : 's'} in the library could not be read and ${count === 1 ? 'is' : 'are'} not listed.`,
-        thisFolderAlreadyHasADirectory: <T>(folder: T) =>
-          ['This folder already has a ', folder, ' directory. Attaching leaves it as is.'] as const,
-        agentsHereWillUseIts: 'Agents here will use its files. Only attach sources you trust.',
-      },
       // src/renderer/src/components/workspace/newWorkspace/NewProjectStep.tsx
       newProjectStep: {
         confirmTheGitHubRepository: 'Confirm the GitHub repository',

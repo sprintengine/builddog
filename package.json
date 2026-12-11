@@ -218,13 +218,6 @@
         ]
       },
       {
-        "from": "resources/design-system",
-        "to": "design-system",
-        "filter": [
-          "templates/**"
-        ]
-      },
-      {
         "from": "out/wsl-server",
         "to": "wsl-server",
         "filter": [
