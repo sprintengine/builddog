@@ -901,8 +901,15 @@ own Dog switch (`tellStudioDogIs` in `src/renderer/src/studio/dogChat.ts`). Othe
 (`src/main/automation/dog-tools.ts`), the ones that he started included, in any mode: a send to his chat is not held
 to the sender's permission ceiling (`openToAll` in `src/main/automation/conversation-chat-tools.ts`). While he is
 turned off it is refused and makes no chat. The phone has no button for him.
+His chat is drawn as a text-message thread: the person's messages and his words are bubbles across from each other,
+with none of his steps, his thinking or BuildDog's notes to him, and while he works one line under the last bubble says
+what he is doing now. The cards that he shows the person, decisions and an error that ended his turn still show. The
+chat view knows his chat by his folder (`isDogFolder`), which every machine's listing names, and filters its timeline
+rows (`src/renderer/src/components/panels/agentChat/dogThread.ts`, drawn by `dogThreadRow.tsx` beside it). The phone
+draws his chat as any other.
 Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`,
-`src/renderer/src/components/dog/DogSidebarButton.test.tsx`.
+`src/renderer/src/components/dog/DogSidebarButton.test.tsx`,
+`src/renderer/src/components/panels/agentChat/dogThread.test.ts`.
 
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
 over the main window, which main sets to a smaller size while it shows

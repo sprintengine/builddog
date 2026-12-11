@@ -1553,7 +1553,7 @@ export function TimedProse({
   )
 }
 
-function MessageTimestamp({ at }: { at?: number }) {
+export function MessageTimestamp({ at }: { at?: number }) {
   // Re-rendered when the Clock setting changes, which the stamp is written in.
   useClockFormat()
   if (at === undefined || !Number.isFinite(at)) return null
