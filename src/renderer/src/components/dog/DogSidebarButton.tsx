@@ -7,8 +7,10 @@ import { openDogChat, tellStudioDogIs, windowOpensDog } from '../../studio/dogCh
 import { IconButton, Tooltip } from '../ui'
 import { copy } from '../../../../shared/copy'
 
-// Dog's face beside New chat, while Dog is on (Settings ▸ Appearance): the
-// way into his chat. The first click makes the chat on the window's own
+// Dog's face on the app rail, under Extensions, while Dog is on (Settings ▸
+// Appearance): the way into his chat. It stands on the rail rather than in the
+// chat list's header, so it is there with the chat list hidden too, and it is
+// drawn as a rail square, the same size as the glyphs above it. The first click makes the chat on the window's own
 // BuildDog, and every click after it opens the same chat. A BuildDog from
 // before Dog serves no chat for him, and a window that is not the owner's is
 // refused his chat, so the button is not shown in either.
@@ -64,16 +66,15 @@ export function DogSidebarButton({ onSelect }: { onSelect: (layerId: string) => 
   }
 
   return (
-    <Tooltip content={copy.dog.dogSidebarButton.dog} placement="right">
+    <Tooltip content={copy.dog.dogSidebarButton.dog} placement="right" wrapperClassName="flex">
       <IconButton
-        size="md"
-        tone="quiet"
+        size="lg"
         aria-label={copy.dog.dogSidebarButton.openDogChat}
         busy={opening}
         onClick={() => void open()}
-        className="shrink-0"
+        className="app-no-drag"
       >
-        <img src={portrait} alt="" draggable={false} className="size-icon-sm [image-rendering:pixelated]" />
+        <img src={portrait} alt="" draggable={false} className="icon-lg [image-rendering:pixelated]" />
       </IconButton>
     </Tooltip>
   )

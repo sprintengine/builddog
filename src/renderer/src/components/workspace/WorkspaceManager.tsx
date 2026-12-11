@@ -134,6 +134,7 @@ import {
 } from './agentComposer/useAgentComposer'
 import WorkspaceLayout from './WorkspaceLayout'
 import WorkspaceSidebar from './WorkspaceSidebar'
+import { DogSidebarButton } from '../dog/DogSidebarButton'
 import { AppRail, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
 import {
@@ -4975,6 +4976,7 @@ export default function WorkspaceManager() {
             // The sidebar is hidden and the rail stays: Home brings it out
             // beside the rail (owner ruling 2026-12-09).
             homePeek={sidebarReveal.homePeek}
+            dogSlot={<DogSidebarButton onSelect={sidebarSelectWorkspace} />}
             accountSlot={
               <SidebarAccountBar
                 collapsed
