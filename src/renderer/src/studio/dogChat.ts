@@ -49,8 +49,11 @@ export function tellStudioDogIs(on: boolean): void {
   agentSettingsApi.launchSettingsUpdate({ dog: { enabled: on } }).catch(() => undefined)
 }
 
-/** Open Dog's chat in this window, making it the first time. True once it is open here. */
-export async function openDogChat(): Promise<boolean> {
+/**
+ * Open Dog's chat in this window, making it the first time. Resolves to the
+ * layer that it opened in, or null when it did not open here.
+ */
+export async function openDogChat(): Promise<string | null> {
   const client = await windowStudioClient()
   const chat = await client.request('dog.chat', { commandId: commandId() })
   const store = useWorkspaceStore.getState()
@@ -58,26 +61,27 @@ export async function openDogChat(): Promise<boolean> {
   const record = store.workspaces.find((workspace) => workspace.id === chat.workspaceId)
   if (record?.settledAt) await store.setWorkspaceSettled(chat.workspaceId, false)
   const agentName = record?.agents?.[chat.agentId]?.name
-  const opened = await store.openChatInWindow(
+  return store.openChatInWindow(
     getCurrentWorkspaceWindowIdForSlice(),
     { chatId: chat.workspaceId, route: null, environmentId: null },
     agentName ? { revealAgent: { agentId: chat.agentId, name: agentName } } : {},
   )
-  return opened !== null
 }
 
 /**
- * Whether Claude holds a sign-in on the window's own BuildDog, as that BuildDog
- * reads it when it picks Dog's model: a sign-in it cannot read (a keychain)
- * counts as one, and so does a BuildDog that cannot say.
+ * The agent CLIs installed on the window's own BuildDog, by id, which it picks
+ * Dog's model from when nobody chose one (`dogDefaultModel`). A CLI that it
+ * has not checked is absent, and so is every CLI of a BuildDog that cannot say.
  */
-export async function windowClaudeSignedIn(): Promise<boolean> {
+export async function windowInstalledClis(): Promise<Record<string, boolean>> {
   try {
     const client = await windowStudioClient()
-    if (!client.supports(STUDIO_ENVIRONMENT_READINESS_CAPABILITY)) return true
+    if (!client.supports(STUDIO_ENVIRONMENT_READINESS_CAPABILITY)) return {}
     const readiness = await client.request('environment.readiness', {})
-    return readiness.clis.find((cli) => cli.id === 'claude-code')?.signedIn !== false
+    return Object.fromEntries(
+      readiness.clis.flatMap((cli) => (cli.installed === null ? [] : [[cli.id, cli.installed] as const])),
+    )
   } catch {
-    return true
+    return {}
   }
 }

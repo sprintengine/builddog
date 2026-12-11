@@ -7,11 +7,7 @@ import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { conversationWorkingRoot, defaultAgent } from '../../shared/agent-state'
-import {
-  CONVERSATION_DEFAULT_MODEL_ID,
-  cliForConversationProvider,
-  conversationProviderForCli,
-} from '../../shared/conversation-harness'
+import { cliForConversationProvider } from '../../shared/conversation-harness'
 import { isMintedAgentId } from '../../shared/agent-ids'
 import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
 import { isMachinePath } from '../../shared/machine-paths'
@@ -116,7 +112,11 @@ import { createStudioWorkspaceReads } from '../workspaces/studio-workspace-reads
 import { createStudioCliRuntimes } from './studio-cli-runtimes'
 import { createWorkspaceExtensionsReader } from './workspace-extensions-reader'
 import { createWorkspaceSyncService } from '../../main/workspace-sync-service'
-import { invalidateCliAvailabilityOnHost, knownCliAvailability } from '../../main/cli-availability'
+import {
+  detectAgentCliAvailability,
+  invalidateCliAvailabilityOnHost,
+  knownCliAvailability,
+} from '../../main/cli-availability'
 import { createChatTitler } from '../../main/text-generation/chat-titler'
 import { generateChatTitle } from '../../main/text-generation/text-generation-service'
 import { createTextGenerationSettingsStore } from '../../main/text-generation/text-generation-settings-store'
@@ -160,12 +160,12 @@ import { conversationStorageSegment } from '../../main/conversation-index'
 import { studioStoreHome, workspaceStorePath } from '../../main/workspace-store'
 import { studioHomeDirName } from '../../main/studio-home'
 import { dogFolderIn, effectiveDogSettings } from '../../shared/dog'
-import { DOG_SETTINGS_CLIENT_ID, createStudioDog } from './studio-dog'
+import { createStudioDog } from './studio-dog'
 import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals'
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
 import { studioPullRequestWakes } from './studio-pull-request-wakes'
 import { createStudioScheduledAgents } from './studio-scheduled-agents'
-import { cliSignedInHere, createEnvironmentReadiness } from '../environment/environment-readiness'
+import { createEnvironmentReadiness } from '../environment/environment-readiness'
 import { sharedGhRunner } from '../../main/github/gh'
 import { createStudioScheduledMessages, studioHeldMessages, studioScheduledSends } from './studio-scheduled-messages'
 import { AGENT_COMPACT_ORIGIN, createStudioAutoCompact, sendStudioCompaction } from './studio-auto-compact'
@@ -183,6 +183,9 @@ import {
   type StudioTerminalHost,
 } from './studio-agent-terminals'
 import { copy } from '../../shared/copy'
+
+// The client id that Dog's own model switches are sent under.
+const DOG_CLIENT_ID = 'studio-dog'
 
 // The Studio core: the services the server owns (studio-server design, section
 // 4.1), composed once. The desktop builds it inside Electron main, from
@@ -515,8 +518,30 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // Read when his chat is first made, long after both exist.
     launch: (request) => conversationLaunchService.launch(request),
     settings: () => effectiveDogSettings(agentLaunchSettings.get().dog),
-    // A sign-in kept where it cannot be read (the macOS keychain) counts as one.
-    claudeSignedIn: () => cliSignedInHere('claude-code') !== false,
+    // The CLIs installed here, as the pickers detect them: one looked at
+    // lately is answered from the cache, and any other is looked for now.
+    installedClis: async () => {
+      const found = await detectAgentCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })
+      return Object.fromEntries(Object.entries(found).map(([cli, entry]) => [cli, entry?.installed]))
+    },
+    // As a chat's own model picker switches it (`conversation.setModel`).
+    // Read when his setting changes, long after the host below exists.
+    setModel: async (chat, modelId) => {
+      const host = createConversationHost()
+      const key = host.resolveKey(chat.workspaceId, chat.agentId)
+      if (!key) return
+      const switched = await host.command(key, DOG_CLIENT_ID, randomUUID(), { kind: 'setModel', modelId })
+      if (!switched.ok)
+        void writeDiagnosticLog({
+          level: 'warning',
+          source: 'workspace',
+          title: "Dog's model",
+          message: switched.message ?? modelId,
+        })
+    },
+    release: (chat) => {
+      workspaceSyncService.updateWorkspaceAgent(chat.workspaceId, chat.agentId, { dog: undefined }, 'system')
+    },
     setAutoCompact: (workspaceId) => {
       conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
     },
@@ -533,6 +558,17 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const home = studioStoreHome()
       return dogFolderIn(home, studioHomeDirName(home))
     },
+  })
+  // When the owner picks another model for Dog, his chat takes it from its
+  // next turn where it can (`followModel`); another CLI waits for his button.
+  let dogModel = JSON.stringify(agentLaunchSettings.get().dog?.model ?? null)
+  agentLaunchSettings.subscribe((record) => {
+    const next = JSON.stringify(record.settings.dog?.model ?? null)
+    if (next === dogModel) return
+    dogModel = next
+    dog.followModel().catch((error: unknown) => {
+      console.warn("[studio-core] Dog's model did not follow:", error instanceof Error ? error.message : error)
+    })
   })
   // Who started an agent here, as its record keeps it.
   const agentStarterOf = ({ workspaceId, agentId }: { workspaceId?: string; agentId: string }) => {
@@ -1689,45 +1725,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   conversations.onEvent((event) => selfCompact.onConversationEvent(event))
   // A chat of Dog's from before he had full permissions comes up in that mode.
   dog.holdFullAccess()
-  // A model chosen for Dog in Settings moves his existing chat to it, by the
-  // command a chat's own model picker sends. A chat keeps the CLI it was made
-  // on, as it does under its own picker, so a choice on another CLI waits for
-  // the next chat of his.
-  let dogModelHost: ReturnType<typeof createConversationHost> | null = null
-  const dogModelKey = () => JSON.stringify(agentLaunchSettings.get().dog?.model ?? null)
-  let lastDogModel = dogModelKey()
-  const applyDogModel = () => {
-    const next = dogModelKey()
-    if (next === lastDogModel) return
-    lastDogModel = next
-    const model = dog.settings().model
-    const chat = dog.chat()
-    if (!model || !chat) return
-    const running = workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId]?.conversation
-    if (!running || conversationProviderForCli(model.cli) !== running.providerId) return
-    const modelId = model.model || CONVERSATION_DEFAULT_MODEL_ID
-    if (modelId === running.modelId) return
-    dogModelHost ??= createConversationHost()
-    const key = dogModelHost.resolveKey(chat.workspaceId, chat.agentId)
-    if (!key) return
-    const refused = (message: string | undefined) =>
-      void writeDiagnosticLog({
-        level: 'warning',
-        source: 'workspace',
-        title: 'Dog model',
-        message: message ?? 'The model was not changed.',
-      })
-    dogModelHost.command(key, DOG_SETTINGS_CLIENT_ID, randomUUID(), { kind: 'setModel', modelId }).then(
-      (answer) => {
-        if (!answer.ok) refused(answer.message)
-      },
-      (error: unknown) => refused(error instanceof Error ? error.message : String(error)),
-    )
-  }
   const stopFollowingAutoCompact = [
     workspaceRegistry.subscribe(() => autoCompact.recompute()),
     agentLaunchSettings.subscribe(() => autoCompact.recompute()),
-    agentLaunchSettings.subscribe(applyDogModel),
     powerActivity.onResume(() => autoCompact.recompute()),
   ]
 

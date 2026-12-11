@@ -49,8 +49,7 @@ export type StudioDogMethodMap = {
 
 export type StudioDogMethod = keyof StudioDogMethodMap
 
-const DOG_OWNER =
-  "Dog sees and runs the owner's agents, sends to their chats and may merge their pull requests, so only the owner opens him."
+const DOG_OWNER = "Dog sees and runs the owner's agents and sends to their chats, so only the owner opens him."
 
 export const STUDIO_DOG_METHODS: StudioMethodTable<StudioDogMethodMap> = {
   'dog.chat': {

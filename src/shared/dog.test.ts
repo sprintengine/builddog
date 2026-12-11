@@ -33,9 +33,13 @@ test('nothing chosen reads as the defaults: off, no model and a 50k floor', () =
   })
 })
 
-test('the default model is pinned by id: Opus 5.5 with Claude signed in, GPT 6.2 Sol without', () => {
-  assert.deepEqual(dogDefaultModel(true), { cli: 'claude-code', model: PINNED_MODELS.opus55.model })
-  assert.deepEqual(dogDefaultModel(false), { cli: 'codex', model: PINNED_MODELS.gpt62Sol.model })
+test('the default model is pinned by id: Opus 5.5 with Claude Code installed, else GPT 6.2 Sol with Codex', () => {
+  const opus = { cli: 'claude-code', model: PINNED_MODELS.opus55.model }
+  const sol = { cli: 'codex', model: PINNED_MODELS.gpt62Sol.model }
+  assert.deepEqual(dogDefaultModel({ 'claude-code': true, codex: true }), opus)
+  assert.deepEqual(dogDefaultModel({ 'claude-code': false, codex: true }), sol)
+  assert.deepEqual(dogDefaultModel({ codex: true }), sol)
+  assert.deepEqual(dogDefaultModel({}), opus)
 })
 
 test('a patch keeps what is well formed, holds the floor to its range, and null returns a member to its default', () => {

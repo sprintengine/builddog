@@ -67,9 +67,21 @@ export function effectiveDogSettings(settings: DogSettings | null | undefined): 
   }
 }
 
-/** The model his chat starts on when nobody chose one: Opus 5.5 where Claude is signed in, else GPT 6.2 Sol. */
-export function dogDefaultModel(claudeSignedIn: boolean): { cli: string; model: string } {
-  const pinned = claudeSignedIn ? PINNED_MODELS.opus55 : PINNED_MODELS.gpt62Sol
+/**
+ * The model his chat starts on when nobody chose one, from the agent CLIs that
+ * are installed on the machine that runs him: Opus 5.5 where Claude Code is
+ * installed, else GPT 6.2 Sol where Codex is. With neither, Opus 5.5, and the
+ * launch says that Claude Code is not installed. `installed` maps a CLI's id to
+ * whether its command was found; a CLI that could not be checked is absent.
+ */
+export function dogDefaultModel(installed: Readonly<Record<string, boolean | undefined>>): {
+  cli: string
+  model: string
+} {
+  const pinned =
+    installed[PINNED_MODELS.opus55.cli] !== true && installed[PINNED_MODELS.gpt62Sol.cli] === true
+      ? PINNED_MODELS.gpt62Sol
+      : PINNED_MODELS.opus55
   return { cli: pinned.cli, model: pinned.model }
 }
 
@@ -142,6 +154,10 @@ export function dogInstruction(input: { notesPath: string; notes: string | null 
     'Messages that you send to other chats arrive headed as yours. Agents can message you too, the ones that you ' +
       'started included, and you take one message at a time. Do not keep an exchange with an agent going once ' +
       'it has nothing new to say, since every message costs tokens.',
+    'When you want the person to do or decide something, show them a card to press with the surface tools: ' +
+      'surface.ask when you need their answer before you go on, which waits and returns the button that they ' +
+      'pressed, or surface.show for a card that stays in your chat, whose presses reach you as your next message. ' +
+      'Say on the card what each button does.',
     `Your notes are in ${input.notesPath}. They are your memory between chats. When the person tells you ` +
       'something worth keeping, such as a preference, a project you look after or a standing task, add it there ' +
       'in a line or two, and keep the file short and tidy. Here they are as they stood when this chat started:',

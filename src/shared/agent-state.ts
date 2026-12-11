@@ -235,7 +235,8 @@ export type AgentState = {
   // Who started it (`AgentStarter`). Set once at launch and never edited.
   startedBy?: AgentStarter
   // Dog's own chat (shared/dog.ts): the one the Studio opens for him and holds
-  // to his settings. Set once at launch and never edited.
+  // to his settings. Set at launch, and taken off when his model setting moves
+  // him to a new chat on another CLI (server/core/studio-dog.ts).
   dog?: true
   // The key the owning module opened this chat under (`openChat`'s
   // `dedupeKey`), so asking again focuses it instead of opening another. Set

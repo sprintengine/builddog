@@ -11798,7 +11798,8 @@ export const en = {
       signInToGitHub: 'Sign in to GitHub',
       signInToGitHubOn: (where: string) => `Sign in to GitHub for the containers on ${where}`,
       signingInToGitHub: 'Signing in to GitHub',
-      noChatOwnsIt: 'No chat owns it. This happens when BuildDog stops while a chat is being started in it.',
+      noChatOwnsIt:
+        'No chat owns it. This happens when its chat is deleted on another device, or when BuildDog stops while a chat is being started in it.',
       delete: 'Delete',
       deleteIt: (label: string) => `Delete ${label}`,
     },
