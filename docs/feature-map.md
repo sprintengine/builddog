@@ -881,7 +881,7 @@ still picture stands in when the person asks for less motion. The phone does not
 Tests: `src/renderer/src/components/dog/dogMood.test.ts`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`.
 
-**Dog, the app's orchestrator** (his face beside New chat while Dog is on, named "Open Dog chat"; Settings ▸ Dog): a
+**Dog, the app's orchestrator** (his face on the app rail under Extensions while Dog is on, named "Open Dog chat"; Settings ▸ Dog): a
 chat of the window's own BuildDog's that sees and runs the person's agents through the BuildDog MCP tools. The window
 asks for his chat (`dog.chat`, `packages/studio-protocol/src/dog.ts`, capability `dog`, an owner's) and opens it by its
 address (`src/renderer/src/studio/dogChat.ts`, the button in `src/renderer/src/components/dog/DogSidebarButton.tsx`).
