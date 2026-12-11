@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
+import { AGENTS, agentKey } from './container-agents'
 import { containerImage, imageContextFiles, withServerLayer } from './container-image'
 
 // The image a container gets (docs/design/container-chats.md): a pinned base
@@ -12,9 +13,27 @@ test('the image holds no agent CLI, and the same build always names the same ima
   assert.equal(image.tag, containerImage().tag)
   assert.match(image.tag, /^sprintengine-studio-agent:[a-f0-9]{12}$/u)
   assert.match(image.dockerfile, /^FROM node:22-bookworm-slim@sha256:[a-f0-9]{64}$/mu)
-  assert.doesNotMatch(image.dockerfile, /npm install -g|claude-code|@openai\/codex|cursor\.com\/install/u)
-  assert.deepEqual(image.agents, [])
+  assert.doesNotMatch(image.dockerfile, /npm install|curl -fsSL? https:\/\/(?!github\.com)/u)
   assert.deepEqual(image.refused, [])
+})
+
+test("each agent's command is a link into the agent cache, at this build's version for the image's own architecture", () => {
+  const { dockerfile, agents } = containerImage()
+  const links = dockerfile.split('\n').filter((line) => line.includes('ln -s /studio-agents/'))
+  assert.equal(links.length, AGENTS.length)
+  assert.match(dockerfile, /^RUN arch="\$\(dpkg --print-architecture\)" \\$/mu)
+  const codex = AGENTS.find((agent) => agent.cli === 'codex')!
+  assert.ok(dockerfile.includes(` && ln -s /studio-agents/codex-0.169.0-$arch/bin/codex /usr/local/bin/codex \\`))
+  assert.equal(agentKey(codex, '$arch'), 'codex-0.169.0-$arch')
+  assert.match(
+    dockerfile,
+    /ln -s \/studio-agents\/cursor-script-[a-f0-9]{12}-\$arch\/\.local\/bin\/cursor-agent \/usr\/local\/bin\/cursor-agent/u,
+  )
+  // A container made from it can be given every agent, by name.
+  assert.deepEqual(
+    agents.map((agent) => agent.name),
+    AGENTS.map((agent) => agent.name),
+  )
 })
 
 test('the GitHub CLI is checked against its published digest, and nothing secret is built in', () => {
@@ -26,7 +45,7 @@ test('the GitHub CLI is checked against its published digest, and nothing secret
   // So do the repository cache's mount point and the server's folder.
   assert.match(
     dockerfile,
-    /^RUN mkdir -p \/studio-logins \/studio-repos \/opt\/sprintengine-studio && chown node:node \/studio-logins \/studio-repos \/opt\/sprintengine-studio$/mu,
+    /^RUN mkdir -p \/studio-logins \/studio-repos \/studio-agents \/opt\/sprintengine-studio && chown node:node \/studio-logins \/studio-repos \/studio-agents \/opt\/sprintengine-studio$/mu,
   )
 })
 

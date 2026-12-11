@@ -108,21 +108,23 @@ A container is made for a chat (`ContainerMachines.create`, asked by
 `ChatContainers`). Then BuildDog:
 
 1. builds the image on that machine if it is not there yet (below);
-2. saves the container as a machine (`SavedSshEnvironment.container` in
+2. installs the chat's agent CLI in the place's agent cache when the cache
+   lacks it (The agent cache, below);
+3. saves the container as a machine (`SavedSshEnvironment.container` in
    `userData/ssh-environments.json`) before Docker is asked to start it, so a
    making that is cut short is still listed and can be deleted;
-3. starts it: `docker run -d --init --cap-drop ALL --security-opt
+4. starts it: `docker run -d --init --cap-drop ALL --security-opt
 no-new-privileges`, as the image's unprivileged `node` user, on Docker's
    default network (full network), labelled `sprintengine.studio.container=1`,
    with the container's own home on a volume (`sprintengine-<id>-home` at
    `/home/node`), the machine's logins (below), and the machine's repository
-   cache, read-only (below);
-4. connects BuildDog's server in it, which the image already carries (an
+   cache and agent cache, both read-only (below);
+5. connects BuildDog's server in it, which the image already carries (an
    older container's server is installed first, as for an SSH machine);
-5. clones the repository, if one was given, through the repository cache.
+6. clones the repository, if one was given, through the repository cache.
 
-If any step after the start fails, the container and its home volume are
-removed again.
+If the agent's install fails, nothing is started. If any step after the start
+fails, the container and its home volume are removed again.
 
 The container is kept on the Docker context it was made under (`docker
 context show` then), and that context is named on every later call. A
@@ -243,6 +245,77 @@ image that holds its agents keeps working as it is, with those agents. A chat's
 own container is made on the image of its day and goes with its chat. A
 container made by hand was offered **Rebuild** until 2026-12-09; nothing
 makes one again now.
+
+## The agent cache
+
+The image holds no agent CLI (owner ruling 2026-12-11). One Docker volume for
+each Docker host, `sprintengine-agents` (labelled `sprintengine.studio.agents=1`),
+holds the agent CLIs that chats there have needed
+(`container/container-agents.ts`). It is never removed with a container.
+
+**Keys.** A CLI at one version for one chip architecture is installed once at
+a place, under its key:
+
+- an npm CLI (Claude Code, Codex, OpenCode, Grok) by the version that this
+  build pins, `codex-0.169.0-arm64`. Claude Code's version is still the one
+  that the Agent SDK names. An app update that moves a pin installs the new
+  version beside the old, the next time that a chat at the place needs it,
+  and a container made before the update keeps its own;
+- a CLI that installs only with its own script (Cursor, Kimi Code, Muse) by a
+  digest of its script, `cursor-script-<digest>-arm64`. The script takes its
+  newest build when it is first installed at a place, and that build is kept
+  there: it is installed again only when this build changes the script. This
+  is what the image did before, whose script layers came from Docker's build
+  cache once built.
+
+**Where a container finds them.** The image has a link in `/usr/local/bin` for
+each agent, at the key that this build pins for the image's own architecture
+(`ln -s /studio-agents/<key>/bin/codex /usr/local/bin/codex`). Until the agent
+is installed at that place the link leads nowhere, and the CLI is simply not
+there. `/usr/local/bin` is on every PATH in the container, a login shell's too,
+so BuildDog's server, an agent and a terminal all find the same commands, and
+nothing has to set PATH. A container sees each version that its own image
+names, so an install of a newer pin never changes what an older container runs.
+
+**Installing one.** A chat container mounts the cache read-only, so an agent in
+one container cannot change what another container runs. Installs are made by
+a short-lived helper made like the repository cache's: BuildDog's label, every
+capability dropped, the agent's user, the container's own image (so it is on
+the host already, and its architecture is the one that its links name), and
+the cache mounted writable (`installAgentScript` in
+`container/container-scripts.ts`). It mounts nothing else: no logins, no
+repository cache. Two installs of one agent take turns on its lock
+(`.<key>.lock`, `flock`), as two fetches into one mirror do, so two chats that
+need the same agent at once install it once and the second waits for the
+first. The install is made in `.store/<key>`, which is its final place, since
+a script writes absolute links into its own folder; the key's own name is a
+link to it, made by a rename only once the install is whole and its command is
+there. An install that fails or is cut short is never under its key, so no
+container trusts it, and the next install removes it and starts again.
+
+**When.** A chat that starts in a fresh container has its agent installed
+first, and only that one, between the image and the container's start. A
+second agent on another CLI, started in the pane's "+" of a chat whose
+container is already running, is installed when its chat view finds that the
+container's server lacks the CLI: the view says "Installing Codex for this
+chat's container…" with the working mark while main installs it
+(`containers.installAgent`, through `SSH_ENV_CHANNELS.containerInstallAgent`),
+then main asks the container's server to look for the CLI again
+(`cliRuntimes.detect`), and the agent starts. The running container sees the
+cache's new entry because it is a mounted volume. A container made before the
+agent cache (whose image holds its agents) is not given one: its chat says
+that the agent is not in its image.
+
+An agent with no Linux install is refused when a chat starts on it, in the
+same words as before. An install that fails (no network, the source is down)
+fails the chat's start with a sentence that names the agent and says that it
+will be tried again the next time that a chat starts it.
+
+**No Clear for the agent cache.** The repository cache's Clear is safe because
+each clone is a full copy. An agent CLI is run from the cache itself, so
+clearing it would pull the files out from under every agent that runs in a
+container at that place. Nothing offers it, and a person who wants it gone
+removes the volume with Docker once no chat container there runs.
 
 ## The repository cache
 
@@ -626,6 +699,10 @@ on (`desktop-server.ts`). When they are off, the tool says so.
   Every container on that host mounts it, so an agent in any of them can read
   and change all of it (and send it anywhere: the network is full), and it
   stays when a container is deleted. Delete says so.
+- **Inside, read-only:** the host's agent cache, so no container can change
+  the agent CLIs that another container runs. Only the helper that installs
+  an agent writes to it, from npm or the CLI's own script over the network,
+  with nothing else mounted.
 - **Inside, read-only:** the host's repository cache, so an agent in any
   container on that host can read every repository that a container there has
   cloned. It could already fetch each of them with the shared logins. An

@@ -1064,16 +1064,41 @@ function ConversationChatBodyAt({
     setReadiness({ kind: 'loading' })
     void (async () => {
       try {
-        const list = await transport.services.providers.list({
-          cliRuntimes: cliRuntimes as ConversationCliRuntimeOverrides,
-        })
+        const listed = () =>
+          transport.services.providers.list({
+            cliRuntimes: cliRuntimes as ConversationCliRuntimeOverrides,
+          })
+        let list = await listed()
         if (cancelled) return
         if (!list.ok) {
           setReadiness({ kind: 'error', message: list.message })
           return
         }
+        let provider = list.providers.find((entry) => entry.id === conversation.providerId)
+        // Its CLI is not on the machine the chat runs on, which can be given it
+        // (a chat's own container, from its place's agent cache): installed
+        // first, saying so in the chat, and then looked for again.
+        const cli = cliForConversationProvider(conversation.providerId)
+        const install = transport.services.providers.installAgent
+        if (provider?.unavailable && cli && install) {
+          setReadiness({ kind: 'installing-agent', name: provider.displayName })
+          const installed = await install(cli)
+          if (cancelled) return
+          if (installed && !installed.ok) {
+            setReadiness({ kind: 'error', message: installed.message })
+            return
+          }
+          if (installed) {
+            list = await listed()
+            if (cancelled) return
+            if (!list.ok) {
+              setReadiness({ kind: 'error', message: list.message })
+              return
+            }
+            provider = list.providers.find((entry) => entry.id === conversation.providerId)
+          }
+        }
         setProviders(list.providers)
-        const provider = list.providers.find((entry) => entry.id === conversation.providerId)
         if (!provider) {
           setReadiness({ kind: 'provider-unavailable', providerId: conversation.providerId })
           return
@@ -2386,7 +2411,12 @@ function ConversationChatBodyAt({
       (!hydrated && !worktreeFailed)
     )
       return
-    if (readiness.kind === 'loading' || readiness.kind === 'preparing-worktree') return
+    if (
+      readiness.kind === 'loading' ||
+      readiness.kind === 'preparing-worktree' ||
+      readiness.kind === 'installing-agent'
+    )
+      return
     startupHandledRef.current = true
     updateBinding({ chatStartupPrompt: undefined, chatStartupImages: undefined, chatStartupFiles: undefined })
     const started = userTurns.length > 0 || shape.hasUserMessage
@@ -5584,7 +5614,7 @@ function ConversationChatBodyAt({
                 so it reads as the quiet line it is; anything else here is a
                 degraded session. */}
                 {!ready && !lastKnown && timelineRows.length > 0 ? (
-                  readiness.kind === 'loading' ? (
+                  readiness.kind === 'loading' || readiness.kind === 'installing-agent' ? (
                     <ComposerTrayRow glyph={<Spinner />}>{readinessLabel(readiness)}</ComposerTrayRow>
                   ) : (
                     <ComposerTrayRow tone="warn">{readinessLabel(readiness)}</ComposerTrayRow>

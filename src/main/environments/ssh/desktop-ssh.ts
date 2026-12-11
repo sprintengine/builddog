@@ -15,6 +15,7 @@ import type { StudioClient } from '../../../../packages/client-runtime/src/publi
 import { containerPlacesNow } from '../container/container-places'
 import { startChatContainerRest, type ChatContainerRestDeps } from '../container/chat-container-rest'
 import { containerImage, type ContainerImage } from '../container/container-image'
+import { listPluginRegistryEntries } from '../../plugin-registry-instance'
 import { channelForVersion } from '../../update-channel-store'
 import { readStudioEnv } from '../../../shared/studio-env'
 import type { ShellServerLink } from '../../server-supervisor/remote-core'
@@ -109,9 +110,24 @@ export function createDesktopSsh(deps: {
         ? copy.main.environments.ssh.desktopSsh.thisMac
         : copy.main.environments.ssh.desktopSsh.thisComputer
       : (sshEnvironments.get(host.machine)?.label ?? copy.main.environments.ssh.desktopSsh.thatSSHMachine)
+  // A development build may name volumes of its own for its containers, and take the agent cache's
+  // helper off the network, so that a test never touches the real caches.
+  const testVolumes = app.isPackaged ? undefined : readStudioEnv('SPRINTENGINE_TEST_CONTAINER_VOLUMES')?.trim()
+  const suffix = testVolumes && /^[a-z0-9-]{1,30}$/u.test(testVolumes) ? `-${testVolumes}` : null
   const containers = new ContainerMachines({
     machines: sshEnvironments,
     image: agentImage,
+    agentEntries: () => listPluginRegistryEntries(),
+    ...(suffix
+      ? {
+          loginsVolume: `sprintengine-logins${suffix}`,
+          reposVolume: `sprintengine-repos${suffix}`,
+          agentsVolume: `sprintengine-agents${suffix}`,
+        }
+      : {}),
+    agentInstallNetwork: app.isPackaged
+      ? null
+      : readStudioEnv('SPRINTENGINE_TEST_AGENT_INSTALL_NETWORK')?.trim() || null,
     hostLabel,
     hasServer: () => sshEnvironments.hasServer(),
     log: (message) => {

@@ -82,7 +82,13 @@ test('a chat’s container is made for that chat, the chat starts in its clone, 
   const answer = await chats.create(request)
   assert.ok(answer.ok)
   assert.deepEqual(asked, [
-    { host: { kind: 'local' }, label: 'Container on this Mac', clone: request.repository, forChat: true },
+    {
+      host: { kind: 'local' },
+      label: 'Container on this Mac',
+      clone: request.repository,
+      forChat: true,
+      agent: 'claude-code',
+    },
   ])
   assert.deepEqual(created, [
     { commandId: request.commandId, folder: '/home/node/work/app', cli: 'claude-code', prompt: 'Fix the build' },

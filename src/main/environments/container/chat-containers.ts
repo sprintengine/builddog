@@ -9,6 +9,7 @@ import type {
 } from '../../../shared/containers'
 import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
 import { copy } from '../../../shared/copy'
+import { DEFAULT_AGENT_LAUNCH_CLI } from '../../../shared/launch-settings'
 
 // A chat's own container (docs/design/container-chats.md): made for one chat
 // when the server asks the shell for it (`SHELL_METHODS.chatContainerCreate`),
@@ -63,6 +64,8 @@ export class ChatContainers {
       label: copy.main.environments.container.chatContainers.containerOn(where),
       clone: request.repository,
       forChat: true,
+      // The agent that the chat starts on, which the server there defaults to Claude Code when none is named.
+      agent: request.chat.cli ?? DEFAULT_AGENT_LAUNCH_CLI,
     })
     if (!made.ok) return { ok: false, code: 'conversation_start_failed', message: made.message }
     const id = made.id

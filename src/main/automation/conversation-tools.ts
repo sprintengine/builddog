@@ -335,7 +335,8 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         'install runs, with "dependencyInstall" saying so: the chat and its session are there, and `prompt` is ' +
         'sent once the install ends, however it ends. With "container", the chat starts in a fresh container of ' +
         'its own. Each call makes a new container. The first container at a place can take several minutes, ' +
-        'because the image is built there first.',
+        'because the image is built there first, and so can the first chat there on each agent CLI, which is ' +
+        'installed there once.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -454,7 +455,8 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
               'from its `origin` remote, so the project must be a git repository with one. With noProject the ' +
               'container starts empty. It takes no worktree, no skills and no environment. Each call makes a new ' +
               'container. The first container at a place can take several minutes, because the image is built ' +
-              'there first; later ones take seconds. container.places lists the places and whether each is ' +
+              'there first, and the first chat there on each agent CLI installs that CLI there once; later ones ' +
+              'take seconds. container.places lists the places and whether each is ' +
               'ready. The answer\'s "chat" is the chat\'s address, which conversation.send, read, wait, interrupt ' +
               'and settle take as `chat`. The container stops while its chat rests, and the next message to the ' +
               'chat starts it again.',

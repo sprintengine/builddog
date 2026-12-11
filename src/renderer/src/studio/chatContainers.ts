@@ -51,6 +51,30 @@ export async function readyEnvironmentForSend(
   if (typeof window !== 'undefined' && window.api) await openedEnvironment(route)
 }
 
+type InstallApi = {
+  containerInstallAgent?: (id: string, cli: string) => Promise<{ ok: true } | { ok: false; message: string }>
+}
+
+/**
+ * Give the chat's container an agent on another CLI, for a second agent that
+ * the person started in the chat: main installs it in the place's agent cache
+ * when the cache lacks it, which the running container sees at once. Null for
+ * a route that is no chat's container of this desktop, which has no such cache.
+ */
+export async function installAgentInChatContainer(
+  route: string,
+  cli: string,
+  api: InstallApi = (typeof window !== 'undefined' ? window.api : {}) as InstallApi,
+  environments: readonly EnvironmentEntry[] = currentEnvironments(),
+): Promise<{ ok: true } | { ok: false; message: string } | null> {
+  const container = chatContainerOfRoute(route, environments)
+  if (!container || typeof api.containerInstallAgent !== 'function') return null
+  return api.containerInstallAgent(container.machine, cli).catch((error: unknown) => ({
+    ok: false as const,
+    message: error instanceof Error ? error.message : String(error),
+  }))
+}
+
 /** Open this window's connection to a route, or have it try again now, and wait until it is open. */
 async function openedEnvironment(route: string): Promise<void> {
   const hold = holdEnvironmentStudio({ route, name: route })

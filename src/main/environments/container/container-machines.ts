@@ -14,6 +14,7 @@ import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../.
 import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
 import { buildInstallArchive, type NodeBinary } from '../ssh/ssh-install'
 import { imageContextFiles, type ContainerImage, type ImageServer } from './container-image'
+import { agentRecipe, containerAgentOfCli, type AgentRecipe } from './container-agents'
 import { mirrorName } from './container-repos'
 import {
   BUILD_READY_MARKER,
@@ -25,6 +26,7 @@ import {
   dockerArchScript,
   clearRepoCacheScript,
   dockerStatusScript,
+  installAgentScript,
   installColimaScript,
   parseRepoCache,
   gitHubSignedInScript,
@@ -70,6 +72,13 @@ export type ContainerMachinesStore = {
   forget(id: string): Promise<{ ok: true } | { ok: false; message: string }>
   /** A CLI's sign-in on a connected machine, shown to the person in a dialog (ssh-environments.ts). */
   signIn(id: string, providerId: string): Promise<{ ok: true } | { ok: false; message: string }>
+  /** Main's own client of a machine's server, to have it look again for an agent installed for it. */
+  ownerClient?(
+    id: string,
+  ): Promise<
+    | { ok: true; client: { request(method: 'cliRuntimes.detect', params: { cli: string }): Promise<unknown> } }
+    | { ok: false }
+  >
   /**
    * The pinned Node for a Linux target and this build's server tree, which an
    * image's server layer is built from; null in a build without the server.
@@ -92,6 +101,12 @@ export type ContainerMachinesDeps = {
   loginsVolume?: string
   /** The host's repository cache; a suite names one of its own so a real one is never touched. */
   reposVolume?: string
+  /** The host's agent cache; a suite names one of its own so a real one is never touched. */
+  agentsVolume?: string
+  /** The Docker network that the agent cache's helper runs on; a suite takes it away with `none`. */
+  agentInstallNetwork?: string | null
+  /** The agents registered in Studio, by id and the command each runs: what a chat's CLI needs in a container. */
+  agentEntries?(): ReadonlyArray<{ id: string; displayName: string; binary?: string | null }>
   /** "this Mac", or an SSH machine's label. */
   hostLabel(host: ContainerHost): string
   /** Whether this build has the server a container runs; false in a checkout that skipped the server build. */
@@ -105,6 +120,8 @@ const TIMING = {
   statusMs: 30_000,
   startDockerMs: 5 * 60_000,
   installMs: 20 * 60_000,
+  // An agent's install, with the wait for another install of the same agent to finish first.
+  agentMs: 30 * 60_000,
   // Clear may wait for a clone that is using the cache (fifteen minutes), then removes it.
   clearMs: 17 * 60_000,
   buildMs: 30 * 60_000,
@@ -429,6 +446,9 @@ export class ContainerMachines {
         message: copy.main.environments.container.containerMachines.isNotARepositoryAddress(request.clone.trim()),
       }
     if (this.serverMissing()) return { ok: false, message: copy.server.noServerInBuild.container }
+    // The agent that the chat starts on, or why a container cannot run it, before anything is made.
+    const needed = this.agentFor(request.agent)
+    if (!needed.ok) return needed
     const planned = await this.plannedImage()
     if (!planned.ok) return { ok: false, message: planned.message }
     const image = planned.image
@@ -448,7 +468,8 @@ export class ContainerMachines {
         name,
         context,
         image: image.tag,
-        agents: image.agents.map((agent) => agent.cli),
+        agents: [],
+        agentCache: true,
         createdAt: this.deps.now?.() ?? Date.now(),
         provisioning: true,
         ...(image.server ? { serverInImage: true } : {}),
@@ -473,6 +494,17 @@ export class ContainerMachines {
         recorded = false
         return { ok: false, message: unbuilt }
       }
+      if (needed.agent) {
+        // Installed before the container starts, from the image just made, so its chat finds it there.
+        step(copy.main.environments.container.containerAgents.installing(needed.agent.name, where))
+        const uninstalled = await this.installAgentAt(request.host, needed.agent, image.tag, context)
+        if (uninstalled) {
+          await this.deps.machines.forget(id)
+          recorded = false
+          return { ok: false, message: uninstalled }
+        }
+        this.deps.machines.updateContainer(id, { agents: [needed.agent.cli] })
+      }
       step(copy.main.environments.container.containerMachines.startingTheContainerOn(where))
       const started = await this.run(
         request.host,
@@ -483,6 +515,7 @@ export class ContainerMachines {
           context,
           loginsVolume: this.deps.loginsVolume,
           reposVolume: this.deps.reposVolume,
+          agentsVolume: this.deps.agentsVolume,
         }),
         this.timing.runMs,
       )
@@ -534,6 +567,74 @@ export class ContainerMachines {
     } finally {
       this.deps.machines.setPreparing(id, options.stayPreparing ?? null)
     }
+  }
+
+  /** The agent that a chat on `cli` needs in a container, or why none can run it; none when no CLI is named. */
+  private agentFor(cli: string | undefined): { ok: true; agent: AgentRecipe | null } | { ok: false; message: string } {
+    if (!cli) return { ok: true, agent: null }
+    const entries = this.deps.agentEntries?.()
+    // A caller that does not say which agents are registered installs the one that a recipe names, if any.
+    return entries ? containerAgentOfCli(cli, entries) : { ok: true, agent: agentRecipe(cli) }
+  }
+
+  /** Install an agent in a host's agent cache when it lacks it; why not, in words, when it could not be. */
+  private async installAgentAt(
+    host: ContainerHost,
+    agent: AgentRecipe,
+    image: string,
+    context: string | null,
+  ): Promise<string | null> {
+    const where = this.deps.hostLabel(host)
+    const result = await this.run(
+      host,
+      installAgentScript({
+        agent,
+        image,
+        context,
+        volume: this.deps.agentsVolume,
+        network: this.deps.agentInstallNetwork ?? null,
+      }),
+      this.timing.agentMs,
+    )
+    const said = /^@@agent (installed|present)$/mu.exec(result.stdout)?.[1]
+    if (said) {
+      if (said === 'installed') this.log(`${agent.name} was installed in the agent cache on ${where}.`)
+      return null
+    }
+    const why =
+      result.code === null ? copy.main.environments.container.containerMachines.itDidNotFinishIn : lastLine(result)
+    this.log(`${agent.name} was not installed in the agent cache on ${where}: ${why || 'it said nothing'}`)
+    return copy.main.environments.container.containerAgents.couldNotBeInstalled(agent.name, where, why)
+  }
+
+  /**
+   * Give a container an agent on another CLI, for a second agent started in
+   * its chat: installed in its place's agent cache when the cache lacks it,
+   * which the running container sees at once, since the cache is a volume
+   * that it has mounted. Its server is then asked to look for the CLI again.
+   */
+  async installAgent(id: string, cli: string): Promise<{ ok: true } | { ok: false; message: string }> {
+    const saved = this.deps.machines.get(id)
+    const container = saved?.container
+    if (!container)
+      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
+    const needed = this.agentFor(cli)
+    if (!needed.ok) return needed
+    if (!needed.agent) return { ok: true }
+    if (!container.agentCache)
+      return {
+        ok: false,
+        message: copy.main.environments.container.containerAgents.isNotInThisContainersImage(needed.agent.name),
+      }
+    const failed = await this.installAgentAt(container.host, needed.agent, container.image, container.context ?? null)
+    if (failed) return { ok: false, message: failed }
+    const agents = container.agents ?? []
+    if (!agents.includes(needed.agent.cli))
+      this.deps.machines.updateContainer(id, { agents: [...agents, needed.agent.cli] })
+    // The server held "not installed" for this CLI; a fresh look finds it, and every list after it does.
+    const owner = await this.deps.machines.ownerClient?.(id).catch(() => null)
+    if (owner?.ok) await owner.client.request('cliRuntimes.detect', { cli }).catch(() => undefined)
+    return { ok: true }
   }
 
   /**

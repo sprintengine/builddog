@@ -2434,10 +2434,16 @@ export const en = {
     },
     environments: {
       container: {
-        // src/main/environments/container/container-image.ts
-        containerImage: {
+        // src/main/environments/container/container-agents.ts
+        containerAgents: {
           hasNoLinuxBuildBuildDog: (name: unknown) =>
             `${name} has no Linux build BuildDog can install, so a container cannot run it.`,
+          theNewestWhenFirstInstalled: 'the newest when it was first installed there',
+          installing: (name: string, where: string) => `Installing ${name} for the containers on ${where}…`,
+          couldNotBeInstalled: (name: string, where: string, said: string) =>
+            `${name} could not be installed for the containers on ${where}${said ? `: ${said.replace(/[.\s]+$/u, '')}.` : '.'} It will be tried again the next time that a chat starts it.`,
+          isNotInThisContainersImage: (name: string) =>
+            `This chat's container was made before agents were installed on demand, and ${name} is not in its image.`,
         },
         // src/main/environments/container/container-places.ts
         containerPlaces: {
@@ -7210,6 +7216,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/chatStates.tsx
       chatStates: {
+        installingForThisChatsContainer: (name: string) => `Installing ${name} for this chat's container…`,
         theWorktreeCouldnTBe: 'The worktree couldn’t be made',
         nothingWasSentYourMessage: ' Nothing was sent; your message is still below.',
         retry: 'Retry',

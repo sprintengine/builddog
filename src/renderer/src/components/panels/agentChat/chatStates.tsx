@@ -2,6 +2,7 @@
 
 import { ChatGlyph } from '../../AppIcons'
 import { OutlineButton, PrimaryButton } from '../../ui'
+import { WorkingMark } from '../../ui/WorkingMark'
 import { copy } from '../../../../../shared/copy'
 import { FLOAT_CLEAR_BOTTOM_CLASS } from './transcriptEnds'
 
@@ -17,9 +18,15 @@ export type ChatReadiness =
   // starts until the worktree is the chat's folder, or the attempt failed.
   | { kind: 'preparing-worktree' }
   | { kind: 'worktree-failed'; message: string }
+  // Its agent's CLI is being installed on the machine the chat runs on (a
+  // chat's own container, from its place's agent cache).
+  | { kind: 'installing-agent'; name: string }
   | { kind: 'ready' }
 
-export const READINESS_COPY: Record<Exclude<ChatReadiness['kind'], 'ready' | 'loading' | 'worktree-failed'>, string> = {
+export const READINESS_COPY: Record<
+  Exclude<ChatReadiness['kind'], 'ready' | 'loading' | 'worktree-failed' | 'installing-agent'>,
+  string
+> = {
   'no-workspace-folder': copy.panels.agentChat.chatStates.openAWorkspaceFolder,
   'preparing-worktree': copy.panels.agentChat.chatStates.preparingWorktree,
   'provider-unavailable': copy.panels.agentChat.chatStates.providerNotInstalled,
@@ -31,6 +38,8 @@ export function readinessLabel(readiness: ChatReadiness): string {
   if (readiness.kind === 'ready') return copy.panels.agentChat.chatStates.ready
   if (readiness.kind === 'loading') return copy.panels.agentChat.chatStates.checkingProvider
   if (readiness.kind === 'error' || readiness.kind === 'worktree-failed') return readiness.message
+  if (readiness.kind === 'installing-agent')
+    return copy.panels.agentChat.chatStates.installingForThisChatsContainer(readiness.name)
   return READINESS_COPY[readiness.kind]
 }
 
@@ -52,6 +61,17 @@ export function ReadinessState({
     return (
       <div className={`flex h-full items-center justify-center ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
         <p className="text-meta text-[color:var(--text-muted)]">{readinessLabel(readiness)}</p>
+      </div>
+    )
+  }
+  if (readiness.kind === 'installing-agent') {
+    const words = readinessLabel(readiness)
+    return (
+      <div className={`flex h-full items-center justify-center ${FLOAT_CLEAR_BOTTOM_CLASS}`}>
+        <p role="status" className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
+          {words}
+          <WorkingMark label={words} />
+        </p>
       </div>
     )
   }
