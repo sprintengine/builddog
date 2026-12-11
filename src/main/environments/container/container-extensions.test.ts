@@ -92,12 +92,23 @@ test('what is done in a container: copy what differs, approve what waits as appr
       view('local.rested'),
       // A development folder in the container is its own, and is left alone.
       view('local.mine', { development: true }),
+      // Installed there by an agent, and never put there by the desktop: left alone with what it stored.
+      view('acme.agents-own'),
     ],
     // Switched off or waiting on the desktop: still installed there.
     new Set(['local.resting', 'local.rested']),
     new Map([
       ['local.same', false],
       ['local.rested', false],
+    ]),
+    new Set([
+      'local.same',
+      'local.waits',
+      'local.edited',
+      'local.words',
+      'local.gone',
+      'local.resting',
+      'local.rested',
     ]),
   )
   assert.deepEqual(
@@ -141,6 +152,7 @@ function setup(inContainer: (installed: string) => ThirdPartyModuleView) {
   writeFileSync(join(root, 'local.tasks', 'dist', 'main.cjs'), 'exports.activate = () => {}\n')
   const calls: Array<[string, Record<string, unknown>]> = []
   const logged: string[] = []
+  const remembered: string[][] = []
   const { runner, runs } = host((script) =>
     script.includes('mktemp') ? '@@CARRY_READY\n@@carried /tmp/builddog-extensions.Ab12Cd\n' : '',
   )
@@ -162,13 +174,22 @@ function setup(inContainer: (installed: string) => ThirdPartyModuleView) {
     desktop: () => desktop as never,
     moduleRoot: () => root,
     machines: {
-      get: () => ({ container: { host: { kind: 'local' }, name: 'sprintengine-0123456789abcdef', context: null } }),
+      get: () => ({
+        container: {
+          host: { kind: 'local' },
+          name: 'sprintengine-0123456789abcdef',
+          context: null,
+          // Put there by the desktop at an earlier start.
+          carriedExtensions: ['local.old'],
+        },
+      }),
       hostRunner: () => runner,
+      updateContainer: (_id, patch) => remembered.push(patch.carriedExtensions),
       ownerClient: async () => ({ ok: true, client: container as never }),
     },
     log: (message) => logged.push(message),
   })
-  return { extensions, calls, runs, logged }
+  return { extensions, calls, runs, logged, remembered }
 }
 
 test("the desktop's files are installed by the container's server, and approved there as they were approved here", async () => {
@@ -214,6 +235,7 @@ test("a desktop whose server is not connected carries nothing, and the container
       hostRunner: () => {
         throw new Error('not reached')
       },
+      updateContainer: () => undefined,
       ownerClient: async () => {
         throw new Error('not reached')
       },

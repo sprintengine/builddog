@@ -58,9 +58,9 @@ export type CarryPlan = {
   approve: Array<{ key: string; fingerprint: string }>
   /** In the container and switched off there, and carried again. */
   switchOn: string[]
-  /** In the container, and still installed on the desktop but not carried. */
+  /** Put in the container by the desktop, and still installed on the desktop but not carried. */
   switchOff: string[]
-  /** In the container, and no longer installed on the desktop. */
+  /** Put in the container by the desktop, and no longer installed on the desktop. */
   uninstall: string[]
 }
 
@@ -104,15 +104,19 @@ export function carriedExtensions(
 }
 
 /**
- * What to do in a container for it to run `carried` and nothing else that was
- * installed. `onDesktop` holds the keys of everything installed on the desktop,
- * and `switches` the container's own switches by key.
+ * What to do in a container for it to run `carried`. `onDesktop` holds the
+ * keys of everything installed on the desktop, `switches` the container's own
+ * switches by key, and `carriedBefore` the keys that the desktop put there
+ * earlier. An extension that was installed in the container by other means
+ * (an agent there installing one) is not the desktop's, and is left alone
+ * with what it stored.
  */
 export function planCarry(
   carried: readonly CarriedExtension[],
   inContainer: readonly ThirdPartyModuleView[],
   onDesktop: ReadonlySet<string>,
   switches: ReadonlyMap<string, boolean>,
+  carriedBefore: ReadonlySet<string>,
 ): CarryPlan {
   const plan: CarryPlan = { copy: [], approve: [], switchOn: [], switchOff: [], uninstall: [] }
   // A development folder there is the container's own work, never the desktop's to remove.
@@ -135,7 +139,7 @@ export function planCarry(
   }
   const keys = new Set(carried.map((extension) => extension.key))
   for (const key of installed.keys()) {
-    if (keys.has(key)) continue
+    if (keys.has(key) || !carriedBefore.has(key)) continue
     if (!onDesktop.has(key)) plan.uninstall.push(key)
     // An uninstall would drop what it stored in the chat, so one that is only switched off here is switched off there.
     else if (switches.get(key) !== false) plan.switchOff.push(key)
@@ -174,7 +178,10 @@ export type ContainerExtensionsDeps = {
   /** Where the desktop keeps its installed extensions, a folder for each by its key. */
   moduleRoot(): string
   machines: {
-    get(id: string): { container?: { host: ContainerHost; name: string; context?: string | null } } | null
+    get(id: string): {
+      container?: { host: ContainerHost; name: string; context?: string | null; carriedExtensions?: string[] }
+    } | null
+    updateContainer(id: string, patch: { carriedExtensions: string[] }): void
     hostRunner(host: ContainerHost): HostRunner
     ownerClient(id: string, capability: typeof STUDIO_EXTENSION_HOST_CAPABILITY): Promise<Owner>
   }
@@ -232,7 +239,15 @@ export class ContainerExtensions {
     ])
     const carried = carriedExtensions(installed.modules, listed.modules)
     const switches = new Map(switchedThere.modules.map((module) => [module.id, module.enabled]))
-    const plan = planCarry(carried, there.modules, desktopKeys(installed.modules), switches)
+    const carriedBefore = new Set(container.carriedExtensions ?? [])
+    const plan = planCarry(carried, there.modules, desktopKeys(installed.modules), switches, carriedBefore)
+    // What the desktop has put there, kept on the container's record as it changes.
+    const mine = new Set(carriedBefore)
+    const remember = () => {
+      const next = [...mine].sort()
+      if (next.join('\n') !== [...carriedBefore].sort().join('\n'))
+        this.deps.machines.updateContainer(id, { carriedExtensions: next })
+    }
     const steps = plan.copy.length + plan.approve.length + plan.switchOn.length + plan.switchOff.length
     if (steps + plan.uninstall.length === 0) return
     const client = owner.client
@@ -240,7 +255,9 @@ export class ContainerExtensions {
     for (const key of plan.uninstall) {
       const removed = await client.request('extension.uninstall', { moduleId: key, commandId: command() })
       if (!removed.ok) this.log(`${key} was not uninstalled from ${container.name}: ${removed.message}`)
+      else mine.delete(key)
     }
+    remember()
     const turn = async (key: string, enabled: false | null) => {
       const turned = await client.request('extension.setEnabled', { moduleId: key, enabled, commandId: command() })
       if (!turned.ok)
@@ -267,6 +284,7 @@ export class ContainerExtensions {
           this.log(`${extension.key} was not installed in ${container.name}: ${answer.message}`)
           continue
         }
+        mine.add(extension.key)
         const approval = answer.approval
         if (extension.fingerprint === null || approval.state !== 'pending') continue
         // Approved there only as the person approved it here: the same files and the same access.
@@ -277,6 +295,7 @@ export class ContainerExtensions {
           )
       }
     } finally {
+      remember()
       const removed = await runOnHost(
         this.deps.machines.hostRunner(container.host),
         removeCarriedExtensionsScript(container.name, staged.dir, container.context ?? null),

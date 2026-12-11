@@ -164,6 +164,12 @@ export type SavedContainer = {
   repoCache?: boolean
   createdAt: number
   /**
+   * The extensions that the desktop put in it, by their keys there
+   * (container-extensions.ts). Only these are the desktop's to switch off or
+   * uninstall; anything else in the container was installed there and is left alone.
+   */
+  carriedExtensions?: string[]
+  /**
    * The chat that owns it: a container made for one chat, which is never
    * listed as a machine, is stopped while its chat is idle or settled, and is
    * removed with it. `workspaceId` is the chat's id on the container's own
