@@ -107,7 +107,6 @@ export const EXTENSION_COMMAND_ACTIONS = [
   'panel.files.toggle',
   'panel.editor.toggle',
   'panel.git.toggle',
-  'panel.backlog.toggle',
   'panel.canvas.toggle',
   'git.refresh',
   'git.fetch',
@@ -510,7 +509,7 @@ const CONTRIBUTES: ObjectNode = {
               node: { kind: 'string', max: 64, enum: EXTENSION_COMMAND_ACTIONS },
               doc: 'A BuildDog command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier.',
               since: V1,
-              example: 'panel.backlog.toggle',
+              example: 'panel.git.toggle',
             },
             replaces: {
               node: { kind: 'string', max: 64, enum: EXTENSION_REPLACEABLE_ACTIONS },

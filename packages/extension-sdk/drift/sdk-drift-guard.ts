@@ -112,7 +112,7 @@ import type {
   BacklogItemLink as AppBacklogItemLink,
   BacklogItemStatus as AppBacklogItemStatus,
   BacklogResolvedLink as AppBacklogResolvedLink,
-} from '../../../src/renderer/src/utils/backlog'
+} from '../../../src/shared/backlog/scan'
 
 import type {
   BacklogItemLink as SdkBacklogItemLink,

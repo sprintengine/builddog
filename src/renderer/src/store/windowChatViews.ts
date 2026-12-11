@@ -12,7 +12,6 @@ import {
 import type {
   EditorState,
   Workspace,
-  WorkspaceBacklogState,
   WorkspaceFileExplorerState,
   WorkspaceGitPanelState,
   WorkspaceId,
@@ -27,13 +26,12 @@ import { currentEnvironments } from '../hooks/useEnvironments'
 
 /**
  * What a window keeps of a view beyond what the registry keeps: the open files
- * and the Files, Backlog and Git panels' view. In memory only, as before views
+ * and the Files and Git panels' view. In memory only, as before views
  * (the registry never kept them).
  */
 export type WindowViewPanels = {
   editorState: EditorState
   fileExplorerState?: WorkspaceFileExplorerState
-  backlogState?: WorkspaceBacklogState
   gitPanelState?: WorkspaceGitPanelState
 }
 
@@ -58,7 +56,6 @@ export function windowChatView(view: ChatView, panels?: Partial<WindowViewPanels
     ...view,
     editorState: panels?.editorState ?? defaultEditorState(),
     ...(panels?.fileExplorerState ? { fileExplorerState: panels.fileExplorerState } : {}),
-    ...(panels?.backlogState ? { backlogState: panels.backlogState } : {}),
     ...(panels?.gitPanelState ? { gitPanelState: panels.gitPanelState } : {}),
   }
 }

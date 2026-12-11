@@ -528,7 +528,6 @@ export type ModuleContributedSurfaces = {
   settingsSections: string[]
   commands: string[]
   topBarItems: string[]
-  backlogItemActions: string[]
 }
 
 /** Why a module in a window's registry is not active: the person's switch, or the resolver's code. */

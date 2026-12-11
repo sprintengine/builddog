@@ -268,21 +268,6 @@ test('workspacesSlice', async () => {
     'Clearing selection persists null',
   )
 
-  // Backlog view state merges partial patches and coerces invalid enums.
-  useWorkspaceStore.getState().setBacklogViewState(firstId, { view: 'quick_wins', sort: 'priority' })
-  useWorkspaceStore.getState().setBacklogViewState(firstId, { selectedRelativePath: 'backlog/x.md', search: 'auth' })
-  assert.deepEqual(
-    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.backlogState,
-    { selectedRelativePath: 'backlog/x.md', view: 'quick_wins', sort: 'priority', group: 'none', search: 'auth' },
-    'Backlog view state accumulates partial patches',
-  )
-  useWorkspaceStore.getState().setBacklogViewState(firstId, { view: 'bogus' as never })
-  assert.equal(
-    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.backlogState?.view,
-    'active',
-    'An unknown lens is coerced to the default Active lens',
-  )
-
   // Git panel: per-scope drafts set/clear independently and never bleed.
   useWorkspaceStore.getState().setGitPanelState(firstId, { activeView: 'log', activeScopeId: 'worktree-a' })
   useWorkspaceStore.getState().setGitCommitDraft(firstId, 'worktree-a', 'WIP a')
@@ -359,11 +344,6 @@ test('workspacesSlice', async () => {
     chatViewOfWorkspace(state, firstId)?.fileExplorerState,
     { expandedPaths: [], selectedPath: null },
     'changing the workspace folder clears stale File Explorer expansion state',
-  )
-  assert.equal(
-    chatViewOfWorkspace(state, firstId)?.backlogState,
-    undefined,
-    'changing the workspace folder clears the folder-scoped Backlog selection',
   )
   assert.equal(
     chatViewOfWorkspace(state, firstId)?.gitPanelState,

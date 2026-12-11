@@ -10,9 +10,8 @@ import { copy as appCopy } from '../../../shared/copy'
 // click opens a chooser, and this module is the chooser's decision — hookless and
 // DOM-free so the ordering rules are testable without a renderer.
 //
-// The ordering rule: the lead item is the one the path IS. A Backlog item leads
-// with "Open in Backlog", an HTML file with "Open in browser", anything else with
-// "Open in editor". An action that cannot apply is ABSENT, never rendered greyed.
+// The ordering rule: the lead item is the one the path IS. An HTML file leads
+// with "Open in browser", anything else with "Open in editor". An action that cannot apply is ABSENT, never rendered greyed.
 
 export type TerminalLinkTarget =
   | {
@@ -26,7 +25,6 @@ export type TerminalLinkTarget =
   | { kind: 'url'; url: string }
 
 export type TerminalLinkActionId =
-  | 'open-backlog'
   | 'open-browser'
   | 'open-editor'
   | 'open-popout'
@@ -42,13 +40,6 @@ export type TerminalLinkAction = {
   /** Renders a MenuDivider above this item — one rule between "open" and "locate". */
   startsGroup?: boolean
 }
-
-const BACKLOG_PREFIX = 'backlog/'
-// Files under backlog/mockups/ are attachments other items reference via
-// `mockups:` frontmatter, not work items — BacklogPanel filters the directory out
-// of its list, so revealing one there would select nothing. They take the HTML
-// menu instead, which is what a mockup wants anyway.
-const BACKLOG_MOCKUPS_PREFIX = 'backlog/mockups/'
 
 function normalizeSeparators(pathValue: string): string {
   return pathValue.replace(/\\/gu, '/')
@@ -73,20 +64,6 @@ export function projectRelativePath(resolvedPath: string, root: string | null): 
   if (normalizedPath[normalizedRoot.length] !== '/') return null
   // A bare trailing separator leaves nothing behind — the root is not inside itself.
   return normalizedPath.slice(normalizedRoot.length + 1) || null
-}
-
-/**
- * The `backlog/…` path `dispatchBacklogReveal` needs, or null when this file is
- * not a Backlog item. Doubles as the `open-backlog` predicate: an item is a
- * markdown file directly under `backlog/` that is not a mockup attachment.
- */
-export function backlogRelativePath(resolvedPath: string, root: string | null): string | null {
-  const relativePath = projectRelativePath(resolvedPath, root)
-  if (!relativePath) return null
-  if (!relativePath.startsWith(BACKLOG_PREFIX)) return null
-  if (relativePath.startsWith(BACKLOG_MOCKUPS_PREFIX)) return null
-  if (!/\.md$/iu.test(relativePath)) return null
-  return relativePath
 }
 
 export function isHtmlPath(resolvedPath: string): boolean {
@@ -135,9 +112,6 @@ export function terminalLinkActions(
     { id: 'open-popout', label: appCopy.utils.terminalLinkActions.openInPopOutWindow },
   ]
 
-  if (backlogRelativePath(target.resolvedPath, target.workspaceRoot)) {
-    return [{ id: 'open-backlog', label: appCopy.utils.terminalLinkActions.openInBacklog }, ...open, ...locate]
-  }
   if (isHtmlPath(target.resolvedPath)) {
     return [{ id: 'open-browser', label: appCopy.utils.terminalLinkActions.openInBrowser }, ...open, ...locate]
   }

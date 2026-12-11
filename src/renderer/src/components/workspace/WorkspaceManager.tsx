@@ -97,9 +97,6 @@ import { useCliModelManifest } from '../../store/cliModelManifestStore'
 import { agentWorktreePaths, workspaceProjectRoot, worktreeIdFromPath } from '../../utils/workspaceWorktree'
 import { ensureSkillForAgent, skillsSpawnAgentPatch } from '../../utils/skillInvocation'
 import { cliPermissionModeLaunch, cliPermissionModePatch, resolveCliPermissionPreset } from '../ui'
-import { BACKLOG_SKILL_ID, backlogHandoffPrompt } from '../../utils/backlogHandoff'
-import { recordBacklogAgentHandoff } from '../../utils/backlogAgentHandoff'
-import { setBacklogHandoffHost, type BacklogHandoffRequest } from '../backlog/backlogHandoffHost'
 import type { RepositoryCloneInput, RepositoryCloneResult, WorkspaceSkill } from '../../../../shared/electron-api'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import { pickRandomAgentName } from '../../utils/agentNames'
@@ -446,7 +443,7 @@ const CORE_EXTENSIONS_PAGE_SURFACE = {
   Component: ExtensionsPage,
 } as const
 // The workspace pane column (browser-pane epic): the right-edge column that
-// hosts Files, Git, Backlog, Diff and the browser. It renders collapsed to zero
+// hosts Files, Git, Diff and the browser. It renders collapsed to zero
 // width until the active workspace's pane is opened, so nothing it draws is on
 // screen at first paint — and the tab strip, the browser guest and the pane
 // bodies behind it are a large part of the boot graph. Fetched when the column
@@ -999,7 +996,6 @@ export default function WorkspaceManager() {
     // The Canvas tab is a pane tab the canvas module gates; with it off the
     // pane renders the unavailable surface, so the toggle is not offered.
     if (selectModuleEnabled(moduleEnablement, 'canvas')) context.canvasEnabled = true
-    if (selectModuleEnabled(moduleEnablement, 'backlog')) context.backlogEnabled = true
     // The Git panel mounts only while its pane tab is the one showing (the
     // pane unmounts a hidden Git tab) and the git module is on — a disabled
     // module renders the unavailable surface, whose handlers cannot act.
@@ -1645,9 +1641,8 @@ export default function WorkspaceManager() {
         showToast({ tone: 'error', title: appCopy.workspace.workspaceManager.chatNotStarted, description: refused })
         return null
       }
-      // The id is returned so a caller that must reach the agent it just seeded —
-      // the Backlog handoff, which records the item ↔ agent link — can find it
-      // without racing the mount. Every other caller ignores it.
+      // The id is returned so a caller that must reach the agent it just seeded
+      // can find it without racing the mount.
       const createdId = addWorkspace(SOLO_CHAT_TEMPLATE, {
         name: opts.name ?? pickNewChatName(targetFolderPath),
         folderPath: targetFolderPath,
@@ -1700,9 +1695,9 @@ export default function WorkspaceManager() {
       // The effort of that same row. Same contract as the model: present on the
       // confirm, `null` for the CLI's own default.
       selectedReasoning?: string | null,
-      // A bundled skill the startup prompt already invokes (the Backlog
-      // handoff's `/backlog <item>`): the launch carries it, and nothing is
-      // parked at the prompt the way an attached skill's invocation is.
+      // A bundled skill the startup prompt already invokes: the launch carries
+      // it, and nothing is parked at the prompt the way an attached skill's
+      // invocation is.
       promptSkillId?: string,
       // ⌘⏎ from New chat: created without coming to the front.
       background?: boolean,
@@ -1755,8 +1750,8 @@ export default function WorkspaceManager() {
       // app's own agent, so the CLI it was started on is the answer every surface
       // without a remembered CLI of its own falls back to.
       if (chosenCli) setLastSelectedCli(chosenCli)
-      // The use of its project is counted by the caller (the New chat confirm,
-      // the Backlog handoff), once for every kind of chat it starts.
+      // The use of its project is counted by the caller (the New chat
+      // confirm), once for every kind of chat it starts.
       // The solo template carries exactly one agent tab, and the seed patch above
       // was merged onto it at creation, so the lone agent record IS this chat's
       // agent. Read back rather than guessed: `addWorkspace` minted its id, which
@@ -3488,63 +3483,6 @@ export default function WorkspaceManager() {
     [],
   )
 
-  // "Hand to agent" on a Backlog item (backlogHandoffHost). The item's detail
-  // pane is mounted by BOTH the workspace panel and the Backlog door, and
-  // neither of them creates agents — the shell does, so the route is registered
-  // here and the button reads it at click time.
-  //
-  // The chat is scoped to the ITEM'S OWN project, never the active workspace: an
-  // item handed off from the Backlog door — which lists every open project at
-  // once — has to land where its own repo is. Lifecycle is untouched, exactly as
-  // `backlog.work` and the drag-drop handoff leave it: the Backlog skill's
-  // contract owns status, and all this does is start the agent and record who is
-  // working the item.
-  const handBacklogItemToAgent = useCallback(
-    async (request: BacklogHandoffRequest) => {
-      // Install the Backlog skill into the CLI's harness dir BEFORE the launch, so
-      // the invocation resolves when it lands (backlog.work's own order). A
-      // refused install is not fatal — the prompt falls back to the plain-language
-      // lifecycle block, which needs nothing on disk.
-      const ensured = await ensureSkillForAgent({
-        workspaceRoot: request.workspaceRoot,
-        skill: { id: BACKLOG_SKILL_ID },
-      })
-      const prompt = backlogHandoffPrompt({
-        relativePath: request.relativePath,
-        integration: ensured.ok
-          ? pluginCatalogEntries.find((entry) => entry.id === request.cli)?.skillIntegration
-          : undefined,
-      })
-      const started = createNewChat(
-        request.workspaceRoot,
-        request.cli,
-        undefined,
-        prompt,
-        undefined,
-        request.model,
-        undefined,
-        BACKLOG_SKILL_ID,
-      )
-      // A launch that never happened (no installed CLI, missing solo template) has
-      // already said so through its own route; there is no agent to link to.
-      if (!started) return
-      // A chat handed an item is a use of the item's project, as a New chat is.
-      recordProjectUse(request.workspaceRoot)
-      await recordBacklogAgentHandoff({
-        workspaceId: started.workspaceId,
-        workspaceRoot: request.workspaceRoot,
-        agentId: started.agentId,
-        relativePath: request.relativePath,
-        title: request.title,
-      })
-    },
-    [createNewChat, pluginCatalogEntries, recordProjectUse],
-  )
-  useEffect(() => {
-    setBacklogHandoffHost({ handToAgent: handBacklogItemToAgent })
-    return () => setBacklogHandoffHost(null)
-  }, [handBacklogItemToAgent])
-
   // The panel's project chip: one row per project open here, never a chat's
   // worktree folder (`newChatProjectOptionsOf`). Browse admits a folder the
   // studio doesn't know.
@@ -4291,14 +4229,6 @@ export default function WorkspaceManager() {
       if (commandId === 'panel.git.toggle' && windowActiveWorkspaceId) {
         keepFocusOutOfClosedPane(
           () => togglePaneKind(windowActiveWorkspaceId, 'git'),
-          paneOpenOf(windowActiveWorkspaceId),
-        )
-        return true
-      }
-      if (commandId === 'panel.backlog.toggle' && windowActiveWorkspaceId) {
-        if (!selectModuleEnabled(moduleEnablement, 'backlog')) return false
-        keepFocusOutOfClosedPane(
-          () => togglePaneKind(windowActiveWorkspaceId, 'backlog'),
           paneOpenOf(windowActiveWorkspaceId),
         )
         return true

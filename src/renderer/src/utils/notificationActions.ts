@@ -28,7 +28,7 @@ export type ResolvedNotificationAction = {
 // provider action nor a live workspace gets no actions.
 //
 // `providers` must already be filtered by module enablement by the caller, so a
-// disabled module contributes nothing — exactly like Backlog item actions. Pure
+// disabled module contributes nothing. Pure
 // (no React, store, or module-host access) so the gating is unit-testable.
 //
 // A capability module's own `notify` row (source `module`) is resolved

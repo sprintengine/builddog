@@ -4084,7 +4084,7 @@ function WorkspaceSidebar({
        * The sidebar runs to the top of the window, so its own top strip
        * (SidebarChrome) leads: window controls (collapse, search, back/forward,
        * and on win/linux the app menu) that used to sit in the full-width title
-       * bar. The Files / Git / Backlog panel switches live in the workspace
+       * bar. The Files and Git panel switches live in the workspace
        * header over the content, not here.
        *
        * `window-chrome` on the strip and NOT on the card below it: the strip is
@@ -4135,8 +4135,8 @@ function WorkspaceSidebar({
           as the account cluster at the rail's foot. */}
         <div className={`mx-2 mb-2 mt-1 flex flex-col gap-1.5 ${homeHidden ? 'hidden' : ''}`}>
           {/* Home's one control above the tree: New chat, the one way in (owner,
-            2026-09-04). The doors that used to share this band — Backlog,
-            Reviews — are on the Extensions page now, so the
+            2026-09-04). The door that used to share this band, Reviews, is
+            on the Extensions page now, so the
             tree starts one row down. The row keeps the
             tab-extract drop target. */}
           <div className="flex items-stretch gap-px">

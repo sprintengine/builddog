@@ -14,9 +14,8 @@ import { COMMAND_REGISTRY } from '../commands/commandRegistry'
 import { collapseDuplicateKeybindings } from '../commands/keybindings'
 import type { CommandAvailability, CommandContribution, CommandScope, ModuleCommandContext } from '../commands/types'
 import type { AppNotification, LayoutTemplate, WorkspaceModuleStateBag } from '../../../shared/workspace'
-import type { BacklogItem, BacklogItemLink, BacklogItemStatus, BacklogResolvedLink } from '../utils/backlog'
 import type { ModuleWorkspaceGitInfoResult, ModuleWorkspaceView } from '../../../shared/modules/workspace-view'
-import { AGENT_RUNTIME_MODULE_ID } from '../../../shared/backlog/agent-links'
+import { AGENT_RUNTIME_MODULE_ID } from './agent-runtime-id'
 import type { WorkspaceFileWatcher, WorkspaceFileWatchEvent } from './workspace-file-watch'
 import type { ColorSchemeWatcher, ModuleColorScheme } from './color-scheme-watch'
 import type { WorkspaceListSource } from './workspace-list-watch'
@@ -29,7 +28,6 @@ import type {
   ModuleOpenChatResult,
 } from '../../../shared/modules/conversation-service'
 import { getWorkspaceChatOpener } from './chat-opener'
-import type { BacklogWatchError, BacklogWatchOptions } from '../../../shared/modules/backlog-service'
 import { publishSurfaceView } from '../components/workspace/surfaceView'
 import { copy as appCopy } from '../../../shared/copy'
 
@@ -234,54 +232,7 @@ export type RegisteredWorkspaceTypeDefinition = WorkspaceTypeDefinition & {
   moduleId: string
 }
 
-export type BacklogItemActionCategory = 'execute' | 'analyze' | 'transform' | 'publish' | 'review' | 'organize'
-
-export type BacklogItemActionContext = {
-  workspaceId: string
-  workspaceRoot: string
-  item: BacklogItem
-  readSource(): Promise<string>
-  updateStatus(status: BacklogItemStatus): Promise<void>
-  addLink(link: BacklogItemLink): Promise<void>
-  updateModuleMetadata(moduleId: string, value: unknown): Promise<void>
-  /**
-   * Present when the context menu was opened on a multi-selection:
-   * every selected item in list order — `item` is the anchor row and is always
-   * one of them, and all of them are from the row's own project — plus that
-   * project's full scanned item set for epic-membership expansion. Actions
-   * that ignore this field keep their single-item behavior against `item`.
-   */
-  selection?: {
-    items: ReadonlyArray<BacklogItem>
-    projectItems: ReadonlyArray<BacklogItem>
-  }
-}
-
-export type BacklogItemActionState = 'enabled' | 'disabled'
-
-export type BacklogItemAction = {
-  id: string
-  label: string
-  category: BacklogItemActionCategory
-  /**
-   * Position within the Backlog menus — the row's right-click menu and the
-   * detail header's More-actions menu — sorted by `order` then label. It does
-   * not earn a header button; those belong to the shell
-   * (owner ruling 2026-09-15).
-   */
-  order?: number
-  /** Selection-aware display label; falls back to `label` when absent. */
-  getLabel?: (context: BacklogItemActionContext) => string
-  isVisible?: (context: BacklogItemActionContext) => boolean
-  getState?: (context: BacklogItemActionContext) => BacklogItemActionState
-  run: (context: BacklogItemActionContext) => void | Promise<void>
-}
-
-export type RegisteredBacklogItemAction = BacklogItemAction & {
-  moduleId: string
-}
-
-// Files-tree context-menu actions. Sibling of BacklogItemAction: the explorer
+// Files-tree context-menu actions. The explorer
 // renders enabled-module contributions under a heading named for the module,
 // gone with it, never a disabled core row.
 export type FileActionEntry = {
@@ -313,22 +264,8 @@ export type RegisteredFileAction = FileAction & {
   moduleId: string
 }
 
-export type BacklogLinkProviderInput = {
-  workspaceId: string
-  workspaceRoot: string
-  item: BacklogItem
-  link: BacklogItemLink
-}
-
-export type BacklogLinkProvider = {
-  moduleId: string
-  targetKinds: string[]
-  resolveLinkStatus(input: BacklogLinkProviderInput): Promise<BacklogResolvedLink>
-  openLink?(input: BacklogLinkProviderInput): Promise<void | boolean>
-}
-
-// A deep-link action a module contributes for its own notifications. Mirrors
-// registerBacklogItemAction: the provider is keyed by the notification `source`
+// A deep-link action a module contributes for its own notifications. The
+// provider is keyed by the notification `source`
 // it owns, enablement-gated, and returns serializable-data-driven actions. An
 // action's run() composes shell capabilities (revealWorkspace) — the
 // notification record itself never carries a callback (it persists to
@@ -738,23 +675,6 @@ export type RegisteredModalSurfaceLauncher = ModalSurfaceLauncher & {
   moduleId: string
 }
 
-// Read access to the workspace's Backlog for module renderers. The kernel owns
-// only the seam: the backlog module provides the implementation (shared scan +
-// watcher), and the scoped host methods below route through it — the kernel
-// never imports backlog internals.
-export type BacklogReader = {
-  list(workspaceId: string): Promise<BacklogItem[]>
-  /**
-   * Fires once with the current snapshot, then on every change; returns the
-   * unsubscriber. `onError` hears each snapshot that could not be delivered.
-   */
-  watch(
-    workspaceId: string,
-    cb: (items: BacklogItem[]) => void,
-    onError?: (error: BacklogWatchError) => void,
-  ): () => void
-}
-
 // Backing store for the per-module workspace-state accessors. The
 // kernel owns only the seam: modules/index.ts wires it over the workspace
 // store's `Workspace.moduleState` bag, and the scoped host methods route
@@ -856,8 +776,6 @@ export type RendererHost = {
   registerWorkspaceType(definition: WorkspaceTypeDefinition): void
   /** Create or focus a workspace of this module's zero-config type. */
   openWorkspace(typeId: string): Promise<string>
-  registerBacklogItemAction(action: BacklogItemAction): void
-  registerBacklogLinkProvider(provider: BacklogLinkProvider): void
   /**
    * Contribute a Files-tree context-menu action. The explorer renders
    * enabled-module contributions under a heading named for this module.
@@ -937,14 +855,6 @@ export type RendererHost = {
    * `extension_method_unknown`, `invalid_params`, …), is an answer.
    */
   methods<Cs extends ModuleMethodContracts = ModuleMethodContracts>(): ModuleMethodsClient<Cs>
-  /** The workspace's Backlog items (read-only views; change them with the write methods below). Requires `backlog:read`. */
-  listBacklogItems(workspaceId: string): Promise<BacklogItem[]>
-  /**
-   * Observe the workspace's Backlog: fires with the current snapshot, then on
-   * change. `options.onError` hears why a snapshot could not be delivered; the
-   * watch stays open. Requires `backlog:read`.
-   */
-  watchBacklogItems(workspaceId: string, cb: (items: BacklogItem[]) => void, options?: BacklogWatchOptions): () => void
   /**
    * Resolve a workspace id to its read-only view. Null means "not currently
    * resolvable" — an unknown id, or early boot before the shell wires the
@@ -1131,17 +1041,10 @@ export type RendererHost = {
   openExternal(url: string): Promise<ModuleOpenExternalResult>
 }
 
-// What a bundled module's renderer half receives: the published surface plus
-// the seams only first-party modules fill. A third-party module is handed the
-// same object typed as `RendererHost`, and every member here refuses it at
-// runtime too — the type is a convenience, the check is the rule.
-export type InternalRendererHost = RendererHost & {
-  /**
-   * Provide the Backlog read implementation. The backlog module's alone — any
-   * other caller throws — and a single slot.
-   */
-  provideBacklogReader(reader: BacklogReader): void
-}
+// What a bundled module's renderer half receives: the published surface. It
+// once carried seams that only first-party modules filled, and the name stays
+// so that a seam of that kind has a place to go.
+export type InternalRendererHost = RendererHost
 
 // The kernel owns the registries and is consumed by the factory/rail. Modules
 // register through a scoped `hostFor(moduleId)` (mirroring the main-process
@@ -1160,9 +1063,7 @@ export type RendererKernel = {
   getWorkspaceType(id: string): RegisteredWorkspaceTypeDefinition | undefined
   getWorkspaceTypes(moduleEnabled?: (moduleId: string) => boolean): RegisteredWorkspaceTypeDefinition[]
   getWorkspaceTypeModule(id: string): string | undefined
-  getBacklogItemActions(): RegisteredBacklogItemAction[]
   getFileActions(): RegisteredFileAction[]
-  getBacklogLinkProviders(moduleEnabled?: (moduleId: string) => boolean): BacklogLinkProvider[]
   getNotificationActionProviders(moduleEnabled?: (moduleId: string) => boolean): RegisteredNotificationActionProvider[]
   getModuleCommand(commandId: string): RegisteredModuleCommand | undefined
   getModuleCommands(moduleEnabled?: (moduleId: string) => boolean): RegisteredModuleCommand[]
@@ -1227,9 +1128,9 @@ export type RendererKernel = {
   getModalSurfaceLaunchers(moduleEnabled?: (moduleId: string) => boolean): RegisteredModalSurfaceLauncher[]
   /**
    * Enablement source for host methods that must gate on a module's live
-   * enablement without a caller-supplied predicate (the Backlog read API).
+   * enablement without a caller-supplied predicate (the live-runtime methods).
    * Wired once at boot by modules/index.ts from the workspace store; absent
-   * (early boot, tests) the reader's owning module is treated as enabled.
+   * (early boot, tests) every module is treated as enabled.
    */
   setModuleEnablementResolver(resolver: (moduleId: string) => boolean): void
   /**
@@ -1418,9 +1319,7 @@ export function createRendererHost(): RendererKernel {
   const panels = new Map<string, WorkspacePanelComponent>()
   const panelModules = new Map<string, string>()
   const workspaceTypes = new Map<string, RegisteredWorkspaceTypeDefinition>()
-  const backlogItemActions = new Map<string, RegisteredBacklogItemAction>()
   const fileActions = new Map<string, RegisteredFileAction>()
-  const backlogLinkProviders = new Map<string, BacklogLinkProvider>()
   const notificationActionProviders = new Map<string, RegisteredNotificationActionProvider>()
   const moduleCommands = new Map<string, RegisteredModuleCommand>()
   const settingsSections = new Map<string, RegisteredSettingsSection>()
@@ -1428,7 +1327,6 @@ export function createRendererHost(): RendererKernel {
   const topBarItems = new Map<string, RegisteredTopBarItem>()
   const globalSurfaces = new Map<string, RegisteredGlobalSurface>()
   const modalSurfaces = new Map<string, RegisteredModalSurface>()
-  let backlogReader: { moduleId: string; reader: BacklogReader } | null = null
   let moduleEnabledResolver: ((moduleId: string) => boolean) | null = null
   let workspaceResolver: ((workspaceId: string) => ModuleWorkspaceView | null) | null = null
   let workspaceOpener: ((typeId: string) => Promise<string>) | null = null
@@ -1455,8 +1353,7 @@ export function createRendererHost(): RendererKernel {
   const dispatchModuleEvent = (envelope: ModuleEventEnvelope): void => {
     for (const subscriber of [...moduleEventSubscribers]) {
       if (envelope.sourceModuleId !== subscriber.moduleId || envelope.topic !== subscriber.topic) continue
-      // Live gate on every delivery, not just at subscribe (the Backlog watcher
-      // pattern): a subscription stops receiving the moment the user disables
+      // Live gate on every delivery, not just at subscribe: a subscription stops receiving the moment the user disables
       // the owning module, and resumes on re-enable.
       if (moduleEnabledResolver && !moduleEnabledResolver(subscriber.moduleId)) continue
       try {
@@ -1492,7 +1389,7 @@ export function createRendererHost(): RendererKernel {
   // actual cause so a module author can tell "the shell has not wired this
   // backend yet" (early boot, tests) from "the user turned the Agent Runtime
   // module off". Before the enablement resolver lands the module is treated
-  // as enabled, matching the Backlog gate's boot window.
+  // as enabled.
   const requireAgentRuntime = <T>(backend: T | null, surface: string): T => {
     if (agentRuntimeDisabled()) {
       throw new Error(appCopy.modules.rendererHost.isNotAvailableTheAgent(surface))
@@ -1501,18 +1398,6 @@ export function createRendererHost(): RendererKernel {
       throw new Error(appCopy.modules.rendererHost.isNotAvailableTheShell(surface))
     }
     return backend
-  }
-  // Shared gate for the Backlog read methods: the error names the actual cause
-  // so a module author can tell "nothing provides this" from "the user turned
-  // the backlog module off".
-  const requireBacklogReader = (): BacklogReader => {
-    if (!backlogReader) {
-      throw new Error(appCopy.modules.rendererHost.noBacklogReaderIsRegistered)
-    }
-    if (moduleEnabledResolver && !moduleEnabledResolver(backlogReader.moduleId)) {
-      throw new Error(appCopy.modules.rendererHost.backlogIsTurnedOff)
-    }
-    return backlogReader.reader
   }
   const enabledModuleCommands = (moduleEnabled?: (moduleId: string) => boolean): RegisteredModuleCommand[] =>
     [...moduleCommands.values()]
@@ -1561,12 +1446,6 @@ export function createRendererHost(): RendererKernel {
           }
           workspaceTypes.set(definition.id, { ...definition, moduleId })
         },
-        registerBacklogItemAction(action) {
-          if (backlogItemActions.has(action.id)) {
-            throw new Error(appCopy.modules.rendererHost.backlogItemActionIsAlready(action.id))
-          }
-          backlogItemActions.set(action.id, { ...action, moduleId })
-        },
         registerFileAction(action) {
           if (action.id.trim().length === 0) {
             throw new Error(appCopy.modules.rendererHost.fileActionIdMustBe)
@@ -1575,27 +1454,6 @@ export function createRendererHost(): RendererKernel {
             throw new Error(appCopy.modules.rendererHost.fileActionIsAlreadyRegistered(action.id))
           }
           fileActions.set(action.id, { ...action, moduleId })
-        },
-        registerBacklogLinkProvider(provider) {
-          if (provider.moduleId !== moduleId) {
-            throw new Error(appCopy.modules.rendererHost.backlogLinkProviderMustBe(provider.moduleId, moduleId))
-          }
-          if (provider.targetKinds.length === 0) {
-            throw new Error(appCopy.modules.rendererHost.backlogLinkProviderMustOwn(provider.moduleId))
-          }
-          const uniqueTargetKinds = new Set(provider.targetKinds)
-          if (uniqueTargetKinds.size !== provider.targetKinds.length) {
-            throw new Error(appCopy.modules.rendererHost.backlogLinkProviderDeclaresDuplicate(provider.moduleId))
-          }
-          for (const targetKind of provider.targetKinds) {
-            const owner = backlogLinkProviders.get(targetKind)
-            if (owner) {
-              throw new Error(appCopy.modules.rendererHost.backlogLinkTargetKindIs(targetKind, owner.moduleId))
-            }
-          }
-          for (const targetKind of provider.targetKinds) {
-            backlogLinkProviders.set(targetKind, provider)
-          }
         },
         registerNotificationActionProvider(provider) {
           // An installed module's rows are filed under its own id, and that is
@@ -1793,53 +1651,6 @@ export function createRendererHost(): RendererKernel {
           surfaceOpener.openModalSurface(surface.id)
           return true
         },
-        provideBacklogReader(reader) {
-          // The Backlog read API is the backlog module's to serve; another
-          // module providing it would answer every listBacklogItems caller.
-          if (moduleId !== 'backlog') {
-            throw new Error(appCopy.modules.rendererHost.extensionCannotProvideTheBacklog(moduleId))
-          }
-          if (backlogReader) {
-            throw new Error(appCopy.modules.rendererHost.theBacklogReaderIsAlready(backlogReader.moduleId))
-          }
-          backlogReader = { moduleId, reader }
-        },
-        async listBacklogItems(workspaceId) {
-          return requireBacklogReader().list(workspaceId)
-        },
-        watchBacklogItems(workspaceId, cb, options) {
-          const reader = requireBacklogReader()
-          const backlogOff = (): boolean =>
-            backlogReader !== null && moduleEnabledResolver !== null && !moduleEnabledResolver(backlogReader.moduleId)
-          const onError = options?.onError
-          return reader.watch(
-            workspaceId,
-            (items) => {
-              // Live gate on every delivery, not just at subscribe: an active
-              // watch stops streaming the moment the user disables the backlog
-              // module (and resumes on re-enable) instead of outliving the
-              // toggle. The provider is re-read so the gate follows ownership.
-              if (backlogOff()) return
-              try {
-                cb(items)
-              } catch (error) {
-                // A throwing module callback must not break the shared scan's
-                // emit loop for sibling subscribers (the Backlog panel included).
-                console.error(`[modules] backlog watch callback from module "${moduleId}" threw:`, error)
-              }
-            },
-            onError
-              ? (error) => {
-                  if (backlogOff()) return
-                  try {
-                    onError(error)
-                  } catch (thrown) {
-                    console.error(`[modules] backlog watch onError from module "${moduleId}" threw:`, thrown)
-                  }
-                }
-              : undefined,
-          )
-        },
         async getWorkspace(workspaceId) {
           return workspaceResolver ? workspaceResolver(workspaceId) : null
         },
@@ -1931,8 +1742,7 @@ export function createRendererHost(): RendererKernel {
         async watchWorkspaceFile(workspaceId, relativePath, cb) {
           const watcher = requireAgentRuntime(workspaceFileWatcher, appCopy.modules.rendererHost.workspaceFileWatch)
           return watcher(workspaceId, relativePath, (event) => {
-            // Live gate on every delivery, not just at subscribe (the Backlog
-            // watcher pattern): an active watch stops streaming the moment the
+            // Live gate on every delivery, not just at subscribe: an active watch stops streaming the moment the
             // user disables the Agent Runtime module.
             if (agentRuntimeDisabled()) return
             cb(event)
@@ -2120,27 +1930,10 @@ export function createRendererHost(): RendererKernel {
     getWorkspaceTypeModule(id) {
       return workspaceTypes.get(id)?.moduleId
     },
-    getBacklogItemActions() {
-      return [...backlogItemActions.values()].sort((a, b) => {
-        const order = (a.order ?? 100) - (b.order ?? 100)
-        return order === 0 ? a.label.localeCompare(b.label) : order
-      })
-    },
     getFileActions() {
       return [...fileActions.values()].sort((a, b) => {
         const order = (a.order ?? 100) - (b.order ?? 100)
         return order === 0 ? a.label.localeCompare(b.label) : order
-      })
-    },
-    getBacklogLinkProviders(moduleEnabled) {
-      const providers = new Set<BacklogLinkProvider>()
-      for (const provider of backlogLinkProviders.values()) {
-        if (moduleEnabled && !moduleEnabled(provider.moduleId)) continue
-        providers.add(provider)
-      }
-      return [...providers].sort((a, b) => {
-        const moduleOrder = a.moduleId.localeCompare(b.moduleId)
-        return moduleOrder === 0 ? a.targetKinds.join('\0').localeCompare(b.targetKinds.join('\0')) : moduleOrder
       })
     },
     getNotificationActionProviders(moduleEnabled) {
@@ -2210,7 +2003,6 @@ export function createRendererHost(): RendererKernel {
         for (const [id, entry] of [...map]) if (entry.moduleId === moduleId) map.delete(id)
       }
       owned(workspaceTypes)
-      owned(backlogItemActions)
       owned(fileActions)
       owned(notificationActionProviders)
       owned(moduleCommands)
@@ -2219,7 +2011,6 @@ export function createRendererHost(): RendererKernel {
       owned(topBarItems)
       owned(globalSurfaces)
       owned(modalSurfaces)
-      owned(backlogLinkProviders)
       for (const subscriber of [...moduleEventSubscribers])
         if (subscriber.moduleId === moduleId) moduleEventSubscribers.delete(subscriber)
       for (const watcher of [...moduleAppStateWatchers]) {

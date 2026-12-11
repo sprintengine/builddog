@@ -1,6 +1,6 @@
 // The canonical refresh glyph: two arced arrows, one clockwise above and one
 // counter-clockwise below. Lifted out of GitPanel so every panel that offers a
-// manual re-read of its source (Git status, the Backlog scan) shows the SAME
+// manual re-read of its source (Git status, for one) shows the SAME
 // mark rather than a lookalike. Pair it with a Tooltip and a real aria-label on
 // the button that hosts it.
 //

@@ -269,7 +269,6 @@
                   "panel.files.toggle",
                   "panel.editor.toggle",
                   "panel.git.toggle",
-                  "panel.backlog.toggle",
                   "panel.canvas.toggle",
                   "git.refresh",
                   "git.fetch",
@@ -279,7 +278,7 @@
                 "description": "A BuildDog command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier.",
                 "x-since": "0.13.0",
                 "examples": [
-                  "panel.backlog.toggle"
+                  "panel.git.toggle"
                 ]
               },
               "replaces": {
@@ -296,7 +295,6 @@
                   "panel.files.toggle",
                   "panel.editor.toggle",
                   "panel.git.toggle",
-                  "panel.backlog.toggle",
                   "panel.canvas.toggle",
                   "git.refresh",
                   "git.fetch",

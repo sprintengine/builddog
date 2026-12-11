@@ -1,12 +1,9 @@
-import type { BuiltinSkillTargetState } from '../../../shared/electron-api'
 import type { PluginRegistryListEntry } from '../../../shared/plugin-manifest'
 import type { AgentSkill } from '../../../shared/skills'
 import { plainSkillInvocation } from '../../../shared/skill-invocation'
-import { hasInstalledNativeSkillTarget, renderSkillInvocationTemplate } from './skillInvocation'
 import { isWindowsPath, isWslDriveMountPath, toWslPath, wslToWindowsPath } from '../../../shared/host-paths'
 import { powerShellSingleQuoted } from '../../../shared/powershell-quote'
 import { listTerminals, writeTerminal } from '../studio/terminals'
-import { agentSetupApi } from '../studio/agentSetup'
 import { agentSkillsApi } from '../studio/agentSkills'
 import { extensionsApi } from '../studio/extensions'
 import { copy as appCopy } from '../../../shared/copy'
@@ -25,8 +22,6 @@ export const FILE_DROP_MIME = 'application/x-sprintengine-file-drop'
 export const FILE_DROP_MIME_TYPES: readonly string[] = [FILE_DROP_MIME, 'application/x-builddog-file-drop']
 const SPRINTENGINE_COMMIT_DROP_MIME = 'application/x-sprintengine-commit-drop'
 export const SPRINTENGINE_SKILL_DROP_MIME = 'application/x-sprintengine-skill-drop'
-
-const BACKLOG_SKILL_ID = 'backlog'
 
 export type FileDropPayload = {
   version: 1
@@ -50,17 +45,7 @@ export type SkillDropPayload = {
   workspaceId: string | null
 }
 
-// Identifies a drop that handed a single backlog/ item to an agent terminal, so
-// the caller can record the Backlog item ↔ agent link on both sides. Present
-// only for real handoffs (see backlogItemDropDescriptor for the gating).
-export type BacklogDropDescriptor = {
-  relativePath: string
-  agentId: string
-  workspaceRoot: string
-}
-
-export type TerminalDropResult =
-  { ok: true; text: string; backlog?: BacklogDropDescriptor } | { ok: false; message: string }
+export type TerminalDropResult = { ok: true; text: string } | { ok: false; message: string }
 
 /** The payload's text under the first accepted drag type that carries one, or '' when none does. */
 function fileDropText(dataTransfer: DataTransfer): string {
@@ -251,8 +236,7 @@ export async function pasteDroppedFilesIntoTerminal(input: {
   })
 }
 
-// Shared send-to-agent core: drag-drop (above) and the Backlog row context
-// menu both route a FileDropPayload to a terminal session through this path.
+// Send a FileDropPayload to a terminal session as the paths it names.
 export async function sendFileDropToTerminal(input: {
   payload: FileDropPayload
   sessionId: string
@@ -267,127 +251,11 @@ export async function sendFileDropToTerminal(input: {
   const session = sessions.find((candidate) => candidate.sessionId === input.sessionId && candidate.processAlive)
   if (!session) return { ok: false, message: appCopy.utils.terminalDrop.terminalSessionIsNoLonger }
 
-  // Same gating as the skill invocation, but recorded even when the paste falls
-  // back to a plain path (unsupported CLI) — a handoff is a handoff.
-  const backlog = backlogItemDropDescriptor(payload, session) ?? undefined
-
-  const skillInvocation = await resolveBacklogSkillInvocation(payload, session)
-  if (skillInvocation) {
-    await writeTerminal(input.sessionId, bracketedPaste(skillInvocation))
-    return { ok: true, text: skillInvocation, ...(backlog ? { backlog } : {}) }
-  }
-
   const text = formatDroppedPathsForTerminal(payload, session)
   if (!text) return { ok: false, message: appCopy.utils.terminalDrop.noValidFilePathWas }
 
   await writeTerminal(input.sessionId, bracketedPaste(text))
-  return { ok: true, text, ...(backlog ? { backlog } : {}) }
-}
-
-// The backlog/ relative path for a single-file drop onto an agent terminal, or
-// null. Shared by the skill-invocation gate and the link-recording descriptor.
-// Excludes non-agent sessions, worktree agents (they keep plain-path pastes and
-// must not fork the object store), multi-file drops, directories, and
-// non-backlog paths.
-function backlogDropRelativePath(payload: FileDropPayload, session: TerminalSessionSnapshot): string | null {
-  if (session.kind !== 'agent') return null
-  if (session.executionMode === 'worktree' || session.worktreePath) return null
-  if (payload.files.length !== 1) return null
-  const [file] = payload.files
-  if (file.isDir || !isSafeDroppedPath(file.path)) return null
-  return backlogRelativePath(payload.rootPath, file.path)
-}
-
-// The Backlog item + agent identity for a drop that hands a single backlog/ file
-// to an agent terminal session, for recording the item ↔ agent link. Null
-// unless the path qualifies AND the session carries an agent id to link to.
-export function backlogItemDropDescriptor(
-  payload: FileDropPayload,
-  session: TerminalSessionSnapshot,
-): BacklogDropDescriptor | null {
-  const relativePath = backlogDropRelativePath(payload, session)
-  if (!relativePath || !session.agentId) return null
-  return { relativePath, agentId: session.agentId, workspaceRoot: payload.rootPath }
-}
-
-// A single backlog/ item dropped into a supported agent terminal pastes the
-// CLI plugin's declared skill invocation so the agent picks the item up through
-// the installed backlog skill (lifecycle updates included) instead of receiving
-// a bare path.
-export function backlogSkillInvocationForDrop(
-  payload: FileDropPayload,
-  session: TerminalSessionSnapshot,
-  plugins: readonly PluginRegistryListEntry[],
-  installedTargets: readonly BuiltinSkillTargetState[],
-): string | null {
-  if (session.kind !== 'agent') return null
-  // Worktree agents would mutate the worktree's copy of the backlog object
-  // store, silently forking lifecycle state; they keep plain path pastes.
-  if (session.executionMode === 'worktree' || session.worktreePath) return null
-  const plugin = session.cli ? plugins.find((entry) => entry.id === session.cli) : undefined
-  const integration = plugin?.skillIntegration
-  if (!plugin || !integration || integration.support === 'unsupported') return null
-  if (payload.files.length !== 1) return null
-
-  const [file] = payload.files
-  if (file.isDir || !isSafeDroppedPath(file.path)) return null
-  const relativePath = backlogRelativePath(payload.rootPath, file.path)
-  if (!relativePath) return null
-  if (relativePath.includes("'")) return null
-  const template = integration.invocation?.fileDropTemplate
-  if (!template) return null
-  if (
-    integration.support === 'native' &&
-    !hasInstalledNativeSkillTarget(integration.harnessId, plugin.id, installedTargets)
-  ) {
-    return null
-  }
-
-  return renderSkillInvocationTemplate(template, {
-    skillId: BACKLOG_SKILL_ID,
-    // not-copy: the skill's name goes into the prompt that an agent receives as its input.
-    skillName: 'Backlog',
-    path: /\s/.test(relativePath) ? `'${relativePath}'` : relativePath,
-  })
-}
-
-async function resolveBacklogSkillInvocation(
-  payload: FileDropPayload,
-  session: TerminalSessionSnapshot,
-): Promise<string | null> {
-  // Cheap shape check first; only ask the skill manager when the drop matches.
-  if (!isBacklogSkillDropCandidate(payload, session)) return null
-
-  try {
-    const [status, pluginsResult] = await Promise.all([
-      agentSetupApi.builtinSkillStatus({
-        workspaceRoot: payload.rootPath,
-        skillId: BACKLOG_SKILL_ID,
-      }),
-      extensionsApi.pluginsList(),
-    ])
-    if (!status.ok || !pluginsResult.ok) return null
-    return backlogSkillInvocationForDrop(payload, session, pluginsResult.plugins, status.targets)
-  } catch {
-    return null
-  }
-}
-
-function isBacklogSkillDropCandidate(payload: FileDropPayload, session: TerminalSessionSnapshot): boolean {
-  const relativePath = backlogDropRelativePath(payload, session)
-  // The single-quote guard is a skill-invocation concern (the quoted-path
-  // template); link recording accepts the path regardless.
-  return relativePath !== null && !relativePath.includes("'")
-}
-
-function backlogRelativePath(rootPath: string, filePath: string): string | null {
-  const root = rootPath.replace(/\\/g, '/').replace(/\/+$/, '')
-  const file = filePath.replace(/\\/g, '/')
-  if (!root) return null
-  if (!file.toLowerCase().startsWith(`${root.toLowerCase()}/`)) return null
-  const relativePath = file.slice(root.length + 1)
-  if (!/^backlog\/.+/i.test(relativePath)) return null
-  return relativePath
+  return { ok: true, text }
 }
 
 function parseFileDropPayload(dataTransfer: DataTransfer): FileDropPayload | null {

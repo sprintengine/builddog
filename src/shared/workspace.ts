@@ -598,8 +598,7 @@ export type EditorState = {
 }
 
 // What a folder IS, as declared through "Mark Directory As". Canonically defined here, beside the state that
-// persists it, for the same reason BacklogView is: the node tsconfig project
-// sees this module, and the renderer-only util that owns the behaviour
+// persists it, because the node tsconfig project sees this module, and the renderer-only util that owns the behaviour
 // (utils/folderRoles.ts, which re-exports this as FolderRole) it does not.
 export type WorkspaceFolderRole = 'sources' | 'test-sources' | 'resources' | 'test-resources' | 'generated' | 'excluded'
 
@@ -616,41 +615,6 @@ export type WorkspaceFileExplorerState = {
   selectedPath?: string | null
 }
 
-// Backlog triage lens + sort. Canonically defined here (the shared workspace
-// types module, also visible to the main/preload tsconfig project) so the
-// persisted WorkspaceBacklogState can reference them without dragging the
-// renderer-only triage util into the node project. `utils/backlogTriage.ts`
-// re-exports these and owns their behavior (matchesBacklogView/compareBacklogItems).
-export type BacklogView =
-  'active' | 'all' | 'epics' | 'quick_wins' | 'strategic_bets' | 'defer' | 'unestimated' | 'completed' | 'archived'
-
-// `dependency` is "Dependency order": a whole-list topological transform
-// (prerequisites before dependents, unblocked frontier first) the panel applies
-// via orderItemsByDependencies, branching around the pairwise compareBacklogItems
-// the other sorts use.
-export type BacklogSort =
-  'best' | 'recent' | 'created' | 'status' | 'priority' | 'largest' | 'smallest' | 'dependency' | 'no_epic'
-
-// Backlog grouping axis, orthogonal to view/sort. `none` is the flat list;
-// `by_epic` renders collapsible epic headers with their children nested.
-export type BacklogGroup = 'none' | 'by_epic'
-
-// The Backlog panel's per-workspace navigation/view state, persisted so a
-// reload/restart restores the item the user was reading plus the lens, sort, and
-// search they left it in. Selection is keyed by project-root-relative
-// `backlog/...` path (the durable identity) and resolved to the live scan's item
-// id on restore — a deleted item degrades to no selection via the panel's
-// existing scan-validity guard. The list/detail split is intentionally NOT
-// persisted: it is derived from panel width by a ResizeObserver, not a user
-// choice.
-export type WorkspaceBacklogState = {
-  selectedRelativePath: string | null
-  view: BacklogView
-  sort: BacklogSort
-  group: BacklogGroup
-  search: string
-}
-
 export type GitPanelView = 'changes' | 'worktrees' | 'log' | 'stashes' | 'terminal'
 
 // The Git panel's per-workspace view state. Commit-message drafts are keyed by
@@ -663,12 +627,11 @@ export type WorkspaceGitPanelState = {
 }
 
 // The workspace pane (browser-pane epic): the full-height tabbed column on the
-// right that hosts a browser, terminals, Files, Git, Diff and the workspace's
-// Backlog. Tabs are a plain per-workspace record rather than a FlexLayout
+// right that hosts a browser, terminals, Files, Git and Diff. Tabs are a plain per-workspace record rather than a FlexLayout
 // tabset because the pane mixes kinds FlexLayout used to scatter across two
 // exclusive rails.
 export type WorkspacePaneTabKind =
-  'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'backlog' | 'canvas' | 'document' | 'library' | 'extension'
+  'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'canvas' | 'document' | 'library' | 'extension'
 
 export type WorkspacePaneTab = {
   id: string

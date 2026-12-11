@@ -17,7 +17,6 @@ import {
   type CliAvailabilityFilterStatus,
 } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { IconButton, RowButton, StarGlyph, Tooltip } from '../ui'
-import { revealBacklogItemInPane } from '../workspace/pane/backlogPaneReveal'
 import { requestPaletteOpen } from '../palette/paletteOpenRequest'
 import { CliInstallCta } from '../workspace/cliInstallRoute'
 import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
@@ -162,9 +161,9 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
     if (!effectiveSessionId) return
     void setTerminalReapExempt(effectiveSessionId, !isTerminalLocked).catch(() => {})
   }
-  // "Use a skill": live PTY agents only. Worktree agents are excluded like the
-  // backlog file-drop path — ensure-install writes the main checkout's harness
-  // dirs, which a worktree CLI does not read.
+  // "Use a skill": live PTY agents only. Worktree agents are excluded:
+  // ensure-install writes the main checkout's harness dirs, which a worktree
+  // CLI does not read.
   const workspaceFolderPath = useWorkspaceStore(
     (s) => s.workspaces.find((w) => w.id === workspaceId)?.folderPath ?? null,
   )
@@ -213,27 +212,19 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
     )
   }
 
-  // The Backlog item this agent was handed, if any. Powers the glyph that
-  // navigates back to it in the workspace pane's Backlog tab.
-  const backlogItemRef = agent?.backlogItemRef
-  const openLinkedBacklogItem = () => {
-    if (!backlogItemRef) return
-    revealBacklogItemInPane(workspaceId, backlogItemRef.relativePath)
-  }
-
   return (
     <div className="flex h-full flex-col bg-[color:var(--bg-surface)] font-mono text-meta text-[color:var(--text-default)]">
       {/* No needs-input tint on the pane: the workspace tab's lifecycle glyph
           already carries that state, and a 1px tone-coloured inset line said it a
           second time by colour alone (2026-09-02, status-said-twice). */}
       <div className="group relative flex flex-1 flex-col overflow-hidden bg-[color:var(--bg-app)]">
-        {hasStarted && (canSuspendTerminal || canLockTerminal || backlogItemRef || canUseSkill) ? (
+        {hasStarted && (canSuspendTerminal || canLockTerminal || canUseSkill) ? (
           // The positioning lives on this wrapper, not the buttons: Tooltip wraps
           // its child in a `position: relative` span, so an `absolute` child
           // would anchor to that zero-size span (off-screen) instead of the
           // terminal surface. Liveness shows on the workspace tab (single source
-          // of truth); here we keep the skill picker, pause, lock, and Backlog
-          // link. The suspended state is surfaced by the quiet footer below,
+          // of truth); here we keep the skill picker, pause and lock. The
+          // suspended state is surfaced by the quiet footer below,
           // not a button.
           <div className="absolute right-2 top-2 z-[var(--z-float)] flex items-center gap-1.5">
             {canUseSkill ? (
@@ -322,24 +313,6 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
                       />
                     </svg>
                   )}
-                </IconButton>
-              </Tooltip>
-            ) : null}
-            {backlogItemRef ? (
-              <Tooltip content={copy.panels.agentPanel.openBacklogItem(backlogItemRef.title)} placement="bottom">
-                <IconButton
-                  onClick={openLinkedBacklogItem}
-                  aria-label={copy.panels.agentPanel.openBacklogItem(backlogItemRef.title)}
-                  className="bg-[color:var(--bg-surface-raised)]"
-                >
-                  {/* The same glyph as the header's Backlog switch and the pane's
-                      Backlog tab, so the iconography reads as "the Backlog". */}
-                  <svg viewBox="0 0 16 16" fill="none" className="size-icon-sm" aria-hidden="true">
-                    <path d="M6 4.5h7M6 8h7M6 11.5h7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-                    <circle cx="3" cy="4.5" r="1" fill="currentColor" />
-                    <circle cx="3" cy="8" r="1" fill="currentColor" />
-                    <circle cx="3" cy="11.5" r="1" fill="currentColor" />
-                  </svg>
                 </IconButton>
               </Tooltip>
             ) : null}

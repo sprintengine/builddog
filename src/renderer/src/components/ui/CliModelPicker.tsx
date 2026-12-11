@@ -45,7 +45,7 @@ export type { CliRuntimeOption, CliRuntimePickerOption } from './cliRuntimeCatal
 // model you just picked, and as a second pill beside the trigger they read as an
 // unrelated setting: a lone "Standard ⌄" next to "Opus 5 ⌄" that nobody could
 // name. Hosts get the same picker with the same axes in the same place, whether
-// they open it from the New chat engine control, a Backlog handoff or a card.
+// they open it from the New chat engine control or a card.
 
 const QUICK_SELECT_LIMIT = 9
 

@@ -33,8 +33,8 @@ import { copy as appCopy } from '../../../../../shared/copy'
 //
 // One trigger implementation, so ⋯ and Permissions cannot drift into two chips
 // that merely resemble each other. It lives here rather than inside
-// any one host because three surfaces now open the picker: the New chat launch
-// surface, the spawn picker, and a Backlog item's "Hand to agent".
+// any one host because two surfaces open the picker: the New chat launch
+// surface and the spawn picker.
 
 /**
  * A footer chip that opens a menu. `children` receives a `close` so a row can

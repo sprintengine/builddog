@@ -18,9 +18,6 @@ import { copy } from '../../../../shared/copy'
 // across the whole list — the same keyboard contract as OverflowMenu. Picking
 // an option does not close the menu, so several axes can be set in one visit;
 // Escape / outside-click close and restore focus to the glyph.
-//
-// Generic sibling of the Backlog panel's BacklogFilterMenu (same visual and
-// keyboard behavior); new panels should use this one.
 
 export type FilterMenuGroup = {
   label: string

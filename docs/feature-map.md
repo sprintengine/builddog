@@ -510,9 +510,6 @@ the chat's own (`src/shared/chat-quotes.ts`, `page`). Doc: `docs/conversations.m
 **Canvas boards**: `src/main/canvas/canvas-service.ts`, `src/server/canvas/canvas-domain.ts`,
 `src/main/automation/canvas-tools.ts`. Doc: `docs/design/canvas-pane.md`.
 
-**Backlog**: `src/main/backlog-service.ts`, `src/server/backlog/backlog-domain.ts`, the panel
-`src/renderer/src/components/panels/BacklogPanel.tsx`. Doc: `docs/backlog-item-schema.md`.
-
 ## Running on its own
 
 **Processes agents started** (dev servers, headless browsers, anything left running): read from the machine's

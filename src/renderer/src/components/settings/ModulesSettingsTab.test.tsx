@@ -204,7 +204,7 @@ const DECISION_LOG = module('local.decision-log', 'Decision Log', {
     doors: [{ id: 'decisions', title: 'Decisions', icon: 'notes', entry: 'dist/decisions.js' }],
     commands: [
       { id: 'decisions.record', title: 'Record a decision' },
-      { id: 'decisions.backlog', title: 'Open Backlog', action: 'panel.backlog.toggle' },
+      { id: 'decisions.git', title: 'Open Git', action: 'panel.git.toggle' },
     ],
     mcpTools: [
       { name: 'decisions_record', description: 'Record one.', access: 'operate' },

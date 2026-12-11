@@ -166,19 +166,6 @@ export function CanvasGlyph({ className }: { className?: string }) {
   )
 }
 
-// The Backlog's row under Extensions draws this same mark
-// (extensionDoorRows): one glyph for the surface on both ends of the gesture.
-export function BacklogGlyph({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-      <path d="M6 4.5h7M6 8h7M6 11.5h7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-      <circle cx="3" cy="4.5" r="1" fill="currentColor" />
-      <circle cx="3" cy="8" r="1" fill="currentColor" />
-      <circle cx="3" cy="11.5" r="1" fill="currentColor" />
-    </svg>
-  )
-}
-
 // A page with its lines: a document the pane reads, drawn on the same frame
 // as the Files and Canvas marks.
 function DocumentGlyph({ className }: { className?: string }) {
@@ -195,24 +182,15 @@ function DocumentGlyph({ className }: { className?: string }) {
   )
 }
 
-// The five general-purpose kinds first, in the order below; Backlog is
-// ours alone and goes last so the shared five keep the low chord numbers.
-// Its letter is L (back-L-og) because B is Browser's. Canvas follows it, on
-// the same rule: it is a workspace surface of ours, not one of the shared
-// five, so it appends rather than pushing a chord number along.
+// The five general-purpose kinds first, in the order below. Canvas follows
+// them: it is a workspace surface of ours, not one of the shared five, so it
+// appends rather than pushing a chord number along.
 export const STATIC_PANE_KINDS: readonly PaneKindDefinition[] = [
   { kind: 'browser', label: copy.workspace.pane.paneKinds.browser, letter: 'B', Glyph: BrowserGlyph },
   { kind: 'terminal', label: copy.workspace.pane.paneKinds.terminal, letter: 'T', Glyph: TerminalGlyph },
   { kind: 'files', label: copy.workspace.pane.paneKinds.files, letter: 'F', moduleId: 'dev-tools', Glyph: FilesGlyph },
   { kind: 'diff', label: copy.workspace.pane.paneKinds.diff, letter: 'D', moduleId: 'git', Glyph: DiffGlyph },
   { kind: 'git', label: copy.workspace.pane.paneKinds.git, letter: 'G', moduleId: 'git', Glyph: GitGlyph },
-  {
-    kind: 'backlog',
-    label: copy.workspace.pane.paneKinds.backlog,
-    letter: 'L',
-    moduleId: 'backlog',
-    Glyph: BacklogGlyph,
-  },
   { kind: 'canvas', label: copy.workspace.pane.paneKinds.canvas, letter: 'C', moduleId: 'canvas', Glyph: CanvasGlyph },
   // Every picture in the focused chat: what the person attached and what the
   // agent's steps returned.

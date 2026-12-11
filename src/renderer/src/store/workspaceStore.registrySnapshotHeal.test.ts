@@ -8,13 +8,11 @@ import type { WorkspaceSyncEvent, WorkspaceSyncSnapshot } from '../../../shared/
 import { test } from 'vitest'
 
 test('workspaceStore.registrySnapshotHeal', async () => {
-  // The registry-snapshot half of the rail-to-pane heal (store v74). Main owns
+  // The registry-snapshot half of the rail-to-pane heal (store v73). Main owns
   // the registry and never carries a pane record, so a snapshot whose layout
-  // still docks the Backlog rail must adopt that rail INTO the pane record the
-  // window already has — the seed `healRetiredRailLayout` builds from the raw
-  // record is otherwise discarded in favour of the window's own pane, and the
-  // person's open Backlog would vanish instead of becoming a tab. The stripped
-  // layout is written back to main once, so the heal converges.
+  // still docks a retired rail loses that rail and keeps the pane record the
+  // window already has. The stripped layout is written back to main once, so
+  // the heal converges.
 
   const stored: Record<string, string> = {}
   stored['sprintengine.workspaceStorageLiveSync'] = '1'
@@ -41,7 +39,7 @@ test('workspaceStore.registrySnapshotHeal', async () => {
           type: 'tabset',
           weight: 18,
           enableTabStrip: false,
-          children: [{ type: 'tab', name: 'Backlog', component: 'backlog' }],
+          children: [{ type: 'tab', name: 'Files', component: 'explorer' }],
         },
         {
           type: 'tabset',
@@ -123,7 +121,7 @@ test('workspaceStore.registrySnapshotHeal', async () => {
     workspaceRegistryEmptyState: null,
   })
 
-  // Main's copy still docks the Backlog rail. A broadcast with an unbridgeable
+  // Main's copy still docks the Files rail. A broadcast with an unbridgeable
   // sequence gap makes the client take main's whole registry as its baseline —
   // the production path a stale snapshot arrives through.
   snapshot = {
@@ -153,22 +151,21 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   assert.ok(healed, 'the snapshot was adopted')
   assert.equal(healed.layoutEditedAt, 1, "the view is main's")
   assert.equal(
-    JSON.stringify(healed.layoutModel).includes('"component":"backlog"'),
+    JSON.stringify(healed.layoutModel).includes('"component":"explorer"'),
     false,
     'the rail tab is stripped from the adopted layout',
   )
   assert.deepEqual(
     healed.paneState?.tabs.map((tab) => tab.kind),
-    ['git', 'backlog'],
-    "the rail is adopted into the window's existing pane record, behind the tabs it had",
+    ['git'],
+    "the window's existing pane record is kept as it was",
   )
-  assert.equal(healed.paneState?.open, true, 'the rail was on screen, so the closed pane opens')
-  assert.equal(healed.paneState?.activeTabId, healed.paneState?.tabs[1].id, 'on the backlog tab')
+  assert.equal(healed.paneState?.open, false)
 
   const layoutWriteBacks = dispatchCalls.filter((command) => command.type === 'workspace.update_layout')
   assert.equal(layoutWriteBacks.length, 1, 'the stripped layout is written back to main once so the heal converges')
   assert.equal(
-    JSON.stringify(layoutWriteBacks[0].payload).includes('"component":"backlog"'),
+    JSON.stringify(layoutWriteBacks[0].payload).includes('"component":"explorer"'),
     false,
     'and what goes back carries no rail tab',
   )
@@ -232,7 +229,7 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   }
   await new Promise<void>((resolve) => setTimeout(resolve, 20))
   const otherHealed = useWorkspaceStore.getState().chatViews.find((view) => view.key === ownChatKey('ws-other'))
-  assert.equal(JSON.stringify(otherHealed?.layoutModel).includes('"component":"backlog"'), false, 'healed here too')
+  assert.equal(JSON.stringify(otherHealed?.layoutModel).includes('"component":"explorer"'), false, 'healed here too')
   assert.equal(
     dispatchCalls.filter((command) => command.type === 'workspace.update_layout').length,
     writesBefore,

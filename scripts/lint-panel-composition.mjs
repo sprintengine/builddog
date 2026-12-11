@@ -48,10 +48,6 @@ const CANONICAL_TOP_BAR_GROUPS = new Set([
 // Files exempt from the rule with reasons. Keep this list small and
 // justified — when the surface is rebuilt, remove the entry.
 const ALLOW_LIST = new Map([
-  [
-    'BacklogCreateDialog.tsx',
-    'Modal-based "New backlog item" capture dialog; chrome is owned by Modal + ModalHeader, not a PanelHeader. It is a dialog rendered by BacklogPanel, not an operational panel.',
-  ],
   ['AgentPanel.tsx', 'Hosts an agent terminal (TerminalView); chrome is the terminal surround, not a PanelHeader.'],
   [
     'AgentChatView.tsx',
@@ -69,10 +65,6 @@ const ALLOW_LIST = new Map([
   [
     'FileExplorer.tsx',
     "Owns its chrome row deliberately (owner, 2026-09-05): the search field AND the four tree actions share ONE band, in place of a PanelHeader titled with the folder name. The name is the tree's own root row, so the header restated the first row of the surface. Same band geometry as GitPanel.",
-  ],
-  [
-    'BacklogPanel.tsx',
-    'Owns its chrome row deliberately (owner, 2026-09-05): the search field, the count, the filter glyph and the actions share ONE band, in place of a PanelHeader reading "Backlog · N". The word was already on screen — the pane tab this panel lives in is labelled "Backlog" — so the header cost 36px of a narrow pane to say nothing new. Same band geometry as GitPanel.',
   ],
   [
     'GitPanel.tsx',

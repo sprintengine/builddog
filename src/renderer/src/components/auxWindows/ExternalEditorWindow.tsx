@@ -444,7 +444,7 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
   )
 
   // Studio deleted a file or folder from another window (the Files panel's Move
-  // to Trash, a Backlog item's Delete): its clean tabs close, as that window's
+  // to Trash): its clean tabs close, as that window's
   // own tabs did. A tab with unsaved edits stays, under the watch's "Deleted on
   // disk" notice, so the edits can still be saved somewhere.
   useEffect(() => {

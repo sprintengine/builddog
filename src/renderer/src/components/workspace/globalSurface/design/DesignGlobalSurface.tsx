@@ -35,7 +35,7 @@ import { filesApi } from '../../../../studio/files'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
 // The Design door: design is a first-class
-// surface beside Extensions, Backlog and Automations. The
+// surface beside Extensions and Automations. The
 // product model is bring, render, point at — a user builds a design system
 // wherever they like, keeps it in a Git repo, and points this door at the folder
 // so they can SEE it next to the agents that consume it.

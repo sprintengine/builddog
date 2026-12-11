@@ -46,7 +46,6 @@ export type {
 // from the actual bundled renderer module manifests.
 export const BUNDLED_MODULE_IDS: readonly string[] = [
   'agent-runtime',
-  'backlog',
   'canvas',
   'design',
   // RETIRED, still reserved: the Design Wizard (the guided brief) was deleted

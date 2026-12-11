@@ -1,11 +1,5 @@
 import assert from 'node:assert/strict'
-import {
-  backlogRelativePath,
-  isHtmlPath,
-  projectRelativePath,
-  terminalLinkActions,
-  type TerminalLinkActionId,
-} from './terminalLinkActions'
+import { isHtmlPath, projectRelativePath, terminalLinkActions, type TerminalLinkActionId } from './terminalLinkActions'
 import { test } from 'vitest'
 
 test('terminalLinkActions', async () => {
@@ -42,28 +36,6 @@ test('terminalLinkActions', async () => {
     'windows separators normalize to /',
   )
 
-  // ---------- backlogRelativePath ----------
-
-  assert.equal(backlogRelativePath(`${ROOT}/backlog/2026-07-26-thing.md`, ROOT), 'backlog/2026-07-26-thing.md')
-  assert.equal(
-    backlogRelativePath(`${ROOT}/backlog/archived/2026-06-13-thing.md`, ROOT),
-    'backlog/archived/2026-06-13-thing.md',
-    'archived items are still items',
-  )
-  assert.equal(
-    backlogRelativePath(`${ROOT}/backlog/mockups/2026-07-26-thing.html`, ROOT),
-    null,
-    'mockup attachments are not Backlog items',
-  )
-  assert.equal(
-    backlogRelativePath(`${ROOT}/backlog/mockups/notes.md`, ROOT),
-    null,
-    'nothing under backlog/mockups/ is an item, whatever its extension',
-  )
-  assert.equal(backlogRelativePath(`${ROOT}/backlog/items.json`, ROOT), null, 'only markdown files are items')
-  assert.equal(backlogRelativePath(`${ROOT}/src/backlog/x.md`, ROOT), null, 'must be the top-level backlog/')
-  assert.equal(backlogRelativePath('/elsewhere/backlog/x.md', ROOT), null, 'outside the workspace')
-
   // ---------- isHtmlPath ----------
 
   assert.equal(isHtmlPath('/a/b/page.html'), true)
@@ -72,18 +44,6 @@ test('terminalLinkActions', async () => {
   assert.equal(isHtmlPath('/a/b/page.md'), false)
 
   // ---------- the menu, one case per row of the item's table ----------
-
-  assert.deepEqual(
-    fileMenu(`${ROOT}/backlog/2026-07-26-thing.md`),
-    ['open-backlog', 'open-editor', 'open-popout', 'reveal-files', 'copy-path'],
-    'a Backlog item leads with Open in Backlog',
-  )
-
-  assert.deepEqual(
-    fileMenu(`${ROOT}/backlog/mockups/2026-07-26-thing.html`),
-    ['open-browser', 'open-editor', 'open-popout', 'reveal-files', 'copy-path'],
-    'a mockup takes the HTML menu, not the Backlog menu',
-  )
 
   assert.deepEqual(
     fileMenu(`${ROOT}/docs/report.html`),
@@ -108,12 +68,11 @@ test('terminalLinkActions', async () => {
     ['open-url', 'copy-url'],
   )
 
-  // A file outside any workspace root still gets the generic file menu — it just
-  // cannot be a Backlog item.
+  // A file outside any workspace root still gets the generic file menu.
   assert.deepEqual(
     terminalLinkActions({
       kind: 'file',
-      resolvedPath: '/elsewhere/backlog/thing.md',
+      resolvedPath: '/elsewhere/notes/thing.md',
       isDirectory: false,
       workspaceRoot: ROOT,
     }).map((a) => a.id),
@@ -122,14 +81,14 @@ test('terminalLinkActions', async () => {
 
   // ---------- grouping ----------
 
-  const backlogMenu = terminalLinkActions({
+  const fileMenuActions = terminalLinkActions({
     kind: 'file',
-    resolvedPath: `${ROOT}/backlog/2026-07-26-thing.md`,
+    resolvedPath: `${ROOT}/docs/2026-07-26-thing.md`,
     isDirectory: false,
     workspaceRoot: ROOT,
   })
   assert.deepEqual(
-    backlogMenu.filter((action) => action.startsGroup).map((action) => action.id),
+    fileMenuActions.filter((action) => action.startsGroup).map((action) => action.id),
     ['reveal-files'],
     'exactly one divider, above the locate group',
   )

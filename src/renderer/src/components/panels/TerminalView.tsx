@@ -40,7 +40,6 @@ import {
   pasteDroppedFilesIntoTerminal,
   pasteDroppedSkillIntoTerminal,
 } from '../../utils/terminalDrop'
-import { recordBacklogAgentHandoff } from '../../utils/backlogAgentHandoff'
 import { resolveProjectKnowledgeConfig } from '../../utils/projectKnowledge'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { knowledgeLaunchContext, type KnowledgeLaunchContext } from '../../../../shared/project-knowledge'
@@ -1636,22 +1635,7 @@ function TerminalViewOnThisComputer({
       message: error instanceof Error ? error.message : appCopy.panels.terminalView.couldNotDropTheFile,
     }))
 
-    if (!result.ok) {
-      showDropError(result.message)
-      return
-    }
-
-    // A backlog/ item handed to this agent: record the link on both sides so the
-    // item shows its working agent and this terminal shows its Backlog glyph.
-    // Best-effort and non-blocking — the paste already landed.
-    if (result.backlog) {
-      void recordBacklogAgentHandoff({
-        workspaceId,
-        workspaceRoot: result.backlog.workspaceRoot,
-        agentId: result.backlog.agentId,
-        relativePath: result.backlog.relativePath,
-      })
-    }
+    if (!result.ok) showDropError(result.message)
   }
 
   return (

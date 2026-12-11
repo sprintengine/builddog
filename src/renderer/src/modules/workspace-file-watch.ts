@@ -3,7 +3,7 @@
 // already rides. Ports are injected so the contract is unit-testable without
 // window.api; modules/index wires the real backends at boot.
 //
-// Semantics (mirrors the Backlog watcher where the medium allows):
+// Semantics:
 // - fires once with the current content (null when the file doesn't exist),
 //   then debounced (~300ms) on every change;
 // - the watched path is workspace-relative and must stay inside the

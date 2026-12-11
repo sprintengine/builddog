@@ -44,14 +44,13 @@ export const EMPTY_MODULE_SURFACES: ModuleContributedSurfaces = {
   settingsSections: [],
   commands: [],
   topBarItems: [],
-  backlogItemActions: [],
 }
 
 /**
  * What an extension's `contributes` adds, under the ids that a window
  * registers it with (extension-contributions.tsx): its doors, its settings
- * sections (and the section of its declared settings), its commands, the
- * Backlog items' actions of its menus, and its top bar and status bar items.
+ * sections (and the section of its declared settings), its commands, and
+ * its top bar and status bar items.
  * A server with no window reports this for each extension it hosts, so an
  * agent there sees what each one contributes. The keys that a window binds
  * for another command's condition are left out: they are the window's.
@@ -60,7 +59,7 @@ export function extensionContributedSurfaces(
   key: string,
   contributes: Pick<
     ExtensionContributions,
-    'doors' | 'settingsSections' | 'settings' | 'commands' | 'menus' | 'topBarItems' | 'statusBarItems'
+    'doors' | 'settingsSections' | 'settings' | 'commands' | 'topBarItems' | 'statusBarItems'
   >,
 ): ModuleContributedSurfaces {
   return {
@@ -72,9 +71,6 @@ export function extensionContributedSurfaces(
     ],
     // The window files a module's command under the module's id (renderer-host.ts).
     commands: contributes.commands.map((command) => `${key}.${command.id}`),
-    backlogItemActions: contributes.menus
-      .filter((menu) => menu.where === 'backlog.item')
-      .map((menu) => extensionSurfaceId(key, menu.command)),
     topBarItems: [
       ...contributes.topBarItems.map((item) => extensionSurfaceId(key, item.id)),
       ...contributes.statusBarItems.map((item) => extensionSurfaceId(key, `status.${item.id}`)),
@@ -147,6 +143,5 @@ function normalizeSurfaces(value: unknown): ModuleContributedSurfaces {
     settingsSections: read('settingsSections'),
     commands: read('commands'),
     topBarItems: read('topBarItems'),
-    backlogItemActions: read('backlogItemActions'),
   }
 }
