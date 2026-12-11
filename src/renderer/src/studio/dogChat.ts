@@ -26,6 +26,19 @@ export async function windowServesDog(): Promise<boolean> {
   }
 }
 
+/**
+ * Whether this window may open Dog's chat: its BuildDog serves him, and the
+ * window's grant there is the owner's, since `dog.chat` is refused to any other.
+ */
+export async function windowOpensDog(): Promise<boolean> {
+  try {
+    const client = await windowStudioClient()
+    return client.supports(STUDIO_DOG_CAPABILITY) && client.grant.owner !== false
+  } catch {
+    return false
+  }
+}
+
 /** Open Dog's chat in this window, making it the first time. True once it is open here. */
 export async function openDogChat(): Promise<boolean> {
   const client = await windowStudioClient()
