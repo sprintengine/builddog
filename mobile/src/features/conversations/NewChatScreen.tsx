@@ -18,6 +18,7 @@ import type { WorkspaceCheckout } from "../../api/tailnetWorkspaces";
 import type { MobileSession } from "../../api/types";
 import { BottomSheet } from "../../components/BottomSheet";
 import { BoltIcon, ChevronIcon, FolderGlyph, iconSize, WorktreeGlyph } from "../../components/glyphs";
+import { WorkingMark } from "../../components/WorkingMark";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { SheetOption } from "../../components/SheetOption";
@@ -256,6 +257,8 @@ export function NewChatScreen({
   >({
     status: "editing",
   });
+  // The steps that a chat's fresh container has taken so far, as the desktop says them, while it is made.
+  const [setupSteps, setSetupSteps] = useState<string[]>([]);
   // The project's hue, folder and checkout, for the strip and the Worktree
   // switch. Niceties: the strip names the project without them, New never
   // waits on them, and a checkout not yet read leaves Worktree offered.
@@ -549,6 +552,7 @@ export function NewChatScreen({
   // project into it and starts the chat there, which can take minutes, and
   // the chat opens in it as any container chat does. Nothing is attached.
   const startInContainer = async (paired: MobileSession, text: string) => {
+    setSetupSteps([]);
     const result = await createConversation(
       { ...studioTargetOf(paired), machineName: target.desktopName },
       {
@@ -561,6 +565,7 @@ export function NewChatScreen({
         effort: pickedEffort ?? undefined,
         permissionPreset: preset ?? undefined,
       },
+      { onContainerSetup: setSetupSteps },
     );
     if (!result.ok) {
       setState({ status: "error", message: [result.title, result.message].filter(Boolean).join(" ") });
@@ -850,6 +855,23 @@ export function NewChatScreen({
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.body}>
         <View style={styles.composerWrap}>
           {availability.available ? null : <Text style={styles.lede}>{availability.reason}</Text>}
+          {inContainer && state.status !== "editing" && setupSteps.length > 0 ? (
+            // The container's making, step by step: those done above, the one under way with the working
+            // mark. A failure is said below them, in the error's own place.
+            <View style={styles.setupBlock}>
+              {(state.status === "pending" ? setupSteps.slice(0, -1) : setupSteps).map((step, index) => (
+                <Text key={`${index}:${step}`} style={styles.lede}>
+                  {step}
+                </Text>
+              ))}
+              {state.status === "pending" ? (
+                <View accessibilityLiveRegion="polite" style={styles.setupCurrent}>
+                  <Text style={styles.setupCurrentText}>{setupSteps.at(-1)}</Text>
+                  <WorkingMark size={12} />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
           {state.status === "error" ? (
             <View style={styles.errorBlock}>
               <Text accessibilityRole="alert" style={styles.error}>
@@ -1189,6 +1211,19 @@ const createStyles = ({ colors }: Theme) =>
     errorBlock: {
       gap: space.xs,
       alignItems: "center",
+    },
+    setupBlock: {
+      gap: space["2xs"],
+    },
+    setupCurrent: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.xs,
+      paddingHorizontal: space["2xs"],
+    },
+    setupCurrentText: {
+      ...typography.meta,
+      color: colors.textPrimary,
     },
     sheetError: {
       ...typography.meta,

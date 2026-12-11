@@ -20,6 +20,17 @@
   names the container's machine and its server's environment id. A create
   with `container` and a worktree member is refused.
 
+### Added (a chat's container being set up, step by step)
+
+- `STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY` (`chat-container-setup`) and the
+  push topic `conversation.containerSetup` (`{ commandId }`, held as
+  `conversation:create`). While a create that asked for a container is being
+  made, each push is every step taken so far, in words, the newest last
+  (`StudioContainerSetup`). A client subscribes with the `commandId` that it
+  then sends with the create, and hears only its own creates. Additive: a
+  BuildDog before it does not list the capability, and a client shows only
+  that the chat is starting.
+
 ### Added (a chat's own container, from a paired device)
 
 - `STUDIO_CONTAINER_CHAT_LIST_CAPABILITY` (`container-chat-list`) and

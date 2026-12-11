@@ -40,6 +40,7 @@ import {
 } from './conversation.js'
 import {
   STUDIO_APPROVAL_RULES_CAPABILITY,
+  STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY,
   STUDIO_CHAT_EXPORT_CAPABILITY,
   STUDIO_CHECKPOINTS_CAPABILITY,
   STUDIO_COMMANDS_CAPABILITY,
@@ -1206,7 +1207,22 @@ export type StudioChatTopicMap = {
    * folded into one push. Nothing is replayed on subscribing.
    */
   'conversations.changed': { params: Record<string, never>; payload: StudioListChange; stream: 'push' }
+  /**
+   * The making of a chat's own container, for the create that the client
+   * sends with this `commandId` (`chat-container-setup`): each push is every
+   * step taken so far, in words, the newest last, which is the one under way.
+   * A client subscribes before it sends the create, and the create's answer
+   * says how it ended. What has been taken already is pushed on subscribing.
+   */
+  'conversation.containerSetup': {
+    params: { commandId: string }
+    payload: StudioContainerSetup
+    stream: 'push'
+  }
 }
+
+/** The steps that the making of a chat's container has taken so far, in words, the newest last. */
+export type StudioContainerSetup = { steps: string[] }
 
 /** Which list a `conversations.changed` push says to read again. */
 export type StudioListChange = { what: 'conversations' | 'workspaces' }
@@ -1229,5 +1245,12 @@ export const STUDIO_CHAT_TOPICS: StudioTopicTable<StudioChatTopicMap> = {
     capability: STUDIO_CONVERSATIONS_CAPABILITY,
     push: true,
     params: studioNoParams,
+  },
+  'conversation.containerSetup': {
+    // Held as the create that it follows is.
+    scope: 'conversation:create',
+    capability: STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY,
+    push: true,
+    params: (value) => (id(value.commandId) ? studioParams({ commandId: value.commandId }) : refuse(COMMAND_ID)),
   },
 }

@@ -3889,14 +3889,6 @@ export default function WorkspaceManager() {
   // machine's message as a toast; no phantom row.
   const confirmEnvironmentNewChat = useCallback(
     async (launch: RemoteNewChatLaunch): Promise<void> => {
-      // Making a container takes a while, and the first one at a place builds
-      // the image there too, so the person is told that it has begun.
-      if (launch.container)
-        showToast({
-          tone: 'neutral',
-          title: appCopy.workspace.workspaceManager.makingTheChatsContainer(launch.machineName),
-          description: appCopy.workspace.workspaceManager.theFirstContainerThereBuilds,
-        })
       // Asked of that machine's Studio by this window itself.
       const created = await createEnvironmentChat(
         { route: launch.route, name: launch.machineName },
@@ -3922,8 +3914,17 @@ export default function WorkspaceManager() {
           ...(launch.skills?.length ? { skills: launch.skills } : {}),
           // A fresh container of its own, made by that machine at the place picked.
           ...(launch.container ? { container: launch.container } : {}),
+          // Its making, step by step, which New chat shows where the greeting was.
+          ...(launch.onContainerSetup
+            ? { onContainerSetup: (steps: string[]) => launch.onContainerSetup?.({ steps }) }
+            : {}),
         },
       )
+      // A container that could not be set up is said in New chat, after the steps that it took.
+      if (!created.ok && launch.container && launch.onContainerSetup) {
+        launch.onContainerSetup({ steps: [], failed: created.message })
+        return
+      }
       if (!created.ok) {
         showToast({
           tone: 'error',

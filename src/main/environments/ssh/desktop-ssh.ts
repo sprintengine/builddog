@@ -14,8 +14,7 @@ import { defaultUserModuleRoot } from '../../modules/user-module-registry'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { containerPlacesNow } from '../container/container-places'
 import { startChatContainerRest, type ChatContainerRestDeps } from '../container/chat-container-rest'
-import { imageForSetUp, type ContainerImage } from '../container/container-image'
-import { detectAgentCliAvailability } from '../../cli-availability'
+import { containerImage, type ContainerImage } from '../container/container-image'
 import { listPluginRegistryEntries } from '../../plugin-registry-instance'
 import { channelForVersion } from '../../update-channel-store'
 import { readStudioEnv } from '../../../shared/studio-env'
@@ -99,23 +98,11 @@ export function createDesktopSsh(deps: {
   })
   // Containers (docs/design/container-chats.md): each one a saved machine of
   // the list above, reached over `docker exec` on its host.
-  // The image a container gets: the agent CLIs set up on this computer (what
-  // Settings › Agents shows as installed), each by the command it runs, and
-  // this build's server as its last layers.
+  // The image a container gets: the base system and this build's server as
+  // its last layers. The agent CLIs are not in it (container-agents.ts).
   const agentImage = async (): Promise<ContainerImage> => {
-    const installed = await detectAgentCliAvailability().catch((error: unknown) => {
-      throw new Error(
-        copy.main.environments.ssh.desktopSsh.buildDogCouldNotTellWhich(
-          error instanceof Error ? error.message : String(error),
-        ),
-      )
-    })
     const tree = sshEnvironments.serverTree()
-    return imageForSetUp(
-      listPluginRegistryEntries(),
-      installed,
-      tree ? { version: deps.version, digest: tree.digest } : null,
-    )
+    return containerImage(tree ? { version: deps.version, digest: tree.digest } : null)
   }
   const hostLabel = (host: ContainerHost): string =>
     host.kind === 'local'
@@ -123,9 +110,24 @@ export function createDesktopSsh(deps: {
         ? copy.main.environments.ssh.desktopSsh.thisMac
         : copy.main.environments.ssh.desktopSsh.thisComputer
       : (sshEnvironments.get(host.machine)?.label ?? copy.main.environments.ssh.desktopSsh.thatSSHMachine)
+  // A development build may name volumes of its own for its containers, and take the agent cache's
+  // helper off the network, so that a test never touches the real caches.
+  const testVolumes = app.isPackaged ? undefined : readStudioEnv('SPRINTENGINE_TEST_CONTAINER_VOLUMES')?.trim()
+  const suffix = testVolumes && /^[a-z0-9-]{1,30}$/u.test(testVolumes) ? `-${testVolumes}` : null
   const containers = new ContainerMachines({
     machines: sshEnvironments,
     image: agentImage,
+    agentEntries: () => listPluginRegistryEntries(),
+    ...(suffix
+      ? {
+          loginsVolume: `sprintengine-logins${suffix}`,
+          reposVolume: `sprintengine-repos${suffix}`,
+          agentsVolume: `sprintengine-agents${suffix}`,
+        }
+      : {}),
+    agentInstallNetwork: app.isPackaged
+      ? null
+      : readStudioEnv('SPRINTENGINE_TEST_AGENT_INSTALL_NETWORK')?.trim() || null,
     hostLabel,
     hasServer: () => sshEnvironments.hasServer(),
     log: (message) => {
@@ -249,7 +251,11 @@ function serveSshToServer(
     const parsed = parseChatContainerRequest(params)
     // not-copy: The desktop's own server builds the request, so only a broken caller reaches this.
     if (!parsed.ok) throw new Error(`That is not a request for a chat's container (${parsed.reason}).`)
-    return chatContainers.create(parsed.request)
+    // Each step of its making is told to the server as it starts, for the client that asked.
+    const { commandId } = parsed.request
+    return chatContainers.create(parsed.request, (steps) =>
+      server.rpc.emit(SERVER_EVENTS.chatContainerSetup, { commandId, steps }),
+    )
   })
   server.rpc.handle(SHELL_METHODS.sshOpen, async (params) => {
     const { key, purpose } = (params ?? {}) as { key?: unknown; purpose?: unknown }

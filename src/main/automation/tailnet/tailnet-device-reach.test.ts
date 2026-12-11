@@ -266,6 +266,8 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // The chat or workspace list may read differently: what the lane's `/events`
   // told a paired desktop, and the chat list is a chat read.
   'conversations.changed': CHAT_READ,
+  // The steps of a chat's container being made, for the device that asked for it: held as its create is.
+  'conversation.containerSetup': CHAT_OPERATE,
   'usageLimitResumes.changed': CHAT_READ,
   'pullRequests.changed': WORKSPACE,
   'schedules.changed': WORKSPACE,

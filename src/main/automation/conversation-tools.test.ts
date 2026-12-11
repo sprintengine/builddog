@@ -325,6 +325,10 @@ test('conversation.create with a container asks for one through the shared reque
         modelId: 'default',
         container: { machine: 'ctr-1', environmentId: 'env_container_1' },
       },
+      // The steps that its making took, as the shell said them.
+      ...(input.workspaceId === null
+        ? { setup: ['Checking Docker on this Mac…', 'Installing Codex for the containers on this Mac…'] }
+        : {}),
     }
   }, 'manual')
   const result = await create.handler(
@@ -350,9 +354,13 @@ test('conversation.create with a container asks for one through the shared reque
   assert.equal(typeof answer.notifyParentReason, 'string')
   assert.equal((answer.conversation as { agentId: string }).agentId, 'agent-claude-1')
 
-  // Under no project, the container starts empty.
-  await create.handler({ noProject: true, container: { place: { kind: 'local' } } }, agentCaller)
+  // Under no project, the container starts empty. The answer lists how its container was set up.
+  const projectless = await create.handler({ noProject: true, container: { place: { kind: 'local' } } }, agentCaller)
   assert.equal(asked[1]!.workspaceId, null)
+  assert.deepEqual((projectless.structuredContent as { container: unknown }).container, {
+    place: { kind: 'local' },
+    setup: ['Checking Docker on this Mac…', 'Installing Codex for the containers on this Mac…'],
+  })
 })
 
 test("conversation.create refuses a container with the protocol's rules, and says where none is made", async () => {

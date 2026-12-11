@@ -66,6 +66,8 @@ export const sshEnvironmentsApi = {
   containerStart: (id: string): Promise<SshEnvironmentResult> =>
     ipcRenderer.invoke(SSH_ENV_CHANNELS.containerStart, { id }),
   containerInUse: (id: string): Promise<void> => ipcRenderer.invoke(SSH_ENV_CHANNELS.containerInUse, { id }),
+  containerInstallAgent: (id: string, cli: string): Promise<SshEnvironmentResult> =>
+    ipcRenderer.invoke(SSH_ENV_CHANNELS.containerInstallAgent, { id, cli }),
   onSshEnvironmentsChanged: (cb: () => void): (() => void) => {
     const handler = () => cb()
     ipcRenderer.on(SSH_ENV_CHANNELS.changed, handler)

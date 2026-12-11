@@ -22,6 +22,8 @@ function setup(
     made?: ContainerCreateResult
     create?: () => Promise<unknown>
     carry?: (id: string) => Promise<void>
+    /** The steps that the container's making says. */
+    say?: string[]
   } = {},
 ) {
   const steps: string[] = []
@@ -32,8 +34,9 @@ function setup(
   const preparing: Array<[string, string | null]> = []
   const chats = new ChatContainers({
     containers: {
-      create: async (given) => {
+      create: async (given, told) => {
         asked.push(given)
+        for (const words of options.say ?? []) told?.onStep?.(words)
         return options.made ?? { ok: true, id: 'abcdef0123456789', folder: '/home/node/work/app' }
       },
     },
@@ -82,7 +85,13 @@ test('a chat’s container is made for that chat, the chat starts in its clone, 
   const answer = await chats.create(request)
   assert.ok(answer.ok)
   assert.deepEqual(asked, [
-    { host: { kind: 'local' }, label: 'Container on this Mac', clone: request.repository, forChat: true },
+    {
+      host: { kind: 'local' },
+      label: 'Container on this Mac',
+      clone: request.repository,
+      forChat: true,
+      agent: 'claude-code',
+    },
   ])
   assert.deepEqual(created, [
     { commandId: request.commandId, folder: '/home/node/work/app', cli: 'claude-code', prompt: 'Fix the build' },
@@ -97,12 +106,24 @@ test('a chat’s container is made for that chat, the chat starts in its clone, 
   assert.deepEqual(forgotten, [])
 })
 
+test('each step of the making is told as it starts, with the steps before it, and a chat that started lists them', async () => {
+  const { chats } = setup({ say: ['Checking Docker on this Mac…', 'Starting the container on this Mac…'] })
+  const told: string[][] = []
+  const answer = await chats.create(request, (steps) => told.push(steps))
+  assert.deepEqual(told, [
+    ['Checking Docker on this Mac…'],
+    ['Checking Docker on this Mac…', 'Starting the container on this Mac…'],
+    ['Checking Docker on this Mac…', 'Starting the container on this Mac…', 'Starting the chat in the container…'],
+  ])
+  assert.deepEqual(answer.ok ? answer.setup : null, told.at(-1))
+})
+
 test('a container stays one being made until its chat is its owner, so it is never listed as owned by none meanwhile', async () => {
   const view = setup()
   assert.ok((await view.chats.create(request)).ok)
   // Marked as being made before the chat is started, and let go only once the record names the chat.
   assert.deepEqual(view.preparing, [
-    ['abcdef0123456789', 'Starting the chat in it…'],
+    ['abcdef0123456789', 'Starting the chat in the container…'],
     ['abcdef0123456789', null],
   ])
   assert.deepEqual(view.patches, [

@@ -3,7 +3,8 @@ import { test } from 'vitest'
 
 import type { EnvironmentEntry } from '../../../shared/environments'
 import { environmentReachOf, environmentReachWords } from '../hooks/useEnvironmentReach'
-import { chatContainerOfRoute, readyEnvironmentForSend } from './chatContainers'
+import { chatContainerOfRoute, installAgentInChatContainer, readyEnvironmentForSend } from './chatContainers'
+import { readinessLabel } from '../components/panels/agentChat/chatStates'
 
 // A chat's own container as a window meets it: a message starts one that
 // rests, and the chat's tray says it is stopped, then starting.
@@ -55,5 +56,31 @@ test('a send to a chat whose container rests starts it first, and says so in wor
   await assert.rejects(
     readyEnvironmentForSend('ssh:abcdef0123456789', api, [entry({ stopped: true }, 'unknown')]),
     /Docker is not running/u,
+  )
+})
+
+test('a second agent on another CLI in a chat’s container is installed there first; any other chat has no such install', async () => {
+  const asked: Array<[string, string]> = []
+  const api = {
+    containerInstallAgent: async (id: string, cli: string) => {
+      asked.push([id, cli])
+      return cli === 'codex' ? { ok: true as const } : { ok: false as const, message: 'Grok could not be installed.' }
+    },
+  }
+  const containers = [entry({ stopped: false }, 'up')]
+  assert.deepEqual(await installAgentInChatContainer('ssh:abcdef0123456789', 'codex', api, containers), { ok: true })
+  assert.deepEqual(await installAgentInChatContainer('ssh:abcdef0123456789', 'grok', api, containers), {
+    ok: false,
+    message: 'Grok could not be installed.',
+  })
+  assert.equal(await installAgentInChatContainer('ssh:abcdef0123456789', 'codex', api, [entry(undefined, 'up')]), null)
+  assert.deepEqual(asked, [
+    ['abcdef0123456789', 'codex'],
+    ['abcdef0123456789', 'grok'],
+  ])
+  // The chat says what it is doing meanwhile.
+  assert.equal(
+    readinessLabel({ kind: 'installing-agent', name: 'Codex' }),
+    "Installing Codex for this chat's container…",
   )
 })

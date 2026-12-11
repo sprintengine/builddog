@@ -278,6 +278,13 @@ export const SERVER_EVENTS = {
    * the device.
    */
   chatContainerUsed: 'chat-containers.used',
+  /**
+   * Shell → server: `{ commandId, steps }`, while a chat's container is made
+   * for `chatContainerCreate`: the steps taken so far, in words, under the
+   * create's `commandId`. The server tells the client that asked
+   * (`conversation.containerSetup`).
+   */
+  chatContainerSetup: 'chat-containers.setup',
   /** Shell → server: `{ subscriberId, channel, payload }`, what the canvas service pushed to one of the server's subscribers. */
   canvasPush: 'canvas.push',
   /** Shell → server: a `CanvasBoardRef`, an agent's `canvas.open`, for the clients that follow its workspace. */
