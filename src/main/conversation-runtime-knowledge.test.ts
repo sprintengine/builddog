@@ -102,7 +102,7 @@ test('a chat is started with its knowledge base’s line and folder, asked by it
     folder: '/Users/dev/notes',
   })
   expect(chat.started.ok).toBe(true)
-  expect(chat.asked).toEqual([{ workspaceId: 'workspace', workspaceRoot: chat.workspaceRoot }])
+  expect(chat.asked).toEqual([{ workspaceId: 'workspace', agentId: 'agent', workspaceRoot: chat.workspaceRoot }])
   expect(chat.starts[0]?.knowledgeBase).toEqual({
     instruction: 'A knowledge base is configured at /Users/dev/notes.',
     folder: '/Users/dev/notes',

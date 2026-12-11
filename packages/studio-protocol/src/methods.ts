@@ -160,6 +160,7 @@ import {
 } from './worktrees.js'
 import { STUDIO_CHAT_LIFECYCLE_METHODS, type StudioChatLifecycleMethodMap } from './chat-lifecycle.js'
 import { STUDIO_FILE_VIEWS_METHODS, type StudioFileViewsMethodMap } from './file-views.js'
+import { STUDIO_DOG_METHODS, type StudioDogMethodMap } from './dog.js'
 import {
   STUDIO_AGENT_SURFACES_METHODS,
   STUDIO_AGENT_SURFACES_TOPICS,
@@ -395,6 +396,7 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioTailnetMethodMap &
   StudioHostsMethodMap &
   StudioFileViewsMethodMap &
+  StudioDogMethodMap &
   StudioAgentSyncMethodMap
 
 /** The `server` and `conversation` methods phase 2 shipped; the chat surface's are in `chat.ts`. */
@@ -952,6 +954,7 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_HOSTS_METHODS,
   ...STUDIO_FILE_VIEWS_METHODS,
   ...STUDIO_AGENT_SYNC_METHODS,
+  ...STUDIO_DOG_METHODS,
 }
 
 /**

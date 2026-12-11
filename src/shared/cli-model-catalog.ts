@@ -10,6 +10,16 @@ import type { DiscoveredCliModel, DiscoveredCliModelCatalog } from '../../packag
 // One model and one CLI's catalog, as the Studio protocol carries them (`cliModels.*`).
 export type { DiscoveredCliModel, DiscoveredCliModelCatalog }
 
+/**
+ * Models the app names by id, where a choice must not depend on the order a
+ * CLI lists its models in, which changes with every release. Dog's chat starts
+ * on one of these when nobody chose his model (shared/dog.ts).
+ */
+export const PINNED_MODELS = {
+  opus55: { cli: 'claude-code', model: 'claude-opus-5-5' },
+  gpt62Sol: { cli: 'codex', model: 'gpt-6.2-sol' },
+} as const
+
 // Which layer a merged row came from. A row present in both reports the
 // stronger claim: user > discovered > manifest. Never rendered as words — it
 // drives the custom tag in the Settings CLI detail.

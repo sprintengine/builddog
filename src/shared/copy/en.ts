@@ -766,6 +766,12 @@ export const en = {
     chatDog: {
       petDog: 'Pet Dog',
     },
+    // src/renderer/src/components/dog/DogSidebarButton.tsx
+    dogSidebarButton: {
+      dog: 'Dog',
+      openDogChat: 'Open Dog chat',
+      dogsChatDidNotOpen: "Dog's chat did not open",
+    },
   },
   environments: {
     // src/renderer/src/components/environments/NotOnMachineYet.tsx
@@ -4136,6 +4142,12 @@ export const en = {
         isNotAHookPoint: (point: unknown) => `"${point}" is not a hook point.`,
         topicIsThePushsName: '"topic" is the push’s name.',
         eventIsOneOfBuildDogs: (events: unknown) => `"event" is one of BuildDog's events: ${events}.`,
+      },
+      // src/main/automation/dog-tools.ts
+      dogTools: {
+        startedByDog:
+          'Dog started this agent, himself or through another agent, so it cannot message him. That keeps Dog and his agents from messaging each other forever.',
+        dogIsBusy: 'Dog is answering another message. Try again when his turn ends.',
       },
       // src/main/automation/launch-permission-cap.ts
       launchPermissionCap: {
@@ -11415,6 +11427,20 @@ export const en = {
     },
   },
   settings: {
+    // src/renderer/src/components/settings/DogSettingsTab.tsx
+    dogSettingsTab: {
+      dog: 'Dog',
+      withoutAsking: 'What Dog may do without asking',
+      startAgents: 'Start agents',
+      messageOtherChats: 'Message other chats',
+      stopChats: 'Stop chats',
+      mergePullRequests: 'Merge pull requests',
+      model: 'Model',
+      compactHisChatAbove: 'Compact his chat above this many tokens',
+      onlyAClaudeChatCompacts: 'Only a Claude chat compacts before its cache expires.',
+      thisBuildDogHasNoDog: 'This BuildDog is older than Dog. Update it to use him.',
+      dogsSettingsWereNotSaved: "Dog's settings were not saved",
+    },
     // src/renderer/src/components/settings/addThirdPartyModuleFromFolder.ts
     addThirdPartyModuleFromFolder: {
       canTInstallExtensionsIn: "Can't install extensions in this build.",
@@ -16324,6 +16350,18 @@ export const en = {
       // src/server/core/studio-auto-compact.ts
       studioAutoCompact: {
         theChatHasNoFolder: 'The chat has no folder on this machine',
+      },
+      // src/server/core/studio-dog.ts
+      studioDog: {
+        dog: 'Dog',
+        couldNotMakeHisFolder: (reason: unknown) => `Dog's folder could not be made: ${reason}`,
+        allowedInDogsSettings: "Allowed in Dog's settings",
+        notAllowed: (action: unknown) =>
+          `The person has not let Dog ${action} without asking. Ask them in your reply. They can allow it in Settings, under Dog.`,
+        startAgents: 'start agents',
+        messageChats: 'message other chats',
+        stopChats: 'stop chats',
+        mergePullRequests: 'merge pull requests',
       },
       // src/server/core/studio-cli-runtimes.ts
       studioCliRuntimes: {

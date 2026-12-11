@@ -1,3 +1,4 @@
+import { createDogTools } from './dog-tools'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -81,6 +82,7 @@ export function desktopToolParts(): Parameters<typeof desktopGatewayTools>[0] & 
       ...createWorkspaceTools(stub),
       ...createCliRuntimeTools(stub),
       ...createContainerTools(stub),
+      ...createDogTools(stub),
     ],
   }
 }

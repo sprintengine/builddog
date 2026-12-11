@@ -70,6 +70,13 @@ test('only a conversation of at least 100k tokens', () => {
   assert.deepEqual(autoCompactPlan(nothing, chat(), false, NOW), { kind: 'skip', reason: 'nothing cached' })
 })
 
+test('a chat with a floor of its own (Dog’s) compacts above that floor instead', () => {
+  const mid = session({ promptCache: { ttl: '5m', expiresAt: NOW + 4 * MINUTE, recacheTokens: 60_000 } })
+  assert.deepEqual(autoCompactPlan(mid, chat(), false, NOW), { kind: 'skip', reason: 'small' })
+  assert.equal(autoCompactPlan(mid, chat({ minTokens: 50_000 }), false, NOW).kind, 'at')
+  assert.deepEqual(autoCompactPlan(mid, chat({ minTokens: 70_000 }), false, NOW), { kind: 'skip', reason: 'small' })
+})
+
 test('only while idle: no turn, no card waiting, no agent, shell or monitor', () => {
   const busy = (overrides: Partial<ConversationSessionSummary>) =>
     autoCompactPlan(session(overrides), chat(), false, NOW)

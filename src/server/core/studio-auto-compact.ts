@@ -84,6 +84,8 @@ export type StudioAutoCompactDeps = {
     agents: Record<string, unknown>
   } | null
   enabledByDefault: () => boolean
+  /** A chat's own size floor, where it has one (Dog's); undefined for the app's. */
+  minTokensOf?: (workspaceId: string, agentId: string) => number | undefined
   /** A conversation host whose sends carry `origin` and stamp no one's message clock. */
   createHost: (options: {
     origin: ConversationMessageOrigin
@@ -106,9 +108,11 @@ export function createStudioAutoCompact(deps: StudioAutoCompactDeps): AutoCompac
     chat: (workspaceId, agentId) => {
       const record = deps.workspaceRecord(workspaceId)
       if (!record || !Object.hasOwn(record.agents, agentId)) return null
+      const minTokens = deps.minTokensOf?.(workspaceId, agentId)
       return {
         autoCompactEnabled: typeof record.autoCompactEnabled === 'boolean' ? record.autoCompactEnabled : null,
         settled: isSettledWorkspace(record),
+        ...(minTokens === undefined ? {} : { minTokens }),
       }
     },
     enabledByDefault: deps.enabledByDefault,

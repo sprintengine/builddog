@@ -97,6 +97,8 @@ import { createStudioPhoneReadsHandlers } from './studio-phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
 import { createStudioChatLifecycleHandlers } from './studio-chat-lifecycle'
 import { createStudioFileViewsHandlers } from './studio-file-views'
+import { createStudioDogHandlers } from './studio-dog'
+import type { StudioDog } from '../core/studio-dog'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type { FileViews } from '../file-views/file-views'
@@ -318,6 +320,8 @@ export type StudioRpcRouterOptions = {
   agentSurfaces?: Pick<AgentSurfaces, 'act' | 'chatOfViewer'>
   /** The files chats' agents showed; without them, `fileViews.*` is answered `unavailable`. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** Dog's chat; without him, `dog.chat` is answered `unavailable`. */
+  dog?: Pick<StudioDog, 'ensure'>
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
   agentSync?: AgentSyncService
   /** The machine's boards, for another device; without them, `canvas.*` is answered `unavailable`. */
@@ -2641,6 +2645,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
     ...createStudioFileViewsHandlers({
       ...(options.fileViews ? { views: options.fileViews } : {}),
+      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
+    }),
+
+    // ── Dog, the app's orchestrator ────────────────────────────────────────
+    // His chat, made once per command id.
+
+    ...createStudioDogHandlers({
+      ...(options.dog ? { dog: options.dog } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 

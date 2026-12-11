@@ -877,6 +877,23 @@ still picture stands in when the person asks for less motion. The phone does not
 Tests: `src/renderer/src/components/dog/dogMood.test.ts`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`.
 
+**Dog, the app's orchestrator** (his face beside New chat while Dog is on, named "Open Dog chat"; Settings ▸ Dog): a
+chat of the window's own BuildDog's that sees and runs the person's agents through the BuildDog MCP tools. The window
+asks for his chat (`dog.chat`, `packages/studio-protocol/src/dog.ts`, capability `dog`, an owner's) and opens it by its
+address (`src/renderer/src/studio/dogChat.ts`, the button in `src/renderer/src/components/dog/DogSidebarButton.tsx`).
+The BuildDog finds his chat by the mark on its agent's record, or makes it the first time through the normal launch, in
+the `dog` folder in the home's `.builddog`, at Auto (`src/server/core/studio-dog.ts`). His prompt and his notes (`notes.md` in that folder,
+which he edits himself) reach him as standing instructions each time his chat starts, where a project's knowledge base
+does (`src/shared/dog.ts`). His settings ride in the launch settings (`AgentLaunchSettings.dog`; Settings in
+`src/renderer/src/components/settings/DogSettingsTab.tsx`): his model (pinned ids in `src/shared/cli-model-catalog.ts`),
+the floor above which his Claude chat auto-compacts (`src/main/conversation-auto-compact.ts`), and four switches. A
+switch that is off is refused where his tool calls are handled (`holdDogToSettings` in
+`src/server/core/studio-gateway.ts`); one that is on runs without a card (`chatApproves` in
+`src/main/conversation-runtime.ts`). Other agents ask him with `dog.message` (`src/main/automation/dog-tools.ts`), which
+an agent he started, at any depth, may not call (`viaDog`, passed down by `gatewayCallerStarter` in
+`src/main/automation/launch-permission-cap.ts`). The phone has no button for him.
+Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`.
+
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
 over the main window, which main sets to a smaller size while it shows
 (`src/main/first-run-setup-window.ts`, the `window:fit-first-run-setup` channel). The frame is

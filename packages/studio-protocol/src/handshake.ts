@@ -497,6 +497,14 @@ export const STUDIO_CHAT_CONTAINERS_CAPABILITY = 'chat-containers' as const
 export const STUDIO_CONTAINER_CHAT_LIST_CAPABILITY = 'container-chat-list' as const
 
 /**
+ * Dog, the app's orchestrator (`dog.ts`): `dog.chat` finds the Studio's own
+ * chat for Dog, or starts it the first time, so every window of the owner's
+ * opens the same chat. An owner's. A Studio before it offers no Dog, and a
+ * window shows no button for him there.
+ */
+export const STUDIO_DOG_CAPABILITY = 'dog' as const
+
+/**
  * `conversation.create` takes `mode` (`plan` or `ask`): the mode every turn of
  * the new chat runs in, its first included, kept on the chat, as a create on
  * that machine's own window or gateway applies it. A Studio before it reads
@@ -678,6 +686,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
   STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
+  STUDIO_DOG_CAPABILITY,
 ] as const
 
 /**

@@ -326,6 +326,8 @@ export function createStudioRpc(
     // said in the chats this sidebar lists, most recently spoken in first.
     // The files a chat's agent showed the person, saved from the chat.
     fileViews: core.fileViews,
+    // Dog's chat, which every window of the owner's opens.
+    dog: core.dog,
     // The surfaces that chats' agents drew, followed and pressed from every client.
     agentSurfaces: core.agentSurfaces,
     chatLifecycle: createStudioChatLifecycleDomain({

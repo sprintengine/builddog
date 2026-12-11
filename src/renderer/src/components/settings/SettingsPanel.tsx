@@ -121,6 +121,8 @@ import type { SettingsUpdateBadge } from '../../utils/settingsUpdateBadges'
 import { sourceUpdateCadenceLine, type SkillRepoTransport } from '../../../../shared/skills'
 import { clientSupports, hostPlatform } from '../../clientCapabilities'
 import { isImeKey } from '../../utils/imeKey'
+import { DogSettingsTab } from './DogSettingsTab'
+import { DogSettingsIcon } from '../dog/DogSettingsIcon'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
@@ -164,6 +166,7 @@ type SettingsTabId =
   | 'github'
   | 'trackers'
   | 'agents'
+  | 'dog'
   | 'machines'
   | 'worktrees'
   | 'knowledge'
@@ -189,6 +192,8 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   // 2026-09-28): the Settled shelf moved here.
   { id: 'settled-chats', label: appCopy.settings.settingsPanel.settledChats, icon: SettledChatsSettingsIcon },
   { id: 'agents', label: appCopy.settings.settingsPanel.agents, icon: AgentsSettingsIcon },
+  // Dog, the app's orchestrator: his model, his compaction and what he may do unasked.
+  { id: 'dog', label: appCopy.settings.dogSettingsTab.dog, icon: DogSettingsIcon },
   // Windows only: this PC and its WSL distributions, each a machine a
   // workspace can run on (shared/execution-host.ts). Elsewhere there is one.
   { id: 'machines', label: appCopy.settings.settingsPanel.machines, icon: MachinesSettingsIcon },
@@ -218,7 +223,7 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
 // sections render after these under the trailing 'extensions' group.
 const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
   { label: 'app', ids: ['general', 'appearance', 'shortcuts', 'settled-chats'] },
-  { label: 'agents', ids: ['agents', 'machines', 'worktrees'] },
+  { label: 'agents', ids: ['agents', 'dog', 'machines', 'worktrees'] },
   { label: 'workspace', ids: ['github', 'trackers', 'knowledge', 'design-system', 'modules'] },
   { label: 'companion', ids: ['remote', 'log'] },
 ]
@@ -1668,6 +1673,8 @@ export default function SettingsPanel({
       ) : null}
 
       {activeSettingsTab === 'worktrees' ? <WorktreesSettingsTab onOpenChat={openSettledChat} /> : null}
+
+      {activeSettingsTab === 'dog' ? <DogSettingsTab /> : null}
 
       {activeSettingsTab === 'modules' ? <ModulesSettingsTab /> : null}
 

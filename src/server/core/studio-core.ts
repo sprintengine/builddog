@@ -152,12 +152,15 @@ import { sweepDataFolder } from './data-folder-sweep'
 import { beginChatMoveStatements, endChatMove, settleInterruptedChatMoves, undoChatMoveStatements } from './chat-moves'
 import { createSnapshotStorage } from '../db/snapshot-storage'
 import { conversationStorageSegment } from '../../main/conversation-index'
-import { workspaceStorePath } from '../../main/workspace-store'
+import { studioStoreHome, workspaceStorePath } from '../../main/workspace-store'
+import { studioHomeDirName } from '../../main/studio-home'
+import { dogApprovesUnasked, dogFolderIn, effectiveDogSettings } from '../../shared/dog'
+import { createStudioDog } from './studio-dog'
 import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals'
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
 import { studioPullRequestWakes } from './studio-pull-request-wakes'
 import { createStudioScheduledAgents } from './studio-scheduled-agents'
-import { createEnvironmentReadiness } from '../environment/environment-readiness'
+import { cliSignedInHere, createEnvironmentReadiness } from '../environment/environment-readiness'
 import { sharedGhRunner } from '../../main/github/gh'
 import { createStudioScheduledMessages, studioHeldMessages, studioScheduledSends } from './studio-scheduled-messages'
 import { AGENT_COMPACT_ORIGIN, createStudioAutoCompact, sendStudioCompaction } from './studio-auto-compact'
@@ -499,8 +502,30 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // Extensions' agent hooks: bound to the workers once the module kernel holds
   // them (server-modules.ts, app-main.ts), and run as each action's invoker.
   const extensionHooks = createExtensionHooks()
-  // Who started an agent here, as its record keeps it.
+  // Dog, the app's orchestrator: his chat on this Studio, found by its
+  // record's mark and made the first time a window or an agent asks.
+  const dog = createStudioDog({
+    records: () => workspaceRegistry.getRecords(),
+    record: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
+    // Read when his chat is first made, long after both exist.
+    launch: (request) => conversationLaunchService.launch(request),
+    settings: () => effectiveDogSettings(agentLaunchSettings.get().dog),
+    // A sign-in kept where it cannot be read (the macOS keychain) counts as one.
+    claudeSignedIn: () => cliSignedInHere('claude-code') !== false,
+    setAutoCompact: (workspaceId) => {
+      conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
+    },
+    folder: () => {
+      const home = studioStoreHome()
+      return dogFolderIn(home, studioHomeDirName(home))
+    },
+  })
+  // Who started an agent here, as its record keeps it. Dog's own chat reads
+  // as an agent that carries his mark, so that everything he starts, at any
+  // depth, carries it too (`gatewayCallerStarter`), and may not message him.
   const agentStarterOf = ({ workspaceId, agentId }: { workspaceId?: string; agentId: string }) => {
+    if (dog.isDogChat({ ...(workspaceId ? { workspaceId } : {}), agentId }))
+      return { kind: 'agent' as const, ceiling: null, viaDog: true as const }
     if (workspaceId) return workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.startedBy
     for (const record of workspaceRegistry.getRecords()) {
       const agent = record.agents?.[agentId]
@@ -572,7 +597,18 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // Every session start and turn, whoever sent it, finds the chat's folder
     // where it should be first: a slot the pool gave back is brought back.
     prepareChatFolder: worktrees.prepareChatFolder,
-    knowledgeBaseFor: (chat) => knowledgeBases.forChat(chat),
+    // Dog's chat is given his prompt and notes where a project's chat is given
+    // its knowledge base, which every chat runtime takes as standing
+    // instructions. His folder is in no project, so it has none of its own.
+    knowledgeBaseFor: async (chat) => {
+      const instruction = await dog.instructionFor(chat)
+      return instruction ? { instruction } : knowledgeBases.forChat(chat)
+    },
+    // What Dog's switches let him do without a card (shared/dog.ts).
+    chatApproves: (chat, request) =>
+      dog.isDogChat(chat) && dogApprovesUnasked(request, dog.settings())
+        ? copy.server.core.studioDog.allowedInDogsSettings
+        : null,
   })
   conversationRuntime.startIdleSweep(powerActivity)
   // The turns the last run left open end now, in their chats' logs, rather
@@ -1609,6 +1645,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     enabledByDefault: () => effectiveAgentLaunchSettings(agentLaunchSettings.get()).autoCompactChats,
+    // Dog's chat compacts above the floor his settings name.
+    minTokensOf: (workspaceId, agentId) =>
+      dog.isDogChat({ workspaceId, agentId }) ? dog.settings().compactFloorTokens : undefined,
     createHost: (hostOptions) => createConversationHost(hostOptions),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Auto compact', message })
@@ -1967,6 +2006,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     chatInvoker,
     /** Who started an agent here, as its record keeps it. */
     agentStarterOf,
+    /** Dog, the app's orchestrator: his chat on this Studio, and his settings. */
+    dog,
     /** Other environments' Studios, as this desktop's callers reach a chat one holds; null where it reaches none. */
     environmentClients,
     /**

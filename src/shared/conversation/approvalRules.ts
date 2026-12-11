@@ -606,7 +606,7 @@ export function isApprovalPathInGitDirectory(path: string, root: string): boolea
 // remembered grant covers them, and a rule saved before this is not honoured.
 // Matched on any server named for the gateway (the plugin copy prefixes it)
 // and on the tool as either spelling, since some CLIs rewrite the dot.
-const AGENT_LAUNCHING_GATEWAY_TOOLS = new Set([
+export const AGENT_LAUNCHING_GATEWAY_TOOLS: ReadonlySet<string> = new Set([
   'agent.launch',
   'backlog.work',
   'conversation.create',

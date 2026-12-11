@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react'
+
+import portrait from '../../../../../resources/brand/mascot/portrait-16.png'
+import { useWorkspaceStore } from '../../store/workspaceStore'
+import { showToast } from '../../store/toastStore'
+import { openDogChat, windowOpensDog } from '../../studio/dogChat'
+import { IconButton, Tooltip } from '../ui'
+import { copy } from '../../../../shared/copy'
+
+// Dog's face beside New chat, while Dog is on (Settings ▸ Appearance): the
+// way into his chat. The first click makes the chat on the window's own
+// BuildDog, and every click after it opens the same chat. A BuildDog from
+// before Dog serves no chat for him, and a window that is not the owner's is
+// refused his chat, so the button is not shown in either.
+export function DogSidebarButton() {
+  const on = useWorkspaceStore((s) => s.appSettings.appearance.dog)
+  const [served, setServed] = useState(false)
+  const [opening, setOpening] = useState(false)
+
+  useEffect(() => {
+    if (!on) return
+    let live = true
+    void windowOpensDog().then((serves) => {
+      if (live) setServed(serves)
+    })
+    return () => {
+      live = false
+    }
+  }, [on])
+
+  if (!on || !served) return null
+
+  const open = async () => {
+    setOpening(true)
+    try {
+      if (!(await openDogChat())) showToast({ tone: 'error', title: copy.dog.dogSidebarButton.dogsChatDidNotOpen })
+    } catch (error) {
+      showToast({
+        tone: 'error',
+        title: copy.dog.dogSidebarButton.dogsChatDidNotOpen,
+        description: error instanceof Error ? error.message : String(error),
+      })
+    } finally {
+      setOpening(false)
+    }
+  }
+
+  return (
+    <Tooltip content={copy.dog.dogSidebarButton.dog} placement="right">
+      <IconButton
+        size="md"
+        tone="quiet"
+        aria-label={copy.dog.dogSidebarButton.openDogChat}
+        busy={opening}
+        onClick={() => void open()}
+        className="shrink-0"
+      >
+        <img src={portrait} alt="" draggable={false} className="size-icon-sm [image-rendering:pixelated]" />
+      </IconButton>
+    </Tooltip>
+  )
+}

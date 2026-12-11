@@ -125,7 +125,16 @@ export type AgentLaunchCaller = { workspaceId: string; agentId?: string }
 export type AgentLaunchStarter =
   | { kind: 'person' }
   | { kind: 'client'; clientId: string }
-  | { kind: 'agent'; ceiling: CliPermissionPreset | null }
+  | {
+      kind: 'agent'
+      ceiling: CliPermissionPreset | null
+      /**
+       * Dog started it, himself or through an agent he started: it may not
+       * message him (`dog.message`), so that he and the agents under him
+       * cannot ping each other forever.
+       */
+      viaDog?: true
+    }
   | { kind: 'nobody' }
 
 /**

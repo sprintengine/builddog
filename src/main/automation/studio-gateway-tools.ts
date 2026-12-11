@@ -47,6 +47,8 @@ const APP_MUTATION_TOOLS = new Set([
   // An agent's message to another chat, and stopping its turn.
   'conversation.send',
   'conversation.interrupt',
+  // An agent's message to Dog, which may start his chat and sets him working.
+  'dog.message',
   // Starting a chat on this machine, on the same `conversation:operate` grant
   // as the commands above, and audited with the device that asked.
   ...CONVERSATION_MUTATION_TOOL_NAMES,

@@ -702,6 +702,10 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'workspaceSync.events',
         ],
       ],
+      [
+        "Dog's chat: he sees and runs the owner's agents, so only the owner and the owner's own devices open him",
+        ['dog.chat'],
+      ],
       ['updating this Studio (environment:maintain)', ['update.start']],
       [
         'skills, plugins, design systems and cards: what the agents here are given, set up from the desktop (providers:read, files:read or write, settings:write, environment:maintain, or an owner’s)',
