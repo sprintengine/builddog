@@ -291,6 +291,12 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
                   : { ok: true as const, message: outcome.event.prompt },
               )
           : null,
+      // The loop guard of `dog.message`, held on the plain send too: an agent
+      // that Dog started may not message his chat by either tool.
+      refuseSend: (context, chat) =>
+        core.dog.isDogChat(chat) && startedByDog(core, context)
+          ? { code: 'loop', message: copy.main.automation.dogTools.startedByDog }
+          : null,
     }),
     // A chat starting a sub-agent of its own, on the same chats and launch.
     ...createSubagentTools({
@@ -375,15 +381,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     // `dog.message`: an agent asks Dog to orchestrate, through the chat tools above.
     ...createDogTools({
       ensureChat: () => core.dog.ensure(),
-      startedByDog: (context) => {
-        const metadata = context?.metadata
-        if (metadata?.kind !== 'studio-agent' || !metadata.agentId) return false
-        const starter = core.agentStarterOf({
-          agentId: metadata.agentId,
-          ...(metadata.workspaceId ? { workspaceId: metadata.workspaceId } : {}),
-        })
-        return starter?.kind === 'agent' && starter.viaDog === true
-      },
+      startedByDog: (context) => startedByDog(core, context),
       session: ({ workspaceId, agentId }) => localSessionOf(core)(workspaceId, agentId),
       chatTool: (name) => coreTools.find((tool) => tool.name === name),
     }),
@@ -853,7 +851,17 @@ function subagentTaskSender(core: StudioCore) {
   }
 }
 
-/** This core's own sessions of a chat, newest first: what a sub-agent here is read by. */
+/** Whether a gateway caller is Dog, or an agent that he started at any depth (`AgentStarter.viaDog`). */
+function startedByDog(core: StudioCore, context: McpConnectionContext | undefined): boolean {
+  const metadata = context?.metadata
+  if (metadata?.kind !== 'studio-agent' || !metadata.agentId) return false
+  const starter = core.agentStarterOf({
+    agentId: metadata.agentId,
+    ...(metadata.workspaceId ? { workspaceId: metadata.workspaceId } : {}),
+  })
+  return starter?.kind === 'agent' && starter.viaDog === true
+}
+
 /**
  * Dog's switches, held where his tool calls are handled (shared/dog.ts): a
  * tool that a switch covers is refused to his chat while that switch is off,
@@ -885,6 +893,7 @@ function holdDogToSettings(core: StudioCore, tools: McpToolRegistration[]): McpT
   })
 }
 
+/** This core's own sessions of a chat, newest first: what a sub-agent here is read by. */
 function localSessionOf(core: StudioCore) {
   return (workspaceId: string, agentId: string): ConversationSessionSummary | undefined => {
     const listed = core.conversations.listSessions()

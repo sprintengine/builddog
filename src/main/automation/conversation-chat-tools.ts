@@ -157,6 +157,15 @@ export type ConversationChatToolsDeps = {
     message: string
     context: McpConnectionContext | undefined
   }) => Promise<{ ok: true; message: string } | { ok: false; message: string }> | null
+  /**
+   * A send that this caller may not make to this chat on this machine, as the
+   * refusal to answer with; null when it may. An agent that Dog started is
+   * refused his chat here, as `dog.message` refuses it.
+   */
+  refuseSend?: (
+    context: McpConnectionContext | undefined,
+    chat: { workspaceId: string; agentId: string },
+  ) => { code: string; message: string } | null
 }
 
 type Target = ChatTarget & { workspaceId: string; agentId: string; title: string | null }
@@ -356,6 +365,11 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         const { target } = resolved
         if (isCallersOwnChat(context, target))
           return toolError('own_chat', copy.server.conversationChatTools.thisIsYourOwnChat)
+        const refused =
+          target.route === null
+            ? deps.refuseSend?.(context, { workspaceId: target.workspaceId, agentId: target.agentId })
+            : null
+        if (refused) return toolError(refused.code, refused.message)
         // Held there, where the chat is, as the message goes: read here first,
         // a preset raised in between would pass.
         const ceiling = launchPermissionCeiling(context, deps.resolveAgentPermissionPreset)
