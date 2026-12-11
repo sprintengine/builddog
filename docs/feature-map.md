@@ -370,8 +370,9 @@ A chat's own container (made for it, stopped while it rests, started on send, re
 `src/renderer/src/hooks/useDeleteSettledChats.container.test.tsx` and
 `packages/studio-protocol/test/chat-containers.test.ts`.
 A chat's own container is given the desktop's installed, switched-on and approved extensions when it is made and
-each time that it connects again, installed and approved by its own server:
-`src/main/environments/container/container-extensions.ts`, with `carriedExtensionsScript` in
+each time that it connects again, sent over the desktop's own connection to its server, and installed and approved
+there: `src/main/environments/container/container-extensions.ts`. A container whose server predates `extension-upload`
+is copied into through `docker exec` instead, with `carriedExtensionsScript` in
 `src/main/environments/container/container-scripts.ts`. Tests:
 `src/main/environments/container/container-extensions.test.ts` and the carry in
 `src/main/environments/container/container-machines.docker.test.ts`.

@@ -374,12 +374,21 @@ server does, and it is given the desktop's: every installed extension that is
 switched on at the desktop, and that the person approved there or that needs
 no approval (`src/main/environments/container/container-extensions.ts`).
 Nothing is managed for one container on its own, and Settings does not list
-containers. The shell copies the files in when it makes the container, before
+containers. The shell sends the files when it makes the container, before
 the chat starts, and again each time that it connects to the container, which
-is each time that the container starts after a rest. The container's own
-server installs them through its owner's `extension.install`, from a folder
-that the shell unpacks in the container and removes afterwards, so that it
-digests the files itself. The shell then approves each one there with
+is each time that the container starts after a rest. It sends only what the
+container lacks or holds otherwise than the desktop, judged by fingerprint and
+version, so a start after a rest sends nothing when nothing changed. A
+container is a remote machine that the app starts first (owner ruling
+2026-12-11), so the files travel over the shell's own connection to the
+container's server, as an archive of each extension's folder
+(`extension-upload` in `docs/compatibility.md`), and nothing of it needs
+`docker exec`. The container's own server unpacks each archive into a folder
+of its own, installs it through its owner's `extension.install`, and removes
+that folder, so that it digests the files itself. A container whose server is
+too old to take an archive is the one exception: its files are still copied in
+through `docker exec` and installed from that folder, for that container only.
+The shell then approves each one there with
 `extension.approve` only when the fingerprint that the container's server
 worked out is the one that the person approved at the desktop, so the
 approval stays bound to those files. A file changed inside the container

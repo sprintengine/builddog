@@ -333,7 +333,11 @@ export const CARRY_READY_MARKER = '@@CARRY_READY'
 /**
  * Unpack the desktop's extensions, sent on stdin as a tar, into a new folder
  * in the container, as the image's user, for its server to install them
- * from. Prints `@@carried <folder>`.
+ * from. Prints `@@carried <folder>`. Only a container whose server predates
+ * `extension-upload` needs this, and with `removeCarriedExtensionsScript` it
+ * is kept for that alone: any other is sent its extensions over the desktop's
+ * own connection to its server (container-extensions.ts). Both go once no
+ * image from before it is left.
  */
 export function carriedExtensionsScript(name: string, context: string | null = null): string {
   const checked = checkName(name)
