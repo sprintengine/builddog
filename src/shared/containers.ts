@@ -167,10 +167,13 @@ export type SavedContainer = {
    * The chat that owns it: a container made for one chat, which is never
    * listed as a machine, is stopped while its chat is idle or settled, and is
    * removed with it. `workspaceId` is the chat's id on the container's own
-   * server, null while that chat is still being started. Unset on a
+   * server, null while that chat is still being started, and null again
+   * once its server answers that the chat is gone. `environmentId` is the
+   * environment id of the server that the chat was started on, when it said
+   * one: only that server can say that the chat is gone. Unset on a
    * container that a person made by hand.
    */
-  chat?: { workspaceId: string | null }
+  chat?: { workspaceId: string | null; environmentId?: string }
   /**
    * Stopped because its chat is idle or settled. Nothing connects to it in
    * the background while this is set; sending its chat a message starts it.
@@ -187,10 +190,12 @@ export function isChatContainer(
 
 /**
  * The chat containers that no chat owns: one that was being made for a chat
- * when BuildDog quit or crashed, or one whose chat started but was never
- * written down as its owner. Each is listed for the person to delete, never
- * swept, since the second kind may hold a chat's work. One being made now
- * (`working`) is not among them, nor is any that a chat owns.
+ * when BuildDog quit or crashed, one whose chat started but was never
+ * written down as its owner, and one whose chat its own server no longer
+ * lists (deleted from a paired desktop or the phone, which reach only the
+ * chat). Each is listed for the person to delete, never swept, since it may
+ * hold a chat's work. One being made now (`working`) is not among them, nor
+ * is any that a chat owns.
  */
 export function unownedChatContainers<T extends { container?: Pick<SavedContainer, 'chat'> | null; working?: boolean }>(
   machines: readonly T[],

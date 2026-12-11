@@ -108,7 +108,11 @@ export class ChatContainers {
       )
     }
     const conversation = created.conversation
-    this.deps.machines.updateContainer(id, { chat: { workspaceId: conversation.workspaceId } })
+    // The server that the chat was started on is written down with it: only that one can say that it is gone.
+    const environmentId = this.deps.machines.connection(id)?.environmentId ?? null
+    this.deps.machines.updateContainer(id, {
+      chat: { workspaceId: conversation.workspaceId, ...(environmentId ? { environmentId } : {}) },
+    })
     return {
       ok: true,
       conversation: {

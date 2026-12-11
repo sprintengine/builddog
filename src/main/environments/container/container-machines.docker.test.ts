@@ -17,10 +17,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
 
-import { CONTAINER_LABEL } from '../../../shared/containers'
+import { CONTAINER_LABEL, unownedChatContainers } from '../../../shared/containers'
 import { SshEnvironments } from '../ssh/ssh-environments'
 import { serverTreeDigest } from '../ssh/ssh-install'
 import { SERVER_BASE, withServerLayer, type ContainerImage } from './container-image'
+import { startChatContainerRest } from './chat-container-rest'
 import { ContainerMachines } from './container-machines'
 import { mirrorName } from './container-repos'
 
@@ -350,6 +351,99 @@ test.skipIf(!DOCKER_TESTS)(
       write('github.com:\\n    user: someone\\n')
       assert.equal(await containers.gitHubSignedIn({ kind: 'local' }), true)
     } finally {
+      machines.shutdown()
+    }
+  },
+  15 * 60_000,
+)
+
+test.skipIf(!DOCKER_TESTS)(
+  "a chat deleted through its container's own server leaves the container with no owner: stopped, listed, and deleted",
+  async () => {
+    const { machines, containers } = setup('orphan')
+    const created = await containers.create({ host: { kind: 'local' }, label: 'orphan', clone: null, forChat: true })
+    assert.ok(created.ok, created.ok ? '' : created.message)
+    const id = created.id
+    const name = machines.get(id)!.container!.name
+    made.push(name)
+    const running = () => docker('inspect', '-f', '{{.State.Running}}', name) === 'true'
+    const ask = (method: string, params: unknown) =>
+      (machines.connection(id)!.owner.request as (method: string, params: unknown) => Promise<any>)(method, params)
+    // The chat started there, and the record names it and its server, as ChatContainers writes it.
+    const windowId = String((await ask('workspaceSync.snapshot', {})).state.primaryWorkspaceWindowId)
+    const workspaceId = 'orphanchat0000000001'
+    const folderPath = '/home/node/work'
+    const started = await ask('workspaceSync.dispatch', {
+      commandId: 'orphan-new-chat',
+      windowId,
+      command: {
+        type: 'workspace.created',
+        payload: {
+          workspace: {
+            ...{ id: workspaceId, name: 'orphan', mode: 'standard', folderPath, templateId: 'standard', agents: {} },
+            layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
+            worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+            editorState: { openFiles: [], activeFilePath: null },
+            createdAt: Date.now(),
+          },
+          windowId,
+          insert: { kind: 'folder_head', folderPath },
+        },
+      },
+    })
+    assert.equal(started.ok, true, JSON.stringify(started))
+    const environmentId = machines.connection(id)!.environmentId!
+    machines.updateContainer(id, { chat: { workspaceId, environmentId } })
+    let clock = Date.now()
+    const said: string[] = []
+    const rest = startChatContainerRest({
+      list: () => machines.list(),
+      connection: (each) => machines.connection(each) as never,
+      onConnected: (listener) => machines.onConnected(listener),
+      stop: (each) => machines.stopChatContainer(each),
+      disown: (each) => machines.updateContainer(each, { chat: { workspaceId: null } }),
+      now: () => clock,
+      log: (message) => said.push(message),
+      timing: { checkEveryMs: 60 * 60_000 },
+    })
+    const unowned = () => unownedChatContainers(machines.list()).map((each) => each.id)
+    try {
+      // Settled: stopped once it has rested, and still its chat's.
+      await ask('conversation.settle', { workspaceId, commandId: 'orphan-settle' })
+      await rest.check()
+      assert.equal(running(), true, 'just connected: counted as used')
+      clock += 24 * 60 * 60_000
+      await rest.check()
+      assert.equal(running(), false)
+      assert.equal(machines.get(id)!.container!.chat!.workspaceId, workspaceId)
+      assert.deepEqual(unowned(), [])
+      assert.ok((await machines.startChatContainer(id)).ok)
+
+      // Its server does not answer (its process frozen): nothing changes.
+      docker('exec', name, 'pkill', '-STOP', '-f', 'server.cjs')
+      try {
+        await rest.check()
+      } finally {
+        docker('exec', name, 'pkill', '-CONT', '-f', 'server.cjs')
+      }
+      assert.match(said.at(-1) ?? '', /^Could not tell whether/u, 'its server was asked')
+      assert.equal(running(), true)
+      assert.equal(machines.get(id)!.container!.chat!.workspaceId, workspaceId)
+      assert.deepEqual(unowned(), [])
+
+      // A paired desktop deletes the chat through the container's own server.
+      if (!machines.connection(id)) assert.ok((await machines.connect(id)).ok)
+      await ask('conversation.delete', { workspaceId, commandId: 'orphan-delete' })
+      await rest.check()
+      assert.equal(running(), false, 'stopped at the next check')
+      assert.deepEqual(unowned(), [id], 'listed as a container that no chat owns')
+      // Delete, as its row in Settings does: the container and its home volume go.
+      assert.ok((await machines.forget(id)).ok)
+      assert.equal(spawnSync('docker', ['inspect', name], { stdio: 'ignore' }).status, 1)
+      assert.equal(spawnSync('docker', ['volume', 'inspect', `${name}-home`], { stdio: 'ignore' }).status, 1)
+    } finally {
+      rest.stop()
+      await machines.forget(id).catch(() => undefined)
       machines.shutdown()
     }
   },
