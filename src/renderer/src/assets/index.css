@@ -3415,15 +3415,19 @@ body[data-selection-pane-focused]
   border-radius: 999px;
   background: var(--composer-surface);
   opacity: 0;
+  translate: 0 0;
   /* Everything that gives a folded tab width moves over the same transition,
      so the frame a strip starts to fan out still has its pill where it stood
-     (bandStripPin.ts measures it there). */
+     (bandStripPin.ts measures it there). The slide out from under the pill
+     takes a little longer than the width, so the tabs are seen to travel.
+     The delays (below) are listed in the same order as the properties. */
   transition:
     max-width var(--motion-fast) var(--motion-ease),
     padding var(--motion-fast) var(--motion-ease),
     margin var(--motion-fast) var(--motion-ease),
     border-width var(--motion-fast) var(--motion-ease),
-    opacity var(--motion-fast) var(--motion-ease);
+    opacity var(--motion-normal) var(--motion-ease),
+    translate var(--motion-normal) var(--motion-ease);
 }
 
 .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected {
@@ -3435,19 +3439,63 @@ body[data-selection-pane-focused]
   opacity: 1;
 }
 
-/* The notch: the edge of what is folded behind the pill, showing past its right
-   side. Gone once the tabs have come forward. */
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has(.flexlayout__tab_button--unselected):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]) {
-  margin-right: 8px;
+/* The pill stands over the tabs, so that a folded tab waits under its nearer
+   end and slides out from under it. */
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_button:has([data-tab-pill]) {
+  z-index: 2;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has(.flexlayout__tab_button--unselected):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill])::after {
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal='after']) {
+  translate: -16px 0;
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal='before']) {
+  translate: 16px 0;
+}
+
+/* The tabs are dealt out nearest first: each step further from the pill starts
+   its slide a little later. Folding back has no delay. */
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal-step='2']) {
+  transition-delay: 0s, 0s, 0s, 0s, 40ms, 40ms;
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal-step='3']) {
+  transition-delay: 0s, 0s, 0s, 0s, 80ms, 80ms;
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal-step='4']) {
+  transition-delay: 0s, 0s, 0s, 0s, 120ms, 120ms;
+}
+
+/* The deck: one edge past the pill's right side for each folded tab, up to
+   three (`data-tab-stack`, WorkspaceLayout). Each edge stands a little further
+   out and a little shorter than the one in front of it, like the cards of a
+   small deck. The first is the pill's ::after, the second its ::before, and the
+   third the ::before's shadow. Gone once the tabs have come forward. */
+.flexlayout__layout .flexlayout__tab_button:has([data-tab-pill])::before {
+  content: none;
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack]) {
+  margin-right: 6px;
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2']) {
+  margin-right: 10px;
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3']) {
+  margin-right: 15px;
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack])::after,
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
   content: '';
   position: absolute;
   top: 3px;
   bottom: 3px;
   left: auto;
-  right: -7px;
+  right: -6px;
   width: 6px;
   height: auto;
   border: 1px solid var(--border-default);
@@ -3455,6 +3503,19 @@ body[data-selection-pane-focused]
   border-radius: 0 999px 999px 0;
   background: var(--composer-surface);
   pointer-events: none;
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
+  top: 5px;
+  bottom: 5px;
+  right: -10px;
+  width: 10px;
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3'])::before {
+  box-shadow:
+    5px 0 0 -2px var(--composer-surface),
+    6px 0 0 -2px var(--border-default);
 }
 
 /* While they are out the whole strip holds the pointer, so crossing a gap between
