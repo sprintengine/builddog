@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { readRouteEnvironmentIds } from '../environment/route-environment-ids'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
@@ -6,7 +7,11 @@ import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { conversationWorkingRoot, defaultAgent } from '../../shared/agent-state'
-import { cliForConversationProvider } from '../../shared/conversation-harness'
+import {
+  CONVERSATION_DEFAULT_MODEL_ID,
+  cliForConversationProvider,
+  conversationProviderForCli,
+} from '../../shared/conversation-harness'
 import { isMintedAgentId } from '../../shared/agent-ids'
 import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
 import { isMachinePath } from '../../shared/machine-paths'
@@ -154,8 +159,8 @@ import { createSnapshotStorage } from '../db/snapshot-storage'
 import { conversationStorageSegment } from '../../main/conversation-index'
 import { studioStoreHome, workspaceStorePath } from '../../main/workspace-store'
 import { studioHomeDirName } from '../../main/studio-home'
-import { dogApprovesUnasked, dogFolderIn, effectiveDogSettings } from '../../shared/dog'
-import { createStudioDog } from './studio-dog'
+import { dogFolderIn, effectiveDogSettings } from '../../shared/dog'
+import { DOG_SETTINGS_CLIENT_ID, createStudioDog } from './studio-dog'
 import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals'
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
 import { studioPullRequestWakes } from './studio-pull-request-wakes'
@@ -515,17 +520,22 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     setAutoCompact: (workspaceId) => {
       conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
     },
+    // Through the same bus a chat's own permission picker writes its record by.
+    setPermissionPreset: ({ workspaceId, agentId }, preset) => {
+      workspaceSyncService.updateWorkspaceAgent(
+        workspaceId,
+        agentId,
+        { cliPermissionPreset: preset, cliPermissionMode: undefined },
+        'system',
+      )
+    },
     folder: () => {
       const home = studioStoreHome()
       return dogFolderIn(home, studioHomeDirName(home))
     },
   })
-  // Who started an agent here, as its record keeps it. Dog's own chat reads
-  // as an agent that carries his mark, so that everything he starts, at any
-  // depth, carries it too (`gatewayCallerStarter`), and may not message him.
+  // Who started an agent here, as its record keeps it.
   const agentStarterOf = ({ workspaceId, agentId }: { workspaceId?: string; agentId: string }) => {
-    if (dog.isDogChat({ ...(workspaceId ? { workspaceId } : {}), agentId }))
-      return { kind: 'agent' as const, ceiling: null, viaDog: true as const }
     if (workspaceId) return workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.startedBy
     for (const record of workspaceRegistry.getRecords()) {
       const agent = record.agents?.[agentId]
@@ -604,11 +614,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const instruction = await dog.instructionFor(chat)
       return instruction ? { instruction } : knowledgeBases.forChat(chat)
     },
-    // What Dog's switches let him do without a card (shared/dog.ts).
-    chatApproves: (chat, request) =>
-      dog.isDogChat(chat) && dogApprovesUnasked(request, dog.settings())
-        ? copy.server.core.studioDog.allowedInDogsSettings
-        : null,
   })
   conversationRuntime.startIdleSweep(powerActivity)
   // The turns the last run left open end now, in their chats' logs, rather
@@ -1682,9 +1687,47 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
   })
   conversations.onEvent((event) => selfCompact.onConversationEvent(event))
+  // A chat of Dog's from before he had full permissions comes up in that mode.
+  dog.holdFullAccess()
+  // A model chosen for Dog in Settings moves his existing chat to it, by the
+  // command a chat's own model picker sends. A chat keeps the CLI it was made
+  // on, as it does under its own picker, so a choice on another CLI waits for
+  // the next chat of his.
+  let dogModelHost: ReturnType<typeof createConversationHost> | null = null
+  const dogModelKey = () => JSON.stringify(agentLaunchSettings.get().dog?.model ?? null)
+  let lastDogModel = dogModelKey()
+  const applyDogModel = () => {
+    const next = dogModelKey()
+    if (next === lastDogModel) return
+    lastDogModel = next
+    const model = dog.settings().model
+    const chat = dog.chat()
+    if (!model || !chat) return
+    const running = workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId]?.conversation
+    if (!running || conversationProviderForCli(model.cli) !== running.providerId) return
+    const modelId = model.model || CONVERSATION_DEFAULT_MODEL_ID
+    if (modelId === running.modelId) return
+    dogModelHost ??= createConversationHost()
+    const key = dogModelHost.resolveKey(chat.workspaceId, chat.agentId)
+    if (!key) return
+    const refused = (message: string | undefined) =>
+      void writeDiagnosticLog({
+        level: 'warning',
+        source: 'workspace',
+        title: 'Dog model',
+        message: message ?? 'The model was not changed.',
+      })
+    dogModelHost.command(key, DOG_SETTINGS_CLIENT_ID, randomUUID(), { kind: 'setModel', modelId }).then(
+      (answer) => {
+        if (!answer.ok) refused(answer.message)
+      },
+      (error: unknown) => refused(error instanceof Error ? error.message : String(error)),
+    )
+  }
   const stopFollowingAutoCompact = [
     workspaceRegistry.subscribe(() => autoCompact.recompute()),
     agentLaunchSettings.subscribe(() => autoCompact.recompute()),
+    agentLaunchSettings.subscribe(applyDogModel),
     powerActivity.onResume(() => autoCompact.recompute()),
   ]
 

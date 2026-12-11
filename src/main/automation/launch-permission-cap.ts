@@ -69,8 +69,7 @@ export type AgentStarterResolver = (agent: { workspaceId?: string; agentId: stri
  * Studio cannot name stays no one's); any other (the person's own, or a
  * caller with no record) as an agent under its own launch ceiling
  * (`launchPermissionCeiling`), and under its starter's too when that was an
- * agent. An agent that Dog started passes his mark (`viaDog`) on to what it
- * starts.
+ * agent.
  */
 export function gatewayCallerStarter(
   context: McpConnectionContext | undefined,
@@ -98,8 +97,6 @@ export function gatewayCallerStarter(
         : ceiling === null || isLooserCliPermissionPreset(ceiling, storedCeiling)
           ? storedCeiling
           : ceiling,
-    // What Dog started, at any depth, carries his mark (shared/dog.ts).
-    ...(stored?.kind === 'agent' && stored.viaDog ? { viaDog: true as const } : {}),
   }
 }
 

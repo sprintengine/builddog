@@ -7,12 +7,18 @@ import { createStudioDog, type StudioDogDeps } from './studio-dog'
 
 // Dog's chat: found by the mark on its agent, made once, and given his prompt.
 
-type Record_ = { id: string; folderPath?: string; createdAt?: number; agents: Record<string, { dog?: true }> }
+type Record_ = {
+  id: string
+  folderPath?: string
+  createdAt?: number
+  agents: Record<string, { dog?: true; cliPermissionPreset?: 'auto' | 'bypass'; cliPermissionMode?: string }>
+}
 
 function harness(overrides: Partial<StudioDogDeps> = {}) {
   const records: Record_[] = [{ id: 'w-other', agents: { a: {} } }]
   const launches: ConversationLaunchRequest[] = []
   const compacted: string[] = []
+  const presets: Array<{ workspaceId: string; agentId: string; preset: string }> = []
   const dog = createStudioDog({
     records: () => records,
     record: (id) => records.find((record) => record.id === id),
@@ -31,12 +37,13 @@ function harness(overrides: Partial<StudioDogDeps> = {}) {
     settings: () => effectiveDogSettings(undefined),
     claudeSignedIn: () => true,
     setAutoCompact: (id) => compacted.push(id),
+    setPermissionPreset: (chat, preset) => presets.push({ ...chat, preset }),
     folder: () => '/Users/dev/.builddog/dog',
     makeFolder: async () => undefined,
     readNotes: async () => 'Remember the release train.',
     ...overrides,
   })
-  return { dog, records, launches, compacted }
+  return { dog, records, launches, compacted, presets }
 }
 
 test('the first ask makes his chat once, even when two windows ask at once, and later asks find it', async () => {
@@ -51,10 +58,22 @@ test('the first ask makes his chat once, even when two windows ask at once, and 
   const request = launches[0]
   assert.equal(request.dog, true)
   assert.equal(request.chatName, 'Dog')
-  assert.equal(request.permissionPreset, 'auto')
+  assert.equal(request.permissionPreset, 'bypass')
   assert.deepEqual(request.newChatIn, { folderPath: '/Users/dev/.builddog/dog' })
   assert.equal(request.cli, 'claude-code')
   assert.equal(request.cliModel, 'claude-opus-5-5')
+})
+
+test('a chat of his that was made in another mode is moved to full access, and one already there is left', () => {
+  const { dog, records, presets } = harness()
+  dog.holdFullAccess()
+  assert.deepEqual(presets, [])
+  records.push({ id: 'w-dog', createdAt: 1, agents: { d: { dog: true, cliPermissionPreset: 'auto' } } })
+  dog.holdFullAccess()
+  assert.deepEqual(presets, [{ workspaceId: 'w-dog', agentId: 'd', preset: 'bypass' }])
+  records[1].agents.d.cliPermissionPreset = 'bypass'
+  dog.holdFullAccess()
+  assert.equal(presets.length, 1)
 })
 
 test('a chosen model wins, and without Claude he starts on GPT 6.2 Sol', async () => {

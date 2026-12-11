@@ -19,17 +19,20 @@ import { copy } from '../../shared/copy'
 // it needs no record of its own: it reopens after a restart wherever a window
 // asks for it, and a chat that was deleted is simply made again. It is made
 // through the same launch every chat takes, as a chat of its own in Dog's
-// folder, named "Dog", on the model his settings name, at Auto. Auto asks the
-// person before a command or an edit outside his folder, and his switches
-// decide the rest (the gateway's refusals and `dogApprovesUnasked`).
+// folder, named "Dog", on the model his settings name, in the mode that never
+// asks: he has full permissions (owner ruling 2026-12-11). A chat of his from
+// before that ruling is moved to the same mode when the Studio starts.
 
-/** The preset his chat starts at: it edits his notes and asks before anything riskier. */
-const DOG_PERMISSION_PRESET: CliPermissionPreset = 'auto'
+/** Who a model change from his settings is sent as, where a paired device's is sent as the device. */
+export const DOG_SETTINGS_CLIENT_ID = 'studio-dog-settings'
+
+/** The preset his chat runs at: the one with no approval cards. */
+export const DOG_PERMISSION_PRESET: CliPermissionPreset = 'bypass'
 
 type DogRecord = {
   folderPath?: string | null
   createdAt?: number
-  agents: Record<string, Pick<AgentState, 'dog'> | undefined>
+  agents: Record<string, Pick<AgentState, 'dog' | 'cliPermissionPreset' | 'cliPermissionMode'> | undefined>
 }
 
 export type StudioDogDeps = {
@@ -41,6 +44,8 @@ export type StudioDogDeps = {
   claudeSignedIn: () => boolean
   /** Turn on his chat's own Auto compact switch, so every window shows what the Studio does. */
   setAutoCompact: (workspaceId: string) => void
+  /** Write the mode his chat runs in on its agent's record, which the chat's next session starts from. */
+  setPermissionPreset: (chat: { workspaceId: string; agentId: string }, preset: CliPermissionPreset) => void
   /** His folder on this machine (`~/.builddog/dog`). */
   folder: () => string
   makeFolder?: (path: string) => Promise<unknown>
@@ -55,6 +60,8 @@ export type StudioDog = {
   chat(): { workspaceId: string; agentId: string } | null
   /** His chat, made the first time. Two calls at once make one chat. */
   ensure(): Promise<DogChatAnswer>
+  /** Move a chat of his that was made in another mode to full access. */
+  holdFullAccess(): void
   /** Whether an agent is Dog's own. */
   isDogChat(agent: { workspaceId?: string; agentId: string }): boolean
   /** His standing instructions, for a session starting in his chat; null for any other chat. */
@@ -139,6 +146,13 @@ export function createStudioDog(deps: StudioDogDeps): StudioDog {
       })
       return making
     },
+    holdFullAccess() {
+      const existing = chat()
+      if (!existing) return
+      const agent = deps.record(existing.workspaceId)?.agents?.[existing.agentId]
+      if (agent?.cliPermissionPreset !== DOG_PERMISSION_PRESET || agent.cliPermissionMode)
+        deps.setPermissionPreset(existing, DOG_PERMISSION_PRESET)
+    },
     isDogChat({ workspaceId, agentId }) {
       if (workspaceId) return deps.record(workspaceId)?.agents?.[agentId]?.dog === true
       return deps.records().some((record) => record.agents?.[agentId]?.dog === true)
@@ -149,7 +163,7 @@ export function createStudioDog(deps: StudioDogDeps): StudioDog {
       if (deps.record(workspaceId)?.agents?.[agentId]?.dog !== true) return null
       // Always his own folder, wherever his chat's folder is now.
       const notesPath = join(deps.folder(), DOG_NOTES_FILE)
-      return dogInstruction({ notesPath, notes: await readNotes(notesPath), settings: deps.settings() })
+      return dogInstruction({ notesPath, notes: await readNotes(notesPath) })
     },
     settings: deps.settings,
   }

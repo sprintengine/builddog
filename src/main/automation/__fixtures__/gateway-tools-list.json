@@ -318,7 +318,7 @@
     },
     {
       "name": "dog.message",
-      "sha256": "4a4e46530a939c53ec19a063095ba017c251b0fe346a0157c73c5e14b880a1fe"
+      "sha256": "35af94b03f77b2e80ec4b94bd5b930fca97953e954a3c6f6502402cd296ac558"
     },
     {
       "name": "agent.launch",
@@ -820,7 +820,7 @@
     },
     {
       "name": "dog.message",
-      "sha256": "4a4e46530a939c53ec19a063095ba017c251b0fe346a0157c73c5e14b880a1fe"
+      "sha256": "35af94b03f77b2e80ec4b94bd5b930fca97953e954a3c6f6502402cd296ac558"
     },
     {
       "name": "agent.launch",
