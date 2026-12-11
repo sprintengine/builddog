@@ -102,12 +102,12 @@ test('launchedAgentProjection', async () => {
     const agent = agentStateFromLaunchRecord(
       record({
         connectorMcpSettings: { syncEnabled: true, servers: {} },
-        spawnSkillId: 'backlog',
+        spawnSkillId: 'changelog',
       }),
       session(),
     )
     assert.deepEqual(agent.connectorMcpSettings, { syncEnabled: true, servers: {} })
-    assert.equal(agent.spawnSkillId, 'backlog')
+    assert.equal(agent.spawnSkillId, 'changelog')
   })
 
   run('an agent the store already holds is never overwritten', () => {

@@ -56,7 +56,7 @@ test('each change carries its own command and what it changes', async () => {
   })
   await filesApi.writefile('/Users/dev/app/a.md', 'text', { roots: ['/Users/dev/app'] })
   expect(api.writefile).toHaveBeenCalledWith('/Users/dev/app/a.md', 'text', { roots: ['/Users/dev/app'] })
-  expect(await filesApi.ensureDir('/Users/dev/app', 'backlog')).toBe('/Users/dev/app/backlog')
+  expect(await filesApi.ensureDir('/Users/dev/app', 'changelog')).toBe('/Users/dev/app/changelog')
   expect(api.ensureDir).toHaveBeenCalledTimes(1)
   await filesApi.createDir('/Users/dev/app', 'new')
   expect(api.createDir).toHaveBeenCalledTimes(1)

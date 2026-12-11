@@ -136,15 +136,17 @@ test('NewAgentPanel launch paths', async () => {
       ok: true,
       support: 'native',
       harnessId: 'claude',
-      skills: [{ id: 'backlog', name: 'backlog', description: 'Work a backlog item end to end', source: 'builtin' }],
+      skills: [
+        { id: 'changelog', name: 'changelog', description: 'Write the changelog for a release', source: 'builtin' },
+      ],
       diagnostics: [],
     }),
     builtinSkillsList: async () => [
       {
-        id: 'backlog',
-        name: 'backlog',
+        id: 'changelog',
+        name: 'changelog',
         version: '1',
-        description: 'Work a backlog item end to end',
+        description: 'Write the changelog for a release',
         targetPolicy: 'all-native',
       },
       {

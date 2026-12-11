@@ -935,8 +935,8 @@ test('premiumFeelSeam', async () => {
                 chromeSlot: null,
                 contextRail: doorOpen ? (
                   <ContextRailColumn
-                    surfaceKey="backlog"
-                    ariaLabel="Backlog rail"
+                    surfaceKey="changelog"
+                    ariaLabel="Changelog rail"
                     active={active}
                     // The column takes a plain callback ref, not a state setter:
                     // a Dispatch<SetStateAction<T>> also accepts an updater fn,
@@ -971,8 +971,8 @@ test('premiumFeelSeam', async () => {
             {doorOpen ? (
               <ContextRailSlotContext.Provider value={slot}>
                 <GlobalSurfaceShell
-                  ariaLabel="Backlog"
-                  bar={{ title: 'Backlog' }}
+                  ariaLabel="Changelog"
+                  bar={{ title: 'Changelog' }}
                   rail={
                     <button type="button" data-door-rail-row="">
                       An item
@@ -999,7 +999,7 @@ test('premiumFeelSeam', async () => {
         if (tree && tree.closest('.hidden') === null) columns.push('projects')
         const rail = container.querySelector('[data-context-rail][data-context-rail-active="true"]')
         if (rail) columns.push('door-rail')
-        const inlineAside = container.querySelector('aside[aria-label="Backlog list"]')
+        const inlineAside = container.querySelector('aside[aria-label="Changelog list"]')
         if (inlineAside) columns.push('door-inline-aside')
         return columns
       }

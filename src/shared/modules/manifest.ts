@@ -1,7 +1,7 @@
 // Capability module system — shared contracts.
 //
 // A "capability module" is a self-describing unit that owns one feature end to
-// end (git, the editor, the backlog, …) and contributes to the extension
+// end (git, the editor, the canvas, …) and contributes to the extension
 // surfaces it needs. This file holds the process-agnostic types so
 // the main, preload, and renderer hosts all speak the same vocabulary.
 //

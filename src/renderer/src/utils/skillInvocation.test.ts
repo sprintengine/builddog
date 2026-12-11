@@ -42,11 +42,11 @@ test('skillInvocation', async () => {
     // Template rendering (shared with the file-drop path).
     assert.equal(
       renderSkillInvocationTemplate('/{{skillId}} {{path}}', {
-        skillId: 'backlog',
-        skillName: 'Backlog',
-        path: 'backlog/item.md',
+        skillId: 'changelog',
+        skillName: 'Changelog',
+        path: 'changelog/item.md',
       }),
-      '/backlog backlog/item.md',
+      '/changelog changelog/item.md',
     )
     assert.equal(
       renderSkillInvocationTemplate('Use {{skillName}} ({{skillId}}).', {
@@ -56,19 +56,19 @@ test('skillInvocation', async () => {
       'Use Debug (debug).',
     )
 
-    const skill = { id: 'backlog', name: 'Backlog' }
+    const skill = { id: 'changelog', name: 'Changelog' }
 
     // Native slash for claude, explicit mention for codex.
-    assert.equal(renderSkillInvocation({ skill, integration: CLAUDE_INTEGRATION }), '/backlog')
-    assert.equal(renderSkillInvocation({ skill, integration: CODEX_INTEGRATION }), 'Use $backlog.')
+    assert.equal(renderSkillInvocation({ skill, integration: CLAUDE_INTEGRATION }), '/changelog')
+    assert.equal(renderSkillInvocation({ skill, integration: CODEX_INTEGRATION }), 'Use $changelog.')
 
     // Prompt-shim CLI, no integration, or a skill missing from the CLI's native
     // harness dir all fall back to the plain mention.
-    assert.equal(renderSkillInvocation({ skill, integration: PROMPT_SHIM_INTEGRATION }), 'Use the backlog skill.')
-    assert.equal(renderSkillInvocation({ skill }), 'Use the backlog skill.')
+    assert.equal(renderSkillInvocation({ skill, integration: PROMPT_SHIM_INTEGRATION }), 'Use the changelog skill.')
+    assert.equal(renderSkillInvocation({ skill }), 'Use the changelog skill.')
     assert.equal(
       renderSkillInvocation({ skill, integration: CLAUDE_INTEGRATION, nativeInstalled: false }),
-      'Use the backlog skill.',
+      'Use the changelog skill.',
     )
 
     // Harness presence gating.
@@ -146,9 +146,9 @@ test('skillInvocation', async () => {
     // The Skills & MCPs picks (browser-pane child 7): one skill keeps the
     // CLI-native form, several become plain mentions in pick order, and the
     // first builtin rides spawnSkillId.
-    const backlog: WorkspaceSkill = {
-      id: 'backlog',
-      name: 'backlog',
+    const changelog: WorkspaceSkill = {
+      id: 'changelog',
+      name: 'changelog',
       source: 'builtin',
       harnesses: ['claude'],
       installState: 'installed',
@@ -161,21 +161,21 @@ test('skillInvocation', async () => {
       installState: 'installed',
     }
     assert.deepEqual(skillsSpawnAgentPatch([], CLAUDE_INTEGRATION), {})
-    assert.deepEqual(skillsSpawnAgentPatch([backlog], CLAUDE_INTEGRATION), {
-      spawnSkillId: 'backlog',
-      cliPendingInput: '/backlog ',
+    assert.deepEqual(skillsSpawnAgentPatch([changelog], CLAUDE_INTEGRATION), {
+      spawnSkillId: 'changelog',
+      cliPendingInput: '/changelog ',
     })
-    assert.deepEqual(skillsSpawnAgentPatch([review, backlog], CLAUDE_INTEGRATION), {
-      spawnSkillId: 'backlog',
-      cliPendingInput: 'Use the review-guide skill. Use the backlog skill. ',
+    assert.deepEqual(skillsSpawnAgentPatch([review, changelog], CLAUDE_INTEGRATION), {
+      spawnSkillId: 'changelog',
+      cliPendingInput: 'Use the review-guide skill. Use the changelog skill. ',
     })
     assert.deepEqual(skillsSpawnAgentPatch([review], CLAUDE_INTEGRATION), { cliPendingInput: '/review-guide ' })
     // codex's sentence form composes, so each skill keeps its native invocation.
-    const codexBacklog: WorkspaceSkill = { ...backlog, harnesses: ['codex'] }
+    const codexChangelog: WorkspaceSkill = { ...changelog, harnesses: ['codex'] }
     const codexReview: WorkspaceSkill = { ...review, harnesses: ['codex'] }
-    assert.deepEqual(skillsSpawnAgentPatch([codexReview, codexBacklog], CODEX_INTEGRATION), {
-      spawnSkillId: 'backlog',
-      cliPendingInput: 'Use $review-guide. Use $backlog. ',
+    assert.deepEqual(skillsSpawnAgentPatch([codexReview, codexChangelog], CODEX_INTEGRATION), {
+      spawnSkillId: 'changelog',
+      cliPendingInput: 'Use $review-guide. Use $changelog. ',
     })
 
     console.log('skillInvocation tests passed')

@@ -191,15 +191,17 @@ test('NewAgentPanel', async () => {
       ok: true,
       support: 'native',
       harnessId: 'claude',
-      skills: [{ id: 'backlog', name: 'backlog', description: 'Work a backlog item end to end', source: 'builtin' }],
+      skills: [
+        { id: 'changelog', name: 'changelog', description: 'Write the changelog for a release', source: 'builtin' },
+      ],
       diagnostics: [],
     }),
     builtinSkillsList: async () => [
       {
-        id: 'backlog',
-        name: 'backlog',
+        id: 'changelog',
+        name: 'changelog',
         version: '1',
-        description: 'Work a backlog item end to end',
+        description: 'Write the changelog for a release',
         targetPolicy: 'all-native',
       },
       {
@@ -1455,18 +1457,18 @@ test('NewAgentPanel', async () => {
       assert.equal(input!.getAttribute('role'), null, 'and is not a combobox: rows toggle, they do not commit')
 
       // Pointer: an installed skill toggles straight to a chip.
-      const backlogRow = surface()!.querySelector('[data-picker-row="skill:backlog"]') as HTMLElement | null
-      assert.ok(backlogRow, 'the reachable skill is listed')
+      const changelogRow = surface()!.querySelector('[data-picker-row="skill:changelog"]') as HTMLElement | null
+      assert.ok(changelogRow, 'the reachable skill is listed')
       await act(async () => {
-        backlogRow!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        changelogRow!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
       })
       assert.equal(
-        surface()!.querySelector('[data-picker-row="skill:backlog"]')?.getAttribute('aria-selected'),
+        surface()!.querySelector('[data-picker-row="skill:changelog"]')?.getAttribute('aria-selected'),
         'true',
         'the row is checked',
       )
       assert.ok(
-        view.find((el) => el.getAttribute('aria-label') === 'Remove skill backlog'),
+        view.find((el) => el.getAttribute('aria-label') === 'Remove skill changelog'),
         'and a chip appears',
       )
       assert.equal(attachCalls.length, 0, 'an installed skill installs nothing')
@@ -1532,7 +1534,7 @@ test('NewAgentPanel', async () => {
         { skills?: Array<{ id: string }>; mcpServers?: Array<{ id: string }> } | undefined
       assert.deepEqual(
         launch?.skills?.map((skill) => skill.id),
-        ['backlog', 'design-system'],
+        ['changelog', 'design-system'],
       )
       assert.deepEqual(
         launch?.mcpServers?.map((server) => server.id),
@@ -5069,20 +5071,20 @@ test('NewAgentPanel', async () => {
       const listed = api.workspaceSkillsList
       api.workspaceSkillsList = async () => ({
         ok: true,
-        skills: [{ id: 'backlog', name: 'backlog', source: 'builtin', harnesses: [], installState: 'installed' }],
+        skills: [{ id: 'changelog', name: 'changelog', source: 'builtin', harnesses: [], installState: 'installed' }],
       })
       try {
         const view = await render({ initialSelection: { kind: 'conversation' } })
         const field = composerField(view.container)
-        for (const draft of ['/', 'A paragraph of context.\n/', 'some text /', 'some text /back']) {
+        for (const draft of ['/', 'A paragraph of context.\n/', 'some text /', 'some text /change']) {
           await act(async () => typeIntoComposer(field, draft))
           await settlePicker()
-          assert.ok(skillRow('backlog'), `the picker opens for ${JSON.stringify(draft)}`)
+          assert.ok(skillRow('changelog'), `the picker opens for ${JSON.stringify(draft)}`)
         }
         for (const draft of ['and/or', 'see src/foo', 'see https://example.com/', 'a/b']) {
           await act(async () => typeIntoComposer(field, draft))
           await settlePicker()
-          assert.equal(skillRow('backlog'), undefined, `no picker for ${JSON.stringify(draft)}`)
+          assert.equal(skillRow('changelog'), undefined, `no picker for ${JSON.stringify(draft)}`)
         }
 
         await act(async () => typeIntoComposer(field, 'some text /'))
@@ -5093,18 +5095,18 @@ test('NewAgentPanel', async () => {
           )
         })
         await settlePicker()
-        assert.equal(skillRow('backlog'), undefined, 'Esc closes it')
+        assert.equal(skillRow('changelog'), undefined, 'Esc closes it')
         assert.equal(view.closed(), 0, 'and leaves the panel open')
 
-        await act(async () => typeIntoComposer(field, 'Fix the flaky test.\n/back'))
+        await act(async () => typeIntoComposer(field, 'Fix the flaky test.\n/change'))
         await settlePicker()
         await act(async () => {
-          skillRow('backlog')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+          skillRow('changelog')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
         })
         await settlePicker()
         assert.equal(composerText(field), 'Fix the flaky test.\n', 'the pick takes the token and nothing else')
         assert.ok(
-          view.find((el) => el.getAttribute('aria-label') === 'Remove skill backlog'),
+          view.find((el) => el.getAttribute('aria-label') === 'Remove skill changelog'),
           'and attaches the skill as a chip',
         )
         view.unmount()
@@ -5121,7 +5123,7 @@ test('NewAgentPanel', async () => {
         typeIntoComposer(field, 'first line\n/back')
       })
       await settlePicker()
-      assert.equal(skillRow('backlog'), undefined, 'no skill picker opens for a terminal launch')
+      assert.equal(skillRow('changelog'), undefined, 'no skill picker opens for a terminal launch')
       assert.equal(composerText(field), 'first line\n/back', 'the draft is left as typed')
       view.unmount()
     })

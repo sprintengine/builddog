@@ -407,10 +407,10 @@ test('settingsSlice', async () => {
 
   // Closing settings never closes somebody ELSE's page or modal.
   carrier.activeModalSurface = 'notebooks'
-  carrier.activeGlobalSurface = 'backlog'
+  carrier.activeGlobalSurface = 'changelog'
   slice.closeSettingsOverlay()
   assert.equal(carrier.activeModalSurface, 'notebooks', 'another open modal survives a settings close')
-  assert.equal(carrier.activeGlobalSurface, 'backlog', 'another open page survives a settings close')
+  assert.equal(carrier.activeGlobalSurface, 'changelog', 'another open page survives a settings close')
   carrier.activeModalSurface = null
   carrier.activeGlobalSurface = null
 
@@ -426,7 +426,7 @@ test('settingsSlice', async () => {
   assert.equal(carrier.activeModalSurface, null, 'and no pop-up')
   assert.equal('connectorsSurface' in carrier, false, 'the modal-era store flag is gone')
   assert.equal(carrier.settingsOverlay.initialTab, 'modules', 'the Settings request keeps its section for Back')
-  carrier.activeGlobalSurface = 'backlog'
+  carrier.activeGlobalSurface = 'changelog'
   slice.openGlobalSurface('extensions')
   assert.equal(carrier.activeGlobalSurface, 'extensions', 'the surface id opens the page, whoever asks')
   assert.equal(carrier.activeModalSurface, null)
@@ -434,12 +434,12 @@ test('settingsSlice', async () => {
 
   // A door underneath survives a modal's open/close round-trip: the modal is a
   // float over the card region, not a routing of it.
-  carrier.activeGlobalSurface = 'backlog'
+  carrier.activeGlobalSurface = 'changelog'
   slice.openModalSurface('notebooks')
   assert.equal(carrier.activeModalSurface, 'notebooks')
-  assert.equal(carrier.activeGlobalSurface, 'backlog', 'the door under the modal stays put')
+  assert.equal(carrier.activeGlobalSurface, 'changelog', 'the door under the modal stays put')
   slice.closeModalSurface()
-  assert.equal(carrier.activeGlobalSurface, 'backlog', 'closing the modal lands back on the door')
+  assert.equal(carrier.activeGlobalSurface, 'changelog', 'closing the modal lands back on the door')
 
   // The opener's workspace rides with the modal (D5/WP-C): the pane strip passes
   // the workspace it was picked in, and the shell hands it to the surface body —
@@ -463,7 +463,7 @@ test('settingsSlice', async () => {
   assert.equal(carrier.activeModalSurfaceWorkspaceId, null, 'and the workspace it was opened from')
   slice.closeSettingsOverlay()
   slice.openModalSurface('notebooks', { workspaceId: 'ws-7' })
-  slice.openGlobalSurface('backlog')
+  slice.openGlobalSurface('changelog')
   assert.equal(carrier.activeModalSurfaceWorkspaceId, null, 'and a door open clears it with the modal it closes')
   slice.closeGlobalSurface()
   carrier.activeGlobalSurface = null
@@ -471,8 +471,8 @@ test('settingsSlice', async () => {
   // The reverse is NOT symmetric: opening a door closes the modal, or a history
   // step to a door would mount it invisibly behind the modal's scrim.
   slice.openModalSurface('notebooks')
-  slice.openGlobalSurface('backlog')
-  assert.equal(carrier.activeGlobalSurface, 'backlog')
+  slice.openGlobalSurface('changelog')
+  assert.equal(carrier.activeGlobalSurface, 'changelog')
   assert.equal(carrier.activeModalSurface, null, 'a door open closes the modal over it')
   slice.openModalSurface('notebooks')
   slice.openExtensionsSurface()
@@ -488,8 +488,8 @@ test('settingsSlice', async () => {
   // extractSettingsFields, which omits it), like the other per-window flags.
   slice.openGlobalSurface('roadmap')
   assert.equal(carrier.activeGlobalSurface, 'roadmap')
-  slice.openGlobalSurface('backlog')
-  assert.equal(carrier.activeGlobalSurface, 'backlog', 'opening another door replaces the active surface')
+  slice.openGlobalSurface('changelog')
+  assert.equal(carrier.activeGlobalSurface, 'changelog', 'opening another door replaces the active surface')
   slice.closeGlobalSurface()
   assert.equal(carrier.activeGlobalSurface, null)
 

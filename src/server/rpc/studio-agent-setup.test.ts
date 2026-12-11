@@ -109,7 +109,7 @@ const CALLS: Record<StudioAgentSetupMethod, Record<string, unknown>> = {
   'agentConfig.detect': {},
   'agentConfig.adopt': { commandId: 'c4', workspaceRoot: HERE },
   'builtinSkills.list': {},
-  'builtinSkills.status': { workspaceFolder: HERE, skillId: 'backlog' },
+  'builtinSkills.status': { workspaceFolder: HERE, skillId: 'changelog' },
   'knowledgeBase.get': { folder: HERE },
   'knowledgeBase.set': { commandId: 'c7', folder: HERE, choice: { kind: 'mcp', serverId: 'docs-search' } },
   'knowledgeBase.repositories': {},

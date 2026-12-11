@@ -242,7 +242,7 @@ test('a call queued behind a slow one does not run once its socket has closed', 
 })
 
 function toolDispatcher(handler: McpToolRegistration['handler'], inputSchema: Record<string, unknown>) {
-  const tool: McpToolRegistration = { name: 'backlog.list', description: 'List the backlog.', inputSchema, handler }
+  const tool: McpToolRegistration = { name: 'changelog.list', description: 'List the changelog.', inputSchema, handler }
   return createMcpDispatcher({ serverName: 'test', serverVersion: '0.0.0-test', resolveTools: () => [tool] })
 }
 
@@ -259,7 +259,7 @@ test('a misspelled argument is refused by name, not dropped while the call runs 
     return { content: [{ type: 'text', text: 'listed' }] }
   }, STRICT_SCHEMA).dispatch(
     'tools/call',
-    { name: 'backlog.list', arguments: { projectroot: '/Users/dev/app' } },
+    { name: 'changelog.list', arguments: { projectroot: '/Users/dev/app' } },
     freshContext(),
   )
   assert.equal(calls.length, 0, 'the handler never ran')
@@ -269,7 +269,7 @@ test('a misspelled argument is refused by name, not dropped while the call runs 
       content: [
         {
           type: 'text',
-          text: 'backlog.list was not run: it does not take the argument "projectroot". It takes "projectRoot", "limit".',
+          text: 'changelog.list was not run: it does not take the argument "projectroot". It takes "projectRoot", "limit".',
         },
       ],
       isError: true,
@@ -284,7 +284,7 @@ test('a call with only declared arguments runs as before', async () => {
     return { content: [{ type: 'text', text: 'listed' }] }
   }, STRICT_SCHEMA).dispatch(
     'tools/call',
-    { name: 'backlog.list', arguments: { projectRoot: '/Users/dev/app' } },
+    { name: 'changelog.list', arguments: { projectRoot: '/Users/dev/app' } },
     freshContext(),
   )
   assert.deepEqual(calls, [{ projectRoot: '/Users/dev/app' }])
@@ -300,7 +300,7 @@ test('a tool whose schema leaves extra arguments open still takes them', async (
     await toolDispatcher(async (args) => {
       calls.push(args)
       return { content: [] }
-    }, schema).dispatch('tools/call', { name: 'backlog.list', arguments: { extra: 1 } }, freshContext())
+    }, schema).dispatch('tools/call', { name: 'changelog.list', arguments: { extra: 1 } }, freshContext())
     assert.deepEqual(calls, [{ extra: 1 }])
   }
 })

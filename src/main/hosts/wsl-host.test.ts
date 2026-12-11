@@ -381,8 +381,8 @@ test("prepare asks the distribution's server for the plugin copy, and exposes th
     '/home/dev/repo/x.mjs',
   )
   assert.deepEqual(integration.pluginDirs, STUB_PLUGIN_COPY.pluginDirs)
-  // The one-skill plugins travel with it, so a WSL launch that invokes
-  // `/backlog` is handed the distribution's own copy of that skill.
+  // The one-skill plugins travel with it, so a WSL launch that invokes a
+  // built-in skill is handed the distribution's own copy of that skill.
   assert.deepEqual(integration.skillPluginDirs, STUB_PLUGIN_COPY.skillPluginDirs)
   assert.equal(integration.statusLineScriptPath, STUB_PLUGIN_COPY.statusLineScriptPath)
   // Hooks and the gateway run the distribution's own launcher, never the

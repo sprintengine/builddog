@@ -30,15 +30,15 @@ test('perfEventStore', async () => {
   run('groups by scope·event and computes p50/p95/max/count', () => {
     const rows = aggregatePerfEvents(
       [
-        sample('BacklogScan', 'refresh', 0, NOW - 5),
-        sample('BacklogScan', 'refresh', 0, NOW - 4),
-        sample('BacklogScan', 'refresh', 40, NOW - 3),
-        sample('BacklogScan', 'refresh', 120, NOW - 2),
+        sample('ChangelogScan', 'refresh', 0, NOW - 5),
+        sample('ChangelogScan', 'refresh', 0, NOW - 4),
+        sample('ChangelogScan', 'refresh', 40, NOW - 3),
+        sample('ChangelogScan', 'refresh', 120, NOW - 2),
         sample('AutomationsScheduler', 'tick-end', 8, NOW - 1),
       ],
       { now: NOW },
     )
-    const projection = rows.find((row) => row.scope === 'BacklogScan' && row.event === 'refresh')!
+    const projection = rows.find((row) => row.scope === 'ChangelogScan' && row.event === 'refresh')!
     assert.equal(projection.count, 4)
     assert.equal(projection.maxMs, 120)
     // Nearest-rank p50 of [0,0,40,120] is 0 — meaningful here: half the ticks are

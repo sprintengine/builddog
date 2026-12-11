@@ -520,16 +520,16 @@ test("skills are installed in the working root, attached to the first message an
     workspaceId: 'ws-1',
     cli: 'claude-code',
     prompt: 'triage',
-    skills: ['backlog', ' backlog ', 'review'],
+    skills: ['changelog', ' changelog ', 'review'],
   })
   assert.equal(result.ok, true)
   assert.deepEqual(record.installs, [
-    { workingRoot: '/repo/a', skillId: 'backlog' },
+    { workingRoot: '/repo/a', skillId: 'changelog' },
     { workingRoot: '/repo/a', skillId: 'review' },
   ])
-  assert.deepEqual(record.writes[0]!.agent!.conversationSkills, ['backlog', 'review'])
+  assert.deepEqual(record.writes[0]!.agent!.conversationSkills, ['changelog', 'review'])
   await Promise.resolve()
-  assert.deepEqual(record.sends[0]!.skills, [{ id: 'backlog' }, { id: 'review' }])
+  assert.deepEqual(record.sends[0]!.skills, [{ id: 'changelog' }, { id: 'review' }])
 })
 
 test('an unknown skill refuses the launch before anything is written', async () => {
@@ -544,7 +544,7 @@ test("a folder on an SSH machine is that machine's to start chats in: refused he
   const { service, record } = harness({
     workspace: { id: 'ws-1', folderPath: 'ssh://e1/home/dev/repo', agents: {} },
   })
-  const result = await service.launch({ workspaceId: 'ws-1', cli: 'claude-code', skills: ['backlog'] })
+  const result = await service.launch({ workspaceId: 'ws-1', cli: 'claude-code', skills: ['changelog'] })
   assert.equal(!result.ok && result.code, 'unavailable')
   assert.deepEqual(record.installs, [])
   assert.deepEqual(record.writes, [])
@@ -555,7 +555,7 @@ test('a skill copy that could not be written is reported, and the launch goes on
   const { service, record } = harness({
     ensureSkillInstalled: async () => ({ ok: false, status: 'install-failed', message: 'disk full' }),
   })
-  const result = await service.launch({ workspaceId: 'ws-1', cli: 'claude-code', skills: ['backlog'] })
+  const result = await service.launch({ workspaceId: 'ws-1', cli: 'claude-code', skills: ['changelog'] })
   assert.equal(result.ok, true)
   assert.match(record.warnings[0]!, /disk full/)
 })
@@ -586,7 +586,7 @@ test('a worktree launch starts the session in the worktree and records where it 
     workspaceId: 'ws-1',
     cli: 'claude-code',
     worktreePath: '/repo/a/.worktrees/run-1',
-    skills: ['backlog'],
+    skills: ['changelog'],
   })
   assert.equal(result.ok, true)
   assert.equal(record.starts[0]!.workspaceRoot, '/repo/a/.worktrees/run-1')

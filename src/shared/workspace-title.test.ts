@@ -72,8 +72,8 @@ test('workspace-title', async () => {
   })
 
   run('rejects a prompt that is nothing but an app-injected skill drop', () => {
-    assert.equal(deriveWorkspaceTitle('/backlog'), null)
-    assert.equal(deriveWorkspaceTitle('/backlog backlog/2026-07-29-thing.md'), null)
+    assert.equal(deriveWorkspaceTitle('/changelog'), null)
+    assert.equal(deriveWorkspaceTitle('/changelog changelog/2026-07-29-thing.md'), null)
   })
 
   run('rejects a prompt that is nothing but dropped paths or a commit hash', () => {
@@ -85,7 +85,7 @@ test('workspace-title', async () => {
 
   run('titles from the human words typed alongside an injected fragment', () => {
     assert.equal(
-      deriveWorkspaceTitle('/backlog work MC-1899 and tighten the link chooser'),
+      deriveWorkspaceTitle('/changelog work MC-1899 and tighten the link chooser'),
       'Work MC-1899 and tighten the link',
     )
     assert.equal(

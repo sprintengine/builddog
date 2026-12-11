@@ -57,17 +57,17 @@ test('surfaceBarLift', async () => {
           GlobalSurfaceBarSlotContext.Provider,
           { value: { el: strip } },
           React.createElement(GlobalSurfaceShell, {
-            ariaLabel: 'Backlog',
-            bar: { title: 'Backlog', actions: React.createElement('button', { type: 'button' }, 'New item') },
+            ariaLabel: 'Changelog',
+            bar: { title: 'Changelog', actions: React.createElement('button', { type: 'button' }, 'New item') },
             children: React.createElement('div', { 'data-testid': 'canvas' }, 'rows'),
           }),
         ),
       )
     })
 
-    const section = container.querySelector('section[aria-label="Backlog"]')
+    const section = container.querySelector('section[aria-label="Changelog"]')
     assert.ok(section, 'the door renders its region')
-    assert.equal(strip.textContent?.includes('Backlog'), true, 'the door name rides the app top strip')
+    assert.equal(strip.textContent?.includes('Changelog'), true, 'the door name rides the app top strip')
     assert.equal(strip.textContent?.includes('New item'), true, 'the door actions ride the strip beside it')
     assert.equal(
       section?.querySelector('h2'),
@@ -84,15 +84,15 @@ test('surfaceBarLift', async () => {
     await act(async () => {
       soloRoot.render(
         React.createElement(GlobalSurfaceShell, {
-          ariaLabel: 'Backlog',
-          bar: { title: 'Backlog' },
+          ariaLabel: 'Changelog',
+          bar: { title: 'Changelog' },
           children: React.createElement('div', null, 'rows'),
         }),
       )
     })
     assert.equal(
       soloContainer.querySelector('h2')?.textContent,
-      'Backlog',
+      'Changelog',
       'with no host slot the bar falls back inline rather than vanishing',
     )
     console.log('ok - with no host in scope the bar falls back inline')

@@ -17895,7 +17895,7 @@ export const en = {
       },
       // src/renderer/src/components/workspace/agentComposer/SkillsAndMcpsPicker.tsx
       skillsAndMcpsPicker: {
-        builtInBacklogAutomationsTerminals: 'Built-in: backlog, automations, terminals, browser',
+        builtInAutomationsTerminals: 'Built-in: automations, terminals, browser',
         skills: 'Skills',
         mCPServers: 'MCP servers',
         browse: 'Browse',
