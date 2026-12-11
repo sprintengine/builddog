@@ -7619,19 +7619,22 @@ export const en = {
         promptWithAttachmentsOnly: 'Prompt with attachments only',
       },
       // src/renderer/src/components/panels/agentChat/dogThread.ts: the line under Dog's last bubble while he works.
+      // Each state has one or more lines in his own voice, and a step keeps the one that it was given.
       dogThread: {
-        thinking: 'Thinking…',
-        typing: 'Typing…',
-        working: 'Working…',
-        readingFiles: 'Reading files…',
-        searchingFiles: 'Searching files…',
-        editingFiles: 'Editing files…',
-        runningACommand: 'Running a command…',
-        searchingTheWeb: 'Searching the web…',
-        checkingAgents: 'Checking agents…',
-        checkingBuildDog: 'Checking BuildDog…',
-        planning: 'Planning…',
-        waitingForYou: 'Waiting for you…',
+        thinking: ['Chewing on it…', 'Tilting head…', 'Sniffing around…'],
+        typing: ['Pawing out a reply…'],
+        working: ['Paws at work…'],
+        readingFiles: ['Sniffing through files…', 'Digging through files…'],
+        searchingFiles: ['Nose to the ground…'],
+        editingFiles: ['Burying a bone in the code…'],
+        runningACommand: ['Fetching…'],
+        searchingTheWeb: ['Following a scent…', 'Fetching from the web…'],
+        checkingAgents: ['Rounding up the pack…', 'Herding agents…'],
+        checkingBuildDog: ['Patrolling the yard…'],
+        planning: ['Planning the walk…'],
+        waitingForYou: ['Waiting by the door…', 'Staring at you hopefully…', 'Tail wagging…'],
+        // A single step that has run for more than 30 seconds.
+        longStep: ['Still chasing that stick…', 'The stick went very far…', 'Digging deeper…'],
       },
       // src/renderer/src/components/panels/agentChat/timelineRows.tsx
       timelineRows: {

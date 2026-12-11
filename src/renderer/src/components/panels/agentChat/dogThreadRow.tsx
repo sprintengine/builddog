@@ -1,16 +1,17 @@
 // A row of Dog's chat, drawn as a text-message thread (dogThread.ts): his turn
 // is his words in bubbles on the left, across from the person's on the right,
 // with the cards that he showed the person where he showed them. The working
-// line is its words alone, with no clock, thought or toggle beside it. Every
-// other row is drawn as any chat draws it.
+// line is its words alone, with no clock, thought or toggle beside it, and it
+// changes to a line that says he has been at it a while once one step runs
+// long. Every other row is drawn as any chat draws it.
 
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 
 import { copy as appCopy } from '../../../../../shared/copy'
 import { CHAT_FIND_SEGMENT_ATTRIBUTE, chatFindSegmentKey } from './chatFindSegment'
 import type { ConversationTimelineRow } from './conversationTimeline'
 import { ConversationMarkdown } from './conversationLinks'
-import { dogReplyParts } from './dogThread'
+import { dogReplyParts, type DogWorkingRow } from './dogThread'
 import { QUOTE_SOURCE_ATTRIBUTE } from './quoteAnchors'
 import {
   MessageTimestamp,
@@ -45,14 +46,30 @@ export const DogThreadRow = React.memo(function DogThreadRow({
         <DogReply row={row} chrome={chrome} />
       </div>
     )
-  if (row.kind === 'working')
-    return (
-      <div className="group/conversation" data-conversation-row-kind={row.kind} data-copy-exclude="">
-        <WorkingTimelineRow row={{ kind: 'working', id: row.id, stage: row.stage, label: row.label }} />
-      </div>
-    )
+  if (row.kind === 'working') return <DogWorkingLine row={row} />
   return <TimelineRow row={row} chrome={chrome} />
 })
+
+function DogWorkingLine({ row }: { row: DogWorkingRow }) {
+  const long = useReached(row.long?.at) ? row.long : undefined
+  return (
+    <div className="group/conversation" data-conversation-row-kind={row.kind} data-copy-exclude="">
+      <WorkingTimelineRow row={{ kind: 'working', id: row.id, stage: row.stage, label: long?.label ?? row.label }} />
+    </div>
+  )
+}
+
+// Whether the clock has passed `at`, drawn again at the moment that it does.
+function useReached(at: number | undefined): boolean {
+  const [, setTick] = useState(0)
+  const reached = at !== undefined && Date.now() >= at
+  useEffect(() => {
+    if (at === undefined || reached) return
+    const timer = setTimeout(() => setTick((tick) => tick + 1), at - Date.now())
+    return () => clearTimeout(timer)
+  }, [at, reached])
+  return reached
+}
 
 function DogReply({ row, chrome }: { row: AssistantRow; chrome: TimelineChrome }) {
   const { entry, tools, decisions } = row
