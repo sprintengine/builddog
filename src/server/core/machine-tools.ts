@@ -13,6 +13,7 @@ import type { EnvironmentClients } from '../../shared/environment-clients'
 import type { EnvironmentEntry } from '../../shared/environments'
 import { isGuestDevice, toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { copy } from '../../shared/copy'
+import { agentRouteOf, refusalOf, refusalThere } from './environment-chat-calls'
 
 // The agents' `machine.list`: the other machines this computer reaches (its
 // paired desktops, SSH machines, WSL distributions and chat containers), and
@@ -74,20 +75,6 @@ type MachineView = {
 
 /** A listed chat's thread, as far as its state is read. */
 type Thread = { workspaceId: string; agentId: string; title?: string; phase?: string; backgroundWork?: unknown }
-
-/**
- * The route an agent's call takes to an environment: an SSH machine's or a
- * WSL distribution's owner connection before a paired desktop's pairing,
- * since the owner connection is held to nothing but the caller's own limit.
- * Null when it has neither.
- */
-export function agentRouteOf(routes: readonly EnvironmentRoute[]): EnvironmentRoute | null {
-  return (
-    routes.find((route) => route.kind === 'ssh' || route.kind === 'wsl') ??
-    routes.find((route) => route.kind === 'tailnet') ??
-    null
-  )
-}
 
 function kindOf(entry: EnvironmentEntry, route: EnvironmentRoute): MachineKind {
   // not-copy: A value of the tool's `kind` member, which its description names and an agent compares.
@@ -166,18 +153,16 @@ export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[
     const reached = await deps.clients?.clientFor(route)
     if (!reached) return { ok: false, message: words.cannotBeReachedFromHere(name) }
     if (!reached.ok) return { ok: false, message: reached.message }
-    const said = (error: unknown) => (error instanceof Error ? error.message : String(error))
+    const said = (error: unknown) => ({ ok: false as const, ...refusalOf(error) })
     const [workspaces, threads] = await Promise.all([
-      reached.client.request('workspaces.list', {}).then(
-        (answer) => ({ ok: true as const, rows: answer.workspaces }),
-        (error: unknown) => ({ ok: false as const, message: said(error) }),
-      ),
-      reached.client.request('conversation.list', {}).then(
-        (answer) => ({ ok: true as const, rows: answer.conversations as Thread[] }),
-        (error: unknown) => ({ ok: false as const, message: said(error) }),
-      ),
+      reached.client
+        .request('workspaces.list', {})
+        .then((answer) => ({ ok: true as const, rows: answer.workspaces }), said),
+      reached.client
+        .request('conversation.list', {})
+        .then((answer) => ({ ok: true as const, rows: answer.conversations as Thread[] }), said),
     ])
-    if (!workspaces.ok && !threads.ok) return { ok: false, message: `${reached.name}: ${workspaces.message}` }
+    if (!workspaces.ok && !threads.ok) return { ok: false, message: refusalThere(route, reached.name, workspaces) }
     return {
       ok: true,
       ...chatsOf(environmentId, workspaces.ok ? workspaces.rows : null, threads.ok ? threads.rows : []),

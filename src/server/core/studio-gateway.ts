@@ -70,7 +70,13 @@ import type { StudioWorkspace } from '../../../packages/studio-protocol/src/work
 import { readStudioEnvironmentId } from '../environment/environment-id'
 import { projectFolders, workspaceFolders } from '../files/known-folders'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
-import { chatEnvironments, environmentCommand, environmentPage } from './environment-chat-calls'
+import {
+  chatEnvironments,
+  environmentCommand,
+  environmentPage,
+  refusalOf,
+  refusalThere,
+} from './environment-chat-calls'
 import type { ContainerChatOutcome, ConversationEnvironments } from '../../main/automation/conversation-tools'
 import type { ChatContainerCreateInput } from '../desktop/chat-container-requests'
 import { copy } from '../../shared/copy'
@@ -263,11 +269,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       wake: wakeRoute(options.chatContainers),
       isChatContainer: (route) => chatContainerOfRoute(options.chatContainers, route) !== null,
     },
-    clients: core.environmentClients,
+    clients: reachedClients,
     ownEnvironmentId: () => (ownEnvironmentId ??= readStudioEnvironmentId(core.platform.paths.dataDir())),
     routesOf: options.environmentRoutes ?? null,
   })
-  const chats = studioChatControl(core, environments, options.chatContainers)
+  const chats = studioChatControl(core, reachedClients, environments, options.chatContainers)
   const coreTools: McpToolRegistration[] = [
     ...createConversationTools({
       launch: (request) => core.conversationLaunchService.launch(request),
@@ -679,13 +685,15 @@ function createListChangePush() {
  *
  * A chat is found where its address says it lives (`environments.place`,
  * environment-chat-calls.ts), and another environment's is asked of that
- * environment's Studio on the desktop's own client of it
- * (`environmentClients`), with the same protocol methods a window sends,
+ * environment's Studio on the desktop's own client of it (`clients`: an SSH
+ * machine's, a WSL distribution's or a paired desktop's), with the same
+ * protocol methods a window sends,
  * never through this core's runtime (orchestrator ruling 1). A machine that
  * cannot be reached is said so in words.
  */
 function studioChatControl(
   core: StudioCore,
+  clients: EnvironmentClients | null,
   environments: ConversationEnvironments,
   containers?: GatewayChatContainers,
 ): ConversationChatControl {
@@ -695,7 +703,7 @@ function studioChatControl(
   const remoteSession = async (route: string, workspaceId: string, agentId: string) => {
     // A chat whose container rests is at rest, and asking would start nothing.
     if (chatContainerOfRoute(containers, route)?.stopped) return undefined
-    const reached = await core.environmentClients?.clientFor(route)
+    const reached = await clients?.clientFor(route)
     if (!reached?.ok) return undefined
     const listed = await reached.client.request('session.list', { workspaceId, agentId }).catch(() => null)
     if (!listed?.ok) return undefined
@@ -723,7 +731,7 @@ function studioChatControl(
   }
   // A chat another environment holds, as its Studio lists it.
   const there = async (route: string, chatId: string) => {
-    const reached = await core.environmentClients?.clientFor(route)
+    const reached = await clients?.clientFor(route)
     if (!reached) return { ok: false as const, code: 'unavailable', message: UNREACHABLE }
     if (!reached.ok) return { ok: false as const, code: 'unavailable', message: reached.message }
     let rows: StudioWorkspace[]
@@ -733,18 +741,20 @@ function studioChatControl(
       return {
         ok: false as const,
         code: 'unavailable',
-        message: `${reached.name}: ${error instanceof Error ? error.message : String(error)}`,
+        message: refusalThere(route, reached.name, refusalOf(error)),
       }
     }
     const row = rows.find((workspace) => workspace.id === chatId)
     if (!row) return unknownChat(chatId, reached.name)
-    const workspaceRoot = row.folderPath
+    // A paired desktop finds a chat's folder itself, and is never told one
+    // (`keyThere`), so its chat has a key whether or not its folder is listed.
+    const workspaceRoot = row.folderPath ?? (parseEnvironmentRoute(route)?.kind === 'tailnet' ? '' : null)
     const chat: FoundChat = {
       route,
       workspaceId: row.id,
       agents: [...(row.agentIds ?? [])],
       title: row.name || null,
-      keyOf: (agentId) => (workspaceRoot ? { workspaceId: row.id, agentId, workspaceRoot } : null),
+      keyOf: (agentId) => (workspaceRoot === null ? null : { workspaceId: row.id, agentId, workspaceRoot }),
     }
     return { ok: true as const, chat }
   }
@@ -791,10 +801,10 @@ function studioChatControl(
     // it says it holds a call to one (`caller-limit`).
     command: async ({ route, key }, clientId, commandId, command, limit) => {
       if (!route) return hostOf().command(key, clientId, commandId, command, undefined, limit ? { limit } : undefined)
-      return environmentCommand(core.environmentClients, route, key, commandId, command, limit)
+      return environmentCommand(clients, route, key, commandId, command, limit)
     },
     readPage: async ({ route, key }, page) => {
-      if (route) return environmentPage(core.environmentClients, route, key, page)
+      if (route) return environmentPage(clients, route, key, page)
       if (page.before !== undefined) {
         const read = await core.conversations.readConversationPage(key, page.before, page.turns)
         return read.ok

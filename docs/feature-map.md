@@ -304,6 +304,10 @@ A paired desktop is asked on the connection that the mesh already holds to it
 (`src/server/core/paired-desktop-clients.ts`, over `askStudio` in
 `src/main/automation/tailnet/tailnet-mesh-service.ts`). A guest device is refused it
 (`src/main/automation/tailnet/tailnet-scopes.ts`). Tests: `src/server/core/machine-tools.test.ts`.
+The chat tools reach a chat on any of them by its address: `place` and the calls there in
+`src/server/core/environment-chat-calls.ts`, `studioChatControl` in `src/server/core/studio-gateway.ts`. A paired
+desktop's chat goes over the pairing, held there to the pairing's grant and to the caller's limit. Tests:
+`src/server/core/environment-chat-calls.test.ts`, `src/server/core/studio-gateway-chat-tools.test.ts`.
 
 ## Worktrees
 

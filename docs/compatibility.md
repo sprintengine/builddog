@@ -201,7 +201,13 @@ and checks again as the command runs. A BuildDog before it reads the call
 without the member and would carry it out under the connection's ceiling
 alone, so the client runtime refuses a call with a limit to it
 (`ceiling_exceeded`) before anything is sent; an agent here asked to drive
-a chat on such a machine is told to update it. A BuildDog that serves
+a chat on such a machine is told to update it. An agent on a desktop drives
+a chat on a paired desktop the same way (2026-12-11): the same methods, with
+the same `limit`, on the connection the desktop's pairing already opens
+(`/tailnet/v1/studio`), so nothing was added to the wire and no capability
+gates it beyond those each method already has. The paired desktop holds each
+call to the pairing's grant, and a chat is named to it by its chat and agent
+ids alone, never by a folder, which it takes only from its own owner. A BuildDog that serves
 `chat-containers` (2026-12-10) takes `container` (`{ place }`, where `place`
 is `{ kind: 'local' }` or `{ kind: 'ssh', machine }`) on `conversation.create`:
 its desktop makes the chat a fresh container of its own at that place, clones

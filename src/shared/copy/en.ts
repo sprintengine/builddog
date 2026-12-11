@@ -15782,8 +15782,10 @@ export const en = {
         thatMachineCannotBeReached: 'That machine cannot be reached from this computer.',
         thisComputerKnowsNoMachine: (environmentId: unknown) =>
           `This computer knows no machine whose environment id is "${environmentId}".`,
-        thatChatIsOnA:
-          "That chat is on a paired desktop, which an agent here cannot reach: open it on that desktop, or from this computer's window.",
+        thatChatIsInA:
+          'That chat is in a container that a paired desktop made, which an agent here cannot reach. Ask an agent on that desktop, or open the chat in a window.',
+        hasNotGrantedThisComputer: (name: unknown, said: string) =>
+          `${name} has not granted this computer that. It answered: ${said} Its owner can change what this computer may do in Settings › Remote on ${name}.`,
         thatChatIsOnAnother:
           'That chat is on another machine this computer connects to, and a paired device cannot reach it through this computer. Ask that machine, or use one of this computer’s own projects.',
       },

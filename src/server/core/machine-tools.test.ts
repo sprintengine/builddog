@@ -6,7 +6,8 @@ import type { EnvironmentClients } from '../../shared/environment-clients'
 import type { EnvironmentEntry } from '../../shared/environments'
 import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
 import { localOnlyGatewayToolReason } from '../../main/automation/tailnet/tailnet-scopes'
-import { agentRouteOf, createMachineTools } from './machine-tools'
+import { agentRouteOf } from './environment-chat-calls'
+import { createMachineTools } from './machine-tools'
 import { createPairedDesktopClients, withPairedDesktops } from './paired-desktop-clients'
 
 // `machine.list`: every other machine this computer reaches is named, with
@@ -186,7 +187,10 @@ test('a machine whose grant reads only chats is listed from their threads, and o
     { chat: `${PAIRED}:ws-1`, name: 'Fix the build', project: null, state: 'idle', agentIds: ['agent-1'] },
   ])
   expect(answer.machines[1].reachable).toBe(false)
-  expect(answer.machines[1].words).toMatch(/^dev-macbook-air: .*workspace:read/u)
+  // A pairing that reads nothing is said to be that, with where its owner widens it.
+  expect(answer.machines[1].words).toMatch(
+    /^dev-macbook-air has not granted this computer that\..*workspace:read.*Settings › Remote/u,
+  )
 })
 
 test("a chat's container is listed from the rows this desktop keeps, and one that rests is not started", async () => {
