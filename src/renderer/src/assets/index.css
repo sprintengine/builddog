@@ -3474,7 +3474,11 @@ body[data-selection-pane-focused]
 .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_toolbar_sticky_buttons_container {
   --band-plus-tuck: calc(var(--control-xs) / 2);
   position: relative;
-  z-index: 0;
+  /* Below the tabs. At 0 it painted over the last tab's rounded end, which
+     showed as a straight cut once that tab wore its hover grey. The strip is
+     isolated (below), so that at -1 it stays above the strip's own box and
+     still takes a click. */
+  z-index: -1;
   box-sizing: border-box;
   height: var(--control-xs);
   max-width: var(--band-plus-tuck);
@@ -3493,6 +3497,10 @@ body[data-selection-pane-focused]
     max-width var(--motion-fast) var(--motion-ease),
     opacity var(--motion-fast) var(--motion-ease),
     visibility 0s linear var(--motion-fast);
+}
+
+.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tabset_tabbar_inner {
+  isolation: isolate;
 }
 
 .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_toolbar_sticky_buttons_container {
