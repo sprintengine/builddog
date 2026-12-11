@@ -42,7 +42,13 @@ export default defineConfig({
       // with the renderer's own Markdown parser and sets their math with its
       // typesetter, and bundling keeps main from depending on where those
       // renderer packages are listed (or whether app.asar carries them).
-      externalizeDepsPlugin({ exclude: ['remark-gfm', 'remark-math', 'katex'] }),
+      //
+      // zod is bundled too, for the surface validator (`@a2ui/web_core`). That
+      // package is a development dependency, so it is bundled, and it is
+      // written for zod 3. Left external, its `zod` would load the app's own
+      // zod 4 at run time, and the validator would refuse a surface that the
+      // window draws (an Input with checks).
+      externalizeDepsPlugin({ exclude: ['remark-gfm', 'remark-math', 'katex', 'zod'] }),
       buildStampPlugin(isDevBuild),
     ],
     build: {

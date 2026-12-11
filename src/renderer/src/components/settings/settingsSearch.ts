@@ -77,7 +77,12 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'appearance', label: words.appThemePicker.theme, terms: 'dark light system colour color scheme' },
   { tab: 'appearance', label: words.systemThemeRows.inLightMode, terms: 'theme' },
   { tab: 'appearance', label: words.systemThemeRows.inDarkMode, terms: 'theme' },
-  { tab: 'appearance', label: words.settingsPanel.chatList, terms: 'group sort sidebar project status date' },
+  {
+    tab: 'appearance',
+    label: words.settingsPanel.chatList,
+    terms: 'group sort sidebar project status date connection',
+  },
+  { tab: 'appearance', label: words.settingsPanel.chatRows, terms: 'sidebar one line two lines compact beside title' },
   { tab: 'appearance', label: words.settingsPanel.workingSection, terms: 'sidebar order' },
   { tab: 'appearance', label: words.settingsPanel.showSidebarAtTheEdge, terms: 'hover collapse reveal' },
   { tab: 'appearance', label: words.chatAppearanceRows.chatTextContrast, terms: 'ink readability' },

@@ -291,6 +291,9 @@ test("a container is removed only when it carries Studio's label, and called gon
   const absent = await remove(docker(`echo "Error: No such object: ${NAME}" >&2; exit 1`))
   assert.equal(absent.said, 'absent')
   assert.deepEqual(absent.outcome, { ok: true })
+  // Docker 29 says it in lower case.
+  const absentOn29 = await remove(docker(`echo "error: no such object: ${NAME}" >&2; exit 1`))
+  assert.equal(absentOn29.said, 'absent')
   const ours = await remove(docker('echo 1'))
   assert.equal(ours.said, 'yes')
   // Its home volume goes with it, by its own name.

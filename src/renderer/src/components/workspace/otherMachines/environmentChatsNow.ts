@@ -135,12 +135,14 @@ export function environmentChatSourceViews(): EnvironmentChatSourceView[] {
     const live = !environmentResting(source.route)
     const route = live ? null : parseEnvironmentRoute(source.route)
     const container = route?.kind === 'relay' ? containers.get(route.environment) : undefined
+    // What the environment is called can arrive after its first view was made.
+    const machineName = targets[index]?.name ?? source.route
     if (container) {
       const known = madeOfContainer.get(container.chat)
-      if (known && known.route === source.route) return known
+      if (known && known.route === source.route && known.machineName === machineName) return known
       const view: EnvironmentChatSourceView = {
         route: source.route,
-        machineName: targets[index]?.name ?? source.route,
+        machineName,
         environmentId: container.chat.environmentId,
         connectionId: null,
         live: !container.chat.stopped,
@@ -150,11 +152,11 @@ export function environmentChatSourceViews(): EnvironmentChatSourceView[] {
       return view
     }
     let view = made.get(snapshot)
-    if (!view || view.live !== live) {
+    if (!view || view.live !== live || view.machineName !== machineName) {
       const connectionId = pairedConnectionOf(source.route) // chat-locality-allow: a paired row's calls go over its pairing
       view = {
         route: source.route,
-        machineName: targets[index]?.name ?? source.route,
+        machineName,
         environmentId: snapshot.environmentId,
         connectionId,
         live,
