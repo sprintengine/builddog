@@ -387,8 +387,9 @@ server keeps them by command id (`watchSetup` in `src/server/desktop/chat-contai
 `src/main/environments/container/chat-containers.test.ts`, `src/server/desktop/chat-container-requests.test.ts` and
 `packages/studio-protocol/test/chat-containers.test.ts`.
 A chat's own container is given the desktop's installed, switched-on and approved extensions when it is made and
-each time that it connects again, installed and approved by its own server:
-`src/main/environments/container/container-extensions.ts`, with `carriedExtensionsScript` in
+each time that it connects again, sent over the desktop's own connection to its server, and installed and approved
+there: `src/main/environments/container/container-extensions.ts`. A container whose server predates `extension-upload`
+is copied into through `docker exec` instead, with `carriedExtensionsScript` in
 `src/main/environments/container/container-scripts.ts`. Tests:
 `src/main/environments/container/container-extensions.test.ts` and the carry in
 `src/main/environments/container/container-machines.docker.test.ts`.
@@ -562,8 +563,13 @@ capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibilit
 `installed-extensions`). The app's own `extension.*` agent tools, which every such server offers its agents over its
 own extensions and disk: `src/server/extensions/extension-agent-tools.ts` (`extension.open` only where the server has
 a window). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
-`extension.installed`, which names the machine. A chat's own container is given the desktop's extensions through
-those same methods (`src/main/environments/container/container-extensions.ts`). Tests: `src/server/studio-server.extensions.test.ts`, and
+`extension.installed`, which names the machine. An owner may also send an extension's folder over its connection as
+an archive (`uploads.begin` with `purpose: 'extension'`, then `extension.install { uploadId }`, capability
+`extension-upload`), which the server unpacks into a folder of its own and installs as a folder:
+`src/main/modules/extension-archive.ts` and `installArchive` in `src/main/modules/module-lifecycle.ts`. A chat's own
+container is given the desktop's extensions through those same methods
+(`src/main/environments/container/container-extensions.ts`). Tests: `src/server/studio-server.extensions.test.ts`,
+`src/main/modules/extension-archive.test.ts`, `src/server/rpc/studio-extension-upload.test.ts`, and
 `src/main/environments/ssh/ssh-extensions.docker.test.ts` for an SSH machine in a container.
 
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator

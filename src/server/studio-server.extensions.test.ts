@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { connect as connectSocket } from 'node:net'
 import { hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { afterAll, beforeAll, test } from 'vitest'
 
@@ -22,9 +31,11 @@ import { createPanelWindow, type PanelControls } from '../../packages/extension-
 import { createSurfaceReader } from '../../packages/surface-reader/src/index'
 import { copy } from '../shared/copy'
 import { tailnetDeviceStudioScopes, type TailnetScope } from '../shared/tailnet'
+import { packExtensionFolder } from '../main/modules/extension-archive'
 import { chatExtensionContributions } from './extensions/agent-contributions/projection'
 import { DATA_DIR_RECORD_FILE } from './core/data-dir'
 import {
+  STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE,
   STUDIO_PROTOCOL_VERSION,
   STUDIO_SURFACE_LIMITS,
   type StudioSurfacePanelRef,
@@ -409,6 +420,56 @@ test('a standalone server installs, approves and runs an extension of its own, w
   }
 }, 120_000)
 
+test('an owner sends an extension’s folder over the connection, and the server installs it exactly as it installs that folder', async () => {
+  const home = join(scratch, 'sent-home')
+  const dataDir = join(scratch, 'sent-data')
+  const served = serve(dataDir, isolatedEnv(home))
+  let owner: StudioClient | null = null
+  try {
+    await served.next()
+    owner = await ownerOf(served)
+    assert.ok(owner.supports('extension-upload'), 'a standalone server takes an extension sent to it')
+    // Larger than one piece of an upload, and not compressible, so that it travels in several.
+    const source = writeExtensionFolder(join(scratch, 'source', 'sent'), {
+      manifest: extensionManifest({ id: 'sent' }),
+      files: {
+        'dist/main.cjs': 'exports.activate = () => {}\n',
+        'assets/blob.bin': randomBytes(1_200_000).toString('latin1'),
+      },
+    })
+    const byPath = await owner.request('extension.install', { path: source, commandId: 'sent-by-path' })
+    assert.equal(byPath.ok, true, JSON.stringify(byPath))
+    const removed = await owner.request('extension.uninstall', { moduleId: 'local.sent', commandId: 'sent-removed' })
+    assert.equal(removed.ok, true, JSON.stringify(removed))
+
+    const archive = await packExtensionFolder(source)
+    const begun = await owner.request('uploads.begin', {
+      mediaType: STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE,
+      byteLength: archive.length,
+      purpose: 'extension',
+    })
+    for (let offset = 0; offset < archive.length; offset += begun.chunkBytes)
+      await owner.request('uploads.append', {
+        uploadId: begun.uploadId,
+        offset,
+        dataBase64: archive.subarray(offset, offset + begun.chunkBytes).toString('base64'),
+      })
+    const sent = await owner.request('extension.install', { uploadId: begun.uploadId, commandId: 'sent-by-archive' })
+    assert.equal(sent.ok, true, JSON.stringify(sent))
+    // The same key, and the same fingerprint to approve: the server digested the same files.
+    assert.deepEqual(sent, byPath)
+    assert.equal(
+      readFileSync(join(dataDir, 'installed-extensions', 'local.sent', 'assets', 'blob.bin')).length > 0,
+      true,
+    )
+    // Nothing is left of the folder that it was unpacked into.
+    assert.deepEqual(readdirSync(join(dataDir, 'extension-uploads')), [])
+  } finally {
+    owner?.close()
+    await stopServed(served)
+  }
+}, 120_000)
+
 test('a server that shares the desktop app’s data directory runs none of the extensions kept there', async () => {
   const home = join(scratch, 'shared-home')
   const dataDir = join(scratch, 'shared-data')
@@ -453,6 +514,7 @@ test('a server that shares the desktop app’s data directory runs none of the e
     const mcp = await mcpSession(ready.gatewaySocket)
     try {
       assert.equal(owner.supports('extension-host'), false, 'it offers no extension host')
+      assert.equal(owner.supports('extension-upload'), false, 'and takes no extension sent to it')
       await mcp.call('initialize', { protocolVersion: '2025-06-18', capabilities: {} })
       // Long enough for an extension's worker to have started and handed out its tool.
       await new Promise((resolve) => setTimeout(resolve, 1_500))

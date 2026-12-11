@@ -75,14 +75,21 @@ that changed since is refused rather than approved unseen.
   development folder cannot change an installed extension silently.
 - Only the person approves: BuildDog refuses an approval from one of its own
   agents.
+- An extension's folder can also be sent to a server over the person's own
+  connection, as an archive, instead of being read from that server's disk.
+  That server unpacks it, installs it as it installs a folder, works out its
+  fingerprint itself, and keeps it waiting for approval as any install does.
+  Only the person's own connections may send one. A paired device, an embed,
+  an agent and an extension cannot.
 - An extension that only carries content (`tier: "content"`) needs no
   approval.
 - Uninstalling forgets the approval.
 - A chat's own container has the extensions that are installed and switched
   on at the desktop that made it, with the approvals that the person gave
-  there. The desktop copies their files in, the container's server installs
-  them and works out their fingerprints itself, and the desktop approves each
-  one there only when that fingerprint is the one that the person approved.
+  there. The desktop sends their files over its own connection to the
+  container's server, which installs them as it installs a folder and works
+  out their fingerprints itself. The desktop approves each one there only when
+  that fingerprint is the one that the person approved.
   So a file that changes inside the container makes the extension wait there,
   as it would on the desktop. One that is switched off at the desktop is
   switched off in the container, which keeps its data there. Development

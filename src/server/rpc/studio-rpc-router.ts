@@ -1642,6 +1642,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // client that may write one.
       if (input.purpose === 'file' && !studioGrantAllows(asking.grant, 'files.write'))
         return refuse('scope_required', copy.server.studioRpcRouter.thisAppsGrantDoesNot2)
+      // An extension's archive is only ever spent by `extension.install`, which is an owner's.
+      if (input.purpose === 'extension' && !asking.grant.owner) return refuse('owner_required', OWNER_ONLY)
       const begun = uploads.begin(holder(asking), input)
       return begun.ok
         ? { ok: true, result: { uploadId: begun.uploadId, chunkBytes: begun.chunkBytes } }
@@ -2492,8 +2494,25 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       lifecycleCommand('extension.setEnabled', context, commandId, (lifecycle) =>
         lifecycle.setEnabled(moduleId, enabled),
       ),
-    'extension.install': ({ path, commandId }, context) =>
-      lifecycleCommand('extension.install', context, commandId, (lifecycle) => lifecycle.install(path)),
+    // A folder on this machine, or (`extension-upload`) one that the owner sent
+    // as an archive: its bytes are spent by this command, and let go of once
+    // it is answered, since a repeat is answered with the first answer.
+    'extension.install': (params, context) => {
+      const { commandId } = params
+      if ('path' in params)
+        return lifecycleCommand('extension.install', context, commandId, (lifecycle) => lifecycle.install(params.path))
+      const owner = context.grant.clientId
+      const id = runtimeId(context.grant, commandId)
+      return lifecycleCommand('extension.install', context, commandId, async (lifecycle) => {
+        const taken = uploads.spend(owner, [params.uploadId], id, 'extension')
+        if (!taken.ok) return { ok: false as const, message: taken.message }
+        try {
+          return await lifecycle.installArchive(taken.pictures[0]!.bytes)
+        } finally {
+          uploads.settle(owner, id, true)
+        }
+      })
+    },
     'extension.approve': ({ moduleId, fingerprint, commandId }, context) =>
       lifecycleCommand('extension.approve', context, commandId, (lifecycle) =>
         lifecycle.approve(moduleId, fingerprint),

@@ -46,8 +46,9 @@ type Upload = {
   mediaType: string
   /**
    * A picture for a send, a file a keyed send attaches by its path
-   * (`attachment`), or a file's bytes for `files.write`: each is spent only as
-   * what it was begun as.
+   * (`attachment`), a file's bytes for `files.write`, or an extension's
+   * archive for `extension.install`: each is spent only as what it was begun
+   * as.
    */
   purpose: StudioUploadPurpose
   name?: string
@@ -59,7 +60,7 @@ type Upload = {
   spentBy?: { commandId: string; at: number }
 }
 
-export type StudioUploadPurpose = 'picture' | 'attachment' | 'file'
+export type StudioUploadPurpose = 'picture' | 'attachment' | 'file' | 'extension'
 
 const PICTURE_TOO_LARGE = copy.server.rpc.studioUploads.aPictureInThisSend3
 

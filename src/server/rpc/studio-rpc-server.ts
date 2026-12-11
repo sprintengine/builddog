@@ -49,6 +49,7 @@ import {
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
   STUDIO_WORKSPACES_CAPABILITY,
   STUDIO_EXTENSION_EDITORS_CAPABILITY,
+  STUDIO_EXTENSION_UPLOAD_CAPABILITY,
   STUDIO_EXTENSION_HOST_CAPABILITY,
   STUDIO_SURFACE_PANELS_CAPABILITY,
   STUDIO_TERMINALS_CAPABILITY,
@@ -418,7 +419,9 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_SESSION_FILE_UPLOADS_CAPABILITY || options.backend.followed?.keepFile !== undefined) &&
         // A chat's own container is made by the shell around this Studio, where it makes them.
         (capability !== STUDIO_CHAT_CONTAINERS_CAPABILITY || options.backend.chatContainers === true) &&
-        (capability !== STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY || options.backend.watchContainerSetup !== undefined),
+        (capability !== STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY || options.backend.watchContainerSetup !== undefined) &&
+        // An extension's archive is staged with `uploads.*`, which the chat surface serves.
+        (capability !== STUDIO_EXTENSION_UPLOAD_CAPABILITY || (options.modules !== undefined && chat() !== null)),
     ),
     conversation: {
       protocolVersion: CONVERSATION_PROTOCOL_VERSION,

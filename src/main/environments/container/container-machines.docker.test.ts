@@ -504,10 +504,31 @@ test.skipIf(!DOCKER_TESTS)(
           : { modules: [{ id: 'local.tasks', enabled: switchedOn }] },
     }
     const logged: string[] = []
+    // What the carry asked of the container's server, and every script that it ran through Docker's channel.
+    const asked: string[] = []
+    let dockerRuns = 0
     const carrier = new ContainerExtensions({
       desktop: () => desktop as never,
       moduleRoot: () => desktopRoot,
-      machines,
+      machines: {
+        get: (id) => machines.get(id),
+        updateContainer: (id, patch) => machines.updateContainer(id, patch),
+        hostRunner: (host) => {
+          dockerRuns += 1
+          return machines.hostRunner(host)
+        },
+        ownerClient: async (id, capability) => {
+          const owner = await machines.ownerClient(id, capability)
+          if (!owner.ok) return owner
+          const client = owner.client
+          const counted = Object.create(client) as typeof client
+          counted.request = ((method: string, params: unknown) => {
+            asked.push(method)
+            return client.request(method as never, params as never)
+          }) as typeof client.request
+          return { ok: true, client: counted }
+        },
+      },
       log: (message) => logged.push(message),
     })
     try {
@@ -533,9 +554,19 @@ test.skipIf(!DOCKER_TESTS)(
         ),
         'its surface panel is offered by the container',
       )
-      // Nothing is left of the copy that the server installed from.
+      // The files went over the desktop's own connection to the server, and nothing went through Docker's channel.
+      assert.ok(asked.includes('uploads.begin'), asked.join(', '))
+      assert.equal(dockerRuns, 0)
+      // Nothing is left of the folder that the server unpacked them into.
       const inside = (command: string) => docker('exec', '-u', 'node', name, 'sh', '-c', command)
+      const data = '/home/node/.local/share/sprintengine-studio/data'
+      assert.equal(inside(`ls -A ${data}/extension-uploads | wc -l`).trim(), '0')
       assert.equal(inside('ls /tmp | grep -c builddog-extensions || true'), '0')
+
+      // Carried again with nothing missing, as a start after a rest does: nothing is sent.
+      asked.length = 0
+      await carrier.carry(created.id)
+      assert.deepEqual(asked, ['extension.installed', 'extension.list'])
 
       // A file changed inside the container: it waits there for an approval that it never gets.
       const folder = '/home/node/.local/share/sprintengine-studio/data/installed-extensions/local.tasks'

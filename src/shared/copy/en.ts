@@ -1642,6 +1642,22 @@ export const en = {
         firstProblem: (path: string, issuePath: string | undefined, message: string | undefined) =>
           `${path}${issuePath ? ` (${issuePath})` : ''}: ${message ?? 'is not valid.'}`,
       },
+      // src/main/modules/extension-archive.ts: why an extension sent over the connection was not installed.
+      extensionArchive: {
+        archiveTooLarge: (mib: number) =>
+          `The extension was not installed: its archive is larger than ${mib} MiB, the most that one install may carry.`,
+        unpackedTooLarge: (mib: number) =>
+          `The extension was not installed: its files come to more than ${mib} MiB, the most that one install may hold.`,
+        tooManyEntries: (count: number) =>
+          `The extension was not installed: it holds more than ${count.toLocaleString('en')} files and folders, the most that one install may hold.`,
+        notAnArchive: 'The extension was not installed: what was sent is not a gzip-compressed tar of its folder.',
+        damaged: 'The extension was not installed: its archive is damaged or cut short.',
+        pathEscapes: (path: string) =>
+          `The extension was not installed: its archive names "${path}", a path outside the extension’s folder.`,
+        notAFileOrFolder: (path: string) =>
+          `The extension was not installed: "${path}" in its archive is a link, a device or another entry that is not a file or a folder.`,
+        twice: (path: string) => `The extension was not installed: its archive holds "${path}" twice.`,
+      },
       // src/main/modules/extension-dev-folders.ts
       extensionDevFolders: {
         isNotAnAbsolutePath: (path: unknown) =>

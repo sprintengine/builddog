@@ -1,7 +1,7 @@
 import { copy } from '../../shared/copy'
-import { lstat, realpath, rm } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import type { StudioExtensionApproval, StudioExtensionDevFolder } from '../../../packages/studio-protocol/src/public'
-import { basename, dirname } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import type {
   ModuleRegistrySnapshotWriteResult,
@@ -57,6 +57,7 @@ import {
 } from '../../server/extensions/extension-discovery'
 import { MAX_DEV_FOLDERS, readDevFoldersSync, resolveDevFolder, writeDevFolders } from './extension-dev-folders'
 import { contentFileIssues } from './extension-content'
+import { unpackExtensionArchive } from './extension-archive'
 import { resolveContainedPath } from './entry-containment'
 import { agentContributionIssues } from '../../server/extensions/agent-contributions/install-checks'
 import { extensionDevEvents } from '../../server/extensions/dev/dev-events'
@@ -124,6 +125,9 @@ export function liveModuleIds(
 
 type Answer<M extends keyof StudioModulesMethodMap> = StudioModulesMethodMap[M]['result']
 
+/** The folder under a server's data folder that an extension sent over the connection is unpacked in, for its install alone. */
+export const EXTENSION_UPLOADS_FOLDER = 'extension-uploads'
+
 /** Which modules a Studio's kernel holds, and how each stands. Null before it has loaded. */
 export type ModuleLifecycleView = {
   manifests(): readonly CapabilityManifest[]
@@ -181,6 +185,13 @@ export type ModuleLifecycle = {
   list(): StudioModuleSummary[]
   setEnabled(moduleId: string, enabled: boolean | null): Promise<Answer<'extension.setEnabled'>>
   install(path: string): Promise<Answer<'extension.install'>>
+  /**
+   * Install the extension in an archive that its owner sent over the
+   * connection (extension-archive.ts): unpacked into a fresh folder under the
+   * data folder, installed from there as a folder is, and removed whether the
+   * install succeeded or not.
+   */
+  installArchive(archive: Buffer): Promise<Answer<'extension.install'>>
   approve(moduleId: string, fingerprint: string): Promise<Answer<'extension.approve'>>
   uninstall(moduleId: string): Promise<Answer<'extension.uninstall'>>
   installed(): Promise<ThirdPartyModuleListResult>
@@ -803,6 +814,25 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       }),
 
     install: (path) => oneAtATime(() => installFolder(path)),
+
+    installArchive: (archive) =>
+      oneAtATime(async () => {
+        let folder: string | null = null
+        try {
+          // Under the data folder, never a path that the sender names; a name of its own for each install.
+          const uploads = join(deps.dataDir, EXTENSION_UPLOADS_FOLDER)
+          await mkdir(uploads, { recursive: true })
+          folder = await mkdtemp(join(uploads, 'install-'))
+          const unpacked = await unpackExtensionArchive(archive, folder)
+          if (!unpacked.ok) return { ok: false as const, message: unpacked.message }
+          // The same install as a folder's: its checks, its digests, the links it strips and its approval.
+          return await installFolder(folder)
+        } catch (error) {
+          return failed(error)
+        } finally {
+          if (folder) await rm(folder, { recursive: true, force: true }).catch(() => undefined)
+        }
+      }),
 
     approve: (moduleId, fingerprint) =>
       oneAtATime(async () => {
