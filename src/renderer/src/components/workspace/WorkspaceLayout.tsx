@@ -1538,12 +1538,27 @@ function WorkspaceLayoutBody({
       // says they are there; hovering the pill fans them out. They are the same
       // tabs restyled, never a strip turned off: `enableTabStrip` persists through
       // the model and would refit every terminal as the tab count changed.
-      const pill = node.isSelected() && tabBandMarks(node) !== null
+      const inBand = tabBandMarks(node) !== null
+      const pill = node.isSelected() && inBand
+      // At rest the pill shows the folded tabs as a small deck of edges behind
+      // it, one for each, up to three. Hovering deals them out from under the
+      // pill, nearest first, so each one says which side and how far it goes.
+      const tabset = node.getParent()
+      const strip = inBand && tabset instanceof TabSetNode ? tabset : null
+      const stack = pill && strip ? Math.min(3, strip.getChildren().length - 1) : 0
+      const dealStep = strip && !node.isSelected() ? strip.getChildren().indexOf(node) - strip.getSelected() : 0
       const tabNameSpan = (
         <span
           className={`min-w-0 truncate ${isLiveTab ? 'font-semibold' : ''}`}
           data-tab-surface={tabSurface}
           {...(pill ? { 'data-tab-pill': '' } : {})}
+          {...(stack > 0 ? { 'data-tab-stack': String(stack) } : {})}
+          {...(dealStep !== 0
+            ? {
+                'data-tab-deal': dealStep < 0 ? 'before' : 'after',
+                'data-tab-deal-step': String(Math.min(Math.abs(dealStep), 4)),
+              }
+            : {})}
           draggable={canDragOut}
           onDragStart={handleTabDragStart}
           onDragEnd={handleTabDragEnd}
