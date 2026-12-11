@@ -237,7 +237,7 @@ test('every tool, local-only or served, is judged for every set of scopes as bef
         compared++
       }
   }
-  assert.ok(compared > 64 * 2 * 100)
+  assert.ok(compared > 16 * 2 * 100)
 })
 
 test('a device stored before permissions loads as it was and is judged by its scopes, without pairing again', async () => {

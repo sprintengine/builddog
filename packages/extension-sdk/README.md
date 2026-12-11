@@ -650,7 +650,7 @@ registration error, which names the conflict, when it matches a core gateway
 tool or another extension's tool. It is one too when its family, the part
 before its first dot or underscore, is one that BuildDog keeps for its own tools
 on any server: the shell's (`browser`, `canvas`, `editor`, `tour`, `terminal`)
-and the core's (`agent`, `artifacts`, `backlog`, `cli`, `conversation`,
+and the core's (`agent`, `artifacts`, `cli`, `conversation`,
 `extension`, `file`, `marketplace`, `module`, `plugin`, `schedule`,
 `subagent`, `tailnet`, `visual`, `workspace`, `worktree`, `studio`,
 `sprintengine` and `app`). Name yours in a family of your own

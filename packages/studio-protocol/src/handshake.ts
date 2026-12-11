@@ -296,9 +296,6 @@ export const STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY = 'provider-sign-in-flow' a
  */
 export const STUDIO_CHAT_STORES_CAPABILITY = 'chat-stores' as const
 
-/** The backlogs of the projects a Studio holds (`backlog.ts`): `backlog.list`, `.update` and `backlog.changed`. */
-export const STUDIO_BACKLOG_CAPABILITY = 'backlog' as const
-
 /** The web pages a Studio's machine publishes on the tailnet (`shares.list`). */
 export const STUDIO_SHARES_CAPABILITY = 'shares' as const
 
@@ -650,7 +647,6 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_AGENT_SKILLS_CAPABILITY,
   STUDIO_SCHEDULES_CAPABILITY,
   STUDIO_FILE_SYSTEM_CAPABILITY,
-  STUDIO_BACKLOG_CAPABILITY,
   STUDIO_SHARES_CAPABILITY,
   STUDIO_PULL_REQUEST_READS_CAPABILITY,
   STUDIO_PULL_REQUEST_CREATE_CAPABILITY,

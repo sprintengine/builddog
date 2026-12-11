@@ -395,7 +395,7 @@ test('a file changed after the person looked at it is not overwritten', async ()
 test('a machine is asked only when its pairing may read its workspaces', async () => {
   assert.equal(pairingMayReadInstructions(['workspace:read']), true)
   assert.equal(pairingMayReadInstructions(['workspace:operate']), true)
-  assert.equal(pairingMayReadInstructions(['conversation:operate', 'backlog:read']), false)
+  assert.equal(pairingMayReadInstructions(['conversation:operate']), false)
   assert.equal(pairingMayReadInstructions([]), false)
 
   const { a, b } = machines('a', 'b')

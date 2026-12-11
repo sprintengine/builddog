@@ -173,7 +173,6 @@ export type * from './ipc/window'
 export type * from './ipc/pane-popout'
 export type * from './ipc/workspace-backup'
 export type * from './ipc/app'
-export type * from './ipc/backlog'
 
 /** `restarting: false` when the person answered Cancel to the quit question. */
 export type AppRestartResult = { restarting: boolean }

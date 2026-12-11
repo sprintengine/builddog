@@ -115,9 +115,9 @@ import { copy } from '../../shared/copy'
 //
 // The gateway lists the core's tools and every automation tool, the terminal
 // and agent families included; what acts on a screen is the shell's, offered
-// as its toolsets (spec 6.3). Every terminal launch (`agent.launch`,
-// `backlog.work`, a scheduled run, Resume in terminal, a tour's author) goes
-// through the core's launch service, here.
+// as its toolsets (spec 6.3). Every terminal launch (`agent.launch`, a
+// scheduled run, Resume in terminal, a tour's author) goes through the core's
+// launch service, here.
 
 export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requestExit }) => {
   // Its own diagnostics file, so two processes never append to one.
@@ -498,8 +498,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       ...serverAutomationTools(
         createServerGatewayBackends({
           getWorkspaceSyncSnapshot: () => workspaceSyncService.getSnapshot(),
-          // The terminals are this process's: `terminal.*`, `agent.*` and
-          // `backlog.work` launch and read them here.
+          // The terminals are this process's: `terminal.*` and `agent.*`
+          // launch and read them here.
           listTerminalSessions: () => terminals?.runtime.sessions.listTerminals() ?? [],
           ...(terminals
             ? {

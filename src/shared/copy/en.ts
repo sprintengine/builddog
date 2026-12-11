@@ -1196,10 +1196,6 @@ export const en = {
     },
     mobile: {
       control: {
-        // src/main/mobile/control/backlog.ts
-        backlog: {
-          backlogItemPathsMustBe: 'Backlog item paths must be relative markdown paths under backlog/.',
-        },
         // src/main/mobile/control/pull-request.ts
         pullRequest: {
           thatIsNotAGitHub: 'That is not a GitHub pull request address.',
@@ -5588,59 +5584,6 @@ export const en = {
       runningInTheBackground: 'Running in the background',
       theLastWindowClosedAgents:
         'The last window closed; agents, the automations engine and the BuildDog gateway keep running.',
-    },
-    // src/main/backlog-service.ts
-    backlogService: {
-      couldNotReadTheLegacy: (error: unknown) => `Could not read the legacy Backlog sidecar: ${error}`,
-      couldNotMigrateBacklogItem: (relativePath: unknown, error: unknown) =>
-        `Could not migrate Backlog item ${relativePath}: ${error}`,
-      couldNotRemoveTheLegacy: (error: unknown) => `Could not remove the legacy Backlog sidecar: ${error}`,
-      couldNotReadBacklogMetadata: (error: unknown) => `Could not read Backlog metadata: ${error}`,
-      couldNotParseBacklogMetadata: (error: unknown) => `Could not parse Backlog metadata: ${error}`,
-      aBacklogFolderMustBe: 'A backlog folder must be an absolute path.',
-      thatBacklogFolderDoesNot: 'That backlog folder does not exist.',
-      aBacklogFolderMustBe2: 'A backlog folder must be a folder.',
-      aBacklogFolderCannotBe: 'A backlog folder cannot be the workspace itself, or a folder containing it.',
-      backlogItemPathEscapedThe: 'Backlog item path escaped the backlog root.',
-      backlogItem: (normalized: unknown, message: unknown) => `Backlog item ${normalized}: ${message}`,
-      backlogItemDoesNotExist: (normalized: unknown) => `Backlog item ${normalized} does not exist in this workspace.`,
-      enterATitleForThe: 'Enter a title for the new Backlog item.',
-      unknownBacklogIntegrityRepair: 'Unknown Backlog integrity repair operation.',
-      backlogItemDoesNotExist2: (relativePath: unknown) =>
-        `Backlog item ${relativePath} does not exist in this workspace.`,
-      backlogItemContainsNoEmbedded: (relativePath: unknown) =>
-        `Backlog item ${relativePath} contains no embedded NUL bytes.`,
-      backlogItemHasNoValid: (relativePath: unknown) =>
-        `Backlog item ${relativePath} has no valid numeric id to reallocate.`,
-      backlogIdIsNoLonger: (previousNumericId: unknown) => `Backlog id ${previousNumericId} is no longer duplicated.`,
-      enterATitleForThe2: 'Enter a title for the new epic.',
-      enterAValidBacklogItem: 'Enter a valid Backlog item status.',
-      enterAValidBacklogItem2: 'Enter a valid Backlog item type.',
-      enterAValidBacklogItem3: 'Enter a valid Backlog item difficulty.',
-      enterAValidBacklogItem4: 'Enter a valid Backlog item criticality.',
-      enterAValidBacklogItem5: 'Enter a valid Backlog item risk.',
-      enterAValidEpicSlug: 'Enter a valid epic slug.',
-      enterAValidEpicColour: 'Enter a valid epic colour.',
-      enterAValidBacklogPrerequisite: 'Enter a valid Backlog prerequisite list.',
-      enterValidBacklogPrerequisiteSlugs: 'Enter valid Backlog prerequisite slugs.',
-      enterTrueOrFalseFor: 'Enter true or false for the epic ordering mark.',
-      enterAValidBacklogMockup: 'Enter a valid Backlog mockup list.',
-      enterValidBacklogMockupPaths: 'Enter valid Backlog mockup paths (workspace-relative, no “..”).',
-      enterAValidBacklogHighlight: 'Enter a valid Backlog highlight star value.',
-      enterAValidBacklogHighlight2: 'Enter a valid Backlog highlight color.',
-      enterAValidBacklogItem6: 'Enter a valid Backlog item link.',
-      backlogLinkTargetPathsMust: 'Backlog link target paths must stay project-relative.',
-      chooseABacklogLinkTo: 'Choose a Backlog link to remove.',
-      backlogModuleMetadataRequiresA: 'Backlog module metadata requires a module id.',
-      couldNotReadBacklogItem: (detail: unknown) => `Could not read Backlog item: ${detail}`,
-      couldNotWriteBacklogItem: (error: unknown) => `Could not write Backlog item: ${error}`,
-      backlogWorkspaceRootMustBe: 'Backlog workspace root must be an absolute path.',
-      backlogWorkspaceRootIsNot: (error: unknown) => `Backlog workspace root is not accessible: ${error}`,
-      backlogWorkspaceRootMustBe2: 'Backlog workspace root must be an existing folder.',
-      couldNotWriteBacklogMetadata: (error: unknown) => `Could not write Backlog metadata: ${error}`,
-      backlogItemPathsMustBe: 'Backlog item paths must be relative paths under backlog/.',
-      fileNotFound: 'file not found',
-      backlogItem2: (path: string, reason: string) => `Backlog item ${path}: ${reason}`,
     },
     browser: {
       // src/main/browser/browser-control.ts
@@ -11042,10 +10985,6 @@ export const en = {
       workspacesAgentsBranchesAndFiles: 'Workspaces, agents, branches and files.',
       operateWorkspaces: 'Operate workspaces',
       launchAgentsAndOpenWorkspaces: 'Launch agents and open workspaces.',
-      viewBacklog: 'View backlog',
-      itemsEpicsAndTriage: 'Items, epics and triage.',
-      operateBacklog: 'Operate backlog',
-      editAssignAndSetStatus: 'Edit, assign and set status.',
       viewConversations: 'View conversations',
       readChatTranscriptsToolDetails: 'Read chat transcripts, tool details and diffs.',
       operateConversations: 'Operate conversations',
@@ -13107,12 +13046,6 @@ export const en = {
       gatewayNotListening: 'BuildDog gateway not listening',
       runningInTheBackgroundTooltip: (sessions: string, gateway: string) =>
         `BuildDog — running in the background · ${sessions} · ${gateway}`,
-    },
-    backlog: {
-      // src/shared/backlog/durable-links.ts
-      durableLinks: {
-        pullRequest: (repoLabel: string | undefined) => (repoLabel ? `Pull request (${repoLabel})` : 'Pull request'),
-      },
     },
     // src/shared/browser-devices.ts
     browserDevices: {
@@ -15558,8 +15491,6 @@ export const en = {
       // src/server/rpc/studio-phone-reads.ts
       studioPhoneReads: {
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-        aBacklogOnAnSSH: 'A backlog on an SSH machine is not served from here yet.',
-        thatFolderIsNotOne: 'That folder is not one of the projects BuildDog holds.',
       },
       // src/server/rpc/studio-rpc-connection.ts
       studioRpcConnection: {
@@ -16069,12 +16000,6 @@ export const en = {
       agentSettingsDomain: {
         onlyACheckoutOnThis: 'Only a checkout on this computer can be read.',
         theDraftWasStopped: 'The draft was stopped.',
-      },
-    },
-    backlog: {
-      // src/server/backlog/backlog-domain.ts
-      backlogDomain: {
-        thatProjectIsNotOn: 'That project is not on this machine.',
       },
     },
     bootstrap: {

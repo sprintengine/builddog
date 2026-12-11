@@ -115,16 +115,7 @@ import {
   type StudioChatStoresMethodMap,
   type StudioChatStoresTopicMap,
 } from './chat-stores.js'
-import {
-  STUDIO_BACKLOG_FOLDER_METHODS,
-  STUDIO_BACKLOG_METHODS,
-  STUDIO_BACKLOG_TOPICS,
-  STUDIO_SHARES_METHODS,
-  type StudioBacklogFolderMethodMap,
-  type StudioBacklogMethodMap,
-  type StudioBacklogTopicMap,
-  type StudioSharesMethodMap,
-} from './backlog.js'
+import { STUDIO_SHARES_METHODS, type StudioSharesMethodMap } from './shares.js'
 import { STUDIO_PULL_REQUEST_READS_METHODS, type StudioPullRequestReadsMethodMap } from './pull-request-reads.js'
 import { STUDIO_PULL_REQUEST_CREATE_METHODS, type StudioPullRequestCreateMethodMap } from './pull-request-create.js'
 import {
@@ -377,8 +368,6 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioAgentSkillsMethodMap &
   StudioSchedulesMethodMap &
   StudioFileSystemMethodMap &
-  StudioBacklogMethodMap &
-  StudioBacklogFolderMethodMap &
   StudioSharesMethodMap &
   StudioPullRequestReadsMethodMap &
   StudioPullRequestCreateMethodMap &
@@ -934,8 +923,6 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_CHAT_STORES_METHODS,
   ...STUDIO_SCHEDULES_METHODS,
   ...STUDIO_FILE_SYSTEM_METHODS,
-  ...STUDIO_BACKLOG_METHODS,
-  ...STUDIO_BACKLOG_FOLDER_METHODS,
   ...STUDIO_SHARES_METHODS,
   ...STUDIO_PULL_REQUEST_READS_METHODS,
   ...STUDIO_PULL_REQUEST_CREATE_METHODS,
@@ -1011,7 +998,6 @@ export type StudioTopicMap = {
   StudioAgentSkillsTopicMap &
   StudioSchedulesTopicMap &
   StudioFileSystemTopicMap &
-  StudioBacklogTopicMap &
   StudioGitTopicMap &
   StudioWorktreesTopicMap &
   StudioWorkspaceSyncTopicMap &
@@ -1063,7 +1049,6 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_TERMINALS_TOPICS,
   ...STUDIO_AGENT_SETTINGS_TOPICS,
   ...STUDIO_CHAT_STORES_TOPICS,
-  ...STUDIO_BACKLOG_TOPICS,
   ...STUDIO_AGENT_SKILLS_TOPICS,
   ...STUDIO_SCHEDULES_TOPICS,
   ...STUDIO_FILE_SYSTEM_TOPICS,

@@ -77,8 +77,8 @@ export function createStudioAgents(
 ): StudioAgents {
   const services = deps.services ?? createStudioAgentServices()
   const { agentLaunchSettings } = deps
-  // This process's skill installs (a launch's skill, the Backlog's, a
-  // module's) use the manager that knows the CLI plugins.
+  // This process's skill installs (a launch's skill, a module's) use the
+  // manager that knows the CLI plugins.
   setDefaultSkillManager(services.builtinSkills)
   // A discovery pass this process starts itself (after an install, at a
   // launch) probes with the person's own per-CLI commands.

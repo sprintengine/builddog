@@ -51,7 +51,7 @@ test('RemoteTailnetSettingsTab', async () => {
   const DEVICE = {
     id: 'tnd_1',
     name: 'DESKTOP-A1B2C3D',
-    scopes: ['workspace:read', 'workspace:operate', 'backlog:read', 'backlog:operate'],
+    scopes: ['workspace:read', 'workspace:operate'],
     createdAt: '2026-09-01T09:00:00.000Z',
     lastSeenAt: SECONDS_AGO_30,
     lastPeerNode: 'desktop-a1b2c3d.example.ts.net',
@@ -219,7 +219,7 @@ test('RemoteTailnetSettingsTab', async () => {
     assert.equal(host.querySelectorAll('[data-machine]').length, 3, 'this machine, the paired desktop, the phone')
     assert.match(markup, /This device/, 'the self row carries the chip')
     assert.match(markup, /Windows/)
-    assert.match(markup, /4 scopes/, 'the scope count is the row’s one link')
+    assert.match(markup, /2 scopes/, 'the scope count is the row’s one link')
     assert.match(markup, /Live/)
     // Never the word "offline": an asleep machine is not in an error state.
     assert.doesNotMatch(markup, /Offline/)
@@ -231,7 +231,7 @@ test('RemoteTailnetSettingsTab', async () => {
 
   run('the scopes popover names what is missing, and Grant widens the device', async () => {
     const { host, unmount } = await mount()
-    const trigger = buttonNamed(host, /^4 scopes$/)
+    const trigger = buttonNamed(host, /^2 scopes$/)
     assert.ok(trigger, 'the count is a button')
     await act(async () => {
       trigger?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
@@ -260,8 +260,6 @@ test('RemoteTailnetSettingsTab', async () => {
     assert.deepEqual(bridge.scopeCalls.at(-1)?.scopes, [
       'workspace:read',
       'workspace:operate',
-      'backlog:read',
-      'backlog:operate',
       'conversation:read',
       'conversation:operate',
     ])
@@ -287,11 +285,11 @@ test('RemoteTailnetSettingsTab', async () => {
 
     // Not granted: the line carries its own Grant, which adds it alone.
     let { host, unmount } = await mount()
-    let surface = await openScopes(host, /^4 scopes$/)
+    let surface = await openScopes(host, /^2 scopes$/)
     await click(surface?.querySelector('button[aria-label="Grant machine:operate"]'))
     assert.deepEqual(bridge.scopeCalls.at(-1), {
       deviceId: 'tnd_1',
-      scopes: ['workspace:read', 'workspace:operate', 'backlog:read', 'backlog:operate', 'machine:operate'],
+      scopes: ['workspace:read', 'workspace:operate', 'machine:operate'],
     })
     unmount()
 
@@ -299,7 +297,7 @@ test('RemoteTailnetSettingsTab', async () => {
     // one-click Grant fills in the families without dropping it.
     DEVICE.scopes = [...held, 'machine:operate']
     ;({ host, unmount } = await mount())
-    surface = await openScopes(host, /^5 scopes$/)
+    surface = await openScopes(host, /^3 scopes$/)
     assert.equal(surface?.querySelector('button[aria-label="Grant machine:operate"]'), null)
     await click(surface?.querySelector('button[aria-label="Take back machine:operate"]'))
     assert.deepEqual(bridge.scopeCalls.at(-1)?.scopes, held)
@@ -309,8 +307,6 @@ test('RemoteTailnetSettingsTab', async () => {
     assert.deepEqual(bridge.scopeCalls.at(-1)?.scopes, [
       'workspace:read',
       'workspace:operate',
-      'backlog:read',
-      'backlog:operate',
       'conversation:read',
       'conversation:operate',
       'machine:operate',
@@ -349,10 +345,10 @@ test('RemoteTailnetSettingsTab', async () => {
     assert.match(text, /View conversations/)
     assert.match(text, /Operate conversations/)
     assert.match(text, /Operate this machine/)
-    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]').length, 7)
+    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]').length, 5)
     // Standard is the default preset, every scope included (owner ruling
     // 2026-09-10) — so every box is ticked when the dialog opens.
-    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]:checked').length, 7)
+    assert.equal(dialog?.querySelectorAll('input[type="checkbox"]:checked').length, 5)
 
     const create = [...dom.window.document.body.querySelectorAll('button')].find(
       (button) => (button.textContent ?? '').trim() === 'Create link',
@@ -363,8 +359,6 @@ test('RemoteTailnetSettingsTab', async () => {
     assert.deepEqual(bridge.offerCalls.at(-1), [
       'workspace:read',
       'workspace:operate',
-      'backlog:read',
-      'backlog:operate',
       'conversation:read',
       'conversation:operate',
       'machine:operate',

@@ -65,7 +65,6 @@ import type { StudioTerminalFollow, StudioTerminals } from '../terminals/studio-
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
-import type { StudioPhoneReads } from '../backlog/backlog-domain'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { copy } from '../../shared/copy'
@@ -218,8 +217,6 @@ export type StudioRpcConnectionOptions = {
   agentSettings?: StudioAgentSettings
   /** What the Studio keeps beside its chats: the `usageLimits.changed` and `usageLimitResumes.changed` streams. */
   chatStores?: StudioChatStores
-  /** The projects' backlogs: the `backlog.changed` stream. */
-  phoneReads?: StudioPhoneReads
   agentSkills?: StudioAgentSkills
   /** Sync of the agents' instructions: the `agentSync.changed` stream. */
   agentSync?: Pick<AgentSyncService, 'onChanged'>
@@ -1850,7 +1847,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       subscribeFeed(id, 'usageLimits.changed', options.chatStores?.onUsageLimitsChanged ?? null),
     'usageLimitResumes.changed': (id) =>
       subscribeFeed(id, 'usageLimitResumes.changed', options.chatStores?.onUsageLimitResumesChanged ?? null),
-    'backlog.changed': (id) => subscribeFeed(id, 'backlog.changed', options.phoneReads?.backlog.onChanged ?? null),
     'skillSources.updated': (id) =>
       // Held to the local sources this client could name, as `skillSources.checkUpdates` is.
       subscribeFeed(id, 'skillSources.updated', options.agentSkills?.onSourcesUpdated ?? null, (check, asking) =>

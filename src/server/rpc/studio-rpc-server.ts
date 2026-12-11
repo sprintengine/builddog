@@ -65,7 +65,6 @@ import {
   STUDIO_ENVIRONMENT_MACHINE_CAPABILITY,
   STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY,
   STUDIO_CHAT_STORES_CAPABILITY,
-  STUDIO_BACKLOG_CAPABILITY,
   STUDIO_SHARES_CAPABILITY,
   STUDIO_PULL_REQUEST_READS_CAPABILITY,
   STUDIO_AGENT_SKILLS_CAPABILITY,
@@ -116,7 +115,7 @@ import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
 import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
-import type { StudioPhoneReads } from '../backlog/backlog-domain'
+import type { StudioPhoneReads } from '../phone/phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
@@ -242,7 +241,7 @@ export type StudioRpcServerOptions = {
   agentSetup?: StudioAgentSetup
   /** What the Studio keeps beside its chats. Advertised as `chat-stores` only when given. */
   chatStores?: StudioChatStores
-  /** The projects' backlogs, the machine's shares and the pull request reads. Advertised as `backlog`, `shares` and `pull-request-reads` only when given. */
+  /** The machine's shares and the pull request reads. Advertised as `shares` and `pull-request-reads` only when given. */
   phoneReads?: StudioPhoneReads
   /** The skills, design systems and cards the agents are given. Advertised as `agent-skills` only when given; every Studio's core gives them. */
   agentSkills?: StudioAgentSkills
@@ -389,9 +388,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_KNOWLEDGE_BASE_CAPABILITY || options.agentSetup?.knowledgeBases !== undefined) &&
         (capability !== STUDIO_NEW_CHAT_MEMORY_CAPABILITY || options.agentSetup?.newChatMemory !== undefined) &&
         (capability !== STUDIO_CHAT_STORES_CAPABILITY || options.chatStores !== undefined) &&
-        ((capability !== STUDIO_BACKLOG_CAPABILITY &&
-          capability !== STUDIO_SHARES_CAPABILITY &&
-          capability !== STUDIO_PULL_REQUEST_READS_CAPABILITY) ||
+        ((capability !== STUDIO_SHARES_CAPABILITY && capability !== STUDIO_PULL_REQUEST_READS_CAPABILITY) ||
           options.phoneReads !== undefined) &&
         (capability !== STUDIO_AGENT_SKILLS_CAPABILITY || options.agentSkills !== undefined) &&
         (capability !== STUDIO_SCHEDULES_CAPABILITY || options.schedules !== undefined) &&
@@ -514,7 +511,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.runtimes ? { runtimes: options.runtimes } : {}),
         ...(options.agentSettings ? { agentSettings: options.agentSettings } : {}),
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
-        ...(options.phoneReads ? { phoneReads: options.phoneReads } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
@@ -574,7 +570,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.runtimes ? { runtimes: options.runtimes } : {}),
         ...(options.agentSettings ? { agentSettings: options.agentSettings } : {}),
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
-        ...(options.phoneReads ? { phoneReads: options.phoneReads } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),

@@ -379,9 +379,9 @@ test('tailnet-pair-approval', async () => {
     })
     const requestId = asked.ok ? asked.request.id : ''
     const code = asked.ok ? asked.request.comparisonCode : ''
-    const approved = store.approvePairRequest({ id: requestId, scopes: ['backlog:read'], code })
+    const approved = store.approvePairRequest({ id: requestId, scopes: ['conversation:read'], code })
     assert.equal(approved.ok, true)
-    assert.deepEqual(approved.ok ? approved.device.scopes : [], ['backlog:read'], 'exactly what was ticked')
+    assert.deepEqual(approved.ok ? approved.device.scopes : [], ['conversation:read'], 'exactly what was ticked')
     assert.deepEqual(
       approved.ok ? approved.device.origin : null,
       { kind: 'approval', by: '100.64.0.9' },
@@ -472,7 +472,7 @@ test('tailnet-pair-approval', async () => {
 
       const reverse = store.mintDevice({
         name: 'Mac mini',
-        scopes: ['backlog:read'],
+        scopes: ['conversation:read'],
         origin: { kind: 'reverse', by: 'Mac mini' },
       })
       assert.deepEqual(reverse.device.origin, { kind: 'reverse', by: 'Mac mini' })

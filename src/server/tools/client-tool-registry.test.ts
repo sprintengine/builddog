@@ -40,7 +40,7 @@ beforeEach(() => {
   registry = createClientToolRegistry({
     store,
     servedFamilies: () => ['workspace', 'conversation', 'agent'],
-    reservedNames: () => ['backlog-extra'],
+    reservedNames: () => ['reserved-extra'],
     reachOf: (clientId) => reach.get(clientId) ?? 'own',
     startedBy: (conversation) => started.get(`${conversation.workspaceId}/${conversation.agentId}`) ?? null,
     onChange: () => changes++,
@@ -145,13 +145,13 @@ test('an app binds a name on its first offer, and nobody else may take it', () =
 
 test('built-in and reserved names are the shell’s, and a name Studio serves is no one’s', () => {
   const app = connect('game-app')
-  for (const name of ['browser', 'canvas', 'studio', 'backlog-extra']) {
+  for (const name of ['browser', 'canvas', 'studio', 'reserved-extra']) {
     const refused = registry.offer(app.connectionId, toolset(name))
     assert.deepEqual([name, refused.ok ? null : refused.code], [name, 'reserved_name'])
   }
   const shell = connect('owner', { shell: 'all' })
   assert.equal(registry.offer(shell.connectionId, toolset('browser')).ok, true)
-  assert.equal(registry.offer(shell.connectionId, toolset('backlog')).ok, true)
+  assert.equal(registry.offer(shell.connectionId, toolset('schedule')).ok, true)
   const served = registry.offer(shell.connectionId, toolset('workspace'))
   assert.equal(served.ok ? null : served.code, 'reserved_name')
   // A web client may offer the canvas and nothing else of the shell's.
@@ -644,7 +644,7 @@ test('the shell’s reserved toolsets do not count against a connection’s boun
   // The WSL front door offers a server the shell's six and the Windows side's
   // own families: more reserved names than the bound holds.
   const shell = connect('owner', { shell: 'all' })
-  const reserved = ['browser', 'canvas', 'editor', 'tour', 'terminal', 'backlog', 'schedule', 'cli', 'module']
+  const reserved = ['browser', 'canvas', 'editor', 'tour', 'terminal', 'subagent', 'schedule', 'cli', 'module']
   for (const name of reserved) assert.equal(registry.offer(shell.connectionId, toolset(name)).ok, true, name)
   for (let index = 0; index < 8; index++)
     assert.equal(registry.offer(shell.connectionId, toolset(`set-${index}`)).ok, true)

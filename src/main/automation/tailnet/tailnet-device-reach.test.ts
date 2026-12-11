@@ -40,8 +40,6 @@ const CHAT_READ = ['conversation:read', 'conversation:operate'] as const
 const CHAT_OPERATE = ['conversation:operate'] as const
 const WORKSPACE = ['workspace:read', 'workspace:operate'] as const
 const WORKSPACE_OPERATE = ['workspace:operate'] as const
-const BACKLOG_READ = ['backlog:read', 'backlog:operate'] as const
-const BACKLOG_OPERATE = ['backlog:operate'] as const
 
 const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // The connection itself, and whether this Studio needs updating: any authenticated grant.
@@ -207,11 +205,8 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // the device opens and starts a new chat there.
   'newChatMemory.get': WORKSPACE,
   'newChatMemory.set': WORKSPACE_OPERATE,
-  // The phone's Backlog and Web: the projects' backlogs on the pairing's own
-  // backlog scopes, the machine's shares on a workspace read, and a pull
+  // The phone's Web: the machine's shares on a workspace read, and a pull
   // request read in full where the old command lane allowed it (operate).
-  'backlog.list': BACKLOG_READ,
-  'backlog.update': BACKLOG_OPERATE,
   'shares.list': WORKSPACE,
   'pullRequests.detail': WORKSPACE_OPERATE,
   'pullRequests.diff': WORKSPACE_OPERATE,
@@ -274,7 +269,6 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'usageLimitResumes.changed': CHAT_READ,
   'pullRequests.changed': WORKSPACE,
   'schedules.changed': WORKSPACE,
-  'backlog.changed': BACKLOG_READ,
   'canvas.board': WORKSPACE,
   'canvas.openRequests': WORKSPACE,
   'extension.events': CHAT_READ,
@@ -677,17 +671,6 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
         ],
       ],
       [
-        'a project’s backlog by its folder on this machine: an owner’s; a device reads and triages backlogs by token (backlog.list, backlog.update)',
-        [
-          'backlog.location',
-          'backlog.setRoot',
-          'backlog.ensureRecords',
-          'backlog.ensureIds',
-          'backlog.edit',
-          'backlog.createEpic',
-        ],
-      ],
-      [
         'the desktop’s own windows’ workspace registry, its backup and the folders of chats without a project: an owner’s; a device reads workspaces.list and changes a chat by the conversation lifecycle methods',
         [
           'workspaceSync.snapshot',
@@ -913,7 +896,7 @@ test('a device paired without machine:operate is never an owner, whatever famili
 })
 
 test('a read-only device follows chats and reads workspaces, and drives, starts or changes nothing', () => {
-  const readOnly: TailnetScope[] = ['workspace:read', 'backlog:read', 'conversation:read']
+  const readOnly: TailnetScope[] = ['workspace:read', 'conversation:read']
   const reach = reachOf(grantOf(readOnly))
   assert.deepEqual(reach, expectedReach(readOnly))
   for (const method of [
@@ -923,7 +906,6 @@ test('a read-only device follows chats and reads workspaces, and drives, starts 
     'uploads.begin',
     'schedules.create',
     'schedules.runNow',
-    'backlog.update',
     'pullRequests.detail',
   ])
     assert.ok(!reach.methods.includes(method), method)

@@ -252,10 +252,10 @@ studio.registerMcpTools([
 - Tool names are lower-case letters, digits and underscores. They are a public
   contract: keep them stable, in a family of your own named for the extension
   (`decisions_record`, `decisions_list`). The gateway serves names verbatim. A
-  name that matches a core tool (`backlog_list`), falls in a shell family
+  name that matches a core tool (`workspace_list`), falls in a shell family
   (`browser`, `canvas`, `editor`, `tour`, `terminal`) or matches another
   extension's tool is a registration error naming the conflict. Keep out of
-  the core families too (`agent`, `backlog`, `cli`, `conversation`,
+  the core families too (`agent`, `cli`, `conversation`,
   `extension`, `local_server`, `marketplace`, `module`, `pull_request`,
   `schedule`, `tailnet`, `workspace`, `worktree`, `studio`, `sprintengine`,
   `app`): new core tools land there.

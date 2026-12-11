@@ -3,7 +3,7 @@ import { test } from 'vitest'
 import { parseFilesView } from '../../github/pull-request-detail-read'
 import type { PullRequestWatchRead } from '../../github/pull-request-watch-read'
 import { STUDIO_PULL_REQUEST_READS_METHODS } from '../../../../packages/studio-protocol/src/public'
-import { createStudioPhoneReads } from '../../../server/backlog/backlog-domain'
+import { createStudioPhoneReads } from '../../../server/phone/phone-reads'
 import { buildPullRequestDetail, fileDiffSection, pageFileDiff, type MobileControlPullRequestReader } from './pull-request'
 import { STUDIO_PULL_REQUEST_READ_LIMITS } from '../../../../packages/studio-protocol/src/public'
 
@@ -152,7 +152,7 @@ test('pull request reads are validated, and answered afresh each time', async ()
   assert.equal(diff({ url: URL, path: 'f', offset: 3 }).ok, true)
 
   const reader = fakeReader()
-  const reads = createStudioPhoneReads({ roots: () => [], pullRequests: reader })
+  const reads = createStudioPhoneReads({ pullRequests: reader })
   const first = await reads.pullRequest(URL)
   assert.equal(first.ok ? first.value.number : null, 42)
   // Asked again, it is read again: nothing is kept.
@@ -170,7 +170,7 @@ test('a pull request read that could not be made is refused in words', async () 
     ...fakeReader(),
     summary: async () => ({ settled: false, reason: 'rate-limited' }),
   }
-  const result = await createStudioPhoneReads({ roots: () => [], pullRequests: reader }).pullRequest(URL)
+  const result = await createStudioPhoneReads({ pullRequests: reader }).pullRequest(URL)
   assert.equal(result.ok ? null : result.code, 'unavailable')
   assert.match(result.ok ? '' : result.message, /rate limit/)
 })
