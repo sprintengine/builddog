@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { createChatLifecycleApi, type ChatLifecycleApi } from "../../api/chatLifecycle";
+import { createChatLifecycleApi, type ChatChange, type ChatLifecycleApi } from "../../api/chatLifecycle";
 import { chatOffersNow, useChatOffersOf, type PhoneChatOffers } from "../../api/chatOffers";
 import { createDesktopConversationsApi, watchDesktopChatList, type ConversationApi } from "../../api/desktopConversations";
 import { createTailnetWorkspacesApi, type DesktopWorkspace, type WorkspacesApi } from "../../api/tailnetWorkspaces";
@@ -181,6 +181,13 @@ export interface ChatsValue {
    * that is `movable`.
    */
   moveChat: (row: ChatListRow, project: { folderPath: string; projectName: string }) => Promise<boolean>;
+  /**
+   * Stars the chat, picks its highlight colour, switches its Auto-settle or
+   * Auto compact, or renames it on its desktop, as the desktop's row menu
+   * does. Every device lists the change once read again. A refusal says why
+   * in a toast. Only for a row that is `settleable`.
+   */
+  changeChat: (row: ChatListRow, change: ChatChange) => Promise<boolean>;
   /**
    * Tells the chat's desktop the chat is on screen, when a stamp is due
    * (`visitStampDue`): `turnEndedAt` is when this phone last saw a turn end
@@ -860,6 +867,24 @@ export function ChatsProvider({
     },
     [lifecycleFor, refresh],
   );
+  const changeChat = useCallback(
+    async (row: ChatListRow, change: ChatChange) => {
+      const api = lifecycleFor(row.deviceId);
+      if (!api || !row.settleable) return false;
+      const result = await api.change(row.thread.workspaceId, change).catch(() => null);
+      if (result?.ok) {
+        void refresh();
+        return true;
+      }
+      toastRef.current.show({
+        title: copy.phone.conversations.chatsContext.couldnTChange(chatRowTitle(row).title),
+        message: result?.message ?? copy.phone.conversations.chatsContext.theDesktopDidNotAnswer,
+        tone: "error",
+      });
+      return false;
+    },
+    [lifecycleFor, refresh],
+  );
   const visitChat = useCallback(
     (chat: { deviceId: string; workspaceId: string }, trigger: VisitTrigger, turnEndedAt: number | null = null) => {
       const key = chatWorkspaceKey({ deviceId: chat.deviceId, thread: { workspaceId: chat.workspaceId } });
@@ -994,6 +1019,7 @@ export function ChatsProvider({
       snoozeChat,
       markUnreadChat,
       moveChat,
+      changeChat,
       visitChat,
       chatGrouping,
       setChatGrouping,
@@ -1027,6 +1053,7 @@ export function ChatsProvider({
       snoozeChat,
       markUnreadChat,
       moveChat,
+      changeChat,
       visitChat,
       chatGrouping,
       setChatGrouping,

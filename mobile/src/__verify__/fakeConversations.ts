@@ -357,6 +357,9 @@ export const fakeLifecycleApi: ChatLifecycleApi = {
   async move(workspaceId, folder) {
     return { ok: true, data: { workspaceId, folderPath: folder, project: folder } };
   },
+  async change(workspaceId) {
+    return { ok: true, data: { workspaceId } };
+  },
 };
 
 let sequence = 0;
