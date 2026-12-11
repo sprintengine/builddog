@@ -14,6 +14,8 @@ const { createConversationCacheStore } = localRequire(
   "../../storage/conversationCacheModel.js",
 );
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+/** Past the wait of the write after a snapshot or a fence, which lets the screen draw first. */
+const drawn = () => new Promise((resolve) => setTimeout(resolve, 350));
 const thread = (agentId = "a") => ({
   workspaceId: "w",
   agentId,
@@ -43,7 +45,9 @@ function fixture(options = {}) {
   let cursor = 0,
     selected = thread(),
     serial = 0,
-    holdUpdate = null;
+    holdUpdate = null,
+    rendering = false,
+    again = false;
   let list = async () => [];
   const store = createConversationCacheStore({
     keys: async () => [...files.keys()],
@@ -69,6 +73,7 @@ function fixture(options = {}) {
         (next) => {
           slots[i].value =
             typeof next === "function" ? next(slots[i].value) : next;
+          if (rendering) again = true;
         },
       ];
     },
@@ -205,10 +210,19 @@ function fixture(options = {}) {
     deviceToken: "test-token",
     ...(options.scopes ? { tailnetScopes: options.scopes } : {}),
   };
+  // A state set while rendering renders again before anything is shown, as
+  // React does, and the effects of the pass that was thrown away never run.
   const render = (next = selected) => {
     selected = next;
-    cursor = 0;
-    const result = module.exports.usePhoneConversation(session, selected);
+    let result;
+    do {
+      again = false;
+      effects.length = 0;
+      cursor = 0;
+      rendering = true;
+      result = module.exports.usePhoneConversation(session, selected);
+      rendering = false;
+    } while (again);
     while (effects.length) effects.shift()();
     return result;
   };
@@ -251,7 +265,7 @@ test("raw streamed snapshots do not duplicate coalesced cached text, including p
     type: "event",
     event: event(4, "content_delta", { text: "c" }),
   });
-  await settle();
+  await drawn();
   await h.render().queueSend("next");
   const cached = await h.store.load("a");
   assert.equal(
@@ -471,6 +485,8 @@ test("the fence's generation and cursor are cached and a reopened conversation r
   frames.onFrame(snapshotFrame([event(2, "user_message", { text: "hi" }), event(3, "turn_completed")], "gen-1"));
   frames.onFrame({ type: "synchronized", seq: 3, generation: "gen-1" });
   await settle();
+  assert.equal(await h.store.load("a"), null, "the write waits for the screen to draw what came");
+  await drawn();
   let cached = await h.store.load("a");
   assert.equal(cached.lastSeq, 3);
   assert.equal(cached.generation, "gen-1");
@@ -501,7 +517,7 @@ test("a reset from a new log generation drops the cached transcript and cursor",
   await settle();
   frames.onFrame(snapshotFrame([event(1, "user_message", { text: "new log" })], "gen-2"));
   frames.onFrame({ type: "synchronized", seq: 1, generation: "gen-2" });
-  await settle();
+  await drawn();
   const cached = await h.store.load("a");
   assert.deepEqual(cached.events.map((item) => item.payload.text), ["new log"]);
   assert.equal(cached.lastSeq, 1);
@@ -666,7 +682,7 @@ test("a streaming reply is written once per window, and leaving the chat writes 
   await settle();
   const frames = h.connections[0].handlers;
   frames.onFrame(snapshotFrame([event(1, "user_message", { text: "hi" }), event(2, "turn_started", { turnId: "t" })], "gen-1"));
-  await settle();
+  await drawn();
   const delta = (seq, text) => frames.onFrame({ type: "event", event: event(seq, "content_delta", { turnId: "t", text }) });
   delta(3, "one ");
   await settle();
@@ -683,6 +699,70 @@ test("a streaming reply is written once per window, and leaving the chat writes 
     cached.events.filter((item) => item.type === "content_delta").map((item) => item.payload.text).join(""),
     "one two three",
   );
+  h.unmount();
+});
+test("a snapshot is written once the screen has drawn it, and leaving first still writes it with its receipts", async () => {
+  const h = fixture();
+  h.render();
+  await settle();
+  const frames = h.connections[0].handlers;
+  frames.onFrame({ type: "synchronized", seq: 0, generation: "gen-1" });
+  await drawn();
+  const id = await h.render().queueSend("hello");
+  frames.onFrame(snapshotFrame([event(1, "user_message", { text: "hello", commandId: id })], "gen-1"));
+  await settle();
+  let cached = await h.store.load("a");
+  assert.equal(cached.events.length, 0, "nothing is written while the snapshot is drawn");
+  assert.equal(cached.pending.length, 1);
+  h.unmount();
+  await settle();
+  await settle();
+  cached = await h.store.load("a");
+  assert.equal(cached.lastSeq, 1, "leaving the chat writes the snapshot that waited");
+  assert.equal(cached.pending.length, 0, "and the receipt that waited with it");
+});
+test("a chat given in place of another draws as itself on its first render, with nothing kept from the one before", async () => {
+  const h = fixture();
+  const said = (view) => view.rows.flatMap((row) => (typeof row.text === "string" ? [row.text] : []));
+  h.render(thread("b"));
+  await settle();
+  h.connections.at(-1).handlers.onFrame(snapshotFrame([event(1, "user_message", { text: "in b" })], "gen-b"));
+  await settle();
+  h.render(thread("a"));
+  await settle();
+  const a = h.connections.at(-1).handlers;
+  a.onFrame(snapshotFrame([event(1, "user_message", { text: "in a" })], "gen-a"));
+  a.onState("live");
+  await settle();
+  assert.equal(h.render().state, "live");
+  const opened = h.connections.length;
+  // The first render for b, before any effect has run.
+  const view = h.render(thread("b"));
+  assert.deepEqual(said(view), ["in b"]);
+  assert.equal(view.state, "connecting");
+  assert.equal(view.effectiveThread.agentId, "b");
+  assert.equal(h.connections.length, opened + 1);
+  // A change to the thread's phase is not another chat, and does not open it again.
+  h.render({ ...thread("b"), phase: "running" });
+  assert.equal(h.connections.length, opened + 1);
+  h.unmount();
+});
+test("a snapshot that replays sessions the chat's listed row already covers reads no list, and a newer one does", async () => {
+  const h = fixture();
+  let reads = 0;
+  h.list(async () => {
+    reads++;
+    return [thread()];
+  });
+  h.render({ ...thread(), lastSeq: 2 });
+  await settle();
+  const frames = h.connections[0].handlers;
+  frames.onFrame(snapshotFrame([event(1, "session_started"), event(2, "user_message", { text: "hi" })], "gen-1"));
+  await settle();
+  assert.equal(reads, 0);
+  frames.onFrame(snapshotFrame([event(3, "session_updated")], "gen-1", false));
+  await settle();
+  assert.equal(reads, 1);
   h.unmount();
 });
 test("a turn's end is written at once, with the deltas waiting before it", async () => {
