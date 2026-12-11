@@ -374,9 +374,8 @@ test('WorkspaceSidebar.allChats', async () => {
         'the chat head wears the mark of the CLI it rides',
       )
 
-      // A chat's pull request sits on its chat's line, just after the agent's
-      // mark, not on a line of its own above it. One an agent that is gone
-      // opened in the same chat is not this line's, and keeps a line of its own.
+      // A chat's pull requests are not drawn on its row at all (owner,
+      // 2026-12-10): the card lists them, and the row keeps to its title.
       terminalAnswer = []
       const opened = (number: number, title: string): StudioPullRequest => ({
         url: `https://github.com/acme/apples/pull/${number}`,
@@ -420,22 +419,10 @@ test('WorkspaceSidebar.allChats', async () => {
         await new Promise((resolve) => setTimeout(resolve, 300))
       })
       await settle()
-      const chatLine = rowFor('Alpha').querySelector('[data-peek-session="conversation-1"]')
-      const mark = chatLine?.querySelector('[data-pull-request-mark]')
-      assert.ok(mark, 'the mark is on the chat line')
-      assert.equal(mark?.getAttribute('data-pull-request-mark'), 'https://github.com/acme/apples/pull/144', 'its own')
-      const agentMark = chatLine?.querySelector('[aria-label="Claude Code chat"]')
-      assert.ok(
-        agentMark && agentMark.compareDocumentPosition(mark!) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
-        'just after the agent that opened it',
-      )
-      const marks = [...rowFor('Alpha').querySelectorAll('[data-pull-request-mark]')].map((node) =>
-        node.getAttribute('data-pull-request-mark'),
-      )
-      assert.deepEqual(
-        marks.sort(),
-        ['https://github.com/acme/apples/pull/144', 'https://github.com/acme/apples/pull/90'],
-        'each drawn once: the chat’s on its line, the earlier agent’s on the row’s own',
+      assert.equal(
+        rowFor('Alpha').querySelector('[data-pull-request-mark]'),
+        null,
+        'the row draws no pull request mark: its card lists them',
       )
 
       // A chat babysitting its pull request: between turns its line says what

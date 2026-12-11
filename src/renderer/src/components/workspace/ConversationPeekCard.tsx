@@ -9,7 +9,7 @@ import type { AgentCli } from '../../../../shared/workspace'
 import type { SessionContextUsage } from '../../../../shared/electron-api'
 import { PULL_REQUEST_TONE_VAR, pullRequestTone, type BranchPullRequest } from '../../../../shared/git/pull-request'
 import type { StudioLocalServer } from '../../../../../packages/studio-protocol/src/public'
-import { PullRequestPeekMark, openPullRequestExternally, pullRequestMenuGroups } from './PullRequestMark'
+import { openPullRequestExternally, pullRequestMenuGroups } from './PullRequestMark'
 import { localServerStateWord } from './LocalServersMenu'
 import { labelForCliRuntime } from './newWorkspace/cliRuntimeOptions'
 import { formatTokenCount } from '../../utils/tokenFormat'
@@ -182,7 +182,7 @@ function LiveCorner({ status, activeSubagents }: { status: ConversationPeekStatu
   const label = working && activeSubagents > 0 ? `${activeSubagents} running` : status.label
   return (
     <span
-      className={`ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap text-meta ${
+      className={`flex items-center gap-1 whitespace-nowrap text-meta ${
         status.kind === 'idle' ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-muted)]'
       }`}
     >
@@ -517,16 +517,15 @@ export function ConversationPeekCard({
   const MachineGlyph = place?.machine ? MACHINE_GLYPH[place.machine.kind] : null
   return (
     <>
-      <div className="flex items-center gap-2 px-3 pb-1.5 pt-2.5">
-        {/* The name in full is what the row's own truncation tooltip used to
-            show; this header takes that job, which is how the row keeps to one
-            hover surface at a time. */}
-        <TruncatedText
-          as="span"
-          text={identity.name}
-          className="min-w-0 flex-1 text-heading font-semibold text-[color:var(--text-strong)]"
-        />
-        <PullRequestPeekMark pullRequests={agent.pullRequests} now={now} />
+      {/* The name in full, wrapping rather than cut: the card is where a
+          title too long for its row is read (owner, 2026-12-10). What the chat
+          is doing sits on the line below, so nothing on the title's line
+          competes with it for width. The pull requests are listed further
+          down, so the header no longer repeats them. */}
+      <div className="flex flex-col gap-0.5 px-3 pb-1.5 pt-2.5">
+        <span className="min-w-0 break-words text-heading font-semibold text-[color:var(--text-strong)]">
+          {identity.name}
+        </span>
         {identity.status ? <LiveCorner status={identity.status} activeSubagents={agent.activeSubagents} /> : null}
       </div>
 

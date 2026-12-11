@@ -268,7 +268,7 @@ export { KbdChord } from './KbdChord'
 export { SkillMark } from './SkillMark'
 export type { SkillLogo } from './SkillMark'
 export { StarGlyph } from './StarGlyph'
-export { Tooltip } from './Tooltip'
+export { Tooltip, TooltipsSuppressed } from './Tooltip'
 export { TruncatedText } from './TruncatedText'
 export type { Tone, StatusTone } from './tokens'
 export {

@@ -1,5 +1,5 @@
 // The small pieces a sidebar row is built from: the shelf fold row, the
-// attention pulse, row tooltips, the machine and schedule marks, the project
+// attention pulse, the machine and schedule marks, the project
 // line, the branch chip, the working timer and the number key's hint.
 
 import { KbdChord, LinkButton, MachineGlyph, MachineKindGlyph, RowButton, Tooltip, TruncatedText } from '../../ui'
@@ -8,7 +8,7 @@ import { useChatJumpHint } from './chatJumpHints'
 import { machineNameOf, type MachineRef } from '../../../../../shared/machine-identity'
 import { useMachineIdentity, useMachineName } from '../../../hooks/useMachineIdentity'
 import { useChangePulse } from '../../../hooks/useChangePulse'
-import React, { createContext, useContext, useState } from 'react'
+import React, { useState } from 'react'
 import { shortMachineName } from '../../remote/machineRowModel'
 import { FolderTypeIcon, GitBranchGlyph, NoProjectGlyph, ScheduleGlyph } from '../../AppIcons'
 import { projectlessScopeOf } from '../../../../../shared/projectless-chats'
@@ -162,42 +162,6 @@ export function AttentionPulse({
  * tick relaxes to 30s once the turn is past a minute and the seconds stop
  * mattering.
  */
-// Two hover surfaces over one row is one too many (owner, 2026-09-09).
-//
-// A chat row already opens the conversation peek from a hover anywhere on it,
-// and the card says what the row's own tooltips were saying: how much changed,
-// how long it has been idle, what the agent is doing. Dwelling on the row while
-// scrolling past it fired BOTH, and the tooltip — wider than the row and
-// positioned over its neighbours — landed on top of the card that was arriving
-// to answer the same question.
-//
-// So the row's readings carry `RowTooltip`, which is the kit's Tooltip
-// everywhere except inside a row that opens a card, where it is the trigger's
-// own wrapper and nothing else. This is the 2026-09-07 title ruling continued:
-// where there IS a card, the card is the surface; where there is not, every one
-// of these tooltips still opens exactly as it did.
-//
-// Not everything on the row is in here. A glyph whose ONLY meaning is its label
-// — the machine mark, the provider mark, "Directory removed" — keeps the kit's
-// Tooltip outright, because suppressing it would leave a drawing that says
-// nothing and a card that never mentions it.
-// Exported for `WorkspaceSidebar.rowTooltips.test.tsx`, as the row's other
-// pieces are: the rule is one line of behaviour and it is tested directly.
-export const RowTooltipsSuppressed = createContext(false)
-
-export function RowTooltip({ children, ...props }: React.ComponentProps<typeof Tooltip>) {
-  const suppressed = useContext(RowTooltipsSuppressed)
-  if (!suppressed) return <Tooltip {...props}>{children}</Tooltip>
-  // The same wrapper the kit renders, so suppressing a tooltip never moves the
-  // thing it was wrapping: Tooltip's own span is `relative` plus the caller's
-  // wrapperClassName, defaulting to `inline-flex`.
-  return (
-    <span role={props.wrapperRole} className={`relative ${props.wrapperClassName ?? 'inline-flex'}`}>
-      {children}
-    </span>
-  )
-}
-
 /** A machine other than this one, as a row knows it: who it is, and what to call it. */
 export type RowMachine = { ref: MachineRef | null; name: string }
 
@@ -279,9 +243,9 @@ export function RemoteLastKnownMark({
       className="inline-flex shrink-0 items-center gap-1 text-meta tabular-nums text-[color:var(--text-subtle)]"
       data-remote-last-known={lastKnown.reason}
     >
-      <RowTooltip content={words.detail} placement="bottom" wrapperClassName="inline-flex shrink-0 items-center">
+      <Tooltip content={words.detail} placement="bottom" wrapperClassName="inline-flex shrink-0 items-center">
         <span aria-hidden="true">{words.text}</span>
-      </RowTooltip>
+      </Tooltip>
       <span className="sr-only">{words.spoken}</span>
       {pairAgain ? (
         <>
@@ -487,7 +451,7 @@ export function BranchChip({
   tooltip?: string
 }) {
   return (
-    <RowTooltip
+    <Tooltip
       content={
         tooltip ??
         (cwd
@@ -515,7 +479,7 @@ export function BranchChip({
         <TruncatedText as="span" text={branch} className="min-w-0" />
         {worktree ? <span className="sr-only">{copy.workspace.sidebar.rowParts.worktree2}</span> : null}
       </span>
-    </RowTooltip>
+    </Tooltip>
   )
 }
 

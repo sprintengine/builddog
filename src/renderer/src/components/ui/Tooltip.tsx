@@ -1,4 +1,13 @@
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 export type TooltipChildProps = {
@@ -176,6 +185,15 @@ function pointerSteeredFocus(target: EventTarget): boolean {
   return doc?.documentElement?.dataset.focusSource === 'pointer'
 }
 
+/**
+ * Holds every tooltip inside it shut, the way `suppressed` holds one. For a
+ * surface that has a hover card of its own: a sidebar chat row opens the
+ * conversation peek, and a tooltip on any of its parts would be a second
+ * thing appearing under the same pointer (owner, 2026-12-10). The triggers
+ * still render in their own wrappers, so nothing on the row moves.
+ */
+export const TooltipsSuppressed = createContext(false)
+
 export function Tooltip({
   content,
   placement = 'top',
@@ -186,9 +204,10 @@ export function Tooltip({
   wrapperClassName,
   wrapperRole,
   layer = 'popover',
-  suppressed = false,
+  suppressed: suppressedProp = false,
   shouldOpen,
 }: TooltipProps) {
+  const suppressed = useContext(TooltipsSuppressed) || suppressedProp
   const id = useId()
   const [open, setOpen] = useState(false)
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null)

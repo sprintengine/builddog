@@ -306,9 +306,11 @@ visible there, and the line says nothing rather than undercount.
 Built on `fix/pull-request-marks`. Recorded here as decisions already taken,
 because D8 changes where part of this lives.
 
-- **One mark per chat, on that chat's own row.** Green while open, violet once
-  merged. A pull request closed without merging is not drawn on the row; the
-  peek menu still lists it.
+- **A chat's pull requests are on its card, not its row** (owner ruling
+  2026-12-10, replacing one mark per row). The sidebar row keeps to its
+  title, its branch and what its agent is doing; hovering it opens the
+  conversation peek, which lists every pull request the chat opened. A
+  watched one still says on the row what it waits on.
 - **A project's open count appears once.** It is on the tree's folder header
   only, and no longer on every row's project line in the flat list, where each
   chat wore it and read as having an open pull request of its own.
