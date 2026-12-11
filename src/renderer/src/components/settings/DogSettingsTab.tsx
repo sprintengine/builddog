@@ -1,10 +1,11 @@
-// Settings ▸ Dog: the model Dog's chat starts on, the size above which his
-// chat compacts before its cache expires, and what he may do without asking.
+// Settings ▸ Dog: the model Dog's chat runs on, and the size above which his
+// chat compacts before its cache expires. He has full permissions, so there
+// is nothing to switch on or off here.
 //
 // The settings are the window's own BuildDog's (`AgentLaunchSettings.dog`),
-// read and followed here as that BuildDog serves them, because it holds Dog's
-// tool calls to them with no window open. A BuildDog from before Dog keeps
-// none, and the page says so.
+// read and followed here as that BuildDog serves them, because it reads them
+// with no window open. A BuildDog from before Dog keeps none, and the page
+// says so.
 
 import { useEffect, useMemo, useState, type JSX } from 'react'
 
@@ -14,7 +15,6 @@ import {
   DOG_COMPACT_FLOOR_MIN,
   dogDefaultModel,
   effectiveDogSettings,
-  type DogSwitch,
 } from '../../../../shared/dog'
 import { conversationProviderForCli } from '../../../../shared/conversation-harness'
 import type { AgentCli } from '../../../../shared/workspace'
@@ -25,16 +25,10 @@ import { showToast } from '../../store/toastStore'
 import { isImeKey } from '../../utils/imeKey'
 import { CliModelPickerButton, Input } from '../ui'
 import { selectAgentCliCatalog } from '../workspace/newWorkspace/cliRuntimeOptions'
-import { SettingCard, SettingsRow, SettingsSectionTitle, SettingToggle } from './SettingsAtoms'
+import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
 const words = copy.settings.dogSettingsTab
-
-const SWITCH_LABELS: ReadonlyArray<[DogSwitch, string]> = [
-  ['startAgents', words.startAgents],
-  ['messageChats', words.messageOtherChats],
-  ['stopChats', words.stopChats],
-]
 
 export function DogSettingsTab(): JSX.Element {
   const [served, setServed] = useState<boolean | null>(null)
@@ -91,25 +85,12 @@ export function DogSettingsTab(): JSX.Element {
           onCommit={(compactFloorTokens) => update({ compactFloorTokens })}
         />
       </SettingCard>
-      <SettingsSectionTitle>{words.withoutAsking}</SettingsSectionTitle>
-      <SettingCard>
-        {SWITCH_LABELS.map(([key, label]) => (
-          <SettingToggle key={key} label={label} enabled={settings[key]} onChange={(on) => update({ [key]: on })} />
-        ))}
-      </SettingCard>
     </section>
   )
 }
 
 function effectiveNulls(settings: DogSettings | undefined): DogSettings {
-  return {
-    model: null,
-    compactFloorTokens: null,
-    startAgents: null,
-    messageChats: null,
-    stopChats: null,
-    ...settings,
-  }
+  return { enabled: null, model: null, compactFloorTokens: null, ...settings }
 }
 
 function DogModelRow({

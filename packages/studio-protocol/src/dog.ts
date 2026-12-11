@@ -9,10 +9,10 @@ import { STUDIO_DOG_CAPABILITY } from './handshake.js'
 // chat after a restart.
 //
 // His settings ride in the launch settings (`AgentLaunchSettings.dog`),
-// because the Studio reads them with no window open: the model his chat starts
-// on, the size above which his chat compacts before its cache goes cold, and
-// what he may do without asking. The Studio holds him to them where his tool
-// calls are handled, not only in his prompt.
+// because the Studio reads them with no window open: whether he is turned on,
+// the model his chat runs on, and the size above which his chat compacts
+// before its cache goes cold.
+// He has full permissions, so there is nothing else to choose.
 
 /**
  * Dog's settings. Each member is null until someone chooses, and then reads as
@@ -20,18 +20,19 @@ import { STUDIO_DOG_CAPABILITY } from './handshake.js'
  */
 export type DogSettings = {
   /**
-   * The CLI and model his chat starts on; null for the default, chosen when the
-   * chat is made. An empty `model` is the CLI's own default.
+   * Whether Dog is turned on. A window writes it from its own Dog switch
+   * (Settings ▸ Appearance), so that the Studio can refuse `dog.message` while
+   * he is off. Null reads as off.
+   */
+  enabled: boolean | null
+  /**
+   * The CLI and model his chat runs on; null for the default, chosen when the
+   * chat is made. An empty `model` is the CLI's own default. A change moves
+   * his existing chat to the model when it names the CLI that the chat runs on.
    */
   model: { cli: string; model: string } | null
   /** Compact his idle chat before its cache expires once it is larger than this many tokens. */
   compactFloorTokens: number | null
-  /** Start agents and chats without asking. */
-  startAgents: boolean | null
-  /** Send messages to other chats without asking. */
-  messageChats: boolean | null
-  /** Stop other chats' turns, and put chats away, without asking. */
-  stopChats: boolean | null
 }
 
 /** Where Dog's chat is on the Studio that answered, and whether this call made it. */

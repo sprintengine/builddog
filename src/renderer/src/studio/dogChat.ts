@@ -4,6 +4,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { getCurrentWorkspaceWindowIdForSlice } from '../store/slices/workspacesSlice'
+import { agentSettingsApi } from './agentSettings'
 import { windowStudioClient } from './windowStudioClient'
 
 // Dog's chat, as the window opens it: asked of the window's own BuildDog
@@ -37,6 +38,15 @@ export async function windowOpensDog(): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/**
+ * Tell the window's own BuildDog whether Dog is turned on (`DogSettings.enabled`).
+ * A BuildDog from before the setting drops it, and a window that may not
+ * write settings is refused; neither is worth a notice.
+ */
+export function tellStudioDogIs(on: boolean): void {
+  agentSettingsApi.launchSettingsUpdate({ dog: { enabled: on } }).catch(() => undefined)
 }
 
 /**

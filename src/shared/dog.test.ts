@@ -6,11 +6,9 @@ import {
   DOG_COMPACT_FLOOR_MAX,
   DOG_COMPACT_FLOOR_MIN,
   applyDogSettingsPatch,
-  dogApprovesUnasked,
   dogDefaultModel,
   dogFolderIn,
   dogInstruction,
-  dogSwitchForTool,
   effectiveDogSettings,
   isDogFolder,
   normalizeDogSettings,
@@ -18,7 +16,7 @@ import {
 } from './dog'
 import { PINNED_MODELS } from './cli-model-catalog'
 
-// Dog's settings, the switches that his tool calls answer to, and his prompt.
+// Dog's settings and his prompt.
 
 test('his folder is the dog folder in the app folder of the home', () => {
   assert.equal(dogFolderIn('/Users/dev'), '/Users/dev/.builddog/dog')
@@ -27,13 +25,11 @@ test('his folder is the dog folder in the app folder of the home', () => {
   assert.equal(isDogFolder('/Users/dev/projects/dog'), false)
 })
 
-test('nothing chosen reads as the defaults: start and message on, stop off, a 50k floor', () => {
+test('nothing chosen reads as the defaults: off, no model and a 50k floor', () => {
   assert.deepEqual(effectiveDogSettings(undefined), {
+    enabled: false,
     model: null,
     compactFloorTokens: DOG_COMPACT_FLOOR_DEFAULT,
-    startAgents: true,
-    messageChats: true,
-    stopChats: false,
   })
 })
 
@@ -47,7 +43,7 @@ test('the default model is pinned by id: Opus 5.5 with Claude Code installed, el
 })
 
 test('a patch keeps what is well formed, holds the floor to its range, and null returns a member to its default', () => {
-  assert.equal(normalizeDogSettingsPatch({ model: { cli: '', model: 'x' }, stopChats: 'yes' }), null)
+  assert.equal(normalizeDogSettingsPatch({ model: { cli: '', model: 'x' }, enabled: 'yes' }), null)
   assert.deepEqual(normalizeDogSettingsPatch({ model: { cli: 'cursor', model: '' } }), {
     model: { cli: 'cursor', model: '' },
   })
@@ -55,55 +51,32 @@ test('a patch keeps what is well formed, holds the floor to its range, and null 
   assert.deepEqual(normalizeDogSettingsPatch({ compactFloorTokens: 9e9 }), {
     compactFloorTokens: DOG_COMPACT_FLOOR_MAX,
   })
-  const stored = applyDogSettingsPatch(undefined, { stopChats: true, model: { cli: 'codex', model: 'm' } })
-  assert.equal(effectiveDogSettings(stored).stopChats, true)
-  const reset = applyDogSettingsPatch(stored, { stopChats: null })
-  assert.equal(effectiveDogSettings(reset).stopChats, false)
+  const stored = applyDogSettingsPatch(undefined, { enabled: true, model: { cli: 'codex', model: 'm' } })
+  assert.equal(effectiveDogSettings(stored).enabled, true)
+  const reset = applyDogSettingsPatch(stored, { enabled: null })
+  assert.equal(effectiveDogSettings(reset).enabled, false)
   assert.deepEqual(reset.model, { cli: 'codex', model: 'm' })
   assert.equal(normalizeDogSettings('nonsense'), undefined)
 })
 
-test('each gated gateway tool answers to one switch', () => {
-  assert.equal(dogSwitchForTool('agent.launch'), 'startAgents')
-  assert.equal(dogSwitchForTool('conversation.create'), 'startAgents')
-  assert.equal(dogSwitchForTool('conversation.send'), 'messageChats')
-  assert.equal(dogSwitchForTool('conversation.interrupt'), 'stopChats')
-  assert.equal(dogSwitchForTool('conversation.settle'), 'stopChats')
-  assert.equal(dogSwitchForTool('workspace.list'), null)
-})
-
-test('a merge switch stored by an older build is dropped, and the rest of his settings are read', () => {
-  assert.deepEqual(normalizeDogSettings({ mergePullRequests: true, stopChats: true }), {
-    model: null,
+test('the switches that an older version stored are dropped when his settings are read or patched', () => {
+  const old = { model: { cli: 'codex', model: 'm' }, compactFloorTokens: null, stopChats: true, startAgents: false }
+  assert.deepEqual(normalizeDogSettings(old), {
+    enabled: null,
+    model: { cli: 'codex', model: 'm' },
     compactFloorTokens: null,
-    startAgents: null,
-    messageChats: null,
-    stopChats: true,
   })
-  assert.equal(normalizeDogSettings({ mergePullRequests: true }), undefined)
-  assert.equal(normalizeDogSettingsPatch({ mergePullRequests: true }), null)
+  assert.deepEqual(applyDogSettingsPatch(old as never, { enabled: true }), {
+    enabled: true,
+    model: { cli: 'codex', model: 'm' },
+    compactFloorTokens: null,
+  })
 })
 
-test('Start agents lets a launch run unasked, and never a command or a request that must ask', () => {
-  const on = effectiveDogSettings(undefined)
-  const launch = { action: 'mcp__sprintengine-studio__agent_launch', toolKind: 'mcp' as const, input: {} }
-  const merge = { action: 'Bash', toolKind: 'command' as const, input: { command: 'gh pr merge 3 --merge' } }
-  assert.equal(dogApprovesUnasked(launch, on), true)
-  assert.equal(dogApprovesUnasked(merge, on), false)
-  assert.equal(dogApprovesUnasked({ ...launch, mustAsk: true }, on), false)
-  assert.equal(dogApprovesUnasked(launch, { ...on, startAgents: false }), false)
-})
-
-test('his prompt names what he may do, what he must ask about, and carries his notes', () => {
-  const text = dogInstruction({
-    notesPath: '/Users/dev/.builddog/dog/notes.md',
-    notes: 'Likes short answers.',
-    settings: effectiveDogSettings(undefined),
-  })
-  assert.match(text, /You may do these without asking:\n- start agents/u)
-  assert.match(text, /Ask the person first[^]*stop other chats/u)
-  assert.doesNotMatch(text, /gh pr merge/u)
-  assert.match(text, /You do not merge pull requests yourself[^]*surface\.ask[^]*surface\.show/u)
+test('his prompt says that he has full permissions, and carries his notes', () => {
+  const text = dogInstruction({ notesPath: '/Users/dev/.builddog/dog/notes.md', notes: 'Likes short answers.' })
+  assert.match(text, /You have full permissions/u)
+  assert.doesNotMatch(text, /Ask the person first/u)
   assert.match(text, /<notes>\nLikes short answers\.\n<\/notes>/u)
-  assert.match(dogInstruction({ notesPath: 'n', notes: null, settings: effectiveDogSettings(undefined) }), /empty/u)
+  assert.match(dogInstruction({ notesPath: 'n', notes: null }), /empty/u)
 })

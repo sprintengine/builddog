@@ -13,6 +13,7 @@ const opened = vi.hoisted(() => ({ layer: 'w-dog' as string | null }))
 vi.mock('../../studio/dogChat', () => ({
   windowOpensDog: async () => true,
   openDogChat: async () => opened.layer,
+  tellStudioDogIs: () => undefined,
 }))
 
 let root: Root

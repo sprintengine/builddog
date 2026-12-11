@@ -8,7 +8,12 @@ import { createStudioDog, type StudioDogDeps } from './studio-dog'
 
 // Dog's chat: found by the mark on its agent, made once, and given his prompt.
 
-type Agent_ = { dog?: true; conversation?: { providerId: string; modelId: string } }
+type Agent_ = {
+  dog?: true
+  conversation?: { providerId: string; modelId: string }
+  cliPermissionPreset?: 'auto' | 'bypass'
+  cliPermissionMode?: string
+}
 type Record_ = { id: string; folderPath?: string; createdAt?: number; agents: Record<string, Agent_> }
 type Chat_ = { workspaceId: string; agentId: string }
 
@@ -16,6 +21,7 @@ function harness(overrides: Partial<StudioDogDeps> = {}, refuseLaunch: () => boo
   const records: Record_[] = [{ id: 'w-other', agents: { a: {} } }]
   const launches: ConversationLaunchRequest[] = []
   const compacted: string[] = []
+  const presets: Array<{ workspaceId: string; agentId: string; preset: string }> = []
   const switched: Array<[Chat_, string]> = []
   const released: Chat_[] = []
   const dog = createStudioDog({
@@ -52,12 +58,13 @@ function harness(overrides: Partial<StudioDogDeps> = {}, refuseLaunch: () => boo
       delete records.find((record) => record.id === chat.workspaceId)!.agents[chat.agentId]!.dog
     },
     setAutoCompact: (id) => compacted.push(id),
+    setPermissionPreset: (chat, preset) => presets.push({ ...chat, preset }),
     folder: () => '/Users/dev/.builddog/dog',
     makeFolder: async () => undefined,
     readNotes: async () => 'Remember the release train.',
     ...overrides,
   })
-  return { dog, records, launches, compacted, switched, released }
+  return { dog, records, launches, compacted, presets, switched, released }
 }
 
 /** Settings that a test changes as it goes, as the owner does in Settings. */
@@ -78,10 +85,22 @@ test('the first ask makes his chat once, even when two windows ask at once, and 
   const request = launches[0]
   assert.equal(request.dog, true)
   assert.equal(request.chatName, 'Dog')
-  assert.equal(request.permissionPreset, 'auto')
+  assert.equal(request.permissionPreset, 'bypass')
   assert.deepEqual(request.newChatIn, { folderPath: '/Users/dev/.builddog/dog' })
   assert.equal(request.cli, 'claude-code')
   assert.equal(request.cliModel, 'claude-opus-5-5')
+})
+
+test('a chat of his that was made in another mode is moved to full access, and one already there is left', () => {
+  const { dog, records, presets } = harness()
+  dog.holdFullAccess()
+  assert.deepEqual(presets, [])
+  records.push({ id: 'w-dog', createdAt: 1, agents: { d: { dog: true, cliPermissionPreset: 'auto' } } })
+  dog.holdFullAccess()
+  assert.deepEqual(presets, [{ workspaceId: 'w-dog', agentId: 'd', preset: 'bypass' }])
+  records[1].agents.d.cliPermissionPreset = 'bypass'
+  dog.holdFullAccess()
+  assert.equal(presets.length, 1)
 })
 
 test('a chosen model wins, and with only Codex installed he starts on GPT 6.2 Sol', async () => {

@@ -159,7 +159,7 @@ import { createSnapshotStorage } from '../db/snapshot-storage'
 import { conversationStorageSegment } from '../../main/conversation-index'
 import { studioStoreHome, workspaceStorePath } from '../../main/workspace-store'
 import { studioHomeDirName } from '../../main/studio-home'
-import { dogApprovesUnasked, dogFolderIn, effectiveDogSettings } from '../../shared/dog'
+import { dogFolderIn, effectiveDogSettings } from '../../shared/dog'
 import { createStudioDog } from './studio-dog'
 import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals'
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
@@ -545,6 +545,15 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     setAutoCompact: (workspaceId) => {
       conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
     },
+    // Through the same bus a chat's own permission picker writes its record by.
+    setPermissionPreset: ({ workspaceId, agentId }, preset) => {
+      workspaceSyncService.updateWorkspaceAgent(
+        workspaceId,
+        agentId,
+        { cliPermissionPreset: preset, cliPermissionMode: undefined },
+        'system',
+      )
+    },
     folder: () => {
       const home = studioStoreHome()
       return dogFolderIn(home, studioHomeDirName(home))
@@ -561,12 +570,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       console.warn("[studio-core] Dog's model did not follow:", error instanceof Error ? error.message : error)
     })
   })
-  // Who started an agent here, as its record keeps it. Dog's own chat reads
-  // as an agent that carries his mark, so that everything he starts, at any
-  // depth, carries it too (`gatewayCallerStarter`), and may not message him.
+  // Who started an agent here, as its record keeps it.
   const agentStarterOf = ({ workspaceId, agentId }: { workspaceId?: string; agentId: string }) => {
-    if (dog.isDogChat({ ...(workspaceId ? { workspaceId } : {}), agentId }))
-      return { kind: 'agent' as const, ceiling: null, viaDog: true as const }
     if (workspaceId) return workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.startedBy
     for (const record of workspaceRegistry.getRecords()) {
       const agent = record.agents?.[agentId]
@@ -645,11 +650,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const instruction = await dog.instructionFor(chat)
       return instruction ? { instruction } : knowledgeBases.forChat(chat)
     },
-    // What Dog's switches let him do without a card (shared/dog.ts).
-    chatApproves: (chat, request) =>
-      dog.isDogChat(chat) && dogApprovesUnasked(request, dog.settings())
-        ? copy.server.core.studioDog.allowedInDogsSettings
-        : null,
   })
   conversationRuntime.startIdleSweep(powerActivity)
   // The turns the last run left open end now, in their chats' logs, rather
@@ -1723,6 +1723,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
   })
   conversations.onEvent((event) => selfCompact.onConversationEvent(event))
+  // A chat of Dog's from before he had full permissions comes up in that mode.
+  dog.holdFullAccess()
   const stopFollowingAutoCompact = [
     workspaceRegistry.subscribe(() => autoCompact.recompute()),
     agentLaunchSettings.subscribe(() => autoCompact.recompute()),

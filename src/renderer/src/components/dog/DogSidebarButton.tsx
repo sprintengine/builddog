@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import portrait from '../../../../../resources/brand/mascot/portrait-16.png'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showToast } from '../../store/toastStore'
-import { openDogChat, windowOpensDog } from '../../studio/dogChat'
+import { openDogChat, tellStudioDogIs, windowOpensDog } from '../../studio/dogChat'
 import { IconButton, Tooltip } from '../ui'
 import { copy } from '../../../../shared/copy'
 
@@ -32,6 +32,16 @@ export function DogSidebarButton({ onSelect }: { onSelect: (layerId: string) => 
     return () => {
       live = false
     }
+  }, [on])
+
+  // The switch is the window's own, and the BuildDog has to know it too, since
+  // it refuses `dog.message` while Dog is off. A change is always passed on.
+  // At start only "on" is, so that a window whose Dog is off does not turn off
+  // the Dog that another window turned on.
+  const told = useRef<boolean | null>(null)
+  useEffect(() => {
+    if (on !== told.current && (told.current !== null || on)) tellStudioDogIs(on)
+    told.current = on
   }, [on])
 
   if (!on || !served) return null

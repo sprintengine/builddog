@@ -7,15 +7,12 @@
  * chat starts, and he edits them himself, as any chat edits a file in its own
  * folder.
  *
- * His settings (`DogSettings`, kept in the launch settings) say which model his
- * chat starts on, the size above which it compacts before its cache goes cold,
- * and three switches for what he may do without asking. A switch that is off is
- * enforced where his tool calls are handled: the gateway refuses the call
- * (`dogSwitchForTool`). Start agents, when it is on, also lets a launch run
- * without a card in his chat (`dogApprovesUnasked`), where Auto would otherwise
- * ask. He has no switch for merging pull requests, because he belongs to no
- * one project (owner ruling 2026-12-11). When he wants something merged, or
- * wants the person to do or decide something, he shows them a card to press.
+ * His settings (`DogSettings`, kept in the launch settings) say whether he is
+ * turned on, which model his chat runs on and the size above which it compacts
+ * before its cache goes cold. He has full permissions (owner ruling 2026-12-11): his chat runs in
+ * the mode that never asks, and nothing he may call on the BuildDog MCP is
+ * held back from him. Any agent may message him, the ones that he started
+ * included.
  *
  * String-only, no Node `path`, so the renderer, main and the server share it.
  */
@@ -23,9 +20,6 @@ import type { DogSettings } from '../../packages/studio-protocol/src/public'
 import { STUDIO_HOME_DIR } from './data-folder-names'
 import { pathJoin } from './paths'
 import { PINNED_MODELS } from './cli-model-catalog'
-import { AGENT_LAUNCHING_GATEWAY_TOOLS, isAgentLaunchingGatewayTool, mcpCallOf } from './conversation/approvalRules'
-import type { PermissionModeRequest } from './conversation/permissionModes'
-import { inferConversationToolKind } from './conversation/toolKind'
 
 export type { DogSettings }
 
@@ -57,31 +51,19 @@ export const DOG_COMPACT_FLOOR_DEFAULT = 50_000
 export const DOG_COMPACT_FLOOR_MIN = 10_000
 export const DOG_COMPACT_FLOOR_MAX = 1_000_000
 
-/** What he may do without asking. */
-export type DogSwitch = 'startAgents' | 'messageChats' | 'stopChats'
-
-export const DOG_SWITCHES: readonly DogSwitch[] = ['startAgents', 'messageChats', 'stopChats']
-
-/** Starting agents and messaging chats are what he is for; stopping work is the person's until they say. */
-export const DOG_SWITCH_DEFAULTS: Readonly<Record<DogSwitch, boolean>> = {
-  startAgents: true,
-  messageChats: true,
-  stopChats: false,
-}
-
 export type EffectiveDogSettings = {
+  /** Whether Dog is turned on. Off until a window says that he is on. */
+  enabled: boolean
   model: { cli: string; model: string } | null
   compactFloorTokens: number
-} & Record<DogSwitch, boolean>
+}
 
 /** His settings with every unchosen member read as its default. A null model is chosen when his chat is made. */
 export function effectiveDogSettings(settings: DogSettings | null | undefined): EffectiveDogSettings {
-  const switches = {} as Record<DogSwitch, boolean>
-  for (const key of DOG_SWITCHES) switches[key] = settings?.[key] ?? DOG_SWITCH_DEFAULTS[key]
   return {
+    enabled: settings?.enabled ?? false,
     model: settings?.model ?? null,
     compactFloorTokens: settings?.compactFloorTokens ?? DOG_COMPACT_FLOOR_DEFAULT,
-    ...switches,
   }
 }
 
@@ -125,24 +107,15 @@ function floorOf(value: unknown): number | null | undefined {
 export function normalizeDogSettingsPatch(raw: unknown): Partial<DogSettings> | null {
   if (!isRecord(raw)) return null
   const patch: Partial<DogSettings> = {}
+  if (raw.enabled === null || typeof raw.enabled === 'boolean') patch.enabled = raw.enabled
   const model = modelOf(raw.model)
   if (model !== undefined) patch.model = model
   const floor = floorOf(raw.compactFloorTokens)
   if (floor !== undefined) patch.compactFloorTokens = floor
-  for (const key of DOG_SWITCHES) {
-    const value = raw[key]
-    if (value === null || typeof value === 'boolean') patch[key] = value
-  }
   return Object.keys(patch).length > 0 ? patch : null
 }
 
-const NO_CHOICES: DogSettings = {
-  model: null,
-  compactFloorTokens: null,
-  startAgents: null,
-  messageChats: null,
-  stopChats: null,
-}
+const NO_CHOICES: DogSettings = { enabled: null, model: null, compactFloorTokens: null }
 
 /** His settings as stored, from any payload; undefined when nothing was ever chosen. */
 export function normalizeDogSettings(raw: unknown): DogSettings | undefined {
@@ -152,60 +125,20 @@ export function normalizeDogSettings(raw: unknown): DogSettings | undefined {
 
 /** His settings with a patch applied: each member it names replaces his, and null returns it to the default. */
 export function applyDogSettingsPatch(settings: DogSettings | undefined, patch: Partial<DogSettings>): DogSettings {
-  return { ...NO_CHOICES, ...settings, ...patch }
-}
-
-// The gateway tools each switch covers, by the names the gateway registers.
-// Starting agents is the same list Auto always asks about (approvalRules.ts):
-// each hands a prompt to an agent that then acts on its own.
-const STOPPING_TOOLS: ReadonlySet<string> = new Set([
-  'conversation.interrupt',
-  'subagent.cancel',
-  // Settling a chat puts it away and ends its session.
-  'conversation.settle',
-])
-const MESSAGING_TOOLS: ReadonlySet<string> = new Set(['conversation.send'])
-
-/** The switch that governs a gateway tool when Dog calls it, or null for a tool no switch covers. */
-export function dogSwitchForTool(name: string): DogSwitch | null {
-  if (AGENT_LAUNCHING_GATEWAY_TOOLS.has(name)) return 'startAgents'
-  if (MESSAGING_TOOLS.has(name)) return 'messageChats'
-  if (STOPPING_TOOLS.has(name)) return 'stopChats'
-  return null
-}
-
-/**
- * Whether a request in his chat runs without a card because one of his
- * switches says so: a gateway tool that starts an agent, with Start agents on.
- * Never a request the runtime says a person has to answer, nor a question or a
- * plan.
- */
-export function dogApprovesUnasked(request: PermissionModeRequest, settings: EffectiveDogSettings): boolean {
-  if (request.requestKind && request.requestKind !== 'tool') return false
-  if (request.mustAsk || request.defaultToNo) return false
-  if ((request.toolKind ?? inferConversationToolKind(request.action)) !== 'mcp') return false
-  const call = mcpCallOf(request.action)
-  return settings.startAgents && call !== null && isAgentLaunchingGatewayTool(call.server, call.tool)
-}
-
-// not-copy-block: lines of Dog's prompt, which his agent reads as its input.
-const SWITCH_LINES: Readonly<Record<DogSwitch, string>> = {
-  startAgents: 'start agents and chats (agent.launch, conversation.create, subagent.start and the like)',
-  messageChats: 'send messages to other chats (conversation.send)',
-  stopChats: "stop other chats' turns or put chats away (conversation.interrupt, subagent.cancel, conversation.settle)",
+  const before = settings ?? NO_CHOICES
+  // Member by member, so that a member from an older version is not carried along.
+  return {
+    enabled: patch.enabled !== undefined ? patch.enabled : before.enabled,
+    model: patch.model !== undefined ? patch.model : before.model,
+    compactFloorTokens: patch.compactFloorTokens !== undefined ? patch.compactFloorTokens : before.compactFloorTokens,
+  }
 }
 
 /**
  * His standing instructions: who he is, what he may do, and his notes as they
  * are now. Given to his chat each time its session starts.
  */
-export function dogInstruction(input: {
-  notesPath: string
-  notes: string | null
-  settings: EffectiveDogSettings
-}): string {
-  const allowed = DOG_SWITCHES.filter((key) => input.settings[key]).map((key) => `- ${SWITCH_LINES[key]}`)
-  const asked = DOG_SWITCHES.filter((key) => !input.settings[key]).map((key) => `- ${SWITCH_LINES[key]}`)
+export function dogInstruction(input: { notesPath: string; notes: string | null }): string {
   const notes = (input.notes ?? '').trim()
   const shown = notes.length > DOG_NOTES_MAX_CHARS ? `${notes.slice(0, DOG_NOTES_MAX_CHARS)}\n[…cut here]` : notes
   // not-copy-block: Dog's prompt, which his agent reads as its input; no person reads it in a window.
@@ -216,22 +149,18 @@ export function dogInstruction(input: {
       'person keep their work moving: say what is running, hand work to agents, check on them and report back.',
     'Keep your answers short: a few plain sentences, or a short list when there are several things. Be warm, ' +
       'never chatty. When you start or message an agent, say which one and why in one line.',
-    allowed.length > 0 ? `You may do these without asking:\n${allowed.join('\n')}` : '',
-    asked.length > 0
-      ? 'Ask the person first, in your reply, before you do any of these. BuildDog refuses the call if you try, ' +
-        `and the person can allow it in Settings, under Dog:\n${asked.join('\n')}`
-      : '',
-    'You do not merge pull requests yourself. When you want a pull request merged, or want the person to do or ' +
-      'decide something, show them a card to press with the surface tools: surface.ask when you need their answer ' +
-      'before you go on, which waits and returns the button that they pressed, or surface.show for a card that ' +
-      'stays in your chat, whose presses reach you as your next message. Say on the card what each button does.',
-    'Messages that you send to other chats arrive headed as yours. Never set up two agents to message each other ' +
-      'back and forth, and never ask an agent to message you: an agent that you started cannot reach you.',
+    'You have full permissions. You may use every BuildDog MCP tool, start any agent with any settings, message ' +
+      'and stop chats, run commands and merge pull requests, all without asking first.',
+    'Messages that you send to other chats arrive headed as yours. Agents can message you too, the ones that you ' +
+      'started included, and you take one message at a time. Do not keep an exchange with an agent going once ' +
+      'it has nothing new to say, since every message costs tokens.',
+    'When you want the person to do or decide something, show them a card to press with the surface tools: ' +
+      'surface.ask when you need their answer before you go on, which waits and returns the button that they ' +
+      'pressed, or surface.show for a card that stays in your chat, whose presses reach you as your next message. ' +
+      'Say on the card what each button does.',
     `Your notes are in ${input.notesPath}. They are your memory between chats. When the person tells you ` +
       'something worth keeping, such as a preference, a project you look after or a standing task, add it there ' +
       'in a line or two, and keep the file short and tidy. Here they are as they stood when this chat started:',
     shown ? `<notes>\n${shown}\n</notes>` : '<notes>\n(empty: you have not written any notes yet)\n</notes>',
-  ]
-    .filter(Boolean)
-    .join('\n\n')
+  ].join('\n\n')
 }

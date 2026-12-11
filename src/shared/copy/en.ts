@@ -4145,8 +4145,7 @@ export const en = {
       },
       // src/main/automation/dog-tools.ts
       dogTools: {
-        startedByDog:
-          'Dog started this agent, himself or through another agent, so it cannot message him. That keeps Dog and his agents from messaging each other forever.',
+        dogIsTurnedOff: 'Dog is turned off. The person can turn him on in Settings, under Appearance.',
         dogIsBusy: 'Dog is answering another message. Try again when his turn ends.',
       },
       // src/main/automation/launch-permission-cap.ts
@@ -11440,10 +11439,6 @@ export const en = {
     // src/renderer/src/components/settings/DogSettingsTab.tsx
     dogSettingsTab: {
       dog: 'Dog',
-      withoutAsking: 'What Dog may do without asking',
-      startAgents: 'Start agents',
-      messageOtherChats: 'Message other chats',
-      stopChats: 'Stop chats',
       model: 'Model',
       compactHisChatAbove: 'Compact his chat above this many tokens',
       onlyAClaudeChatCompacts: 'Only a Claude chat compacts before its cache expires.',
@@ -16365,12 +16360,6 @@ export const en = {
       studioDog: {
         dog: 'Dog',
         couldNotMakeHisFolder: (reason: unknown) => `Dog's folder could not be made: ${reason}`,
-        allowedInDogsSettings: "Allowed in Dog's settings",
-        notAllowed: (action: unknown) =>
-          `The person has not let Dog ${action} without asking. Ask them in your reply. They can allow it in Settings, under Dog.`,
-        startAgents: 'start agents',
-        messageChats: 'message other chats',
-        stopChats: 'stop chats',
       },
       // src/server/core/studio-cli-runtimes.ts
       studioCliRuntimes: {
