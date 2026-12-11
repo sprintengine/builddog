@@ -5,10 +5,11 @@
    from outside website/public. When the tokens change there, change them
    here too. */
 
-/* The clone draws the app in its light theme, and the phone beside it in
-   dark. The dark block below is the app's dark tokens, which the phone wears,
-   and the light block after it is the app's light tokens, which the window
-   wears. Both are copied from design-system/foundations/tokens.css. */
+/* The dark block below is the app's dark tokens, and the light block after
+   it is the app's light tokens. Both are copied from
+   design-system/foundations/tokens.css. The laptop's window wears the
+   BuildDog Dark theme and the phone wears Tokyo Night, and each of those
+   blocks, further down, changes only some of the dark tokens. */
 
 /* The page and the clone share these faces. Inter 800 is for the page's
    headings. JetBrains Mono is kept at one weight, for the terminal and for
@@ -143,11 +144,55 @@
   --sem-shadow-control-raised: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-/* The app's Tokyo Night theme, which the laptop's window wears. The values
-   are those of :root[data-theme="tokyo-night"] in the app's index.css. The
-   status, diff, chart and pill colours are the dark ones above, as in the
-   app, where a dark theme changes only the surfaces, the ink, the borders
-   and the accent. */
+/* The app's BuildDog Dark theme, the brand's own, which the laptop's window
+   wears. The values are those of src/shared/themes/builddog-dark.json in the
+   app. That theme sets its own status and diff colours as well as the
+   surfaces, the ink, the borders and the accent, so they are copied too. The
+   chart and pill colours are the dark ones above, as in the app. The well
+   and the unread tint are the theme's strongest ink at a low opacity, which
+   is how the Tokyo Night block below makes them. --side-lines is the theme's
+   `sideLines`: the colour of the fine diagonal lines that app-clone.css
+   draws over the rail and the chat list. */
+.ac[data-mode='builddog-dark'] {
+  --sem-color-bg-app: #0a0807;
+  --sem-color-bg-surface: #0f0c0a;
+  --sem-color-bg-surface-raised: #17120f;
+  --sem-color-bg-well: rgba(249, 241, 223, 0.06);
+  --sem-color-bg-unread: rgba(249, 241, 223, 0.035);
+  --sem-color-bg-hover: #28211c;
+  --sem-color-bg-active: #332a24;
+  --sem-color-bg-selected: #3e342d;
+  --sem-color-bg-selected-resting: #332a24;
+  --sem-color-text-primary: #f9f1df;
+  --sem-color-text-default: #e2d6c2;
+  --sem-color-text-muted: #b1a490;
+  --sem-color-text-subtle: #998c79;
+  --sem-color-text-disabled: #7c7061;
+  --sem-color-text-on-accent: #190d08;
+  --sem-color-border-subtle: rgba(249, 241, 223, 0.08);
+  --sem-color-border-default: rgba(249, 241, 223, 0.12);
+  --sem-color-border-strong: rgba(249, 241, 223, 0.19);
+  --sem-color-accent-primary: #ff6b32;
+  --sem-color-accent-hover: #ff8552;
+  --sem-color-accent-soft: rgba(255, 107, 50, 0.14);
+  --sem-color-accent-soft-strong: rgba(255, 107, 50, 0.22);
+  --sem-color-status-neutral: #998c79;
+  --sem-color-status-good: #8fc79a;
+  --sem-color-status-warn: #f0c060;
+  --sem-color-status-danger: #f27591;
+  --sem-color-status-good-soft: rgba(143, 199, 154, 0.16);
+  --sem-color-status-warn-soft: rgba(240, 192, 96, 0.16);
+  --sem-color-status-danger-soft: rgba(242, 117, 145, 0.18);
+  --sem-color-diff-added: #8fc79a;
+  --sem-color-diff-removed: #f27591;
+  --side-lines: rgba(249, 241, 223, 0.05);
+}
+
+/* The app's Tokyo Night theme, which the phone beside the laptop wears. The
+   values are those of :root[data-theme="tokyo-night"] in the app's
+   index.css. The status, diff, chart and pill colours are the dark ones
+   above, as in the app, where this theme changes only the surfaces, the
+   ink, the borders and the accent. */
 .ac[data-mode='tokyo'] {
   --sem-color-bg-app: #181824;
   --sem-color-bg-surface: #1c1c28;
