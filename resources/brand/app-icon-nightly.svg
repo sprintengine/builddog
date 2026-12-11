@@ -1,17 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
   <title id="title">BuildDog Nightly app icon</title>
-  <!-- The nightly wears the launch screen's nightly plate: the website's cream with its faint diagonal lines, and the kit's black hound (kit/hound-mono-on-light.svg) on the stable icon's tile and grid. -->
+  <!-- The nightly wears the launch screen's nightly plate: the website's cream with its faint diagonal lines, and the kit's black hound (kit/hound-mono-on-light.svg) pressed into it. The cut is shaded on its top-left wall and catches orange light on its bottom-right one. -->
   <defs>
     <path id="hound-body" d="M105.68 463.84 L493.30 57.62 C522.76 23.50 563.07 8.00 608.04 8.00 C687.11 8.00 732.08 32.81 814.25 34.36 C904.18 34.36 960.00 39.01 1012.72 90.18 C1054.58 132.04 1093.34 169.25 1135.20 198.71 C1198.77 243.67 1271.65 256.08 1325.91 293.29 C1366.23 321.20 1373.98 369.26 1373.98 411.13 L1615.86 460.74 C1660.82 470.05 1684.08 494.85 1679.43 532.06 C1676.32 580.13 1648.42 625.09 1625.16 662.31 C1586.40 724.33 1550.73 820.46 1499.57 849.91 C1468.56 877.82 1420.49 880.92 1373.98 880.92 L1118.15 880.92 C972.40 880.92 879.37 927.44 744.48 1090.24 C662.31 986.36 524.31 952.25 369.26 950.70 C206.46 949.15 105.68 1004.96 8.00 1054.58 L840.61 124.29 L798.75 124.29 L614.24 335.15 C527.41 432.83 346.01 460.74 105.68 463.84 Z"/>
     <path id="hound-eye" d="M1023.57 297.94 L1279.40 397.17 L1257.69 426.63 L1191.02 435.93 C1166.21 440.59 1149.16 431.28 1136.75 415.78 L1023.57 297.94 Z"/>
+    <path id="hound-cut" fill-rule="evenodd" d="M105.68 463.84 L493.30 57.62 C522.76 23.50 563.07 8.00 608.04 8.00 C687.11 8.00 732.08 32.81 814.25 34.36 C904.18 34.36 960.00 39.01 1012.72 90.18 C1054.58 132.04 1093.34 169.25 1135.20 198.71 C1198.77 243.67 1271.65 256.08 1325.91 293.29 C1366.23 321.20 1373.98 369.26 1373.98 411.13 L1615.86 460.74 C1660.82 470.05 1684.08 494.85 1679.43 532.06 C1676.32 580.13 1648.42 625.09 1625.16 662.31 C1586.40 724.33 1550.73 820.46 1499.57 849.91 C1468.56 877.82 1420.49 880.92 1373.98 880.92 L1118.15 880.92 C972.40 880.92 879.37 927.44 744.48 1090.24 C662.31 986.36 524.31 952.25 369.26 950.70 C206.46 949.15 105.68 1004.96 8.00 1054.58 L840.61 124.29 L798.75 124.29 L614.24 335.15 C527.41 432.83 346.01 460.74 105.68 463.84 Z M1023.57 297.94 L1279.40 397.17 L1257.69 426.63 L1191.02 435.93 C1166.21 440.59 1149.16 431.28 1136.75 415.78 L1023.57 297.94 Z"/>
     <linearGradient id="tile-tones" x2="60%" y2="100%"><stop stop-color="#FBF5E8"/><stop offset="1" stop-color="#EFE5D0"/></linearGradient>
     <linearGradient id="tile-edge" x2="30%" y2="78%"><stop stop-color="#190D08" stop-opacity=".16"/><stop offset="1" stop-color="#190D08" stop-opacity=".1"/></linearGradient>
-    <pattern id="tile-lines" width="34" height="34" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="3.4" height="34" fill="#190D08"/></pattern>
+    <pattern id="tile-lines" width="34" height="34" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="3.40" height="34" fill="#190D08"/></pattern>
+    <filter id="pressed" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+      <feComponentTransfer in="SourceAlpha" result="outside"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>
+      <feOffset in="outside" dx="26" dy="32"/><feGaussianBlur stdDeviation="16" result="wall"/>
+      <feFlood flood-color="#000" flood-opacity="0.9"/><feComposite in2="wall" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="shade"/>
+      <feOffset in="outside" dx="-12" dy="-14"/><feGaussianBlur stdDeviation="5" result="far-wall"/>
+      <feFlood flood-color="#FF6B32" flood-opacity="0.95"/><feComposite in2="far-wall" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="lit"/>
+      <feOffset in="SourceAlpha" dx="8" dy="10"/><feGaussianBlur stdDeviation="5" result="below"/>
+      <feFlood flood-color="#fff" flood-opacity="0.95"/><feComposite in2="below" operator="in"/><feComposite in2="SourceAlpha" operator="out" result="lip"/>
+      <feMerge><feMergeNode in="lip"/><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/><feMergeNode in="lit"/></feMerge>
+    </filter>
   </defs>
   <path d="M336 104 H688 C849 104 920 175 920 336 V688 C920 849 849 920 688 920 H336 C175 920 104 849 104 688 V336 C104 175 175 104 336 104 Z" fill="url(#tile-tones)"/>
-  <path d="M336 104 H688 C849 104 920 175 920 336 V688 C920 849 849 920 688 920 H336 C175 920 104 849 104 688 V336 C104 175 175 104 336 104 Z" fill="url(#tile-lines)" opacity=".06"/>
+  <path d="M336 104 H688 C849 104 920 175 920 336 V688 C920 849 849 920 688 920 H336 C175 920 104 849 104 688 V336 C104 175 175 104 336 104 Z" fill="url(#tile-lines)" opacity="0.06"/>
   <path d="M336 104 H688 C849 104 920 175 920 336 V688 C920 849 849 920 688 920 H336 C175 920 104 849 104 688 V336 C104 175 175 104 336 104 Z" fill="none" stroke="url(#tile-edge)" stroke-width="2.7"/>
   <g transform="translate(174 292) scale(.403)">
-    <path fill="#211D1C" fill-rule="evenodd" d="M105.68 463.84 L493.30 57.62 C522.76 23.50 563.07 8.00 608.04 8.00 C687.11 8.00 732.08 32.81 814.25 34.36 C904.18 34.36 960.00 39.01 1012.72 90.18 C1054.58 132.04 1093.34 169.25 1135.20 198.71 C1198.77 243.67 1271.65 256.08 1325.91 293.29 C1366.23 321.20 1373.98 369.26 1373.98 411.13 L1615.86 460.74 C1660.82 470.05 1684.08 494.85 1679.43 532.06 C1676.32 580.13 1648.42 625.09 1625.16 662.31 C1586.40 724.33 1550.73 820.46 1499.57 849.91 C1468.56 877.82 1420.49 880.92 1373.98 880.92 L1118.15 880.92 C972.40 880.92 879.37 927.44 744.48 1090.24 C662.31 986.36 524.31 952.25 369.26 950.70 C206.46 949.15 105.68 1004.96 8.00 1054.58 L840.61 124.29 L798.75 124.29 L614.24 335.15 C527.41 432.83 346.01 460.74 105.68 463.84 Z M1023.57 297.94 L1279.40 397.17 L1257.69 426.63 L1191.02 435.93 C1166.21 440.59 1149.16 431.28 1136.75 415.78 L1023.57 297.94 Z"/>
+    <use href="#hound-cut" fill="#3A3330" filter="url(#pressed)"/>
   </g>
 </svg>
