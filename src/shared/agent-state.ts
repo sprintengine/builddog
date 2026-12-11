@@ -226,11 +226,6 @@ export type AgentState = {
   // is set. Rides the registry, so a chat still pending when the app went away
   // comes back failed rather than waiting on an attempt that no longer exists.
   chatPendingWorktree?: { name: string; projectFolder: string; hostId?: ExecutionHostId; failure?: string }
-  // The Backlog item this agent was last handed (drag-drop or send-to-agent).
-  // Powers the top-right glyph on the agent terminal that navigates back to the
-  // item. Latest-wins: one ref per agent, mirroring the most-recent-wins
-  // fixed link id on the Backlog item side. Undefined when no item was handed.
-  backlogItemRef?: AgentBacklogItemRef
   // The module that started this chat through the module conversation
   // service. Only that module reaches it there (a chat without one is the
   // person's own, and no module's). Set once at launch and never edited, so it
@@ -255,14 +250,6 @@ export type AgentState = {
   // extension that made the schedule can tell its runs apart. Set once, at the
   // run's launch, and never edited.
   scheduledAgentTag?: string
-}
-
-type AgentBacklogItemRef = {
-  // Project-root-relative `backlog/...` path; the select key for reverse nav.
-  relativePath: string
-  // Item title, kept so the glyph's tooltip/accessible name needs no file read.
-  title: string
-  linkedAt: number
 }
 
 /**
@@ -334,7 +321,6 @@ export function defaultAgent(id: AgentId, name = id): AgentState {
     cliModel: undefined,
     cliPermissionPreset: DEFAULT_CLI_PERMISSION_PRESET,
     cliStartupPrompt: undefined,
-    backlogItemRef: undefined,
   }
 }
 
