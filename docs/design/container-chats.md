@@ -380,7 +380,13 @@ chat has started in it. Until then the container is marked as being made, so
 it is never taken for one that nothing owns. A container that was being made
 for a chat when BuildDog quit or crashed is left with no owner. So is one
 whose chat started just before a crash, before the record named it, and that
-one may hold the chat's work. So these are never removed on their own. Each is
+one may hold the chat's work. A chat can also be deleted from a paired desktop
+or the phone, which reach only the chat, through the container's own server.
+When that server answers the rest check and no longer lists the chat, the
+record forgets its chat and the container is stopped. Only the server that the
+chat was started on counts (the record keeps its environment id), and a server
+that does not answer, a resting container or a settled chat changes nothing.
+So these are never removed on their own. Each is
 listed in Settings › Machines › Containers, after the places, with Delete,
 which first says what would be lost, as Delete container does
 (`unownedChatContainers` in `shared/containers.ts`).

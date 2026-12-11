@@ -78,7 +78,9 @@ test('a chat’s container is made for that chat, the chat starts in its clone, 
   assert.deepEqual(created, [
     { commandId: request.commandId, folder: '/home/node/work/app', cli: 'claude-code', prompt: 'Fix the build' },
   ])
-  assert.deepEqual(patches, [['abcdef0123456789', { chat: { workspaceId: 'chat-1' } }]])
+  assert.deepEqual(patches, [
+    ['abcdef0123456789', { chat: { workspaceId: 'chat-1', environmentId: 'env-container-1' } }],
+  ])
   assert.deepEqual(answer.ok ? answer.container : null, {
     machine: 'abcdef0123456789',
     environmentId: 'env-container-1',
@@ -94,7 +96,9 @@ test('a container stays one being made until its chat is its owner, so it is nev
     ['abcdef0123456789', 'Starting the chat in it…'],
     ['abcdef0123456789', null],
   ])
-  assert.deepEqual(view.patches, [['abcdef0123456789', { chat: { workspaceId: 'chat-1' } }]])
+  assert.deepEqual(view.patches, [
+    ['abcdef0123456789', { chat: { workspaceId: 'chat-1', environmentId: 'env-container-1' } }],
+  ])
   // A chat that did not start lets it go too.
   const notStarted = setup({ create: () => Promise.reject(new Error('no such CLI')) })
   await notStarted.chats.create(request)
