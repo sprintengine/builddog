@@ -73,8 +73,19 @@ export function ConversationLinkScreen({
       release?.();
     };
   }, [enabled, baseUrl, deviceToken, container, target.workspaceId, target.agentId, attempt]);
+  // Keyed by the chat, so a different chat always gets a screen of its own
+  // and never shows what the last one drew.
   if (thread)
-    return <ConversationScreen deviceId={target.deviceId} thread={thread} onBack={onBack} onPairAgain={onPairAgain} {...navigation} />;
+    return (
+      <ConversationScreen
+        key={JSON.stringify([target.deviceId, target.workspaceId, target.agentId])}
+        deviceId={target.deviceId}
+        thread={thread}
+        onBack={onBack}
+        onPairAgain={onPairAgain}
+        {...navigation}
+      />
+    );
   return (
     <Screen title={copy.phone.conversations.conversationLinkScreen.conversation} onBack={onBack}>
       <Text

@@ -492,3 +492,26 @@ test("an acknowledgment in a write that a newer one replaced still leaves the ou
   assert.equal(cached.pending.length, 0);
   assert.equal(cached.lastSeq, 7, "the deltas waiting out the window are written on leaving");
 });
+
+test("going back to a chat with nothing queued opens it at once, without reading the disk", async () => {
+  const h = harness();
+  h.render(thread("a"));
+  await drain();
+  const connection = h.connections.at(-1);
+  const log = finishedTurns("a");
+  connection.handlers.onFrame({ type: "snapshot", reset: true, generation: "gen-a", page: { events: log, hasMore: false, beforeCursor: null } });
+  connection.handlers.onFrame({ type: "synchronized", seq: log.at(-1).seq, generation: "gen-a" });
+  await drain();
+  h.unmount();
+  await drain();
+  const reads = h.disk.reads;
+  const opened = h.connections.length;
+  h.render(thread("a"));
+  assert.equal(h.connections.length, opened + 1, "opened by the first render's effect, before the disk is asked anything");
+  const reopened = h.connections.at(-1);
+  assert.equal(reopened.seq, log.at(-1).seq);
+  assert.equal(reopened.options.generation, "gen-a");
+  await drain();
+  assert.equal(h.disk.reads, reads);
+  h.unmount();
+});
