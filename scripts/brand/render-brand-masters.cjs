@@ -11,7 +11,9 @@
  * rest of resources/brand/ is derived from it (see each file's comment).
  * app-icon-stable.svg is the kit's stable icon with faint diagonal lines on its
  * tile, and app-icon-nightly.svg is the black hound on the website's lined
- * cream. app-icon-full-bleed.svg, app-icon-foreground.svg and
+ * cream. In both, the hound is pressed into the tile. The two *-no-ink.svg
+ * copies press it in with no ink, and are kept ready rather than packed.
+ * app-icon-full-bleed.svg, app-icon-foreground.svg and
  * app-icon-background.svg are cut from the stable icon for the phone.
  * hound-nightly.svg and hound-nightly-ink.svg are the nightly build's mark in
  * the app, for a dark theme and for a light one.
@@ -34,6 +36,8 @@ const readme = path.join(root, 'docs', 'images', 'readme')
 const JOBS = [
   ['app-icon-stable.svg', path.join(masters, 'icon-stable-1024.png'), 1024, 1024],
   ['app-icon-nightly.svg', path.join(masters, 'icon-nightly-1024.png'), 1024, 1024],
+  ['app-icon-stable-no-ink.svg', path.join(masters, 'icon-stable-no-ink-1024.png'), 1024, 1024],
+  ['app-icon-nightly-no-ink.svg', path.join(masters, 'icon-nightly-no-ink-1024.png'), 1024, 1024],
   ['app-icon-full-bleed.svg', path.join(masters, 'icon-full-bleed-1024.png'), 1024, 1024],
   ['app-icon-foreground.svg', path.join(masters, 'icon-foreground-1024.png'), 1024, 1024],
   ['app-icon-background.svg', path.join(masters, 'icon-background-1024.png'), 1024, 1024],

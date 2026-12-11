@@ -112,14 +112,31 @@
       }
 
       /* The hound, drawn from the brand's own vectors, so it stays crisp at
-         any pixel density. Both builds show the kit's black hound: the stable
-         on the orange, as the website's closing section does, and the nightly
-         on the cream, as its app icon does. */
+         any pixel density. Both builds show the kit's black hound pressed into
+         the ground: the stable into the orange, as the website's closing
+         section does, and the nightly into the cream, as its app icon does.
+         Faint lines run along the floor of the cut, a little to one side of
+         the ground's, because the floor is lower. They are fixed to the
+         window, as the ground's own lines are, so the shift is always the same. */
       .mark {
+        position: relative;
         width: 88px;
         aspect-ratio: 1700 / 1098;
         margin-bottom: var(--space-xl);
-        background: url('../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
+        background: url('../../resources/brand/hound-pressed-on-orange.svg') center / contain no-repeat;
+      }
+
+      :root[data-channel='nightly'] .mark {
+        background-image: url('../../resources/brand/hound-pressed-on-cream.svg');
+      }
+
+      .mark::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: var(--hero-lines) 5px 0 fixed;
+        -webkit-mask: url('../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
+        mask: url('../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
       }
 
       /* The brand's wordmark: the kit's outlines of BUILDDOG, heavy and

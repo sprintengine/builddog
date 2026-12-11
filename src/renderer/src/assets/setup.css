@@ -115,12 +115,25 @@ body:has(> .setup-surface) {
   text-align: center;
 }
 
+/* The hound is pressed into the orange. The surface's lines carry on down into
+ * the cut, a little to one side, because the floor of the cut is lower. They
+ * are fixed to the window, as the surface's own lines are (it fills the
+ * window), so the shift is the same wherever the hound sits. */
 .setup-hound {
+  position: relative;
   display: block;
   width: 74px;
   aspect-ratio: 1700 / 1098;
   margin-bottom: var(--sem-space-3xl);
-  background: url('../../../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
+  background: url('../../../../resources/brand/hound-pressed-on-orange.svg') center / contain no-repeat;
+}
+
+.setup-hound::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--setup-lines) 5px 0 fixed;
+  mask: url('../../../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
 }
 
 .setup-surface[data-full] .setup-hound {

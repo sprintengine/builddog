@@ -38,9 +38,12 @@ test('splash.html picks its plate before the first paint', () => {
     /--paper: repeating-linear-gradient\(45deg, rgba\(25, 13, 8, 0\.04\) 0 1px, transparent 1px 12px\) #f5eddc/,
   )
   assert.match(html, /:root\[data-channel='nightly'\] body\s*\{[^}]*background: var\(--paper\)/)
-  assert.match(html, /url\('\.\.\/\.\.\/resources\/brand\/kit\/hound-mono-on-light\.svg'\)/)
-  // The nightly plate is the nightly icon: the same black hound on the cream.
-  assert.doesNotMatch(html, /:root\[data-channel='nightly'\] \.mark/)
+  assert.match(html, /url\('\.\.\/\.\.\/resources\/brand\/hound-pressed-on-orange\.svg'\)/)
+  // The nightly plate is the nightly icon: the same black hound pressed into the cream.
+  assert.match(
+    html,
+    /:root\[data-channel='nightly'\] \.mark\s*\{[^}]*url\('\.\.\/\.\.\/resources\/brand\/hound-pressed-on-cream\.svg'\)/,
+  )
   assert.doesNotMatch(html, /<img /)
 })
 
