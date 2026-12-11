@@ -197,6 +197,7 @@ import {
   type TranscriptSyncResult,
 } from './conversation-transcript-reader'
 import {
+  agentContextSections,
   chatExtensionContributions,
   type ChatExtensionContributions,
 } from '../server/extensions/agent-contributions/projection'
@@ -209,6 +210,16 @@ function defaultChatExtensionContributions(): ChatExtensionContributions {
     return chatExtensionContributions(studioPlatform().paths.dataDir())
   } catch {
     return { mcpServers: [], pluginDirs: [] }
+  }
+}
+
+// What the installed extensions add to the standing instructions of a chat in
+// a folder (`contributes.agentContext`); nothing where no platform is installed.
+async function defaultAgentContextFor(workspaceRoot: string): Promise<readonly string[]> {
+  try {
+    return await agentContextSections(studioPlatform().paths.dataDir(), workspaceRoot)
+  } catch {
+    return []
   }
 }
 
@@ -431,6 +442,11 @@ export type ConversationRuntimeOptions = {
     agentId: string
     workspaceRoot: string
   }) => Promise<ChatKnowledgeBase | null>
+  // The sections that installed extensions add to the standing instructions
+  // of a chat in a folder (`contributes.agentContext`). They go out on the
+  // knowledge base's channel, after its line. This machine's projection unless
+  // given.
+  agentContextFor?: (workspaceRoot: string) => Promise<readonly string[]>
   // What answers a chat's request yes on the chat's own account, after a
   // remembered rule and its permission mode: the label the answer is shown
   // with, or null to leave it to the person. Dog's switches (shared/dog.ts).
@@ -612,6 +628,7 @@ export class ConversationRuntime {
   private readonly resolveSkills: ConversationSkillsResolver
   private readonly prepareChatFolder: NonNullable<ConversationRuntimeOptions['prepareChatFolder']>
   private readonly knowledgeBaseFor: ConversationRuntimeOptions['knowledgeBaseFor']
+  private readonly agentContextFor: (workspaceRoot: string) => Promise<readonly string[]>
   private readonly chatApproves: ConversationRuntimeOptions['chatApproves']
   // The knowledge-base notices each chat has been told, by its transcript.
   private readonly knowledgeNoticesSaid = new Set<string>()
@@ -758,6 +775,7 @@ export class ConversationRuntime {
     this.starterInvoker = options.starterInvoker
     this.prepareChatFolder = options.prepareChatFolder ?? (() => Promise.resolve({ ok: true }))
     this.knowledgeBaseFor = options.knowledgeBaseFor
+    this.agentContextFor = options.agentContextFor ?? defaultAgentContextFor
     this.chatApproves = options.chatApproves
     this.worktreeLeases = options.worktreeLeases ?? worktreeLeases
     this.approvalRules = options.approvalRules ?? new ConversationApprovalRuleStore()
@@ -1006,12 +1024,30 @@ export class ConversationRuntime {
   }
 
   /**
-   * What a session starting now is given of its project's knowledge base: the
-   * line and folder its adapter hands the agent, the MCP server it starts
-   * with, and what the person is told when part of it cannot be had. Never
-   * throws: a knowledge base that cannot be read starts the chat without it.
+   * What a session starting now is given of its project's knowledge base and
+   * of the extensions' agent context: the standing instructions its adapter
+   * hands the agent, the knowledge folder and MCP server it starts with, and
+   * what the person is told when part of it cannot be had. Never throws: a
+   * knowledge base that cannot be read starts the chat without it.
    */
   private async chatKnowledge(
+    session: RuntimeSession,
+    adapter: ConversationProviderAdapter,
+  ): Promise<{
+    input?: ConversationKnowledgeBaseInput
+    mcpServer?: ConversationMcpServer
+    match?: KnowledgeStepMatch
+    notice?: string
+  }> {
+    const knowledge = await this.projectKnowledge(session, adapter)
+    const sections = await this.agentContextFor(session.workspaceRoot).catch(() => [] as readonly string[])
+    if (sections.length === 0) return knowledge
+    const instruction = [knowledge.input?.instruction ?? '', ...sections].filter(Boolean).join('\n\n')
+    return { ...knowledge, input: { ...knowledge.input, instruction } }
+  }
+
+  /** The project's knowledge base alone, as `chatKnowledge` gives it. */
+  private async projectKnowledge(
     session: RuntimeSession,
     adapter: ConversationProviderAdapter,
   ): Promise<{

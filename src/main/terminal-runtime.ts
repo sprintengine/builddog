@@ -187,6 +187,10 @@ export type TerminalRuntimeOptions = {
     // launch disagree.
     integration?: HostAgentIntegration | null
   }): Promise<{ ok: true } | { ok: false; message: string }>
+  // The sections that installed extensions add to the host context of an
+  // agent starting in a folder (`contributes.agentContext`), matched against
+  // that folder on this server. Absent adds none.
+  agentContextFor?(cwd: string): Promise<readonly string[]>
   // What this launch hands its CLI through the CLI's own per-launch channels
   // (`integrations/launch-integration.ts`): the flags, environment, settings
   // and plugin directories carrying its MCP servers, its agent-state hook and
@@ -404,6 +408,7 @@ const agentSessionExitListeners = new Set<AgentSessionExitListener>()
 const agentPhaseListeners = new Set<AgentPhaseListener>()
 let syncMcpConfig: TerminalRuntimeOptions['syncMcpConfig']
 let prepareLaunchIntegration: TerminalRuntimeOptions['prepareLaunchIntegration']
+let agentContextFor: TerminalRuntimeOptions['agentContextFor']
 let ensureBuiltinSkillInstalled: TerminalRuntimeOptions['ensureBuiltinSkillInstalled']
 let excludeWorktreeMcpConfig: TerminalRuntimeOptions['excludeWorktreeMcpConfig']
 let prepareAgentStateHook: TerminalRuntimeOptions['prepareAgentStateHook']
@@ -454,6 +459,7 @@ export function createTerminalRuntime(options: TerminalRuntimeOptions): Terminal
   agentPhaseListeners.clear()
   syncMcpConfig = options.syncMcpConfig
   prepareLaunchIntegration = options.prepareLaunchIntegration
+  agentContextFor = options.agentContextFor
   ensureBuiltinSkillInstalled = options.ensureBuiltinSkillInstalled
   excludeWorktreeMcpConfig = options.excludeWorktreeMcpConfig
   prepareAgentStateHook = options.prepareAgentStateHook
@@ -3535,6 +3541,10 @@ async function spawnTerminalNow(
           : undefined
     const launchFor: HostLaunchTarget =
       channelToken && launchTarget.kind === 'wsl' ? { ...launchTarget, channelToken } : launchTarget
+    // What installed extensions add to this agent's host context in its project.
+    const agentContext = shellOnly
+      ? []
+      : await (agentContextFor?.(workingDirectory) ?? Promise.resolve([])).catch(() => [] as readonly string[])
     const {
       command,
       args,
@@ -3569,6 +3579,7 @@ async function spawnTerminalNow(
             // An agent bound to a workspace reaches the editor tools through its
             // gateway connection, so its host context says when to use them.
             editorTools: Boolean(workspaceId && agentId),
+            agentContext,
             // The bundled skill this launch's prompt invokes, the one ensured
             // above: a launch that takes the app's plugin directories is handed
             // it as a plugin of its own, and the install above wrote nothing

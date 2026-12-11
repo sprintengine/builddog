@@ -119,6 +119,7 @@ export const CATALOGUE_CONTRIBUTION_KINDS = [
   'statusBarItems',
   'settings',
   'skills',
+  'agentContext',
   'mcpServers',
   'providers',
 ] as const

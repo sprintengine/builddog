@@ -683,7 +683,8 @@ file's line and column, are checked in `src/renderer/src/modules/extension-frame
 `src/renderer/src/modules/live-runtime.test.ts`, `src/renderer/src/modules/workspace-tabs.test.ts`,
 `src/renderer/src/modules/extension-frame-host.test.ts`.
 
-**What extensions hand agents** (an extension's skills and MCP servers, `contributes.skills` and `.mcpServers`; a
+**What extensions hand agents** (an extension's skills, agent context and MCP servers, `contributes.skills`,
+`.agentContext` and `.mcpServers`; a
 manifest that still declares `contributes.providers` is accepted and the field is not read): the points and their
 shared rules in `packages/extension-sdk/src/extension-manifest.ts`
 and `packages/extension-sdk/src/agent-contributions.ts`; checked at install in
@@ -692,12 +693,16 @@ by `src/server/extensions/agent-contributions/projection.ts`, reconciled from `s
 after every install, approval, switch and uninstall and at every start; what a local server asks for in
 `src/main/modules/extension-approvals.ts`. Reach: terminal launches in `src/main/integrations/launch-integration.ts`,
 Claude Code and Codex chats in `src/main/providers/claude-agent-provider.ts` and
-`src/main/providers/codex-conversation-provider.ts` (through `src/main/conversation-runtime.ts`). Review:
+`src/main/providers/codex-conversation-provider.ts` (through `src/main/conversation-runtime.ts`). Agent context is
+matched by `agentContextSections` in the projection and reaches terminal agents through the host-context document
+(`src/shared/host-context/document.ts`, from `src/main/terminal-runtime.ts`) and chats through the knowledge base's
+standing instructions in `src/main/conversation-runtime.ts`. Review:
 `src/renderer/src/components/settings/ApprovalReviewDialog.tsx` and `ExtensionRow.tsx`, through
 `src/renderer/src/components/settings/extensionContributions.ts`. Template `packages/extension-sdk/templates/agent-kit/`.
 Tests: `src/server/extensions/agent-contributions/projection.test.ts`, `packages/extension-sdk/test/agent-contributions.test.ts`,
 `src/main/integrations/launch-integration.test.ts`,
-`src/main/modules/extension-approvals.test.ts`.
+`src/main/modules/extension-approvals.test.ts`, `src/main/conversation-runtime-knowledge.test.ts`,
+`src/shared/host-context/document.test.ts`.
 
 **Extension workers** (an extension's `main`, in a process of its own): `src/server/extensions/workers/`
 (`worker-manager.ts`, `worker-process.ts`, the fork's own `worker-entry.ts`, its environment in

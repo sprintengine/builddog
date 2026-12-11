@@ -1,7 +1,8 @@
 // What installed extensions hand the person's agents and chats on this
-// machine: their skills and their MCP servers (`contributes.skills`,
-// `.mcpServers`), projected out of their install folders into one place every
-// consumer reads.
+// machine: their skills, their agent context and their MCP servers
+// (`contributes.skills`, `.agentContext`, `.mcpServers`), projected out of
+// their install folders into one place every consumer reads. An agent context
+// file is small, so its text is kept in the state itself.
 //
 // Under `<dataDir>/extension-agent-contributions/`:
 //
@@ -39,11 +40,19 @@
 
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import { SKILL_FILE_MAX_BYTES, SKILL_FOLDER_MAX_FILES } from '../../../../packages/extension-sdk/src/extension-manifest'
-import { extensionMcpServerName, withExtensionPath } from '../../../../packages/extension-sdk/src/agent-contributions'
+import {
+  AGENT_CONTEXT_FILE_MAX_BYTES,
+  SKILL_FILE_MAX_BYTES,
+  SKILL_FOLDER_MAX_FILES,
+} from '../../../../packages/extension-sdk/src/extension-manifest'
+import {
+  agentContextSection,
+  extensionMcpServerName,
+  withExtensionPath,
+} from '../../../../packages/extension-sdk/src/agent-contributions'
 import type { McpServerConfig } from '../../../shared/electron-api'
 import type { ConversationMcpServer } from '../../../shared/conversation-runtime'
 import type { ExtensionManifest } from '../../../shared/modules/third-party-manifest'
@@ -75,6 +84,15 @@ export type ProjectedSkill = {
   dir: string
 }
 
+/** One agent context entry, as agents get it. */
+export type ProjectedAgentContext = {
+  id: string
+  /** The path, relative to the project's folder, whose presence adds the section. */
+  match: string
+  /** The file's text, before `${match}` is filled in. */
+  text: string
+}
+
 export type ProjectedExtension = {
   key: string
   /** The extension's name and version, for whoever shows where a contribution came from. */
@@ -84,6 +102,8 @@ export type ProjectedExtension = {
   /** The generation folder as a plugin directory, when it holds skills. */
   pluginDir: string | null
   skills: ProjectedSkill[]
+  /** Its agent context: the path a project must hold, and the section's text as it ships. */
+  agentContext: ProjectedAgentContext[]
   mcpServers: McpServerConfig[]
   /**
    * With a local MCP server: the folder it runs from, and that folder's
@@ -153,7 +173,7 @@ async function reconcile(input: ReconcileInput): Promise<ReconcileResult> {
   for (const candidate of input.extensions) {
     if (!input.enabled(candidate.key) || !isExtensionRunnable(candidate.standing as ExtensionStanding)) continue
     const { contributes } = candidate.extension
-    if (contributes.skills.length + contributes.mcpServers.length === 0) continue
+    if (contributes.skills.length + contributes.agentContext.length + contributes.mcpServers.length === 0) continue
     try {
       next.extensions[candidate.key] = await projectExtension(root, candidate, skillNames, input.warn)
     } catch (error) {
@@ -207,6 +227,17 @@ async function projectExtension(
       throw new Error(`skill "${skill.id}" holds more than ${SKILL_FOLDER_MAX_FILES} files.`)
     return { skill, files: listed.map((path) => ({ path, rest: path.slice(prefix.length), digest: files[path]! })) }
   })
+  const agentContext: ProjectedAgentContext[] = []
+  for (const entry of extension.contributes.agentContext) {
+    const digest = files[entry.path]
+    // not-copy: A projection that fails is only written to the server's log, so no person reads this.
+    if (!digest) throw new Error(`agent context "${entry.id}" has no file ${entry.path}.`)
+    const bytes = await readVerified(join(moduleRoot, ...entry.path.split('/')), digest)
+    if (bytes.length > AGENT_CONTEXT_FILE_MAX_BYTES)
+      // not-copy: A projection that fails is only written to the server's log, so no person reads this.
+      throw new Error(`agent context "${entry.id}" is over ${AGENT_CONTEXT_FILE_MAX_BYTES / 1024} KiB.`)
+    agentContext.push({ id: entry.id, match: entry.match, text: bytes.toString('utf8') })
+  }
   const mcpServers = extension.contributes.mcpServers.map((server) => projectedServer(key, moduleRoot, server))
   const contentDigest = candidate.standing.contentDigest
   const runsLocal = mcpServers.some((server) => server.transport === 'stdio')
@@ -268,6 +299,7 @@ async function projectExtension(
       name: extensionSkillName(key, skill.id),
       dir: join(folder, 'skills', extensionSkillName(key, skill.id)),
     })),
+    agentContext,
     mcpServers,
     ...(runsLocal && contentDigest
       ? { runsFrom: { moduleRoot, contentDigest, ...(candidate.development ? { development: true as const } : {}) } }
@@ -356,7 +388,8 @@ function completeOnly(state: AgentContributionState): AgentContributionState {
     if (!isRecord(projected) || projected.key !== key) continue
     if (!Array.isArray(projected.skills) || !Array.isArray(projected.mcpServers)) continue
     if (projected.pluginDir !== null && !existsSync(join(projected.pluginDir, COMPLETE_MARK))) continue
-    extensions[key] = projected
+    // A state written before agent context was projected has none.
+    extensions[key] = Array.isArray(projected.agentContext) ? projected : { ...projected, agentContext: [] }
   }
   return { extensions }
 }
@@ -512,4 +545,29 @@ export type ChatExtensionContributions = {
   mcpServers: ConversationMcpServer[]
   /** Plugin folders carrying the extensions' skills. */
   pluginDirs: string[]
+}
+
+/**
+ * The sections that the extensions add to the standing instructions of an
+ * agent that starts in `projectRoot`: for each agent context entry whose
+ * `match` the folder holds, the entry's text under the extension's name, with
+ * `${match}` as the matched folder (`match` itself when it is a folder, else
+ * the folder that holds it). One look on disk for each entry; nothing of the
+ * extension runs.
+ */
+export async function agentContextSections(dataDir: string, projectRoot: string): Promise<string[]> {
+  if (!projectRoot.trim()) return []
+  const sections: string[] = []
+  for (const extension of projectedExtensions(dataDir))
+    for (const entry of extension.agentContext) {
+      const matched = join(projectRoot, ...entry.match.split('/'))
+      let folder: string
+      try {
+        folder = (await stat(matched)).isDirectory() ? matched : dirname(matched)
+      } catch {
+        continue
+      }
+      sections.push(agentContextSection(extension.name, entry.text, folder))
+    }
+  return sections
 }

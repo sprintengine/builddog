@@ -11850,6 +11850,7 @@ export const en = {
     extensionContributions: {
       skill: (id: unknown) => `Skill “${id}”`,
       ignoredKeys: (keys: unknown) => `Ignored in its SKILL.md, so agents are not handed it: ${keys}`,
+      agentContext: (path: unknown) => `Instructions for agents in a project that holds ${path}`,
       hostedMcpServer: (name: unknown) => `MCP server ${name}, hosted`,
       localMcpServer: (name: unknown) => `MCP server ${name}, run on this computer`,
       runs: (commandLine: unknown) => `Runs ${commandLine}`,
@@ -13095,6 +13096,7 @@ export const en = {
       statusBarItem: 'Status bar item',
       setting: 'Setting',
       skill: 'Skill',
+      agentContext: 'Instructions for agents',
       mCPServer: 'MCP server',
       modelProvider: 'Model provider',
       contentOnlyNothingRuns: 'Content only: nothing runs.',

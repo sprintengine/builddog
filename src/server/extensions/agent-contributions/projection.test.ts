@@ -29,6 +29,7 @@ import { NO_EXTENSION_RUN } from '../../../main/modules/third-party-module-view'
 import { extensionManifest, writeExtensionFolder } from '../../../../tests/extension-folder'
 import {
   AGENT_CONTRIBUTIONS_DIR,
+  agentContextSections,
   chatExtensionContributions,
   launchExtensionContributions,
   projectedExtensions,
@@ -224,6 +225,38 @@ test('a skill folder without a SKILL.md is refused at install, naming the field'
   const result = await start().install(source({ skills: [{ id: 'empty', path: 'skills/empty' }] }))
   expect(result.ok).toBe(false)
   if (!result.ok) expect(result.message).toMatch(/contributes\.skills\[0\]\.path is not a folder/)
+})
+
+test('agent context asks nothing, is added only in a project that holds its match, and goes with an uninstall', async () => {
+  const { dataDir, start, source } = setup()
+  const lifecycle = start()
+  const entry = { id: 'design', match: 'design-system/design-system.json', path: 'context/design.md' }
+  const installed = await lifecycle.install(
+    source({ agentContext: [entry] }, { 'context/design.md': 'A design system is at `${match}`.\n' }),
+  )
+  expect(installed).toMatchObject({ ok: true, approval: { state: 'not-needed' } })
+
+  const project = join(dataDir, 'project')
+  mkdirSync(project)
+  expect(await agentContextSections(dataDir, project)).toEqual([])
+  mkdirSync(join(project, 'design-system'))
+  writeFileSync(join(project, 'design-system', 'design-system.json'), '{}')
+  const [section] = await agentContextSections(dataDir, project)
+  expect(section).toMatch(/^## .+\n\nA design system is at `.+`\.$/)
+  expect(section).toContain(`\`${join(project, 'design-system')}\``)
+
+  // Switched off or uninstalled, the next launch is given nothing.
+  expect(await lifecycle.uninstall(KEY)).toMatchObject({ ok: true })
+  expect(await agentContextSections(dataDir, project)).toEqual([])
+})
+
+test('an agent context file that is missing is refused at install, naming the field', async () => {
+  const { start, source } = setup()
+  const result = await start().install(
+    source({ agentContext: [{ id: 'design', match: 'design-system', path: 'context/missing.md' }] }),
+  )
+  expect(result.ok).toBe(false)
+  if (!result.ok) expect(result.message).toMatch(/contributes\.agentContext\[0\]\.path is not a file/)
 })
 
 test('a hosted MCP server asks nothing; a change or a removal follows at once', async () => {

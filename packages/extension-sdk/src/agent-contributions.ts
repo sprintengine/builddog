@@ -70,6 +70,20 @@ function isContainedRelativePath(path: string): boolean {
   return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..')
 }
 
+/** The token in an agent context file that stands for the matched folder's absolute path. */
+export const AGENT_CONTEXT_MATCH_TOKEN = '${match}'
+
+/**
+ * The section that an agent context entry adds to an agent's standing
+ * instructions: the extension's name as its heading, then the file's text with
+ * the match token filled in. `matchFolder` is the matched folder as the
+ * machine that starts the agent names it.
+ */
+export function agentContextSection(extensionName: string, text: string, matchFolder: string): string {
+  const body = text.split(AGENT_CONTEXT_MATCH_TOKEN).join(matchFolder).trim()
+  return `## ${extensionName.replace(/\s+/g, ' ').trim()}\n\n${body}`
+}
+
 /** Replace the extension-path token with the installed folder. */
 export function withExtensionPath(value: string, extensionPath: string): string {
   return value.split(EXTENSION_PATH_TOKEN).join(extensionPath)

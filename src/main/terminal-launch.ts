@@ -1178,6 +1178,8 @@ export function resolveHostContextDelivery(input: {
   onHost?: { dir: string; files: HostLaunchFile[] }
   /** The session is an agent bound to a workspace, so it can call the editor tools. */
   editorTools?: boolean
+  /** What installed extensions add for this project, each a whole section. */
+  extensionSections?: readonly string[]
 }): HostContextDelivery {
   const injection = getPluginManifest(input.cli)?.contextInjection
   const mode = injection?.mode ?? 'prompt'
@@ -1197,6 +1199,7 @@ export function resolveHostContextDelivery(input: {
           },
         }
       : {}),
+    ...(input.extensionSections?.length ? { extensionSections: input.extensionSections } : {}),
     // Out-of-band channels only. On the prompt fallback the document is pasted
     // after the person's first message, and four lines of tool advice are not
     // worth putting in their words; those CLIs learn the editor tools from the
@@ -1567,6 +1570,12 @@ export function getShellLaunchConfig(
   hostContextOptions: {
     editorTools?: boolean
     /**
+     * The sections that installed extensions add for this project
+     * (`contributes.agentContext`), matched and filled in by the server that
+     * starts the agent.
+     */
+    agentContext?: readonly string[]
+    /**
      * The bundled skills this launch's prompt invokes (a Backlog handoff's
      * `backlog`). A launch that takes the app's plugin
      * directories is handed each as a plugin of its own; see
@@ -1607,6 +1616,7 @@ export function getShellLaunchConfig(
     ...(knowledgeRelativeRoot ? { knowledgeRelativeRoot } : {}),
     ...(onHost ? { onHost } : {}),
     ...(hostContextOptions.editorTools ? { editorTools: true } : {}),
+    ...(hostContextOptions.agentContext?.length ? { extensionSections: hostContextOptions.agentContext } : {}),
   })
   const launchPrompt = applyHostContextToPrompt(hostContext, initialPrompt)
   const hostContextPath = hostContext.filePath ?? undefined

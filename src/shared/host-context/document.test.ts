@@ -136,3 +136,12 @@ test('an agent bound to a workspace is told when to open files instead of pastin
   // A launch without the tools says nothing new.
   assert.equal(buildHostContextDocument({ editorTools: false }), null)
 })
+
+test('an extension’s agent context is a section of its own, and alone is enough for a document', () => {
+  const section = '## Design\n\nA design system is attached at `/Users/dev/app/design-system`.'
+  const doc = buildHostContextDocument({ extensionSections: [section] })
+  assert.ok(doc)
+  assert.equal(doc.split('\n')[0], HOST_CONTEXT_BOUNDARY_LINE)
+  assert.ok(doc.endsWith(section))
+  assert.equal(buildHostContextDocument({ extensionSections: [] }), null)
+})

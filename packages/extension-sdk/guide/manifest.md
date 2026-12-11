@@ -52,8 +52,8 @@ ones below it do; a field or a contribution above the tier fails validation.
 
 | Tier          | What it may carry                                                                                                                                                                     |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `content`     | Its name and images, and content BuildDog draws itself: syntaxes, themes, keybindings, status bar items and settings. Nothing that runs, so it installs without an approval prompt.     |
-| `declarative` | Commands that run BuildDog's own commands (`action`), menu items and top bar items for them, and the skills and MCP servers it hands agents and chats. No permissions.                      |
+| `content`     | Its name and images, and content BuildDog draws itself: syntaxes, themes, keybindings, status bar items and settings. Nothing that runs, so it installs without an approval prompt.   |
+| `declarative` | Commands that run BuildDog's own commands (`action`), menu items and top bar items for them, and the skills, agent context and MCP servers it hands agents and chats. No permissions. |
 | `ui`          | Frames drawn by its own code in the desktop's own window (html panels, doors, settings sections, custom editors), and permissions.                                                    |
 | `worker`      | `main`: code that runs in the background, serves surface panels, commands without an `action`, methods and MCP tools.                                                                 |
 
@@ -170,6 +170,7 @@ answers the least tier a manifest needs.
   no longer served, the window paints BuildDog's Dark or Light, for the
   theme's scheme, until it is served again. The code editor and diagrams take
   only the scheme.
+
 - **`keybindings`** bind a key chord to a command: one the extension
   contributes, or one of BuildDog's own command actions (the list under the
   reference), which a content extension may bind with no code. `Mod` is Cmd on
@@ -236,6 +237,22 @@ answers the least tier a manifest needs.
     OpenAI-compatible endpoints to chats as model providers; chats now run on
     agent runtimes only. A manifest that still declares the field validates
     and installs as before, and nothing is added.
+- **`agentContext`** adds a short section to the standing instructions of an
+  agent that starts in a project holding a given file. Each entry names a
+  `match`, a path relative to the project's folder such as
+  `design-system/design-system.json`, and a `path`, a Markdown file of at most
+  4 KiB in the extension. When a terminal agent or a chat starts in a project
+  that holds `match`, the BuildDog that starts it adds the file as a section
+  under the extension's name. In the file, `${match}` stands for the absolute
+  path of the matched folder (`match` itself when it is a folder, else the
+  folder that holds it), as that machine names it. A terminal agent gets it
+  through BuildDog's host-context document, and a chat through its standing
+  instructions. No extension code runs for it, so a launch costs one look for
+  each entry. It asks for no permission and no approval, and the install review
+  lists it as it lists skills. An extension that is switched off or removed
+  adds nothing to the next launch. `agentContextFor` in
+  `@builddog/extension-sdk/testing` answers what an agent starting in a folder
+  would be given, for a test.
 
 Every point defaults to empty. The points held for later formats (themes,
 fonts, agent providers run by an extension's own code and the rest, listed
@@ -400,6 +417,10 @@ markers.
 | `contributes.skills` | object[] (at most 64) |  | 0.13.0 | declarative | Skills the person’s agents can use, in every workspace on this machine. BuildDog copies each into a folder of its own and hands it to agents at launch; it never writes into a project. Listed when the extension is installed; no approval is asked for them. |
 | `contributes.skills[].id` | string | yes | 0.13.0 |  | Id, unique among this extension’s skills. Agents are handed a copy named `x<8 hex of a hash of the install key>-<skill id>`, its frontmatter holding only `name` and `description`. |
 | `contributes.skills[].path` | string | yes | 0.13.0 |  | A folder holding the skill: its `SKILL.md` (at most 256 KiB) and any files it names, 256 files at most. |
+| `contributes.agentContext` | object[] (at most 8) |  | 0.13.0 | declarative | Sections that BuildDog adds to an agent’s standing instructions when the project it starts in holds a given file, under the extension’s name. Terminal agents and chats both get them. No extension code runs for them, so they ask for no permission and no approval; they are listed when the extension is installed. |
+| `contributes.agentContext[].id` | string | yes | 0.13.0 |  | Id, unique among this extension’s agent context entries. |
+| `contributes.agentContext[].match` | string | yes | 0.13.0 |  | A file or folder to look for in the project that an agent starts in, relative to the project’s folder. The section is added only when it is there. |
+| `contributes.agentContext[].path` | string | yes | 0.13.0 |  | A Markdown file in the extension, at most 4 KiB: the section that agents are given. `${match}` in it stands for the absolute path of the matched folder (`match` itself when it is a folder, else the folder that holds it), as the machine that starts the agent names it. |
 | `contributes.mcpServers` | object[] (at most 16) |  | 0.13.0 | declarative | MCP servers the person’s agents get, in every workspace on this machine. A `stdio` server’s command, arguments, environment and the extension’s files are part of what the person approves at install, so an update that changes any of them asks again; an `http` server is listed when the extension is installed in Settings and asks nothing there (installed from outside BuildDog’s window, by an agent or the command line, it waits for the person’s approval like code, unless it comes from the official catalogue). |
 | `contributes.mcpServers[].id` | string | yes | 0.13.0 |  | Id, unique among this extension’s servers. Agents see the server as `<publisher>_<id>_<server id>`. |
 | `contributes.mcpServers[].name` | string | yes | 0.13.0 |  | Its name, for the person. |

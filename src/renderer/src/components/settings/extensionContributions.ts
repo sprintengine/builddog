@@ -52,17 +52,18 @@ export function moduleDoorIcon(
 
 /** One thing an extension hands the person's agents or chats, with what the person should see about it. */
 export type AgentContributionLine = {
-  kind: 'skill' | 'mcp-hosted' | 'mcp-local'
+  kind: 'skill' | 'agent-context' | 'mcp-hosted' | 'mcp-local'
   title: string
   /** What it runs, reaches or sends where, each a line of its own. */
   details: string[]
 }
 
 /**
- * The skills and MCP servers an extension hands agents and chats, as its
- * install review and its details list them: a skill's frontmatter keys agents
- * are not handed (`ignoredSkillKeys`, by skill id), a local server's whole
- * command line and environment, and a hosted one's URL.
+ * The skills, agent context and MCP servers an extension hands agents and
+ * chats, as its install review and its details list them: a skill's
+ * frontmatter keys agents are not handed (`ignoredSkillKeys`, by skill id),
+ * the file a project must hold for agent context to be added, a local server's
+ * whole command line and environment, and a hosted one's URL.
  */
 export function agentContributionLines(
   extension: Pick<ExtensionManifestView, 'contributes'>,
@@ -70,7 +71,7 @@ export function agentContributionLines(
 ): AgentContributionLine[] {
   const t = copy.settings.extensionContributions
   const quoted = (value: string) => (/[\s"']/.test(value) ? JSON.stringify(value) : value)
-  const { skills = [], mcpServers = [] } = extension.contributes
+  const { skills = [], agentContext = [], mcpServers = [] } = extension.contributes
   const lines: AgentContributionLine[] = []
   for (const skill of skills) {
     const ignored = Object.hasOwn(ignoredSkillKeys, skill.id) ? (ignoredSkillKeys[skill.id] ?? []) : []
@@ -80,6 +81,8 @@ export function agentContributionLines(
       details: ignored.length > 0 ? [t.ignoredKeys(ignored.join(', '))] : [],
     })
   }
+  for (const entry of agentContext)
+    lines.push({ kind: 'agent-context', title: t.agentContext(entry.match), details: [] })
   for (const server of mcpServers) {
     if (server.transport === 'http') {
       lines.push({ kind: 'mcp-hosted', title: t.hostedMcpServer(server.name), details: [t.reaches(server.url ?? '')] })

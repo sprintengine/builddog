@@ -49,6 +49,7 @@ const NO_CONTRIBUTIONS: ExtensionManifest['contributes'] = {
   statusBarItems: [],
   settings: [],
   skills: [],
+  agentContext: [],
   mcpServers: [],
 }
 

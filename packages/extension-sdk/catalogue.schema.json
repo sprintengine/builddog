@@ -262,6 +262,7 @@
                           "statusBarItems",
                           "settings",
                           "skills",
+                          "agentContext",
                           "mcpServers",
                           "providers"
                         ],

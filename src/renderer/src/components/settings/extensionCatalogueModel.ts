@@ -104,6 +104,7 @@ const CONTRIBUTION_WORDS: Record<string, string> = {
   statusBarItems: copy.settings.extensionCatalogueModel.statusBarItem,
   settings: copy.settings.extensionCatalogueModel.setting,
   skills: copy.settings.extensionCatalogueModel.skill,
+  agentContext: copy.settings.extensionCatalogueModel.agentContext,
   mcpServers: copy.settings.extensionCatalogueModel.mCPServer,
   providers: copy.settings.extensionCatalogueModel.modelProvider,
 }

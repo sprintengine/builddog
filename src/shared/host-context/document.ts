@@ -66,6 +66,12 @@ export type HostContextInput = {
     relativeRoot?: string
   }
   /**
+   * What installed extensions add for this project (`contributes.agentContext`),
+   * each a whole section with its own heading, already matched against the
+   * project and filled in by the server that starts the agent.
+   */
+  extensionSections?: readonly string[]
+  /**
    * The session can reach the app's `editor_*` tools: an agent launched with a
    * workspace and an agent identity, which is what binds its gateway
    * connection. Absent for a plain launch, whose document is unchanged.
@@ -105,6 +111,8 @@ export function buildHostContextDocument(input: HostContextInput): string | null
       ].join('\n'),
     )
   }
+
+  for (const section of input.extensionSections ?? []) if (section.trim()) sections.push(section)
 
   const knowledgeLine = knowledgeSection(input.knowledge)
   if (knowledgeLine) {

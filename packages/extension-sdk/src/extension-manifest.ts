@@ -44,6 +44,7 @@ import {
   mcpCommandProblem,
   mcpServerUrlProblem,
   providerPathProblem,
+  AGENT_CONTEXT_MATCH_TOKEN,
 } from './agent-contributions.js'
 
 export { EXTENSION_TIERS, type ExtensionTier, type ManifestIssue } from './manifest-schema.js'
@@ -167,6 +168,8 @@ export const EXTENSION_RESERVED_POINTS: Readonly<Record<string, string>> = {
 export const SKILL_FILE_MAX_BYTES = 256 * 1024
 /** The most files a contributed skill's folder may hold. */
 export const SKILL_FOLDER_MAX_FILES = 256
+/** The most a contributed agent context file may hold. */
+export const AGENT_CONTEXT_FILE_MAX_BYTES = 4 * 1024
 
 // ── Field rules ─────────────────────────────────────────────────────────────
 
@@ -232,6 +235,18 @@ function caselessSuffix(extension: string): string {
     .map((char) => (char === '.' ? '\\.' : /[a-z]/.test(char) ? `[${char.toUpperCase()}${char}]` : char))
     .join('')
 }
+
+/** A path in the project that an agent runs in, held to the same rules as a path in the extension. */
+const projectPathNode = (): SchemaNode => ({
+  kind: 'string',
+  min: 1,
+  max: 1024,
+  schemaPattern: `${SAFE_PATH_SCHEMA}$`,
+  check: (value) =>
+    isSafeExtensionPath(value)
+      ? null
+      : 'must be a relative path inside the project, with / between folders and no "..", device names or drive letters.',
+})
 
 const pathNode = (extensions?: readonly string[]): SchemaNode => ({
   kind: 'string',
@@ -1076,6 +1091,43 @@ const CONTRIBUTES: ObjectNode = {
       since: V1,
       tier: 'declarative',
     },
+    agentContext: {
+      node: {
+        kind: 'array',
+        max: 8,
+        unique: byId,
+        items: {
+          kind: 'object',
+          title: 'AgentContextContribution',
+          fields: {
+            id: {
+              node: idNode(),
+              required: true,
+              doc: 'Id, unique among this extension’s agent context entries.',
+              since: V1,
+              example: 'design-system',
+            },
+            match: {
+              node: projectPathNode(),
+              required: true,
+              doc: 'A file or folder to look for in the project that an agent starts in, relative to the project’s folder. The section is added only when it is there.',
+              since: V1,
+              example: 'design-system/design-system.json',
+            },
+            path: {
+              node: pathNode(['.md']),
+              required: true,
+              doc: `A Markdown file in the extension, at most ${AGENT_CONTEXT_FILE_MAX_BYTES / 1024} KiB: the section that agents are given. \`${AGENT_CONTEXT_MATCH_TOKEN}\` in it stands for the absolute path of the matched folder (\`match\` itself when it is a folder, else the folder that holds it), as the machine that starts the agent names it.`,
+              since: V1,
+              example: 'agent-context/design-system.md',
+            },
+          },
+        },
+      },
+      doc: 'Sections that BuildDog adds to an agent’s standing instructions when the project it starts in holds a given file, under the extension’s name. Terminal agents and chats both get them. No extension code runs for them, so they ask for no permission and no approval; they are listed when the extension is installed.',
+      since: V1,
+      tier: 'declarative',
+    },
     mcpServers: {
       node: {
         kind: 'array',
@@ -1466,6 +1518,8 @@ export type ExtensionSettingContribution = {
 
 /** A skill: a folder holding a SKILL.md, handed to agents. */
 export type ExtensionSkillContribution = { id: string; path: string }
+/** A section of an agent's standing instructions, given when the agent's project holds `match`. */
+export type ExtensionAgentContextContribution = { id: string; match: string; path: string }
 /** An MCP server agents get: a local command (`stdio`) or a hosted server (`http`). */
 export type ExtensionMcpServerContribution = {
   id: string
@@ -1495,6 +1549,7 @@ export type ExtensionContributions = {
   statusBarItems: ExtensionStatusBarItemContribution[]
   settings: ExtensionSettingContribution[]
   skills: ExtensionSkillContribution[]
+  agentContext: ExtensionAgentContextContribution[]
   mcpServers: ExtensionMcpServerContribution[]
 }
 
@@ -1550,6 +1605,7 @@ const EMPTY_CONTRIBUTIONS = (): ExtensionContributions => ({
   statusBarItems: [],
   settings: [],
   skills: [],
+  agentContext: [],
   mcpServers: [],
 })
 

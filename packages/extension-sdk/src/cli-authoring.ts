@@ -37,7 +37,7 @@ import { computeModuleFileDigestsSync, isDevelopmentSkippedPath } from './module
 import { IMPORTS_SURFACES_PATTERN } from './sdk-package.js'
 import { extensionContentFingerprint } from './signing.js'
 import { buildSurfaceModules, formatSourceProblem } from './source-modules.js'
-import { skillFolderIssues } from './skill-folders.js'
+import { agentContextFileIssues, skillFolderIssues } from './skill-folders.js'
 import { ownModuleAliases } from './source-jsx-hooks.js'
 
 type Issue = { path: string; message: string }
@@ -196,8 +196,8 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
   if (manifest.main && workerSource !== null)
     for (const issue of workerHostCallIssues(manifest.main, workerSource, manifest))
       issues.push({ path: 'main', message: formatSourceProblem(issue) })
-  // The skill folders it hands agents, checked as Studio checks them when it loads it.
-  issues.push(...skillFolderIssues(manifest, root))
+  // The skill folders and agent context files it hands agents, checked as Studio checks them when it loads it.
+  issues.push(...skillFolderIssues(manifest, root), ...agentContextFileIssues(manifest, root))
   manifest.contributes.syntaxes.forEach((syntax, index) => {
     const read = reader(root)
     const grammar = read(syntax.path)
@@ -304,6 +304,12 @@ export function inspectExtension(validated: ValidatedExtension): Record<string, 
         .map((server) => ({ id: server.id, command: server.command, args: server.args ?? [] })),
     },
     contributes,
+    // When each agent context section is added: the file the agent's project must hold.
+    agentContext: manifest.contributes.agentContext.map((entry) => ({
+      id: entry.id,
+      match: entry.match,
+      path: entry.path,
+    })),
     files: Object.keys(validated.files).length,
     contentHash: extensionContentFingerprint(validated.files),
   }

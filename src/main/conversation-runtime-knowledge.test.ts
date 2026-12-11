@@ -44,7 +44,11 @@ function event(
 
 async function start(
   knowledge: ChatKnowledgeBase | null | Error,
-  options: { acceptsMcpServers?: boolean; steps?: Array<Record<string, unknown>> } = {},
+  options: {
+    acceptsMcpServers?: boolean
+    steps?: Array<Record<string, unknown>>
+    agentContext?: (workspaceRoot: string) => Promise<readonly string[]>
+  } = {},
 ) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-knowledge-'))
   roots.add(workspaceRoot)
@@ -80,6 +84,7 @@ async function start(
       if (knowledge instanceof Error) throw knowledge
       return knowledge
     },
+    agentContextFor: options.agentContext ?? (async () => []),
   })
   runtimes.add(runtime)
   const events: ConversationEvent[] = []
@@ -108,6 +113,24 @@ test('a chat is started with its knowledge base’s line and folder, asked by it
     folder: '/Users/dev/notes',
   })
   expect(chat.notices()).toEqual([])
+})
+
+test('the extensions’ agent context follows the knowledge base’s line, and stands alone without one', async () => {
+  const section = '## Design\n\nA design system is attached.'
+  const asked: string[] = []
+  const withBase = await start(
+    { instruction: 'A knowledge base is configured at /Users/dev/notes.', folder: '/Users/dev/notes' },
+    { agentContext: async (root) => (asked.push(root), [section]) },
+  )
+  expect(asked).toEqual([withBase.workspaceRoot])
+  expect(withBase.starts[0]?.knowledgeBase).toEqual({
+    instruction: `A knowledge base is configured at /Users/dev/notes.\n\n${section}`,
+    folder: '/Users/dev/notes',
+  })
+  const alone = await start(null, { agentContext: async () => [section] })
+  expect(alone.starts[0]?.knowledgeBase).toEqual({ instruction: section })
+  const neither = await start(null)
+  expect(neither.starts[0]?.knowledgeBase).toBeUndefined()
 })
 
 test('a knowledge base’s MCP server starts with the chat', async () => {
