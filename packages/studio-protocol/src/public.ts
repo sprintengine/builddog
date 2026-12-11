@@ -34,8 +34,8 @@ export * from './agent-setup.js'
 // Keeping each machine's agent setup the same as its paired machines'.
 export * from './agent-sync.js'
 export * from './chat-stores.js'
-// The projects' backlogs, the pages the machine shares, and a pull request read in full.
-export * from './backlog.js'
+// The pages the machine shares, and a pull request read in full.
+export * from './shares.js'
 export * from './pull-request-reads.js'
 export * from './pull-request-create.js'
 // The skills, design systems and cards they are given.
@@ -80,4 +80,3 @@ export * from './environment.js'
 export * from './chat-link.js'
 export * from './git-types.js'
 export * from './worktree-types.js'
-export * from './backlog-types.js'

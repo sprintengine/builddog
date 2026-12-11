@@ -24,5 +24,3 @@ export type AppMenuAcceleratorUpdate = {
   accelerator: string | null
 }
 export type AppMenuAcceleratorUpdateResult = { ok: true }
-
-export type { BacklogItemStatusPayload, BacklogTypePayload } from '../../../packages/studio-protocol/src/backlog-types'

@@ -326,8 +326,8 @@ export function createMcpDispatcher(options: {
  * schema says it takes no others (`additionalProperties: false`, which nearly
  * every tool here declares). Nothing enforced that: a handler reads the keys
  * it knows, so a misspelled one (`projectroot`, `tabID`) was dropped without a
- * word and the call went ahead on its default — the backlog of the project the
- * agent was launched from, the active tab — and answered as if it had done
+ * word and the call went ahead on its default — the project the agent was
+ * launched from, the active tab — and answered as if it had done
  * what was asked. Only the top level is checked; a tool that leaves its schema
  * open is not.
  */

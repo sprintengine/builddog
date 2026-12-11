@@ -23,9 +23,8 @@ export const HOST_CAPABILITIES: ReadonlySet<HostCapability> = new Set<HostCapabi
   'scheduled-agents',
   'storage',
   'mcp-tools',
-  // Backlog, usage and activity services (main/module-host/module-backlog.ts,
-  // main/usage, main/module-host/module-activity.ts).
-  'backlog-write',
+  // Usage and activity services (main/usage,
+  // main/module-host/module-activity.ts).
   'usage',
   // The usage limits (main/module-host/module-usage-limits.ts).
   'usage-limits',

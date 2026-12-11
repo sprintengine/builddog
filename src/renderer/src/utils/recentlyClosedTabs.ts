@@ -13,7 +13,7 @@ import { copy } from '../../../shared/copy'
 //     workspace's folder, which is where every shell tab starts; the closed
 //     one's process and scrollback are gone, and nothing it ran is run again;
 //   - a file tab opens the file again;
-//   - the pane's own surfaces (Files, Git, Diff, Backlog, Agents, a canvas
+//   - the pane's own surfaces (Files, Git, Diff, Agents, a canvas
 //     board, a document) open on what they were showing.
 // An agent's tab is never brought back this way: closing it ended or parked a
 // conversation, and starting one again is not something a shortcut should do.
@@ -51,7 +51,6 @@ export function closedPaneTabSpec(tab: WorkspacePaneTab): WorkspacePaneOpenInput
       return { kind: 'terminal' }
     case 'files':
     case 'git':
-    case 'backlog':
     case 'library':
       return { kind: tab.kind }
     case 'diff': {

@@ -13,7 +13,7 @@ import { distributionHomeDirName, studioHomeDir } from './studio-home'
 import { copy } from '../shared/copy'
 
 // Where Studio keeps what it knows about a project: the chats' transcripts and
-// tool output, the backlog's config and link cache, the browser pane's
+// tool output, the browser pane's
 // captures, downloads and recordings, and module storage. All of it lives in
 // the person's home, `~/.builddog/workspaces/<slug>-<hash>/`, and none of
 // it in the project's folder (owner ruling 2026-10-16): a folder Studio wrote
@@ -23,7 +23,7 @@ import { copy } from '../shared/copy'
 // One store per PROJECT, not per checkout: a chat in a pool or agent worktree
 // keeps its history in the project's store, so removing the worktree no
 // longer takes the history with it, and every checkout of a project reads one
-// backlog config. Chat ids are unique on their own, so transcripts from
+// store. Chat ids are unique on their own, so transcripts from
 // different checkouts share one `conversations/` folder without colliding.
 //
 // Synchronous on purpose: a browser download's save path has to be answered

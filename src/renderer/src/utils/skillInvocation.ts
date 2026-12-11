@@ -8,9 +8,8 @@ import {
 import { agentSkillsApi } from '../studio/agentSkills'
 import { copy as appCopy } from '../../../shared/copy'
 
-// Re-exported from the node-free shared module (its home now that the automation
-// backlog.work handoff composes invocations in main); existing renderer callers
-// keep importing it from here.
+// Re-exported from the node-free shared module; existing renderer callers keep
+// importing it from here.
 export { renderSkillInvocationTemplate }
 
 // The `{ support, harnessId, invocation }` shape common to PluginSkillCatalog
@@ -22,7 +21,7 @@ export type SkillIntegrationLike = {
 }
 
 // The explicit invocation text to hand an agent for a skill: the CLI's native
-// form (`/backlog` for claude, `Use $backlog.` for codex) when the plugin
+// form (`/review` for claude, `Use $review.` for codex) when the plugin
 // declares native support AND the skill is actually present in that CLI's
 // harness dir, otherwise a plain prompt mention every agent can follow.
 export function renderSkillInvocation(input: {
@@ -52,8 +51,8 @@ export function renderChatSkillPrefill(skill: Pick<WorkspaceSkill, 'id'>): strin
 // What the chat composer's `$` type-ahead inserts mid-prompt.
 // A noun phrase, not the prefill sentence:
 // the person is already writing a sentence, and this has to read inside it
-// ("run the backlog skill on…", "with the review skill"). Conversation transports
-// have no native mention syntax, so a bare `$backlog` would be a character the
+// ("run the review skill on…", "with the review skill"). Conversation transports
+// have no native mention syntax, so a bare `$review` would be a character the
 // model has no contract for; the phrase is what every agent can follow.
 export function renderChatSkillMention(skill: Pick<WorkspaceSkill, 'id'>): string {
   return `the ${skill.id} skill`
@@ -88,9 +87,9 @@ function skillSpawnAgentPatch(
 }
 
 // The same for the Skills & MCPs picks (browser-pane epic, child 7), in pick
-// order. A CLI whose native form is a slash command (`/backlog`) cannot take
+// order. A CLI whose native form is a slash command (`/review`) cannot take
 // two on one line, so with several skills each becomes the plain mention; a
-// CLI whose native form is a sentence (`Use $backlog.`) keeps it for each.
+// CLI whose native form is a sentence (`Use $review.`) keeps it for each.
 // The picker installed every pick already; the first builtin still rides
 // spawnSkillId for the launch boundary's own ensure-install.
 export function skillsSpawnAgentPatch(

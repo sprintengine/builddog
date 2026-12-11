@@ -197,22 +197,11 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
   }
 
   type Served = (request: ExtensionFrameCallRequest, params: Record<string, unknown>) => unknown
-  const backlog =
-    (name: string, ...fields: string[]): Served =>
-    (request, params) =>
-      registry('backlog.module-service')[name]!(request.moduleId, ...fields.map((field) => params[field]))
   // Every server method of the table has its implementation here: one added
   // to the table and not here fails to compile.
   const served: Record<Exclude<ExtensionFrameMethod, ClientFrameMethod>, Served> = {
     'workspace.list': () => workspaces().list(),
     'workspace.get': (_request, params) => workspaces().get(text(params, 'workspaceId', 400)),
-    'backlog.list': backlog('list', 'workspaceId'),
-    'backlog.location': backlog('getLocation', 'workspaceId'),
-    'backlog.create': backlog('create', 'workspaceId', 'input'),
-    'backlog.updateStatus': backlog('updateStatus', 'workspaceId', 'itemId', 'status'),
-    'backlog.updateTriage': backlog('updateTriage', 'workspaceId', 'itemId', 'triage'),
-    'backlog.addLink': backlog('addLink', 'workspaceId', 'itemId', 'link'),
-    'backlog.updateModuleMetadata': backlog('updateModuleMetadata', 'workspaceId', 'itemId', 'value'),
     'usage.query': (request, params) => registry('usage.module-service').query!(request.moduleId, params.query),
     'storage.get': async (request, params) =>
       registry('core.module-storage').get!(request.moduleId, await storageInput(params, { key: params.key })),

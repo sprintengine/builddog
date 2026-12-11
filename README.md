@@ -5,7 +5,7 @@
 **One desktop app for every coding agent you already use.** BuildDog runs Claude
 Code, Codex, Cursor, OpenCode and others side by side against the same
 repository, keeps every session when you close the window, and gives the agents
-a backlog, a canvas, a browser and a pool of worktrees to work with.
+a canvas, a browser and a pool of worktrees to work with.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark.png">
@@ -47,14 +47,6 @@ agent is looking at.
 <p align="center">
   <img alt="Close up: the floating miniature of the agent's browser over the chat" src="docs/images/readme/browser-mini.png" width="70%">
 </p>
-
-### A backlog that lives in your repository
-
-Items are markdown files under `backlog/`, grouped into epics, with status,
-effort and risk at a glance. Agents read, triage and pick up work from it, and
-every change is a diff you can review.
-
-![The backlog pane with three epics and their items beside a chat](docs/images/readme/backlog.png)
 
 ### A pool of worktrees
 

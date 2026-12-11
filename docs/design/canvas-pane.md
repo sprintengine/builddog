@@ -623,5 +623,4 @@ tests and `npm run typecheck`, and report what was verified and what was not.
 ## 6. Out of scope for this pass
 
 A node/edge diagram generator with automatic layout (Mermaid import covers it
-for now), attaching boards to backlog items, opening `.excalidraw` files from the
-Files tab, the mobile companion, and a third-party pane-tab extension point.
+for now), opening `.excalidraw` files from the Files tab, the mobile companion, and a third-party pane-tab extension point.

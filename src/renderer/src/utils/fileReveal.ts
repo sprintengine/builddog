@@ -8,8 +8,7 @@
 //
 // A latch+event pair: the Files panel is usually cold when the menu item is
 // clicked — the same click reveals it via the panel rail, so it mounts a tick
-// later and can miss a live event. The latch covers that race. Same shape, and
-// for the same reason, as `backlogReveal.ts`.
+// later and can miss a live event. The latch covers that race.
 
 const FILE_REVEAL_EVENT = 'sprintengine:reveal-file'
 

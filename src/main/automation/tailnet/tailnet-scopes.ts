@@ -70,7 +70,7 @@ export function tailnetToolAccess(toolName: string, isMutation: boolean, ownersD
  * terminals they start. The rest of the `terminal.*` family is local-only by
  * its prefix, below.
  */
-const TERMINAL_LAUNCH_TOOLS: ReadonlySet<string> = new Set(['terminal.create', 'agent.launch', 'backlog.work'])
+const TERMINAL_LAUNCH_TOOLS: ReadonlySet<string> = new Set(['terminal.create', 'agent.launch'])
 
 /**
  * One chat's agent driving another chat here (conversation-chat-tools.ts). A
@@ -261,10 +261,5 @@ export function localOnlyGatewayToolReason(toolName: string, ownersDevice = fals
  */
 export function requiredScopeForTool(toolName: string, isMutation: boolean): Exclude<TailnetScope, 'machine:operate'> {
   if (toolName.startsWith('conversation.')) return isMutation ? 'conversation:operate' : 'conversation:read'
-  return `${toolFamily(toolName)}:${isMutation ? 'operate' : 'read'}` as Exclude<TailnetScope, 'machine:operate'>
-}
-
-function toolFamily(toolName: string): 'workspace' | 'backlog' {
-  if (toolName.startsWith('backlog.')) return 'backlog'
-  return 'workspace'
+  return isMutation ? 'workspace:operate' : 'workspace:read'
 }

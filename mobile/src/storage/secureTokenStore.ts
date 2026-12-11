@@ -2,7 +2,6 @@ import * as SecureStore from "expo-secure-store";
 
 import {
   createDeviceNotesStore,
-  createProjectContextStore,
   createSessionListStore,
   createThemePreferenceStore,
   rememberAvailability,
@@ -24,13 +23,6 @@ export interface SecureSessionListStore {
   setActiveSession(deviceId: string): Promise<StoredSessionList>;
 }
 
-export interface SecureProjectContextStore {
-  getCurrentProjectKey(): Promise<string | null>;
-  saveCurrentProjectKey(key: string): Promise<void>;
-  getStarredProjectKeys(): Promise<string[]>;
-  saveStarredProjectKeys(keys: string[]): Promise<void>;
-}
-
 // Every store shares this adapter, so the keychain's availability is asked
 // once per run (see `rememberAvailability`).
 const secureStorageAdapter: SessionStorageAdapter = rememberAvailability({
@@ -50,9 +42,6 @@ export const createSecureSessionListStore = (): SecureSessionListStore =>
 
 export const createSecureThemePreferenceStore = (): ThemePreferenceStore =>
   createThemePreferenceStore(secureStorageAdapter);
-
-export const createSecureProjectContextStore = (): SecureProjectContextStore =>
-  createProjectContextStore(secureStorageAdapter);
 
 export const createSecureDeviceNotesStore = (): DeviceNotesStore => createDeviceNotesStore(secureStorageAdapter);
 

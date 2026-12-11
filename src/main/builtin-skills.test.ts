@@ -17,9 +17,11 @@ import {
   setDefaultSkillManager,
   writeManagedSkillManifest,
 } from './builtin-skills'
-import { test } from 'vitest'
+import { onTestFinished, test } from 'vitest'
+import { FIXTURE_SKILL_ID, shipFixtureSkill } from '../../tests/fixture-skill'
 
 test('builtin-skills', async () => {
+  onTestFinished(shipFixtureSkill())
   async function writeSkillSource(root: string, skillId: string, body: string): Promise<void> {
     const skillRoot = join(root, skillId)
     await mkdir(join(skillRoot, 'agents'), { recursive: true })
@@ -39,7 +41,7 @@ test('builtin-skills', async () => {
     // marketplace on 2026-09-06, out again on 2026-09-28), and a path written
     // out by hand would go on passing after the next move.
     const shipped = join(process.cwd(), 'resources', BUILTIN_SKILLS_RESOURCE_DIR)
-    for (const skill of BUILTIN_SKILLS) {
+    for (const skill of BUILTIN_SKILLS.filter((entry) => entry.id !== FIXTURE_SKILL_ID)) {
       const realSkill = await readFile(join(shipped, skill.id, 'SKILL.md'), 'utf-8')
       assert.match(realSkill, new RegExp(`name:\\s*${skill.id}`))
       await readFile(join(shipped, skill.id, 'agents', 'openai.yaml'), 'utf-8')
@@ -183,10 +185,10 @@ test('builtin-skills', async () => {
 
     const manager = createBuiltinSkillManager({ sourceRoot, listPlugins: () => loadedPlugins })
     const listed = await manager.list()
-    // The one a prompt invokes; the workflow skills and `debug` are retired.
+    // The app ships none of its own now; the fixture stands in for one.
     assert.deepEqual(
       listed.map((skill) => skill.id),
-      ['backlog'],
+      [FIXTURE_SKILL_ID],
     )
     assert.equal(
       (await manager.getStatus(workspaceRoot, 'debug')).ok,
@@ -199,64 +201,71 @@ test('builtin-skills', async () => {
     // CLI plugin adapter. Prompt-shim and unsupported adapters are reported but
     // do not get fake native files.
     const harnessDirs = ['.agents', '.claude', '.pi']
-    const backlogMissing = await manager.getStatus(workspaceRoot, 'backlog')
-    assert.equal(backlogMissing.ok, true)
-    assert.equal(backlogMissing.ok && backlogMissing.status, 'missing')
-    assert.equal(backlogMissing.ok && backlogMissing.targets.length, 5)
+    const skillMissing = await manager.getStatus(workspaceRoot, FIXTURE_SKILL_ID)
+    assert.equal(skillMissing.ok, true)
+    assert.equal(skillMissing.ok && skillMissing.status, 'missing')
+    assert.equal(skillMissing.ok && skillMissing.targets.length, 5)
     assert.equal(
-      backlogMissing.ok && backlogMissing.targets.find((target) => target.harness === 'shim')?.status,
+      skillMissing.ok && skillMissing.targets.find((target) => target.harness === 'shim')?.status,
       'prompt-shim',
     )
     assert.equal(
-      backlogMissing.ok && backlogMissing.targets.find((target) => target.harness === 'generic-shell')?.status,
+      skillMissing.ok && skillMissing.targets.find((target) => target.harness === 'generic-shell')?.status,
       'unsupported',
     )
 
-    const backlogInstalled = await manager.install(workspaceRoot, 'backlog')
-    assert.equal(backlogInstalled.ok, true)
-    assert.equal(backlogInstalled.ok && backlogInstalled.status, 'installed')
+    const skillInstalled = await manager.install(workspaceRoot, FIXTURE_SKILL_ID)
+    assert.equal(skillInstalled.ok, true)
+    assert.equal(skillInstalled.ok && skillInstalled.status, 'installed')
     for (const dir of harnessDirs) {
-      assert.equal(await readFile(join(workspaceRoot, dir, 'skills', 'backlog', 'SKILL.md'), 'utf-8'), 'version two\n')
+      assert.equal(
+        await readFile(join(workspaceRoot, dir, 'skills', FIXTURE_SKILL_ID, 'SKILL.md'), 'utf-8'),
+        'version two\n',
+      )
     }
 
-    const backlogStatus = await manager.getStatus(workspaceRoot, 'backlog')
-    assert.equal(backlogStatus.ok, true)
-    assert.equal(backlogStatus.ok && backlogStatus.status, 'installed')
+    const skillStatus = await manager.getStatus(workspaceRoot, FIXTURE_SKILL_ID)
+    assert.equal(skillStatus.ok, true)
+    assert.equal(skillStatus.ok && skillStatus.status, 'installed')
     // Regression (skill-picker Install EEXIST): claude-code and zai render the
     // same .claude destination — exactly one path-bearing target may survive.
-    const backlogClaudePath = join(workspaceRoot, '.claude', 'skills', 'backlog')
+    const skillClaudePath = join(workspaceRoot, '.claude', 'skills', FIXTURE_SKILL_ID)
     assert.equal(
-      backlogStatus.ok && backlogStatus.targets.filter((target) => target.destinationPath === backlogClaudePath).length,
+      skillStatus.ok && skillStatus.targets.filter((target) => target.destinationPath === skillClaudePath).length,
       1,
       'duplicate plugin install paths dedupe to one target',
     )
 
     // A modified copy in one harness is skipped, not a block on the others.
-    await writeFile(join(workspaceRoot, '.claude', 'skills', 'backlog', 'SKILL.md'), 'local claude edit\n', 'utf-8')
-    const backlogModified = await manager.getStatus(workspaceRoot, 'backlog')
-    assert.equal(backlogModified.ok, true)
-    assert.equal(backlogModified.ok && backlogModified.status, 'modified')
+    await writeFile(
+      join(workspaceRoot, '.claude', 'skills', FIXTURE_SKILL_ID, 'SKILL.md'),
+      'local claude edit\n',
+      'utf-8',
+    )
+    const skillModified = await manager.getStatus(workspaceRoot, FIXTURE_SKILL_ID)
+    assert.equal(skillModified.ok, true)
+    assert.equal(skillModified.ok && skillModified.status, 'modified')
 
     await writeAllSkillSources(sourceRoot, 'version three\n')
-    const backlogStale = await manager.getStatus(workspaceRoot, 'backlog')
-    assert.equal(backlogStale.ok, true)
-    assert.equal(backlogStale.ok && backlogStale.status, 'update-available')
+    const skillStale = await manager.getStatus(workspaceRoot, FIXTURE_SKILL_ID)
+    assert.equal(skillStale.ok, true)
+    assert.equal(skillStale.ok && skillStale.status, 'update-available')
 
-    const backlogUpdated = await manager.install(workspaceRoot, 'backlog')
-    assert.equal(backlogUpdated.ok, true)
-    assert.equal(backlogUpdated.ok && backlogUpdated.status, 'updated')
-    assert.equal(backlogUpdated.ok && backlogUpdated.skipped?.length, 1)
-    assert.equal(backlogUpdated.ok && backlogUpdated.skipped?.[0]?.harness, 'claude')
+    const skillUpdated = await manager.install(workspaceRoot, FIXTURE_SKILL_ID)
+    assert.equal(skillUpdated.ok, true)
+    assert.equal(skillUpdated.ok && skillUpdated.status, 'updated')
+    assert.equal(skillUpdated.ok && skillUpdated.skipped?.length, 1)
+    assert.equal(skillUpdated.ok && skillUpdated.skipped?.[0]?.harness, 'claude')
     assert.equal(
-      await readFile(join(workspaceRoot, '.claude', 'skills', 'backlog', 'SKILL.md'), 'utf-8'),
+      await readFile(join(workspaceRoot, '.claude', 'skills', FIXTURE_SKILL_ID, 'SKILL.md'), 'utf-8'),
       'local claude edit\n',
     )
     assert.equal(
-      await readFile(join(workspaceRoot, '.agents', 'skills', 'backlog', 'SKILL.md'), 'utf-8'),
+      await readFile(join(workspaceRoot, '.agents', 'skills', FIXTURE_SKILL_ID, 'SKILL.md'), 'utf-8'),
       'version three\n',
     )
     assert.equal(
-      await readFile(join(workspaceRoot, '.pi', 'skills', 'backlog', 'SKILL.md'), 'utf-8'),
+      await readFile(join(workspaceRoot, '.pi', 'skills', FIXTURE_SKILL_ID, 'SKILL.md'), 'utf-8'),
       'version three\n',
     )
 
@@ -275,7 +284,7 @@ test('builtin-skills', async () => {
     setDefaultSkillManager(manager)
 
     assert.equal(resolveSkillById('review-guide'), null)
-    assert.equal(resolveSkillById('backlog')?.id, 'backlog')
+    assert.equal(resolveSkillById(FIXTURE_SKILL_ID)?.id, FIXTURE_SKILL_ID)
     assert.deepEqual(
       (await manager.list()).map((skill) => skill.id),
       BUILTIN_SKILLS.map((skill) => skill.id),
@@ -299,6 +308,7 @@ test('builtin-skills', async () => {
 })
 
 test('the retired skills are taken out of a workspace, but only the untouched, uncommitted copies this app wrote', async () => {
+  onTestFinished(shipFixtureSkill())
   const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-retired-skills-'))
   const git = (...args: string[]) => execFileSync('git', args, { cwd: workspace, stdio: 'ignore' })
   git('init', '-q')
@@ -327,11 +337,14 @@ test('the retired skills are taken out of a workspace, but only the untouched, u
   const chosen = join(workspace, '.agents', 'skills', 'knowledge-grill')
   await mkdir(chosen, { recursive: true })
   await writeFile(join(chosen, 'SKILL.md'), '# chosen\n', 'utf-8')
+  // The backlog's skill retired with the backlog, 2026-12-11.
+  assert.ok(RETIRED_BUILTIN_SKILL_IDS.includes('backlog'))
+  const backlogCopy = await managedCopy('.claude', 'backlog')
   // A skill that still ships is never this function's business.
-  const live = await managedCopy('.agents', 'backlog')
+  const live = await managedCopy('.agents', FIXTURE_SKILL_ID)
 
   const removed = await pruneRetiredBuiltinSkillCopies(workspace)
-  assert.deepEqual(removed.sort(), [debugCopy, inAgents, untouched].sort())
+  assert.deepEqual(removed.sort(), [backlogCopy, debugCopy, inAgents, untouched].sort())
   for (const kept of [edited, committed, chosen, live]) {
     assert.equal(existsSync(join(kept, 'SKILL.md')), true, `${kept} stays`)
   }

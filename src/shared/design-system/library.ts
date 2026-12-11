@@ -70,7 +70,7 @@ export type DesignSystemLibraryReadResult =
   | { ok: false; message: string; sourceState: DesignSystemSourceState }
 
 /**
- * FNV-1a over the normalised path — the same hashing the Backlog object ids use.
+ * FNV-1a over the normalised path.
  *
  * Not cryptographic and does not need to be: it is a stable local key for a
  * string the user chose, and a collision would only ever merge two rows the user

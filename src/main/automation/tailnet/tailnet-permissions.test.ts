@@ -47,7 +47,7 @@ const legacy = (scopes: TailnetScope[], needed: TailnetScope) => tailnetScopeGra
 
 // The tool rule as it stood before permissions, copied, so the live rule is
 // held to it rather than to itself.
-const LEGACY_TERMINAL_LAUNCH_TOOLS = new Set(['terminal.create', 'agent.launch', 'backlog.work'])
+const LEGACY_TERMINAL_LAUNCH_TOOLS = new Set(['terminal.create', 'agent.launch'])
 const LEGACY_CHAT_TO_CHAT_TOOLS = new Set([
   'conversation.send',
   'conversation.read',
@@ -104,8 +104,7 @@ function legacyLocalOnly(toolName: string): boolean {
 }
 function legacyRequiredScopeForTool(toolName: string, isMutation: boolean): TailnetScope {
   if (toolName.startsWith('conversation.')) return isMutation ? 'conversation:operate' : 'conversation:read'
-  const family = toolName.startsWith('backlog.') ? 'backlog' : 'workspace'
-  return `${family}:${isMutation ? 'operate' : 'read'}` as TailnetScope
+  return isMutation ? 'workspace:operate' : 'workspace:read'
 }
 
 /** Each route's check, as the gateway wrote it by hand. */
@@ -217,7 +216,7 @@ test('every tool, local-only or served, is judged for every set of scopes as bef
     'extension.publish',
     'worktree.claim',
     'visual.render',
-    'backlog.purge',
+    'canvas.purge',
     'conversation.export',
     'widget_write',
     'module.something_new',
@@ -238,7 +237,7 @@ test('every tool, local-only or served, is judged for every set of scopes as bef
         compared++
       }
   }
-  assert.ok(compared > 64 * 2 * 100)
+  assert.ok(compared > 16 * 2 * 100)
 })
 
 test('a device stored before permissions loads as it was and is judged by its scopes, without pairing again', async () => {
@@ -250,17 +249,16 @@ test('a device stored before permissions loads as it was and is judged by its sc
       name: 'android-phone',
       tokenHash: 'stored-hash',
       createdAt: '2026-09-01T00:00:00.000Z',
-      // A scope retired with the terminals, beside two that still mean something.
-      scopes: ['terminal:control', 'conversation:operate', 'backlog:read'],
+      // A scope retired with the terminals, beside one that still means something.
+      scopes: ['terminal:control', 'conversation:operate'],
     }
     seeded.run('INSERT INTO devices (id, position, body) VALUES (?, 0, ?)', [stored.id, JSON.stringify(stored)])
     seeded.close()
     const store = createTailnetDeviceStore({ database: testDatabaseAt(dir) })
     const [device] = store.listDevices()
-    assert.deepEqual(device.scopes, ['backlog:read', 'conversation:operate'])
+    assert.deepEqual(device.scopes, ['conversation:operate'])
     const principal = tailnetDevicePrincipal(device.scopes)
     assert.deepEqual([...principal.permissions].sort(), [
-      'backlog:read',
       'conversation:operate',
       'conversation:read',
       'extension:operate',

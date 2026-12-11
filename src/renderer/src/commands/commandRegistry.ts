@@ -660,18 +660,6 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     handlerPath: { kind: 'app-menu', command: 'panel.git.toggle' },
   }),
-  // The Backlog left the window's top row (owner ruling 2026-11-07), so this is
-  // its route from the keyboard and the palette, beside its row under
-  // Extensions. A pane tab like Git, and toggled like one. Unbound: it never had
-  // a chord, and a new command does not get to take one.
-  command({
-    id: 'panel.backlog.toggle',
-    title: appCopy.commands.commandRegistry.toggleBacklog,
-    category: 'panel',
-    scopes: ['workspace'],
-    availability: ['activeWorkspace', 'backlogEnabled'],
-    handlerPath: { kind: 'workspace-manager', handler: "togglePaneKind(windowActiveWorkspaceId, 'backlog')" },
-  }),
   // A chat's subagents are listed on the right-hand panel, so this opens it on
   // its menu, and leaves it open if it is. Unbound, like Canvas.
   command({

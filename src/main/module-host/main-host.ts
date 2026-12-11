@@ -197,8 +197,7 @@ export const THIRD_PARTY_SERVICE_KEYS: ReadonlySet<string> = new Set([
   'conversation.module-service',
   'module-secrets.module-service',
   'github.module-service',
-  // Backlog, usage and activity services.
-  'backlog.module-service',
+  // Usage and activity services.
   'usage.module-service',
   'usage-limits.module-service',
   'activity.module-service',

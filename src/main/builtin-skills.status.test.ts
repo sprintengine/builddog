@@ -6,6 +6,8 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, test } from 'vitest'
 
+import { FIXTURE_SKILL_ID, shipFixtureSkill } from '../../tests/fixture-skill'
+
 import {
   BUILTIN_SKILLS,
   createBuiltinSkillManager,
@@ -16,20 +18,23 @@ import {
 
 // `getSkillStatus` is the read half of `ensureSkillInstalled`: the same
 // targets and vocabulary, and nothing written. A module's door asks it to show
-// "installed in this project" before the person clicks Install. The bundled
-// backlog skill stands in for any skill here.
+// "installed in this project" before the person clicks Install. The fixture
+// skill stands in for any skill here.
 
 let temp = ''
 let workspaceRoot = ''
 let bundledRoot = ''
-const SKILL = 'backlog'
+const SKILL = FIXTURE_SKILL_ID
 
 async function writeSkillSource(root: string, skillId: string, body: string): Promise<void> {
   await mkdir(join(root, skillId), { recursive: true })
   await writeFile(join(root, skillId, 'SKILL.md'), body, 'utf-8')
 }
 
+let unship: () => void = () => undefined
+
 beforeEach(async () => {
+  unship = shipFixtureSkill()
   temp = await mkdtemp(join(tmpdir(), 'sprintengine-skill-status-'))
   workspaceRoot = join(temp, 'workspace')
   await mkdir(workspaceRoot, { recursive: true })
@@ -40,6 +45,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   setDefaultSkillManager(null)
+  unship()
 })
 
 test('an unknown skill answers unknown-skill', async () => {

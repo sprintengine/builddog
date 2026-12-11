@@ -108,40 +108,6 @@ test("merged-purple keeps the floor on Dark's selected row, and the tightest pai
   assert.ok(tightest.ratio >= nonTextContrastFloor);
 });
 
-// --- Identity color family (the epic wheel) ---------------------------------
-//
-// The wheel skipped the per-theme contrast pass the tone tokens got, and washed
-// out on a white card (epic amber ≈ 1.4:1 as 11px text). It is theme-scoped now;
-// this sweep keeps it so.
-
-const { backlogHighlightColors, backlogHighlightHexByTheme } = require(
-  path.join(buildRoot, "src/features/backlog/backlogLogic.js"),
-);
-
-test("epic wheel chip text clears the 4.5:1 small-text floor on the card surfaces it sits on", () => {
-  // The chip label is 11px text (WCAG 1.4.3 small-text floor, 4.5:1). Chips
-  // render on backlog row/detail cards: bgSurface and bgSurfaceRaised. The
-  // band tint behind grouped rows is a 7% wash of the same hex over bgSurface,
-  // close enough to bgSurface that pinning the base surfaces covers it.
-  const textFloor = 4.5;
-  const chipSurfaces = ["bgSurface", "bgSurfaceRaised"];
-  const failures = [];
-
-  for (const [themeName, colors] of Object.entries(THEMES)) {
-    for (const slot of backlogHighlightColors) {
-      const hex = backlogHighlightHexByTheme[themeName][slot];
-      for (const surface of chipSurfaces) {
-        const ratio = contrast(hex, colors[surface]);
-        if (ratio < textFloor) {
-          failures.push(`${themeName} ${slot} (${hex}) on ${surface} = ${ratio.toFixed(2)}:1`);
-        }
-      }
-    }
-  }
-
-  assert.deepEqual(failures, [], `epic wheel below ${textFloor}:1:\n  ${failures.join("\n  ")}`);
-});
-
 // --- Text on tint: the 2026-09-05 row states --------------------------------
 //
 // The chat row's colour is its whole message: needs-input is the warn title on

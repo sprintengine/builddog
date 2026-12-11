@@ -14,7 +14,6 @@
     "workspace:read",
     "tools:contribute",
     "schedules:own",
-    "backlog:read",
     "agents:companion",
     "conversation:own",
     "secrets:own",
@@ -26,7 +25,7 @@
   "contributes": {
     "commands": [
       { "id": "forecast.refresh", "title": "Refresh the forecast", "when": "workspace" },
-      { "id": "weather.backlog", "title": "Open the Backlog", "action": "panel.backlog.toggle" }
+      { "id": "weather.git", "title": "Open Git", "action": "panel.git.toggle" }
     ],
     "menus": [{ "where": "file", "command": "forecast.refresh" }],
     "topBarItems": [{ "id": "deck", "title": "Weather Deck", "icon": "spark", "door": "deck" }],

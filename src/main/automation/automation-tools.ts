@@ -1,4 +1,3 @@
-import { isAbsolute } from 'path'
 import type { RepositoryIdentity } from '../../shared/repository-identity'
 import type { WorkspaceSyncSnapshot } from '../../shared/workspace-sync'
 import type { CliPermissionPreset, TerminalSessionSnapshot } from '../../shared/electron-api'
@@ -14,34 +13,12 @@ import {
   type LaunchedAgentLink,
   type LaunchLinkResult,
 } from '../agent-launch-notices'
-import { confineToRoots } from '../studio-rpc/studio-file-confinement'
 import type { Workspace } from '../../shared/workspace'
 import { isThisMachinesChat } from '../../server/workspaces/studio-workspace-list'
-import { workspaceFolders } from '../../server/files/known-folders'
 import {
   agentTerminalSession as agentTerminalSessionOf,
   workspaceAgentView,
 } from '../../server/workspaces/workspace-tools'
-import type {
-  BacklogAddOrUpdateLinkInput,
-  BacklogCriticalityPayload,
-  BacklogDependenciesPlannedInput,
-  BacklogDifficultyPayload,
-  BacklogEpicInput,
-  BacklogItemStatusPayload,
-  BacklogMutationResult,
-  BacklogRiskPayload,
-  BacklogStatusInput,
-  BacklogTriageInput,
-  BacklogTypeInput,
-  BacklogTypePayload,
-} from '../../shared/electron-api'
-import type {
-  BacklogIntegrityRepairInput,
-  BacklogIntegrityRepairResult,
-  BacklogListItemsResult,
-  BacklogReadItemResult,
-} from '../backlog-service'
 import type { ScheduledAgentsService } from '../scheduled-agents/service'
 import {
   scheduleChangeOf,
@@ -66,15 +43,6 @@ import {
 } from '../../shared/modules/manifest'
 import { isDevOnlyModule } from '../../shared/modules/dev-only'
 import type { ModuleRegistryEntry, ModuleRegistrySnapshot } from '../../shared/modules/registry-snapshot'
-import { buildAgentBacklogLink } from '../../shared/backlog/agent-links'
-// The built-in Backlog skill id backlog.work installs and invokes, and the
-// plain-language handoff it falls back to. Both come from the shared module the
-// renderer's "Hand to agent" reads too, so the same handoff is worded the same
-// way whichever door it comes through. The skill contract owns item lifecycle
-// through backlog.update; this tool only launches the agent and records links
-// (epic decision 7).
-import { BACKLOG_SKILL_ID, backlogLifecycleHandoffPrompt } from '../../shared/backlog/handoff-prompt'
-import { renderSkillInvocationTemplate } from '../../shared/skill-invocation'
 import type { McpConnectionContext, McpToolRegistration, McpToolResult } from './mcp-socket-server'
 import { isGuestDevice } from '../../shared/modules/mcp-tools'
 import { getWorkspaceChangeSummary } from '../workspace-change-summary'
@@ -98,7 +66,7 @@ import type { MachineSchedule, MachineScheduleAction, MachineSchedules } from '.
 import { copy } from '../../shared/copy'
 
 // The automation tool surface: agent.launch / agent.status, the terminals,
-// the backlog, scheduled agents and the extensions this desktop runs. (The
+// scheduled agents and the extensions this desktop runs. (The
 // `workspace.*` and `cli.*` tools are every Studio's own, served from its core:
 // server/workspaces/workspace-tools.ts, server/core/cli-runtime-tools.ts.) Reads and
 // mutations alike answer from main's own services — there is one lane, and it is
@@ -175,12 +143,6 @@ export type AutomationBackends = {
   resolveAgentPermissionPreset: AgentPermissionResolver
   /** Who started an agent here, as its record keeps it (`gatewayCallerStarter`). */
   agentStarterOf?: AgentStarterResolver
-  /** Read-only backlog listing for a workspace root (files + frontmatter, no writes). */
-  listBacklogItems(workspaceRoot: string): Promise<BacklogListItemsResult>
-  /** Read one backlog item (validated backlog/ relative path). */
-  readBacklogItem(workspaceRoot: string, relativePath: string): Promise<BacklogReadItemResult>
-  /** Backlog write services (main-owned file/store writers in backlog-service). */
-  backlogWrite: BacklogWriteBackends
   /**
    * The scheduled agents service, resolved lazily (the module kernel boots
    * after the automation server's tools are constructed). Null while the
@@ -233,30 +195,11 @@ export type AutomationBackends = {
    */
   readRepositoryIdentity(folderPath: string): Promise<RepositoryIdentity | null>
   /**
-   * Loaded CLI plugin manifests (`getPluginRegistry().loaded()`). backlog.work
-   * composes the target CLI's native skill invocation from the matching
-   * plugin's `skillIntegration.invocation.fileDropTemplate`; injected as a
-   * backend so tests fake manifests.
+   * Loaded CLI plugin manifests (`getPluginRegistry().loaded()`). agent.launch
+   * reads a CLI's own permission modes from them; injected as a backend so
+   * tests fake manifests.
    */
   listPlugins(): LoadedPlugin[]
-  /**
-   * Make a built-in skill present in the workspace's native harness dirs before
-   * a launch reads its invocation (getStatus → install; the
-   * `ensureBuiltinSkillInstalled` seam in app-services). Returns whether the
-   * skill is now installed. A false result is non-fatal for backlog.work — the
-   * response records `skillEnsured: false` and the composed prompt still states
-   * the lifecycle contract. `cli` is the agent the handoff names, when it names
-   * one: a CLI whose launch carries the skill in the app's own plugin directory
-   * needs no copy in the workspace, and gets none. `hostId` is the workspace's
-   * machine, which decides whether that launch carries it (a WSL machine's
-   * launch can while this machine's cannot).
-   */
-  ensureBuiltinSkillInstalled(
-    workspaceRoot: string,
-    skillId: string,
-    cli?: string,
-    hostId?: string | null,
-  ): Promise<boolean>
   /**
    * The marketplace registry index through the same client, cache, and
    * bundled-first policy the Extensions storefront reads (`marketplace.read`)
@@ -266,16 +209,6 @@ export type AutomationBackends = {
 
   now?: () => number
   sleep?: (ms: number) => Promise<void>
-}
-
-type BacklogWriteBackends = {
-  updateStatus(input: BacklogStatusInput): Promise<BacklogMutationResult>
-  updateType(input: BacklogTypeInput): Promise<BacklogMutationResult>
-  updateTriage(input: BacklogTriageInput): Promise<BacklogMutationResult>
-  updateEpic(input: BacklogEpicInput): Promise<BacklogMutationResult>
-  updateDependenciesPlanned(input: BacklogDependenciesPlannedInput): Promise<BacklogMutationResult>
-  addOrUpdateLink(input: BacklogAddOrUpdateLinkInput): Promise<BacklogMutationResult>
-  repairIntegrity(input: BacklogIntegrityRepairInput): Promise<BacklogIntegrityRepairResult>
 }
 
 /** What `launchConfiguredAgent` is asked to start. */
@@ -366,19 +299,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   // neither (`isGuestDevice`).
   const isPairedDevice = isGuestDevice
 
-  /**
-   * Whether a paired device may name this folder: inside a chat's folder or
-   * the project it files under, as a client held to the folders BuildDog
-   * knows may change files there (`workspaceFolders`), links resolved.
-   */
-  async function deviceMayName(folder: string): Promise<boolean> {
-    const roots = workspaceFolders({ getRecords: () => backends.getWorkspaceSyncSnapshot().state.workspaces })
-    return (await confineToRoots(folder, roots)).ok
-  }
-
-  const DEVICE_FOLDER_REFUSED = copy.main.automation.automationTools.aPairedDeviceNamesOnly
-
-  // Backlog and Automations services speak absolute workspace roots; tools
+  // Automations services speak absolute workspace roots; tools
   // speak workspace ids. Resolution goes through main's registry, so a tool can
   // only ever reach app-known folders. A restart survivor resolves like any
   // other workspace now: main persists the real record, so there is
@@ -395,30 +316,6 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       )
     }
     return { root: workspace.folderPath }
-  }
-
-  // Backlog tools address a project folder, not the workspace registry: the
-  // connection's advisory workspace identity resolves the folder for
-  // Studio-launched agents, and callers outside the app pass an absolute
-  // `projectRoot` instead. There is deliberately no open-workspace gate on the
-  // folder for the local socket — its trust boundary is the local OS user, and
-  // backlog-service validates the folder itself. A paired device is held to
-  // this machine's own projects (`deviceMayName`).
-  async function resolveBacklogRoot(
-    args: Record<string, unknown>,
-    context: McpConnectionContext | undefined,
-  ): Promise<{ root: string } | McpToolResult> {
-    if (args.projectRoot !== undefined) {
-      if (typeof args.projectRoot !== 'string' || !isAbsolute(args.projectRoot)) {
-        return failure('invalid_arguments', copy.main.automation.automationTools.projectRootMustBeAnAbsolute)
-      }
-      if (isPairedDevice(context) && !(await deviceMayName(args.projectRoot)))
-        return failure('folder_refused', DEVICE_FOLDER_REFUSED)
-      return { root: args.projectRoot }
-    }
-    const workspace = connectionWorkspace(context)
-    if (workspace?.folderPath) return { root: workspace.folderPath }
-    return failure('project_root_required', copy.main.automation.automationTools.thisConnectionHasNoResolvable)
   }
 
   // A launch prompt the CLI would parse as an option (`launchPromptReadsAsOption`)
@@ -465,31 +362,6 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       session.agentId === caller.agentId &&
       (session.launchWorkspaceId ?? session.workspaceId) === caller.workspaceId
     return own || session.agentRecord?.launchedBy?.workspaceId === caller.workspaceId
-  }
-
-  // backlog.assign and backlog.work additionally need the live app workspace
-  // record (the agent registry and the renderer launch delegate), so they
-  // resolve to the connection's own workspace, or to the open workspace whose
-  // folder matches an explicit projectRoot.
-  async function resolveBacklogWorkspace(
-    args: Record<string, unknown>,
-    context: McpConnectionContext | undefined,
-  ): Promise<{ workspace: Workspace; root: string } | McpToolResult> {
-    if (args.projectRoot !== undefined) {
-      const resolved = await resolveBacklogRoot(args, context)
-      if (!('root' in resolved)) return resolved
-      const workspace =
-        backends
-          .getWorkspaceSyncSnapshot()
-          .state.workspaces.find((candidate) => candidate.folderPath === resolved.root) ?? null
-      if (!workspace?.folderPath) {
-        return failure('workspace_not_open', copy.main.automation.automationTools.noOpenWorkspaceUsesThe(resolved.root))
-      }
-      return { workspace, root: workspace.folderPath }
-    }
-    const workspace = connectionWorkspace(context)
-    if (workspace?.folderPath) return { workspace, root: workspace.folderPath }
-    return failure('project_root_required', copy.main.automation.automationTools.thisConnectionHasNoResolvable)
   }
 
   function agentTerminalSession(
@@ -567,7 +439,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     }
   }
 
-  // The launch-config fields agent.launch and backlog.work both accept:
+  // The launch-config fields that agent.launch accepts:
   // `permissionPreset` (either preset, or omitted for the spawn default)
   // and `worktree` (an object with an optional name — never a bare cwd). Returns
   // the resolved options or a failure McpToolResult.
@@ -618,7 +490,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   // Create the isolation worktree (when requested or forced by a connector),
   // compose and spawn the agent in main, and confirm the launch by the live
   // terminal session main itself minted — the shared execution path for
-  // agent.launch and backlog.work. Returns the confirmed workspace + agent id
+  // agent.launch. Returns the confirmed workspace + agent id
   // (and worktree path), or a failure McpToolResult. The caller is expected to
   // have validated args and confirmed the workspace exists.
   //
@@ -681,7 +553,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     worktree: LaunchWorktree | null,
   ): Promise<ConfirmedLaunch | McpToolResult> {
     // Composed and spawned in main. Previously this delegated to the
-    // primary window, which is why `agent.launch` and `backlog.work` failed
+    // primary window, which is why `agent.launch` failed
     // outright with no window open — the composition lived in a React hook, not
     // because anything about the launch needed a UI.
     const launched = await backends.launchAgent({
@@ -1080,7 +952,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     name: 'terminal.list',
     description:
       'List the terminal sessions in this app that the calling agent or its chat started (its own terminal, ' +
-      'and the agents it launched with agent.launch, terminal.create or backlog.work): session id, agent name, ' +
+      'and the agents it launched with agent.launch or terminal.create): session id, agent name, ' +
       'CLI, working directory, workspace, whether the process is live or the session is paused, and the agent ' +
       "phase when the CLI reports one. The person's own terminals and other chats' agents are not listed. " +
       'Reads the terminal runtime; never writes. Served on this machine only, never to a paired device.',
@@ -1421,64 +1293,6 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     },
   }
 
-  // Backlog tools take no workspace id: the target project defaults to the
-  // folder this agent connection was launched from, and external callers name
-  // a folder directly.
-  const PROJECT_ROOT_PROPERTY = {
-    type: 'string',
-    description:
-      'Absolute path to the project folder. Optional — when omitted, the tool targets the project this agent ' +
-      'connection was launched from. Only needed when calling from outside a BuildDog-launched agent.',
-  }
-
-  const backlogList: McpToolRegistration = {
-    name: 'backlog.list',
-    description:
-      "List the project's Backlog items and epics (title, display id, status, type, triage axes, epic " +
-      'membership). Reads item files and frontmatter only — never writes. Archived items are omitted.',
-    inputSchema: {
-      type: 'object',
-      properties: { projectRoot: PROJECT_ROOT_PROPERTY },
-      additionalProperties: false,
-    },
-    handler: async (args, context) => {
-      const resolved = await resolveBacklogRoot(args, context)
-      if (!('root' in resolved)) return resolved
-      const listed = await backends.listBacklogItems(resolved.root)
-      if (!listed.ok) return failure('backlog_unavailable', listed.message)
-      return success({ workspaceKey: listed.key, items: listed.items })
-    },
-  }
-
-  const backlogRead: McpToolRegistration = {
-    name: 'backlog.read',
-    description:
-      'Read one Backlog item: parsed frontmatter fields plus the markdown body. ' +
-      'The path must be a project-relative markdown path under backlog/.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          description:
-            'Item path relative to the project root. Items live in the folder of the epic they belong to, or backlog/unfiled/ when they have none — e.g. "backlog/auth-revamp/2026-09-01-token-rotation.md".',
-        },
-        projectRoot: PROJECT_ROOT_PROPERTY,
-      },
-      required: ['path'],
-      additionalProperties: false,
-    },
-    handler: async (args, context) => {
-      const path = requireString(args, 'path')
-      if (typeof path !== 'string') return path
-      const resolved = await resolveBacklogRoot(args, context)
-      if (!('root' in resolved)) return resolved
-      const read = await backends.readBacklogItem(resolved.root, path)
-      if (!read.ok) return failure('backlog_read_failed', read.message)
-      return success({ item: read.item, body: read.body })
-    },
-  }
-
   // marketplace.*. Read-only by decision: installing is a trust decision and
   // belongs to the surface that models it, not to the one that reports state.
 
@@ -1546,392 +1360,6 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
         total: all.length,
         matched: matched.length,
         plugins: matched.map(marketplaceEntryProjection),
-      })
-    },
-  }
-
-  const BACKLOG_TYPES = ['epic', 'feature', 'bug', 'mockup', 'spike'] as const
-  const BACKLOG_STATUSES = ['idea', 'ready', 'in_progress', 'needs_input', 'completed', 'archived'] as const
-  const BACKLOG_DIFFICULTIES = ['xs', 's', 'm', 'l', 'xl'] as const
-  const BACKLOG_CRITICALITIES = ['low', 'normal', 'high', 'critical'] as const
-  const BACKLOG_RISKS = ['low', 'normal', 'high'] as const
-
-  const backlogUpdate: McpToolRegistration = {
-    name: 'backlog.update',
-    description:
-      "Update one Backlog item's lifecycle or triage frontmatter: status, type, difficulty, criticality, risk, " +
-      'epic membership, or (on an epic) the dependenciesPlanned ordering mark. Pass null to clear a field ' +
-      '(status cannot be cleared). Only supplied fields change; ' +
-      'the item body is never touched and a real change gets a server-owned precise updated timestamp. ' +
-      'Fields apply in a fixed order (status, type, triage, epic, dependenciesPlanned) and the first ' +
-      'invalid field stops the write — fields earlier in the order stay applied.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          description:
-            'Item path relative to the project root. Items live in the folder of the epic they belong to, or backlog/unfiled/ when they have none — e.g. "backlog/auth-revamp/2026-09-01-token-rotation.md".',
-        },
-        projectRoot: PROJECT_ROOT_PROPERTY,
-        status: { type: 'string', enum: [...BACKLOG_STATUSES] },
-        type: { type: ['string', 'null'], enum: [...BACKLOG_TYPES, null] },
-        difficulty: { type: ['string', 'null'], enum: [...BACKLOG_DIFFICULTIES, null] },
-        criticality: { type: ['string', 'null'], enum: [...BACKLOG_CRITICALITIES, null] },
-        risk: { type: ['string', 'null'], enum: [...BACKLOG_RISKS, null] },
-        epic: { type: ['string', 'null'], description: 'Epic slug, or null to remove the item from its epic.' },
-        dependenciesPlanned: {
-          type: 'boolean',
-          description:
-            'On an EPIC: the ordering pass over its children is finished — their dependsOn edges are authored, ' +
-            'and no edges at all means deliberately parallel. Set it as the LAST act of planning an epic. ' +
-            "Nothing recomputes it: editing the epic's membership is your cue to re-check it. " +
-            'false removes the mark.',
-        },
-      },
-      required: ['path'],
-      additionalProperties: false,
-    },
-    handler: async (args, context) => {
-      const path = requireString(args, 'path')
-      if (typeof path !== 'string') return path
-      const fields = ['status', 'type', 'difficulty', 'criticality', 'risk', 'epic'] as const
-      if (!fields.some((field) => field in args) && !('dependenciesPlanned' in args)) {
-        return failure('invalid_arguments', copy.main.automation.automationTools.supplyAtLeastOneField)
-      }
-      for (const field of fields) {
-        if (field in args && args[field] !== null && typeof args[field] !== 'string') {
-          return failure('invalid_arguments', copy.main.automation.automationTools.mustBeAStringOrNull(field))
-        }
-      }
-      // The one boolean field: an assertion of intent, so it is true or false —
-      // never a string "true", which would read as an accidental write.
-      if ('dependenciesPlanned' in args && typeof args.dependenciesPlanned !== 'boolean') {
-        return failure('invalid_arguments', copy.main.automation.automationTools.dependenciesPlannedMustBeTrueOr)
-      }
-      if (args.status === null)
-        return failure('invalid_arguments', copy.main.automation.automationTools.statusCannotBeClearedOnly)
-      const resolved = await resolveBacklogRoot(args, context)
-      if (!('root' in resolved)) return resolved
-
-      // Apply in a fixed order, stopping at the first failure; the services
-      // validate vocabulary and report plain messages.
-      // Values are passed through as-typed; the services own vocabulary
-      // validation and return plain messages for anything invalid.
-      const base = { workspaceRoot: resolved.root, relativePath: path }
-      const writes: Array<() => Promise<BacklogMutationResult>> = []
-      if (typeof args.status === 'string') {
-        writes.push(() =>
-          backends.backlogWrite.updateStatus({ ...base, status: args.status as BacklogItemStatusPayload }),
-        )
-      }
-      if ('type' in args) {
-        writes.push(() =>
-          backends.backlogWrite.updateType({ ...base, type: (args.type ?? null) as BacklogTypePayload | null }),
-        )
-      }
-      if ('difficulty' in args || 'criticality' in args || 'risk' in args) {
-        writes.push(() =>
-          backends.backlogWrite.updateTriage({
-            ...base,
-            ...('difficulty' in args
-              ? { difficulty: (args.difficulty ?? null) as BacklogDifficultyPayload | null }
-              : {}),
-            ...('criticality' in args
-              ? { criticality: (args.criticality ?? null) as BacklogCriticalityPayload | null }
-              : {}),
-            ...('risk' in args ? { risk: (args.risk ?? null) as BacklogRiskPayload | null } : {}),
-          }),
-        )
-      }
-      if ('epic' in args) {
-        writes.push(() => backends.backlogWrite.updateEpic({ ...base, epic: (args.epic ?? null) as string | null }))
-      }
-      if ('dependenciesPlanned' in args) {
-        writes.push(() =>
-          backends.backlogWrite.updateDependenciesPlanned({
-            ...base,
-            dependenciesPlanned: args.dependenciesPlanned as boolean,
-          }),
-        )
-      }
-      for (const write of writes) {
-        const written = await write()
-        if (!written.ok) return failure('backlog_update_failed', written.message)
-      }
-      return success({ updated: { relativePath: path } })
-    },
-  }
-
-  const backlogRepair: McpToolRegistration = {
-    name: 'backlog.repair',
-    description:
-      'Repair one diagnosed Backlog integrity defect. This is deliberately narrow: replace embedded NUL bytes ' +
-      'with the visible \\0 escape, or reallocate one side of a proven duplicate numeric id to the next free id. ' +
-      'The operation refuses files that do not currently have the named defect.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: { type: 'string', description: 'Item path relative to the project root.' },
-        issue: { type: 'string', enum: ['embedded_nul', 'duplicate_id'] },
-        projectRoot: PROJECT_ROOT_PROPERTY,
-      },
-      required: ['path', 'issue'],
-      additionalProperties: false,
-    },
-    handler: async (args, context) => {
-      const path = requireString(args, 'path')
-      if (typeof path !== 'string') return path
-      const issue = requireString(args, 'issue')
-      if (typeof issue !== 'string') return issue
-      if (issue !== 'embedded_nul' && issue !== 'duplicate_id') {
-        return failure('invalid_arguments', copy.main.automation.automationTools.issueMustBeOneOf)
-      }
-      const resolved = await resolveBacklogRoot(args, context)
-      if (!('root' in resolved)) return resolved
-      const repaired = await backends.backlogWrite.repairIntegrity({
-        workspaceRoot: resolved.root,
-        relativePath: path,
-        issue,
-      })
-      if (!repaired.ok) return failure('backlog_repair_failed', repaired.message)
-      return success({ repaired })
-    },
-  }
-
-  const backlogAssign: McpToolRegistration = {
-    name: 'backlog.assign',
-    description:
-      'Record which agent is working a Backlog item (the working-agent link shown in the Backlog panel). ' +
-      'Idempotent — assigning again replaces the previous agent link. Never changes item status. ' +
-      "The panel's file watcher observes backlog/ item files, so a bare assignment appears on the panel's " +
-      'next refresh rather than instantly.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          description:
-            'Item path relative to the project root. Items live in the folder of the epic they belong to, or backlog/unfiled/ when they have none — e.g. "backlog/auth-revamp/2026-09-01-token-rotation.md".',
-        },
-        agentId: { type: 'string', description: 'Agent id within the workspace (see workspace.status).' },
-        projectRoot: PROJECT_ROOT_PROPERTY,
-      },
-      required: ['path', 'agentId'],
-      additionalProperties: false,
-    },
-    handler: async (args, context) => {
-      const path = requireString(args, 'path')
-      if (typeof path !== 'string') return path
-      const agentId = requireString(args, 'agentId')
-      if (typeof agentId !== 'string') return agentId
-      const resolved = await resolveBacklogWorkspace(args, context)
-      if (!('workspace' in resolved)) return resolved
-      const { workspace } = resolved
-      const agent = workspace.agents[agentId]
-      if (!agent)
-        return failure('unknown_agent', copy.main.automation.automationTools.agentIsNotKnownIn2(agentId, workspace.id))
-
-      const link = buildAgentBacklogLink({ workspaceId: workspace.id, agentId, agentName: agent.name || agentId })
-      const written = await backends.backlogWrite.addOrUpdateLink({
-        workspaceRoot: resolved.root,
-        relativePath: path,
-        link,
-      })
-      if (!written.ok) return failure('backlog_assign_failed', written.message)
-      return success({ assigned: { relativePath: path, agentId, label: link.label } })
-    },
-  }
-
-  // Compose the startup prompt for a backlog.work handoff: the target CLI's
-  // native skill invocation (e.g. `/backlog backlog/foo.md` for Claude) when the
-  // plugin declares a file-drop template, otherwise a plain-language block that
-  // names the path and restates the built-in skill's lifecycle contract so any
-  // agent can follow it. The invocation is what gets sent; the fallback is
-  // CLI-agnostic, so it also covers an unspecified or unknown `cli`.
-  function renderBacklogSkillInvocation(cli: string | undefined, relativePath: string): string {
-    const plugin = cli ? backends.listPlugins().find((candidate) => candidate.manifest.id === cli) : undefined
-    const template = plugin?.manifest.skillIntegration?.invocation?.fileDropTemplate
-    if (template) {
-      return renderSkillInvocationTemplate(template, {
-        skillId: BACKLOG_SKILL_ID,
-        // not-copy: the skill's name goes into the skill invocation that is sent to the agent as its prompt.
-        skillName: 'Backlog',
-        path: relativePath,
-      })
-    }
-    return backlogLifecycleHandoffPrompt(relativePath)
-  }
-
-  const backlogWork: McpToolRegistration = {
-    name: 'backlog.work',
-    description:
-      'Hand a Backlog item to a freshly launched agent in one call: launches a configured agent whose first input ' +
-      'is the target CLI\'s Backlog skill invocation (e.g. "/backlog <path>" for Claude, a plain-language ' +
-      'lifecycle block for CLIs without skill integration), then records the working-agent link. Never changes ' +
-      'item status — the Backlog skill contract owns lifecycle, exactly like dragging the item onto a terminal. ' +
-      'Refuses completed or archived items. Same launch fields as agent.launch, minus the connector.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          description:
-            'Item path relative to the project root. Items live in the folder of the epic they belong to, or backlog/unfiled/ when they have none — e.g. "backlog/auth-revamp/2026-09-01-token-rotation.md".',
-        },
-        projectRoot: PROJECT_ROOT_PROPERTY,
-        cli: {
-          type: 'string',
-          description:
-            'Agent CLI plugin id; defaults to the last selected CLI. cli.runtime.list enumerates the registered ids.',
-        },
-        name: { type: 'string', description: 'Agent display name.' },
-        cliModel: {
-          type: 'string',
-          description:
-            "Model id for CLIs that support model selection; forwarded verbatim. cli.runtime.list reports each CLI's ids.",
-        },
-        permissionPreset: {
-          type: 'string',
-          enum: [...LAUNCH_PERMISSION_PRESETS],
-          description:
-            'CLI permission preset: "bypass" launches the CLI with its own skip-every-prompt flag; "auto" runs ' +
-            "the CLI's own auto mode (a classifier or reviewer that runs what it judges safe, where the CLI has " +
-            'one, else edits in the workspace go through and commands ask); "manual" asks before every edit, ' +
-            'command and outside call; "none" passes no permission flag, so the CLI\'s own configuration ' +
-            'decides. A terminal agent takes only the presets its CLI has a setting for (cli.runtime.list names ' +
-            'them, with the name each mode has in that CLI). Omitted, the launch takes the preset chosen for ' +
-            'that CLI on this machine, else the app default "auto" ("none" for a CLI with no auto mode), ' +
-            'exactly as the desktop launcher would. The older "bypass_all" is read as "bypass". ' +
-            CALLER_PRESET_CAP_SENTENCE,
-        },
-        worktree: {
-          type: 'object',
-          properties: { name: { type: 'string', description: 'Worktree/branch name; defaults to the agent name.' } },
-          additionalProperties: false,
-          description:
-            'Isolate the agent in a git worktree on a "<prefix>/<name>" branch (the branch prefix set in Settings ▸ ' +
-            'Worktrees, "agent" unless changed) instead of the workspace checkout.',
-        },
-        instructions: {
-          type: 'string',
-          description: 'Extra context appended after the skill invocation in the startup prompt.',
-        },
-      },
-      required: ['path'],
-      additionalProperties: false,
-    },
-    handler: async (args, context) => {
-      const path = requireString(args, 'path')
-      if (typeof path !== 'string') return path
-      const invalid = firstInvalidOptionalString(args, ['cli', 'name', 'cliModel', 'instructions'])
-      if (invalid) return invalid
-      const options = resolveLaunchOptions(args, context)
-      if ('content' in options) return options
-      const resolved = await resolveBacklogWorkspace(args, context)
-      if (!('workspace' in resolved)) return resolved
-      const workspaceId = resolved.workspace.id
-
-      // Read the item and gate on workability: a missing/invalid path is
-      // not_found; a completed item or anything under backlog/archived/ is a
-      // finished record that must not be re-handed. Every other status
-      // (including in_progress — a re-handoff is legitimate) is workable.
-      const read = await backends.readBacklogItem(resolved.root, path)
-      if (!read.ok) return failure('backlog_item_not_found', read.message)
-      if (read.item.status === 'completed' || isArchivedBacklogPath(read.item.relativePath)) {
-        const reason = read.item.status === 'completed' ? 'completed' : 'archived'
-        return failure(
-          'backlog_item_not_workable',
-          copy.main.automation.automationTools.backlogItemIsAndCannot(read.item.relativePath, reason),
-        )
-      }
-
-      const cli = optionalString(args.cli)
-      const instructions = optionalString(args.instructions)
-      const invocation = renderBacklogSkillInvocation(cli, read.item.relativePath)
-      const prompt = instructions ? `${invocation}\n\n${instructions}` : invocation
-      const dashed = refuseOptionLikePrompt(prompt)
-      if (dashed) return dashed
-
-      // Install the Backlog skill into the CLI's native dir before launch so the
-      // invocation resolves. Non-fatal: a false result rides `skillEnsured` and
-      // the prompt still states the lifecycle contract.
-      const skillEnsured = await backends.ensureBuiltinSkillInstalled(
-        resolved.root,
-        BACKLOG_SKILL_ID,
-        cli,
-        resolved.workspace.hostId ?? null,
-      )
-
-      // Record the working-agent link after a confirmed launch. A link failure
-      // here is NOT overall failure — the agent is already running, so faking
-      // failure would invite a duplicate launch. Report assigned:false + warning.
-      const assign = (started: ConfirmedLaunch) => {
-        const agent = findWorkspace(workspaceId)?.agents[started.agentId] ?? started.workspace.agents[started.agentId]
-        return backends.backlogWrite.addOrUpdateLink({
-          workspaceRoot: resolved.root,
-          relativePath: read.item.relativePath,
-          link: buildAgentBacklogLink({
-            workspaceId,
-            agentId: started.agentId,
-            agentName: agent?.name || started.agentId,
-          }),
-        })
-      }
-      const launched = await launchConfiguredAgent(
-        {
-          workspaceId,
-          cli,
-          name: optionalString(args.name),
-          prompt,
-          cliModel: optionalString(args.cliModel),
-          permissionPreset: options.permissionPreset,
-          worktreeRequested: options.worktreeRequested,
-          worktreeName: options.worktreeName,
-          // The launch carries the skill its `/backlog` invocation names; the
-          // ensure above wrote nothing for a launch that does.
-          spawnSkillId: BACKLOG_SKILL_ID,
-          launchedBy: launchCallerOf(context),
-          startedBy: gatewayCallerStarter(context, backends.resolveAgentPermissionPreset, backends.agentStarterOf),
-        },
-        {
-          // Assigned once the agent exists, after its worktree's install.
-          afterStart: (started) => {
-            void assign(started).catch(() => undefined)
-            return null
-          },
-        },
-      )
-      if (!('agentId' in launched)) return launched
-      if ('deferred' in launched) {
-        return success({
-          worked: {
-            relativePath: read.item.relativePath,
-            workspaceId,
-            agentId: launched.agentId,
-            invocation,
-            skillEnsured,
-            assigned: false,
-            warning: copy.main.automation.automationTools.agentStartsItemAssignedThen,
-            ...deferredLaunchFields(launched.record),
-          },
-        })
-      }
-
-      const written = await assign(launched)
-      return success({
-        worked: {
-          relativePath: read.item.relativePath,
-          workspaceId,
-          agentId: launched.agentId,
-          invocation,
-          skillEnsured,
-          assigned: written.ok,
-          ...(written.ok
-            ? {}
-            : { warning: copy.main.automation.automationTools.agentLaunchedButTheWorking(written.message) }),
-          ...(launched.worktreePath ? { worktreePath: launched.worktreePath } : {}),
-        },
       })
     },
   }
@@ -2387,12 +1815,6 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     terminalList,
     terminalRead,
     terminalCreate,
-    backlogList,
-    backlogRead,
-    backlogUpdate,
-    backlogRepair,
-    backlogAssign,
-    backlogWork,
     marketplaceList,
     scheduledAgentList,
     scheduledAgentCreate,
@@ -2416,7 +1838,7 @@ export type ExtensionReadBackends = {
    * The module registry as the renderer resolves it, mirrored into
    * main. Null until a window has pushed one — the module tools report that
    * explicitly rather than answering from main's own half of the universe,
-   * which knows nothing about renderer-only modules (Backlog, Design, Git, …).
+   * which knows nothing about renderer-only modules (Design, Git, …).
    */
   getModuleRegistrySnapshot(): ModuleRegistrySnapshot | null
   /**
@@ -2438,7 +1860,7 @@ export function createExtensionReadTools(backends: ExtensionReadBackends): McpTo
   //
   // The registry answered from is the renderer's mirrored universe: main sees
   // only its own modules, so a main-derived list would silently omit every
-  // renderer-only module (Backlog, Design, Git, Memory, Dev tools). It is
+  // renderer-only module (Design, Git, Memory, Dev tools). It is
   // widened with third-party modules installed on disk that never reached the
   // renderer — an untrusted or tampered module loads nowhere, and "what is
   // installed" has to include it or the answer is wrong in the case that
@@ -2792,13 +2214,6 @@ function marketplaceEntryProjection(plugin: MarketplacePluginEntry): Record<stri
     signed: Boolean(plugin.signature),
     ...(plugin.source ? { bundleSource: plugin.source } : {}),
   }
-}
-
-// Archived items live under backlog/archived/ (path-derived, matching the
-// renderer's isArchivedBacklogPath); readBacklogItem normalizes the path but is
-// case-preserving, so lowercase before the prefix check.
-function isArchivedBacklogPath(relativePath: string): boolean {
-  return relativePath.replace(/\\/g, '/').toLowerCase().startsWith('backlog/archived/')
 }
 
 function success(structured: Record<string, unknown>): McpToolResult {

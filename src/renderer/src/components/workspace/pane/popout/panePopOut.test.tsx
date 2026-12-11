@@ -373,14 +373,14 @@ test("the pop-out window's pane writes go to the owner, and other workspaces' do
     state.updatePaneTab(WS, 'files', { title: 'Explorer' })
     state.closePaneTab(WS, 'git')
     state.setActivePaneTab(WS, 'term')
-    assert.equal(state.openPaneTab(WS, { kind: 'backlog' }), null, 'the owner decides, and answers with a push')
+    assert.equal(state.openPaneTab(WS, { kind: 'library' }), null, 'the owner decides, and answers with a push')
     openFileSurface({ workspaceId: WS, path: '/Users/dev/app/a.ts', name: 'a.ts', lineNumber: 3 })
     assert.equal(await pane(), before, 'nothing is applied to this window’s copy')
     assert.deepEqual(sent, [
       { type: 'update', tabId: 'files', patch: { title: 'Explorer' } },
       { type: 'close', tabId: 'git' },
       { type: 'activate', tabId: 'term' },
-      { type: 'open', input: { kind: 'backlog' } },
+      { type: 'open', input: { kind: 'library' } },
       { type: 'open-file', path: '/Users/dev/app/a.ts', name: 'a.ts', lineNumber: 3 },
     ])
     assert.deepEqual(selected, ['term'])

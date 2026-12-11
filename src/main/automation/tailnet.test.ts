@@ -72,7 +72,9 @@ test('tailnet', async () => {
         return toolSuccess({ ok: true, tool: name, workspaceId: args.workspaceId ?? null })
       },
     })
-    return ['backlog.list', 'backlog.update', 'workspace.list', 'workspace.checkout', 'agent.launch'].map(tool)
+    return ['conversation.list', 'conversation.create', 'workspace.list', 'workspace.checkout', 'agent.launch'].map(
+      tool,
+    )
   }
 
   type Harness = {
@@ -676,8 +678,8 @@ test('tailnet', async () => {
       // `agent.launch` is registered but starts an agent in a terminal, so it
       // stays on the local socket whatever the device's scopes.
       assert.deepEqual(tools.tools.map((tool) => tool.name).sort(), [
-        'backlog.list',
-        'backlog.update',
+        'conversation.create',
+        'conversation.list',
         'workspace.checkout',
         'workspace.list',
       ])
@@ -790,8 +792,8 @@ test('tailnet', async () => {
   // ── Scopes ───────────────────────────────────────────────────────────────────
 
   async function testScopesNarrowWhatADeviceSeesAndMayCall(): Promise<void> {
-    assert.equal(requiredScopeForTool('backlog.update', true), 'backlog:operate')
-    assert.equal(requiredScopeForTool('backlog.list', false), 'backlog:read')
+    assert.equal(requiredScopeForTool('conversation.create', true), 'conversation:operate')
+    assert.equal(requiredScopeForTool('conversation.list', false), 'conversation:read')
     // The catch-all family, including a tool this mapping has never seen.
     assert.equal(requiredScopeForTool('review_submit_brief', true), 'workspace:operate')
     assert.equal(requiredScopeForTool('some.future.tool', true), 'workspace:operate')
@@ -803,20 +805,20 @@ test('tailnet', async () => {
 
     const harness = await startHarness()
     try {
-      // Read-only on the backlog, nothing else.
-      const device = await pairDevice(harness, { scopes: ['backlog:read'] })
+      // Read-only on the chats, nothing else.
+      const device = await pairDevice(harness, { scopes: ['conversation:read'] })
       const listed = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
         body: rpc(1, 'tools/list'),
       })
       assert.deepEqual(
         (listed.body as { result: { tools: Array<{ name: string }> } }).result.tools.map((tool) => tool.name),
-        ['backlog.list'],
+        ['conversation.list'],
       )
 
       const refused = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
-        body: rpc(2, 'tools/call', { name: 'backlog.update', arguments: {} }),
+        body: rpc(2, 'tools/call', { name: 'conversation.create', arguments: {} }),
       })
       assert.equal(refused.status, 200, 'an authorization refusal is a tool result, not a transport failure')
       const result = (refused.body as { result: { isError: boolean; structuredContent: { error: { code: string } } } })
@@ -828,7 +830,7 @@ test('tailnet', async () => {
       // A refused MUTATION is still audited: an attempt is a security event.
       const audited = await harness.auditRecords()
       assert.equal(audited.length, 1)
-      assert.equal(audited[0].tool, 'backlog.update')
+      assert.equal(audited[0].tool, 'conversation.create')
       assert.equal(audited[0].outcome, 'failure')
       assert.equal(audited[0].errorCode, 'tailnet_scope_required')
 
@@ -847,7 +849,7 @@ test('tailnet', async () => {
       )
 
       // operate implies read within its family, and never across families.
-      const operator = await pairDevice(harness, { scopes: ['backlog:operate'], name: 'operator' })
+      const operator = await pairDevice(harness, { scopes: ['conversation:operate'], name: 'operator' })
       const operatorTools = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: operator.deviceToken,
         body: rpc(3, 'tools/list'),
@@ -856,7 +858,7 @@ test('tailnet', async () => {
         (operatorTools.body as { result: { tools: Array<{ name: string }> } }).result.tools
           .map((tool) => tool.name)
           .sort(),
-        ['backlog.list', 'backlog.update'],
+        ['conversation.create', 'conversation.list'],
       )
     } finally {
       await harness.close()
@@ -876,7 +878,7 @@ test('tailnet', async () => {
     )
     // The tools that start an agent in a terminal stay local too: a paired
     // device could not see the terminal it started. What it starts is a chat.
-    const launchers = ['agent.launch', 'backlog.work']
+    const launchers = ['agent.launch']
     // A paired device reaches the scheduled agents and the boards through the
     // Studio (`schedules.*`, `canvas.*`).
     for (const name of [
@@ -889,14 +891,14 @@ test('tailnet', async () => {
     ]) {
       assert.notEqual(localOnlyGatewayToolReason(name), null, `${name} is local-only`)
     }
-    for (const name of ['conversation.create', 'workspace.list', 'backlog.list']) {
+    for (const name of ['conversation.create', 'workspace.list', 'conversation.list']) {
       assert.equal(localOnlyGatewayToolReason(name), null, `${name} may be served over the tailnet`)
     }
     assert.match(localOnlyGatewayToolReason('agent.launch') ?? '', /conversation\.create/u)
 
     const calls: string[] = []
     // `agent.launch` is already one of the named stubs.
-    const stubs: McpToolRegistration[] = [...names, 'backlog.work'].map((name) => ({
+    const stubs: McpToolRegistration[] = names.map((name) => ({
       name,
       description: `Test tool ${name}`,
       inputSchema: { type: 'object', properties: {} },
@@ -927,7 +929,7 @@ test('tailnet', async () => {
         [],
         'and so are the terminal launchers',
       )
-      assert.ok(served.includes('backlog.update'), 'everything else a full grant covers is still served')
+      assert.ok(served.includes('conversation.create'), 'everything else a full grant covers is still served')
 
       const refused = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
@@ -1137,10 +1139,10 @@ test('tailnet', async () => {
 
     // A misspelled scope is refused with the vocabulary rather than silently
     // falling back to the default grant, which is what normalization would do.
-    const badScopes = await run('tailnet.offer_pairing', { scopes: ['backlog:read', 'backlog:full'] })
+    const badScopes = await run('tailnet.offer_pairing', { scopes: ['conversation:read', 'conversation:full'] })
     assert.equal(errorCode(badScopes), 'invalid_scopes')
-    assert.match(firstText(badScopes), /backlog:full/)
-    assert.match(firstText(badScopes), /backlog:operate/)
+    assert.match(firstText(badScopes), /conversation:full/)
+    assert.match(firstText(badScopes), /conversation:operate/)
     // A retired scope is outside the vocabulary like any misspelling.
     const retired = await run('tailnet.offer_pairing', { scopes: ['terminal:control'] })
     assert.equal(errorCode(retired), 'invalid_scopes')
@@ -1151,9 +1153,9 @@ test('tailnet', async () => {
     await run('tailnet.approve_pair_request', { requestId: 'req_1', code: '123456' })
     assert.deepEqual((approved.at(-1) as { scopes?: unknown }).scopes, [...TAILNET_FAMILY_SCOPES])
 
-    const ok = await run('tailnet.offer_pairing', { scopes: ['backlog:read'] })
+    const ok = await run('tailnet.offer_pairing', { scopes: ['conversation:read'] })
     assert.notEqual(ok.isError, true)
-    assert.deepEqual(minted, [{ scopes: ['backlog:read'], origin: { kind: 'agent', by: null } }])
+    assert.deepEqual(minted, [{ scopes: ['conversation:read'], origin: { kind: 'agent', by: null } }])
     const pairing = (ok.structuredContent as { pairing: { token: string; pairingUrl: string } }).pairing
     assert.equal(pairing.token, 'mcpair_test')
     assert.match(pairing.pairingUrl, /^sprintengine-tailnet:\/\/pair\?/)
@@ -1164,7 +1166,7 @@ test('tailnet', async () => {
     assert.equal(errorCode(await run('tailnet.revoke_device', { deviceId: '  ' })), 'invalid_device_id')
 
     // Status carries the offer's scopes and expiry, never anything redeemable.
-    status = { ...status, pairing: { scopes: ['backlog:read'], expiresAt: '2026-09-09T00:00:00.000Z' } }
+    status = { ...status, pairing: { scopes: ['conversation:read'], expiresAt: '2026-09-09T00:00:00.000Z' } }
     const read = await run('tailnet.status')
     assert.notEqual(read.isError, true)
     assert.ok(!firstText(read).includes('mcpair_'), 'no pairing code is re-readable from status')
@@ -1188,11 +1190,14 @@ test('tailnet', async () => {
 
       await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
-        body: rpc(2, 'tools/call', { name: 'backlog.update', arguments: { workspaceId: 'w1', status: 'completed' } }),
+        body: rpc(2, 'tools/call', {
+          name: 'conversation.create',
+          arguments: { workspaceId: 'w1', status: 'completed' },
+        }),
       })
       const records = await harness.auditRecords()
       assert.equal(records.length, 1)
-      assert.equal(records[0].tool, 'backlog.update')
+      assert.equal(records[0].tool, 'conversation.create')
       assert.equal(records[0].outcome, 'success')
       assert.equal(records[0].connection.kind, 'remote-tailnet')
       assert.equal(records[0].connection.deviceId, device.deviceId)
@@ -1235,7 +1240,7 @@ test('tailnet', async () => {
       )
       assert.equal((await stream.nextMessage()).id, 1)
 
-      stream.send(rpc(2, 'tools/call', { name: 'backlog.update', arguments: { workspaceId: 'w9' } }))
+      stream.send(rpc(2, 'tools/call', { name: 'conversation.create', arguments: { workspaceId: 'w9' } }))
       assert.equal((await stream.nextMessage()).id, 2)
 
       const record = (await harness.auditRecords()).at(-1)
@@ -1280,7 +1285,7 @@ test('tailnet', async () => {
       const device = await pairDevice(harness)
       await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
-        body: rpc(1, 'tools/call', { name: 'backlog.update', arguments: { workspaceId: 'w1' } }),
+        body: rpc(1, 'tools/call', { name: 'conversation.create', arguments: { workspaceId: 'w1' } }),
       })
       const record = (await harness.auditRecords())[0]
       assert.equal(record.connection.deviceId, device.deviceId)
@@ -1547,8 +1552,8 @@ test('tailnet', async () => {
       try {
         session.send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })
         session.send(rpc(2, 'tools/list'))
-        session.send(rpc(3, 'tools/call', { name: 'backlog.list', arguments: {} }))
-        session.send(rpc(4, 'tools/call', { name: 'backlog.update', arguments: { itemId: 'MC-1' } }))
+        session.send(rpc(3, 'tools/call', { name: 'conversation.list', arguments: {} }))
+        session.send(rpc(4, 'tools/call', { name: 'conversation.create', arguments: { itemId: 'MC-1' } }))
         await waitFor(() => session.responses.length >= 4, 'four bridge responses')
 
         const byId = new Map(session.responses.map((response) => [response.id, response]))
@@ -1558,19 +1563,19 @@ test('tailnet', async () => {
         const listed = byId.get(2) as { result: { tools: Array<{ name: string }> } }
         assert.deepEqual(
           listed.result.tools.map((tool) => tool.name).sort(),
-          ['agent.launch', 'backlog.list', 'backlog.update', 'workspace.checkout', 'workspace.list'],
+          ['agent.launch', 'conversation.create', 'conversation.list', 'workspace.checkout', 'workspace.list'],
           'paired the standard way, the remote client sees every tool a local one does, less handing out access',
         )
         const read = byId.get(3) as { result: { structuredContent: { tool: string } } }
-        assert.equal(read.result.structuredContent.tool, 'backlog.list')
+        assert.equal(read.result.structuredContent.tool, 'conversation.list')
         const mutation = byId.get(4) as { result: { structuredContent: { tool: string } } }
-        assert.equal(mutation.result.structuredContent.tool, 'backlog.update')
+        assert.equal(mutation.result.structuredContent.tool, 'conversation.create')
 
         // The mutation is audited with the transport-proven device identity.
         await waitFor(async () => (await harness.auditRecords()).length >= 1, 'the remote mutation to be audited')
         const audited = await harness.auditRecords()
         assert.equal(audited.length, 1, 'the read is not audited; the mutation is')
-        assert.equal(audited[0].tool, 'backlog.update')
+        assert.equal(audited[0].tool, 'conversation.create')
         const connection = audited[0].connection as Record<string, unknown>
         assert.equal(connection.kind, 'remote-tailnet')
         assert.equal(connection.deviceId, devices[0].id)
@@ -1605,7 +1610,7 @@ test('tailnet', async () => {
 
       // Revoked mid-session: the live stream must end, with a message that says why.
       const session = startBridgeSession(['--token-file', tokenFilePath])
-      session.send(rpc(1, 'tools/call', { name: 'backlog.list', arguments: {} }))
+      session.send(rpc(1, 'tools/call', { name: 'conversation.list', arguments: {} }))
       await waitFor(() => session.responses.length >= 1, 'the first remote answer')
       harness.devices.revokeDevice(deviceId)
       const midSession = await session.exited
@@ -1685,10 +1690,10 @@ test('tailnet', async () => {
       const store = createTailnetDeviceStore({ database: testDatabaseAt(dir) })
       const minted = store.mintDevice({
         name: 'mac-mini',
-        scopes: ['workspace:read', 'backlog:read'],
+        scopes: ['workspace:read', 'conversation:read'],
         origin: { kind: 'code', by: null },
       })
-      assert.deepEqual(minted.device.scopes, ['workspace:read', 'backlog:read'])
+      assert.deepEqual(minted.device.scopes, ['workspace:read', 'conversation:read'])
 
       const widened = store.updateDeviceScopes(minted.device.id, [...TAILNET_SCOPES])
       assert.deepEqual(widened.scopes, [...TAILNET_SCOPES])

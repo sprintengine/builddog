@@ -68,7 +68,7 @@ import type { CliRuntimes } from '../cli-runtimes'
 import type { StudioAgentSettings } from '../../server/agent-settings/agent-settings-domain'
 import type { StudioAgentSetup } from '../../server/agent-setup/agent-setup-domain'
 import type { StudioSchedulesDomain } from '../../server/schedules/schedules-domain'
-import type { StudioPhoneReads } from '../../server/backlog/backlog-domain'
+import type { StudioPhoneReads } from '../../server/phone/phone-reads'
 import type { StudioChatLifecycleDomain } from '../../server/chat-lifecycle/chat-lifecycle-domain'
 import type { StudioCanvasDomain } from '../../server/canvas/canvas-domain'
 import type { StudioChatStores } from '../../server/chat-stores/chat-stores-domain'
@@ -270,7 +270,7 @@ export type StudioRpcServiceOptions = {
   agentSetup?: StudioAgentSetup
   /** What the Studio keeps beside its chats (`chat-stores`). */
   chatStores?: StudioChatStores
-  /** The projects' backlogs, the machine's shares and the pull request reads. */
+  /** The machine's shares and the pull request reads. */
   phoneReads?: StudioPhoneReads
   /** The skills, design systems and cards the agents are given (`agent-skills`): the core's, which every Studio gives. */
   agentSkills?: StudioAgentSkills

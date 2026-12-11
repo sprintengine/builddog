@@ -48,7 +48,6 @@ export const EXTENSION_TEMPLATE_IDS: readonly string[] = [
   'chat-companion',
   'top-bar-item',
   'settings-section',
-  'backlog-action',
   'file-action',
   'mcp-tools',
   'hook-guard',
@@ -164,7 +163,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
             'in a frame, `"ui": "html"`, shown only in the desktop’s own window: choose it only when the panel ' +
             'must own its pixels), door (a desktop-only page of its own, opened from the Extensions page), ' +
             'editor (a desktop-only custom editor for a file type), chat-companion (an agent working in chats ' +
-            'it starts), top-bar-item, settings-section, backlog-action, file-action, mcp-tools (tools agents ' +
+            'it starts), top-bar-item, settings-section, file-action, mcp-tools (tools agents ' +
             'call), hook-guard (agent hooks), agent-kit (skills and an MCP server).',
         },
         parts: {

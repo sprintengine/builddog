@@ -38,7 +38,7 @@ const TOKEN_FILES = ['src/theme/tokens.ts']
 const COLOR_EXEMPT = [
   'src/theme/tokens.ts',
   'src/components/glyphs/roleRegistry.ts',
-  'src/features/backlog/backlogLogic.ts',
+  'src/features/conversations/highlightColors.ts',
 ]
 
 // Green is brand, not accent: it inks the focus ring and a live

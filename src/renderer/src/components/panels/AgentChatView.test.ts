@@ -1797,7 +1797,7 @@ test('AgentChatView', async () => {
     'a dollar starting a word attaches a skill',
   )
   assert.equal(detectComposerTrigger('costs US$40', 11), null, 'a dollar inside a word is money, not a mention')
-  assert.equal(detectComposerTrigger('please run $backlog on it', 24), null, 'a space ends the mention token')
+  assert.equal(detectComposerTrigger('please run $changelog on it', 24), null, 'a space ends the mention token')
   assert.equal(detectComposerTrigger('hello', 5), null)
   assert.equal(detectComposerTrigger('', 0), null)
 

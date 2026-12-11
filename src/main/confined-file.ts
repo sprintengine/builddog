@@ -17,8 +17,8 @@ import { withFileWriteTurn } from './file-write-queue'
 import { copy } from '../shared/copy'
 
 // Reading and writing a file whose path was checked first. Every write (and
-// every read that is cheap to hold the same way) held to a folder, such as a
-// backlog item, an editor save or a file a paired device names, resolves the
+// every read that is cheap to hold the same way) held to a folder, such as an
+// editor save or a file a paired device names, resolves the
 // file's real path, checks it is inside the folder, and then does the work on
 // that path. A plain `writeFile` after the check follows a link that was put
 // at the path in between, wherever it points. These open the path without

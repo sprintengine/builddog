@@ -354,7 +354,7 @@ test('a menu item runs a command the extension contributes', () => {
   refusedAt(
     base({ tier: 'declarative', contributes: { commands, menus: [{ where: 'editor', command: 'notes.add' }] } }),
     'contributes.menus[0].where',
-    /must be one of: backlog\.item, file, notification/,
+    /must be one of: file, notification/,
   )
   refusedAt(
     base({

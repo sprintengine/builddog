@@ -158,7 +158,6 @@ function describeScopes(scopes: readonly string[]): string {
   if (scopes.includes("conversation:operate")) words.push(copy.phone.settings.desktopDetailScreen.chats);
   else if (scopes.includes("conversation:read")) words.push(copy.phone.settings.desktopDetailScreen.chatsReading);
   if (scopes.includes("workspace:read") || scopes.includes("workspace:operate")) words.push(copy.phone.settings.desktopDetailScreen.desktopState);
-  if (scopes.includes("workspace:operate")) words.push(copy.phone.settings.desktopDetailScreen.backlog);
   return words.length > 0 ? words.join(", ") : copy.phone.settings.desktopDetailScreen.noScopes;
 }
 

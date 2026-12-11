@@ -165,9 +165,8 @@ export function getTerminalEnv(): Record<string, string> {
   return shims ? withManagedRuntimePath(userEnv, shims.prefixBinDir, process.platform) : userEnv
 }
 
-// Per-agent identity exposed to the launched session so a typed handoff ("work
-// on backlog/foo.md") can record the same Backlog item ↔ agent link the
-// drag-drop path writes. The durable key is workspaceId + agentId (never the
+// Per-agent identity exposed to the launched session, so that what the agent
+// calls through the gateway knows which chat and agent it came from. The durable key is workspaceId + agentId (never the
 // PTY/CLI session id, which is reaped or changes across relaunch); the name is
 // for the link label. Only non-empty values are emitted, so a plain terminal or
 // an identity-less launch adds nothing. Identity env is a core concern, written
@@ -1567,8 +1566,7 @@ export function getShellLaunchConfig(
   hostContextOptions: {
     editorTools?: boolean
     /**
-     * The bundled skills this launch's prompt invokes (a Backlog handoff's
-     * `backlog`). A launch that takes the app's plugin
+     * The bundled skills this launch's prompt invokes. A launch that takes the app's plugin
      * directories is handed each as a plugin of its own; see
      * `bundledSkillDeliveredAtLaunch`, which answers from the same copy.
      */

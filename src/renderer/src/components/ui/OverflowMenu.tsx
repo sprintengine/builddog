@@ -26,16 +26,15 @@ export type OverflowMenuItem =
   | {
       // A group heading — the alternative to a separator, never an addition to
       // one (design-system/components/menu → Divider). Used when a menu holds
-      // more than one labelled group, e.g. module-contributed Backlog actions
-      // split by category.
+      // more than one labelled group, e.g. module-contributed actions split
+      // by category.
       kind: 'heading'
       id: string
       label: string
     }
   | {
       // A color-swatch row (the shared MenuSwatchRow), for menus that also carry
-      // an identity/highlight colour — e.g. an epic's colour on the Backlog
-      // detail menu. Same swatches, clear control, and a11y as the right-click
+      // an identity/highlight colour. Same swatches, clear control, and a11y as the right-click
       // menu, wired into this menu's arrow-key nav.
       kind: 'swatch'
       id: string
@@ -46,8 +45,7 @@ export type OverflowMenuItem =
     }
   | {
       // A flyout submenu (the shared MenuFlyoutItem), for menus that carry a
-      // nested set of choices — e.g. the Backlog detail menu's Size/Priority/
-      // Risk/Status editors. `render(close)` returns the flyout's MenuItem
+      // nested set of choices. `render(close)` returns the flyout's MenuItem
       // children; each choice calls its setter then `close()` to dismiss the
       // whole overflow menu, matching how a flat item calls setOpen(false).
       kind: 'flyout'

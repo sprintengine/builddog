@@ -170,9 +170,9 @@ test('layoutSlice', async () => {
   useWorkspaceStore.getState().updateLayout(workspaceId, draggedLayout)
   assert.deepEqual(chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.layoutModel, draggedLayout)
 
-  // The rail-to-pane heal (store v73 Files/Git, v74 Backlog): a persisted layout
-  // that still docks a retired rail tab loses it, and the surface comes back as
-  // a pane tab — adopted into a record that already has a pane.
+  // The rail-to-pane heal (store v73 Files/Git): a persisted layout that still
+  // docks a retired rail tab loses it, and a record with no pane yet gets the
+  // surface back as a pane tab.
   {
     const railLayout: IJsonModel = {
       global: {},
@@ -184,7 +184,7 @@ test('layoutSlice', async () => {
             type: 'tabset',
             weight: 18,
             enableTabStrip: false,
-            children: [{ type: 'tab', name: 'Backlog', component: 'backlog' }],
+            children: [{ type: 'tab', name: 'Git', component: 'git' }],
           },
           {
             type: 'tabset',
@@ -200,26 +200,21 @@ test('layoutSlice', async () => {
     }
     const healed = healRetiredRailLayout(withPane)
     assert.notEqual(healed, withPane)
-    assert.equal(modelContainsComponent(healed.layoutModel, 'backlog'), false, 'the rail tab is stripped')
+    assert.equal(modelContainsComponent(healed.layoutModel, 'git'), false, 'the rail tab is stripped')
     assert.equal(modelContainsComponent(healed.layoutModel, 'agent'), true, 'the rest of the layout survives')
-    assert.deepEqual(
-      healed.paneState?.tabs.map((tab) => tab.kind),
-      ['files', 'backlog'],
-    )
-    assert.equal(healed.paneState?.open, true)
-    assert.equal(healed.paneState?.activeTabId, healed.paneState?.tabs[1].id)
+    assert.equal(healed.paneState, withPane.paneState, 'a record that has a pane keeps it as it was')
     assert.equal(healRetiredRailLayout(healed), healed, 'idempotent and reference-preserving once healed')
 
     const paneless = ownChatView('heal-ws-2', railLayout)
     const seeded = healRetiredRailLayout(paneless)
     assert.deepEqual(
       seeded.paneState?.tabs.map((tab) => tab.kind),
-      ['backlog'],
+      ['git'],
     )
-    assert.equal(modelContainsComponent(seeded.layoutModel, 'backlog'), false)
+    assert.equal(modelContainsComponent(seeded.layoutModel, 'git'), false)
 
     const stripped = stripRetiredRailTabsFromLayout(railLayout) as IJsonModel
-    assert.equal(modelContainsComponent(stripped, 'backlog'), false)
+    assert.equal(modelContainsComponent(stripped, 'git'), false)
 
     // An empty root tabset — what FlexLayout persists after the last tab closes —
     // was never stripped, so the heal hands the same record back; otherwise every

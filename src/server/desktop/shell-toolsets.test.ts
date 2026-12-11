@@ -17,7 +17,7 @@ test('the server serves every automation tool, the terminal and agent families i
   const all = createAutomationTools(backends).map((tool) => tool.name)
   const server = serverAutomationTools(backends).map((tool) => tool.name)
   assert.deepEqual([...server].sort(), [...all].sort())
-  assert.ok(server.includes('agent.launch') && server.includes('terminal.create') && server.includes('backlog.work'))
+  assert.ok(server.includes('agent.launch') && server.includes('terminal.create'))
 })
 
 test('no family is served on both sides', () => {
@@ -29,6 +29,6 @@ test('every shell toolset is a reserved name, so no app can take one', () => {
   for (const name of SHELL_TOOLSETS) assert.ok(STUDIO_RESERVED_TOOLSET_NAMES.includes(name), name)
   assert.equal(isShellToolName('tour.create'), true)
   assert.equal(isShellToolName('agent.launch'), false)
-  assert.equal(isShellToolName('backlog.work'), false)
+  assert.equal(isShellToolName('schedule.run'), false)
   assert.equal(isShellToolName('tour'), false)
 })

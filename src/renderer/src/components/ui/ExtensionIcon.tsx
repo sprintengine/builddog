@@ -93,7 +93,7 @@ export function ExtensionIcon({
     >
       {mark ? (
         // The chip's ink, as the glyph and the monogram wear it: a mark drawn
-        // in `currentColor` (Design's and the Backlog's) would otherwise take
+        // in `currentColor` (Design's) would otherwise take
         // the page's text colour, which is near white on a dark theme and
         // vanishes on the chip's light plate. A mark with its own colours
         // keeps them.

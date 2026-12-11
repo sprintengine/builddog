@@ -52,25 +52,6 @@ export function HomeIcon({ tone, size = iconSize.lg, label }: ChromeIconProps) {
   );
 }
 
-/** A worklist: three rows, each led by its item mark. */
-export function BacklogIcon({ tone, size = iconSize.lg, label }: ChromeIconProps) {
-  const ink = useChromeInk(tone);
-
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={ink} size={size} label={label}>
-      <Circle cx="3.6" cy="4.4" r="0.95" fill="currentColor" />
-      <Circle cx="3.6" cy="8" r="0.95" fill="currentColor" />
-      <Circle cx="3.6" cy="11.6" r="0.95" fill="currentColor" />
-      <Path
-        d="M6.6 4.4h5.8M6.6 8h5.8M6.6 11.6h3.6"
-        stroke="currentColor"
-        strokeWidth={STROKE}
-        strokeLinecap="round"
-      />
-    </GlyphFrame>
-  );
-}
-
 /** Two sliders — the desktop's own Settings mark, not a gear. */
 export function SettingsIcon({ tone, size = iconSize.lg, label }: ChromeIconProps) {
   const ink = useChromeInk(tone);

@@ -61,7 +61,6 @@ function keychain() {
 async function coldStart(adapter) {
   const theme = sessionStore.createThemePreferenceStore(adapter);
   const sessions = sessionStore.createSessionListStore(adapter, { prepare: () => sweepRelayRecords(adapter) });
-  const project = sessionStore.createProjectContextStore(adapter);
   const notes = sessionStore.createDeviceNotesStore(adapter);
   let turns = 0;
   let pairingsAt = null;
@@ -72,8 +71,6 @@ async function coldStart(adapter) {
       pairingsAt = turns;
       return list;
     }),
-    project.getCurrentProjectKey(),
-    project.getStarredProjectKeys(),
     notes.getChatsOpened(),
     notes.getReadNoticeIds(),
   ];
@@ -96,7 +93,7 @@ test("a cold start asks whether the keychain is there once, not once per read", 
   if (process.env.MEASURE_STARTUP) console.log("cold start keychain", JSON.stringify({ ...calls, callsBeforePairings }));
   assert.deepEqual(list.sessions.map((session) => session.deviceId), ["d1"]);
   assert.equal(calls.isAvailable, 1);
-  assert.equal(calls.getItem, 8);
+  assert.equal(calls.getItem, 6);
   assert.equal(callsBeforePairings, 2, "availability, then the sweep's marker and the list side by side");
 });
 

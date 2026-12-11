@@ -18,7 +18,8 @@ import {
   createFsSkillDirectoryReader,
   createWorkspaceSkillsService,
 } from './workspace-skills-service'
-import { test } from 'vitest'
+import { onTestFinished, test } from 'vitest'
+import { FIXTURE_SKILL_ID, shipFixtureSkill, writeFixtureSkillSource } from '../../tests/fixture-skill'
 
 async function writeSkill(root: string, harnessDir: string, dirName: string, description: string): Promise<void> {
   const dir = join(root, harnessDir, 'skills', dirName)
@@ -111,9 +112,8 @@ test('using a skill installed for every project keeps it there, and a pick with 
   const { home, workspace } = await roots()
   const plugins = bundledPlugins()
   // The app's bundled skill folder, stood in for: the platform that serves it is not running here.
-  const builtins = join(home, '..', 'builtin-skills')
-  await mkdir(join(builtins, 'backlog'), { recursive: true })
-  await writeFile(join(builtins, 'backlog', 'SKILL.md'), '---\nname: Backlog\ndescription: Work a backlog item.\n---\n')
+  const builtins = writeFixtureSkillSource(join(home, '..', 'builtin-skills'))
+  onTestFinished(shipFixtureSkill())
   const installer = createAgentSkillInstaller({
     listPlugins: () => plugins,
     detectAvailability: async () => ({ 'claude-code': { installed: true } }) as unknown as AgentCliAvailabilityMap,
@@ -125,7 +125,10 @@ test('using a skill installed for every project keeps it there, and a pick with 
   assert.ok(fromHome.ok, fromHome.ok ? '' : fromHome.message)
   assert.equal(existsSync(join(workspace, '.claude', 'skills', 'teach')), false, 'not copied into the folder')
 
-  const noFolder = await installer.attach({ workspaceRoot: null, skillId: 'backlog' })
+  const noFolder = await installer.attach({ workspaceRoot: null, skillId: FIXTURE_SKILL_ID })
   assert.ok(noFolder.ok, noFolder.ok ? '' : noFolder.message)
-  assert.ok(existsSync(join(home, '.claude', 'skills', 'backlog', 'SKILL.md')), 'the built-in lands in the home folder')
+  assert.ok(
+    existsSync(join(home, '.claude', 'skills', FIXTURE_SKILL_ID, 'SKILL.md')),
+    'the built-in lands in the home folder',
+  )
 })

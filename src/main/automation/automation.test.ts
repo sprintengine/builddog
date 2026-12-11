@@ -138,26 +138,16 @@ test('automation', async () => {
     linkLaunchedAgent?: AutomationBackends['linkLaunchedAgent']
     /** The CLI this machine would spawn under; the harness's stub session reports it. */
     defaultCli?: string
-    listBacklogItems?: AutomationBackends['listBacklogItems']
-    readBacklogItem?: AutomationBackends['readBacklogItem']
-    backlogWrite?: Partial<AutomationBackends['backlogWrite']>
     getScheduledAgents?: AutomationBackends['getScheduledAgents']
     createAgentWorktree?: AutomationBackends['createAgentWorktree']
     readWorkspaceCheckout?: (folder: string) => Promise<FolderCheckout>
     readRepositoryIdentity?: AutomationBackends['readRepositoryIdentity']
     listPlugins?: AutomationBackends['listPlugins']
     resolveAgentPermissionPreset?: AutomationBackends['resolveAgentPermissionPreset']
-    ensureBuiltinSkillInstalled?: AutomationBackends['ensureBuiltinSkillInstalled']
     getModuleRegistrySnapshot?: ExtensionReadBackends['getModuleRegistrySnapshot']
     listInstalledThirdPartyModules?: ExtensionReadBackends['listInstalledThirdPartyModules']
     listModuleContributedTools?: ExtensionReadBackends['listModuleContributedTools']
     readMarketplaceRegistry?: AutomationBackends['readMarketplaceRegistry']
-  }
-
-  function unexpectedCall(name: string): () => never {
-    return () => {
-      throw new Error(`unexpected backlogWrite.${name} call`)
-    }
   }
 
   function workspaceReadsOf(
@@ -207,20 +197,6 @@ test('automation', async () => {
       resolveAgentPermissionPreset: overrides.resolveAgentPermissionPreset ?? (() => 'bypass'),
       // Default: the mobile lane is unwired. A test that exercises the mobile
       // tools stubs this; anything else that reaches it fails loudly.
-      listBacklogItems: overrides.listBacklogItems ?? (async () => ({ ok: true, key: null, items: [] })),
-      readBacklogItem:
-        overrides.readBacklogItem ??
-        (async (_root, relativePath) => ({ ok: false, message: `no item ${relativePath}` })),
-      backlogWrite: {
-        updateStatus: unexpectedCall('updateStatus'),
-        updateType: unexpectedCall('updateType'),
-        updateTriage: unexpectedCall('updateTriage'),
-        updateEpic: unexpectedCall('updateEpic'),
-        updateDependenciesPlanned: unexpectedCall('updateDependenciesPlanned'),
-        addOrUpdateLink: unexpectedCall('addOrUpdateLink'),
-        repairIntegrity: unexpectedCall('repairIntegrity'),
-        ...overrides.backlogWrite,
-      },
       getScheduledAgents: overrides.getScheduledAgents ?? (() => null),
       defaultChatCli: () => 'claude-code',
       createAgentWorktree:
@@ -243,7 +219,6 @@ test('automation', async () => {
       listPlugins,
       // The core's own list of CLIs, over the same plugins.
       listCliRuntimes: createStudioCliRuntimes({ listPlugins }).list,
-      ensureBuiltinSkillInstalled: overrides.ensureBuiltinSkillInstalled ?? (async () => true),
       // module.*/marketplace.*: no registry mirrored and nothing installed unless
       // a case says otherwise, so the default backends prove the "not reported
       // yet" path rather than a fabricated empty registry.
@@ -278,8 +253,7 @@ test('automation', async () => {
     metadata: { kind: 'studio-agent', workspaceId: 'ws-caller', agentId: 'agent-caller' },
   }
 
-  // The connection context a Studio-launched agent's bridge presents; backlog
-  // tools default their target project from this advisory identity.
+  // The connection context a Studio-launched agent's bridge presents.
   function agentContext(workspaceId: string): McpConnectionContext {
     return { metadata: { kind: 'studio-agent', workspaceId } }
   }
@@ -374,12 +348,6 @@ test('automation', async () => {
     assert.deepEqual(tools.map((registration) => registration.name).sort(), [
       'agent.launch',
       'agent.status',
-      'backlog.assign',
-      'backlog.list',
-      'backlog.read',
-      'backlog.repair',
-      'backlog.update',
-      'backlog.work',
       'cli.runtime.list',
       'extension.list',
       'extension.status',
@@ -1977,66 +1945,12 @@ test('automation', async () => {
     await removeTestFolder(dir)
   }
 
-  async function testReadToolsResolveWorkspaceRootThroughSnapshot(): Promise<void> {
-    const seenRoots: string[] = []
+  async function testScheduleCreateRefusesAFolderlessWorkspace(): Promise<void> {
     const tools = createAutomationTools(
       backendsOf({
-        workspaces: [
-          testWorkspace('ws-1', { folderPath: '/tmp/project-a' }),
-          testWorkspace('ws-routing', { templateId: 'workspace-sync-routing-placeholder', folderPath: '/tmp/stale' }),
-          testWorkspace('ws-folderless', { folderPath: null }),
-        ],
-        listBacklogItems: async (root) => {
-          seenRoots.push(root)
-          return {
-            ok: true,
-            key: 'MC',
-            items: [
-              {
-                relativePath: 'backlog/2026-07-08-example.md',
-                title: 'Example',
-                id: 7,
-                isEpic: false,
-                status: 'ready',
-              },
-            ],
-          }
-        },
+        workspaces: [testWorkspace('ws-folderless', { folderPath: null })],
       }),
     )
-
-    // Backlog reads default to the connection's own workspace — no id argument.
-    const listed = await tool(tools, 'backlog.list').handler({}, agentContext('ws-1'))
-    assert.equal(listed.isError, undefined)
-    assert.deepEqual(listed.structuredContent, {
-      workspaceKey: 'MC',
-      items: [
-        { relativePath: 'backlog/2026-07-08-example.md', title: 'Example', id: 7, isEpic: false, status: 'ready' },
-      ],
-    })
-
-    assert.deepEqual(seenRoots, ['/tmp/project-a'], 'the tool resolves the snapshot folderPath')
-
-    // An explicit projectRoot addresses any folder directly — external callers
-    // are not gated on the app's workspace registry.
-    const external = await tool(tools, 'backlog.list').handler({ projectRoot: '/tmp/external-clone' })
-    assert.equal(external.isError, undefined, 'projectRoot works without any connection identity')
-    assert.equal(seenRoots[1], '/tmp/external-clone')
-
-    const relative = await tool(tools, 'backlog.list').handler({ projectRoot: 'not/absolute' })
-    assert.equal((relative.structuredContent as { error: { code: string } }).error.code, 'invalid_arguments')
-
-    // No projectRoot and no resolvable connection workspace ⇒ a clear failure.
-    const bare = await tool(tools, 'backlog.list').handler({})
-    assert.equal((bare.structuredContent as { error: { code: string } }).error.code, 'project_root_required')
-    const unknown = await tool(tools, 'backlog.list').handler({}, agentContext('nope'))
-    assert.equal((unknown.structuredContent as { error: { code: string } }).error.code, 'project_root_required')
-
-    // A restart-restored routing placeholder still resolves for the very agent
-    // connected from it — the connection itself is the liveness proof.
-    const routing = await tool(tools, 'backlog.list').handler({}, agentContext('ws-routing'))
-    assert.equal(routing.isError, undefined, 'a connected agent may use its restored folder route')
-    assert.equal(seenRoots[2], '/tmp/stale')
 
     const folderless = await tool(tools, 'schedule.create').handler({
       workspaceId: 'ws-folderless',
@@ -2044,373 +1958,6 @@ test('automation', async () => {
       cron: '0 9 * * *',
     })
     assert.equal((folderless.structuredContent as { error: { code: string } }).error.code, 'workspace_without_folder')
-  }
-
-  async function testBacklogRepairRoutesOnlyValidatedIntegrityOperations(): Promise<void> {
-    const repairs: Array<Record<string, unknown>> = []
-    const tools = createAutomationTools(
-      backendsOf({
-        workspaces: [testWorkspace('ws-1', { folderPath: '/tmp/project-a' })],
-        backlogWrite: {
-          repairIntegrity: async (input) => {
-            repairs.push(input)
-            return {
-              ok: true,
-              relativePath: input.relativePath,
-              issue: input.issue,
-              ...(input.issue === 'duplicate_id' ? { previousNumericId: 1741, numericId: 1744 } : { replacements: 1 }),
-            }
-          },
-        },
-      }),
-    )
-    const repair = tool(tools, 'backlog.repair')
-    const repaired = await repair.handler({ path: 'backlog/example.md', issue: 'duplicate_id' }, agentContext('ws-1'))
-    assert.equal(repaired.isError, undefined)
-    assert.deepEqual(repairs, [
-      {
-        workspaceRoot: '/tmp/project-a',
-        relativePath: 'backlog/example.md',
-        issue: 'duplicate_id',
-      },
-    ])
-    assert.deepEqual(repaired.structuredContent, {
-      repaired: {
-        ok: true,
-        relativePath: 'backlog/example.md',
-        issue: 'duplicate_id',
-        previousNumericId: 1741,
-        numericId: 1744,
-      },
-    })
-
-    const invalid = await repair.handler({ path: 'backlog/example.md', issue: 'rewrite_body' }, agentContext('ws-1'))
-    assert.equal(invalid.isError, true)
-    assert.equal((invalid.structuredContent as { error: { code: string } }).error.code, 'invalid_arguments')
-    assert.equal(repairs.length, 1, 'invalid repair never reaches the writer')
-  }
-
-  async function testBacklogUpdateAppliesInOrderAndStopsOnFailure(): Promise<void> {
-    const calls: string[] = []
-    const tools = createAutomationTools(
-      backendsOf({
-        workspaces: [testWorkspace('ws-1', { folderPath: '/tmp/project-a' })],
-        backlogWrite: {
-          updateStatus: async (input) => {
-            calls.push(`status:${input.status}`)
-            return { ok: true, store: { schemaVersion: 1, items: [] } }
-          },
-          updateType: async () => {
-            calls.push('type')
-            return { ok: false, message: 'Enter a valid Backlog item type.' }
-          },
-          updateEpic: async () => {
-            calls.push('epic')
-            return { ok: true, store: { schemaVersion: 1, items: [] } }
-          },
-        },
-      }),
-    )
-    const update = tool(tools, 'backlog.update')
-
-    const failed = await update.handler(
-      { path: 'backlog/example.md', status: 'in_progress', type: 'feature', epic: null },
-      agentContext('ws-1'),
-    )
-    assert.equal(failed.isError, true)
-    assert.equal((failed.structuredContent as { error: { code: string } }).error.code, 'backlog_update_failed')
-    assert.deepEqual(calls, ['status:in_progress', 'type'], 'stops at the first failing write; epic never runs')
-
-    const empty = await update.handler({ path: 'backlog/example.md' }, agentContext('ws-1'))
-    assert.equal((empty.structuredContent as { error: { code: string } }).error.code, 'invalid_arguments')
-
-    const nullStatus = await update.handler({ path: 'backlog/example.md', status: null }, agentContext('ws-1'))
-    assert.equal((nullStatus.structuredContent as { error: { code: string } }).error.code, 'invalid_arguments')
-  }
-
-  // The epic ordering mark is the one field an agent sets to say "the
-  // planning phase for this epic is over", so backlog.update has to carry it.
-  async function testBacklogUpdateCarriesTheEpicOrderingMark(): Promise<void> {
-    const marks: boolean[] = []
-    const tools = createAutomationTools(
-      backendsOf({
-        workspaces: [testWorkspace('ws-1', { folderPath: '/tmp/project-a' })],
-        backlogWrite: {
-          updateDependenciesPlanned: async (input) => {
-            marks.push(input.dependenciesPlanned)
-            return { ok: true, store: { schemaVersion: 1, items: [] } }
-          },
-        },
-      }),
-    )
-    const update = tool(tools, 'backlog.update')
-
-    const marked = await update.handler(
-      { path: 'backlog/epics/auth.md', dependenciesPlanned: true },
-      agentContext('ws-1'),
-    )
-    assert.equal(marked.isError, undefined)
-    const cleared = await update.handler(
-      { path: 'backlog/epics/auth.md', dependenciesPlanned: false },
-      agentContext('ws-1'),
-    )
-    assert.equal(cleared.isError, undefined)
-    assert.deepEqual(marks, [true, false], 'the mark is written exactly as asserted, both ways')
-
-    // It is an assertion, not a string: a stringy "true" is refused before any write.
-    const stringy = await update.handler(
-      { path: 'backlog/epics/auth.md', dependenciesPlanned: 'true' },
-      agentContext('ws-1'),
-    )
-    assert.equal((stringy.structuredContent as { error: { code: string } }).error.code, 'invalid_arguments')
-    assert.equal(marks.length, 2, 'an invalid mark never reaches the writer')
-  }
-
-  async function testBacklogAssignBuildsTheCanonicalLink(): Promise<void> {
-    const linked: Array<Record<string, unknown>> = []
-    const workspace = testWorkspace('ws-1', {
-      folderPath: '/tmp/project-a',
-      agents: {
-        'agent-7': { name: 'Paddy', cli: 'claude-code' } as never,
-      },
-    })
-    const tools = createAutomationTools(
-      backendsOf({
-        workspaces: [workspace],
-        backlogWrite: {
-          addOrUpdateLink: async (input) => {
-            linked.push(input as unknown as Record<string, unknown>)
-            return { ok: true, store: { schemaVersion: 1, items: [] } }
-          },
-        },
-      }),
-    )
-    const assign = tool(tools, 'backlog.assign')
-
-    const assigned = await assign.handler({ path: 'backlog/example.md', agentId: 'agent-7' }, agentContext('ws-1'))
-    assert.equal(assigned.isError, undefined)
-    assert.equal(linked.length, 1)
-    const input = linked[0] as {
-      workspaceRoot: string
-      relativePath: string
-      status?: unknown
-      link: { id: string; moduleId: string; type: string; label: string; target: { kind: string; id: string } }
-    }
-    assert.equal(input.workspaceRoot, '/tmp/project-a')
-    assert.equal(input.relativePath, 'backlog/example.md')
-    assert.equal(input.status, undefined, 'assignment is lifecycle-neutral; it must never move item status')
-    assert.equal(input.link.id, 'agent-runtime:working-agent')
-    assert.equal(input.link.moduleId, 'agent-runtime')
-    assert.equal(input.link.type, 'agent')
-    assert.equal(input.link.label, 'Agent: Paddy')
-    assert.deepEqual(
-      { kind: input.link.target.kind, id: input.link.target.id },
-      { kind: 'agent.terminal', id: 'ws-1/agent-7' },
-    )
-
-    const unknownAgent = await assign.handler({ path: 'backlog/example.md', agentId: 'nope' }, agentContext('ws-1'))
-    assert.equal((unknownAgent.structuredContent as { error: { code: string } }).error.code, 'unknown_agent')
-
-    // An explicit projectRoot resolves to the open workspace using that folder —
-    // and refuses folders no open workspace uses (agent links need the registry).
-    const byRoot = await assign.handler({
-      projectRoot: '/tmp/project-a',
-      path: 'backlog/example.md',
-      agentId: 'agent-7',
-    })
-    assert.equal(byRoot.isError, undefined, 'projectRoot maps back to the open workspace record')
-    assert.equal(linked.length, 2)
-    const elsewhere = await assign.handler({
-      projectRoot: '/tmp/not-open',
-      path: 'backlog/example.md',
-      agentId: 'agent-7',
-    })
-    assert.equal((elsewhere.structuredContent as { error: { code: string } }).error.code, 'workspace_not_open')
-  }
-
-  // A minimal LoadedPlugin whose manifest carries just the id + optional
-  // skillIntegration backlog.work reads. `template` undefined models a CLI with no
-  // skill integration (the fallback path).
-  function fakeCliPlugin(id: string, template?: string): LoadedPlugin {
-    return {
-      manifest: {
-        id,
-        ...(template
-          ? { skillIntegration: { support: 'native', harnessId: id, invocation: { fileDropTemplate: template } } }
-          : {}),
-      },
-      source: 'bundled',
-      manifestPath: `/plugins/${id}/plugin.json`,
-      pluginRoot: `/plugins/${id}`,
-    } as unknown as LoadedPlugin
-  }
-
-  async function testBacklogWorkHandsItemToAgent(): Promise<void> {
-    const links: Array<Record<string, unknown>> = []
-    const ensured: Array<{ workspaceRoot: string; skillId: string }> = []
-    const harness = launchHarness({
-      listPlugins: () => [fakeCliPlugin('claude-code', '/{{skillId}} {{path}}')],
-      readBacklogItem: async (_root, relativePath) => ({
-        ok: true,
-        item: { relativePath, title: 'Thing', isEpic: false, status: 'ready' },
-        body: 'body',
-      }),
-      ensureBuiltinSkillInstalled: async (workspaceRoot, skillId) => {
-        ensured.push({ workspaceRoot, skillId })
-        return true
-      },
-      backlogWrite: {
-        addOrUpdateLink: async (input) => {
-          links.push(input as unknown as Record<string, unknown>)
-          return { ok: true, store: { schemaVersion: 1, items: [] } }
-        },
-      },
-    })
-
-    const worked = await tool(harness.tools, 'backlog.work').handler(
-      {
-        path: 'backlog/example.md',
-        cli: 'claude-code',
-        name: 'Scout',
-        instructions: 'Focus on the failing test first.',
-      },
-      agentContext('ws-1'),
-    )
-    assert.equal(worked.isError, undefined, JSON.stringify(worked.structuredContent))
-    const result = (
-      worked.structuredContent as {
-        worked: {
-          invocation: string
-          skillEnsured: boolean
-          assigned: boolean
-          agentId: string
-          relativePath: string
-          warning?: string
-        }
-      }
-    ).worked
-    assert.equal(result.invocation, '/backlog backlog/example.md', 'Claude plugin renders /backlog <path>')
-    assert.equal(result.skillEnsured, true)
-    assert.equal(result.assigned, true)
-    assert.equal(result.warning, undefined)
-    assert.equal(result.relativePath, 'backlog/example.md')
-    assert.equal(result.agentId, 'agent-claude-abc')
-
-    // The launched startup prompt is the invocation with instructions appended.
-    const req = harness.requests[0]
-    assert.equal(req.prompt, '/backlog backlog/example.md\n\nFocus on the failing test first.')
-    assert.equal(req.cli, 'claude-code')
-
-    // The backlog skill is ensured before launch; the working-agent link is
-    // written to the item and never carries a status change.
-    assert.deepEqual(ensured, [{ workspaceRoot: '/tmp/project-a', skillId: 'backlog' }])
-    assert.equal(links.length, 1)
-    const link = links[0] as { relativePath: string; status?: unknown; link: { type: string; label: string } }
-    assert.equal(link.relativePath, 'backlog/example.md')
-    assert.equal(link.status, undefined, 'backlog.work never moves item status (skill contract owns lifecycle)')
-    assert.equal(link.link.type, 'agent')
-    assert.equal(link.link.label, 'Agent: Scout')
-  }
-
-  async function testBacklogWorkFallsBackAndRefusesFinishedItems(): Promise<void> {
-    // A CLI without skillIntegration ⇒ plain-language fallback naming the path and
-    // the lifecycle contract; with no instructions the prompt IS the fallback.
-    const fallback = launchHarness({
-      listPlugins: () => [fakeCliPlugin('mystery-cli')],
-      readBacklogItem: async (_root, relativePath) => ({
-        ok: true,
-        item: { relativePath, title: 'T', isEpic: false, status: 'in_progress' },
-        body: '',
-      }),
-      backlogWrite: { addOrUpdateLink: async () => ({ ok: true, store: { schemaVersion: 1, items: [] } }) },
-    })
-    const worked = await tool(fallback.tools, 'backlog.work').handler(
-      { path: 'backlog/example.md', cli: 'mystery-cli' },
-      agentContext('ws-1'),
-    )
-    assert.equal(worked.isError, undefined, JSON.stringify(worked.structuredContent))
-    const invocation = (worked.structuredContent as { worked: { invocation: string } }).worked.invocation
-    assert.match(invocation, /Work the Backlog item at backlog\/example\.md/)
-    assert.match(invocation, /in_progress/)
-    assert.match(invocation, /completed/)
-    const req = fallback.requests[0]
-    assert.equal(req.prompt, invocation, 'no instructions ⇒ prompt is exactly the fallback invocation')
-
-    // completed and archived items are refused and never launched.
-    for (const [item, path] of [
-      [{ relativePath: 'backlog/done.md', title: 'D', isEpic: false, status: 'completed' as const }, 'backlog/done.md'],
-      [
-        { relativePath: 'backlog/archived/old.md', title: 'O', isEpic: false, status: 'ready' as const },
-        'backlog/archived/old.md',
-      ],
-    ] as const) {
-      const refuse = launchHarness({ readBacklogItem: async () => ({ ok: true, item, body: '' }) })
-      const refused = await tool(refuse.tools, 'backlog.work').handler({ path }, agentContext('ws-1'))
-      assert.equal((refused.structuredContent as { error: { code: string } }).error.code, 'backlog_item_not_workable')
-      assert.equal(refuse.requests.length, 0, 'a non-workable item is never launched')
-    }
-
-    // A missing/invalid path is not_found (and never launched).
-    const missing = launchHarness({ readBacklogItem: async () => ({ ok: false, message: 'no such item' }) })
-    const notFound = await tool(missing.tools, 'backlog.work').handler(
-      { path: 'backlog/gone.md' },
-      agentContext('ws-1'),
-    )
-    assert.equal((notFound.structuredContent as { error: { code: string } }).error.code, 'backlog_item_not_found')
-    assert.equal(missing.requests.length, 0)
-  }
-
-  async function testBacklogWorkPresetsAndPostLaunchLinkFailure(): Promise<void> {
-    // bypass launches the item's agent like any other preset, and an omitted
-    // one is left to the launch service's own resolution.
-    const readyItem: BackendsOverrides['readBacklogItem'] = async (_root, relativePath) => ({
-      ok: true,
-      item: { relativePath, title: 'T', isEpic: false, status: 'ready' },
-      body: '',
-    })
-    const linked: BackendsOverrides = {
-      readBacklogItem: readyItem,
-      backlogWrite: { addOrUpdateLink: async () => ({ ok: true, store: { schemaVersion: 1, items: [] } }) },
-    }
-    const bypass = launchHarness(linked)
-    const accepted = await tool(bypass.tools, 'backlog.work').handler(
-      { path: 'backlog/example.md', permissionPreset: 'bypass' },
-      agentContext('ws-1'),
-    )
-    assert.equal(accepted.isError, undefined, JSON.stringify(accepted.structuredContent))
-    assert.equal(bypass.requests[0].permissionPreset, 'bypass')
-    const omitted = launchHarness(linked)
-    await tool(omitted.tools, 'backlog.work').handler({ path: 'backlog/example.md' }, agentContext('ws-1'))
-    assert.equal(omitted.requests[0].permissionPreset, undefined, 'an unnamed preset is not floored here')
-
-    // A link-write failure AFTER a confirmed launch is not overall failure: the
-    // agent is already running, so the tool returns ok + assigned:false + warning.
-    // A non-fatal skill-ensure failure rides skillEnsured:false in the same call.
-    const linkFail = launchHarness({
-      listPlugins: () => [fakeCliPlugin('claude-code', '/{{skillId}} {{path}}')],
-      ensureBuiltinSkillInstalled: async () => false,
-      readBacklogItem: async (_root, relativePath) => ({
-        ok: true,
-        item: { relativePath, title: 'T', isEpic: false, status: 'ready' },
-        body: '',
-      }),
-      backlogWrite: { addOrUpdateLink: async () => ({ ok: false, message: 'items.json is read-only' }) },
-    })
-    const worked = await tool(linkFail.tools, 'backlog.work').handler(
-      { path: 'backlog/example.md', cli: 'claude-code' },
-      agentContext('ws-1'),
-    )
-    assert.equal(worked.isError, undefined, 'a post-launch link failure is not overall failure')
-    const result = (
-      worked.structuredContent as {
-        worked: { assigned: boolean; warning?: string; skillEnsured: boolean; agentId: string }
-      }
-    ).worked
-    assert.equal(result.assigned, false)
-    assert.equal(result.skillEnsured, false, 'a non-fatal skill-ensure failure rides skillEnsured')
-    assert.match(result.warning ?? '', /read-only/)
-    assert.equal(result.agentId, 'agent-claude-abc', 'the launched agent id is still reported')
-    assert.equal(linkFail.requests.length, 1, 'the agent was launched exactly once')
   }
 
   // A fake of the scheduled agents service: it records what the tools hand it
@@ -2635,7 +2182,7 @@ test('automation', async () => {
 
     // The advertised vocabulary is exactly the four presets, on every tool that
     // launches an agent, and the text says what an omission means.
-    for (const name of ['agent.launch', 'backlog.work', 'terminal.create'] as const) {
+    for (const name of ['agent.launch', 'terminal.create'] as const) {
       const properties = tool(tools, name).inputSchema.properties as Record<
         string,
         { enum?: unknown; description?: string }
@@ -2894,28 +2441,6 @@ test('automation', async () => {
     assert.equal((unknown.structuredContent as { error: { code: string } }).error.code, 'unknown_cli')
   }
 
-  async function testReadToolsPassServiceFailuresThrough(): Promise<void> {
-    const tools = createAutomationTools(
-      backendsOf({
-        workspaces: [testWorkspace('ws-1', { folderPath: '/tmp/project-a' })],
-        readBacklogItem: async () => ({
-          ok: false,
-          message: 'Backlog item backlog/gone.md does not exist in this workspace.',
-        }),
-      }),
-    )
-
-    const read = await tool(tools, 'backlog.read').handler({ path: 'backlog/gone.md' }, agentContext('ws-1'))
-    assert.equal(read.isError, true)
-    const readError = (read.structuredContent as { error: { code: string; message: string } }).error
-    assert.equal(readError.code, 'backlog_read_failed')
-    assert.match(readError.message, /does not exist/)
-
-    // Missing/blank arguments stay explicit invalid_arguments failures.
-    const missing = await tool(tools, 'backlog.read').handler({}, agentContext('ws-1'))
-    assert.equal((missing.structuredContent as { error: { code: string } }).error.code, 'invalid_arguments')
-  }
-
   async function testStudioGatewayRejectsDuplicatesAndClassifiesMutations(): Promise<void> {
     const appTool: McpToolRegistration = {
       name: 'workspace.list',
@@ -2944,9 +2469,9 @@ test('automation', async () => {
         }),
       /Duplicate BuildDog MCP tool/,
     )
-    assert.equal(isStudioGatewayMutation('backlog.update'), true)
-    assert.equal(isStudioGatewayMutation('backlog.repair'), true)
-    assert.equal(isStudioGatewayMutation('backlog.list'), false)
+    assert.equal(isStudioGatewayMutation('schedule.update'), true)
+    assert.equal(isStudioGatewayMutation('schedule.delete'), true)
+    assert.equal(isStudioGatewayMutation('schedule.list'), false)
     // browser-pane child 6: acting on the page is a mutation, looking at it is not.
     assert.equal(isStudioGatewayMutation('browser.click'), true)
     assert.equal(isStudioGatewayMutation('browser.open'), true)
@@ -3288,18 +2813,18 @@ test('automation', async () => {
             agentId: 'agent-a',
             cliId: 'codex',
           },
-          tool: 'backlog.create',
+          tool: 'schedule.create',
           durationMs: 7,
           args: {
             workspaceId: 'ws-1',
-            relativePath: `backlog/item-${index}.md`,
+            relativePath: `notes/item-${index}.md`,
             prompt: 'never-log-this-prompt',
             token: 'never-log-this-token',
             body: { secret: 'never-log-this-body' },
           },
           result: {
             content: [{ type: 'text', text: 'full tool response is not audited' }],
-            structuredContent: { ok: true, relativePath: `backlog/item-${index}.md`, title: 'not retained' },
+            structuredContent: { ok: true, relativePath: `notes/item-${index}.md`, title: 'not retained' },
           },
         })
       }
@@ -3313,7 +2838,7 @@ test('automation', async () => {
         .join('')
       assert.doesNotMatch(combined, /never-log-this|full tool response|"title"/)
       assert.match(combined, /"workspaceId":"ws-1"/)
-      assert.match(combined, /"tool":"backlog.create"/)
+      assert.match(combined, /"tool":"schedule.create"/)
     } finally {
       await removeTestFolder(dir)
     }
@@ -3392,8 +2917,8 @@ test('automation', async () => {
     const snapshot = registrySnapshot([
       registryEntry(
         {
-          id: 'backlog',
-          displayName: 'Backlog',
+          id: 'atlas',
+          displayName: 'Atlas',
           version: 1,
           category: 'core',
           defaultEnabled: true,
@@ -3402,7 +2927,7 @@ test('automation', async () => {
         {
           surfaces: {
             ...EMPTY_MODULE_SURFACES,
-            globalSurfaces: ['backlog'],
+            globalSurfaces: ['atlas'],
           },
         },
       ),
@@ -3454,7 +2979,7 @@ test('automation', async () => {
     ).modules
     assert.deepEqual(
       modules.map((module) => module.id).sort(),
-      ['backlog', 'git', 'sketchy', 'weather'],
+      ['atlas', 'git', 'sketchy', 'weather'],
       'every module the user could see is listed, including an installed-but-unapproved one',
     )
     const git = modules.find((module) => module.id === 'git')
@@ -3479,7 +3004,7 @@ test('automation', async () => {
     const enabledOnly = await tool(tools, 'extension.list').handler({ enabled: true })
     assert.deepEqual(
       (enabledOnly.structuredContent as { modules: Array<{ id: string }> }).modules.map((module) => module.id),
-      ['backlog', 'weather'],
+      ['atlas', 'weather'],
     )
     assert.equal(
       (await tool(tools, 'extension.list').handler({ source: 'nope' })).isError,
@@ -3487,7 +3012,7 @@ test('automation', async () => {
       'an unknown source is rejected rather than filtered to nothing',
     )
 
-    const status = await tool(tools, 'extension.status').handler({ id: 'backlog' })
+    const status = await tool(tools, 'extension.status').handler({ id: 'atlas' })
     const detail = (
       status.structuredContent as {
         module: {
@@ -3498,10 +3023,10 @@ test('automation', async () => {
         }
       }
     ).module
-    assert.equal(detail.manifest.id, 'backlog')
+    assert.equal(detail.manifest.id, 'atlas')
     assert.deepEqual(detail.dependsOn, ['agent-runtime'])
-    assert.deepEqual(detail.surfaces.globalSurfaces, ['backlog'], 'contributed surfaces are reported, not guessed')
-    assert.deepEqual(detail.contributedTools, [], 'backlog contributes no gateway tool in this fixture')
+    assert.deepEqual(detail.surfaces.globalSurfaces, ['atlas'], 'contributed surfaces are reported, not guessed')
+    assert.deepEqual(detail.contributedTools, [], 'atlas contributes no gateway tool in this fixture')
     const weatherStatus = await tool(tools, 'extension.status').handler({ id: 'weather' })
     assert.deepEqual(
       (weatherStatus.structuredContent as { module: { contributedTools: string[]; permissions: string[] } }).module,
@@ -3704,14 +3229,14 @@ test('automation', async () => {
       backendsOf({
         getModuleRegistrySnapshot: () =>
           registrySnapshot(
-            [registryEntry({ id: 'backlog', displayName: 'Backlog', version: 1, defaultEnabled: true })],
+            [registryEntry({ id: 'atlas', displayName: 'Atlas', version: 1, defaultEnabled: true })],
             'production',
           ),
       }),
     )
     const listed = await tool(tools, 'extension.list').handler({})
     const listedIds = (listed.structuredContent as { modules: Array<{ id: string }> }).modules.map((m) => m.id)
-    assert.deepEqual(listedIds, ['backlog'], 'no dev-only module appears in a packaged build')
+    assert.deepEqual(listedIds, ['atlas'], 'no dev-only module appears in a packaged build')
     assert.equal((listed.structuredContent as { channel: string }).channel, 'production')
 
     // No module is dev-only today, so this asks after a retired id instead: it
@@ -3870,15 +3395,7 @@ test('automation', async () => {
     testTerminalListReportsAttachableSessions,
     testTerminalListCarriesTheRowsProjectAndConversationFacts,
     testReadToolsAnswerFromSnapshot,
-    testReadToolsResolveWorkspaceRootThroughSnapshot,
-    testReadToolsPassServiceFailuresThrough,
-    testBacklogRepairRoutesOnlyValidatedIntegrityOperations,
-    testBacklogUpdateAppliesInOrderAndStopsOnFailure,
-    testBacklogUpdateCarriesTheEpicOrderingMark,
-    testBacklogAssignBuildsTheCanonicalLink,
-    testBacklogWorkHandsItemToAgent,
-    testBacklogWorkFallsBackAndRefusesFinishedItems,
-    testBacklogWorkPresetsAndPostLaunchLinkFailure,
+    testScheduleCreateRefusesAFolderlessWorkspace,
     testScheduleToolsDriveTheScheduledAgentsService,
     testAScheduledRunsChatMayNotChangeSchedules,
     testBothPresetsAreOpenAtTheExternalToolBoundary,

@@ -81,7 +81,7 @@ const createStyles = ({ colors }: Theme) =>
     },
     // A tab at rest is muted and the chosen one is the strongest ink at medium
     // weight, as the desktop's navigation rows are and the phone's other tabs
-    // (DocumentModeToggle, the schedule sheet's) already were.
+    // (the schedule sheet's) already were.
     label: {
       ...typography.body,
       fontWeight: fontWeight.medium,

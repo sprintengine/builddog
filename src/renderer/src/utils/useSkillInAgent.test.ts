@@ -49,8 +49,8 @@ test('useSkillInAgent', async () => {
   ]
 
   const SKILL: WorkspaceSkill = {
-    id: 'backlog',
-    name: 'Backlog',
+    id: 'changelog',
+    name: 'Changelog',
     source: 'plugin',
     harnesses: [],
     installState: 'installed',
@@ -83,7 +83,7 @@ test('useSkillInAgent', async () => {
     return {
       harnessId: 'claude',
       pluginIds: ['claude-code'],
-      path: '.claude/skills/backlog',
+      path: '.claude/skills/changelog',
       restartRequired: false,
       status: 'written',
       ...input,
@@ -127,7 +127,7 @@ test('useSkillInAgent', async () => {
         api: {
           agentSkillAttach: async (attachInput: unknown) => {
             attachCalls.push(attachInput)
-            return input.attach ?? { ok: true as const, skillId: 'backlog', targets: [target({})] }
+            return input.attach ?? { ok: true as const, skillId: 'changelog', targets: [target({})] }
           },
           workspaceSkillsList: async () => input.skillsResult ?? { ok: true as const, skills: input.skills ?? [SKILL] },
           builtinSkillStatus: async () => ({ ok: false as const, message: 'not a builtin' }),
@@ -208,20 +208,20 @@ test('useSkillInAgent', async () => {
         clis: CLIS,
       })
       assert.equal(result.ok, true)
-      assert.deepEqual(stub.attachCalls, [{ workspaceRoot: '/repo', skillId: 'backlog' }])
+      assert.deepEqual(stub.attachCalls, [{ workspaceRoot: '/repo', skillId: 'changelog' }])
       assert.deepEqual(
         stub.writes,
-        [{ sessionId: 'alive', data: bracketedPaste('/backlog ') }],
+        [{ sessionId: 'alive', data: bracketedPaste('/changelog ') }],
         'bracketed paste, trailing space, nothing submitted',
       )
-      assert.equal(result.ok && result.invocation, '/backlog')
+      assert.equal(result.ok && result.invocation, '/changelog')
       assert.equal(result.ok && result.restartRequired, false)
     }
 
     // ── Per-harness invocation text ──────────────────────────────────────────
     {
       const stub = installWindowApiStub({
-        attach: { ok: true, skillId: 'backlog', targets: [target({ harnessId: 'codex', pluginIds: ['codex'] })] },
+        attach: { ok: true, skillId: 'changelog', targets: [target({ harnessId: 'codex', pluginIds: ['codex'] })] },
       })
       await useSkillInAgent({
         workspaceRoot: '/repo',
@@ -229,13 +229,17 @@ test('useSkillInAgent', async () => {
         session: { sessionId: 's', cli: 'codex' },
         clis: CLIS,
       })
-      assert.deepEqual(stub.writes, [{ sessionId: 's', data: bracketedPaste('Use $backlog. ') }])
+      assert.deepEqual(stub.writes, [{ sessionId: 's', data: bracketedPaste('Use $changelog. ') }])
     }
     {
       // A CLI whose manifest declares no invocation template, and a CLI this app
       // does not know at all, both get the plain mention every agent can follow.
       const stub = installWindowApiStub({
-        attach: { ok: true, skillId: 'backlog', targets: [target({ harnessId: 'opencode', pluginIds: ['opencode'] })] },
+        attach: {
+          ok: true,
+          skillId: 'changelog',
+          targets: [target({ harnessId: 'opencode', pluginIds: ['opencode'] })],
+        },
       })
       await useSkillInAgent({
         workspaceRoot: '/repo',
@@ -251,7 +255,7 @@ test('useSkillInAgent', async () => {
       })
       assert.deepEqual(
         stub.writes.map((write) => write.data),
-        [bracketedPaste('Use the backlog skill. '), bracketedPaste('Use the backlog skill. ')],
+        [bracketedPaste('Use the changelog skill. '), bracketedPaste('Use the changelog skill. ')],
       )
     }
     {
@@ -261,7 +265,7 @@ test('useSkillInAgent', async () => {
       const stub = installWindowApiStub({
         attach: {
           ok: true,
-          skillId: 'backlog',
+          skillId: 'changelog',
           targets: [target({ harnessId: 'claude', status: 'written' })],
         },
       })
@@ -271,14 +275,14 @@ test('useSkillInAgent', async () => {
         session: { sessionId: 's', cli: 'claude-code' },
         clis: CLIS,
       })
-      assert.deepEqual(stub.writes, [{ sessionId: 's', data: bracketedPaste('/backlog ') }])
+      assert.deepEqual(stub.writes, [{ sessionId: 's', data: bracketedPaste('/changelog ') }])
     }
     {
       // A harness the attach could NOT write is not a native install.
       const stub = installWindowApiStub({
         attach: {
           ok: true,
-          skillId: 'backlog',
+          skillId: 'changelog',
           targets: [
             target({ harnessId: 'claude', status: 'failed', message: 'EACCES' }),
             target({ harnessId: 'codex', pluginIds: ['codex'], status: 'written' }),
@@ -293,7 +297,7 @@ test('useSkillInAgent', async () => {
       })
       assert.deepEqual(
         stub.writes,
-        [{ sessionId: 's', data: bracketedPaste('Use the backlog skill. ') }],
+        [{ sessionId: 's', data: bracketedPaste('Use the changelog skill. ') }],
         'partial success still invokes — in the form the CLI can actually follow',
       )
     }
@@ -303,7 +307,7 @@ test('useSkillInAgent', async () => {
       installWindowApiStub({
         attach: {
           ok: true,
-          skillId: 'backlog',
+          skillId: 'changelog',
           targets: [
             target({ harnessId: 'claude', pluginIds: ['claude-code', 'zai'], restartRequired: false }),
             target({ harnessId: 'opencode', pluginIds: ['opencode'], restartRequired: true }),
@@ -318,7 +322,7 @@ test('useSkillInAgent', async () => {
       })
       assert.equal(result.ok && result.restartRequired, true)
       assert.deepEqual(result.ok ? result.harnesses.map((harness) => harness.harnessId) : [], ['claude', 'opencode'])
-      const toast = skillRestartToast(result, 'Backlog')
+      const toast = skillRestartToast(result, 'Changelog')
       assert.equal(toast?.tone, 'warn')
       assert.equal(toast?.title, 'Installed for OpenCode', 'only the CLIs that need it are named')
       assert.match(String(toast?.description), /may need a restart/)
@@ -333,7 +337,7 @@ test('useSkillInAgent', async () => {
         session: { sessionId: 's', cli: 'claude-code' },
         clis: CLIS,
       })
-      assert.equal(skillRestartToast(result, 'Backlog'), null)
+      assert.equal(skillRestartToast(result, 'Changelog'), null)
     }
     // `unchanged` is a CLI that already had the skill: nothing new to notice, so
     // no restart to mention and nothing to report as written.
@@ -352,7 +356,7 @@ test('useSkillInAgent', async () => {
         session: { sessionId: 's', cli: 'claude-code' },
       })
       assert.deepEqual(noFolder, { ok: false, message: NO_WORKSPACE_FOLDER_MESSAGE })
-      assert.deepEqual(await resolveWorkspaceSkill({ workspaceRoot: null, skillId: 'backlog' }), {
+      assert.deepEqual(await resolveWorkspaceSkill({ workspaceRoot: null, skillId: 'changelog' }), {
         ok: false,
         message: NO_WORKSPACE_FOLDER_MESSAGE,
       })
@@ -425,14 +429,14 @@ test('useSkillInAgent', async () => {
     // ── Resolving the record a row only names ────────────────────────────────
     {
       installWindowApiStub({ skills: [SKILL] })
-      const found = await resolveWorkspaceSkill({ workspaceRoot: '/repo', skillId: 'backlog' })
-      assert.equal(found.ok && found.skill.name, 'Backlog')
+      const found = await resolveWorkspaceSkill({ workspaceRoot: '/repo', skillId: 'changelog' })
+      assert.equal(found.ok && found.skill.name, 'Changelog')
       const missing = await resolveWorkspaceSkill({ workspaceRoot: '/repo', skillId: 'nope' })
       assert.equal(missing.ok, false)
     }
     {
       installWindowApiStub({ skillsResult: { ok: false, message: 'the inventory could not be read' } })
-      const failed = await resolveWorkspaceSkill({ workspaceRoot: '/repo', skillId: 'backlog' })
+      const failed = await resolveWorkspaceSkill({ workspaceRoot: '/repo', skillId: 'changelog' })
       assert.deepEqual(failed, { ok: false, message: 'the inventory could not be read' })
     }
 

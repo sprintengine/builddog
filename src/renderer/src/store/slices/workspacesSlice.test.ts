@@ -268,21 +268,6 @@ test('workspacesSlice', async () => {
     'Clearing selection persists null',
   )
 
-  // Backlog view state merges partial patches and coerces invalid enums.
-  useWorkspaceStore.getState().setBacklogViewState(firstId, { view: 'quick_wins', sort: 'priority' })
-  useWorkspaceStore.getState().setBacklogViewState(firstId, { selectedRelativePath: 'backlog/x.md', search: 'auth' })
-  assert.deepEqual(
-    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.backlogState,
-    { selectedRelativePath: 'backlog/x.md', view: 'quick_wins', sort: 'priority', group: 'none', search: 'auth' },
-    'Backlog view state accumulates partial patches',
-  )
-  useWorkspaceStore.getState().setBacklogViewState(firstId, { view: 'bogus' as never })
-  assert.equal(
-    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.backlogState?.view,
-    'active',
-    'An unknown lens is coerced to the default Active lens',
-  )
-
   // Git panel: per-scope drafts set/clear independently and never bleed.
   useWorkspaceStore.getState().setGitPanelState(firstId, { activeView: 'log', activeScopeId: 'worktree-a' })
   useWorkspaceStore.getState().setGitCommitDraft(firstId, 'worktree-a', 'WIP a')
@@ -359,11 +344,6 @@ test('workspacesSlice', async () => {
     chatViewOfWorkspace(state, firstId)?.fileExplorerState,
     { expandedPaths: [], selectedPath: null },
     'changing the workspace folder clears stale File Explorer expansion state',
-  )
-  assert.equal(
-    chatViewOfWorkspace(state, firstId)?.backlogState,
-    undefined,
-    'changing the workspace folder clears the folder-scoped Backlog selection',
   )
   assert.equal(
     chatViewOfWorkspace(state, firstId)?.gitPanelState,
@@ -967,7 +947,7 @@ test('workspacesSlice', async () => {
 
   // A prompt with no usable topic leaves the name alone AND leaves it unlocked, so
   // the next prompt still gets its chance.
-  useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(autoId, '/backlog')
+  useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(autoId, '/changelog')
   assert.match(nameOf(autoId) ?? '', /^Standard \d+$/, 'an app-injected skill drop does not title the chat')
   assert.notEqual(lockedOf(autoId), true, 'a rejected prompt leaves the workspace open to the next one')
 
@@ -1033,7 +1013,7 @@ test('workspacesSlice', async () => {
     // The heuristic reports what it did, so the late half knows what it may
     // replace: null when it applied nothing, the title itself when it did.
     assert.equal(
-      useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(genId, '/backlog'),
+      useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(genId, '/changelog'),
       null,
       'a prompt with no usable topic reports that it applied no title',
     )
@@ -1089,30 +1069,30 @@ test('workspacesSlice', async () => {
       folderPath: '/Users/example/generated-title-unlocked',
       background: true,
     })
-    assert.equal(useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(unlockedId, '/backlog'), null)
+    assert.equal(useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(unlockedId, '/changelog'), null)
     assert.notEqual(lockedOf(unlockedId), true, 'the rejected prompt left it unlocked')
     assert.equal(
-      useWorkspaceStore.getState().applyGeneratedWorkspaceTitle(unlockedId, 'Backlog sweep', null),
+      useWorkspaceStore.getState().applyGeneratedWorkspaceTitle(unlockedId, 'Changelog sweep', null),
       true,
       'with nothing to replace, an unlocked workspace takes the generated title',
     )
-    assert.equal(nameOf(unlockedId), 'Backlog sweep')
+    assert.equal(nameOf(unlockedId), 'Changelog sweep')
     assert.equal(lockedOf(unlockedId), true)
     assert.equal(
       useWorkspaceStore.getState().applyGeneratedWorkspaceTitle(unlockedId, 'A second sweep', null),
       false,
       'and never again once the name is locked',
     )
-    assert.equal(nameOf(unlockedId), 'Backlog sweep')
+    assert.equal(nameOf(unlockedId), 'Changelog sweep')
 
     // The model answered with the name already showing: nothing to do, and the
     // caller is told nothing happened rather than that a rename occurred.
     assert.equal(
-      useWorkspaceStore.getState().applyGeneratedWorkspaceTitle(unlockedId, 'Backlog sweep', 'Backlog sweep'),
+      useWorkspaceStore.getState().applyGeneratedWorkspaceTitle(unlockedId, 'Changelog sweep', 'Changelog sweep'),
       false,
       'a generated title equal to the current name is a no-op',
     )
-    assert.equal(nameOf(unlockedId), 'Backlog sweep')
+    assert.equal(nameOf(unlockedId), 'Changelog sweep')
 
     // An empty answer is refused here too, not only by the service's guardrail.
     const blankId = useWorkspaceStore.getState().addWorkspace(standardTemplate, {

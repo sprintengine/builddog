@@ -348,7 +348,7 @@ distribution's own BuildDog server's. Run every step that is listed.
     set up since the app's folder took that name).
     **Expect:** the copy holds that skill and its hooks name the server's own
     Node; the launcher's `payload=` names the server tree's `resources`; in the
-    agent, `/backlog` is offered and its status line shows. Turn the skill off
+    agent, the skill's command is offered and its status line shows. Turn the skill off
     and start another agent: the copy no longer holds it.
 13. Open a WSL terminal workspace's Git pane, and in that distribution's
     terminal run `git -C <repo> commit --allow-empty -m probe`.

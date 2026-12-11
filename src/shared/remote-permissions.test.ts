@@ -18,7 +18,7 @@ test('every permission is needed by some remote method', () => {
     ...Object.values(TAILNET_ROUTE_ACCESS),
     ...Object.values(WEB_HTTP_ACCESS),
     // The tool rule's families, read and operate.
-    ...['workspace.list', 'backlog.list', 'conversation.list'].flatMap((tool) => [
+    ...['workspace.list', 'changelog.list', 'conversation.list'].flatMap((tool) => [
       tailnetToolAccess(tool, false),
       tailnetToolAccess(tool, true),
     ]),

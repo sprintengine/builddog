@@ -91,8 +91,8 @@ export function shouldRedirectToComposer(target: EventTarget | null, doc: Docume
 
 // What counts as a popup that is up: a menu (always a popup here), a modal
 // dialog, or the trigger of any popup saying it is expanded — which covers a
-// listbox or a popover. A listbox on its own is not one: the Git and Backlog
-// panels keep theirs on the page for good.
+// listbox or a popover. A listbox on its own is not one: the Git panel keeps
+// its own on the page for good.
 const OPEN_POPUP = [
   '[role="menu"]',
   '[role="dialog"][aria-modal="true"]',

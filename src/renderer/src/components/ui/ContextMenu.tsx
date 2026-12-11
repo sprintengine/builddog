@@ -662,9 +662,8 @@ export function ProjectColorSwatchRow({
             className={`${SWATCH_TARGET_CLASS} ${FOCUS_RING_CLASS} text-[color:var(--text-disabled)] hover:text-[color:var(--text-default)]`}
           >
             {/* Dashed and empty, the same "there is deliberately nothing here"
-                mark the Backlog's epic dot uses for an epic with no colour —
-                and the same dash the unfiled folder glyph wears, so the two
-                readings of "no colour" look like each other. */}
+                dash the unfiled folder glyph wears, so the two readings of
+                "no colour" look like each other. */}
             <span
               aria-hidden="true"
               className={`block ${SWATCH_DOT_SIZE_CLASS} rounded-full border border-dashed border-current ${

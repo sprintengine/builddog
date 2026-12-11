@@ -46,32 +46,15 @@ export type ManagedSkillManifest = {
 }
 
 /**
- * The skill the app ships, and the only one: `backlog`, which backs the
- * Backlog handoff (`/backlog <item>` from "Hand to agent", `backlog.work`, a
- * drop onto an agent terminal, or an automation's `spawnSkillId`) — a prompt
- * the app itself composes. It is not installed anywhere ahead of time, and
- * reaches only the launch that composes that prompt. A Claude-family launch
- * that carries the app's plugin directories is handed a plugin holding just
- * the skill (see `launchSkillPluginDir` in agent-integration-home.ts), so
- * nothing lands in the repository; any other launch gets the per-harness copy
- * `ensureSkillInstalled` writes.
+ * The skills the app ships, none at present. A module-registered skill
+ * resolves beside them, and the launch path takes skill ids rather than
+ * knowing any skill by name, so the list stays in place for the next one.
  *
- * Kept a list: a module-registered skill resolves beside it, and the launch
- * path takes skill ids rather than knowing this one by name.
- *
- * Everything else that shipped here is retired (`RETIRED_BUILTIN_SKILL_IDS`):
+ * Everything that shipped here is retired (`RETIRED_BUILTIN_SKILL_IDS`):
  * an agent follows a skill it can see, and those were instructions nobody had
  * asked for, or backed a feature agents do for themselves (Debug Mode).
  */
-export const BUILTIN_SKILLS: BuiltinSkill[] = [
-  {
-    id: 'backlog',
-    name: copy.main.builtinSkills.backlog,
-    version: '1.3.0',
-    description: copy.main.builtinSkills.takeWorkSurveyOrTriage,
-    targetPolicy: ALL_NATIVE_TARGET_POLICY,
-  },
-]
+export const BUILTIN_SKILLS: BuiltinSkill[] = []
 
 /** Skills earlier builds shipped and wrote into workspaces; see `pruneRetiredBuiltinSkillCopies`. */
 export const RETIRED_BUILTIN_SKILL_IDS: readonly string[] = [
@@ -84,6 +67,8 @@ export const RETIRED_BUILTIN_SKILL_IDS: readonly string[] = [
   'knowledge-grill',
   // With Debug Mode, 2026-09-28: the feature that invoked it is gone too.
   'debug',
+  // With the backlog, 2026-12-11: tasks are tracked outside the app now.
+  'backlog',
 ]
 
 type BuiltinSkillManagerOptions = {
@@ -555,8 +540,8 @@ export type BuiltinSkillManager = ReturnType<typeof createBuiltinSkillManager>
 // ── The process-wide installer ───────────────────────────────────────────────
 //
 // `ensureSkillInstalled` is the plain function every "make this skill present
-// before the agent launches" caller reaches for: the terminal spawn path, the
-// Backlog automation action, WP-B's module agent-session service, and a module
+// before the agent launches" caller reaches for: the terminal spawn path,
+// WP-B's module agent-session service, and a module
 // pre-installing its own skill through `MainHost.ensureSkillInstalled`. They
 // all need the same manager — one that knows the installed CLI plugins, so the
 // `all-native` fan-out has targets — which app-services builds once and hands

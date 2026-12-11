@@ -120,7 +120,7 @@ test('tailnetPanelModel', async () => {
     // code exists and what to do about it.
     const now = Date.parse('2026-08-07T12:00:00Z')
     const note = outstandingPairingNote(
-      { scopes: ['workspace:read', 'backlog:read'], expiresAt: '2026-08-07T12:07:00Z' },
+      { scopes: ['workspace:read', 'conversation:read'], expiresAt: '2026-08-07T12:07:00Z' },
       now,
     )
     assert.match(note, /already active/u)

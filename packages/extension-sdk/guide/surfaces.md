@@ -10,9 +10,8 @@ Pick the smallest surface and the lowest tier that do the job.
 | The idea needs… | In extension.json | Tier | Template |
 | --- | --- | --- | --- |
 | A palette entry for one of BuildDog's own commands | `commands[]` with an `action` | `declarative` | settings-section |
-| A palette entry that runs your code | `commands[]` without `action`, served by a worker method of the same name | `worker` | backlog-action |
-| An item in a Backlog item's menu | `menus[]` `where: "backlog.item"`, naming a contributed command | `declarative` (`worker` for your code) | backlog-action |
-| An item in a file's menu in the Files tree | `menus[]` `where: "file"` | as above | file-action |
+| A palette entry that runs your code | `commands[]` without `action`, served by a worker method of the same name | `worker` | file-action |
+| An item in a file's menu in the Files tree | `menus[]` `where: "file"`, naming a contributed command | `declarative` (`worker` for your code) | file-action |
 | An action on one of your own log rows | `menus[]` `where: "notification"` | as above | — |
 | A button in the top bar | `topBarItems[]` with a `command` or a `door` | `declarative` | top-bar-item |
 | A tab in a workspace's pane: lists, forms, tables, trees, boards, drawers and dialogs, drawn in the desktop window, a paired window, a browser tab and the phone | `panels[]` with `"ui": "surface"` and no `entry`; the worker defines it with `definePanel` and hands it to `registerPanels` (the `panels` topic) | `worker` | surface-panel |
@@ -32,7 +31,7 @@ extension's code in the desktop's own window, and a browser tab, a paired
 window and the phone do not show it.
 
 A command's context tells the worker how it ran (`where`), the workspace, and
-what the menu was opened on: `backlogItemIds` or `filePaths`
+what the menu was opened on: `filePaths`
 (`ExtensionCommandContext`). A top bar item has no drawing of its own: BuildDog
 draws the button from its `title` and `icon`, and it runs a command or opens a
 door. A cluster of controls belongs in a door.
@@ -50,7 +49,6 @@ its worker, in an action's handler. A frame of the desktop-only kind asks with
 | Show the person one of your panels, with an argument | worker: `studio.openPanel({ panel, workspaceId, args })` | — |
 | Open a chat or a file from a panel | panel: `call('openChat', { id })`, `call('openFile', { path, line })` on a press | — |
 | Open a link from a panel | panel: `call('openUrl', { url })` on a press, or a `Link` with an `href` | — |
-| Reading or changing Backlog items | worker: `getBacklogService(studio)` | `backlog:read`, `backlog:operate` |
 | Token usage and cost across agent sessions | worker: `getUsageService(studio)` | `usage:read` |
 | A pull request's state, checks and merge, without asking GitHub yourself | worker: `getPullRequestService(studio)` | `pull-requests:read` |
 | Reading the person's own chats (standups, prompt coaching) | worker: `getActivityService(studio)` | `conversation:read` (broad) |

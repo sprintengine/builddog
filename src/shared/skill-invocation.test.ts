@@ -71,7 +71,7 @@ test('skill-invocation', async () => {
   }
 
   // 3. The standalone form is untouched by any of this — it has other callers
-  //    (debug launch, connector chat, backlog handoff).
+  //    (debug launch, connector chat).
   {
     assert.equal(resolveSkillInvocation(integration({ explicitTemplate: 'Use ${{skillId}}.' }), 'debug'), 'Use $debug.')
     assert.equal(

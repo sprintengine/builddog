@@ -7,7 +7,7 @@
 import type { ThemeColors } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 
-// One shape-coded lifecycle vocabulary, carrying Backlog readiness.
+// One shape-coded lifecycle vocabulary.
 // State reads by shape (ring / dashed / gauge / "!" / check /
 // slash / "×"), never by color alone — color only reinforces. Domain-agnostic:
 // callers map their own status enum to a LifecycleState.

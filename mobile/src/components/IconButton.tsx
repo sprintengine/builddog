@@ -21,9 +21,8 @@ interface IconButtonProps {
 }
 
 /**
- * The app's one icon button. Three near-identical copies lived in BoardScreen,
- * BacklogScreen, and ArtifactReviewScreen; each drew a 40 pt outlined box around
- * a Unicode character and none of them met the 44 pt touch target.
+ * The app's one icon button, with the 44 pt touch target that the hand-drawn
+ * copies it replaced did not meet.
  */
 export function IconButton({ label, icon, onPress, disabled = false, variant = "plain" }: IconButtonProps) {
   const styles = useThemedStyles(createStyles);

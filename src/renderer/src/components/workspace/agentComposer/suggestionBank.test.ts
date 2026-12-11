@@ -31,14 +31,17 @@ test('suggestionBank', async () => {
     }
   }
 
-  // 3. Category spread: with more categories than slots, every card in a draw
-  //    comes from a different category.
+  // 3. Category spread: a draw takes one card from every category before it
+  //    takes a second card from any of them.
   {
     const categories = new Set(SUGGESTION_BANK.map((entry) => entry.category))
-    assert.ok(categories.size >= SUGGESTION_DRAW_SIZE, 'the bank has enough categories to spread across')
     for (const seed of [0, 5, 17, 123, 999, 31337]) {
       const drawn = drawSuggestions(seed).map((entry) => entry.category)
-      assert.equal(new Set(drawn).size, drawn.length, `seed ${seed} drew two cards from one category`)
+      assert.equal(
+        new Set(drawn).size,
+        Math.min(categories.size, drawn.length),
+        `seed ${seed} drew two cards from one category before using every category`,
+      )
     }
   }
 
@@ -75,15 +78,14 @@ test('suggestionBank', async () => {
 
   // 6. A survey must not quietly start changing the code — the boundary is in
   //    the prompt, and it is the difference between what the person took and an
-  //    unrequested refactor. Triage alone changes the backlog, after approval.
+  //    unrequested refactor.
   {
     for (const entry of SUGGESTION_BANK) {
-      if (entry.category === 'backlog') continue
       assert.ok(
         entry.prompt.includes('Do not fix anything you find'),
         `${entry.id}: a survey that files findings must say it is not fixing them`,
       )
-      assert.ok(entry.prompt.includes('Backlog'), `${entry.id}: must say where findings go`)
+      assert.ok(entry.prompt.includes('final report'), `${entry.id}: must say where findings go`)
     }
   }
 

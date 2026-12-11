@@ -134,7 +134,7 @@ test('a server that goes away and comes back is offered every toolset again', as
 })
 
 test('the terminal family is offered as terminal and agent, and refused where the server serves it', async () => {
-  const fixture = studio(['backlog.work', 'workspace.list'])
+  const fixture = studio(['changelog.work', 'workspace.list'])
   const shell = createDesktopShellTools({
     transport: fixture.transport,
     toolsets: [

@@ -802,8 +802,8 @@ test('skillSourcesSeam', async () => {
     // inventory keys provenance on the directory name alone, so a source skill
     // named like a built-in is reported as `source: 'builtin'`. `prototype` was
     // such a name until the studio stopped shipping it (2026-09-28), as was
-    // `debug`; now only `backlog` collides, and this copy of mattpocock's reads
-    // as what it is. The marker agrees.
+    // `debug`, and the last such name went with the backlog; this copy of
+    // mattpocock's reads as what it is. The marker agrees.
     const inventoryPrototype = inventory.skills.find((skill) => skill.id === 'prototype')
     assert.ok(inventoryPrototype)
     assert.equal(inventoryPrototype.source, 'custom', 'no built-in is named prototype any more')

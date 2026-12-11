@@ -53,8 +53,6 @@ export type ExtensionInvokerRequirement =
   | 'conversation:read'
   | 'conversation:operate'
   | 'conversation:create'
-  | 'backlog:read'
-  | 'backlog:operate'
   | 'providers:read'
   | 'filesystem:read'
   | 'filesystem:write'
@@ -204,18 +202,6 @@ export const EXTENSION_HOST_SERVICES: readonly ExtensionHostService[] = [
     },
   },
   {
-    key: 'backlog.module-service',
-    via: 'getBacklogService',
-    providedBy: 'agent-runtime',
-    methods: {
-      ...each(['list', 'getLocation'], need('backlog:read', 'backlog:read', 'answer')),
-      ...each(
-        ['create', 'updateStatus', 'updateTriage', 'addLink', 'updateModuleMetadata'],
-        need('backlog:operate', 'backlog:operate', 'answer'),
-      ),
-    },
-  },
-  {
     key: 'usage.module-service',
     via: 'getUsageService',
     providedBy: 'agent-runtime',
@@ -351,13 +337,6 @@ const inFrame = (
 export const EXTENSION_FRAME_METHODS: Readonly<Record<ExtensionFrameMethod, ExtensionFrameRequirement>> = {
   'workspace.list': inFrame('workspace:read', 'workspace:read'),
   'workspace.get': inFrame('workspace:read', 'workspace:read'),
-  'backlog.list': inFrame('backlog:read', 'backlog:read'),
-  'backlog.location': inFrame('backlog:read', 'backlog:read'),
-  'backlog.create': inFrame('backlog:operate', 'backlog:operate'),
-  'backlog.updateStatus': inFrame('backlog:operate', 'backlog:operate'),
-  'backlog.updateTriage': inFrame('backlog:operate', 'backlog:operate'),
-  'backlog.addLink': inFrame('backlog:operate', 'backlog:operate'),
-  'backlog.updateModuleMetadata': inFrame('backlog:operate', 'backlog:operate'),
   'usage.query': inFrame('usage:read', 'workspace:read'),
   'storage.get': inFrame('storage:own', 'extension:read'),
   'storage.list': inFrame('storage:own', 'extension:read'),

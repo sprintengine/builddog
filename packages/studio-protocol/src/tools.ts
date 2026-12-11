@@ -60,7 +60,6 @@ export type StudioBuiltInToolset = (typeof STUDIO_BUILT_IN_TOOLSETS)[number]
 export const STUDIO_RESERVED_TOOLSET_NAMES: readonly string[] = [
   ...STUDIO_BUILT_IN_TOOLSETS,
   'agent',
-  'backlog',
   'cli',
   'conversation',
   'file',

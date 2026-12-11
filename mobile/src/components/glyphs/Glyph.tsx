@@ -7,7 +7,7 @@ import Svg, { type SvgProps } from "react-native-svg";
 // glyph announces itself.
 //
 // Two coordinate grids, both rendered into the same square box:
-//   16x16 — the house grid. Lifecycle, backlog type, criticality, and chrome.
+//   16x16 — the house grid. Lifecycle and chrome.
 //   24x24 — role glyphs only. Their path data is copied verbatim from the
 //           desktop AppIcons sprite sheet, which draws on 24. Rescaling those
 //           coordinates by hand would be a shape edit dressed up as a port, and

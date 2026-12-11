@@ -121,9 +121,9 @@ test('a WSL launch whose helper holds no copy passes no --plugin-dir, which is w
 
 test('a launch is handed a bundled skill as one more --plugin-dir only when its prompt invokes it', () => {
   const base = '/Users/dev/agent-integration/1/sprintengine-studio'
-  const backlogPlugin = '/Users/dev/agent-integration/1/launch-skills/backlog'
+  const changelogPlugin = '/Users/dev/agent-integration/1/launch-skills/changelog'
   setLaunchPluginDirsResolver(() => [base])
-  setLaunchSkillPluginDirsResolver(() => ({ backlog: backlogPlugin }))
+  setLaunchSkillPluginDirsResolver(() => ({ changelog: changelogPlugin }))
   const cwd = join(temp, 'workspace-launch-skills')
   mkdirSync(cwd, { recursive: true })
   const launchText = (launchSkills?: string[]): string => {
@@ -157,11 +157,11 @@ test('a launch is handed a bundled skill as one more --plugin-dir only when its 
   try {
     const plain = launchText()
     assert.match(plain, /--plugin-dir/u, 'every launch carries the studio plugin')
-    assert.equal(plain.includes(backlogPlugin), false, 'and no skill it did not ask for')
+    assert.equal(plain.includes(changelogPlugin), false, 'and no skill it did not ask for')
     assert.equal(plain.includes('studio-skills'), false, 'and never the retired bundle')
 
-    const backlog = launchText(['backlog'])
-    assert.equal(backlog.includes(backlogPlugin), true, 'a Backlog handoff is handed the backlog skill')
+    const changelog = launchText(['changelog'])
+    assert.equal(changelog.includes(changelogPlugin), true, 'a Changelog handoff is handed the changelog skill')
     // A skill this machine's copy does not hold adds nothing; that launch got
     // the workspace install instead, which is what `ensureSkillInstalled` was
     // told by the same map. `debug` is the one an older build would still ask for.

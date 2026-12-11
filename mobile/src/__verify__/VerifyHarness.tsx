@@ -8,7 +8,6 @@ import { ALL_CHAT_OFFERS } from "../api/chatOffers";
 
 import { ToastProvider } from "../components/Toast";
 import { RichRendererHost } from "../components/document/rich/RichRendererHost";
-import { buildProjectList, resolveCurrentProject } from "../features/projects/projectContext";
 import { PairingLinkProvider, type PairingLinkValue } from "../navigation/PairingLinkContext";
 import { createNavigationTheme, stackScreenOptions } from "../navigation/navigationTheme";
 import { SessionDataContext, type SessionDataValue } from "../navigation/SessionDataProvider";
@@ -355,7 +354,6 @@ function VerifyShell() {
   );
 
   const sessionData = useMemo<SessionDataValue>(() => {
-    const projects = buildProjectList(verifySnapshot);
     return {
       session: verifySession,
       sessions: process.env.EXPO_PUBLIC_VERIFY_CONVERSATION
@@ -368,11 +366,6 @@ function VerifyShell() {
           ]
         : verifySessions,
       activeDeviceId: verifySession.deviceId,
-      projects,
-      currentProject: resolveCurrentProject(projects, null),
-      selectProject: noop,
-      starredProjectKeys: [],
-      toggleProjectStar: noop,
       snapshot: verifySnapshot,
       snapshotState: "ready",
       snapshotError: null,
@@ -381,13 +374,11 @@ function VerifyShell() {
       lastUpdatedAt: Date.now() - 12_000,
       watchSnapshot: () => noop,
       fleetRowStates: {
-        dev_verify: { kind: "ready", summary: { projectCount: 5, backlogItemCount: 8 } },
+        dev_verify: { kind: "ready" },
         dev_mini: { kind: "idle" },
       },
       isFleetRefreshing: false,
       refreshFleet: noop,
-      backlogCapabilities: { canUpdate: true },
-      sendBacklogUpdate: asyncNoop,
       selectSession: noop,
       removeSession: noop,
       renameSession: noop,

@@ -12,10 +12,12 @@ import { afterAll, beforeAll, test } from 'vitest'
 import { hasUnsubstitutedTokens } from '../../main/skills/studio-plugin'
 import { buildPluginCopy, createDistributionPluginCopies, pinHookNode } from './distribution-plugin-copy'
 import { checkTreePath, ensureTree } from './distribution/files.mjs'
+import { FIXTURE_SKILL_ID, writeFixtureSkillSource } from '../../../tests/fixture-skill'
 
 const NODE = '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node'
 const RESOURCES = join(process.cwd(), 'resources')
 const SOCKET = '/run/user/1000/sprintengine/abc123def456/agent.sock'
+const FIXTURE_SKILLS = writeFixtureSkillSource()
 
 let temp = ''
 beforeAll(() => {
@@ -27,7 +29,7 @@ const sources = () => ({
   templateRoot: join(RESOURCES, 'studio-plugin'),
   reporterSourcePath: join(RESOURCES, 'hooks', 'sprintengine-agent-state.mjs'),
   statusLineSourcePath: join(RESOURCES, 'hooks', 'sprintengine-status-line.mjs'),
-  launchSkillsSourceRoot: join(RESOURCES, 'builtin-skills'),
+  launchSkillsSourceRoot: FIXTURE_SKILLS,
 })
 
 test('hook commands run the pinned Node, not whatever node is on PATH', () => {
@@ -81,9 +83,10 @@ test("the copy names this server's paths throughout, and the same inputs give th
 
   // The bundled skills a launch can ask for travel as plugins of their own,
   // named by their paths in the distribution, and none is passed to every launch.
-  assert.deepEqual(copy.skillPluginDirs, { backlog: `${root}/launch-skills/backlog` })
-  assert.ok(copy.files.some((file) => file.path === 'launch-skills/backlog/skills/backlog/SKILL.md'))
-  assert.ok(copy.files.some((file) => file.path === 'launch-skills/backlog/.claude-plugin/plugin.json'))
+  const id = FIXTURE_SKILL_ID
+  assert.deepEqual(copy.skillPluginDirs, { [id]: `${root}/launch-skills/${id}` })
+  assert.ok(copy.files.some((file) => file.path === `launch-skills/${id}/skills/${id}/SKILL.md`))
+  assert.ok(copy.files.some((file) => file.path === `launch-skills/${id}/.claude-plugin/plugin.json`))
   assert.equal(
     copy.files.some((file) => file.path.startsWith('launch-skills/debug/')),
     false,

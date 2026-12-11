@@ -102,7 +102,7 @@ test('contextRail', async () => {
     run('with no host column the shell keeps its inline aside, at the ONE rail width', () => {
       const view = mount(
         <GlobalSurfaceShell
-          ariaLabel="Backlog"
+          ariaLabel="Changelog"
           bar={{ title: 'summer26' }}
           rail={
             <button type="button" data-testid="rail-row">
@@ -133,7 +133,7 @@ test('contextRail', async () => {
       const view = mount(
         <ContextRailSlotContext.Provider value={{ el: slot as unknown as HTMLElement }}>
           <GlobalSurfaceShell
-            ariaLabel="Backlog"
+            ariaLabel="Changelog"
             bar={{ title: 'summer26' }}
             rail={
               <button type="button" data-testid="rail-row">
@@ -267,13 +267,13 @@ test('contextRail', async () => {
 
     run('the host column is the rail scrollport and nothing else', () => {
       const view = mount(
-        <ContextRailColumn surfaceKey="backlog" ariaLabel="Backlog rail" active railRef={() => undefined} />,
+        <ContextRailColumn surfaceKey="changelog" ariaLabel="Changelog rail" active railRef={() => undefined} />,
       )
       const column = view.container.querySelector('[data-context-rail]')
       assert.ok(column, 'the column is findable by the marker Escape resolution uses')
       const children = [...column!.children] as HTMLElement[]
       assert.equal(children.length, 1, 'the scrollport, and nothing pinned under it')
-      assert.equal(children[0].getAttribute('aria-label'), 'Backlog rail', 'the scrollport is the named rail')
+      assert.equal(children[0].getAttribute('aria-label'), 'Changelog rail', 'the scrollport is the named rail')
       // The column carries navigation only. Back used to be a row pinned here,
       // below the scrollport — reaching it meant travelling past every row the
       // door brought, so it moved to the bar beside the door's name.

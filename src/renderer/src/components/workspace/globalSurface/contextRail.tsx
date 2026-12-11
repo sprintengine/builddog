@@ -8,7 +8,7 @@
 // seems to need two levels of rail folds the outer level into grouped sections
 // of the one rail (an outer-context group at the resting selection tier, its
 // contents at the focused one), and a surface whose canvas was a list beside a
-// preview moves that list here whole (Backlog).
+// preview moves that list here whole.
 //
 // `Back` used to be a row pinned to this column's bottom. It is the door's bar
 // chevron now: the exit belongs beside the name of the thing it exits, not below

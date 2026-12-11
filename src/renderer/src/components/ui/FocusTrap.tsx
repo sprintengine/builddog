@@ -14,8 +14,8 @@
 // sentinel reached that way sends focus to the near end instead of wrapping.
 //
 // The trapped region is the siblings BETWEEN the two sentinels, not the parent
-// element. That distinction is load-bearing: a multi-screen dialog stacks its
-// New-item capture (`BacklogCreateDialog`) as a SIBLING of its dialog, and that
+// element. That distinction is load-bearing: a multi-screen dialog can stack a
+// second capture as a SIBLING of its dialog, and that
 // capture is a `Modal` with a trap of its own. Reading the parent would fold the
 // two dialogs into one cycle; reading the sibling span keeps them separate and
 // lets the inner trap win while it is open, because its sentinels sit closer to

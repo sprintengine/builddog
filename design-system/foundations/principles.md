@@ -132,9 +132,7 @@ inherits it.
 **Selection is neutral.** A selected row uses `bg.selected` — a neutral fill —
 and lifts its title to `text.primary`. It does not use the accent, and it does
 not carry a left bar, a border box, or a glow. A row that is merely *chosen*
-must never outrank the one action worth taking. The Backlog rows' epic-colour
-left bar was retired on 2026-09-02 under this rule: the `EpicColorDot` carries
-epic identity, and the skeleton no longer reserves the bar.
+must never outrank the one action worth taking.
 
 ## Quantified restraint
 

@@ -11,7 +11,6 @@ import { TEST_OWN_ENVIRONMENT_ID, testChatViewAddressing } from '../../../shared
 import type {
   EditorState,
   Workspace,
-  WorkspaceBacklogState,
   WorkspaceFileExplorerState,
   WorkspaceGitPanelState,
   WorkspacePaneState,
@@ -33,7 +32,6 @@ export type SeedRecord = Partial<Workspace> & {
   moduleState?: Record<string, unknown>
   editorState?: EditorState
   fileExplorerState?: WorkspaceFileExplorerState
-  backlogState?: WorkspaceBacklogState
   gitPanelState?: WorkspaceGitPanelState
 }
 

@@ -50,8 +50,7 @@ scaffolds a project that already loads in BuildDog and passes its own tests. The
 | `chat-companion` | A worker that starts and follows chats of its own, and a desktop-only panel to drive it | `worker` |
 | `top-bar-item` | A top bar button opening a focus-timer door | `ui` |
 | `settings-section` | A section in Settings, and a command that opens Settings | `ui` |
-| `backlog-action` | A Backlog item menu command whose worker starts a planning chat per item | `worker` |
-| `file-action` | A Files-tree menu command whose worker files a Backlog item naming the files | `worker` |
+| `file-action` | A Files-tree menu command whose worker keeps a list of the picked files | `worker` |
 | `mcp-tools` | A worker serving declared tools to any agent through BuildDog's MCP server | `worker` |
 | `hook-guard` | A worker hooking agents' tool calls: refuses one that matches a rule, and logs each that finishes | `worker` |
 
@@ -140,7 +139,7 @@ in it is relative to that folder.
   "main": "dist/main.cjs",
   "contributes": {
     "commands": [{ "id": "notes.clear", "title": "Clear notes" }],
-    "menus": [{ "where": "backlog.item", "command": "notes.clear" }],
+    "menus": [{ "where": "file", "command": "notes.clear" }],
     "panels": [{ "id": "notes", "title": "Notes", "icon": "notes", "entry": "dist/notes.js" }]
   }
 }
@@ -153,7 +152,7 @@ in it is relative to that folder.
   by its own code, and permissions), `worker` (`main`, background code). Each
   carries what the ones below it do; anything above the tier fails validation.
 - **`contributes`** is everything it adds: `commands`, `menus`
-  (`backlog.item`, `file`, `notification`), `topBarItems`, `panels`, `doors`,
+  (`file`, `notification`), `topBarItems`, `panels`, `doors`,
   `settingsSections`, `customEditors`, `mcpTools`, `hooks`, the content points
   (`syntaxes`, `keybindings`, `statusBarItems`, `settings`) and what it hands
   agents and chats (`skills`, `mcpServers`). Other point names are
@@ -239,8 +238,7 @@ const html = await renderToHtml(createElement(Notes, { studio }))
   - `secrets:own` (origins, https, redaction).
   - `github:api`: `respond('GET', '/route', …)`, `respondGraphql` (a mutation is
     refused before it is sent), `respondDownload`, `setSignedIn`.
-  - `backlog` (`seed`, `setKey`, `setLocation`, `failScan`), `usage`
-    (`record`) and `activity` (`addChat`, `addPrompt`), behind their
+  - `usage` (`record`) and `activity` (`addChat`, `addPrompt`), behind their
     permissions.
   - `workspaces`: `setHydrated(false)` for the after-launch null, `close(id)`
     for `list({ includeClosed: true })`, `setGitInfo(id, …)`.
@@ -265,8 +263,8 @@ const html = await renderToHtml(createElement(Notes, { studio }))
   `toasts`, `drafts`, `openedDoors`, `focusedTabs`, `notifications` and
   `undeclared`; `settings()` and `file(workspaceId, path)` read back what was
   written, `emit` delivers a worker event and `setColorScheme` a theme change.
-  Given `main`, the worker's methods, events, Settings values, storage,
-  Backlog and usage are main's; alone, it keeps its own.
+  Given `main`, the worker's methods, events, Settings values, storage and
+  usage are main's; alone, it keeps its own.
 - **`renderToHtml(node)`** renders a React tree in Node, waiting for `lazy`
   components. It is a server render: no effects run.
 
@@ -292,7 +290,7 @@ if (studio.supports('conversations')) startChatFeatures(studio)
 `supports(name)` is true for a capability the host provides now — a service
 can be missing because the module that provides it is turned off. Names:
 `conversations`, `companion-agents`, `scheduled-agents`, `secrets`,
-`github`, `storage`, `mcp-tools`, `notifications`, `backlog-write`, `usage`,
+`github`, `storage`, `mcp-tools`, `notifications`, `usage`,
 `activity`, `pull-requests`, and the finer ones
 described where their API is below. An unknown name answers `false`, so an
 extension may probe for capabilities newer than its SDK.
@@ -325,8 +323,6 @@ runs on this machine with full access, and the approval says so.
 | `agents:companion` | `getCompanionAgentsService` |
 | `agents:generate` | `getTextGenerationService(studio).generate` |
 | `schedules:own` | `getScheduledAgentsService` |
-| `backlog:read` | `getBacklogService` reads; a surface's `backlog.list`, `backlog.location` |
-| `backlog:operate` | `getBacklogService` writes; a surface's other `backlog.*` |
 | `workspace-files:read`, `workspace-files:write` | A surface's `files.read` / `.stat` / `.search`, and `files.write`, inside a workspace's folder |
 | `providers:read` | `listChatRuntimes` |
 | `limits:read` | `getUsageLimitsService`, a chat summary's `usageLimit` |
@@ -654,7 +650,7 @@ registration error, which names the conflict, when it matches a core gateway
 tool or another extension's tool. It is one too when its family, the part
 before its first dot or underscore, is one that BuildDog keeps for its own tools
 on any server: the shell's (`browser`, `canvas`, `editor`, `tour`, `terminal`)
-and the core's (`agent`, `artifacts`, `backlog`, `cli`, `conversation`,
+and the core's (`agent`, `artifacts`, `cli`, `conversation`,
 `extension`, `file`, `marketplace`, `module`, `plugin`, `schedule`,
 `subagent`, `tailnet`, `visual`, `workspace`, `worktree`, `studio`,
 `sprintengine` and `app`). Name yours in a family of your own
@@ -680,9 +676,7 @@ the phone do not show it. Its
   against what the person, device or browser that opened the surface may do;
   a refusal rejects with an `Error` whose `code` says why. The methods
   (`ExtensionFrameMethods`, and their requirements in `EXTENSION_FRAME_METHODS`):
-  `workspace.list` / `.get`; `backlog.list`, `.location`, `.create`,
-  `.updateStatus`, `.updateTriage`, `.addLink`, `.updateModuleMetadata`;
-  `usage.query`; `storage.get` / `.set` / `.delete` / `.list`; `settings.get` /
+  `workspace.list` / `.get`; `usage.query`; `storage.get` / `.set` / `.delete` / `.list`; `settings.get` /
   `.set`; `files.read` / `.stat` / `.search` / `.write` (inside a workspace's
   folder only, never through a link out of it); `notify`; `toast`;
   `chat.draft`; `tabs.focus`; `doors.open`.
@@ -749,8 +743,7 @@ if (!answer.ok) await studio.host.call('toast', { tone: 'error', message: answer
   your install key is their namespace. Declaring them needs no permission.
 - **Commands.** A command without an `action` calls the method of its id with
   access `operate` and an `ExtensionCommandContext` as params (`where`,
-  `workspaceId`, and `backlogItemIds`, `filePaths` or `notification` for a
-  menu).
+  `workspaceId`, and `filePaths` or `notification` for a menu).
 
 They travel from the frame through the window that drew it to the server the
 extension runs on (`extension.call` on the BuildDog protocol), as the
@@ -798,51 +791,7 @@ workspaces closed on this machine, newest first, with `open: false` and
 back to a project that is no longer open. `studio.getWorkspaceGitInfo(id)` reads
 a workspace's branch and remotes without parsing `.git` yourself.
 
-<!-- Backlog, usage and activity services -->
-
-## The Backlog
-
-A extension reads and changes a workspace's Backlog through the host, never by
-reading or writing item files itself. `getBacklogService(studio)` in
-the worker, and the same calls on a surface's `studio`:
-
-```ts
-import { getBacklogService } from '@builddog/extension-sdk'
-
-const backlog = getBacklogService(studio)
-const created = await backlog.create(workspaceId, { title: 'Faster refunds', status: 'ready', epic: 'payments' })
-if (created.ok) console.log(created.displayId, created.relativePath) // "MC-241", "backlog/payments/2026-10-09-faster-refunds.md"
-await backlog.updateStatus(workspaceId, itemId, 'in_progress')
-await backlog.addLink(workspaceId, itemId, { id: 'board-chat', type: 'agent', label: 'Board chat', target: { kind: 'chat', id: agentId } })
-
-// a surface
-const moved = await studio.updateBacklogStatus(workspaceId, item.id, 'completed')
-```
-
-- `itemId` is a `BacklogItemView.id` (the item's logical path, `backlog/…`).
-- Every write is a call into the app's own Backlog service, in the project's
-  mutation lane, so it never interleaves with another writer. `create` takes
-  the app's create path: it allocates the next number, files the item under
-  its epic's folder with a unique name, and answers `{ id, relativePath,
-  path, numericId, displayId }`.
-- `addLink` records the link as your extension's (a `moduleId` naming another
-  extension is refused); `updateModuleMetadata` writes your extension's entry only.
-- `getLocation` / `getBacklogLocation` answer `{ root, isDefault, exists }`:
-  where the item files are, including a Backlog the person moved elsewhere.
-- `list(workspaceId)` (main) reads the items from disk now.
-- Answers are `{ ok: true, … }` or `{ ok: false, code, message }` with a
-  `ModuleBacklogErrorCode`; values outside the app's vocabulary are refused
-  as `invalid_input`, never guessed.
-- `BacklogItemView` carries `numericId`, `displayId` (`MC-240`, with the
-  workspace's key), `epic` and `modifiedAt`.
-- `watchBacklogItems(workspaceId, cb, { onError })`: `onError` hears a
-  workspace with no folder, one that cannot be resolved, or a Backlog that
-  could not be read. The watch stays open and calls `cb` again after the next
-  readable scan.
-
-Declare `backlog:read` for reads and `backlog:operate` for writes; the host
-checks both. `studio.supports('backlog-write')` says whether the host has the
-write API.
+<!-- Usage and activity services -->
 
 ## Token usage
 
@@ -957,7 +906,7 @@ run is still working is skipped, not queued. Check
 `studio.supports('scheduled-agent-runs')` before relying on `name`, `tag` or
 `onRun`.
 
-## Accepting drags from the Backlog and Files panels
+## Accepting drags from the Files panel
 
 `readFileDropPayload(dataTransfer)` reads the published payload under
 `SPRINTENGINE_FILE_DROP_MIME` and returns `null` — never throws — for anything
@@ -1025,7 +974,6 @@ files with `studio.getAssetPath(path)`.
 The drift guard keeps these narrowings sound — an SDK-typed extension is
 always valid for the app:
 
-- `BacklogItemView` widens enumerated app internals to `string`.
 - `CompanionAgentEvent.type` is widened to `string`.
 
 ## Versioning

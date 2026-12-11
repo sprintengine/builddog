@@ -34,9 +34,9 @@ file.
   "contributes": {
     "commands": [
       { "id": "notes.clear", "title": "Clear notes" },
-      { "id": "notes.show-backlog", "title": "Show the Backlog", "action": "panel.backlog.toggle" }
+      { "id": "notes.show-git", "title": "Show Git", "action": "panel.git.toggle" }
     ],
-    "menus": [{ "where": "backlog.item", "command": "notes.clear" }],
+    "menus": [{ "where": "file", "command": "notes.clear" }],
     "panels": [{ "id": "notes", "title": "Notes", "icon": "notes", "ui": "surface" }]
   }
 }
@@ -67,8 +67,8 @@ answers the least tier a manifest needs.
   command and no extension code. One without needs the worker tier: running it
   calls the worker method of the same name, declared with `registerMethods`
   and access `operate`, with an `ExtensionCommandContext` as its params.
-- **`menus`** put a contributed command in a Backlog item's menu
-  (`backlog.item`), a file's menu in the Files tree (`file`), or the menu of
+- **`menus`** put a contributed command in a file's menu in the Files tree
+  (`file`), or the menu of
   one of the extension's own notifications (`notification`). The command's
   title is the item's label; the context says what it was picked on.
 - **`topBarItems`** are buttons in the top bar. Each runs a contributed
@@ -308,7 +308,7 @@ markers.
 | `license` | string |  | 0.13.0 |  | Its licence, as an SPDX expression. |
 | `repository` | string |  | 0.13.0 |  | Where its source lives. |
 | `homepage` | string |  | 0.13.0 |  | Its home page. |
-| `permissions` | `workspace:read` \| `workspace:operate` \| `conversation:read` \| `backlog:read` \| `backlog:operate` \| `providers:read` \| `limits:read` \| `usage:read` \| `pull-requests:read` \| `workspace-files:read` \| `workspace-files:write` \| `storage:own` \| `settings:own` \| `secrets:own` \| `notifications:show` \| `conversation:own` \| `conversation:bypass` \| `chat:draft` \| `schedules:own` \| `agents:generate` \| `agents:companion` \| `github:api` \| `tools:contribute` \| `terminals:send` \| `terminals:read`[] (at most 32) |  | 0.13.0 | ui | What it asks the person to allow. `content` and `declarative` extensions hold none. |
+| `permissions` | `workspace:read` \| `workspace:operate` \| `conversation:read` \| `providers:read` \| `limits:read` \| `usage:read` \| `pull-requests:read` \| `workspace-files:read` \| `workspace-files:write` \| `storage:own` \| `settings:own` \| `secrets:own` \| `notifications:show` \| `conversation:own` \| `conversation:bypass` \| `chat:draft` \| `schedules:own` \| `agents:generate` \| `agents:companion` \| `github:api` \| `tools:contribute` \| `terminals:send` \| `terminals:read`[] (at most 32) |  | 0.13.0 | ui | What it asks the person to allow. `content` and `declarative` extensions hold none. |
 | `main` | string |  | 0.13.0 | worker | The worker’s entry: a module (`.js`, `.mjs`, `.cjs`, or `.ts`, `.mts`, `.cts` loaded as written) whose `activate(studio)` (its default export, or a named `activate`) registers what it serves. Worker tier only, and required by it. |
 | `background` | boolean |  | 0.13.0 | worker | `true` keeps the worker running while the extension is on. |
 | `contributes` | object |  | 0.13.0 |  | What it adds to BuildDog. Every point defaults to empty. |
@@ -316,10 +316,10 @@ markers.
 | `contributes.commands[].id` | string | yes | 0.13.0 |  | Command id, unique among this extension’s commands. Without `action`, running the command calls the worker method of this name (`registerMethods`, access `operate`). |
 | `contributes.commands[].title` | string | yes | 0.13.0 |  | Title in the command palette and in menus. |
 | `contributes.commands[].when` | `global` \| `workspace` |  | 0.13.0 |  | Where the command is offered. `workspace` hides it while no workspace is open. Defaults to `global`. |
-| `contributes.commands[].action` | `app.settings.open` \| `commandPalette.open` \| `search.everywhere` \| `search.goToFile` \| `chat.new` \| `workspace.history.back` \| `workspace.history.forward` \| `workspace.sidebar.toggle` \| `pane.toggle` \| `panel.files.toggle` \| `panel.editor.toggle` \| `panel.git.toggle` \| `panel.backlog.toggle` \| `panel.canvas.toggle` \| `git.refresh` \| `git.fetch` \| `terminal.new` \| `usage.show` |  | 0.13.0 |  | A BuildDog command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier. |
-| `contributes.commands[].replaces` | `search.everywhere` \| `search.goToFile` \| `chat.new` \| `workspace.history.back` \| `workspace.history.forward` \| `workspace.sidebar.toggle` \| `pane.toggle` \| `panel.files.toggle` \| `panel.editor.toggle` \| `panel.git.toggle` \| `panel.backlog.toggle` \| `panel.canvas.toggle` \| `git.refresh` \| `git.fetch` \| `terminal.new` \| `usage.show` |  | 0.13.0 |  | A BuildDog action this worker command runs in place of, when the person fires that action from its shortcut, the palette or a menu. If the worker fails, or has not answered within 2 s, BuildDog runs its own. A command that calls `studio.runCommand(<action>)` (needs `workspace:operate`) always runs BuildDog’s own, never a replacement. The person sees the replacement before approving the extension and can switch it off on the extension’s page; when two extensions replace one action, the one installed first does. Every command action may be replaced but `app.settings.open` and `commandPalette.open`, which lead the person back to that switch. |
+| `contributes.commands[].action` | `app.settings.open` \| `commandPalette.open` \| `search.everywhere` \| `search.goToFile` \| `chat.new` \| `workspace.history.back` \| `workspace.history.forward` \| `workspace.sidebar.toggle` \| `pane.toggle` \| `panel.files.toggle` \| `panel.editor.toggle` \| `panel.git.toggle` \| `panel.canvas.toggle` \| `git.refresh` \| `git.fetch` \| `terminal.new` \| `usage.show` |  | 0.13.0 |  | A BuildDog command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier. |
+| `contributes.commands[].replaces` | `search.everywhere` \| `search.goToFile` \| `chat.new` \| `workspace.history.back` \| `workspace.history.forward` \| `workspace.sidebar.toggle` \| `pane.toggle` \| `panel.files.toggle` \| `panel.editor.toggle` \| `panel.git.toggle` \| `panel.canvas.toggle` \| `git.refresh` \| `git.fetch` \| `terminal.new` \| `usage.show` |  | 0.13.0 |  | A BuildDog action this worker command runs in place of, when the person fires that action from its shortcut, the palette or a menu. If the worker fails, or has not answered within 2 s, BuildDog runs its own. A command that calls `studio.runCommand(<action>)` (needs `workspace:operate`) always runs BuildDog’s own, never a replacement. The person sees the replacement before approving the extension and can switch it off on the extension’s page; when two extensions replace one action, the one installed first does. Every command action may be replaced but `app.settings.open` and `commandPalette.open`, which lead the person back to that switch. |
 | `contributes.menus` | object[] (at most 64) |  | 0.13.0 | declarative | Items in BuildDog’s own menus. |
-| `contributes.menus[].where` | `backlog.item` \| `file` \| `notification` | yes | 0.13.0 |  | The menu: a backlog item’s, a file’s in the Files tree, or one of this extension’s own notifications. |
+| `contributes.menus[].where` | `file` \| `notification` | yes | 0.13.0 |  | The menu: a file’s in the Files tree, or one of this extension’s own notifications. |
 | `contributes.menus[].command` | string | yes | 0.13.0 |  | A command this extension contributes. Its title is the menu item’s label, and it runs with the item it was picked on. |
 | `contributes.topBarItems` | object[] (at most 8) |  | 0.13.0 | declarative | Buttons in the top bar. |
 | `contributes.topBarItems[].id` | string | yes | 0.13.0 |  | Id, unique among this extension’s top bar items. |
@@ -427,7 +427,7 @@ Reserved, and must be empty for now: `contributes.terminalThemes`, `contributes.
 
 Icons: `extension`, `chat`, `branch`, `folder`, `schedule`, `spark`, `lock`, `settings`, `check`, `warning`, `copy`, `notes`.
 
-Command actions: `app.settings.open`, `commandPalette.open`, `search.everywhere`, `search.goToFile`, `chat.new`, `workspace.history.back`, `workspace.history.forward`, `workspace.sidebar.toggle`, `pane.toggle`, `panel.files.toggle`, `panel.editor.toggle`, `panel.git.toggle`, `panel.backlog.toggle`, `panel.canvas.toggle`, `git.refresh`, `git.fetch`, `terminal.new`, `usage.show`.
+Command actions: `app.settings.open`, `commandPalette.open`, `search.everywhere`, `search.goToFile`, `chat.new`, `workspace.history.back`, `workspace.history.forward`, `workspace.sidebar.toggle`, `pane.toggle`, `panel.files.toggle`, `panel.editor.toggle`, `panel.git.toggle`, `panel.canvas.toggle`, `git.refresh`, `git.fetch`, `terminal.new`, `usage.show`.
 
 A worker command may replace (`replaces`) each of them but `app.settings.open` and `commandPalette.open`: Settings, where the person switches a replacement off, and the palette, where they find it, stay BuildDog's own.
 

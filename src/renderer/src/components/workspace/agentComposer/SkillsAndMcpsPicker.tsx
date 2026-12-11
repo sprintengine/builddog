@@ -130,7 +130,7 @@ export function buildMcpRows(
     group: 'mcp',
     id: STUDIO_MCP_SERVER_ID,
     name: STUDIO_MCP_SERVER_ID,
-    description: copy.workspace.agentComposer.skillsAndMcpsPicker.builtInBacklogAutomationsTerminals,
+    description: copy.workspace.agentComposer.skillsAndMcpsPicker.builtInAutomationsTerminals,
     state: 'included',
     ...live(STUDIO_MCP_SERVER_ID),
   })

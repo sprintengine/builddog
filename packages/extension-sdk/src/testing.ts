@@ -3,7 +3,7 @@
 //
 // - `createFakeMainHost` is a `MainHost` with stateful fakes of every service
 //   the SDK publishes (storage, chats, scheduled agents, companions, secrets,
-//   GitHub, workspaces, the Backlog, usage, activity), held to the host's
+//   GitHub, workspaces, usage, activity), held to the host's
 //   rules: the same storage key pattern, root rule and 1 MB cap, the same
 //   `not_permitted` refusals of a call the extension's permissions do not
 //   cover (the host's gate, read from the same table), the same refusals of a
@@ -15,7 +15,7 @@
 //   its frame, with a fake Studio behind `host.call`: each call checked as
 //   Studio checks it (the extension's permissions, and what whoever opened
 //   the surface holds) and carried out against the same fakes. Its worker
-//   methods, events, Settings values, storage, Backlog and usage reach a fake
+//   methods, events, Settings values, storage and usage reach a fake
 //   main host when given one.
 // - `renderToHtml` renders a React tree in Node, for an extension whose
 //   surfaces draw with React.
@@ -90,8 +90,6 @@ import {
 import {
   createFakeWorkspaces,
   SERVICE_FAKES,
-  type FakeBacklog,
-  type FakeBacklogItemInput,
   type FakeServiceContext,
   type FakeServices,
   type FakeUsage,
@@ -109,8 +107,6 @@ import type { ReactNode } from 'react'
 
 export type {
   FakeActivity,
-  FakeBacklog,
-  FakeBacklogItemInput,
   FakeCompanionApprovalRequest,
   FakeCompanions,
   FakeCompanionTurn,
@@ -192,8 +188,7 @@ const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'storage',
   'mcp-tools',
   'notifications',
-  // Backlog, usage and activity services.
-  'backlog-write',
+  // Usage and activity services.
   'usage',
   'usage-limits',
   'activity',
@@ -1216,13 +1211,11 @@ export type FakeFrameHostOptions = FakeModuleIdentity & {
   /**
    * The extension's worker: `methods` (`worker.read` / `worker.operate`)
    * reaches its declared methods, `on('push')` hears its `emit`, and the
-   * Settings values, storage, Backlog and usage are its.
+   * Settings values, storage and usage are its.
    */
   main?: FakeMainHost
   /** The open workspaces. Default: the main fake's, or one `ws-app`. */
   workspaces?: readonly ModuleWorkspaceView[]
-  /** Backlog items per workspace id, seeded into the Backlog (`services.backlog`). */
-  backlogItems?: Record<string, readonly FakeBacklogItemInput[]>
   /** Settings values already saved (added to the main fake's, given one). */
   settings?: Record<string, unknown>
   /** The files of each workspace's folder, by workspace id and path relative to it. */
@@ -1302,7 +1295,7 @@ export type FakeFrameHost = {
   /** The names of the secrets set (their values never reach a surface). */
   secretNames(): string[]
   /** The world the surface reads and writes: the main fake's when given one. */
-  services: Pick<FakeServices, 'workspaces' | 'backlog' | 'usage' | 'storage'>
+  services: Pick<FakeServices, 'workspaces' | 'usage' | 'storage'>
   /** The Settings values as saved. */
   settings(): Record<string, unknown>
   /** A workspace's file as it is now, or undefined. */
@@ -1488,28 +1481,27 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
   const world = ((): {
     workspaces: FakeWorkspaces
     registry: (key: string) => Registry
-    handles: Pick<FakeServices, 'backlog' | 'usage' | 'storage'>
+    handles: Pick<FakeServices, 'usage' | 'storage'>
     settings: AppStateStore
   } => {
     if (main && internals) {
       return {
         workspaces: internals.workspaces,
         registry: (key) => internals.registry(key) as Registry,
-        handles: { backlog: main.services.backlog, usage: main.services.usage, storage: main.services.storage },
+        handles: { usage: main.services.usage, storage: main.services.storage },
         settings: internals.appState,
       }
     }
     const own = createFakeWorkspaces(options.workspaces ?? DEFAULT_FAKE_WORKSPACES, options.now)
     const context: FakeServiceContext = { moduleId, permissions, now: options.now ?? Date.now, workspaces: own }
     const made = new Map<string, { registry: unknown; handle?: unknown }>()
-    for (const key of ['backlog.module-service', 'usage.module-service', 'core.module-storage']) {
+    for (const key of ['usage.module-service', 'core.module-storage']) {
       made.set(key, SERVICE_FAKES[key]!.create(context))
     }
     return {
       workspaces: own,
       registry: (key) => made.get(key)!.registry as Registry,
       handles: {
-        backlog: made.get('backlog.module-service')!.handle as FakeBacklog,
         usage: made.get('usage.module-service')!.handle as FakeUsage,
         storage: made.get('core.module-storage')!.handle as FakeServices['storage'],
       },
@@ -1517,9 +1509,6 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     }
   })()
   for (const [key, value] of Object.entries(options.settings ?? {})) world.settings.set(key, value)
-  for (const [workspaceId, items] of Object.entries(options.backlogItems ?? {})) {
-    world.handles.backlog.seed(workspaceId, items)
-  }
   const files = new Map<string, Map<string, string>>(
     Object.entries(options.files ?? {}).map(([id, byPath]) => [id, new Map(Object.entries(byPath))]),
   )
@@ -1572,26 +1561,6 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     },
     'workspace.list': () => world.workspaces.all(),
     'workspace.get': (p) => world.workspaces.all().find((candidate) => candidate.id === p.workspaceId) ?? null,
-    'backlog.list': (p) => world.registry('backlog.module-service').list(moduleId, p.workspaceId as never),
-    'backlog.location': (p) => world.registry('backlog.module-service').getLocation(moduleId, p.workspaceId as never),
-    'backlog.create': (p) =>
-      world.registry('backlog.module-service').create(moduleId, p.workspaceId as never, p.input as never),
-    'backlog.updateStatus': (p) =>
-      world
-        .registry('backlog.module-service')
-        .updateStatus(moduleId, p.workspaceId as never, p.itemId as never, p.status as never),
-    'backlog.updateTriage': (p) =>
-      world
-        .registry('backlog.module-service')
-        .updateTriage(moduleId, p.workspaceId as never, p.itemId as never, p.triage as never),
-    'backlog.addLink': (p) =>
-      world
-        .registry('backlog.module-service')
-        .addLink(moduleId, p.workspaceId as never, p.itemId as never, p.link as never),
-    'backlog.updateModuleMetadata': (p) =>
-      world
-        .registry('backlog.module-service')
-        .updateModuleMetadata(moduleId, p.workspaceId as never, p.itemId as never, p.value as never),
     'usage.query': (p) => world.registry('usage.module-service').query(moduleId, p.query as never),
     'storage.get': (p) =>
       world.registry('core.module-storage').get(moduleId, { key: p.key, ...storageRoot(p.workspaceId) } as never),

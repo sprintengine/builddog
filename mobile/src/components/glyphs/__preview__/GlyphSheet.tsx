@@ -6,13 +6,9 @@ import { WorkingMark } from "../../WorkingMark";
 import {
   AGENT_CHARACTERS,
   AgentGlyph,
-  BacklogIcon,
-  BacklogTypeGlyph,
   ChevronIcon,
   CloseIcon,
   CollapseIcon,
-  CriticalityBars,
-  DifficultyLabel,
   ExpandIcon,
   FilterIcon,
   GearIcon,
@@ -25,9 +21,6 @@ import {
   StatusShape,
   type AgentCharacterId,
   type AgentGlyphState,
-  type BacklogCriticality,
-  type BacklogDifficulty,
-  type BacklogType,
   type LifecycleState,
 } from "../index";
 import { copy } from "../../../../../src/shared/copy";
@@ -71,10 +64,6 @@ const LIFECYCLE_STATES: LifecycleState[] = [
 
 const STATUS_TONES = ["good", "warn", "danger", "neutral"] as const;
 const AGENT_STATES: AgentGlyphState[] = ["working", "done", "failed", "stopped"];
-
-const BACKLOG_TYPES: BacklogType[] = ["epic", "feature", "bug", "mockup", "spike"];
-const DIFFICULTIES: (BacklogDifficulty | undefined)[] = ["xs", "s", "m", "l", "xl", undefined];
-const CRITICALITIES: (BacklogCriticality | undefined)[] = ["low", "normal", "high", "critical", undefined];
 
 export function GlyphSheet() {
   const theme = useTheme();
@@ -130,47 +119,11 @@ export function GlyphSheet() {
         </View>
       </Section>
 
-      <Section title={copy.phone.components.glyphs.preview.glyphSheet.backlogType} caption={copy.phone.components.glyphs.preview.glyphSheet.epicRollsUpWorkThe}>
-        <View style={styles.grid}>
-          {BACKLOG_TYPES.map((type) => (
-            <View key={type} style={styles.cell}>
-              <BacklogTypeGlyph type={type} size={iconSize.md} />
-              <Text style={styles.cellLabel}>{type}</Text>
-            </View>
-          ))}
-        </View>
-      </Section>
-
-      <Section title={copy.phone.components.glyphs.preview.glyphSheet.triage} caption={copy.phone.components.glyphs.preview.glyphSheet.unsetReadsAsACalm}>
-        <View style={styles.grid}>
-          {DIFFICULTIES.map((difficulty) => (
-            <View key={difficulty ?? "unset"} style={styles.cell}>
-              <DifficultyLabel difficulty={difficulty} />
-              <Text style={styles.cellLabel}>{difficulty ?? copy.phone.components.glyphs.preview.glyphSheet.unset}</Text>
-            </View>
-          ))}
-          {CRITICALITIES.map((level) => (
-            <View key={level ?? "unset"} style={styles.cell}>
-              <CriticalityBars level={level} size={iconSize.sm} />
-              <Text style={styles.cellLabel}>{level ?? copy.phone.components.glyphs.preview.glyphSheet.unset}</Text>
-            </View>
-          ))}
-        </View>
-      </Section>
-
       <Section title={copy.phone.components.glyphs.preview.glyphSheet.chromeTabs} caption={copy.phone.components.glyphs.preview.glyphSheet.mutedAtRestOneAccent}>
         <View style={styles.grid}>
           <View style={styles.cell}>
-            <BacklogIcon />
-            <Text style={styles.cellLabel}>{copy.phone.components.glyphs.preview.glyphSheet.backlog}</Text>
-          </View>
-          <View style={styles.cell}>
             <SettingsIcon />
             <Text style={styles.cellLabel}>{copy.phone.components.glyphs.preview.glyphSheet.settings}</Text>
-          </View>
-          <View style={styles.cell}>
-            <BacklogIcon tone="accentPrimary" />
-            <Text style={styles.cellLabel}>{copy.phone.components.glyphs.preview.glyphSheet.backlogActive}</Text>
           </View>
           <View style={styles.cell}>
             <SettingsIcon tone="accentPrimary" />

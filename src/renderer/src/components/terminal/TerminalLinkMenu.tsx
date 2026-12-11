@@ -3,19 +3,13 @@ import { ContextMenu, MenuDivider, MenuItem } from '../ui'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { focusOrAddFileTab } from '../../utils/modelRegistry'
 import { openExternalFileWindow } from '../auxWindows/openFileWindow'
-import { revealBacklogItemInPane } from '../workspace/pane/backlogPaneReveal'
 import { isLoopbackUrl } from '../../../../shared/browser'
 import { openUrlInPane } from '../workspace/pane/browser/openInPane'
 import { dispatchFileReveal } from '../../utils/fileReveal'
 import { dispatchEditorFocusEvent } from '../../utils/editorFocus'
 import { basename, clipboardPath } from '../../utils/paths'
 import { isImageFile } from '../../utils/files'
-import {
-  backlogRelativePath,
-  terminalLinkActions,
-  type TerminalLinkAction,
-  type TerminalLinkTarget,
-} from '../../utils/terminalLinkActions'
+import { terminalLinkActions, type TerminalLinkAction, type TerminalLinkTarget } from '../../utils/terminalLinkActions'
 import { filesApi } from '../../studio/files'
 import { copy as appCopy } from '../../../../shared/copy'
 
@@ -101,13 +95,6 @@ export function TerminalLinkMenu({
             case 'open-browser': {
               if (target.kind !== 'file') return
               await window.api.openHtmlFileInBrowser(target.resolvedPath)
-              return
-            }
-            case 'open-backlog': {
-              if (target.kind !== 'file') return
-              const relativePath = backlogRelativePath(target.resolvedPath, target.workspaceRoot)
-              if (!relativePath) return
-              revealBacklogItemInPane(workspaceId, relativePath)
               return
             }
             case 'reveal-files': {

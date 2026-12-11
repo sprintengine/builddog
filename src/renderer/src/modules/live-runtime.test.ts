@@ -229,7 +229,7 @@ test('live-runtime', async () => {
 
     // Enabled: calls route through to the backends, and an active file watch
     // stops delivering the moment the module is disabled (live per-delivery
-    // gate, the Backlog watcher pattern).
+    // gate).
     agentRuntimeEnabled = true
     const deliveries: unknown[] = []
     const stopWatch = await host.watchWorkspaceFile('ws-1', 'a.json', (event) => deliveries.push(event))

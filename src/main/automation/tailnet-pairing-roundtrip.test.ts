@@ -48,7 +48,7 @@ test('tailnet-pairing-roundtrip', async () => {
   function testTools(): McpToolRegistration[] {
     return [
       {
-        name: 'backlog.list',
+        name: 'workspace.list',
         description: 'Test tool',
         inputSchema: { type: 'object', properties: {} },
         handler: async () => toolSuccess({ ok: true }),
@@ -197,7 +197,7 @@ test('tailnet-pairing-roundtrip', async () => {
         transportVersion: number
       }
       assert.ok(device.deviceToken, 'pairing returns a device token')
-      assert.ok(device.scopes.includes('backlog:read'), 'the default grant is the structured set')
+      assert.ok(device.scopes.includes('workspace:operate'), 'the default grant is the structured set')
       // A scanned client has made exactly one call at this point. It should not
       // have to make a second one to learn which wire it just joined.
       assert.equal(device.transportVersion, 3)
@@ -210,7 +210,7 @@ test('tailnet-pairing-roundtrip', async () => {
           jsonrpc: '2.0',
           id: 1,
           method: 'tools/call',
-          params: { name: 'backlog.list', arguments: {} },
+          params: { name: 'workspace.list', arguments: {} },
         },
       })
       assert.equal(called.status, 200)

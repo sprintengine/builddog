@@ -6,9 +6,11 @@ import { join } from 'node:path'
 import type { McpSyncInput, McpSyncResult } from '../shared/electron-api'
 import { createAgentConfigImportService } from './agent-config-import'
 import { createBuiltinSkillManager } from './builtin-skills'
-import { test } from 'vitest'
+import { onTestFinished, test } from 'vitest'
+import { FIXTURE_SKILL_ID, shipFixtureSkill } from '../../tests/fixture-skill'
 
 test('agent-config-import', async () => {
+  onTestFinished(shipFixtureSkill())
   async function writeSkillSource(root: string, skillId: string, body = `${skillId} source\n`): Promise<void> {
     const skillRoot = join(root, skillId)
     await mkdir(skillRoot, { recursive: true })
@@ -106,7 +108,7 @@ test('agent-config-import', async () => {
     const homeRoot = join(temp, 'home')
     await writeCodexMcp(homeRoot)
     await writeClaudeMcp(homeRoot)
-    await mkdir(join(homeRoot, '.codex', 'skills', 'backlog'), { recursive: true })
+    await mkdir(join(homeRoot, '.codex', 'skills', FIXTURE_SKILL_ID), { recursive: true })
     await mkdir(join(homeRoot, '.claude', 'skills', 'custom-local'), { recursive: true })
     const service = createService({
       homeRoot,
@@ -116,8 +118,8 @@ test('agent-config-import', async () => {
     const result = await service.detect()
     assert.equal(result.ok, true)
     assert.deepEqual(result.ok && result.mcpServers.map((server) => server.id).sort(), ['context7', 'sentry'])
-    assert.deepEqual(result.ok && result.skills.map((skill) => skill.id).sort(), ['backlog', 'custom-local'])
-    assert.equal(result.ok && result.skills.find((skill) => skill.id === 'backlog')?.adoptable, true)
+    assert.deepEqual(result.ok && result.skills.map((skill) => skill.id).sort(), ['custom-local', FIXTURE_SKILL_ID])
+    assert.equal(result.ok && result.skills.find((skill) => skill.id === FIXTURE_SKILL_ID)?.adoptable, true)
     assert.equal(result.ok && result.skills.find((skill) => skill.id === 'custom-local')?.adoptable, false)
     assert.equal(JSON.stringify(result).includes('SECRET'), false, 'full detect result must stay sanitized')
   }
@@ -129,10 +131,10 @@ test('agent-config-import', async () => {
     const workspaceRoot = join(temp, 'workspace')
     const syncCalls: McpSyncInput[] = []
     await mkdir(workspaceRoot, { recursive: true })
-    await writeSkillSource(sourceRoot, 'backlog')
+    await writeSkillSource(sourceRoot, FIXTURE_SKILL_ID)
     await writeCodexMcp(homeRoot)
     await writeClaudeMcp(homeRoot)
-    await mkdir(join(homeRoot, '.codex', 'skills', 'backlog'), { recursive: true })
+    await mkdir(join(homeRoot, '.codex', 'skills', FIXTURE_SKILL_ID), { recursive: true })
     const service = createService({ homeRoot, sourceRoot, syncCalls })
     const detected = await service.detect()
     assert.equal(detected.ok, true)
@@ -140,7 +142,7 @@ test('agent-config-import', async () => {
     const result = await service.adopt({
       workspaceRoot,
       mcpServerKeys: detected.ok ? detected.mcpServers.map((server) => server.key) : [],
-      skillKeys: detected.ok ? [detected.skills.find((skill) => skill.id === 'backlog')!.key] : [],
+      skillKeys: detected.ok ? [detected.skills.find((skill) => skill.id === FIXTURE_SKILL_ID)!.key] : [],
     })
 
     assert.equal(result.ok, true)
@@ -149,10 +151,10 @@ test('agent-config-import', async () => {
     assert.equal(syncCalls[0]!.settings.servers.context7?.env?.CONTEXT7_TOKEN, 'SECRET_ENV_VALUE')
     assert.equal(syncCalls[0]!.settings.servers.sentry?.headers?.Authorization, 'Bearer SECRET_HEADER_VALUE')
     assert.deepEqual(result.ok && result.adoptedMcpServers.map((server) => server.id).sort(), ['context7', 'sentry'])
-    assert.deepEqual(result.ok && result.adoptedSkills, [{ id: 'backlog', status: 'installed' }])
+    assert.deepEqual(result.ok && result.adoptedSkills, [{ id: FIXTURE_SKILL_ID, status: 'installed' }])
     assert.equal(
-      await readFile(join(workspaceRoot, '.agents', 'skills', 'backlog', 'SKILL.md'), 'utf-8'),
-      'backlog source\n',
+      await readFile(join(workspaceRoot, '.agents', 'skills', FIXTURE_SKILL_ID, 'SKILL.md'), 'utf-8'),
+      `${FIXTURE_SKILL_ID} source\n`,
     )
     assert.equal(JSON.stringify(result).includes('SECRET'), false, 'adopt result must not echo token-like values')
   }

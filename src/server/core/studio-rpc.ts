@@ -47,7 +47,7 @@ import { searchChatsHere } from '../../main/automation/conversation-search'
 import { isSettledWorkspace, workspaceLastUserMessageAt } from '../../shared/workspace-lifecycle'
 import { createStudioCanvasDomain, type StudioCanvasHost } from '../canvas/canvas-domain'
 import { effectiveAgentLaunchSettings } from '../../shared/launch-settings'
-import { createStudioPhoneReads } from '../backlog/backlog-domain'
+import { createStudioPhoneReads } from '../phone/phone-reads'
 import type { StudioTailnetDomain } from '../rpc/studio-tailnet'
 import {
   createTailnetShareService,
@@ -58,7 +58,6 @@ import { createTailnetFileUploads, TAILNET_UPLOADS_DIRNAME } from '../../main/au
 import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio-endpoint'
 import { editorSaveDecision } from '../extensions/hooks/extension-hooks'
 import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
-import { listKnownWorkspaceRoots, uniqueResolvedRoots } from '../../main/workspace-roots'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
 
 // The Studio RPC over a core: the owner socket in `<dataDir>/run` that local
@@ -313,13 +312,9 @@ export function createStudioRpc(
         null,
       defaultCli: () => effectiveAgentLaunchSettings(core.agentLaunchSettings.get()).lastSelectedCli ?? null,
     }),
-    // What the phone reads beside its chats: the projects' backlogs (each
-    // item's status and triage it may change), the pages this machine shares
+    // What the phone reads beside its chats: the pages this machine shares
     // on the tailnet, and a pull request read in full. No local path leaves.
-    phoneReads: createStudioPhoneReads({
-      roots: () => uniqueResolvedRoots(listKnownWorkspaceRoots(core.workspaceSyncService.getSnapshot())),
-      readShares: () => readTailnetWebTargets(shares),
-    }),
+    phoneReads: createStudioPhoneReads({ readShares: () => readTailnetWebTargets(shares) }),
     // A chat's record beyond its rest, for the phone and another desktop:
     // its marks and name written by the same lifecycle the sidebar's are, its
     // delete made as a window's Delete makes it, and a search of what was

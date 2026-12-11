@@ -34,7 +34,7 @@ export const STUB_SERVER_RESOURCES = '/home/dev/.local/share/sprintengine-studio
 /** What a stand-in server answers `pluginCopy` with unless told otherwise. */
 export const STUB_PLUGIN_COPY: StudioTerminalPluginCopy = {
   pluginDirs: [`${STUB_SERVER_DATA_DIR}/terminal-plugin/sprintengine-studio`],
-  skillPluginDirs: { backlog: `${STUB_SERVER_DATA_DIR}/terminal-plugin/launch-skills/backlog` },
+  skillPluginDirs: { changelog: `${STUB_SERVER_DATA_DIR}/terminal-plugin/launch-skills/changelog` },
   statusLineScriptPath: `${STUB_SERVER_DATA_DIR}/terminal-plugin/sprintengine-studio/hooks/status-line.mjs`,
 }
 

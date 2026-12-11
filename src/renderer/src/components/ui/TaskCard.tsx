@@ -11,7 +11,7 @@ import { FOCUS_RING_CLASS, type Tone } from './tokens'
  * worklist reads as one family even when its layout differs:
  *
  * - `variant="row"` — single line; identifier and title share a baseline; title
- *   truncates to one line. Used by backlog rows.
+ *   truncates to one line.
  * - `variant="card"` — the board card. The title clamps to two lines by
  *   default (pass `clampTitle={false}` to wrap fully), an optional supporting
  *   line clamps to two, and an optional footer row never wraps: its marks keep

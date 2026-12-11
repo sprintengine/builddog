@@ -286,162 +286,6 @@ export const en = {
       beforeTheChange: (reference: unknown) => `\`${reference}\` (before the change)`,
     },
   },
-  backlog: {
-    // src/renderer/src/components/backlog/BacklogDependenciesSection.tsx
-    backlogDependenciesSection: {
-      dependencies: 'Dependencies',
-      thisItemIsInA: 'This item is in a dependency cycle. Remove a prerequisite to break it.',
-      prerequisites: 'Prerequisites',
-      blocks: 'Blocks',
-      noItemMatchesRemoveOr: (slug: unknown) => `No item matches “${slug}” — remove or create it`,
-      noMatchingItem: (slug: unknown) => `${slug}: no matching item`,
-      removePrerequisite: (title: unknown) => `Remove prerequisite ${title}`,
-      removeUnknownPrerequisite: (slug: unknown) => `Remove unknown prerequisite ${slug}`,
-      remove: 'Remove',
-      setPrerequisites: 'Set prerequisites',
-      dependsOn: 'Depends on…',
-      searchPrerequisiteItems: 'Search prerequisite items',
-      noOtherItems: 'No other items.',
-      unknown: 'Unknown',
-    },
-    // src/renderer/src/components/backlog/BacklogFilterMenu.tsx
-    backlogFilterMenu: {
-      filterAndSortBacklog: 'Filter and sort backlog',
-      filterAndSortFiltersActive: 'Filter and sort — filters active',
-      filterAndSort: 'Filter and sort',
-      view: 'View',
-      sortBy: 'Sort by',
-      group: 'Group',
-    },
-    // src/renderer/src/components/backlog/BacklogHandToAgentButton.tsx
-    backlogHandToAgentButton: {
-      handToAnAgent: (title: unknown) => `Hand ${title} to an agent`,
-      handToAgent: 'Hand to agent',
-      noAgentCLIIsInstalled: 'No agent CLI is installed.',
-      reasoningEffort: 'Reasoning effort',
-      openAgent: 'Open agent',
-      couldNotLoadAgentPlugins: 'Could not load agent plugins.',
-      loadingInstalledAgents: 'Loading installed agents…',
-    },
-    // src/renderer/src/components/backlog/BacklogItemContextMenu.tsx
-    backlogItemContextMenu: {
-      noRunningAgents: 'No running agents',
-      unestimated: 'Unestimated',
-      xS: (toLowerCase: unknown) => `XS · ${toLowerCase}`,
-      xL: (toLowerCase: unknown) => `XL · ${toLowerCase}`,
-      noPriority: 'No priority',
-      noRiskSet: 'No risk set',
-      backlogSelectionActionsItems: (selectionCount: unknown) => `Backlog selection actions: ${selectionCount} items`,
-      noActionsForThisSelection: 'No actions for this selection',
-      backlogItemActions: (title: unknown) => `Backlog item actions: ${title}`,
-      sendToAgent: 'Send to agent',
-      highlightColor: 'Highlight color',
-      status: 'Status',
-      setStatus: 'Set status',
-      priority: 'Priority',
-      setPriority: 'Set priority',
-      size: 'Size',
-      setSize: 'Set size',
-      risk: 'Risk',
-      setRisk: 'Set risk',
-      moveToEpic: 'Move to epic',
-      searchEpics: 'Search epics',
-      searchEpicIDOrName: 'Search epic ID or name…',
-      noEpicsYet: 'No epics yet.',
-      newEpic: 'New epic…',
-      removeFromEpic: 'Remove from epic',
-      dependsOn: 'Depends on…',
-      setPrerequisites: 'Set prerequisites',
-      searchPrerequisiteItems: 'Search prerequisite items',
-      noOtherItems: 'No other items.',
-      clearPrerequisites: 'Clear prerequisites',
-      openInEditor: 'Open in editor',
-      revealInFiles: 'Reveal in Files',
-      rename: 'Rename…',
-      archiveEpic: 'Archive epic',
-      archive: 'Archive',
-      delete: 'Delete…',
-      unstar: 'Unstar',
-      star: 'Star',
-    },
-    // src/renderer/src/components/backlog/BacklogItemSearchPicker.tsx
-    backlogItemSearchPicker: {
-      clearItemSearch: 'Clear item search',
-      noMatchingItems: 'No matching items.',
-      moreMatch: (remaining: number) =>
-        remaining === 1
-          ? '1 more item matches. Type more to narrow the list.'
-          : `${remaining} more items match. Type more to narrow the list.`,
-      searchByIDOrName: 'Search by ID or name…',
-      noItemsAvailable: 'No items available.',
-    },
-    // src/renderer/src/components/backlog/BacklogLinksSection.tsx
-    backlogLinksSection: {
-      links: 'Links',
-      unlink: (label: unknown) => `Unlink ${label}`,
-      couldntOpenTheLinkedTarget: (label: unknown) => `Couldn’t open ${label}. The linked target is unavailable.`,
-    },
-    // src/renderer/src/components/backlog/BacklogMockupsSection.tsx
-    backlogMockupsSection: {
-      mockups: 'Mockups',
-      notFoundUpdateOrRemove: (path: unknown) => `${path} not found — update or remove it`,
-      missingNoFileOnDisk: (path: unknown) => `${path}: missing, no file on disk`,
-      missing: 'Missing',
-      removeMissingMockup: (path: unknown) => `Remove missing mockup ${path}`,
-      foundInThisItem: 'Found in this item',
-      removeMockup: (path: unknown) => `Remove mockup ${path}`,
-      openInBrowser: 'Open in browser',
-      openInBrowser2: (path: unknown) => `Open ${path} in browser`,
-      remove: 'Remove',
-      attachAMockup: 'Attach a mockup',
-      attachMockup: 'Attach mockup…',
-      searchMockupsOrTypeA: 'Search mockups or type a path…',
-      searchMockupFiles: 'Search mockup files',
-      mockupFiles: 'Mockup files',
-      attachPath: 'Attach path',
-      noMockupFilesFoundUnder: 'No mockup files found under backlog/mockups.',
-      noMatchingMockups: 'No matching mockups.',
-    },
-    // src/renderer/src/components/backlog/BacklogRow.tsx
-    backlogRow: {
-      epic: 'Epic',
-      starred: 'Starred',
-      ofComplete: (done: unknown, total: unknown) => `${done} of ${total} complete`,
-      blockedByPrerequisites: 'Blocked by prerequisites',
-      blocked: 'Blocked',
-      ofRemainingBlockedByPrerequisites: (blocked: number, remaining: number) =>
-        `${blocked} of ${remaining} remaining ${remaining === 1 ? 'item' : 'items'} blocked by prerequisites`,
-      waitingOnPrerequisites: 'Waiting on prerequisites',
-      waiting: 'Waiting',
-      openEpic: (title: unknown) => `Open epic: ${title}`,
-      openEpic2: (title: unknown) => `Open epic ${title}`,
-      epic2: (title: unknown) => `Epic: ${title}`,
-      size: (value: unknown) => `Size: ${value}`,
-      sizeUnestimated: 'Size unestimated',
-      size2: (value: unknown) => `Size ${value}`,
-      noPrioritySet: 'No priority set',
-      priority: (value: unknown) => `Priority: ${value}`,
-      priority2: (value: unknown) => `Priority ${value}`,
-      expand: (title: unknown) => `Expand ${title}`,
-      collapse: (title: unknown) => `Collapse ${title}`,
-      epicComplete: (done: number, total: number) => `${done}/${total} complete`,
-      missingMockups: (count: number) => (count === 1 ? 'Missing mockup' : `${count} missing mockups`),
-      blockedCount: (count: number) => `${count} blocked`,
-      orderingNotMarkedDone:
-        'Ordering not marked done — work started from this epic has to plan first. Set `dependenciesPlanned: true` on the epic once its children’s order is authored (no dependsOn edges at all is a valid answer: it means deliberately parallel).',
-      idea: 'Idea',
-      ready: 'Ready',
-      inProgress: 'In progress',
-      needsInput: 'Needs input',
-      completed: 'Completed',
-      archived: 'Archived',
-      orderNotPlanned: 'Order not planned',
-      missingMockupWasNotFound: (ref: unknown) =>
-        `Missing mockup: ${ref} was not found on disk — fix the path or remove the reference`,
-      missingMockupsWereNotFound: (count: unknown, refs: unknown) =>
-        `${count} missing mockups: ${refs} were not found on disk — fix the paths or remove the references`,
-    },
-  },
   canvasWorker: {
     // src/renderer/src/canvasWorker/applyEdit.ts
     applyEdit: {
@@ -537,7 +381,6 @@ export const en = {
       toggleFileExplorer: 'Toggle file explorer',
       toggleCodeEditor: 'Toggle code editor',
       toggleGitPanel: 'Toggle Git panel',
-      toggleBacklog: 'Toggle backlog',
       showSubagents: 'Show subagents',
       toggleCanvas: 'Toggle canvas',
       gitManageWorktrees: 'Git: Manage worktrees',
@@ -1353,10 +1196,6 @@ export const en = {
     },
     mobile: {
       control: {
-        // src/main/mobile/control/backlog.ts
-        backlog: {
-          backlogItemPathsMustBe: 'Backlog item paths must be relative markdown paths under backlog/.',
-        },
         // src/main/mobile/control/pull-request.ts
         pullRequest: {
           thatIsNotAGitHub: 'That is not a GitHub pull request address.',
@@ -1538,39 +1377,6 @@ export const en = {
           `MCP tool "${name}" is already registered by module "${moduleId}".`,
         mCPToolIsDeclaredTwice: (name: unknown, moduleId: unknown, twin: unknown) =>
           `MCP tool "${name}" is declared twice by extension "${moduleId}" (also as "${twin}").`,
-      },
-      // src/main/module-host/module-backlog.ts
-      moduleBacklog: {
-        thisFileIsALink: 'This file is a link to a file outside the Backlog folder.',
-        aWorkspaceIdIsRequired: 'A workspace id is required.',
-        thereIsNoOpenWorkspace: (workspaceId: unknown) => `There is no open workspace "${workspaceId}".`,
-        workspaceHasNoProjectFolder: (workspaceId: unknown) =>
-          `Workspace "${workspaceId}" has no project folder, so it has no Backlog.`,
-        anItemIdIsRequired: 'An item id is required.',
-        thereIsNoBacklogItem: (itemId: unknown) => `There is no Backlog item "${itemId}" in this workspace.`,
-        theBacklogCouldNotBe: (cause: { relativePath: string; message: string } | undefined) =>
-          `The Backlog could not be read${cause ? `: ${cause.relativePath}: ${cause.message}` : '.'}`,
-        isNotABacklogItem: (status: unknown) => `"${status}" is not a Backlog item status.`,
-        moduleMetadataMustBeJSON: 'Module metadata must be JSON-serializable.',
-        theNewItemIsRequired: 'The new item is required.',
-        aTitleIsRequired: 'A title is required.',
-        bodyMustBeAString: '"body" must be a string.',
-        theBodyIsTooLong: 'The body is too long.',
-        aNewItemCannotStart: 'A new item cannot start archived.',
-        isNotABacklogType: (type: unknown) => `"${type}" is not a Backlog type.`,
-        isNotAnEpicSlug: (epic: unknown) => `"${epic}" is not an epic slug.`,
-        isNotADifficulty: (difficulty: unknown) => `"${difficulty}" is not a difficulty.`,
-        isNotACriticality: (criticality: unknown) => `"${criticality}" is not a criticality.`,
-        isNotARisk: (risk: unknown) => `"${risk}" is not a risk.`,
-        theTriageToChangeIs: 'The triage to change is required.',
-        theLinkIsRequired: 'The link is required.',
-        aModuleRecordsLinksAs: (given: unknown, moduleId: unknown) =>
-          `A module records links as itself; "${given}" is not "${moduleId}".`,
-        aLinkIdIsRequired: 'A link id is required.',
-        isNotALinkType: (type: unknown) => `"${type}" is not a link type.`,
-        aLinkLabelIsRequired: 'A link label is required.',
-        aLinkTargetNeedsA: 'A link target needs a kind and an id.',
-        aTitleIsAtMost: (max: number) => `A title is at most ${max} characters.`,
       },
       // src/main/module-host/module-conversation-service.ts
       moduleConversationService: {
@@ -4275,8 +4081,6 @@ export const en = {
         statusCannotBeClearedOnly: 'Status cannot be cleared, only changed.',
         issueMustBeOneOf: '"issue" must be one of: embedded_nul, duplicate_id.',
         agentIsNotKnownIn2: (agentId: unknown, id: unknown) => `Agent "${agentId}" is not known in workspace "${id}".`,
-        backlogItemIsAndCannot: (relativePath: unknown, reason: unknown) =>
-          `Backlog item ${relativePath} is ${reason} and cannot be handed to an agent.`,
         scheduledAgentsAreSwitchedOff:
           'Scheduled agents are switched off or not loaded in this app session; turn them on in Settings → Extensions.',
         onceMustBeAnISO: '"once" must be an ISO 8601 instant, such as 2026-10-07T15:30:00Z.',
@@ -5780,59 +5584,6 @@ export const en = {
       theLastWindowClosedAgents:
         'The last window closed; agents, the automations engine and the BuildDog gateway keep running.',
     },
-    // src/main/backlog-service.ts
-    backlogService: {
-      couldNotReadTheLegacy: (error: unknown) => `Could not read the legacy Backlog sidecar: ${error}`,
-      couldNotMigrateBacklogItem: (relativePath: unknown, error: unknown) =>
-        `Could not migrate Backlog item ${relativePath}: ${error}`,
-      couldNotRemoveTheLegacy: (error: unknown) => `Could not remove the legacy Backlog sidecar: ${error}`,
-      couldNotReadBacklogMetadata: (error: unknown) => `Could not read Backlog metadata: ${error}`,
-      couldNotParseBacklogMetadata: (error: unknown) => `Could not parse Backlog metadata: ${error}`,
-      aBacklogFolderMustBe: 'A backlog folder must be an absolute path.',
-      thatBacklogFolderDoesNot: 'That backlog folder does not exist.',
-      aBacklogFolderMustBe2: 'A backlog folder must be a folder.',
-      aBacklogFolderCannotBe: 'A backlog folder cannot be the workspace itself, or a folder containing it.',
-      backlogItemPathEscapedThe: 'Backlog item path escaped the backlog root.',
-      backlogItem: (normalized: unknown, message: unknown) => `Backlog item ${normalized}: ${message}`,
-      backlogItemDoesNotExist: (normalized: unknown) => `Backlog item ${normalized} does not exist in this workspace.`,
-      enterATitleForThe: 'Enter a title for the new Backlog item.',
-      unknownBacklogIntegrityRepair: 'Unknown Backlog integrity repair operation.',
-      backlogItemDoesNotExist2: (relativePath: unknown) =>
-        `Backlog item ${relativePath} does not exist in this workspace.`,
-      backlogItemContainsNoEmbedded: (relativePath: unknown) =>
-        `Backlog item ${relativePath} contains no embedded NUL bytes.`,
-      backlogItemHasNoValid: (relativePath: unknown) =>
-        `Backlog item ${relativePath} has no valid numeric id to reallocate.`,
-      backlogIdIsNoLonger: (previousNumericId: unknown) => `Backlog id ${previousNumericId} is no longer duplicated.`,
-      enterATitleForThe2: 'Enter a title for the new epic.',
-      enterAValidBacklogItem: 'Enter a valid Backlog item status.',
-      enterAValidBacklogItem2: 'Enter a valid Backlog item type.',
-      enterAValidBacklogItem3: 'Enter a valid Backlog item difficulty.',
-      enterAValidBacklogItem4: 'Enter a valid Backlog item criticality.',
-      enterAValidBacklogItem5: 'Enter a valid Backlog item risk.',
-      enterAValidEpicSlug: 'Enter a valid epic slug.',
-      enterAValidEpicColour: 'Enter a valid epic colour.',
-      enterAValidBacklogPrerequisite: 'Enter a valid Backlog prerequisite list.',
-      enterValidBacklogPrerequisiteSlugs: 'Enter valid Backlog prerequisite slugs.',
-      enterTrueOrFalseFor: 'Enter true or false for the epic ordering mark.',
-      enterAValidBacklogMockup: 'Enter a valid Backlog mockup list.',
-      enterValidBacklogMockupPaths: 'Enter valid Backlog mockup paths (workspace-relative, no “..”).',
-      enterAValidBacklogHighlight: 'Enter a valid Backlog highlight star value.',
-      enterAValidBacklogHighlight2: 'Enter a valid Backlog highlight color.',
-      enterAValidBacklogItem6: 'Enter a valid Backlog item link.',
-      backlogLinkTargetPathsMust: 'Backlog link target paths must stay project-relative.',
-      chooseABacklogLinkTo: 'Choose a Backlog link to remove.',
-      backlogModuleMetadataRequiresA: 'Backlog module metadata requires a module id.',
-      couldNotReadBacklogItem: (detail: unknown) => `Could not read Backlog item: ${detail}`,
-      couldNotWriteBacklogItem: (error: unknown) => `Could not write Backlog item: ${error}`,
-      backlogWorkspaceRootMustBe: 'Backlog workspace root must be an absolute path.',
-      backlogWorkspaceRootIsNot: (error: unknown) => `Backlog workspace root is not accessible: ${error}`,
-      backlogWorkspaceRootMustBe2: 'Backlog workspace root must be an existing folder.',
-      couldNotWriteBacklogMetadata: (error: unknown) => `Could not write Backlog metadata: ${error}`,
-      backlogItemPathsMustBe: 'Backlog item paths must be relative paths under backlog/.',
-      fileNotFound: 'file not found',
-      backlogItem2: (path: string, reason: string) => `Backlog item ${path}: ${reason}`,
-    },
     browser: {
       // src/main/browser/browser-control.ts
       browserControl: {
@@ -5926,7 +5677,6 @@ export const en = {
     },
     // src/main/builtin-skills.ts
     builtinSkills: {
-      takeWorkSurveyOrTriage: 'Take, work, survey, or triage Backlog items with truthful lifecycle status.',
       skillDestinationMustStayInside: 'Skill destination must stay inside the workspace.',
       unknownBuiltInSkill: (skillId: unknown) => `Unknown built-in skill: ${skillId}`,
       workspaceRootIsRequired: 'Workspace root is required.',
@@ -5934,7 +5684,6 @@ export const en = {
       aLocalSkillExistsBut: 'A local skill exists but is not managed here.',
       theWorkspaceSkillHasLocal: 'The workspace skill has local changes. It will not be overwritten.',
       unknownSkill: (skillId: unknown) => `Unknown skill: ${skillId}`,
-      backlog: 'Backlog',
     },
     canvas: {
       // src/main/canvas/canvas-export.ts
@@ -6460,13 +6209,11 @@ export const en = {
       usesYourGitHubSignIn: 'Uses your GitHub sign-in',
       holdsYourAPIKeys: 'Holds your API keys',
       seesYourUsageAndCost: 'Sees your usage and cost',
-      changesBacklogItems: 'Changes Backlog items',
       typesIntoYourTerminals: 'Types into your terminals',
       readsYourTerminals: 'Reads your terminals',
       changesYourProjectFiles: 'Changes your project files',
       seesWorkspacesAndGitState: 'Sees workspaces and git state',
       readsYourProjectFiles: 'Reads your project files',
-      readsTheBacklog: 'Reads the Backlog',
       seesYourAgents: 'Sees your agents',
       savesItsOwnData: 'Saves its own data',
       readsItsOwnSettings: 'Reads its own settings',
@@ -6484,7 +6231,6 @@ export const en = {
       usesYourGitHubSignInWhy: 'Calls GitHub as you',
       holdsYourAPIKeysWhy: 'Sends them to sites it names',
       seesYourUsageAndCostWhy: 'Every agent session on this machine',
-      changesBacklogItemsWhy: 'Creates and edits your items',
       typesIntoYourTerminalsWhy: 'Runs commands as you',
       readsYourTerminalsWhy: 'Sees what your commands print',
       changesYourProjectFilesWhy: 'Full access: project files run code',
@@ -6492,8 +6238,6 @@ export const en = {
       seeYourWorkspacesTheirFolders: 'See your workspaces, their folders, branches and remotes',
       makeWorkspacesAndPutBuildDogs: 'Make workspaces and put BuildDog’s skills in them',
       readEveryChatOnThis: 'Read every chat on this machine, including what you and the agents wrote (broad)',
-      readBacklogItems: 'Read Backlog items',
-      createBacklogItemsAndChange: 'Create Backlog items and change their status, triage, links and metadata',
       seeWhichAgentsAChat: 'See which agents a chat can run on',
       seeYourPlansLimitsAnd: 'See your plans’ limits and when they reset',
       seeTokenUsageAndCost: 'See token usage and cost of every agent session on this machine',
@@ -6598,17 +6342,6 @@ export const en = {
         'Terminals, agent launch, and the session runtime that every other capability builds on. Always on.',
       agentRuntime: 'Agent Runtime',
     },
-    // src/renderer/src/modules/backlog-reader.ts
-    backlogReader: {
-      workspaceHasNoProjectFolder: (workspaceId: unknown) =>
-        `Workspace "${workspaceId}" has no project folder, so it has no Backlog.`,
-      couldnTReadTheBacklog: (workspaceId: string, cause: { relativePath: string; message: string } | undefined) =>
-        cause
-          ? `Couldn't read the Backlog for "${workspaceId}": ${cause.relativePath}: ${cause.message}`
-          : `Couldn't read the Backlog for "${workspaceId}".`,
-      couldnTFindWorkspace: (workspaceId: unknown, value: unknown) =>
-        `Couldn't find workspace "${workspaceId}": ${value}`,
-    },
     // src/renderer/src/modules/design-module.ts
     designModule: {
       design: 'Design',
@@ -6632,7 +6365,6 @@ export const en = {
     },
     // src/renderer/src/modules/renderer-host.ts
     rendererHost: {
-      theBacklogModuleIsDisabled: 'Backlog is turned off.',
       workspaceGitInformationIsNot: 'Workspace git information is not available yet.',
       theWorkspaceSGitInformation: "The workspace's git information could not be read.",
       moduleDoesNotDeclareThe: (moduleId: unknown) =>
@@ -6653,24 +6385,13 @@ export const en = {
         `${surface} is not available — the Agent Runtime module is disabled.`,
       isNotAvailableTheShell: (surface: unknown) =>
         `${surface} is not available — the shell has not wired the agent-runtime backend.`,
-      noBacklogReaderIsRegistered: 'No Backlog reader is registered — the backlog module did not load.',
-      backlogIsTurnedOff: 'Backlog is turned off.',
       rendererPanelIsAlreadyRegistered: (componentId: unknown) =>
         `Renderer panel "${componentId}" is already registered.`,
       workspaceTypeIdMustBe: 'Workspace type id must be a non-empty string.',
       workspaceTypeStandardIsShell: 'Workspace type "standard" is shell-owned and cannot be registered.',
       workspaceTypeIsAlreadyRegistered: (id: unknown) => `Workspace type "${id}" is already registered.`,
-      backlogItemActionIsAlready: (id: unknown) => `Backlog item action "${id}" is already registered.`,
       fileActionIdMustBe: 'File action id must be a non-empty string.',
       fileActionIsAlreadyRegistered: (id: unknown) => `File action "${id}" is already registered.`,
-      backlogLinkProviderMustBe: (providerModuleId: unknown, ownerModuleId: unknown) =>
-        `Backlog link provider "${providerModuleId}" must be registered by its owning module "${ownerModuleId}".`,
-      backlogLinkProviderMustOwn: (moduleId: unknown) =>
-        `Backlog link provider "${moduleId}" must own at least one target kind.`,
-      backlogLinkProviderDeclaresDuplicate: (moduleId: unknown) =>
-        `Backlog link provider "${moduleId}" declares duplicate target kinds.`,
-      backlogLinkTargetKindIs: (targetKind: unknown, moduleId: unknown) =>
-        `Backlog link target kind "${targetKind}" is already owned by module "${moduleId}".`,
       extensionMayOnlyRegisterA: (moduleId: unknown, source: unknown) =>
         `Extension "${moduleId}" may only register a notification action provider for its own rows (source "${moduleId}"); got "${source}".`,
       notificationActionProviderForSource: (source: unknown, moduleId: unknown) =>
@@ -6711,10 +6432,6 @@ export const en = {
       modalSurfaceHasALauncher2: (id: unknown, letter: unknown) =>
         `Modal surface "${id}" has a launcher letter "${letter}"; it must be exactly one character.`,
       modalSurfaceHasALauncher3: (id: unknown) => `Modal surface "${id}" has a launcher without a Glyph component.`,
-      extensionCannotProvideTheBacklog: (moduleId: unknown) =>
-        `Extension "${moduleId}" cannot provide the Backlog reader; only the backlog module can.`,
-      theBacklogReaderIsAlready: (moduleId: unknown) =>
-        `The Backlog reader is already provided by module "${moduleId}".`,
       workspaceTypeIsNotRegistered: (typeId: unknown, moduleId: unknown) =>
         `Workspace type "${typeId}" is not registered by module "${moduleId}".`,
       extensionIsDisabled: (moduleId: unknown) => `Extension "${moduleId}" is disabled.`,
@@ -6727,11 +6444,6 @@ export const en = {
       globalSurface: 'Global surface',
       workspaceFileWatch: 'Workspace file watch',
       tabFocus: 'Tab focus',
-    },
-    // src/renderer/src/modules/backlog-module.ts
-    backlogModule: {
-      localWorkIntakeItemsBacked: 'Local work-intake items backed by backlog files and sidecar metadata.',
-      backlog: 'Backlog',
     },
     // src/renderer/src/modules/canvas-module.ts
     canvasModule: {
@@ -8364,149 +8076,11 @@ export const en = {
       lockNeverAutoPause: 'Lock — never auto-pause',
       unlockTerminalAllowAutomaticPausing: 'Unlock terminal — allow automatic pausing',
       lockTerminalNeverPauseAutomatically: 'Lock terminal — never pause automatically',
-      openBacklogItem: (title: unknown) => `Open Backlog item: ${title}`,
       agentCLI: 'Agent CLI "',
       isnTInstalled: '" isn\'t installed.',
       resumePausedAgentClickOr: 'Resume paused agent — click or type to resume',
       paused: 'Paused',
       clickOrTypeToResume: 'click or type to resume',
-    },
-    // src/renderer/src/components/panels/BacklogCreateDialog.tsx
-    backlogCreateDialog: {
-      newBacklogItem: 'New backlog item',
-      title: 'Title',
-      eGRealtimePresenceIndicators: 'e.g. Realtime presence indicators',
-      description: 'Description',
-      whatOutcomeDoesThisEnable: 'What outcome does this enable, or what is broken?',
-      size: 'Size',
-      itemSize: 'Item size',
-      priority: 'Priority',
-      itemPriority: 'Item priority',
-      couldnTCreateTheItem: 'Couldn’t create the item: ',
-      cancel: 'Cancel',
-      creating: 'Creating…',
-      createItem: 'Create item',
-    },
-    // src/renderer/src/components/panels/BacklogPanel.tsx
-    backlogPanel: {
-      active: 'Active',
-      allItems: 'All items',
-      epics: 'Epics',
-      quickWins: 'Quick wins',
-      strategicBets: 'Strategic bets',
-      deferCandidates: 'Defer candidates',
-      unestimated: 'Unestimated',
-      completed: 'Completed',
-      archived: 'Archived',
-      best: 'Best',
-      updatedAt: 'Updated at',
-      createdAt: 'Created at',
-      status: 'Status',
-      priority: 'Priority',
-      largestFirst: 'Largest first',
-      smallestFirst: 'Smallest first',
-      dependencyOrder: 'Dependency order',
-      noEpicFirst: 'No epic first',
-      none: 'None',
-      byEpic: 'By epic',
-      renameItem: 'Rename item',
-      fileName: 'File name',
-      rename: 'Rename',
-      deleteItem: 'Delete item?',
-      movesToTheTrash: (title: unknown) => `Moves “${title}” to the trash.`,
-      delete: 'Delete',
-      overrideLinkedStatus: 'Override linked status?',
-      theLinkedExecution: 'the linked execution',
-      linkedExecutions: (length: unknown) => `${length} linked executions`,
-      settingUnlinksTheLinkedWork: (value: unknown, value2: unknown) =>
-        `Setting “${value}” unlinks ${value2}. The linked work isn't deleted.`,
-      unlinkAndSet: (value: unknown) => `Unlink and set ${value}`,
-      unlink: (label: unknown) => `Unlink ${label}?`,
-      removesTheLinkOnlyThe: "Removes the link only. The linked agent or target isn't deleted.",
-      unlink2: 'Unlink',
-      newEpic: 'New epic',
-      epicTitle: 'Epic title',
-      create: 'Create',
-      refreshBacklog: 'Refresh backlog',
-      backlogActions: 'Backlog actions',
-      newItem: 'New item',
-      newBacklogItem: 'New backlog item',
-      change: 'Change',
-      useDefault: 'Use default',
-      backlog: 'Backlog',
-      searchBacklogItems: 'Search backlog items',
-      searchItems: 'Search items…',
-      clearBacklogSearch: 'Clear backlog search',
-      dismiss: 'Dismiss',
-      loadingBacklog: 'Loading backlog…',
-      backlogItems: 'Backlog items',
-      noWorkspaceFolder: 'No workspace folder',
-      openAProjectFolderTo: 'Open a project folder to use the backlog.',
-      backlogFolderNotFound: 'Backlog folder not found',
-      noBacklogFolder: 'No backlog folder',
-      isnTThereRightNow: (root: unknown) => `${root} couldn't be found.`,
-      createBacklogFolder: 'Create backlog folder',
-      useTheDefault: 'Use the default',
-      couldnTReadTheBacklog: 'Couldn’t read the backlog folder.',
-      backlogIsEmpty: 'Backlog is empty',
-      captureAnIdeaOrDrop: 'Capture an idea, or drop in a Markdown or HTML file.',
-      captureFirstItem: 'Capture first item',
-      selectAnItemToPreview: 'Select an item to preview.',
-      backToList: 'Back to list',
-      moreActions: 'More actions',
-      openInEditor: 'Open in editor',
-      revealInFiles: 'Reveal in Files',
-      copyPath: 'Copy path',
-      sendToAgent: 'Send to agent',
-      setStatus: 'Set status',
-      setPriority: 'Set priority',
-      size: 'Size',
-      setSize: 'Set size',
-      risk: 'Risk',
-      setRisk: 'Set risk',
-      markCompleted: 'Mark completed',
-      unstar: 'Unstar',
-      star: 'Star',
-      epicColor: 'Epic color',
-      rename2: 'Rename…',
-      archiveEpic: 'Archive epic',
-      archive: 'Archive',
-      delete2: 'Delete…',
-      openEpic: (title: unknown) => `Open epic ${title}`,
-      children: 'Children',
-      epic: 'Epic',
-      moveToEpic: 'Move to epic',
-      searchEpics: 'Search epics',
-      searchEpicIDOrName: 'Search epic ID or name…',
-      noEpicsYet: 'No epics yet.',
-      newEpic2: 'New epic…',
-      removeFromEpic: 'Remove from epic',
-      noDescriptionBeyondTheTitle: 'No description beyond the title yet.',
-      itemsCouldNotBeRead: (count: number) =>
-        `${count} ${count === 1 ? 'item' : 'items'} couldn’t be read and ${count === 1 ? 'is' : 'are'} not listed`,
-      duplicateIds: (count: number) =>
-        `${count === 1 ? 'A duplicate id' : 'Duplicate ids'} caused by concurrent edits — assign a new ID to one item:`,
-      blockedOfRemaining: (blocked: unknown, remaining: unknown) => `${blocked} of ${remaining} remaining blocked`,
-      backlogFolder: (root: unknown) => `Backlog folder: ${root}`,
-      chooseADifferentFolder: 'Choose a different folder',
-      chooseAFolder: 'Choose a folder…',
-      unableToUpdateBacklogMetadata: 'Unable to update Backlog metadata.',
-      scopeUnestimated: 'unestimated',
-      scopeCompleted: 'completed',
-      scopeArchived: 'archived',
-      scopeFiltered: 'filtered',
-      epicMissing: (slug: string) => `${slug} (missing)`,
-      couldNotReadTheBacklogFolderAt: (relativePath: string, message: string) =>
-        `Couldn’t read the backlog folder: ${relativePath}: ${message}`,
-      quickWins2: 'quick wins',
-      strategicBets2: 'strategic bets',
-      deferCandidates2: 'defer candidates',
-      unknownTime: 'Unknown time',
-      noEpic: 'No epic',
-      noBacklogFolderInThis: 'No backlog/ folder in this workspace yet.',
-      couldntReadTheBacklogFolder: 'Couldn’t read the backlog folder.',
-      backlogIsEmpty2: 'Backlog is empty.',
-      noItemsMatchTheCurrent: 'No items match the current view and search.',
     },
     // src/renderer/src/components/panels/ComposerAttachmentStrip.tsx
     composerAttachmentStrip: {
@@ -9367,87 +8941,6 @@ export const en = {
           'The desktop paired this phone as a different Tailscale device, so it no longer accepts it from this one. Pair again to continue.',
       },
     },
-    backlog: {
-      // mobile/src/features/backlog/BacklogFilterSheet.tsx
-      backlogFilterSheet: {
-        viewSortAndGroup: 'View, sort and group',
-        view: 'View',
-        sortBy: 'Sort by',
-        group: 'Group',
-      },
-      // mobile/src/features/backlog/BacklogItemDetailScreen.tsx
-      backlogItemDetailScreen: {
-        backlog: 'Backlog',
-        item: 'Item',
-        notInTheLatestSync: 'Not in the latest sync. Pull to refresh.',
-        epic: 'Epic',
-        updated: 'Updated ',
-        excerpt: 'Excerpt',
-        noExcerptOpenItOn: 'No excerpt. Open it on the desktop.',
-        triage: 'Triage',
-        type: 'Type',
-        difficulty: 'Difficulty',
-        criticality: 'Criticality',
-        updating: 'Updating…',
-        markReady: 'Mark ready',
-        moveBackToIdea: 'Move back to idea',
-        backlogActionsArenTAvailable: 'Backlog actions aren’t available in this session.',
-      },
-      // mobile/src/features/backlog/backlogLogic.ts
-      backlogLogic: {
-        backlogUnavailable: 'Backlog unavailable',
-        loadingBacklog: 'Loading backlog',
-        fetchingBacklogItemsFromYour: 'Fetching backlog items from your desktop.',
-        noBacklogForThisProject: 'No backlog for this project',
-        theDesktopSentNoBacklog: (projectName: unknown) =>
-          `The desktop sent no backlog for ${projectName}. Try another project in the header.`,
-        noBacklogItems: 'No backlog items',
-        hasNoneYetAddThem: (projectName: unknown) =>
-          `${projectName} has none yet. Add them under backlog/ on the desktop, or switch project.`,
-        addItemsUnderBacklogOn: "Add items under backlog/ on the desktop and they'll show here.",
-        idea: 'Idea',
-        ready: 'Ready',
-        inProgress: 'In progress',
-        needsInput: 'Needs input',
-        completed: 'Completed',
-        archived: 'Archived',
-        active: 'Active',
-        allItems: 'All items',
-        epics: 'Epics',
-        quickWins: 'Quick wins',
-        strategicBets: 'Strategic bets',
-        deferCandidates: 'Defer candidates',
-        unestimated: 'Unestimated',
-        best: 'Best',
-        recentlyUpdated: 'Recently updated',
-        recentlyCreated: 'Recently created',
-        status: 'Status',
-        priority: 'Priority',
-        largestFirst: 'Largest first',
-        smallestFirst: 'Smallest first',
-        none: 'None',
-        byEpic: 'By epic',
-      },
-      // mobile/src/features/backlog/BacklogRow.tsx
-      backlogRow: {
-        opensTheItem: 'Opens the item',
-      },
-      // mobile/src/features/backlog/BacklogScreen.tsx
-      backlogScreen: {
-        searchBacklog: 'Search backlog',
-        searchTitleIdExcerpt: 'Search title, id, excerpt',
-        filtersActive: 'Filters, active',
-        filters: 'Filters',
-        backlog: 'Backlog',
-        opensTheEpic: 'Opens the epic',
-        epic: (title: unknown, value: unknown) => `Epic ${title}${value}`,
-        loadingBacklog: 'Loading backlog',
-        noMatches: 'No matches',
-        noItemsMatchClearThe: 'No items match. Clear the search or filters.',
-        tryAgain: 'Try again',
-        noEpic: 'No epic',
-      },
-    },
     canvas: {
       // mobile/src/features/canvas/CanvasBoardScreen.tsx
       canvasBoardScreen: {
@@ -9511,18 +9004,6 @@ export const en = {
         couldNotCopyToThe: 'Could not copy to the clipboard.',
       },
       document: {
-        // mobile/src/components/document/DocumentModeToggle.tsx
-        documentModeToggle: {
-          document: 'Document',
-          hTMLPreview: 'HTML preview',
-        },
-        // mobile/src/components/document/DocumentView.tsx
-        documentView: {
-          thisDocumentIsEmpty: 'This document is empty.',
-          source: (title: unknown) => `${title} source`,
-          notOpenedDocumentsOnlyOpen: 'Not opened — documents only open web and email links.',
-          notOpenedThePreviewSandbox: 'Not opened — the preview sandbox does not follow links.',
-        },
         // mobile/src/components/document/MarkdownDocument.tsx
         markdownDocument: {
           quote: (n: unknown) => `Quote ${n}`,
@@ -9608,15 +9089,9 @@ export const en = {
             aShapePerToneNever: 'A shape per tone, never a dot. Working is the working mark.',
             agentCharacters: 'Agent characters',
             everyDrawingInEveryState: 'Every drawing in every state; the season picks one per agent.',
-            backlogType: 'Backlog type',
-            epicRollsUpWorkThe: 'Epic rolls up work; the rest are leaves.',
-            triage: 'Triage',
-            unsetReadsAsACalm: 'Unset reads as a calm dash, never a warning.',
             chromeTabs: 'Chrome — tabs',
             mutedAtRestOneAccent: 'Muted at rest, one accent when active.',
-            backlog: 'Backlog',
             settings: 'Settings',
-            backlogActive: 'Backlog · active',
             settingsActive: 'Settings · active',
             chromeControls: 'Chrome — controls',
             chevronUp: 'Chevron up',
@@ -9634,32 +9109,7 @@ export const en = {
             skillMarks: 'Skill marks',
             aWordInTheName: 'A word in the name picks a glyph; a name no word matches is hashed to a quieter shape.',
             working: 'working',
-            unset: 'unset',
           },
-        },
-        // mobile/src/components/glyphs/Triage.tsx
-        triage: {
-          size: (value: unknown) => `Size ${value}`,
-          sizeUnestimated: 'Size unestimated',
-          noPrioritySet: 'No priority set',
-          extraSmall: 'Extra small',
-          small: 'Small',
-          medium: 'Medium',
-          large: 'Large',
-          extraLarge: 'Extra large',
-          low: 'Low',
-          normal: 'Normal',
-          high: 'High',
-          critical: 'Critical',
-          priority: (level: string) => `Priority ${level}`,
-        },
-        // mobile/src/components/glyphs/BacklogTypeGlyph.tsx
-        backlogTypeGlyph: {
-          epic: 'Epic',
-          feature: 'Feature',
-          bug: 'Bug',
-          mockup: 'Mockup',
-          spike: 'Spike',
         },
         // mobile/src/components/glyphs/lifecycleTone.ts
         lifecycleTone: {
@@ -10797,13 +10247,7 @@ export const en = {
       // mobile/src/navigation/SessionDataProvider.tsx
       sessionDataProvider: {
         theDesktopDidNotAnswer: "The desktop didn't respond.",
-        backlogUpdate: 'Backlog update',
-        backlogItemUpdatedOnDesktop: 'Backlog item updated on desktop.',
-        reconnectToADesktopSession: 'Reconnect to a desktop session before submitting commands.',
-        failed: (label: string) => `${label} failed.`,
         theDesktopDidNotAnswer2: 'The desktop did not answer.',
-        desktopRejectedTheBacklogUpdate: 'Desktop rejected the backlog update.',
-        thisDeviceIsntPairedFor: "This device isn't paired for that action. Re-pair it with your desktop to enable it.",
       },
     },
     notices: {
@@ -10901,25 +10345,6 @@ export const en = {
       outsideView: 'A component of a surface panel is drawn outside its view.',
     },
     projects: {
-      // mobile/src/features/projects/ProjectControl.tsx
-      projectControl: {
-        on: (desktopName: unknown) => ` on ${desktopName}`,
-        switchProjectCurrent: (projectName: unknown, value: unknown) =>
-          `Switch project. Current: ${projectName}${value}`,
-        opensTheProjectSwitcher: 'Opens the project switcher',
-        desktop: (desktopName: unknown) => `, desktop: ${desktopName}`,
-        project: (projectName: unknown, value: unknown) => `Project: ${projectName}${value}`,
-        projects: 'Projects',
-        noProjectsYetPullTo: 'No projects yet. Pull to refresh.',
-        starred: 'Starred',
-        allProjects: 'All projects',
-        desktop2: 'Desktop',
-        switchesTheWholeAppTo: 'Switches the whole app to this project',
-        unstar: (name: unknown) => `Unstar ${name}`,
-        star: (name: unknown) => `Star ${name}`,
-        noProject: 'No project',
-        notOnThePairedDesktop: 'Not on the paired desktop',
-      },
       // mobile/src/features/projects/worktreeProjectLogic.ts
       worktreeProjectLogic: {
         noProject: 'No project',
@@ -11188,7 +10613,6 @@ export const en = {
         noScopes: 'no scopes',
         chats: 'chats',
         chatsReading: 'chats (reading)',
-        backlog: 'backlog',
         encryptedOnThisDevice: 'Encrypted on this device',
         protocolVersionAndScopes: (version: unknown, scopes: string) => `BuildDog ${version} · ${scopes}`,
       },
@@ -11420,10 +10844,6 @@ export const en = {
       workspacesAgentsBranchesAndFiles: 'Workspaces, agents, branches and files.',
       operateWorkspaces: 'Operate workspaces',
       launchAgentsAndOpenWorkspaces: 'Launch agents and open workspaces.',
-      viewBacklog: 'View backlog',
-      itemsEpicsAndTriage: 'Items, epics and triage.',
-      operateBacklog: 'Operate backlog',
-      editAssignAndSetStatus: 'Edit, assign and set status.',
       viewConversations: 'View conversations',
       readChatTranscriptsToolDetails: 'Read chat transcripts, tool details and diffs.',
       operateConversations: 'Operate conversations',
@@ -11868,7 +11288,6 @@ export const en = {
       panel: (title: unknown) => `${title} panel`,
       topBarControls: (count: number) => `${count} ${count === 1 ? 'top-bar control' : 'top-bar controls'}`,
       commands: (count: number) => `${count} ${count === 1 ? 'command' : 'commands'}`,
-      backlogActions: (count: number) => `${count} ${count === 1 ? 'Backlog action' : 'Backlog actions'}`,
       fileActions: (count: number) => `${count} ${count === 1 ? 'file action' : 'file actions'}`,
       agentTools: (count: number) => `${count} ${count === 1 ? 'agent tool' : 'agent tools'}`,
     },
@@ -13483,17 +12902,6 @@ export const en = {
       runningInTheBackgroundTooltip: (sessions: string, gateway: string) =>
         `BuildDog — running in the background · ${sessions} · ${gateway}`,
     },
-    backlog: {
-      // src/shared/backlog/durable-links.ts
-      durableLinks: {
-        pullRequest: (repoLabel: string | undefined) => (repoLabel ? `Pull request (${repoLabel})` : 'Pull request'),
-      },
-      // src/shared/backlog/epics.ts
-      epics: {
-        noEpic: 'No epic',
-        unknownEpic: 'Unknown epic',
-      },
-    },
     // src/shared/browser-devices.ts
     browserDevices: {
       iPhoneSE: 'iPhone SE',
@@ -14827,10 +14235,6 @@ export const en = {
       thisCopyOfBuildDogIs:
         'This copy of BuildDog is older than this app and does not serve skills, design systems or cards. Update it to use them here.',
     },
-    // src/renderer/src/studio/backlog.ts
-    backlog: {
-      thisCopyOfBuildDogDoes: 'This copy of BuildDog does not serve its backlogs to this window.',
-    },
     // src/renderer/src/studio/chatStores.ts
     chatStores: {
       thisCopyOfBuildDogDoes: 'This copy of BuildDog does not keep usage limits, usage reports or imports.',
@@ -15942,8 +15346,6 @@ export const en = {
       // src/server/rpc/studio-phone-reads.ts
       studioPhoneReads: {
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-        aBacklogOnAnSSH: 'A backlog on an SSH machine is not served from here yet.',
-        thatFolderIsNotOne: 'That folder is not one of the projects BuildDog holds.',
       },
       // src/server/rpc/studio-rpc-connection.ts
       studioRpcConnection: {
@@ -16446,12 +15848,6 @@ export const en = {
       agentSettingsDomain: {
         onlyACheckoutOnThis: 'Only a checkout on this computer can be read.',
         theDraftWasStopped: 'The draft was stopped.',
-      },
-    },
-    backlog: {
-      // src/server/backlog/backlog-domain.ts
-      backlogDomain: {
-        thatProjectIsNotOn: 'That project is not on this machine.',
       },
     },
     bootstrap: {
@@ -17054,8 +16450,6 @@ export const en = {
       codeEditor: 'Code Editor',
       toggleGitPanel: 'Toggle Git panel',
       gitPanel: 'Git Panel',
-      toggleBacklog: 'Toggle backlog',
-      backlog: 'Backlog',
       showSubagents: 'Show subagents',
       subagents: 'Subagents',
       toggleCanvas: 'Toggle canvas',
@@ -17140,13 +16534,6 @@ export const en = {
     // src/renderer/src/components/ui/Drawer.tsx
     drawer: {
       close: (title: unknown) => `Close ${title}`,
-    },
-    // src/renderer/src/components/ui/FilePreviewPane.tsx
-    filePreviewPane: {
-      back: 'Back',
-      openInEditorTab: 'Open in editor tab',
-      openInEditor: 'Open in editor',
-      closePreview: 'Close preview',
     },
     // src/renderer/src/components/ui/FileTree.tsx
     fileTree: {
@@ -17551,14 +16938,6 @@ export const en = {
     },
   },
   utils: {
-    // src/renderer/src/utils/agentBacklogLinks.ts
-    agentBacklogLinks: {
-      agentUnavailable: 'Agent unavailable',
-      thisBacklogLinkDoesNot: 'This Backlog link does not point at a valid agent.',
-      couldnTOpenThisItem: "Couldn't open this item's agent terminal. It may be closed.",
-      agentLinkTargetIsMalformed: 'Agent link target is malformed.',
-      thisAgentIsNoLonger: 'This agent is no longer open.',
-    },
     // src/renderer/src/utils/altClickLinks.ts
     altClickLinks: {
       couldNotOpenTheLink: 'Could not open the link',
@@ -17566,11 +16945,6 @@ export const en = {
     // src/renderer/src/utils/attachedFiles.ts
     attachedFiles: {
       file: 'File',
-    },
-    // src/renderer/src/utils/backlogAgentHandoff.ts
-    backlogAgentHandoff: {
-      couldNotLinkBacklogItem: 'Could not link Backlog item to agent',
-      handedOffToButThe: (name: unknown) => `Handed off to ${name}, but the Backlog link wasn't saved.`,
     },
     // src/renderer/src/utils/chatWorktreeRestore.ts
     chatWorktreeRestore: {
@@ -17823,7 +17197,6 @@ export const en = {
       copyPath: 'Copy path',
       openInEditor: 'Open in editor',
       openInPopOutWindow: 'Open in pop-out window',
-      openInBacklog: 'Open in Backlog',
     },
     // src/renderer/src/utils/undeliveredPrompt.ts
     undeliveredPrompt: {
@@ -17857,47 +17230,6 @@ export const en = {
       thisEvening: 'This evening',
       tomorrow: 'Tomorrow',
       nextWeek: 'Next week',
-    },
-    // src/renderer/src/utils/backlogTriage.ts
-    backlogTriage: {
-      difficultyWords: {
-        xs: 'Extra small',
-        s: 'Small',
-        m: 'Medium',
-        l: 'Large',
-        xl: 'Extra large',
-      },
-      criticalityLabels: {
-        low: 'Low',
-        normal: 'Normal',
-        high: 'High',
-        critical: 'Critical',
-      },
-      riskLabels: {
-        low: 'Low',
-        normal: 'Normal',
-        high: 'High',
-      },
-      typeLabels: {
-        epic: 'Epic',
-        feature: 'Feature',
-        bug: 'Bug',
-        mockup: 'Mockup',
-        spike: 'Spike',
-      },
-    },
-    // src/renderer/src/utils/backlogLinks.ts
-    backlogLinks: {
-      statusWords: {
-        pending: 'Not started',
-        active: 'Active',
-        completed: 'Completed',
-        canceled: 'Canceled',
-        failed: 'Failed',
-        unknown: 'Unavailable',
-      },
-      noEnabledProviderFor: (kind: string) => `No enabled provider for ${kind}.`,
-      couldNotPersistBacklogLinkStatus: 'Could not persist Backlog link status.',
     },
     // src/renderer/src/utils/folderRoles.ts
     folderRoles: {
@@ -18184,8 +17516,6 @@ export const en = {
         letAnyAgentSearchAnd: 'Let any agent search and update your tracker.',
         releaseDashboard: 'Release dashboard',
         openPRsAndCIStatus: 'Open PRs and CI status across projects.',
-        breakItDown: 'Break it down',
-        splitABacklogItemInto: 'Split a Backlog item into smaller ones.',
         sketchPad: 'Sketch pad',
         drawDiagramsOnThisDesktop: 'Draw quick diagrams in this desktop’s window.',
         aReleaseChecklistPanel:
@@ -18207,7 +17537,6 @@ export const en = {
         topBar: 'Top bar',
         mCPTools: 'MCP tools',
         pageInExtensions: 'Page in Extensions',
-        backlogAction: 'Backlog action',
         panel: 'Panel',
         agentHooks: 'Agent hooks',
         editor: 'Editor',
@@ -18222,8 +17551,6 @@ export const en = {
           "MCP tools any agent can call to search my team's issue tracker and add a comment to an issue.",
         aFullPageOpenedFrom:
           'A full page, opened from the Extensions page, that shows open pull requests and CI status for every project I have open.',
-        aBacklogItemActionThat:
-          'A Backlog item action that starts a chat to split the item into smaller items, each one a day of work or less.',
         aScratchpadPanelForEach:
           'A scratchpad panel for each project that keeps my notes between sessions and lets me paste a note into a chat.',
         aPanelDrawnWithBuildDogs:
@@ -18566,7 +17893,7 @@ export const en = {
       },
       // src/renderer/src/components/workspace/agentComposer/SkillsAndMcpsPicker.tsx
       skillsAndMcpsPicker: {
-        builtInBacklogAutomationsTerminals: 'Built-in: backlog, automations, terminals, browser',
+        builtInAutomationsTerminals: 'Built-in: automations, terminals, browser',
         skills: 'Skills',
         mCPServers: 'MCP servers',
         browse: 'Browse',
@@ -18633,7 +17960,6 @@ export const en = {
         reviewTheAppForSecurity: 'Review the app for security holes',
         findTheUntestedPaths: 'Find the untested paths',
         huntFlakyTests: 'Hunt flaky tests',
-        triageTheBacklog: 'Triage the backlog',
         checkTheDocsAgainstThe: 'Check the docs against the code',
         auditDependencies: 'Audit dependencies',
       },
@@ -18745,8 +18071,6 @@ export const en = {
     extensionDoorRows: {
       design: 'Design',
       designSummary: 'Design systems, rendered from disk',
-      backlog: 'Backlog',
-      backlogSummary: 'What is planned for this project',
     },
     globalSurface: {
       design: {
@@ -19839,7 +19163,6 @@ export const en = {
         files: 'Files',
         diff: 'Diff',
         git: 'Git',
-        backlog: 'Backlog',
         canvas: 'Canvas',
         library: 'Library',
         document: 'Document',

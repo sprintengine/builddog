@@ -608,7 +608,6 @@ export function isApprovalPathInGitDirectory(path: string, root: string): boolea
 // and on the tool as either spelling, since some CLIs rewrite the dot.
 export const AGENT_LAUNCHING_GATEWAY_TOOLS: ReadonlySet<string> = new Set([
   'agent.launch',
-  'backlog.work',
   'conversation.create',
   'schedule.create',
   'schedule.run',

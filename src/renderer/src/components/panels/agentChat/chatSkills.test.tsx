@@ -41,7 +41,7 @@ const commands: ConversationCommand[] = [
   { name: 'run', source: 'skill', description: 'Launch the app and see the change working' },
   { name: 'github:file-pr', source: 'skill', description: 'Open a pull request that leads with the problem' },
   { name: 'github:babysit-pr', source: 'skill', description: 'Watch CI until it is merged' },
-  { name: 'backlog', source: 'skill', description: 'Work the backlog' },
+  { name: 'changelog', source: 'skill', description: 'Write the changelog' },
   { name: 'deploy', source: 'custom' },
 ]
 
@@ -50,7 +50,7 @@ function inventorySkill(overrides: Partial<WorkspaceSkill>): WorkspaceSkill {
 }
 
 const inventory: WorkspaceSkill[] = [
-  inventorySkill({ id: 'backlog', name: 'backlog', source: 'builtin' }),
+  inventorySkill({ id: 'changelog', name: 'changelog', source: 'builtin' }),
   inventorySkill({
     id: 'dataviz',
     name: 'dataviz',
@@ -66,7 +66,7 @@ test('the card lists the CLI’s skills, labelled where the app installed them, 
     ['run', null, false],
     ['github:file-pr', null, false],
     ['github:babysit-pr', null, false],
-    ['backlog', 'BuildDog', false],
+    ['changelog', 'BuildDog', false],
     ['dataviz', 'acme/skills', true],
   ])
 })
@@ -164,7 +164,7 @@ test('every skill shows grouped by where it comes from, the person’s own first
   // A long list with a search: it keeps the conversation's width.
   expect(card()!.dataset.chatPillCard).toBe('')
   expect(headings()).toEqual(['Your skills', 'acme/skills', 'BuildDog', 'github'])
-  expect(rows()).toEqual(['run', 'dataviz', 'backlog', 'github:babysit-pr', 'github:file-pr'])
+  expect(rows()).toEqual(['run', 'dataviz', 'changelog', 'github:babysit-pr', 'github:file-pr'])
   // The plugin's group names the plugin, so its rows show the skill's own name.
   expect(host.querySelector('[data-chat-skill="github:file-pr"]')?.textContent).toContain('file-pr')
   expect(host.querySelector('[data-chat-skill="github:file-pr"]')?.textContent).not.toContain('github:')
@@ -223,8 +223,8 @@ test('search matches names and descriptions, and says so when nothing matches', 
 test('clicking a skill picks it, and a chip does too', () => {
   rememberSkillUse('run', 1)
   const { onPick } = renderCard()
-  act(() => host.querySelector<HTMLElement>('[data-chat-skill="backlog"]')!.click())
-  expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'backlog' }))
+  act(() => host.querySelector<HTMLElement>('[data-chat-skill="changelog"]')!.click())
+  expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'changelog' }))
   act(() => host.querySelector<HTMLElement>('[data-chat-skill-recent="run"]')!.click())
   expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'run' }))
 })

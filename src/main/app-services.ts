@@ -247,8 +247,8 @@ export function createAppServices(
   // The skill installer a launch's skill-at-spawn uses (terminalLaunchPreparation).
   // Reads loaded CLI plugins to compute native targets.
   const builtinSkillManager = agentServices.builtinSkills
-  // The process-wide `ensureSkillInstalled` — the one the launch boundary,
-  // the Backlog action and `MainHost.ensureSkillInstalled` all call — must use
+  // The process-wide `ensureSkillInstalled` — the one the launch boundary
+  // and `MainHost.ensureSkillInstalled` both call — must use
   // THIS manager, the only one that knows the installed CLI plugins and can
   // therefore compute the `all-native` fan-out.
   setDefaultSkillManager(builtinSkillManager)
@@ -956,8 +956,7 @@ export function createAppServices(
   browserManager.onUnregister((tabId) => browserRecorder.tabClosed(tabId))
 
   // The Canvas pane's main half. It owns the `.excalidraw` files under a
-  // workspace root — the SAME root the browser sidecar and the backlog resolve
-  // against — and it is the only writer of them: the tab commits through it and
+  // workspace root — the SAME root the browser sidecar resolves against — and it is the only writer of them: the tab commits through it and
   // the `canvas.*` tools call it directly, so a board has one merge and one
   // revision however it was edited. The hidden worker window behind it is built
   // lazily on the first call that needs a DOM and disposed when it goes idle.

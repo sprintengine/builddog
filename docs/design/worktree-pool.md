@@ -103,8 +103,8 @@ were settled:
     worktree goes through: after the lease, or after the fresh worktree made
     because the pool declined (full, held by another BuildDog, off), which is the
     worktree that needs it most. New chat, the tab strip's worktree spawn and
-    scheduled runs wait for it. A gateway call does not: `agent.launch`,
-    `backlog.work` and `conversation.create` answer while it runs, because the
+    scheduled runs wait for it. A gateway call does not: `agent.launch`
+    and `conversation.create` answer while it runs, because the
     caller's client gives up on a call long before an install ends and a retry
     would be a second agent in a second worktree. `agent.launch` answers with
     the agent's id and state `installing_dependencies`, which `agent.status`

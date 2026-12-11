@@ -46,20 +46,8 @@ export {
   type MachineKind,
 } from "./machineMarks";
 
-export { BacklogTypeGlyph, BACKLOG_TYPE_LABEL, type BacklogType } from "./BacklogTypeGlyph";
-
 // A file attached to a message, by kind: the desktop's office-kind marks.
 export { FileTypeGlyph } from "./FileTypeGlyph";
-
-export {
-  CriticalityBars,
-  DifficultyLabel,
-  CRITICALITY_LABEL,
-  DIFFICULTY_LABEL,
-  DIFFICULTY_WORD,
-  type BacklogCriticality,
-  type BacklogDifficulty,
-} from "./Triage";
 
 export {
   AppearanceIcon,
@@ -94,7 +82,6 @@ export {
 } from "./AppGlyphs";
 
 export {
-  BacklogIcon,
   BoltIcon,
   ClaudeMark,
   ChevronIcon,

@@ -63,10 +63,10 @@ test('a name is the sidebar’s title, and the prompt’s first line is when the
 })
 
 test('a draft’s name and tag are trimmed text of a bounded length, absent when not named', () => {
-  const named = validateScheduledAgentDraft({ ...draft(), name: ' Morning triage ', tag: 'backlog/240.md' }, NOW)
+  const named = validateScheduledAgentDraft({ ...draft(), name: ' Morning triage ', tag: 'changelog/240.md' }, NOW)
   assert.ok(named.ok)
   assert.equal(named.draft.name, 'Morning triage')
-  assert.equal(named.draft.tag, 'backlog/240.md')
+  assert.equal(named.draft.tag, 'changelog/240.md')
   const plain = validateScheduledAgentDraft(draft(), NOW)
   assert.ok(plain.ok)
   assert.equal('name' in plain.draft, false)

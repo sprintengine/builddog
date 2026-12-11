@@ -23,7 +23,6 @@ const thirdParty: CapabilityManifest = {
     'storage:own',
     'secrets:own',
     'conversation:own',
-    'backlog:read',
     'usage:read',
     'providers:read',
     'limits:read',
@@ -186,7 +185,6 @@ test('a third-party module switched off reaches no service through the host or t
     secrets: 'set',
     storage: 'get',
     chats: 'list',
-    backlog: 'list',
     usage: 'query',
     limits: 'get',
     workspace: 'create',
@@ -204,7 +202,6 @@ test('a third-party module switched off reaches no service through the host or t
     secrets: serviceTokens.ModuleSecretsServiceToken,
     storage: serviceTokens.ModuleStorageToken,
     chats: serviceTokens.ConversationModuleServiceToken,
-    backlog: serviceTokens.BacklogModuleServiceToken,
     usage: serviceTokens.UsageModuleServiceToken,
     limits: serviceTokens.UsageLimitsModuleServiceToken,
     workspace: serviceTokens.WorkspaceServiceToken,
@@ -284,7 +281,6 @@ test('every SDK-published token key is on the third-party allow-list', () => {
     serviceTokens.ConversationModuleServiceToken,
     serviceTokens.ModuleSecretsServiceToken,
     serviceTokens.GitHubModuleServiceToken,
-    serviceTokens.BacklogModuleServiceToken,
     serviceTokens.UsageModuleServiceToken,
     serviceTokens.UsageLimitsModuleServiceToken,
     serviceTokens.ActivityModuleServiceToken,
@@ -294,7 +290,7 @@ test('every SDK-published token key is on the third-party allow-list', () => {
   ]) {
     assert.ok(THIRD_PARTY_SERVICE_KEYS.has(token.key), token.key)
   }
-  assert.equal(THIRD_PARTY_SERVICE_KEYS.size, 15)
+  assert.equal(THIRD_PARTY_SERVICE_KEYS.size, 14)
 })
 
 test('a third-party module needs tools:contribute to register MCP tools', () => {

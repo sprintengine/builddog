@@ -104,7 +104,7 @@ test('paneKinds', async () => {
     const canvas = STATIC_PANE_KINDS.find((kind) => kind.kind === 'canvas')
     assert.ok(canvas, 'the pane offers a Canvas kind')
     assert.equal(canvas.label, 'Canvas')
-    assert.equal(canvas.letter, 'C', 'C was free — Browser has B and Backlog has L')
+    assert.equal(canvas.letter, 'C', 'C was free — Browser has B')
     assert.equal(canvas.moduleId, 'canvas')
     assert.equal(paneKindDefinition('canvas').label, 'Canvas', 'and a tab with no title reads as its kind')
 
@@ -121,7 +121,6 @@ test('paneKinds', async () => {
     assert.equal(paneKindRetainsPanel('files'), false, 'and the panel kinds still mount only while showing')
     assert.equal(paneKindRetainsPanel('git'), false)
     assert.equal(paneKindRetainsPanel('diff'), false)
-    assert.equal(paneKindRetainsPanel('backlog'), false)
   }
 
   console.log('pane kinds composition tests passed')

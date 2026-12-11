@@ -14,11 +14,11 @@
 //   • SurfaceRail — the internal list rail: list semantics (role="list"), a
 //       status glyph + title + state line per row, ↑/↓ + j/k keyboard navigation,
 //       the "New …" affordance at the top, an optional leading project lens, and
-//       an optional search + filter row (the Backlog toolbar idiom). The rail's
+//       an optional search + filter row. The rail's
 //       CONTENT is the surface's; since the context-rail swap its COLUMN is the app
 //       sidebar's, which the surface's rail replaces while the door is open.
 //   • SurfaceRailHeader — that rail's pinned head on its own, for the door whose
-//       rows are too rich to be SurfaceRailRows (Backlog) but whose head is the
+//       rows are too rich to be SurfaceRailRows but whose head is the
 //       same head. New-at-top and one narrowing glyph is a cross-door contract,
 //       so it lives in exactly one place.
 
@@ -243,7 +243,7 @@ export interface SurfaceRailRow {
   overlay?: React.ReactNode
 }
 
-/** The rail's optional search field — the same idiom as the Backlog toolbar.
+/** The rail's optional search field.
  *  Controlled: the rail draws the field and reports keystrokes, and the door
  *  narrows its own `rows`. */
 export interface SurfaceRailSearch {
@@ -285,8 +285,8 @@ export interface SurfaceRailNewAffordance {
   selected?: boolean
   /** Invoked on activate; `anchor` is the button's bottom-left, for popover hosts. */
   onActivate: (anchor: { x: number; y: number }) => void
-  /** There is nowhere to create into — the Backlog door with no project open,
-   *  whose picker would otherwise open with no projects in it. Inert and marked
+  /** There is nowhere to create into — a door with no project open, whose
+   *  picker would otherwise open with no projects in it. Inert and marked
    *  as such, never a control that opens an empty menu. */
   disabled?: boolean
 }
@@ -309,10 +309,8 @@ export interface SurfaceRailGroup {
  * The rail's pinned head: the `New …` row, then search beside one filter glyph.
  *
  * Factored out of `SurfaceRail` for the doors whose LIST cannot be a
- * `SurfaceRailRow[]` — the Backlog door's rail is its own listbox, because its
- * rows carry epic identity paint, a collapsible group header with a progress
- * roll-up, and a project tag that no title/state-line row can hold. Its head is
- * still this head: New-at-top and one narrowing glyph beside the search is a
+ * `SurfaceRailRow[]`, because its rows hold more than a title and a state
+ * line. Its head is still this head: New-at-top and one narrowing glyph beside the search is a
  * cross-door contract, and copying thirty lines of it into a fourth
  * door is precisely the drift this module was created to stop.
  *
@@ -534,10 +532,10 @@ export function SurfaceRail({
   newAffordance?: SurfaceRailNewAffordance
   /** The project lens. It is NOT a visible control of its own: it is folded
    *  into the filter glyph's menu as the leading group, labelled "Project"
-   *  (the Backlog toolbar idiom), so it shows only beside a `search`. Omit on
+   *  so it shows only beside a `search`. Omit on
    *  a door with nothing to scope by. */
   scope?: SurfaceRailScope
-  /** Search over the rows, rendered above the list (the Backlog toolbar idiom).
+  /** Search over the rows, rendered above the list.
    *  The rail never filters: the door narrows `rows` from `search.value`. */
   search?: SurfaceRailSearch
   /** Filter glyph beside the search field, opening `scope` (as "Project")

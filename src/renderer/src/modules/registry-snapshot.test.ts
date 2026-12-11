@@ -44,7 +44,6 @@ test('registry-snapshot', async () => {
     | 'settingsSections'
     | 'commands'
     | 'topBarItems'
-    | 'backlogItemActions'
 
   function registryOf(entries: Array<{ kind: SurfaceKind; id: string; moduleId: string }>): ModuleSurfaceRegistry {
     const of = (kind: SurfaceKind): Array<{ id: string; moduleId: string }> =>
@@ -56,7 +55,6 @@ test('registry-snapshot', async () => {
       getSettingsSections: () => of('settingsSections'),
       getModuleCommands: () => of('commands'),
       getTopBarItems: () => of('topBarItems'),
-      getBacklogItemActions: () => of('backlogItemActions'),
     }
   }
 

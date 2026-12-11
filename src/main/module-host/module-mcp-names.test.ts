@@ -11,7 +11,7 @@ import { createMainKernel } from './main-host'
 // tool used to be a warning in the diagnostics log while the module's tool was
 // silently never served; it is a registration error now, naming the core tool.
 
-const CORE = ['backlog.list', 'workspace.create', 'conversation.create']
+const CORE = ['workspace.list', 'workspace.create', 'conversation.create']
 
 function manifest(id: string): CapabilityManifest {
   return {
@@ -40,10 +40,10 @@ function tool(name: string, answer = name): McpToolRegistration {
 // Every name these tests register, declared as extension.json would, so what
 // is exercised here is the naming rules rather than the declaration rule.
 const DECLARED = [
-  'backlog_list',
+  'workspace_list',
   'workspace.create',
   'terminal_run',
-  'backlog.extra',
+  'schedule.extra',
   'decisions.record',
   'decisions_record',
   'notes.add',
@@ -60,7 +60,7 @@ function kernel() {
 }
 
 test('the wire name is what an MCP client files the tool under', () => {
-  assert.equal(mcpToolWireName('backlog.list'), 'backlog_list')
+  assert.equal(mcpToolWireName('workspace.list'), 'workspace_list')
   assert.equal(mcpToolWireName(' Decisions.Record '), 'decisions_record')
 })
 
@@ -69,8 +69,8 @@ test('a module tool named like a core tool is refused, naming the core tool', ()
     () =>
       kernel()
         .hostFor('decision-log')
-        .registerMcpTools([tool('backlog_list')]),
-    /collides with the core gateway tool "backlog\.list"/,
+        .registerMcpTools([tool('workspace_list')]),
+    /collides with the core gateway tool "workspace\.list"/,
   )
   assert.throws(
     () =>
@@ -95,32 +95,25 @@ test("a name in one of the shell's own families is refused", () => {
 })
 
 test('a name in a family that Studio keeps for its own tools is refused, though this server serves none of it', () => {
-  // A WSL server serves no backlog, scheduled agents or marketplace tools of
-  // its own: the desktop offers it those, and a server that served one tool
-  // of such a family itself would refuse the desktop's whole family.
-  for (const name of [
-    'backlog.extra',
-    'backlog_extra',
-    'backlog_work',
-    'schedule.peek',
-    'marketplace',
-    'Marketplace.Peek',
-  ])
-    assert.match(coreMcpToolConflict(name, []) ?? '', /^(backlog|schedule|marketplace)\.\*$/u, name)
-  assert.equal(coreMcpToolConflict('backlogs.extra', []), null)
+  // A WSL server serves no scheduled agents or marketplace tools of its own:
+  // the desktop offers it those, and a server that served one tool of such a
+  // family itself would refuse the desktop's whole family.
+  for (const name of ['schedule.extra', 'schedule_extra', 'schedule.peek', 'marketplace', 'Marketplace.Peek'])
+    assert.match(coreMcpToolConflict(name, []) ?? '', /^(schedule|marketplace)\.\*$/u, name)
+  assert.equal(coreMcpToolConflict('schedules.extra', []), null)
   assert.equal(coreMcpToolConflict('notes.add', []), null)
   assert.throws(
     () =>
       kernel()
         .hostFor('decision-log')
-        .registerMcpTools([tool('backlog.extra')]),
-    /collides with the core gateway tool "backlog\.\*"; core tool names and families are reserved/,
+        .registerMcpTools([tool('schedule.extra')]),
+    /collides with the core gateway tool "schedule\.\*"; core tool names and families are reserved/,
   )
 })
 
 test('a refused batch registers none of its tools', () => {
   const host = kernel()
-  assert.throws(() => host.hostFor('decision-log').registerMcpTools([tool('decisions.record'), tool('backlog_list')]))
+  assert.throws(() => host.hostFor('decision-log').registerMcpTools([tool('decisions.record'), tool('workspace_list')]))
   assert.deepEqual(host.mcpToolRegistrations(), [])
 })
 

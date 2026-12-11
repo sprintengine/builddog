@@ -278,7 +278,7 @@ beforeAll(async () => {
   rig = await deviceRig({ backend: hostBackend(host, runtime, { fileUploads }) }, { gateway: { fileUploads } })
   operator = await rig.client(rig.pair(['conversation:read', 'conversation:operate'], 'laptop').token)
   reader = await rig.client(rig.pair(['conversation:read']).token)
-  stranger = await rig.client(rig.pair(['workspace:read', 'backlog:read']).token)
+  stranger = await rig.client(rig.pair(['workspace:read']).token)
 })
 
 afterAll(async () => {

@@ -49,8 +49,6 @@ export type HostCapability =
   // `MainHost.notify` reaches Settings ▸ Log of every open window, with `target`
   // opening your own door. False where no client delivery is wired.
   | 'notifications'
-  // The Backlog write API: `getBacklogService` in the worker.
-  | 'backlog-write'
   // `getUsageService` (permission `usage:read`).
   | 'usage'
   // `getUsageLimitsService` (permission `limits:read`), and a chat

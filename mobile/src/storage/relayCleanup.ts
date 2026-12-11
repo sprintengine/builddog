@@ -121,7 +121,7 @@ export function mergeLegacyTailnetSessions(
  *
  * Pairings made before the gateway's own grant was stored carry only the
  * mapped scope list; it is mapped back to the grant it came from, so a pairing
- * that could update the backlog yesterday still can.
+ * that could make changes yesterday still can.
  */
 export function sessionFromLegacyRecord(value: unknown): MobileSession | null {
   if (!isRecord(value) || value.transport !== "tailnet") {

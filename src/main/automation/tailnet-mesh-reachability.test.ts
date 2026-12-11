@@ -270,12 +270,7 @@ test('tailnet-mesh-reachability', async () => {
         const asked = await laptop2.mesh.requestPairing({ endpoint: `127.0.0.1:${mini2.port}` })
         assert.ok(asked.ok, asked.ok ? '' : asked.message)
         const pending = mini2.devices.listPairRequests()
-        assert.deepEqual(pending[0]?.requestedScopes, [
-          'workspace:read',
-          'workspace:operate',
-          'backlog:read',
-          'backlog:operate',
-        ])
+        assert.deepEqual(pending[0]?.requestedScopes, ['workspace:read', 'workspace:operate'])
         laptop2.mesh.cancelPairing(asked.request.requestId)
       } finally {
         await laptop2.close()
@@ -394,7 +389,7 @@ test('tailnet-mesh-reachability', async () => {
       try {
         const asked = await laptop.mesh.requestPairing({
           endpoint: `127.0.0.1:${mini.port}`,
-          reverseScopes: ['workspace:read', 'backlog:read'],
+          reverseScopes: ['workspace:read', 'conversation:read'],
         })
         assert.ok(asked.ok, asked.ok ? '' : asked.message)
         assert.equal(asked.request.reverseOffered, true)
@@ -403,7 +398,7 @@ test('tailnet-mesh-reachability', async () => {
         assert.deepEqual(reverseDevices[0].origin, { kind: 'reverse', by: '127.0.0.1' })
         assert.deepEqual(
           reverseDevices[0].scopes,
-          ['workspace:read', 'backlog:read'],
+          ['workspace:read', 'conversation:read'],
           'with the scopes the asker chose for its own machine',
         )
 
@@ -425,7 +420,7 @@ test('tailnet-mesh-reachability', async () => {
         const reverse = await waitFor(() => mini.mesh.listConnections()[0], 'the reverse connection on the mini')
         assert.equal(reverse.pairedVia, 'reverse')
         assert.equal(reverse.endpoint, `127.0.0.1:${laptop.port}`)
-        assert.deepEqual(reverse.scopes, ['workspace:read', 'backlog:read'])
+        assert.deepEqual(reverse.scopes, ['workspace:read', 'conversation:read'])
         assert.ok(
           mini.events.some((event) => event.kind === 'machine-paired'),
           'the mini announces it without anyone there pressing anything',

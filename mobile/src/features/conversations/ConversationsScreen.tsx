@@ -70,7 +70,7 @@ import { isChatSnoozed, resolveSnoozePresets, snoozeOffered, snoozeWakeLabel, sp
 import { copy as appCopy } from "../../../../src/shared/copy";
 import { CONVERSATION_HIGHLIGHT_COLORS, type ConversationHighlightColor } from "../../../../packages/conversation-protocol/src/public";
 import type { ChatChange } from "../../api/chatLifecycle";
-import { backlogHighlightHexByTheme } from "../backlog/backlogLogic";
+import { conversationHighlightHexByTheme } from "./highlightColors";
 import { chatThreadCli } from "./launchLogic";
 
 type Section = {
@@ -837,7 +837,7 @@ function HighlightSwatches({
             <View
               style={[
                 styles.swatch,
-                color ? { backgroundColor: backlogHighlightHexByTheme[name][color] } : styles.swatchNone,
+                color ? { backgroundColor: conversationHighlightHexByTheme[name][color] } : styles.swatchNone,
               ]}
             />
           </Pressable>

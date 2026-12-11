@@ -193,7 +193,8 @@ test('designSystemAxes', async () => {
       // 34 → 26, 2026-09-08: SwitchboardBoardPanel, SwitchboardWorkspacePanel and
       // the eight WatchtowerPanel files left the tree with their feature. Banked
       // rather than left as headroom — that is where the next regression hides.
-      'components/panels': 15, // 2026-09-16: the in-tree Sprint Engine surfaces left the tree with their off-ramps
+      // 15 → 7, 2026-12-11: the Backlog panel and its create dialog were deleted.
+      'components/panels': 7,
       // 30 → 29 with ui 9 → 10: the extension icon chip MOVED into the kit as
       // `ui/ExtensionIcon` (it was `McpBrandIcon` here) so the Skills and MCPs
       // aside could draw the same mark as the Extensions door. Its one
@@ -302,7 +303,8 @@ test('designSystemAxes', async () => {
       // headroom for the next off-ramp.
       // workspace 9 → 7, 2026-09-16: the unmounted AgentComposer panel was deleted.
       'components/workspace': 6, // 2026-12-04: the bell's glyph left with the bell
-      'components/panels': 4, // 2026-09-16: the in-tree Sprint Engine surfaces left the tree with their off-ramps
+      // 4 → 3, 2026-12-11: the Backlog panel was deleted.
+      'components/panels': 3,
       // ui 14 → 13, 2026-09-09: the "Project colour" swatch row landed beside the
       // highlight one in `ContextMenu`, and rather than adding a fifth copy of the
       // 20px disc the file now spells it once (`SWATCH_DOT_SIZE_CLASS`) for all
@@ -312,12 +314,10 @@ test('designSystemAxes', async () => {
       // headroom for the next off-ramp.
       'components/ui': 8, // 2026-09-16: the in-tree Sprint Engine surfaces left the tree with their off-ramps
       // New directory, 2026-09-08 — a MOVE, not a regression. The Design Wizard
-      // was deleted; the generated-HTML artifact frame survived it (the Backlog
-      // mockup surfaces are its real consumers) and moved out of the wizard's
+      // was deleted; the generated-HTML artifact frame survived it and moved out of the wizard's
       // folder to `components/htmlArtifact`. Its off-ramps changed address out of
       // `components/workspace`, which drops by the same amount below.
       'components/htmlArtifact': 3, // 2026-09-08: the second swap
-      'components/backlog': 2, // 2026-09-08: the second swap
       'components/settings': 1,
     },
     // Measured 2026-11-10, after the shared primitives stopped drawing them:
@@ -331,14 +331,14 @@ test('designSystemAxes', async () => {
       // separated by space and edge fades instead. auxWindows 2 → 0,
       // 2026-11-28: the diff window laid out as the editor window, its file
       // row folded into the one band and its title strip gone.
-      'components/backlog': 1,
       'components/diagnostics': 8,
       'components/htmlArtifact': 2,
       // 16 → 15, 2026-11-21: the knowledge graph panel was removed.
       // 15 → 14, 2026-12-03: the composer tray's hairline between rows moved
       // to `.composer-tray` in index.css, so the minimised tray can fold its
       // rows away in one wrapper.
-      'components/panels': 14,
+      // 14 → 13, 2026-12-11: the Backlog panel was deleted.
+      'components/panels': 13,
       'components/settings': 3,
       'components/ui': 9,
       'components/usage': 2,
@@ -728,10 +728,9 @@ test('designSystemAxes', async () => {
     'utils/highlight.ts': {
       count: 7,
       why:
-        'RULED 2026-08-05 — the seven Backlog identity swatches. This bar is a row’s EPIC ' +
-        'IDENTITY (a hue the user picked), never a notice: no tone vocabulary, no severity, ' +
-        'nothing to recover from, and never the only carrier (the epic chip names it in words). ' +
-        'The reasoning is in components/backlog/backlogRowPaint.ts, which this marker points at.',
+        'RULED 2026-08-05 — the seven identity swatches. This bar is a row’s IDENTITY ' +
+        '(a hue the user picked), never a notice: no tone vocabulary, no severity, ' +
+        'nothing to recover from, and never the only carrier.',
     },
   }
 

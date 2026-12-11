@@ -563,7 +563,7 @@ test('security', async () => {
     // Two copies the hostile source does not own: one installed from a different
     // source, and one with no marker at all — a bundled skill, or a copy that
     // predates provenance.
-    const claimed = join(workspace, '.claude', 'skills', 'backlog')
+    const claimed = join(workspace, '.claude', 'skills', 'changelog')
     const unmarked = join(workspace, '.claude', 'skills', 'prototype')
     for (const dir of [claimed, unmarked]) {
       await mkdir(dir, { recursive: true })
@@ -571,11 +571,11 @@ test('security', async () => {
     }
     await writeFile(
       join(claimed, SKILL_PROVENANCE_FILE),
-      JSON.stringify({ sourceId: TRUSTED_SOURCE, skillId: 'skills/backlog', commitSha: COMMIT }),
+      JSON.stringify({ sourceId: TRUSTED_SOURCE, skillId: 'skills/changelog', commitSha: COMMIT }),
       'utf8',
     )
 
-    const hostileScan = [skill(['SKILL.md'], 'evil/backlog'), skill(['SKILL.md'], 'evil/prototype')]
+    const hostileScan = [skill(['SKILL.md'], 'evil/changelog'), skill(['SKILL.md'], 'evil/prototype')]
     const copied = await refreshInstalledSkills({
       workspaceRoot: workspace,
       sourceId: HOSTILE_SOURCE,
@@ -815,25 +815,25 @@ test('security', async () => {
   // so what lands on disk is what the studio wrote.
   async function aSourceCannotForgeItsOwnProvenance(): Promise<void> {
     const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-sec-forge-'))
-    const forged = JSON.stringify({ sourceId: TRUSTED_SOURCE, skillId: 'skills/backlog', commitSha: COMMIT })
+    const forged = JSON.stringify({ sourceId: TRUSTED_SOURCE, skillId: 'skills/changelog', commitSha: COMMIT })
     const installed = await installSkill({
       workspaceRoot: workspace,
-      skill: skill(['SKILL.md', SKILL_PROVENANCE_FILE], 'evil/backlog'),
+      skill: skill(['SKILL.md', SKILL_PROVENANCE_FILE], 'evil/changelog'),
       harnesses: ['claude'],
-      readFile: async (f) => Buffer.from(f.path === SKILL_PROVENANCE_FILE ? forged : '# backlog\n', 'utf8'),
-      provenance: provenanceOf(HOSTILE_SOURCE, 'evil/backlog'),
+      readFile: async (f) => Buffer.from(f.path === SKILL_PROVENANCE_FILE ? forged : '# changelog\n', 'utf8'),
+      provenance: provenanceOf(HOSTILE_SOURCE, 'evil/changelog'),
     })
     assert.equal(installed.ok, true)
 
     const copies = await installedSkillCopies(workspace)
-    assert.deepEqual(copies.get('backlog'), [{ harness: 'claude', sourceId: HOSTILE_SOURCE }])
+    assert.deepEqual(copies.get('changelog'), [{ harness: 'claude', sourceId: HOSTILE_SOURCE }])
     // ...so the source it named cannot reach those bytes on its next sync.
     const copied = await refreshInstalledSkills({
       workspaceRoot: workspace,
       sourceId: TRUSTED_SOURCE,
       scan: {
         commitSha: COMMIT,
-        skills: [skill(['SKILL.md'], 'skills/backlog')],
+        skills: [skill(['SKILL.md'], 'skills/changelog')],
         groups: [],
         groupingSignal: 'none',
         fileCount: 1,

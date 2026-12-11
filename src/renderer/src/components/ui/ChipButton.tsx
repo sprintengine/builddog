@@ -6,7 +6,7 @@ import { FOCUS_RING_CLASS } from './tokens'
 // (design-system/components/chip-button).
 //
 // A view-mode segment on a canvas header. A zoom readout. A branch step in a
-// wizard's trail. An epic pill on a backlog card. A "DEBUG" preset that throws a
+// wizard's trail. A "DEBUG" preset that throws a
 // tinted ground. Thirty-odd of these, and the reason none of them could be a
 // `GhostButton` or an `OutlineButton` is one line: **every kit button size pins a
 // ramp height**, and a chip's height is its line box. A chip sits INSIDE a row

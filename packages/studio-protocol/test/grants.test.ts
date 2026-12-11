@@ -46,8 +46,6 @@ const REVOKED = { owner: false, scopes: [] as string[] }
  * unlocking agents' worktrees, and the GitHub account Studio holds. The
  * worktree pool and the agents' worktrees (`worktrees.*`, with its streams):
  * this machine's checkouts, which the pool hands out, resets and removes.
- * A project's backlog by its folder (the desktop's own Backlog panel): it
- * names a folder on this machine and writes the files there.
  * Who may reach this machine's agents (`access.ts`): the gateway's socket, the
  * HTTP endpoint's clients and tokens, and the apps paired with the owner socket.
  * Who reaches this machine over the tailnet (`tailnet.ts`): its devices, offers,
@@ -199,13 +197,6 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'worktrees.cleanupAgents',
   'worktrees.poolChanged',
   'worktrees.installChanged',
-  // A project's backlog by its folder on this machine.
-  'backlog.location',
-  'backlog.setRoot',
-  'backlog.ensureRecords',
-  'backlog.ensureIds',
-  'backlog.edit',
-  'backlog.createEpic',
   // Who may reach this machine's agents: the gateway, its HTTP tokens, the paired local apps.
   'gateway.status',
   'mcpHttp.status',

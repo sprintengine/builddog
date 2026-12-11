@@ -35,7 +35,7 @@ import type { InternalRendererHost, RendererKernel } from './renderer-host'
 //   command, one without calls the worker method of its id, and one that
 //   `replaces` a Studio action also runs in its place when the person fires
 //   that action (extension-replacements.ts);
-// - menus add items to the backlog-item, file and notification menus, each
+// - menus add items to the file and notification menus, each
 //   running one of the extension's commands with what it was picked on;
 // - top bar items run a command or open a door;
 // - keybindings bind a key to one of its commands, or to one of Studio's own
@@ -340,19 +340,7 @@ function registerContributions(
   }
   for (const menu of contributes.menus) {
     const command = commands.get(menu.command)!
-    if (menu.where === 'backlog.item') {
-      host.registerBacklogItemAction({
-        id: extensionSurfaceId(key, command.id),
-        label: command.title,
-        category: 'execute',
-        run: (context) =>
-          runExtensionCommand(host, live, command, {
-            where: 'backlog.item',
-            workspaceId: context.workspaceId,
-            backlogItemIds: context.selection ? context.selection.items.map((item) => item.id) : [context.item.id],
-          }),
-      })
-    } else if (menu.where === 'file') {
+    if (menu.where === 'file') {
       host.registerFileAction({
         id: extensionSurfaceId(key, command.id),
         label: command.title,

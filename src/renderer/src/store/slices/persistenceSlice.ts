@@ -3,7 +3,6 @@ import type {
   AppSettings,
   EditorState,
   Workspace,
-  WorkspaceBacklogState,
   WorkspaceFileExplorerState,
   WorkspaceGitPanelState,
   WorkspaceId,
@@ -40,7 +39,6 @@ export type LegacyWorkspace = Workspace & {
   layoutModel: IJsonModel
   editorState?: EditorState
   fileExplorerState?: WorkspaceFileExplorerState
-  backlogState?: WorkspaceBacklogState
   gitPanelState?: WorkspaceGitPanelState
   paneState?: WorkspacePaneState
   moduleState?: WorkspaceModuleStateBag

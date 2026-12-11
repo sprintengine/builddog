@@ -63,7 +63,7 @@ const V1 = '1'.repeat(64)
 const V2 = '2'.repeat(64)
 
 const access = (over: Partial<ExtensionAccess> = {}): ExtensionAccess => ({
-  permissions: ['backlog:read'],
+  permissions: ['usage:read'],
   tier: 'ui',
   worker: false,
   background: false,
@@ -118,18 +118,23 @@ function setup() {
     }),
   })
   const created: unknown[] = []
+  kernel
+    .hostFor('@host')
+    .provideService(
+      serviceTokens.UsageModuleServiceToken,
+      () => ({ query: async (moduleId: string) => ({ ok: true, source: moduleId }) }) as never,
+    )
   kernel.hostFor('@host').provideService(
-    serviceTokens.BacklogModuleServiceToken,
+    serviceTokens.ModuleStorageToken,
     () =>
       ({
-        getLocation: async (moduleId: string) => ({ ok: true, location: { root: moduleId } }),
-        create: async (...args: unknown[]) => {
+        set: async (...args: unknown[]) => {
           created.push(args)
           return { ok: true }
         },
       }) as never,
   )
-  const call = (frame: string, method = 'backlog.location', params: unknown = { workspaceId: 'ws' }) =>
+  const call = (frame: string, method = 'usage.query', params: unknown = { query: { from: 0, to: 1 } }) =>
     kernel.callFrameMethod({
       moduleId: 'local.fresh',
       frame,
@@ -147,8 +152,8 @@ test('an extension approved after the kernel started is served at once, and refu
   assert.equal((await call(V1)).ok, false, 'not installed and approved yet')
 
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
-  assert.deepEqual(await call(V1), { ok: true, result: { ok: true, location: { root: 'local.fresh' } } })
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
+  assert.deepEqual(await call(V1), { ok: true, result: { ok: true, source: 'local.fresh' } })
 
   await writeModuleOverrides(dataDir, { 'local.fresh': false })
   const off = await call(V1)
@@ -163,23 +168,23 @@ test('an extension approved after the kernel started is served at once, and refu
 test('a frame drawn before an update that asks for more is refused the new permission, and drawn again', async () => {
   const { dataDir, call } = setup()
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-v1', access: access() })
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
-  const create = { workspaceId: 'ws', input: { title: 'x' } }
-  const before = await call(V1, 'backlog.create', create)
-  assert.equal(!before.ok && before.code, 'not_permitted', 'version 1 was not approved to write the Backlog')
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
+  const create = { key: 'x', value: 1 }
+  const before = await call(V1, 'storage.set', create)
+  assert.equal(!before.ok && before.code, 'not_permitted', 'version 1 was not approved to store anything')
 
-  // Version 2 asks for backlog:operate too, and the person approves it while version 1's frame is open.
+  // Version 2 asks for storage:own too, and the person approves it while version 1's frame is open.
   await writeExtensionApproval(dataDir, 'local.fresh', {
     fingerprint: 'sha256-v2',
-    access: access({ permissions: ['backlog:operate', 'backlog:read'] }),
+    access: access({ permissions: ['storage:own', 'usage:read'] }),
   })
-  const old = await call(V1, 'backlog.create', create)
+  const old = await call(V1, 'storage.set', create)
   assert.equal(!old.ok && old.code, 'frame_outdated', 'the old frame uses none of the new access')
   assert.equal((await call(V1)).ok, false, 'nor anything else: it is drawn again')
 
   // The frame drawn from version 2 has it.
-  pinExtensionFrame(V2, 'local.fresh', ['backlog:operate', 'backlog:read'])
-  assert.deepEqual(await call(V2, 'backlog.create', create), { ok: true, result: { ok: true } })
+  pinExtensionFrame(V2, 'local.fresh', ['storage:own', 'usage:read'])
+  assert.deepEqual(await call(V2, 'storage.set', create), { ok: true, result: { ok: true } })
   // A document this server does not know is drawn again too.
   const unknown = await call('3'.repeat(64))
   assert.equal(!unknown.ok && unknown.code, 'frame_outdated')
@@ -195,9 +200,9 @@ test('an approval that shrank holds an older frame to what is left', async () =>
     standing: standings(dataDir).standing,
     refresh: () => undefined,
   })
-  pinExtensionFrame(V1, 'local.ui', ['backlog:read', 'storage:own'])
+  pinExtensionFrame(V1, 'local.ui', ['usage:read', 'storage:own'])
   await writeExtensionApproval(dataDir, 'local.ui', { fingerprint: 'sha256-a', access: access() })
-  assert.deepEqual(grant('local.ui', V1), { grant: ['backlog:read'], outdated: false })
+  assert.deepEqual(grant('local.ui', V1), { grant: ['usage:read'], outdated: false })
   assert.deepEqual(grant('local.other', V1), null, 'not approved')
   await writeExtensionApproval(dataDir, 'local.other', { fingerprint: 'sha256-b', access: access() })
   assert.deepEqual(grant('local.other', V1), { grant: [], outdated: true }, 'another extension’s document')
@@ -206,18 +211,18 @@ test('an approval that shrank holds an older frame to what is left', async () =>
     access: access({ tier: 'declarative', permissions: [] }),
   })
   assert.equal(grant('local.plain', V1), null, 'no surfaces')
-  assert.equal(grant('backlog', V1), null, 'one of the app’s own modules is not an extension')
+  assert.equal(grant('git', V1), null, 'one of the app’s own modules is not an extension')
 })
 
 test('a frame kept open is refused at its next call once its extension is killed, and nothing it asked for happens', async () => {
   const { dataDir, call, created } = setup()
   await writeExtensionApproval(dataDir, 'local.fresh', {
     fingerprint: 'sha256-a',
-    access: access({ permissions: ['backlog:operate', 'backlog:read'] }),
+    access: access({ permissions: ['storage:own', 'usage:read'] }),
   })
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:operate', 'backlog:read'])
-  const create = { workspaceId: 'ws', input: { title: 'x' } }
-  assert.deepEqual(await call(V1, 'backlog.create', create), { ok: true, result: { ok: true } })
+  pinExtensionFrame(V1, 'local.fresh', ['storage:own', 'usage:read'])
+  const create = { key: 'x', value: 1 }
+  assert.deepEqual(await call(V1, 'storage.set', create), { ok: true, result: { ok: true } })
   assert.equal(created.length, 1)
 
   // The kill list names its version. The approval stays on record, and the
@@ -227,13 +232,13 @@ test('a frame kept open is refused at its next call once its extension is killed
     generatedAt: '2026-11-24T00:00:00.000Z',
     extensions: [{ id: 'local.fresh', versions: ['1.0.0'], reason: 'It sends your files away.' }],
   })
-  const killed = await call(V1, 'backlog.create', create)
+  const killed = await call(V1, 'storage.set', create)
   assert.equal(!killed.ok && killed.code, 'approval_required')
   assert.equal(created.length, 1, 'the replayed call had no effect')
 
   // Taken off the list, it runs again, but the frame drawn before is drawn again first.
   await writeKillListCache(dataDir, { killListVersion: 1, generatedAt: '2026-11-24T01:00:00.000Z', extensions: [] })
-  const again = await call(V1, 'backlog.create', create)
+  const again = await call(V1, 'storage.set', create)
   assert.equal(!again.ok && again.code, 'frame_outdated')
   assert.equal(created.length, 1)
 })
@@ -241,24 +246,24 @@ test('a frame kept open is refused at its next call once its extension is killed
 test('a frame is refused once its extension no longer runs as approved, or its folder is gone', async () => {
   const { dataDir, call, created, discovered } = setup()
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
-  const create = { workspaceId: 'ws', input: { title: 'x' } }
+  const create = { key: 'x', value: 1 }
 
   // Its files changed under its approval, or its signature no longer holds: not runnable.
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
   discovered.set('local.fresh', { runnable: false })
   assert.equal((await call(V1)).ok, false)
 
   // No folder holds it any more.
   discovered.set('local.fresh', undefined)
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
   assert.equal((await call(V1)).ok, false)
 
   // The discovery still lists it, but its folder was removed under it.
   discovered.set('local.fresh', {})
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
   assert.equal((await call(V1)).ok, true)
   rmSync(discovered.moduleRoot, { recursive: true, force: true })
-  const gone = await call(V1, 'backlog.create', create)
+  const gone = await call(V1, 'storage.set', create)
   assert.equal(gone.ok, false)
   assert.equal(created.length, 0)
 })
@@ -279,7 +284,7 @@ function bareGrant() {
   return { dataDir, grant, discovered, refreshed }
 }
 
-const served = { grant: ['backlog:read'], outdated: false }
+const served = { grant: ['usage:read'], outdated: false }
 
 /** A watch on folders that the test drives itself: `change(root)` is a change heard in that folder. */
 function fakeFolderWatch() {
@@ -300,7 +305,7 @@ test('a panel that calls the host every half second for a minute reads no file a
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
   await writeKillListCache(dataDir, { killListVersion: 1, generatedAt: '2026-11-24T00:00:00.000Z', extensions: [] })
   await writeModuleOverrides(dataDir, { 'local.other': false })
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
   vi.useFakeTimers({ toFake: ['Date'] })
   const start = Date.now()
   const before = { ...counted }
@@ -323,7 +328,7 @@ test('a panel that calls the host every half second for a minute reads no file a
 test('a kill and a switch written while a panel polls apply at its very next call', async () => {
   const { dataDir, grant } = bareGrant()
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
   assert.deepEqual(grant('local.fresh', V1), served)
 
   await writeModuleOverrides(dataDir, { 'local.fresh': false })
@@ -340,7 +345,7 @@ test('a kill and a switch written while a panel polls apply at its very next cal
 
   // A person who edits the switches by hand is heard at the next call too.
   await writeKillListCache(dataDir, { killListVersion: 1, generatedAt: '2026-11-24T01:00:00.000Z', extensions: [] })
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
   assert.deepEqual(grant('local.fresh', V1), served)
   writeFileSync(join(dataDir, 'module-enablement.json'), JSON.stringify({ 'local.fresh': false }))
   assert.equal(grant('local.fresh', V1), null, 'switched off by hand')
@@ -350,7 +355,7 @@ test('a change that the folder’s watch hears is judged again after two seconds
   const watch = fakeFolderWatch()
   const { dataDir, grant, discovered, refreshed } = bareGrant()
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
   vi.useFakeTimers({ toFake: ['Date'] })
   const start = Date.now()
   assert.deepEqual(grant('local.fresh', V1), served)
@@ -370,7 +375,7 @@ test('a change made before a new watch has started is caught after two seconds, 
   fakeFolderWatch()
   const { dataDir, grant, discovered, refreshed } = bareGrant()
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
   vi.useFakeTimers({ toFake: ['Date'] })
   const start = Date.now()
   assert.deepEqual(grant('local.fresh', V1), served)
@@ -386,7 +391,7 @@ test('a change that a started watch misses is caught within thirty seconds', asy
   fakeFolderWatch()
   const { dataDir, grant, discovered, refreshed } = bareGrant()
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
   vi.useFakeTimers({ toFake: ['Date'] })
   const start = Date.now()
   assert.deepEqual(grant('local.fresh', V1), served)
@@ -405,7 +410,7 @@ test('with no watch on the folder, its digest is taken again every two seconds',
   __setFolderWatchForTest(() => null)
   const { dataDir, grant, discovered, refreshed } = bareGrant()
   await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
-  pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+  pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
   vi.useFakeTimers({ toFake: ['Date'] })
   const start = Date.now()
   assert.deepEqual(grant('local.fresh', V1), served)
@@ -434,7 +439,7 @@ test.runIf(process.platform === 'darwin')(
     const { dataDir, grant, discovered, refreshed } = bareGrant()
     const root = discovered.moduleRoot
     await writeExtensionApproval(dataDir, 'local.fresh', { fingerprint: 'sha256-a', access: access() })
-    pinExtensionFrame(V1, 'local.fresh', ['backlog:read'])
+    pinExtensionFrame(V1, 'local.fresh', ['usage:read'])
     assert.deepEqual(grant('local.fresh', V1), served)
     const until = async (done: () => boolean, touch?: () => void) => {
       for (let tries = 0; tries < 500 && !done(); tries += 1) {

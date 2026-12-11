@@ -1,9 +1,9 @@
 import type { PluginSkillInvocation, PluginSkillSupport } from './plugin-manifest'
 
 // Renders a plugin's declared skill-invocation template. Shared by the terminal
-// file-drop path ({{path}} templates), the skill picker (explicit templates
-// without a path), and the automation backlog.work handoff (main-process). Kept
-// node-free so main and renderer resolve invocations through one contract.
+// file-drop path ({{path}} templates) and the skill picker (explicit templates
+// without a path). Kept node-free so main and renderer resolve invocations
+// through one contract.
 export function renderSkillInvocationTemplate(
   template: string,
   values: { skillId: string; skillName: string; path?: string },
@@ -25,8 +25,8 @@ export function plainSkillInvocation(skillId: string): string {
 }
 
 /**
- * The CLI-native explicit invocation for a skill (e.g. `/backlog` for Claude,
- * `Use $backlog.` for Codex), read from a plugin's declared skill-invocation
+ * The CLI-native explicit invocation for a skill (e.g. `/review` for Claude,
+ * `Use $review.` for Codex), read from a plugin's declared skill-invocation
  * template with `{{skillId}}` substituted. Undefined when the plugin declares
  * no native skill support or no explicit template, so callers fall back to the
  * plain directive/instruction.

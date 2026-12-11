@@ -249,7 +249,7 @@ export default function ExtensionsPage(): JSX.Element {
   )
 }
 
-/** Design, the Backlog and each installed extension, each with Open. */
+/** Design and each installed extension, each with Open. */
 function useExtensionRows(badges: ReturnType<typeof useExtensionsBadges>): PageRow[] {
   const doors = useExtensionDoorRows()
   return useMemo(

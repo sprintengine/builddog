@@ -8,32 +8,30 @@ import { test } from 'node:test'
 
 import { createFakeMainHost } from '@builddog/extension-sdk/testing'
 
-import { activate, itemTitle } from '../extension/src/main'
+import { activate, remembered } from '../extension/src/main'
 import { manifest } from './manifest'
 
-test('the picked files become one Backlog item', async () => {
+test('the picked files are kept in a list', async () => {
   const main = createFakeMainHost({ manifest })
   activate(main.host)
-  const answer = await main.methods.operate('add-to-backlog', {
+  const answer = await main.methods.operate('remember-files', {
     where: 'file',
     workspaceId: 'ws-app',
     filePaths: ['src/login.ts', 'README.md'],
   })
-  assert.ok(answer.ok, JSON.stringify(answer))
-  const [item] = main.services.backlog.items('ws-app')
-  assert.equal(item?.title, 'Look at 2 files')
-  assert.match(item?.sourceContent ?? '', /src\/login\.ts/)
+  assert.deepEqual(answer, { ok: true, result: { count: 2 } })
+  assert.deepEqual(main.services.storage.peek('files.ws-app'), ['src/login.ts', 'README.md'])
   assert.deepEqual(main.undeclared, [], 'everything it used is declared in extension/extension.json')
 })
 
-test('the title names a single file', () => {
-  assert.equal(itemTitle(['docs/setup.md']), 'Look at docs/setup.md')
+test('a file picked twice is kept once', () => {
+  assert.deepEqual(remembered(['docs/setup.md'], ['docs/setup.md', 'src/a.ts']), ['docs/setup.md', 'src/a.ts'])
 })
 
 test('run without a file, it says what to do', async () => {
   const main = createFakeMainHost({ manifest })
   activate(main.host)
-  assert.deepEqual(await main.methods.operate('add-to-backlog', { where: 'palette', workspaceId: 'ws-app' }), {
+  assert.deepEqual(await main.methods.operate('remember-files', { where: 'palette', workspaceId: 'ws-app' }), {
     ok: false,
     code: 'invalid_params',
     message: 'Pick at least one file.',

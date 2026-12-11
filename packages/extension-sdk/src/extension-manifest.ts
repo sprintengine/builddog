@@ -107,7 +107,6 @@ export const EXTENSION_COMMAND_ACTIONS = [
   'panel.files.toggle',
   'panel.editor.toggle',
   'panel.git.toggle',
-  'panel.backlog.toggle',
   'panel.canvas.toggle',
   'git.refresh',
   'git.fetch',
@@ -141,7 +140,7 @@ export const EXTENSION_REPLACEABLE_ACTIONS: readonly ExtensionReplaceableAction[
 )
 
 /** Where a menu item may appear. */
-export const EXTENSION_MENU_PLACES = ['backlog.item', 'file', 'notification'] as const
+export const EXTENSION_MENU_PLACES = ['file', 'notification'] as const
 export type ExtensionMenuPlace = (typeof EXTENSION_MENU_PLACES)[number]
 
 /** Whether a custom editor opens its files by default, or is offered under Open with. */
@@ -510,7 +509,7 @@ const CONTRIBUTES: ObjectNode = {
               node: { kind: 'string', max: 64, enum: EXTENSION_COMMAND_ACTIONS },
               doc: 'A BuildDog command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier.',
               since: V1,
-              example: 'panel.backlog.toggle',
+              example: 'panel.git.toggle',
             },
             replaces: {
               node: { kind: 'string', max: 64, enum: EXTENSION_REPLACEABLE_ACTIONS },
@@ -540,7 +539,7 @@ const CONTRIBUTES: ObjectNode = {
             where: {
               node: { kind: 'string', max: 32, enum: EXTENSION_MENU_PLACES },
               required: true,
-              doc: 'The menu: a backlog item’s, a file’s in the Files tree, or one of this extension’s own notifications.',
+              doc: 'The menu: a file’s in the Files tree, or one of this extension’s own notifications.',
               since: V1,
             },
             command: {

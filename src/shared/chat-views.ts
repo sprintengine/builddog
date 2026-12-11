@@ -43,7 +43,6 @@ export const RECORD_ARRANGEMENT_FIELDS = [
   'moduleState',
   'editorState',
   'fileExplorerState',
-  'backlogState',
   'gitPanelState',
 ] as const
 

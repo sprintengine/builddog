@@ -92,7 +92,7 @@ import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { createStudioChatStoresHandlers } from './studio-chat-stores'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import { createStudioSchedulesHandlers } from './studio-schedules'
-import type { StudioPhoneReads } from '../backlog/backlog-domain'
+import type { StudioPhoneReads } from '../phone/phone-reads'
 import { createStudioPhoneReadsHandlers } from './studio-phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
 import { createStudioChatLifecycleHandlers } from './studio-chat-lifecycle'
@@ -312,7 +312,7 @@ export type StudioRpcRouterOptions = {
   chatStores?: StudioChatStores
   /** The scheduled agents this Studio runs; without them, `schedules.*` is answered `unavailable`. */
   schedules?: StudioSchedulesDomain
-  /** The projects' backlogs, the machine's shares and the pull request reads; without them, `backlog.*`, `shares.list` and `pullRequests.detail`/`.diff` are answered `unavailable`. */
+  /** The machine's shares and the pull request reads; without them, `shares.list` and `pullRequests.detail`/`.diff` are answered `unavailable`. */
   phoneReads?: StudioPhoneReads
   /** The chats' records beyond their rest; without them, `chat-lifecycle`'s methods are answered `unavailable`. */
   chatLifecycle?: StudioChatLifecycleDomain
@@ -2624,13 +2624,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       mayName: (folder, asking, purpose) => mayName(folder, asking, purpose),
     }),
 
-    // ── Backlogs, shares, pull request reads ───────────────────────────────
+    // ── Shares, pull request reads ─────────────────────────────────────────
 
-    ...createStudioPhoneReadsHandlers({
-      ...(options.phoneReads ? { reads: options.phoneReads } : {}),
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-      mayName: (folder, asking, purpose) => mayName(folder, asking, purpose),
-    }),
+    ...createStudioPhoneReadsHandlers({ ...(options.phoneReads ? { reads: options.phoneReads } : {}) }),
 
     // ── A chat's record beyond its rest ────────────────────────────────────
     // By its workspace, as a settle; each change once per command id.

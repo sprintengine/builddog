@@ -11,7 +11,7 @@ import { cardShadow, radius, space, typography, type Theme, fontWeight } from ".
  * The card: the unit of every surface in the sprintengine.ai language. A white
  * card on the white page in Light, lifted by a faint ring and the site's soft
  * shadow; a neutral-900 card ringed in neutral-800 on the neutral-950 page in
- * Dark. A thread, a backlog item, a desktop, a setting group — each is
+ * Dark. A thread, a desktop, a setting group — each is
  * one of these, and lists are one `Card` of hairline-separated `CardRow`s.
  *
  * `hero` is the site's landing card (`rounded-2xl p-8`): the one card on a

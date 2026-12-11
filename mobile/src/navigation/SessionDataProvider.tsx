@@ -1,23 +1,9 @@
-import * as Haptics from "expo-haptics";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 
-import {
-  readDesktopSnapshot,
-  updateDesktopBacklogItem,
-  watchDesktopBacklog,
-  type DesktopSnapshot,
-} from "../api/desktopReads";
+import { readDesktopSnapshot, type DesktopSnapshot } from "../api/desktopReads";
 import type { ApiResult, DesktopSessionStatus, MobileSession } from "../api/types";
-import type { BacklogCommandCapabilities, BacklogUpdateInput } from "../features/backlog/BacklogScreen";
-import { summarizeSnapshotForFleet, type FleetRowState } from "../features/fleet/fleetLogic";
-import {
-  buildProjectList,
-  resolveCurrentProject,
-  toggleStarredProjectKey,
-  type ProjectSummary,
-} from "../features/projects/projectContext";
-import { useToast, type ToastApi } from "../components/Toast";
+import type { FleetRowState } from "../features/fleet/fleetLogic";
 import { watchReturnFromBackground } from "../components/appForeground";
 import { shouldShowSignedInNavigation } from "./sessionFlow";
 import { copy as appCopy } from "../../../src/shared/copy";
@@ -29,14 +15,6 @@ interface SessionDataValue {
   session: MobileSession | null;
   sessions: MobileSession[];
   activeDeviceId: string | null;
-
-  /** Every project in the snapshot, joined across the wire's workspace collections. */
-  projects: ProjectSummary[];
-  /** The one project the whole app is in. Null only when the desktop reports none. */
-  currentProject: ProjectSummary | null;
-  selectProject: (key: string) => void;
-  starredProjectKeys: string[];
-  toggleProjectStar: (key: string) => void;
 
   snapshot: DesktopSnapshot | null;
   snapshotState: SnapshotState;
@@ -56,11 +34,6 @@ interface SessionDataValue {
   fleetRowStates: Record<string, FleetRowState>;
   isFleetRefreshing: boolean;
   refreshFleet: () => void;
-
-  backlogCapabilities: BacklogCommandCapabilities;
-
-  /** Null unless the paired desktop advertises the capability, so the control hides rather than lying. */
-  sendBacklogUpdate: ((input: BacklogUpdateInput) => Promise<void>) | null;
 
   selectSession: (deviceId: string) => void;
   removeSession: (deviceId: string) => void;
@@ -90,11 +63,6 @@ export interface SessionDataProviderProps {
   session: MobileSession | null;
   sessions: MobileSession[];
   activeDeviceId: string | null;
-  /** The project the user last chose, from storage. Null on a cold start. */
-  selectedProjectKey: string | null;
-  starredProjectKeys: string[];
-  onSelectProject: (key: string) => void | Promise<void>;
-  onStarredProjectKeysChange: (keys: string[]) => void | Promise<void>;
   onSelectSession: (deviceId: string) => void | Promise<void>;
   onRemoveSession: (deviceId: string) => void | Promise<void>;
   onRenameSession: (deviceId: string, name: string) => void | Promise<void>;
@@ -105,19 +73,13 @@ export interface SessionDataProviderProps {
 }
 
 /**
- * Everything the tabs read from the desktop. Extracted from the old
- * `AppNavigator`, which mixed this data layer with the drawer chrome; the
- * behavior of the snapshot load, the capability gate, and the command senders is
- * carried over unchanged apart from the haptic on each command's outcome.
+ * Everything the screens read from the desktop beside its chats: the paired
+ * desktops, the active one's snapshot, and the fleet's reachability.
  */
 export function SessionDataProvider({
   session,
   sessions,
   activeDeviceId,
-  selectedProjectKey,
-  starredProjectKeys,
-  onSelectProject,
-  onStarredProjectKeysChange,
   onSelectSession,
   onRemoveSession,
   onRenameSession,
@@ -126,7 +88,6 @@ export function SessionDataProvider({
   onDisconnect,
   children,
 }: SessionDataProviderProps) {
-  const toast = useToast();
   const [sessionStatusOverride, setSessionStatusOverride] = useState<DesktopSessionStatus | null>(null);
   const [snapshot, setSnapshot] = useState<DesktopSnapshot | null>(null);
   const [snapshotState, setSnapshotState] = useState<SnapshotState>("idle");
@@ -135,8 +96,6 @@ export function SessionDataProvider({
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   const [fleetRowStates, setFleetRowStates] = useState<Record<string, FleetRowState>>({});
   const [isFleetRefreshing, setIsFleetRefreshing] = useState(false);
-  // Session-only, never persisted — see `resolveCurrentProject`.
-  const [fallenBackProjectKey, setFallenBackProjectKey] = useState<string | null>(null);
   // How many open screens draw from the snapshot. The read and the watch
   // below run only while one does.
   const [snapshotWatchers, setSnapshotWatchers] = useState(0);
@@ -153,8 +112,7 @@ export function SessionDataProvider({
 
   // The desktop a snapshot read must belong to. A read issued for desktop A can
   // resolve *after* the user has switched to B; without this identity check the
-  // late result would write A's rows into B's state (and the next command would
-  // send A's paths to B). Every `applySnapshotResult` call passes the deviceId it
+  // late result would write A's rows into B's state. Every `applySnapshotResult` call passes the deviceId it
   // was issued for and is dropped if it no longer matches this ref.
   const activeDeviceIdRef = useRef<string | null>(session?.deviceId ?? null);
 
@@ -171,9 +129,8 @@ export function SessionDataProvider({
   );
 
   // Switching desktops drops the outgoing desktop's rows before the incoming
-  // desktop's read lands. Keeping them would draw desktop A's items under desktop
-  // B's name — and worse, send A's paths and `expectedSnapshotVersion` to B on
-  // the first command.
+  // desktop's read lands. Keeping them would draw desktop A's pages under desktop
+  // B's name.
   useEffect(() => {
     activeDeviceIdRef.current = session?.deviceId ?? null;
     setSessionStatusOverride(null);
@@ -183,10 +140,6 @@ export function SessionDataProvider({
     // A refresh in flight for the outgoing desktop is about to be dropped by the
     // identity guard, so clear the spinner here or it would spin forever.
     setIsRefreshing(false);
-    // A fallback is a fact about the *outgoing* desktop's snapshot. Carrying it
-    // into the new desktop would let a project the user never picked there outrank
-    // the one they did.
-    setFallenBackProjectKey(null);
   }, [session?.deviceId]);
 
   /**
@@ -271,30 +224,23 @@ export function SessionDataProvider({
       });
   }, [applySnapshotResult, effectiveSession]);
 
-  /** Re-read after a command lands, without the pull-to-refresh spinner. */
-  const reloadAfterCommand = useCallback(
+  /** Read again without the pull-to-refresh spinner. */
+  const reloadQuietly = useCallback(
     (activeSession: MobileSession) => {
       void readDesktopSnapshot(activeSession).then((result) => applySnapshotResult(result, activeSession.deviceId));
     },
     [applySnapshotResult],
   );
 
-  // Foreground freshness: while a screen draws from the snapshot, the desktop
-  // says when a backlog moves (`backlog.changed`) and the phone reads it again.
-  // A backgrounded phone's socket drops, so coming back from a real spell in
-  // the background reads once more for what moved while it was away. A socket
-  // that drops in a shorter spell is heard as a change when it comes back.
+  // Foreground freshness: while a screen draws from the snapshot, coming back
+  // from a real spell in the background reads it again for what moved while the
+  // phone was away.
   useEffect(() => {
     if (!effectiveSession || !shouldShowSignedInNavigation(effectiveSession) || !snapshotWanted) {
       return;
     }
-    const stopWatching = watchDesktopBacklog(effectiveSession, () => reloadAfterCommand(effectiveSession));
-    const stopReturning = watchReturnFromBackground(AppState, () => reloadAfterCommand(effectiveSession));
-    return () => {
-      stopWatching();
-      stopReturning();
-    };
-  }, [effectiveSession, reloadAfterCommand, snapshotWanted]);
+    return watchReturnFromBackground(AppState, () => reloadQuietly(effectiveSession));
+  }, [effectiveSession, reloadQuietly, snapshotWanted]);
 
   const refreshFleet = useCallback(() => {
     const online = sessions.filter((candidate) => (candidate.status ?? "online") === "online");
@@ -320,85 +266,12 @@ export function SessionDataProvider({
           ...current,
           [candidate.deviceId]:
             result.ok && result.data
-              ? { kind: "ready", summary: summarizeSnapshotForFleet(result.data) }
+              ? { kind: "ready" }
               : { kind: "error", message: result.message ?? appCopy.phone.navigation.sessionDataProvider.theDesktopDidNotAnswer },
         }));
       }),
     ).then(() => setIsFleetRefreshing(false));
   }, [sessions]);
-
-  // The app's current project. `projects` is the join of the wire's two
-  // unreconciled workspace collections; `currentProject` is the user's stored
-  // pick resolved against it, falling back when that project is not in this
-  // snapshot — which is exactly what happens when the phone switches desktops, so
-  // it is a normal path, not an error one.
-  const projects = useMemo(() => buildProjectList(snapshot), [snapshot]);
-  const currentProject = useMemo(
-    () => resolveCurrentProject(projects, selectedProjectKey, fallenBackProjectKey),
-    [projects, selectedProjectKey, fallenBackProjectKey],
-  );
-
-  // Remember a fallback the moment we take one, so it survives the next poll.
-  //
-  // Without this, a stored project that drops out of the snapshot and later
-  // returns would silently pull the user out of the project they have been
-  // working in — mid-session, with no action of theirs, changing the header and
-  // the Backlog list at once. The fallback is deliberately *not* persisted: the
-  // user's real choice stays on disk, so a relaunch (or the other paired desktop)
-  // still restores what they picked.
-  useEffect(() => {
-    if (currentProject && currentProject.key !== selectedProjectKey && currentProject.key !== fallenBackProjectKey) {
-      setFallenBackProjectKey(currentProject.key);
-    }
-  }, [currentProject, fallenBackProjectKey, selectedProjectKey]);
-
-  const selectProject = useCallback(
-    (key: string) => {
-      // An explicit pick outranks — and retires — any fallback we had taken.
-      setFallenBackProjectKey(null);
-      void onSelectProject(key);
-    },
-    [onSelectProject],
-  );
-
-  const toggleProjectStar = useCallback(
-    (key: string) => {
-      void onStarredProjectKeysChange(toggleStarredProjectKey(starredProjectKeys, key));
-    },
-    [onStarredProjectKeysChange, starredProjectKeys],
-  );
-
-  // What this pairing may change there is the desktop's answer, read with the
-  // snapshot: it serves the method, and the grant it holds now allows it.
-  const canUpdateBacklog = snapshot?.canUpdateBacklog === true;
-
-  const sendBacklogUpdate = useCallback(
-    async (input: BacklogUpdateInput) => {
-      const activeSession = effectiveSession;
-      if (!activeSession) throw new Error(appCopy.phone.navigation.sessionDataProvider.reconnectToADesktopSession);
-      if (!canUpdateBacklog) throw new Error(REPAIR_REQUIRED_MESSAGE);
-
-      await withCommandHaptics({ toast, label: appCopy.phone.navigation.sessionDataProvider.backlogUpdate, successMessage: appCopy.phone.navigation.sessionDataProvider.backlogItemUpdatedOnDesktop }, async () => {
-        const result = await updateDesktopBacklogItem(activeSession, {
-          // The rows carry the project's token; the desktop names the project by it, prefixed.
-          workspaceId: `backlog:${input.workspacePath}`,
-          relativePath: input.relativePath,
-          // Every axis is optional, and an omitted one means "leave it alone":
-          // only the axis the user touched is sent.
-          ...(input.status ? { status: input.status } : {}),
-          ...(input.type ? { type: input.type } : {}),
-          ...(input.difficulty ? { difficulty: input.difficulty } : {}),
-          ...(input.criticality ? { criticality: input.criticality } : {}),
-        });
-        if (!result.ok) {
-          throw new Error(formatCommandError(result.errorCode, result.message, appCopy.phone.navigation.sessionDataProvider.desktopRejectedTheBacklogUpdate));
-        }
-      });
-
-      reloadAfterCommand(activeSession);
-    },
-    [canUpdateBacklog, effectiveSession, reloadAfterCommand, toast],
-  );
 
   const markCurrentDeviceRevoked = useCallback(() => {
     if (effectiveSession) {
@@ -438,17 +311,10 @@ export function SessionDataProvider({
   );
 
   const value = useMemo<SessionDataValue>(() => {
-    const backlogCapabilities: BacklogCommandCapabilities = { canUpdate: canUpdateBacklog };
-
     return {
       session: effectiveSession,
       sessions,
       activeDeviceId,
-      projects,
-      currentProject,
-      selectProject,
-      starredProjectKeys,
-      toggleProjectStar,
       snapshot,
       snapshotState,
       snapshotError,
@@ -459,8 +325,6 @@ export function SessionDataProvider({
       fleetRowStates,
       isFleetRefreshing,
       refreshFleet,
-      backlogCapabilities,
-      sendBacklogUpdate: backlogCapabilities.canUpdate ? sendBacklogUpdate : null,
       selectSession: (deviceId) => void onSelectSession(deviceId),
       removeSession: (deviceId) => void onRemoveSession(deviceId),
       renameSession: (deviceId, name) => void onRenameSession(deviceId, name),
@@ -472,7 +336,6 @@ export function SessionDataProvider({
   }, [
     activeDeviceId,
     connectSession,
-    currentProject,
     onDisconnect,
     effectiveSession,
     fleetRowStates,
@@ -484,18 +347,12 @@ export function SessionDataProvider({
     onRemoveSession,
     onRenameSession,
     onSelectSession,
-    projects,
     refreshFleet,
     refreshSnapshot,
-    selectProject,
-    canUpdateBacklog,
-    sendBacklogUpdate,
     sessions,
     snapshot,
     snapshotError,
     snapshotState,
-    starredProjectKeys,
-    toggleProjectStar,
     watchSnapshot,
   ]);
 
@@ -505,8 +362,7 @@ export function SessionDataProvider({
 /**
  * The session data, with the desktop snapshot kept read and polled for as
  * long as the calling screen is mounted. For the screens that draw from it:
- * Settings' web count, the web targets, a desktop's revoke button, the
- * backlog.
+ * Settings' web count, the web targets, a desktop's revoke button.
  */
 export function useSnapshot(): SessionDataValue {
   const value = useSessionData();
@@ -528,58 +384,4 @@ export function useSessionData(): SessionDataValue {
     throw new Error("useSessionData must be called inside a SessionDataProvider.");
   }
   return value;
-}
-
-/**
- * A command either landed on the desktop or it did not, and the phone is often in
- * a pocket or a hand that is not watching. The haptic says which; the on-screen
- * message still says why. Haptics are unsupported on web, so a rejected promise
- * there must not surface as an unhandled rejection.
- */
-async function withCommandHaptics<T>(feedback: CommandFeedback, run: () => Promise<T>): Promise<T> {
-  try {
-    const result = await run();
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-    feedback.toast.show(feedback.successMessage, "success");
-    return result;
-  } catch (error) {
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
-    feedback.toast.show(
-      error instanceof Error ? error.message : appCopy.phone.navigation.sessionDataProvider.failed(feedback.label),
-      "error",
-    );
-    throw error;
-  }
-}
-
-interface CommandFeedback {
-  toast: ToastApi;
-  label: string;
-  successMessage: string;
-}
-
-// Shown when this device's grant does not reach an action the desktop offers. The
-// grant widens on the desktop (Settings) or by pairing again, so the copy points
-// there instead of surfacing the desktop's raw scope refusal.
-const REPAIR_REQUIRED_MESSAGE =
-  appCopy.phone.navigation.sessionDataProvider.thisDeviceIsntPairedFor;
-
-function formatCommandError(code: string | undefined, message: string | undefined, fallback: string): string {
-  // `unauthorized` means the device's grant does not cover this change. The
-  // desktop's own message names the missing scope — jargon to the user — so
-  // replace it with the re-pair guidance regardless of what it said.
-  if (code === "unauthorized") {
-    return REPAIR_REQUIRED_MESSAGE;
-  }
-  const trimmedMessage = message?.trim();
-  if (trimmedMessage && code) {
-    return `${trimmedMessage} (${code})`;
-  }
-  if (trimmedMessage) {
-    return trimmedMessage;
-  }
-  if (code) {
-    return `${fallback} Code: ${code}.`;
-  }
-  return fallback;
 }
