@@ -369,6 +369,12 @@ A chat's own container (made for it, stopped while it rests, started on send, re
 `src/server/desktop/chat-container-requests.test.ts`, `src/renderer/src/studio/chatContainers.test.ts`,
 `src/renderer/src/hooks/useDeleteSettledChats.container.test.tsx` and
 `packages/studio-protocol/test/chat-containers.test.ts`.
+A chat's own container is given the desktop's installed, switched-on and approved extensions when it is made and
+each time that it connects again, installed and approved by its own server:
+`src/main/environments/container/container-extensions.ts`, with `carriedExtensionsScript` in
+`src/main/environments/container/container-scripts.ts`. Tests:
+`src/main/environments/container/container-extensions.test.ts` and the carry in
+`src/main/environments/container/container-machines.docker.test.ts`.
 Setting up a place (this computer or a connected SSH machine: whether it can make containers, and Start Colima,
 Install Colima, Get Docker or the Linux install command): Settings ▸ Machines ▸ Containers,
 `src/renderer/src/components/settings/ContainerPlacesSection.tsx` and
@@ -542,7 +548,8 @@ capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibilit
 `installed-extensions`). The app's own `extension.*` agent tools, which every such server offers its agents over its
 own extensions and disk: `src/server/extensions/extension-agent-tools.ts` (`extension.open` only where the server has
 a window). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
-`extension.installed`, which names the machine. Tests: `src/server/studio-server.extensions.test.ts`, and
+`extension.installed`, which names the machine. A chat's own container is given the desktop's extensions through
+those same methods (`src/main/environments/container/container-extensions.ts`). Tests: `src/server/studio-server.extensions.test.ts`, and
 `src/main/environments/ssh/ssh-extensions.docker.test.ts` for an SSH machine in a container.
 
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator
@@ -636,7 +643,7 @@ The wire from the worker to every client: the `surfaces.*` protocol and its limi
 `src/server/rpc/extension-invokers.ts`; the client that every window and browser tab draws a panel through in
 `src/renderer/src/components/extensions/surfaces/` (`surfacePanelSession.ts`, `SurfacePanelView.tsx`,
 `SurfacePanelPane.tsx`), and the panels that a pane's add-tab menu lists, from the machine that its chat belongs
-to, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
+to and only those switched on there, read again when that machine's extensions change, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
 `src/server/extensions/surfaces/surface-hub.test.ts`,
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`,
 `src/renderer/src/components/extensions/surfaces/machinePanelRows.test.ts`,

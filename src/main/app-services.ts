@@ -617,6 +617,8 @@ export function createAppServices(
         server,
         onMachineRemoved: (saved) =>
           environmentRemovals?.removed({ kind: 'ssh', machine: saved.id }, saved.environmentId),
+        // Read only once a chat's container is made or started, long after the shell's client exists.
+        desktopStudio: () => shellClient(),
       })
     : null
 
