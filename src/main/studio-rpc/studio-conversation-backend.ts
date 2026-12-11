@@ -61,6 +61,8 @@ export type StudioConversationBackendDeps = {
       request: StudioConversationCreate
       launchCommandId: string
     }): Promise<{ ok: true; conversation: StudioCreatedConversation } | { ok: false; code: string; message: string }>
+    /** The steps that the making of a create's container has taken, by its runtime command id. */
+    watchSetup?(launchCommandId: string, deliver: (setup: { steps: string[] }) => void): () => void
   }
   /**
    * A chat's rest and visit clock, written to Studio's own record as the
@@ -303,6 +305,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
       return null
     },
     ...(deps.chatContainers ? { chatContainers: true } : {}),
+    ...(deps.chatContainers?.watchSetup ? { watchContainerSetup: deps.chatContainers.watchSetup } : {}),
     async create(request, launchCommandId, startedBy) {
       if (request.container) {
         if (!deps.chatContainers)

@@ -156,6 +156,13 @@ export type StudioConversationBackend = {
    */
   chatContainers?: boolean
   /**
+   * The steps that the making of a create's container has taken
+   * (`conversation.containerSetup`), for the create sent with this runtime
+   * command id: what is taken already at once, then each change. Returns how
+   * to stop hearing them. Absent where no container is made.
+   */
+  watchContainerSetup?(launchCommandId: string, deliver: (setup: { steps: string[] }) => void): () => void
+  /**
    * What a follower of one chat reads and does beside its stream
    * (`followed.ts` in the protocol): the conversation host's own, as the
    * tailnet lane serves them, so a chat offers the same wherever it is

@@ -299,6 +299,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'database-copies',
   'environment-migration',
   'extension-agent-contributions',
+  // Where an extension sent over the connection is unpacked while it is installed (module-lifecycle.ts).
+  'extension-uploads',
   'git-changelists',
   'handover-exports',
   'held-message-pictures',

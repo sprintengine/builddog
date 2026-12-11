@@ -31,6 +31,7 @@ export function registerSshEnvironmentsIpc(
     | 'gitHubSignedIn'
     | 'signInGitHub'
     | 'unpushed'
+    | 'installAgent'
   >,
 ): () => void {
   const handle = (channel: string, run: (payload: unknown) => unknown) =>
@@ -129,6 +130,11 @@ export function registerSshEnvironmentsIpc(
   byId(SSH_ENV_CHANNELS.containerUnpushed, (id) => containers.unpushed(id))
   byId(SSH_ENV_CHANNELS.containerStart, (id) => machines.startChatContainer(id))
   byId(SSH_ENV_CHANNELS.containerInUse, (id) => machines.markChatContainerUsed(id))
+  byId(SSH_ENV_CHANNELS.containerInstallAgent, (id, payload) =>
+    typeof payload.cli === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/u.test(payload.cli)
+      ? containers.installAgent(id, payload.cli)
+      : unknown,
+  )
   const onAnswer = (_event: unknown, payload: unknown) => {
     const id = (payload as { id?: unknown } | null)?.id
     const answer = (payload as { answer?: unknown } | null)?.answer
@@ -159,6 +165,7 @@ export function registerSshEnvironmentsIpc(
       SSH_ENV_CHANNELS.containerUnpushed,
       SSH_ENV_CHANNELS.containerStart,
       SSH_ENV_CHANNELS.containerInUse,
+      SSH_ENV_CHANNELS.containerInstallAgent,
     ])
       ipcMain.removeHandler(channel)
     ipcMain.removeListener(SSH_ENV_CHANNELS.answer, onAnswer)

@@ -244,6 +244,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'environments:ssh:changed': SSH_SETUP('push'),
   'environments:ssh:connect': SSH_SETUP('invoke'),
   'environments:ssh:container-in-use': SSH_SETUP('invoke'),
+  'environments:ssh:container-install-agent': SSH_SETUP('invoke'),
   'environments:ssh:container-start': SSH_SETUP('invoke'),
   'environments:ssh:container-unpushed': SSH_SETUP('invoke'),
   'environments:ssh:diagnostics': SSH_SETUP('invoke'),

@@ -16,6 +16,15 @@ import {
   LOGINS_VOLUME,
 } from './container-logins'
 import { REPOS_LABEL, REPOS_LOCK, REPOS_ROOT, REPOS_VOLUME } from './container-repos'
+import {
+  AGENTS_LABEL,
+  AGENTS_ROOT,
+  AGENTS_STORE,
+  AGENTS_VOLUME,
+  agentCommandPath,
+  agentKey,
+  type AgentRecipe,
+} from './container-agents'
 import { copy } from '../../../shared/copy'
 
 // The shell scripts a container's host runs (docs/design/container-chats.md),
@@ -234,6 +243,8 @@ export function runContainerScript(input: {
   loginsVolume?: string
   /** The host's repository cache, mounted read-only; a suite names one of its own. */
   reposVolume?: string
+  /** The host's agent cache, mounted read-only; a suite names one of its own. */
+  agentsVolume?: string
 }): string {
   const name = checkName(input.name)
   // not-copy: The machine id is one that BuildDog minted, so only a programming mistake reaches this.
@@ -244,10 +255,12 @@ export function runContainerScript(input: {
   // not-copy: The logins volume is one that BuildDog named, so only a programming mistake reaches this.
   if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
   const repos = checkReposVolume(input.reposVolume)
+  const agents = checkAgentsVolume(input.agentsVolume)
   return [
     `${docker} volume create --label ${CONTAINER_LABEL}=1 --label ${CONTAINER_MACHINE_LABEL}=${input.machineId} ${home} >/dev/null || exit 4`,
     `${docker} volume create --label ${LOGINS_LABEL}=1 ${logins} >/dev/null || exit 4`,
     `${docker} volume create --label ${REPOS_LABEL}=1 ${repos} >/dev/null || exit 4`,
+    `${docker} volume create --label ${AGENTS_LABEL}=1 ${agents} >/dev/null || exit 4`,
     [
       `${docker} run -d`,
       `--name ${name}`,
@@ -261,6 +274,8 @@ export function runContainerScript(input: {
       `-v ${logins}:${LOGINS_ROOT}`,
       // Read-only: a container clones from the cache and can never write to it.
       `-v ${repos}:${REPOS_ROOT}:ro`,
+      // Read-only too: an agent in one container can never change what another one runs.
+      `-v ${agents}:${AGENTS_ROOT}:ro`,
       ...Object.entries(LOGINS_ENV).map(([name, value]) => `-e ${name}=${value}`),
       checkImage(input.image),
       // A run that fails ends the script with its failure: nothing after it may claim the container runs.
@@ -275,6 +290,14 @@ function checkReposVolume(volume: string | undefined): string {
   // not-copy: The cache volume is one that BuildDog named, so only a programming mistake reaches this.
   if (!/^sprintengine-repos[a-z0-9-]{0,40}$/u.test(repos)) throw new Error('Not a repository cache BuildDog named.')
   return repos
+}
+
+/** The host's agent cache volume, by the name BuildDog gave it. */
+function checkAgentsVolume(volume: string | undefined): string {
+  const agents = volume ?? AGENTS_VOLUME
+  // not-copy: The cache volume is one that BuildDog named, so only a programming mistake reaches this.
+  if (!/^sprintengine-agents[a-z0-9-]{0,40}$/u.test(agents)) throw new Error('Not an agent cache BuildDog named.')
+  return agents
 }
 
 /**
@@ -333,7 +356,11 @@ export const CARRY_READY_MARKER = '@@CARRY_READY'
 /**
  * Unpack the desktop's extensions, sent on stdin as a tar, into a new folder
  * in the container, as the image's user, for its server to install them
- * from. Prints `@@carried <folder>`.
+ * from. Prints `@@carried <folder>`. Only a container whose server predates
+ * `extension-upload` needs this, and with `removeCarriedExtensionsScript` it
+ * is kept for that alone: any other is sent its extensions over the desktop's
+ * own connection to its server (container-extensions.ts). Both go once no
+ * image from before it is left.
  */
 export function carriedExtensionsScript(name: string, context: string | null = null): string {
   const checked = checkName(name)
@@ -564,6 +591,29 @@ function mirrorFetchCommand(docker: string, cache: CloneCache): string {
   if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
   return [
     `${docker} volume create --label ${REPOS_LABEL}=1 ${repos} >/dev/null &&`,
+    helperRun(docker, {
+      mounts: [`${logins}:${LOGINS_ROOT}:ro`, `${repos}:${REPOS_ROOT}`],
+      env: LOGINS_ENV,
+      image: cache.image,
+    }),
+    `sh -c ${shellQuote(mirrorFetchLines(cache.mirror))} sh`,
+  ].join(' ')
+}
+
+/**
+ * The start of a short-lived helper container's command, which a cache's
+ * writer runs in: removed as soon as it ends, made like every other container
+ * (BuildDog's label, no capabilities, the agent's user), with what it mounts.
+ * Only such a helper ever writes to a cache that the chat containers mount
+ * read-only. The command that it runs follows.
+ */
+function helperRun(
+  docker: string,
+  input: { mounts: string[]; env?: Readonly<Record<string, string>>; image: string; network?: string | null },
+): string {
+  // not-copy: The network is one that a suite names, so only a programming mistake reaches this.
+  if (input.network && !/^[a-z][a-z0-9_-]{0,40}$/u.test(input.network)) throw new Error('Not a Docker network name.')
+  return [
     `${docker} run --rm`,
     `--label ${CONTAINER_LABEL}=1`,
     '--cap-drop ALL',
@@ -571,12 +621,93 @@ function mirrorFetchCommand(docker: string, cache: CloneCache): string {
     `-u ${CONTAINER_USER}`,
     `-e HOME=${CONTAINER_HOME}`,
     `-w ${CONTAINER_HOME}`,
-    `-v ${logins}:${LOGINS_ROOT}:ro`,
-    `-v ${repos}:${REPOS_ROOT}`,
-    ...Object.entries(LOGINS_ENV).map(([name, value]) => `-e ${name}=${value}`),
-    checkImage(cache.image),
-    `sh -c ${shellQuote(mirrorFetchLines(cache.mirror))} sh`,
+    ...(input.network ? [`--network ${input.network}`] : []),
+    ...input.mounts.map((mount) => `-v ${mount}`),
+    ...Object.entries(input.env ?? {}).map(([name, value]) => `-e ${name}=${value}`),
+    checkImage(input.image),
   ].join(' ')
+}
+
+/** How long a second install of one agent waits for the first, in seconds: as long as an install may take. */
+const AGENT_INSTALL_WAIT_S = 900
+
+/**
+ * The lines that install one agent into the cache, run inside the helper with
+ * the cache writable, under the agent's key for the helper's architecture
+ * (`agentKey`). Two installs of one agent take turns on its lock, the way two
+ * fetches into one mirror do, so the second finds the first's install and
+ * installs nothing. The install is made in the key's folder in the store and
+ * appears under its key only by a rename once it is whole and its command is
+ * there, so a cut-short install is never one that a container trusts: the next
+ * install removes it and starts again. Prints `@@agent installed` or
+ * `@@agent present`, else says why on stderr.
+ */
+export function installAgentLines(agent: AgentRecipe): string {
+  const key = agentKey(agent, '$arch')
+  const command = agentCommandPath(agent)
+  const install =
+    'npm' in agent
+      ? // npm's own pointer to its log is not a reason, so it is left out of what is said.
+        `if ! out="$(npm_config_cache=/tmp/npm-cache npm install -g --prefix "$store" --no-fund --no-audit --loglevel=error ${shellQuote(`${agent.npm}@${agent.version}`)} 2>&1)"; then printf '%s\\n' "$out" | grep -v 'complete log of this run' >&2; fail; fi`
+      : `HOME="$store" bash -o pipefail -c ${shellQuote(agent.script)} </dev/null >/dev/null || fail`
+  // not-copy-block: This is the shell script that the helper container runs, and its @@ lines are parsed back by the app.
+  return [
+    'arch="$(dpkg --print-architecture)" || exit 3',
+    `key="${key}"`,
+    `entry="${AGENTS_ROOT}/$key"`,
+    `store="${AGENTS_STORE}/$key"`,
+    `mkdir -p ${AGENTS_STORE} || exit 3`,
+    // The key that this image's command links to. An image from an older build links to that build's key, which
+    // this build's install would never make, so the install is also given that name and the container finds it.
+    `want="$(readlink /usr/local/bin/${agent.binary} 2>/dev/null)"; want="\${want#${AGENTS_ROOT}/}"; want="\${want%%/*}"`,
+    'case "$want" in ""|.*|*[!A-Za-z0-9._-]*) want="$key";; esac',
+    `wanted="${AGENTS_ROOT}/$want"`,
+    // Said before the lock, so that one installed already is not an install step, and a wait on another's is.
+    `if [ -x "$wanted/${command}" ]; then echo "@@agent present"; exit 0; fi`,
+    'echo "@@agent installing"',
+    `exec 9>"${AGENTS_ROOT}/.$key.lock" && flock -w ${AGENT_INSTALL_WAIT_S} 9 || { echo "another install of it did not finish" >&2; exit 3; }`,
+    `if [ -x "$wanted/${command}" ]; then echo "@@agent present"; exit 0; fi`,
+    'fail() { rm -rf "$store"; exit 3; }',
+    `if [ ! -x "$entry/${command}" ]; then`,
+    `rm -rf "$store" "${AGENTS_ROOT}/.$key.ready"`,
+    'mkdir -p "$store" || exit 3',
+    install,
+    `[ -x "$store/${command}" ] || { echo "its install left no ${agent.binary} command" >&2; fail; }`,
+    // The rename is what makes it an install that containers use.
+    `ln -s ".store/$key" "${AGENTS_ROOT}/.$key.ready" && mv -T "${AGENTS_ROOT}/.$key.ready" "$entry" || fail`,
+    'fi',
+    `if [ "$want" != "$key" ]; then ln -s ".store/$key" "${AGENTS_ROOT}/.$want.ready" && mv -T "${AGENTS_ROOT}/.$want.ready" "$wanted" || exit 3; fi`,
+    'echo "@@agent installed"',
+  ].join('\n')
+}
+
+/**
+ * Install one agent into the host's agent cache, in a helper made from a
+ * container's own image (so it is on the host already, and its architecture
+ * is the one whose key the image links to). The cache volume is made the first
+ * time, with BuildDog's label. `network` is for a suite that takes the
+ * helper's network away.
+ */
+export function installAgentScript(input: {
+  agent: AgentRecipe
+  image: string
+  context?: string | null
+  volume?: string
+  network?: string | null
+}): string {
+  const docker = dockerCommand(input.context)
+  const agents = checkAgentsVolume(input.volume)
+  return [
+    `${docker} volume create --label ${AGENTS_LABEL}=1 ${agents} >/dev/null || exit 4`,
+    [
+      helperRun(docker, {
+        mounts: [`${agents}:${AGENTS_ROOT}`],
+        image: input.image,
+        network: input.network ?? null,
+      }),
+      `sh -c ${shellQuote(installAgentLines(input.agent))}`,
+    ].join(' '),
+  ].join('\n')
 }
 
 /**

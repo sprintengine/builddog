@@ -137,7 +137,14 @@ export type HostResult = { code: number | null; stdout: string; stderr: string }
 export function runOnHost(
   run: HostRunner,
   script: string,
-  options: { input?: Buffer | string; timeoutMs?: number; interactive?: boolean; holdUntil?: string } = {},
+  options: {
+    input?: Buffer | string
+    timeoutMs?: number
+    interactive?: boolean
+    holdUntil?: string
+    /** Each whole line of its output, as it comes, for a caller that tells what a script is doing. */
+    onLine?: (line: string) => void
+  } = {},
 ): Promise<HostResult> {
   return new Promise((resolve, reject) => {
     let child: HostProcess
@@ -159,8 +166,14 @@ export function runOnHost(
           child.kill()
         }, options.timeoutMs)
       : null
+    let partial = ''
     child.stdout.on('data', (chunk: Buffer) => {
-      stdout = (stdout + chunk.toString('utf8')).slice(-1024 * 1024)
+      const text = chunk.toString('utf8')
+      stdout = (stdout + text).slice(-1024 * 1024)
+      if (!options.onLine) return
+      const lines = (partial + text).split('\n')
+      partial = (lines.pop() ?? '').slice(-64 * 1024)
+      for (const line of lines) options.onLine(line.replace(/\r$/u, ''))
     })
     child.stderr.on('data', (chunk: Buffer) => {
       stderr = (stderr + chunk.toString('utf8')).slice(-64 * 1024)

@@ -144,6 +144,7 @@ import { ComposerPlusMenu } from './ComposerPlusMenu'
 import { useFocusSuccessor, type FocusSuccession } from './useFocusSuccessor'
 import { FixedMachineLine, MachineScopePicker } from './MachineScopePicker'
 import { ExtensionIdeaCard } from './NewChatCards'
+import { ContainerSetupLines } from './ContainerSetupLines'
 import { NewChatGreeting } from './NewChatGreeting'
 import { useTypedSuggestion } from './typedSuggestion'
 import {
@@ -432,6 +433,12 @@ export type RemoteNewChatLaunch = {
    * there, with the project cloned from its remote (`chat-containers`).
    */
   container?: { place: ContainerHost }
+  /**
+   * Told how the container's making goes: every step taken so far, in words,
+   * as each starts, and why it failed if it did. A failure is said through
+   * this, in the panel, rather than as a toast.
+   */
+  onContainerSetup?: (setup: { steps: string[]; failed?: string }) => void
   machineName: string
   /** Start it in a folder of its own there: `remoteWorkspaceId` then names nothing. */
   noProject?: true
@@ -910,6 +917,9 @@ export default function NewAgentPanel({
   // another machine, and a second Enter during that window must read as
   // "starting", never as a second agent.
   const [remoteLaunching, setRemoteLaunching] = React.useState(false)
+  // A fresh container being set up for the chat, step by step, and why it failed if it did:
+  // shown in the space above the box from the Enter that starts it.
+  const [containerSetup, setContainerSetup] = React.useState<{ steps: string[]; failed: string | null } | null>(null)
   const remoteCapable = Boolean(onLaunchRemote)
   // The remembered machine is applied once, when the list first arrives.
   const rememberedApplied = React.useRef(false)
@@ -2248,6 +2258,8 @@ export default function NewAgentPanel({
     // chat stays where it is rather than opening a chat with nothing in it.
     if (!chatHasMessage(text)) return
     const fresh = containerMenu?.fresh.selected ?? null
+    // A container that failed to set up is said until the next start, of any chat.
+    if (!remoteLaunching) setContainerSetup(null)
     if (fresh) {
       const confirm = buildLaunchConfirm(selection)
       const words = appCopy.workspace.agentComposer.containerMenu
@@ -2272,12 +2284,21 @@ export default function NewAgentPanel({
       }
       const folder = workspaceRoot && !projectless ? workspaceRoot : null
       setRemoteLaunching(true)
+      // Said at once, so that the Enter is seen to have started it; the machine's own steps follow.
+      const first = words.settingUpAFreshContainerOn(fresh.where)
+      setContainerSetup({ steps: [first], failed: null })
       // Asked of this computer's own server, which asks the shell to make the
       // container, clone the project there and start the chat in it.
       onLaunchRemote({
         route: WINDOW_STUDIO_ROUTE,
         machineName: words.aFreshContainerOn(fresh.where),
         container: { place: fresh.place },
+        // A failure comes with no steps of its own: the ones already shown stay above it.
+        onContainerSetup: ({ steps, failed }) =>
+          setContainerSetup((shown) => ({
+            steps: steps.length > 0 ? steps : (shown?.steps ?? [first]),
+            failed: failed ?? null,
+          })),
         ...(folder !== null ? { folder } : { noProject: true as const }),
         remoteWorkspaceId: '',
         remoteWorkspaceName: folder !== null ? basename(folder) : fresh.where,
@@ -3124,7 +3145,9 @@ export default function NewAgentPanel({
               {appCopy.workspace.agentComposer.newAgentPanel.whatShouldYourExtensionDo}
             </h1>
           </>
-        ) : terminalUnavailable ? null : (
+        ) : terminalUnavailable ? null : containerSetup ? (
+          <ContainerSetupLines steps={containerSetup.steps} failed={containerSetup.failed} />
+        ) : (
           <NewChatGreeting />
         )}
       </div>
@@ -3541,7 +3564,9 @@ export default function NewAgentPanel({
                 <SendButton
                   size="sm"
                   onClick={() => launch(prompt)}
-                  disabled={!canLaunch || !extensionReady || !chatHasMessage(prompt)}
+                  disabled={!canLaunch || !extensionReady || !chatHasMessage(prompt) || remoteLaunching}
+                  // A chat being started on another machine, or in its container, is under way.
+                  busy={remoteLaunching}
                   // The static New chat box finds this button in its copy and
                   // shows it ready while its field holds words, as this one does.
                   data-composer-send=""

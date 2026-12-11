@@ -11,7 +11,7 @@ import {
 } from './conversationTransport'
 import { machineRouteOfPath } from '../../../../../shared/machine-spelling'
 import { createStudioChatServices, createStudioConversationParts } from './studioChat'
-import { readyEnvironmentForSend } from '../../../studio/chatContainers'
+import { installAgentInChatContainer, readyEnvironmentForSend } from '../../../studio/chatContainers'
 
 // A chat that another environment's Studio holds, as this window's chat view
 // follows and drives it: the same Studio transport the window's own chats
@@ -48,7 +48,15 @@ export function environmentConversationTransport(target: EnvironmentTarget): Con
       return made.send(input)
     },
   }
-  const services = createStudioChatServices(client, (listener) => source.watchOpen(listener))
+  const madeServices = createStudioChatServices(client, (listener) => source.watchOpen(listener))
+  // A chat's own container is given an agent on another CLI from its place's cache (`chatContainers.ts`).
+  const services = {
+    ...madeServices,
+    providers: {
+      ...madeServices.providers,
+      installAgent: (cli: string) => installAgentInChatContainer(target.route, cli),
+    },
+  }
   const transport = studioConversationTransport(() => source.welcome(), {
     label: target.name,
     route: target.route,

@@ -72,3 +72,16 @@ test('a desktop’s list of its container chats is read entry by entry, and a ba
   assert.deepEqual(containerChatsOf(null), [])
   assert.equal(STUDIO_ENVIRONMENT_ACCESS_METHODS['containerChats.list'].scope, 'conversation:read')
 })
+
+test('a client hears the steps of its own container’s making by the command id of its create', async () => {
+  const { STUDIO_TOPICS } = await import('../src/methods')
+  const { STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY } = await import('../src/handshake')
+  assert.ok((STUDIO_CAPABILITIES as readonly string[]).includes(STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY))
+  const topic = STUDIO_TOPICS['conversation.containerSetup']
+  assert.equal(topic.capability, STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY)
+  assert.equal(topic.scope, 'conversation:create')
+  assert.equal(topic.push, true)
+  assert.deepEqual(topic.params({ commandId: 'chat-1', extra: true }), { ok: true, params: { commandId: 'chat-1' } })
+  assert.equal(topic.params({}).ok, false)
+  assert.equal(topic.params({ commandId: '' }).ok, false)
+})

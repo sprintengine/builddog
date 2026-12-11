@@ -91,7 +91,11 @@ export type RepoCache = { bytes: number; mirrors: number }
 /** One agent in a container's image: its name and its version in words. */
 export type ContainerImageAgent = { cli: string; name: string; version: string }
 
-/** The image a container gets: its tag, the agents in it, and the ones set up in Studio it cannot have. */
+/**
+ * The image a container gets: its tag, the agents that a container made from
+ * it can be given from the place's agent cache, and none that it refuses (an
+ * agent with no Linux install is refused when a chat starts on it).
+ */
 export type ContainerImagePlan = {
   tag: string
   agents: ContainerImageAgent[]
@@ -106,6 +110,11 @@ export type ContainerCreateRequest = {
   clone: string | null
   /** Made for a chat, which then owns it: its name need not be unique, since it is never listed as a machine. */
   forChat?: boolean
+  /**
+   * The agent CLI that the chat starts on, by its id (`claude-code`): it is
+   * installed in the place's agent cache first when the cache lacks it.
+   */
+  agent?: string
 }
 
 /**
@@ -151,8 +160,18 @@ export type SavedContainer = {
   provisioning?: boolean
   /** The image it was started from. */
   image: string
-  /** The agents in that image, by CLI id (none recorded for a container made before images listed them). */
+  /**
+   * The agents that it has, by CLI id: those in its image for a container made
+   * before the agent cache, and those installed in the cache for it since.
+   * None recorded for a container made before images listed them.
+   */
   agents?: string[]
+  /**
+   * It has the host's agent cache mounted read-only, and its image links each
+   * agent's command into it, so an agent that it lacks is installed there
+   * (container-agents.ts). Unset for a container whose image holds its agents.
+   */
+  agentCache?: boolean
   /**
    * Its image carries BuildDog's server, so its connect uses the image's
    * install directory and installs nothing while the versions match. Unset
@@ -334,6 +353,8 @@ export type ChatContainerAnswer =
       }
       /** The container's id among this desktop's machines, and its server's environment id. */
       container: { machine: string; environmentId: string | null }
+      /** The steps that its making took, in words, as they were said while it was made. */
+      setup?: string[]
     }
   | { ok: false; code: string; message: string }
 

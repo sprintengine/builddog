@@ -1642,6 +1642,22 @@ export const en = {
         firstProblem: (path: string, issuePath: string | undefined, message: string | undefined) =>
           `${path}${issuePath ? ` (${issuePath})` : ''}: ${message ?? 'is not valid.'}`,
       },
+      // src/main/modules/extension-archive.ts: why an extension sent over the connection was not installed.
+      extensionArchive: {
+        archiveTooLarge: (mib: number) =>
+          `The extension was not installed: its archive is larger than ${mib} MiB, the most that one install may carry.`,
+        unpackedTooLarge: (mib: number) =>
+          `The extension was not installed: its files come to more than ${mib} MiB, the most that one install may hold.`,
+        tooManyEntries: (count: number) =>
+          `The extension was not installed: it holds more than ${count.toLocaleString('en')} files and folders, the most that one install may hold.`,
+        notAnArchive: 'The extension was not installed: what was sent is not a gzip-compressed tar of its folder.',
+        damaged: 'The extension was not installed: its archive is damaged or cut short.',
+        pathEscapes: (path: string) =>
+          `The extension was not installed: its archive names "${path}", a path outside the extension’s folder.`,
+        notAFileOrFolder: (path: string) =>
+          `The extension was not installed: "${path}" in its archive is a link, a device or another entry that is not a file or a folder.`,
+        twice: (path: string) => `The extension was not installed: its archive holds "${path}" twice.`,
+      },
       // src/main/modules/extension-dev-folders.ts
       extensionDevFolders: {
         isNotAnAbsolutePath: (path: unknown) =>
@@ -2240,13 +2256,16 @@ export const en = {
     },
     environments: {
       container: {
-        // src/main/environments/container/container-image.ts
-        containerImage: {
-          couldNotTellWhetherSetUp: (agents: string[]) =>
-            `BuildDog could not tell whether ${agents.join(', ')} ${agents.length === 1 ? 'is' : 'are'} set up on this computer, so it cannot work out a container's image. Try again in a moment.`,
+        // src/main/environments/container/container-agents.ts
+        containerAgents: {
           hasNoLinuxBuildBuildDog: (name: unknown) =>
             `${name} has no Linux build BuildDog can install, so a container cannot run it.`,
-          theNewestWhenTheImage: 'the newest when the image was built',
+          theNewestWhenFirstInstalled: 'the newest when it was first installed there',
+          installing: (name: string, where: string) => `Installing ${name} for the containers on ${where}…`,
+          couldNotBeInstalled: (name: string, where: string, said: string) =>
+            `${name} could not be installed for the containers on ${where}${said ? `: ${said.replace(/[.\s]+$/u, '')}.` : '.'} It will be tried again the next time that a chat starts it.`,
+          isNotInThisContainersImage: (name: string) =>
+            `This chat's container was made before agents were installed on demand, and ${name} is not in its image.`,
         },
         // src/main/environments/container/container-places.ts
         containerPlaces: {
@@ -2256,7 +2275,7 @@ export const en = {
         // src/main/environments/container/chat-containers.ts
         chatContainers: {
           containerOn: (where: string) => `Container on ${where}`,
-          startingTheChat: 'Starting the chat in it…',
+          startingTheChat: 'Starting the chat in the container…',
           theCloneNeedsGitHubSignIn: (where: string) =>
             `The project could not be cloned, because GitHub is not signed in for the containers on ${where}. In Settings › Machines › Containers, press Sign in to GitHub beside ${where}. Every container there shares that sign-in.`,
           theChatDidNotStartIn: (where: string, said: string) =>
@@ -2284,7 +2303,8 @@ export const en = {
           buildingBuildDogsContainerImageOn: (where: unknown) =>
             `Building BuildDog's container image on ${where} (the first time takes a few minutes)…`,
           startingTheContainerOn: (where: unknown) => `Starting the container on ${where}…`,
-          installingBuildDogsServerInThe: `Installing BuildDog's server in the container…`,
+          startingBuildDogsServerInThe: `Starting BuildDog's server in the container…`,
+          checkingDockerOn: (where: string) => `Checking Docker on ${where}…`,
           cloning: (address: unknown) => `Cloning ${address}…`,
           theLoginsCouldNotBe: (why: unknown) => `The logins could not be readied in the container: ${why}`,
           buildDogsContainerImageDidNot: (where: unknown, lastLine: unknown) =>
@@ -2493,8 +2513,6 @@ export const en = {
         },
         // src/main/environments/ssh/desktop-ssh.ts
         desktopSsh: {
-          buildDogCouldNotTellWhich: (reason: unknown) =>
-            `BuildDog could not tell which agents are set up on this computer (${reason}), so it cannot work out a container's image. Try again in a moment.`,
           buildDogServerIsRestarting: 'BuildDog server is restarting.',
           thisMac: 'this Mac',
           thisComputer: 'this computer',
@@ -6926,6 +6944,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/chatStates.tsx
       chatStates: {
+        installingForThisChatsContainer: (name: string) => `Installing ${name} for this chat's container…`,
         theWorktreeCouldnTBe: 'The worktree couldn’t be made',
         nothingWasSentYourMessage: ' Nothing was sent; your message is still below.',
         retry: 'Retry',
@@ -17512,6 +17531,8 @@ export const en = {
         pickAChatOrThisComputer: 'Pick a chat, or run this one on this computer.',
         removeTheAttachedFilesPicturesAndSkills:
           'Remove the attached files, pictures and skills, or run the chat on this computer.',
+        // The first line that New chat shows once Enter starts a fresh container, before its machine says a step.
+        settingUpAFreshContainerOn: (where: string) => `Setting up a fresh container on ${where}…`,
       },
       // src/renderer/src/components/workspace/agentComposer/enginePicker.tsx
       enginePicker: {
@@ -19909,9 +19930,6 @@ export const en = {
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but couldn't open the chat pane`,
       findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,
       chatStartedOn: (machineName: unknown) => `Chat started on ${machineName}`,
-      makingTheChatsContainer: (where: string) => `Making ${where} for the chat`,
-      theFirstContainerThereBuilds:
-        "The first container in a place builds BuildDog's image there, which can take several minutes. The chat opens when it is ready.",
       in: (title: unknown, remoteWorkspaceName: unknown, value: unknown) =>
         `${title} in ${remoteWorkspaceName}${value}`,
       noOtherChatsAreWaiting: 'No other chats are waiting on you',

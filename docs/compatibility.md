@@ -338,6 +338,18 @@ the file applies an update to it. Items are named `<kind>:<name>`, as
 kinds on the same methods. It is additive: a machine built before it does not
 list the capability, and one that does skips it without asking.
 
+A chat's own container says how its making goes, step by step (capability
+`chat-container-setup`, 2026-12-11). A client that asks for a container
+subscribes to `conversation.containerSetup` with the `commandId` that it then
+sends with `conversation.create`. Each push is every step taken so far, in
+words, the newest last: getting the image, installing the agent, starting the
+container, cloning the project and starting the chat. The create's own answer
+says how it ended, as before. The desktop's shell tells its server each step
+over the server's event `chat-containers.setup`, and the server keeps them
+only while the create is under way. It is additive: a desktop built before it
+does not list the capability, and a client shows only that the chat is
+starting, as it did.
+
 Bump the version instead when the change is not additive: a field that changes
 meaning or type, a field that is removed, a response whose shape a peer is
 already parsing. Nothing a capability flag can describe should bump the version,
@@ -665,6 +677,30 @@ extension's row says that a hook applies to chats on the machine that it is
 installed on only. A server in a WSL distribution names its machine by the
 distribution ("WSL: Ubuntu"), since the host name that it sees is usually the
 Windows computer's. Any other server names its machine by its host name.
+
+An owner installs from a folder on the server's own disk (`extension.install
+{ path }`), or, where the server says `extension-upload` (2026-12-11), sends
+the folder over its connection: `uploads.begin` with `purpose: 'extension'`
+and the media type `application/gzip` stages a gzip-compressed tar of the
+folder, with extension.json at its root, in `uploads.append` pieces that each
+fit a client frame. Then `extension.install { uploadId }` installs it. Both
+are an owner's alone. A paired device, an embed and any other connection that
+is not an owner's are refused `owner_required` at the upload and at the
+install. No agent tool and no extension host service reaches either. The
+server unpacks the archive into a fresh folder under its data directory
+(`extension-uploads`), never at a path that the sender names. It writes only
+files and folders at relative paths inside that folder, never over one
+already there, and it refuses in words an archive that holds an absolute
+path, a `..`, a link, a device or any other kind of entry. It also refuses an
+archive past `STUDIO_EXTENSION_ARCHIVE_LIMITS`: 32 MiB as sent, 64 MiB of
+files unpacked, and 5,000 files and folders. The SDK's templates and examples
+are 10 to 20 KB, and a development folder may hold 2,000 files and 50 MiB, so
+these leave room for an extension that ships its own dependencies. The server
+then installs that folder through the same path as a folder install, so its
+digests, the stripping of links, signatures and approvals are the same, and
+the answer is `extension.install`'s own. The folder is removed whether the
+install succeeded or not. A server before it does not say the capability,
+and installs only from a path on its own disk.
 
 The desktop app keeps its extensions in the person's BuildDog folder. Any
 other server keeps them in its data directory (`installed-extensions`), so a

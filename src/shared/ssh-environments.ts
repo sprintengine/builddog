@@ -51,6 +51,8 @@ export const SSH_ENV_CHANNELS = {
   containerUnpushed: 'environments:ssh:container-unpushed',
   /** renderer → main: start a chat's container again because its chat is used `{ id }`. */
   containerStart: 'environments:ssh:container-start',
+  /** renderer → main: give a chat's container an agent on another CLI, from its place's agent cache `{ id, cli }`. */
+  containerInstallAgent: 'environments:ssh:container-install-agent',
   /** renderer → main: a window has a chat's container's chat open now `{ id }`, which counts as use. */
   containerInUse: 'environments:ssh:container-in-use',
   /** renderer → main: the diagnostics for one machine `{ id }`, redacted for copying. */

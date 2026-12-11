@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readdir, readFile, stat } from 'node:fs/promises'
-import { join, relative, sep } from 'node:path'
+import { join } from 'node:path'
 
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import {
@@ -8,11 +7,21 @@ import {
   isReservedExtensionId,
   LOCAL_EXTENSION_PUBLISHER,
 } from '../../../../packages/extension-sdk/src/extension-manifest'
-import { STUDIO_EXTENSION_HOST_CAPABILITY } from '../../../../packages/studio-protocol/src/handshake'
-import type { StudioModuleSummary } from '../../../../packages/studio-protocol/src/modules'
+import { STUDIO_UPLOAD_CHUNK_BYTES } from '../../../../packages/studio-protocol/src/chat'
+import {
+  STUDIO_EXTENSION_HOST_CAPABILITY,
+  STUDIO_EXTENSION_UPLOAD_CAPABILITY,
+} from '../../../../packages/studio-protocol/src/handshake'
+import {
+  STUDIO_EXTENSION_ARCHIVE_LIMITS,
+  STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE,
+  type StudioModuleSummary,
+  type StudioModulesMethodMap,
+} from '../../../../packages/studio-protocol/src/modules'
 import type { ThirdPartyModuleView } from '../../../../packages/studio-protocol/src/extensions-types'
 import type { ContainerHost } from '../../../shared/containers'
 import { buildTar } from '../../hosts/wsl-install'
+import { extensionFolderFiles, packExtensionFolder } from '../../modules/extension-archive'
 import { carriedExtensionsScript, CARRY_READY_MARKER, removeCarriedExtensionsScript } from './container-scripts'
 import { runOnHost, type HostRunner } from './docker-host'
 
@@ -24,9 +33,14 @@ import { runOnHost, type HostRunner } from './docker-host'
 // it makes the container, and again each time that it connects to it, which
 // is each time that the container starts again after a rest.
 //
-// The files go in as the desktop holds them, and the container's own server
-// installs them through its owner's methods (`extension.install`), so that it
-// digests them itself. The desktop then approves each one there only when the
+// The files go in as the desktop holds them, over the desktop's own
+// connection to the container's server: each extension's folder is sent as an
+// archive (`uploads.begin` with `purpose: 'extension'`), and that server
+// installs it through its owner's `extension.install`, so that it digests the
+// files itself. Nothing of this needs Docker's channel, so it works the same
+// for any place that a container runs. A server from before `extension-upload`
+// is the one exception: its files are still copied in through `docker exec`
+// and installed from that folder (`stageThroughDocker`), for that server only. The desktop then approves each one there only when the
 // fingerprint that the container's server worked out is the one that the
 // person approved here, so the approval stays bound to those files: a file
 // changed inside the container makes it wait there, as it would here. An
@@ -147,27 +161,29 @@ export function planCarry(
   return plan
 }
 
-/** Every file of an extension's folder, by its path inside the archive; links are left out, as an install leaves them. */
-async function extensionFiles(
-  folder: string,
-  under: string,
-): Promise<Array<{ path: string; data: Buffer; mode: number }>> {
-  const out: Array<{ path: string; data: Buffer; mode: number }> = []
-  const walk = async (at: string): Promise<void> => {
-    for (const entry of await readdir(at, { withFileTypes: true })) {
-      const path = join(at, entry.name)
-      if (entry.isDirectory()) await walk(path)
-      else if (entry.isFile())
-        out.push({
-          path: `${under}/${relative(folder, path).split(sep).join('/')}`,
-          data: await readFile(path),
-          // A script that a local MCP server runs keeps being one.
-          mode: ((await stat(path)).mode & 0o111) !== 0 ? 0o755 : 0o644,
-        })
-    }
+type InstallAnswer = StudioModulesMethodMap['extension.install']['result']
+
+/** Send an extension's archive to a server in pieces that each fit a frame; the upload's id, which `extension.install` takes. */
+async function sendArchive(client: StudioClient, archive: Buffer): Promise<string> {
+  const begun = await client.request('uploads.begin', {
+    mediaType: STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE,
+    byteLength: archive.length,
+    purpose: 'extension',
+  })
+  const chunk = Math.min(begun.chunkBytes || STUDIO_UPLOAD_CHUNK_BYTES, STUDIO_UPLOAD_CHUNK_BYTES)
+  try {
+    for (let offset = 0; offset < archive.length; offset += chunk)
+      await client.request('uploads.append', {
+        uploadId: begun.uploadId,
+        offset,
+        dataBase64: archive.subarray(offset, offset + chunk).toString('base64'),
+      })
+  } catch (error) {
+    // Given back, so that it stops counting against the connection.
+    void client.request('uploads.discard', { uploadIds: [begun.uploadId] }).catch(() => undefined)
+    throw error
   }
-  await walk(folder)
-  return out
+  return begun.uploadId
 }
 
 type Owner = { ok: true; client: StudioClient } | { ok: false; message: string }
@@ -272,30 +288,77 @@ export class ContainerExtensions {
     }
     for (const each of plan.approve) await approve(each.key, each.fingerprint)
     if (plan.copy.length === 0) return
-    const staged = await this.stage(container, plan.copy)
-    if (!staged) return
+    // What the container's server answered for one that it installed: kept as the desktop's, and approved there as here.
+    const settle = async (extension: CarriedExtension, answer: InstallAnswer) => {
+      if (!answer.ok) {
+        this.log(`${extension.key} was not installed in ${container.name}: ${answer.message}`)
+        return
+      }
+      mine.add(extension.key)
+      const approval = answer.approval
+      if (extension.fingerprint === null || approval.state !== 'pending') return
+      // Approved there only as the person approved it here: the same files and the same access.
+      if (approval.fingerprint === extension.fingerprint) await approve(extension.key, extension.fingerprint)
+      else
+        this.log(
+          `${extension.key} waits for approval in ${container.name}: its files there are not those approved here.`,
+        )
+    }
+    if (!client.supports(STUDIO_EXTENSION_UPLOAD_CAPABILITY)) {
+      try {
+        await this.stageThroughDocker(container, plan.copy, client, settle)
+      } finally {
+        remember()
+      }
+      return
+    }
     try {
-      for (const extension of staged.extensions) {
-        const answer = await client.request('extension.install', {
-          path: `${staged.dir}/${extension.key}`,
-          commandId: command(),
-        })
-        if (!answer.ok) {
-          this.log(`${extension.key} was not installed in ${container.name}: ${answer.message}`)
-          continue
-        }
-        mine.add(extension.key)
-        const approval = answer.approval
-        if (extension.fingerprint === null || approval.state !== 'pending') continue
-        // Approved there only as the person approved it here: the same files and the same access.
-        if (approval.fingerprint === extension.fingerprint) await approve(extension.key, extension.fingerprint)
-        else
+      for (const extension of plan.copy) {
+        try {
+          const archive = await packExtensionFolder(join(this.deps.moduleRoot(), extension.desktopKey))
+          if (archive.length > STUDIO_EXTENSION_ARCHIVE_LIMITS.archiveBytes) {
+            this.log(
+              `${extension.desktopKey} was not carried into ${container.name}: its archive is larger than one install may carry.`,
+            )
+            continue
+          }
+          const uploadId = await sendArchive(client, archive)
+          await settle(extension, await client.request('extension.install', { uploadId, commandId: command() }))
+        } catch (error) {
           this.log(
-            `${extension.key} waits for approval in ${container.name}: its files there are not those approved here.`,
+            `${extension.desktopKey} was not carried into ${container.name}: ${error instanceof Error ? error.message : String(error)}`,
           )
+        }
       }
     } finally {
       remember()
+    }
+  }
+
+  /**
+   * For a container whose server predates `extension-upload` alone: copy the
+   * extensions' files into a folder of their own in the container through
+   * `docker exec`, install each from there, and remove the folder. It needs
+   * Docker's channel, which a newer server never does.
+   */
+  private async stageThroughDocker(
+    container: { host: ContainerHost; name: string; context?: string | null },
+    extensions: readonly CarriedExtension[],
+    client: StudioClient,
+    settle: (extension: CarriedExtension, answer: InstallAnswer) => Promise<void>,
+  ): Promise<void> {
+    const staged = await this.stage(container, extensions)
+    if (!staged) return
+    try {
+      for (const extension of staged.extensions)
+        await settle(
+          extension,
+          await client.request('extension.install', {
+            path: `${staged.dir}/${extension.key}`,
+            commandId: randomUUID(),
+          }),
+        )
+    } finally {
       const removed = await runOnHost(
         this.deps.machines.hostRunner(container.host),
         removeCarriedExtensionsScript(container.name, staged.dir, container.context ?? null),
@@ -314,7 +377,10 @@ export class ContainerExtensions {
     const copied: CarriedExtension[] = []
     for (const extension of extensions) {
       try {
-        const own = await extensionFiles(join(this.deps.moduleRoot(), extension.desktopKey), extension.key)
+        const own = (await extensionFolderFiles(join(this.deps.moduleRoot(), extension.desktopKey))).map((file) => ({
+          ...file,
+          path: `${extension.key}/${file.path}`,
+        }))
         // A path the archive cannot hold leaves this one out, not the others.
         buildTar(own)
         files.push(...own)

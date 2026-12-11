@@ -24,7 +24,7 @@ import { toThirdPartyModuleView } from '../../modules/third-party-module-view'
 import { discoverUserModules } from '../../modules/user-module-registry'
 import { SshEnvironments } from '../ssh/ssh-environments'
 import { serverTreeDigest } from '../ssh/ssh-install'
-import { SERVER_BASE, withServerLayer, type ContainerImage } from './container-image'
+import { containerImage, SERVER_BASE, withServerLayer, type ContainerImage } from './container-image'
 import { startChatContainerRest } from './chat-container-rest'
 import { ContainerExtensions } from './container-extensions'
 import { ContainerMachines } from './container-machines'
@@ -46,6 +46,11 @@ let image = IMAGE
 const LOGINS = `sprintengine-logins-suite-${randomBytes(4).toString('hex')}`
 // And a repository cache of its own.
 const REPOS = `sprintengine-repos-suite-${randomBytes(4).toString('hex')}`
+// And agent caches of its own: one that installs, and one whose helper has no network.
+const AGENTS = `sprintengine-agents-suite-${randomBytes(4).toString('hex')}`
+const AGENTS_OFFLINE = `sprintengine-agents-suite-${randomBytes(4).toString('hex')}`
+// The real image, slim, which this suite builds when it reaches the agent cache.
+let slimImage: ContainerImage | null = null
 // The stand-in with this build's server as its last layers, once the server is built.
 let serverImage: ContainerImage | null = null
 
@@ -72,13 +77,13 @@ afterAll(() => {
   }
   // The stand-in image is this suite's own: removed with it. Studio's real image is never touched here.
   if (DOCKER_TESTS)
-    for (const tag of [IMAGE.tag, ...(serverImage ? [serverImage.tag] : [])])
+    for (const tag of [IMAGE.tag, ...(serverImage ? [serverImage.tag] : []), ...(slimImage ? [slimImage.tag] : [])])
       spawnSync('docker', ['image', 'rm', tag], { stdio: 'ignore' })
-  if (DOCKER_TESTS) spawnSync('docker', ['volume', 'rm', LOGINS, REPOS], { stdio: 'ignore' })
+  if (DOCKER_TESTS) spawnSync('docker', ['volume', 'rm', LOGINS, REPOS, AGENTS, AGENTS_OFFLINE], { stdio: 'ignore' })
   if (scratch) rmSync(scratch, { recursive: true, force: true })
 })
 
-function setup(profile: string) {
+function setup(profile: string, options: { agents?: string; network?: string } = {}) {
   const userData = join(scratch, profile)
   mkdirSync(userData, { recursive: true })
   mkdirSync(CACHE, { recursive: true })
@@ -88,6 +93,7 @@ function setup(profile: string) {
     // Linked by an earlier test.
   }
   const changes: string[] = []
+  const logged: string[] = []
   const machines = new SshEnvironments({
     userDataDir: userData,
     app: { version: VERSION, channel: 'latest' },
@@ -104,8 +110,11 @@ function setup(profile: string) {
     hostLabel: (host) => (host.kind === 'local' ? 'this Mac' : host.machine),
     loginsVolume: LOGINS,
     reposVolume: REPOS,
+    agentsVolume: options.agents ?? AGENTS,
+    agentInstallNetwork: options.network ?? null,
+    log: (message) => logged.push(message),
   })
-  return { machines, containers, changes }
+  return { machines, containers, changes, logged }
 }
 
 test.skipIf(!DOCKER_TESTS)(
@@ -125,8 +134,8 @@ test.skipIf(!DOCKER_TESTS)(
     assert.equal(saved.label, 'sandbox')
     assert.equal(saved.container!.provisioning, false)
     assert.equal(docker('inspect', '-f', `{{index .Config.Labels "${CONTAINER_LABEL}"}}`, name), '1')
-    // Three mounts: its own home, a volume Studio labelled, the host's logins, and the host's
-    // repository cache, read-only. No folder of the host's.
+    // Four mounts: its own home, a volume Studio labelled, the host's logins, and the host's
+    // repository cache and agent cache, both read-only. No folder of the host's.
     assert.deepEqual(
       docker('inspect', '-f', '{{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}} {{.RW}}\n{{end}}', name)
         .split('\n')
@@ -136,6 +145,7 @@ test.skipIf(!DOCKER_TESTS)(
         `volume ${LOGINS} /studio-logins true`,
         `volume ${name}-home /home/node true`,
         `volume ${REPOS} /studio-repos false`,
+        `volume ${AGENTS} /studio-agents false`,
       ].sort(),
     )
     // Each CLI is pointed into the logins, and a CLI that keeps its login in the home is linked there.
@@ -494,10 +504,31 @@ test.skipIf(!DOCKER_TESTS)(
           : { modules: [{ id: 'local.tasks', enabled: switchedOn }] },
     }
     const logged: string[] = []
+    // What the carry asked of the container's server, and every script that it ran through Docker's channel.
+    const asked: string[] = []
+    let dockerRuns = 0
     const carrier = new ContainerExtensions({
       desktop: () => desktop as never,
       moduleRoot: () => desktopRoot,
-      machines,
+      machines: {
+        get: (id) => machines.get(id),
+        updateContainer: (id, patch) => machines.updateContainer(id, patch),
+        hostRunner: (host) => {
+          dockerRuns += 1
+          return machines.hostRunner(host)
+        },
+        ownerClient: async (id, capability) => {
+          const owner = await machines.ownerClient(id, capability)
+          if (!owner.ok) return owner
+          const client = owner.client
+          const counted = Object.create(client) as typeof client
+          counted.request = ((method: string, params: unknown) => {
+            asked.push(method)
+            return client.request(method as never, params as never)
+          }) as typeof client.request
+          return { ok: true, client: counted }
+        },
+      },
       log: (message) => logged.push(message),
     })
     try {
@@ -523,9 +554,19 @@ test.skipIf(!DOCKER_TESTS)(
         ),
         'its surface panel is offered by the container',
       )
-      // Nothing is left of the copy that the server installed from.
+      // The files went over the desktop's own connection to the server, and nothing went through Docker's channel.
+      assert.ok(asked.includes('uploads.begin'), asked.join(', '))
+      assert.equal(dockerRuns, 0)
+      // Nothing is left of the folder that the server unpacked them into.
       const inside = (command: string) => docker('exec', '-u', 'node', name, 'sh', '-c', command)
+      const data = '/home/node/.local/share/sprintengine-studio/data'
+      assert.equal(inside(`ls -A ${data}/extension-uploads | wc -l`).trim(), '0')
       assert.equal(inside('ls /tmp | grep -c builddog-extensions || true'), '0')
+
+      // Carried again with nothing missing, as a start after a rest does: nothing is sent.
+      asked.length = 0
+      await carrier.carry(created.id)
+      assert.deepEqual(asked, ['extension.installed', 'extension.list'])
 
       // A file changed inside the container: it waits there for an approval that it never gets.
       const folder = '/home/node/.local/share/sprintengine-studio/data/installed-extensions/local.tasks'
@@ -566,4 +607,115 @@ test.skipIf(!DOCKER_TESTS)(
     }
   },
   15 * 60_000,
+)
+
+test.skipIf(!DOCKER_TESTS)(
+  "the agent cache: a chat's agent is installed once at a place for two chats at once, read-only in each container, a second agent reaches a running one, and an install that fails leaves nothing",
+  async () => {
+    const tree = serverTreeDigest(join(scratch, 'app', 'out', 'wsl-server'))
+    slimImage = containerImage({ version: VERSION, digest: tree })
+    image = slimImage
+    const { machines, containers, logged } = setup('agents')
+    const offline = setup('agents-offline', { agents: AGENTS_OFFLINE, network: 'none' })
+    const inside = (who: string, command: string) =>
+      docker('exec', '-u', 'node', '-w', '/home/node', who, 'sh', '-c', command)
+    try {
+      // Two chats on Codex at once, at a place whose cache is empty: one install, and the second waits for it.
+      const said: string[][] = [[], []]
+      const [one, two] = await Promise.all(
+        ['agents-one', 'agents-two'].map((label, index) =>
+          containers.create(
+            { host: { kind: 'local' }, label, clone: null, forChat: true, agent: 'codex' },
+            { onStep: (words) => said[index]!.push(words) },
+          ),
+        ),
+      )
+      // Both chats say that Codex is being installed: one installs it, and the other waits for that install.
+      for (const steps of said)
+        assert.ok(steps.includes('Installing Codex for the containers on this Mac…'), steps.join('\n'))
+      assert.ok(one?.ok, one?.ok ? '' : one?.message)
+      assert.ok(two?.ok, two?.ok ? '' : two?.message)
+      const names = [one, two].map((made) => machines.get(made!.ok ? made!.id : '')!.container!.name)
+      made.push(...names)
+      assert.equal(
+        logged.filter((line) => line.startsWith('Codex was installed in the agent cache')).length,
+        1,
+        logged.join('\n'),
+      )
+      assert.deepEqual(machines.get(one!.ok ? one!.id : '')!.container!.agents, ['codex'])
+      // The command is on every PATH there: a plain exec, and a login shell as BuildDog's server and terminals use.
+      assert.match(inside(names[0]!, 'codex --version'), /0\.169\.0/u)
+      assert.equal(inside(names[1]!, "bash -lc 'command -v codex'"), '/usr/local/bin/codex')
+      // The image itself holds no agent: what runs is in the cache, which no chat container can write to.
+      assert.match(
+        inside(names[0]!, 'readlink -f /usr/local/bin/codex'),
+        /^\/studio-agents\/\.store\/codex-0\.169\.0-(arm64|amd64)\//u,
+      )
+      for (const attempt of [
+        'touch /studio-agents/x',
+        'rm -rf /studio-agents/.store',
+        'ln -sfn /tmp /studio-agents/codex-0.169.0-arm64',
+      ])
+        assert.notEqual(
+          spawnSync('docker', ['exec', '-u', 'node', names[0]!, 'sh', '-c', attempt], { stdio: 'ignore' }).status,
+          0,
+          attempt,
+        )
+      // Claude Code is not there yet; a second agent on it, started in the running chat, installs it, and the
+      // container that is already running has it at once.
+      assert.notEqual(spawnSync('docker', ['exec', '-u', 'node', names[0]!, 'sh', '-c', 'command -v claude']).status, 0)
+      const second = await containers.installAgent(one!.ok ? one!.id : '', 'claude-code')
+      assert.ok(second.ok, second.ok ? '' : second.message)
+      assert.match(inside(names[0]!, 'claude --version'), /Claude Code/u)
+      assert.match(inside(names[1]!, 'claude --version'), /Claude Code/u)
+      // A third chat on Codex finds it in the cache, so installing it is no step of its making.
+      const cachedSteps: string[] = []
+      const three = await containers.create(
+        { host: { kind: 'local' }, label: 'agents-three', clone: null, forChat: true, agent: 'codex' },
+        { onStep: (words) => cachedSteps.push(words) },
+      )
+      assert.ok(three.ok, three.ok ? '' : three.message)
+      made.push(machines.get(three.id)!.container!.name)
+      assert.deepEqual(cachedSteps, [
+        'Checking Docker on this Mac…',
+        'Starting the container on this Mac…',
+        "Starting BuildDog's server in the container…",
+      ])
+
+      // With no network for the helper: the chat's start fails in words, and nothing is left in that cache.
+      const failed = await offline.containers.create({
+        host: { kind: 'local' },
+        label: 'agents-offline',
+        clone: null,
+        forChat: true,
+        agent: 'codex',
+      })
+      assert.equal(failed.ok, false)
+      assert.match(
+        failed.ok ? '' : failed.message,
+        /^Codex could not be installed for the containers on this Mac: .+ It will be tried again the next time that a chat starts it\.$/u,
+      )
+      assert.equal(offline.machines.list().filter((entry) => entry.container).length, 0)
+      assert.equal(
+        docker(
+          'run',
+          '--rm',
+          '-v',
+          `${AGENTS_OFFLINE}:/studio-agents`,
+          slimImage.tag,
+          'sh',
+          '-c',
+          'ls -A /studio-agents /studio-agents/.store | grep -v "[.]lock$" | grep -c codex || true',
+        ),
+        '0',
+      )
+    } finally {
+      image = IMAGE
+      for (const each of [machines, offline.machines]) {
+        for (const id of each.list().map((entry) => entry.id)) await each.forget(id).catch(() => undefined)
+        each.shutdown()
+      }
+    }
+  },
+  30 * 60_000,
 )

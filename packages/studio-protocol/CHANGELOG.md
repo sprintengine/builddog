@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added (an extension sent over the connection)
+
+- `STUDIO_EXTENSION_UPLOAD_CAPABILITY` (`extension-upload`). A BuildDog that
+  says it takes `purpose: 'extension'` on `uploads.begin`, an owner's alone,
+  for a gzip-compressed tar of an extension's folder
+  (`STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE`), and `extension.install` takes
+  `{ uploadId, commandId }` in place of `{ path, commandId }`. It unpacks the
+  archive into a fresh folder of its own and installs that folder as it
+  installs any folder, with the same answer. An archive holds only files and
+  folders inside the extension's folder, and at most what
+  `STUDIO_EXTENSION_ARCHIVE_LIMITS` says: 32 MiB as sent, 64 MiB of files
+  unpacked, and 5,000 files and folders. A BuildDog before it installs only
+  from a path on its own disk.
+
 ### Removed (Dog's merge switch)
 
 - `DogSettings.mergePullRequests`. Dog has no switch for merging pull
@@ -19,6 +33,17 @@
   project and starts the chat there. `StudioCreatedConversation.container`
   names the container's machine and its server's environment id. A create
   with `container` and a worktree member is refused.
+
+### Added (a chat's container being set up, step by step)
+
+- `STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY` (`chat-container-setup`) and the
+  push topic `conversation.containerSetup` (`{ commandId }`, held as
+  `conversation:create`). While a create that asked for a container is being
+  made, each push is every step taken so far, in words, the newest last
+  (`StudioContainerSetup`). A client subscribes with the `commandId` that it
+  then sends with the create, and hears only its own creates. Additive: a
+  BuildDog before it does not list the capability, and a client shows only
+  that the chat is starting.
 
 ### Added (a chat's own container, from a paired device)
 

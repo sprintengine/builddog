@@ -180,6 +180,19 @@ test('a lifecycle command names its module or folder and carries a commandId', (
     params: { path: '/Users/dev/deck', commandId: 'c1' },
   })
   assert.equal(refusal(parseStudioMethodParams('extension.install', { path: ' ', commandId: 'c1' })), 'invalid_params')
+  // Under extension-upload: the archive that the owner sent, in place of a path, never both.
+  assert.deepEqual(parseStudioMethodParams('extension.install', { uploadId: 'u1', commandId: 'c1' }), {
+    ok: true,
+    params: { uploadId: 'u1', commandId: 'c1' },
+  })
+  assert.equal(
+    refusal(parseStudioMethodParams('extension.install', { uploadId: 'u1', path: '/Users/dev/deck', commandId: 'c1' })),
+    'invalid_params',
+  )
+  assert.equal(
+    refusal(parseStudioMethodParams('extension.install', { uploadId: '', commandId: 'c1' })),
+    'invalid_params',
+  )
   assert.equal(
     refusal(parseStudioMethodParams('extension.approve', { moduleId: 'acme', fingerprint: 'abc', commandId: 'c1' })),
     'invalid_params',

@@ -369,9 +369,27 @@ A chat's own container (made for it, stopped while it rests, started on send, re
 `src/server/desktop/chat-container-requests.test.ts`, `src/renderer/src/studio/chatContainers.test.ts`,
 `src/renderer/src/hooks/useDeleteSettledChats.container.test.tsx` and
 `packages/studio-protocol/test/chat-containers.test.ts`.
+The image is slim (`src/main/environments/container/container-image.ts`), and the agent CLIs are installed when a chat
+needs one into each place's agent cache (`src/main/environments/container/container-agents.ts`, with
+`installAgentScript` in `src/main/environments/container/container-scripts.ts` and `installAgent` in
+`src/main/environments/container/container-machines.ts`); a second agent on another CLI in a running chat's container
+is installed from its chat view's readiness check (`installAgentInChatContainer` in
+`src/renderer/src/studio/chatContainers.ts`). Tests: `src/main/environments/container/container-agents.test.ts`,
+`src/main/environments/container/container-image.test.ts`, `src/main/environments/container/container-records.test.ts`
+and the agent cache in `src/main/environments/container/container-machines.docker.test.ts`.
+While a chat's container is made, the chat shows each step as it starts: `ChatContainers.create` in
+`src/main/environments/container/chat-containers.ts` collects them from `ContainerMachines.create`'s `onStep`, the
+server keeps them by command id (`watchSetup` in `src/server/desktop/chat-container-requests.ts`) and pushes them as
+`conversation.containerSetup` (capability `chat-container-setup`), New chat draws them
+(`src/renderer/src/components/workspace/agentComposer/ContainerSetupLines.tsx`, fed by `createEnvironmentChat` in
+`src/renderer/src/studio/environmentDiscovery.ts`), and the phone draws them in
+`mobile/src/features/conversations/NewChatScreen.tsx` (fed by `mobile/src/api/conversationLaunch.ts`). Tests:
+`src/main/environments/container/chat-containers.test.ts`, `src/server/desktop/chat-container-requests.test.ts` and
+`packages/studio-protocol/test/chat-containers.test.ts`.
 A chat's own container is given the desktop's installed, switched-on and approved extensions when it is made and
-each time that it connects again, installed and approved by its own server:
-`src/main/environments/container/container-extensions.ts`, with `carriedExtensionsScript` in
+each time that it connects again, sent over the desktop's own connection to its server, and installed and approved
+there: `src/main/environments/container/container-extensions.ts`. A container whose server predates `extension-upload`
+is copied into through `docker exec` instead, with `carriedExtensionsScript` in
 `src/main/environments/container/container-scripts.ts`. Tests:
 `src/main/environments/container/container-extensions.test.ts` and the carry in
 `src/main/environments/container/container-machines.docker.test.ts`.
@@ -545,8 +563,13 @@ capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibilit
 `installed-extensions`). The app's own `extension.*` agent tools, which every such server offers its agents over its
 own extensions and disk: `src/server/extensions/extension-agent-tools.ts` (`extension.open` only where the server has
 a window). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
-`extension.installed`, which names the machine. A chat's own container is given the desktop's extensions through
-those same methods (`src/main/environments/container/container-extensions.ts`). Tests: `src/server/studio-server.extensions.test.ts`, and
+`extension.installed`, which names the machine. An owner may also send an extension's folder over its connection as
+an archive (`uploads.begin` with `purpose: 'extension'`, then `extension.install { uploadId }`, capability
+`extension-upload`), which the server unpacks into a folder of its own and installs as a folder:
+`src/main/modules/extension-archive.ts` and `installArchive` in `src/main/modules/module-lifecycle.ts`. A chat's own
+container is given the desktop's extensions through those same methods
+(`src/main/environments/container/container-extensions.ts`). Tests: `src/server/studio-server.extensions.test.ts`,
+`src/main/modules/extension-archive.test.ts`, `src/server/rpc/studio-extension-upload.test.ts`, and
 `src/main/environments/ssh/ssh-extensions.docker.test.ts` for an SSH machine in a container.
 
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator

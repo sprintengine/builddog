@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -8,6 +8,7 @@ import { test } from 'vitest'
 
 import type { StudioModuleSummary } from '../../../../packages/studio-protocol/src/modules'
 import type { ThirdPartyModuleView } from '../../../../packages/studio-protocol/src/extensions-types'
+import { unpackExtensionArchive } from '../../modules/extension-archive'
 import { carriedExtensions, ContainerExtensions, planCarry, type CarriedExtension } from './container-extensions'
 import type { HostProcess, HostRunner } from './docker-host'
 
@@ -145,7 +146,10 @@ function host(answer: (script: string) => string) {
   return { runner, runs }
 }
 
-function setup(inContainer: (installed: string) => ThirdPartyModuleView) {
+function setup(
+  inContainer: (installed: string) => ThirdPartyModuleView,
+  options: { upload?: boolean; there?: ThirdPartyModuleView[]; carriedBefore?: string[] } = {},
+) {
   const root = mkdtempSync(join(tmpdir(), 'carry-'))
   mkdirSync(join(root, 'local.tasks', 'dist'), { recursive: true })
   writeFileSync(join(root, 'local.tasks', 'extension.json'), '{}')
@@ -160,11 +164,20 @@ function setup(inContainer: (installed: string) => ThirdPartyModuleView) {
     request: async (method: string) =>
       method === 'extension.installed' ? { machine: 'mac-mini', modules: [view('local.tasks')] } : { modules: [] },
   }
+  const appended: Buffer[] = []
   const container = {
+    // A server since `extension-upload` takes the files over this connection; an older one does not.
+    supports: (capability: string) => capability === 'extension-upload' && options.upload !== false,
     request: async (method: string, params: Record<string, unknown>) => {
       calls.push([method, params])
-      if (method === 'extension.installed') return { machine: 'container', modules: [view('local.old')] }
+      if (method === 'extension.installed')
+        return { machine: 'container', modules: options.there ?? [view('local.old')] }
       if (method === 'extension.list') return { modules: [] }
+      if (method === 'uploads.begin') return { uploadId: 'u1', chunkBytes: 512 * 1024 }
+      if (method === 'uploads.append') {
+        appended.push(Buffer.from(params.dataBase64 as string, 'base64'))
+        return { received: 0 }
+      }
       if (method === 'extension.install')
         return { ok: true, moduleId: 'local.tasks', approval: inContainer('local.tasks').approval, strippedLinks: [] }
       return { ok: true }
@@ -180,7 +193,7 @@ function setup(inContainer: (installed: string) => ThirdPartyModuleView) {
           name: 'sprintengine-0123456789abcdef',
           context: null,
           // Put there by the desktop at an earlier start.
-          carriedExtensions: ['local.old'],
+          carriedExtensions: options.carriedBefore ?? ['local.old'],
         },
       }),
       hostRunner: () => runner,
@@ -189,12 +202,40 @@ function setup(inContainer: (installed: string) => ThirdPartyModuleView) {
     },
     log: (message) => logged.push(message),
   })
-  return { extensions, calls, runs, logged, remembered }
+  return { extensions, calls, runs, logged, remembered, appended }
 }
 
-test("the desktop's files are installed by the container's server, and approved there as they were approved here", async () => {
-  const { extensions, calls, runs } = setup(() =>
+test("the desktop's files go to the container's server over its own connection, are installed there, and approved as they were approved here", async () => {
+  const { extensions, calls, runs, appended } = setup(() =>
     view('local.tasks', { approval: { state: 'pending', fingerprint: 'sha256-tasks' } }),
+  )
+  await extensions.carry('0123456789abcdef')
+  const methods = calls.map(([method, params]) => [method, params.moduleId ?? params.path ?? params.uploadId ?? null])
+  assert.deepEqual(methods, [
+    ['extension.installed', null],
+    ['extension.list', null],
+    ['extension.uninstall', 'local.old'],
+    ['uploads.begin', null],
+    ['uploads.append', 'u1'],
+    ['extension.install', 'u1'],
+    ['extension.approve', 'local.tasks'],
+  ])
+  assert.equal(calls[3]![1].purpose, 'extension')
+  assert.equal(calls.at(-1)?.[1].fingerprint, 'sha256-tasks')
+  // Nothing went through Docker's channel.
+  assert.deepEqual(runs, [])
+  // Its folder went as an archive with extension.json at its root.
+  const into = mkdtempSync(join(tmpdir(), 'carried-'))
+  const unpacked = await unpackExtensionArchive(Buffer.concat(appended), into)
+  assert.equal(unpacked.ok, true, JSON.stringify(unpacked))
+  assert.equal(readFileSync(join(into, 'extension.json'), 'utf8'), '{}')
+  assert.equal(readFileSync(join(into, 'dist', 'main.cjs'), 'utf8'), 'exports.activate = () => {}\n')
+})
+
+test('a container whose server predates sending over the connection is given the files through docker exec, for that server only', async () => {
+  const { extensions, calls, runs } = setup(
+    () => view('local.tasks', { approval: { state: 'pending', fingerprint: 'sha256-tasks' } }),
+    { upload: false },
   )
   await extensions.carry('0123456789abcdef')
   const methods = calls.map(([method, params]) => [method, params.moduleId ?? params.path ?? null])
@@ -205,12 +246,26 @@ test("the desktop's files are installed by the container's server, and approved 
     ['extension.install', '/tmp/builddog-extensions.Ab12Cd/local.tasks'],
     ['extension.approve', 'local.tasks'],
   ])
-  assert.equal(calls.at(-1)?.[1].fingerprint, 'sha256-tasks')
   // Its files went in as a tar under its key, and the folder they were unpacked into was removed after.
   const tar = runs[0]!.input.toString('latin1')
   assert.match(tar, /local\.tasks\/extension\.json/u)
   assert.match(tar, /local\.tasks\/dist\/main\.cjs/u)
   assert.match(runs[1]!.script, /rm -rf -- '\/tmp\/builddog-extensions\.Ab12Cd'/u)
+})
+
+test('a container that already holds what the desktop carries, as a start after a rest finds it, is sent nothing', async () => {
+  const { extensions, calls, runs, remembered } = setup(() => view('local.tasks'), {
+    there: [view('local.tasks')],
+    carriedBefore: ['local.tasks'],
+  })
+  await extensions.carry('0123456789abcdef')
+  // Only the two reads that compare: no upload, no install, no approval, and nothing through Docker.
+  assert.deepEqual(
+    calls.map(([method]) => method),
+    ['extension.installed', 'extension.list'],
+  )
+  assert.deepEqual(runs, [])
+  assert.deepEqual(remembered, [])
 })
 
 test('files that the container sees otherwise than the desktop are left waiting there, never approved', async () => {

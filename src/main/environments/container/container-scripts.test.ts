@@ -224,13 +224,21 @@ test('a container is made without capabilities, with its home and the host login
   assert.match(run, /\ndocker --context colima run -d /u)
   assert.match(run, / --cap-drop ALL --security-opt no-new-privileges /u)
   assert.match(run, /--label sprintengine\.studio\.container=1 /u)
-  // Its own home, the host's logins and the host's repository cache, read-only: Studio's volumes.
-  // Nothing of the host's folders is mounted.
+  // Its own home, the host's logins, and the host's repository cache and agent cache, read-only:
+  // Studio's volumes. Nothing of the host's folders is mounted.
   assert.deepEqual(run.match(/-v \S+/gu), [
     '-v sprintengine-0123456789abcdef-home:/home/node',
     '-v sprintengine-logins:/studio-logins',
     '-v sprintengine-repos:/studio-repos:ro',
+    '-v sprintengine-agents:/studio-agents:ro',
   ])
+  assert.match(
+    run,
+    /docker --context colima volume create --label sprintengine\.studio\.agents=1 sprintengine-agents /u,
+  )
+  assert.throws(() =>
+    runContainerScript({ name: NAME, image: IMAGE, machineId: '0123456789abcdef', agentsVolume: 'other; id' }),
+  )
   assert.match(run, /docker --context colima volume create --label sprintengine\.studio\.repos=1 sprintengine-repos /u)
   assert.throws(() =>
     runContainerScript({ name: NAME, image: IMAGE, machineId: '0123456789abcdef', reposVolume: 'other; id' }),

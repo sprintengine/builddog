@@ -2,6 +2,7 @@ import type { StudioClient } from '../../../../packages/client-runtime/src/publi
 import {
   STUDIO_AGENT_SETTINGS_CAPABILITY,
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
+  STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_ROWS_CAPABILITY,
@@ -354,6 +355,12 @@ export type EnvironmentChatLaunch = {
   skills?: string[]
   /** A fresh container of the chat's own, made at this place by that machine, with the chat started in it. */
   container?: { place: StudioContainerPlace }
+  /**
+   * Told every step that the container's making has taken so far, in words,
+   * each time that one starts, where its machine says them
+   * (`chat-container-setup`). Never called by a machine that does not.
+   */
+  onContainerSetup?: (steps: string[]) => void
 }
 
 /** How long starting a chat there may take: it starts its CLI, a healthy slow start is not a failure. */
@@ -446,9 +453,19 @@ export async function createEnvironmentChat(
     if (launch.container && !client.supports(STUDIO_CHAT_CONTAINERS_CAPABILITY))
       throw new Error(copy.studio.environmentDiscovery.makesNoChatContainers(target.name))
     const environmentId = client.welcome.environment?.id ?? null
+    // Heard before the create is sent, so that its first step is not missed.
+    const onSetup = launch.container ? launch.onContainerSetup : undefined
+    const stopSetup =
+      onSetup && client.supports(STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY)
+        ? client.subscribe(
+            'conversation.containerSetup',
+            { commandId: create.commandId },
+            { onPayload: (setup) => onSetup(setup.steps) },
+          )
+        : null
     const created = await client.rpc['conversation.create'](
       create as Parameters<StudioClient['rpc']['conversation.create']>[0],
-    )
+    ).finally(() => stopSetup?.())
     if (images.length === 0) return { created, first: null, environmentId }
     // The first message, with its pictures, the way a chat here sends one.
     const sessionId = created.conversation.sessionId
