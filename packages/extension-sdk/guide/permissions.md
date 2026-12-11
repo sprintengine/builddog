@@ -61,8 +61,6 @@ Rules:
 | `workspace:read` | See your workspaces, their folders, branches and remotes | `WorkspaceContextToken`, `getWorkspaceGitInfo`, `getSkillStatus`, a surface's `workspace.list`, `workspace.get`, the workspace events (`workspace.created`, `.removed`, `.changed`) | `workspace:read` |
 | `workspace:operate` | Make workspaces and put BuildDog’s skills in them | `WorkspaceServiceToken`, `ensureSkillInstalled` | `workspace:operate` |
 | `conversation:read` | Read every chat on this machine, including what you and the agents wrote (broad) | `getActivityService`, the `agent.status.changed` event | `conversation:read` |
-| `backlog:read` | Read Backlog items | `getBacklogService` reads, a surface's `backlog.list`, `backlog.location` | `backlog:read` |
-| `backlog:operate` | Create Backlog items and change their status, triage, links and metadata | `getBacklogService` writes, a surface's `backlog.create`, `.updateStatus`, `.updateTriage`, `.addLink`, `.updateModuleMetadata` | `backlog:operate` |
 | `providers:read` | See which agents a chat can run on | `listChatRuntimes` | `providers:read` |
 | `limits:read` | See your plans’ limits and when they reset | `getUsageLimitsService`, a chat summary's `usageLimit` | `providers:read` |
 | `workspace-files:read` | Read the files in your workspaces’ folders | a surface's `files.read`, `files.stat`, `files.search`; a custom editor's file (`customEditors` needs it) | `filesystem:read` |

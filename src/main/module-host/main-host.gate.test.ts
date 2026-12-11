@@ -23,8 +23,7 @@ const reader: CapabilityManifest = {
   source: 'third-party',
   permissions: [
     'conversation:own',
-    'backlog:operate',
-    'backlog:read',
+    'storage:own',
     'github:api',
     'tools:contribute',
     'agents:companion',
@@ -114,11 +113,10 @@ function setup(approved: () => readonly string[] | null = () => reader.permissio
       }) as never,
   )
   host.provideService(
-    serviceTokens.BacklogModuleServiceToken,
+    serviceTokens.ModuleStorageToken,
     () =>
       ({
-        create: async (moduleId: string) => (calls.push(`backlog:${moduleId}`), { ok: true }),
-        getLocation: async (moduleId: string) => (calls.push(`location:${moduleId}`), { ok: true }),
+        set: async (moduleId: string) => (calls.push(`storage:${moduleId}`), { ok: true }),
       }) as never,
   )
   return { kernel, calls, listeners }
@@ -226,24 +224,24 @@ test('a frame’s host calls are held to the extension’s approval and to the c
   const { kernel, calls } = setup()
   const call = (moduleId: string, method: string, invoker: ExtensionInvoker, params: unknown = {}) =>
     kernel.callFrameMethod({ moduleId, frame: FRAME, method, params, clientId: 'c', commandId: 'k', invoker })
-  const create = { workspaceId: 'ws', input: { title: 'x' } }
-  // The device holds no backlog:operate of its own.
-  const refused = await call('local.reader', 'backlog.create', DEVICE, create)
+  const store = { key: 'x', value: 1 }
+  // The device may not change an extension's data of its own.
+  const refused = await call('local.reader', 'storage.set', DEVICE, store)
   assert.equal(!refused.ok && refused.code, 'not_permitted')
-  assert.deepEqual(await call('local.reader', 'backlog.create', ownerInvoker(), create), {
+  assert.deepEqual(await call('local.reader', 'storage.set', ownerInvoker(), store), {
     ok: true,
     result: { ok: true },
   })
   // The extension was not approved for it, whoever asks.
-  const bareCall = await call('local.bare', 'backlog.create', ownerInvoker(), create)
+  const bareCall = await call('local.bare', 'storage.set', ownerInvoker(), store)
   assert.equal(!bareCall.ok && bareCall.code, 'not_permitted')
   // Naming one of the app's own modules reaches nothing: frames are extensions'.
-  const named = await call('bundled', 'backlog.create', ownerInvoker(), create)
+  const named = await call('bundled', 'storage.set', ownerInvoker(), store)
   assert.equal(!named.ok && named.code, 'approval_required')
   // A method no row names is refused before anything runs.
   const unknown = await call('local.reader', 'shell.run', ownerInvoker())
   assert.equal(!unknown.ok && unknown.code, 'unknown_method')
-  assert.deepEqual(calls, ['backlog:local.reader'])
+  assert.deepEqual(calls, ['storage:local.reader'])
 })
 
 test('the terminals are the person’s: an extension needs its permission, and a device, the phone or another app is refused', async () => {
@@ -334,8 +332,8 @@ test('an extension no longer approved has its frame calls refused as unavailable
   const refused = await kernel.callFrameMethod({
     moduleId: 'local.reader',
     frame: FRAME,
-    method: 'backlog.location',
-    params: { workspaceId: 'ws' },
+    method: 'usage.query',
+    params: { query: { from: 0, to: 1 } },
     clientId: 'c',
     commandId: 'k',
     invoker: ownerInvoker(),

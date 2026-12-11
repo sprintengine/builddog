@@ -50,13 +50,6 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
     prompt: copy.workspace.agentComposer.extensionIdeas.aFullPageOpenedFrom,
   },
   {
-    id: 'backlog-action',
-    surface: copy.workspace.agentComposer.extensionIdeas.backlogAction,
-    title: copy.workspace.agentComposer.extensionIdeas.breakItDown,
-    description: copy.workspace.agentComposer.extensionIdeas.splitABacklogItemInto,
-    prompt: copy.workspace.agentComposer.extensionIdeas.aBacklogItemActionThat,
-  },
-  {
     id: 'panel',
     surface: copy.workspace.agentComposer.extensionIdeas.panel,
     title: copy.workspace.agentComposer.extensionIdeas.sketchPad,

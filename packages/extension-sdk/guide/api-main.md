@@ -85,8 +85,8 @@ other files it ships: ship each as JavaScript and start it with
 A command in extension.json without an `action` runs the worker method of the
 same name. Declare it with `registerMethods`, access `operate`. Its params are
 an `ExtensionCommandContext`: `where` it ran from (`palette`, `topBar`,
-`backlog.item`, `file`, `notification`), the `workspaceId`, and what the menu
-was opened on (`backlogItemIds`, `filePaths`, `notification`).
+`file`, `notification`), the `workspaceId`, and what the menu was opened on
+(`filePaths`, `notification`).
 
 ```ts
 import type { ExtensionCommandContext, MainHost, ModuleMethodParsed } from '@builddog/extension-sdk'
@@ -98,7 +98,7 @@ const readContext = (value: unknown): ModuleMethodParsed<ExtensionCommandContext
 
 export function activate(studio: MainHost): void {
   studio.registerMethods({
-    'add-to-backlog': {
+    'remember-files': {
       access: 'operate',
       params: readContext,
       handler: async ({ workspaceId, filePaths = [] }) => {
@@ -193,7 +193,6 @@ its own data.
 | `getTextGenerationService(studio)` | `agents:generate` | One prompt answered by the person's own Claude Code or Codex with no chat or workspace — the `conversations` topic |
 | `studio.requireService(WorkspaceContextToken)` | `workspace:read` | `get(id)`, and `list()` of open workspaces `{ id, name, folderPath, mode, open }`; `list({ includeClosed: true })` adds the ones closed on this machine (`open: false`, `closedAt`) |
 | `studio.requireService(WorkspaceServiceToken)` | `workspace:operate` | `create({ name, folderPath })` a workspace |
-| `getBacklogService(studio)` | `backlog:read` / `backlog:operate` | List, locate, create and change Backlog items through the app — below |
 | `getUsageService(studio)` | `usage:read` | Token usage of every agent session on the machine — below |
 | `getUsageLimitsService(studio)` | `limits:read` | How full the person's Claude Code and Codex plans are, and until when a CLI is held back — below |
 | `getTerminalService(studio)` | `terminals:send`, `terminals:read` | The person's terminals: `send`, `create`, `read`, `close`, `list` — the `events` topic |
@@ -453,14 +452,7 @@ and returns validated JSON. The agent asks before every tool it uses, and
 (`claude-agent`). `supports('companion-tools')`; a host without it approves every
 tool call whatever `tools` says, so do not feed it untrusted text there.
 
-## Backlog, usage, usage limits and activity
-
-**Backlog.** `getBacklogService(studio)`: `list`, `getLocation`, `create`,
-`updateStatus`, `updateTriage`, `addLink`, `updateModuleMetadata`. `itemId` is
-a `BacklogItemView.id`. Writes go through the app's Backlog service in the
-project's mutation lane; `create` uses the app's create path and answers
-`{ id, relativePath, path, numericId, displayId }`. Never write an item's file
-yourself, and never derive the Backlog root: `getLocation` answers it.
+## Usage, usage limits and activity
 
 **Usage.** `getUsageService(studio).query({ from, to, groupBy })` sums tokens
 (`input`, `output`, `cacheRead`, `cacheWrite`) and requests over BuildDog chats

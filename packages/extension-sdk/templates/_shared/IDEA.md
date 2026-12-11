@@ -15,7 +15,7 @@ on every save; approve it once in Settings → Extensions.
 ## What it needs from BuildDog
 
 - Which surface: a panel, a door on the Extensions page, a top bar button, a
-  command, a Backlog or Files action, an MCP tool, a scheduled agent, a chat it
+  command, a Files action, an MCP tool, a scheduled agent, a chat it
   starts?
 - Which permissions, and why each one (they are shown to whoever installs it).
 

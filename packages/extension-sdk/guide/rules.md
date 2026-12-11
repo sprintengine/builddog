@@ -137,8 +137,8 @@ undisclosed home-folder write, is not cleaned up on uninstall, and breaks with
 several windows open.
 
 **Resolve workspaces through the host.** `studio.getWorkspace(id)` /
-`WorkspaceContextToken` give `folderPath`; do not derive a root from Backlog
-paths or drag payloads. `null` means "not yet" — retry, never delete state.
+`WorkspaceContextToken` give `folderPath`; do not derive a root from drag
+payloads. `null` means "not yet" — retry, never delete state.
 
 **Events are signals.** `studio.emit` is not replayed; a frame opened later
 missed everything. Keep the truth readable through a `read` method. A surface

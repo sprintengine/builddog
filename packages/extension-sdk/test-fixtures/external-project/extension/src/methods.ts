@@ -24,13 +24,7 @@ export function readNothing(): ModuleMethodParsed<Record<string, never>> {
 export function readCommandContext(value: unknown): ModuleMethodParsed<ExtensionCommandContext> {
   const record = (value ?? {}) as Partial<ExtensionCommandContext>
   const where = record.where
-  if (
-    where !== 'palette' &&
-    where !== 'topBar' &&
-    where !== 'backlog.item' &&
-    where !== 'file' &&
-    where !== 'notification'
-  ) {
+  if (where !== 'palette' && where !== 'topBar' && where !== 'file' && where !== 'notification') {
     return { ok: false, message: 'A command runs with a context that says where it was run.' }
   }
   const workspaceId = typeof record.workspaceId === 'string' ? record.workspaceId : null

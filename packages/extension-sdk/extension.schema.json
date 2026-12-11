@@ -159,8 +159,6 @@
           "workspace:read",
           "workspace:operate",
           "conversation:read",
-          "backlog:read",
-          "backlog:operate",
           "providers:read",
           "limits:read",
           "usage:read",
@@ -329,11 +327,10 @@
                 "type": "string",
                 "maxLength": 32,
                 "enum": [
-                  "backlog.item",
                   "file",
                   "notification"
                 ],
-                "description": "The menu: a backlog item’s, a file’s in the Files tree, or one of this extension’s own notifications.",
+                "description": "The menu: a file’s in the Files tree, or one of this extension’s own notifications.",
                 "x-since": "0.13.0"
               },
               "command": {

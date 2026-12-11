@@ -76,7 +76,7 @@ export type ExtensionCommandContributionView = {
   /** A Studio action this worker command runs in place of (extension.json's `replaces`). */
   replaces?: string
 }
-export type ExtensionMenuContributionView = { where: 'backlog.item' | 'file' | 'notification'; command: string }
+export type ExtensionMenuContributionView = { where: 'file' | 'notification'; command: string }
 export type ExtensionTopBarItemContributionView = {
   id: string
   title: string

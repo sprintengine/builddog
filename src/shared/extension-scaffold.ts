@@ -86,7 +86,7 @@ export function extensionBriefMarkdown(id: string, request: string): string {
     '## What it needs from BuildDog',
     '',
     '- Which surface: a panel, a door on the Extensions page, a top-bar control, a',
-    '  command, a Backlog or Files action, an MCP tool, a scheduled agent, a chat it',
+    '  command, a Files action, an MCP tool, a scheduled agent, a chat it',
     '  starts?',
     '- Which permissions, and why each one (they are shown to whoever installs it).',
     '',

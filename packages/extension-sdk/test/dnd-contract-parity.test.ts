@@ -45,7 +45,7 @@ test('dnd-contract-parity', async () => {
     version: 1,
     workspaceId: 'ws-1',
     rootPath: '/projects/demo',
-    files: [{ path: '/projects/demo/backlog/item.md', name: 'item.md' }],
+    files: [{ path: '/projects/demo/notes/item.md', name: 'item.md' }],
   }
 
   const BUILDDOG_MIME = 'application/x-builddog-file-drop'

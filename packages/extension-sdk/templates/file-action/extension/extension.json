@@ -9,20 +9,20 @@
   "tier": "worker",
   "name": "{{displayName}}",
   "description": "{{displayName}}, an extension for BuildDog.",
-  "permissions": ["backlog:operate"],
+  "permissions": ["storage:own"],
   "main": "src/main.ts",
   "contributes": {
     "commands": [
       {
-        "id": "add-to-backlog",
-        "title": "Add to Backlog",
+        "id": "remember-files",
+        "title": "Remember these files",
         "when": "workspace"
       }
     ],
     "menus": [
       {
         "where": "file",
-        "command": "add-to-backlog"
+        "command": "remember-files"
       }
     ]
   }

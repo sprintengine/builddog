@@ -22,7 +22,7 @@ environment variable (the dev harness honours it).
 ## Extensions
 
 An extension adds to BuildDog what its `extension.json` declares: commands,
-items in the Backlog, Files and notification menus, top bar buttons, panels in
+items in the Files and notification menus, top bar buttons, panels in
 a workspace's pane, doors on the Extensions page, settings sections, and MCP
 tools agents can call. Its code is optional, loaded as written with no build
 step, and comes in two kinds: an entry per panel, door, settings section or
@@ -30,8 +30,8 @@ custom editor (a module exporting `mount(root, studio)`, in TypeScript, JSX or
 JavaScript, importing its own files by relative paths), and a worker (`main`,
 a module exporting `activate(studio)`, TypeScript with its types stripped by
 Node, or JavaScript) that serves its commands, methods and tools and reaches
-the host's services — chats of its own with the app's agents, Backlog reads
-and writes, token usage, the person's own activity. Anything beyond content
+the host's services — chats of its own with the app's agents, token usage,
+the person's own activity. Anything beyond content
 runs only once the person approved it, and every call it makes into BuildDog is
 checked against what they approved and against what whoever set the call off
 may do (the `permissions` reference).

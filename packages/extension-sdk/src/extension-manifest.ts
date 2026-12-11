@@ -140,7 +140,7 @@ export const EXTENSION_REPLACEABLE_ACTIONS: readonly ExtensionReplaceableAction[
 )
 
 /** Where a menu item may appear. */
-export const EXTENSION_MENU_PLACES = ['backlog.item', 'file', 'notification'] as const
+export const EXTENSION_MENU_PLACES = ['file', 'notification'] as const
 export type ExtensionMenuPlace = (typeof EXTENSION_MENU_PLACES)[number]
 
 /** Whether a custom editor opens its files by default, or is offered under Open with. */
@@ -539,7 +539,7 @@ const CONTRIBUTES: ObjectNode = {
             where: {
               node: { kind: 'string', max: 32, enum: EXTENSION_MENU_PLACES },
               required: true,
-              doc: 'The menu: a backlog item’s, a file’s in the Files tree, or one of this extension’s own notifications.',
+              doc: 'The menu: a file’s in the Files tree, or one of this extension’s own notifications.',
               since: V1,
             },
             command: {

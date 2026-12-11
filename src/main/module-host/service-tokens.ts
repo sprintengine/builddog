@@ -10,7 +10,6 @@ import type {
   ModuleConversationRegistry,
   ModuleTextGenerationRegistry,
 } from '../../shared/modules/conversation-service'
-import type { ModuleBacklogRegistry } from '../../shared/modules/backlog-service'
 import type {
   ModuleActivityRegistry,
   ModuleUsageLimitsRegistry,
@@ -105,12 +104,10 @@ export const ModuleSecretsServiceToken = createServiceToken<ModuleSecretsRegistr
 // The signed-in user's GitHub, brokered per module (`github:api` permission). Key
 // mirrors the private token behind the SDK's getGitHubService helper.
 export const GitHubModuleServiceToken = createServiceToken<ModuleGitHubRegistry>('github.module-service')
-// ── Backlog, usage and activity services ──
-// Each key mirrors the private token behind its SDK helper
-// (getBacklogService, getUsageService, getActivityService); the host's gate
-// checks their permissions on every call (`backlog:read`/`backlog:operate`,
-// `usage:read`, `conversation:read`).
-export const BacklogModuleServiceToken = createServiceToken<ModuleBacklogRegistry>('backlog.module-service')
+// ── Usage and activity services ──
+// Each key mirrors the private token behind its SDK helper (getUsageService,
+// getActivityService); the host's gate checks their permissions on every call
+// (`usage:read`, `conversation:read`).
 export const UsageModuleServiceToken = createServiceToken<ModuleUsageRegistry>('usage.module-service')
 // The usage limits of the person's plans (`limits:read`), behind the SDK's
 // getUsageLimitsService (module-usage-limits.ts).

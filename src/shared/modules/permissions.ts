@@ -30,8 +30,6 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   'workspace:read': copy.modules.permissions.seeYourWorkspacesTheirFolders,
   'workspace:operate': copy.modules.permissions.makeWorkspacesAndPutBuildDogs,
   'conversation:read': copy.modules.permissions.readEveryChatOnThis,
-  'backlog:read': copy.modules.permissions.readBacklogItems,
-  'backlog:operate': copy.modules.permissions.createBacklogItemsAndChange,
   'providers:read': copy.modules.permissions.seeWhichAgentsAChat,
   'limits:read': copy.modules.permissions.seeYourPlansLimitsAnd,
   'usage:read': copy.modules.permissions.seeTokenUsageAndCost,
@@ -194,11 +192,6 @@ const CAPABILITY_ACCESS: Record<string, CapabilityAccess> = {
     care: true,
     why: copy.modules.permissions.seesPullRequestsWhy,
   },
-  'backlog:operate': {
-    title: copy.modules.permissions.changesBacklogItems,
-    care: true,
-    why: copy.modules.permissions.changesBacklogItemsWhy,
-  },
   'terminals:send': {
     title: copy.modules.permissions.typesIntoYourTerminals,
     care: true,
@@ -217,7 +210,6 @@ const CAPABILITY_ACCESS: Record<string, CapabilityAccess> = {
   // Standard.
   'workspace:read': { title: copy.modules.permissions.seesWorkspacesAndGitState, care: false },
   'workspace-files:read': { title: copy.modules.permissions.readsYourProjectFiles, care: false },
-  'backlog:read': { title: copy.modules.permissions.readsTheBacklog, care: false },
   'providers:read': { title: copy.modules.permissions.seesYourAgents, care: false },
   'limits:read': { title: copy.modules.permissions.seesLimits, care: false },
   'storage:own': { title: copy.modules.permissions.savesItsOwnData, care: false },

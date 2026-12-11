@@ -191,11 +191,11 @@ const INSIGHTS = module('acme.insights', 'Insights', {
   },
 })
 const SIGNED = module('acme.kanban', 'Task Board', {
-  approval: { state: 'pending', fingerprint: 'sha256-kanban', growth: ['the "backlog:operate" permission'] },
+  approval: { state: 'pending', fingerprint: 'sha256-kanban', growth: ['the "workspace:operate" permission'] },
   signature: 'signed',
   signer: 'f'.repeat(64),
   launch: { status: 'awaiting_approval', mainLoaded: false },
-  manifest: { permissions: ['backlog:read', 'backlog:operate'] },
+  manifest: { permissions: ['workspace:read', 'workspace:operate'] },
 })
 const DECISION_LOG = module('local.decision-log', 'Decision Log', {
   mcpTools: ['decisions_record', 'decisions_search'],
@@ -402,7 +402,7 @@ test('an update that asks for more says what is new before it is approved again'
   const dialog = modal()!
   expect(dialog.textContent).toContain('Approve Task Board again?')
   expect(dialog.querySelector('section[aria-label="New in this version"]')?.textContent).toContain(
-    'the "backlog:operate" permission',
+    'the "workspace:operate" permission',
   )
 })
 

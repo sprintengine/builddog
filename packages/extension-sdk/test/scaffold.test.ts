@@ -356,7 +356,6 @@ test('the templates on offer, what no template or part carries, and the refusals
     'chat-companion',
     'top-bar-item',
     'settings-section',
-    'backlog-action',
     'file-action',
     'mcp-tools',
     'hook-guard',

@@ -1382,39 +1382,6 @@ export const en = {
         mCPToolIsDeclaredTwice: (name: unknown, moduleId: unknown, twin: unknown) =>
           `MCP tool "${name}" is declared twice by extension "${moduleId}" (also as "${twin}").`,
       },
-      // src/main/module-host/module-backlog.ts
-      moduleBacklog: {
-        thisFileIsALink: 'This file is a link to a file outside the Backlog folder.',
-        aWorkspaceIdIsRequired: 'A workspace id is required.',
-        thereIsNoOpenWorkspace: (workspaceId: unknown) => `There is no open workspace "${workspaceId}".`,
-        workspaceHasNoProjectFolder: (workspaceId: unknown) =>
-          `Workspace "${workspaceId}" has no project folder, so it has no Backlog.`,
-        anItemIdIsRequired: 'An item id is required.',
-        thereIsNoBacklogItem: (itemId: unknown) => `There is no Backlog item "${itemId}" in this workspace.`,
-        theBacklogCouldNotBe: (cause: { relativePath: string; message: string } | undefined) =>
-          `The Backlog could not be read${cause ? `: ${cause.relativePath}: ${cause.message}` : '.'}`,
-        isNotABacklogItem: (status: unknown) => `"${status}" is not a Backlog item status.`,
-        moduleMetadataMustBeJSON: 'Module metadata must be JSON-serializable.',
-        theNewItemIsRequired: 'The new item is required.',
-        aTitleIsRequired: 'A title is required.',
-        bodyMustBeAString: '"body" must be a string.',
-        theBodyIsTooLong: 'The body is too long.',
-        aNewItemCannotStart: 'A new item cannot start archived.',
-        isNotABacklogType: (type: unknown) => `"${type}" is not a Backlog type.`,
-        isNotAnEpicSlug: (epic: unknown) => `"${epic}" is not an epic slug.`,
-        isNotADifficulty: (difficulty: unknown) => `"${difficulty}" is not a difficulty.`,
-        isNotACriticality: (criticality: unknown) => `"${criticality}" is not a criticality.`,
-        isNotARisk: (risk: unknown) => `"${risk}" is not a risk.`,
-        theTriageToChangeIs: 'The triage to change is required.',
-        theLinkIsRequired: 'The link is required.',
-        aModuleRecordsLinksAs: (given: unknown, moduleId: unknown) =>
-          `A module records links as itself; "${given}" is not "${moduleId}".`,
-        aLinkIdIsRequired: 'A link id is required.',
-        isNotALinkType: (type: unknown) => `"${type}" is not a link type.`,
-        aLinkLabelIsRequired: 'A link label is required.',
-        aLinkTargetNeedsA: 'A link target needs a kind and an id.',
-        aTitleIsAtMost: (max: number) => `A title is at most ${max} characters.`,
-      },
       // src/main/module-host/module-conversation-service.ts
       moduleConversationService: {
         aConversationRefNamesIts: 'A conversation ref names its workspaceId and agentId.',
@@ -6300,13 +6267,11 @@ export const en = {
       usesYourGitHubSignIn: 'Uses your GitHub sign-in',
       holdsYourAPIKeys: 'Holds your API keys',
       seesYourUsageAndCost: 'Sees your usage and cost',
-      changesBacklogItems: 'Changes Backlog items',
       typesIntoYourTerminals: 'Types into your terminals',
       readsYourTerminals: 'Reads your terminals',
       changesYourProjectFiles: 'Changes your project files',
       seesWorkspacesAndGitState: 'Sees workspaces and git state',
       readsYourProjectFiles: 'Reads your project files',
-      readsTheBacklog: 'Reads the Backlog',
       seesYourAgents: 'Sees your agents',
       savesItsOwnData: 'Saves its own data',
       readsItsOwnSettings: 'Reads its own settings',
@@ -6324,7 +6289,6 @@ export const en = {
       usesYourGitHubSignInWhy: 'Calls GitHub as you',
       holdsYourAPIKeysWhy: 'Sends them to sites it names',
       seesYourUsageAndCostWhy: 'Every agent session on this machine',
-      changesBacklogItemsWhy: 'Creates and edits your items',
       typesIntoYourTerminalsWhy: 'Runs commands as you',
       readsYourTerminalsWhy: 'Sees what your commands print',
       changesYourProjectFilesWhy: 'Full access: project files run code',
@@ -6332,8 +6296,6 @@ export const en = {
       seeYourWorkspacesTheirFolders: 'See your workspaces, their folders, branches and remotes',
       makeWorkspacesAndPutBuildDogs: 'Make workspaces and put BuildDog’s skills in them',
       readEveryChatOnThis: 'Read every chat on this machine, including what you and the agents wrote (broad)',
-      readBacklogItems: 'Read Backlog items',
-      createBacklogItemsAndChange: 'Create Backlog items and change their status, triage, links and metadata',
       seeWhichAgentsAChat: 'See which agents a chat can run on',
       seeYourPlansLimitsAnd: 'See your plans’ limits and when they reset',
       seeTokenUsageAndCost: 'See token usage and cost of every agent session on this machine',
@@ -11532,7 +11494,6 @@ export const en = {
       panel: (title: unknown) => `${title} panel`,
       topBarControls: (count: number) => `${count} ${count === 1 ? 'top-bar control' : 'top-bar controls'}`,
       commands: (count: number) => `${count} ${count === 1 ? 'command' : 'commands'}`,
-      backlogActions: (count: number) => `${count} ${count === 1 ? 'Backlog action' : 'Backlog actions'}`,
       fileActions: (count: number) => `${count} ${count === 1 ? 'file action' : 'file actions'}`,
       agentTools: (count: number) => `${count} ${count === 1 ? 'agent tool' : 'agent tools'}`,
     },
@@ -17782,8 +17743,6 @@ export const en = {
         letAnyAgentSearchAnd: 'Let any agent search and update your tracker.',
         releaseDashboard: 'Release dashboard',
         openPRsAndCIStatus: 'Open PRs and CI status across projects.',
-        breakItDown: 'Break it down',
-        splitABacklogItemInto: 'Split a Backlog item into smaller ones.',
         sketchPad: 'Sketch pad',
         drawDiagramsOnThisDesktop: 'Draw quick diagrams in this desktop’s window.',
         aReleaseChecklistPanel:
@@ -17805,7 +17764,6 @@ export const en = {
         topBar: 'Top bar',
         mCPTools: 'MCP tools',
         pageInExtensions: 'Page in Extensions',
-        backlogAction: 'Backlog action',
         panel: 'Panel',
         agentHooks: 'Agent hooks',
         editor: 'Editor',
@@ -17820,8 +17778,6 @@ export const en = {
           "MCP tools any agent can call to search my team's issue tracker and add a comment to an issue.",
         aFullPageOpenedFrom:
           'A full page, opened from the Extensions page, that shows open pull requests and CI status for every project I have open.',
-        aBacklogItemActionThat:
-          'A Backlog item action that starts a chat to split the item into smaller items, each one a day of work or less.',
         aScratchpadPanelForEach:
           'A scratchpad panel for each project that keeps my notes between sessions and lets me paste a note into a chat.',
         aPanelDrawnWithBuildDogs:
