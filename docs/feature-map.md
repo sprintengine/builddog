@@ -896,7 +896,8 @@ switch that is off is refused where his tool calls are handled (`holdDogToSettin
 has him show the person a card to press (`surface.ask`, `surface.show`) when he wants one merged. Other agents ask him with `dog.message` (`src/main/automation/dog-tools.ts`), which
 an agent he started, at any depth, may not call (`viaDog`, passed down by `gatewayCallerStarter` in
 `src/main/automation/launch-permission-cap.ts`). The phone has no button for him.
-Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`.
+Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`,
+`src/renderer/src/components/dog/DogSidebarButton.test.tsx`.
 
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
 over the main window, which main sets to a smaller size while it shows

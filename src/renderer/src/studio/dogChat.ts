@@ -39,8 +39,11 @@ export async function windowOpensDog(): Promise<boolean> {
   }
 }
 
-/** Open Dog's chat in this window, making it the first time. True once it is open here. */
-export async function openDogChat(): Promise<boolean> {
+/**
+ * Open Dog's chat in this window, making it the first time. Resolves to the
+ * layer that it opened in, or null when it did not open here.
+ */
+export async function openDogChat(): Promise<string | null> {
   const client = await windowStudioClient()
   const chat = await client.request('dog.chat', { commandId: commandId() })
   const store = useWorkspaceStore.getState()
@@ -48,12 +51,11 @@ export async function openDogChat(): Promise<boolean> {
   const record = store.workspaces.find((workspace) => workspace.id === chat.workspaceId)
   if (record?.settledAt) await store.setWorkspaceSettled(chat.workspaceId, false)
   const agentName = record?.agents?.[chat.agentId]?.name
-  const opened = await store.openChatInWindow(
+  return store.openChatInWindow(
     getCurrentWorkspaceWindowIdForSlice(),
     { chatId: chat.workspaceId, route: null, environmentId: null },
     agentName ? { revealAgent: { agentId: chat.agentId, name: agentName } } : {},
   )
-  return opened !== null
 }
 
 /**
