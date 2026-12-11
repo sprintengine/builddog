@@ -86,7 +86,7 @@ or from a link it prints. BuildDog refuses one opened from a link on any web
 page, including a page on another machine of your tailnet. Only approve a
 sign-in you just started. Type the code from the sign-in page,
 choose what the agent may do, and choose **Allow**. The card opens on **Read
-only**: the agent can read workspaces, the backlog and conversations but cannot
+only**: the agent can read workspaces and conversations but cannot
 change anything. **Standard** also lets it operate them. An agent is never
 given more than it asked for. Three wrong codes decline the request. Declining
 sends the agent an `access_denied` answer.
@@ -207,7 +207,7 @@ with `tailnet.offer_pairing`.
   a reused one revokes the grant, except the token replaced in the last minute
   presented from the same node. A refresh must name its `client_id`. Revocation (RFC 7009) is at
   `/tailnet/v1/oauth/revoke`. The scopes are BuildDog's own: `workspace:read`,
-  `workspace:operate`, `backlog:read`, `backlog:operate`, `conversation:read`,
+  `workspace:operate`, `conversation:read`,
   `conversation:operate` and `machine:operate`. A client that asks for no
   scopes is offered every one but `machine:operate`, which makes the client
   the owner's own on the machine and is granted only when it is asked for by

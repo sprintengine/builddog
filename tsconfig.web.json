@@ -35,7 +35,6 @@
     "packages/extension-sdk/src/host-api.ts",
     "packages/extension-sdk/src/conversation.ts",
     "packages/extension-sdk/src/brokers.ts",
-    "packages/extension-sdk/src/backlog.ts",
     "packages/extension-sdk/src/activity.ts",
     "packages/extension-sdk/src/pull-requests.ts",
     "packages/extension-sdk/src/services.ts",

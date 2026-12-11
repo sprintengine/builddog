@@ -244,11 +244,11 @@ The agent CLIs the app drives — Claude Code, Codex, Cursor, OpenCode, Gemini,
 Grok — are runtimes it integrates with, not competitors. Name them freely; they
 are part of what the app is.
 
-**No backlog ticket numbers.** The backlog is private to the machine it lives
-on, so `(MC-2183)` in a comment is a link nobody outside can follow. Say what
-the ticket changed — "since workspace creation moved to main", not "since
-MC-2158" — or leave it out when the sentence stands without it. A backlog key
-used as data (a fixture's `MC-240`, an example of the id format) is fine.
+**No tracker ticket numbers.** A tracker ticket number such as `(MC-2183)` in
+a comment is a link that a reader of the repository cannot follow. Say what the
+ticket changed — "since workspace creation moved to main", not "since MC-2158"
+— or leave it out when the sentence stands without it. A ticket key used as
+data (a fixture's `MC-240`, an example of the id format) is fine.
 
 **No real identities in fixtures.** A test fixture needs a plausible value, not
 a true one, and the tree already has the placeholders:

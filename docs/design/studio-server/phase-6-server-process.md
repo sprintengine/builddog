@@ -170,7 +170,7 @@ Each fact was measured or read in this tree (section 13 has the numbers):
 
 `createAutomationService` (`app-services.ts`) takes:
 
-- every backlog, workspace, conversation, canvas, browser, editor, tour,
+- every workspace, conversation, canvas, browser, editor, tour,
   terminal, agent-launch, module and tailnet backend;
 - `hasWindow` and `onTailnetEvent`/`onMeshEvent` closures over
   `BrowserWindow.getAllWindows()`.
@@ -267,7 +267,7 @@ Each change is a recommendation. Section 14 lists them as decisions.
 | D8  | 6.2 gateway                   | The audit and socket move unchanged                                                                            | They move unchanged, plus a server run lock before any unlink, plus an MCP bridge that reconnects (section 6.5).                                                                                                                                                                                                                                                                                           |
 | D9  | 4.2 interfaces                | `StudioPaths` and others                                                                                       | Add `appExecPath` and `helperExecPath` to `StudioPaths`. A guard test forbids `process.execPath` under `src/server/`. Add a `ShellBridge` interface for what is not an agent tool: cipher, the terminal runtime behind two internal service tokens, revealing a tab, power and visibility hints, integrations-ready gate. Agent-facing shell tools are toolsets (6.3).                                     |
 | D10 | 4.3 third-party modules       | Open question: capability or API bump                                                                          | Use an `electron-main` host capability, an optional manifest field, and a load-time `require('electron')` interceptor. The host API version is not bumped (section 12.4).                                                                                                                                                                                                                                  |
-| D11 | 6.3 client tools (2026-10-02) | `editor.*`, `tour.*`, `terminal.*`, `agent.launch` and `backlog.work` reach windows through in-process brokers | They become the shell's `editor`, `tour` and `terminal` toolsets on phase 5's mechanism, offered over the control channel, rather than `ShellBridge` members (section 6.3). `ShellBridge` keeps only what is not an agent tool. As built: `agent.*` is a toolset of its own (wire names are `<toolset>.<tool>`), and `backlog.work` stays the server's and launches through `ShellBridge.terminals` (6.3). |
+| D11 | 6.3 client tools (2026-10-02) | `editor.*`, `tour.*`, `terminal.*` and `agent.launch` reach windows through in-process brokers                 | They become the shell's `editor`, `tour` and `terminal` toolsets on phase 5's mechanism, offered over the control channel, rather than `ShellBridge` members (section 6.3). `ShellBridge` keeps only what is not an agent tool. As built: `agent.*` is a toolset of its own (wire names are `<toolset>.<tool>`).                                                                                           |
 
 D1 and D2 go together. A child started with `ELECTRON_RUN_AS_NODE` cannot
 receive a `MessagePort`, so choosing D1 is what makes D2 possible.
@@ -308,7 +308,7 @@ transport-agnostic after phase 3. Only `src/server/bootstrap/` differs.
        │  ┌─────────── utilityProcess: BuildDog server ─────────────┐│
        │  │ StudioCore: conversations, providers, checkpoints,      ││
        │  │ thread index, workspace registry, launch settings,      ││
-       │  │ secrets (sealed via the shell), backlog, board files,   ││
+       │  │ secrets (sealed via the shell), board files,            ││
        │  │ scheduled agents, companion agents, module kernel and   ││
        │  │ module server halves                                    ││
        │  │ MCP gateway: automation.sock ◄── agent CLIs (bridge);   ││
@@ -352,7 +352,7 @@ at boot by the flag.** The other process reaches it over the protocol.
 
 | Owner with the flag on           | Files and services                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Server**                       | `automation.sock`, `sprintengine-studio-mcp-info.json`, `automation-server-info.json`, `automation-settings.json`, `sprintengine-studio-mcp-audit.jsonl`; `tailnet-remote-settings.json`, `tailnet-remote-devices.json`, `tailnet-mesh-connections.json`; `provider-secrets/`, `github-token.bin`, `module-secrets/`; `module-storage/`, `module-enablement.json`, `trusted-modules.json`; scheduled agents; `conversation-attachments/`, conversation plans, approval rules, `conversation-commands-cache.json`; `sprintengine-launch-settings.json`, the CLI runtime and host settings; `workspace-registry.json`, `workspace-backup.json`; `model-discovery-cache.json`, `model-feed-cache.json`, `cli-update-notices.json`; canvas board files (written only through `files.write`, phase 5); checkpoints and their sweep; title generation; companion agents; mobile control; backlog service; `pull-requests/` (the pull request record, a server domain since 2026-10-03, 5.2) |
+| **Server**                       | `automation.sock`, `sprintengine-studio-mcp-info.json`, `automation-server-info.json`, `automation-settings.json`, `sprintengine-studio-mcp-audit.jsonl`; `tailnet-remote-settings.json`, `tailnet-remote-devices.json`, `tailnet-mesh-connections.json`; `provider-secrets/`, `github-token.bin`, `module-secrets/`; `module-storage/`, `module-enablement.json`, `trusted-modules.json`; scheduled agents; `conversation-attachments/`, conversation plans, approval rules, `conversation-commands-cache.json`; `sprintengine-launch-settings.json`, the CLI runtime and host settings; `workspace-registry.json`, `workspace-backup.json`; `model-discovery-cache.json`, `model-feed-cache.json`, `cli-update-notices.json`; canvas board files (written only through `files.write`, phase 5); checkpoints and their sweep; title generation; companion agents; mobile control; `pull-requests/` (the pull request record, a server domain since 2026-10-03, 5.2)                  |
 | **Shell**                        | Chromium's own files, the pane's partitions included; the canvas service, its worker window and its pending writes (it keeps boards through the server's `files.*`); `window-material.json`, background mode, update channel and install note, color scheme; account refresh tokens; `terminal-snapshots/`, `terminal-startup/`, `agent-state.sock`, `agent-prompts/`, `agent-launch-settings.json` (terminal launches); `integration-ledger.json`, `agent-integration/`, `tool-bin/`, the `~/.sprintengine/bin` launcher and pointer, `~/.sprintengine/instances`; `git-changelists/`; skills, plugins and marketplace caches and installs; tours; design system; hosted card and source feeds; `module-asset-origin-secret` and the `studio-module://` handler                                                                                                                                                                                                        |
 | **Read by both, written by one** | `trusted-modules.json` and `module-enablement.json` (written by the server; read per request by the shell's asset handler); the launcher pointer (written by the shell; read by the server to build MCP entries); `host-context/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
@@ -530,7 +530,7 @@ held, not dropped.
 
 Phase 4 moved the chat view onto BuildDog protocol methods. Phase 6 moves
 domains that still speak `window.api` IPC channels: workspace sync, launch
-settings, hosts, tailnet and mesh admin, backlog, scheduled agents, module
+settings, hosts, tailnet and mesh admin, scheduled agents, module
 bridge, credentials, model discovery, automation admin. Rewriting their 100+
 members into typed protocol methods is phase 10 work. Phase 6 **tunnels them
 unchanged**:
@@ -627,14 +627,14 @@ and `progress` back, exactly as for any client tool, so the server carries no
 CDP and no canvas code. Phase 6 moves the rest of the gateway's screen and
 terminal tools onto the same mechanism instead of building bespoke bridge
 members: the shell offers `editor` (`editor.*`), `tour` (`tour.*`) and
-`terminal` (`terminal.*`, `agent.launch`, `backlog.work`, under today's wire
+`terminal` (`terminal.*` and `agent.launch`, under today's wire
 names). `terminal` is offered only to a server on the shell's own machine
 (parent 6.3).
 
 As built (2026-10-03, `src/server/desktop/shell-toolsets.ts`). Superseded
 for terminals on 2026-11-12: the terminals, their
 reporter and their launches are the server's (`studio-agent-terminals.ts`), so
-`terminal.*`, `agent.*` and `backlog.work` are the server's own tools, the
+`terminal.*` and `agent.*` are the server's own tools, the
 shell sends no terminal list and ends no terminals for the server, and
 `ShellBridge.terminals` became `ShellBridge.launches`, the shell's part of a
 launch. The bullets below are the phase-6 shape:
@@ -647,13 +647,10 @@ launch. The bullets below are the phase-6 shape:
   shell role may offer it and no app can. The server serves the rest of the
   automation tools and refuses no family by halves: a test holds that the
   split loses no tool, doubles none, and leaves no family on both sides.
-- **`backlog.work` stays the server's.** Its family is (`backlog.list`,
-  `backlog.read`, …), and an offer may never shadow a family the server
-  registers (phase 5, 7.2). It starts its terminal through
-  `ShellBridge.terminals`, as do a scheduled run and resume in terminal,
-  which are not agent tools. So `ShellBridge.terminals` is the server's one
-  way to start a terminal: for those three and the two internal service
-  tokens (12.2).
+- **Launches that are not agent tools.** A scheduled run and resume in
+  terminal start their terminal through `ShellBridge.terminals`. So
+  `ShellBridge.terminals` is the server's one way to start a terminal: for
+  those two and the two internal service tokens (12.2).
 - **How the shell reaches the server.** The control channel carries frames
   of its own, so the shell's BuildDog client gets a port: main creates a
   `MessageChannelMain`, posts one end with `attach-client { kind: 'shell' }`,
@@ -669,9 +666,9 @@ launch. The bullets below are the phase-6 shape:
   server's gateway expects all six (`expectShellToolsets`), so an agent's
   first `tools/list` after a restart waits up to 5 s for them, as in process
   it waits for the browser and the canvas.
-- **What the server reads of the shell's terminals.** `backlog.work`'s
-  confirmation and the launch cap read the live sessions, so the shell sends
-  them (`terminals.sessions`) on every coalesced sessions broadcast. The
+- **What the server reads of the shell's terminals.** The launch cap reads
+  the live sessions, so the shell sends them (`terminals.sessions`) on every
+  coalesced sessions broadcast. The
   launch tokens (decision R87) its terminal launches are issued cross as
   SHA-256 digests with their identity (`gateway.launch-tokens`), never the
   token, so the server's gateway proves those agents' bridges; a revoke ends
@@ -695,7 +692,7 @@ interface ShellBridge {
     seal(plain: Uint8Array): Promise<Uint8Array>
     open(sealed: Uint8Array): Promise<Uint8Array>
   }
-  terminals: { launchAgent(input: AgentLaunchInput): Promise<AgentLaunchResult> } // backlog.work, scheduled runs, resume in terminal, and the two internal service tokens (12.2)
+  terminals: { launchAgent(input: AgentLaunchInput): Promise<AgentLaunchResult> } // scheduled runs, resume in terminal, and the two internal service tokens (12.2)
   reveal: { tab(target): Promise<boolean> } // the reveal-tab capability: a notice clicked, a deep link
   notify(n: ServerNotification): void // OS notification, bell, dock badge
   integrationsReady(): Promise<void>
@@ -1145,7 +1142,6 @@ decision O4 and is not part of phase 6.
 | scheduled-agents                   | kernel module; its `scheduled-agents:*` channels are registered with the server's domains (`registerScheduledAgentsIpc`), refused while the module is off | broadcast loop, `app.getPath`                                  | store, scheduler, runner, gateway `schedule.*` tools, the eleven channels (tunnelled)                                                | panel                                                                                                                               | 6                        |
 | third-party                        | kernel, `createRequire` in main, no sandbox                                                                                                               | anything                                                       | `entry.main` unless it needs `electron-main` (12.4)                                                                                  | `entry.renderer`, `studio-module://` assets (shell)                                                                                 | 6                        |
 | canvas                             | static (`registerCanvasIpc`, `canvas-service.ts`)                                                                                                         | hidden worker window, `WebContents` subscribers, export dialog | **none** (2026-10-02): the board files, through `files.*` (phase 5)                                                                  | everything else: the service, merge, worker window, `canvas.*` tools as the shell's `canvas` toolset, the editor, the export dialog | 5                        |
-| backlog                            | protocol (`backlog.*` by folder; was `registerBacklogIpc`, 17 handlers)                                                                                   | none                                                           | backlog service, `backlog.*` tools, mobile control                                                                                   | panel                                                                                                                               | 6 (the gateway needs it) |
 | git                                | static (`registerGitIpc` 55 handlers, repo watch)                                                                                                         | save dialog in `git-ipc.ts`, focus checks in repo watch        | phase 6: git for chat only. Phase 10: read models, changelists, repo watch, panel data                                               | panel; dialogs                                                                                                                      | 10                       |
 | design system                      | static; `utilityProcess.fork` for bundle scripts                                                                                                          | `utilityProcess`, `templates-path.ts`                          | phase 10: a `ScriptRunner` with a Node implementation (`child_process.fork` on the server's Node; `helperExecPath` runs as Node, E6) | panel                                                                                                                               | 10                       |
 | memory, tours, skills, marketplace | static                                                                                                                                                    | windows (tours), dialogs                                       | phase 10, domain by domain                                                                                                           | panels                                                                                                                              | 10                       |
@@ -1179,7 +1175,7 @@ are written atomically.
 
 ### 12.3 Phase 10: every module on the kernel, both halves declared
 
-- **Bundled modules move to the kernel.** Backlog, git, design, tours, pull
+- **Bundled modules move to the kernel.** Git, design, tours, pull
   requests, skills and marketplace stop being static wiring in
   `app-services.ts` and `register-core-ipc.ts`. Each is composed by the
   server's core, as scheduled agents are (`server/core/studio-scheduled-agents.ts`),
@@ -1351,7 +1347,6 @@ them kept. They are not committed with this document.
   - a mock-provider chat;
   - a revert;
   - an MCP `conversation.create` through `automation.sock`;
-  - a tunnelled `backlog` read;
   - a `scheduled-agents` create;
   - a module event.
 - **Kill the server mid-turn and restart it with the same data dir:**
@@ -1406,7 +1401,7 @@ Sizes are relative.
 | 8   | `feat(main): utilityProcess launcher, server log piping and rotation`                                                                                                                                                                                                              | S    |
 | 9   | `feat(main): per-window MessagePort broker and attach/detach on reload and crash`                                                                                                                                                                                                  | S    |
 | 10  | `feat(preload): ChannelRouter with the generated channel-owner table and its completeness test`                                                                                                                                                                                    | M    |
-| 11  | `feat(server): tunnel the server-owned domains (workspace sync, launch settings, hosts, backlog, credentials, model discovery, automation and mesh admin); convert their event.sender uses`                                                                                        | L    |
+| 11  | `feat(server): tunnel the server-owned domains (workspace sync, launch settings, hosts, credentials, model discovery, automation and mesh admin); convert their event.sender uses`                                                                                                 | L    |
 | 12  | `feat(server): gateway, tailnet and mesh run in the server; power, visibility and focus hints`                                                                                                                                                                                     | M    |
 | 13  | `feat(server): module kernel in the server; electron-main capability, manifest field and require interceptor`                                                                                                                                                                      | M    |
 | 14  | `feat(server): SecretCipher through the shell; secrets.resolveForLaunch for terminals`                                                                                                                                                                                             | S    |

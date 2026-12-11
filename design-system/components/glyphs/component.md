@@ -271,8 +271,7 @@ same shapes turn up twice saying two different things.
 
 ### Lifecycle (16-grid — `ui/LifecycleGlyph.tsx`)
 
-The shape-coded lifecycle vocabulary shared by Backlog readiness and
-Automations run state. Ten states, read by shape first — every state
+The shape-coded lifecycle vocabulary that Automations run state uses. Ten states, read by shape first — every state
 survives grayscale — with ink only reinforcing:
 
 | Shape                 | States                                                                                      |
@@ -490,7 +489,7 @@ working tree), `FileTypeGlyph` `lock` (the padlock), `glyphs/commit.svg`,
 | Export                                                                               | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `StarGlyph(filled, stroked)`                                                         | The one star path for starred/favorite — solid when earned, outlined for menu unstarred states. Caller owns size and ink                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `RefreshIcon`                                                                        | The canonical two-arrow refresh, shared by every panel that offers a manual re-read (Git status, Backlog scan)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `RefreshIcon`                                                                        | The canonical two-arrow refresh, shared by every panel that offers a manual re-read (Git status)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GitBranchGlyph`                                                                     | The branch fork beside a branch name — sidebar rows, the git button, the run-on strip. `glyphs/git-branch.svg`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `PresetDialGlyph` · `LockGlyph` · `UnlockedGlyph` · `SparkGlyph` · `RuleShieldGlyph` | The access-level vocabulary (CLI default · Manual · Bypass · Auto) on the permission-preset menu rows and the composer's permission pill — one drawing per concept, shared by both hosts. A CLI's own mode listed beside its level's own takes a mark of its own so two rows never share one: `RuleShieldGlyph` for Don't ask (never asks, held to the allow rules) and the bare pencil (`EditChangelistGlyph`) for Accept edits. Inline in `AppIcons.tsx`; no standalone asset.                                                                                                                                                                                                            |
 | `RemoteMachineGlyph`                                                                 | **The Beam** (redrawn 2026-10-04, owner ruling; it was a stack of two server units): a screen on its stand with two arcs of signal off its corner — a machine reached over the air. The one mark for "another machine" in general, where a surface does not say which: the paired-devices list, the "Other machines" group of the machine picker, the tailnet UI, a remote group header (one glyph, machine name beside it or in the tooltip). Also the Device identity family's fallback (above). A surface that names one machine wears that machine's own mark instead (Machine kinds). Stroke 1.4. `glyphs/remote-machine.svg`                                                          |
@@ -654,7 +653,7 @@ the mark of what it became. Stroke 1.4, `currentColor`, drawn at `icon-xs`.
 
 ## Known drift
 
-Shipped divergences from the conventions above, with their backlog homes.
+Shipped divergences from the conventions above.
 Cite these rather than matching the code you happen to be nearest.
 
 1. **Four icon-button sizes in the chrome strips** — 22 px
@@ -669,8 +668,8 @@ Cite these rather than matching the code you happen to be nearest.
    20 px swatches pad out to the 24 px hit-target floor. **Resolved 2026-09-02**
    for the app chrome too: `STRIP_BUTTON` is deleted from `WorkspaceHeader` and
    `AppTitleBar`, and every strip, popover-trigger and row glyph button in the
-   renderer is `IconButton` / `CloseIconButton` at `--sem-size-control-xs`
-   (backlog `icon-buttons-off-the-control-ramp`); the conformance guard's
+   renderer is `IconButton` / `CloseIconButton` at `--sem-size-control-xs`;
+   the conformance guard's
    `focus-ring-missing` rule keeps a bare button from returning.
 2. **Per-door rail glyph sizes 16 / 13 / 12 px** — Automations leads
    rows with 16 px glyphs (titles at x = 42 px), Extensions
@@ -685,8 +684,7 @@ Cite these rather than matching the code you happen to be nearest.
    rather than shared, and the two copies get different hit areas and hover
    treatments (item 1). One export, two consumers, is the fix.
 4. **Stroke drift at the edges.** The chrome strips draw bespoke 16-grid
-   glyphs at 1.5 with a one-off 1.6 "+"; window controls sit at 1.2–1.4; a
-   backlog toggle at 1.3 beside a skills glyph at 1.5. The 16-grid band is
+   glyphs at 1.5 with a one-off 1.6 "+"; window controls sit at 1.2–1.4. The 16-grid band is
    1.2–1.5, so most of these pass individually — the drift is per-surface
    inconsistency, resolved by consuming the shared exports (item 3).
 5. **`RefreshIcon` is a 16-grid primitive named `Icon`** where the family

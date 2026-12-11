@@ -9,7 +9,6 @@ const SERIAL = [
   'src/main/automation/tailnet-mesh.test.ts',
   'src/main/automation/tailnet-live-events.test.ts',
   'src/main/automation/tailnet.test.ts',
-  'src/main/backlog-service.test.ts',
   'src/main/capability-watcher.test.ts',
   'src/main/companion-agent-service.test.ts',
   'src/main/hosted-feed/card-feed-client.test.ts',

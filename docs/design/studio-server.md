@@ -53,7 +53,7 @@ built on the server's machine access.
 | The server                                                            | Clients                                                                                                         |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Agents, providers, the agent CLIs, conversations, checkpoints         | The chat view, the composer, history                                                                            |
-| Files: read, list, search, watch, write; git; diffs; workspaces       | The file explorer, editor, diff viewer, git pane, backlog, tours                                                |
+| Files: read, list, search, watch, write; git; diffs; workspaces       | The file explorer, editor, diff viewer, git pane, tours                                                         |
 | Canvas boards, as files                                               | The canvas: the editor, the hidden worker that draws, and the `canvas.*` tools agents call                      |
 | The MCP gateway, and routing a tool call to the client that offers it | Toolsets they offer: the desktop `browser` (its pane) and `canvas`; the web client `canvas`; an SDK app its own |
 | Pairing, devices, scopes, permission ceilings, audit                  | Pairing screens, Settings                                                                                       |
@@ -182,7 +182,7 @@ for good: they are what the desktop offers agents as its `canvas` and
 members** — about 370 invoke channels, 58 push subscriptions and 13 one-way
 sends. 189 renderer files touch `window.api`, using about 390 distinct members.
 The largest domains are git (62), filesystem (40), conversation (38), browser
-(25), mesh (20), backlog (17), skills (17) and automation (18).
+(25), mesh (20), skills (17) and automation (18).
 
 The chat view's own surface is much smaller (section 6.5): about 75 members.
 
@@ -205,7 +205,7 @@ document, the command catalog, @-mention search, history — are still direct
   loopback address and refuses any request with an `Origin`. Pairing by
   one-time offer or by approval with a typed comparison code
   (`tailnet-devices.ts`); device tokens stored only as hashes, 0600; scopes
-  (`workspace|backlog|conversation` × `read|operate`) read live on every frame;
+  (`workspace|conversation` × `read|operate`) read live on every frame;
   single-use 30-second WebSocket tickets (`ws-ticket`) so a token never sits in
   a URL; Tailscale `whois` binding a token to a node; a JSONL audit log
   (`gateway-audit.ts`) shared with the local MCP socket; close codes 4401
@@ -320,7 +320,7 @@ deep in the call graph reads the installed one when it is called.
 
 ### 4.3 Modules split along the same line
 
-Every module — canvas, backlog, git, design, scheduled agents, review, and
+Every module — canvas, git, design, scheduled agents, review, and
 third-party modules — splits into a **server half** (its data, its
 agent-facing gateway tools, its protocol methods) and a **client half** (its
 UI). The module SDK already draws this line: `entry.main` is the server half
@@ -344,7 +344,7 @@ offers.
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `registerPanel`, surfaces, commands, settings sections, … | unchanged                                                                            |
 | `methods()` / `subscribe(topic)`                          | carried by `module.read` and `module.operate` / `module.events` (built)              |
-| workspaces, backlog, chats, app state                     | the matching protocol methods                                                        |
+| workspaces, chats, app state                              | the matching protocol methods                                                        |
 | `getAssetUrl`                                             | an HTTP path the server serves (`/modules/<id>/assets/…`), signed per client session |
 
 Consequences:
@@ -354,7 +354,7 @@ Consequences:
   connected to a remote server lists the remote's modules; installing one there
   is an owner-scoped call.
 - Bundled modules that are still wired statically in `app-services.ts` and
-  `register-core-ipc.ts` (canvas, backlog, git, design, review) are split the
+  `register-core-ipc.ts` (canvas, git, design, review) are split the
   same way when their domain moves (phase 10), and land in the core (as
   scheduled agents did: `server/core/studio-scheduled-agents.ts`, with
   `modules/scheduled-agents-switch.ts` holding the person's switch on the
@@ -553,7 +553,7 @@ by browser fallbacks, is the web client's `window.api` (section 11).
 | ------------------------------------------------------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **v1 server** — what the chat view and its panels call | ~75               | conversation (38), the command catalog, providers/models/secrets, `cliModelsDiscover`, launch settings, workspace sync, `searchFiles`/`cancelFileSearch`, `statPath`, `readImageDataUrl`, `getGitRepoRoot`, skills list/scan, `generateChatTitle`, `compactAgentSession`, `readConversationPeek`, `hostsList`           |
 | **Shell, stays in the preload**                        | ~120              | window (19), browser pane (25), app menu, update, clipboard, dialogs, appearance, splash/startup/build-stamp, `openExternal`, `showItemInFolder`, `openFolderInTarget`, `getPathForFile` (terminals moved to `terminal.*`)                                                                                              |
-| **Later server domains**                               | ~250              | git panel (62), file explorer/editor (most of filesystem's 40), backlog (17), skills management, marketplace, modules, mesh (folded into environments), automation/tailnet admin, canvas (a client module; boards via `files` from phase 5), tours, memory graph, design system, scheduled agents, pull requests, voice |
+| **Later server domains**                               | ~250              | git panel (62), file explorer/editor (most of filesystem's 40), skills management, marketplace, modules, mesh (folded into environments), automation/tailnet admin, canvas (a client module; boards via `files` from phase 5), tours, memory graph, design system, scheduled agents, pull requests, voice               |
 
 The rule for each domain that moves: extract a handler object with no IPC in it
 (if it is not one already), register it on the RPC router, register the same
@@ -622,7 +622,7 @@ The phase 5 spec
 has the frames, names, limits, routing, approval, and what happens to a call
 whose client disconnects.
 
-`terminal.*`, `agent.launch` and `backlog.work` need a terminal. Since the
+`terminal.*` and `agent.launch` need a terminal. Since the
 terminals moved into the server, they are the
 gateway's own tools wherever the server runs terminals, in process and out;
 before that they were the shell's `terminal` and `agent` toolsets out of
@@ -1883,7 +1883,7 @@ It replaces "The render host (L)", withdrawn by ruling (f).
 
 - **Scope.** Domain by domain: the module host's server halves and
   `module.invoke` / `module.events`; bundled modules split onto the kernel;
-  the git panel and file explorer data (ruling c); backlog, scheduled agents,
+  the git panel and file explorer data (ruling c); scheduled agents,
   tours, design; the tailnet conversation lane folded into the single
   multiplexed socket with the old lane kept for the phone's window.
   _Superseded on 2026-11-14: the lane went whole, with no window kept for the

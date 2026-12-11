@@ -137,8 +137,7 @@ The `welcome`'s `grant` is what the connection may do:
   (`extension.settingsChanged`); reading and changing the values themselves
   (`extension.settings`, `extension.setSetting`) needs `settings:write`. Each call
   is checked at the host against the extension's approved permissions and
-  against the client's own grant (`backlog:operate` for a Backlog write,
-  `filesystem:read` for a file read, `extension:operate` for a write to the
+  against the client's own grant (`filesystem:read` for a file read, `extension:operate` for a write to the
   extension's own state, …), so an extension never lets a client do what it
   could not do itself. Not an owner's only; a pairing holds it when it was
   given it. Under `surface-panels` it follows an extension's surface panel
@@ -210,8 +209,8 @@ The `welcome`'s `grant` is what the connection may do:
   a send, a `/` list's folder, an agent's plan file, a commit message's
   checkout) only inside the folders BuildDog knows. What starts something in
   a folder (a chat, a `/` list's CLI, a side question, a schedule's run) or
-  writes there (a skill, a plugin, a design system, an MCP setup, a backlog,
-  a workspace) names only a folder it may change: a chat's folder or its
+  writes there (a skill, a plugin, a design system, an MCP setup or a
+  workspace) names only a folder it may change: a chat's folder or its
   project, never BuildDog's own stores, which it only reads. A
   client asks whether its grant reaches a method with
   `studioGrantAllows(grant, method)` (`STUDIO_METHOD_ACCESS` holds the table)

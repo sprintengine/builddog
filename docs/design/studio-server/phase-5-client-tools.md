@@ -260,7 +260,7 @@ every gateway tool (`approvalRules.ts:624-626` matches both spellings).
 | `mutates` | declared per tool, from today's mutation sets | defaults to `true`; only an explicit `false` makes a tool a read, the third-party module rule |
 
 **Reserved names** can never be taken by an app. They are every built-in
-toolset name, every family prefix a core tool uses (`agent`, `backlog`, `cli`,
+toolset name, every family prefix a core tool uses (`agent`, `cli`,
 `conversation`, `editor`, `marketplace`, `module`, `schedule`, `tailnet`,
 `terminal`, `tour`, `workspace`, …, computed from the core registrations at
 start), every module id, and `studio`, `sprintengine` and `app`.
@@ -747,7 +747,7 @@ script from taking a built-in name by accident.
 
 The shell role may also offer a reserved family that the server does not
 serve itself. The WSL front door forwards the Windows side's core tools of
-`backlog.*`, `schedule.*` and `marketplace.*` to a WSL server this way (phase
+`schedule.*` and `marketplace.*` to a WSL server this way (phase
 7 §3.7). It forwards no module tools, because every server hosts its own
 extensions (`docs/compatibility.md`, "Where extensions run"). A name that the
 server registers itself is refused `reserved_name` to every client, the shell
@@ -1224,12 +1224,12 @@ lists `canvas` (from phase 9) and not `browser`.
 
 ### 10.6 Editor, tour and terminals
 
-`editor.*`, `tour.*`, `terminal.*`, `agent.launch` and `backlog.work` act on a
+`editor.*`, `tour.*`, `terminal.*` and `agent.launch` act on a
 person's screen or terminal too, and today reach windows by IPC brokers
 (`editor-reveal-broker.ts:49,120-148`, `tour-service.ts:55-63`). They belong
 in built-in toolsets offered by the shell, `editor`, `tour` and `terminal`.
 For the terminal family, the toolset keeps today's wire names, so it may hold
-`agent.launch` and `backlog.work`. They do not move in this phase, because
+`agent.launch`. These tools do not move in this phase, because
 they are not in the way of a server without a screen until phase 6 moves the
 gateway out of process. Phase 6 moves them onto this mechanism instead of
 building bespoke `ShellBridge` members for them (phase 6 §6.3, decisions R78).
@@ -1239,9 +1239,7 @@ service tokens.
 
 As built in phase 6 (2026-10-03): a toolset's tools are `<toolset>.<tool>`
 on the wire, so `agent.launch` and `agent.status` are an `agent` toolset of
-their own beside `terminal`, and `backlog.work` stays the server's, since the
-server serves the `backlog` family and no offer may shadow it. It launches
-through `ShellBridge.terminals` (phase 6, 6.3).
+their own beside `terminal`.
 
 ## 11. Migration
 

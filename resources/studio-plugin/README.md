@@ -26,9 +26,8 @@ workflow skills (debug, frontend-design, prototype, handoff and the rest),
 which the launch then handed to every Claude session whole. It was removed on
 2026-09-28 — an agent follows a skill it can see, and those were instructions
 nobody had asked for. None of the nine ship now: `debug` went with Debug Mode,
-which agents do for themselves, and the last one, `backlog`, went with the
-backlog feature on 2026-12-11. Copies that an earlier build wrote are taken
-out of each workspace.
+which agents do for themselves, and copies that an earlier build wrote are
+taken out of each workspace.
 
 Anything published to `sprintengine/studio-releases` and installed from the
 catalogue lives in that repository, not here. This directory carries only what
@@ -122,7 +121,7 @@ the flag; the flag is the whole change.
 
 ## No skills
 
-Until 2026-12-06 this plugin carried eight "area skills": `studio-backlog`,
+Until 2026-12-06 this plugin carried its "area skills":
 `studio-design-system`, `studio-canvas`, `studio-scheduled-agents`,
 `studio-diff-tours`, `studio-workspaces`, `studio-extensions` and
 `studio-ship`. Each was a switch in Settings and a one-time offer on its own

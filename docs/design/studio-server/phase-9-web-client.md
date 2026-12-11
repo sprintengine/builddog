@@ -1494,7 +1494,7 @@ keeps the same swaps, since the browser's own window still takes
 - **An allow-list, held on both sides.** An owner's web tab reaches the
   tunnelled domains the web client draws: workspace sync and the registry,
   launch settings, machines, the chats (`conversation:*`), command lists,
-  model discovery, backlog files, workspace backups, the automation status,
+  model discovery, workspace backups, the automation status,
   and the reads `github:token-status`,
   `github:list-repos`, `scheduled-agents:list` and `mark-seen`. It does not
   reach, and the desktop app alone offers: pairing local apps
