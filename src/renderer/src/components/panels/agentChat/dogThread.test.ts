@@ -55,6 +55,10 @@ describe('dogThreadRows', () => {
       tool('a', 't1', 'mcp__sprintengine-studio__agent_status'),
       tool('b', 't1', 'Read'),
       user('n1', 'An agent finished.', true),
+      user(
+        'm1',
+        '[Sent by the agent in "Fix login" (workspaceId w1, agentId a1) through BuildDog, not by the person.]\n\nAre you there?',
+      ),
       // A turn that only worked, with nothing to say, is left out.
       turn('t2', ''),
       tool('c', 't2', 'Bash'),

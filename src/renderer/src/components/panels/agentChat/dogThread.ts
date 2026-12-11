@@ -110,6 +110,12 @@ function showsInThread(row: AssistantRow): boolean {
   )
 }
 
+// The heading that BuildDog puts in front of another agent's message to a
+// chat (`headedMessage`, src/main/automation/conversation-chat-tools.ts). Such
+// a message carries no origin, so its heading is how it is told apart from
+// the person's own.
+const AGENT_MESSAGE_HEADING = /^\[Sent by the agent in .* through BuildDog, not by the person\.\]/u
+
 // The working line as relabelled last for each line that the timeline drew, so
 // that a token which changes nothing about the line keeps the row that the list
 // already drew.
@@ -119,16 +125,17 @@ const relabelled = new WeakMap<WorkingRow, WorkingRow>()
  * The timeline's rows as his thread draws them. The person's own messages,
  * his turns that have something to show, decisions with no turn, side
  * questions and a command's output stay. Studio's notes to him (news from the
- * agents that he started, another agent's message) and the dividers for a
- * compaction or a handoff are left out. The working line stays, saying what he
- * is doing now in his own short words.
+ * agents that he started, a pull request it watches, a resume after a usage
+ * limit), another agent's message, known by the heading that BuildDog puts in
+ * front of it, and the dividers for a compaction or a handoff are left out.
+ * The working line stays, saying what he is doing now in his own short words.
  */
 export function dogThreadRows(rows: readonly ConversationTimelineRow[]): ConversationTimelineRow[] {
   const latestTurn = rows.findLast((row): row is AssistantRow => row.kind === 'assistant')
   return rows.flatMap((row): ConversationTimelineRow[] => {
     switch (row.kind) {
       case 'user':
-        return row.entry.origin?.kind === 'studio' ? [] : [row]
+        return row.entry.origin?.kind === 'studio' || AGENT_MESSAGE_HEADING.test(row.entry.text) ? [] : [row]
       case 'assistant':
         return showsInThread(row) ? [row] : []
       case 'compaction':

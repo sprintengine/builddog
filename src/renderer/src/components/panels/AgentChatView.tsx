@@ -5305,7 +5305,9 @@ function ConversationChatBodyAt({
               onCopy={(event) => copySelectionAsMarkdown(event.nativeEvent, event.currentTarget)}
               className="relative min-h-0 flex-1"
             >
-              {timelineRows.length === 0 ? (
+              {/* Dog's thread can leave no rows from a page of turns in which he only
+                  worked. The list stays then, so that its Load earlier stays. */}
+              {timelineRows.length === 0 && !(dogThread && hasMore) ? (
                 startupWaiting ? (
                   <PendingFirstMessage
                     text={startupPrompt ?? ''}
