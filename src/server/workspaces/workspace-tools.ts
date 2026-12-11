@@ -98,7 +98,9 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
       'List the workspaces visible to the user in the running BuildDog instance, with window assignment and agent ids. ' +
       'Workspaces that survived a restart are listed like any other: main owns the registry, so their name, ' +
       'folder, mode, and agents are real whether or not a window is open. "containerChats" lists the chats ' +
-      'that run in a container of their own, each by its address ("chat"), which the conversation tools take.',
+      'that run in a container of their own, each by its address ("chat"), which the conversation tools take. ' +
+      'This lists only the chats on this machine. The chats on the other machines that this computer reaches ' +
+      '(paired desktops, SSH machines, WSL distributions) are listed by machine.list.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     // A paired device is not listed this desktop's copies of another
     // environment's chats: it reaches those on that machine, not through here.

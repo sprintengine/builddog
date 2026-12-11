@@ -175,8 +175,9 @@ export function chatRefSchema(): Record<string, unknown> {
       type: 'string',
       description:
         "The chat's address, `<environmentId>:<chatId>`, or its link, `sprintengine://chat/<environmentId>/<chatId>` " +
-        '(what dragging a chat into the composer writes). It may be on this machine or on an SSH machine or WSL ' +
-        'distribution this computer reaches. Give this or `workspaceId`.',
+        '(what dragging a chat into the composer writes). It may be on this machine or on another machine that ' +
+        'this computer reaches: a paired desktop, an SSH machine or a WSL distribution. machine.list gives the ' +
+        'address of every chat on those machines. Give this or `workspaceId`.',
     },
     workspaceId: {
       type: 'string',
