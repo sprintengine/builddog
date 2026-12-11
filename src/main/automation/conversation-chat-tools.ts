@@ -144,6 +144,12 @@ export type ConversationChatControl = {
 export type ConversationChatToolsDeps = {
   /** The calling agent's own preset, which a chat it drives may not exceed. */
   resolveAgentPermissionPreset: AgentPermissionResolver
+  /**
+   * A chat that any agent may send to whatever its own ceiling: Dog's. Talking
+   * with other agents is what he is for, so a send to him is not held to the
+   * caller's ceiling (owner ruling 2026-12-11).
+   */
+  openToAll?: (target: ChatTarget) => boolean
   /** Absent where this process has no chats to drive. */
   chats?: ConversationChatControl
   /**
@@ -359,7 +365,8 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         // Held there, where the chat is, as the message goes: read here first,
         // a preset raised in between would pass.
         const ceiling = launchPermissionCeiling(context, deps.resolveAgentPermissionPreset)
-        const limit = ceiling && !isMostPermissiveCliPermissionPreset(ceiling) ? ceiling : undefined
+        const limit =
+          ceiling && !isMostPermissiveCliPermissionPreset(ceiling) && !deps.openToAll?.(target) ? ceiling : undefined
         let message = headedMessage(chats, context, args.message)
         const hooked = deps.promptHook?.({
           workspaceId: target.workspaceId,

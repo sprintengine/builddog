@@ -892,7 +892,8 @@ which a change moves his existing chat to by the command that a chat's own model
 that the chat runs on (`applyDogModel` in `src/server/core/studio-core.ts`); the floor above which his Claude chat
 auto-compacts (`src/main/conversation-auto-compact.ts`); and whether he is turned on, which each window writes from its
 own Dog switch (`tellStudioDogIs` in `src/renderer/src/studio/dogChat.ts`). Other agents ask him with `dog.message`
-(`src/main/automation/dog-tools.ts`), the ones that he started included. While he is turned off it is refused and makes
+(`src/main/automation/dog-tools.ts`), the ones that he started included, in any mode: a send to his chat is not held
+to the sender's permission ceiling (`openToAll` in `src/main/automation/conversation-chat-tools.ts`). While he is turned off it is refused and makes
 no chat. The phone has no button for him.
 Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`.
 

@@ -6,8 +6,9 @@ import { copy } from '../../shared/copy'
 // `dog.message`: another agent asks Dog, the app's orchestrator, to do
 // something, and hears his reply. It is `conversation.send`, `conversation.wait`
 // and `conversation.read` on Dog's chat, in one call, so a send to him holds
-// the caller to the same rules as a send to any chat: its permission ceiling,
-// the extensions' prompt hooks, and the heading that says who sent it.
+// the caller to the same rules as a send to any chat (the extensions' prompt
+// hooks, and the heading that says who sent it), except its permission
+// ceiling: Dog's chat runs at full access, and any agent may still reach him.
 //
 // Any agent may call it, the ones that Dog started included (owner ruling
 // 2026-12-11): talking to other agents is what he is for. Dog takes one

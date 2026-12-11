@@ -267,6 +267,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ...createConversationChatTools({
       resolveAgentPermissionPreset: core.resolveAgentPermissionPreset,
       chats,
+      openToAll: (target) => target.route === null && core.dog.isDogChat(target.key),
       promptHook: ({ workspaceId, agentId, message, context }) =>
         core.extensionHooks.wants('agent.prompt.before')
           ? core.extensionHooks
