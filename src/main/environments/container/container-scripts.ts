@@ -340,7 +340,8 @@ export function removeContainerScript(name: string, context: string | null = nul
     `if ! ${docker} version --format '{{.Server.Version}}' >/dev/null 2>&1; then echo "@@removed no-docker"; exit 4; fi`,
     `if ! said="$(${docker} inspect -f '{{index .Config.Labels "${CONTAINER_LABEL}"}}' ${checked} 2>&1)"; then`,
     '  case "$said" in',
-    `    *"No such object"*|*"No such container"*) ${removeHomeVolume(docker, checked)}; echo "@@removed absent"; exit 0 ;;`,
+    // Docker 29 says it in lower case.
+    `    *[Nn]"o such object"*|*[Nn]"o such container"*) ${removeHomeVolume(docker, checked)}; echo "@@removed absent"; exit 0 ;;`,
     '  esac',
     '  echo "@@removed failed"; echo "$said" >&2; exit 4',
     'fi',
