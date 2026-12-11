@@ -1,6 +1,13 @@
 import { isLinkId } from "../../../packages/studio-protocol/src/chat-link";
 import { MobileSession } from "../api/types";
-import { readChatGrouping, type ChatGrouping } from "../features/conversations/chatGrouping";
+import {
+  readChatGrouping,
+  readChatLineDetail,
+  readChatRowStyle,
+  type ChatGrouping,
+  type ChatLineDetail,
+  type ChatRowStyle,
+} from "../features/conversations/chatGrouping";
 import { readFollowUpBehavior, type FollowUpBehavior } from "../features/conversations/followUp";
 import type { ThemePreference } from "../theme/ThemeProvider";
 import { copy } from "../../../src/shared/copy";
@@ -64,12 +71,16 @@ const noticesReadKey = "multicode.mobile.noticesRead.v1";
 // on once push registration left with the relay. Only ever deleted now
 // (`forgetRetiredNotes`).
 const retiredNeedsMePushKey = "multicode.mobile.needsMePush.v1";
-// How Home groups its chats: "recent", "project" or "date". It replaced the
+// How Home groups its chats: "recent", "project", "date" or "connection". It replaced the
 // "Group chats by project" switch's key, which is still read where this one
 // was never written (a stored `true` is Project) and deleted once it is.
 const chatGroupingKey = "multicode.mobile.chatGrouping.v1";
 const legacyGroupChatsByProjectKey = "multicode.mobile.groupChatsByProject.v1";
 const followUpBehaviorKey = "multicode.mobile.followUpBehavior.v1";
+// How each chat on Home is drawn: "full" (two lines) or "line" (one), and
+// what a one-line row shows before its title.
+const chatRowStyleKey = "multicode.mobile.chatRowStyle.v1";
+const chatLineDetailKey = "multicode.mobile.chatLineDetail.v1";
 
 export interface StoredSessionList {
   schemaVersion: 3;
@@ -243,6 +254,12 @@ export interface DeviceNotesStore {
   /** How Home groups its chats; never chosen reads as Recent, and the old by-project switch on as Project. */
   getChatGrouping(): Promise<ChatGrouping>;
   saveChatGrouping(grouping: ChatGrouping): Promise<void>;
+  /** Whether each chat on Home takes two lines or one; never chosen reads as two. */
+  getChatRowStyle(): Promise<ChatRowStyle>;
+  saveChatRowStyle(style: ChatRowStyle): Promise<void>;
+  /** What a one-line row shows before its title; never chosen reads as its project. */
+  getChatLineDetail(): Promise<ChatLineDetail>;
+  saveChatLineDetail(detail: ChatLineDetail): Promise<void>;
   /** What a message sent while an agent works does by default; never chosen reads as Queue. */
   getFollowUpBehavior(): Promise<FollowUpBehavior>;
   saveFollowUpBehavior(behavior: FollowUpBehavior): Promise<void>;
@@ -250,7 +267,7 @@ export interface DeviceNotesStore {
 
 /**
  * The phone's own notes about what it has seen: when each chat was last
- * opened, which can-wait notices are read, how Home groups its chats, and
+ * opened, which can-wait notices are read, how Home groups and draws its chats, and
  * what a message sent mid-turn does.
  *
  * Deliberately a *device* store rather than anything sent to a desktop. "I have
@@ -270,6 +287,8 @@ export const createDeviceNotesStore = (adapter: SessionStorageAdapter | null): D
   let chatsOpenedLoad: Promise<void> | null = null;
   let cachedReadIds: string[] = [];
   let cachedGrouping: ChatGrouping = "recent";
+  let cachedRowStyle: ChatRowStyle = "full";
+  let cachedLineDetail: ChatLineDetail = "project";
   let cachedFollowUp: FollowUpBehavior = "steer";
   // One write of the opened-at map at a time. Marks made while one is going
   // out are written together by the one after it: a fresh pairing marks every
@@ -373,6 +392,28 @@ export const createDeviceNotesStore = (adapter: SessionStorageAdapter | null): D
       } catch {
         // Left behind, and never read again.
       }
+    },
+    async getChatRowStyle() {
+      const activeAdapter = await getAvailableAdapter(adapter);
+      if (!activeAdapter) return cachedRowStyle;
+      cachedRowStyle = readChatRowStyle(await activeAdapter.getItem(chatRowStyleKey));
+      return cachedRowStyle;
+    },
+    async saveChatRowStyle(style) {
+      cachedRowStyle = style;
+      const activeAdapter = await getAvailableAdapter(adapter);
+      if (activeAdapter) await activeAdapter.setItem(chatRowStyleKey, style);
+    },
+    async getChatLineDetail() {
+      const activeAdapter = await getAvailableAdapter(adapter);
+      if (!activeAdapter) return cachedLineDetail;
+      cachedLineDetail = readChatLineDetail(await activeAdapter.getItem(chatLineDetailKey));
+      return cachedLineDetail;
+    },
+    async saveChatLineDetail(detail) {
+      cachedLineDetail = detail;
+      const activeAdapter = await getAvailableAdapter(adapter);
+      if (activeAdapter) await activeAdapter.setItem(chatLineDetailKey, detail);
     },
     async getFollowUpBehavior() {
       const activeAdapter = await getAvailableAdapter(adapter);

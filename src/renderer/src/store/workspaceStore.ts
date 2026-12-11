@@ -57,8 +57,12 @@ import type { CatalogueView } from '../components/workspace/globalSurface/extens
 import type { ExtensionsFilter } from '../components/extensions/extensionsPageModel'
 import {
   createSettingsSlice,
+  isChatLineDetail,
+  isChatListRowStyle,
   isChatListView,
   normalizeAppSettings,
+  type ChatLineDetail,
+  type ChatListRowStyle,
   type ChatListView,
   type DiffViewMode,
   type ExtensionsPageState,
@@ -176,6 +180,12 @@ export interface WorkspaceStore
   // set both from Settings ▸ Appearance and from the rail's grouping menu.
   chatListView: ChatListView
   setChatListView: (view: ChatListView) => void
+  // How tall each chat's row is, and what a one-line row shows beside its
+  // title. Persisted beside chatListView and set from the same two places.
+  chatListRowStyle: ChatListRowStyle
+  setChatListRowStyle: (style: ChatListRowStyle) => void
+  chatLineDetail: ChatLineDetail
+  setChatLineDetail: (detail: ChatLineDetail) => void
   sidebarWidth: number
   setSidebarWidth: (width: number) => void
   // Bumped after a skill/plugin install or uninstall so pickers re-read the
@@ -578,6 +588,8 @@ type SettingsEnvelopeState = {
   appSettings: unknown
   sidebarCollapsed: unknown
   chatListView: unknown
+  chatListRowStyle: unknown
+  chatLineDetail: unknown
   sidebarWidth: unknown
   workspacePaneWidth: unknown
   openFilesInExternalWindow: unknown
@@ -667,6 +679,8 @@ export const SETTINGS_ENVELOPE_FIELDS = [
   'appSettings',
   'sidebarCollapsed',
   'chatListView',
+  'chatListRowStyle',
+  'chatLineDetail',
   'sidebarWidth',
   'workspacePaneWidth',
   'openFilesInExternalWindow',
@@ -702,6 +716,8 @@ function partializeWorkspaceStoreState(s: WorkspaceStore): PersistedWorkspaceSli
     appSettings: s.appSettings,
     sidebarCollapsed: s.sidebarCollapsed,
     chatListView: s.chatListView,
+    chatListRowStyle: s.chatListRowStyle,
+    chatLineDetail: s.chatLineDetail,
     sidebarWidth: s.sidebarWidth,
     workspacePaneWidth: s.workspacePaneWidth,
     openFilesInExternalWindow: s.openFilesInExternalWindow,
@@ -1087,6 +1103,8 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
               WorkspaceMigrationState & {
                 sidebarCollapsed?: boolean
                 chatListView?: string
+                chatListRowStyle?: string
+                chatLineDetail?: string
                 sidebarWidth?: number
                 workspacePaneWidth?: number
               }
@@ -1111,6 +1129,10 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
           // rail shape) falls back to the default rather than leaving the rail
           // in a shape nothing renders.
           chatListView: isChatListView(state?.chatListView) ? state.chatListView : current.chatListView,
+          chatListRowStyle: isChatListRowStyle(state?.chatListRowStyle)
+            ? state.chatListRowStyle
+            : current.chatListRowStyle,
+          chatLineDetail: isChatLineDetail(state?.chatLineDetail) ? state.chatLineDetail : current.chatLineDetail,
           sidebarWidth:
             typeof state?.sidebarWidth === 'number' ? clampSidebarWidth(state.sidebarWidth) : current.sidebarWidth,
           workspacePaneWidth:

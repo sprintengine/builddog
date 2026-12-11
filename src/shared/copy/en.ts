@@ -7513,6 +7513,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/messageCopyMenu.tsx
       messageCopyMenu: {
+        copySelection: 'Copy',
         copyAsMarkdown: 'Copy as Markdown',
       },
       // src/renderer/src/components/panels/agentChat/pairedChat.ts
@@ -10271,6 +10272,7 @@ export const en = {
       conversationsScreen: {
         snoozed: 'Snoozed',
         earlier: 'Earlier',
+        needsYou: 'Needs you',
         searchChatsByTitleProject: 'Search chats by title, project or machine',
         searchChats: 'Search chats',
         scheduledAgents: 'Scheduled agents',
@@ -10676,6 +10678,13 @@ export const en = {
         recent: 'Recent',
         project: 'Project',
         date: 'Date',
+        connection: 'Connection',
+        twoLines: 'Two lines',
+        oneLine: 'One line',
+        titleOnly: 'Title only',
+        titleAndProject: 'Title and project',
+        titleAndConnection: 'Title and connection',
+        titleProjectAndConnection: 'Title, project and connection',
       },
       // mobile/src/features/conversations/queuedSends.ts
       queuedSends: {
@@ -11112,10 +11121,17 @@ export const en = {
       // mobile/src/features/settings/ChatGroupingScreen.tsx
       chatGroupingScreen: {
         backToSettings: 'Back to settings',
-        groupChats: 'Group chats',
+        chatList: 'Chat list',
         listChatsNewestFirst: 'List chats newest first',
         groupChatsByProject: 'Group chats by project',
         groupChatsByDate: 'Group chats by date',
+        groupChatsByConnection: 'Group chats by the desktop or machine they run on',
+        showChatsOnTwoLines: 'Show each chat on two lines',
+        showChatsOnOneLine: 'Show each chat on one line',
+        showTitleOnly: 'Show only the title on each line',
+        showTitleAndProject: 'Show the project before each title',
+        showTitleAndConnection: 'Show the connection before each title',
+        showTitleProjectAndConnection: 'Show the connection and the project before each title',
       },
       // mobile/src/features/settings/DesktopBrowserTabs.tsx
       desktopBrowserTabs: {
@@ -11178,9 +11194,10 @@ export const en = {
         canvases: 'Canvases',
         general: 'General',
         appearance: 'Appearance',
-        newestFirstByProjectOr: 'Newest first, by project, or by date.',
-        groupChats: (value: unknown) => `Group chats: ${value}`,
-        groupChats2: 'Group chats',
+        newestFirstByProjectOr: 'How chats are grouped, and whether each takes two lines or one.',
+        chatList: (value: unknown) => `Chat list: ${value}`,
+        chatList2: 'Chat list',
+        groupingOnOneLine: (grouping: string) => `${grouping}, one line`,
         steerWhileAnAgentWorks: 'Steer while an agent works',
         steerOn:
           'A message you send while the agent works goes into its current turn. Long-press send to queue it instead.',
@@ -12392,7 +12409,16 @@ export const en = {
       byProject: 'By project',
       byStatus: 'By status',
       byDate: 'By date',
+      byConnection: 'By connection',
       allChats: 'All chats',
+      chatRows: 'Chat rows',
+      twoLines: 'Two lines',
+      oneLine: 'One line',
+      besideTheTitle: 'Beside the title',
+      nothing: 'Nothing',
+      project: 'Project',
+      connection: 'Connection',
+      both: 'Both',
       workingSection: 'Move working chats to the top',
       showSidebarAtTheEdge: 'Show sidebar at the edge',
       openFilesIn: 'Open files in',
@@ -20002,8 +20028,17 @@ export const en = {
         byProject: 'By project',
         byStatus: 'By status',
         byDate: 'By date',
+        byConnection: 'By connection',
         allChats: 'All chats',
         groupChats: 'Group chats',
+        rows: 'Rows',
+        twoLines: 'Two lines',
+        oneLine: 'One line',
+        besideTheTitle: 'Beside the title',
+        nothing: 'Nothing',
+        project: 'Project',
+        connection: 'Connection',
+        projectAndConnection: 'Project and connection',
       },
       // src/renderer/src/components/workspace/sidebar/contextMenus.tsx
       contextMenus: {
@@ -20093,6 +20128,7 @@ export const en = {
         aWorktreeOfItsOwn: 'Dedicated Git worktree',
         on2: (branch: unknown) => `On ${branch}`,
         worktree2: ' (worktree)',
+        thisComputer: 'This computer',
       },
       // src/renderer/src/components/workspace/sidebar/ScheduledAgentRow.tsx
       scheduledAgentRow: {
@@ -20578,6 +20614,7 @@ export const en = {
       chatsWorking: 'Chats working',
       chatsByStatus: 'Chats by status',
       chatsByDate: 'Chats by date',
+      chatsByConnection: 'Chats by connection',
       allChats: 'All chats',
       chatsFrom: (toLowerCase: unknown) => `Chats from ${toLowerCase}`,
       snoozedChats: 'Snoozed chats',

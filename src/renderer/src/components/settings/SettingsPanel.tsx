@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { VersionControlProviderId, VersionControlProviderProbe } from '../../../../shared/version-control'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { forceCliModelRefresh } from '../../store/cliModelDiscovery'
-import type { ChatListView } from '../../store/slices/settingsSlice'
+import type { ChatLineDetail, ChatListRowStyle, ChatListView } from '../../store/slices/settingsSlice'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
 import type { RegisteredSettingsSection } from '../../modules/renderer-host'
 import { AgentBrowserSettings } from './AgentBrowserSettings'
@@ -746,6 +746,10 @@ export default function SettingsPanel({
   const openFilesInExternalWindow = useWorkspaceStore((s) => s.openFilesInExternalWindow)
   const setOpenFilesInExternalWindow = useWorkspaceStore((s) => s.setOpenFilesInExternalWindow)
   const setChatListView = useWorkspaceStore((s) => s.setChatListView)
+  const chatListRowStyle = useWorkspaceStore((s) => s.chatListRowStyle)
+  const setChatListRowStyle = useWorkspaceStore((s) => s.setChatListRowStyle)
+  const chatLineDetail = useWorkspaceStore((s) => s.chatLineDetail)
+  const setChatLineDetail = useWorkspaceStore((s) => s.setChatLineDetail)
   const keepRunningInBackground = useWorkspaceStore((s) => s.appSettings.keepRunningInBackground)
   const setKeepRunningInBackground = useWorkspaceStore((s) => s.setKeepRunningInBackground)
   const activeKnowledgeConfig = resolveProjectKnowledgeConfig(activeWorkspace?.folderPath, projectKnowledgeRoots)
@@ -1244,12 +1248,42 @@ export default function SettingsPanel({
                     { value: 'projects', label: appCopy.settings.settingsPanel.byProject },
                     { value: 'status', label: appCopy.settings.settingsPanel.byStatus },
                     { value: 'date', label: appCopy.settings.settingsPanel.byDate },
+                    { value: 'machines', label: appCopy.settings.settingsPanel.byConnection },
                     { value: 'all', label: appCopy.settings.settingsPanel.allChats },
                   ]}
                   value={chatListView}
                   onChange={setChatListView}
                 />
               </SettingsRow>
+              {/* The same two picks as the list's own menu beside New chat:
+                  one line per chat, and what that line shows before its
+                  title. The second only shows while rows are one line. */}
+              <SettingsRow label={appCopy.settings.settingsPanel.chatRows}>
+                <SegmentedControl<ChatListRowStyle>
+                  ariaLabel={appCopy.settings.settingsPanel.chatRows}
+                  items={[
+                    { value: 'full', label: appCopy.settings.settingsPanel.twoLines },
+                    { value: 'line', label: appCopy.settings.settingsPanel.oneLine },
+                  ]}
+                  value={chatListRowStyle}
+                  onChange={setChatListRowStyle}
+                />
+              </SettingsRow>
+              {chatListRowStyle === 'line' ? (
+                <SettingsRow label={appCopy.settings.settingsPanel.besideTheTitle}>
+                  <SegmentedControl<ChatLineDetail>
+                    ariaLabel={appCopy.settings.settingsPanel.besideTheTitle}
+                    items={[
+                      { value: 'title', label: appCopy.settings.settingsPanel.nothing },
+                      { value: 'project', label: appCopy.settings.settingsPanel.project },
+                      { value: 'connection', label: appCopy.settings.settingsPanel.connection },
+                      { value: 'both', label: appCopy.settings.settingsPanel.both },
+                    ]}
+                    value={chatLineDetail}
+                    onChange={setChatLineDetail}
+                  />
+                </SettingsRow>
+              ) : null}
               {/* The one way a row moves on its own (owner ruling 2026-09-09
                   keeps them still), so it is the person's to turn on. */}
               <SettingToggle

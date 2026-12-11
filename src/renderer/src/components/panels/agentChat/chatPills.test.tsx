@@ -578,3 +578,15 @@ test("an agent started below a workflow's agent is listed while it runs, however
   )
   expect(pill('agents')?.getAttribute('aria-label')).toBe('2 sub-agents working')
 })
+
+test('the sub-agents card is its list alone, and a click outside it closes it', () => {
+  act(() => root.render(<Row input={{ ...QUIET, subagents: [subagent()] }} />))
+  act(() => pill('agents')!.click())
+  expect(card()?.textContent).toContain('Reviewer')
+  expect(card()?.textContent).not.toContain('sub-agent working')
+  expect(card()?.textContent).not.toContain('Open in panel')
+  expect(card()?.querySelector('[data-minimise-button]')).toBeNull()
+
+  act(() => document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
+  expect(card()).toBeNull()
+})
