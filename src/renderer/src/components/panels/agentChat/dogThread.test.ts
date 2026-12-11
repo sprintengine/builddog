@@ -222,6 +222,17 @@ describe('dogStatusLine', () => {
     expect(dogStatusLine('tool', streaming([tool('a', 't1', 'Bash', { status: 'running' })])).long).toBeUndefined()
   })
 
+  test('a turn that has only just started thinks on its own turn, before it has a row', () => {
+    // The previous turn is done; the new one has started but has nothing to show yet.
+    const previous = { entry: turn('t0', 'Hello'), tools: [tool('a', 't0', 'Read')] }
+    const gap = dogStatusLine('thinking', previous, { turnId: 't1', startedAt: 20_000 })
+    expect(gap.label).toBe(dogLineFor(t.thinking, 't1:thinking:0'))
+    expect(gap.long?.at).toBe(20_000 + DOG_LONG_STEP_MS)
+    // Once the turn has a row, the line and its clock stay the same.
+    const later = dogStatusLine('thinking', streaming([], 20_000), { turnId: 't1', startedAt: 20_000 })
+    expect(later).toEqual(gap)
+  })
+
   test('the thread carries the long line on its working row', () => {
     const entries: TranscriptEntry[] = [
       turn('t1', '', { status: 'streaming', startedAt: 1_000 }),

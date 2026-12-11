@@ -100,11 +100,23 @@ export type DogStatusLine = { label: string; long?: { label: string; at: number 
  * the turn and by how many steps it had run, so that each stretch between two
  * steps is a step of its own. Thinking counts from the end of the last step,
  * else from the start of the turn.
+ *
+ * A turn that has only just started has no row of its own until it has
+ * words, thinking or a step, so the latest row is still the turn before it.
+ * The working line names the turn that runs now (`turnId`, `startedAt`), and
+ * in that gap he is thinking at the start of that turn.
  */
 export function dogStatusLine(
   stage: WorkingRow['stage'],
   turn: Pick<AssistantRow, 'entry' | 'tools'> | undefined,
+  working: Pick<WorkingRow, 'turnId' | 'startedAt'> = {},
 ): DogStatusLine {
+  if (working.turnId !== undefined && working.turnId !== turn?.entry.turnId) {
+    const stepId = `${working.turnId}:thinking:0`
+    const label = dogLineFor(t.thinking, stepId)
+    if (working.startedAt === undefined) return { label }
+    return { label, long: { label: dogLineFor(t.longStep, stepId), at: working.startedAt + DOG_LONG_STEP_MS } }
+  }
   const running = turn?.tools.findLast((tool) => tool.status === 'running')
   const activity: DogActivity =
     stage === 'tool' ? (running ? dogStepActivity(running) : 'working') : stage === 'responding' ? 'typing' : 'thinking'
@@ -192,7 +204,7 @@ export function dogThreadRows(rows: readonly ConversationTimelineRow[]): Convers
       case 'handoff':
         return []
       case 'working': {
-        const line = dogStatusLine(row.stage, latestTurn)
+        const line = dogStatusLine(row.stage, latestTurn, row)
         const kept = relabelled.get(row)
         if (
           kept &&
