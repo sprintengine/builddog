@@ -57,17 +57,19 @@ export async function openDogChat(): Promise<boolean> {
 }
 
 /**
- * Whether Claude holds a sign-in on the window's own BuildDog, as that BuildDog
- * reads it when it picks Dog's model: a sign-in it cannot read (a keychain)
- * counts as one, and so does a BuildDog that cannot say.
+ * The agent CLIs installed on the window's own BuildDog, by id, which it picks
+ * Dog's model from when nobody chose one (`dogDefaultModel`). A CLI that it
+ * has not checked is absent, and so is every CLI of a BuildDog that cannot say.
  */
-export async function windowClaudeSignedIn(): Promise<boolean> {
+export async function windowInstalledClis(): Promise<Record<string, boolean>> {
   try {
     const client = await windowStudioClient()
-    if (!client.supports(STUDIO_ENVIRONMENT_READINESS_CAPABILITY)) return true
+    if (!client.supports(STUDIO_ENVIRONMENT_READINESS_CAPABILITY)) return {}
     const readiness = await client.request('environment.readiness', {})
-    return readiness.clis.find((cli) => cli.id === 'claude-code')?.signedIn !== false
+    return Object.fromEntries(
+      readiness.clis.flatMap((cli) => (cli.installed === null ? [] : [[cli.id, cli.installed] as const])),
+    )
   } catch {
-    return true
+    return {}
   }
 }

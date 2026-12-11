@@ -85,9 +85,21 @@ export function effectiveDogSettings(settings: DogSettings | null | undefined): 
   }
 }
 
-/** The model his chat starts on when nobody chose one: Opus 5.5 where Claude is signed in, else GPT 6.2 Sol. */
-export function dogDefaultModel(claudeSignedIn: boolean): { cli: string; model: string } {
-  const pinned = claudeSignedIn ? PINNED_MODELS.opus55 : PINNED_MODELS.gpt62Sol
+/**
+ * The model his chat starts on when nobody chose one, from the agent CLIs that
+ * are installed on the machine that runs him: Opus 5.5 where Claude Code is
+ * installed, else GPT 6.2 Sol where Codex is. With neither, Opus 5.5, and the
+ * launch says that Claude Code is not installed. `installed` maps a CLI's id to
+ * whether its command was found; a CLI that could not be checked is absent.
+ */
+export function dogDefaultModel(installed: Readonly<Record<string, boolean | undefined>>): {
+  cli: string
+  model: string
+} {
+  const pinned =
+    installed[PINNED_MODELS.opus55.cli] !== true && installed[PINNED_MODELS.gpt62Sol.cli] === true
+      ? PINNED_MODELS.gpt62Sol
+      : PINNED_MODELS.opus55
   return { cli: pinned.cli, model: pinned.model }
 }
 

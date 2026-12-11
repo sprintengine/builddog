@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { readRouteEnvironmentIds } from '../environment/route-environment-ids'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
@@ -111,7 +112,11 @@ import { createStudioWorkspaceReads } from '../workspaces/studio-workspace-reads
 import { createStudioCliRuntimes } from './studio-cli-runtimes'
 import { createWorkspaceExtensionsReader } from './workspace-extensions-reader'
 import { createWorkspaceSyncService } from '../../main/workspace-sync-service'
-import { invalidateCliAvailabilityOnHost, knownCliAvailability } from '../../main/cli-availability'
+import {
+  detectAgentCliAvailability,
+  invalidateCliAvailabilityOnHost,
+  knownCliAvailability,
+} from '../../main/cli-availability'
 import { createChatTitler } from '../../main/text-generation/chat-titler'
 import { generateChatTitle } from '../../main/text-generation/text-generation-service'
 import { createTextGenerationSettingsStore } from '../../main/text-generation/text-generation-settings-store'
@@ -160,7 +165,7 @@ import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
 import { studioPullRequestWakes } from './studio-pull-request-wakes'
 import { createStudioScheduledAgents } from './studio-scheduled-agents'
-import { cliSignedInHere, createEnvironmentReadiness } from '../environment/environment-readiness'
+import { createEnvironmentReadiness } from '../environment/environment-readiness'
 import { sharedGhRunner } from '../../main/github/gh'
 import { createStudioScheduledMessages, studioHeldMessages, studioScheduledSends } from './studio-scheduled-messages'
 import { AGENT_COMPACT_ORIGIN, createStudioAutoCompact, sendStudioCompaction } from './studio-auto-compact'
@@ -178,6 +183,9 @@ import {
   type StudioTerminalHost,
 } from './studio-agent-terminals'
 import { copy } from '../../shared/copy'
+
+// The client id that Dog's own model switches are sent under.
+const DOG_CLIENT_ID = 'studio-dog'
 
 // The Studio core: the services the server owns (studio-server design, section
 // 4.1), composed once. The desktop builds it inside Electron main, from
@@ -510,8 +518,30 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // Read when his chat is first made, long after both exist.
     launch: (request) => conversationLaunchService.launch(request),
     settings: () => effectiveDogSettings(agentLaunchSettings.get().dog),
-    // A sign-in kept where it cannot be read (the macOS keychain) counts as one.
-    claudeSignedIn: () => cliSignedInHere('claude-code') !== false,
+    // The CLIs installed here, as the pickers detect them: one looked at
+    // lately is answered from the cache, and any other is looked for now.
+    installedClis: async () => {
+      const found = await detectAgentCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })
+      return Object.fromEntries(Object.entries(found).map(([cli, entry]) => [cli, entry?.installed]))
+    },
+    // As a chat's own model picker switches it (`conversation.setModel`).
+    // Read when his setting changes, long after the host below exists.
+    setModel: async (chat, modelId) => {
+      const host = createConversationHost()
+      const key = host.resolveKey(chat.workspaceId, chat.agentId)
+      if (!key) return
+      const switched = await host.command(key, DOG_CLIENT_ID, randomUUID(), { kind: 'setModel', modelId })
+      if (!switched.ok)
+        void writeDiagnosticLog({
+          level: 'warning',
+          source: 'workspace',
+          title: "Dog's model",
+          message: switched.message ?? modelId,
+        })
+    },
+    release: (chat) => {
+      workspaceSyncService.updateWorkspaceAgent(chat.workspaceId, chat.agentId, { dog: undefined }, 'system')
+    },
     setAutoCompact: (workspaceId) => {
       conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
     },
@@ -519,6 +549,17 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const home = studioStoreHome()
       return dogFolderIn(home, studioHomeDirName(home))
     },
+  })
+  // When the owner picks another model for Dog, his chat takes it from its
+  // next turn where it can (`followModel`); another CLI waits for his button.
+  let dogModel = JSON.stringify(agentLaunchSettings.get().dog?.model ?? null)
+  agentLaunchSettings.subscribe((record) => {
+    const next = JSON.stringify(record.settings.dog?.model ?? null)
+    if (next === dogModel) return
+    dogModel = next
+    dog.followModel().catch((error: unknown) => {
+      console.warn("[studio-core] Dog's model did not follow:", error instanceof Error ? error.message : error)
+    })
   })
   // Who started an agent here, as its record keeps it. Dog's own chat reads
   // as an agent that carries his mark, so that everything he starts, at any

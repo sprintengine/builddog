@@ -882,7 +882,10 @@ chat of the window's own BuildDog's that sees and runs the person's agents throu
 asks for his chat (`dog.chat`, `packages/studio-protocol/src/dog.ts`, capability `dog`, an owner's) and opens it by its
 address (`src/renderer/src/studio/dogChat.ts`, the button in `src/renderer/src/components/dog/DogSidebarButton.tsx`).
 The BuildDog finds his chat by the mark on its agent's record, or makes it the first time through the normal launch, in
-the `dog` folder in the home's `.builddog`, at Auto (`src/server/core/studio-dog.ts`). His prompt and his notes (`notes.md` in that folder,
+the `dog` folder in the home's `.builddog`, at Auto (`src/server/core/studio-dog.ts`). With no model chosen he starts
+on Claude Code where it is installed, else on Codex (`dogDefaultModel`, from the server's CLI detection). A model chosen
+on his chat's CLI is switched to as the chat's model picker does; one on another CLI, or his CLI gone, makes his button
+start a new chat, and the old one loses his mark. His prompt and his notes (`notes.md` in that folder,
 which he edits himself) reach him as standing instructions each time his chat starts, where a project's knowledge base
 does (`src/shared/dog.ts`). His settings ride in the launch settings (`AgentLaunchSettings.dog`; Settings in
 `src/renderer/src/components/settings/DogSettingsTab.tsx`): his model (pinned ids in `src/shared/cli-model-catalog.ts`),
