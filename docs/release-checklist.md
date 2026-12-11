@@ -277,9 +277,11 @@ that image from the same tree for `linux/amd64` and `linux/arm64`
 `scripts/release/check-image-layers.mjs` over BuildDog's own layers), and only
 then pushes it to `ghcr.io/sprintengine/builddog-container`, under the tag that
 the app works out and under the version. It signs in with its own token, which
-is the only one in the workflow with `packages: write`. The publish job waits
-for it, so a scan that finds something stops the release, whose installers
-carry the same tree. With `publish=false` the image is built and scanned but
+is the only one in the workflow with `packages: write`. A scan that finds
+something stops the push. The release does not wait for this job: an app whose
+image is not there builds its own. The server tree, which the installers carry
+too, is checked by `check-image-layers.mjs` in the server-tree job, and that
+check does stop the release. With `publish=false` the image is built and scanned but
 not pushed. A commit from before the published image builds none, and its
 places build their own, as before. Why the image is published, and what a
 place does when it cannot pull it, is in `docs/design/container-chats.md`.

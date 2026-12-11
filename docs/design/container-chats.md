@@ -306,9 +306,14 @@ working as it did, since the two are the same image under the same tag.
 workflow pushes, with its own token and `packages: write` on that one job, and
 it signs in to the registry only after the build and the scan. The build is
 given no build arguments, no secrets and no credentials, only the context that
-the app sends a place, and no provenance attestation is attached, since one
-would record the runner's details. Before the push, the job checks each
-architecture's image, and the release stops if either finds anything:
+the app sends a place, and Docker's default record of the build is turned off,
+since it would name the run and the checks would not have read it. Before the
+push, the job checks each architecture's image, and pushes nothing if either
+finds anything. The release itself does not wait for the image, which leans on
+outside services that the installers do not need: an app whose image is not
+there builds its own. The server tree, which the installers carry too, is
+checked by the second of these when it is built, and that does stop the
+release:
 
 - a secrets scan (gitleaks, pinned by digest, with no network) of the image's
   whole filesystem, and of its configuration, labels, environment and

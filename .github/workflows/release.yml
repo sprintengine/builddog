@@ -30,9 +30,8 @@ name: Release
 # build job on its own, the two macOS legs overwrote each other's
 # latest-mac.yml, and a failed leg left a public half-release behind it.
 # The one exception is the chat container's image, which the container-image
-# job pushes to the GitHub container registry once it has passed its scan,
-# before the release is made visible, so that the image is there when the app
-# that looks for it is.
+# job pushes to the GitHub container registry once it has passed its scan. The
+# release does not wait for it: an app whose image is not there builds its own.
 on:
   push:
     tags:
@@ -206,6 +205,19 @@ jobs:
             node scripts/release/container-image.mjs plan --server-dir out/wsl-server --expect-version "${VERSION}" | tee -a "$GITHUB_OUTPUT"
           else
             echo "This commit predates the published container image."
+          fi
+
+      # The installers and the published image both carry this tree, so a
+      # home path, a machine name, an address or a key in it stops the release
+      # here. Guarded like the step above.
+      - name: Check the server tree holds nothing private
+        if: steps.tree.outputs.built == 'true'
+        shell: bash
+        run: |
+          if [ -f scripts/release/check-image-layers.mjs ]; then
+            node scripts/release/check-image-layers.mjs --dir out/wsl-server
+          else
+            echo "This commit predates the check."
           fi
 
       # Hidden files included: the tree's plugins carry .claude-plugin folders and a .mcp.json.
@@ -523,15 +535,20 @@ jobs:
   # only then pushed to the GitHub container registry, so that a place pulls
   # it instead of building it. Its tag is the one the app works out for itself
   # (scripts/release/container-image.mjs), with the version as a second tag
-  # for people. The publish job waits for it: a scan that finds something
-  # stops the release, since the installers carry the same tree.
+  # for people. A scan that finds something stops the push. The release does
+  # not wait for this job, which leans on outside services that the
+  # installers do not need (the base image's registry, the package mirrors,
+  # emulation): an app whose image is not there builds its own, as before.
+  # What the installers carry too, the server tree, is checked in the
+  # server-tree job, and that check does stop the release.
   #
   # The image is public, like the repository. Nothing secret goes into the
   # build: no build arguments, no secrets and no credentials, only the
   # context that the app itself sends a place. The registry is signed in to
   # with this job's own token, after the build and the scan, and this is the
-  # only job that may write packages. No provenance attestation is attached,
-  # since one would record the runner's details.
+  # only job that may write packages. No record of the build is attached
+  # (container-image.mjs turns Docker's default one off), since it would name
+  # the run and the scans would not have read it.
   container-image:
     name: Container image
     needs: [validate, server-tree]
@@ -634,7 +651,7 @@ jobs:
 
   publish:
     name: Publish release
-    needs: [validate, quality, package, container-image]
+    needs: [validate, quality, package]
     if: needs.validate.outputs.should_build == 'true' && needs.validate.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20

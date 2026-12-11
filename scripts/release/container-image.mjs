@@ -147,6 +147,9 @@ function run(command, args, { input = null, stdio = 'inherit' } = {}) {
 export async function buildImage(plan, { arch, name }) {
   const context = await contextFor(plan, arch)
   const labels = Object.entries(labelsFor(plan)).flatMap(([key, value]) => ['--label', `${key}=${value}`])
+  // Docker attaches a record of the build to an image by default, which names the run that built it and which
+  // the scans below never read. The image is published without one, so that everything in it has been scanned.
+  process.env.BUILDX_NO_DEFAULT_ATTESTATIONS = '1'
   await run('docker', ['build', '--platform', `linux/${arch}`, '-t', name, ...labels, '-'], { input: context })
 }
 
