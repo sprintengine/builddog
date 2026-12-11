@@ -53,6 +53,10 @@ import { createWorkspaceTools, type ContainerChatListing } from '../workspaces/w
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
 import { createCliRuntimeTools } from './cli-runtime-tools'
 import { createContainerTools } from './container-tools'
+import { createMachineTools } from './machine-tools'
+import { createPairedDesktopClients, withPairedDesktops } from './paired-desktop-clients'
+import type { EnvironmentClients } from '../../shared/environment-clients'
+import type { EnvironmentEntry } from '../../shared/environments'
 import type { ChatContainerEntry, ContainerPlaceView } from '../../shared/containers'
 import {
   formatChatAddress,
@@ -139,6 +143,18 @@ export type StudioGatewayOptions = Pick<
    * machine's, a distribution's) knows only its own environment.
    */
   environmentRoutes?: (environmentId: string) => Promise<readonly string[]>
+  /**
+   * Every environment this computer knows, this machine first, read from the
+   * same registry: what `machine.list` names the other machines by. Absent on
+   * a server with no shell, which reaches no other machine.
+   */
+  environmentList?: () => Promise<EnvironmentEntry[]>
+  /**
+   * This computer's clients of its paired desktops' Studios, in place of the
+   * mesh's own (`paired-desktop-clients.ts`). Stood in by tests, which pair
+   * with no real desktop.
+   */
+  pairedDesktopClients?: EnvironmentClients
   /**
    * A gateway tool to leave out of every list now: a family the person
    * switched off (the agents' browser) while it is served here rather than
@@ -232,6 +248,14 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // The GitHub CLI's own sign-in for a host, which is what lets a pull request
   // there be read (`pull_request.link`).
   const gitHubHostToken = createGhHostTokenResolver(sharedGhRunner())
+  // This computer's clients of the other machines' Studios: the core's own
+  // (SSH machines and WSL distributions), and its paired desktops' over the
+  // connection that the mesh below already holds to each.
+  let automation: ReturnType<typeof createAutomationService> | null = null
+  const reachedClients = withPairedDesktops(
+    core.environmentClients,
+    options.pairedDesktopClients ?? createPairedDesktopClients({ mesh: () => automation?.mesh() ?? null }),
+  )
   // Where a chat an agent names lives, by its address: one lookup for every chat tool.
   let ownEnvironmentId: string | null = null
   const environments = chatEnvironments({
@@ -372,6 +396,12 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ...createCliRuntimeTools({ listCliRuntimes: (cli) => core.cliRuntimes.list(cli) }),
     // `container.places`: where a chat's fresh container can be made, while this desktop makes them.
     ...createContainerTools(options.chatContainers ? { places: () => options.chatContainers!.places() } : {}),
+    // `machine.list`: the other machines this computer reaches, and the chats on each.
+    ...createMachineTools({
+      ...(options.environmentList ? { machines: options.environmentList } : {}),
+      clients: reachedClients,
+      ...(options.chatContainers ? { containerChats: () => options.chatContainers!.chats() } : {}),
+    }),
     // `dog.message`: an agent asks Dog to orchestrate, through the chat tools above.
     ...createDogTools({
       ensureChat: () => core.dog.ensure(),
@@ -435,7 +465,6 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // Client toolsets: offered over the Studio RPC, listed to agents here. The
   // RPC that pairs apps links in each app's reach and who started a chat.
   const clientToolLinks: ClientToolLinks = {}
-  let automation: ReturnType<typeof createAutomationService> | null = null
   const clientTools: ClientToolRegistry = createClientToolRegistry({
     store: createClientToolsetStore({
       database: core.database,

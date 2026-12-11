@@ -1211,6 +1211,8 @@ export function createAppServices(
       ? (environments.get(environmentId)?.routes ?? []).map((route) => formatEnvironmentRoute(route))
       : []
   })
+  // Every environment, for the server's `machine.list`: the same list a window reads.
+  server.rpc.handle(SHELL_METHODS.environmentList, () => environments.list())
   registerEnvironmentsIpc(ipcMain, {
     environments,
     broadcast: (channel) => broadcastToAllWindows(channel, null),

@@ -3766,6 +3766,8 @@ export const en = {
             `"${toolName}" lets an agent on this machine drive another chat here. A paired device follows and drives this machine's chats through this machine's BuildDog (\`conversation.*\`) instead.`,
           listsThisComputersMachines: (toolName: unknown) =>
             `"${toolName}" lists the SSH machines that this computer reaches and asks each of them about Docker. It is for an agent on this machine.`,
+          listsTheMachinesThisComputer: (toolName: unknown) =>
+            `"${toolName}" lists the other machines that this computer reaches and the chats on them. It is for an agent on this machine.`,
           drivesTheInAppBrowser: (toolName: unknown) =>
             `"${toolName}" drives the in-app browser pane on this machine, which holds the person's own pages and sign-ins, and is served only on its local socket. Run it from an agent on that machine.`,
           drawsAnAgentsVisualIn: (toolName: unknown) =>
@@ -15862,6 +15864,28 @@ export const en = {
       // src/server/core/container-tools.ts
       containerTools: {
         thePlacesCouldNotBeAsked: (said: string) => `BuildDog could not ask where containers can be made: ${said}`,
+      },
+      // src/server/core/machine-tools.ts
+      machineTools: {
+        connected: 'Connected.',
+        itsContainerRests: 'Its container rests. A message or a read starts it again.',
+        reachesNoOtherMachines: 'This computer reaches no other machines.',
+        cannotBeReachedFromHere: (name: unknown) => `${name} cannot be reached from this computer.`,
+        didNotAnswerInTime: (name: unknown) => `${name} did not answer in time.`,
+        hasNotSaidWhichItIs: (name: unknown) =>
+          `${name} has not answered this computer yet, so its chats have no address here.`,
+        aPairedDesktopsContainer:
+          'A paired desktop made this container, and an agent here cannot reach it. Ask an agent on that desktop.',
+        theMachinesCouldNotBeRead: (said: string) => `BuildDog could not read this computer's machines: ${said}`,
+        aPairedDeviceIsNotRelayed:
+          'A paired device is not shown the other machines that this computer reaches, and cannot reach them through it. Ask each machine itself.',
+      },
+      // src/server/core/paired-desktop-clients.ts
+      pairedDesktopClients: {
+        thatMachineCannotBeReached: 'That machine cannot be reached from this computer.',
+        notPaired: 'That machine is not paired here.',
+        isOlderThanThisApp: (name: unknown) =>
+          `BuildDog on ${name} is older than this app and cannot do that yet. Update it there.`,
       },
       // src/server/core/conversation-backend.ts
       conversationBackend: {

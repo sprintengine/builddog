@@ -317,6 +317,10 @@
       "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
     },
     {
+      "name": "machine.list",
+      "sha256": "be033ba103b00b4c3355f75c5bab834cf8b9fb4e4b48c6b8f4d1c296640bf0d4"
+    },
+    {
       "name": "dog.message",
       "sha256": "35af94b03f77b2e80ec4b94bd5b930fca97953e954a3c6f6502402cd296ac558"
     },
@@ -793,6 +797,10 @@
     {
       "name": "container.places",
       "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
+    },
+    {
+      "name": "machine.list",
+      "sha256": "be033ba103b00b4c3355f75c5bab834cf8b9fb4e4b48c6b8f4d1c296640bf0d4"
     },
     {
       "name": "dog.message",
