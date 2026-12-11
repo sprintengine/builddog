@@ -952,6 +952,12 @@ export function followEnvironmentChats(
   for (const [route, target] of wanted) {
     const known = followed.get(route)
     if (known) {
+      // A chat view that was restored before the list was read followed the
+      // route by the route itself. The list says what its environment is called.
+      if (known.target.name !== target.name) {
+        known.target = { route, name: target.name }
+        changed = true
+      }
       if (known.resting && target.resting !== true) {
         wake(known)
         changed = true

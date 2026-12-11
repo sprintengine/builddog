@@ -12,6 +12,7 @@ import {
   environmentTargetsToFollow,
   followEnvironmentChats,
   followedEnvironmentChats,
+  followedEnvironmentTargets,
   movesSessionList,
   type EnvironmentChatSource,
 } from './environmentChats'
@@ -380,4 +381,15 @@ test("a paired desktop's chat container rests unless its chat is the one shown, 
   assert.equal(client.welcome?.environment?.id, CHAT)
   assert.equal(made.length, 1)
   followEnvironmentChats([], make)
+})
+
+test('an environment that was first followed by its route takes the name that the list gives it', async () => {
+  const machine = fakeEnvironment('env-box', [session('w-ssh')])
+  const make = (target: { route: string; name: string }) =>
+    createEnvironmentChatSource(target, { hold: () => machine.hold, settleMs: 1 })
+  // A restored chat view knows only the route.
+  followEnvironmentChats([{ route: 'ssh:box', name: 'ssh:box' }], make)
+  followEnvironmentChats([{ route: 'ssh:box', name: 'build-box' }], make)
+  await settle()
+  assert.deepEqual(followedEnvironmentTargets(), [{ route: 'ssh:box', name: 'build-box' }])
 })
