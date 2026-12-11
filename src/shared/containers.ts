@@ -353,6 +353,8 @@ export type ChatContainerAnswer =
       }
       /** The container's id among this desktop's machines, and its server's environment id. */
       container: { machine: string; environmentId: string | null }
+      /** The steps that its making took, in words, as they were said while it was made. */
+      setup?: string[]
     }
   | { ok: false; code: string; message: string }
 

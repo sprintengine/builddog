@@ -377,6 +377,15 @@ is installed from its chat view's readiness check (`installAgentInChatContainer`
 `src/renderer/src/studio/chatContainers.ts`). Tests: `src/main/environments/container/container-agents.test.ts`,
 `src/main/environments/container/container-image.test.ts`, `src/main/environments/container/container-records.test.ts`
 and the agent cache in `src/main/environments/container/container-machines.docker.test.ts`.
+While a chat's container is made, the chat shows each step as it starts: `ChatContainers.create` in
+`src/main/environments/container/chat-containers.ts` collects them from `ContainerMachines.create`'s `onStep`, the
+server keeps them by command id (`watchSetup` in `src/server/desktop/chat-container-requests.ts`) and pushes them as
+`conversation.containerSetup` (capability `chat-container-setup`), New chat draws them
+(`src/renderer/src/components/workspace/agentComposer/ContainerSetupLines.tsx`, fed by `createEnvironmentChat` in
+`src/renderer/src/studio/environmentDiscovery.ts`), and the phone draws them in
+`mobile/src/features/conversations/NewChatScreen.tsx` (fed by `mobile/src/api/conversationLaunch.ts`). Tests:
+`src/main/environments/container/chat-containers.test.ts`, `src/server/desktop/chat-container-requests.test.ts` and
+`packages/studio-protocol/test/chat-containers.test.ts`.
 A chat's own container is given the desktop's installed, switched-on and approved extensions when it is made and
 each time that it connects again, installed and approved by its own server:
 `src/main/environments/container/container-extensions.ts`, with `carriedExtensionsScript` in

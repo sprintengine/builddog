@@ -486,6 +486,17 @@ export const STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY = 'new-chat-folder-browse'
 export const STUDIO_CHAT_CONTAINERS_CAPABILITY = 'chat-containers' as const
 
 /**
+ * `conversation.containerSetup`: while a create that asked for a container is
+ * being made, the steps that its making has taken so far, in words (getting
+ * the image, installing the agent, starting the container, cloning the
+ * project, starting the chat), so that the asking client can show them in the
+ * chat as they happen. A client subscribes with the `commandId` that it then
+ * sends with the create. Offered with `chat-containers`. A Studio before it
+ * does not list it, and a client shows only that the chat is starting.
+ */
+export const STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY = 'chat-container-setup' as const
+
+/**
  * `containerChats.list` (`environment-access.ts`): the chats of the chat
  * containers that this desktop made, each with the environment id of the
  * server in its container, read from the last time that container ran. A
@@ -685,6 +696,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_LOCAL_SERVER_SHARE_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
+  STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY,
   STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
   STUDIO_DOG_CAPABILITY,
 ] as const

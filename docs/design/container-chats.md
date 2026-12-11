@@ -405,6 +405,26 @@ host has no GitHub sign-in, the failure says so and says where to sign in. A
 project with no `origin` remote is refused in words. When anything after the container is made fails,
 the container is removed again.
 
+**Setting up, in the chat.** While the container is made, the chat says what
+is happening, one step at a time, as each step starts. The steps are the real
+ones that the shell takes, as `ContainerMachines.create` and `ChatContainers`
+report them: checking Docker, building the image (only when the place lacks
+it), installing the chat's agent (only when the agent cache lacks it, and named),
+starting the container, starting BuildDog's server in it, cloning the
+project, and starting the chat. The shell tells its server each step under
+the create's command id (`chat-containers.setup`), and the server pushes the
+steps so far to the client that sent that create
+(`conversation.containerSetup`, capability `chat-container-setup`). New chat
+on the desktop shows them in the space above the box, where the greeting was:
+the steps that are done, quiet, above the one under way, which wears the
+working mark. Its first line is said the moment that Enter is pressed, and
+the send button stays busy until the chat opens, so a second Enter is seen to
+be under way. A making that fails says why in the same place, as a sentence,
+after the steps that it took, and the words stay in the box. The phone shows
+the same lines above its box. An agent's `conversation.create` answer lists
+the steps under `container.setup`. A desktop before this capability sends no
+steps, and a client says only that the chat is starting.
+
 **The records.** The container's record names its chat
 (`SavedContainer.chat.workspaceId`), and says when it is stopped. The chat
 names its container by where it runs: its route is the container's

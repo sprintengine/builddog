@@ -49,7 +49,13 @@ import {
   projectConversationEvent,
   type ConversationSnapshotFrame,
 } from '../conversation-stream-shaping'
-import { studioClientEvent, studioErrorId, type StudioRpcAnswer, type StudioRpcRouter } from './studio-rpc-router'
+import {
+  studioClientEvent,
+  studioErrorId,
+  studioRuntimeCommandId,
+  type StudioRpcAnswer,
+  type StudioRpcRouter,
+} from './studio-rpc-router'
 import type { ClientToolConnection, ClientToolRegistry } from '../tools/client-tool-registry'
 import type { StudioFiles } from './studio-files'
 import type { StudioPullRequests } from '../pull-requests/pull-request-domain'
@@ -1682,6 +1688,16 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'conversations.changed': (id) => {
       const chat = options.chat?.() ?? null
       subscribeFeed(id, 'conversations.changed', chat?.onListChanged ? (deliver) => chat.onListChanged!(deliver) : null)
+    },
+    'conversation.containerSetup': (id, params) => {
+      const watch = options.backend.watchContainerSetup
+      const grant = liveGrant()
+      // The create's id as the router holds it for this client, so a client hears only its own creates.
+      subscribeFeed(
+        id,
+        'conversation.containerSetup',
+        watch && grant ? (deliver) => watch(studioRuntimeCommandId(grant, params.commandId), deliver) : null,
+      )
     },
     'conversation.queued': subscribeQueued,
     'conversation.scheduled': subscribeScheduled,

@@ -339,6 +339,18 @@ the file applies an update to it. Items are named `<kind>:<name>`, as
 kinds on the same methods. It is additive: a machine built before it does not
 list the capability, and one that does skips it without asking.
 
+A chat's own container says how its making goes, step by step (capability
+`chat-container-setup`, 2026-12-11). A client that asks for a container
+subscribes to `conversation.containerSetup` with the `commandId` that it then
+sends with `conversation.create`. Each push is every step taken so far, in
+words, the newest last: getting the image, installing the agent, starting the
+container, cloning the project and starting the chat. The create's own answer
+says how it ended, as before. The desktop's shell tells its server each step
+over the server's event `chat-containers.setup`, and the server keeps them
+only while the create is under way. It is additive: a desktop built before it
+does not list the capability, and a client shows only that the chat is
+starting, as it did.
+
 Bump the version instead when the change is not additive: a field that changes
 meaning or type, a field that is removed, a response whose shape a peer is
 already parsing. Nothing a capability flag can describe should bump the version,

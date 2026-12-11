@@ -653,6 +653,9 @@ export function installAgentLines(agent: AgentRecipe): string {
     `entry="${AGENTS_ROOT}/$key"`,
     `store="${AGENTS_STORE}/$key"`,
     `mkdir -p ${AGENTS_STORE} || exit 3`,
+    // Said before the lock, so that one installed already is not an install step, and a wait on another's is.
+    `if [ -x "$entry/${command}" ]; then echo "@@agent present"; exit 0; fi`,
+    'echo "@@agent installing"',
     `exec 9>"${AGENTS_ROOT}/.$key.lock" && flock -w ${AGENT_INSTALL_WAIT_S} 9 || { echo "another install of it did not finish" >&2; exit 3; }`,
     `if [ -x "$entry/${command}" ]; then echo "@@agent present"; exit 0; fi`,
     'fail() { rm -rf "$store"; exit 3; }',

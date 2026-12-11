@@ -251,7 +251,11 @@ function serveSshToServer(
     const parsed = parseChatContainerRequest(params)
     // not-copy: The desktop's own server builds the request, so only a broken caller reaches this.
     if (!parsed.ok) throw new Error(`That is not a request for a chat's container (${parsed.reason}).`)
-    return chatContainers.create(parsed.request)
+    // Each step of its making is told to the server as it starts, for the client that asked.
+    const { commandId } = parsed.request
+    return chatContainers.create(parsed.request, (steps) =>
+      server.rpc.emit(SERVER_EVENTS.chatContainerSetup, { commandId, steps }),
+    )
   })
   server.rpc.handle(SHELL_METHODS.sshOpen, async (params) => {
     const { key, purpose } = (params ?? {}) as { key?: unknown; purpose?: unknown }

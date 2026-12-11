@@ -164,7 +164,10 @@ export class ContainerMachines {
     host: ContainerHost,
     script: string,
     timeoutMs: number,
-    { quiet, ...options }: { input?: Buffer; holdUntil?: string; quiet?: boolean } = {},
+    {
+      quiet,
+      ...options
+    }: { input?: Buffer; holdUntil?: string; quiet?: boolean; onLine?: (line: string) => void } = {},
   ) {
     const ask = host.kind === 'ssh' && quiet !== true
     return (ask ? this.deps.machines.readyToAsk() : Promise.resolve()).then(() =>
@@ -430,8 +433,12 @@ export class ContainerMachines {
    */
   async create(
     request: ContainerCreateRequest,
-    // The words its row keeps once it is made, for a container that is used at once and then deleted.
-    options: { stayPreparing?: string } = {},
+    options: {
+      // The words its row keeps once it is made, for a container that is used at once and then deleted.
+      stayPreparing?: string
+      /** Each step of its making, in words, as it starts, for a caller that shows them (a chat being set up). */
+      onStep?: (words: string) => void
+    } = {},
   ): Promise<ContainerCreateResult> {
     const where = this.deps.hostLabel(request.host)
     const label = request.label.trim().slice(0, 60)
@@ -449,6 +456,7 @@ export class ContainerMachines {
     // The agent that the chat starts on, or why a container cannot run it, before anything is made.
     const needed = this.agentFor(request.agent)
     if (!needed.ok) return needed
+    options.onStep?.(copy.main.environments.container.containerMachines.checkingDockerOn(where))
     const planned = await this.plannedImage()
     if (!planned.ok) return { ok: false, message: planned.message }
     const image = planned.image
@@ -457,7 +465,10 @@ export class ContainerMachines {
     const id = randomBytes(8).toString('hex')
     const name = `sprintengine-${id}`
     const context = docker.context ?? null
-    const step = (words: string) => this.deps.machines.setPreparing(id, words)
+    const step = (words: string) => {
+      this.deps.machines.setPreparing(id, words)
+      options.onStep?.(words)
+    }
     let recorded = false
     try {
       // Saved before anything is built or started: the person sees it on the
@@ -496,8 +507,11 @@ export class ContainerMachines {
       }
       if (needed.agent) {
         // Installed before the container starts, from the image just made, so its chat finds it there.
-        step(copy.main.environments.container.containerAgents.installing(needed.agent.name, where))
-        const uninstalled = await this.installAgentAt(request.host, needed.agent, image.tag, context)
+        // It is a step only when the cache lacks it: one installed already is found at once.
+        const agent = needed.agent
+        const uninstalled = await this.installAgentAt(request.host, agent, image.tag, context, () =>
+          step(copy.main.environments.container.containerAgents.installing(agent.name, where)),
+        )
         if (uninstalled) {
           await this.deps.machines.forget(id)
           recorded = false
@@ -543,7 +557,7 @@ export class ContainerMachines {
         recorded = false
         return { ok: false, message: unprepared }
       }
-      step(copy.main.environments.container.containerMachines.installingBuildDogsServerInThe)
+      step(copy.main.environments.container.containerMachines.startingBuildDogsServerInThe)
       const connected = await this.deps.machines.connect(id)
       if (!connected.ok) {
         await this.deps.machines.forget(id)
@@ -583,6 +597,8 @@ export class ContainerMachines {
     agent: AgentRecipe,
     image: string,
     context: string | null,
+    // Told when the cache lacks it, as its install starts (or waits on another's).
+    onInstalling?: () => void,
   ): Promise<string | null> {
     const where = this.deps.hostLabel(host)
     const result = await this.run(
@@ -595,6 +611,11 @@ export class ContainerMachines {
         network: this.deps.agentInstallNetwork ?? null,
       }),
       this.timing.agentMs,
+      {
+        onLine: (line) => {
+          if (line === '@@agent installing') onInstalling?.()
+        },
+      },
     )
     const said = /^@@agent (installed|present)$/mu.exec(result.stdout)?.[1]
     if (said) {

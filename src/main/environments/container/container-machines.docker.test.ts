@@ -590,11 +590,18 @@ test.skipIf(!DOCKER_TESTS)(
       docker('exec', '-u', 'node', '-w', '/home/node', who, 'sh', '-c', command)
     try {
       // Two chats on Codex at once, at a place whose cache is empty: one install, and the second waits for it.
+      const said: string[][] = [[], []]
       const [one, two] = await Promise.all(
-        ['agents-one', 'agents-two'].map((label) =>
-          containers.create({ host: { kind: 'local' }, label, clone: null, forChat: true, agent: 'codex' }),
+        ['agents-one', 'agents-two'].map((label, index) =>
+          containers.create(
+            { host: { kind: 'local' }, label, clone: null, forChat: true, agent: 'codex' },
+            { onStep: (words) => said[index]!.push(words) },
+          ),
         ),
       )
+      // Both chats say that Codex is being installed: one installs it, and the other waits for that install.
+      for (const steps of said)
+        assert.ok(steps.includes('Installing Codex for the containers on this Mac…'), steps.join('\n'))
       assert.ok(one?.ok, one?.ok ? '' : one?.message)
       assert.ok(two?.ok, two?.ok ? '' : two?.message)
       const names = [one, two].map((made) => machines.get(made!.ok ? made!.id : '')!.container!.name)
@@ -630,6 +637,19 @@ test.skipIf(!DOCKER_TESTS)(
       assert.ok(second.ok, second.ok ? '' : second.message)
       assert.match(inside(names[0]!, 'claude --version'), /Claude Code/u)
       assert.match(inside(names[1]!, 'claude --version'), /Claude Code/u)
+      // A third chat on Codex finds it in the cache, so installing it is no step of its making.
+      const cachedSteps: string[] = []
+      const three = await containers.create(
+        { host: { kind: 'local' }, label: 'agents-three', clone: null, forChat: true, agent: 'codex' },
+        { onStep: (words) => cachedSteps.push(words) },
+      )
+      assert.ok(three.ok, three.ok ? '' : three.message)
+      made.push(machines.get(three.id)!.container!.name)
+      assert.deepEqual(cachedSteps, [
+        'Checking Docker on this Mac…',
+        'Starting the container on this Mac…',
+        "Starting BuildDog's server in the container…",
+      ])
 
       // With no network for the helper: the chat's start fails in words, and nothing is left in that cache.
       const failed = await offline.containers.create({

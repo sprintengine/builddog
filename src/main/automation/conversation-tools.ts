@@ -137,7 +137,13 @@ export type ContainerChatInput = {
 }
 
 export type ContainerChatOutcome =
-  { ok: true; conversation: StudioCreatedConversation } | { ok: false; code: string; message: string }
+  | {
+      ok: true
+      conversation: StudioCreatedConversation
+      /** The steps that the container's making took, in words. */
+      setup?: string[]
+    }
+  | { ok: false; code: string; message: string }
 
 export type ConversationToolsDeps = {
   /** Makes the folder a chat with no project runs in. Absent, the one on this machine's disk. */
@@ -301,7 +307,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
   // A chat started in a fresh container, as the caller is told of it: its
   // address, which every chat tool takes, since it lives on the server in
   // the container. Its turns are not heard here, so the caller is not told.
-  const containerAnswer = (chat: StudioCreatedConversation, place: StudioContainerPlace) => {
+  const containerAnswer = (chat: StudioCreatedConversation, place: StudioContainerPlace, setup: string[] = []) => {
     const address = { environmentId: chat.container?.environmentId, chatId: chat.workspaceId }
     return toolSuccess({
       conversation: {
@@ -314,7 +320,8 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         sessionId: chat.sessionId,
       },
       ...(isChatAddress(address) ? { chat: formatChatAddress(address) } : {}),
-      container: { place },
+      // How its container was set up, step by step: an image built or an agent installed is said there.
+      container: { place, ...(setup.length > 0 ? { setup } : {}) },
       notifyParent: false,
       notifyParentReason: copy.main.automation.conversationTools.aContainerChatIsNotTold,
     })
@@ -647,7 +654,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           }
           const made = await pending
           if (!made.ok) return toolError(made.code, made.message)
-          return containerAnswer(made.conversation, containerPlace)
+          return containerAnswer(made.conversation, containerPlace, made.setup)
         }
         if (place.route && deps.environments) {
           const launchedThere = await deps.environments.launch(place.route, {

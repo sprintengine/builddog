@@ -272,6 +272,9 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           }),
       })
     : null
+  // The steps of a container being made, said by the shell, for the client that asked for it.
+  if (chatContainerRequests)
+    rpc.on(SERVER_EVENTS.chatContainerSetup, (payload) => chatContainerRequests.setupSaid(payload))
 
   // The terminal agents' pull request marks (below), bound once the Studio
   // socket they are read over exists.

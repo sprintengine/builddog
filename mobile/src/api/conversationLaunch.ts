@@ -1,5 +1,9 @@
 import { isConversationWirePermissionPreset } from "../../../packages/conversation-protocol/src/public";
-import { STUDIO_CHAT_CONTAINERS_CAPABILITY, type StudioConversationCreate } from "../../../packages/studio-protocol/src/public";
+import {
+  STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY,
+  STUDIO_CHAT_CONTAINERS_CAPABILITY,
+  type StudioConversationCreate,
+} from "../../../packages/studio-protocol/src/public";
 import { StudioError } from "../../../packages/client-runtime/src/public";
 import {
   type ConversationWirePermissionPreset as ConversationPermissionPreset,
@@ -264,10 +268,22 @@ function newCommandId(): string {
 export async function createConversation(
   target: { baseUrl: string; deviceToken: string; machineName: string },
   input: CreateConversationInput,
-  options: DesktopStudioOptions & { timeoutMs?: number; commandId?: string } = {},
+  options: DesktopStudioOptions & {
+    timeoutMs?: number;
+    commandId?: string;
+    /**
+     * Told every step that the chat's container has taken so far, in words,
+     * as each starts, where the desktop says them (`chat-container-setup`).
+     * A desktop before it never calls it.
+     */
+    onContainerSetup?: (steps: string[]) => void;
+  } = {},
 ): Promise<CreateConversationResult> {
   const machine = target.machineName.trim() || copy.phone.api.conversationLaunch.theDesktop;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Set from inside the call below, so it is a holder rather than a variable that the compiler narrows.
+  const setup: { stop: (() => void) | null } = { stop: null };
+  const commandId = options.commandId ?? newCommandId();
   const tooLong = new Promise<"timeout">((resolve) => {
     timer = setTimeout(
       () => resolve("timeout"),
@@ -283,7 +299,13 @@ export async function createConversation(
             "chat_containers_unavailable",
             copy.phone.api.conversationLaunch.makesNoChatContainers(machine),
           );
-        return client.rpc["conversation.create"]({ ...buildConversationCreateArgs(input), commandId: options.commandId ?? newCommandId() });
+        // Heard before the create is sent, so that its first step is not missed.
+        const onSetup = input.container ? options.onContainerSetup : undefined;
+        if (onSetup && client.supports(STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY))
+          setup.stop = client.subscribe("conversation.containerSetup", { commandId }, {
+            onPayload: (setup) => onSetup(setup.steps),
+          });
+        return client.rpc["conversation.create"]({ ...buildConversationCreateArgs(input), commandId });
       }),
       tooLong,
     ]);
@@ -312,5 +334,6 @@ export async function createConversation(
     return readConversationCreateFailure(error, machine);
   } finally {
     clearTimeout(timer);
+    setup.stop?.();
   }
 }

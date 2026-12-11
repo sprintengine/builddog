@@ -131,7 +131,8 @@ test('an agent is installed once under its lock, and appears under its key only 
   const bin = fakeBin('installs', npmThatInstalls)
   const first = runInstall(bin, cache)
   assert.equal(first.status, 0, first.stderr)
-  assert.match(first.stdout, /^@@agent installed$/mu)
+  // Said as the install starts, so that it is a step that a chat shows, and then that it is done.
+  assert.equal(first.stdout, '@@agent installing\n@@agent installed\n')
   const entry = join(cache, 'codex-0.169.0-arm64')
   assert.ok(lstatSync(entry).isSymbolicLink())
   assert.equal(readlinkSync(entry), '.store/codex-0.169.0-arm64')
@@ -142,7 +143,8 @@ test('an agent is installed once under its lock, and appears under its key only 
   // A second install, as a second chat that waited on the lock makes, finds it and installs nothing.
   const second = runInstall(bin, cache)
   assert.equal(second.status, 0, second.stderr)
-  assert.match(second.stdout, /^@@agent present$/mu)
+  // Found at once: no install is said.
+  assert.equal(second.stdout, '@@agent present\n')
   assert.equal(readFileSync(join(cache, 'npm-ran'), 'utf8'), 'installed\n')
 })
 
@@ -159,7 +161,7 @@ test('an install that fails leaves nothing that a container would trust, and say
   )
   const failed = runInstall(bin, cache)
   assert.equal(failed.status, 3)
-  assert.doesNotMatch(failed.stdout, /@@agent/u)
+  assert.doesNotMatch(failed.stdout, /@@agent (installed|present)/u)
   assert.equal(
     failed.stderr.trim().split('\n').pop(),
     'npm error request to https://registry.npmjs.org/@openai%2fcodex failed, reason: getaddrinfo EAI_AGAIN',
