@@ -9,6 +9,8 @@ import {
   Text,
   TextInput,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import {
   CONVERSATION_MAX_IMAGES,
@@ -36,6 +38,7 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { WorkingMark } from "../../components/WorkingMark";
+import { SkeletonBlock } from "../../components/Skeleton";
 import { useReducedMotion } from "../../components/motion";
 import { useNow, useSecondsClock } from "../../components/useNow";
 import { flushComposerDrafts, loadComposerDrafts, peekComposerDraft, saveComposerDraft } from "../../storage/composerDrafts";
@@ -212,13 +215,91 @@ const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
 // the chat's own content is the evidence.
 const CONNECTION_WORDS: Record<ConversationConnectionState, string> = {
   connecting: appCopy.phone.conversations.conversationScreen.connecting,
-  synchronizing: appCopy.phone.conversations.conversationScreen.catchingUp,
+  synchronizing: appCopy.phone.conversations.conversationScreen.updating,
   live: "",
   offline: appCopy.phone.conversations.conversationScreen.offline,
   unavailable: appCopy.phone.conversations.conversationScreen.unavailable,
   blocked: appCopy.phone.conversations.conversationScreen.noAccess,
   revoked: appCopy.phone.conversations.conversationScreen.revoked,
 };
+
+// How long the transcript's size must hold still before the list is shown.
+// It cannot be shown on the first size change, even for a transcript that
+// was recalled from memory and is there on the first frame. The list draws
+// its rows from the top, the first dozen at once and the rest in batches as
+// it scrolls to the end, so its first size covers only the first dozen.
+// Shown then, it would run visibly down the history as the rest are drawn.
+// The list draws a batch at most 50 ms after the last (its default
+// `updateCellsBatchingPeriod`), so this is the shortest wait that outlasts
+// that gap, with two frames to spare. It holds for rows that arrive after the
+// chat opened too, which reach the list the same way. It was 180 ms.
+const LAND_QUIET_MS = 80;
+
+// Connecting and catching up are how every chat opens, so they are said only
+// when they take long enough to notice, and then held long enough to read.
+const SETTLING_NOTE_AFTER_MS = 200;
+const SETTLING_NOTE_HELD_MS = 400;
+
+/**
+ * Whether the quiet note about a chat that is still connecting is shown. It
+ * shows only once `settling` has lasted SETTLING_NOTE_AFTER_MS, so a chat that
+ * goes live quickly never shows it, and once shown it stays for at least
+ * SETTLING_NOTE_HELD_MS, so it never flickers. What it holds is tied to the
+ * chat it was shown for, so one chat's note never shows on another.
+ */
+function useSettlingNote(settling: boolean, chatKey: string): boolean {
+  const [shown, setShown] = useState<{ chatKey: string; at: number } | null>(null);
+  const shownHere = shown?.chatKey === chatKey ? shown : null;
+  useEffect(() => {
+    if (settling) {
+      if (shownHere) return;
+      const timer = setTimeout(() => setShown({ chatKey, at: Date.now() }), SETTLING_NOTE_AFTER_MS);
+      return () => clearTimeout(timer);
+    }
+    if (!shownHere) return;
+    const timer = setTimeout(() => setShown(null), Math.max(0, shownHere.at + SETTLING_NOTE_HELD_MS - Date.now()));
+    return () => clearTimeout(timer);
+  }, [settling, chatKey, shownHere]);
+  return shownHere !== null;
+}
+
+// The skeleton's two exchanges: how wide the person's bubble is, then how
+// wide each line of the reply under it is.
+const SKELETON_EXCHANGES: { ask: `${number}%`; reply: `${number}%`[] }[] = [
+  { ask: "58%", reply: ["94%", "88%", "62%"] },
+  { ask: "40%", reply: ["90%", "46%"] },
+];
+
+/**
+ * The transcript's shape while it is on its way, drawn where its rows will
+ * be: the person's words as a bubble on the right, and the reply as lines
+ * of text under it, each the size of the real thing. It carries no words on
+ * screen; a screen reader hears that the chat is loading.
+ */
+function TranscriptSkeleton({ style }: { style?: StyleProp<ViewStyle> }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View
+      accessible
+      accessibilityLabel={appCopy.phone.conversations.conversationScreen.loading}
+      accessibilityRole="progressbar"
+      pointerEvents="none"
+      style={[styles.skeleton, style]}
+    >
+      {SKELETON_EXCHANGES.map((exchange, index) => (
+        // A fixed placeholder that never reorders, so the index is its identity.
+        <View key={index} style={styles.skeleton}>
+          <SkeletonBlock style={[styles.skeletonBubble, { width: exchange.ask }]} />
+          <View style={styles.skeletonReply}>
+            {exchange.reply.map((width, line) => (
+              <SkeletonBlock key={line} style={[styles.skeletonLine, { width }]} />
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 export function ConversationScreen({
   deviceId,
@@ -431,6 +512,10 @@ export function ConversationScreen({
   // unanswered for a beat. Only a finger decides that the reader has left the
   // end; a jump the list makes itself, or a row growing under it, never does.
   const [landed, setLanded] = useState(false);
+  // Whether the chat opened with its transcript already in hand, recalled
+  // from memory. Such a chat never shows the skeleton while it lands: the
+  // wait is short enough that a skeleton would only flash.
+  const [openedWithRows] = useState(() => chat.rows.length > 0);
   // Where the reader left the end, while they are away from it; null while
   // following. Only away does the list hold the row they are reading in place
   // as rows arrive above it: while following, holding it fought the scroll to
@@ -1023,13 +1108,24 @@ export function ConversationScreen({
   // The pull request the chat's page names, picked as the desktop's strip
   // picks it.
   const pr = stripPullRequest(listedThread.pullRequests);
-  const linkWords = CONNECTION_WORDS[chat.state];
   // The header says how the link is and nothing else. What went wrong with
   // an action is said where it happened: on its request's card, or in the
   // composer's tray, where it can be dismissed.
+  // Connecting and catching up are normal, so they are said quietly and only
+  // when they last (`useSettlingNote`). The words stay as they were while the
+  // note is held after the chat goes live. Only a link that is down or
+  // refused is said in the warning's ink, and at once.
+  const settling = chat.state === "connecting" || chat.state === "synchronizing";
+  const settlingWords = useRef("");
   // A container that is stopped is started by the desktop first, which can take minutes.
-  const status =
-    container && chat.state === "connecting" ? appCopy.phone.conversations.conversationScreen.openingItsContainer : linkWords;
+  if (settling)
+    settlingWords.current =
+      container && chat.state === "connecting"
+        ? appCopy.phone.conversations.conversationScreen.openingItsContainer
+        : CONNECTION_WORDS[chat.state];
+  const settlingNoteShown = useSettlingNote(settling, JSON.stringify([deviceId, thread.workspaceId, thread.agentId]));
+  const linkTrouble = !settling && chat.state !== "live";
+  const status = linkTrouble ? CONNECTION_WORDS[chat.state] : settlingNoteShown ? settlingWords.current : "";
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
   const chatTitle = parent
@@ -1450,6 +1546,19 @@ export function ConversationScreen({
   // reply's props as they were.
   const draftTokens = draftQuotes.quotes.map((quote) => quote.token).join("\n");
   const marksHeld = useRef(new Map<string, { key: string; marks: QuoteMark[] }>());
+  // The person's sent words, which are all the marks read from the rows. The
+  // list is kept while it says the same, so a streamed word in a reply, which
+  // changes the rows but none of these, does not work the marks out again or
+  // give every row's renderer a new identity.
+  const sentTextsHeld = useRef<string[]>([]);
+  const sentTexts = useMemo(() => {
+    const next: string[] = [];
+    for (const row of chat.rows) if (row.kind === "message" && row.role === "user") next.push(row.text);
+    const held = sentTextsHeld.current;
+    if (next.length === held.length && next.every((text, index) => text === held[index])) return held;
+    sentTextsHeld.current = next;
+    return next;
+  }, [chat.rows]);
   const marksByTurn = useMemo(() => {
     const seen = new Set<string>();
     const byTurn = new Map<string, QuoteMark[]>();
@@ -1463,8 +1572,7 @@ export function ConversationScreen({
     };
     for (const quote of splitQuoteDraft(draftTokens).quotes) add(quote, false);
     if (markedQuote) add(markedQuote, false);
-    for (const row of chat.rows)
-      if (row.kind === "message" && row.role === "user") for (const quote of splitQuoteDraft(row.text).quotes) add(quote, true);
+    for (const text of sentTexts) for (const quote of splitQuoteDraft(text).quotes) add(quote, true);
     const out = new Map<string, QuoteMark[]>();
     for (const [turn, marks] of byTurn) {
       const key = JSON.stringify(marks);
@@ -1473,7 +1581,7 @@ export function ConversationScreen({
       marksHeld.current.set(turn, { key, marks: out.get(turn)! });
     }
     return out;
-  }, [draftTokens, markedQuote, chat.rows]);
+  }, [draftTokens, markedQuote, sentTexts]);
   // Quoting: a finished turn's footer opens the reply to pick from, and a
   // sent message's chip opens its quote.
   const quoteReply = useCallback((turn: string) => {
@@ -1497,6 +1605,9 @@ export function ConversationScreen({
   // Each row is handed only what it draws: the clock to an agent's card, the
   // thread to a turn's footer. Typing, the clock and a delta to another row
   // then leave a row's props as they were, and its memo keeps it as drawn.
+  // The clock, the streaming turn and whether a turn is busy stay as inputs
+  // rather than refs: they change at a turn's start and end and every 30 s,
+  // not with each streamed batch, and a row must be drawn again when they do.
   const renderRow = useCallback(
     ({ item }: { item: ConversationRow }) => {
       const drawn = (
@@ -1568,7 +1679,7 @@ export function ConversationScreen({
               <ChevronIcon direction="right" size={iconSize.sm} tone="textMuted" />
             </Pressable>
             {status ? (
-              <Text accessibilityLiveRegion="polite" style={[styles.floatStatus, linkWords ? styles.warnInk : null]}>
+              <Text accessibilityLiveRegion="polite" style={[styles.floatStatus, linkTrouble ? styles.warnInk : null]}>
                 {status}
               </Text>
             ) : parent && onOpenParent ? (
@@ -1663,7 +1774,7 @@ export function ConversationScreen({
                 list.current?.scrollToOffset({ offset: contentHeight.current, animated: false });
               }
               requestAnimationFrame(() => setLanded(true));
-            }, 180);
+            }, LAND_QUIET_MS);
           }}
           // A row the list has not measured yet: near it by the average, then
           // onto it once it has drawn. A few tries, then the place is left be.
@@ -1685,12 +1796,14 @@ export function ConversationScreen({
               />
             ) : null
           }
+          // A chat with no rows yet draws the shape of its transcript; one
+          // that is live and still empty says how to begin.
           ListEmptyComponent={
-            <Text style={styles.meta}>
-              {chat.state === "live"
-                ? appCopy.phone.conversations.conversationScreen.sendAMessageToContinue
-                : appCopy.phone.conversations.conversationScreen.loadingConversation}
-            </Text>
+            chat.state === "live" ? (
+              <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.sendAMessageToContinue}</Text>
+            ) : (
+              <TranscriptSkeleton />
+            )
           }
           renderItem={renderRow}
           ListFooterComponent={
@@ -1786,11 +1899,18 @@ export function ConversationScreen({
             </>
           }
         />
-        {!landed && chat.rows.length ? (
-          <View pointerEvents="none" style={styles.landingNote}>
-            <WorkingMark label={appCopy.phone.conversations.conversationScreen.loading} />
-            <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.loading2}</Text>
-          </View>
+        {/* While rows that arrived after the chat opened land, the skeleton
+            stays where it was, over the hidden list, so nothing blinks
+            between it and the transcript. */}
+        {!landed && chat.rows.length && !openedWithRows ? (
+          <TranscriptSkeleton
+            style={[
+              styles.skeletonOver,
+              styles.transcript,
+              styles.underFloat,
+              parent ? styles.underParentLink : null,
+            ]}
+          />
         ) : null}
         {/* The foot that floats over the end of the conversation, as on the
             desktop: the messages that wait to go, then what the chat has going
@@ -3092,13 +3212,20 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
     // A subagent's link to its parent stands under its title, so its first row starts lower.
     underParentLink: { paddingTop: 40 + space.xs + space.lg + space.xl },
     landing: { opacity: 0 },
-    landingNote: {
-      ...StyleSheet.absoluteFillObject,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: space.sm,
+    skeletonOver: { ...StyleSheet.absoluteFillObject },
+    // The transcript's own spacing: each bubble and each reply as far apart
+    // as its rows are.
+    skeleton: { gap: space.lg },
+    // One line of the person's words in their bubble, with its padding.
+    skeletonBubble: {
+      alignSelf: "flex-end",
+      height: 22 + space.md * 2,
+      borderRadius: radius.shell,
+      borderBottomRightRadius: radius.control,
     },
+    // A reply's lines are 22 high: a bar and the gap under it.
+    skeletonReply: { gap: space.md },
+    skeletonLine: { height: 22 - space.md, borderRadius: radius.control },
     transcript: { paddingHorizontal: space["2xl"], paddingVertical: space.lg, gap: space.lg },
     message: { gap: space.sm },
     // The person's words, on the conversation's inset tone so the bubble
