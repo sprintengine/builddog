@@ -657,18 +657,26 @@ export function installAgentLines(agent: AgentRecipe): string {
     `entry="${AGENTS_ROOT}/$key"`,
     `store="${AGENTS_STORE}/$key"`,
     `mkdir -p ${AGENTS_STORE} || exit 3`,
+    // The key that this image's command links to. An image from an older build links to that build's key, which
+    // this build's install would never make, so the install is also given that name and the container finds it.
+    `want="$(readlink /usr/local/bin/${agent.binary} 2>/dev/null)"; want="\${want#${AGENTS_ROOT}/}"; want="\${want%%/*}"`,
+    'case "$want" in ""|.*|*[!A-Za-z0-9._-]*) want="$key";; esac',
+    `wanted="${AGENTS_ROOT}/$want"`,
     // Said before the lock, so that one installed already is not an install step, and a wait on another's is.
-    `if [ -x "$entry/${command}" ]; then echo "@@agent present"; exit 0; fi`,
+    `if [ -x "$wanted/${command}" ]; then echo "@@agent present"; exit 0; fi`,
     'echo "@@agent installing"',
     `exec 9>"${AGENTS_ROOT}/.$key.lock" && flock -w ${AGENT_INSTALL_WAIT_S} 9 || { echo "another install of it did not finish" >&2; exit 3; }`,
-    `if [ -x "$entry/${command}" ]; then echo "@@agent present"; exit 0; fi`,
+    `if [ -x "$wanted/${command}" ]; then echo "@@agent present"; exit 0; fi`,
     'fail() { rm -rf "$store"; exit 3; }',
+    `if [ ! -x "$entry/${command}" ]; then`,
     `rm -rf "$store" "${AGENTS_ROOT}/.$key.ready"`,
     'mkdir -p "$store" || exit 3',
     install,
     `[ -x "$store/${command}" ] || { echo "its install left no ${agent.binary} command" >&2; fail; }`,
     // The rename is what makes it an install that containers use.
     `ln -s ".store/$key" "${AGENTS_ROOT}/.$key.ready" && mv -T "${AGENTS_ROOT}/.$key.ready" "$entry" || fail`,
+    'fi',
+    `if [ "$want" != "$key" ]; then ln -s ".store/$key" "${AGENTS_ROOT}/.$want.ready" && mv -T "${AGENTS_ROOT}/.$want.ready" "$wanted" || exit 3; fi`,
     'echo "@@agent installed"',
   ].join('\n')
 }
