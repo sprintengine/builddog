@@ -43,16 +43,6 @@ export const sessionListKey = "multicode.mobile.sessions.v3";
 const themePreferenceKey = "multicode.mobile.theme.v1";
 // Settings → Appearance → Agent characters, beside the theme it sits under.
 const agentCharactersKey = "multicode.mobile.agentCharacters.v1";
-// v2: a project's identity changed from its path to the desktop's
-// `projectKey` token, so every v1 value names a project that can no longer be
-// found. The current project would merely fall back, but a star is deliberately
-// kept when its project is missing (an offline desktop must not silently unstar
-// it) — so a v1 star would sit in the panel forever as "Not on the paired
-// desktop". Bumping the key drops the stale values once instead. The cost is
-// that existing stars are forgotten, which is the honest outcome: the phone
-// cannot map an old path key onto a token it has never seen.
-const currentProjectKey = "multicode.mobile.workspace.v2";
-const starredProjectsKey = "multicode.mobile.starred.v2";
 // What the chat list and the bell persist, and the only things they do: when
 // this phone last opened each chat, which is the half of "finished while you
 // were away" the desktop cannot know, and which can-wait notices have been
@@ -152,74 +142,11 @@ export function readThemePreference(value: string | null): ThemePreference | nul
 }
 
 /**
- * The current project and the starred ones — the two durable pieces of project
- * context (epic 37, ids 38 and 40).
- *
- * Both are keyed by `ProjectSummary.key` (the workspace path, or the namespaced
- * id of a pathless workspace), because that is the identifier the wire's two
- * workspace collections can be joined on.
- *
- * Starring is deliberately phone-local: the wire has no favourite concept, and
- * giving it one would mean a desktop-side data model, a protocol change, and
- * conflict semantics. Neither write throws when secure storage is unavailable —
- * a project switch that cannot be persisted still has to *work* for this session,
- * unlike the theme preference, where Settings reports the failed save.
+ * A stored list of ids survives an unreadable or half-written value as an empty
+ * list rather than a crash, so a corrupt value can never wedge the app.
+ * Duplicates are collapsed.
  */
-export const createProjectContextStore = (adapter: SessionStorageAdapter | null) => {
-  let cachedProjectKey: string | null = null;
-  let cachedStarredKeys: string[] = [];
-
-  return {
-    async getCurrentProjectKey(): Promise<string | null> {
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (!activeAdapter) {
-        return cachedProjectKey;
-      }
-
-      cachedProjectKey = readStoredProjectKey(await activeAdapter.getItem(currentProjectKey));
-      return cachedProjectKey;
-    },
-    async saveCurrentProjectKey(key: string) {
-      cachedProjectKey = key;
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (!activeAdapter) {
-        return;
-      }
-
-      await activeAdapter.setItem(currentProjectKey, key);
-    },
-    async getStarredProjectKeys(): Promise<string[]> {
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (!activeAdapter) {
-        return cachedStarredKeys;
-      }
-
-      cachedStarredKeys = readStoredStarredProjectKeys(await activeAdapter.getItem(starredProjectsKey));
-      return cachedStarredKeys;
-    },
-    async saveStarredProjectKeys(keys: string[]) {
-      cachedStarredKeys = keys;
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (!activeAdapter) {
-        return;
-      }
-
-      await activeAdapter.setItem(starredProjectsKey, JSON.stringify(keys));
-    },
-  };
-};
-
-/** An empty or blank stored key means "nothing chosen", not a project named "". */
-export function readStoredProjectKey(value: string | null): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-/**
- * Stars survive an unreadable or half-written value as an empty list rather than
- * a crash — a corrupt favourites file must never be able to wedge the app.
- * Duplicates are collapsed so a key cannot be starred twice.
- */
-export function readStoredStarredProjectKeys(value: string | null): string[] {
+export function readStoredIdList(value: string | null): string[] {
   if (!value) {
     return [];
   }
@@ -358,7 +285,7 @@ export const createDeviceNotesStore = (adapter: SessionStorageAdapter | null): D
     async getReadNoticeIds() {
       const activeAdapter = await getAvailableAdapter(adapter);
       if (!activeAdapter) return cachedReadIds;
-      cachedReadIds = readStoredStarredProjectKeys(await activeAdapter.getItem(noticesReadKey));
+      cachedReadIds = readStoredIdList(await activeAdapter.getItem(noticesReadKey));
       return cachedReadIds;
     },
     async saveReadNoticeIds(ids) {

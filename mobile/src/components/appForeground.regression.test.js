@@ -226,8 +226,6 @@ test("the desktops' declarations are asked again only after a real spell in the 
   const store = {
     getSessionList: async () => ({ sessions: [desktop], activeDeviceId: "d1" }),
     updateSession: async () => ({ sessions: [desktop], activeDeviceId: "d1" }),
-    getCurrentProjectKey: async () => null,
-    getStarredProjectKeys: async () => [],
   };
   const app = load("App.tsx", {
     appState,
@@ -239,7 +237,6 @@ test("the desktops' declarations are asked again only after a real spell in the 
       if (name.endsWith("/storage/secureTokenStore"))
         return {
           createSecureSessionListStore: () => store,
-          createSecureProjectContextStore: () => store,
           createSecureDeviceNotesStore: () => store,
           createSecureThemePreferenceStore: () => store,
         };

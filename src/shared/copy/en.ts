@@ -8942,87 +8942,6 @@ export const en = {
           'The desktop paired this phone as a different Tailscale device, so it no longer accepts it from this one. Pair again to continue.',
       },
     },
-    backlog: {
-      // mobile/src/features/backlog/BacklogFilterSheet.tsx
-      backlogFilterSheet: {
-        viewSortAndGroup: 'View, sort and group',
-        view: 'View',
-        sortBy: 'Sort by',
-        group: 'Group',
-      },
-      // mobile/src/features/backlog/BacklogItemDetailScreen.tsx
-      backlogItemDetailScreen: {
-        backlog: 'Backlog',
-        item: 'Item',
-        notInTheLatestSync: 'Not in the latest sync. Pull to refresh.',
-        epic: 'Epic',
-        updated: 'Updated ',
-        excerpt: 'Excerpt',
-        noExcerptOpenItOn: 'No excerpt. Open it on the desktop.',
-        triage: 'Triage',
-        type: 'Type',
-        difficulty: 'Difficulty',
-        criticality: 'Criticality',
-        updating: 'Updating…',
-        markReady: 'Mark ready',
-        moveBackToIdea: 'Move back to idea',
-        backlogActionsArenTAvailable: 'Backlog actions aren’t available in this session.',
-      },
-      // mobile/src/features/backlog/backlogLogic.ts
-      backlogLogic: {
-        backlogUnavailable: 'Backlog unavailable',
-        loadingBacklog: 'Loading backlog',
-        fetchingBacklogItemsFromYour: 'Fetching backlog items from your desktop.',
-        noBacklogForThisProject: 'No backlog for this project',
-        theDesktopSentNoBacklog: (projectName: unknown) =>
-          `The desktop sent no backlog for ${projectName}. Try another project in the header.`,
-        noBacklogItems: 'No backlog items',
-        hasNoneYetAddThem: (projectName: unknown) =>
-          `${projectName} has none yet. Add them under backlog/ on the desktop, or switch project.`,
-        addItemsUnderBacklogOn: "Add items under backlog/ on the desktop and they'll show here.",
-        idea: 'Idea',
-        ready: 'Ready',
-        inProgress: 'In progress',
-        needsInput: 'Needs input',
-        completed: 'Completed',
-        archived: 'Archived',
-        active: 'Active',
-        allItems: 'All items',
-        epics: 'Epics',
-        quickWins: 'Quick wins',
-        strategicBets: 'Strategic bets',
-        deferCandidates: 'Defer candidates',
-        unestimated: 'Unestimated',
-        best: 'Best',
-        recentlyUpdated: 'Recently updated',
-        recentlyCreated: 'Recently created',
-        status: 'Status',
-        priority: 'Priority',
-        largestFirst: 'Largest first',
-        smallestFirst: 'Smallest first',
-        none: 'None',
-        byEpic: 'By epic',
-      },
-      // mobile/src/features/backlog/BacklogRow.tsx
-      backlogRow: {
-        opensTheItem: 'Opens the item',
-      },
-      // mobile/src/features/backlog/BacklogScreen.tsx
-      backlogScreen: {
-        searchBacklog: 'Search backlog',
-        searchTitleIdExcerpt: 'Search title, id, excerpt',
-        filtersActive: 'Filters, active',
-        filters: 'Filters',
-        backlog: 'Backlog',
-        opensTheEpic: 'Opens the epic',
-        epic: (title: unknown, value: unknown) => `Epic ${title}${value}`,
-        loadingBacklog: 'Loading backlog',
-        noMatches: 'No matches',
-        noItemsMatchClearThe: 'No items match. Clear the search or filters.',
-        tryAgain: 'Try again',
-        noEpic: 'No epic',
-      },
-    },
     canvas: {
       // mobile/src/features/canvas/CanvasBoardScreen.tsx
       canvasBoardScreen: {
@@ -9086,18 +9005,6 @@ export const en = {
         couldNotCopyToThe: 'Could not copy to the clipboard.',
       },
       document: {
-        // mobile/src/components/document/DocumentModeToggle.tsx
-        documentModeToggle: {
-          document: 'Document',
-          hTMLPreview: 'HTML preview',
-        },
-        // mobile/src/components/document/DocumentView.tsx
-        documentView: {
-          thisDocumentIsEmpty: 'This document is empty.',
-          source: (title: unknown) => `${title} source`,
-          notOpenedDocumentsOnlyOpen: 'Not opened — documents only open web and email links.',
-          notOpenedThePreviewSandbox: 'Not opened — the preview sandbox does not follow links.',
-        },
         // mobile/src/components/document/MarkdownDocument.tsx
         markdownDocument: {
           quote: (n: unknown) => `Quote ${n}`,
@@ -9183,15 +9090,9 @@ export const en = {
             aShapePerToneNever: 'A shape per tone, never a dot. Working is the working mark.',
             agentCharacters: 'Agent characters',
             everyDrawingInEveryState: 'Every drawing in every state; the season picks one per agent.',
-            backlogType: 'Backlog type',
-            epicRollsUpWorkThe: 'Epic rolls up work; the rest are leaves.',
-            triage: 'Triage',
-            unsetReadsAsACalm: 'Unset reads as a calm dash, never a warning.',
             chromeTabs: 'Chrome — tabs',
             mutedAtRestOneAccent: 'Muted at rest, one accent when active.',
-            backlog: 'Backlog',
             settings: 'Settings',
-            backlogActive: 'Backlog · active',
             settingsActive: 'Settings · active',
             chromeControls: 'Chrome — controls',
             chevronUp: 'Chevron up',
@@ -9209,32 +9110,7 @@ export const en = {
             skillMarks: 'Skill marks',
             aWordInTheName: 'A word in the name picks a glyph; a name no word matches is hashed to a quieter shape.',
             working: 'working',
-            unset: 'unset',
           },
-        },
-        // mobile/src/components/glyphs/Triage.tsx
-        triage: {
-          size: (value: unknown) => `Size ${value}`,
-          sizeUnestimated: 'Size unestimated',
-          noPrioritySet: 'No priority set',
-          extraSmall: 'Extra small',
-          small: 'Small',
-          medium: 'Medium',
-          large: 'Large',
-          extraLarge: 'Extra large',
-          low: 'Low',
-          normal: 'Normal',
-          high: 'High',
-          critical: 'Critical',
-          priority: (level: string) => `Priority ${level}`,
-        },
-        // mobile/src/components/glyphs/BacklogTypeGlyph.tsx
-        backlogTypeGlyph: {
-          epic: 'Epic',
-          feature: 'Feature',
-          bug: 'Bug',
-          mockup: 'Mockup',
-          spike: 'Spike',
         },
         // mobile/src/components/glyphs/lifecycleTone.ts
         lifecycleTone: {
@@ -10362,13 +10238,7 @@ export const en = {
       // mobile/src/navigation/SessionDataProvider.tsx
       sessionDataProvider: {
         theDesktopDidNotAnswer: "The desktop didn't respond.",
-        backlogUpdate: 'Backlog update',
-        backlogItemUpdatedOnDesktop: 'Backlog item updated on desktop.',
-        reconnectToADesktopSession: 'Reconnect to a desktop session before submitting commands.',
-        failed: (label: string) => `${label} failed.`,
         theDesktopDidNotAnswer2: 'The desktop did not answer.',
-        desktopRejectedTheBacklogUpdate: 'Desktop rejected the backlog update.',
-        thisDeviceIsntPairedFor: "This device isn't paired for that action. Re-pair it with your desktop to enable it.",
       },
     },
     notices: {
@@ -10466,25 +10336,6 @@ export const en = {
       outsideView: 'A component of a surface panel is drawn outside its view.',
     },
     projects: {
-      // mobile/src/features/projects/ProjectControl.tsx
-      projectControl: {
-        on: (desktopName: unknown) => ` on ${desktopName}`,
-        switchProjectCurrent: (projectName: unknown, value: unknown) =>
-          `Switch project. Current: ${projectName}${value}`,
-        opensTheProjectSwitcher: 'Opens the project switcher',
-        desktop: (desktopName: unknown) => `, desktop: ${desktopName}`,
-        project: (projectName: unknown, value: unknown) => `Project: ${projectName}${value}`,
-        projects: 'Projects',
-        noProjectsYetPullTo: 'No projects yet. Pull to refresh.',
-        starred: 'Starred',
-        allProjects: 'All projects',
-        desktop2: 'Desktop',
-        switchesTheWholeAppTo: 'Switches the whole app to this project',
-        unstar: (name: unknown) => `Unstar ${name}`,
-        star: (name: unknown) => `Star ${name}`,
-        noProject: 'No project',
-        notOnThePairedDesktop: 'Not on the paired desktop',
-      },
       // mobile/src/features/projects/worktreeProjectLogic.ts
       worktreeProjectLogic: {
         noProject: 'No project',
@@ -10753,7 +10604,6 @@ export const en = {
         noScopes: 'no scopes',
         chats: 'chats',
         chatsReading: 'chats (reading)',
-        backlog: 'backlog',
         encryptedOnThisDevice: 'Encrypted on this device',
         protocolVersionAndScopes: (version: unknown, scopes: string) => `BuildDog ${version} · ${scopes}`,
       },

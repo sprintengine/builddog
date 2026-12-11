@@ -7,7 +7,7 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { StatusPill } from "../../components/StatusPill";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme, fontWeight } from "../../theme/tokens";
-import { desktopStatus, desktopStatusPillTone, fleetHeadline, sessionDisplayStatus, type FleetRowState } from "./fleetLogic";
+import { desktopStatus, desktopStatusPillTone, sessionDisplayStatus, type FleetRowState } from "./fleetLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
 interface DesktopRowProps {
@@ -68,7 +68,7 @@ export function DesktopRow({ session, isActive, rowState, onSelect, onRemove }: 
   );
 }
 
-/** One muted line: last seen and, when the desktop answered, its headline — never two stacked meta lines. */
+/** One muted line: when the desktop was last seen, or why it could not be read. */
 function buildMetaLine(session: MobileSession, rowState: FleetRowState | null): string {
   const seen = `seen ${formatTimestamp(session.lastSeenAt ?? session.pairedAt)}`;
   if (!rowState) {
@@ -77,10 +77,9 @@ function buildMetaLine(session: MobileSession, rowState: FleetRowState | null): 
   switch (rowState.kind) {
     case "loading":
       return `${seen} · reading…`;
-    case "ready":
-      return `${seen} · ${fleetHeadline(rowState.summary)}`;
     case "error":
       return rowState.message;
+    case "ready":
     case "idle":
       return seen;
   }

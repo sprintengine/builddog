@@ -4,10 +4,9 @@
 // state/effect runner with its timers and app-state events in the test's
 // hands, against a desktop that counts the snapshot reads it serves.
 //
-// The provider imports the backlog screens' types, and through them React
-// Navigation, which the CommonJS test build cannot take; so this suite
-// transpiles the provider alone, types dropped, and serves its imports from
-// the test build.
+// The provider is a React component, which the CommonJS test build does not
+// take as it is; so this suite transpiles the provider alone, types dropped,
+// and serves its imports from the test build.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -41,7 +40,6 @@ function harness() {
   let provided = null;
   const reads = { snapshot: 0 };
   const intervals = new Map();
-  const backlogWatchers = new Set();
   let nextTimer = 0;
   const appState = new Set();
   // The clock that the app-state watch reads, moved by the test.
@@ -121,20 +119,13 @@ function harness() {
             watchReturnFromBackground: (source, onReturn) => real.watchReturnFromBackground(source, onReturn, () => clock),
           };
         }
-        if (name.endsWith("/components/Toast")) return { useToast: () => ({ show() {} }) };
         if (name.endsWith("/api/desktopReads")) {
           return {
             readDesktopSnapshot: async () => {
               reads.snapshot++;
               await tick();
-              return { ok: true, data: { backlog: [], webTargets: [], canUpdateBacklog: false, canReadPullRequests: false } };
+              return { ok: true, data: { webTargets: [], canReadPullRequests: false } };
             },
-            // The desktop's `backlog.changed`, heard while a screen draws from the snapshot.
-            watchDesktopBacklog: (_target, onChanged) => {
-              backlogWatchers.add(onChanged);
-              return () => backlogWatchers.delete(onChanged);
-            },
-            updateDesktopBacklogItem: async () => ({ ok: true, data: { item: null } }),
           };
         }
         return localRequire(name);
@@ -147,10 +138,6 @@ function harness() {
     session: desktop,
     sessions: [desktop],
     activeDeviceId: "d1",
-    selectedProjectKey: null,
-    starredProjectKeys: [],
-    onSelectProject: noop,
-    onStarredProjectKeysChange: noop,
     onSelectSession: noop,
     onRemoveSession: noop,
     onRenameSession: noop,
@@ -174,11 +161,6 @@ function harness() {
     poll() {
       for (const fn of [...intervals.values()]) fn();
     },
-    /** The desktop says a backlog moved. */
-    desktopSays() {
-      for (const fn of [...backlogWatchers]) fn();
-    },
-    backlogWatchers,
     /** The app leaves the front in `state` for `awayMs`, and comes back. */
     foreground({ awayMs = 60_000, state = "background" } = {}) {
       for (const listener of [...appState]) listener(state);
@@ -209,7 +191,7 @@ test("a phone on the chat list does not read the desktop snapshot nothing on it 
   assert.equal(h.reads.snapshot, 0);
 });
 
-test("a screen that draws from the snapshot has it read at once, again when the desktop says it moved, and let go when it closes", async () => {
+test("a screen that draws from the snapshot has it read at once, again on foreground, and let go when it closes", async () => {
   const h = harness();
   h.render();
   await tick();
@@ -221,25 +203,21 @@ test("a screen that draws from the snapshot has it read at once, again when the 
   h.poll();
   await tick();
   assert.equal(h.reads.snapshot, 1, "nothing polls");
-  h.desktopSays();
-  await tick();
   h.foreground();
   await tick();
   h.render();
-  assert.equal(h.reads.snapshot, 3, "read when the desktop says it moved, and on foreground, while it is open");
+  assert.equal(h.reads.snapshot, 2, "read on foreground while it is open");
   h.foreground({ awayMs: 500, state: "inactive" });
   h.foreground({ awayMs: 5_000 });
   await tick();
   h.render();
-  assert.equal(h.reads.snapshot, 3, "a glance at the notification shade, or a few seconds away, reads nothing");
+  assert.equal(h.reads.snapshot, 2, "a glance at the notification shade, or a few seconds away, reads nothing");
   release();
   release();
   h.render();
-  h.desktopSays();
   h.foreground();
   await tick();
   h.render();
-  assert.equal(h.reads.snapshot, 3, "nothing once it has closed");
-  assert.equal(h.backlogWatchers.size, 0, "the desktop is no longer listened to");
+  assert.equal(h.reads.snapshot, 2, "nothing once it has closed");
   assert.equal(h.render().snapshotState, "ready", "what was read stays");
 });

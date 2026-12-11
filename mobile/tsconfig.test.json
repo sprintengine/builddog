@@ -76,8 +76,6 @@
     "src/components/glyphs/agentGlyph/motion.ts",
     "src/theme/tokens.ts",
     "src/theme/projectHue.ts",
-    "src/features/backlog/backlogLogic.ts",
-    "src/features/projects/projectContext.ts",
     "src/features/projects/worktreeProjectLogic.ts",
     "src/features/notices/noticesLogic.ts",
     "src/features/conversations/conversationLogic.ts",

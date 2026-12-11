@@ -5,12 +5,10 @@ const test = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../.mobile-test-build/mobile");
 const {
-  createProjectContextStore,
   createSessionListStore,
   createThemePreferenceStore,
-  readStoredProjectKey,
   readStoredSessionList,
-  readStoredStarredProjectKeys,
+  readStoredIdList,
   readThemePreference,
   upsertSessionIntoList,
 } = require(path.join(buildRoot, "src/storage/sessionStore.js"));
@@ -20,12 +18,7 @@ const {
   sessionFromLegacyRecord,
   sweepRelayRecords,
 } = require(path.join(buildRoot, "src/storage/relayCleanup.js"));
-const {
-  desktopStatus,
-  fleetHeadline,
-  orderSessionsForFleet,
-  summarizeSnapshotForFleet,
-} = require(path.join(buildRoot, "src/features/fleet/fleetLogic.js"));
+const { desktopStatus, orderSessionsForFleet } = require(path.join(buildRoot, "src/features/fleet/fleetLogic.js"));
 
 function makeSession(overrides = {}) {
   return {
@@ -302,26 +295,6 @@ test("fleet ordering puts online desktops first and revoked last", () => {
   );
 });
 
-test("fleet summary reads headline counts defensively from a snapshot", () => {
-  const summary = summarizeSnapshotForFleet({
-    // An older desktop still sends `sprintEngines`; the summary no longer reads
-    // it, and must not trip over it either.
-    // A `workspaces` key (gone from the wire at v4, and always empty before
-    // that) is not counted either: projects are the backlog groups.
-    sprintEngines: [{ board: { needsInput: 2 } }, { board: { needsInput: 0 } }, "junk"],
-    workspaces: [{}, {}, {}],
-    backlog: [{ items: [{}, {}] }, { items: "junk" }, "junk"],
-  });
-  assert.deepEqual(summary, { projectCount: 2, backlogItemCount: 2 });
-  assert.equal(fleetHeadline(summary), "2 projects · 2 backlog items");
-  assert.equal(fleetHeadline({ projectCount: 1, backlogItemCount: 0 }), "1 project");
-
-  assert.deepEqual(summarizeSnapshotForFleet(null), {
-    projectCount: 0,
-    backlogItemCount: 0,
-  });
-});
-
 test("theme preference reads back only known values and round-trips through the adapter", async () => {
   for (const valid of ["system", "light", "dark"]) {
     assert.equal(readThemePreference(valid), valid);
@@ -411,65 +384,12 @@ test("theme preference surfaces a rejected write from the adapter itself", async
   assert.equal(await store.getPreference(), null, "a failed write leaves nothing durable behind");
 });
 
-// --- Project context (epic 37: current project + starred projects) -----------
-
-test("the current project survives a relaunch", async () => {
-  const adapter = makeAdapter();
-  const store = createProjectContextStore(adapter);
-
-  assert.equal(await store.getCurrentProjectKey(), null, "a cold start has chosen nothing");
-
-  await store.saveCurrentProjectKey("/repos/alpha");
-
-  // A fresh store over the same storage is what a relaunch actually is.
-  const relaunched = createProjectContextStore(adapter);
-  assert.equal(await relaunched.getCurrentProjectKey(), "/repos/alpha");
-});
-
-test("starred projects survive a relaunch, in the order they were starred", async () => {
-  const adapter = makeAdapter();
-  const store = createProjectContextStore(adapter);
-
-  assert.deepEqual(await store.getStarredProjectKeys(), []);
-  await store.saveStarredProjectKeys(["/repos/beta", "/repos/alpha"]);
-
-  const relaunched = createProjectContextStore(adapter);
-  assert.deepEqual(await relaunched.getStarredProjectKeys(), ["/repos/beta", "/repos/alpha"]);
-});
-
-test("a project switch still applies for the session when storage is unavailable", async () => {
-  const adapter = {
-    isAvailable: async () => false,
-    getItem: async () => assert.fail("must not read unavailable storage"),
-    setItem: async () => assert.fail("must not write unavailable storage"),
-    deleteItem: async () => assert.fail("must not delete from unavailable storage"),
-  };
-
-  const store = createProjectContextStore(adapter);
-
-  // Unlike the theme preference, this must NOT reject: the app has to follow the
-  // tap even where nothing can be persisted. The choice simply does not outlive
-  // the session, which beats not switching at all.
-  await store.saveCurrentProjectKey("/repos/alpha");
-  assert.equal(await store.getCurrentProjectKey(), "/repos/alpha");
-
-  await store.saveStarredProjectKeys(["/repos/alpha"]);
-  assert.deepEqual(await store.getStarredProjectKeys(), ["/repos/alpha"]);
-});
-
-test("an unreadable stored project key reads as 'nothing chosen'", () => {
-  assert.equal(readStoredProjectKey(null), null);
-  assert.equal(readStoredProjectKey(""), null);
-  assert.equal(readStoredProjectKey("   "), null, "a blank key is not a project named ''");
-  assert.equal(readStoredProjectKey("  /repos/alpha  "), "/repos/alpha");
-});
-
-test("a corrupt starred-projects value degrades to no stars, never to a crash", () => {
-  assert.deepEqual(readStoredStarredProjectKeys(null), []);
-  assert.deepEqual(readStoredStarredProjectKeys("{not json"), []);
-  assert.deepEqual(readStoredStarredProjectKeys('{"a":1}'), [], "an object is not a star list");
+test("a corrupt stored id list degrades to no ids, never to a crash", () => {
+  assert.deepEqual(readStoredIdList(null), []);
+  assert.deepEqual(readStoredIdList("{not json"), []);
+  assert.deepEqual(readStoredIdList('{"a":1}'), [], "an object is not an id list");
   // Junk entries are dropped; the survivors are kept and deduped.
-  assert.deepEqual(readStoredStarredProjectKeys('["/repos/a", 7, "", null, "/repos/a", "/repos/b"]'), [
+  assert.deepEqual(readStoredIdList('["/repos/a", 7, "", null, "/repos/a", "/repos/b"]'), [
     "/repos/a",
     "/repos/b",
   ]);

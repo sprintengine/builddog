@@ -110,8 +110,3 @@ export type HomeStackParamList = {
   Pairing: undefined;
 };
 
-// The hidden Backlog stack (see the note atop AppNavigator.tsx).
-export type BacklogStackParamList = {
-  BacklogList: undefined;
-  BacklogDetail: { workspacePath: string; relativePath: string };
-};
