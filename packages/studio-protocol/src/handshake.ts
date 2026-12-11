@@ -189,6 +189,17 @@ export const STUDIO_EXTENSION_FRAMES_CAPABILITY = 'extension-frames' as const
 export const STUDIO_EXTENSION_EDITORS_CAPABILITY = 'extension-editors' as const
 
 /**
+ * This Studio installs an extension whose files its owner sends over the
+ * connection: `uploads.begin` takes `purpose: 'extension'` (an owner's) for a
+ * gzip-compressed tar of the extension's folder, and `extension.install`
+ * takes the finished upload's `uploadId` in place of a `path`. The Studio
+ * unpacks it into a fresh folder of its own and installs that folder as it
+ * installs any folder. Offered where the Studio runs an extension kernel and
+ * stages uploads. A Studio before it installs only from a path on its own disk.
+ */
+export const STUDIO_EXTENSION_UPLOAD_CAPABILITY = 'extension-upload' as const
+
+/**
  * This Studio serves its extensions' surface panels to every client
  * (`surfaces.ts`): the `surfaces.panel` stream and `surfaces.act` and
  * `surfaces.reopen`. A surface panel is data that the extension's worker owns,
@@ -687,6 +698,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
   STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
   STUDIO_DOG_CAPABILITY,
+  STUDIO_EXTENSION_UPLOAD_CAPABILITY,
 ] as const
 
 /**

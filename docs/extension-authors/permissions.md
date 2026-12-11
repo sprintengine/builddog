@@ -75,6 +75,12 @@ that changed since is refused rather than approved unseen.
   development folder cannot change an installed extension silently.
 - Only the person approves: BuildDog refuses an approval from one of its own
   agents.
+- An extension's folder can also be sent to a server over the person's own
+  connection, as an archive, instead of being read from that server's disk.
+  That server unpacks it, installs it as it installs a folder, works out its
+  fingerprint itself, and keeps it waiting for approval as any install does.
+  Only the person's own connections may send one. A paired device, an embed,
+  an agent and an extension cannot.
 - An extension that only carries content (`tier: "content"`) needs no
   approval.
 - Uninstalling forgets the approval.

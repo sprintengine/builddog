@@ -66,6 +66,14 @@ import type {
 //   own extensions (the desktop's, a standalone one, a WSL distribution's and
 //   an SSH machine's), and an approval is given to, and kept by, the server
 //   whose machine runs the extension's code.
+//   Under `extension-upload`, `extension.install` also takes the `uploadId`
+//   of an extension's files that the owner sent over the connection
+//   (`uploads.begin` with `purpose: 'extension'`): a gzip-compressed tar of
+//   the extension's folder, with extension.json at its root, holding only
+//   files and folders. The server unpacks it into a fresh folder of its own,
+//   installs that folder as it installs any other, and removes it. So the
+//   server digests the files itself, and an approval is bound to them as for
+//   a folder. `STUDIO_EXTENSION_ARCHIVE_LIMITS` holds what one may carry.
 //
 // - `extension.installed`: every extension installed here, with its approval,
 //   its signature, where it came from and whether it runs; what Settings and the
@@ -231,6 +239,25 @@ export type StudioModuleSummary = {
   methods: StudioModuleDeclaredMethod[]
 }
 
+/**
+ * What one extension sent over the connection may carry (`extension-upload`).
+ * The SDK's templates and examples are 10 to 20 KB in two to four files, and a
+ * development folder may hold at most 2,000 files and 50 MiB, so these leave
+ * room for an extension that ships its own dependencies, and keep what a
+ * server holds and unpacks for one bounded.
+ */
+export const STUDIO_EXTENSION_ARCHIVE_LIMITS = {
+  /** The archive as sent, compressed. */
+  archiveBytes: 32 * 1024 * 1024,
+  /** Its files' bytes together, unpacked. */
+  unpackedBytes: 64 * 1024 * 1024,
+  /** Its files and folders together. */
+  entries: 5_000,
+} as const
+
+/** The media type of an extension's archive, as `uploads.begin` names it. */
+export const STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE = 'application/gzip'
+
 /** A lifecycle change's outcome: done, or the server's refusal in its words. */
 export type StudioModuleLifecycleAnswer<T extends object = object> = ({ ok: true } & T) | { ok: false; message: string }
 
@@ -262,10 +289,12 @@ export type StudioModulesMethodMap = {
    * Install the extension in a folder on this machine, under `local.<id>`. It
    * runs once approved (`approval`); a new version of an approved extension
    * keeps its approval when it asks for no more. Symbolic links in the folder
-   * are left out of the copy and named in `strippedLinks`.
+   * are left out of the copy and named in `strippedLinks`. Under
+   * `extension-upload`, `uploadId` names the extension's folder sent as an
+   * archive in place of a `path` (`STUDIO_EXTENSION_ARCHIVE_LIMITS`).
    */
   'extension.install': {
-    params: { path: string; commandId: string }
+    params: { path: string; commandId: string } | { uploadId: string; commandId: string }
     result:
       | { ok: true; moduleId: string; approval: StudioExtensionApproval; strippedLinks: string[] }
       | { ok: false; message: string; issues?: Array<{ path: string; message: string }> }
@@ -596,10 +625,17 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
   'extension.install': {
     ...lifecycle,
     params: (value) => {
-      if (typeof value.path !== 'string' || value.path.trim().length === 0 || value.path.length > MAX_PATH_CHARS)
-        return studioParamsRefused('"path" is the folder on this machine the extension is in.')
       const command = commandIdOf(value)
       if (!command.ok) return command
+      if (value.uploadId !== undefined) {
+        if (value.path !== undefined)
+          return studioParamsRefused('An install names a "path" or an "uploadId", not both.')
+        if (typeof value.uploadId !== 'string' || value.uploadId.length === 0 || value.uploadId.length > 200)
+          return studioParamsRefused('"uploadId" names the extension\'s archive, sent with `uploads.begin`.')
+        return studioParams({ uploadId: value.uploadId, commandId: command.params })
+      }
+      if (typeof value.path !== 'string' || value.path.trim().length === 0 || value.path.length > MAX_PATH_CHARS)
+        return studioParamsRefused('"path" is the folder on this machine the extension is in.')
       return studioParams({ path: value.path, commandId: command.params })
     },
   },

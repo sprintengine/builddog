@@ -10,6 +10,7 @@ import {
   type StudioChatMethod,
 } from '../src/chat'
 import { parseStudioServerFrame } from '../src/envelope'
+import { STUDIO_EXTENSION_ARCHIVE_LIMITS, STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE } from '../src/modules'
 import { STUDIO_CAPABILITIES, STUDIO_CHAT_CAPABILITIES, STUDIO_FILES_CAPABILITY } from '../src/handshake'
 import { parseStudioConversationKey } from '../src/key'
 import { STUDIO_METHODS, parseStudioMethodParams, parseStudioTopicParams } from '../src/methods'
@@ -150,6 +151,11 @@ test('a picture is staged in pieces no larger than a frame holds, of a size and 
   assert.equal(begin({ mediaType: 'image/svg+xml', byteLength: 10 }), 'invalid_params')
   assert.equal(begin({ mediaType: 'image/png', byteLength: 0 }), 'invalid_params')
   assert.equal(begin({ mediaType: 'image/png', byteLength: STUDIO_MAX_UPLOAD_BYTES + 1 }), 'too_large')
+  // An extension's archive: a gzip-compressed tar, no larger than one install may carry.
+  const archive = { mediaType: STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE, purpose: 'extension' }
+  assert.equal(begin({ ...archive, byteLength: STUDIO_EXTENSION_ARCHIVE_LIMITS.archiveBytes }), null)
+  assert.equal(begin({ ...archive, byteLength: STUDIO_EXTENSION_ARCHIVE_LIMITS.archiveBytes + 1 }), 'too_large')
+  assert.equal(begin({ ...archive, mediaType: 'application/zip', byteLength: 10 }), 'invalid_params')
   const fits = 'A'.repeat(Math.ceil(STUDIO_UPLOAD_CHUNK_BYTES / 3) * 4)
   assert.equal(parseStudioMethodParams('uploads.append', { uploadId: 'u', offset: 0, dataBase64: fits }).ok, true)
   const over = parseStudioMethodParams('uploads.append', { uploadId: 'u', offset: 0, dataBase64: `${fits}AAAA` })

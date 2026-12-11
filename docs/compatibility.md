@@ -667,6 +667,30 @@ installed on only. A server in a WSL distribution names its machine by the
 distribution ("WSL: Ubuntu"), since the host name that it sees is usually the
 Windows computer's. Any other server names its machine by its host name.
 
+An owner installs from a folder on the server's own disk (`extension.install
+{ path }`), or, where the server says `extension-upload` (2026-12-11), sends
+the folder over its connection: `uploads.begin` with `purpose: 'extension'`
+and the media type `application/gzip` stages a gzip-compressed tar of the
+folder, with extension.json at its root, in `uploads.append` pieces that each
+fit a client frame. Then `extension.install { uploadId }` installs it. Both
+are an owner's alone. A paired device, an embed and any other connection that
+is not an owner's are refused `owner_required` at the upload and at the
+install. No agent tool and no extension host service reaches either. The
+server unpacks the archive into a fresh folder under its data directory
+(`extension-uploads`), never at a path that the sender names. It writes only
+files and folders at relative paths inside that folder, never over one
+already there, and it refuses in words an archive that holds an absolute
+path, a `..`, a link, a device or any other kind of entry. It also refuses an
+archive past `STUDIO_EXTENSION_ARCHIVE_LIMITS`: 32 MiB as sent, 64 MiB of
+files unpacked, and 5,000 files and folders. The SDK's templates and examples
+are 10 to 20 KB, and a development folder may hold 2,000 files and 50 MiB, so
+these leave room for an extension that ships its own dependencies. The server
+then installs that folder through the same path as a folder install, so its
+digests, the stripping of links, signatures and approvals are the same, and
+the answer is `extension.install`'s own. The folder is removed whether the
+install succeeded or not. A server before it does not say the capability,
+and installs only from a path on its own disk.
+
 The desktop app keeps its extensions in the person's BuildDog folder. Any
 other server keeps them in its data directory (`installed-extensions`), so a
 server started on the same computer as the desktop does not list the

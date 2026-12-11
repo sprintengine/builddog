@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added (an extension sent over the connection)
+
+- `STUDIO_EXTENSION_UPLOAD_CAPABILITY` (`extension-upload`). A BuildDog that
+  says it takes `purpose: 'extension'` on `uploads.begin`, an owner's alone,
+  for a gzip-compressed tar of an extension's folder
+  (`STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE`), and `extension.install` takes
+  `{ uploadId, commandId }` in place of `{ path, commandId }`. It unpacks the
+  archive into a fresh folder of its own and installs that folder as it
+  installs any folder, with the same answer. An archive holds only files and
+  folders inside the extension's folder, and at most what
+  `STUDIO_EXTENSION_ARCHIVE_LIMITS` says: 32 MiB as sent, 64 MiB of files
+  unpacked, and 5,000 files and folders. A BuildDog before it installs only
+  from a path on its own disk.
+
 ### Removed (Dog's merge switch)
 
 - `DogSettings.mergePullRequests`. Dog has no switch for merging pull
