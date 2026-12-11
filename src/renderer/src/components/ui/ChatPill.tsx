@@ -379,9 +379,15 @@ export const ChatPillCard = React.forwardRef<
     columns?: boolean
     /** As wide as its content, within 280 to 440 pixels, rather than the conversation's width. */
     fit?: boolean
+    /**
+     * No head at all: the body alone, for a card whose rows say everything
+     * (the sub-agents, owner request 2026-12-10). It closes as every card
+     * does without its button: a click outside it, Esc, or its pill again.
+     */
+    bare?: boolean
   }
 >(function ChatPillCard(
-  { id, ariaLabel, title, sub, search, extra, closeLabel, onClose, children, className, columns, fit },
+  { id, ariaLabel, title, sub, search, extra, closeLabel, onClose, children, className, columns, fit, bare },
   ref,
 ) {
   return (
@@ -404,19 +410,21 @@ export const ChatPillCard = React.forwardRef<
         className ?? '',
       ].join(' ')}
     >
-      <div className="flex shrink-0 items-center gap-2 pb-1 pl-3 pr-2 pt-1.5">
-        {search ? (
-          <div className="flex min-w-0 max-w-[360px] flex-1 items-center">{search}</div>
-        ) : (
-          <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            <span className="min-w-0 truncate font-medium text-[color:var(--text-strong)]">{title}</span>
-            {sub ? <span className="min-w-0 truncate text-meta text-[color:var(--text-subtle)]">{sub}</span> : null}
-          </div>
-        )}
-        {search ? <span className="flex-1" /> : null}
-        {extra}
-        <MinimiseButton label={closeLabel} onClick={onClose} />
-      </div>
+      {bare ? null : (
+        <div className="flex shrink-0 items-center gap-2 pb-1 pl-3 pr-2 pt-1.5">
+          {search ? (
+            <div className="flex min-w-0 max-w-[360px] flex-1 items-center">{search}</div>
+          ) : (
+            <div className="flex min-w-0 flex-1 items-baseline gap-2">
+              <span className="min-w-0 truncate font-medium text-[color:var(--text-strong)]">{title}</span>
+              {sub ? <span className="min-w-0 truncate text-meta text-[color:var(--text-subtle)]">{sub}</span> : null}
+            </div>
+          )}
+          {search ? <span className="flex-1" /> : null}
+          {extra}
+          <MinimiseButton label={closeLabel} onClick={onClose} />
+        </div>
+      )}
       <div className={columns ? 'flex min-h-0 flex-1 flex-col' : 'min-h-0 overflow-y-auto p-1.5'}>{children}</div>
     </div>
   )

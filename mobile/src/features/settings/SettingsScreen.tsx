@@ -18,7 +18,7 @@ import { SettingsGroupLabel, SettingsNote, SettingsRow } from "../../components/
 import { Toggle } from "../../components/Toggle";
 import { themePreferenceLabel, useThemePreference, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
-import { CHAT_GROUPING_LABEL, type ChatGrouping } from "../conversations/chatGrouping";
+import { CHAT_GROUPING_LABEL, type ChatGrouping, type ChatRowStyle } from "../conversations/chatGrouping";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
 interface SettingsScreenProps {
@@ -37,8 +37,10 @@ interface SettingsScreenProps {
   onOpenScheduled?: () => void;
   /** Every Canvas board on the paired desktops. Absent where the stack has no screen for them. */
   onOpenCanvases?: () => void;
-  /** How Home lists its chats: newest first, under their projects, or by date. */
+  /** How Home lists its chats: newest first, under their projects, by date or by connection. */
   chatGrouping: ChatGrouping;
+  /** Whether each chat on Home takes two lines or one. */
+  chatRowStyle: ChatRowStyle;
   /** A message sent while an agent works goes into its turn now, rather than waiting for it to end. */
   steerFollowUps: boolean;
   onSteerFollowUpsChange: (enabled: boolean) => void;
@@ -73,6 +75,7 @@ export function SettingsScreen({
   onOpenScheduled,
   onOpenCanvases,
   chatGrouping,
+  chatRowStyle,
   steerFollowUps,
   onSteerFollowUpsChange,
 }: SettingsScreenProps) {
@@ -80,6 +83,10 @@ export function SettingsScreen({
   const contentStyle = useListContentStyle(space["3xs"]);
   const refreshControl = useRefreshControl(onRefreshFleet, isFleetRefreshing);
   const { preference, resolvedTheme } = useThemePreference();
+  const chatList =
+    chatRowStyle === "line"
+      ? appCopy.phone.settings.settingsScreen.groupingOnOneLine(CHAT_GROUPING_LABEL[chatGrouping])
+      : CHAT_GROUPING_LABEL[chatGrouping];
 
   return (
     <ScreenFrame backLabel={appCopy.phone.settings.settingsScreen.back} onBack={onBack} title={appCopy.phone.settings.settingsScreen.settings}>
@@ -132,12 +139,12 @@ export function SettingsScreen({
         />
         <SettingsRow
           accessibilityHint={appCopy.phone.settings.settingsScreen.newestFirstByProjectOr}
-          accessibilityLabel={appCopy.phone.settings.settingsScreen.groupChats(CHAT_GROUPING_LABEL[chatGrouping])}
+          accessibilityLabel={appCopy.phone.settings.settingsScreen.chatList(chatList)}
           chevron
           icon={<FolderGlyph size={iconSize.md} />}
           onPress={onOpenChatGrouping}
-          title={appCopy.phone.settings.settingsScreen.groupChats2}
-          value={CHAT_GROUPING_LABEL[chatGrouping]}
+          title={appCopy.phone.settings.settingsScreen.chatList2}
+          value={chatList}
         />
         <SettingsRow
           control={

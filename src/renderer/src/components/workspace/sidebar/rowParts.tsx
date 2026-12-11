@@ -2,7 +2,7 @@
 // attention pulse, row tooltips, the machine and schedule marks, the project
 // line, the branch chip, the working timer and the number key's hint.
 
-import { KbdChord, LinkButton, MachineGlyph, RowButton, Tooltip, TruncatedText } from '../../ui'
+import { KbdChord, LinkButton, MachineGlyph, MachineKindGlyph, RowButton, Tooltip, TruncatedText } from '../../ui'
 import { platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { useChatJumpHint } from './chatJumpHints'
 import { machineNameOf, type MachineRef } from '../../../../../shared/machine-identity'
@@ -53,6 +53,7 @@ export function ShelfFoldRow({
   onToggle,
   flush = false,
   trailing = null,
+  icon = null,
 }: {
   label: string
   count: number
@@ -62,6 +63,8 @@ export function ShelfFoldRow({
   /** The flat stream's shelf: no folder header above it, so no indent under one. */
   flush?: boolean
   trailing?: React.ReactNode
+  /** A mark before the label: the machine's glyph on a By connection fold. */
+  icon?: React.ReactNode
 }) {
   return (
     <div className="mx-1.5 my-0.5 flex items-center gap-1">
@@ -93,6 +96,7 @@ export function ShelfFoldRow({
             strokeLinejoin="round"
           />
         </svg>
+        {icon}
         <span className="truncate text-[color:var(--text-subtle)] group-hover/shelf:text-[color:var(--text-default)] group-focus-visible/shelf:text-[color:var(--text-default)]">
           {label}
         </span>
@@ -538,3 +542,74 @@ export const ChatJumpHint = React.memo(function ChatJumpHint({ rowKey }: { rowKe
     </span>
   )
 })
+
+/**
+ * A By connection fold: the machine's glyph and name over the chats that run
+ * on it (owner request 2026-12-10). This computer has no mark of its own on
+ * a row, so its fold wears the plain desktop glyph in the label's ink, and
+ * every other machine wears its own glyph in its own colour, as its rows do.
+ */
+export function ConnectionFoldRow({
+  machine,
+  machineName,
+  count,
+  expanded,
+  controlsId,
+  onToggle,
+}: {
+  machine: MachineRef
+  /** The machine's own name; null for this computer. */
+  machineName: string | null
+  count: number
+  expanded: boolean
+  controlsId: string
+  onToggle: () => void
+}) {
+  const identity = useMachineIdentity(machine.kind === 'local' ? null : machine)
+  const name = useMachineName(
+    machine.kind === 'local' ? null : machine,
+    machineName === null ? copy.workspace.sidebar.rowParts.thisComputer : shortMachineName(machineName),
+  )
+  return (
+    <ShelfFoldRow
+      label={name}
+      count={count}
+      expanded={expanded}
+      flush
+      controlsId={controlsId}
+      onToggle={onToggle}
+      icon={
+        identity ? (
+          <MachineGlyph identity={identity} />
+        ) : (
+          <span aria-hidden="true" className="inline-flex shrink-0 text-[color:var(--text-subtle)]">
+            <MachineKindGlyph kind="desktop" className="icon-xs shrink-0" />
+          </span>
+        )
+      }
+    />
+  )
+}
+
+/**
+ * The project, said inline before the title on a one-line row (owner request
+ * 2026-12-10): the folder glyph in the project's hue and the project's name,
+ * the same two marks the project line of a two-line row draws. The name gives
+ * way first when the row is narrow, so the title keeps most of the line.
+ */
+export function LineProject({ project, dim = false }: { project: FlatProjectLine; dim?: boolean }) {
+  return (
+    <span
+      className={`flex min-w-0 max-w-[40%] shrink items-center gap-1 text-meta ${
+        dim ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-muted)]'
+      }`}
+    >
+      {projectlessScopeOf(project.folderPath) ? (
+        <NoProjectGlyph className="icon-xs shrink-0" />
+      ) : (
+        <FolderTypeIcon className="icon-xs shrink-0" color={project.color} unfiled={project.unfiled} />
+      )}
+      <span className="min-w-0 truncate">{project.name}</span>
+    </span>
+  )
+}

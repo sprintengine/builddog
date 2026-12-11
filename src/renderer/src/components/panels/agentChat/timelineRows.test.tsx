@@ -243,6 +243,28 @@ test('a reply’s right-click menu offers Copy reply and Copy as Markdown beside
   expect(rich[0].html).toContain('<strong>1. Mistakes.</strong>')
 })
 
+test('with words selected, the right-click menu leads with Copy, which copies just them', async () => {
+  const view = await mount(
+    <AssistantTurnBlock entry={steppedReply()} tools={[tool('a'), tool('b')]} decisions={[]} chrome={chrome} />,
+  )
+  const answer = [...view.querySelectorAll('strong')].find((node) => node.textContent === '1. Mistakes.')!
+  document.getSelection()!.selectAllChildren(answer)
+  try {
+    await rightClick(answer)
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
+      'Copy',
+      'Copy reply',
+      'Copy as Markdown',
+    ])
+    await click(menuItem('Copy'))
+    expect(rich).toHaveLength(1)
+    expect(rich[0].text).toContain('1. Mistakes.')
+    expect(rich[0].text).not.toContain('Second')
+  } finally {
+    document.getSelection()!.removeAllRanges()
+  }
+})
+
 test('a message’s right-click menu copies it as Markdown, text alone', async () => {
   const view = await mount(<UserTimelineRow entry={user({ text: 'Fix **it**' })} chrome={chrome} />)
   await rightClick(view.querySelector('strong'))

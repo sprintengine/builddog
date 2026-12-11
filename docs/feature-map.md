@@ -163,6 +163,15 @@ Tests: `src/shared/new-chat-memory.test.ts`, `src/server/agent-setup/new-chat-me
 and the rest sweep in `src/main/automation/workspace-settlement-sweep.ts`. Wire: `chat-lifecycle`
 (`packages/studio-protocol/src/chat-lifecycle.ts`). Tests: `src/main/automation/conversation-lifecycle.test.ts`.
 
+**How the chat list is grouped and how tall its rows are** (By project, By status, By date, By connection, All
+chats; two-line or one-line rows, and what a one-line row shows before its title): the settings in
+`src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatListRowStyle`, `chatLineDetail`), set from
+`src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Appearance; the By connection
+folds in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
+`mobile/src/features/conversations/chatGrouping.ts`. Tests:
+`src/renderer/src/components/workspace/sidebar/connectionSections.test.ts`,
+`src/renderer/src/components/workspace/WorkspaceSidebar.groupChats.test.tsx`.
+
 **Auto compact and self-compaction**: `src/main/conversation-auto-compact.ts` wired in
 `src/server/core/studio-auto-compact.ts`; an agent's own `conversation.compact` in
 `src/main/automation/conversation-self-compact.ts`. The default for chats left unset is Settings ▸ Agents

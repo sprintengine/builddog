@@ -36,7 +36,7 @@ import {
   type ChatListRow,
   type ChatListStale,
 } from "./conversationListLogic";
-import type { ChatGrouping } from "./chatGrouping";
+import type { ChatGrouping, ChatLineDetail, ChatRowStyle } from "./chatGrouping";
 import { keepUnchanged } from "./keepUnchanged";
 import type { FollowUpBehavior } from "./followUp";
 import { createRecentRead } from "./recentRead";
@@ -190,11 +190,18 @@ export interface ChatsValue {
   visitChat: (chat: { deviceId: string; workspaceId: string }, trigger: VisitTrigger, turnEndedAt?: number | null) => void;
   /**
    * How Home groups its chats: newest first (Recent), under their projects,
-   * or by the day they were last written in, as the desktop sidebar's views
-   * do. A setting, not a control on the list: Recent unless chosen in Settings.
+   * by the day they were last written in, or under the desktop or machine
+   * each runs on, as the desktop sidebar's views do. A setting, not a control
+   * on the list: Recent unless chosen in Settings.
    */
   chatGrouping: ChatGrouping;
   setChatGrouping: (grouping: ChatGrouping) => void;
+  /** Whether each chat on Home takes two lines (the default) or one. */
+  chatRowStyle: ChatRowStyle;
+  setChatRowStyle: (style: ChatRowStyle) => void;
+  /** What a one-line row shows before its title: nothing, its project (the default), its connection, or both. */
+  chatLineDetail: ChatLineDetail;
+  setChatLineDetail: (detail: ChatLineDetail) => void;
   /**
    * What a message sent while an agent works does by default: wait for the
    * turn to end, or go into it now. A long press on the send does the other.
@@ -641,6 +648,36 @@ export function ChatsProvider({
     [notesStore],
   );
 
+  const [chatRowStyle, setChatRowStyleState] = useState<ChatRowStyle>("full");
+  const [chatLineDetail, setChatLineDetailState] = useState<ChatLineDetail>("project");
+  useEffect(() => {
+    if (!notesStore) return;
+    let live = true;
+    void notesStore.getChatRowStyle().then((style) => {
+      if (live) setChatRowStyleState(style);
+    });
+    void notesStore.getChatLineDetail().then((detail) => {
+      if (live) setChatLineDetailState(detail);
+    });
+    return () => {
+      live = false;
+    };
+  }, [notesStore]);
+  const setChatRowStyle = useCallback(
+    (style: ChatRowStyle) => {
+      setChatRowStyleState(style);
+      void notesStore?.saveChatRowStyle(style);
+    },
+    [notesStore],
+  );
+  const setChatLineDetail = useCallback(
+    (detail: ChatLineDetail) => {
+      setChatLineDetailState(detail);
+      void notesStore?.saveChatLineDetail(detail);
+    },
+    [notesStore],
+  );
+
   const [followUpBehavior, setFollowUpBehaviorState] = useState<FollowUpBehavior>("steer");
   useEffect(() => {
     if (!notesStore) return;
@@ -960,6 +997,10 @@ export function ChatsProvider({
       visitChat,
       chatGrouping,
       setChatGrouping,
+      chatRowStyle,
+      setChatRowStyle,
+      chatLineDetail,
+      setChatLineDetail,
       followUpBehavior,
       setFollowUpBehavior,
     }),
@@ -989,6 +1030,10 @@ export function ChatsProvider({
       visitChat,
       chatGrouping,
       setChatGrouping,
+      chatRowStyle,
+      setChatRowStyle,
+      chatLineDetail,
+      setChatLineDetail,
       followUpBehavior,
       setFollowUpBehavior,
     ],
