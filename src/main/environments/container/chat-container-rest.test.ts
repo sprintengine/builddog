@@ -190,7 +190,8 @@ test('a chat that its own server no longer lists leaves its container with no ow
     },
     // Another server answers in the container: it never held the chat.
     f000000000000000: { environmentId: 'env-of-another-data-folder', owner: { request: empty } },
-    // A record from before the server was written down: its answer is taken.
+    // A record from before the server was written down: it cannot be told from
+    // another data folder's server, so its container is left as it is.
     '0000000000000001': { environmentId: 'env-in-container', owner: { request: empty } },
     // The chat is settled, and still listed.
     '0000000000000002': {
@@ -218,7 +219,7 @@ test('a chat that its own server no longer lists leaves its container with no ow
   })
   // Just connected: a chat that rests would be kept, but one that is gone is not.
   await rest.check()
-  assert.deepEqual(disowned, ['a000000000000000', '0000000000000001'])
-  assert.deepEqual(stopped, ['a000000000000000', '0000000000000001'])
+  assert.deepEqual(disowned, ['a000000000000000'])
+  assert.deepEqual(stopped, ['a000000000000000'])
   rest.stop()
 })

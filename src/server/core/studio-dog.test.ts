@@ -162,6 +162,9 @@ test('a chat whose CLI is no longer installed is made again on a CLI that is', a
   assert.deepEqual(moved, { ok: true, workspaceId: 'w-2', agentId: 'd', created: true })
   assert.equal(launches[1].cli, 'codex')
   assert.deepEqual(released, [{ workspaceId: 'w-1', agentId: 'd' }])
+  // With neither of his CLIs installed there is nowhere to move him, so he keeps the chat that he has.
+  installed = { 'claude-code': false, codex: false }
+  assert.equal((await dog.ensure()).ok && launches.length, 2)
 })
 
 test('a folder that cannot be made answers unavailable and launches nothing', async () => {

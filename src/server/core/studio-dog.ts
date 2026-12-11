@@ -129,9 +129,14 @@ export function createStudioDog(deps: StudioDogDeps): StudioDog {
     const runsOn = cliOf(chat)
     if (!runsOn) return false
     const wanted = deps.settings().model
-    if (wanted && wanted.cli !== runsOn) return true
+    if (wanted) return wanted.cli !== runsOn
     const installed = await deps.installedClis().catch(() => ({}) as Record<string, boolean | undefined>)
-    return installed[runsOn] === false
+    if (installed[runsOn] !== false) return false
+    // Only to a CLI that is not missing too. With none of his CLIs installed
+    // the default is one that is not there either, and a new chat on it would
+    // be made again at every press.
+    const target = dogDefaultModel(installed).cli
+    return target !== runsOn && installed[target] !== false
   }
 
   let making: Promise<DogChatAnswer> | null = null

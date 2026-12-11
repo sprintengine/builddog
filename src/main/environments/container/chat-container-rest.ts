@@ -147,8 +147,10 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
       // Only the server that the chat was started on can say that it is gone.
       // Another one answering in the container (a data folder named for
       // another release of the app) has never held the chat.
+      // A record from before the id was kept cannot tell the two apart, so its
+      // container is left as it is.
       const startedOn = saved.container?.chat?.environmentId
-      if (startedOn && connection.environmentId !== startedOn) return
+      if (!startedOn || connection.environmentId !== startedOn) return
       deps.log?.(`Stopping ${saved.container!.name}: its chat is no longer on its server, so no chat owns it.`)
       deps.disown(saved.id)
     } else
