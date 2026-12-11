@@ -17,9 +17,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, test } from 'vitest'
 
+import { buildTar } from '../../hosts/wsl-install'
+
 import {
   BUILD_READY_MARKER,
   buildImageFromContextScript,
+  CARRY_READY_MARKER,
+  carriedExtensionsScript,
+  removeCarriedExtensionsScript,
   buildImageScript,
   cloneAddress,
   cloneFolderName,
@@ -190,6 +195,24 @@ test('only names Studio minted are spelled bare in a script', () => {
   // A repository's address is a quoted word, whatever it holds.
   const script = cloneScript({ name: NAME, address: "https://example.com/it's $(here).git", folder: 'x' })
   assert.ok(script.includes(`'https://example.com/it'\\''s $(here).git'`))
+})
+
+test("the desktop's extensions are unpacked in a folder of the container's own, which only that folder's removal touches", async () => {
+  // Docker's stand-in runs the command that it is given inside, here.
+  const dir = fakeBin('carry', { docker: 'eval "inside=\\${$#}"\nPATH=/usr/bin:/bin exec /bin/sh -c "$inside"' })
+  const script = carriedExtensionsScript(NAME)
+  assert.match(script, new RegExp(`^echo ${CARRY_READY_MARKER}\\n`, 'u'))
+  assert.match(script, /exec docker exec -i -u node -e HOME=\/home\/node sprintengine-0123456789abcdef sh -c /u)
+  const tar = buildTar([{ path: 'local.tasks/extension.json', data: Buffer.from('{}'), mode: 0o644 }])
+  const result = await runOnHost(runnerFor(dir), script, { input: tar, timeoutMs: 10_000 })
+  const folder = /^@@carried (\S+)$/mu.exec(result.stdout)?.[1] ?? ''
+  assert.match(folder, /^\/tmp\/builddog-extensions\.[A-Za-z0-9]+$/u, result.stderr)
+  assert.equal(readFileSync(join(folder, 'local.tasks', 'extension.json'), 'utf8'), '{}')
+  rmSync(folder, { recursive: true, force: true })
+  assert.match(removeCarriedExtensionsScript(NAME, folder), /rm -rf -- '\/tmp\/builddog-extensions\.[A-Za-z0-9]+'$/u)
+  assert.throws(() => removeCarriedExtensionsScript(NAME, '/home/node'))
+  assert.throws(() => removeCarriedExtensionsScript(NAME, '/tmp/builddog-extensions.x/../..'))
+  assert.throws(() => carriedExtensionsScript('postgres'))
 })
 
 test('a container is made without capabilities, with its home and the host logins as volumes, on the context it was asked under', () => {

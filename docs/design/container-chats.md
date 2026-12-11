@@ -369,6 +369,37 @@ make it attach to a dead socket, and the chat would not start again. After a rel
 copy, which is read only, so its banner offers Start. A start that fails is
 said. A person's own Connect, or a sign-in, starts it too.
 
+**Extensions.** The container's server hosts its own extensions, as every
+server does, and it is given the desktop's: every installed extension that is
+switched on at the desktop, and that the person approved there or that needs
+no approval (`src/main/environments/container/container-extensions.ts`).
+Nothing is managed for one container on its own, and Settings does not list
+containers. The shell copies the files in when it makes the container, before
+the chat starts, and again each time that it connects to the container, which
+is each time that the container starts after a rest. The container's own
+server installs them through its owner's `extension.install`, from a folder
+that the shell unpacks in the container and removes afterwards, so that it
+digests the files itself. The shell then approves each one there with
+`extension.approve` only when the fingerprint that the container's server
+worked out is the one that the person approved at the desktop, so the
+approval stays bound to those files. A file changed inside the container
+makes the extension wait there, and it runs again once the next start has
+copied the approved files back. An extension that the desktop switched off,
+or that waits there for an approval again, is switched off in the container,
+so that what it stored in the chat is kept for when it comes back. One that
+the desktop uninstalled is uninstalled in the container too, with what it
+stored there. Development folders
+are not carried. The container's server installs a folder under the `local`
+publisher, so an extension that came from a catalogue has its id there under
+`local`, and one whose id only BuildDog's own catalogue may install is not
+carried. A chat that is open while the desktop's extensions change keeps what
+its container has until the container next starts. A pane's "+" menu offers
+the surface panels of the extensions that are switched on in the chat's
+container, and reads them again when they change there. An extension that cannot
+run in the container fails there as a failing extension fails on any server,
+and the chat starts all the same. A paired desktop and the phone read the
+container's own server, so they see the same extensions there.
+
 **Deleting.** Deleting the chat removes its container and its home volume.
 It uses the question that settled chats' worktrees already use: one dialog
 that says what would be lost, then Delete or Cancel. For a container that is
@@ -641,6 +672,13 @@ on (`desktop-server.ts`). When they are off, the tool says so.
   gets. An agent in the container can drive that container's server (the
   known gap below), so it can see what a carried device does there, as it
   can see the chat itself.
+- **The desktop's extensions in a chat's container:** each runs there with
+  the access that the person approved at the desktop, without being asked
+  again, because the container is made by the person's own desktop for the
+  person's own chat. A worker there reaches the container only: its clone,
+  the logins volume and the network, never the desktop's own files. Its
+  approval covers only the files that were approved, which the container's
+  server checks as any server does.
 - **Known gap:** the agent and BuildDog's server run as the same user, so an
   agent can drive its own container's server. The desktop already holds that
   server to what it holds an SSH machine's server to.

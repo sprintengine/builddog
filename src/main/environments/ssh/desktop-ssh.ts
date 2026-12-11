@@ -9,6 +9,9 @@ import { allowMachinePartitions } from '../../browser/guest-policy'
 import { registerSshEnvironmentsIpc } from '../../ipc/ssh-environments-ipc'
 import { ContainerMachines } from '../container/container-machines'
 import { ChatContainers } from '../container/chat-containers'
+import { ContainerExtensions } from '../container/container-extensions'
+import { defaultUserModuleRoot } from '../../modules/user-module-registry'
+import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { containerPlacesNow } from '../container/container-places'
 import { startChatContainerRest, type ChatContainerRestDeps } from '../container/chat-container-rest'
 import { imageForSetUp, type ContainerImage } from '../container/container-image'
@@ -55,6 +58,8 @@ export function createDesktopSsh(deps: {
   server?: ShellServerLink | null
   /** A machine's record went, whoever asked (environment-removals.ts decides what goes with it). */
   onMachineRemoved?(saved: SavedSshEnvironment): void
+  /** The shell's own client of the desktop's server, whose extensions a chat's container is given; null until it connects. */
+  desktopStudio?(): StudioClient | null
 }): DesktopSsh {
   // The first containers kept a sealed agent token and per-request receipts
   // here (one nightly only); neither is read any more, so neither is kept.
@@ -127,14 +132,32 @@ export function createDesktopSsh(deps: {
       void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
     },
   })
+  // The desktop's extensions, carried into each chat's container (container-extensions.ts).
+  const containerExtensions = new ContainerExtensions({
+    desktop: () => deps.desktopStudio?.() ?? null,
+    moduleRoot: defaultUserModuleRoot,
+    machines: sshEnvironments,
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
+    },
+  })
   // A chat's own container, which the server asks for on a chat's behalf.
   const chatContainers = new ChatContainers({
     containers,
     machines: sshEnvironments,
     hostLabel,
+    extensions: containerExtensions,
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
     },
+  })
+  // Each time a chat's container is connected again, started after a rest or
+  // reached after a restart, it is brought to the desktop's extensions as they
+  // are now. One still being made is carried into by ChatContainers, before
+  // its chat starts.
+  sshEnvironments.onConnected((connection) => {
+    const saved = sshEnvironments.get(connection.id)
+    if (isChatContainer(saved) && !saved?.container?.provisioning) void containerExtensions.carry(connection.id)
   })
   registerSshEnvironmentsIpc(ipcMain, sshEnvironments, containers)
   // A chat's container is stopped while its chat rests, and started again when the chat is used.

@@ -12,15 +12,20 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
 
+import { scaffoldModuleProject } from '../../../../packages/extension-sdk/src/scaffold'
 import { CONTAINER_LABEL } from '../../../shared/containers'
+import { extensionAccess, type ExtensionApprovalRecord } from '../../modules/extension-approvals'
+import { toThirdPartyModuleView } from '../../modules/third-party-module-view'
+import { discoverUserModules } from '../../modules/user-module-registry'
 import { SshEnvironments } from '../ssh/ssh-environments'
 import { serverTreeDigest } from '../ssh/ssh-install'
 import { SERVER_BASE, withServerLayer, type ContainerImage } from './container-image'
+import { ContainerExtensions } from './container-extensions'
 import { ContainerMachines } from './container-machines'
 import { mirrorName } from './container-repos'
 
@@ -350,6 +355,119 @@ test.skipIf(!DOCKER_TESTS)(
       write('github.com:\\n    user: someone\\n')
       assert.equal(await containers.gitHubSignedIn({ kind: 'local' }), true)
     } finally {
+      machines.shutdown()
+    }
+  },
+  15 * 60_000,
+)
+
+test.skipIf(!DOCKER_TESTS)(
+  "a container is given the desktop's approved extension, which waits there once its files change, rests while the desktop switches it off, and goes once the desktop uninstalls it",
+  async () => {
+    const { machines, containers } = setup('carry')
+    const tree = serverTreeDigest(join(scratch, 'app', 'out', 'wsl-server'))
+    serverImage = withServerLayer(IMAGE, { version: VERSION, digest: tree })
+    image = serverImage
+    // The desktop's extensions folder: the SDK's surface-panel template, installed from a folder.
+    const project = join(scratch, 'carry-project')
+    const scaffolded = await scaffoldModuleProject({
+      dir: project,
+      templateId: 'surface-panel',
+      id: 'tasks',
+      displayName: 'Tasks',
+      sdkVersion: '0.0.0',
+      templatesRoot: join(ROOT, 'packages', 'extension-sdk', 'templates'),
+    })
+    assert.equal(scaffolded.ok, true, JSON.stringify(scaffolded))
+    const desktopRoot = join(scratch, 'carry-desktop-extensions')
+    cpSync(join(project, 'extension'), join(desktopRoot, 'local.tasks'), { recursive: true })
+    // How the desktop's server lists it once the person approved it, worked out as that server does.
+    const approvals = new Map<string, ExtensionApprovalRecord>()
+    const seen = (await discoverUserModules(desktopRoot, { approvals })).modules[0]!
+    assert.equal(seen.standing.approval.state, 'pending')
+    const fingerprint = seen.standing.approval.state === 'pending' ? seen.standing.approval.fingerprint : ''
+    approvals.set('local.tasks', { fingerprint, access: extensionAccess(seen.extension, seen.standing.verifiedFiles) })
+    let switchedOn = true
+    const desktop = {
+      request: async (method: string) =>
+        method === 'extension.installed'
+          ? {
+              machine: 'mac-mini',
+              modules: (await discoverUserModules(desktopRoot, { approvals })).modules.map((module) =>
+                toThirdPartyModuleView(module),
+              ),
+            }
+          : { modules: [{ id: 'local.tasks', enabled: switchedOn }] },
+    }
+    const logged: string[] = []
+    const carrier = new ContainerExtensions({
+      desktop: () => desktop as never,
+      moduleRoot: () => desktopRoot,
+      machines,
+      log: (message) => logged.push(message),
+    })
+    try {
+      const created = await containers.create({ host: { kind: 'local' }, label: 'carry', clone: null, forChat: true })
+      assert.ok(created.ok, created.ok ? '' : created.message)
+      const name = machines.get(created.id)!.container!.name
+      made.push(name)
+      const owner = await machines.ownerClient(created.id)
+      assert.ok(owner.ok)
+      const tasksThere = async () =>
+        (await owner.client.request('extension.installed', {})).modules.find(
+          (module) => module.manifest.id === 'local.tasks',
+        )
+
+      await carrier.carry(created.id)
+      assert.deepEqual(logged, [])
+      assert.deepEqual((await tasksThere())?.approval, { state: 'approved', fingerprint })
+      const offered = await owner.client.request('extension.contributions', {})
+      assert.ok(
+        offered.extensions.some(
+          (each) =>
+            each.id === 'local.tasks' && each.extension.contributes.panels.some((panel) => panel.ui === 'surface'),
+        ),
+        'its surface panel is offered by the container',
+      )
+      // Nothing is left of the copy that the server installed from.
+      const inside = (command: string) => docker('exec', '-u', 'node', name, 'sh', '-c', command)
+      assert.equal(inside('ls /tmp | grep -c builddog-extensions || true'), '0')
+
+      // A file changed inside the container: it waits there for an approval that it never gets.
+      const folder = '/home/node/.local/share/sprintengine-studio/data/installed-extensions/local.tasks'
+      inside(`echo '// changed' >> "$(find ${folder}/src -type f | head -1)"`)
+      const changed = await tasksThere()
+      assert.equal(changed?.approval.state, 'pending')
+      assert.notEqual(changed?.approval.state === 'pending' ? changed.approval.fingerprint : '', fingerprint)
+
+      // The next start brings back the files that were approved, and the approval holds for them again.
+      await carrier.carry(created.id)
+      assert.deepEqual((await tasksThere())?.approval, { state: 'approved', fingerprint })
+
+      // Switched off on the desktop: it is switched off in the container, and
+      // what it stored in the chat there is kept for when it comes back.
+      const stored = '/home/node/.local/share/sprintengine-studio/data/module-storage/local.tasks'
+      inside(`mkdir -p ${stored} && echo '[]' > ${stored}/tasks.chat.json`)
+      const switchedThere = async () =>
+        (await owner.client.request('extension.list', {})).modules.find((module) => module.id === 'local.tasks')
+          ?.enabled
+      switchedOn = false
+      await carrier.carry(created.id)
+      assert.ok(await tasksThere())
+      assert.equal(await switchedThere(), false)
+      switchedOn = true
+      await carrier.carry(created.id)
+      assert.equal(await switchedThere(), true)
+      assert.equal(inside(`cat ${stored}/tasks.chat.json`), '[]')
+
+      // Uninstalled on the desktop: the container no longer has it.
+      rmSync(join(desktopRoot, 'local.tasks'), { recursive: true, force: true })
+      await carrier.carry(created.id)
+      assert.equal(await tasksThere(), undefined)
+      assert.deepEqual(logged, [])
+    } finally {
+      image = IMAGE
+      for (const id of machines.list().map((entry) => entry.id)) await machines.forget(id).catch(() => undefined)
       machines.shutdown()
     }
   },

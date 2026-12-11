@@ -327,6 +327,34 @@ export function execSessionScript(name: string, options: { context?: string | nu
   ].join('\n')
 }
 
+/** The line that the carry's script prints once it has read all of itself, before the archive is sent. */
+export const CARRY_READY_MARKER = '@@CARRY_READY'
+
+/**
+ * Unpack the desktop's extensions, sent on stdin as a tar, into a new folder
+ * in the container, as the image's user, for its server to install them
+ * from. Prints `@@carried <folder>`.
+ */
+export function carriedExtensionsScript(name: string, context: string | null = null): string {
+  const checked = checkName(name)
+  const inside = [
+    'dir="$(mktemp -d /tmp/builddog-extensions.XXXXXX)" || exit 3',
+    'tar -x -C "$dir" || { rm -rf "$dir"; exit 4; }',
+    'echo "@@carried $dir"',
+  ].join('\n')
+  return [
+    `echo ${CARRY_READY_MARKER}`,
+    `exec ${dockerCommand(context)} exec -i -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} ${checked} sh -c ${shellQuote(inside)}`,
+  ].join('\n')
+}
+
+/** Remove the folder that `carriedExtensionsScript` unpacked into, once the server has installed from it. */
+export function removeCarriedExtensionsScript(name: string, dir: string, context: string | null = null): string {
+  // not-copy: The folder is one that the carry's own script printed, so only a programming mistake reaches this.
+  if (!/^\/tmp\/builddog-extensions\.[A-Za-z0-9]+$/u.test(dir)) throw new Error(`Not a carried folder: ${dir}`)
+  return `${dockerCommand(context)} exec -u ${CONTAINER_USER} ${checkName(name)} rm -rf -- ${shellQuote(dir)}`
+}
+
 /**
  * Remove a container, only when it carries Studio's label: anything else on
  * the host is never touched. Docker must answer first: a container is called
