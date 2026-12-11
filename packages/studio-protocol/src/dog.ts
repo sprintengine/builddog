@@ -32,8 +32,6 @@ export type DogSettings = {
   messageChats: boolean | null
   /** Stop other chats' turns, and put chats away, without asking. */
   stopChats: boolean | null
-  /** Merge pull requests without asking. */
-  mergePullRequests: boolean | null
 }
 
 /** Where Dog's chat is on the Studio that answered, and whether this call made it. */
@@ -50,8 +48,7 @@ export type StudioDogMethodMap = {
 
 export type StudioDogMethod = keyof StudioDogMethodMap
 
-const DOG_OWNER =
-  "Dog sees and runs the owner's agents, sends to their chats and may merge their pull requests, so only the owner opens him."
+const DOG_OWNER = "Dog sees and runs the owner's agents and sends to their chats, so only the owner opens him."
 
 export const STUDIO_DOG_METHODS: StudioMethodTable<StudioDogMethodMap> = {
   'dog.chat': {

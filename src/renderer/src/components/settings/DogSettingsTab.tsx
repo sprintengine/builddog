@@ -34,7 +34,6 @@ const SWITCH_LABELS: ReadonlyArray<[DogSwitch, string]> = [
   ['startAgents', words.startAgents],
   ['messageChats', words.messageOtherChats],
   ['stopChats', words.stopChats],
-  ['mergePullRequests', words.mergePullRequests],
 ]
 
 export function DogSettingsTab(): JSX.Element {
@@ -112,7 +111,6 @@ function effectiveNulls(settings: DogSettings | undefined): DogSettings {
     startAgents: null,
     messageChats: null,
     stopChats: null,
-    mergePullRequests: null,
     ...settings,
   }
 }
