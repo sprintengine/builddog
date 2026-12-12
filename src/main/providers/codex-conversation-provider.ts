@@ -91,10 +91,14 @@ const CHILD_MESSAGE_CHARS = 32 * 1024
 // being asked before it goes with the mentions as text alone.
 const SKILLS_WAIT_MS = 5_000
 // Who this app is to Codex. The experimental API is what Codex's own clients
-// run on, and the surface its newer items are reported through.
+// run on, and the surface its newer items are reported through. A command
+// that Codex wants only a person to approve reaches a client that says it
+// shows those to a person (`requiredHumanApproval`). Codex rejects the command
+// outright for any other client. The card that such a command raises is
+// marked so that nothing answers it but the person.
 const CODEX_INITIALIZE = {
   clientInfo: { name: 'sprintengine_studio', title: STUDIO_PRODUCT_NAME, version: '1.0.0' },
-  capabilities: { experimentalApi: true },
+  capabilities: { experimentalApi: true, requiredHumanApproval: true },
 }
 // How long the read of the account's usage limits at start may take before it
 // is let go. It never holds a turn up; the pushes that follow replace it.
