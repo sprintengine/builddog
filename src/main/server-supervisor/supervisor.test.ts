@@ -237,8 +237,8 @@ test('retry leaves FAILED with the counters reset', async () => {
   assert.equal(stateOf(supervisor).kind, 'ready')
 })
 
-test('three unanswered pings mean a hung server: it is killed, then restarted', async () => {
-  const { supervisor, fake } = setup()
+test('a minute without any pong means a hung server: it is noted once, then killed and restarted', async () => {
+  const { supervisor, fake, logged } = setup()
   supervisor.start()
   const hung = fake.latest()
   ready(hung)
@@ -250,8 +250,11 @@ test('three unanswered pings mean a hung server: it is killed, then restarted', 
     hung.say({ t: 'pong', seq: ping.seq, loopLagMs: 3, rssMb: 70 })
   }
   assert.equal(supervisor.health.rssMb, 70)
-  // Then silence.
-  await vi.advanceTimersByTimeAsync(20_000)
+  // Then silence. Before the minute is up the server is only noted as slow, once.
+  await vi.advanceTimersByTimeAsync(55_000)
+  assert.equal(hung.killed, false)
+  assert.equal(logged.filter((line) => line.includes('slow to answer')).length, 1)
+  await vi.advanceTimersByTimeAsync(5_000)
   assert.equal(hung.killed, true)
   await vi.advanceTimersByTimeAsync(0)
   assert.equal(supervisor.state.kind, 'backoff')
@@ -290,8 +293,41 @@ test('a server that exits during the wake grace leaves the watchdog on for the n
   assert.equal(fake.children.length, 2)
   const hung = fake.latest()
   ready(hung)
-  await vi.advanceTimersByTimeAsync(40_000)
+  await vi.advanceTimersByTimeAsync(60_000)
   assert.equal(hung.killed, true)
+})
+
+test('a server that answers every ping late is alive and is never killed', async () => {
+  const { supervisor, fake } = setup()
+  supervisor.start()
+  const slow = fake.latest()
+  ready(slow)
+  // Each pong arrives only after the next ping has gone out, so it answers an older ping.
+  for (let i = 0; i < 30; i++) {
+    await vi.advanceTimersByTimeAsync(5_000)
+    const pings = slow.sent.filter((frame): frame is Extract<SupervisorToServer, { t: 'ping' }> => frame.t === 'ping')
+    const older = pings.at(-2)
+    if (older) slow.say({ t: 'pong', seq: older.seq, loopLagMs: 4_000, rssMb: 70 })
+  }
+  assert.equal(slow.killed, false)
+  assert.equal(supervisor.state.kind, 'ready')
+})
+
+test('an interval in which the main process itself stalled is not held against the server', async () => {
+  // Every ping tick fires two seconds late, as it does when the main process is the one stuck.
+  let stalledMs = 0
+  const { supervisor, fake } = setup({ now: () => Date.now() + stalledMs })
+  supervisor.start()
+  const child = fake.latest()
+  ready(child)
+  for (let i = 0; i < 30; i++) {
+    stalledMs += 2_000
+    await vi.advanceTimersByTimeAsync(5_000)
+  }
+  assert.equal(child.killed, false)
+  // Once the main process runs on time again, the server's silence counts.
+  await vi.advanceTimersByTimeAsync(60_000)
+  assert.equal(child.killed, true)
 })
 
 test('a quit while ready drains within the budget and reports each leg', async () => {

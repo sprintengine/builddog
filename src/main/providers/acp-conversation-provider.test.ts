@@ -37,6 +37,7 @@ import type { ConversationCommandCatalog } from '../../shared/conversation/comma
 import { conversationCommandsFor, onConversationCommandsChanged } from '../conversation-commands/registry'
 import { projectConversation } from '../../../packages/conversation-timeline/src/conversationProjection'
 import { deriveTodoProgress } from '../../../packages/conversation-timeline/src/todoProgress'
+import { inferAgentFailure } from '../../../packages/conversation-timeline/src/agentFailure'
 
 // A separate process speaks JSON-RPC over real stdio, including agent-to-client
 // permission and file requests. No installed CLI or network is needed in CI.
@@ -53,10 +54,12 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(m.method==='initialize'){require('node:fs').writeFileSync('client-capabilities.json',JSON.stringify(p.clientCapabilities))}
  // AGY_VERSION: the version Antigravity's handshake names itself with; AGY_VERSION_RAW: the whole string, in any form.
  if(m.method==='initialize'&&(process.env.AGY_VERSION||process.env.AGY_VERSION_RAW))return result(m.id,{protocolVersion:1,agentInfo:{name:'Antigravity ACP Server',version:process.env.AGY_VERSION_RAW??'agy_acp_server_'+process.env.AGY_VERSION},agentCapabilities:{loadSession:true},authMethods:[]});
- if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.DELETES?{delete:{}}:{})}},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
+ if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.DELETES?{delete:{}}:{})},...(process.env.AUTH_STATUS?{auth:{status:{}}}:{})},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
  if(m.method==='session/load'&&p.sessionId==='gone')return send({id:m.id,error:{code:-32002,message:'Resource not found'}});
  if(m.method==='session/load'&&require('node:fs').existsSync('busy-session'))return send({id:m.id,error:{code:-32603,message:'Internal error',data:{details:'rate limit reached'}}});
  if((m.method==='session/new'||m.method==='session/load')&&require('node:fs').existsSync('fail-session'))return send({id:m.id,error:{code:-32603,message:'session store unavailable'}});
+ // AUTH_STATUS: the state the agent reports when asked whether it is signed in.
+ if(m.method==='auth/status')return result(m.id,{state:process.env.AUTH_STATUS});
  // AUTH_REQUIRED: as Antigravity answers every request before it is signed in.
  if(process.env.AUTH_REQUIRED&&m.method.startsWith('session/'))return send({id:m.id,error:{code:-32000,message:'Authentication required'}});
  // AGY_MODELS: a session with a model option and, beside it, a separate thinking level option. The ids are stand-ins, not Antigravity's own.
@@ -84,6 +87,10 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(m.method==='session/prompt'&&p.prompt[0].text==='no models'){update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'',options:[]}]});return result(m.id,{stopReason:'end_turn'})}
  // 'later models': the turn ends, and the agent's model option changes after it, while the chat sits idle.
  if(m.method==='session/prompt'&&p.prompt[0].text==='later models'){result(m.id,{stopReason:'end_turn'});setTimeout(()=>update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-four',name:'Model Four'}]}]}),50);return}
+ // 'title': the agent names the session mid-turn. 'later title': it names it once the turn has ended, then
+ // sends an update with metadata and no title, as OpenCode does for its goal, and the same title again.
+ if(m.method==='session/prompt'&&p.prompt[0].text==='title'){update({sessionUpdate:'session_info_update',title:'Fix the login form'});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ok'}});return result(m.id,{stopReason:'end_turn'})}
+ if(m.method==='session/prompt'&&p.prompt[0].text==='later title'){result(m.id,{stopReason:'end_turn'});setTimeout(()=>{update({sessionUpdate:'session_info_update',title:'Rename the build step'});update({sessionUpdate:'session_info_update',title:null,_meta:{goal:'ship'}});update({sessionUpdate:'session_info_update',title:'Rename the build step'})},50);return}
  if(m.method==='session/prompt'&&p.prompt[0].text==='new models'){update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-three',name:'Model Three'}]}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ok'}});return result(m.id,{stopReason:'end_turn'})}
  if(m.method==='session/cancel'){if(process.env.IGNORE_CANCEL)return;if(prompt)result(prompt,{stopReason:'cancelled'});prompt=null;return}
  if(m.method!=='session/prompt')return result(m.id,{});
@@ -1362,6 +1369,28 @@ test("an Antigravity chat that is not signed in fails at once with the agent's o
   await expect(pending).rejects.toThrow('agy acp --login')
 })
 
+test('an ACP agent that says it is signed out fails at the start with how to sign in, before a session opens', async () => {
+  const pending = fixture(false, undefined, { AUTH_STATUS: 'unauthenticated' })
+  await expect(pending).rejects.toThrow('Test agent is not signed in. Configure test agent.')
+  // A shipped agent's words read as a sign-in failure, so the turn card offers its sign-in.
+  const cursor = await presetFixture('cursor-agent', 'none', { AUTH_STATUS: 'unauthenticated' }).catch(
+    (error: Error) => error,
+  )
+  expect(inferAgentFailure((cursor as Error).message, undefined).kind).toBe('auth_expired')
+  // Signed in, or a state the protocol may add later, starts as before.
+  for (const state of ['authenticated', 'not_required', 'unknown', 'expired']) {
+    const f = await fixture(false, undefined, { AUTH_STATUS: state })
+    try {
+      expect(
+        f.started.map((event) => event.type),
+        state,
+      ).toEqual(['session_started'])
+    } finally {
+      await f.cleanup()
+    }
+  }
+})
+
 test('ACP gives OpenCode bypass as an allow-everything permission rule, and none leaves its config alone', async () => {
   const f = await presetFixture('opencode-agent', 'bypass')
   try {
@@ -1501,6 +1530,28 @@ test('a model list the agent changes while the chat is idle is said at once, on 
     while (!outside.length && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
     expect(outside.map((event) => [event.type, event.payload?.capabilities])).toEqual([
       ['session_updated', { models: [{ id: 'model-four', label: 'Model Four' }] }],
+    ])
+    expect(outside[0]?.payload?.turnId, 'between turns').toBeUndefined()
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("an agent's title for its session becomes the chat's generated title, with the turn or between turns", async () => {
+  const outside: ConversationEvent[] = []
+  const f = await fixture(false, undefined, {}, {}, { onSessionEvent: (event) => outside.push(event) })
+  try {
+    const titled = (await turn(f, 'title')).filter((event) => event.payload?.conversationTitle)
+    expect(titled.map((event) => [event.type, event.payload?.conversationTitle, event.payload?.titleSource])).toEqual([
+      ['session_updated', 'Fix the login form', 'generated'],
+    ])
+    await turn(f, 'later title')
+    const deadline = Date.now() + 2000
+    while (!outside.length && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
+    // Give the update without a title and the repeat time to arrive: neither is said.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(outside.map((event) => [event.type, event.payload?.conversationTitle, event.payload?.titleSource])).toEqual([
+      ['session_updated', 'Rename the build step', 'generated'],
     ])
     expect(outside[0]?.payload?.turnId, 'between turns').toBeUndefined()
   } finally {

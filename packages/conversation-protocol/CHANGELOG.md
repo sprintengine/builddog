@@ -12,6 +12,9 @@
 
 ### Added
 
+- **A failure kind for a model that cannot be used.** `model_unavailable` is a
+  turn that failed because the model that the chat asked for does not exist or
+  the account cannot use it. A reader built before it reads it as `unknown`.
 - **A notice for a chat that a restart stopped.** `ConversationUsageLimitNotice`
   has an optional `reason`. `restart` is a chat that was working when its
   desktop last stopped or crashed, which the desktop sends on at `resumeAt`;

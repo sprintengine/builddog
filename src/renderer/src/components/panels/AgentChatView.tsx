@@ -116,7 +116,14 @@ import {
 } from './agentChat/conversationProjection'
 import { rememberSentAttachment } from './agentChat/storedAttachments'
 import { deriveConversationTimelineRows } from './agentChat/conversationTimeline'
-import { LOST_REQUEST, sendRecoveringSession, sessionWasLost } from './agentChat/sessionRecovery'
+import {
+  LOST_REQUEST,
+  sendRecoveringSession,
+  sessionWasLost,
+  settleLostSession,
+  steerRecoveringSession,
+  turnWasLost,
+} from './agentChat/sessionRecovery'
 import {
   createConversationProjectionState,
   syncConversationProjection,
@@ -1182,16 +1189,30 @@ function ConversationChatBodyAt({
   }, [conversation?.providerId, fetchProviderCatalog, modelSwitch, hostEngine])
 
   const projectionStateRef = useRef(createConversationProjectionState())
-  const { projection, structureRevision } = useMemo(() => {
+  const { projection: syncedProjection, structureRevision } = useMemo(() => {
     const state = syncConversationProjection(projectionStateRef.current, events, userTurns)
     projectionStateRef.current = state
     return { projection: state.projection, structureRevision: state.structureRevision }
   }, [events, userTurns])
+  // The last sequence number in the log as this view holds it, and the one at
+  // which the view found its session lost (a server restart took it). A turn
+  // still shown as running then runs nowhere, and a request still open there
+  // waits for nothing, so neither holds the composer or the queue.
+  const lastEventSeq = events.findLast((event) => event.seq !== undefined)?.seq ?? 0
+  const lastEventSeqRef = useRef(lastEventSeq)
+  lastEventSeqRef.current = lastEventSeq
+  const [lostThroughSeq, setLostThroughSeq] = useState<number | null>(null)
+  const lostTurn =
+    (syncedProjection.activeTurn || syncedProjection.awaitingApproval) && turnWasLost(lostThroughSeq, lastEventSeq)
+  const projection = useMemo(
+    () => (lostTurn ? settleLostSession(syncedProjection) : syncedProjection),
+    [syncedProjection, lostTurn],
+  )
   // The transcript's shape — its turns, requests and messages — without the
   // words streaming into the latest reply. What is derived from the shape is
   // computed when it changes, not on every token.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const shapeEntries = useMemo(() => projection.entries, [structureRevision])
+  const shapeEntries = useMemo(() => projection.entries, [structureRevision, lostTurn])
   const shape = useMemo(() => transcriptShape(shapeEntries), [shapeEntries])
 
   // A sent picture's bytes stay with the local turn only until the transcript
@@ -1784,14 +1805,18 @@ function ConversationChatBodyAt({
   // The session this view holds is gone where it ran: forget it, so the next
   // send starts the chat's session again. A view that cannot start a session
   // (a paired machine's chat) keeps the one it has.
+  const dropLostSession = useCallback(() => {
+    if (sessionId) lostSessionIds.current.add(sessionId)
+    setSession(null)
+    setLostThroughSeq(lastEventSeqRef.current)
+  }, [sessionId])
   const forgetLostSession = useCallback(
     (result: { ok: boolean; code?: unknown; message?: unknown }): boolean => {
       if (!transport.capabilities.startSession || !sessionWasLost(result)) return false
-      if (sessionId) lostSessionIds.current.add(sessionId)
-      setSession(null)
+      dropLostSession()
       return true
     },
-    [transport, sessionId],
+    [transport, dropLostSession],
   )
 
   // Change the tool-permission preset. The agent record is the durable seed (it
@@ -2000,7 +2025,7 @@ function ConversationChatBodyAt({
           restart: async () => {
             // A view that cannot start one (a paired machine's chat) keeps the one it has.
             if (!transport.capabilities.startSession) return null
-            setSession(null)
+            dropLostSession()
             return startSession()
           },
         })
@@ -2062,6 +2087,7 @@ function ConversationChatBodyAt({
     [
       ensureSession,
       startSession,
+      dropLostSession,
       pending,
       recordUserMessage,
       startupSince,
@@ -2808,18 +2834,28 @@ function ConversationChatBodyAt({
       setUserTurns((current) => current.filter((entry) => entry.id !== localTurnId))
       putBackQueued(turn)
     }
+    const outgoing = {
+      message: text,
+      localTurnId,
+      skills: metadata.skillIds.map((id) => ({ id })),
+      mentions: metadata.mentions,
+      ...(files.length > 0 ? { files } : {}),
+      mode: conversationMode,
+      reasoningEffort,
+      ...(turn.attachments.length > 0 ? { attachments: turn.attachments } : {}),
+    }
     try {
-      const result = await transport.send({
+      // A server that restarted no longer holds the session or its turn: the
+      // chat's session starts again and the message goes as a turn of its own.
+      const result = await steerRecoveringSession({
         sessionId,
-        message: text,
-        localTurnId,
-        skills: metadata.skillIds.map((id) => ({ id })),
-        mentions: metadata.mentions,
-        ...(files.length > 0 ? { files } : {}),
-        mode: conversationMode,
-        reasoningEffort,
-        ...(turn.attachments.length > 0 ? { attachments: turn.attachments } : {}),
-        steer: true,
+        steer: (onSession) => transport.send({ ...outgoing, sessionId: onSession, steer: true }),
+        send: (onSession, commandId) => transport.send({ ...outgoing, sessionId: onSession, commandId }),
+        restart: async () => {
+          if (!transport.capabilities.startSession) return null
+          dropLostSession()
+          return startSession()
+        },
       })
       if (!result.ok) {
         forgetLostSession(result)

@@ -203,6 +203,13 @@ export function presentAgentFailure(
         sentence: 'It is busy right now. Retry in a moment.',
         actions: retry,
       }
+    case 'model_unavailable':
+      return {
+        kind: failure.kind,
+        title: 'This model is not available',
+        sentence: 'Pick another model for this chat, then retry.',
+        actions: retry,
+      }
     case 'context_full':
       return {
         kind: failure.kind,
@@ -222,6 +229,14 @@ export function presentAgentFailure(
         kind: failure.kind,
         title: `macOS kept ${agent} out of this folder`,
         sentence: `${MACOS_PRIVACY_FOLDER_MARK} Allow it in System Settings › Privacy & Security › Files and Folders.`,
+        actions: retry,
+      }
+    case 'auto_mode_unchecked':
+      return {
+        kind: failure.kind,
+        title: 'Auto mode could not check some actions',
+        sentence:
+          'Its safety check gave no answer, so they were refused rather than run unchecked. Retry, or switch the chat to Manual to approve them yourself.',
         actions: retry,
       }
     default:

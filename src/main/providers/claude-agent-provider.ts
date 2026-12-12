@@ -158,6 +158,7 @@ import type {
   MockAdapterSteerInput,
   MockAdapterTurnInput,
   ConversationProviderSteerResult,
+  ConversationChildEndReason,
   ConversationDisposeOptions,
   ConversationProviderSideQuestionInput,
   ConversationToolHooks,
@@ -280,6 +281,27 @@ type ActiveTurn = {
   queue: PushStream<ConversationEvent>
 }
 
+// Why a child ended, for the line that the log keeps about it: what the
+// runtime asks for, and what the adapter decides on its own.
+type ChildEndReason =
+  ConversationChildEndReason | 'runtime-asked' | 'stop-unanswered' | 'rewind' | 'handoff' | 'cli-exited'
+
+// not-copy-block: these words go only to the server's log, which no window shows.
+const CHILD_END_WORDS: Record<ChildEndReason, string> = {
+  idle: 'it was idle',
+  rest: 'the chat was put to rest',
+  'setting-changed': 'a setting changed',
+  'session-stopped': 'the session was stopped',
+  shutdown: 'the server is shutting down',
+  revert: "the chat's files were reverted",
+  'start-failed': 'the session did not start',
+  'runtime-asked': 'the runtime asked',
+  'stop-unanswered': 'it did not answer a stop',
+  rewind: 'the chat was rewound',
+  handoff: 'the chat was handed off',
+  'cli-exited': 'the CLI exited by itself',
+}
+
 type SessionState = {
   sessionId: string
   workspaceId: string
@@ -339,6 +361,8 @@ type SessionState = {
   inputQueue: PushStream<SDKUserMessage> | null
   abort: AbortController | null
   childPid: number | null
+  // How the live child exited, once it has: read when the CLI ends by itself.
+  childExit: { code: number | null; signal: NodeJS.Signals | null } | null
   spawnedAt: number | null
   turn: ActiveTurn | null
   // Claude Code can hold several permission callbacks open at once (parallel
@@ -746,7 +770,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const query = state.query
     if (!query) return
     void acknowledged.then((answered) => {
-      if (!answered && state.query === query) disposeChild(state)
+      if (!answered && state.query === query) disposeChild(state, 'stop-unanswered')
     })
   }
 
@@ -764,8 +788,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     }
   }
 
-  function disposeChild(state: SessionState): boolean {
+  function disposeChild(state: SessionState, reason: ChildEndReason): boolean {
     const hadChild = state.query !== null
+    if (hadChild) logChildEnd(state, reason)
     stopTrackedSubagents(state)
     stopTrackedTasks(state)
     stopTrackedWorkflows(state)
@@ -796,6 +821,27 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     if (state.projectCommands) removeSkillPlugin(state.projectCommands.dir)
     state.projectCommands = null
     return hadChild
+  }
+
+  // One line in the log each time a child ends, with why and with the
+  // background work that ended with it, so that a loss of that work can be
+  // traced to its cause. It carries no message content, prompts or paths.
+  function logChildEnd(state: SessionState, reason: ChildEndReason): void {
+    let agents = 0
+    for (const agent of state.subagents.values()) if (agent.background) agents++
+    let shells = 0
+    for (const tracked of state.tasks.values()) if (tracked.background) shells++
+    // not-copy: this goes only to the server's log, which no window shows.
+    const exit =
+      reason !== 'cli-exited'
+        ? ''
+        : state.childExit
+          ? ` with exit code ${state.childExit.code ?? 'none'} and signal ${state.childExit.signal ?? 'none'}`
+          : ' before its exit code was known'
+    console.info(
+      `[claude-agent] The agent process of session ${state.sessionId} ended because ${CHILD_END_WORDS[reason]}${exit}. ` +
+        `${agents} background agents and ${shells} background shells or monitors were running in it.`,
+    )
   }
 
   // Background agents run inside the child: when it goes, they go with it. Say
@@ -916,7 +962,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     })
     if (state.query !== query) return
     if (!moved) {
-      disposeChild(state)
+      disposeChild(state, 'setting-changed')
       return
     }
     if (target !== undefined) {
@@ -968,7 +1014,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         // runs a session of its own nobody recorded. The next send starts a
         // child on the session as it was.
         if (forking && message.type === 'result' && state.resumeAt === null) {
-          disposeChild(state)
+          disposeChild(state, 'rewind')
           return
         }
       }
@@ -998,7 +1044,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
             }),
           ])
         }
-        disposeChild(state)
+        disposeChild(state, 'cli-exited')
         state.onChildExited?.()
       }
     }
@@ -1113,7 +1159,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // session, so the conversation continues rather than restarting.
     // One with background work in it was moved instead, or replaced, by
     // reconcilePresetWhileBusy before the turn came here.
-    if (state.query && !childHonorsPreset(state) && !backgroundWorkRunning(state)) disposeChild(state)
+    if (state.query && !childHonorsPreset(state) && !backgroundWorkRunning(state))
+      disposeChild(state, 'setting-changed')
     // A child still registering its servers is not ready for a message yet.
     if (state.query) return state.spawning ?? Promise.resolve()
     // Two callers racing past the check above would each stage a plugin folder
@@ -1242,6 +1289,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // marked stopped by the person, which its own resume then refuses. A
       // Claude Code older than the option ignores it and kills them as before.
       perTaskStopAffordance: true,
+      // Where auto mode's safety check cannot run, the call comes to canUseTool
+      // as an approval card instead of being refused. Refused, a run that met
+      // one ends in an error. Every chat asks: nothing tells a chat that
+      // nobody watches apart, and a scheduled run's or an agent's chat already
+      // waits on its cards for a person like any other.
+      askWhenAutoModeCannotCheck: true,
       permissionMode,
       // Every child may be switched into bypass while it runs: the CLI takes
       // `setPermissionMode('bypassPermissions')` only from a child started with
@@ -1493,7 +1546,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         return
       }
     }
-    disposeChild(state)
+    disposeChild(state, 'setting-changed')
   }
 
   // The SDK would put these on the child's command line, one `--mcp-config`
@@ -1615,7 +1668,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     if (state.query !== query) return
     if (moved) state.cliMode = target ?? 'default'
     else if (!backgroundWorkRunning(state)) {
-      disposeChild(state)
+      disposeChild(state, 'setting-changed')
       await ensureQuery(state)
     }
   }
@@ -1652,7 +1705,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       }
     }
     if (backgroundWorkRunning(state)) waiting.push(copy.main.providers.claudeAgentProvider.theProjectsChangedCommands)
-    else disposeChild(state)
+    else disposeChild(state, 'setting-changed')
   }
 
   // Move the live child to another chat mode over the control channel rather
@@ -1703,6 +1756,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       defaultToNo?: boolean
       suppressAlwaysAllowRule?: boolean
       matchedAskRule?: unknown
+      autoModeUnchecked?: true
     },
   ): Promise<PermissionResult> {
     // Bypass means no approval cards, subagents included. The CLI still asks
@@ -1717,7 +1771,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // bypassing holds whatever that child still asks about. A child whose own
     // settings refused bypass runs in a mode that asks on purpose: while the
     // chat is on Bypass, what it asks goes to the person, and the runtime does
-    // not answer it as Bypass either (`mustAsk`).
+    // not answer it as Bypass either (`mustAsk`). Nor does any mode answer a
+    // call that auto mode's safety check could not judge: the person does, for
+    // that call alone, so no "always allow" is offered for it.
+    const autoModeUnchecked = permissionContext?.autoModeUnchecked === true
     const bypassable =
       !(state.bypassRefused && state.permissionPreset === 'bypass') &&
       state.mode !== 'plan' &&
@@ -1725,7 +1782,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       toolName !== 'AskUserQuestion' &&
       toolName !== 'ExitPlanMode' &&
       !permissionContext?.defaultToNo &&
-      !permissionContext?.matchedAskRule
+      !permissionContext?.matchedAskRule &&
+      !autoModeUnchecked
     if (bypassable && state.childPreset === 'bypass' && state.permissionPreset === 'bypass')
       return { behavior: 'allow', updatedInput: toolInput }
     // A tool that fires after the turn's `result` (e.g. once a background
@@ -1754,7 +1812,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       cwd: state.workspaceRoot,
       ...(permissionContext?.agentID ? { originAgentId: permissionContext.agentID } : {}),
       ...(permissionContext?.defaultToNo ? { defaultToNo: true } : {}),
-      ...(permissionContext?.suppressAlwaysAllowRule ? { suppressAlwaysAllowRule: true } : {}),
+      ...(permissionContext?.suppressAlwaysAllowRule || autoModeUnchecked ? { suppressAlwaysAllowRule: true } : {}),
       // What bypass would still have asked (a safety check, the person's own
       // ask rule, anything in plan or ask mode): no mode answers it for them.
       ...(bypassable ? {} : { mustAsk: true }),
@@ -1892,6 +1950,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         inputQueue: null,
         abort: null,
         childPid: null,
+        childExit: null,
         spawnedAt: null,
         turn: null,
         pendingPermissions: new Map(),
@@ -1968,7 +2027,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           } else if (backgroundWorkRunning(state)) {
             waiting.push(copy.main.providers.claudeAgentProvider.theNewEffort)
           } else {
-            disposeChild(state)
+            disposeChild(state, 'setting-changed')
             state.reasoningEffort = input.reasoningEffort
           }
         }
@@ -1980,7 +2039,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           else if (nextMode === 'default' && backgroundWorkRunning(state))
             waiting.push(copy.main.providers.claudeAgentProvider.defaultMode)
           else {
-            disposeChild(state)
+            disposeChild(state, 'setting-changed')
             state.mode = nextMode
           }
         }
@@ -1990,7 +2049,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
             waiting.push(copy.main.providers.claudeAgentProvider.theAttachedSkills)
             skillsWaiting = true
           } else {
-            disposeChild(state)
+            disposeChild(state, 'setting-changed')
             state.skillIds = skillIds
           }
         }
@@ -2202,7 +2261,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       const nextMode = ownSdkMode(state)
       const target = sdkPermissionMode(state)
       if (target === undefined && childIsIdle(state)) {
-        disposeChild(state)
+        disposeChild(state, 'setting-changed')
         return { ok: true }
       }
       const query = state.query
@@ -2227,7 +2286,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         state.childPreset = null
         state.childMode = null
         if (childIsIdle(state)) {
-          disposeChild(state)
+          disposeChild(state, 'setting-changed')
           return { ok: true }
         }
         // A LOOSER mode is in force at once all the same: the child still
@@ -2323,7 +2382,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       try {
         await state.query.setModel(input.nextModelId === CONVERSATION_DEFAULT_MODEL_ID ? undefined : input.nextModelId)
       } catch {
-        if (childIsIdle(state)) disposeChild(state)
+        if (childIsIdle(state)) disposeChild(state, 'setting-changed')
       }
       return { ok: true, ...(notice ? { notice } : {}) }
     },
@@ -2359,7 +2418,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       if (state.turn) return { ok: false, message: copy.main.providers.claudeAgentProvider.stopTheRunningTurnBefore }
       if (input.cursor && !input.cursor.at)
         return { ok: false, message: copy.main.providers.claudeAgentProvider.claudeCodeDidNotRecord }
-      disposeChild(state)
+      disposeChild(state, 'rewind')
       state.providerSessionId = input.cursor?.sessionId ?? null
       state.resumeAt = input.cursor?.at ?? null
       state.lastChainUuid = input.cursor?.at ?? null
@@ -2387,7 +2446,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           ok: false,
           message: copy.main.providers.claudeAgentProvider.workThisChatStartedIs,
         }
-      disposeChild(state)
+      disposeChild(state, 'handoff')
       state.providerSessionId = null
       state.resumeAt = null
       state.lastChainUuid = null
@@ -2413,11 +2472,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       }
     },
 
-    stopSession(input: MockAdapterSessionInput) {
+    stopSession(input: MockAdapterSessionInput, options?: { reason?: ConversationChildEndReason }) {
       const state = sessions.get(input.sessionId)
       if (!state) return []
       state.spawnGeneration += 1
-      disposeChild(state)
+      disposeChild(state, options?.reason ?? 'session-stopped')
       sessions.delete(input.sessionId)
       return [eventFor(state, 'session_closed')]
     },
@@ -2573,7 +2632,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       return { ok: true, breakdown }
     },
 
-    disposeChildProcess(sessionId: string, _options?: ConversationDisposeOptions): boolean {
+    disposeChildProcess(sessionId: string, options?: ConversationDisposeOptions): boolean {
       const state = sessions.get(sessionId)
       if (!state) return false
       // A child still being spawned is called off, so it cannot outlive a
@@ -2581,13 +2640,13 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       const spawning = state.spawning !== null
       if (spawning) state.spawnGeneration += 1
       if (state.query === null) return spawning
-      return disposeChild(state)
+      return disposeChild(state, options?.reason ?? 'runtime-asked')
     },
 
     async disposeAll(): Promise<void> {
       for (const state of sessions.values()) {
         state.spawnGeneration += 1
-        disposeChild(state)
+        disposeChild(state, 'shutdown')
       }
       await Promise.all(removals)
     },
@@ -3105,12 +3164,15 @@ function withoutLaunchToken(env: Record<string, string | undefined>): NodeJS.Pro
 function spawnTrackedChild(state: SessionState, start: () => ChildProcess, now: () => number): SpawnedProcess {
   const child = start()
   state.childPid = child.pid ?? null
+  state.childExit = null
   state.spawnedAt = now()
   child.stderr?.on('data', (data: Buffer) => {
     state.stderrTail = `${state.stderrTail}${data.toString()}`.slice(-4000)
   })
-  child.once('exit', () => {
-    if (state.childPid === child.pid) state.childPid = null
+  child.once('exit', (code, signal) => {
+    if (state.childPid !== child.pid) return
+    state.childPid = null
+    state.childExit = { code, signal }
   })
   // Not started at all: the remembered path is looked up again next time.
   child.once('error', () => {
@@ -3322,6 +3384,10 @@ export function mapSdkMessage(
     // cleared at every result.
     refusalFallbackNoted?: boolean
     refusalExplanation?: string
+    // The main chain's latest reply was cut off part way (`aborted` on its
+    // assistant message: a broken stream), so the turn's end says that it
+    // was. Cleared at every result.
+    replyCutOff?: boolean
   },
   message: Record<string, unknown>,
   // exchangeContinues: a `result` that answers only part of what the child was
@@ -3664,6 +3730,7 @@ export function mapSdkMessage(
         (state.streamedText === true &&
           (messageId === undefined || !state.streamedTextMessageId || state.streamedTextMessageId === messageId))
       if (!parentToolUseId) state.streamedText = false
+      if (!parentToolUseId && !madeUp) state.replyCutOff = message.aborted === true
       for (const rawBlock of content) {
         const block = asRecord(rawBlock)
         if (
@@ -3875,6 +3942,8 @@ export function mapSdkMessage(
       const refusalExplanation = state.refusalExplanation
       state.refusalExplanation = undefined
       state.refusalFallbackNoted = false
+      const replyCutOff = state.replyCutOff === true
+      state.replyCutOff = false
       const refusals = [...(state.usageRefusals?.values() ?? [])]
       const heardRefusal = refusals.length > 0 || state.assistantRateLimited === true
       const authFailed = state.assistantAuthFailed === true
@@ -3959,6 +4028,11 @@ export function mapSdkMessage(
         const errors = Array.isArray(message.errors) ? message.errors.filter((entry) => typeof entry === 'string') : []
         const resultText = typeof message.result === 'string' ? message.result : ''
         const reported = errors.join('; ') || resultText
+        // A run whose actions auto mode refused without its safety check ends
+        // as an error whose `result` is only the reply, which the chat already
+        // shows. Where nothing else explains the error, what went wrong is the
+        // refused actions.
+        const unchecked = message.subtype === 'success' ? autoModeUncheckedDenials(message) : []
         // A child asked to fork at a point its session does not have fails
         // before it starts. The rewind cannot be taken up; the session goes
         // on from where it was, and the cursor the rewind recorded is replaced
@@ -3987,7 +4061,14 @@ export function mapSdkMessage(
         }
         const failure = missingForkPoint
           ? null
-          : claudeTurnFailure({ authFailed, usageLimited, rateLimited: heardRefusal, resetAt: limitResetsAt, reported })
+          : claudeTurnFailure({
+              authFailed,
+              usageLimited,
+              rateLimited: heardRefusal,
+              resetAt: limitResetsAt,
+              reported,
+              autoModeUnchecked: unchecked.length > 0,
+            })
         if (missingForkPoint) {
           state.resumeAt = null
           // The point it was given is not one to go back to either.
@@ -4002,7 +4083,12 @@ export function mapSdkMessage(
             reason: typeof message.subtype === 'string' && message.subtype !== 'success' ? message.subtype : 'provider',
             message: missingForkPoint
               ? copy.main.providers.claudeAgentProvider.claudeCodeCouldNotGo
-              : [reported || copy.main.providers.claudeAgentProvider.claudeCodeReportedAnError, refusalExplanation]
+              : [
+                  failure?.kind === 'auto_mode_unchecked'
+                    ? copy.main.providers.claudeAgentProvider.autoModeCouldNotCheck(unchecked)
+                    : reported || copy.main.providers.claudeAgentProvider.claudeCodeReportedAnError,
+                  refusalExplanation,
+                ]
                   .filter(Boolean)
                   .join('\n\n'),
             ...(failure ? { failure } : {}),
@@ -4019,6 +4105,8 @@ export function mapSdkMessage(
           eventFor(state, 'turn_completed', {
             turnId,
             ...(text !== undefined ? { text } : {}),
+            // A reply the connection cut off part way reads as one, not as whole.
+            ...(replyCutOff ? { cutOff: true } : {}),
             ...(turnUsage ? { usage: turnUsage } : {}),
             ...(costUsd !== undefined ? { costUsd } : {}),
             ...(typeof message.duration_ms === 'number' ? { durationMs: message.duration_ms } : {}),
@@ -4777,6 +4865,16 @@ function withAgentIdentity(server: ConversationMcpServer, env: Record<string, st
   return { ...server, env: { ...server.env, ...identity, SPRINTENGINE_AGENT_CLI: 'claude-code' } }
 }
 
+// The actions a `result` says auto mode refused without its safety check
+// (`permission_denials[].auto_mode_unchecked`), by tool name, each once.
+function autoModeUncheckedDenials(message: Record<string, unknown>): string[] {
+  const denials = Array.isArray(message.permission_denials) ? message.permission_denials.map(asRecord) : []
+  const names = denials.flatMap((denial) =>
+    denial?.auto_mode_unchecked && typeof denial.tool_name === 'string' ? [denial.tool_name] : [],
+  )
+  return [...new Set(names)]
+}
+
 /**
  * What kind of failure a Claude Code turn ended in, from what the CLI said
  * about it: the `authentication_failed` and `rate_limit` codes on its
@@ -4790,6 +4888,7 @@ export function claudeTurnFailure(input: {
   rateLimited: boolean
   resetAt: number | null
   reported: string
+  autoModeUnchecked?: boolean
 }): AgentFailure | null {
   const cli = 'claude-code'
   if (input.usageLimited)
@@ -4804,5 +4903,9 @@ export function claudeTurnFailure(input: {
   if (/\boverloaded\b|\b529\b/i.test(input.reported)) return { kind: 'overloaded', retryable: true, cli }
   if (/prompt is too long|context (?:window|length)|exceed(?:s|ed)? the (?:model'?s )?context/i.test(input.reported))
     return { kind: 'context_full', retryable: false, cli }
+  // Only when nothing above explains the error: a usage limit or a lapsed
+  // sign-in also leaves the safety check without a verdict. The check may
+  // answer next time, as after an outage.
+  if (input.autoModeUnchecked) return { kind: 'auto_mode_unchecked', retryable: true, cli }
   return null
 }

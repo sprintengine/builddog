@@ -2641,6 +2641,8 @@ export const en = {
         theModelDeclinedToAnswer: (fallback: unknown) =>
           `The model declined to answer, so ${fallback} answered instead.`,
         claudeCodeReportedAnError: 'Claude Code reported an error for this turn.',
+        autoModeCouldNotCheck: (tools: readonly string[]) =>
+          `Auto mode’s safety check could not judge ${tools.length > 1 ? `${tools.slice(0, -1).join(', ')} and ${tools[tools.length - 1]}` : tools[0]}, so Claude Code refused ${tools.length > 1 ? 'them' : 'it'}.`,
         claudeCodeStartedANew:
           'Claude Code started a new conversation. The messages above are no longer in its context.',
         claudeCodeExitedUnexpectedly: 'Claude Code exited unexpectedly.',
@@ -2664,6 +2666,9 @@ export const en = {
       codexConversationProvider: {
         allowToContinue: (app: unknown) => `Allow ${app} to continue?`,
         applyTheProposedFileChanges: 'Apply the proposed file changes?',
+        typeIntoTheTerminalRunning: (input: unknown, command: unknown) =>
+          `Type ${input} into the terminal that is running ${command}?`,
+        typeIntoTerminal: (input: unknown, terminal: unknown) => `Type ${input} into terminal ${terminal}?`,
         codexCouldNotListIts: 'Codex could not list its skills.',
         codexConversationWasClosed: 'Codex conversation was closed.',
         codexIsNotLoggedIn: 'Codex is not logged in. Run codex login in a terminal, then retry.',
@@ -2756,6 +2761,7 @@ export const en = {
       codexItems: {
         codexHasReachedItsImage: 'Codex has reached its image generation limit.',
         codexHasReachedItsImage2: (when: unknown) => `Codex has reached its image generation limit. It resets ${when}.`,
+        codexMadeAPictureThat: 'Codex made a picture, but it could not be shown here.',
       },
       // src/main/providers/codex-start-failure.ts
       codexStartFailure: {
@@ -2905,7 +2911,7 @@ export const en = {
       extensionCannotRunACompanion: (moduleId: unknown) =>
         `Extension "${moduleId}" cannot run a companion task with tools: 'auto' while it serves an agent's tool call that asks before acting.`,
       extensionMustBeApprovedFor: (moduleId: unknown) =>
-        `Extension "${moduleId}" must be approved for "conversation:bypass" to run a companion task with tools: 'auto', which approves every tool call without asking.`,
+        `Extension "${moduleId}" must be approved for "conversation:bypass" to run a companion task with tools: 'auto', which approves tool calls without asking, except the ones that only a person may answer, which wait for the person.`,
       extensionMustBeApprovedFor2: (moduleId: unknown) =>
         `Extension "${moduleId}" must be approved for "conversation:own" to allow a tool call; without it a companion's approvals can only be denied.`,
       companionTurnFailed: 'Companion turn failed.',
@@ -14474,6 +14480,8 @@ export const en = {
         "Antigravity chats can't run in Manual or Auto yet. Choose No flag, which runs agy in its own mode, or Bypass.",
       couldNotBeStartedFrom: (agent: string, command: string, reason: string | undefined) =>
         `${agent} could not be started from ${command}: ${reason ?? 'the process did not start.'}`,
+      // Followed by the agent's own way to sign in, such as "Run agent login in a terminal."
+      isNotSignedIn: (displayName: unknown) => `${displayName} is not signed in.`,
       runAgentLoginInA: 'Run agent login in a terminal.',
       runOpencodeAuthLoginIn: 'Run opencode auth login in a terminal and configure a working model.',
       runGrokLoginInA: 'Run grok login in a terminal.',

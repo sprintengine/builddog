@@ -755,7 +755,11 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         if (!child.ok) return child.refused
         const { workspaceId, agentId } = child
         const before = statusOf(chats, workspaceId, agentId)
-        if (subagentEnded(before)) return toolSuccess({ ok: true, subagentId: agentId, status: before })
+        if (subagentEnded(before)) {
+          // It keeps its status, but background work that it left running ends.
+          await deps.subagents?.stop({ workspaceId, agentId })
+          return toolSuccess({ ok: true, subagentId: agentId, status: before })
+        }
         if (!deps.subagents) return unavailable()
         await deps.subagents.stop({ workspaceId, agentId })
         return toolSuccess({ ok: true, subagentId: agentId, status: statusOf(chats, workspaceId, agentId) })

@@ -341,10 +341,14 @@ export type ConversationTurnUsage = {
  *   when the turn ended without one.
  * - `usage`: what the turn spent (`ConversationTurnUsage`).
  * - `costUsd`: what the turn cost, where the provider prices it.
+ * - `cutOff`: the turn's last reply was cut off part way, as when the
+ *   connection dropped while it was being written, so its text may end
+ *   mid-sentence. A reader that does not know it shows the reply as before.
  */
 export type ConversationTurnCompletedPayload = {
   turnId?: string
   text?: string
+  cutOff?: boolean
   usage?: ConversationTurnUsage
   costUsd?: number
   durationMs?: number

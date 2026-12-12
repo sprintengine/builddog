@@ -445,8 +445,9 @@ and returns validated JSON. The agent asks before every tool it uses, and
 - `'ask'`: left open for the person. Show the `approval_requested` events from
   `onEvent` and relay their answer with `handle.respondToApproval({ requestId,
   decision: 'once' | 'deny' })`; allowing needs `conversation:own`.
-- `'auto'`: approved without asking. Needs `conversation:bypass` (the run is
-  refused without it).
+- `'auto'`: approved without asking, except the requests that only a person
+  may answer, which wait for the person as they do under `'ask'`. Needs
+  `conversation:bypass` (the run is refused without it).
 
 `engine: { cli, model }` takes a runtime id (`claude-code`) or a provider id
 (`claude-agent`). `supports('companion-tools')`; a host without it approves every

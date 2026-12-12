@@ -189,6 +189,9 @@ export type TranscriptEntry =
       // The provider is summarising the conversation. Cleared by the summary
       // landing or by whatever else the turn reports next.
       compacting?: true
+      // The turn completed, but its last reply was cut off part way
+      // (`turn_completed`'s `cutOff`): drawn with the mark a stopped turn has.
+      cutOff?: true
       costUsd?: number
       durationMs?: number
       numTurns?: number
@@ -685,6 +688,7 @@ export type TurnAccumulator = {
   reasoningMs?: number
   retry?: TurnRetry
   compacting?: true
+  cutOff?: true
   costUsd?: number
   durationMs?: number
   numTurns?: number
@@ -1496,6 +1500,7 @@ export function projectConversation(
           closeReasoning(turn, event.createdAt)
           turn.status = 'complete'
           turn.completedAt = event.createdAt
+          turn.cutOff = readBoolean(event.payload, 'cutOff') === true ? true : undefined
           turn.costUsd = readNumber(event.payload, 'costUsd') ?? turn.costUsd
           turn.durationMs = readNumber(event.payload, 'durationMs') ?? turn.durationMs
           turn.numTurns = readNumber(event.payload, 'numTurns') ?? turn.numTurns
@@ -1615,6 +1620,7 @@ export function projectConversation(
       reasoningLive: turn.reasoningOpenedAt !== undefined ? true : undefined,
       ...(turn.retry ? { retry: turn.retry } : {}),
       ...(turn.compacting ? { compacting: true as const } : {}),
+      ...(turn.cutOff && turn.status === 'complete' ? { cutOff: true as const } : {}),
       costUsd: turn.costUsd,
       durationMs: turn.durationMs,
       numTurns: turn.numTurns,
