@@ -8,6 +8,7 @@ import { afterEach, test, vi } from 'vitest'
 import { registerExtensionSurface, retireExtensionSurfaces } from '../../modules/extension-surfaces'
 import { createRendererHost } from '../../modules/renderer-host'
 import { extensionsDouble, resetExtensionsDouble } from '../../studio/extensions.double'
+import type { ExtensionFrameStudio } from '../../studio/extensionFrameStudio'
 import { ExtensionSurfaceMount } from './ExtensionSurfaceMount'
 
 vi.mock('../../studio/extensions', () => import('../../studio/extensions.double'))
@@ -169,4 +170,52 @@ test('a pane tab that holds a panel which draws its own page, on a BuildDog that
   )
   assert.equal(container.querySelector('iframe'), null)
   assert.equal(asked, false)
+})
+
+// A panel or a custom editor of an extension that a chat's machine runs, drawn
+// in a desktop window: the window stages that machine's document in its shell,
+// and the frame's calls, and the pushes it hears, go to that machine, naming
+// the chat by its id there. This window's own Studio is asked nothing.
+test('a frame of another machine’s extension is drawn here and calls that machine', async () => {
+  onDesktop()
+  let windowAsked = false
+  extensionsDouble.extensionFrame = async () => ((windowAsked = true), { hash: 'a'.repeat(64), html: '' })
+  extensionsDouble.extensionCall = async () => ((windowAsked = true), { ok: true, result: null })
+  const asked: Array<{ method: string; params: unknown }> = []
+  let push: ((event: { topic: string; payload: unknown }) => void) | null = null
+  const studio: ExtensionFrameStudio = {
+    frame: async () => ({ hash: 'd'.repeat(64), html: '<!doctype html><p>there</p>' }),
+    call: async ({ method, params }) => (asked.push({ method, params }), { ok: true, result: null }),
+    onEvents: (_moduleId, listener) => ((push = listener as never), () => (push = null)),
+    onStudioEvents: () => () => undefined,
+    onSettingsChanged: () => () => undefined,
+    canWriteFiles: async () => true,
+  }
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => {
+    root!.render(
+      <ExtensionSurfaceMount
+        extensionKey="remote.bell"
+        point="panels"
+        id="bell"
+        workspaceId="w1"
+        machine={{ studio, title: 'Bell', chatId: 'ws-there' }}
+      />,
+    )
+  })
+  await act(async () => undefined)
+  const frame = container.querySelector('iframe')!
+  assert.equal(frame.getAttribute('src'), `studio-ext://frame/${'d'.repeat(64)}`)
+  assert.equal(frame.getAttribute('title'), 'Bell')
+  assert.deepEqual(staged, [['d'.repeat(64), '<!doctype html><p>there</p>']])
+  ask(frame.contentWindow, 1, 'workspace.get')
+  await act(async () => undefined)
+  assert.deepEqual(
+    asked.map((entry) => entry.method),
+    ['workspace.get'],
+  )
+  assert.equal(typeof push, 'function', 'it hears that machine’s pushes')
+  assert.equal(windowAsked, false)
 })

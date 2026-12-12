@@ -380,10 +380,38 @@ export async function runExtensionsLeg(input: {
 
     // frame: the desktop window and the paired desktop each build the door's frame document on their own
     // connection, follow the extension's pushes, and ring the worker through the frame. The worker is told
-    // the client that drew the frame, and its push reaches that client. The phone draws no frames.
+    // the client that drew the frame, and its push reaches that client. The paired desktop does it as a
+    // pane of its window holds a frame of the chat's machine (extensionFrameStudio.ts). The phone draws no frames.
     for (const client of [desktop, peer])
       await matrix.run(client.id, 'frame', async () => {
         if (!installed) throw new Error('the extension was not installed, so there is no door to draw')
+        const frames = client === peer ? peer.device?.frames?.() : undefined
+        if (frames) {
+          const heard: unknown[] = []
+          const stop = frames.onEvents(GATE_EXTENSION, (event) => heard.push(event.payload))
+          try {
+            const document = await frames.frame({ moduleId: GATE_EXTENSION, point: 'doors', id: 'door' })
+            if (!document.html.includes('Gate door')) throw new Error('the frame document does not carry the door')
+            const rang = await frames.call({
+              moduleId: GATE_EXTENSION,
+              frame: document.hash,
+              method: 'worker.operate',
+              params: { method: 'ring', params: {} },
+            })
+            if (!rang.ok) throw new Error(`the call through the frame was refused: ${rang.message}`)
+            const by = (await frames.client).grant.clientId
+            await eventually(
+              () => heard.some((payload) => (payload as { by?: unknown } | null)?.by === by),
+              `the worker's push naming ${by}`,
+              20_000,
+              () => `heard ${JSON.stringify(heard)}`,
+            )
+            return
+          } finally {
+            stop()
+            frames.release()
+          }
+        }
         const ask =
           client === desktop
             ? async <T>(work: (studio: StudioClient) => Promise<T>) => work(await desktop.studio())

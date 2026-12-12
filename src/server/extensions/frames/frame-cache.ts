@@ -2,7 +2,8 @@
 // listener to serve at `/ext-frame/<hash>` (frame-route.ts). A document is put
 // here when a client asked for it over the Studio protocol (`extension.frame`,
 // which checked the extension may be drawn), so the route serves only what was
-// built for someone admitted; it serves nothing it was not handed.
+// built for some client; it serves nothing it was not handed. The route asks
+// the same permission of a browser as `extension.frame` does.
 //
 // One per process: the Studio RPC that builds and the listener that serves run
 // in the same one. Bounded by count and bytes, oldest out first.

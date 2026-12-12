@@ -55,7 +55,10 @@ test('another theme or another entry is another document', () => {
   assert.match(extensionFrameHash(dark), /^[0-9a-f]{64}$/)
 })
 
-function respond(route: ReturnType<typeof createExtensionFrameRoute>, path: string, paired = true) {
+/** Who asks: a paired browser that may read the extensions, one that may only read chats, or nobody paired. */
+type Asker = 'reader' | 'chats' | 'none'
+
+function respond(route: ReturnType<typeof createExtensionFrameRoute>, path: string, asker: Asker = 'reader') {
   const answer: { status?: number; headers?: Record<string, string>; body?: unknown } = {}
   const response = {
     writeHead(status: number, headers?: Record<string, string>) {
@@ -72,7 +75,10 @@ function respond(route: ReturnType<typeof createExtensionFrameRoute>, path: stri
     response,
     url: new URL(path, 'http://127.0.0.1:4791'),
     origin: 'http://127.0.0.1:4791',
-    session: () => (paired ? ({ id: 's' } as never) : null),
+    session: () =>
+      asker === 'none'
+        ? null
+        : ({ id: 's', scopes: asker === 'reader' ? ['extensions:read'] : ['conversation:read'] } as never),
   })
   return { handled, answer }
 }
@@ -90,7 +96,12 @@ test('the route serves a document built for an admitted client, sandboxed, to a 
   assert.match(served.answer.headers!['Content-Security-Policy']!, /frame-ancestors 'self'/)
   assert.match(served.answer.headers!['Content-Security-Policy']!, /connect-src 'none'/)
   assert.equal(String(served.answer.body), html)
-  assert.equal(respond(route, `/ext-frame/${hash}`, false).answer.status, 401)
+  assert.equal(respond(route, `/ext-frame/${hash}`, 'none').answer.status, 401)
+  assert.equal(
+    respond(route, `/ext-frame/${hash}`, 'chats').answer.status,
+    403,
+    'a session that may not read the extensions',
+  )
   assert.equal(respond(route, `/ext-frame/${'0'.repeat(64)}`).answer.status, 404, 'never built here')
   assert.equal(respond(route, '/ext-frame/x/y').answer.status, 404)
   assert.equal(respond(route, '/assets/x.js').handled, false)
@@ -123,7 +134,8 @@ test('a browser tab’s wrapper admits the one document and nothing else, and ru
     new RegExp(`<iframe sandbox="allow-scripts" src="\\.\\./ext-frame/${hash}">`),
   )
   assert.equal(respond(route, `/ext-frame-host/${'0'.repeat(64)}`).answer.status, 404, 'never built here')
-  assert.equal(respond(route, `/ext-frame-host/${hash}`, false).answer.status, 401)
+  assert.equal(respond(route, `/ext-frame-host/${hash}`, 'none').answer.status, 401)
+  assert.equal(respond(route, `/ext-frame-host/${hash}`, 'chats').answer.status, 403)
 })
 
 test('the frame’s bootstrap answers the window that drew it, and says when its document unloads', () => {

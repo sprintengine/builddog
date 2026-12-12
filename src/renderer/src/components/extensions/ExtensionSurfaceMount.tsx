@@ -20,9 +20,18 @@ import {
   getExtensionSurface,
   recordReadiness,
   subscribeExtensionSurfaces,
+  type LoadedExtensionSurface,
 } from '../../modules/extension-surfaces'
 import { clientSupports } from '../../clientCapabilities'
-import { extensionsApi } from '../../studio/extensions'
+import {
+  holdMachineFrameStudio,
+  notForAnotherMachine,
+  windowFrameStudio,
+  type ExtensionFrameStudio,
+} from '../../studio/extensionFrameStudio'
+import { focusWindowTab } from '../../modules/window-tab-focus'
+import { showToast } from '../../store/toastStore'
+import { usePaneChat } from '../panels/agentChat/paneChat'
 import { onPanelOpenArgs, takePanelOpenArgs } from '../../modules/extension-panel-args'
 import { followEditorTypography } from '../../modules/extension-editor-typography'
 import { holdExtensionFrameFocusGuard } from '../../modules/extension-frame-focus'
@@ -71,6 +80,17 @@ type ExtensionSurfaceMountProps = {
   title?: string
   /** The pane's chat is on another machine: a panel this window does not run is asked of that machine. */
   remotePane?: boolean
+  /** A surface of an extension that the chat's machine runs, drawn here from that machine's Studio. */
+  machine?: MachineSurface
+}
+
+/** A surface of an extension that another machine runs, for a chat there. */
+export type MachineSurface = {
+  studio: ExtensionFrameStudio
+  /** Its title, as that machine's extension.json gives it. */
+  title: string
+  /** The chat's id on that machine: what the frame's calls name as their workspace. */
+  chatId: string
 }
 
 const DRAW_FAILED = copy.extensions.extensionSurfaceMount.theExtensionCouldNotDraw
@@ -86,6 +106,7 @@ const now = () => performance.timeOrigin + performance.now()
  */
 export function ExtensionSurfaceMount(props: ExtensionSurfaceMountProps): ReactElement {
   useSyncExternalStore(subscribeExtensionSurfaces, extensionSurfacesVersion, extensionSurfacesVersion)
+  if (props.machine) return <FrameSurfaceMount {...props} />
   const loaded = getExtensionSurface(props.extensionKey, props.point, props.id)
   // A panel that draws its own page, in a window that does not draw frames.
   if (loaded?.desktopOnly) return <EmptyState title={copy.extensions.extensionSurfaceMount.desktopOnly} />
@@ -93,20 +114,70 @@ export function ExtensionSurfaceMount(props: ExtensionSurfaceMountProps): ReactE
     props.point === 'panels' &&
     props.workspaceId !== undefined &&
     (loaded?.contribution.ui === 'surface' || (loaded === undefined && props.remotePane === true))
-  if (surface)
-    return (
-      <div className={['relative h-full min-h-0 w-full', props.className ?? ''].join(' ')}>
-        <SurfacePanelPane
-          extensionKey={props.extensionKey}
-          panelId={props.id}
-          workspaceId={props.workspaceId!}
-          {...(props.paneTabId ? { paneTabId: props.paneTabId } : {})}
-          {...(loaded ? { host: loaded.host } : {})}
-          {...(loaded?.extension ? { extensionName: loaded.extension.name } : {})}
-        />
-      </div>
-    )
+  if (surface && loaded === undefined) return <MachinePanelMount {...props} />
+  if (surface) return <SurfacePanelMount {...props} loaded={loaded} />
   return <FrameSurfaceMount {...props} />
+}
+
+function SurfacePanelMount(props: ExtensionSurfaceMountProps & { loaded?: LoadedExtensionSurface }): ReactElement {
+  const { loaded } = props
+  return (
+    <div className={['relative h-full min-h-0 w-full', props.className ?? ''].join(' ')}>
+      <SurfacePanelPane
+        extensionKey={props.extensionKey}
+        panelId={props.id}
+        workspaceId={props.workspaceId!}
+        {...(props.paneTabId ? { paneTabId: props.paneTabId } : {})}
+        {...(loaded ? { host: loaded.host } : {})}
+        {...(loaded?.extension ? { extensionName: loaded.extension.name } : {})}
+      />
+    </div>
+  )
+}
+
+/**
+ * A panel in a pane whose chat is on another machine, of an extension that
+ * this window's Studio does not run: that machine's extension.json says what
+ * kind it is. A panel that draws its own page is drawn in a frame here, from
+ * that machine's Studio, where the window stages frames in its shell. Any
+ * other panel is asked of that machine as a surface panel.
+ */
+function MachinePanelMount(props: ExtensionSurfaceMountProps): ReactElement | null {
+  const chat = usePaneChat(props.workspaceId!)
+  const route = chat.environment?.route ?? null
+  const name = chat.environment?.name ?? null
+  const [machine, setMachine] = useState<MachineSurface | 'surface' | null>(null)
+  useEffect(() => {
+    setMachine(null)
+    if (route === null || name === null || !clientSupports('extension-frame-staging')) {
+      setMachine('surface')
+      return
+    }
+    let ended = false
+    const studio = holdMachineFrameStudio({ route, name })
+    studio.client
+      .then((client) => client.request('extension.contributions', {}))
+      .then(
+        (result) => {
+          const extension = result.extensions.find((each) => each.id === props.extensionKey)
+          const panel = extension?.extension.contributes.panels.find((each) => each.id === props.id)
+          if (!ended)
+            setMachine(
+              panel && panel.ui !== 'surface' ? { studio, title: panel.title, chatId: chat.chatId } : 'surface',
+            )
+        },
+        () => {
+          if (!ended) setMachine('surface')
+        },
+      )
+    return () => {
+      ended = true
+      studio.release()
+    }
+  }, [route, name, chat.chatId, props.extensionKey, props.id])
+  if (machine === null) return null
+  if (machine === 'surface') return <SurfacePanelMount {...props} />
+  return <FrameSurfaceMount {...props} machine={machine} />
 }
 
 function FrameSurfaceMount({
@@ -118,6 +189,7 @@ function FrameSurfaceMount({
   editor,
   className,
   title,
+  machine,
 }: ExtensionSurfaceMountProps): ReactElement {
   // Read when the frame opens, not a reason to open it again.
   const editorRef = useRef(editor)
@@ -141,9 +213,13 @@ function FrameSurfaceMount({
   // A frame takes keyboard focus only on the person's gesture toward it.
   useEffect(() => holdExtensionFrameFocusGuard(), [])
 
+  const studio = machine?.studio ?? windowFrameStudio
+  // What the frame's calls name as their workspace: the chat's own id on its machine.
+  const frameWorkspaceId = machine ? machine.chatId : workspaceId
+
   useEffect(() => {
     // Its extension went (killed, no longer approved, uninstalled).
-    if (!loaded) return
+    if (!loaded && !machine) return
     const openedAt = now()
     let closed = false
     let readyAt: number | null = null
@@ -158,7 +234,7 @@ function FrameSurfaceMount({
       // saving, never hangs on a flush nobody will answer.
       editorRef.current?.close()
     }
-    const host = loaded.host
+    const host = loaded?.host
     // A desktop window stages the document with its shell; a browser tab,
     // whose `window.api` has the member and refuses it, loads it from its Studio.
     const stagesInShell = clientSupports('extension-frame-staging')
@@ -192,7 +268,7 @@ function FrameSurfaceMount({
     }
     let frameHash = ''
     const call = async (method: string, params: unknown): Promise<StudioExtensionCallAnswer> => {
-      const answer = await extensionsApi.extensionCall({ moduleId: extensionKey, frame: frameHash, method, params })
+      const answer = await studio.call({ moduleId: extensionKey, frame: frameHash, method, params })
       if (answer.ok || answer.code !== 'frame_outdated') return answer
       // Drawn before the extension's access grew: draw it again from the
       // extension as it is now, once a custom editor handed over its edits.
@@ -205,7 +281,7 @@ function FrameSurfaceMount({
     const bridge = createExtensionFrameHost({
       source: surfaceWindow,
       post: (message) => surfaceWindow()?.postMessage(message, '*'),
-      ...(workspaceId ? { workspaceId } : {}),
+      ...(frameWorkspaceId ? { workspaceId: frameWorkspaceId } : {}),
       ...(point === 'panels' && paneTabId ? { args: () => takePanelOpenArgs(paneTabId) } : {}),
       ...(link ? { document: link.document, onFrameReady: () => link.frameReady() } : {}),
       clientKind: stagesInShell ? 'desktop' : 'web',
@@ -220,20 +296,32 @@ function FrameSurfaceMount({
       call,
       client: {
         toast: (params) => {
-          host.toast({
-            tone: params.tone as never,
-            message: String(params.message ?? ''),
-            ...(typeof params.detail === 'string' ? { detail: params.detail } : {}),
-          })
+          if (host)
+            host.toast({
+              tone: params.tone as never,
+              message: String(params.message ?? ''),
+              ...(typeof params.detail === 'string' ? { detail: params.detail } : {}),
+            })
+          else
+            showToast({
+              tone: params.tone as never,
+              title: String(params.message ?? ''),
+              ...(typeof params.detail === 'string' ? { description: params.detail } : {}),
+            })
         },
         chatDraft: (params) =>
-          host.openChat({
-            workspaceId: String(params.workspaceId ?? ''),
-            prompt: String(params.prompt ?? ''),
-            ...(typeof params.name === 'string' ? { name: params.name } : {}),
-          }),
-        openDoor: (door) => host.openGlobalSurface(extensionSurfaceId(extensionKey, door)),
-        focusTab: (input) => host.focusTab(input),
+          host
+            ? host.openChat({
+                workspaceId: String(params.workspaceId ?? ''),
+                prompt: String(params.prompt ?? ''),
+                ...(typeof params.name === 'string' ? { name: params.name } : {}),
+              })
+            : notForAnotherMachine(),
+        // Doors are the window's own: another machine's extension has none here.
+        openDoor: (door) => (host ? host.openGlobalSurface(extensionSurfaceId(extensionKey, door)) : false),
+        // Another machine's frame knows its chat by that machine's id; the tab is this window's.
+        focusTab: (input) =>
+          host ? host.focusTab(input) : workspaceId ? focusWindowTab({ ...input, workspaceId }) : false,
         // The editor's typography is this window's own, and so is hearing the
         // extension's Settings values change (any writer, through its Studio);
         // the rest are its Studio's stream.
@@ -241,10 +329,10 @@ function FrameSurfaceMount({
           event === 'editor.typography.changed'
             ? followEditorTypography(deliver)
             : event === 'settings.changed'
-              ? extensionsApi.onExtensionSettingsChanged((moduleId) => {
+              ? studio.onSettingsChanged((moduleId) => {
                   if (moduleId === null || moduleId === extensionKey) deliver({})
                 })
-              : extensionsApi.onStudioEvents(extensionKey, event, deliver),
+              : studio.onStudioEvents(extensionKey, event, deliver),
       },
       theme: () => readWindowFrameTheme(THEME_TOKENS),
       onReady: (at) => {
@@ -272,7 +360,7 @@ function FrameSurfaceMount({
       attributes: true,
       attributeFilter: ['data-theme', 'data-mode', 'class'],
     })
-    const stopEvents = extensionsApi.onExtensionEvents(extensionKey, (event) => bridge.push(event.topic, event.payload))
+    const stopEvents = studio.onEvents(extensionKey, (event) => bridge.push(event.topic, event.payload))
     // Opened again while it runs, by the worker or an agent: the panel hears what with.
     const stopOpens = point === 'panels' && paneTabId ? onPanelOpenArgs(paneTabId, (args) => bridge.open(args)) : null
     // The frame's first paint uses the built-in theme that the server knows by
@@ -281,8 +369,8 @@ function FrameSurfaceMount({
     const shown = document.documentElement.getAttribute('data-theme') ?? undefined
     const theme =
       shown && isBuiltInTheme(shown) ? shown : (document.documentElement.getAttribute('data-mode') ?? undefined)
-    void extensionsApi
-      .extensionFrame({ moduleId: extensionKey, point, id, ...(theme ? { theme } : {}) })
+    void studio
+      .frame({ moduleId: extensionKey, point, id, ...(theme ? { theme } : {}) })
       .then(async (document) => {
         frameHash = document.hash
         if (!closed)
@@ -297,6 +385,8 @@ function FrameSurfaceMount({
             throw new Error(copy.extensions.extensionSurfaceMount.thisWindowCouldNotHold)
           return { url: desktopExtensionFrameUrl(document.hash), wrapped: false }
         }
+        // Another machine's frame is staged in a desktop window's shell, or not drawn.
+        if (machine) throw new Error(copy.extensions.extensionSurfaceMount.thisWindowCouldNotHold)
         // Relative to the page, as the tab reaches its Studio (web/webLocation.ts).
         wrapped = true
         return {
@@ -316,9 +406,9 @@ function FrameSurfaceMount({
       stopEvents()
       stopOpens?.()
     }
-  }, [loaded, extensionKey, point, id, workspaceId, paneTabId, generation])
+  }, [loaded, machine, studio, frameWorkspaceId, extensionKey, point, id, workspaceId, paneTabId, generation])
 
-  if (!loaded) {
+  if (!loaded && !machine) {
     return (
       <EmptyState
         title={copy.extensions.extensionSurfaceMount.notAvailableHere}
@@ -338,7 +428,7 @@ function FrameSurfaceMount({
           // The wrapper is Studio's own document, which runs no script (its
           // policy); the extension's frame inside it carries the sandbox.
           {...(src.wrapped ? {} : { sandbox: 'allow-scripts' })}
-          title={title ?? loaded.contribution.title}
+          title={title ?? machine?.title ?? loaded?.contribution.title}
           data-extension={extensionKey}
           data-extension-surface={`${point}/${id}`}
           className="block h-full w-full border-0"

@@ -11,14 +11,16 @@
 //   own policy, the sandbox in it, so it runs in an opaque origin whatever
 //   its URL; only this origin may frame it.
 //
-// A paired browser's session is needed for both (the request carries its
-// cookie), and the document must be one this server built for an admitted
-// client (frame-cache.ts).
+// Both need a paired browser's session (the request carries its cookie) whose
+// grant may read the extensions, as `extension.frame` asks, and a document
+// that this server built lately for a client (frame-cache.ts). A document is
+// named by its hash, so any such session may load any document in the cache.
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
 import type { WebExtraRoute } from '../../web/web-listener'
 import { AUTHENTICATED_HEADERS, sendText } from '../../web/web-http'
+import { studioScopesGrant } from '../../../../packages/studio-protocol/src/scopes'
 import {
   EXTENSION_FRAME_HASH_PATTERN,
   EXTENSION_FRAME_HOST_PATH_PREFIX,
@@ -77,8 +79,13 @@ export function createExtensionFrameRoute(cache: ExtensionFrameCache): WebExtraR
       sendText(response, 405, 'method_not_allowed', { Allow: 'GET, HEAD' })
       return true
     }
-    if (!session()) {
+    const who = session()
+    if (!who) {
       sendText(response, 401, 'not_paired')
+      return true
+    }
+    if (!studioScopesGrant(who.scopes, 'extensions:read')) {
+      sendText(response, 403, 'scope_required')
       return true
     }
     const hash = url.pathname.slice((wrapper ? EXTENSION_FRAME_HOST_PATH_PREFIX : EXTENSION_FRAME_PATH_PREFIX).length)

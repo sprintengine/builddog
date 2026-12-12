@@ -147,8 +147,8 @@ export function createSurfacePanelHub(options: {
   workspaceExists?: (workspaceId: string) => boolean
   /**
    * Whether the extension installed here declares `panelId` as a panel that
-   * draws its own page (`"ui": "html"`), which a desktop window and a browser
-   * tab show and the phone does not. Such a panel is refused with a sentence that says so, not one
+   * draws its own page (`"ui": "html"`), which a client draws in a frame and
+   * never as a surface panel. Such a panel is refused with a sentence that says so, not one
    * that says the extension has no such panel.
    */
   drawsOwnPage?: (extensionId: string, panelId: string) => boolean

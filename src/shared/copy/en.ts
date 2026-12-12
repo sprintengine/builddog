@@ -14139,6 +14139,10 @@ export const en = {
     extensions: {
       thisCopyOfBuildDogDoes: (method: unknown) => `This copy of BuildDog does not serve ${method}.`,
     },
+    // src/renderer/src/studio/extensionFrameStudio.ts
+    extensionFrameStudio: {
+      notForAnotherMachine: 'An extension on another machine cannot start a chat in this window.',
+    },
     // src/renderer/src/studio/hosts.ts
     hosts: {
       thisCopyOfBuildDogDoes: "This copy of BuildDog does not list this computer's machines.",
@@ -14720,7 +14724,7 @@ export const en = {
         notInstalled: 'This panel’s extension is not running on this machine.',
         notDeclared: (extensionId: string, panelId: string) =>
           `Extension "${extensionId}" has no surface panel "${panelId}" on this machine.`,
-        desktopOnly: 'This panel draws its own page, which BuildDog shows in its desktop window and in a browser tab.',
+        desktopOnly: 'This panel draws its own page, which cannot be shown here.',
         tooManyHere: (limit: number) =>
           `This window already shows ${limit} extension panels, the most it draws at once.`,
         tooManyViewers: (limit: number) =>

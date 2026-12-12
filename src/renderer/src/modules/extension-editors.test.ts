@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'vitest'
 
+import type { ExtensionContributionsResult } from '../../../../packages/studio-protocol/src/extensions-types'
+
 import {
   TEXT_EDITOR_VIEW,
   chooseEditorView,
   extensionEditorViewId,
   extensionEditorsFor,
+  machineEditorsFor,
   resetEditorViewsForTests,
   resolveExtensionEditor,
 } from './extension-editors'
@@ -82,4 +85,29 @@ test('an extension switched off opens nothing', () => {
   editor('local.todo', 'todo', { extensions: ['.todo'] })
   on = false
   assert.deepEqual(extensionEditorsFor('/Users/dev/app/a.todo'), [])
+})
+
+test('a chat on another machine has its files opened by that machine’s editors, which carry the machine', () => {
+  const machine = { route: 'ssh:build-box', name: 'build-box', chatId: 'ws-there' }
+  const contributions = {
+    extensions: [
+      {
+        id: 'local.todo',
+        extension: {
+          name: 'Todo',
+          permissions: ['workspace-files:read'],
+          contributes: { customEditors: [{ id: 'todo', title: 'Todo', entry: 'todo.js', extensions: ['.todo'] }] },
+        },
+      },
+      // An older BuildDog there may list no custom editors at all.
+      { id: 'local.quiet', extension: { name: 'Quiet', permissions: [], contributes: {} } },
+    ],
+    failures: {},
+  } as unknown as ExtensionContributionsResult
+  const matches = machineEditorsFor(contributions, '/Users/dev/app/list.todo', machine)
+  assert.deepEqual(
+    matches.map((match) => [match.key, match.contribution.id, match.machine]),
+    [['local.todo', 'todo', machine]],
+  )
+  assert.deepEqual(machineEditorsFor(contributions, '/Users/dev/app/notes.md', machine), [])
 })
