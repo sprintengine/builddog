@@ -8,7 +8,7 @@ import { test } from 'vitest'
 import type { McpServerConfig } from '../shared/ipc/mcp'
 import { userWideChatMcpServers } from './conversation-launch-service'
 import { withUserMcpServers } from './conversation-runtime'
-import { claudeExtensionServerChange } from './providers/claude-agent-provider'
+import { claudeExtensionServerChange, claudeMcpLaunch } from './providers/claude-agent-provider'
 import { handedExtensionServers } from './providers/extension-mcp-servers'
 
 function server(over: Partial<McpServerConfig> = {}): McpServerConfig {
@@ -66,4 +66,14 @@ test('a running Claude chat takes a server added since it started, without a res
   const change = claudeExtensionServerChange(started, [], now)
   assert.equal(change.kind, 'reconfigure')
   if (change.kind === 'reconfigure') assert.ok('stripe' in change.control)
+})
+
+test("a person's server keeps its own ${NAME} references for the CLI to expand", () => {
+  const own = userWideChatMcpServers(
+    { linear: server({ id: 'linear', headers: { Authorization: 'Bearer ${LINEAR_TOKEN}' } }) },
+    'claude-code',
+  )
+  const launch = claudeMcpLaunch(null, [], own)
+  assert.ok(JSON.stringify(launch.commandLine.linear).includes('${LINEAR_TOKEN}'))
+  assert.equal(Object.values(launch.env).includes('Bearer ${LINEAR_TOKEN}'), false)
 })
