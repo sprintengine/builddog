@@ -79,12 +79,12 @@ answers the least tier a manifest needs.
   window, a paired window, a browser tab and the phone draw it with
   BuildDog's own controls (the `panels` topic). A panel with
   `"ui": "html"`, the default for a panel that names an `entry`, draws its own
-  page in a frame, which only the desktop's own window shows.
+  page in a frame, which a desktop window and a browser tab show.
 - **`doors`**, **`settingsSections`** and **`customEditors`** are frames, as
   an html panel is: each names an `entry`, a module exporting
   `mount(root, studio)`, loaded as written with the files it imports by
-  relative paths (the `rules` topic), and only the desktop's own window draws
-  it. A door is a full-window surface with a row on the Extensions page. A
+  relative paths (the `rules` topic), and a desktop window and a browser tab
+  draw it. A door is a full-window surface with a row on the Extensions page. A
   settings section sits in Settings; declared `settings` (below) need no
   code at all.
 - **`customEditors`** open the person's files of a type in the extension's
@@ -354,12 +354,12 @@ markers.
 | `contributes.doors[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.doors[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.doors[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
-| `contributes.doors[].entry` | string | yes | 0.13.0 |  | What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in the desktop’s own window only: a browser tab, a paired window and the phone do not show it. |
+| `contributes.doors[].entry` | string | yes | 0.13.0 |  | What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, local or paired, and in a browser tab. The phone does not show it. |
 | `contributes.settingsSections` | object[] (at most 4) |  | 0.13.0 | ui | Sections in Settings. |
 | `contributes.settingsSections[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.settingsSections[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.settingsSections[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
-| `contributes.settingsSections[].entry` | string | yes | 0.13.0 |  | What the section draws in Settings. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in the desktop’s own window only: a browser tab, a paired window and the phone do not show it. |
+| `contributes.settingsSections[].entry` | string | yes | 0.13.0 |  | What the section draws in Settings. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, local or paired, and in a browser tab. The phone does not show it. |
 | `contributes.syntaxes` | object[] (at most 16) |  | 0.13.0 | content | Syntax highlighting for a language, in chat code blocks and the editor. |
 | `contributes.syntaxes[].id` | string | yes | 0.13.0 |  | Language id, unique among this extension’s syntaxes. A chat code block whose fence names it (```gleam), or one of its extensions without the dot, is highlighted with it. |
 | `contributes.syntaxes[].title` | string | yes | 0.13.0 |  | The language’s name. |

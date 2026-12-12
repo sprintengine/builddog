@@ -1,4 +1,5 @@
 import type { StudioClient } from '../../packages/client-runtime/src/public'
+import type { MachineFrameStudio } from '../../src/renderer/src/studio/extensionFrameStudio'
 import type { ExtensionContributionsResult } from '../../packages/studio-protocol/src/public'
 import type { SurfacePanelSession } from '../../packages/surface-reader/src/session'
 import type { Feed } from './feed'
@@ -35,6 +36,12 @@ export type DeviceReach = {
    * one, and close it again: null when it opened, else the refusal's code and words.
    */
   openContainer?(environmentId: string): Promise<{ code: string; message: string } | null>
+  /**
+   * Hold the desktop's extension frames as a pane of this device's window
+   * holds another machine's: their documents, calls and pushes over the
+   * window's own connection there. Release it when done.
+   */
+  frames?(): MachineFrameStudio
 }
 
 /** One surface panel of the server's extensions, as a client names it. */

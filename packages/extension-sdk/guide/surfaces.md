@@ -15,10 +15,10 @@ Pick the smallest surface and the lowest tier that do the job.
 | An action on one of your own log rows | `menus[]` `where: "notification"` | as above | — |
 | A button in the top bar | `topBarItems[]` with a `command` or a `door` | `declarative` | top-bar-item |
 | A tab in a workspace's pane: lists, forms, tables, trees, boards, drawers and dialogs, drawn in the desktop window, a paired window, a browser tab and the phone | `panels[]` with `"ui": "surface"` and no `entry`; the worker defines it with `definePanel` and hands it to `registerPanels` (the `panels` topic) | `worker` | surface-panel |
-| A tab that draws its own page, in the desktop's own window only | `panels[]` with `"ui": "html"` and an `entry` (the end of the `panels` topic) | `ui` | panel, blank |
-| A page of its own, with a row on the Extensions page, in the desktop's own window only | `doors[]` with an `entry` | `ui` | door |
-| Options in Settings beyond what declared `settings` draw, in the desktop's own window only | `settingsSections[]` with an `entry` | `ui` | settings-section |
-| An editor for files of a type (a form, a diagram, a binary format), in the desktop's own window only | `customEditors[]` with an `entry` and its `extensions` or `filenames`; `workspace-files:read`, and `workspace-files:write` to save | `ui` | editor |
+| A tab that draws its own page, in a desktop window or a browser tab | `panels[]` with `"ui": "html"` and an `entry` (the end of the `panels` topic) | `ui` | panel, blank |
+| A page of its own, with a row on the Extensions page, in a desktop window or a browser tab | `doors[]` with an `entry` | `ui` | door |
+| Options in Settings beyond what declared `settings` draw, in a desktop window or a browser tab | `settingsSections[]` with an `entry` | `ui` | settings-section |
+| An editor for files of a type (a form, a diagram, a binary format), in a desktop window or a browser tab | `customEditors[]` with an `entry` and its `extensions` or `filenames`; `workspace-files:read`, and `workspace-files:write` to save | `ui` | editor |
 | Tools agents call | `mcpTools[]`, served by the worker; `tools:contribute` | `worker` | mcp-tools |
 | Checks on what agents and BuildDog do (tool calls, prompts, launches, saves) | `hooks[]`, served by the worker (`registerHooks`) | `worker` | hook-guard |
 | A skill every agent on the machine can use | `skills[]`, a folder holding a `SKILL.md` | `declarative` | agent-kit |
@@ -40,7 +40,7 @@ door. A cluster of controls belongs in a door.
 ## What the code reaches
 
 The worker reaches BuildDog's services; a surface panel reaches them through
-its worker, in an action's handler. A frame of the desktop-only kind asks with
+its worker, in an action's handler. A frame of the frame kind asks with
 `studio.host.call`.
 
 | The idea needs… | API | Permission |

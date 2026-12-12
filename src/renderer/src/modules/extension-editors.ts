@@ -14,12 +14,20 @@
 // link in a chat), so the choice is made there, once.
 
 import type { ExtensionCustomEditorContribution } from '../../../../packages/extension-sdk/src/extension-manifest'
+import type { ExtensionContributionsResult } from '../../../../packages/studio-protocol/src/extensions-types'
 import { customEditorMatchRank, fileNameOf } from '../../../../packages/extension-sdk/src/custom-editors'
 import { textEditorHandles } from '../utils/files'
 import { getExtensionSurfacesOf, type LoadedExtensionSurface } from './extension-surfaces'
 
+/** The machine of a chat on another machine, whose extensions open the chat's files, and the chat's id there. */
+export type ExtensionEditorMachine = { route: string; name: string; chatId: string }
+
 /** A custom editor that matches a file, with the extension it comes from. */
-export type MatchedExtensionEditor = LoadedExtensionSurface & { contribution: ExtensionCustomEditorContribution }
+export type MatchedExtensionEditor = Pick<LoadedExtensionSurface, 'key' | 'extension'> & {
+  contribution: ExtensionCustomEditorContribution
+  /** Set for an editor of another machine's extension: that machine's Studio draws it and serves its calls. */
+  machine?: ExtensionEditorMachine
+}
 
 /** The view a file is shown in: the text editor, or a custom editor by its view id. */
 export const TEXT_EDITOR_VIEW = 'text'
@@ -31,8 +39,33 @@ export function extensionEditorViewId(editor: Pick<LoadedExtensionSurface, 'key'
 
 /** The custom editors that open `path`, best match first. */
 export function extensionEditorsFor(path: string): MatchedExtensionEditor[] {
+  return bestFirst(getExtensionSurfacesOf('customEditors') as MatchedExtensionEditor[], path)
+}
+
+/**
+ * The custom editors of a chat's machine that open `path`, best match first:
+ * a chat on another machine has its files opened by that machine's
+ * extensions, as everything beside the chat is that machine's.
+ */
+export function machineEditorsFor(
+  contributions: ExtensionContributionsResult,
+  path: string,
+  machine: ExtensionEditorMachine,
+): MatchedExtensionEditor[] {
+  const editors = contributions.extensions.flatMap((entry) =>
+    (entry.extension.contributes.customEditors ?? []).map((contribution) => ({
+      key: entry.id,
+      contribution: contribution as ExtensionCustomEditorContribution,
+      extension: { name: entry.extension.name, permissions: entry.extension.permissions },
+      machine,
+    })),
+  )
+  return bestFirst(editors, path)
+}
+
+function bestFirst(editors: MatchedExtensionEditor[], path: string): MatchedExtensionEditor[] {
   const name = fileNameOf(path)
-  return (getExtensionSurfacesOf('customEditors') as MatchedExtensionEditor[])
+  return editors
     .map((editor) => ({ editor, rank: customEditorMatchRank(editor.contribution, name) }))
     .filter((entry) => entry.rank > 0)
     .sort((a, b) => b.rank - a.rank)

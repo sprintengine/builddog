@@ -595,7 +595,7 @@
                 "minLength": 1,
                 "maxLength": 1024,
                 "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Jj][Ss]|\\.[Mm][Jj][Ss]|\\.[Tt][Ss]|\\.[Mm][Tt][Ss]|\\.[Tt][Ss][Xx]|\\.[Jj][Ss][Xx])$",
-                "description": "What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in the desktop’s own window only: a browser tab, a paired window and the phone do not show it.",
+                "description": "What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, local or paired, and in a browser tab. The phone does not show it.",
                 "x-since": "0.13.0",
                 "examples": [
                   "dist/notes.js"
@@ -669,7 +669,7 @@
                 "minLength": 1,
                 "maxLength": 1024,
                 "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Jj][Ss]|\\.[Mm][Jj][Ss]|\\.[Tt][Ss]|\\.[Mm][Tt][Ss]|\\.[Tt][Ss][Xx]|\\.[Jj][Ss][Xx])$",
-                "description": "What the section draws in Settings. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in the desktop’s own window only: a browser tab, a paired window and the phone do not show it.",
+                "description": "What the section draws in Settings. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, local or paired, and in a browser tab. The phone does not show it.",
                 "x-since": "0.13.0",
                 "examples": [
                   "dist/notes.js"

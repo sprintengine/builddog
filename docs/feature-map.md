@@ -614,10 +614,11 @@ its folder and access), the review `src/renderer/src/components/settings/Approva
 `src/main/modules/extension-approvals.test.ts`.
 
 **Extension frames** (a panel with `"ui": "html"`, a door, a settings section or a custom editor, drawn in a sandboxed
-frame in the desktop's own window only; a browser tab, a paired window and the phone do not draw one, and
-`drawsExtensionFrames` in `src/renderer/src/studio/extensions.ts` says so): the
+frame in a desktop window, local or paired, and in a browser tab, which loads it inside the web listener's wrapper
+document; the phone does not draw one, and `drawsExtensionFrames` in `src/renderer/src/studio/extensions.ts` says
+which windows do): the
 document in `src/server/extensions/frames/` (`frame-document.ts`, `frame-bootstrap.ts`, and the web listener's
-`frame-route.ts`), the desktop shell's `src/main/extension-frames/extension-frame-shell.ts`, the window's bridge
+`frame-route.ts` with its `frame-cache.ts`), the desktop shell's `src/main/extension-frames/extension-frame-shell.ts`, the window's bridge
 `src/renderer/src/modules/extension-frame-host.ts` and mount
 `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx`; a frame's host calls in
 `src/main/module-host/extension-frame-calls.ts`; the entry contract in `packages/extension-sdk/src/frame.ts`.

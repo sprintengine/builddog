@@ -5,7 +5,7 @@
   "engines": { "studio": ">=0.13.0" },
   "tier": "worker",
   "name": "Gate panel",
-  "description": "The cross-client gate's test extension: a counter that every client draws, and two panels written for other catalogues.",
+  "description": "The cross-client gate's test extension: a counter that every client draws, two panels written for other catalogues, and a door that draws its own page.",
   "permissions": ["storage:own"],
   "main": "main.cjs",
   "contributes": {
@@ -13,6 +13,7 @@
       { "id": "counter", "title": "Counter", "icon": "check", "ui": "surface" },
       { "id": "older", "title": "Older catalogue", "icon": "check", "ui": "surface" },
       { "id": "newer", "title": "Newer catalogue", "icon": "check", "ui": "surface" }
-    ]
+    ],
+    "doors": [{ "id": "door", "title": "Gate door", "entry": "door.js" }]
   }
 }

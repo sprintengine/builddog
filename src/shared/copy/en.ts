@@ -846,7 +846,7 @@ export const en = {
       notAvailableHere: 'This extension is not available here',
       unavailableBody:
         'It is off, not approved yet, or not installed on the copy of BuildDog this window is connected to.',
-      desktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
+      desktopOnly: 'This panel draws its own page, which the BuildDog that this window is connected to cannot show.',
       thisWindowCouldNotHold: 'This window could not hold the frame.',
       theExtensionCouldNotDraw: 'The extension could not draw this.',
       itTriedToLoadAnother: 'It tried to load another page in its place, so BuildDog closed it.',
@@ -14137,6 +14137,10 @@ export const en = {
     extensions: {
       thisCopyOfBuildDogDoes: (method: unknown) => `This copy of BuildDog does not serve ${method}.`,
     },
+    // src/renderer/src/studio/extensionFrameStudio.ts
+    extensionFrameStudio: {
+      notForAnotherMachine: 'An extension on another machine cannot start a chat in this window.',
+    },
     // src/renderer/src/studio/hosts.ts
     hosts: {
       thisCopyOfBuildDogDoes: "This copy of BuildDog does not list this computer's machines.",
@@ -14419,7 +14423,6 @@ export const en = {
     studioRpcRouter: {
       notTheContainerPaired:
         'This is not the container that the device was paired with. It was made again, so open the chat again.',
-      framesDesktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
       chatRunsLooserThanApp: (ceiling: string) =>
         `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
       extensionInvoker: (browser: boolean, owner: boolean, name: string) =>
@@ -14719,7 +14722,7 @@ export const en = {
         notInstalled: 'This panel’s extension is not running on this machine.',
         notDeclared: (extensionId: string, panelId: string) =>
           `Extension "${extensionId}" has no surface panel "${panelId}" on this machine.`,
-        desktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
+        desktopOnly: 'This panel draws its own page, which cannot be shown here.',
         tooManyHere: (limit: number) =>
           `This window already shows ${limit} extension panels, the most it draws at once.`,
         tooManyViewers: (limit: number) =>
@@ -17489,7 +17492,7 @@ export const en = {
         aReleaseChecklistPanel:
           'A release checklist as a surface panel, so that my desktop window, a paired window and a browser tab all see the same ticks, with a drawer for the notes of each step.',
         aSketchPadPanel:
-          'A desktop-only panel that draws its own page: a sketch pad where I draw quick diagrams with the mouse and save each one in the project.',
+          'A panel that draws its own page: a sketch pad where I draw quick diagrams with the mouse and save each one in the project.',
         sharedReleaseChecklist: 'Shared release checklist',
         aChecklistEveryWindowSees: 'A checklist that every window and browser tab sees.',
         explainThisFile: 'Explain this file',

@@ -126,6 +126,51 @@ test('a custom editor’s file reads and saves are held to the extension’s fil
   assert.equal(readFileSync(join(folder, 'list.todo'), 'utf8'), '- [x] one\n')
 })
 
+// A frame in a browser tab or a paired window calls as that client. A pairing
+// that may read files and not write them reads the document through an
+// extension that may write, and neither writes nor saves through it.
+test('a read-only pairing reads through a frame and cannot write or save through it', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'frame-reader-'))
+  writeFileSync(join(folder, 'list.todo'), '- [ ] one\n')
+  const workspaces = {
+    get: async (id: string) => (id === 'ws' ? { id, name: 'ws', folderPath: folder, mode: 'standard' } : null),
+    list: async () => [],
+  }
+  const call = createExtensionFrameCalls({
+    grantOf: () => ({ grant: ['workspace-files:read', 'workspace-files:write'], outdated: false }),
+    service: (key) => (key === 'core.workspace-context' ? workspaces : undefined),
+    callModuleMethod: async () => ({ ok: false, code: 'extension_unavailable', message: 'none' }) as never,
+    emitNotification: () => undefined,
+    appState: () => undefined,
+    fileExclusions: () => [],
+  })
+  const reader: ExtensionInvoker = {
+    principal: studioGrantPrincipal({ owner: false, scopes: ['extensions:read', 'files:read'] }),
+    permissionCeiling: null,
+    label: 'the device "build-box"',
+  }
+  const frame = (method: string, params: unknown) =>
+    call({
+      moduleId: 'local.todo-editor',
+      frame: 'f'.repeat(64),
+      method,
+      params,
+      clientId: 'c',
+      commandId: 'k',
+      invoker: reader,
+    })
+  const path = { workspaceId: 'ws', path: 'list.todo' }
+
+  const read = await frame('files.read', path)
+  assert.ok(read.ok, read.ok ? '' : read.message)
+  const { sha256 } = read.result as { sha256: string }
+  for (const save of [undefined, {}]) {
+    const write = await frame('files.write', { ...path, content: '- [x] one\n', expectedSha256: sha256, save })
+    assert.equal(write.ok ? 'written' : write.code, 'not_permitted')
+  }
+  assert.equal(readFileSync(join(folder, 'list.todo'), 'utf8'), '- [ ] one\n')
+})
+
 test('a custom text editor’s save meets the save hooks, as the connection that saved, after its path is checked', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'frame-editor-save-'))
   writeFileSync(join(folder, 'list.todo'), '- [ ] one\n')

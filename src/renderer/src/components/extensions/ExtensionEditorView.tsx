@@ -6,6 +6,7 @@ import { registerEditorLeaveGuard, type MatchedExtensionEditor } from '../../mod
 import { createExtensionEditorController } from '../../modules/extension-editor-controller'
 import type { EditorDocumentModel, EditorSessionState } from '../../modules/extension-editor-session'
 import { extensionsApi } from '../../studio/extensions'
+import { holdMachineFrameStudio, type MachineFrameStudio } from '../../studio/extensionFrameStudio'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import {
   getEditorBuffer,
@@ -22,7 +23,7 @@ import {
 import { watchFileOnDisk } from '../../utils/fileDiskWatch'
 import { detectLanguage } from '../../utils/files'
 import { GhostButton, InlineNotice, OutlineButton, Spinner, useConfirmDialog } from '../ui'
-import { ExtensionSurfaceMount, type ExtensionEditorLink } from './ExtensionSurfaceMount'
+import { ExtensionSurfaceMount, type ExtensionEditorLink, type MachineSurface } from './ExtensionSurfaceMount'
 
 // A file open in an extension's custom editor: the editor's frame, and above
 // it what Studio keeps for it, as the text editor does: whether it is saved,
@@ -31,11 +32,13 @@ import { ExtensionSurfaceMount, type ExtensionEditorLink } from './ExtensionSurf
 // The document session lives in a controller this view holds
 // (extension-editor-controller.ts), not in the frame, so a frame drawn again
 // finds the document as it was and a file that could not be opened stays an
-// error. It reads and saves the file through this window's Studio as the
-// extension's frame (`files.read`, `files.write`), so the extension's
-// approval and this window's connection are both checked, on every client
-// alike. A text file's content is the window's editor buffer, shared with the
-// text editor; a binary file's is the window's byte buffer beside it. Both
+// error. It reads and saves the file through the Studio of the chat's machine
+// as the extension's frame (`files.read`, `files.write`), so the extension's
+// approval and this window's connection there are both checked, on every
+// client alike. A chat on another machine has its files opened by that
+// machine's extensions, over the window's connection there. A text file's
+// content is the window's editor buffer, shared with the text editor; a
+// binary file's is the window's byte buffer beside it. Both
 // outlive the frame, and the tab shows their unsaved dot.
 
 const t = copy.extensions.extensionEditorView
@@ -116,9 +119,41 @@ function useCanWriteFiles(): boolean | null {
 }
 
 export function ExtensionEditorView(props: Props): ReactElement {
+  if (props.editor.machine) return <MachineEditorView {...props} />
+  return <WindowEditorView {...props} />
+}
+
+function WindowEditorView(props: Props): ReactElement {
   const canWrite = useCanWriteFiles()
   if (canWrite === null) return <Loading />
   return <ExtensionEditorBody {...props} canWrite={canWrite} />
+}
+
+/** An editor of another machine's extension: its frame, calls and pushes go to that machine. */
+function MachineEditorView(props: Props): ReactElement {
+  const machine = props.editor.machine!
+  const [held, setHeld] = useState<{ studio: MachineFrameStudio; canWrite: boolean } | null>(null)
+  useEffect(() => {
+    let live = true
+    const studio = holdMachineFrameStudio({ route: machine.route, name: machine.name })
+    void studio.canWriteFiles().then(
+      (canWrite) => live && setHeld({ studio, canWrite }),
+      () => live && setHeld({ studio, canWrite: false }),
+    )
+    return () => {
+      live = false
+      setHeld(null)
+      studio.release()
+    }
+  }, [machine.route, machine.name])
+  // One object while the editor shows: the frame is drawn again when it changes.
+  const title = props.editor.contribution.title
+  const surface = useMemo<MachineSurface | null>(
+    () => (held ? { studio: held.studio, title, chatId: machine.chatId } : null),
+    [held, title, machine.chatId],
+  )
+  if (held === null || surface === null) return <Loading />
+  return <ExtensionEditorBody {...props} canWrite={held.canWrite} machine={surface} />
 }
 
 function Loading(): ReactElement {
@@ -139,7 +174,8 @@ function ExtensionEditorBody({
   picker,
   onOpenInTextEditor,
   canWrite,
-}: Props & { canWrite: boolean }): ReactElement {
+  machine,
+}: Props & { canWrite: boolean; machine?: MachineSurface }): ReactElement {
   const contentKind = editor.contribution.contentKind ?? 'text'
   const readOnly = !canWrite || !(editor.extension?.permissions ?? []).includes('workspace-files:write')
   const { choose, confirm: confirmDialog } = useConfirmDialog()
@@ -147,7 +183,8 @@ function ExtensionEditorBody({
   const controller = useMemo(
     () =>
       createExtensionEditorController({
-        workspaceId,
+        // What its calls name: the chat's own id on its machine.
+        workspaceId: machine?.chatId ?? workspaceId,
         relativePath,
         contentKind,
         // As Studio's text editor names it, so a hook keyed on a language meets either editor's save alike.
@@ -181,7 +218,7 @@ function ExtensionEditorBody({
       }),
     // The confirm dialog is read when it asks, not a reason for a new document.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [contentKind, filePath, readOnly, relativePath, workspaceId],
+    [contentKind, filePath, readOnly, relativePath, workspaceId, machine?.chatId],
   )
   useEffect(() => () => controller.dispose(), [controller])
   useEffect(
@@ -272,6 +309,7 @@ function ExtensionEditorBody({
           workspaceId={workspaceId}
           editor={link}
           title={t.frameTitle(title, fileName)}
+          {...(machine ? { machine } : {})}
         />
       </div>
     </div>
