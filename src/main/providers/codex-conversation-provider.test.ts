@@ -1740,6 +1740,43 @@ test('a subagent is a lane: its steps nest under it, its words and end are its o
   expect(payloads(events, 'content_delta').map((payload) => payload.text)).toEqual(['It said PONG.'])
 })
 
+test("a subagent's lane names the model and the effort that it runs on, as a Claude Code agent's does", async () => {
+  const f = fixture()
+  const spawn = {
+    id: 'call_spawn',
+    type: 'collabAgentToolCall',
+    tool: 'spawnAgent',
+    status: 'completed',
+    senderThreadId: 'native-thread',
+    receiverThreadIds: ['spawned-thread'],
+    prompt: 'Find the cache',
+    model: 'gpt-5.5-mini',
+    reasoningEffort: 'high',
+    agentsStates: {},
+  }
+  const activity = {
+    id: 'call_activity',
+    type: 'subAgentActivity',
+    kind: 'started',
+    agentThreadId: 'resolved-thread',
+    agentPath: '/root/scout',
+    model: 'gpt-5.5',
+    reasoningEffort: null,
+  }
+  // An older Codex sends neither.
+  const older = { id: 'call_older', type: 'subAgentActivity', kind: 'started', agentThreadId: 'old', agentPath: '/a' }
+  const events = await runTurn(f, [
+    { method: 'item/completed', params: { threadId: 'native-thread', item: spawn } },
+    { method: 'item/started', params: { threadId: 'native-thread', item: activity } },
+    { method: 'item/started', params: { threadId: 'native-thread', item: older } },
+  ])
+  expect(payloads(events, 'tool_started').map((payload) => payload.input)).toEqual([
+    { description: 'Find the cache', model: 'gpt-5.5-mini', effort: 'high' },
+    { description: 'scout', model: 'gpt-5.5' },
+    { description: 'a' },
+  ])
+})
+
 test('a usage update says the model’s window and the latest request’s size, never the session’s running sum', async () => {
   const f = fixture()
   const breakdown = (totalTokens: number) => ({

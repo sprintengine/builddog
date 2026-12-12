@@ -1189,9 +1189,13 @@ export function createCodexConversationProvider(
     )
   }
   // A subagent is a thread of its own. Its lane opens under the step that
-  // spawned it, and carries its status and what it says.
-  function openLane(state: Session, threadId: string, toolUseId: string, description: string) {
+  // spawned it, and carries its status and what it says. The model and the
+  // reasoning effort that it runs on ride in its input, where a Claude Code
+  // agent's lane carries them, so the lane names them the same way.
+  function openLane(state: Session, threadId: string, toolUseId: string, description: string, runsOn?: RecordValue) {
     if (!threadId || state.children.has(threadId)) return
+    const model = text(runsOn?.model)
+    const effort = text(runsOn?.reasoningEffort)
     state.children.set(threadId, { toolUseId, lastText: '', done: false })
     if (state.turn) state.turn.textItem = null
     emit(state, 'tool_started', {
@@ -1203,7 +1207,7 @@ export function createCodexConversationProvider(
       tool: 'Agent',
       kind: 'subagent',
       subagentLane: true,
-      input: { description },
+      input: { description, ...(model ? { model } : {}), ...(effort ? { effort } : {}) },
     })
     emitSessionEvent(state, 'subagent_status', { toolUseId, status: 'running', description })
   }
@@ -1231,7 +1235,7 @@ export function createCodexConversationProvider(
   }
   function subAgentActivity(state: Session, item: RecordValue) {
     const threadId = text(item.agentThreadId)
-    openLane(state, threadId, text(item.id), agentName(text(item.agentPath)))
+    openLane(state, threadId, text(item.id), agentName(text(item.agentPath)), item)
     const child = state.children.get(threadId)
     if (!child) return
     if (item.kind === 'completed') settleLane(state, child, 'completed')
@@ -1250,6 +1254,7 @@ export function createCodexConversationProvider(
           threadId,
           receivers.length > 1 ? `${text(item.id)}:${threadId}` : text(item.id),
           summarize(text(item.prompt)) || copy.main.providers.codexConversationProvider.codexAgent,
+          item,
         )
     for (const [threadId, value] of Object.entries(record(item.agentsStates))) {
       const child = state.children.get(threadId)
