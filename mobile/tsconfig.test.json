@@ -39,6 +39,7 @@
     "src/api/tailnetTransport.ts",
     "src/api/desktopConversations.ts",
     "src/api/chatOffers.ts",
+    "src/api/dogChat.ts",
     "src/features/conversations/sendRules.ts",
     "src/api/conversationLaunch.ts",
     "src/api/desktopStudio.ts",

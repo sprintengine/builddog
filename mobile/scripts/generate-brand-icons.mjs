@@ -44,6 +44,10 @@
 //   App  src/assets/brand/build-dog-card{,@2x,@3x}.png — the rounded card at
 //        128pt, the mark the welcome screen draws. (The header's hound,
 //        build-dog-figure*.png, comes from the desktop generator.)
+//        src/assets/brand/dog-portrait{,@2x,@3x}.png — Dog's face, the brand
+//        kit's still portrait (resources/brand/mascot/portrait.png) at 20pt,
+//        each of its pixels a whole square of device pixels, which the chat
+//        list's top bar draws as the way into his chat.
 //   Expo mirrors (inert while ios/ and android/ are checked in, kept honest):
 //        src/assets/brand/app-icon.png, android-adaptive-foreground.png,
 //        android-adaptive-background.png.
@@ -64,6 +68,7 @@ const SPLASH = join(repoRoot, 'ios/SprintEngine/Images.xcassets/SplashScreenLogo
 const RES = join(repoRoot, 'android/app/src/main/res')
 const IOS_ICON = join(repoRoot, 'ios/SprintEngine/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png')
 const BRAND = join(repoRoot, 'src/assets/brand')
+const DOG_PORTRAIT = join(repoRoot, '../resources/brand/mascot/portrait.png')
 
 const RADIUS_RATIO = 236 / 1024 // the desktop icon's corner
 const SS = 4 // coverage supersampling
@@ -214,6 +219,25 @@ function resample(layer, size) {
 
 // ── Writing ─────────────────────────────────────────────────────────────────
 
+/**
+ * A pixel-art master scaled up by a whole `factor`, each pixel to a square,
+ * so that it stays crisp. Averaging would blur a picture this small.
+ */
+function writePixelArt(file, master, factor) {
+  const { width, height, bpp, pixels } = decodePNG(readFileSync(master))
+  if (bpp !== 4) throw new Error(`${relative(repoRoot, master)} must have an alpha channel`)
+  const out = Buffer.alloc(width * factor * height * factor * 4)
+  for (let y = 0; y < height * factor; y++) {
+    for (let x = 0; x < width * factor; x++) {
+      const from = (Math.floor(y / factor) * width + Math.floor(x / factor)) * 4
+      pixels.copy(out, (y * width * factor + x) * 4, from, from + 4)
+    }
+  }
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, encodePNG(width * factor, height * factor, out, { channels: 4 }))
+  process.stdout.write(`  ${relative(repoRoot, file)}  (${width * factor}x${height * factor})\n`)
+}
+
 function write(file, layer, size, { opaque = false } = {}) {
   const rgba = resample(layer, size)
   let png
@@ -272,6 +296,10 @@ function main() {
 
   for (const [suffix, factor] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
     write(join(BRAND, `build-dog-card${suffix}.png`), rounded, 128 * factor)
+  }
+
+  for (const [suffix, factor] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
+    writePixelArt(join(BRAND, `dog-portrait${suffix}.png`), DOG_PORTRAIT, factor)
   }
 
   write(join(BRAND, 'app-icon.png'), square, 1024, { opaque: true })

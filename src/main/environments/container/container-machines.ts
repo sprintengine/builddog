@@ -13,7 +13,13 @@ import type {
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../../../shared/ssh-environments'
 import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
 import { buildInstallArchive, type NodeBinary } from '../ssh/ssh-install'
-import { imageContextFiles, type ContainerImage, type ImageServer } from './container-image'
+import {
+  imageContextFiles,
+  publishedImageName,
+  recipeDigest,
+  type ContainerImage,
+  type ImageServer,
+} from './container-image'
 import { agentRecipe, containerAgentOfCli, type AgentRecipe } from './container-agents'
 import { mirrorName } from './container-repos'
 import {
@@ -34,6 +40,7 @@ import {
   prepareLoginsScript,
   parseDockerStatus,
   parseUnpushed,
+  pullImageScript,
   runContainerScript,
   startColimaScript,
   unpushedScript,
@@ -41,8 +48,8 @@ import {
 import { runOnHost, type HostResult, type HostRunner } from './docker-host'
 
 // Containers in main (docs/design/container-chats.md): Docker on a host in
-// words, setting a place up, making a container for a chat (the image built on
-// first use, the container started and saved as a machine with the host's
+// words, setting a place up, making a container for a chat (the image pulled
+// or built on first use, the container started and saved as a machine with the host's
 // logins, Studio's server in it, a repository cloned), and what deleting one
 // would lose. Once made, a container is one more saved machine
 // (`SavedSshEnvironment.container`): the SSH machines' code connects to it,
@@ -97,6 +104,12 @@ export type ContainerMachinesDeps = {
    * cannot be told (rather than build an image of a guess).
    */
   image(): Promise<ContainerImage>
+  /**
+   * Where releases publish the image (PUBLISHED_IMAGE_REPOSITORY), which a
+   * place pulls its build's image from before it builds one; a suite names a
+   * registry of its own. None, and the image is only ever built.
+   */
+  publishedImages?: string | null
   /** The host's logins volume; a suite names one of its own so a real one is never touched. */
   loginsVolume?: string
   /** The host's repository cache; a suite names one of its own so a real one is never touched. */
@@ -125,6 +138,8 @@ const TIMING = {
   // Clear may wait for a clone that is using the cache (fifteen minutes), then removes it.
   clearMs: 17 * 60_000,
   buildMs: 30 * 60_000,
+  // A pull that has not finished by then is given up, and the image is built instead.
+  pullMs: 10 * 60_000,
   runMs: 120_000,
   cloneMs: 15 * 60_000,
   unpushedMs: 60_000,
@@ -147,8 +162,14 @@ export class ContainerMachines {
   private readonly timing: typeof TIMING
   private readonly log: (message: string) => void
   private toldNoServer = false
-  /** Image builds under way, by place, Docker context and tag. */
-  private readonly builds = new Map<string, Promise<string | null>>()
+  /**
+   * Images being pulled or built, by place, Docker context and tag: the step
+   * under way, the containers waiting for it, and its end.
+   */
+  private readonly builds = new Map<
+    string,
+    { words: string; listeners: Set<(words: string) => void>; done: Promise<string | null> }
+  >()
 
   constructor(private readonly deps: ContainerMachinesDeps) {
     this.timing = { ...TIMING, ...deps.timing }
@@ -247,7 +268,11 @@ export class ContainerMachines {
     return copy.main.environments.container.containerMachines.theLoginsCouldNotBe(why)
   }
 
-  /** Build the image on a host when it is not there yet, saying so on the container's row. */
+  /**
+   * Get the image onto a host when it is not there yet: pulled from where
+   * releases publish it, or built there when it cannot be pulled. Each step
+   * is said on the container's row, and in its chat.
+   */
   private async ensureImage(
     host: ContainerHost,
     image: ContainerImage,
@@ -255,18 +280,84 @@ export class ContainerMachines {
     step: (words: string) => void,
   ): Promise<string | null> {
     if (docker.imageReady) return null
-    step(
-      copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(this.deps.hostLabel(host)),
-    )
-    // Containers made together at a place share one build of their image, rather than each running its own.
+    // Containers made together at a place share one pull or build of their
+    // image, rather than each running its own, and each says what it is doing.
     const key = JSON.stringify([host, docker.context ?? null, image.tag])
     const known = this.builds.get(key)
-    if (known) return known
-    const build = this.buildImage(host, image, docker.context ?? null).finally(() => {
-      if (this.builds.get(key) === build) this.builds.delete(key)
+    if (known) {
+      known.listeners.add(step)
+      step(known.words)
+      return known.done
+    }
+    const shared = { words: '', listeners: new Set([step]), done: Promise.resolve<string | null>(null) }
+    const say = (words: string) => {
+      shared.words = words
+      for (const listener of shared.listeners) listener(words)
+    }
+    shared.done = this.obtainImage(host, image, docker.context ?? null, say).finally(() => {
+      if (this.builds.get(key) === shared) this.builds.delete(key)
     })
-    this.builds.set(key, build)
-    return build
+    this.builds.set(key, shared)
+    return shared.done
+  }
+
+  /** Pull the image, else build it; why not, in words, when neither gave it. */
+  private async obtainImage(
+    host: ContainerHost,
+    image: ContainerImage,
+    context: string | null,
+    say: (words: string) => void,
+  ): Promise<string | null> {
+    const where = this.deps.hostLabel(host)
+    const published = this.deps.publishedImages
+    // Only an image with the server is ever published.
+    if (published && image.server) {
+      say(copy.main.environments.container.containerMachines.downloadingBuildDogsContainerImageTo(where))
+      if (await this.pullImage(host, image, published, context)) return null
+    }
+    say(copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(where))
+    return this.buildImage(host, image, context)
+  }
+
+  /**
+   * Pull this build's image from where releases publish it. False when it
+   * could not be had, for whatever reason (a development build, a build whose
+   * image was never published, no network, a registry that refuses, an image
+   * whose recipe label is not this build's), which the log says, and a build
+   * follows. A pull never fails a container by itself.
+   */
+  private async pullImage(
+    host: ContainerHost,
+    image: ContainerImage,
+    repository: string,
+    context: string | null,
+  ): Promise<boolean> {
+    const where = this.deps.hostLabel(host)
+    const published = publishedImageName(image, repository)
+    try {
+      const result = await this.run(
+        host,
+        pullImageScript({ published, image: image.tag, recipe: recipeDigest(image), context }),
+        this.timing.pullMs,
+      )
+      const said = /^@@pull (ok|mismatch|failed)$/mu.exec(result.stdout)?.[1]
+      if (said === 'ok') {
+        this.log(`BuildDog's container image was pulled to ${where} from ${published}.`)
+        return true
+      }
+      // not-copy: Why a pull did not work goes only to the log; the chat says that the image is being built.
+      const why =
+        said === 'mismatch'
+          ? 'its recipe label is not the one that this build works out'
+          : result.code === null
+            ? 'it did not finish in time'
+            : lastLine(result) || 'Docker said nothing'
+      this.log(`BuildDog's container image was not pulled to ${where} from ${published}, so it is built: ${why}`)
+      return false
+    } catch (error) {
+      this.log(`BuildDog's container image was not pulled to ${where}, so it is built: ${String(error)}`)
+      return false
+    }
   }
 
   /** Build the image on a host; why not, in words, when it was not built. */

@@ -34,6 +34,8 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, hitTargetMin, radius, space, typography, type Theme, withAlpha } from "../../theme/tokens";
 import { projectHueColor } from "../../theme/projectHue";
 import { AppUpdateButton } from "../updates/AppUpdateButton";
+import { DogButton } from "../dog/DogButton";
+import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useChats } from "./ChatsContext";
 import { markUnreadOffered } from "./chatLifecycleLogic";
 import { chatHostMark, pullRequestMark, type MachineMarkView } from "./chatMarks";
@@ -93,8 +95,8 @@ const LIST_POLL_MS = 120_000;
 /**
  * Home: chats across every paired desktop, in the desktop sidebar's shape
  * (design 2026-09-29-desktop-chat-parity, part five). The dog mark leads
- * the top bar, with search, the bell and Settings beside it; New floats over the
- * list. Search grows out of its button across the bar (`ExpandingSearch`),
+ * the top bar, with Dog's face (while he is on), search, the bell and Settings
+ * beside it; New floats over the list. Search grows out of its button across the bar (`ExpandingSearch`),
  * so the list starts right under the bar. Grouping by project, by date or by
  * connection, and whether each row takes two lines or one, are settings, not
  * controls here.
@@ -169,6 +171,7 @@ export function ConversationsScreen({
     chatRowStyle,
     chatLineDetail,
   } = useChats();
+  const { session } = useSessionData();
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const content = useListContentStyle(space["2xs"]);
@@ -485,6 +488,8 @@ export function ConversationsScreen({
           pointerEvents={search.open ? "none" : "auto"}
           style={[styles.trailing, { opacity: search.buttonsOpacity }]}
         >
+          {/* Dog, of the desktop that the phone is looking at, while he is on there. */}
+          <DogButton session={session} onOpen={onOpen} />
           <CircleButton
             active={search.open}
             icon={<SearchIcon size={iconSize.md} tone="textPrimary" />}

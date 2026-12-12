@@ -2302,6 +2302,8 @@ export const en = {
           itSaidNothing: 'it said nothing.',
           buildingBuildDogsContainerImageOn: (where: unknown) =>
             `Building BuildDog's container image on ${where} (the first time takes a few minutes)…`,
+          downloadingBuildDogsContainerImageTo: (where: unknown) =>
+            `Downloading BuildDog's container image to ${where}…`,
           startingTheContainerOn: (where: unknown) => `Starting the container on ${where}…`,
           startingBuildDogsServerInThe: `Starting BuildDog's server in the container…`,
           checkingDockerOn: (where: string) => `Checking Docker on ${where}…`,
@@ -8958,6 +8960,10 @@ export const en = {
       canvasBoards: {
         theDesktopDidNotAnswer: 'The desktop did not answer in time.',
       },
+      // mobile/src/api/dogChat.ts
+      dogChat: {
+        hisChatIsNotListedYet: "The desktop made Dog's chat but does not list it yet. Try again in a moment.",
+      },
       // mobile/src/api/desktopReads.ts
       desktopReads: {
         theDesktopDidNotAnswer: 'The desktop did not answer in time.',
@@ -10269,6 +10275,13 @@ export const en = {
       // mobile/src/features/diff/unifiedDiff.ts
       unifiedDiff: {
         theDesktopCouldNotRead: "The desktop could not read this turn's changes.",
+      },
+    },
+    dog: {
+      // mobile/src/features/dog/DogButton.tsx
+      dogButton: {
+        dog: 'Dog',
+        dogsChatDidNotOpen: "Dog's chat did not open",
       },
     },
     fleet: {

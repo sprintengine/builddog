@@ -154,7 +154,7 @@
     },
     {
       "name": "conversation.create",
-      "sha256": "dac98067e87bde88e570e429c2ef307086038ec8d3ba0f57c2dab9fde35a4764"
+      "sha256": "ed7460f8705f8eed21c95ba29b65332f45883ea4e5f5fe742ba41cca02fd4d34"
     },
     {
       "name": "conversation.settle",
@@ -314,7 +314,7 @@
     },
     {
       "name": "container.places",
-      "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
+      "sha256": "5fdc6d1e8b69503774ce46616c13403537dbf0f0be2809aafcd5f041b99d93f3"
     },
     {
       "name": "machine.list",
@@ -636,7 +636,7 @@
     },
     {
       "name": "conversation.create",
-      "sha256": "dac98067e87bde88e570e429c2ef307086038ec8d3ba0f57c2dab9fde35a4764"
+      "sha256": "ed7460f8705f8eed21c95ba29b65332f45883ea4e5f5fe742ba41cca02fd4d34"
     },
     {
       "name": "conversation.settle",
@@ -796,7 +796,7 @@
     },
     {
       "name": "container.places",
-      "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
+      "sha256": "5fdc6d1e8b69503774ce46616c13403537dbf0f0be2809aafcd5f041b99d93f3"
     },
     {
       "name": "machine.list",

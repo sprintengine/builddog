@@ -25,6 +25,7 @@ import {
   agentKey,
   type AgentRecipe,
 } from './container-agents'
+import { RECIPE_LABEL } from './container-image'
 import { copy } from '../../../shared/copy'
 
 // The shell scripts a container's host runs (docs/design/container-chats.md),
@@ -212,6 +213,53 @@ export function buildImageFromContextScript(image: string, context: string | nul
   return [
     `echo ${BUILD_READY_MARKER}`,
     `exec ${dockerCommand(context)} build -q -t ${checkImage(image)} --label ${IMAGE_LABEL}=agent -`,
+  ].join('\n')
+}
+
+/** A published image's name: a registry, with a port when it has one, a repository and a tag. */
+function checkPublished(name: string): string {
+  // not-copy: The published name is one that BuildDog worked out, so only a programming mistake reaches this.
+  if (!/^[a-z0-9][a-z0-9.-]*(:[0-9]{1,5})?(\/[a-z0-9][a-z0-9._-]*)+:[A-Za-z0-9._-]{1,128}$/u.test(name))
+    throw new Error(`Not a published image name: ${name}`)
+  return name
+}
+
+/**
+ * Pull this build's image from where releases publish it, and keep it under
+ * the tag that a build would have given it, so that everything after treats
+ * it as one built here. It is used only when its recipe label names the
+ * recipe that this build works out (`recipe`), and the published name is
+ * removed again either way, leaving only the image's own tag. Prints
+ * `@@pull ok`, `@@pull mismatch` or `@@pull failed`, with Docker's last word on
+ * stderr; it never fails by itself, because a build follows a pull that did
+ * not work.
+ */
+export function pullImageScript(input: {
+  published: string
+  image: string
+  recipe: string
+  context?: string | null
+}): string {
+  const docker = dockerCommand(input.context)
+  const published = checkPublished(input.published)
+  const image = checkImage(input.image)
+  // not-copy: The recipe digest is BuildDog's own, so only a programming mistake reaches this.
+  if (!/^[a-f0-9]{64}$/u.test(input.recipe)) throw new Error('Not a recipe digest.')
+  return [
+    `if ! said="$(${docker} pull -q ${published} 2>&1)"; then`,
+    `  echo "@@pull failed"; printf '%s\\n' "$said" | tail -n 1 >&2; exit 0`,
+    'fi',
+    `got="$(${docker} image inspect --format '{{ index .Config.Labels "${RECIPE_LABEL}" }}' ${published} 2>/dev/null)"`,
+    `if [ "$got" != '${input.recipe}' ]; then`,
+    `  ${docker} image rm ${published} >/dev/null 2>&1`,
+    '  echo "@@pull mismatch"; exit 0',
+    'fi',
+    `if ! said="$(${docker} tag ${published} ${image} 2>&1)"; then`,
+    `  ${docker} image rm ${published} >/dev/null 2>&1`,
+    `  echo "@@pull failed"; printf '%s\\n' "$said" | tail -n 1 >&2; exit 0`,
+    'fi',
+    `${docker} image rm ${published} >/dev/null 2>&1`,
+    'echo "@@pull ok"',
   ].join('\n')
 }
 

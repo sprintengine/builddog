@@ -23,7 +23,7 @@ export type DockerStatus = {
   state: 'ready' | 'stopped' | 'not-running' | 'missing' | 'unreachable'
   /** The sentence shown: "Docker 29.2 is running on this Mac (Colima)." */
   words: string
-  /** Whether Studio's image is built there already (the first container builds it). */
+  /** Whether Studio's image is there already (the first container downloads it, or builds it when it cannot). */
   imageReady: boolean
   /** What starting it would run, when Studio can: Colima's own `colima start`. */
   canStart: 'colima' | null
@@ -81,7 +81,7 @@ export type ContainerPlaceView = {
   name: string
   ready: boolean
   words: string
-  /** Whether the image is built there already; the first container there builds it, which takes minutes. */
+  /** Whether the image is there already; the first container there downloads or builds it, which can take minutes. */
   imageReady: boolean
 }
 

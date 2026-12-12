@@ -20,8 +20,8 @@ export function createContainerTools(deps: ContainerToolsDeps): McpToolRegistrat
         'List the places where conversation.create can make a chat a fresh container: this computer, and each ' +
         'SSH machine that this computer is connected to. An SSH machine that is not connected is not listed. Each ' +
         'place says in `ready` whether a container can be made there now, and in `words` how it stands, in the ' +
-        'line that Settings shows for it. `imageReady` says whether the image is already built there. When it is ' +
-        "not, the first container there takes several minutes. Pass a place's `place` as conversation.create's " +
+        'line that Settings shows for it. `imageReady` says whether the image is already there. When it is ' +
+        "not, the first container there downloads it, or builds it when it cannot, which can take several minutes. Pass a place's `place` as conversation.create's " +
         '`container.place`. This only asks: it never starts Docker, installs anything or signs in.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       handler: async () => {
