@@ -344,6 +344,33 @@ the file applies an update to it. Items are named `<kind>:<name>`, as
 kinds on the same methods. It is additive: a machine built before it does not
 list the capability, and one that does skips it without asking.
 
+A desktop shares the places that it knows with the owner's other devices
+(capability `shared-places`, 2026-12-12). `places.list` (`{}` →
+`{ lists, records }`) answers the desktop's own list of places and the lists
+that it learned from the owner's other machines. A list belongs to the machine
+that added its places (`addedBy`), carries the time that machine last changed
+it (`at`), and names each place by its server's environment id, with its kind
+(`tailnet`, `ssh`, `wsl` or `container`), its name, the time it was added, and
+how it is reached: a tailnet listener, an SSH destination as the person typed
+it, or the machine that runs it (`via`). No entry holds a key, a token or a
+login, and a reader refuses an SSH destination that starts with `-`. A device
+keeps one list for each owner, the newest that it heard, so a place that its
+owner removed leaves every device when the owner's newer list arrives. The
+records of a revoked device and of a forgotten place travel beside the lists:
+every record is kept, and for one id the newest wins. A place is hidden while a
+forget record of it is newer than the time it was added. Any client may ask,
+and only the owner's own connection is told: a desktop window, an owner's
+browser tab, and a paired device that holds `machine:operate`. Any other
+client is answered with empty lists. The push `places.changed` carries the same
+answer whole on every change, to the owner's connections only. A desktop's
+server asks each paired machine on which it holds `machine:operate` when that
+machine is reached, merges what it hears, and keeps it in `shared-places.json`
+in its data folder. It never takes another machine's copy of its own list. A
+WSL distribution's or an SSH machine's BuildDog does not list the capability.
+It is additive: a machine built before it does not list the capability, and
+one that does skips it without asking. The list only names places. Connecting
+to a place that a device learned is a later step.
+
 A chat's own container says how its making goes, step by step (capability
 `chat-container-setup`, 2026-12-11). A client that asks for a container
 subscribes to `conversation.containerSetup` with the `commandId` that it then
