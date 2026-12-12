@@ -34,6 +34,19 @@ export type SubagentRound = NonNullable<AgentState['subagentRound']>
 
 type ChatRef = { workspaceId: string; agentId: string }
 
+/** Whether a chat's process still runs background agents or shells, which end with it. */
+function runsBackgroundWork(
+  summary: Pick<ConversationSessionSummary, 'backgroundAgents' | 'backgroundTasks'>,
+): boolean {
+  return Boolean(summary.backgroundAgents || summary.backgroundTasks?.length)
+}
+
+/** What a chat that let go of its turn says of itself, as far as its rest needs. */
+type IdleSummary = Pick<
+  ConversationSessionSummary,
+  'sessionId' | 'workspaceId' | 'agentId' | 'backgroundAgents' | 'backgroundTasks'
+>
+
 export type SubagentLifecycleDeps = {
   /** The agents of a workspace by id, or null when it is not on record here. */
   agentsOf(workspaceId: string): Readonly<Record<string, AgentState>> | null
@@ -56,7 +69,7 @@ export type SubagentLifecycleDeps = {
 
 export type SubagentLifecycle = {
   onConversationEvent(event: ConversationEvent): void
-  onSessionIdle(summary: Pick<ConversationSessionSummary, 'sessionId' | 'workspaceId' | 'agentId'>): void
+  onSessionIdle(summary: IdleSummary): void
   /** A workspace's agents changed: a sub-agent whose parent left goes with it. */
   onAgentsChanged(workspaceId: string): void
   /** Read as the app starts: what was running when it last quit is over. */
@@ -152,7 +165,14 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
 
   async function stop(chat: ChatRef): Promise<void> {
     const agent = agentOf(chat)
-    if (!agent?.subagentOf || agent.subagentEnd) return
+    if (!agent?.subagentOf) return
+    if (agent.subagentEnd) {
+      // An ended one keeps its outcome and result. Its process is kept only
+      // for the background work that it started, and a stop ends that too.
+      const session = deps.session(chat)
+      if (session && session.status !== 'stopped' && runsBackgroundWork(session)) await deps.rest(session.sessionId)
+      return
+    }
     // Before the interrupt, so the turn it ends reads as stopped, not failed.
     end(chat, 'stopped', now())
     for (const listener of stoppedListeners) listener(chat)
@@ -188,9 +208,13 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
     if ((turnEnded && turnWasInterrupted(event)) || event.type === 'session_closed') stopChildren(chat)
   }
 
-  function onSessionIdle(summary: Pick<ConversationSessionSummary, 'sessionId' | 'workspaceId' | 'agentId'>): void {
+  function onSessionIdle(summary: IdleSummary): void {
     const agent = agentOf(summary)
     if (!agent?.subagentOf || !agent.subagentEnd) return
+    // Background agents and shells live inside the chat's CLI process and are
+    // lost when it ends, so a chat with any still running is not put to rest.
+    // The idle sweep ends its process once that work is done.
+    if (runsBackgroundWork(summary)) return
     // not-copy: this only goes to the log, which no window shows.
     quietly(deps.rest(summary.sessionId), `Sub-agent ${summary.agentId} did not rest`)
   }
