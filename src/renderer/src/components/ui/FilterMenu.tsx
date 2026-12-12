@@ -230,10 +230,10 @@ function FilterToggleGroup({
       <p className={`${MENU_GROUP_LABEL_CLASS} pb-1.5`}>{group.label}</p>
       <div className="grid auto-cols-fr grid-flow-col gap-1.5 px-2.5 pb-1">
         {group.toggles.map((toggle, index) => (
-          // design-tokens-allow: 2026-12-12 the toggle row's button (menu spec, The toggle row): a pressed tile, not a row
           <button
             key={toggle.value}
             type="button"
+            // design-tokens-allow: 2026-12-12 — a pressed tile of the toggle row (menu spec), not a menu row.
             role="menuitemcheckbox"
             aria-checked={toggle.on}
             data-filter-option="true"
