@@ -2758,6 +2758,7 @@ export const en = {
       codexItems: {
         codexHasReachedItsImage: 'Codex has reached its image generation limit.',
         codexHasReachedItsImage2: (when: unknown) => `Codex has reached its image generation limit. It resets ${when}.`,
+        codexMadeAPictureThat: 'Codex made a picture, but it could not be shown here.',
       },
       // src/main/providers/codex-start-failure.ts
       codexStartFailure: {

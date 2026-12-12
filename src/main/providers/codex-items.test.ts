@@ -83,3 +83,26 @@ test('an MCP step with more pictures than are kept says how many more in its wor
   assert.equal(result.images?.length, 8)
   assert.equal(result.output, 'Captured 10 pages.\n[2 more images not shown]')
 })
+
+test('a generated picture that Codex sends only as a file id says it was made but cannot be shown', () => {
+  const picture = (extra: Record<string, unknown>) =>
+    ({
+      type: 'imageGeneration',
+      id: 'img',
+      status: 'completed',
+      revisedPrompt: 'a fox',
+      failure: null,
+      generationId: null,
+      ...extra,
+    }) as unknown as ThreadItem
+  assert.deepEqual(codexToolResult(picture({ fileId: 'file_1' })), {
+    output: 'Codex made a picture, but it could not be shown here.',
+    status: 'ok',
+  })
+  // Saved to disk, or sent as bytes, the picture is shown and needs no words.
+  assert.deepEqual(codexToolResult(picture({ fileId: 'file_1', savedPath: '/Users/dev/fox.png' })), {
+    output: '',
+    status: 'ok',
+  })
+  assert.deepEqual(codexToolResult(picture({ result: 'aGVsbG8=' })), { output: '', status: 'ok' })
+})

@@ -131,10 +131,13 @@ export function codexToolResult(item: ThreadItem): CodexToolResult {
     case 'plan':
       return { output: item.text, status: 'ok' }
     // Never the base64 picture: it is on disk, and the transcript keeps its path.
+    // A picture that Codex sends only as a file id, without saving it, cannot
+    // be shown: the app-server has no request that fetches a file by its id.
     case 'imageGeneration':
-      return item.failure
-        ? { output: imageGenerationFailure(item.failure.resetsAt), status: 'error' }
-        : { output: '', status: base }
+      if (item.failure) return { output: imageGenerationFailure(item.failure.resetsAt), status: 'error' }
+      if ('fileId' in item && !item.savedPath)
+        return { output: copy.main.providers.codexItems.codexMadeAPictureThat, status: base }
+      return { output: '', status: base }
     default:
       return { output: '', status: base }
   }
