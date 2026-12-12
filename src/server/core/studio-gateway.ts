@@ -264,7 +264,20 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   )
   // Where a chat an agent names lives, by its address: one lookup for every chat tool.
   let ownEnvironmentId: string | null = null
+  // An agent in a chat that a paired device or app started here (or that Studio
+  // cannot name the starter of) is asked by someone the other desktops never
+  // granted, so it is not carried to them.
+  const startedByAnother = (context: McpConnectionContext | undefined): boolean => {
+    const metadata = context?.metadata
+    if (metadata?.kind !== 'studio-agent' || !metadata.agentId) return false
+    const starter = core.agentStarterOf({
+      agentId: metadata.agentId,
+      ...(metadata.workspaceId ? { workspaceId: metadata.workspaceId } : {}),
+    })
+    return starter?.kind === 'client' || starter?.kind === 'nobody'
+  }
   const environments = chatEnvironments({
+    startedByAnother,
     containers: {
       wake: wakeRoute(options.chatContainers),
       isChatContainer: (route) => chatContainerOfRoute(options.chatContainers, route) !== null,
@@ -407,6 +420,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       ...(options.environmentList ? { machines: options.environmentList } : {}),
       clients: reachedClients,
       ...(options.chatContainers ? { containerChats: () => options.chatContainers!.chats() } : {}),
+      startedByAnother,
     }),
     // `dog.message`: an agent asks Dog to orchestrate, through the chat tools above.
     ...createDogTools({

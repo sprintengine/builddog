@@ -545,6 +545,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     setAutoCompact: (workspaceId) => {
       conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
     },
+    unsettle: (workspaceId) => {
+      conversationLifecycle.settle(workspaceId, false, 'system')
+    },
     // Through the same bus a chat's own permission picker writes its record by.
     setPermissionPreset: ({ workspaceId, agentId }, preset) => {
       workspaceSyncService.updateWorkspaceAgent(

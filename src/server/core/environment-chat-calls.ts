@@ -207,6 +207,12 @@ export function chatEnvironments(deps: {
     wake(route: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>
     isChatContainer(route: string): boolean
   }
+  /**
+   * Whether a caller is an agent in a chat that a paired device or a paired
+   * app started here. Such an agent is not carried to a paired desktop: that
+   * desktop granted this computer's owner, not whoever asked the agent.
+   */
+  startedByAnother?: (caller: McpConnectionContext | undefined) => boolean
 }): ConversationEnvironments {
   const place = async (
     where: { environmentId: string | null; chatId: string | null },
@@ -231,6 +237,8 @@ export function chatEnvironments(deps: {
         }),
       )
       if (!taken) return { ok: false, code: 'unavailable', message: PAIRED_CONTAINER }
+      if (taken.kind === 'tailnet' && deps.startedByAnother?.(caller))
+        return { ok: false, code: 'tailnet_local_only', message: DEVICE_RELAY }
       route = formatEnvironmentRoute(taken)
     }
     // The owner's own device reaches them through this computer, as its window does.

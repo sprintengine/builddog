@@ -11,7 +11,13 @@ import type { StudioContainerChat } from '../../../packages/studio-protocol/src/
 import type { StudioWorkspace } from '../../../packages/studio-protocol/src/workspaces'
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import type { EnvironmentEntry } from '../../shared/environments'
-import { isGuestDevice, toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
+import {
+  isGuestDevice,
+  toolError,
+  toolSuccess,
+  type McpConnectionContext,
+  type McpToolRegistration,
+} from '../../shared/modules/mcp-tools'
 import { copy } from '../../shared/copy'
 import { agentRouteOf, refusalOf, refusalThere } from './environment-chat-calls'
 
@@ -43,6 +49,8 @@ export type MachineToolsDeps = {
   clients: EnvironmentClients | null
   /** The chats in the containers this desktop made, as it last read them. */
   containerChats?: () => StudioContainerChat[]
+  /** Whether a caller is an agent in a chat that a paired device or a paired app started here. */
+  startedByAnother?: (caller: McpConnectionContext | undefined) => boolean
   /** Stood in by tests, which cannot wait eight seconds. */
   answerMs?: number
 }
@@ -244,7 +252,9 @@ export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       handler: async (_args, context) => {
         // A paired device reaches another machine itself, never through this computer.
-        if (isGuestDevice(context)) return toolError('tailnet_local_only', words.aPairedDeviceIsNotRelayed)
+        // Nor is an agent in a chat that a paired device or app started here, which would read through it.
+        if (isGuestDevice(context) || deps.startedByAnother?.(context))
+          return toolError('tailnet_local_only', words.aPairedDeviceIsNotRelayed)
         if (!deps.machines) return toolSuccess({ machines: [], words: words.reachesNoOtherMachines })
         let entries: EnvironmentEntry[]
         try {

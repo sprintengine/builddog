@@ -241,6 +241,11 @@ test('a guest device is not shown the machines; the owner’s own device and a s
   const refused = await list({ machines, clients }, guest)
   expect(refused.error.code).toBe('tailnet_local_only')
   expect(asked).toEqual([])
+  // Nor is an agent in a chat that a paired device or app started here.
+  const guestsAgent: McpConnectionContext = { metadata: { kind: 'studio-agent', agentId: 'a-1' } }
+  const kept = await list({ machines, clients, startedByAnother: () => true }, guestsAgent)
+  expect(kept.error.code).toBe('tailnet_local_only')
+  expect(asked).toEqual([])
   // The tailnet listener refuses a guest before the handler, and lets the owner's own device through.
   expect(localOnlyGatewayToolReason('machine.list')).toMatch(/other machines/u)
   expect(localOnlyGatewayToolReason('machine.list', true)).toBeNull()

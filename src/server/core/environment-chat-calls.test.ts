@@ -215,6 +215,7 @@ test('a chat is placed on a paired desktop by its pairing; an owner connection i
   const environments = chatEnvironments({
     clients,
     ownEnvironmentId: () => 'env-here',
+    startedByAnother: (caller) => caller?.metadata.agentId === 'guests-agent',
     routesOf: async (id) =>
       id === 'env-paired'
         ? [PAIRED]
@@ -249,5 +250,12 @@ test('a chat is placed on a paired desktop by its pairing; an owner connection i
     { metadata: { kind: 'remote-tailnet', deviceId: 'dev-2', ownersDevice: true } },
   )
   assert.ok(owners.ok)
+  // An agent in a chat that a paired device or app started here is not carried
+  // to a paired desktop, which never granted whoever asked it. An SSH machine,
+  // which the owner connection reaches, is as it was.
+  const guestsAgent = { metadata: { kind: 'studio-agent' as const, agentId: 'guests-agent' } }
+  const carriedAgent = await environments.place({ environmentId: 'env-paired', chatId: 'w1' }, guestsAgent)
+  assert.ok(!carriedAgent.ok && carriedAgent.code === 'tailnet_local_only')
+  assert.ok((await environments.place({ environmentId: 'env-both', chatId: 'w1' }, guestsAgent)).ok)
   assert.equal(agentRouteOf([]), null)
 })
