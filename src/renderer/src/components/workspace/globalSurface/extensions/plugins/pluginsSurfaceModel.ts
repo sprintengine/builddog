@@ -380,5 +380,9 @@ export function summarizePluginInstall(outcome: {
     parts.length > 0
       ? copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.installedParts(parts.join('; '))
       : copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.installed
-  return outcome.warnings.length > 0 ? `${line} ${outcome.warnings[0]}` : line
+  const reach =
+    outcome.mcpServers.length > 0
+      ? ` ${copy.workspace.globalSurface.extensions.plugins.pluginsSurfaceModel.serversReachChats}`
+      : ''
+  return outcome.warnings.length > 0 ? `${line}${reach} ${outcome.warnings[0]}` : `${line}${reach}`
 }

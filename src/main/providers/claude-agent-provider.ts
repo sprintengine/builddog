@@ -4656,7 +4656,10 @@ export function claudeMcpLaunch(
   const env: Record<string, string> = {}
   const sessionIds = new Set(sessionServers.map((server) => server.id))
   const handed = extensionServers.filter((server) => !sessionIds.has(server.id))
-  const fromExtension = new Set(handed.map((server) => server.id))
+  // Every value of an extension's server is kept literal. A server that the
+  // person added for every project rides with them, and its `${NAME}`
+  // references are the person's own, so the CLI expands them.
+  const fromExtension = new Set(handed.filter((server) => server.addedByPerson !== true).map((server) => server.id))
   for (const [id, server] of Object.entries(claudeMcpServers([...sessionServers, ...handed]))) {
     // A session server of the gateway's own name stands in its place, as it
     // always did.

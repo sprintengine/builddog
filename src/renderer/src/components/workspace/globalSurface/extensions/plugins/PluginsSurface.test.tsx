@@ -78,6 +78,8 @@ test('PluginsSurface', async () => {
         onRemoveSkill={() => {}}
         onInstallMcp={() => {}}
         onRemoveMcp={() => {}}
+        onConnect={() => {}}
+        notice={null}
         onUpdateInstalled={() => {}}
         onUninstall={() => {}}
         onClose={() => {}}
@@ -101,6 +103,29 @@ test('PluginsSurface', async () => {
     assert.equal(markup.includes('also names security-guidance@claude-plugins-official'), false)
     assert.ok(markup.includes('Its hooks are Claude Code-format'), 'Codex is told nothing lands')
     assert.ok(markup.includes('Open on GitHub'))
+  })
+
+  run('a plugin with an MCP server offers Connect, and says so once it is connected', () => {
+    const server = {
+      id: 'stripe',
+      name: 'stripe',
+      description: '',
+      transport: 'http' as const,
+      command: '',
+      args: [],
+      url: 'https://mcp.stripe.com',
+      env: {},
+      envVarNames: [],
+      headers: {},
+      declaredIn: '.mcp.json',
+      declaredBy: 'stripe',
+    }
+    const stripe = plugin('stripe', { components: { ...emptyPluginComponents(), mcpServers: [server] } })
+    assert.ok(pane({ plugin: stripe }).includes('>Connect<'), 'Connect before it is installed')
+    const connected = pane({ plugin: stripe, installedMcpIds: new Set(['stripe']) })
+    assert.equal(connected.includes('>Connect<'), false, 'no Connect once it is installed')
+    assert.ok(connected.includes('Your chats in every project can use this server.'))
+    assert.ok(pane({ notice: { text: 'Installed: 1 MCP server added.', tone: 'info' } }).includes('1 MCP server added'))
   })
 
   run('an unread linked plugin says its components are unknown, not empty', () => {

@@ -1171,8 +1171,6 @@ export const en = {
         `MCP sync writer for format "${format}" is not implemented yet; BuildDog-launched agents require a workspace stdio MCP config writer for plugin "${id}".`,
       mCPSyncWriterForFormat2: (format: unknown, id: unknown) =>
         `MCP sync writer for format "${format}" is not implemented yet; declared in plugin "${id}".`,
-      claudeUserScopedMCPSync: (name: unknown) =>
-        `Claude user-scoped MCP sync is not implemented yet for ${name}; use workspace scope or claude mcp add.`,
       isNotValidJSONFix: (path: unknown) => `${path} is not valid JSON. Fix it before syncing Claude MCPs.`,
       doesNotContainTheManaged: (mcpJsonPath: unknown) =>
         `${mcpJsonPath} does not contain the managed BuildDog MCP entry that was just written; refusing to pre-approve the server id.`,
@@ -18172,6 +18170,11 @@ export const en = {
         plugins: {
           // src/renderer/src/components/workspace/globalSurface/extensions/plugins/PluginDetailPane.tsx
           pluginDetailPane: {
+            connect: 'Connect',
+            connecting: 'Connecting…',
+            connectAddsServers: (name: string) =>
+              `Connect adds ${name}'s MCP server to your chats in every project, without its skills.`,
+            connectedEverywhere: 'Your chats in every project can use this server.',
             couldnTRead: (name: unknown) => `Couldn't read ${name}`,
             itsComponentsCanTBe: "Its components can't be listed",
             tryAgain: 'Try again',
@@ -18293,6 +18296,8 @@ export const en = {
               `${count} ${count === 1 ? 'skill' : 'skills'} copied for ${harnesses}`,
             mcpServersAdded: (count: number) => `${count} MCP ${count === 1 ? 'server' : 'servers'} added`,
             installedParts: (parts: string) => `Installed: ${parts}.`,
+            serversReachChats:
+              'New chats can use it, and a chat that is already open can from its next message. You may be asked to sign in the first time.',
             installed: 'Installed.',
           },
         },

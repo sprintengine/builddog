@@ -146,6 +146,11 @@ export type ConversationMcpServer = {
    * starts it again when its code changed under the same launch.
    */
   extensionGeneration?: string
+  /**
+   * A server that the person added for every project, handed to a chat with
+   * the extensions' servers. Its `${NAME}` references are the person's own.
+   */
+  addedByPerson?: true
 }
 
 export type ConversationStartSessionInput = {

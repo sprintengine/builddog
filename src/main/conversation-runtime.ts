@@ -203,6 +203,20 @@ import {
 } from '../server/extensions/agent-contributions/projection'
 import { studioPlatform } from '../server/platform/platform'
 
+// The extensions' servers and then the person's own, leaving out any of the
+// person's that has the name of an extension's server.
+export function withUserMcpServers(
+  contributions: ChatExtensionContributions,
+  userServers: readonly ConversationMcpServer[],
+): ChatExtensionContributions {
+  if (userServers.length === 0) return contributions
+  const taken = new Set(contributions.mcpServers.map((server) => server.id))
+  return {
+    ...contributions,
+    mcpServers: [...contributions.mcpServers, ...userServers.filter((server) => !taken.has(server.id))],
+  }
+}
+
 // What the installed extensions hand a chat, read from this machine's data
 // folder; nothing where no platform is installed (a test's runtime).
 function defaultChatExtensionContributions(): ChatExtensionContributions {
@@ -414,6 +428,10 @@ export type ConversationRuntimeOptions = {
   // servers and their skills' plugin folders. Read at each start; the default
   // reads the extensions' projection in this machine's data folder.
   extensionContributions?: () => ChatExtensionContributions
+  // The MCP servers that the person added for every project, for chats of one
+  // CLI. They ride with the extensions' servers, so a chat that is already
+  // running picks up one added since at its next turn.
+  userMcpServers?: (client: 'claude-code' | 'codex') => ConversationMcpServer[]
   // Asked before a session starts and before every turn: brings the chat's
   // folder back when the worktree pool gave it back while the chat sat idle
   // (worktree-pool/chat-folder-guard.ts), so the agent never runs in a folder
@@ -722,14 +740,16 @@ export class ConversationRuntime {
     const studioGateway = options.resolveStudioMcpServer
       ? { resolveStudioMcpServer: options.resolveStudioMcpServer }
       : {}
-    // And what the installed extensions hand agents (Claude Code and Codex chats).
-    const extensionContributions = {
-      extensionContributions: options.extensionContributions ?? defaultChatExtensionContributions,
-    }
+    // And what the installed extensions hand agents (Claude Code and Codex
+    // chats), with the servers that the person added for every project.
+    const contributions = options.extensionContributions ?? defaultChatExtensionContributions
+    const extensionContributionsFor = (client: 'claude-code' | 'codex') => ({
+      extensionContributions: () => withUserMcpServers(contributions(), options.userMcpServers?.(client) ?? []),
+    })
     const defaultAdapters = [
       createMockConversationProvider(),
-      createClaudeAgentProvider({ ...studioGateway, ...extensionContributions }),
-      createCodexConversationProvider({ ...studioGateway, ...extensionContributions }),
+      createClaudeAgentProvider({ ...studioGateway, ...extensionContributionsFor('claude-code') }),
+      createCodexConversationProvider({ ...studioGateway, ...extensionContributionsFor('codex') }),
       ...ACP_PROFILES.map((profile) => createAcpConversationProvider(profile, studioGateway)),
     ]
     for (const adapter of options.adapters ?? defaultAdapters) {

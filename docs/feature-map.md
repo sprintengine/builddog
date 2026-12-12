@@ -909,6 +909,13 @@ paths of `src/renderer/src/components/workspace/WorkspaceManager.tsx`; shown in
 
 **Skills and plugins**: `src/main/skills/`, `src/server/agent-setup/`, `src/main/marketplace/` (Claude Code
 plugins from the marketplace). Doc: `resources/marketplace/README.md`.
+A plugin's MCP server is installed for every project, unless it runs out of the plugin's own files in one project
+(`src/shared/mcp/server-from-scanned.ts`). A plugin's panel has Connect, which installs its servers without its skills
+(`src/renderer/src/components/workspace/globalSurface/extensions/plugins/PluginDetailPane.tsx`). Claude Code and Codex
+chats get the servers for every project with the extensions' servers (`userWideChatMcpServers` in
+`src/main/conversation-launch-service.ts`, `withUserMcpServers` in `src/main/conversation-runtime.ts`), so a Claude chat
+that is already open adds one at its next turn and a Codex chat at its next start. Tests:
+`src/main/user-wide-mcp-servers.test.ts`.
 
 **Skill marks** (the mark beside every skill: its plugin's logo, else a glyph a word in its name picks, else
 a shape its name hashes to): the picking and the drawings in `packages/conversation-timeline/src/skillGlyphs.ts`,

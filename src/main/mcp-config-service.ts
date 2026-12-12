@@ -384,14 +384,11 @@ async function syncClaude(input: SyncForFormatInput): Promise<{
   issues: McpValidationIssue[]
 }> {
   const { plugin, servers, knownServerIds, workspaceRoot, write, context, client } = input
+  // A server for every project is not written to Claude's own settings: the
+  // app hands it to each Claude chat as the chat starts and at each turn
+  // (conversation-runtime.ts, userMcpServers).
   const workspaceServers = servers.filter((server) => server.scope === 'workspace')
-  const userServers = servers.filter((server) => server.scope === 'user')
-  const issues = userServers.map((server): McpValidationIssue => ({
-    level: server.required ? 'error' : 'warning',
-    client,
-    serverId: server.id,
-    message: copy.main.mcpConfigService.claudeUserScopedMCPSync(server.name),
-  }))
+  const issues: McpValidationIssue[] = []
   const path = resolveMcpConfigPath(plugin.mcpConfig!, 'workspace', workspaceRoot, context.homeDir)
   if (!path) {
     return {
