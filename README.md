@@ -82,8 +82,7 @@ Twelve themes, light and dark, all drawn from the same design system.
 
 ## What else is in the box
 
-Code review with a guide agent, a design-system door, scheduled
-and triggered automations, remote machines over SSH and your tailnet, and a
+Code review with a guide agent, scheduled and triggered automations, remote machines over SSH and your tailnet, and a
 [companion app](#phone-companion) for driving all of it from your phone.
 
 The app is an Electron desktop app with a React renderer and a TypeScript main

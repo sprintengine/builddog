@@ -6,6 +6,8 @@ import {
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_ROWS_CAPABILITY,
+  STUDIO_DOG_CAPABILITY,
+  STUDIO_DOG_MARK_CAPABILITY,
   STUDIO_FILES_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_CAPABILITY,
@@ -18,6 +20,7 @@ import type { AgentCliAvailabilityMap } from '../../../shared/workspace'
 import type { ConversationImageAttachment } from '../../../shared/conversation-runtime'
 import type { WorkspaceSkill } from '../../../shared/ipc/skills'
 import { asRecord } from '../../../shared/records'
+import { isDogFolder } from '../../../shared/dog'
 import {
   parseConversationWireHighlight,
   readConversationSkillArtwork,
@@ -107,17 +110,23 @@ export function meshWorkspaceRowOf(record: Record<string, unknown>): MeshWorkspa
   return row
 }
 
-/** A listed workspace, as a browse holds it; none for an entry that is not one. */
-export function meshWorkspaceOf(entry: unknown, rows: boolean): MeshWorkspace[] {
+/**
+ * A listed workspace, as a browse holds it; none for an entry that is not one.
+ * `dogByFolder` is for a Studio that has Dog and does not mark his chat (one
+ * from before `dog-mark`): the chat in his folder there is read as his.
+ */
+export function meshWorkspaceOf(entry: unknown, rows: boolean, dogByFolder = false): MeshWorkspace[] {
   const record = asRecord(entry)
   if (!record || typeof record.id !== 'string') return []
   const repository = asRecord(record.repository)
+  const folderPath = typeof record.folderPath === 'string' ? record.folderPath : null
+  const dog = record.dog === true ? 'marked' : dogByFolder && isDogFolder(folderPath) ? 'by-folder' : null
   return [
     {
       id: record.id,
       name: typeof record.name === 'string' ? record.name : record.id,
       mode: typeof record.mode === 'string' ? record.mode : null,
-      folderPath: typeof record.folderPath === 'string' ? record.folderPath : null,
+      folderPath,
       repository:
         repository && typeof repository.canonicalKey === 'string' && repository.canonicalKey
           ? {
@@ -128,6 +137,7 @@ export function meshWorkspaceOf(entry: unknown, rows: boolean): MeshWorkspace[] 
           : null,
       settledAt: typeof record.settledAt === 'number' && Number.isFinite(record.settledAt) ? record.settledAt : null,
       ...(rows ? { row: meshWorkspaceRowOf(record) } : {}),
+      ...(dog ? { dog } : {}),
     },
   ]
 }
@@ -199,8 +209,10 @@ export async function browseEnvironmentThrough(
           const listed = await client.rpc['workspaces.list']({})
           // A Studio that serves the rows' facts gives every row its own, empty or not.
           const rows = client.supports(STUDIO_CHAT_ROWS_CAPABILITY)
+          // A Studio that has Dog and is from before his mark: his chat is known by its folder there.
+          const dogByFolder = client.supports(STUDIO_DOG_CAPABILITY) && !client.supports(STUDIO_DOG_MARK_CAPABILITY)
           workspaces = (Array.isArray(listed.workspaces) ? listed.workspaces : []).flatMap((entry) =>
-            meshWorkspaceOf(entry, rows),
+            meshWorkspaceOf(entry, rows, dogByFolder),
           )
         } catch (error) {
           const refused = environmentRefusal(target, error)

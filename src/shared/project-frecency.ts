@@ -28,6 +28,7 @@
 // the same way.
 
 import type { ProjectUsage, ProjectUsageMap } from '../../packages/studio-protocol/src/public'
+import { isDogFolder } from './dog'
 import { normalizeFolderKey } from './project-hue'
 
 /** One project's uses, folded into a running score; and usage by `projectUsageKey`. */
@@ -46,11 +47,13 @@ export const PROJECT_USAGE_LIMIT = 100
 /**
  * The key a project's usage is kept under: its folder, spelled the way every
  * project list here compares folders (forward slashes, no trailing separator,
- * lower case). Null for no folder, which is not a project.
+ * lower case). Null for no folder, which is not a project, and for Dog's
+ * working directory, which is not one either: a use of it is never recorded,
+ * and one that an earlier build recorded is never read.
  */
 export function projectUsageKey(folderPath: string | null | undefined): string | null {
   const trimmed = folderPath?.trim()
-  if (!trimmed) return null
+  if (!trimmed || isDogFolder(trimmed)) return null
   return normalizeFolderKey(trimmed) || null
 }
 

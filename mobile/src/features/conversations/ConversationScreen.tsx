@@ -640,8 +640,10 @@ export function ConversationScreen({
       ?.then(async (result) => {
         if (!current || !result.ok || !workspacesApi) return;
         const workspace = result.data?.find((entry) => entry.workspaceId === thread.workspaceId);
-        setProject(workspace?.projectName ?? null);
-        setChatFolder(workspace?.folderPath ?? null);
+        // Dog's chat has no project: its folder is only where his CLI runs,
+        // so neither its name nor a knowledge base of it is shown.
+        setProject(workspace?.dog ? null : (workspace?.projectName ?? null));
+        setChatFolder(workspace?.dog ? null : (workspace?.folderPath ?? null));
         setWorkspaceTitle(workspace?.name?.trim() || null);
         const read = await workspacesApi.readCheckout({
           workspaceId: thread.workspaceId,

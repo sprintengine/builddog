@@ -140,6 +140,10 @@ const CHAT_TO_CHAT_TOOLS: ReadonlySet<string> = new Set([
  * `container.places` names every SSH machine that this desktop is connected
  * to, and runs ssh to each of them on every call, for an agent here.
  *
+ * `machine.list` names every other machine that this desktop reaches and the
+ * chats on each, and asks those machines on every call. A guest device
+ * reaches a machine itself, never through this desktop.
+ *
  * Settling, visiting, marking, snoozing and highlighting a chat are an
  * agent's tools; a paired device does each through the Studio's own method
  * of the same purpose (`conversation.settle` and the rest), so a device has
@@ -216,6 +220,11 @@ export function localOnlyGatewayToolReason(toolName: string, ownersDevice = fals
   // It names every SSH machine this desktop is connected to, and asks each one over ssh on every call.
   if (toolName === 'container.places') {
     return copy.main.automation.tailnet.tailnetScopes.listsThisComputersMachines(toolName)
+  }
+  // It names every machine this computer reaches and the chats on them, and a
+  // guest device is not relayed through this computer to a third machine.
+  if (toolName === 'machine.list') {
+    return copy.main.automation.tailnet.tailnetScopes.listsTheMachinesThisComputer(toolName)
   }
   if (toolName.startsWith('browser.')) {
     return copy.main.automation.tailnet.tailnetScopes.drivesTheInAppBrowser(toolName)

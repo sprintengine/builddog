@@ -14,7 +14,13 @@ type Agent_ = {
   cliPermissionPreset?: 'auto' | 'bypass'
   cliPermissionMode?: string
 }
-type Record_ = { id: string; folderPath?: string; createdAt?: number; agents: Record<string, Agent_> }
+type Record_ = {
+  id: string
+  folderPath?: string
+  createdAt?: number
+  settledAt?: number
+  agents: Record<string, Agent_>
+}
 type Chat_ = { workspaceId: string; agentId: string }
 
 function harness(overrides: Partial<StudioDogDeps> = {}, refuseLaunch: () => boolean = () => false) {
@@ -89,6 +95,17 @@ test('the first ask makes his chat once, even when two windows ask at once, and 
   assert.deepEqual(request.newChatIn, { folderPath: '/Users/dev/.builddog/dog' })
   assert.equal(request.cli, 'claude-code')
   assert.equal(request.cliModel, 'claude-opus-5-5')
+})
+
+test('his chat is brought back when it was settled, since a settled chat is in no list to open him from', async () => {
+  const unsettled: string[] = []
+  const { dog, records } = harness({ unsettle: (id) => unsettled.push(id) })
+  await dog.ensure()
+  await dog.ensure()
+  assert.deepEqual(unsettled, [])
+  records.find((record) => record.id === 'w-1')!.settledAt = 1
+  assert.deepEqual(await dog.ensure(), { ok: true, workspaceId: 'w-1', agentId: 'd', created: false })
+  assert.deepEqual(unsettled, ['w-1'])
 })
 
 test('a chat of his that was made in another mode is moved to full access, and one already there is left', () => {

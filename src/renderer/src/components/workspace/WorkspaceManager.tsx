@@ -3,6 +3,7 @@ import { createEnvironmentChat } from '../../studio/environmentDiscovery'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import type { ChatLink } from '../../../../shared/deep-link'
 import { hostIdForFolder, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
+import { isDogChat } from '../../../../shared/dog'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
 import { nanoid } from 'nanoid'
 import { useShallow } from 'zustand/react/shallow'
@@ -2017,11 +2018,13 @@ export default function WorkspaceManager() {
     activeWorkspace ? null : activeChatRoute,
     activeWorkspace ? null : activeChatId,
   )
+  const activeIsDog = activeWorkspace ? isDogChat(activeWorkspace) : false
   useEffect(() => {
     const windowName = activeWorkspace?.name?.trim() || listedActiveTitle?.trim()
-    const projectName = activeWorkspace?.folderPath ? folderName(activeWorkspace.folderPath) : null
+    // Dog's chat names no project: the directory that his CLI runs in is not one.
+    const projectName = activeWorkspace?.folderPath && !activeIsDog ? folderName(activeWorkspace.folderPath) : null
     document.title = [windowName, projectName, 'BuildDog'].filter(Boolean).join(' - ')
-  }, [activeWorkspace?.folderPath, activeWorkspace?.name, listedActiveTitle])
+  }, [activeWorkspace?.folderPath, activeWorkspace?.name, activeIsDog, listedActiveTitle])
 
   useEffect(() => {
     if (!windowActiveWorkspaceId) return
@@ -3734,6 +3737,12 @@ export default function WorkspaceManager() {
             tone: 'error',
             title: appCopy.workspace.workspaceManager.chatNotStarted,
             description: appCopy.workspace.workspaceManager.thatFolderIsOnAnSshMachine,
+          }),
+        refuseDogFolder: () =>
+          showToast({
+            tone: 'error',
+            title: appCopy.workspace.workspaceManager.chatNotStarted,
+            description: appCopy.workspace.workspaceManager.thatFolderIsWhereDogWorks,
           }),
       },
       {

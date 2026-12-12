@@ -338,6 +338,26 @@ test('a chat joining a workspace, or a scheduled run, is not a use of the projec
   assert.deepEqual(h.uses, [])
 })
 
+test('no chat but Dog’s own starts in his working directory', async () => {
+  const h = harness()
+  const before = h.registry.getRecords().length
+  const dogFolder = '/Users/dev/.builddog/dog'
+  const refused = await h.service.launch({ newChatIn: { folderPath: dogFolder }, cli: 'codex' })
+  assert.equal(refused.ok, false)
+  if (!refused.ok) assert.equal(refused.code, 'invalid_arguments')
+  assert.equal(h.starts.length, 0, 'no session is started')
+  assert.equal(h.registry.getRecords().length, before, 'no chat is made')
+  // His own launch starts there, and a new chat asked for from his chat is refused as any other is.
+  const his = await h.service.launch({ newChatIn: { folderPath: dogFolder }, cli: 'codex', dog: true })
+  assert.equal(his.ok, true, his.ok ? '' : his.message)
+  if (!his.ok) return
+  const beside = await h.service.launch({ workspaceId: his.workspaceId, newChat: true, cli: 'codex' })
+  assert.equal(beside.ok, false)
+  // An agent that joins his chat (a sub-agent of his) is not a new chat.
+  const joined = await h.service.launch({ workspaceId: his.workspaceId, cli: 'codex' })
+  assert.equal(joined.ok, true, joined.ok ? '' : joined.message)
+})
+
 test('a chat agent is never started for a chat whose terminals run in WSL: that is the distribution’s to make', async () => {
   const h = harness()
   const before = h.registry.getRecords().length

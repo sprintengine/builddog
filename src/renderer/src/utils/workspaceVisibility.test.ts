@@ -69,6 +69,12 @@ test('workspaceVisibility', async () => {
     )
   })
 
+  run('Dog’s own chat is hidden by the mark on its agent, and a chat without it is not', () => {
+    const mode = STANDARD_WORKSPACE_MODE
+    assert.equal(isHiddenFromRail({ mode, agents: { a: { dog: true }, helper: {} } }), true)
+    assert.equal(isHiddenFromRail({ mode, agents: { a: {} } }), false)
+  })
+
   run('predicates treat an unknown custom mode as a normal visible workspace', () => {
     assert.equal(isRailHiddenModuleWorkspace({ mode: 'custom-plugin-mode' }), false)
     assert.equal(isHiddenFromRail({ mode: 'custom-plugin-mode' }), false)

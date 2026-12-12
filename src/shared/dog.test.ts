@@ -10,6 +10,7 @@ import {
   dogFolderIn,
   dogInstruction,
   effectiveDogSettings,
+  isDogChat,
   isDogFolder,
   normalizeDogSettings,
   normalizeDogSettingsPatch,
@@ -23,6 +24,14 @@ test('his folder is the dog folder in the app folder of the home', () => {
   assert.equal(isDogFolder('/Users/dev/.builddog/dog'), true)
   assert.equal(isDogFolder('/Users/dev/.builddog/dog/'), true)
   assert.equal(isDogFolder('/Users/dev/projects/dog'), false)
+})
+
+test('his chat is known by the mark on its agent, never by the folder it runs in', () => {
+  assert.equal(isDogChat({ agents: { a: { dog: true }, helper: {} } }), true)
+  // A chat that lost his mark, or any chat that stands in his folder, is an ordinary chat.
+  assert.equal(isDogChat({ agents: { a: {} } }), false)
+  assert.equal(isDogChat({ agents: {} }), false)
+  assert.equal(isDogChat({}), false)
 })
 
 test('nothing chosen reads as the defaults: off, no model and a 50k floor', () => {
