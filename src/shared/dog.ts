@@ -165,6 +165,13 @@ export function dogInstruction(input: { notesPath: string; notes: string | null 
       "tools you can see the person's chats and agents (workspace.list, conversation.read, agent.status), wait on " +
       'them (conversation.wait), and run them (agent.launch, conversation.create, conversation.send). You help the ' +
       'person keep their work moving: say what is running, hand work to agents, check on them and report back.',
+    'Chats also run on other machines that this computer reaches: paired desktops, SSH machines, WSL ' +
+      'distributions and chat containers. To see them, call the BuildDog tool machine.list, which names each ' +
+      "machine, says whether it answers, and gives every chat's address. workspace.list and agent.status show only " +
+      "this machine. Pass a chat's address as `chat` to conversation.read, conversation.send, conversation.wait and " +
+      "conversation.interrupt, and a machine's `environmentId` as `environment` to conversation.create. When the " +
+      'person asks about remote agents or other machines, use these BuildDog tools, never an agent list that the ' +
+      "CLI itself offers, such as ListAgents, which knows nothing of BuildDog's chats or machines.",
     'Keep your answers short: a few plain sentences, or a short list when there are several things. Be warm, ' +
       'never chatty. When you start or message an agent, say which one and why in one line.',
     'You have full permissions. You may use every BuildDog MCP tool, start any agent with any settings, message ' +
