@@ -84,6 +84,10 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(m.method==='session/prompt'&&p.prompt[0].text==='no models'){update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'',options:[]}]});return result(m.id,{stopReason:'end_turn'})}
  // 'later models': the turn ends, and the agent's model option changes after it, while the chat sits idle.
  if(m.method==='session/prompt'&&p.prompt[0].text==='later models'){result(m.id,{stopReason:'end_turn'});setTimeout(()=>update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-four',name:'Model Four'}]}]}),50);return}
+ // 'title': the agent names the session mid-turn. 'later title': it names it once the turn has ended, then
+ // sends an update with metadata and no title, as OpenCode does for its goal, and the same title again.
+ if(m.method==='session/prompt'&&p.prompt[0].text==='title'){update({sessionUpdate:'session_info_update',title:'Fix the login form'});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ok'}});return result(m.id,{stopReason:'end_turn'})}
+ if(m.method==='session/prompt'&&p.prompt[0].text==='later title'){result(m.id,{stopReason:'end_turn'});setTimeout(()=>{update({sessionUpdate:'session_info_update',title:'Rename the build step'});update({sessionUpdate:'session_info_update',title:null,_meta:{goal:'ship'}});update({sessionUpdate:'session_info_update',title:'Rename the build step'})},50);return}
  if(m.method==='session/prompt'&&p.prompt[0].text==='new models'){update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-three',name:'Model Three'}]}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ok'}});return result(m.id,{stopReason:'end_turn'})}
  if(m.method==='session/cancel'){if(process.env.IGNORE_CANCEL)return;if(prompt)result(prompt,{stopReason:'cancelled'});prompt=null;return}
  if(m.method!=='session/prompt')return result(m.id,{});
@@ -1501,6 +1505,28 @@ test('a model list the agent changes while the chat is idle is said at once, on 
     while (!outside.length && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
     expect(outside.map((event) => [event.type, event.payload?.capabilities])).toEqual([
       ['session_updated', { models: [{ id: 'model-four', label: 'Model Four' }] }],
+    ])
+    expect(outside[0]?.payload?.turnId, 'between turns').toBeUndefined()
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("an agent's title for its session becomes the chat's generated title, with the turn or between turns", async () => {
+  const outside: ConversationEvent[] = []
+  const f = await fixture(false, undefined, {}, {}, { onSessionEvent: (event) => outside.push(event) })
+  try {
+    const titled = (await turn(f, 'title')).filter((event) => event.payload?.conversationTitle)
+    expect(titled.map((event) => [event.type, event.payload?.conversationTitle, event.payload?.titleSource])).toEqual([
+      ['session_updated', 'Fix the login form', 'generated'],
+    ])
+    await turn(f, 'later title')
+    const deadline = Date.now() + 2000
+    while (!outside.length && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
+    // Give the update without a title and the repeat time to arrive: neither is said.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(outside.map((event) => [event.type, event.payload?.conversationTitle, event.payload?.titleSource])).toEqual([
+      ['session_updated', 'Rename the build step', 'generated'],
     ])
     expect(outside[0]?.payload?.turnId, 'between turns').toBeUndefined()
   } finally {

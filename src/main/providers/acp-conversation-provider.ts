@@ -783,6 +783,9 @@ type State = {
   // The model list last reported to the runtime, so a respawn or an update
   // that changes it is reported again and one that does not is not.
   reportedModels?: string
+  // The title the agent last gave the session, so that the same one sent
+  // again is not written to the chat again.
+  reportedTitle?: string
   // The models the agent named in its handshake (Grok's `_meta.modelState`),
   // read when its session names none.
   handshakeModels?: unknown
@@ -1266,6 +1269,19 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (state.turn) emit(state, 'session_updated', { capabilities: { models } })
     else state.input.onSessionEvent?.(event(state, 'session_updated', { capabilities: { models } }))
   }
+  // The title the agent gave the session, kept as the chat's generated title,
+  // which never replaces a name the person typed (conversation-index.ts). It
+  // is said as the models are: with the turn, or between turns on the
+  // session's own channel. An update without a title (OpenCode sends one that
+  // carries only metadata) or with a null one leaves the chat's name alone.
+  const reportTitle = (state: State, title: string | null | undefined) => {
+    const named = title?.trim()
+    if (state.loading || !named || named === state.reportedTitle) return
+    state.reportedTitle = named
+    const payload = { conversationTitle: named, titleSource: 'generated' }
+    if (state.turn) emit(state, 'session_updated', payload)
+    else state.input.onSessionEvent?.(event(state, 'session_updated', payload))
+  }
   // A model applied to the live session, by whichever call the agent switches
   // with. The CLI's own default row maps back to the value the session opened on.
   const switchModel = async (state: State, connection: AcpConnection, modelId: string) => {
@@ -1303,6 +1319,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       reportModels(state)
       return
     }
+    // The agent named the session, often after a turn has ended.
+    if (value.sessionUpdate === 'session_info_update') return reportTitle(state, value.title)
     if (state.loading || !state.turn) return
     if (value.sessionUpdate === 'agent_message_chunk' || value.sessionUpdate === 'agent_thought_chunk') {
       if (value.content.type === 'text')
