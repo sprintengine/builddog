@@ -77,6 +77,7 @@ import {
   STUDIO_DOG_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
+  STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_CANVAS_BOARDS_CAPABILITY,
   STUDIO_PROTOCOL_MIN_SUPPORTED,
   STUDIO_PROTOCOL_VERSION,
@@ -123,6 +124,7 @@ import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import type { SharedPlacesService } from '../places/shared-places-service'
 import type {
   StudioAuditEntry,
   StudioAuthenticator,
@@ -259,6 +261,8 @@ export type StudioRpcServerOptions = {
   dog?: Pick<StudioDog, 'ensure'>
   /** Sync of the agents' instructions with the paired machines. Advertised as `agent-sync` only when given. */
   agentSync?: AgentSyncService
+  /** The shared list of places. Advertised as `shared-places` only when given. */
+  sharedPlaces?: SharedPlacesService
   /** The machine's boards, for another device. Advertised as `canvas-boards` only when given. */
   canvas?: StudioCanvasDomain
   /** How this Studio is updated (`update.*`); by hand when not given. */
@@ -403,6 +407,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_DOG_CAPABILITY || options.dog !== undefined) &&
         (capability !== STUDIO_AGENT_SURFACES_CAPABILITY || options.agentSurfaces !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
+        (capability !== STUDIO_SHARED_PLACES_CAPABILITY || options.sharedPlaces !== undefined) &&
         (capability !== STUDIO_CANVAS_BOARDS_CAPABILITY || options.canvas !== undefined) &&
         (capability !== STUDIO_EXTENSIONS_CAPABILITY || options.extensions !== undefined) &&
         (capability !== STUDIO_ACCESS_CAPABILITY || options.access !== undefined) &&
@@ -475,6 +480,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.dog ? { dog: options.dog } : {}),
     ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
     ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+    ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
     ...(options.canvas ? { canvas: options.canvas } : {}),
     ...(options.updates ? { updates: options.updates } : {}),
     ...(options.modules ? { modules: options.modules } : {}),
@@ -518,6 +524,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+        ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.canvas ? { canvas: options.canvas } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
@@ -577,6 +584,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+        ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.canvas ? { canvas: options.canvas } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),

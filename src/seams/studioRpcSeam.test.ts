@@ -640,6 +640,8 @@ test('every method the server serves has its call in the SDK, under the same sco
     'agentSync.setSettings': 'request',
     'agentSync.compare': 'request',
     'agentSync.apply': 'request',
+    // And the places that the owner's machines share, which a paired machine asks for, by name.
+    'places.list': 'request',
     // And who reaches it over the tailnet and the machines it drives, which its Settings uses, by name.
     ...(Object.fromEntries(Object.keys(STUDIO_TAILNET_METHODS).map((method) => [method, 'request'])) as Record<
       keyof StudioTailnetMethodMap,

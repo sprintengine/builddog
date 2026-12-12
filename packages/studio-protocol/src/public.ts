@@ -33,6 +33,8 @@ export * from './agent-settings.js'
 export * from './agent-setup.js'
 // Keeping each machine's agent setup the same as its paired machines'.
 export * from './agent-sync.js'
+// The places that the owner's machines share with each other.
+export * from './places.js'
 export * from './chat-stores.js'
 // The pages the machine shares, and a pull request read in full.
 export * from './shares.js'

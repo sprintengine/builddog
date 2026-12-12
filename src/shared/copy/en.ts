@@ -14375,6 +14375,10 @@ export const en = {
         `The file is a link into ${folder}, which is not there yet. Create that folder, or clone what belongs there, and sync again.`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
     },
+    // src/server/rpc/studio-shared-places.ts: a BuildDog that keeps no shared list of places.
+    sharedPlaces: {
+      notServed: 'This BuildDog does not share a list of places.',
+    },
     // src/main/quit-confirmation.ts: what a quit stops, and what carries on after it.
     quitConfirmation: {
       agentsStop: (agents: number, inTerminals: boolean) => {

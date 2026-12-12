@@ -647,10 +647,13 @@ trust its earlier answer.
 
 ## Paired devices and the phone
 
-Paired devices still do not reach SSH machines or containers made by hand
-through the desktop (owner ruling). A chat's own container is the one
-exception, because the chat is one of the desktop's chats that happens to run
-somewhere else. It works in four parts.
+Paired devices do not reach SSH machines or containers made by hand through
+the desktop yet. Since 2026-12-12 the owner's own devices learn of them from
+the desktop's shared list of places (`places.list`), which reverses the
+earlier ruling that a paired machine does not share its places (R65). A chat's
+own container is left out of that list, because the chat is one of the
+desktop's chats that happens to run somewhere else, and it is reached as
+follows. It works in four parts.
 
 **The desktop lists the container's chat among its own chats.** The desktop's
 server follows each chat container that it made, on the owner connection that

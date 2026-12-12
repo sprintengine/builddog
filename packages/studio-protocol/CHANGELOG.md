@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### Added (the places that the owner's machines share)
+
+- Capability `shared-places`, with `places.list` (`{}` → `SharedPlaces`) and
+  the push `places.changed`, which carries the same answer whole. A machine
+  answers with its own list of places (`SharedPlaceList`: the machine that
+  added them, the time it last changed the list, and each place's
+  environment id, kind, name, the time it was added, and how it is reached)
+  and with the lists that it learned from the owner's other machines. Two
+  copies of one machine's list are merged by keeping the newer one whole.
+- A place is reached by a tailnet listener (`tailnet`), an SSH destination
+  as the person's SSH configuration names it (`ssh`), or the machine that
+  runs it (`via`, for a WSL distribution or a container). An entry holds no
+  key, token or login.
+- Records (`SharedPlaceRecord`) of a revoked device and a forgotten place
+  travel in the same answer. Every record is kept, and for one id the
+  newest wins.
+- `places.list` is open to every client, and answers an empty list to any
+  client that is not the owner's own (a paired device without
+  `machine:operate`). `places.changed` is an owner's only.
+- `readSharedPlaces` reads an answer from another machine, leaving out what
+  does not read. It refuses an SSH destination that starts with `-` or holds
+  a space.
+
 ### Changed (a client that drops is not waited for)
 
 - A client that drops leaves at once: its offers go, and every call that it

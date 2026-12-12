@@ -71,6 +71,8 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'agentSync.compare',
   'agentSync.setSettings',
   'agentSync.state',
+  // The places that the owner's machines share are pushed to the owner's own devices only.
+  'places.changed',
   'cards.run',
   'commitMessage.cancel',
   'commitMessage.draft',

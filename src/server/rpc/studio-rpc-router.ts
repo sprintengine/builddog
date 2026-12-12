@@ -101,6 +101,8 @@ import { createStudioDogHandlers } from './studio-dog'
 import type { StudioDog } from '../core/studio-dog'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import { createStudioSharedPlacesHandlers } from './studio-shared-places'
+import type { SharedPlacesService } from '../places/shared-places-service'
 import type { FileViews } from '../file-views/file-views'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
@@ -324,6 +326,8 @@ export type StudioRpcRouterOptions = {
   dog?: Pick<StudioDog, 'ensure'>
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
   agentSync?: AgentSyncService
+  /** The shared list of places; without it, `places.list` is answered `unavailable`. */
+  sharedPlaces?: Pick<SharedPlacesService, 'list'>
   /** The machine's boards, for another device; without them, `canvas.*` is answered `unavailable`. */
   canvas?: StudioCanvasDomain
   uploads?: StudioUploads
@@ -2704,6 +2708,11 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       ...(options.agentSync ? { sync: options.agentSync } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
+
+    // ── The places that the owner's machines share ─────────────────────────
+    // Any client may ask; only the owner's own connection is told.
+
+    ...createStudioSharedPlacesHandlers({ ...(options.sharedPlaces ? { places: options.sharedPlaces } : {}) }),
 
     // ── Canvas boards ──────────────────────────────────────────────────────
 

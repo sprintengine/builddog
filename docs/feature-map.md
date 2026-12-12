@@ -350,6 +350,16 @@ last-known conversation, drawn read only while its machine is not connected, in
 connection over the tailnet"), `docs/compatibility.md`. Tests: `src/main/automation/tailnet/tailnet-device-reach.test.ts`,
 `tests/cross-client/`.
 
+**The places that the owner's machines share** (every SSH machine, WSL distribution, container made by hand and
+paired machine that a desktop knows, learned by the owner's other devices): the wire in
+`packages/studio-protocol/src/places.ts` (`places.list`, `places.changed`, capability `shared-places`); the merge in
+`src/shared/shared-places.ts`; the server's list, its cache and its asking of the paired machines in
+`src/server/places/shared-places-service.ts`, answered in `src/server/rpc/studio-shared-places.ts`; this desktop's
+own places, read from the registry of places, in `src/main/environments/own-places.ts`. Doc: `docs/compatibility.md`.
+Tests: `src/shared/shared-places.test.ts`, `src/server/places/shared-places-service.test.ts`,
+`src/server/rpc/studio-shared-places.test.ts`, `src/main/environments/own-places.test.ts`,
+`packages/studio-protocol/test/places.test.ts`.
+
 **A machine's name, kind and colour** (how another machine is drawn and what it is called on this client; the
 name is the person's own choice and is not synced): the identity, the stored override and the one resolver
 `machineNameOf` in `src/shared/machine-identity.ts`, kept in the launch settings as `machineMarks`

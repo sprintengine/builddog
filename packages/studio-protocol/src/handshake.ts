@@ -629,6 +629,18 @@ export const STUDIO_AGENT_SYNC_CAPABILITY = 'agent-sync' as const
 export const STUDIO_LOCAL_SERVER_SHARE_CAPABILITY = 'local-server-share' as const
 
 /**
+ * The places that the owner's machines share (`places.list`, the
+ * `places.changed` push): every SSH machine, WSL distribution, container and
+ * paired machine that a machine knows, by its environment id, with how it is
+ * reached and the machine that added it, and the lists that it learned from
+ * the owner's other machines. Only the owner's own connection is answered
+ * with them; any other client is answered with an empty list. Offered by a
+ * desktop's BuildDog. A BuildDog before it does not list it, and a machine
+ * that does skips it when it asks its paired machines what they know.
+ */
+export const STUDIO_SHARED_PLACES_CAPABILITY = 'shared-places' as const
+
+/**
  * Every Studio capability this version of the package knows, in the order
  * they shipped. A Studio advertises the ones it serves; a client reads a name
  * it does not know as a feature it does not use.
@@ -717,6 +729,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_DOG_CAPABILITY,
   STUDIO_EXTENSION_UPLOAD_CAPABILITY,
   STUDIO_DOG_MARK_CAPABILITY,
+  STUDIO_SHARED_PLACES_CAPABILITY,
 ] as const
 
 /**

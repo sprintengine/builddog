@@ -18,6 +18,7 @@ import { createAgentStateService } from './agent-state-service'
 import { primeDefaultWslDistro } from './hosts/wsl-distro'
 import { createDesktopSsh, type DesktopSsh } from './environments/ssh/desktop-ssh'
 import { createDesktopEnvironments } from './environments/desktop-environments'
+import { ownSharedPlaces } from './environments/own-places'
 import { createEnvironmentRemovals, type EnvironmentRemovals } from './environments/environment-removals'
 import { environmentRouteOfMeshConnection } from '../shared/environment-keys'
 import { registerEnvironmentsIpc } from './ipc/environments-ipc'
@@ -1201,6 +1202,29 @@ export function createAppServices(
   })
   // Every environment, for the server's `machine.list`: the same list a window reads.
   server.rpc.handle(SHELL_METHODS.environmentList, () => environments.list())
+  // This desktop's own places, for the shared list that its server answers the
+  // owner's devices with (own-places.ts): sent whole when they change, and to
+  // a server that has just started.
+  let toldOwnPlaces = ''
+  const tellOwnPlaces = (always: boolean): void => {
+    const listed = environments.list()
+    const localEnvironmentId = listed.find((entry) => entry.routes[0]?.kind === 'local')?.environmentId
+    if (!localEnvironmentId) return
+    const places = ownSharedPlaces({
+      localEnvironmentId,
+      environments: listed,
+      ssh: ssh?.environments.list() ?? [],
+      mesh: server.mirror.meshConnections.list(),
+    })
+    const text = JSON.stringify(places)
+    if (!always && text === toldOwnPlaces) return
+    toldOwnPlaces = text
+    server.rpc.emit(SERVER_EVENTS.ownPlaces, places)
+  }
+  environments.onChanged(() => tellOwnPlaces(false))
+  ssh?.environments.onChanged(() => tellOwnPlaces(false))
+  server.mirror.meshConnections.onChanged(() => tellOwnPlaces(false))
+  server.onServing(() => tellOwnPlaces(true))
   registerEnvironmentsIpc(ipcMain, {
     environments,
     broadcast: (channel) => broadcastToAllWindows(channel, null),
