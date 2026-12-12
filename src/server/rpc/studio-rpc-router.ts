@@ -777,6 +777,10 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         copy.server.studioRpcRouter.allowingARequestForThe(CONVERSATION_RULE_FLOOR, ceiling),
       )
     }
+    // Recorded as the send is accepted, not when the command answers: a send
+    // is answered when its whole turn has ended, and the turn's tool calls
+    // go to the client that sent it.
+    if (carried.kind === 'send') noteSender(key, asking)
     const outcome = await backend.command(
       key,
       grant.clientId,
@@ -797,7 +801,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       )
     if (!outcome.ok)
       return voice.failedFrom(outcome.code, outcome.message, `conversation.${carried.kind}`, outcome.retryAfterMs)
-    if (carried.kind === 'send') noteSender(key, asking)
     return { ok: true, carried, answer: outcome.notice ? { notice: outcome.notice } : {} }
   }
 
