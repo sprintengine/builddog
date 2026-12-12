@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { sendRecoveringSession, sessionWasLost } from './sessionRecovery'
+import { sendRecoveringSession, sessionWasLost, steerRecoveringSession, turnWasLost } from './sessionRecovery'
 
 const lost = { ok: false as const, code: 'session_not_found', message: 'Conversation session is invalid.' }
 
@@ -84,4 +84,46 @@ test('a view that cannot start a session keeps the refusal it was given', async 
     restart: async () => null,
   })
   expect(refused).toBe(lost)
+})
+
+test('a steer that finds its session lost starts the session again and sends the message there as a turn of its own', async () => {
+  const sent: string[] = []
+  const result = await steerRecoveringSession({
+    sessionId: 'conv_old',
+    newCommandId: () => 'cmd-1',
+    steer: async (sessionId) => {
+      sent.push(`steer on ${sessionId}`)
+      return lost
+    },
+    send: async (sessionId, commandId) => {
+      sent.push(`send on ${sessionId} as ${commandId}`)
+      return { ok: true as const }
+    },
+    restart: async () => ({ ok: true, sessionId: 'conv_new' }),
+  })
+  // No error is left to show: the message went out on the new session.
+  expect(result).toEqual({ ok: true })
+  expect(sent).toEqual(['steer on conv_old', 'send on conv_new as cmd-1'])
+})
+
+test('a steer that the running turn takes needs no new session', async () => {
+  let restarts = 0
+  const result = await steerRecoveringSession({
+    sessionId: 'conv_live',
+    steer: async () => ({ ok: true as const }),
+    send: async () => ({ ok: false as const, message: 'never sent' }),
+    restart: async () => {
+      restarts++
+      return { ok: true, sessionId: 'never' }
+    },
+  })
+  expect(result).toEqual({ ok: true })
+  expect(restarts).toBe(0)
+})
+
+test('a turn shown as running on a lost session holds nothing until the log moves on', () => {
+  expect(turnWasLost(null, 40)).toBe(false)
+  expect(turnWasLost(40, 40)).toBe(true)
+  // The next session wrote to the log: what it says about the turn stands again.
+  expect(turnWasLost(40, 41)).toBe(false)
 })

@@ -55,3 +55,39 @@ export async function sendRecoveringSession<R extends ActionResult>(input: {
   if (!restarted.ok) return { ok: false, message: restarted.message }
   return input.send(restarted.sessionId, commandId)
 }
+
+/**
+ * Steer a message into the running turn on `sessionId`. When its runtime no
+ * longer holds the session, there is no turn left to steer into: the chat's
+ * session starts again (`restart`), and the message goes out on it as a turn
+ * of its own (`send`), through the same path as `sendRecoveringSession`.
+ */
+export async function steerRecoveringSession<R extends ActionResult>(input: {
+  sessionId: string
+  steer(sessionId: string): Promise<R>
+  send(sessionId: string, commandId: string): Promise<R>
+  restart(): Promise<{ ok: true; sessionId: string } | { ok: false; message: string } | null>
+  newCommandId?: () => string
+}): Promise<R | { ok: false; message: string }> {
+  let restarted = false
+  return sendRecoveringSession({
+    sessionId: input.sessionId,
+    newCommandId: input.newCommandId,
+    send: (onSession, commandId) => (restarted ? input.send(onSession, commandId) : input.steer(onSession)),
+    restart: () => {
+      restarted = true
+      return input.restart()
+    },
+  })
+}
+
+/**
+ * Whether the turn that the view shows as running belonged to a session that
+ * it found lost, and so runs nowhere. The view's log stands still from the
+ * moment the session was lost (`lostThroughSeq`) until the chat's next session
+ * is taken up, which first writes an end for any turn the old one left open.
+ * Until then the turn is not running, and messages are not queued behind it.
+ */
+export function turnWasLost(lostThroughSeq: number | null, lastSeq: number): boolean {
+  return lostThroughSeq !== null && lastSeq <= lostThroughSeq
+}
