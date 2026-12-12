@@ -377,6 +377,15 @@ is installed from its chat view's readiness check (`installAgentInChatContainer`
 `src/renderer/src/studio/chatContainers.ts`). Tests: `src/main/environments/container/container-agents.test.ts`,
 `src/main/environments/container/container-image.test.ts`, `src/main/environments/container/container-records.test.ts`
 and the agent cache in `src/main/environments/container/container-machines.docker.test.ts`.
+Each release and each nightly publishes the image to the GitHub container registry under the tag that the app works
+out for it (`PUBLISHED_IMAGE_REPOSITORY` in `src/main/environments/container/container-image.ts`), and a place pulls
+it before it builds one (`pullImageScript` in `src/main/environments/container/container-scripts.ts`, `ensureImage` in
+`src/main/environments/container/container-machines.ts`). The release workflow builds it with
+`scripts/release/container-image.mjs` and scans it before the push, and CI scans one on every pull request, with
+`scripts/release/check-image-layers.mjs` for BuildDog's own layers. Tests:
+`src/main/environments/container/container-scripts.test.ts`, the published image in
+`src/main/environments/container/container-machines.docker.test.ts`, and
+`scripts/release/check-image-layers.test.mjs`.
 While a chat's container is made, the chat shows each step as it starts: `ChatContainers.create` in
 `src/main/environments/container/chat-containers.ts` collects them from `ContainerMachines.create`'s `onStep`, the
 server keeps them by command id (`watchSetup` in `src/server/desktop/chat-container-requests.ts`) and pushes them as
