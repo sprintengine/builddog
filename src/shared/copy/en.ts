@@ -2911,7 +2911,7 @@ export const en = {
       extensionCannotRunACompanion: (moduleId: unknown) =>
         `Extension "${moduleId}" cannot run a companion task with tools: 'auto' while it serves an agent's tool call that asks before acting.`,
       extensionMustBeApprovedFor: (moduleId: unknown) =>
-        `Extension "${moduleId}" must be approved for "conversation:bypass" to run a companion task with tools: 'auto', which approves every tool call without asking.`,
+        `Extension "${moduleId}" must be approved for "conversation:bypass" to run a companion task with tools: 'auto', which approves tool calls without asking, except the ones that only a person may answer, which wait for the person.`,
       extensionMustBeApprovedFor2: (moduleId: unknown) =>
         `Extension "${moduleId}" must be approved for "conversation:own" to allow a tool call; without it a companion's approvals can only be denied.`,
       companionTurnFailed: 'Companion turn failed.',

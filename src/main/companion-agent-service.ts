@@ -678,8 +678,9 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
 // the person already has — would share a conversation.
 //
 // The handle it gives a module checks the two answers to an agent's tool call
-// that let the agent act: a structured run with `tools: 'auto'` approves every
-// one, which is as loose as `bypass`, so it needs `conversation:bypass` (and is
+// that let the agent act: a structured run with `tools: 'auto'` approves each
+// one, except the ones that only a person may answer, which wait for the
+// person. That is as loose as `bypass`, so it needs `conversation:bypass` (and is
 // refused while the module serves a capped agent's tool call, as `allowedTools`
 // is); and allowing one with `respondToApproval` is relaying the person's
 // answer, as a module does for its chats, so it needs `conversation:own`.

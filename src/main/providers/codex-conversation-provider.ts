@@ -2311,16 +2311,15 @@ export function codexTurnFailure(error: unknown, usageLimited = false): AgentFai
     case 'unauthorized':
       return { kind: 'auth_expired', retryable: false, cli }
     // A spending cap on the key, the project, the organisation or the session,
-    // and a request that a policy or an inference hook turned down: the account
-    // refused it, and whoever manages the account is the one who can change
-    // that. Codex's own words stay the detail.
+    // and a request that an inference hook turned down: the account refused
+    // it, and whoever manages the account is the one who can change that.
+    // Codex's own words stay the detail. A request that a content policy
+    // refused (cyber, bio, misalignment) has no kind: asking the account's
+    // manager does not change what was asked, so Codex's words are all.
     case 'apiKeySpendLimitExceeded':
     case 'projectSpendLimitExceeded':
     case 'organizationSpendLimitExceeded':
     case 'sessionBudgetExceeded':
-    case 'cyberPolicy':
-    case 'bioPolicy':
-    case 'misalignmentPolicyViolation':
     case 'inferenceHookDenied':
       return { kind: 'access_refused', retryable: false, cli }
     case 'modelNotFound':
