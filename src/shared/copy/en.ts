@@ -2643,6 +2643,8 @@ export const en = {
         theModelDeclinedToAnswer: (fallback: unknown) =>
           `The model declined to answer, so ${fallback} answered instead.`,
         claudeCodeReportedAnError: 'Claude Code reported an error for this turn.',
+        autoModeCouldNotCheck: (tools: readonly string[]) =>
+          `Auto mode’s safety check could not judge ${tools.length > 1 ? `${tools.slice(0, -1).join(', ')} and ${tools[tools.length - 1]}` : tools[0]}, so Claude Code refused ${tools.length > 1 ? 'them' : 'it'}.`,
         claudeCodeStartedANew:
           'Claude Code started a new conversation. The messages above are no longer in its context.',
         claudeCodeExitedUnexpectedly: 'Claude Code exited unexpectedly.',

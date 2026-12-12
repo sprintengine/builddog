@@ -35,6 +35,11 @@ test("Claude Code's own codes become kinds", () => {
   assert.equal(claude({ rateLimited: true })?.kind, 'rate_limited')
   assert.equal(claude({ reported: 'API Error: 529 Overloaded' })?.kind, 'overloaded')
   assert.equal(claude({ reported: 'Prompt is too long' })?.kind, 'context_full')
+  assert.deepEqual(claude({ autoModeUnchecked: true, reported: 'Done what I could.' }), {
+    kind: 'auto_mode_unchecked',
+    retryable: true,
+    cli: 'claude-code',
+  })
   assert.equal(claude({ reported: 'Something else' }), null, 'no code, no guess: the words stay the detail')
 })
 

@@ -224,6 +224,14 @@ export function presentAgentFailure(
         sentence: `${MACOS_PRIVACY_FOLDER_MARK} Allow it in System Settings › Privacy & Security › Files and Folders.`,
         actions: retry,
       }
+    case 'auto_mode_unchecked':
+      return {
+        kind: failure.kind,
+        title: 'Auto mode could not check some actions',
+        sentence:
+          'Its safety check gave no answer, so they were refused rather than run unchecked. Retry, or switch the chat to Manual to approve them yourself.',
+        actions: retry,
+      }
     default:
       return {
         kind: 'unknown',

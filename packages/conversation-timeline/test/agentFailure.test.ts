@@ -21,6 +21,7 @@ test('each kind says what it is and what to do, with the actions that help', () 
     ['rate_limited', 'Too many requests', ['retry']],
     ['overloaded', "Codex's service is overloaded", ['retry']],
     ['unreachable', 'Codex could not reach its service', ['retry']],
+    ['auto_mode_unchecked', 'Auto mode could not check some actions', ['retry']],
     ['unknown', "Codex couldn't finish this turn", ['retry']],
   ] as const
   for (const [kind, title, actions] of cases) {
