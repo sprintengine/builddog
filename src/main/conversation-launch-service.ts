@@ -1118,6 +1118,19 @@ function trimTrailingSeparators(path: string): string {
 
 // An installed server as a session takes it: what the CLI needs to start or
 // reach it, without the settings-only fields.
+/**
+ * The servers that the person added for every project and that a chat of
+ * `client` gets: each one switched on and meant for that CLI.
+ */
+export function userWideChatMcpServers(
+  servers: Readonly<Record<string, McpServerConfig>> | undefined,
+  client: string,
+): ConversationMcpServer[] {
+  return Object.values(servers ?? {})
+    .filter((server) => server.enabled && server.scope === 'user' && server.clients.includes(client))
+    .map(conversationMcpServer)
+}
+
 export function conversationMcpServer(server: McpServerConfig): ConversationMcpServer {
   return {
     id: server.id,

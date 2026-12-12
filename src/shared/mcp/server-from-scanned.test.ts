@@ -56,6 +56,15 @@ test('server-from-scanned', async () => {
     assert.equal(isOwnedBySource(config, 'github:acme/plugins'), false)
   })
 
+  run("a server is for every project, unless it runs out of the plugin's files in one project", () => {
+    assert.equal(mcpServerConfigFromScanned(scanned(), ['claude-code'], REF).scope, 'user')
+    assert.equal(
+      mcpServerConfigFromScanned(scanned(), ['claude-code'], { ...REF, pluginRoot: '/work/app/.claude/plugins/x' })
+        .scope,
+      'workspace',
+    )
+  })
+
   run('ownership is by the reference, not by the id', () => {
     const owned = mcpServerConfigFromScanned(scanned(), ['codex'], REF)
     assert.equal(isOwnedBySource(owned, 'github:acme/plugins'), true)

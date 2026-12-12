@@ -39,7 +39,9 @@ export function mcpServerConfigFromScanned(
     enabled: true,
     required: false,
     clients: [...clients],
-    scope: 'workspace',
+    // Every project's chats get a server, unless it runs out of the plugin's
+    // own files, which are copied into one project's folder.
+    scope: sourceRef?.pluginRoot ? 'workspace' : 'user',
     ...(sourceRef ? { source: 'source' as const, sourceRef } : { source: 'custom' as const }),
     riskLevel: server.transport === 'stdio' ? 'local-command' : needsSecrets ? 'secrets' : 'network',
   }
