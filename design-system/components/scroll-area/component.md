@@ -74,6 +74,16 @@ arrows at the ends) asks for it through the hook's `onChange`.
 (set while content is hidden at that edge, cleared at the edge), the alpha-only
 mask at `space.3xl`, and the scroll padding below.
 
+## The scroll bar
+
+A scroll bar shows only while its area scrolls. At rest there is no thumb, no
+track and no tint. The thumb fades in when the area scrolls, by any means, and
+fades out a moment after it stops. It also shows under the pointer and while it
+is dragged. This holds for every scrolling area in the app, not only for scroll
+areas, and the app's stylesheet does it for all of them at once: a scroller
+does nothing to opt in. The bar keeps the lane that it has always taken, so
+nothing moves sideways when it appears.
+
 ## Accessibility
 
 - `scroll-padding` at the fade's depth on the scrolling axis, so a row walked
