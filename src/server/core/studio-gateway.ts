@@ -13,6 +13,9 @@ import { createDogTools } from '../../main/automation/dog-tools'
 import { LAUNCH_NOTICE_ORIGIN } from '../../main/agent-launch-notices'
 import { SUBAGENT_TASK_ORIGIN } from '../../main/conversation-launch-service'
 import { randomUUID } from 'node:crypto'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createConversationPullRequestTools } from '../../main/automation/conversation-pull-request-tools'
 import { listPluginRegistryEntries } from '../../main/plugin-registry-instance'
 import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/service'
@@ -73,6 +76,7 @@ import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import {
   chatEnvironments,
   environmentCommand,
+  environmentImageUploads,
   environmentPage,
   refusalOf,
   refusalThere,
@@ -292,6 +296,24 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       launch: (request) => core.conversationLaunchService.launch(request),
       // A chat on an SSH machine or in a WSL distribution starts and is tidied there.
       environments,
+      firstMessageThere: async ({ route, chat, message, images, limit }) => {
+        const found = await chats.findAt(route, chat.workspaceId)
+        if (!found.ok) return found
+        const key = found.chat.keyOf(chat.agentId)
+        if (!key) return { ok: false, message: copy.server.conversationChatTools.theChatHasNoFolder }
+        const target = { route, key }
+        const staged = await chats.stageImages(target, FIRST_MESSAGE_CLIENT_ID, images)
+        if (!staged.ok) return staged
+        // Held there until the chat takes it, so the call answers without waiting on the turn.
+        const sent = await chats.command(
+          target,
+          FIRST_MESSAGE_CLIENT_ID,
+          randomUUID(),
+          { kind: 'send', message, uploadIds: staged.uploadIds, queue: true },
+          limit,
+        )
+        return sent.ok ? { ok: true } : { ok: false, message: sent.message ?? '' }
+      },
       resolveAgentPermissionPreset: core.resolveAgentPermissionPreset,
       agentStarterOf: core.agentStarterOf,
       permissionModesOf: (cli) => listPluginRegistryEntries().find((entry) => entry.id === cli)?.permissionModes ?? [],
@@ -710,7 +732,11 @@ function studioChatControl(
   clients: EnvironmentClients | null,
   environments: ConversationEnvironments,
   containers?: GatewayChatContainers,
-): ConversationChatControl {
+): ConversationChatControl & {
+  stageImages: NonNullable<ConversationChatControl['stageImages']>
+  /** A chat on the environment that a route reaches, by its id there. */
+  findAt(route: string, chatId: string): ReturnType<ConversationChatControl['find']>
+} {
   let host: ReturnType<StudioCore['createConversationHost']> | null = null
   const hostOf = () => (host ??= core.createConversationHost({ origin: LAUNCH_NOTICE_ORIGIN }))
   const localSession = localSessionOf(core)
@@ -791,7 +817,18 @@ function studioChatControl(
     return { ok: true as const, chat }
   }
   const wake = wakeRoute(containers)
+  // Where an agent's pictures for a chat here wait for its send: made once,
+  // and made again if making it failed.
+  let pictureFolder: Promise<string> | null = null
+  const picturesHere = () => {
+    const making = (pictureFolder ??= mkdtemp(join(tmpdir(), 'studio-conversation-images-')))
+    making.catch(() => {
+      if (pictureFolder === making) pictureFolder = null
+    })
+    return making
+  }
   return {
+    findAt: (route, chatId) => there(route, chatId),
     find: async (ref, options) => {
       const place = await environments.place(ref)
       if (!place.ok) return place
@@ -816,6 +853,37 @@ function studioChatControl(
     command: async ({ route, key }, clientId, commandId, command, limit) => {
       if (!route) return hostOf().command(key, clientId, commandId, command, undefined, limit ? { limit } : undefined)
       return environmentCommand(clients, route, key, commandId, command, limit)
+    },
+    // A chat here takes them as the host takes a paired device's: written to
+    // a file, and registered for this chat and this caller's next send.
+    stageImages: async ({ route, key }, clientId, images) => {
+      if (route) return environmentImageUploads(clients, route, images)
+      const host = hostOf()
+      if (!host.registerUpload)
+        return {
+          ok: false,
+          code: 'unavailable',
+          message: copy.main.studioRpc.studioConversationBackend.thisConversationCannotAcceptImages,
+        }
+      const folder = await picturesHere()
+      const uploadIds: string[] = []
+      for (const image of images) {
+        const path = join(folder, randomUUID())
+        await writeFile(path, Buffer.from(image.dataBase64, 'base64'))
+        uploadIds.push(
+          host.registerUpload({
+            deviceId: clientId,
+            workspaceId: key.workspaceId,
+            agentId: key.agentId,
+            path,
+            name: image.name ?? 'picture',
+            mediaType: image.mediaType,
+            bytes: image.byteLength,
+            dispose: () => void rm(path, { force: true }).catch(() => undefined),
+          }),
+        )
+      }
+      return { ok: true, uploadIds }
     },
     readPage: async ({ route, key }, page) => {
       if (route) return environmentPage(clients, route, key, page)
@@ -868,6 +936,9 @@ function containerChatStarter(
     return containers.create({ place, folder, request: create, launchCommandId: randomUUID() })
   }
 }
+
+/** Who the first message of an agent's new chat on another machine comes from, as the command's client. */
+const FIRST_MESSAGE_CLIENT_ID = 'studio-agent-first-message'
 
 /** Who a sub-agent's later tasks come from, as the command's client: Studio itself. */
 const SUBAGENT_TASK_CLIENT_ID = 'studio-subagent-tasks'

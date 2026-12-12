@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'vitest'
 
 import { exportChatEvents } from '../../../tests/fixtures/conversations/export-chat'
@@ -60,7 +63,13 @@ function harness(
   const answers = [...(options.answers ?? [])]
   const clock = options.clock ?? { now: 1_000 }
   const found: ChatRef[] = []
+  const staged: Array<{ route: string | null; clientId: string; mediaType: string; name?: string; bytes: number }> = []
   const chats: ConversationChatControl = {
+    stageImages: async ({ route }, clientId, images) => {
+      for (const image of images)
+        staged.push({ route, clientId, mediaType: image.mediaType, name: image.name, bytes: image.byteLength })
+      return { ok: true, uploadIds: images.map((_, index) => `upload-${staged.length - images.length + index}`) }
+    },
     find: async (ref) => {
       found.push(ref)
       const agents = (options.agents ?? { 'ws-target': ['agent-1'], 'ws-caller': ['agent-1'] })[ref.chatId]
@@ -105,7 +114,7 @@ function harness(
   })
   const call = (name: string, args: Record<string, unknown>, context: McpConnectionContext = agent) =>
     tools.find((tool) => tool.name === name)!.handler(args, context) as Promise<McpToolResult>
-  return { call, sent, pages, clock, found }
+  return { call, sent, pages, clock, found, staged }
 }
 
 const agent: McpConnectionContext = {
@@ -380,4 +389,47 @@ test('the chat-to-chat tools are for agents on this machine, never a paired devi
   for (const name of ['conversation.send', 'conversation.read', 'conversation.wait', 'conversation.interrupt'])
     assert.ok(localOnlyGatewayToolReason(name), name)
   assert.equal(localOnlyGatewayToolReason('conversation.create'), null)
+})
+
+// The first bytes of a PNG, enough for the sniff that tells a picture from a file that only wears its name.
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d])
+
+test('pictures named by their paths here go with the message, by the uploads that hold them where the chat is', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'chat-tools-images-'))
+  const picture = join(folder, 'screenshot.png')
+  await writeFile(picture, PNG)
+  const h = harness()
+  const result = await h.call('conversation.send', {
+    chat: 'env-ssh:ws-target',
+    message: 'Does the header look right?',
+    images: [picture],
+  })
+  assert.equal(result.isError, undefined)
+  assert.deepEqual(h.staged, [
+    {
+      route: 'ssh:build-box',
+      clientId: 'studio-agent:ws-caller:agent-1',
+      mediaType: 'image/png',
+      name: 'screenshot.png',
+      bytes: PNG.length,
+    },
+  ])
+  const command = h.sent[0]!.command as Extract<ConversationCommand, { kind: 'send' }>
+  assert.deepEqual(command.uploadIds, ['upload-0'])
+})
+
+test('a send with no pictures names no uploads, and one naming something that is not a picture sends nothing', async () => {
+  const h = harness()
+  await h.call('conversation.send', { workspaceId: 'ws-target', message: 'Rebase on main.' })
+  assert.equal((h.sent[0]!.command as Extract<ConversationCommand, { kind: 'send' }>).uploadIds, undefined)
+
+  const folder = await mkdtemp(join(tmpdir(), 'chat-tools-images-'))
+  const notes = join(folder, 'notes.png')
+  await writeFile(notes, 'not a picture at all')
+  for (const images of [[notes], ['relative/screenshot.png'], [join(folder, 'gone.png')], 'screenshot.png']) {
+    const refused = await h.call('conversation.send', { workspaceId: 'ws-target', message: 'Look', images })
+    assert.equal(errorCode(refused), 'invalid_arguments', String(images))
+  }
+  assert.equal(h.sent.length, 1)
+  assert.equal(h.staged.length, 0)
 })

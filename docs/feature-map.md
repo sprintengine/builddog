@@ -294,6 +294,11 @@ the desktop's in `src/main/automation/desktop-gateway-tools.ts`; mutation classe
 
 **Agent-to-chat tools** (`conversation.send`, `.read`, `.wait`, `.interrupt`): `src/main/automation/conversation-chat-tools.ts`;
 `conversation.create`, `.settle` and the rest in `src/main/automation/conversation-tools.ts`.
+Both `conversation.send` and `conversation.create` take `images`, the paths of pictures on this machine, which
+`src/main/automation/conversation-images.ts` reads. They reach the chat as a person's pictures do: the host's own
+uploads for a chat here, and `uploads.*` on the machine that holds one elsewhere (`stageImages` in
+`src/server/core/studio-gateway.ts`, `environmentImageUploads` in `src/server/core/environment-chat-calls.ts`). A chat
+created on another machine starts without its prompt, which then follows as a send with the pictures.
 Tests: `src/main/automation/conversation-chat-tools.test.ts`, `src/main/automation/conversation-tools.test.ts`.
 
 **Other machines for agents** (`machine.list`): the other machines this computer reaches (paired desktops, SSH
@@ -976,7 +981,10 @@ His chat is drawn as a text-message thread: the person's messages and his words 
 with none of his steps, his thinking or BuildDog's notes to him, and while he works one line under the last bubble says
 what he is doing now in a dog's words. Each step gets one line from its state's list, chosen by the step's id so that it
 never flickers, and a step that runs for more than 30 seconds switches to a line that says he is still at it (the
-lines are in `copy.panels.agentChat.dogThread`). The cards that he shows the person, decisions and an error that ended his turn still show. The
+lines are in `copy.panels.agentChat.dogThread`). The cards that he shows the person, decisions and an error that ended his turn still show.
+His box is a plain message box, with the "+" and the send alone (owner ruling 2026-12-12): no MCP or Skills button,
+context ring, usage mark or model picker (`AgentChatView.tsx`). His model is set in Settings ▸ Dog, and the "+" menu
+still opens the skills and MCPs card. The
 chat view knows his chat by his mark (`ChatBinding.dog` in `src/renderer/src/components/panels/agentChat/chatBinding.ts`:
 the mark on its agent's record for a chat of the window's own BuildDog, and the mark in its machine's list for a chat
 on a paired machine, `src/renderer/src/components/panels/agentChat/listedChat.ts`), and filters its timeline

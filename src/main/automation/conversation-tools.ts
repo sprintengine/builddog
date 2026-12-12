@@ -8,7 +8,7 @@ import {
 } from '../../shared/modules/mcp-tools'
 import type { WorkspaceRegistryActor } from '../../shared/workspace-registry'
 import type { ConversationLifecycle } from './conversation-lifecycle'
-import { chatRefOf, chatRefSchema, type ChatRef } from './conversation-chat-tools'
+import { chatRefOf, chatRefSchema, imagesSchema, type ChatRef } from './conversation-chat-tools'
 import { parseChatLink } from '../../../packages/studio-protocol/src/chat-link'
 import {
   formatChatAddress,
@@ -52,6 +52,8 @@ import {
   type AgentStarterResolver,
 } from './launch-permission-cap'
 import { copy } from '../../shared/copy'
+import type { ConversationImageAttachment } from '../../../packages/conversation-timeline/src/attachments'
+import { readImages } from './conversation-images'
 
 /**
  * Starting a chat is a mutation: audited, and on the tailnet it needs
@@ -155,6 +157,19 @@ export type ConversationToolsDeps = {
    * core's and an address naming another environment is refused.
    */
   environments?: ConversationEnvironments
+  /**
+   * The first message of a chat just started on another environment, sent
+   * with its pictures: a create there carries no pictures, so the chat is
+   * started without its prompt and the prompt follows as a send, as New chat
+   * does for a chat on a paired machine. Held there until the chat takes it.
+   */
+  firstMessageThere?: (input: {
+    route: string
+    chat: { workspaceId: string; agentId: string }
+    message: string
+    images: ConversationImageAttachment[]
+    limit?: CliPermissionPreset
+  }) => Promise<{ ok: true } | { ok: false; message: string }>
   /** The calling agent's own preset, which a chat it starts may not exceed (launch-permission-cap.ts). */
   resolveAgentPermissionPreset: AgentPermissionResolver
   /** Who started a calling agent, as its record keeps it: what a chat it starts keeps as its own starter. */
@@ -332,7 +347,8 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
       description:
         'Start a chat agent in a workspace: the CLI runs as a conversation (the chat view, not a terminal). ' +
         'The chat is added to the workspace, its session is started, and `prompt` is sent as its first ' +
-        'message; the call returns once the session is up, without waiting for the reply. Follow it with ' +
+        'message, with the pictures that `images` names by their paths on this machine; the call returns once ' +
+        'the session is up, without waiting for the reply. Follow it with ' +
         'the conversation stream by its workspaceId and agentId. Called by an agent of this app, the caller is ' +
         'told when the chat finishes a turn (with the end of its reply, quoted), fails or closes: a short notice ' +
         'from BuildDog arrives as a new message once the caller is idle, never in the middle of its turn. That the ' +
@@ -440,6 +456,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
               'Omitted, "default".',
           },
           prompt: { type: 'string', description: "The chat's first message." },
+          images: imagesSchema(),
           skills: {
             type: 'array',
             items: { type: 'string' },
@@ -570,6 +587,13 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           return toolError('invalid_arguments', copy.main.automation.conversationTools.aContainerTakesNoSkills)
         if (containerPlace && environmentId)
           return toolError('invalid_arguments', copy.main.automation.conversationTools.aContainerIsMadeAtItsPlace)
+        const read = args.images === undefined ? null : await readImages(args.images)
+        if (read && !read.ok) return toolError('invalid_arguments', read.message)
+        const images = read?.ok ? read.images : []
+        if (images.length && typeof args.prompt !== 'string')
+          return toolError('invalid_arguments', copy.main.automation.conversationImages.imagesGoWithAPrompt)
+        if (images.length && containerPlace)
+          return toolError('invalid_arguments', copy.main.automation.conversationImages.aContainerTakesNoImages)
         const permissionPreset =
           args.permissionPreset === undefined ? undefined : parseCliPermissionPreset(args.permissionPreset)
         if (permissionPreset === null) {
@@ -658,11 +682,36 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           return containerAnswer(made.conversation, containerPlace, made.setup)
         }
         if (place.route && deps.environments) {
+          const limit = ceiling && !isMostPermissiveCliPermissionPreset(ceiling) ? ceiling : undefined
+          if (images.length && !deps.firstMessageThere)
+            return toolError(
+              'unavailable',
+              copy.main.studioRpc.studioConversationBackend.thisConversationCannotAcceptImages,
+            )
+          // With pictures, the prompt is the first message's words, sent once the chat is there.
+          const { prompt: _prompt, ...unprompted } = request
           const launchedThere = await deps.environments.launch(place.route, {
-            ...request,
+            ...(images.length ? unprompted : request),
             ...(noProject ? { noProject: true as const } : project),
-            ...(ceiling && !isMostPermissiveCliPermissionPreset(ceiling) ? { limit: ceiling } : {}),
+            ...(limit ? { limit } : {}),
           })
+          if (images.length && launchedThere.ok) {
+            const first = await deps.firstMessageThere!({
+              route: place.route,
+              chat: { workspaceId: launchedThere.workspaceId, agentId: launchedThere.agentId },
+              message: args.prompt as string,
+              images,
+              ...(limit ? { limit } : {}),
+            })
+            if (!first.ok)
+              return toolError(
+                'first_message_failed',
+                copy.main.automation.conversationImages.theChatStartedButItsFirst(
+                  launchedThere.workspaceId,
+                  first.message,
+                ),
+              )
+          }
           return launchedAnswer(launchedThere, args.notifyParent !== false, context)
         }
         // Made last, so a call refused above leaves no empty folder behind.
@@ -678,6 +727,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         }
         const launched = await deps.launch({
           ...request,
+          ...(images.length ? { attachments: images } : {}),
           ...(projectlessFolder ? { newChatIn: { folderPath: projectlessFolder } } : project),
         })
         return launchedAnswer(launched, args.notifyParent !== false, context)

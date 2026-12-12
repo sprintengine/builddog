@@ -154,7 +154,7 @@
     },
     {
       "name": "conversation.create",
-      "sha256": "ed7460f8705f8eed21c95ba29b65332f45883ea4e5f5fe742ba41cca02fd4d34"
+      "sha256": "b01fb892ba4ca49b1cb8f78ad688c8490de03627cd6e4f606b3d1ae0f28f7342"
     },
     {
       "name": "conversation.settle",
@@ -190,7 +190,7 @@
     },
     {
       "name": "conversation.send",
-      "sha256": "7342db536d03d28a79b060e9925a26fe8ff5ae84d0cb36a7a5efac4608ccb1c1"
+      "sha256": "2eafd35c2609df84e6d301ae7d2b7d1ec71dc8026a2e66932c00899bbb49d399"
     },
     {
       "name": "conversation.read",
@@ -636,7 +636,7 @@
     },
     {
       "name": "conversation.create",
-      "sha256": "ed7460f8705f8eed21c95ba29b65332f45883ea4e5f5fe742ba41cca02fd4d34"
+      "sha256": "b01fb892ba4ca49b1cb8f78ad688c8490de03627cd6e4f606b3d1ae0f28f7342"
     },
     {
       "name": "conversation.settle",
@@ -672,7 +672,7 @@
     },
     {
       "name": "conversation.send",
-      "sha256": "7342db536d03d28a79b060e9925a26fe8ff5ae84d0cb36a7a5efac4608ccb1c1"
+      "sha256": "2eafd35c2609df84e6d301ae7d2b7d1ec71dc8026a2e66932c00899bbb49d399"
     },
     {
       "name": "conversation.read",

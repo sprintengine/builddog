@@ -146,6 +146,51 @@ export async function environmentCommand(
   }
 }
 
+/**
+ * Pictures put on the environment that holds a chat, for its next send, as a
+ * window's are (`uploads.begin` and `uploads.append` on this desktop's client
+ * of it): the upload ids that a `send` there names. Each piece is cut on whole
+ * base64 quanta, so it is base64 on its own. Any upload begun before a failure
+ * is given back.
+ */
+export async function environmentImageUploads(
+  clients: EnvironmentClients | null,
+  route: string,
+  images: ReadonlyArray<{ mediaType: string; dataBase64: string; byteLength: number; name?: string }>,
+): Promise<{ ok: true; uploadIds: string[] } | { ok: false; code: string; message: string }> {
+  const reached = await clients?.clientFor(route)
+  if (!reached)
+    return { ok: false, code: 'unavailable', message: copy.server.core.environmentChatCalls.thatMachineCannotBeReached }
+  if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
+  const { client } = reached
+  const uploadIds: string[] = []
+  try {
+    for (const image of images) {
+      const begun = await client.request('uploads.begin', {
+        mediaType: image.mediaType,
+        byteLength: image.byteLength,
+        ...(image.name === undefined ? {} : { name: image.name }),
+      })
+      uploadIds.push(begun.uploadId)
+      const quanta = Math.max(1, Math.floor(begun.chunkBytes / 3))
+      for (let at = 0, offset = 0; at < image.dataBase64.length; at += quanta * 4, offset += quanta * 3)
+        await client.request('uploads.append', {
+          uploadId: begun.uploadId,
+          offset,
+          dataBase64: image.dataBase64.slice(at, at + quanta * 4),
+        })
+    }
+  } catch (error) {
+    if (uploadIds.length) void client.request('uploads.discard', { uploadIds }).catch(() => undefined)
+    return {
+      ok: false,
+      code: error instanceof StudioError ? error.code : 'unavailable',
+      message: refusalThere(route, reached.name, refusalOf(error)),
+    }
+  }
+  return { ok: true, uploadIds }
+}
+
 /** A page of a chat's transcript, read on the environment that holds it. */
 export async function environmentPage(
   clients: EnvironmentClients | null,

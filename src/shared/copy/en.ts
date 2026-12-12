@@ -3770,6 +3770,20 @@ export const en = {
           `This chat runs ${cli}, which has no compaction BuildDog can run. Only Claude Code and Codex chats compact.`,
         theCompactionCouldNotBe: 'The compaction could not be sent.',
       },
+      // src/main/automation/conversation-images.ts
+      conversationImages: {
+        imagesMustBeAList: (max: number) =>
+          `"images" must be a list of at most ${max} absolute paths of image files on this machine.`,
+        couldNotReadImage: (path: string) => `Could not read the image file ${path}.`,
+        imageTooLarge: (path: string, megabytes: number) =>
+          `The image ${path} is larger than ${megabytes} MB, the most that a picture sent with a message may be.`,
+        notAPicture: (path: string) => `${path} is not a PNG, JPEG, WebP or GIF picture.`,
+        imagesGoWithAPrompt: '"images" are sent with the first message, so they need a "prompt".',
+        aContainerTakesNoImages:
+          'A chat in a fresh container cannot take pictures with its first message yet. Start it, then send them with conversation.send.',
+        theChatStartedButItsFirst: (chatId: string, detail: string) =>
+          `Chat "${chatId}" started, but its first message and its pictures were not sent: ${detail}`,
+      },
       // src/main/automation/conversation-tools.ts
       conversationTools: {
         thisProcessReachesNoOther: 'This process reaches no other machine.',

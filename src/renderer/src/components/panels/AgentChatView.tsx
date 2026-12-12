@@ -6114,9 +6114,12 @@ function ConversationChatBodyAt({
                   ) : null}
                   {/* What the chat can use, in quiet grey beside the "+": its
                   MCP servers and its skills, each opening its card above the
-                  pills (owner, 2026-12-05). */}
-                  {mcpPill ? <McpComposerButton pill={mcpPill} /> : null}
-                  {skillsPill ? <SkillsComposerButton skills={skillsPill} /> : null}
+                  pills (owner, 2026-12-05). Dog's box is a plain message box,
+                  the "+" and the send alone (owner ruling 2026-12-12): his
+                  model is in Settings ▸ Dog, and the "+" menu still opens the
+                  skills and MCPs card. */}
+                  {mcpPill && !dogThread ? <McpComposerButton pill={mcpPill} /> : null}
+                  {skillsPill && !dogThread ? <SkillsComposerButton skills={skillsPill} /> : null}
                   {pillsShown ? null : <ChatPillsShowButton facts={pillFacts} onShow={showPills} />}
                   {/* The tags: when the message is to go, then each skill attached to the next turn. */}
                   {sendAt !== null ? (
@@ -6142,16 +6145,16 @@ function ConversationChatBodyAt({
 
                   {/* What the next turn spends from, just before the model that
                     spends it: this chat's window, then the account's limit. */}
-                  {contextReading ? (
+                  {contextReading && !dogThread ? (
                     <ContextComposerButton context={contextReading} source={contextBreakdownSource} />
                   ) : null}
-                  {stripUsageLimits && hostUsageLimits ? (
+                  {stripUsageLimits && hostUsageLimits && !dogThread ? (
                     // The popover lists what the chat's server says, as the
                     // ring does, wherever that server is. No machine is named:
                     // the limits are the account's.
                     <UsageLimitsComposerButton snapshot={stripUsageLimits} state={hostUsageLimits.state} />
                   ) : null}
-                  {chatCli ? (
+                  {dogThread ? null : chatCli ? (
                     <EnginePickerChip
                       cli={chatCli}
                       options={chatPickerOptions}

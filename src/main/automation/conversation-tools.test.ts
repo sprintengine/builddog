@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'vitest'
 
 import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
@@ -425,3 +428,89 @@ function withoutStarter<T>(requests: T[]): T[] {
     return rest as T
   })
 }
+
+// The first bytes of a PNG, enough for the sniff that tells a picture from a file that only wears its name.
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d])
+
+async function pictureFile(): Promise<string> {
+  const folder = await mkdtemp(join(tmpdir(), 'create-images-'))
+  const path = join(folder, 'mockup.png')
+  await writeFile(path, PNG)
+  return path
+}
+
+const startedThere: ConversationLaunchResult = {
+  ok: true,
+  workspaceId: 'ws-far',
+  agentId: 'agent-1',
+  name: 'Ada',
+  cli: 'claude-code',
+  providerId: 'claude-agent',
+  modelId: 'default',
+  sessionId: 'conv_far',
+}
+
+test('conversation.create sends the pictures that `images` names with the first message of a chat here', async () => {
+  const picture = await pictureFile()
+  const requests: ConversationLaunchRequest[] = []
+  const handler = tool(async (request) => {
+    requests.push(request)
+    return { ...startedThere, workspaceId: 'ws-1' }
+  }).handler
+  const result = await handler({ workspaceId: 'ws-1', prompt: 'Build this screen.', images: [picture] })
+  assert.equal(result.isError, undefined)
+  assert.equal(requests[0]!.prompt, 'Build this screen.')
+  assert.deepEqual(
+    requests[0]!.attachments?.map(({ mediaType, name, byteLength, dataBase64 }) => ({
+      mediaType,
+      name,
+      byteLength,
+      dataBase64,
+    })),
+    [{ mediaType: 'image/png', name: 'mockup.png', byteLength: PNG.length, dataBase64: PNG.toString('base64') }],
+  )
+  // Pictures go with words, and a chat started with none carries none.
+  const refused = await handler({ workspaceId: 'ws-1', images: [picture] })
+  assert.equal((refused.structuredContent as { error: { code: string } }).error.code, 'invalid_arguments')
+  await handler({ workspaceId: 'ws-1', prompt: 'hi' })
+  assert.equal(requests.at(-1)!.attachments, undefined)
+})
+
+test('conversation.create on another machine starts the chat without its prompt, then sends it with the pictures', async () => {
+  const picture = await pictureFile()
+  const launches: Array<Record<string, unknown>> = []
+  const firsts: Array<Record<string, unknown>> = []
+  const [create] = createConversationTools({
+    launch: async () => assert.fail('the chat starts on the machine that holds the project'),
+    environments: {
+      place: async () => ({ ok: true, route: 'ssh:build-box', workspaceId: 'ws-far' }),
+      lifecycle: () => assert.fail('no lifecycle call here'),
+      launch: async (_route, request) => {
+        launches.push(request)
+        return startedThere
+      },
+    },
+    firstMessageThere: async (input) => {
+      firsts.push({ ...input, images: input.images.map((image) => image.name) })
+      return { ok: true }
+    },
+    resolveAgentPermissionPreset: () => 'bypass',
+    lifecycle: noLifecycle,
+  })
+  const result = await create!.handler({
+    workspaceId: 'ws-far',
+    environment: 'env-ssh',
+    prompt: 'Build this screen.',
+    images: [picture],
+  })
+  assert.equal(result.isError, undefined)
+  assert.equal(launches[0]!.prompt, undefined)
+  assert.deepEqual(firsts, [
+    {
+      route: 'ssh:build-box',
+      chat: { workspaceId: 'ws-far', agentId: 'agent-1' },
+      message: 'Build this screen.',
+      images: ['mockup.png'],
+    },
+  ])
+})
