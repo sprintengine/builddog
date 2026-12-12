@@ -1,7 +1,7 @@
-// Whether this window draws extension frames: a frame that draws itself
-// (`"ui": "html"`) is desktop-only, so only the desktop's own window, which
-// stages a frame's document in its shell, on a Studio that offers
-// `extension-frames`, answers yes.
+// Whether this window draws extension frames: every window does, on a Studio
+// that offers `extension-frames`. A desktop window, local or paired, stages a
+// frame's document in its shell, and a browser tab loads it inside the
+// Studio's wrapper document.
 
 import assert from 'node:assert/strict'
 
@@ -31,15 +31,23 @@ test('the desktop’s own window draws frames', async () => {
   assert.equal(await extensionsApi.drawsExtensionFrames(), true)
 })
 
-test('a browser tab, whose Studio is on another machine and which stages no frame, draws none', async () => {
+test('a desktop window whose Studio is on another machine draws frames', async () => {
+  const api = { stageExtensionFrame: async () => true }
+  configureWindowStudio(api, { anotherMachine: true })
+  scope.window = { api }
+  supported.add(STUDIO_EXTENSION_FRAMES_CAPABILITY)
+  assert.equal(await extensionsApi.drawsExtensionFrames(), true)
+})
+
+test('a browser tab, which stages no frame, draws frames', async () => {
   const api = {}
   configureWindowStudio(api, { anotherMachine: true })
   scope.window = { api }
   supported.add(STUDIO_EXTENSION_FRAMES_CAPABILITY)
-  assert.equal(await extensionsApi.drawsExtensionFrames(), false)
+  assert.equal(await extensionsApi.drawsExtensionFrames(), true)
 })
 
-test('a desktop window draws none from a Studio without extension-frames', async () => {
+test('a window draws none from a Studio without extension-frames', async () => {
   scope.window = { api: { stageExtensionFrame: async () => true } }
   assert.equal(await extensionsApi.drawsExtensionFrames(), false)
 })

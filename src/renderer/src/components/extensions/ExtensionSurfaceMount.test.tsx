@@ -67,7 +67,8 @@ const ask = (source: Window | null, id: number, method = 'workspace.list') =>
   window.dispatchEvent(new MessageEvent('message', { source, data: { se: 1, kind: 'req', id, method, params: {} } }))
 
 // The desktop shell refuses a frame's navigation before it starts
-// (privileged-window-navigation.test.ts). Should a frame still leave its document, the window drops
+// (privileged-window-navigation.test.ts), and a browser tab's wrapper refuses
+// it by its policy. Should a frame still leave its document, the window drops
 // the bridge as it unloads (`leaving`), and at its second load at the latest.
 test('a desktop frame that loads a second document is closed and loses its bridge', async () => {
   onDesktop()
@@ -90,26 +91,41 @@ test('a desktop frame that loads a second document is closed and loses its bridg
   assert.deepEqual(calls, [], 'nothing it asks reaches the Studio')
 })
 
-test('a frame whose document says it is unloading loses its bridge at once', async () => {
-  onDesktop()
+/** A browser tab: its `window.api` has every member, and the ones that a browser cannot do refuse. */
+function inBrowserTab() {
+  ;(window as { api?: unknown }).api = {
+    clientCapabilities: ['terminals', 'previews', 'file-uploads'],
+    stageExtensionFrame: () => Promise.reject(new Error('extension-frames:stage is not available in a browser.')),
+  }
+}
+
+test('a browser tab draws the frame inside Studio’s wrapper, and drops it once it unloads', async () => {
+  inBrowserTab()
   const { calls, frame } = await mounted()
-  const surface = frame()!.contentWindow!
+  const outer = frame()!
+  assert.match(outer.getAttribute('src') ?? '', /\/ext-frame-host\/a{64}$/)
+  assert.equal(outer.getAttribute('sandbox'), null, 'the wrapper runs no script; the frame inside carries the sandbox')
+  // The wrapper loads with the extension's frame inside it.
+  const wrapper = outer.contentDocument!
+  if (!wrapper.documentElement) wrapper.append(wrapper.createElement('html'))
+  wrapper.documentElement.append(wrapper.createElement('iframe'))
+  await act(async () => void outer.dispatchEvent(new Event('load')))
+  const surface = outer.contentWindow!.frames[0] as Window
   ask(surface, 1)
   await act(async () => undefined)
-  assert.deepEqual(calls, ['workspace.list'])
+  assert.deepEqual(calls, ['workspace.list'], 'the frame inside the wrapper is the one heard')
+  ask(outer.contentWindow, 2)
+  await act(async () => undefined)
+  assert.deepEqual(calls, ['workspace.list'], 'the wrapper itself is not')
+
+  // The bootstrap says its document is unloading: the bridge goes at once.
   window.dispatchEvent(new MessageEvent('message', { source: surface, data: { se: 1, kind: 'evt', event: 'leaving' } }))
   await act(async () => undefined)
-  ask(surface, 2)
+  ask(surface, 3)
   await act(async () => undefined)
   assert.deepEqual(calls, ['workspace.list'])
   assert.equal(frame(), null)
   assert.match(container!.textContent ?? '', /tried to load another page in its place/)
-})
-
-test('a window that stages no frame draws none', async () => {
-  const { frame } = await mounted()
-  assert.equal(frame(), null)
-  assert.match(container!.textContent ?? '', /This window could not hold the frame\./)
 })
 
 test('a frame drawn before its extension’s access grew is drawn again', async () => {
@@ -129,7 +145,7 @@ test('a frame drawn before its extension’s access grew is drawn again', async 
   assert.match(frame()?.getAttribute('src') ?? '', /studio-ext:\/\/frame\/b{64}$/, 'its document was built again')
 })
 
-test('a pane tab that holds a panel which draws its own page says that only the desktop window shows it', async () => {
+test('a pane tab that holds a panel which draws its own page, on a BuildDog that draws no frames, says so', async () => {
   registerExtensionSurface({
     key: 'local.leaver',
     point: 'panels',
@@ -147,7 +163,10 @@ test('a pane tab that holds a panel which draws its own page says that only the 
       <ExtensionSurfaceMount extensionKey="local.leaver" point="panels" id="deck" workspaceId="w1" remotePane />,
     )
   })
-  assert.equal(container.textContent, 'This panel draws its own page, which only BuildDog’s desktop window shows.')
+  assert.equal(
+    container.textContent,
+    'This panel draws its own page, which the BuildDog that this window is connected to cannot show.',
+  )
   assert.equal(container.querySelector('iframe'), null)
   assert.equal(asked, false)
 })

@@ -378,6 +378,54 @@ export async function runExtensionsLeg(input: {
           )
       })
 
+    // frame: the desktop window and the paired desktop each build the door's frame document on their own
+    // connection, follow the extension's pushes, and ring the worker through the frame. The worker is told
+    // the client that drew the frame, and its push reaches that client. The phone draws no frames.
+    for (const client of [desktop, peer])
+      await matrix.run(client.id, 'frame', async () => {
+        if (!installed) throw new Error('the extension was not installed, so there is no door to draw')
+        const ask =
+          client === desktop
+            ? async <T>(work: (studio: StudioClient) => Promise<T>) => work(await desktop.studio())
+            : peer.device?.ask
+        if (!ask) throw new Error(`${client.id} has no connection of its own to the server`)
+        await ask(async (studio) => {
+          const heard: unknown[] = []
+          const stop = studio.subscribe(
+            'extension.events',
+            { moduleId: GATE_EXTENSION },
+            {
+              onPayload: (event) => heard.push(event.payload),
+            },
+          )
+          try {
+            const document = await studio.request('extension.frame', {
+              moduleId: GATE_EXTENSION,
+              point: 'doors',
+              id: 'door',
+            })
+            if (!document.html.includes('Gate door')) throw new Error('the frame document does not carry the door')
+            const rang = await studio.request('extension.call', {
+              moduleId: GATE_EXTENSION,
+              frame: document.hash,
+              method: 'worker.operate',
+              params: { method: 'ring', params: {} },
+              commandId: `frame-${client.id}`,
+            })
+            if (!rang.ok) throw new Error(`the call through the frame was refused: ${rang.message}`)
+            const by = studio.grant.clientId
+            await eventually(
+              () => heard.some((payload) => (payload as { by?: unknown } | null)?.by === by),
+              `the worker's push naming ${by}`,
+              20_000,
+              () => `heard ${JSON.stringify(heard)}`,
+            )
+          } finally {
+            stop()
+          }
+        })
+      })
+
     // action: each client presses in turn, the phone first; the worker answers, and every client sees it.
     for (const client of [...viewers].reverse())
       await matrix.run(client.id, 'action', async () => {

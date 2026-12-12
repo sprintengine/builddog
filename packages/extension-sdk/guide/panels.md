@@ -17,7 +17,7 @@ extension runs in any of them.
   shows.
 
 A panel that draws its own page in a frame (`"ui": "html"`) is the
-desktop-only exception, at the end of this topic.
+other kind, at the end of this topic.
 
 ## The manifest
 
@@ -735,25 +735,23 @@ panel as the person would, in `steps` (`press`, `type`, `toggle`, `select`,
 by `type`, `role`, `text`, `label` or `testId`), and it answers an outline of
 what is drawn, the sentences of the actions that the panel refused, and what
 the reader warned of. A shot (`--shot`, `shot`) pictures only a frame of the
-desktop-only kind.
+frame kind.
 
-## The desktop-only kind: `"ui": "html"`
+## The frame kind: `"ui": "html"`
 
 A panel with `"ui": "html"` (the default when a panel has an `entry` and no
 `ui`) draws its own page in a sandboxed frame, with code of the extension that
 runs in the window. Doors, settings sections and custom editors are drawn the
-same way. This kind is drawn only in the desktop's own window. A browser tab,
-a desktop window paired with the machine, and the phone do not show it.
+same way. This kind is drawn in the desktop window, in a desktop window paired
+with the machine and in a browser tab. The phone does not show it.
 
-Choose it only when the panel must own its pixels and only the person at the
-desktop needs it:
+Choose it only when the panel must own its pixels:
 
 - a custom editor for a file type, which BuildDog opens in the file's tab;
 - a drawing that no component of the catalogue can make, such as a canvas or
   a chart of your own;
 - a tool that is about this desktop alone.
 
-Anything that a browser tab, a paired window or another person should see is
-a surface panel. The frame's API is in the `api-renderer` topic, and drawing
+Anything that the phone should show too is a surface panel. The frame's API is in the `api-renderer` topic, and drawing
 in it is in the `styling` topic. The `panel` template is a frame panel, and
 `surface-panel` is the one to start from for everything else.

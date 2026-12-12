@@ -130,7 +130,7 @@ reloaded, log lines (errors at file:line:col), status, approval, and with
 a fresh PNG, after each save. Ctrl-C removes the folder again if the watch
 added it. dev reload reads one development folder, or every one, again now.
 dev request, hook, emit and shot reach development folders only. list and
-logs cover installed extensions too. shot pictures a desktop-only surface (a
+logs cover installed extensions too. shot pictures a frame surface (a
 panel with "ui": "html", a door or a settings section); a surface panel has
 no frame to picture, so check it with check and the testing kit instead.
 

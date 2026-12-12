@@ -27,6 +27,7 @@ export const SCENARIOS = [
   'extension',
   'switch',
   'panel',
+  'frame',
   'action',
   'worker',
   'away',
@@ -61,6 +62,8 @@ export const SCENARIO_WORDS: Record<ScenarioId, string> = {
     'the window switches the extension off and on again there: off, the machine lists it so and the open panel says that it was switched off; on, the panel is drawn again with what the worker kept',
   panel:
     'the extension’s surface panel is listed and drawn by the client’s own session, with the same content as the desktop window draws',
+  frame:
+    'the extension’s door is built as a frame on the client’s own connection, a call through the frame reaches the worker as that client, and the worker’s push reaches the client',
   action: 'a press in the panel is answered by the extension’s worker; every client sees the result',
   worker:
     'the extension’s worker is killed; the client says that the panel stopped, then draws it again from a new snapshot with what the worker kept',
@@ -84,6 +87,7 @@ export const ROWS: Record<ClientId, readonly ScenarioId[]> = {
     'open',
     'extension',
     'panel',
+    'frame',
     'action',
     'worker',
     'refusal',
@@ -100,6 +104,7 @@ export const ROWS: Record<ClientId, readonly ScenarioId[]> = {
     'list',
     'open',
     'panel',
+    'frame',
     'action',
     'worker',
     'refusal',

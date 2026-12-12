@@ -46,7 +46,7 @@ export function createExtensionShotTool(
     name: 'visual.extension_shot',
     // not-copy: a tool's description is read by the agent that calls it, not by a person.
     description:
-      'Save a PNG of one of an extension’s desktop-only surfaces (a panel with "ui": "html", a door or a settings ' +
+      'Save a PNG of one of an extension’s frame surfaces (a panel with "ui": "html", a door or a settings ' +
       'section) as BuildDog draws it: its own frame document, with its host calls answered by BuildDog now, in a hidden window of this desktop. ' +
       'Waits for the surface to call `studio.ready()` and its calls to be answered. Read the PNG at `path` to see ' +
       'what you built; `errors` lists what it threw or logged, at its files and lines. A surface panel ' +

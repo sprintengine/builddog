@@ -63,10 +63,10 @@ may do (the `permissions` reference).
   tests open it in headless viewers with `openSurface`, and `check` opens it
   once per scenario of its `<panel id>.check.ts`. The template is
   `surface-panel`, and the guide topic `panels`.
-- **A desktop-only surface brings its own drawing.** A panel with
-  `"ui": "html"`, a door and a settings section have an entry, which runs in
-  a sandboxed frame of its own in the desktop's own window only: a browser
-  tab, a paired window and the phone do not show it. It imports its own files
+- **A frame brings its own drawing.** A panel with `"ui": "html"`, a door
+  and a settings section have an entry, which runs in a sandboxed frame of its
+  own in a desktop window, local or paired, and in a browser tab. The phone
+  does not show it. It imports its own files
   by relative paths; a package by name is refused, so a library is copied into
   the extension or bundled by the author. BuildDog shares no React or UI kit
   with it. It styles with BuildDog's `--sem-*` CSS custom properties and calls

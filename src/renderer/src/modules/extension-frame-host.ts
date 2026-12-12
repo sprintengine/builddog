@@ -78,6 +78,8 @@ export type ExtensionFrameHostOptions = {
   document?: ExtensionFrameDocumentChannel
   /** Studio's language, handed to the frame with `hello`. Default: the window's. */
   locale?: () => string
+  /** Which client this window is: a desktop window (local or paired) or the web client. */
+  clientKind?: 'desktop' | 'web'
   /** The frame's bootstrap is listening and was sent `hello`: a custom editor is handed its document now. */
   onFrameReady?: () => void
   /**
@@ -308,6 +310,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
             payload: {
               theme: options.theme(),
               locale: options.locale?.() ?? navigator.language,
+              client: options.clientKind ?? 'desktop',
               ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}),
               ...(args !== undefined ? { args } : {}),
             },

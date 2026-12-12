@@ -1,9 +1,9 @@
 # Styling: drawing a frame yourself
 
-This topic is about the desktop-only kind: a panel with `"ui": "html"`, a door,
-a settings section or a custom editor, drawn by the extension's own code in a
-sandboxed frame in the desktop's own window. A browser tab, a paired window
-and the phone do not show it. A surface panel needs none of this: BuildDog
+This topic is about the frame kind: a panel with `"ui": "html"`, a door, a
+settings section or a custom editor, drawn by the extension's own code in a
+sandboxed frame in a desktop window or a browser tab. The phone does not show
+it. A surface panel needs none of this: BuildDog
 draws it with its own controls in the desktop window, a paired window, a
 browser tab and the phone (the `panels` and `components` topics).
 

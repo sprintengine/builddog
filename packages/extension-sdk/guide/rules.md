@@ -20,9 +20,9 @@ fixes follow.
    viewer sends, since the worker trusts nothing that a client says, and a
    draft lives under `/view` at a path that the worker does not write (the
    `panels` topic).
-5. **A frame is desktop-only and sandboxed.** An html panel, a door, a
-   settings section or a custom editor runs in the desktop's own window and
-   nowhere else, with no network and no Node: ship what it shows in the
+5. **A frame is sandboxed.** An html panel, a door, a settings section or a
+   custom editor runs in a desktop window or a browser tab, never on the
+   phone, with no network and no Node: ship what it shows in the
    extension, inline images and fonts as `data:` URLs, and ask BuildDog for the
    rest with `studio.host.call`.
 6. **The person approves, once per access.** A development folder's approval

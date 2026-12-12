@@ -42,7 +42,6 @@ kept of them.
 | An action says "The extension could not do this." | Its handler threw: read the `[worker]` lines for where |
 | A write throws "has not loaded yet" | Await `panel.model(workspaceId).ready()` before writing outside a handler |
 | What a person typed is wiped | The worker writes the path that the control is bound to; keep drafts under `/view` at a path that the worker never writes, and `remove` it after the action |
-| A browser tab or a paired window does not show a panel, a door or a settings section | It is a frame, which only the desktop's own window draws. Make the panel a surface panel |
 | A frame shows an error at a file and line | Its code did not load: a syntax error, or an import that is refused. Fix it there and save |
 | A frame stays blank | `mount` threw or drew outside `root`; read the `[frame]` lines and the PNG `npm run dev` wrote |
 | A save does not show | Was it under a dotted folder, `node_modules` or a symbolic link? Those are never read. Otherwise `dev load` reads the folder again now |

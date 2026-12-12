@@ -122,7 +122,7 @@ JSON object per line. The `dev-loop` topic is the full reference.
    check scenarios, with a summary of what it drew. Lines that the worker
    prints arrive as `[worker]`, at the file and line: `[worker]
    src/main.ts:28:17 Cannot read properties of undefined`. Fix it at that
-   place and save again. `--shot` writes a PNG of a frame of the desktop-only
+   place and save again. `--shot` writes a PNG of a frame of the frame
    kind to `extension/.sprintengine/shots/`. A surface panel has no frame:
    BuildDog's tool `extension.dev.panel` opens it in a headless viewer on the
    server that runs its worker, acts on it as the person would, and answers
@@ -150,7 +150,7 @@ until `dev unload`.
 An agent with BuildDog's MCP tools has the same loop as tools:
 `extension.dev.load`, `extension.dev.events`, `extension.dev.list`,
 `extension.dev.unload`, `extension.dev.panel` (a surface panel, seen and used
-on any server) and `visual.extension_shot` (a desktop-only frame), and `extension.install`,
+on any server) and `visual.extension_shot` (a frame), and `extension.install`,
 `extension.update` and `extension.open` for a published extension. The last
 section of the `dev-loop` topic lists them all. When a command or a tool
 fails, branch on its `error.code`, never on its words. The `dev-loop` topic
@@ -164,7 +164,7 @@ lists each code and what to do about it.
   extension. `@builddog/extension-sdk` and its subpaths resolve from the
   extension's own `node_modules` if it has one, else from the SDK of the
   BuildDog running it.
-- A frame of the desktop-only kind imports only its own files, by relative
+- A frame of the frame kind imports only its own files, by relative
   paths: `./list` finds `list.tsx`, `list.ts`, … or `list/index.*`, and
   `./list.js` finds `list.ts`. A package by name is refused, with the file and
   line. `import type` from the SDK is fine; types are removed. Its JSX is the
@@ -224,7 +224,7 @@ of the fake clock, or five waiting at once, and reuses a reading for a minute,
 so a worker that polls is refused in its tests as it would be in BuildDog
 (`FAKE_PULL_REQUEST_LIMITS`, and `pullRequests.asked` lists each read). Pass
 `capabilities: [...]` to test a worker's host without one. A frame of the
-desktop-only kind has a fake of its own, `createFakeFrameHost` (the
+frame kind has a fake of its own, `createFakeFrameHost` (the
 `api-renderer` topic).
 
 `npm run check` also activates the worker against the fake host and lists the
@@ -243,13 +243,13 @@ among them.
 | `manifest` | Writing `extension/extension.json` |
 | `permissions` | Choosing permissions; what each one allows; how an approval holds |
 | `rules` | Before writing a panel or a worker: the mistakes that cost earlier extensions time |
-| `api-renderer` | The desktop-only kind: the `studio` that a frame's `mount` is handed |
+| `api-renderer` | The frame kind: the `studio` that a frame's `mount` is handed |
 | `api-main` | The worker's `activate(studio)`: methods, commands, MCP tools, services, storage |
 | `hooks` | Checking, changing or refusing agents' tool calls, prompts, launches and saves, and hearing what they did |
 | `events` | Hearing BuildDog's events (workspaces made, removed or changed, agents' status) in a worker or a frame, and reaching the person's terminals from a worker |
 | `conversations` | Starting, prompting and reading the extension's own chats; one-shot text generation |
 | `brokers` | API keys and GitHub through the host |
-| `styling` | The desktop-only kind: drawing a frame with plain DOM or JSX, the theme's properties, your own CSS |
+| `styling` | The frame kind: drawing a frame with plain DOM or JSX, the theme's properties, your own CSS |
 | `troubleshooting` | BuildDog does not list, approve or run the extension |
 | `publishing` | Signing with extension.sig, packing, handing it to others |
 | `catalogue` | Listing it in a catalogue: release entries, updates, the kill list, install links |

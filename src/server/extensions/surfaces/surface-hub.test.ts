@@ -208,7 +208,7 @@ test('a panel that draws its own page is refused with a sentence that says only 
   const refused = ownPage.hub.open(ownPage.subscriber().made)
   assert.deepEqual(refused.ok ? null : { code: refused.code, message: refused.message }, {
     code: 'not_found',
-    message: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
+    message: 'This panel draws its own page, which BuildDog shows in its desktop window and in a browser tab.',
   })
 })
 

@@ -1,4 +1,4 @@
-# A frame's `studio`: the desktop-only kind
+# A frame's `studio`: the frame kind
 
 This topic is about frames: a panel with `"ui": "html"`, a door, a settings
 section and a custom editor. A frame runs the extension's code in the

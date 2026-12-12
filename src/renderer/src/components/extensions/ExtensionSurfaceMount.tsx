@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } 
 
 import { copy } from '../../../../shared/copy'
 import { THEME_TOKENS } from '../../../../../packages/extension-sdk/src/index'
-import { desktopExtensionFrameUrl } from '../../../../shared/extension-frames'
+import { desktopExtensionFrameUrl, EXTENSION_FRAME_HOST_PATH_PREFIX } from '../../../../shared/extension-frames'
 import { isBuiltInTheme } from '../../../../shared/app-theme'
 import { extensionSurfaceId } from '../../../../shared/modules/extension-ids'
 import type { ExtensionSurfacePoint } from '../../../../shared/modules/third-party-manifest'
@@ -21,6 +21,7 @@ import {
   recordReadiness,
   subscribeExtensionSurfaces,
 } from '../../modules/extension-surfaces'
+import { clientSupports } from '../../clientCapabilities'
 import { extensionsApi } from '../../studio/extensions'
 import { onPanelOpenArgs, takePanelOpenArgs } from '../../modules/extension-panel-args'
 import { followEditorTypography } from '../../modules/extension-editor-typography'
@@ -31,9 +32,10 @@ import { SurfacePanelPane } from './surfaces/SurfacePanelPane'
 // One extension surface (a pane tab, a door, a settings section, a custom editor), drawn in a
 // sandboxed frame of its own: `allow-scripts` and nothing else, so its code
 // runs in an opaque origin with no reach into this window. Its document comes
-// from the window's Studio (`extension.frame`), and the window stages it with
-// its shell (`studio-ext://frame/<hash>`). Only the desktop's own window draws
-// frames (extensionsApi.drawsExtensionFrames). The frame's host calls go
+// from the window's Studio (`extension.frame`); a desktop window stages it
+// with its shell (`studio-ext://frame/<hash>`), a browser tab loads it inside
+// Studio's wrapper document (`ext-frame-host/<hash>`), whose policy admits
+// that one document and nothing else, so the frame cannot navigate anywhere. The frame's host calls go
 // through the bridge (extension-frame-host.ts) to that Studio, which checks
 // each as the extension and as this window's connection.
 
@@ -123,7 +125,10 @@ function FrameSurfaceMount({
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   // What the frame's `load` does: set by the effect for the frame it opened.
   const onFrameLoad = useRef<() => void>(() => undefined)
-  const [src, setSrc] = useState<string | null>(null)
+  // `wrapped`: a browser tab's frame sits in Studio's wrapper document
+  // (`/ext-frame-host/<hash>`), whose policy lets the frame load its own
+  // document and nothing else. The extension's window is the wrapper's child.
+  const [src, setSrc] = useState<{ url: string; wrapped: boolean } | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   // Bumped to draw the surface again: its document was built before the
   // extension's access grew (`frame_outdated`).
@@ -154,6 +159,9 @@ function FrameSurfaceMount({
       editorRef.current?.close()
     }
     const host = loaded.host
+    // A desktop window stages the document with its shell; a browser tab,
+    // whose `window.api` has the member and refuses it, loads it from its Studio.
+    const stagesInShell = clientSupports('extension-frame-staging')
     // A frame leaves its document only to go nowhere: the desktop shell and a
     // tab's wrapper refuse the navigation before any request leaves. Should
     // one still unload it, the bootstrap says so first (`leaving`), and a
@@ -169,8 +177,19 @@ function FrameSurfaceMount({
       loads += 1
       if (loads >= 2) left()
     }
-    onFrameLoad.current = documentLoaded
-    const surfaceWindow = (): Window | null => frameRef.current?.contentWindow ?? null
+    let wrapped = false
+    onFrameLoad.current = () => {
+      if (!wrapped) return documentLoaded()
+      // The wrapper's own load waits for the frame inside it, which has loaded once.
+      const inner = frameRef.current?.contentDocument?.querySelector('iframe')
+      if (!inner) return left()
+      documentLoaded()
+      inner.addEventListener('load', documentLoaded)
+    }
+    const surfaceWindow = (): Window | null => {
+      const outer = frameRef.current?.contentWindow ?? null
+      return wrapped ? ((outer?.frames[0] as Window | undefined) ?? null) : outer
+    }
     let frameHash = ''
     const call = async (method: string, params: unknown): Promise<StudioExtensionCallAnswer> => {
       const answer = await extensionsApi.extensionCall({ moduleId: extensionKey, frame: frameHash, method, params })
@@ -189,9 +208,11 @@ function FrameSurfaceMount({
       ...(workspaceId ? { workspaceId } : {}),
       ...(point === 'panels' && paneTabId ? { args: () => takePanelOpenArgs(paneTabId) } : {}),
       ...(link ? { document: link.document, onFrameReady: () => link.frameReady() } : {}),
+      clientKind: stagesInShell ? 'desktop' : 'web',
       // The surface as the person sees it: its own box.
       shown: () => frameShownToPerson(containerRef.current),
-      // The person's activation, while the keyboard is in its frame.
+      // The person's activation, while the keyboard is in its frame (the
+      // outer one, when it is wrapped).
       activated: () =>
         navigator.userActivation?.isActive === true &&
         frameRef.current !== null &&
@@ -270,10 +291,18 @@ function FrameSurfaceMount({
             sendDocument: (next) => bridge.sendDocument(next),
             requestFlush: (flush) => bridge.requestFlush(flush),
           })
-        const stage = window.api?.stageExtensionFrame
-        if (!stage || !(await stage(document.hash, document.html)))
-          throw new Error(copy.extensions.extensionSurfaceMount.thisWindowCouldNotHold)
-        return desktopExtensionFrameUrl(document.hash)
+        const stage = stagesInShell ? window.api?.stageExtensionFrame : undefined
+        if (stage) {
+          if (!(await stage(document.hash, document.html)))
+            throw new Error(copy.extensions.extensionSurfaceMount.thisWindowCouldNotHold)
+          return { url: desktopExtensionFrameUrl(document.hash), wrapped: false }
+        }
+        // Relative to the page, as the tab reaches its Studio (web/webLocation.ts).
+        wrapped = true
+        return {
+          url: new URL(`.${EXTENSION_FRAME_HOST_PATH_PREFIX}${document.hash}`, window.location.href).toString(),
+          wrapped: true,
+        }
       })
       .then((next) => {
         if (!closed) setSrc(next)
@@ -302,11 +331,13 @@ function FrameSurfaceMount({
       {failure ? <EmptyState title={DRAW_FAILED} body={failure} /> : null}
       {src && !failure ? (
         <iframe
-          key={src}
+          key={src.url}
           ref={frameRef}
-          src={src}
+          src={src.url}
           onLoad={() => onFrameLoad.current()}
-          sandbox="allow-scripts"
+          // The wrapper is Studio's own document, which runs no script (its
+          // policy); the extension's frame inside it carries the sandbox.
+          {...(src.wrapped ? {} : { sandbox: 'allow-scripts' })}
           title={title ?? loaded.contribution.title}
           data-extension={extensionKey}
           data-extension-surface={`${point}/${id}`}

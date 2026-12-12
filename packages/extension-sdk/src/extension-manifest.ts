@@ -293,7 +293,7 @@ const surfaceObject = (title: string, entryDoc: string): ObjectNode => ({
     entry: {
       node: pathNode(UI_ENTRY_EXTENSIONS),
       required: true,
-      doc: `${entryDoc} A module (\`.js\`, \`.mjs\`, or \`.ts\`, \`.mts\`, \`.tsx\`, \`.jsx\` loaded as written) whose \`mount(root, studio)\` draws into \`root\` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in the desktop’s own window only: a browser tab, a paired window and the phone do not show it.`,
+      doc: `${entryDoc} A module (\`.js\`, \`.mjs\`, or \`.ts\`, \`.mts\`, \`.tsx\`, \`.jsx\` loaded as written) whose \`mount(root, studio)\` draws into \`root\` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, local or paired, and in a browser tab. The phone does not show it.`,
       since: V1,
       example: 'dist/notes.js',
     },
@@ -304,7 +304,7 @@ const surfaceObject = (title: string, entryDoc: string): ObjectNode => ({
  * How a panel is drawn: `surface` (Studio's controls, from the layout and
  * data that its worker sends, in the desktop window, a paired window, a
  * browser tab and the phone) or `html` (its own page in a
- * frame, in the desktop's own window only).
+ * frame, in a desktop window or a browser tab).
  */
 export const EXTENSION_PANEL_UIS = ['html', 'surface'] as const
 export type ExtensionPanelUi = (typeof EXTENSION_PANEL_UIS)[number]
@@ -1451,7 +1451,7 @@ export type ExtensionSurfaceContribution = {
 /**
  * A panel: with `ui` `surface`, drawn by the layout and data that the
  * extension's worker sends, with no entry at all; with `ui` `html`, by its
- * own `entry`, in the desktop's own window only.
+ * own `entry`, in a desktop window or a browser tab.
  */
 export type ExtensionPanelContribution =
   | (ExtensionSurfaceContribution & { ui?: 'html' })
