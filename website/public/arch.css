@@ -8,7 +8,7 @@
   --hair: rgba(25, 13, 8, 0.04); --grid: rgba(25, 13, 8, 0.11); --glow: rgba(255, 252, 244, 0.95); --glow2: rgba(255, 150, 90, 0.10);
   --line: rgba(25, 13, 8, 0.2); --shadow: rgba(70, 40, 16, 0.42); --label: rgba(25, 13, 8, 0.72);
   position: relative; overflow: hidden; padding: clamp(56px, 8vw, 110px) 0 clamp(44px, 6vw, 84px); color: var(--ink);
-  background: repeating-linear-gradient(45deg, var(--hair) 0 1px, transparent 1px 12px) var(--bg);
+  background: repeating-linear-gradient(45deg, rgba(25, 13, 8, 0.04) 0 1px, transparent 1px 12px) var(--bg);
 }
 
 /* The stage keeps the drawing's own shape, so that a point in the drawing
