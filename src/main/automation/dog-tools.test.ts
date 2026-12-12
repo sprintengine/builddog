@@ -5,8 +5,8 @@ import { toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { createDogTools, type DogToolsDeps } from './dog-tools'
 
-// dog.message: a send, a wait and a read on Dog's chat, refused for his own
-// agents and while he is answering someone else.
+// dog.message: a send, a wait and a read on Dog's chat, refused while he is
+// turned off and while he is answering someone else.
 
 const chat = { workspaceId: 'w-dog', agentId: 'dog' }
 
@@ -34,7 +34,7 @@ function harness(overrides: Partial<DogToolsDeps> = {}, reached = 'finished') {
   }
   const [dogMessage] = createDogTools({
     ensureChat: async () => ({ ok: true, ...chat }),
-    startedByDog: () => false,
+    enabled: () => true,
     session: () => undefined,
     chatTool: (name) => tools[name],
     ...overrides,
@@ -56,11 +56,19 @@ test('sends to his chat, waits from the send, and answers his last reply', async
   assert.deepEqual(calls[1].args.until, ['finished', 'needs_input'])
 })
 
-test('an agent that he started, at any depth, is refused as a loop and nothing is sent', async () => {
-  const { dogMessage, calls } = harness({ startedByDog: () => true })
+test('while Dog is turned off the message is refused, and his chat is not made', async () => {
+  let made = 0
+  const { dogMessage, calls } = harness({
+    enabled: () => false,
+    ensureChat: async () => {
+      made += 1
+      return { ok: true, ...chat }
+    },
+  })
   const result = await dogMessage.handler({ message: 'hi' }, undefined)
   assert.equal(result.isError, true)
-  assert.equal((result.structuredContent?.error as { code?: string })?.code, 'loop')
+  assert.equal((result.structuredContent?.error as { code?: string })?.code, 'disabled')
+  assert.equal(made, 0)
   assert.equal(calls.length, 0)
 })
 

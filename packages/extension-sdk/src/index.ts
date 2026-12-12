@@ -300,10 +300,10 @@ export type McpConnectionContext = {
  *
  * The gateway serves the name verbatim. MCP clients that take no dot write
  * `a_b` for `a.b`, so names are compared in that form: a name that matches a
- * core gateway tool (`backlog_list` vs the core's `backlog.list`), falls in one
+ * core gateway tool (`workspace_list` vs the core's `workspace.list`), falls in one
  * of the shell's families (`browser`, `canvas`, `editor`, `tour`, `terminal`),
  * or matches another module's tool is a registration error that names the
- * conflict. The core families (`agent`, `backlog`, `conversation`, `schedule`,
+ * conflict. The core families (`agent`, `conversation`, `schedule`,
  * `workspace`, `worktree`, `module`, `marketplace`, `tailnet`, `studio`,
  * `sprintengine`, `app`, …) are reserved: new core tools land in them, so keep
  * out of them even where no tool collides today.
@@ -1222,61 +1222,6 @@ export function getModuleStorage(host: MainHost): ModuleStorageService {
   }
 }
 
-// ── Backlog views ────────────────────────────────────────────────────────────
-
-export type BacklogItemStatus = 'idea' | 'ready' | 'in_progress' | 'needs_input' | 'completed' | 'archived'
-// `pending` is lifecycle-neutral: the work is recorded but has not started.
-export type BacklogItemLinkStatus = 'pending' | 'active' | 'completed' | 'canceled' | 'failed' | 'unknown'
-
-export type BacklogItemLink = {
-  id: string
-  moduleId: string
-  type: 'execution' | 'issue' | 'review' | 'artifact' | 'external' | 'agent'
-  label: string
-  target: {
-    kind: string
-    id: string
-    path?: string
-    url?: string
-  }
-  status?: BacklogItemLinkStatus
-  updatedAt?: string
-}
-
-export type BacklogResolvedLink = BacklogItemLink & {
-  status: BacklogItemLinkStatus
-  unavailableReason?: string
-  canOpen?: boolean
-}
-
-/**
- * Read view of a Backlog item as handed to module callbacks. Enumerated app
- * internals (triage axes) are widened to `string` so new app values
- * never break compiled modules.
- */
-export type BacklogItemView = {
-  id: string
-  path: string
-  relativePath: string
-  title: string
-  status: BacklogItemStatus
-  type?: string
-  difficulty?: string
-  criticality?: string
-  metadata: Record<string, unknown>
-  links: BacklogItemLink[]
-  excerpt: string
-  sourceContent: string
-  /** The item's number (frontmatter `id:`), once the app has allocated one. */
-  numericId?: number
-  /** The id people read, `<workspace key>-<numericId>` (e.g. `MC-240`), when the item has a number. */
-  displayId?: string
-  /** The slug of the epic the item belongs to (frontmatter `epic:`). */
-  epic?: string
-  /** When the item last changed (epoch ms): its frontmatter `updated:` instant, else the file's mtime. */
-  modifiedAt: number
-}
-
 // ── Surfaces in frames (a ui entry's `mount`) ────────────────────────────────
 
 /** A toast's tone. `good` for done, `warn`/`error` for trouble, `neutral`/`accent` for plain news. */
@@ -1323,13 +1268,11 @@ export type ExtensionActivate = (studio: MainHost) => void | Promise<void>
  * on the command in place of its own.
  */
 export type ExtensionCommandContext = {
-  where: 'palette' | 'topBar' | 'backlog.item' | 'file' | 'notification' | 'replaces'
+  where: 'palette' | 'topBar' | 'file' | 'notification' | 'replaces'
   /** `replaces`: the Studio action the person fired, which this command runs in place of. */
   replaces?: ExtensionReplaceableAction
-  /** The workspace the window was showing, or the one the item or file belongs to. */
+  /** The workspace the window was showing, or the one the file belongs to. */
   workspaceId: string | null
-  /** `backlog.item`: the items the menu was opened on, the anchor row first. */
-  backlogItemIds?: string[]
   /** `file`: the files and folders the menu was opened on, relative to the workspace's folder. */
   filePaths?: string[]
   /** `notification`: the log row the menu was opened on. */
@@ -1340,7 +1283,7 @@ export type ExtensionCommandContext = {
 export type ExtensionWorkerEntry = { activate: ExtensionActivate } | { default: ExtensionActivate }
 
 // ── File-drop drag-and-drop contract ─────────────────────────────────────────
-// The payload the Backlog panel and Files tree put on a drag (and the terminal
+// The payload the Files tree puts on a drag (and the terminal
 // accepts). Published so a module can accept those drags — or originate
 // compatible ones — against a drift-guarded contract instead of an internal
 // MIME string. Self-contained mirror of the app's terminalDrop contract.
@@ -1403,8 +1346,7 @@ export function hasFileDropData(dataTransfer: DataTransfer): boolean {
  * Read the studio's file-drop payload off a drop event's dataTransfer. Returns
  * null — never throws — when the MIME entry is absent, the JSON is
  * unparseable, the version is unknown (future versions ⇒ null; handle it), or
- * the shape is invalid. A Backlog-item drag carries the item's markdown file
- * path in `files[0].path`, resolvable back to the item.
+ * the shape is invalid.
  */
 export function readFileDropPayload(dataTransfer: DataTransfer): FileDropPayload | null {
   const raw = fileDropText(dataTransfer)
@@ -1557,21 +1499,7 @@ export {
   type ModuleConversationUsageLimit,
 } from './conversation.js'
 
-// ── Backlog, usage and activity services ─────────────────────────────────────
-
-export {
-  getBacklogService,
-  type BacklogWatchError,
-  type BacklogWatchOptions,
-  type ModuleBacklogCreated,
-  type ModuleBacklogCreateInput,
-  type ModuleBacklogErrorCode,
-  type ModuleBacklogLinkInput,
-  type ModuleBacklogLocation,
-  type ModuleBacklogResult,
-  type ModuleBacklogService,
-  type ModuleBacklogTriageInput,
-} from './backlog.js'
+// ── Usage and activity services ──────────────────────────────────────────────
 
 export {
   getActivityService,

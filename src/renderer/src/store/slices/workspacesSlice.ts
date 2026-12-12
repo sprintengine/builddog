@@ -68,7 +68,6 @@ import type {
   GitPanelView,
   Workspace,
   WorkspaceWorktree,
-  WorkspaceBacklogState,
   WorkspaceFileExplorerState,
   WorkspaceFolderRole,
   WorkspaceGitPanelState,
@@ -170,70 +169,6 @@ export function normalizeWorkspaceFileExplorerState(input: unknown): WorkspaceFi
     typeof obj?.selectedPath === 'string' && obj.selectedPath.trim().length > 0 ? obj.selectedPath : null
   const folderRoles = normalizeWorkspaceFolderRoles(obj?.folderRoles)
   return folderRoles ? { expandedPaths, selectedPath, folderRoles } : { expandedPaths, selectedPath }
-}
-
-function defaultWorkspaceBacklogState(): WorkspaceBacklogState {
-  return { selectedRelativePath: null, view: 'active', sort: 'recent', group: 'none', search: '' }
-}
-
-// Runtime guards for the persisted enums, exhaustiveness-checked against the
-// source unions via `satisfies` so a new lens/sort fails to compile until it is
-// added here too.
-const BACKLOG_VIEW_VALUES = {
-  active: true,
-  all: true,
-  epics: true,
-  quick_wins: true,
-  strategic_bets: true,
-  defer: true,
-  unestimated: true,
-  completed: true,
-  archived: true,
-} satisfies Record<WorkspaceBacklogState['view'], true>
-
-const BACKLOG_SORT_VALUES = {
-  best: true,
-  recent: true,
-  created: true,
-  status: true,
-  priority: true,
-  largest: true,
-  smallest: true,
-  dependency: true,
-  no_epic: true,
-} satisfies Record<WorkspaceBacklogState['sort'], true>
-
-const BACKLOG_GROUP_VALUES = {
-  none: true,
-  by_epic: true,
-} satisfies Record<WorkspaceBacklogState['group'], true>
-
-const MAX_BACKLOG_SEARCH_LENGTH = 200
-
-// Returns undefined for absent state so the persisted registry is not bloated
-// with a default record for every workspace; a present-but-malformed record is
-// coerced to safe defaults rather than dropped.
-export function normalizeWorkspaceBacklogState(input: unknown): WorkspaceBacklogState | undefined {
-  if (!input || typeof input !== 'object') return undefined
-  const raw = input as Partial<WorkspaceBacklogState>
-  const view =
-    typeof raw.view === 'string' && raw.view in BACKLOG_VIEW_VALUES
-      ? (raw.view as WorkspaceBacklogState['view'])
-      : 'active'
-  const sort =
-    typeof raw.sort === 'string' && raw.sort in BACKLOG_SORT_VALUES
-      ? (raw.sort as WorkspaceBacklogState['sort'])
-      : 'recent'
-  const group =
-    typeof raw.group === 'string' && raw.group in BACKLOG_GROUP_VALUES
-      ? (raw.group as WorkspaceBacklogState['group'])
-      : 'none'
-  const selectedRelativePath =
-    typeof raw.selectedRelativePath === 'string' && raw.selectedRelativePath.trim().length > 0
-      ? raw.selectedRelativePath
-      : null
-  const search = typeof raw.search === 'string' ? raw.search.slice(0, MAX_BACKLOG_SEARCH_LENGTH) : ''
-  return { selectedRelativePath, view, sort, group, search }
 }
 
 function defaultWorkspaceGitPanelState(): WorkspaceGitPanelState {
@@ -424,7 +359,6 @@ interface WorkspacesSliceActions {
   setFileExplorerExpandedPaths: (id: WorkspaceId, expandedPaths: string[]) => void
   setFileExplorerFolderRole: (id: WorkspaceId, folderPath: string, role: WorkspaceFolderRole | null) => void
   setFileExplorerSelectedPath: (id: WorkspaceId, selectedPath: string | null) => void
-  setBacklogViewState: (id: WorkspaceId, patch: Partial<WorkspaceBacklogState>) => void
   setGitPanelState: (id: WorkspaceId, patch: Partial<Omit<WorkspaceGitPanelState, 'commitDraftsByScopeId'>>) => void
   /**
    * Remember which agent this workspace is on — the agent whose terminal tab
@@ -1938,10 +1872,9 @@ export function createWorkspacesSlice(
           const view = folderChanged ? chatViewOfWorkspace(state, id) : undefined
           if (view) {
             // The new folder invalidates folder/repo-scoped view state: the file
-            // selection, the Backlog item (keyed by folder-relative path), and the
-            // Git scope/commit drafts all belong to the previous folder.
+            // selection and the Git scope/commit drafts belong to the previous
+            // folder.
             view.fileExplorerState = defaultWorkspaceFileExplorerState()
-            view.backlogState = undefined
             view.gitPanelState = undefined
           }
           if (folderPath) {
@@ -1996,14 +1929,6 @@ export function createWorkspacesSlice(
           selectedPath,
           folderRoles: ws.fileExplorerState?.folderRoles,
         })
-      }),
-
-    setBacklogViewState: (id, patch) =>
-      set((state) => {
-        const ws = chatViewOfWorkspace(state, id)
-        if (!ws) return
-        const current = ws.backlogState ?? defaultWorkspaceBacklogState()
-        ws.backlogState = normalizeWorkspaceBacklogState({ ...current, ...patch })
       }),
 
     setGitPanelState: (id, patch) =>

@@ -77,8 +77,8 @@ test('nothing is taken from inside a menu or list, or while a menu or popover is
 })
 
 test('a listbox that lives on the page, or a menu in a layer kept out of sight, does not stop typing', () => {
-  // The Git panel's change groups and the Backlog's list are listboxes for
-  // good, and pane tabs and workspaces stay mounted when they are not shown.
+  // The Git panel's change groups are listboxes for good, and pane tabs and
+  // workspaces stay mounted when they are not shown.
   const doc = chat(
     '<div role="log"><p id="row">Reply</p></div>' +
       '<div role="listbox" aria-label="Changes"></div>' +

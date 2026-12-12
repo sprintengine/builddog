@@ -1,7 +1,6 @@
 import type { JSX } from 'react'
 // The one star path for starred/favorite marks across the app shell —
-// workspace sidebar rows and menus, the workspace top bar, Backlog rows and
-// the Backlog row context menu. `filled` renders the solid earned mark;
+// workspace sidebar rows and menus and the workspace top bar. `filled` renders the solid earned mark;
 // `stroked` adds the outline treatment menu items use for their unstarred
 // state. A `label` makes the glyph announceable (aria-label + <title>);
 // without one it is decorative (`aria-hidden`) and the adjacent text carries

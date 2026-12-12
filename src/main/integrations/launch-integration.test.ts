@@ -85,13 +85,13 @@ test('a Claude launch with nothing synced passes no flag and no settings', async
   const integration = await buildClaudeLaunchIntegration({
     dir,
     servers: [],
-    bundledSkills: ['backlog'],
+    bundledSkills: ['changelog'],
     skillPluginDirs: [{ id: 'canvas-draw', dir: '/Users/dev/skill-plugin' }],
   })
   assert.deepEqual(integration.args, [])
   assert.equal(integration.settings, undefined)
   assert.deepEqual(integration.pluginDirs, ['/Users/dev/skill-plugin'])
-  assert.deepEqual(integration.carries.skills, ['backlog', 'canvas-draw'])
+  assert.deepEqual(integration.carries.skills, ['changelog', 'canvas-draw'])
   assert.deepEqual(await readdir(dir).catch(() => []), [])
 })
 
@@ -136,15 +136,15 @@ test('an OpenCode launch takes its plugin, servers and skills in one config docu
     template,
     "const BAKED_SOCKET = '__SPRINTENGINE_AGENT_STATE_SOCKET__'\nexport const X = async () => ({})\n",
   )
-  const skillDir = join(dir, 'skills-src', 'backlog')
+  const skillDir = join(dir, 'skills-src', 'changelog')
   await mkdir(skillDir, { recursive: true })
-  await writeFile(join(skillDir, 'SKILL.md'), '---\nname: backlog\n---\n')
+  await writeFile(join(skillDir, 'SKILL.md'), '---\nname: changelog\n---\n')
   const integration = await buildOpencodeLaunchIntegration({
     dir: join(dir, 'launch'),
     gateway: launchGatewayServer(GATEWAY, 'opencode'),
     servers: [server({ id: 'docs' }), server({ id: 'stream', transport: 'sse', url: 'https://example.com/sse' })],
     agentState: { templatePath: template, socketPath: '/tmp/agent.sock' },
-    skills: [{ id: 'backlog', sourceDir: skillDir }],
+    skills: [{ id: 'changelog', sourceDir: skillDir }],
   })
   const content = JSON.parse(integration.env.OPENCODE_CONFIG_CONTENT!) as Record<string, any>
   const pluginPath = fileURLToPath(content.plugin[0])
@@ -154,19 +154,19 @@ test('an OpenCode launch takes its plugin, servers and skills in one config docu
   assert.deepEqual(content.mcp['sprintengine-studio'].environment.SPRINTENGINE_AGENT_CLI, 'opencode')
   assert.deepEqual(content.skills, { paths: [skillDir] })
   assert.deepEqual(integration.skippedServers, ['stream'])
-  assert.deepEqual(integration.carries, { mcp: true, agentState: true, skills: ['backlog'] })
+  assert.deepEqual(integration.carries, { mcp: true, agentState: true, skills: ['changelog'] })
 })
 
 test('a Cursor launch takes one more plugin directory, named for the app whatever its contents', async () => {
   const dir = await tempDir('cursor')
-  const skillDir = join(dir, 'skills-src', 'backlog')
+  const skillDir = join(dir, 'skills-src', 'changelog')
   await mkdir(skillDir, { recursive: true })
-  await writeFile(join(skillDir, 'SKILL.md'), '---\nname: backlog\n---\n')
+  await writeFile(join(skillDir, 'SKILL.md'), '---\nname: changelog\n---\n')
   const integration = await buildCursorLaunchIntegration({
     dir,
     gateway: launchGatewayServer(GATEWAY, 'cursor'),
     servers: [server({ id: 'docs' })],
-    skills: [{ id: 'backlog', sourceDir: skillDir }],
+    skills: [{ id: 'changelog', sourceDir: skillDir }],
   })
   assert.equal(integration.args[0], '--plugin-dir')
   const root = integration.args[1]!
@@ -179,14 +179,14 @@ test('a Cursor launch takes one more plugin directory, named for the app whateve
   )
   const mcp = JSON.parse(await readFile(join(root, '.mcp.json'), 'utf8'))
   assert.deepEqual(Object.keys(mcp.mcpServers).sort(), ['docs', 'sprintengine-studio'])
-  assert.ok(existsSync(join(root, 'skills', 'backlog', 'SKILL.md')))
+  assert.ok(existsSync(join(root, 'skills', 'changelog', 'SKILL.md')))
   assert.equal(integration.carries.agentState, false, 'the hook stays user-level: plugin stop hooks do not fire alone')
 
   const again = await buildCursorLaunchIntegration({
     dir,
     gateway: launchGatewayServer(GATEWAY, 'cursor'),
     servers: [server({ id: 'docs' })],
-    skills: [{ id: 'backlog', sourceDir: skillDir }],
+    skills: [{ id: 'changelog', sourceDir: skillDir }],
   })
   assert.equal(again.args[1], root)
 })
@@ -301,11 +301,11 @@ test('a Codex launch takes the managed block an earlier sync wrote back out of t
 
 test('a CLI with no launch-time skill folder gets the skill in its user folder, marked as the app’s', async () => {
   const launchDir = await tempDir('user-skill')
-  const source = join(launchDir, 'source', 'backlog')
+  const source = join(launchDir, 'source', 'changelog')
   await mkdir(source, { recursive: true })
-  await writeFile(join(source, 'SKILL.md'), '---\nname: backlog\n---\nWork the item.\n')
+  await writeFile(join(source, 'SKILL.md'), '---\nname: changelog\n---\nWork the item.\n')
   const prepared = await prepareLaunchIntegration(
-    input(launchDir, 'grok', { skillIds: ['backlog'] }),
+    input(launchDir, 'grok', { skillIds: ['changelog'] }),
     deps({
       launchDir,
       spec: () => ({ userSkillsDir: '.grok/skills' }),
@@ -314,8 +314,8 @@ test('a CLI with no launch-time skill folder gets the skill in its user folder, 
     }),
   )
   assert.ok(prepared.ok && prepared.integration)
-  assert.deepEqual(prepared.integration.carries, { mcp: false, agentState: false, skills: ['backlog'] })
-  const copy = join(launchDir, 'home', '.grok', 'skills', 'backlog')
+  assert.deepEqual(prepared.integration.carries, { mcp: false, agentState: false, skills: ['changelog'] })
+  const copy = join(launchDir, 'home', '.grok', 'skills', 'changelog')
   assert.ok(existsSync(join(copy, 'SKILL.md')))
   const manifest = JSON.parse(await readFile(join(copy, MANAGED_SKILL_MANIFEST_FILE), 'utf8'))
   assert.equal(manifest.source, 'sprintengine-builtin')
@@ -323,20 +323,20 @@ test('a CLI with no launch-time skill folder gets the skill in its user folder, 
 
 test('a skill of the same name the person keeps is theirs, and is never written over', async () => {
   const root = await tempDir('own-skill')
-  const source = join(root, 'source', 'backlog')
+  const source = join(root, 'source', 'changelog')
   await mkdir(source, { recursive: true })
   await writeFile(join(source, 'SKILL.md'), 'ours\n')
   const skillsDir = join(root, 'skills')
-  await mkdir(join(skillsDir, 'backlog'), { recursive: true })
-  await writeFile(join(skillsDir, 'backlog', 'SKILL.md'), 'theirs\n')
+  await mkdir(join(skillsDir, 'changelog'), { recursive: true })
+  await writeFile(join(skillsDir, 'changelog', 'SKILL.md'), 'theirs\n')
   const path = await ensureUserLevelSkillCopy({
     skillsDir,
-    skill: { id: 'backlog', version: '1' },
+    skill: { id: 'changelog', version: '1' },
     sourceDir: source,
     cli: 'codex',
   })
-  assert.equal(path, join(skillsDir, 'backlog'))
-  assert.equal(await readFile(join(skillsDir, 'backlog', 'SKILL.md'), 'utf8'), 'theirs\n')
+  assert.equal(path, join(skillsDir, 'changelog'))
+  assert.equal(await readFile(join(skillsDir, 'changelog', 'SKILL.md'), 'utf8'), 'theirs\n')
 })
 
 test('two launches copying one skill at once each finish, and leave one whole copy and no staging folder', async () => {

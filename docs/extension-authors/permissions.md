@@ -75,9 +75,26 @@ that changed since is refused rather than approved unseen.
   development folder cannot change an installed extension silently.
 - Only the person approves: BuildDog refuses an approval from one of its own
   agents.
+- An extension's folder can also be sent to a server over the person's own
+  connection, as an archive, instead of being read from that server's disk.
+  That server unpacks it, installs it as it installs a folder, works out its
+  fingerprint itself, and keeps it waiting for approval as any install does.
+  Only the person's own connections may send one. A paired device, an embed,
+  an agent and an extension cannot.
 - An extension that only carries content (`tier: "content"`) needs no
   approval.
 - Uninstalling forgets the approval.
+- A chat's own container has the extensions that are installed and switched
+  on at the desktop that made it, with the approvals that the person gave
+  there. The desktop sends their files over its own connection to the
+  container's server, which installs them as it installs a folder and works
+  out their fingerprints itself. The desktop approves each one there only when
+  that fingerprint is the one that the person approved.
+  So a file that changes inside the container makes the extension wait there,
+  as it would on the desktop. One that is switched off at the desktop is
+  switched off in the container, which keeps its data there. Development
+  folders are not carried, and the container's server installs each
+  extension under the `local` publisher.
 - `extension.sig` is a badge, not a gate: a signature by a key BuildDog trusts
   shows as verified, and the extension still waits for the person's approval.
   A signature its files do not match keeps it from running at all.
@@ -94,8 +111,6 @@ whoever set the call off must hold, in the BuildDog protocol's permission names.
 | `workspace:read` | See your workspaces, their folders, branches and remotes | `WorkspaceContextToken`, `getWorkspaceGitInfo`, `getSkillStatus`; a surface's workspace reads, the workspace events (`workspace.created`, `.removed`, `.changed`) | `workspace:read` |
 | `workspace:operate` | Make workspaces and put BuildDog's skills in them | `WorkspaceServiceToken`, `ensureSkillInstalled` | `workspace:operate` |
 | `conversation:read` | Read every chat on this machine (broad) | `getActivityService`, the `agent.status.changed` event | `conversation:read` |
-| `backlog:read` | Read Backlog items | `getBacklogService` reads; a surface's `backlog.list`, `backlog.location` | `backlog:read` |
-| `backlog:operate` | Create Backlog items and change them | `getBacklogService` writes; a surface's other `backlog.*` | `backlog:operate` |
 | `providers:read` | See which agents a chat can run on | `listChatRuntimes` | `providers:read` |
 | `limits:read` | See the person's plans' limits and when they reset | `getUsageLimitsService`, a chat summary's `usageLimit` | `providers:read` |
 | `usage:read` | See token usage and cost of every agent session | `getUsageService`, a surface's `usage.query` | `workspace:read` |

@@ -39,7 +39,6 @@ export type ModuleSurfaceRegistry = {
   getSettingsSections(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
   getModuleCommands(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
   getTopBarItems(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
-  getBacklogItemActions(): ReadonlyArray<{ id: string; moduleId: string }>
 }
 
 export function collectModuleSurfaces(registry: ModuleSurfaceRegistry): Record<string, ModuleContributedSurfaces> {
@@ -55,7 +54,6 @@ export function collectModuleSurfaces(registry: ModuleSurfaceRegistry): Record<s
       settingsSections: [],
       commands: [],
       topBarItems: [],
-      backlogItemActions: [],
     }
     byModule[moduleId] = created
     return created
@@ -72,7 +70,6 @@ export function collectModuleSurfaces(registry: ModuleSurfaceRegistry): Record<s
   collect('settingsSections', registry.getSettingsSections())
   collect('commands', registry.getModuleCommands())
   collect('topBarItems', registry.getTopBarItems())
-  collect('backlogItemActions', registry.getBacklogItemActions())
   return byModule
 }
 

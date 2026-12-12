@@ -43,7 +43,7 @@ const NOW = Date.parse('2026-11-03T12:00:00.000Z')
 const CLIENT: TailnetDevice = {
   id: 'tnd_oauth',
   name: 'Claude Code (studio)',
-  scopes: ['workspace:read', 'backlog:read', 'conversation:read'],
+  scopes: ['workspace:read', 'conversation:read'],
   createdAt: '2026-11-01T12:00:00.000Z',
   lastSeenAt: '2026-11-03T11:58:00.000Z',
   lastPeerNode: 'dev-macbook-air.example.ts.net',
@@ -132,7 +132,7 @@ test('the section shows the URL to give a client and lists the clients let in, a
       'a paired phone is a machine, not an MCP client',
     )
     assert.match(rows[0]!.textContent ?? '', /On dev-macbook-air\.example\.ts\.net/u)
-    assert.match(rows[0]!.textContent ?? '', /3 scopes/u)
+    assert.match(rows[0]!.textContent ?? '', /2 scopes/u)
     assert.match(rows[0]!.textContent ?? '', /Ends in 28 days/u)
     await act(async () => buttonNamed(rows[0] as HTMLElement, /^Revoke$/u)!.click())
     assert.deepEqual(calls.revoked, ['tnd_oauth'])
@@ -172,14 +172,7 @@ test('a sign-in card names the client and where its access goes, and opens on re
     peerAddress: '100.64.0.70',
     createdAt: new Date(NOW).toISOString(),
     expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
-    requestedScopes: [
-      'workspace:read',
-      'workspace:operate',
-      'backlog:read',
-      'backlog:operate',
-      'conversation:read',
-      'conversation:operate',
-    ],
+    requestedScopes: ['workspace:read', 'workspace:operate', 'conversation:read', 'conversation:operate'],
     oauth: { clientName: 'Codex', redirectHost: '127.0.0.1', redirectKind: 'loopback' },
   }
   const { host, unmount } = await mount(<PairRequestCard request={request} now={Date.now()} />)
@@ -193,7 +186,7 @@ test('a sign-in card names the client and where its access goes, and opens on re
     const ticked = [...host.querySelectorAll('input[type="checkbox"]')]
       .filter((input) => (input as HTMLInputElement).checked)
       .map((input) => (input as HTMLInputElement).id)
-    assert.equal(ticked.length, 3, `read only is ticked: ${ticked.join(', ')}`)
+    assert.equal(ticked.length, 2, `read only is ticked: ${ticked.join(', ')}`)
     assert.ok(
       ticked.every((id) => /read/u.test(id)),
       ticked.join(', '),

@@ -486,10 +486,10 @@ export type AgentLaunchSettings = {
    */
   projectNewChatWorktree: Record<string, boolean>
   /**
-   * Dog's settings (Settings ▸ Dog): his model, the size above which his chat
-   * compacts, and what he may do without asking. Absent until someone
-   * chooses, which reads as the defaults. Kept here because the Studio holds
-   * his tool calls to them with no window open (`dog.ts`).
+   * Dog's settings (Settings ▸ Dog): whether he is turned on, his model, and
+   * the size above which his chat compacts. Absent until someone chooses,
+   * which reads as the defaults. Kept here because the Studio reads them with
+   * no window open (`dog.ts`).
    */
   dog?: DogSettings
 }

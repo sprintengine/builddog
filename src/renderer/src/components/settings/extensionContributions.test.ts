@@ -41,12 +41,11 @@ test('what an extension adds is read off its extension.json, before any of its c
         topBarItems: [{ id: 'open', title: 'Open radar', door: 'radar' }],
         commands: [
           { id: 'radar.refresh', title: 'Refresh' },
-          { id: 'radar.backlog', title: 'Open Backlog', action: 'panel.backlog.toggle' },
+          { id: 'radar.git', title: 'Open Git', action: 'panel.git.toggle' },
         ],
         menus: [
-          { where: 'backlog.item', command: 'radar.refresh' },
           { where: 'file', command: 'radar.refresh' },
-          { where: 'file', command: 'radar.backlog' },
+          { where: 'file', command: 'radar.git' },
           { where: 'notification', command: 'radar.refresh' },
         ],
         mcpTools: [
@@ -61,7 +60,6 @@ test('what an extension adds is read off its extension.json, before any of its c
     { kind: 'settings', label: 'PR Radar settings' },
     { kind: 'top-bar', label: '1 top-bar control' },
     { kind: 'command', label: '2 commands' },
-    { kind: 'action', label: '1 Backlog action' },
     { kind: 'action', label: '2 file actions' },
     { kind: 'tools', label: '2 agent tools' },
   ])

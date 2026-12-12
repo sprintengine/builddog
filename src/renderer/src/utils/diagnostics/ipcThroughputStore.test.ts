@@ -35,7 +35,7 @@ test('ipcThroughputStore', async () => {
   run('first snapshot (no prev) yields zero rates, not NaN', () => {
     const current: IpcStatsSnapshot = {
       sampledAt: NOW,
-      channels: [{ name: 'readBacklogScan', calls: 5, outBytes: 100, inEvents: 0, inBytes: 0 }],
+      channels: [{ name: 'readChangelogScan', calls: 5, outBytes: 100, inEvents: 0, inBytes: 0 }],
     }
     const throughput = diffIpcSnapshots(null, current)
     assert.equal(throughput.channels[0].callsPerSec, 0)

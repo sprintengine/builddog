@@ -159,8 +159,6 @@
           "workspace:read",
           "workspace:operate",
           "conversation:read",
-          "backlog:read",
-          "backlog:operate",
           "providers:read",
           "limits:read",
           "usage:read",
@@ -269,7 +267,6 @@
                   "panel.files.toggle",
                   "panel.editor.toggle",
                   "panel.git.toggle",
-                  "panel.backlog.toggle",
                   "panel.canvas.toggle",
                   "git.refresh",
                   "git.fetch",
@@ -279,7 +276,7 @@
                 "description": "A BuildDog command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier.",
                 "x-since": "0.13.0",
                 "examples": [
-                  "panel.backlog.toggle"
+                  "panel.git.toggle"
                 ]
               },
               "replaces": {
@@ -296,7 +293,6 @@
                   "panel.files.toggle",
                   "panel.editor.toggle",
                   "panel.git.toggle",
-                  "panel.backlog.toggle",
                   "panel.canvas.toggle",
                   "git.refresh",
                   "git.fetch",
@@ -331,11 +327,10 @@
                 "type": "string",
                 "maxLength": 32,
                 "enum": [
-                  "backlog.item",
                   "file",
                   "notification"
                 ],
-                "description": "The menu: a backlog item’s, a file’s in the Files tree, or one of this extension’s own notifications.",
+                "description": "The menu: a file’s in the Files tree, or one of this extension’s own notifications.",
                 "x-since": "0.13.0"
               },
               "command": {

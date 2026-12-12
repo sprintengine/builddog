@@ -8,7 +8,6 @@ import { followWindowStudioPush } from '../studio/windowStudioPush'
 import { windowModuleMethodCaller } from '../studio/moduleMethods'
 import { markStartup } from '../utils/startupTimeline'
 import { agentRuntimeRendererModule } from './agent-runtime-module'
-import { backlogRendererModule } from './backlog-module'
 import { canvasRendererModule } from './canvas-module'
 import { devToolsRendererModule } from './dev-tools-module'
 import { gitRendererModule } from './git-module'
@@ -29,7 +28,6 @@ import { activeWorkspaceIdOfWindow, chatViewOfWorkspace, windowOfWorkspace } fro
 // hardcoded factory switch / panel rail.
 const BUNDLED_RENDERER_MODULES: RendererModule[] = [
   agentRuntimeRendererModule,
-  backlogRendererModule,
   canvasRendererModule,
   devToolsRendererModule,
   gitRendererModule,
@@ -108,7 +106,7 @@ function shallowEqualEntries(a: Readonly<Record<string, unknown>>, b: Readonly<R
 }
 
 // Host methods that gate on live enablement without a caller-supplied
-// predicate (the Backlog read API) resolve it through this hook. The store
+// predicate (the live-runtime methods) resolve it through this hook. The store
 // import is deferred so the eager module-registry graph stays store-free
 // (unit-test bundles construct this module without the store); until it lands
 // (a microtask after boot, before the React root renders any panel) the

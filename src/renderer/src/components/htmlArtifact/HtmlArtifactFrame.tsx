@@ -115,8 +115,8 @@ export function humanizeFileTitle(name: string): string {
 }
 
 /**
- * Backlog mockup HTML files open with a YAML frontmatter block (`---` / `id: N` /
- * `---`, written by the scan-time id allocation) that a browser would paint as
+ * Mockup HTML files can open with a YAML frontmatter block (`---` / `id: N` /
+ * `---`) that a browser would paint as
  * literal text above the document. Strip it from the rendered document only —
  * Source view and the on-disk file keep the real bytes.
  */

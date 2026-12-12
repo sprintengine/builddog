@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs'
 import { en } from '../src/shared/copy/en'
 
 // A component's source with its words put back where they are shown, for the
-// suites that read source to check a control is there ("the menu has a Move
-// to epic item"). The words live in the copy catalog (src/shared/copy/en.ts)
-// and a component names them, so `label={copy.backlog.menu.moveToEpic}`
-// reads here as `label="Move to epic"`, a child `{copy…}` as its text, and any
+// suites that read source to check a control is there ("the menu has a
+// Rename item"). The words live in the copy catalog (src/shared/copy/en.ts)
+// and a component names them, so `label={copy.tabs.menu.rename}` reads here
+// as `label="Rename"`, a child `{copy…}` as its text, and any
 // other `copy…` as a quoted string. Words that take values stay as written.
 
 function lookup(path: string[]): { text: string; used: number } | null {

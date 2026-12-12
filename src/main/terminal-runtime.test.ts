@@ -2865,10 +2865,9 @@ test('terminal-runtime', async () => {
     }
   }
 
-  // Phase 2 of the Backlog item ↔ agent link: a launched agent terminal carries
-  // its durable identity (workspaceId + agentId) and name as SPRINTENGINE_* env vars
-  // so a typed handoff can record the same link the drag-drop path writes. Only
-  // the values actually present are emitted.
+  // A launched agent terminal carries its durable identity (workspaceId +
+  // agentId) and name as SPRINTENGINE_* env vars, so what runs in it can tell
+  // which agent it belongs to. Only the values actually present are emitted.
   async function assertAgentSpawnExposesAgentIdentityEnv(runtimeModule: RuntimeModule): Promise<void> {
     const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-identity-'))
     mockPty.spawnCalls = []

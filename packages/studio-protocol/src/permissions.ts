@@ -27,8 +27,6 @@ export const STUDIO_PERMISSIONS = [
   'workspace:read',
   // Change workspaces and that state; the home of a mutation nothing more specific names.
   'workspace:operate',
-  'backlog:read',
-  'backlog:operate',
   // The providers and models a chat can run, and whether a key is set.
   'providers:read',
   // Files on this machine: search, stat, read, the folder browser.
@@ -131,8 +129,6 @@ export const STUDIO_SCOPE_PERMISSIONS: { readonly [S in StudioScope]: readonly S
   'providers:read': ['providers:read'],
   'files:read': ['filesystem:read'],
   'workspaces:read': ['workspace:read'],
-  'backlog:read': ['backlog:read'],
-  'backlog:operate': ['backlog:read', 'backlog:operate'],
   'tools:offer': ['tools:offer'],
   'files:write': ['filesystem:write'],
   'environment:maintain': ['environment:maintain'],
@@ -151,8 +147,6 @@ const STUDIO_SCOPE_NAMES: { readonly [S in StudioScope]: StudioPermission } = {
   'providers:read': 'providers:read',
   'files:read': 'filesystem:read',
   'workspaces:read': 'workspace:read',
-  'backlog:read': 'backlog:read',
-  'backlog:operate': 'backlog:operate',
   'tools:offer': 'tools:offer',
   'files:write': 'filesystem:write',
   'environment:maintain': 'environment:maintain',

@@ -40,7 +40,6 @@ export const BUILT_IN_TOOL_TIMEOUTS_MS: Readonly<Record<string, number>> = {
   'visual.extension_shot': 45_000,
   // A launch may cut a worktree, then waits up to 20 s for a live session.
   'agent.launch': 120_000,
-  'backlog.work': 120_000,
   'terminal.create': 120_000,
   // `wait` holds the call for up to ten minutes, and the start comes first.
   'subagent.start': 660_000,

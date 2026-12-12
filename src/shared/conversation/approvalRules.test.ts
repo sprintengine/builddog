@@ -134,7 +134,6 @@ test.each([
   'mcp__sprintengine-studio__agent.launch',
   'mcp__sprintengine-studio__terminal.create',
   'mcp__sprintengine-studio__conversation.create',
-  'mcp__sprintengine-studio__backlog.work',
   'mcp__sprintengine-studio__schedule.create',
   'mcp__sprintengine-studio__schedule.run',
   'mcp__sprintengine-studio__workspace.create',

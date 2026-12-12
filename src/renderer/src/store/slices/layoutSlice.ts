@@ -1,5 +1,5 @@
 import type { IJsonModel } from 'flexlayout-react'
-import { adoptLegacyBacklogTab, dropRetiredPaneTabs, paneStateFromLegacyLayout } from './workspacePaneSlice'
+import { dropRetiredPaneTabs, paneStateFromLegacyLayout } from './workspacePaneSlice'
 import { workspaceSyncClient } from '../workspaceSyncClient'
 import type { Workspace, WorkspaceId, WorkspacePaneState, WorkspaceWindowState } from '../../../../shared/workspace'
 import { chatViewOfWorkspace, type WindowChatView } from '../windowChatViews'
@@ -73,13 +73,12 @@ export function stripSettingsTabsFromLayout(layoutModel: unknown): unknown {
 }
 
 // Files and Git moved from the left rail into the workspace pane, and the
-// Skills aside was deleted (browser-pane epic, store v73); the workspace
-// Backlog followed them (store v74). A persisted layout still carrying their
-// tabs would render the unavailable surface; drop them.
-// `paneStateFromLegacyLayout` / `adoptLegacyBacklogTab` read the same layout
-// first so the person's open panels come back as pane tabs.
+// Skills aside was deleted (browser-pane epic, store v73). A persisted layout
+// still carrying their tabs would render the unavailable surface; drop them.
+// `paneStateFromLegacyLayout` reads the same layout first so the person's
+// open panels come back as pane tabs.
 export function stripRetiredRailTabsFromLayout(layoutModel: unknown): unknown {
-  return ['explorer', 'git', 'skills', 'backlog'].reduce(
+  return ['explorer', 'git', 'skills'].reduce(
     (model, component) => stripComponentTabsFromLayout(model, component),
     layoutModel,
   )
@@ -121,19 +120,16 @@ export function stripRetiredModuleTabsFromLayout(layoutModel: unknown): unknown 
 
 /**
  * The whole rail-to-pane move for one workspace record: seed the pane from a
- * layout that still docks Files/Git/Backlog (only when the record carries no
- * pane yet), adopt a still-docked Backlog into a record that already has a
- * pane (v74 — after v73 every record has one), then strip the retired tabs,
- * those of the layout and those of the pane alike.
+ * layout that still docks Files/Git (only when the record carries no pane
+ * yet), then strip the retired tabs, those of the layout and those of the
+ * pane alike.
  * Reference-preserving when there is nothing to do, so it is safe on every
  * hydration — which is where it has to run: main owns the registry
  * and hands the renderer records that never pass the persist ladder, so the
  * versioned rungs alone would miss them.
  */
 export function healRetiredRailLayout<T extends { layoutModel: IJsonModel; paneState?: WorkspacePaneState }>(ws: T): T {
-  const paneState = ws.paneState
-    ? dropRetiredPaneTabs(adoptLegacyBacklogTab(ws.layoutModel, ws.paneState))
-    : paneStateFromLegacyLayout(ws.layoutModel)
+  const paneState = ws.paneState ? dropRetiredPaneTabs(ws.paneState) : paneStateFromLegacyLayout(ws.layoutModel)
   const layoutModel = stripRetiredModuleTabsFromLayout(stripRetiredRailTabsFromLayout(ws.layoutModel))
   if (paneState === ws.paneState && layoutModel === ws.layoutModel) return ws
   return {

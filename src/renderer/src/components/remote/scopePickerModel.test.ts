@@ -51,8 +51,8 @@ test('scopePickerModel', async () => {
 
   check('each row names only what its scope grants', () => {
     const row = (scope: TailnetScope) => SCOPE_ROWS.find((candidate) => candidate.scope === scope)!
-    // Chats belong to the conversation scopes alone: a workspace or backlog
-    // row that mentioned them would read as granting `conversation:read`.
+    // Chats belong to the conversation scopes alone: a workspace row that
+    // mentioned them would read as granting `conversation:read`.
     for (const scope of TAILNET_SCOPES.filter((candidate) => !candidate.startsWith('conversation:')))
       assert.doesNotMatch(`${row(scope).title} ${row(scope).description}`, /chat|conversation/iu, scope)
     assert.equal(row('conversation:read').title, 'View conversations')
@@ -62,11 +62,11 @@ test('scopePickerModel', async () => {
     assert.equal(row('machine:operate').title, 'Operate this machine')
     assert.match(row('machine:operate').description, /^Run commands and change files on this machine/u)
     assert.match(row('machine:operate').description, /pairing controls are not offered/u)
-    assert.equal(SCOPE_ROWS.length, 7)
+    assert.equal(SCOPE_ROWS.length, 5)
   })
 
   check('read only is every :read', () => {
-    assert.deepEqual([...READ_ONLY_SCOPES], ['workspace:read', 'backlog:read', 'conversation:read'])
+    assert.deepEqual([...READ_ONLY_SCOPES], ['workspace:read', 'conversation:read'])
   })
 
   check('standard is every scope, conversation:operate and machine:operate included', () => {
@@ -93,7 +93,7 @@ test('scopePickerModel', async () => {
   check('presetFor names a set, whatever order it arrived in', () => {
     assert.equal(presetFor(scopesForPreset('standard')), 'standard')
     assert.equal(presetFor(scopesForPreset('read-only')), 'read-only')
-    const shuffled: TailnetScope[] = ['conversation:read', 'backlog:read', 'workspace:read']
+    const shuffled: TailnetScope[] = ['conversation:read', 'workspace:read']
     assert.equal(presetFor(shuffled), 'read-only')
   })
 
@@ -116,12 +116,7 @@ test('scopePickerModel', async () => {
   })
 
   check('missingScopes is the complement, in vocabulary order', () => {
-    assert.deepEqual(missingScopes(READ_ONLY_SCOPES), [
-      'workspace:operate',
-      'backlog:operate',
-      'conversation:operate',
-      'machine:operate',
-    ])
+    assert.deepEqual(missingScopes(READ_ONLY_SCOPES), ['workspace:operate', 'conversation:operate', 'machine:operate'])
     assert.deepEqual(missingScopes(STANDARD_SCOPES), [])
   })
 

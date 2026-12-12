@@ -19,7 +19,7 @@ const skills: ChatSkill[] = [
   { name: 'github:file-pr', description: 'Open a pull request that leads with the problem' },
   { name: 'github:babysit-pr', description: 'Watch CI until it is merged' },
   { name: 'dataviz', description: 'Charts that read the same in both themes' },
-  { name: 'backlog', description: 'Work the backlog', from: 'BuildDog' },
+  { name: 'changelog', description: 'Write the changelog', from: 'BuildDog' },
   { name: 'documents:pdf', description: 'Read, merge and fill PDFs' },
 ]
 

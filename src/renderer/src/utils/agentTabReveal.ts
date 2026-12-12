@@ -5,7 +5,7 @@ import { revealAgentTab, type AgentTabRevealTarget } from './modelRegistry'
 // The one store-bound "show me this agent's terminal" path.
 //
 // Revealing an agent terminal is never just a layout mutation. A door-routed
-// full-page surface (the Backlog/Design doors, epic 1704)
+// full-page surface (the Design door, epic 1704)
 // paints an opaque layer OVER the workspace layers, which stay mounted and
 // inert beneath it — and a modal surface (Settings/Plugins/Automations/Design,
 // doors→modals 2026-09-01) floats a scrim over them. So a caller that only
@@ -14,7 +14,7 @@ import { revealAgentTab, type AgentTabRevealTarget } from './modelRegistry'
 // Activating the workspace is what clears `activeGlobalSurface` AND
 // `activeModalSurface` (workspacesSlice.setActiveWorkspace), and it is the
 // step every working reveal already takes: the session manager's
-// `openSession`, the Backlog "Open agent" action, the Reviews guide terminal.
+// `openSession` and the Reviews guide terminal.
 //
 // `revealAgentTab` then handles the second half — the live model when the
 // workspace layer is mounted, the persisted layout plus a latched green flash

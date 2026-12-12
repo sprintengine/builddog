@@ -454,7 +454,7 @@ Unix socket, `MessagePort`, arbitrary duplex), not a URL only (12.3).
     door as client tool calls (parent 6.3, phase 5). They are `browser.*` and
     `canvas.*`, which the desktop offers, and `terminal.*`, `agent.launch`,
     `editor.*` and `tour.*`. They are also the Windows side's core tools of
-    the backlog, scheduled agents and the marketplace index. No extension's
+    scheduled agents and the marketplace index. No extension's
     tools are forwarded: every server hosts its own extensions, and the
     desktop's stay on Windows (`docs/compatibility.md`, "Where extensions
     run"). The front door is an owner client of the WSL server with
@@ -497,7 +497,7 @@ Unix socket, `MessagePort`, arbitrary duplex), not a URL only (12.3).
     the tool's handler on Windows as the calling agent, so a WSL agent gets
     all six in either mode.
   - The relay also offers the Windows side's own tools of the families whose
-    data stays there: `backlog`, `schedule`, `extension` (its reads),
+    data stays there: `schedule`, `extension` (its reads),
     `marketplace`, and the tools modules add. `conversation` is the WSL
     server's own, and so, since 2026-11-28, are `workspace` and `cli`: every
     BuildDog serves them from its own core, about its own machine, so an agent

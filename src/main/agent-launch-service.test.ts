@@ -191,7 +191,7 @@ test('agent-launch-service', async () => {
       cliModel: 'opus',
       permissionPreset: 'none',
       worktreePath: '/repo/a/.worktrees/run-1',
-      spawnSkillId: 'backlog',
+      spawnSkillId: 'changelog',
     })
 
     assert.equal(launched.ok, true, JSON.stringify(launched))
@@ -200,7 +200,7 @@ test('agent-launch-service', async () => {
     assert.equal(spawn.agentName, 'Scout')
     assert.equal(spawn.cliModel, 'opus')
     assert.equal(spawn.cliPermissionPreset, 'none')
-    assert.equal(spawn.spawnSkillId, 'backlog')
+    assert.equal(spawn.spawnSkillId, 'changelog')
     assert.equal(spawn.cwd, '/repo/a/.worktrees/run-1', 'a worktree launch runs in the worktree, not the checkout')
     assert.equal(spawn.executionMode, 'worktree')
     assert.equal(spawn.worktreePath, '/repo/a/.worktrees/run-1')

@@ -55,8 +55,8 @@ launch:
   skills were removed on 2026-12-06, and a copy an earlier layout wrote with
   them is rebuilt (`AGENT_INTEGRATION_LAYOUT`).
 - `--plugin-dir <userData>/agent-integration/<version>/launch-skills/<id>`,
-  **only on the launch whose prompt invokes that skill**: `backlog`, for a
-  Backlog handoff (Hand to agent, `backlog.work`). A skill a capability module
+  **only on the launch whose prompt invokes that skill**, for a skill that the
+  app bundles. A skill a capability module
   registers is written as a one-skill plugin of its own on demand, under
   `<userData>/agent-integration/launch/`, and passed the same way.
 - `--mcp-config <userData>/agent-integration/launch/claude-mcp-<hash>.json`
@@ -70,9 +70,9 @@ launch:
   version), so everything rides one document; its hooks fire beside the
   project's and every plugin's.
 
-A plugin skill is invoked by its bare name (`/backlog`) whenever no other command
-claims that name, and always as `/sprintengine-backlog:backlog`, so the invocations
-the app already prefills keep resolving. A person's own `.claude/skills/backlog`
+A plugin skill is invoked by its bare name (`/<id>`) whenever no other command
+claims that name, and always as `/sprintengine-<id>:<id>`, so the invocations
+the app already prefills keep resolving. A person's own `.claude/skills/<id>`
 takes the bare name ahead of the plugin's, which is the precedence they would
 expect.
 
@@ -250,9 +250,9 @@ removed when the session ends.
 
 ### Not agent integration
 
-The app's own features keep their state out of the checkout: the backlog's
-config and link cache, browser captures and recordings, conversation records
-and module storage live in the project's store in the person's home,
+The app's own features keep their state out of the checkout: browser captures
+and recordings, conversation records and module storage live in the project's
+store in the person's home,
 `~/.builddog/workspaces/<project>/` (`src/main/workspace-store.ts`). None of it is read by an agent
 CLI's configuration loader, so none of it carries the app's behaviour into a
 plain-terminal session.

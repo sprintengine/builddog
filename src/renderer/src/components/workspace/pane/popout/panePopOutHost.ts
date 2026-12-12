@@ -224,7 +224,6 @@ const POP_OUT_OPEN_KINDS: ReadonlySet<WorkspacePaneTabKind> = new Set<WorkspaceP
   'files',
   'diff',
   'git',
-  'backlog',
   'canvas',
   'document',
 ])
@@ -316,8 +315,7 @@ export function applyPanePopOutAction(popOutId: string, action: PanePopOutAction
       return
     }
     case 'open': {
-      // A tab opened from inside the window (a Git row's diff, the Backlog's
-      // own reveal) opens where the person is working: a NEW tab joins the
+      // A tab opened from inside the window (a Git row's diff) opens where the person is working: a NEW tab joins the
       // window, in front. A tab that already exists stays where it lives —
       // brought forward in its window, or shown in the pane — because one tab
       // is in one place.

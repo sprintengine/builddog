@@ -13,7 +13,14 @@ import type {
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../../../shared/ssh-environments'
 import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
 import { buildInstallArchive, type NodeBinary } from '../ssh/ssh-install'
-import { imageContextFiles, type ContainerImage, type ImageServer } from './container-image'
+import {
+  imageContextFiles,
+  publishedImageName,
+  recipeDigest,
+  type ContainerImage,
+  type ImageServer,
+} from './container-image'
+import { agentRecipe, containerAgentOfCli, type AgentRecipe } from './container-agents'
 import { mirrorName } from './container-repos'
 import {
   BUILD_READY_MARKER,
@@ -25,6 +32,7 @@ import {
   dockerArchScript,
   clearRepoCacheScript,
   dockerStatusScript,
+  installAgentScript,
   installColimaScript,
   parseRepoCache,
   gitHubSignedInScript,
@@ -32,6 +40,7 @@ import {
   prepareLoginsScript,
   parseDockerStatus,
   parseUnpushed,
+  pullImageScript,
   runContainerScript,
   startColimaScript,
   unpushedScript,
@@ -39,8 +48,8 @@ import {
 import { runOnHost, type HostResult, type HostRunner } from './docker-host'
 
 // Containers in main (docs/design/container-chats.md): Docker on a host in
-// words, setting a place up, making a container for a chat (the image built on
-// first use, the container started and saved as a machine with the host's
+// words, setting a place up, making a container for a chat (the image pulled
+// or built on first use, the container started and saved as a machine with the host's
 // logins, Studio's server in it, a repository cloned), and what deleting one
 // would lose. Once made, a container is one more saved machine
 // (`SavedSshEnvironment.container`): the SSH machines' code connects to it,
@@ -70,6 +79,13 @@ export type ContainerMachinesStore = {
   forget(id: string): Promise<{ ok: true } | { ok: false; message: string }>
   /** A CLI's sign-in on a connected machine, shown to the person in a dialog (ssh-environments.ts). */
   signIn(id: string, providerId: string): Promise<{ ok: true } | { ok: false; message: string }>
+  /** Main's own client of a machine's server, to have it look again for an agent installed for it. */
+  ownerClient?(
+    id: string,
+  ): Promise<
+    | { ok: true; client: { request(method: 'cliRuntimes.detect', params: { cli: string }): Promise<unknown> } }
+    | { ok: false }
+  >
   /**
    * The pinned Node for a Linux target and this build's server tree, which an
    * image's server layer is built from; null in a build without the server.
@@ -88,10 +104,22 @@ export type ContainerMachinesDeps = {
    * cannot be told (rather than build an image of a guess).
    */
   image(): Promise<ContainerImage>
+  /**
+   * Where releases publish the image (PUBLISHED_IMAGE_REPOSITORY), which a
+   * place pulls its build's image from before it builds one; a suite names a
+   * registry of its own. None, and the image is only ever built.
+   */
+  publishedImages?: string | null
   /** The host's logins volume; a suite names one of its own so a real one is never touched. */
   loginsVolume?: string
   /** The host's repository cache; a suite names one of its own so a real one is never touched. */
   reposVolume?: string
+  /** The host's agent cache; a suite names one of its own so a real one is never touched. */
+  agentsVolume?: string
+  /** The Docker network that the agent cache's helper runs on; a suite takes it away with `none`. */
+  agentInstallNetwork?: string | null
+  /** The agents registered in Studio, by id and the command each runs: what a chat's CLI needs in a container. */
+  agentEntries?(): ReadonlyArray<{ id: string; displayName: string; binary?: string | null }>
   /** "this Mac", or an SSH machine's label. */
   hostLabel(host: ContainerHost): string
   /** Whether this build has the server a container runs; false in a checkout that skipped the server build. */
@@ -105,9 +133,13 @@ const TIMING = {
   statusMs: 30_000,
   startDockerMs: 5 * 60_000,
   installMs: 20 * 60_000,
+  // An agent's install, with the wait for another install of the same agent to finish first.
+  agentMs: 30 * 60_000,
   // Clear may wait for a clone that is using the cache (fifteen minutes), then removes it.
   clearMs: 17 * 60_000,
   buildMs: 30 * 60_000,
+  // A pull that has not finished by then is given up, and the image is built instead.
+  pullMs: 10 * 60_000,
   runMs: 120_000,
   cloneMs: 15 * 60_000,
   unpushedMs: 60_000,
@@ -130,8 +162,14 @@ export class ContainerMachines {
   private readonly timing: typeof TIMING
   private readonly log: (message: string) => void
   private toldNoServer = false
-  /** Image builds under way, by place, Docker context and tag. */
-  private readonly builds = new Map<string, Promise<string | null>>()
+  /**
+   * Images being pulled or built, by place, Docker context and tag: the step
+   * under way, the containers waiting for it, and its end.
+   */
+  private readonly builds = new Map<
+    string,
+    { words: string; listeners: Set<(words: string) => void>; done: Promise<string | null> }
+  >()
 
   constructor(private readonly deps: ContainerMachinesDeps) {
     this.timing = { ...TIMING, ...deps.timing }
@@ -147,7 +185,10 @@ export class ContainerMachines {
     host: ContainerHost,
     script: string,
     timeoutMs: number,
-    { quiet, ...options }: { input?: Buffer; holdUntil?: string; quiet?: boolean } = {},
+    {
+      quiet,
+      ...options
+    }: { input?: Buffer; holdUntil?: string; quiet?: boolean; onLine?: (line: string) => void } = {},
   ) {
     const ask = host.kind === 'ssh' && quiet !== true
     return (ask ? this.deps.machines.readyToAsk() : Promise.resolve()).then(() =>
@@ -227,7 +268,11 @@ export class ContainerMachines {
     return copy.main.environments.container.containerMachines.theLoginsCouldNotBe(why)
   }
 
-  /** Build the image on a host when it is not there yet, saying so on the container's row. */
+  /**
+   * Get the image onto a host when it is not there yet: pulled from where
+   * releases publish it, or built there when it cannot be pulled. Each step
+   * is said on the container's row, and in its chat.
+   */
   private async ensureImage(
     host: ContainerHost,
     image: ContainerImage,
@@ -235,18 +280,84 @@ export class ContainerMachines {
     step: (words: string) => void,
   ): Promise<string | null> {
     if (docker.imageReady) return null
-    step(
-      copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(this.deps.hostLabel(host)),
-    )
-    // Containers made together at a place share one build of their image, rather than each running its own.
+    // Containers made together at a place share one pull or build of their
+    // image, rather than each running its own, and each says what it is doing.
     const key = JSON.stringify([host, docker.context ?? null, image.tag])
     const known = this.builds.get(key)
-    if (known) return known
-    const build = this.buildImage(host, image, docker.context ?? null).finally(() => {
-      if (this.builds.get(key) === build) this.builds.delete(key)
+    if (known) {
+      known.listeners.add(step)
+      step(known.words)
+      return known.done
+    }
+    const shared = { words: '', listeners: new Set([step]), done: Promise.resolve<string | null>(null) }
+    const say = (words: string) => {
+      shared.words = words
+      for (const listener of shared.listeners) listener(words)
+    }
+    shared.done = this.obtainImage(host, image, docker.context ?? null, say).finally(() => {
+      if (this.builds.get(key) === shared) this.builds.delete(key)
     })
-    this.builds.set(key, build)
-    return build
+    this.builds.set(key, shared)
+    return shared.done
+  }
+
+  /** Pull the image, else build it; why not, in words, when neither gave it. */
+  private async obtainImage(
+    host: ContainerHost,
+    image: ContainerImage,
+    context: string | null,
+    say: (words: string) => void,
+  ): Promise<string | null> {
+    const where = this.deps.hostLabel(host)
+    const published = this.deps.publishedImages
+    // Only an image with the server is ever published.
+    if (published && image.server) {
+      say(copy.main.environments.container.containerMachines.downloadingBuildDogsContainerImageTo(where))
+      if (await this.pullImage(host, image, published, context)) return null
+    }
+    say(copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(where))
+    return this.buildImage(host, image, context)
+  }
+
+  /**
+   * Pull this build's image from where releases publish it. False when it
+   * could not be had, for whatever reason (a development build, a build whose
+   * image was never published, no network, a registry that refuses, an image
+   * whose recipe label is not this build's), which the log says, and a build
+   * follows. A pull never fails a container by itself.
+   */
+  private async pullImage(
+    host: ContainerHost,
+    image: ContainerImage,
+    repository: string,
+    context: string | null,
+  ): Promise<boolean> {
+    const where = this.deps.hostLabel(host)
+    const published = publishedImageName(image, repository)
+    try {
+      const result = await this.run(
+        host,
+        pullImageScript({ published, image: image.tag, recipe: recipeDigest(image), context }),
+        this.timing.pullMs,
+      )
+      const said = /^@@pull (ok|mismatch|failed)$/mu.exec(result.stdout)?.[1]
+      if (said === 'ok') {
+        this.log(`BuildDog's container image was pulled to ${where} from ${published}.`)
+        return true
+      }
+      // not-copy: Why a pull did not work goes only to the log; the chat says that the image is being built.
+      const why =
+        said === 'mismatch'
+          ? 'its recipe label is not the one that this build works out'
+          : result.code === null
+            ? 'it did not finish in time'
+            : lastLine(result) || 'Docker said nothing'
+      this.log(`BuildDog's container image was not pulled to ${where} from ${published}, so it is built: ${why}`)
+      return false
+    } catch (error) {
+      this.log(`BuildDog's container image was not pulled to ${where}, so it is built: ${String(error)}`)
+      return false
+    }
   }
 
   /** Build the image on a host; why not, in words, when it was not built. */
@@ -413,8 +524,12 @@ export class ContainerMachines {
    */
   async create(
     request: ContainerCreateRequest,
-    // The words its row keeps once it is made, for a container that is used at once and then deleted.
-    options: { stayPreparing?: string } = {},
+    options: {
+      // The words its row keeps once it is made, for a container that is used at once and then deleted.
+      stayPreparing?: string
+      /** Each step of its making, in words, as it starts, for a caller that shows them (a chat being set up). */
+      onStep?: (words: string) => void
+    } = {},
   ): Promise<ContainerCreateResult> {
     const where = this.deps.hostLabel(request.host)
     const label = request.label.trim().slice(0, 60)
@@ -429,6 +544,10 @@ export class ContainerMachines {
         message: copy.main.environments.container.containerMachines.isNotARepositoryAddress(request.clone.trim()),
       }
     if (this.serverMissing()) return { ok: false, message: copy.server.noServerInBuild.container }
+    // The agent that the chat starts on, or why a container cannot run it, before anything is made.
+    const needed = this.agentFor(request.agent)
+    if (!needed.ok) return needed
+    options.onStep?.(copy.main.environments.container.containerMachines.checkingDockerOn(where))
     const planned = await this.plannedImage()
     if (!planned.ok) return { ok: false, message: planned.message }
     const image = planned.image
@@ -437,7 +556,10 @@ export class ContainerMachines {
     const id = randomBytes(8).toString('hex')
     const name = `sprintengine-${id}`
     const context = docker.context ?? null
-    const step = (words: string) => this.deps.machines.setPreparing(id, words)
+    const step = (words: string) => {
+      this.deps.machines.setPreparing(id, words)
+      options.onStep?.(words)
+    }
     let recorded = false
     try {
       // Saved before anything is built or started: the person sees it on the
@@ -448,7 +570,8 @@ export class ContainerMachines {
         name,
         context,
         image: image.tag,
-        agents: image.agents.map((agent) => agent.cli),
+        agents: [],
+        agentCache: true,
         createdAt: this.deps.now?.() ?? Date.now(),
         provisioning: true,
         ...(image.server ? { serverInImage: true } : {}),
@@ -473,6 +596,20 @@ export class ContainerMachines {
         recorded = false
         return { ok: false, message: unbuilt }
       }
+      if (needed.agent) {
+        // Installed before the container starts, from the image just made, so its chat finds it there.
+        // It is a step only when the cache lacks it: one installed already is found at once.
+        const agent = needed.agent
+        const uninstalled = await this.installAgentAt(request.host, agent, image.tag, context, () =>
+          step(copy.main.environments.container.containerAgents.installing(agent.name, where)),
+        )
+        if (uninstalled) {
+          await this.deps.machines.forget(id)
+          recorded = false
+          return { ok: false, message: uninstalled }
+        }
+        this.deps.machines.updateContainer(id, { agents: [needed.agent.cli] })
+      }
       step(copy.main.environments.container.containerMachines.startingTheContainerOn(where))
       const started = await this.run(
         request.host,
@@ -483,6 +620,7 @@ export class ContainerMachines {
           context,
           loginsVolume: this.deps.loginsVolume,
           reposVolume: this.deps.reposVolume,
+          agentsVolume: this.deps.agentsVolume,
         }),
         this.timing.runMs,
       )
@@ -510,7 +648,7 @@ export class ContainerMachines {
         recorded = false
         return { ok: false, message: unprepared }
       }
-      step(copy.main.environments.container.containerMachines.installingBuildDogsServerInThe)
+      step(copy.main.environments.container.containerMachines.startingBuildDogsServerInThe)
       const connected = await this.deps.machines.connect(id)
       if (!connected.ok) {
         await this.deps.machines.forget(id)
@@ -534,6 +672,81 @@ export class ContainerMachines {
     } finally {
       this.deps.machines.setPreparing(id, options.stayPreparing ?? null)
     }
+  }
+
+  /** The agent that a chat on `cli` needs in a container, or why none can run it; none when no CLI is named. */
+  private agentFor(cli: string | undefined): { ok: true; agent: AgentRecipe | null } | { ok: false; message: string } {
+    if (!cli) return { ok: true, agent: null }
+    const entries = this.deps.agentEntries?.()
+    // A caller that does not say which agents are registered installs the one that a recipe names, if any.
+    return entries ? containerAgentOfCli(cli, entries) : { ok: true, agent: agentRecipe(cli) }
+  }
+
+  /** Install an agent in a host's agent cache when it lacks it; why not, in words, when it could not be. */
+  private async installAgentAt(
+    host: ContainerHost,
+    agent: AgentRecipe,
+    image: string,
+    context: string | null,
+    // Told when the cache lacks it, as its install starts (or waits on another's).
+    onInstalling?: () => void,
+  ): Promise<string | null> {
+    const where = this.deps.hostLabel(host)
+    const result = await this.run(
+      host,
+      installAgentScript({
+        agent,
+        image,
+        context,
+        volume: this.deps.agentsVolume,
+        network: this.deps.agentInstallNetwork ?? null,
+      }),
+      this.timing.agentMs,
+      {
+        onLine: (line) => {
+          if (line === '@@agent installing') onInstalling?.()
+        },
+      },
+    )
+    const said = /^@@agent (installed|present)$/mu.exec(result.stdout)?.[1]
+    if (said) {
+      if (said === 'installed') this.log(`${agent.name} was installed in the agent cache on ${where}.`)
+      return null
+    }
+    const why =
+      result.code === null ? copy.main.environments.container.containerMachines.itDidNotFinishIn : lastLine(result)
+    this.log(`${agent.name} was not installed in the agent cache on ${where}: ${why || 'it said nothing'}`)
+    return copy.main.environments.container.containerAgents.couldNotBeInstalled(agent.name, where, why)
+  }
+
+  /**
+   * Give a container an agent on another CLI, for a second agent started in
+   * its chat: installed in its place's agent cache when the cache lacks it,
+   * which the running container sees at once, since the cache is a volume
+   * that it has mounted. Its server is then asked to look for the CLI again.
+   */
+  async installAgent(id: string, cli: string): Promise<{ ok: true } | { ok: false; message: string }> {
+    const saved = this.deps.machines.get(id)
+    const container = saved?.container
+    if (!container)
+      return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
+    const needed = this.agentFor(cli)
+    if (!needed.ok) return needed
+    if (!needed.agent) return { ok: true }
+    if (!container.agentCache)
+      return {
+        ok: false,
+        message: copy.main.environments.container.containerAgents.isNotInThisContainersImage(needed.agent.name),
+      }
+    const failed = await this.installAgentAt(container.host, needed.agent, container.image, container.context ?? null)
+    if (failed) return { ok: false, message: failed }
+    const agents = container.agents ?? []
+    if (!agents.includes(needed.agent.cli))
+      this.deps.machines.updateContainer(id, { agents: [...agents, needed.agent.cli] })
+    // The server held "not installed" for this CLI; a fresh look finds it, and every list after it does.
+    const owner = await this.deps.machines.ownerClient?.(id).catch(() => null)
+    if (owner?.ok) await owner.client.request('cliRuntimes.detect', { cli }).catch(() => undefined)
+    return { ok: true }
   }
 
   /**

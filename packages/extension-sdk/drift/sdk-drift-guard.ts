@@ -85,10 +85,9 @@ import {
   GitHubModuleServiceToken as AppGitHubModuleServiceToken,
   ModuleSecretsServiceToken as AppModuleSecretsServiceToken,
 } from '../../../src/main/module-host/service-tokens'
-// Backlog, usage and activity service tokens.
+// Usage and activity service tokens.
 import {
   ActivityModuleServiceToken as AppActivityModuleServiceToken,
-  BacklogModuleServiceToken as AppBacklogModuleServiceToken,
   UsageLimitsModuleServiceToken as AppUsageLimitsModuleServiceToken,
   UsageModuleServiceToken as AppUsageModuleServiceToken,
   PullRequestsModuleServiceToken as AppPullRequestsModuleServiceToken,
@@ -108,16 +107,8 @@ import type {
   ModuleWorkspaceListOptions as AppModuleWorkspaceListOptions,
   ModuleWorkspaceView as AppModuleWorkspaceView,
 } from '../../../src/shared/modules/workspace-view'
-import type {
-  BacklogItemLink as AppBacklogItemLink,
-  BacklogItemStatus as AppBacklogItemStatus,
-  BacklogResolvedLink as AppBacklogResolvedLink,
-} from '../../../src/renderer/src/utils/backlog'
 
 import type {
-  BacklogItemLink as SdkBacklogItemLink,
-  BacklogItemStatus as SdkBacklogItemStatus,
-  BacklogResolvedLink as SdkBacklogResolvedLink,
   CapabilityManifest as SdkCapabilityManifest,
   ExtensionActivate as SdkExtensionActivate,
   ExtensionManifest as SdkExtensionManifest,
@@ -189,11 +180,9 @@ import type * as appConversation from '../../../src/shared/modules/conversation-
 // are what keep the restatement the contract.
 import type * as protocol from '../../conversation-protocol/src/public'
 import type * as appBrokers from '../../../src/shared/modules/brokers'
-// Backlog, usage and activity services.
-import type * as appBacklogService from '../../../src/shared/modules/backlog-service'
+// Usage and activity services.
 import type * as appActivity from '../../../src/shared/modules/activity-service'
 import type * as appPullRequests from '../../../src/shared/modules/pull-request-service'
-import type { BacklogItem as AppBacklogItem } from '../../../src/shared/backlog/scan'
 import type * as appNotifications from '../../../src/shared/modules/notifications'
 // The published service table and the testing kit (see the end of this file).
 import {
@@ -251,9 +240,6 @@ expectType<IsExact<AppSidecarHandle, SdkSidecarHandle>>()
 expectType<IsExact<AppSidecarRunState, SdkSidecarRunState>>()
 expectType<IsExact<AppSidecarRuntimeStatus, SdkSidecarRuntimeStatus>>()
 expectType<IsExact<AppSidecarStartOptions, SdkSidecarStartOptions>>()
-expectType<IsExact<AppBacklogItemStatus, SdkBacklogItemStatus>>()
-expectType<IsExact<AppBacklogItemLink, SdkBacklogItemLink>>()
-expectType<IsExact<AppBacklogResolvedLink, SdkBacklogResolvedLink>>()
 // One app-side declaration (shared/modules/workspace-view) backs both process
 // surfaces; the SDK mirror must match it exactly, and the main-side service
 // provided under WorkspaceContextToken must match the SDK's contract.
@@ -453,32 +439,7 @@ expectType<
   IsExact<appConversation.ModuleTextGenerationRegistry, SdkExpectedRegistry<sdk.ModuleTextGenerationService>>
 >()
 
-// ── Backlog, usage and activity services ────────────────────────────────────
-// Every shape exact, except where the app hands out its own Backlog item: the
-// scan's item carries more than the published view, so it must satisfy it and
-// agree exactly on the fields the view names.
-expectType<IsExact<appBacklogService.ModuleBacklogErrorCode, sdk.ModuleBacklogErrorCode>>()
-expectType<IsExact<appBacklogService.ModuleBacklogResult, sdk.ModuleBacklogResult>>()
-expectType<IsExact<appBacklogService.ModuleBacklogLocation, sdk.ModuleBacklogLocation>>()
-expectType<IsExact<appBacklogService.ModuleBacklogTriageInput, sdk.ModuleBacklogTriageInput>>()
-expectType<IsExact<appBacklogService.ModuleBacklogCreateInput, sdk.ModuleBacklogCreateInput>>()
-expectType<IsExact<appBacklogService.ModuleBacklogCreated, sdk.ModuleBacklogCreated>>()
-expectType<IsExact<appBacklogService.ModuleBacklogLinkInput, sdk.ModuleBacklogLinkInput>>()
-expectType<IsExact<appBacklogService.BacklogWatchError, sdk.BacklogWatchError>>()
-expectType<IsExact<appBacklogService.BacklogWatchOptions, sdk.BacklogWatchOptions>>()
-type SdkBacklogItemView = sdk.BacklogItemView
-expectType<Extends<AppBacklogItem, SdkBacklogItemView>>()
-expectType<
-  IsExact<
-    Pick<AppBacklogItem, 'numericId' | 'displayId' | 'epic' | 'modifiedAt'>,
-    Pick<SdkBacklogItemView, 'numericId' | 'displayId' | 'epic' | 'modifiedAt'>
-  >
->()
-expectType<Extends<appBacklogService.ModuleBacklogService, sdk.ModuleBacklogService>>()
-expectType<IsExact<keyof appBacklogService.ModuleBacklogService, keyof sdk.ModuleBacklogService>>()
-expectType<IsExact<Omit<appBacklogService.ModuleBacklogService, 'list'>, Omit<sdk.ModuleBacklogService, 'list'>>>()
-expectType<Extends<appBacklogService.ModuleBacklogRegistry, SdkExpectedRegistry<sdk.ModuleBacklogService>>>()
-
+// ── Usage and activity services ─────────────────────────────────────────────
 expectType<IsExact<appActivity.UsageGroupBy, sdk.UsageGroupBy>>()
 expectType<IsExact<appActivity.UsageQuery, sdk.UsageQuery>>()
 expectType<IsExact<appActivity.UsageTokens, sdk.UsageTokens>>()
@@ -580,8 +541,7 @@ const SDK_SERVICE_TOKEN_KEYS = [
   'conversation.module-service',
   'module-secrets.module-service',
   'github.module-service',
-  // Backlog, usage and activity services.
-  'backlog.module-service',
+  // Usage and activity services.
   'usage.module-service',
   'usage-limits.module-service',
   'activity.module-service',
@@ -591,15 +551,7 @@ const SDK_SERVICE_TOKEN_KEYS = [
   // The person's terminals.
   'terminals.module-service',
 ] as const
-const sdkRuntime = [
-  'index.js',
-  'conversation.js',
-  'brokers.js',
-  'backlog.js',
-  'activity.js',
-  'pull-requests.js',
-  'terminals.js',
-]
+const sdkRuntime = ['index.js', 'conversation.js', 'brokers.js', 'activity.js', 'pull-requests.js', 'terminals.js']
   .map((file) => readFileSync(join(process.cwd(), 'packages', 'extension-sdk', 'dist', file), 'utf8'))
   .join('\n')
 const sdkKeysInRuntime = new Set(
@@ -632,7 +584,6 @@ assert.equal(
 )
 assert.equal(AppModuleSecretsServiceToken.key, 'module-secrets.module-service', 'ModuleSecretsServiceToken key drifted')
 assert.equal(AppGitHubModuleServiceToken.key, 'github.module-service', 'GitHubModuleServiceToken key drifted')
-assert.equal(AppBacklogModuleServiceToken.key, 'backlog.module-service', 'BacklogModuleServiceToken key drifted')
 assert.equal(AppUsageModuleServiceToken.key, 'usage.module-service', 'UsageModuleServiceToken key drifted')
 assert.equal(
   AppUsageLimitsModuleServiceToken.key,
@@ -686,7 +637,7 @@ assert.equal(
 )
 // The conversation and broker helpers keep their moduleId-first registries and
 // tokens private the same way; their declarations ship as separate files.
-for (const file of ['conversation.d.ts', 'brokers.d.ts', 'host-api.d.ts', 'backlog.d.ts', 'activity.d.ts']) {
+for (const file of ['conversation.d.ts', 'brokers.d.ts', 'host-api.d.ts', 'activity.d.ts']) {
   const declarations = readFileSync(join(process.cwd(), 'packages', 'extension-sdk', 'dist', file), 'utf8')
   assert.equal((declarations.match(/\bany\b/g) ?? []).length, 0, `SDK ${file} must not contain \`any\``)
   assert.equal(

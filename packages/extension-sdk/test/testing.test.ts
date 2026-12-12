@@ -17,7 +17,6 @@ import {
   type UsageLimits,
 } from '../src/activity.js'
 import { getPullRequestService } from '../src/pull-requests.js'
-import { getBacklogService } from '../src/backlog.js'
 import { getConversationService, getTextGenerationService } from '../src/conversation.js'
 import { getGitHubService, getSecretsService } from '../src/brokers.js'
 import {
@@ -617,66 +616,7 @@ describe('createFakeMainHost', () => {
   })
 })
 
-describe('createFakeMainHost: Backlog, usage and activity', () => {
-  test('the Backlog checks backlog:read and backlog:operate, validates as the host does, and is shared with a frame', async () => {
-    const main = createFakeMainHost({ moduleId: 'board', permissions: ['backlog:read'] })
-    const backlog = getBacklogService(main.host)
-    const refused = await backlog.create('ws-app', { title: 'Ship it' })
-    assert.equal(!refused.ok && refused.code, 'not_permitted')
-    main.permissions.add('backlog:operate')
-
-    main.services.backlog.setKey('ws-app', 'MC')
-    const created = await backlog.create('ws-app', { title: 'Ship it', body: 'Before Friday.', type: 'feature' })
-    assert.ok(created.ok)
-    assert.equal(created.id, 'backlog/ship-it.md')
-    assert.equal(created.displayId, 'MC-1')
-    assert.equal(created.path, `${ROOT}/backlog/ship-it.md`)
-    const invalid = await backlog.create('ws-app', { title: 'x', type: 'chore' })
-    assert.equal(!invalid.ok && invalid.code, 'invalid_input')
-    const unknown = await backlog.create('nowhere', { title: 'x' })
-    assert.equal(!unknown.ok && unknown.code, 'unknown_workspace')
-
-    const studio = createFakeFrameHost({ main }).studio({ point: 'panels', id: 'board', workspaceId: 'ws-app' })
-    const fromFrame = await studio.host.call('backlog.create', {
-      workspaceId: 'ws-app',
-      input: { title: 'From a frame' },
-    })
-    assert.ok(fromFrame.ok && fromFrame.numericId === 2)
-    assert.deepEqual(await backlog.updateStatus('ws-app', created.id, 'ready'), { ok: true })
-    assert.equal((await backlog.updateStatus('ws-app', 'backlog/nope.md', 'ready')).ok, false)
-    assert.deepEqual(
-      await backlog.addLink('ws-app', created.id, {
-        id: 'pr-1',
-        type: 'review',
-        label: 'PR #1',
-        target: { kind: 'pull-request', id: '1' },
-      }),
-      { ok: true },
-    )
-    const foreign = await backlog.addLink('ws-app', created.id, {
-      id: 'x',
-      moduleId: 'someone-else',
-      type: 'review',
-      label: 'x',
-      target: { kind: 'x', id: 'x' },
-    })
-    assert.equal(!foreign.ok && foreign.code, 'invalid_input')
-    assert.deepEqual(await backlog.updateModuleMetadata('ws-app', created.id, { lane: 2 }), { ok: true })
-    assert.deepEqual(await backlog.updateTriage('ws-app', created.id, { difficulty: 'm', risk: null }), { ok: true })
-
-    const listed = await studio.host.call('backlog.list', { workspaceId: 'ws-app' })
-    assert.ok(listed.ok)
-    const [item] = listed.items.filter((entry) => entry.id === created.id)
-    assert.equal(item?.status, 'ready')
-    assert.equal(item?.difficulty, 'm')
-    assert.deepEqual(item?.metadata, { board: { lane: 2 } })
-    assert.equal(item?.links[0]?.moduleId, 'board', 'the host stamps the owner')
-    assert.match(item?.sourceContent ?? '', /status: ready/)
-
-    main.permissions.delete('backlog:read')
-    await assert.rejects(studio.host.call('backlog.list', { workspaceId: 'ws-app' }), /approved for "backlog:read"/)
-  })
-
+describe('createFakeMainHost: usage and activity', () => {
   test('pull requests answer what the world holds, behind pull-requests:read, and a watch hears them move', async () => {
     const url = 'https://github.com/acme/app/pull/42'
     let at = Date.parse('2026-12-01T10:00:00Z')

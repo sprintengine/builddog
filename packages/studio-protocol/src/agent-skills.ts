@@ -99,7 +99,7 @@ export type AgentSkillTarget = {
   harnessId: string
   /** Every installed CLI that reads this directory — `.claude` serves three. */
   pluginIds: string[]
-  /** Workspace-relative, e.g. `.claude/skills/backlog`. */
+  /** Workspace-relative, e.g. `.claude/skills/review`. */
   path: string
   /** Whether the CLIs reading it pick the change up only after a restart. */
   restartRequired: boolean

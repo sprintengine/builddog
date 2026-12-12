@@ -2,7 +2,7 @@ import type { WorkspaceFolderRole } from '../../../shared/workspace'
 import { copy } from '../../../shared/copy'
 
 // What a folder IS comes from the person's "Mark Directory As" choice: no amount of sniffing tells you
-// that `out/` is build output and `backlog/` is not. A heuristic would guess;
+// that `out/` is build output and `docs/` is not. A heuristic would guess;
 // this is answered.
 //
 // A role is stored against one folder and INHERITED by everything beneath it,

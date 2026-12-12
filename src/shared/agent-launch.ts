@@ -5,8 +5,8 @@
  * permission preset, connector environment and name, wrote
  * an `AgentState`, and left the actual spawn to whichever `TerminalView` mounted
  * afterwards. Every one of those decisions is data, none of it is presentation —
- * but because it lived in the renderer, `agent.launch` and `backlog.work` both
- * failed outright when no window was open.
+ * but because it lived in the renderer, `agent.launch` failed outright when no
+ * window was open.
  *
  * The decision layer now lives in `src/main/agent-launch-service.ts`. This
  * module is the vocabulary both sides speak:

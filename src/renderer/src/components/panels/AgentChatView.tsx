@@ -14,6 +14,7 @@
 import { parseMachinePath } from '../../../../shared/machine-paths'
 import { isWslHostId } from '../../../../shared/execution-host'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
+import { isDogFolder } from '../../../../shared/dog'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -323,6 +324,8 @@ import { WorktreeInstallTrayRow } from './agentChat/worktreeInstallRow'
 import { StudioConnectionNotice } from './agentChat/studioConnectionNotice'
 import { tellOfTurnFailure } from './agentChat/turnFailureNotices'
 import { TimelineRow, type TimelineChrome } from './agentChat/timelineRows'
+import { dogThreadRows } from './agentChat/dogThread'
+import { DogThreadRow } from './agentChat/dogThreadRow'
 import { UnreadDivider } from './agentChat/turnMeta'
 import { editFromHereDraft, type EditFromHereDraft } from './agentChat/editFromHere'
 import { forkChat, type ForkFromHereTarget } from './agentChat/forkFromHere'
@@ -780,6 +783,10 @@ function ConversationChatBodyAt({
   // not the window's own Studio (whose chats the sidebar's groups name): as
   // that environment lists it, else its record's folder.
   const chatFolder = binding.listed?.folder ?? workspace?.folderPath ?? null
+  // Dog's chat reads as a text-message thread (dogThread.ts). It is known by
+  // his folder, which every machine's listing names, so his chat reads the
+  // same wherever it is opened. A sub-agent working in his folder is not him.
+  const dogThread = isDogFolder(chatFolder) && binding.subagent === undefined
   const chatProject = environment.route ? remoteProjectName(chatFolder, environment.label ?? '') : null
 
   const [localReadiness, setReadiness] = useState<ChatReadiness>({ kind: 'loading' })
@@ -1064,16 +1071,41 @@ function ConversationChatBodyAt({
     setReadiness({ kind: 'loading' })
     void (async () => {
       try {
-        const list = await transport.services.providers.list({
-          cliRuntimes: cliRuntimes as ConversationCliRuntimeOverrides,
-        })
+        const listed = () =>
+          transport.services.providers.list({
+            cliRuntimes: cliRuntimes as ConversationCliRuntimeOverrides,
+          })
+        let list = await listed()
         if (cancelled) return
         if (!list.ok) {
           setReadiness({ kind: 'error', message: list.message })
           return
         }
+        let provider = list.providers.find((entry) => entry.id === conversation.providerId)
+        // Its CLI is not on the machine the chat runs on, which can be given it
+        // (a chat's own container, from its place's agent cache): installed
+        // first, saying so in the chat, and then looked for again.
+        const cli = cliForConversationProvider(conversation.providerId)
+        const install = transport.services.providers.installAgent
+        if (provider?.unavailable && cli && install) {
+          setReadiness({ kind: 'installing-agent', name: provider.displayName })
+          const installed = await install(cli)
+          if (cancelled) return
+          if (installed && !installed.ok) {
+            setReadiness({ kind: 'error', message: installed.message })
+            return
+          }
+          if (installed) {
+            list = await listed()
+            if (cancelled) return
+            if (!list.ok) {
+              setReadiness({ kind: 'error', message: list.message })
+              return
+            }
+            provider = list.providers.find((entry) => entry.id === conversation.providerId)
+          }
+        }
         setProviders(list.providers)
-        const provider = list.providers.find((entry) => entry.id === conversation.providerId)
         if (!provider) {
           setReadiness({ kind: 'provider-unavailable', providerId: conversation.providerId })
           return
@@ -1219,8 +1251,14 @@ function ConversationChatBodyAt({
   const timelineRows = useMemo(() => {
     const rows = deriveConversationTimelineRows(projection.entries, projection.activeTurn, previousRowsRef.current)
     previousRowsRef.current = rows
-    return withRequestedTurn(rows, turnRequestedAt, sending, requestedTurnRowRef, waitingOn)
-  }, [projection.entries, projection.activeTurn, turnRequestedAt, sending, waitingOn])
+    return withRequestedTurn(
+      dogThread ? dogThreadRows(rows) : rows,
+      turnRequestedAt,
+      sending,
+      requestedTurnRowRef,
+      waitingOn,
+    )
+  }, [projection.entries, projection.activeTurn, turnRequestedAt, sending, waitingOn, dogThread])
   // Back, the waiting message goes now: its turn is counted from here, not
   // from when it was written.
   const wasAwayRef = useRef(environmentAway)
@@ -2386,7 +2424,12 @@ function ConversationChatBodyAt({
       (!hydrated && !worktreeFailed)
     )
       return
-    if (readiness.kind === 'loading' || readiness.kind === 'preparing-worktree') return
+    if (
+      readiness.kind === 'loading' ||
+      readiness.kind === 'preparing-worktree' ||
+      readiness.kind === 'installing-agent'
+    )
+      return
     startupHandledRef.current = true
     updateBinding({ chatStartupPrompt: undefined, chatStartupImages: undefined, chatStartupFiles: undefined })
     const started = userTurns.length > 0 || shape.hasUserMessage
@@ -4250,9 +4293,9 @@ function ConversationChatBodyAt({
   // changing, never with a token.
   // `chrome` is the previous object while nothing in it changed (above).
   const rowContext = useMemo(
-    () => ({ chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat }),
+    () => ({ chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, dogThread }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat],
+    [chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, dogThread],
   )
 
   const latestCompletedTurnId = shape.latestCompletedTurnId ?? null
@@ -5292,7 +5335,9 @@ function ConversationChatBodyAt({
               onCopy={(event) => copySelectionAsMarkdown(event.nativeEvent, event.currentTarget)}
               className="relative min-h-0 flex-1"
             >
-              {timelineRows.length === 0 ? (
+              {/* Dog's thread can leave no rows from a page of turns in which he only
+                  worked. The list stays then, so that its Load earlier stays. */}
+              {timelineRows.length === 0 && !(dogThread && hasMore) ? (
                 startupWaiting ? (
                   <PendingFirstMessage
                     text={startupPrompt ?? ''}
@@ -5346,7 +5391,11 @@ function ConversationChatBodyAt({
                         <SubagentStopProvider value={stopSubagent}>
                           <PluginOfferChatProvider value={pluginOfferChat}>
                             <ChatQuoteActionsProvider value={quoteActions}>
-                              <TimelineRow key={item.id} row={item} chrome={chrome} />
+                              {dogThread ? (
+                                <DogThreadRow key={item.id} row={item} chrome={chrome} />
+                              ) : (
+                                <TimelineRow key={item.id} row={item} chrome={chrome} />
+                              )}
                             </ChatQuoteActionsProvider>
                           </PluginOfferChatProvider>
                         </SubagentStopProvider>
@@ -5584,7 +5633,7 @@ function ConversationChatBodyAt({
                 so it reads as the quiet line it is; anything else here is a
                 degraded session. */}
                 {!ready && !lastKnown && timelineRows.length > 0 ? (
-                  readiness.kind === 'loading' ? (
+                  readiness.kind === 'loading' || readiness.kind === 'installing-agent' ? (
                     <ComposerTrayRow glyph={<Spinner />}>{readinessLabel(readiness)}</ComposerTrayRow>
                   ) : (
                     <ComposerTrayRow tone="warn">{readinessLabel(readiness)}</ComposerTrayRow>

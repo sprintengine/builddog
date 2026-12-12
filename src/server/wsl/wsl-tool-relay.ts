@@ -23,7 +23,7 @@ import { copy } from '../../shared/copy'
 // (its chats, its workspaces, a project's checkout and extensions, the CLIs it
 // runs: all of the machine it runs on) but has no browser, canvas, editor,
 // tour, terminals or agent launches, and none of what the Windows side keeps:
-// the backlog and scheduled agents. So the front door is a client of each
+// its scheduled agents. So the front door is a client of each
 // WSL server too, with the shell role, and offers it those as toolsets: the
 // ones the desktop's shell offers the Windows-side server, each call run
 // through that side's registry, which hands it to the shell; and the
@@ -65,16 +65,14 @@ export const RELAYED_TOOLSETS = ['browser', 'canvas', 'editor', 'tour', 'termina
 
 /**
  * The families of Studio's own tools whose data the Windows side keeps, which
- * a WSL server cannot serve: the backlog, whose `backlog.work` hands an item
- * to an agent in one of this desktop's terminals (phase 7, 3.7); scheduled
- * agents, made by this desktop's Scheduled agents module and handed to the
+ * a WSL server cannot serve: scheduled agents, made by this desktop's Scheduled agents module and handed to the
  * machine whose folder they run in; and the marketplace index that its
  * Extensions door reads. Not `extension`: those tools describe and make the
  * extensions that run on Windows, and the WSL server runs its own. Not
  * `workspace` or `cli`: every Studio serves those from its own core, about
  * its own machine (studio-gateway.ts).
  */
-export const WINDOWS_SIDE_TOOLSETS = ['backlog', 'schedule', 'marketplace'] as const
+export const WINDOWS_SIDE_TOOLSETS = ['schedule', 'marketplace'] as const
 
 export type WslToolRelay = { close(): void }
 

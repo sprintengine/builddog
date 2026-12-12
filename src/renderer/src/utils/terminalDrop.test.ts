@@ -3,8 +3,6 @@ import type { SkillHarness } from '../../../shared/electron-api'
 import type { PluginRegistryListEntry } from '../../../shared/plugin-manifest'
 import { plainSkillInvocation, resolveSkillInvocation } from '../../../shared/skill-invocation'
 import {
-  backlogItemDropDescriptor,
-  backlogSkillInvocationForDrop,
   formatDroppedPathsForTerminal,
   hasSkillDropData,
   FILE_DROP_MIME,
@@ -19,7 +17,6 @@ import { test, vi } from 'vitest'
 import { terminalsDouble } from '../studio/terminals.double'
 
 vi.mock('../studio/terminals', () => import('../studio/terminals.double'))
-import { agentSetupDouble } from '../studio/agentSetup.double'
 import { adoptExtensionsDouble } from '../studio/extensions.double'
 
 // What the window's Studio is extended with: answered from this test's own stand-in for the window.
@@ -163,227 +160,8 @@ test('terminalDrop', async () => {
     '',
   )
 
-  // --- backlogSkillInvocationForDrop ----------------------------------------
-
-  const allHarnesses = ['claude', 'codex', 'cursor', 'gemini', 'opencode', 'agents'] as const
-  const pluginEntries: PluginRegistryListEntry[] = [
-    {
-      id: 'claude-code',
-      displayName: 'Claude Code',
-      source: 'bundled',
-      version: 1,
-      binary: 'claude',
-      resumeSession: true,
-      sessionIdFromCaller: true,
-      agentStateCapable: true,
-      skillIntegration: {
-        support: 'native',
-        harnessId: 'claude',
-        installTargets: [
-          {
-            scope: 'workspace',
-            path: '{{workspaceRoot}}/.claude/skills/{{skillId}}',
-            format: 'claude-code',
-            restartRequired: true,
-          },
-        ],
-        invocation: { fileDropTemplate: '/{{skillId}} {{path}}', nativeSlashCommand: true },
-      },
-    },
-    {
-      id: 'codex',
-      displayName: 'Codex',
-      source: 'bundled',
-      version: 1,
-      binary: 'codex',
-      resumeSession: true,
-      sessionIdFromCaller: false,
-      agentStateCapable: true,
-      skillIntegration: {
-        support: 'native',
-        harnessId: 'codex',
-        installTargets: [
-          {
-            scope: 'workspace',
-            path: '{{workspaceRoot}}/.codex/skills/{{skillId}}',
-            format: 'codex',
-            restartRequired: true,
-          },
-        ],
-        invocation: { fileDropTemplate: 'Use ${{skillId}} to work {{path}}.', explicitMention: true },
-      },
-    },
-    {
-      id: 'pi',
-      displayName: 'Pi',
-      source: 'extension',
-      version: 1,
-      binary: 'pi',
-      resumeSession: false,
-      sessionIdFromCaller: false,
-      agentStateCapable: true,
-      skillIntegration: {
-        support: 'native',
-        harnessId: 'pi',
-        installTargets: [
-          {
-            scope: 'workspace',
-            path: '{{workspaceRoot}}/.pi/skills/{{skillId}}',
-            format: 'generic',
-            restartRequired: false,
-          },
-        ],
-        invocation: { fileDropTemplate: 'pi-skill {{skillId}} {{path}}' },
-      },
-    },
-    {
-      id: 'generic-shell',
-      displayName: 'Generic Shell',
-      source: 'bundled',
-      version: 1,
-      binary: 'sh',
-      resumeSession: false,
-      sessionIdFromCaller: false,
-      agentStateCapable: true,
-      skillIntegration: {
-        support: 'unsupported',
-        harnessId: 'generic-shell',
-        installTargets: [],
-      },
-    },
-  ]
-
-  function backlogPayload(path: string, rootPath = '/repo'): FileDropPayload {
-    return payload(path, rootPath)
-  }
-
   const agentSession = (input: Partial<TerminalSessionSnapshot> = {}): TerminalSessionSnapshot =>
     session({ kind: 'agent', cli: 'claude-code', executionMode: 'current_workspace', ...input })
-
-  // The fixture plugins, with the skill installed for exactly these harnesses.
-  const invocationFor = (
-    drop: FileDropPayload,
-    target: TerminalSessionSnapshot,
-    installedHarnesses: readonly SkillHarness[],
-  ): string | null =>
-    backlogSkillInvocationForDrop(
-      drop,
-      target,
-      pluginEntries,
-      installedHarnesses.map((harness) => ({ harness, status: 'installed' as const, support: 'native' as const })),
-    )
-
-  assert.equal(
-    invocationFor(backlogPayload('/repo/backlog/item.md'), agentSession(), allHarnesses),
-    '/backlog backlog/item.md',
-  )
-
-  assert.equal(
-    backlogSkillInvocationForDrop(backlogPayload('/repo/backlog/item.md'), agentSession(), pluginEntries, [
-      { harness: 'claude', status: 'installed', support: 'native', pluginId: 'claude-code' },
-    ]),
-    '/backlog backlog/item.md',
-  )
-
-  // Windows separators normalize to a forward-slash project-relative path.
-  assert.equal(
-    invocationFor(
-      backlogPayload('C:\\repo\\backlog\\item.md', 'C:\\repo'),
-      agentSession({ pathStyle: 'windows' }),
-      allHarnesses,
-    ),
-    '/backlog backlog/item.md',
-  )
-
-  // Whitespace in the file name gets quoted.
-  assert.equal(
-    invocationFor(backlogPayload('/repo/backlog/two words.md'), agentSession(), allHarnesses),
-    "/backlog 'backlog/two words.md'",
-  )
-
-  // Codex maps to the codex adapter, but not to a top-level `/backlog` command.
-  assert.equal(
-    invocationFor(backlogPayload('/repo/backlog/item.md'), agentSession({ cli: 'codex' }), ['codex']),
-    'Use $backlog to work backlog/item.md.',
-  )
-
-  assert.equal(
-    backlogSkillInvocationForDrop(
-      backlogPayload('/repo/backlog/item.md'),
-      agentSession({ cli: 'codex' }),
-      pluginEntries,
-      [{ harness: 'codex', status: 'installed', support: 'native', pluginId: 'codex' }],
-    ),
-    'Use $backlog to work backlog/item.md.',
-  )
-
-  // Custom CLI plugins get their invocation from the manifest, not from app source.
-  assert.equal(
-    backlogSkillInvocationForDrop(backlogPayload('/repo/backlog/item.md'), agentSession({ cli: 'pi' }), pluginEntries, [
-      { harness: 'pi', status: 'installed', support: 'native', pluginId: 'pi' },
-    ]),
-    'pi-skill backlog backlog/item.md',
-  )
-
-  // Not an agent terminal.
-  assert.equal(
-    invocationFor(backlogPayload('/repo/backlog/item.md'), session({ kind: 'terminal', cli: undefined }), allHarnesses),
-    null,
-  )
-
-  // Worktree sessions keep plain path pastes.
-  assert.equal(
-    invocationFor(
-      backlogPayload('/repo/backlog/item.md'),
-      agentSession({ executionMode: 'worktree', worktreePath: '/repo/.worktrees/a' }),
-      allHarnesses,
-    ),
-    null,
-  )
-
-  // Unknown or shell CLIs never get a slash command.
-  assert.equal(
-    invocationFor(backlogPayload('/repo/backlog/item.md'), agentSession({ cli: 'generic-shell' }), allHarnesses),
-    null,
-  )
-
-  assert.equal(
-    backlogSkillInvocationForDrop(
-      backlogPayload('/repo/backlog/item.md'),
-      agentSession({ cli: 'generic-shell' }),
-      pluginEntries,
-      [{ harness: 'generic-shell', status: 'unsupported', support: 'unsupported', pluginId: 'generic-shell' }],
-    ),
-    null,
-  )
-
-  // The CLI's harness must actually have the skill present.
-  assert.equal(invocationFor(backlogPayload('/repo/backlog/item.md'), agentSession(), ['codex']), null)
-
-  // Only single-file drops inject.
-  assert.equal(
-    invocationFor(
-      {
-        version: 1,
-        workspaceId: 'workspace-1',
-        rootPath: '/repo',
-        files: [
-          { path: '/repo/backlog/a.md', name: 'a.md' },
-          { path: '/repo/backlog/b.md', name: 'b.md' },
-        ],
-      },
-      agentSession(),
-      allHarnesses,
-    ),
-    null,
-  )
-
-  // Files outside backlog/ keep the plain path behavior.
-  assert.equal(invocationFor(backlogPayload('/repo/src/main.ts'), agentSession(), allHarnesses), null)
-
-  // Directories and native drops (no workspace root) are excluded.
-  assert.equal(invocationFor(directoryPayload('/repo/backlog/sub', '/repo'), agentSession(), allHarnesses), null)
-  assert.equal(invocationFor(backlogPayload('/repo/backlog/item.md', ''), agentSession(), allHarnesses), null)
 
   // --- sendFileDropToTerminal -------------------------------------------------
 
@@ -393,113 +171,53 @@ test('terminalDrop', async () => {
     return `\x1b[200~${text}\x1b[201~`
   }
 
-  function installWindowApiStub(input: {
-    sessions: TerminalSessionSnapshot[]
-    backlogSkillHarnesses?: SkillHarness[]
-    plugins?: PluginRegistryListEntry[]
-  }): TerminalWriteCall[] {
+  function installTerminalsStub(sessions: TerminalSessionSnapshot[]): TerminalWriteCall[] {
     const writes: TerminalWriteCall[] = []
-    terminalsDouble.listTerminals = async () => input.sessions
+    terminalsDouble.listTerminals = async () => sessions
     terminalsDouble.writeTerminal = async (sessionId: string, data: string) => {
       writes.push({ sessionId, data })
     }
-    Object.defineProperty(globalThis, 'window', {
-      configurable: true,
-      value: {
-        api: {
-          builtinSkillStatus: async () => ({
-            ok: true,
-            status: 'installed',
-            skill: { id: 'backlog', name: 'Backlog', version: '1.0.0', description: '' },
-            destinationPath: '.agents/skills/backlog',
-            installedVersion: '1.0.0',
-            targets: (input.backlogSkillHarnesses ?? []).map((harness) => ({
-              harness,
-              destinationPath: '.agents/skills/backlog',
-              status: 'installed' as const,
-              support: 'native' as const,
-            })),
-          }),
-          pluginsList: async () => ({
-            ok: true as const,
-            plugins: input.plugins ?? pluginEntries,
-          }),
-        },
-      },
-    })
-    Object.assign(agentSetupDouble, (globalThis as unknown as { window: { api: object } }).window.api)
     return writes
   }
 
-  async function testSlashCapableAgentGetsBacklogCommand(): Promise<void> {
-    const liveAgent = agentSession({ cwd: '/repo', pathStyle: 'posix' })
-    const writes = installWindowApiStub({
-      sessions: [liveAgent],
-      backlogSkillHarnesses: ['claude'],
-      plugins: pluginEntries,
-    })
+  async function testAgentGetsQuotedRelativePath(): Promise<void> {
+    const writes = installTerminalsStub([agentSession({ cwd: '/repo', pathStyle: 'posix' })])
 
     const sent = await sendFileDropToTerminal({
-      payload: backlogPayload('/repo/backlog/item.md'),
+      payload: payload('/repo/notes/item.md', '/repo'),
       sessionId: 'session-1',
       workspaceId: 'workspace-1',
     })
 
-    assert.deepEqual(sent, { ok: true, text: '/backlog backlog/item.md' })
-    assert.deepEqual(writes, [{ sessionId: 'session-1', data: bracketedPaste('/backlog backlog/item.md') }])
+    assert.deepEqual(sent, { ok: true, text: "'notes/item.md'" })
+    assert.deepEqual(writes, [{ sessionId: 'session-1', data: bracketedPaste("'notes/item.md'") }])
   }
 
-  async function testNonSlashAgentGetsQuotedRelativePath(): Promise<void> {
-    const shellAgent = agentSession({ cli: 'generic-shell', cwd: '/repo', pathStyle: 'posix' })
-    const writes = installWindowApiStub({
-      sessions: [shellAgent],
-      backlogSkillHarnesses: ['claude'],
-      plugins: pluginEntries,
-    })
+  async function testWorktreeSessionGetsAbsolutePath(): Promise<void> {
+    const writes = installTerminalsStub([
+      agentSession({
+        executionMode: 'worktree',
+        worktreePath: '/repo/.worktrees/a',
+        cwd: '/repo/.worktrees/a',
+        pathStyle: 'posix',
+      }),
+    ])
 
     const sent = await sendFileDropToTerminal({
-      payload: backlogPayload('/repo/backlog/item.md'),
+      payload: payload('/repo/notes/item.md', '/repo'),
       sessionId: 'session-1',
       workspaceId: 'workspace-1',
     })
 
-    assert.deepEqual(sent, { ok: true, text: "'backlog/item.md'" })
-    assert.deepEqual(writes, [{ sessionId: 'session-1', data: bracketedPaste("'backlog/item.md'") }])
-  }
-
-  async function testWorktreeSessionGetsPlainPathNeverBacklog(): Promise<void> {
-    const worktreeAgent = agentSession({
-      executionMode: 'worktree',
-      worktreePath: '/repo/.worktrees/a',
-      cwd: '/repo/.worktrees/a',
-      pathStyle: 'posix',
-    })
-    const writes = installWindowApiStub({
-      sessions: [worktreeAgent],
-      backlogSkillHarnesses: ['claude'],
-      plugins: pluginEntries,
-    })
-
-    const sent = await sendFileDropToTerminal({
-      payload: backlogPayload('/repo/backlog/item.md'),
-      sessionId: 'session-1',
-      workspaceId: 'workspace-1',
-    })
-
-    assert.deepEqual(sent, { ok: true, text: "'/repo/backlog/item.md'" })
-    assert.deepEqual(writes, [{ sessionId: 'session-1', data: bracketedPaste("'/repo/backlog/item.md'") }])
+    assert.deepEqual(sent, { ok: true, text: "'/repo/notes/item.md'" })
+    assert.deepEqual(writes, [{ sessionId: 'session-1', data: bracketedPaste("'/repo/notes/item.md'") }])
   }
 
   async function testDeadSessionReturnsExplicitError(): Promise<void> {
-    const deadAgent = agentSession({ processAlive: false, cwd: '/repo', pathStyle: 'posix' })
-    const writes = installWindowApiStub({
-      sessions: [deadAgent],
-      backlogSkillHarnesses: ['claude'],
-      plugins: pluginEntries,
-    })
+    const writes = installTerminalsStub([agentSession({ processAlive: false, cwd: '/repo', pathStyle: 'posix' })])
 
     const sent = await sendFileDropToTerminal({
-      payload: backlogPayload('/repo/backlog/item.md'),
+      payload: payload('/repo/notes/item.md', '/repo'),
       sessionId: 'session-1',
       workspaceId: 'workspace-1',
     })
@@ -509,13 +227,10 @@ test('terminalDrop', async () => {
   }
 
   async function testWorkspaceMismatchRejectsBeforeWrite(): Promise<void> {
-    const writes = installWindowApiStub({
-      sessions: [agentSession({ cwd: '/repo', pathStyle: 'posix' })],
-      backlogSkillHarnesses: ['claude'],
-    })
+    const writes = installTerminalsStub([agentSession({ cwd: '/repo', pathStyle: 'posix' })])
 
     const sent = await sendFileDropToTerminal({
-      payload: backlogPayload('/repo/backlog/item.md'),
+      payload: payload('/repo/notes/item.md', '/repo'),
       sessionId: 'session-1',
       workspaceId: 'workspace-2',
     })
@@ -525,70 +240,6 @@ test('terminalDrop', async () => {
       message: 'Drop files into a terminal from the same workspace.',
     })
     assert.deepEqual(writes, [])
-  }
-
-  // The link-recording gate: only a single backlog/ file handed to an agent
-  // session that carries an agent id yields a recordable handoff descriptor.
-  function testBacklogItemDropDescriptorGate(): void {
-    assert.deepEqual(
-      backlogItemDropDescriptor(backlogPayload('/repo/backlog/item.md'), agentSession({ agentId: 'agent-7' })),
-      { relativePath: 'backlog/item.md', agentId: 'agent-7', workspaceRoot: '/repo' },
-    )
-    // No agent id to link to → not a recordable handoff (but a paste still works).
-    assert.equal(backlogItemDropDescriptor(backlogPayload('/repo/backlog/item.md'), agentSession()), null)
-    // Worktree agent: plain-path paste only, never a link (would fork the store).
-    assert.equal(
-      backlogItemDropDescriptor(
-        backlogPayload('/repo/backlog/item.md'),
-        agentSession({ agentId: 'agent-7', executionMode: 'worktree', worktreePath: '/repo/.worktrees/a' }),
-      ),
-      null,
-    )
-    // Plain terminal (not an agent).
-    assert.equal(
-      backlogItemDropDescriptor(backlogPayload('/repo/backlog/item.md'), session({ agentId: 'agent-7' })),
-      null,
-    )
-    // Non-backlog path.
-    assert.equal(
-      backlogItemDropDescriptor(backlogPayload('/repo/src/main.ts'), agentSession({ agentId: 'agent-7' })),
-      null,
-    )
-    // Multi-file drop is not a single-item handoff.
-    assert.equal(
-      backlogItemDropDescriptor(
-        {
-          version: 1,
-          workspaceId: 'workspace-1',
-          rootPath: '/repo',
-          files: [
-            { path: '/repo/backlog/a.md', name: 'a.md' },
-            { path: '/repo/backlog/b.md', name: 'b.md' },
-          ],
-        },
-        agentSession({ agentId: 'agent-7' }),
-      ),
-      null,
-    )
-  }
-
-  // A successful send to an agent session carries the handoff descriptor so the
-  // caller can record the item ↔ agent link on both sides.
-  async function testHandoffDescriptorRidesResult(): Promise<void> {
-    const liveAgent = agentSession({ agentId: 'agent-7', cwd: '/repo', pathStyle: 'posix' })
-    installWindowApiStub({ sessions: [liveAgent], backlogSkillHarnesses: ['claude'], plugins: pluginEntries })
-
-    const sent = await sendFileDropToTerminal({
-      payload: backlogPayload('/repo/backlog/item.md'),
-      sessionId: 'session-1',
-      workspaceId: 'workspace-1',
-    })
-
-    assert.deepEqual(sent, {
-      ok: true,
-      text: '/backlog backlog/item.md',
-      backlog: { relativePath: 'backlog/item.md', agentId: 'agent-7', workspaceRoot: '/repo' },
-    })
   }
 
   // --- sendSkillToTerminal ----------------------------------------------------
@@ -710,10 +361,10 @@ test('terminalDrop', async () => {
       skills: visible
         ? [
             {
-              id: 'backlog',
-              name: 'backlog',
-              description: 'Work Backlog items.',
-              invocation: resolveSkillInvocation(integration, 'backlog') ?? plainSkillInvocation('backlog'),
+              id: 'review',
+              name: 'review',
+              description: 'Review the changes.',
+              invocation: resolveSkillInvocation(integration, 'review') ?? plainSkillInvocation('review'),
               source: 'builtin' as const,
               pluginIds: [pluginId],
             },
@@ -752,12 +403,12 @@ test('terminalDrop', async () => {
   // the write is a bracketed paste ending in a space, never a carriage return.
   async function testEachHarnessRendersItsOwnInvocation(): Promise<void> {
     const cases: Array<{ cli: string; harnesses: SkillHarness[]; text: string }> = [
-      { cli: 'claude-code', harnesses: ['claude'], text: '/backlog ' },
-      { cli: 'grok', harnesses: ['grok'], text: '/backlog ' },
-      { cli: 'codex', harnesses: ['codex'], text: 'Use $backlog. ' },
-      { cli: 'opencode', harnesses: ['opencode'], text: 'Use the backlog skill. ' },
+      { cli: 'claude-code', harnesses: ['claude'], text: '/review ' },
+      { cli: 'grok', harnesses: ['grok'], text: '/review ' },
+      { cli: 'codex', harnesses: ['codex'], text: 'Use $review. ' },
+      { cli: 'opencode', harnesses: ['opencode'], text: 'Use the review skill. ' },
       // No skill integration declared: the plain mention every agent can follow.
-      { cli: 'cursor', harnesses: ['cursor'], text: 'Use the backlog skill. ' },
+      { cli: 'cursor', harnesses: ['cursor'], text: 'Use the review skill. ' },
     ]
 
     for (const testCase of cases) {
@@ -766,7 +417,7 @@ test('terminalDrop', async () => {
         harnesses: testCase.harnesses,
       })
       const sent = await sendSkillToTerminal({
-        skillId: 'backlog',
+        skillId: 'review',
         sessionId: 'session-1',
         workspaceRoot: '/repo',
       })
@@ -787,11 +438,11 @@ test('terminalDrop', async () => {
       harnesses: ['claude', 'codex'],
     })
     const sent = await sendSkillToTerminal({
-      skillId: 'backlog',
+      skillId: 'review',
       sessionId: 'session-1',
       workspaceRoot: '/repo',
     })
-    assert.deepEqual(sent, { ok: true, text: 'Use $backlog. ' })
+    assert.deepEqual(sent, { ok: true, text: 'Use $review. ' })
   }
 
   // Present in another CLI's harness but not this one: the native form would name
@@ -802,11 +453,11 @@ test('terminalDrop', async () => {
       harnesses: ['claude'],
     })
     const sent = await sendSkillToTerminal({
-      skillId: 'backlog',
+      skillId: 'review',
       sessionId: 'session-1',
       workspaceRoot: '/repo',
     })
-    assert.deepEqual(sent, { ok: true, text: 'Use the backlog skill. ' })
+    assert.deepEqual(sent, { ok: true, text: 'Use the review skill. ' })
   }
 
   async function testUnsupportedCliIsRefusedNotHandedASentence(): Promise<void> {
@@ -815,7 +466,7 @@ test('terminalDrop', async () => {
       harnesses: ['claude'],
     })
     const sent = await sendSkillToTerminal({
-      skillId: 'backlog',
+      skillId: 'review',
       sessionId: 'session-1',
       workspaceRoot: '/repo',
     })
@@ -831,7 +482,7 @@ test('terminalDrop', async () => {
       harnesses: ['claude'],
     })
     const sent = await sendSkillToTerminal({
-      skillId: 'backlog',
+      skillId: 'review',
       sessionId: 'session-1',
       workspaceRoot: '/repo',
     })
@@ -845,7 +496,7 @@ test('terminalDrop', async () => {
       harnesses: ['claude'],
     })
     const sent = await sendSkillToTerminal({
-      skillId: 'backlog',
+      skillId: 'review',
       sessionId: 'session-1',
       workspaceRoot: '/repo',
     })
@@ -861,7 +512,7 @@ test('terminalDrop', async () => {
       capabilitiesResult: { ok: false, message: 'Workspace root does not exist.' },
     })
     const sent = await sendSkillToTerminal({
-      skillId: 'backlog',
+      skillId: 'review',
       sessionId: 'session-1',
       workspaceRoot: '/gone',
     })
@@ -888,7 +539,7 @@ test('terminalDrop', async () => {
     // Its own MIME: a payload under the file-drop type is not a skill drop.
     assert.deepEqual(
       await pasteDroppedSkillIntoTerminal({
-        dataTransfer: skillDataTransfer({ version: 1, skillId: 'backlog', workspaceId: 'workspace-1' }, FILE_DROP_MIME),
+        dataTransfer: skillDataTransfer({ version: 1, skillId: 'review', workspaceId: 'workspace-1' }, FILE_DROP_MIME),
         sessionId: 'session-1',
         workspaceId: 'workspace-1',
         workspaceRoot: '/repo',
@@ -898,7 +549,7 @@ test('terminalDrop', async () => {
 
     assert.deepEqual(
       await pasteDroppedSkillIntoTerminal({
-        dataTransfer: skillDataTransfer({ version: 1, skillId: 'backlog', workspaceId: 'workspace-2' }),
+        dataTransfer: skillDataTransfer({ version: 1, skillId: 'review', workspaceId: 'workspace-2' }),
         sessionId: 'session-1',
         workspaceId: 'workspace-1',
         workspaceRoot: '/repo',
@@ -909,14 +560,14 @@ test('terminalDrop', async () => {
 
     assert.deepEqual(
       await pasteDroppedSkillIntoTerminal({
-        dataTransfer: skillDataTransfer({ version: 1, skillId: 'backlog', workspaceId: 'workspace-1' }),
+        dataTransfer: skillDataTransfer({ version: 1, skillId: 'review', workspaceId: 'workspace-1' }),
         sessionId: 'session-1',
         workspaceId: 'workspace-1',
         workspaceRoot: '/repo',
       }),
-      { ok: true, text: '/backlog ' },
+      { ok: true, text: '/review ' },
     )
-    assert.deepEqual(writes, [{ sessionId: 'session-1', data: bracketedPaste('/backlog ') }])
+    assert.deepEqual(writes, [{ sessionId: 'session-1', data: bracketedPaste('/review ') }])
   }
 
   function testSkillDropDataRoundTrips(): void {
@@ -932,30 +583,25 @@ test('terminalDrop', async () => {
     }
     setSkillDropData(dataTransfer as unknown as DataTransfer, {
       version: 1,
-      skillId: 'backlog',
+      skillId: 'review',
       workspaceId: 'workspace-1',
     })
     assert.equal(dataTransfer.effectAllowed, 'copy')
     assert.equal(hasSkillDropData(dataTransfer as unknown as DataTransfer), true)
     assert.equal(
       entries.get(SPRINTENGINE_SKILL_DROP_MIME),
-      JSON.stringify({ version: 1, skillId: 'backlog', workspaceId: 'workspace-1' }),
+      JSON.stringify({ version: 1, skillId: 'review', workspaceId: 'workspace-1' }),
     )
     // Dropped somewhere that is not a terminal, the id is the useful text.
-    assert.equal(entries.get('text/plain'), 'backlog')
+    assert.equal(entries.get('text/plain'), 'review')
     // A drag with no skill on it is not a skill drop.
     assert.equal(hasSkillDropData({ types: [FILE_DROP_MIME] } as unknown as DataTransfer), false)
   }
 
-  const suiteRun = testSlashCapableAgentGetsBacklogCommand()
-    .then(testNonSlashAgentGetsQuotedRelativePath)
-    .then(testWorktreeSessionGetsPlainPathNeverBacklog)
+  const suiteRun = testAgentGetsQuotedRelativePath()
+    .then(testWorktreeSessionGetsAbsolutePath)
     .then(testDeadSessionReturnsExplicitError)
     .then(testWorkspaceMismatchRejectsBeforeWrite)
-    .then(() => {
-      testBacklogItemDropDescriptorGate()
-    })
-    .then(testHandoffDescriptorRidesResult)
     .then(testEachHarnessRendersItsOwnInvocation)
     .then(testDropUsesTheTargetSessionsForm)
     .then(testSkillMissingFromTargetHarnessFallsBackToPlainMention)

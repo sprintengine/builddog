@@ -342,7 +342,7 @@ function mbWindowHtml() {
   <div class="mb">
     <div class="mb-shadow"></div>
     <div class="mb-lid">
-      <div class="mb-screen ac" id="clone" data-mode="tokyo" data-scene="agents">${mbWindowHtml()}<div class="mb-co"></div><i class="mb-cursor"><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M3 2v15.5l4.2-3.6 2.6 6 2.9-1.3-2.6-5.9H16z" fill="#fff" stroke="#10101c" stroke-width="1.5" stroke-linejoin="round"/></svg></i></div>
+      <div class="mb-screen ac" id="clone" data-mode="builddog-dark" data-scene="agents">${mbWindowHtml()}<div class="mb-co"></div><i class="mb-cursor"><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M3 2v15.5l4.2-3.6 2.6 6 2.9-1.3-2.6-5.9H16z" fill="#fff" stroke="#0a0807" stroke-width="1.5" stroke-linejoin="round"/></svg></i></div>
       <i class="mb-notch"></i>
       <i class="mb-glare"></i>
     </div>

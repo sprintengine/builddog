@@ -31,10 +31,13 @@ import { copy } from '../../../../shared/copy'
 // With the sidebar hidden, the rail stays, and resting on Home brings the chat
 // list out beside it for a moment (sidebarHoverReveal.tsx).
 //
-// TWO glyphs at the top, and three at the foot:
+// TWO glyphs at the top, Dog's face under them while he is on, and three at
+// the foot:
 //   Home        — the chat (or New chat) in the main area, beside the chats.
 //   Extensions  — the Extensions page takes the main area, and the sidebar
 //                 keeps the chats (owner, 2026-12-04).
+//   Dog         — opens Dog's chat (dog/DogSidebarButton.tsx). It moved here
+//                 from the chat list's header (owner, 2026-12-11).
 //   The foot    — the update glyph (while an update waits, or failed),
 //                 Settings, and the account button, in that order.
 // Plugins left the rail because it is one of the things under Extensions.
@@ -159,6 +162,9 @@ type AppRailProps = {
   // The update glyph, Settings and the account stay at the rail's foot across
   // sections. Owned by the host; the rail only places them.
   accountSlot?: React.ReactNode
+  // Dog's button, under Extensions. Owned by the host, which knows how to
+  // select his chat; it draws nothing while Dog is off.
+  dogSlot?: React.ReactNode
   // The chat list is hidden: Home brings it out beside the rail while the
   // pointer rests on it or the keyboard is on it (sidebarHoverReveal.tsx).
   // Absent while the chat list shows.
@@ -258,6 +264,7 @@ export function AppRail({
   activeGlobalSurface,
   onOpenSurface,
   accountSlot,
+  dogSlot,
   homePeek,
   besideChat = false,
 }: AppRailProps) {
@@ -339,6 +346,7 @@ export function AppRail({
         >
           <ExtensionsGlyph className="icon-lg" />
         </RailGlyph>
+        {dogSlot}
       </div>
       <div className="flex-1" />
       {accountSlot}

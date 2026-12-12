@@ -9,10 +9,12 @@ import { allowMachinePartitions } from '../../browser/guest-policy'
 import { registerSshEnvironmentsIpc } from '../../ipc/ssh-environments-ipc'
 import { ContainerMachines } from '../container/container-machines'
 import { ChatContainers } from '../container/chat-containers'
+import { ContainerExtensions } from '../container/container-extensions'
+import { defaultUserModuleRoot } from '../../modules/user-module-registry'
+import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { containerPlacesNow } from '../container/container-places'
 import { startChatContainerRest, type ChatContainerRestDeps } from '../container/chat-container-rest'
-import { imageForSetUp, type ContainerImage } from '../container/container-image'
-import { detectAgentCliAvailability } from '../../cli-availability'
+import { containerImage, PUBLISHED_IMAGE_REPOSITORY, type ContainerImage } from '../container/container-image'
 import { listPluginRegistryEntries } from '../../plugin-registry-instance'
 import { channelForVersion } from '../../update-channel-store'
 import { readStudioEnv } from '../../../shared/studio-env'
@@ -55,6 +57,8 @@ export function createDesktopSsh(deps: {
   server?: ShellServerLink | null
   /** A machine's record went, whoever asked (environment-removals.ts decides what goes with it). */
   onMachineRemoved?(saved: SavedSshEnvironment): void
+  /** The shell's own client of the desktop's server, whose extensions a chat's container is given; null until it connects. */
+  desktopStudio?(): StudioClient | null
 }): DesktopSsh {
   // The first containers kept a sealed agent token and per-request receipts
   // here (one nightly only); neither is read any more, so neither is kept.
@@ -94,23 +98,11 @@ export function createDesktopSsh(deps: {
   })
   // Containers (docs/design/container-chats.md): each one a saved machine of
   // the list above, reached over `docker exec` on its host.
-  // The image a container gets: the agent CLIs set up on this computer (what
-  // Settings › Agents shows as installed), each by the command it runs, and
-  // this build's server as its last layers.
+  // The image a container gets: the base system and this build's server as
+  // its last layers. The agent CLIs are not in it (container-agents.ts).
   const agentImage = async (): Promise<ContainerImage> => {
-    const installed = await detectAgentCliAvailability().catch((error: unknown) => {
-      throw new Error(
-        copy.main.environments.ssh.desktopSsh.buildDogCouldNotTellWhich(
-          error instanceof Error ? error.message : String(error),
-        ),
-      )
-    })
     const tree = sshEnvironments.serverTree()
-    return imageForSetUp(
-      listPluginRegistryEntries(),
-      installed,
-      tree ? { version: deps.version, digest: tree.digest } : null,
-    )
+    return containerImage(tree ? { version: deps.version, digest: tree.digest } : null)
   }
   const hostLabel = (host: ContainerHost): string =>
     host.kind === 'local'
@@ -118,11 +110,37 @@ export function createDesktopSsh(deps: {
         ? copy.main.environments.ssh.desktopSsh.thisMac
         : copy.main.environments.ssh.desktopSsh.thisComputer
       : (sshEnvironments.get(host.machine)?.label ?? copy.main.environments.ssh.desktopSsh.thatSSHMachine)
+  // A development build may name volumes of its own for its containers, and take the agent cache's
+  // helper off the network, so that a test never touches the real caches.
+  const testVolumes = app.isPackaged ? undefined : readStudioEnv('SPRINTENGINE_TEST_CONTAINER_VOLUMES')?.trim()
+  const suffix = testVolumes && /^[a-z0-9-]{1,30}$/u.test(testVolumes) ? `-${testVolumes}` : null
   const containers = new ContainerMachines({
     machines: sshEnvironments,
     image: agentImage,
+    // A place pulls this build's image from where releases publish it, and builds it when there is none.
+    publishedImages: PUBLISHED_IMAGE_REPOSITORY,
+    agentEntries: () => listPluginRegistryEntries(),
+    ...(suffix
+      ? {
+          loginsVolume: `sprintengine-logins${suffix}`,
+          reposVolume: `sprintengine-repos${suffix}`,
+          agentsVolume: `sprintengine-agents${suffix}`,
+        }
+      : {}),
+    agentInstallNetwork: app.isPackaged
+      ? null
+      : readStudioEnv('SPRINTENGINE_TEST_AGENT_INSTALL_NETWORK')?.trim() || null,
     hostLabel,
     hasServer: () => sshEnvironments.hasServer(),
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
+    },
+  })
+  // The desktop's extensions, carried into each chat's container (container-extensions.ts).
+  const containerExtensions = new ContainerExtensions({
+    desktop: () => deps.desktopStudio?.() ?? null,
+    moduleRoot: defaultUserModuleRoot,
+    machines: sshEnvironments,
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
     },
@@ -132,9 +150,18 @@ export function createDesktopSsh(deps: {
     containers,
     machines: sshEnvironments,
     hostLabel,
+    extensions: containerExtensions,
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
     },
+  })
+  // Each time a chat's container is connected again, started after a rest or
+  // reached after a restart, it is brought to the desktop's extensions as they
+  // are now. One still being made is carried into by ChatContainers, before
+  // its chat starts.
+  sshEnvironments.onConnected((connection) => {
+    const saved = sshEnvironments.get(connection.id)
+    if (isChatContainer(saved) && !saved?.container?.provisioning) void containerExtensions.carry(connection.id)
   })
   registerSshEnvironmentsIpc(ipcMain, sshEnvironments, containers)
   // A chat's container is stopped while its chat rests, and started again when the chat is used.
@@ -144,6 +171,7 @@ export function createDesktopSsh(deps: {
     onConnected: (listener) => sshEnvironments.onConnected(listener),
     onUsed: (listener) => sshEnvironments.onChatContainerUsed(listener),
     stop: (id) => sshEnvironments.stopChatContainer(id),
+    disown: (id) => sshEnvironments.updateContainer(id, { chat: { workspaceId: null } }),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
     },
@@ -225,7 +253,11 @@ function serveSshToServer(
     const parsed = parseChatContainerRequest(params)
     // not-copy: The desktop's own server builds the request, so only a broken caller reaches this.
     if (!parsed.ok) throw new Error(`That is not a request for a chat's container (${parsed.reason}).`)
-    return chatContainers.create(parsed.request)
+    // Each step of its making is told to the server as it starts, for the client that asked.
+    const { commandId } = parsed.request
+    return chatContainers.create(parsed.request, (steps) =>
+      server.rpc.emit(SERVER_EVENTS.chatContainerSetup, { commandId, steps }),
+    )
   })
   server.rpc.handle(SHELL_METHODS.sshOpen, async (params) => {
     const { key, purpose } = (params ?? {}) as { key?: unknown; purpose?: unknown }

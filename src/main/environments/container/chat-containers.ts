@@ -9,6 +9,7 @@ import type {
 } from '../../../shared/containers'
 import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
 import { copy } from '../../../shared/copy'
+import { DEFAULT_AGENT_LAUNCH_CLI } from '../../../shared/launch-settings'
 
 // A chat's own container (docs/design/container-chats.md): made for one chat
 // when the server asks the shell for it (`SHELL_METHODS.chatContainerCreate`),
@@ -24,7 +25,9 @@ const SIGNED_OUT =
   /could not read Username|Authentication failed|terminal prompts disabled|Permission denied \(publickey\)/iu
 
 export type ChatContainersDeps = {
-  containers: { create(request: ContainerCreateRequest): Promise<ContainerCreateResult> }
+  containers: {
+    create(request: ContainerCreateRequest, options?: { onStep?(words: string): void }): Promise<ContainerCreateResult>
+  }
   machines: {
     get(id: string): SavedSshEnvironment | null
     updateContainer(id: string, patch: Partial<NonNullable<SavedSshEnvironment['container']>>): void
@@ -39,6 +42,8 @@ export type ChatContainersDeps = {
   }
   /** "this Mac", or an SSH machine's label. */
   hostLabel(host: ContainerHost): string
+  /** The desktop's extensions, carried into a container before its chat starts (container-extensions.ts). */
+  extensions?: { carry(id: string): Promise<void> }
   log?(message: string): void
 }
 
@@ -52,22 +57,36 @@ export class ChatContainers {
   /**
    * Make a container for a chat and start the chat in it. Anything that fails
    * once the container exists removes it again, so a chat that did not start
-   * leaves nothing behind.
+   * leaves nothing behind. `onSteps` is told every step taken so far, in
+   * words, each time that one starts, and a chat that started lists them.
    */
-  async create(request: ChatContainerRequest): Promise<ChatContainerAnswer> {
+  async create(request: ChatContainerRequest, onSteps?: (steps: string[]) => void): Promise<ChatContainerAnswer> {
     const where = this.deps.hostLabel(request.place)
-    const made = await this.deps.containers.create({
-      host: request.place,
-      label: copy.main.environments.container.chatContainers.containerOn(where),
-      clone: request.repository,
-      forChat: true,
-    })
+    const steps: string[] = []
+    const step = (words: string) => {
+      if (steps.at(-1) === words) return
+      steps.push(words)
+      onSteps?.([...steps])
+    }
+    const made = await this.deps.containers.create(
+      {
+        host: request.place,
+        label: copy.main.environments.container.chatContainers.containerOn(where),
+        clone: request.repository,
+        forChat: true,
+        // The agent that the chat starts on, which the server there defaults to Claude Code when none is named.
+        agent: request.chat.cli ?? DEFAULT_AGENT_LAUNCH_CLI,
+      },
+      { onStep: step },
+    )
     if (!made.ok) return { ok: false, code: 'conversation_start_failed', message: made.message }
     const id = made.id
     // Still being made until its chat is its owner: never listed meanwhile as a container that no chat owns.
     this.deps.machines.setPreparing?.(id, copy.main.environments.container.chatContainers.startingTheChat)
+    step(copy.main.environments.container.chatContainers.startingTheChat)
     try {
-      return await this.startChat(request, id, made, where)
+      const answer = await this.startChat(request, id, made, where)
+      return answer.ok ? { ...answer, setup: steps } : answer
     } finally {
       this.deps.machines.setPreparing?.(id, null)
     }
@@ -92,6 +111,8 @@ export class ChatContainers {
       )
     const owner = await this.deps.machines.ownerClient(id, STUDIO_CONVERSATION_CREATE_CAPABILITY)
     if (!owner.ok) return fail(owner.message)
+    // The chat starts with the desktop's extensions there; one that could not be carried does not stop it.
+    await this.deps.extensions?.carry(id)
     let created: Awaited<ReturnType<StudioClient['rpc']['conversation.create']>>
     try {
       created = await owner.client.rpc['conversation.create']({
@@ -108,7 +129,11 @@ export class ChatContainers {
       )
     }
     const conversation = created.conversation
-    this.deps.machines.updateContainer(id, { chat: { workspaceId: conversation.workspaceId } })
+    // The server that the chat was started on is written down with it: only that one can say that it is gone.
+    const environmentId = this.deps.machines.connection(id)?.environmentId ?? null
+    this.deps.machines.updateContainer(id, {
+      chat: { workspaceId: conversation.workspaceId, ...(environmentId ? { environmentId } : {}) },
+    })
     return {
       ok: true,
       conversation: {

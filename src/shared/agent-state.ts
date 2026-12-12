@@ -72,16 +72,7 @@ export type AgentConversationRuntime = {
 export type AgentStarter =
   | { kind: 'person' }
   | { kind: 'client'; clientId: string }
-  | {
-      kind: 'agent'
-      ceiling: CliPermissionPreset | null
-      /**
-       * Dog started it, himself or through an agent he started: it may not
-       * message him (`dog.message`), so that he and the agents under him
-       * cannot ping each other forever.
-       */
-      viaDog?: true
-    }
+  | { kind: 'agent'; ceiling: CliPermissionPreset | null }
   | { kind: 'nobody' }
 
 export type AgentState = {
@@ -226,11 +217,6 @@ export type AgentState = {
   // is set. Rides the registry, so a chat still pending when the app went away
   // comes back failed rather than waiting on an attempt that no longer exists.
   chatPendingWorktree?: { name: string; projectFolder: string; hostId?: ExecutionHostId; failure?: string }
-  // The Backlog item this agent was last handed (drag-drop or send-to-agent).
-  // Powers the top-right glyph on the agent terminal that navigates back to the
-  // item. Latest-wins: one ref per agent, mirroring the most-recent-wins
-  // fixed link id on the Backlog item side. Undefined when no item was handed.
-  backlogItemRef?: AgentBacklogItemRef
   // The module that started this chat through the module conversation
   // service. Only that module reaches it there (a chat without one is the
   // person's own, and no module's). Set once at launch and never edited, so it
@@ -244,7 +230,8 @@ export type AgentState = {
   // Who started it (`AgentStarter`). Set once at launch and never edited.
   startedBy?: AgentStarter
   // Dog's own chat (shared/dog.ts): the one the Studio opens for him and holds
-  // to his settings. Set once at launch and never edited.
+  // to his settings. Set at launch, and taken off when his model setting moves
+  // him to a new chat on another CLI (server/core/studio-dog.ts).
   dog?: true
   // The key the owning module opened this chat under (`openChat`'s
   // `dedupeKey`), so asking again focuses it instead of opening another. Set
@@ -255,14 +242,6 @@ export type AgentState = {
   // extension that made the schedule can tell its runs apart. Set once, at the
   // run's launch, and never edited.
   scheduledAgentTag?: string
-}
-
-type AgentBacklogItemRef = {
-  // Project-root-relative `backlog/...` path; the select key for reverse nav.
-  relativePath: string
-  // Item title, kept so the glyph's tooltip/accessible name needs no file read.
-  title: string
-  linkedAt: number
 }
 
 /**
@@ -334,7 +313,6 @@ export function defaultAgent(id: AgentId, name = id): AgentState {
     cliModel: undefined,
     cliPermissionPreset: DEFAULT_CLI_PERMISSION_PRESET,
     cliStartupPrompt: undefined,
-    backlogItemRef: undefined,
   }
 }
 

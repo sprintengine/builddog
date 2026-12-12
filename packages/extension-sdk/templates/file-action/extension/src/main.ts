@@ -1,28 +1,28 @@
 import {
-  getBacklogService,
+  getModuleStorage,
   type ExtensionCommandContext,
   type MainHost,
   type ModuleMethodParsed,
 } from '@builddog/extension-sdk'
 
-// extension.json declares the command "Add to Backlog" and puts it in the
-// Files tree's menu (`contributes.menus`, where "file"). The command has no
-// `action`, so running it calls this worker's method of the same name, an
+// extension.json declares the command "Remember these files" and puts it in
+// the Files tree's menu (`contributes.menus`, where "file"). The command has
+// no `action`, so running it calls this worker's method of the same name, an
 // `operate` method, with what it was picked on: the workspace and the paths,
-// relative to the workspace's folder. Writing the Backlog needs
-// "backlog:operate", of the extension and of whoever runs the command.
+// relative to the workspace's folder. The list is kept in the extension's own
+// storage, which needs "storage:own".
 
 export type FileMethods = {
-  'add-to-backlog': {
+  'remember-files': {
     access: 'operate'
-    params: AddRequest
-    result: { itemId: string }
+    params: RememberRequest
+    result: { count: number }
   }
 }
 
-export type AddRequest = { workspaceId: string; filePaths: string[] }
+export type RememberRequest = { workspaceId: string; filePaths: string[] }
 
-export function readAddRequest(value: unknown): ModuleMethodParsed<AddRequest> {
+export function readRememberRequest(value: unknown): ModuleMethodParsed<RememberRequest> {
   const context = (value ?? {}) as Partial<ExtensionCommandContext>
   if (typeof context.workspaceId !== 'string' || context.workspaceId === '') {
     return { ok: false, message: 'Run it from the Files tree.' }
@@ -34,24 +34,26 @@ export function readAddRequest(value: unknown): ModuleMethodParsed<AddRequest> {
   return { ok: true, params: { workspaceId: context.workspaceId, filePaths: paths } }
 }
 
-/** The item's title: the file, or how many. */
-export function itemTitle(paths: readonly string[]): string {
-  return paths.length === 1 ? `Look at ${paths[0]}` : `Look at ${paths.length} files`
+/** The list with the picked files added once each, in the order they were first picked. */
+export function remembered(before: readonly string[], picked: readonly string[]): string[] {
+  return [...new Set([...before, ...picked])]
 }
 
 export function activate(studio: MainHost): void {
+  const storage = getModuleStorage(studio)
   studio.registerMethods<FileMethods>({
-    'add-to-backlog': {
+    'remember-files': {
       access: 'operate',
-      params: readAddRequest,
+      params: readRememberRequest,
       handler: async (request) => {
-        const created = await getBacklogService(studio).create(request.workspaceId, {
-          title: itemTitle(request.filePaths).slice(0, 120),
-          body: request.filePaths.map((path) => `- \`${path}\``).join('\n'),
-        })
-        return created.ok
-          ? { ok: true, result: { itemId: created.id } }
-          : { ok: false, code: created.code, message: created.message }
+        const key = `files.${request.workspaceId}`
+        const stored = await storage.get({ key })
+        const before = stored.ok && stored.found && Array.isArray(stored.value) ? (stored.value as string[]) : []
+        const list = remembered(before, request.filePaths)
+        const saved = await storage.set({ key, value: list })
+        return saved.ok
+          ? { ok: true, result: { count: list.length } }
+          : { ok: false, code: saved.code, message: saved.message }
       },
     },
   })

@@ -358,6 +358,98 @@ test('a container whose logins cannot be readied is removed again, and says why'
   machines.shutdown()
 })
 
+test("a chat's agent is installed in the place's cache before its container starts, and an install that fails says so and makes nothing", async () => {
+  const helperSays = (said: string) =>
+    loggingDocker({
+      image: 'exit 0',
+      build: 'exit 0',
+      exec: 'exit 1',
+      run: `case "$*" in *--rm*) ${said} ;; *) exit 0 ;; esac`,
+    })
+  const failing = setup(helperSays('echo "npm error getaddrinfo EAI_AGAIN registry.npmjs.org" >&2; exit 3'))
+  const offline = new ContainerMachines({
+    machines: failing.machines,
+    image: async () => STAND_IN_IMAGE,
+    hostLabel: () => 'this Mac',
+  })
+  const refused = await offline.create({
+    host: { kind: 'local' },
+    label: 'chat',
+    clone: null,
+    forChat: true,
+    agent: 'codex',
+  })
+  assert.equal(
+    refused.ok ? '' : refused.message,
+    'Codex could not be installed for the containers on this Mac: npm error getaddrinfo EAI_AGAIN registry.npmjs.org. It will be tried again the next time that a chat starts it.',
+  )
+  const calls = readFileSync(join(failing.dir, 'calls'), 'utf8')
+  assert.match(
+    calls,
+    /run --rm .* -v sprintengine-agents:\/studio-agents sprintengine-studio-agent:0123456789ab sh -c/u,
+  )
+  assert.doesNotMatch(calls, / run -d /u, 'no container was started')
+  assert.equal(failing.machines.list().filter((entry) => entry.container).length, 0, 'no record')
+  failing.machines.shutdown()
+
+  // An agent with no Linux install is refused before anything is made.
+  const none = new ContainerMachines({
+    machines: failing.machines,
+    image: async () => STAND_IN_IMAGE,
+    hostLabel: () => 'this Mac',
+    agentEntries: () => [{ id: 'antigravity', displayName: 'Antigravity', binary: 'agy' }],
+  })
+  const noLinux = await none.create({
+    host: { kind: 'local' },
+    label: 'chat',
+    clone: null,
+    forChat: true,
+    agent: 'antigravity',
+  })
+  assert.equal(
+    noLinux.ok ? '' : noLinux.message,
+    'Antigravity has no Linux build BuildDog can install, so a container cannot run it.',
+  )
+
+  // Installed: then the container starts, with the cache mounted read-only, and its record says what it has.
+  const working = setup(helperSays('echo "@@agent installing"; echo "@@agent installed"'))
+  const online = new ContainerMachines({
+    machines: working.machines,
+    image: async () => STAND_IN_IMAGE,
+    hostLabel: () => 'this Mac',
+  })
+  const steps: string[] = []
+  await online.create(
+    { host: { kind: 'local' }, label: 'chat', clone: null, forChat: true, agent: 'codex' },
+    { onStep: (words) => steps.push(words) },
+  )
+  const made = readFileSync(join(working.dir, 'calls'), 'utf8')
+  assert.ok(made.indexOf(' run --rm ') < made.indexOf(' run -d '), 'installed before the container starts')
+  assert.match(made, / run -d .* -v sprintengine-agents:\/studio-agents:ro /u)
+  // Each step is said as it starts; the image is there already, so it is not one.
+  assert.deepEqual(steps.slice(0, 3), [
+    'Checking Docker on this Mac…',
+    'Installing Codex for the containers on this Mac…',
+    'Starting the container on this Mac…',
+  ])
+  working.machines.shutdown()
+
+  // An agent that the cache has already is found at once, and installing it is no step.
+  const cached = setup(helperSays('echo "@@agent present"'))
+  const quick = new ContainerMachines({
+    machines: cached.machines,
+    image: async () => STAND_IN_IMAGE,
+    hostLabel: () => 'this Mac',
+  })
+  const quickSteps: string[] = []
+  await quick.create(
+    { host: { kind: 'local' }, label: 'chat', clone: null, forChat: true, agent: 'codex' },
+    { onStep: (words) => quickSteps.push(words) },
+  )
+  assert.deepEqual(quickSteps.slice(0, 2), ['Checking Docker on this Mac…', 'Starting the container on this Mac…'])
+  cached.machines.shutdown()
+})
+
 test('which agents are set up cannot be told: no container is made, and New container says why', async () => {
   const { machines, dir } = setup(loggingDocker({ image: 'exit 0', build: 'exit 0', exec: 'exit 0' }))
   const containers = new ContainerMachines({

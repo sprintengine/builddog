@@ -756,8 +756,8 @@ test('designSystemConformance', async () => {
 
     // --- selection never borrows the hover fill ---------------------
     // Read from source for the same reason as the z rule above: the surfaces this
-    // polices are whole app screens (the file tree, the git graph, the Backlog
-    // list) that cannot be mounted here, and the rule is about the
+    // polices are whole app screens (the file tree, the git graph) that cannot
+    // be mounted here, and the rule is about the
     // literal a developer types.
     //
     // Selection answers "what did I pick?" and hover answers "what is the pointer
@@ -837,8 +837,8 @@ test('designSystemConformance', async () => {
 
       const offenders: string[] = []
       for (const path of sources) {
-        // Comments first: this file's own prose names both tokens, and so does
-        // the note above `backlogRowPaintClass`. Prose is not a class string.
+        // Comments first: this file's own prose names both tokens. Prose is not
+        // a class string.
         const code = readSourceWithCopy(path, 'utf8')
           .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' '))
           .replace(/(^|[^:])\/\/.*$/gm, '$1')
@@ -1304,7 +1304,6 @@ test('designSystemConformance', async () => {
     // onto the canon and then sat outside the guard is the exact shape this item
     // was called in to end.
     const MENU_SWEPT = [
-      'components/backlog',
       'components/ui',
       'components/workspace/AppTitleBar.tsx',
       'components/workspace/SidebarAccountBar.tsx',
@@ -1484,7 +1483,6 @@ test('designSystemConformance', async () => {
     // THESE files', and a tree-wide rule would be a repo-wide field sweep wearing
     // this item's name — asserting a convergence that did not happen.
     const SWEPT_FIELD_SURFACES = [
-      'components/panels/BacklogCreateDialog.tsx',
       'components/panels/ConnectorsPanel/CustomMcpServerForm.tsx',
       'components/panels/FileExplorer.tsx',
       'components/settings/ProjectKnowledgeList.tsx',

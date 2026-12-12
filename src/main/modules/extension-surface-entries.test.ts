@@ -154,7 +154,7 @@ test('an approved code-free extension is served with no entries', async () => {
         tier: 'declarative',
         permissions: undefined,
         main: undefined,
-        contributes: { commands: [{ id: 'backlog.toggle', title: 'Toggle backlog', action: 'panel.backlog.toggle' }] },
+        contributes: { commands: [{ id: 'git.toggle', title: 'Toggle Git', action: 'panel.git.toggle' }] },
       }),
       files: {},
     })

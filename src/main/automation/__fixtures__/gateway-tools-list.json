@@ -154,7 +154,7 @@
     },
     {
       "name": "conversation.create",
-      "sha256": "b9207fe14c097b4d905b60f4953cf0128aaeaaa120b1f309434e6cd367ba0bcd"
+      "sha256": "16949113df86f18052df3d4d534a9250c4e4c17b70ae4581f79acddb4dbf2664"
     },
     {
       "name": "conversation.settle",
@@ -314,11 +314,11 @@
     },
     {
       "name": "container.places",
-      "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
+      "sha256": "5fdc6d1e8b69503774ce46616c13403537dbf0f0be2809aafcd5f041b99d93f3"
     },
     {
       "name": "dog.message",
-      "sha256": "4a4e46530a939c53ec19a063095ba017c251b0fe346a0157c73c5e14b880a1fe"
+      "sha256": "35af94b03f77b2e80ec4b94bd5b930fca97953e954a3c6f6502402cd296ac558"
     },
     {
       "name": "agent.launch",
@@ -330,7 +330,7 @@
     },
     {
       "name": "terminal.list",
-      "sha256": "73e4b47ac5846201f85c6a78e919ffb39ebbee616a91c7873da058399fb9301e"
+      "sha256": "4fb93f2118f833e09bdfedf71d826bd2305111fa26223d178d6b0e4e90fe8f1e"
     },
     {
       "name": "terminal.read",
@@ -339,30 +339,6 @@
     {
       "name": "terminal.create",
       "sha256": "d7b71f5c6dff41c7ef7e51db3b52f8c5f753a464828b3bc0643abba77a8402e5"
-    },
-    {
-      "name": "backlog.list",
-      "sha256": "ff2e25c9e2a4a5c76cf7425bf9dcf673b200f8d2982bde8dc09f2ceb686aa0f7"
-    },
-    {
-      "name": "backlog.read",
-      "sha256": "2dcb766630dfa031942a509792f2e029c3c9512a1e510c653641f7f1bbae9377"
-    },
-    {
-      "name": "backlog.update",
-      "sha256": "415e69c58390c45b00a38ec4cdbfa5ba138a5124261831f00db3c5b85f6a966b"
-    },
-    {
-      "name": "backlog.repair",
-      "sha256": "e736a44b2a614bc7fccf4cf8a2d59df3321d84484b47a16d7ffe054c2dacdccf"
-    },
-    {
-      "name": "backlog.assign",
-      "sha256": "0d09ab7e224dd6d3b4bcfa500b9a5aedfa4c54809097f673088cc2d1edab3286"
-    },
-    {
-      "name": "backlog.work",
-      "sha256": "ef32987256e537ad60421e313310ef5b0316133be6de9a4d5ef0187f12c81525"
     },
     {
       "name": "marketplace.list",
@@ -406,7 +382,7 @@
     },
     {
       "name": "extension.create",
-      "sha256": "59a6eb66d02324d7fb1d9a4eb9c31b9e62dfb623a2eeaae9321e643f240416b9"
+      "sha256": "1c5590454a28aec31c0b96a208d609c232c42fca6d9886e12a5f9afbbfb4a722"
     },
     {
       "name": "extension.guide",
@@ -478,7 +454,7 @@
     },
     {
       "name": "tailnet.offer_pairing",
-      "sha256": "80f4982699e302f99d0c97c8016fcd3405418eb5d169ae82f75c8626878aaf26"
+      "sha256": "a02167effe04029a6ae52269ed1d306337da60dd7110e3e4214f7bc4adb6a3ef"
     },
     {
       "name": "tailnet.cancel_pairing",
@@ -490,7 +466,7 @@
     },
     {
       "name": "tailnet.approve_pair_request",
-      "sha256": "4049d518c233a162b9cb05e294674dccf39a9f78d5edb6badeb9cbcdd22287f0"
+      "sha256": "4150a74b46af443f1bf292639618a6ae46c417301701dcb97a2296ca6cc05ae5"
     },
     {
       "name": "tailnet.deny_pair_request",
@@ -656,7 +632,7 @@
     },
     {
       "name": "conversation.create",
-      "sha256": "b9207fe14c097b4d905b60f4953cf0128aaeaaa120b1f309434e6cd367ba0bcd"
+      "sha256": "16949113df86f18052df3d4d534a9250c4e4c17b70ae4581f79acddb4dbf2664"
     },
     {
       "name": "conversation.settle",
@@ -816,11 +792,11 @@
     },
     {
       "name": "container.places",
-      "sha256": "566a9cd45a9dd808d4543766bc4e174d42bd1a9b871a3e0e0ce811414fa0167d"
+      "sha256": "5fdc6d1e8b69503774ce46616c13403537dbf0f0be2809aafcd5f041b99d93f3"
     },
     {
       "name": "dog.message",
-      "sha256": "4a4e46530a939c53ec19a063095ba017c251b0fe346a0157c73c5e14b880a1fe"
+      "sha256": "35af94b03f77b2e80ec4b94bd5b930fca97953e954a3c6f6502402cd296ac558"
     },
     {
       "name": "agent.launch",
@@ -832,7 +808,7 @@
     },
     {
       "name": "terminal.list",
-      "sha256": "73e4b47ac5846201f85c6a78e919ffb39ebbee616a91c7873da058399fb9301e"
+      "sha256": "4fb93f2118f833e09bdfedf71d826bd2305111fa26223d178d6b0e4e90fe8f1e"
     },
     {
       "name": "terminal.read",
@@ -841,30 +817,6 @@
     {
       "name": "terminal.create",
       "sha256": "d7b71f5c6dff41c7ef7e51db3b52f8c5f753a464828b3bc0643abba77a8402e5"
-    },
-    {
-      "name": "backlog.list",
-      "sha256": "ff2e25c9e2a4a5c76cf7425bf9dcf673b200f8d2982bde8dc09f2ceb686aa0f7"
-    },
-    {
-      "name": "backlog.read",
-      "sha256": "2dcb766630dfa031942a509792f2e029c3c9512a1e510c653641f7f1bbae9377"
-    },
-    {
-      "name": "backlog.update",
-      "sha256": "415e69c58390c45b00a38ec4cdbfa5ba138a5124261831f00db3c5b85f6a966b"
-    },
-    {
-      "name": "backlog.repair",
-      "sha256": "e736a44b2a614bc7fccf4cf8a2d59df3321d84484b47a16d7ffe054c2dacdccf"
-    },
-    {
-      "name": "backlog.assign",
-      "sha256": "0d09ab7e224dd6d3b4bcfa500b9a5aedfa4c54809097f673088cc2d1edab3286"
-    },
-    {
-      "name": "backlog.work",
-      "sha256": "ef32987256e537ad60421e313310ef5b0316133be6de9a4d5ef0187f12c81525"
     },
     {
       "name": "marketplace.list",
@@ -908,7 +860,7 @@
     },
     {
       "name": "extension.create",
-      "sha256": "59a6eb66d02324d7fb1d9a4eb9c31b9e62dfb623a2eeaae9321e643f240416b9"
+      "sha256": "1c5590454a28aec31c0b96a208d609c232c42fca6d9886e12a5f9afbbfb4a722"
     },
     {
       "name": "extension.guide",
@@ -980,7 +932,7 @@
     },
     {
       "name": "tailnet.offer_pairing",
-      "sha256": "80f4982699e302f99d0c97c8016fcd3405418eb5d169ae82f75c8626878aaf26"
+      "sha256": "a02167effe04029a6ae52269ed1d306337da60dd7110e3e4214f7bc4adb6a3ef"
     },
     {
       "name": "tailnet.cancel_pairing",
@@ -992,7 +944,7 @@
     },
     {
       "name": "tailnet.approve_pair_request",
-      "sha256": "4049d518c233a162b9cb05e294674dccf39a9f78d5edb6badeb9cbcdd22287f0"
+      "sha256": "4150a74b46af443f1bf292639618a6ae46c417301701dcb97a2296ca6cc05ae5"
     },
     {
       "name": "tailnet.deny_pair_request",
@@ -1039,14 +991,6 @@
     {
       "name": "agent.status",
       "sha256": "5b945502be77364d361f23f39f156dc6eabda0029062a4b7937967540f756595"
-    },
-    {
-      "name": "backlog.list",
-      "sha256": "ff2e25c9e2a4a5c76cf7425bf9dcf673b200f8d2982bde8dc09f2ceb686aa0f7"
-    },
-    {
-      "name": "backlog.read",
-      "sha256": "2dcb766630dfa031942a509792f2e029c3c9512a1e510c653641f7f1bbae9377"
     },
     {
       "name": "marketplace.list",

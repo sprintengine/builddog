@@ -129,9 +129,9 @@ test('studio-plugin', async () => {
         `${relative.join('/')} is missing from the bundled plugin`,
       )
     }
-    // No skills: the area skills were retired on 2026-12-06, and what a prompt
-    // invokes (`backlog`) is `builtin-skills.ts`'s, handed only to the launch
-    // that invokes it.
+    // No skills: the area skills were retired on 2026-12-06, and a built-in
+    // skill that a prompt invokes is `builtin-skills.ts`'s, handed only to the
+    // launch that invokes it.
     assert.equal(existsSync(join(read.template.pluginDir, 'skills')), false, 'the plugin ships no skills')
   }
 

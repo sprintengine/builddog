@@ -1,0 +1,23 @@
+# The secrets scan of BuildDog's published container image
+# (scripts/release/container-image.mjs scan): gitleaks's own rules, with two
+# files allowed by their exact paths. Both are public C headers from the base
+# image, and in each the generic key rule takes an ordinary identifier for a
+# key:
+#
+# - Perl's cop.h, from Debian's perl package, at a line of its documentation
+#   markup (`=for apidoc Amnh||...`);
+# - V8's v8-internal.h, from the Node base image, at `kApiTaggedSize`.
+#
+# Add a path here only for a file that the base image or a Debian package
+# ships, with the reason, never for a file of BuildDog's own. The scan
+# unpacks the image under /tmp/scan.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public C headers from Debian's perl package and the Node base image"
+paths = [
+  '''^/tmp/scan/usr/lib/[a-z0-9_]+-linux-gnu/perl/5\.[0-9.]+/CORE/cop\.h$''',
+  '''^/tmp/scan/usr/local/include/node/v8-internal\.h$''',
+]

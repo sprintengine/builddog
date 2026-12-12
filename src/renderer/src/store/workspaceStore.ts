@@ -17,7 +17,6 @@ import {
 import { renamePendingAgentReveals, requestAgentReveal } from '../utils/pendingAgentReveals'
 import type {
   Workspace,
-  WorkspaceBacklogState,
   WorkspaceGitPanelState,
   WorkspaceId,
   WorkspaceWindowId,
@@ -71,11 +70,7 @@ import {
 } from './slices/settingsSlice'
 import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
 import { clampWorkspaceAsideWidth } from '../components/workspace/workspaceAsideWidth'
-import {
-  adoptLegacyBacklogTab,
-  createWorkspacePaneSlice,
-  type WorkspacePaneSliceActions,
-} from './slices/workspacePaneSlice'
+import { createWorkspacePaneSlice, type WorkspacePaneSliceActions } from './slices/workspacePaneSlice'
 import { createFocusedAgentSlice, type FocusedAgentSlice } from './slices/focusedAgentSlice'
 import {
   createWorkspacesSlice,
@@ -428,7 +423,6 @@ export interface WorkspaceStore
   setFileExplorerExpandedPaths: (id: WorkspaceId, expandedPaths: string[]) => void
   setFileExplorerFolderRole: (id: WorkspaceId, folderPath: string, role: WorkspaceFolderRole | null) => void
   setFileExplorerSelectedPath: (id: WorkspaceId, selectedPath: string | null) => void
-  setBacklogViewState: (id: WorkspaceId, patch: Partial<WorkspaceBacklogState>) => void
   setGitPanelState: (id: WorkspaceId, patch: Partial<Omit<WorkspaceGitPanelState, 'commitDraftsByScopeId'>>) => void
   /** Remember which agent this workspace is on — the Diff surfaces' default
    *  changelist (agent changelists). See workspacesSlice. */
@@ -1217,7 +1211,7 @@ syncTerminalPolicyToStudio()
 
 // Adopt main's registry wholesale. This is the mirror's seed at start and its
 // recovery after a sequence gap. Presentation state the renderer still owns
-// (open editor files, the file-explorer/backlog/git panel view) is preserved
+// (open editor files, the file-explorer and git panel view) is preserved
 // per workspace: main strips those fields on write, so taking the snapshot
 // verbatim would blank the panels of every workspace on every resync.
 function adoptRegistrySnapshot(snapshot: import('../../../shared/workspace-sync').WorkspaceSyncSnapshot): void {
@@ -1264,18 +1258,13 @@ function adoptRegistrySnapshot(snapshot: import('../../../shared/workspace-sync'
         {
           ...incoming,
           // The pane record is window-owned view state: a snapshot must not
-          // blank it. Main's layout can still dock the Backlog rail (store
-          // v74) while this window already has a pane: the heal above seeded
-          // a pane from the raw layout that the existing record would now
-          // discard, so adopt the rail into the pane we keep instead.
-          paneState: existing.paneState
-            ? adoptLegacyBacklogTab(raw.layoutModel, existing.paneState)
-            : incoming.paneState,
+          // blank it.
+          paneState: existing.paneState ?? incoming.paneState,
           // A module's own cache in the state bag, which main keeps only
           // partly.
           moduleState: existing.moduleState ?? incoming.moduleState,
         },
-        // Open files and the Files, Backlog and Git panels' view are this
+        // Open files and the Files and Git panels' view are this
         // window's, by view: main never keeps them.
         existing,
       )

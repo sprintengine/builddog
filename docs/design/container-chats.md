@@ -107,22 +107,26 @@ offered when that folder is a git repository. Code:
 A container is made for a chat (`ContainerMachines.create`, asked by
 `ChatContainers`). Then BuildDog:
 
-1. builds the image on that machine if it is not there yet (below);
-2. saves the container as a machine (`SavedSshEnvironment.container` in
+1. gets the image onto that machine if it is not there yet: pulls this
+   build's image from where releases publish it, or builds it there when it
+   cannot be pulled (The image, below);
+2. installs the chat's agent CLI in the place's agent cache when the cache
+   lacks it (The agent cache, below);
+3. saves the container as a machine (`SavedSshEnvironment.container` in
    `userData/ssh-environments.json`) before Docker is asked to start it, so a
    making that is cut short is still listed and can be deleted;
-3. starts it: `docker run -d --init --cap-drop ALL --security-opt
+4. starts it: `docker run -d --init --cap-drop ALL --security-opt
 no-new-privileges`, as the image's unprivileged `node` user, on Docker's
    default network (full network), labelled `sprintengine.studio.container=1`,
    with the container's own home on a volume (`sprintengine-<id>-home` at
    `/home/node`), the machine's logins (below), and the machine's repository
-   cache, read-only (below);
-4. connects BuildDog's server in it, which the image already carries (an
+   cache and agent cache, both read-only (below);
+5. connects BuildDog's server in it, which the image already carries (an
    older container's server is installed first, as for an SSH machine);
-5. clones the repository, if one was given, through the repository cache.
+6. clones the repository, if one was given, through the repository cache.
 
-If any step after the start fails, the container and its home volume are
-removed again.
+If the agent's install fails, nothing is started. If any step after the start
+fails, the container and its home volume are removed again.
 
 The container is kept on the Docker context it was made under (`docker
 context show` then), and that context is named on every later call. A
@@ -202,30 +206,19 @@ fails for want of a GitHub sign-in points to that button.
 
 ## The image
 
-Written by BuildDog (`container/container-image.ts`) from the agent CLIs set
-up on this computer (what Settings › Agents shows as installed), and built on
-the container's host. A base layer (Node 22 pinned by digest, git, ripgrep,
-and the GitHub CLI checked against its published digest), then one layer per
-agent in a fixed order, so a changed set rebuilds only from its first
-difference. Claude Code, Codex, OpenCode and Grok are npm packages at the
-versions this build of BuildDog pins. Claude Code's version is not a pin of
-its own: it is the one that the Agent SDK in this build names as its pair
-(`claudeCodeVersion` in the SDK's package). The server in the container
-drives Claude Code through that SDK, and the SDK ends a session with a Claude
-Code older than it expects, so an image with its own pin would stop every
-chat once the SDK moved past it. An SDK update changes the Dockerfile, and so
-the tag, and the next container on each host gets a new image with no step
-by hand. Cursor, Kimi Code and Muse install only
-with their own scripts, which take the newest build when the image is built.
-Each script installs under `/opt`, outside
-the home volume, which a new image would never reach. An agent with no Linux
-build at all is left out and said so. The image is tagged by a digest of its
-Dockerfile, so a changed set builds a new one and an unchanged one is reused. Containers that are made together at one place share one build of the image. When which agents
-are set up cannot be told (a check failed, or a CLI was being updated), no
-image is worked out and the chat's start says why, rather than build one of
-a guess.
+Written by BuildDog (`container/container-image.ts`), published with each
+release and each nightly, and built on the container's host only when it was
+never published (Published images, below). It is slim: a base layer (Node 22 pinned by digest, git,
+ripgrep, and the GitHub CLI checked against its published digest), then
+BuildDog's server (below), and no agent CLI (owner ruling 2026-12-11). The
+image is tagged by a digest of its Dockerfile, which does not depend on which
+agents are set up on this computer, so it changes only with the base or with
+the app's version, and an unchanged one is reused. Containers that are made
+together at one place share one pull or build of the image. Until 2026-12-11 the
+image held every agent CLI that the person had set up, one layer each; one
+with six agents was about 3.8 GB and took four minutes to build.
 
-**BuildDog's server is the image's last layers.** After the agents come the
+**BuildDog's server is the image's last layers.** After the base come the
 pinned Node, then this version's server tree, each copied into
 `/opt/sprintengine-studio` (owned by the agent's user, as an SSH machine's
 install directory is; outside the home volume, which would hide it), and then
@@ -250,10 +243,171 @@ keeps its install in its home, as before. After an app update, a container's
 server is installed again in the image's folder, as on an SSH machine, until
 the container is rebuilt.
 
-A container made before the set or a version changed keeps its image. A chat's
+### Published images
+
+Each release and each nightly publishes the image to the GitHub container
+registry, as `ghcr.io/sprintengine/builddog-container` (owner ruling
+2026-12-11), so that a place pulls it and builds nothing. A place that has
+no build tool, or a managed container provider where nothing can be built,
+can then make containers too. The image is public, like the repository.
+
+**The tag.** The published image has the tag that the app works out for
+itself, the digest of the Dockerfile, which names the server's version and the
+digest of its tree. So an app looks for exactly the image that holds its own
+server, with no name recorded in the build and nothing to keep in step: the
+desktop and the container's server speak a versioned protocol, and any other
+server in the image would be a different tag. A nightly and the stable
+promoted from it carry different versions, so each has its own image. The
+image's version is a second tag, for people (`:0.5.0-nightly.20261211.42`);
+the app never reads it.
+
+For that tag to match, the installers and the image must carry the same server
+tree, byte for byte. A tree built on each runner would not: its build time
+differs, and on Windows its line endings too. So the release builds the tree
+once (`server-tree` in `.github/workflows/release.yml`) and hands it to every
+package leg and to the image's job. Each package leg checks that its copy
+names the image that the release publishes.
+
+**Honest.** The image is built from the app's own recipe and the build
+context that the app itself sends a place, by
+`scripts/release/container-image.mjs`, so there is one recipe. The recipe's
+last step runs the server's `--version` and fails the build unless it says the
+version that the Dockerfile names. The image carries a label with the full
+digest of its recipe (`sprintengine.studio.recipe`), and a place uses a pulled
+image only when that label is the digest that its build works out. One pushed
+under the wrong tag is removed again and never used.
+
+**Pull first, build as the fallback.** When the image is not at a place, the
+shell pulls `<published repository>:<tag>` there (`pullImageScript` in
+`container/container-scripts.ts`), keeps it under the image's own local tag
+(`sprintengine-studio-agent:<tag>`), and removes the published name, so that
+everything after treats it as an image built there. When the pull does not
+give this build's image, for whatever reason, the image is built there as
+before, and the log says why:
+
+- a development build, whose tree was never published: the registry has no
+  such tag;
+- a build whose release did not publish its image (an older commit promoted,
+  or a push that failed);
+- no network, or a registry that refuses (a package that is not public yet,
+  a place behind a proxy);
+- an image whose recipe label is not this build's;
+- a pull that has not finished in ten minutes.
+
+A failed pull never fails the chat by itself. The chat's setup steps say which
+is happening: "Downloading BuildDog's container image to this Mac…", and,
+when that did not work, "Building BuildDog's container image on this Mac…"
+after it. A place that has the image already does neither. Docker pulls the
+image for its own architecture: both `linux/amd64` and `linux/arm64` are
+published. A container made from an image that was built at its place keeps
+working as it did, since the two are the same image under the same tag.
+
+**Nothing secret in it** (the owner's condition, 2026-12-11). Only the release
+workflow pushes, with its own token and `packages: write` on that one job, and
+it signs in to the registry only after the build and the scan. The build is
+given no build arguments, no secrets and no credentials, only the context that
+the app sends a place, and Docker's default record of the build is turned off,
+since it would name the run and the checks would not have read it. Before the
+push, the job checks each architecture's image, and pushes nothing if either
+finds anything. The release itself does not wait for the image, which leans on
+outside services that the installers do not need: an app whose image is not
+there builds its own. The server tree, which the installers carry too, is
+checked by the second of these when it is built, and that does stop the
+release:
+
+- a secrets scan (gitleaks, pinned by digest, with no network) of the image's
+  whole filesystem, and of its configuration, labels, environment and
+  history (`docker image inspect`, `docker history --no-trunc`). Two public C
+  headers of the base image are allowed by their exact paths
+  (`scripts/release/image-gitleaks.toml`), because the generic key rule takes
+  an identifier in each for a key;
+- `scripts/release/check-image-layers.mjs` on BuildDog's own layers, the ones
+  after the base: no home-directory path, nothing of the build machine (its
+  home, its checkout's path, its host name, the runner's folders), no email
+  address, no tailnet name and no private key or token, and nothing but the
+  server tree and its Node, so no `.env`, `.git`, `.npmrc`, source map or
+  stray file. What it finds is printed masked, since the log is public too.
+
+CI runs the same build and scan on every pull request, for the runner's
+architecture, so that a leak into the server tree fails its pull request
+rather than a nightly.
+
+A container made before an app update keeps its image. One made from an older
+image that holds its agents keeps working as it is, with those agents. A chat's
 own container is made on the image of its day and goes with its chat. A
 container made by hand was offered **Rebuild** until 2026-12-09; nothing
 makes one again now.
+
+## The agent cache
+
+The image holds no agent CLI (owner ruling 2026-12-11). One Docker volume for
+each Docker host, `sprintengine-agents` (labelled `sprintengine.studio.agents=1`),
+holds the agent CLIs that chats there have needed
+(`container/container-agents.ts`). It is never removed with a container.
+
+**Keys.** A CLI at one version for one chip architecture is installed once at
+a place, under its key:
+
+- an npm CLI (Claude Code, Codex, OpenCode, Grok) by the version that this
+  build pins, `codex-0.169.0-arm64`. Claude Code's version is still the one
+  that the Agent SDK names. An app update that moves a pin installs the new
+  version beside the old, the next time that a chat at the place needs it,
+  and a container made before the update keeps its own;
+- a CLI that installs only with its own script (Cursor, Kimi Code, Muse) by a
+  digest of its script, `cursor-script-<digest>-arm64`. The script takes its
+  newest build when it is first installed at a place, and that build is kept
+  there: it is installed again only when this build changes the script. This
+  is what the image did before, whose script layers came from Docker's build
+  cache once built.
+
+**Where a container finds them.** The image has a link in `/usr/local/bin` for
+each agent, at the key that this build pins for the image's own architecture
+(`ln -s /studio-agents/<key>/bin/codex /usr/local/bin/codex`). Until the agent
+is installed at that place the link leads nowhere, and the CLI is simply not
+there. `/usr/local/bin` is on every PATH in the container, a login shell's too,
+so BuildDog's server, an agent and a terminal all find the same commands, and
+nothing has to set PATH. A container sees each version that its own image
+names, so an install of a newer pin never changes what an older container runs.
+
+**Installing one.** A chat container mounts the cache read-only, so an agent in
+one container cannot change what another container runs. Installs are made by
+a short-lived helper made like the repository cache's: BuildDog's label, every
+capability dropped, the agent's user, the container's own image (so it is on
+the host already, and its architecture is the one that its links name), and
+the cache mounted writable (`installAgentScript` in
+`container/container-scripts.ts`). It mounts nothing else: no logins, no
+repository cache. Two installs of one agent take turns on its lock
+(`.<key>.lock`, `flock`), as two fetches into one mirror do, so two chats that
+need the same agent at once install it once and the second waits for the
+first. The install is made in `.store/<key>`, which is its final place, since
+a script writes absolute links into its own folder; the key's own name is a
+link to it, made by a rename only once the install is whole and its command is
+there. An install that fails or is cut short is never under its key, so no
+container trusts it, and the next install removes it and starts again.
+
+**When.** A chat that starts in a fresh container has its agent installed
+first, and only that one, between the image and the container's start. A
+second agent on another CLI, started in the pane's "+" of a chat whose
+container is already running, is installed when its chat view finds that the
+container's server lacks the CLI: the view says "Installing Codex for this
+chat's container…" with the working mark while main installs it
+(`containers.installAgent`, through `SSH_ENV_CHANNELS.containerInstallAgent`),
+then main asks the container's server to look for the CLI again
+(`cliRuntimes.detect`), and the agent starts. The running container sees the
+cache's new entry because it is a mounted volume. A container made before the
+agent cache (whose image holds its agents) is not given one: its chat says
+that the agent is not in its image.
+
+An agent with no Linux install is refused when a chat starts on it, in the
+same words as before. An install that fails (no network, the source is down)
+fails the chat's start with a sentence that names the agent and says that it
+will be tried again the next time that a chat starts it.
+
+**No Clear for the agent cache.** The repository cache's Clear is safe because
+each clone is a full copy. An agent CLI is run from the cache itself, so
+clearing it would pull the files out from under every agent that runs in a
+container at that place. Nothing offers it, and a person who wants it gone
+removes the volume with Docker once no chat container there runs.
 
 ## The repository cache
 
@@ -343,6 +497,26 @@ host has no GitHub sign-in, the failure says so and says where to sign in. A
 project with no `origin` remote is refused in words. When anything after the container is made fails,
 the container is removed again.
 
+**Setting up, in the chat.** While the container is made, the chat says what
+is happening, one step at a time, as each step starts. The steps are the real
+ones that the shell takes, as `ContainerMachines.create` and `ChatContainers`
+report them: checking Docker, downloading the image and, when that did not
+work, building it (only when the place lacks it), installing the chat's agent (only when the agent cache lacks it, and named),
+starting the container, starting BuildDog's server in it, cloning the
+project, and starting the chat. The shell tells its server each step under
+the create's command id (`chat-containers.setup`), and the server pushes the
+steps so far to the client that sent that create
+(`conversation.containerSetup`, capability `chat-container-setup`). New chat
+on the desktop shows them in the space above the box, where the greeting was:
+the steps that are done, quiet, above the one under way, which wears the
+working mark. Its first line is said the moment that Enter is pressed, and
+the send button stays busy until the chat opens, so a second Enter is seen to
+be under way. A making that fails says why in the same place, as a sentence,
+after the steps that it took, and the words stay in the box. The phone shows
+the same lines above its box. An agent's `conversation.create` answer lists
+the steps under `container.setup`. A desktop before this capability sends no
+steps, and a client says only that the chat is starting.
+
 **The records.** The container's record names its chat
 (`SavedContainer.chat.workspaceId`), and says when it is stopped. The chat
 names its container by where it runs: its route is the container's
@@ -369,6 +543,46 @@ make it attach to a dead socket, and the chat would not start again. After a rel
 copy, which is read only, so its banner offers Start. A start that fails is
 said. A person's own Connect, or a sign-in, starts it too.
 
+**Extensions.** The container's server hosts its own extensions, as every
+server does, and it is given the desktop's: every installed extension that is
+switched on at the desktop, and that the person approved there or that needs
+no approval (`src/main/environments/container/container-extensions.ts`).
+Nothing is managed for one container on its own, and Settings does not list
+containers. The shell sends the files when it makes the container, before
+the chat starts, and again each time that it connects to the container, which
+is each time that the container starts after a rest. It sends only what the
+container lacks or holds otherwise than the desktop, judged by fingerprint and
+version, so a start after a rest sends nothing when nothing changed. A
+container is a remote machine that the app starts first (owner ruling
+2026-12-11), so the files travel over the shell's own connection to the
+container's server, as an archive of each extension's folder
+(`extension-upload` in `docs/compatibility.md`), and nothing of it needs
+`docker exec`. The container's own server unpacks each archive into a folder
+of its own, installs it through its owner's `extension.install`, and removes
+that folder, so that it digests the files itself. A container whose server is
+too old to take an archive is the one exception: its files are still copied in
+through `docker exec` and installed from that folder, for that container only.
+The shell then approves each one there with
+`extension.approve` only when the fingerprint that the container's server
+worked out is the one that the person approved at the desktop, so the
+approval stays bound to those files. A file changed inside the container
+makes the extension wait there, and it runs again once the next start has
+copied the approved files back. An extension that the desktop switched off,
+or that waits there for an approval again, is switched off in the container,
+so that what it stored in the chat is kept for when it comes back. One that
+the desktop uninstalled is uninstalled in the container too, with what it
+stored there. Development folders
+are not carried. The container's server installs a folder under the `local`
+publisher, so an extension that came from a catalogue has its id there under
+`local`, and one whose id only BuildDog's own catalogue may install is not
+carried. A chat that is open while the desktop's extensions change keeps what
+its container has until the container next starts. A pane's "+" menu offers
+the surface panels of the extensions that are switched on in the chat's
+container, and reads them again when they change there. An extension that cannot
+run in the container fails there as a failing extension fails on any server,
+and the chat starts all the same. A paired desktop and the phone read the
+container's own server, so they see the same extensions there.
+
 **Deleting.** Deleting the chat removes its container and its home volume.
 It uses the question that settled chats' worktrees already use: one dialog
 that says what would be lost, then Delete or Cancel. For a container that is
@@ -380,7 +594,13 @@ chat has started in it. Until then the container is marked as being made, so
 it is never taken for one that nothing owns. A container that was being made
 for a chat when BuildDog quit or crashed is left with no owner. So is one
 whose chat started just before a crash, before the record named it, and that
-one may hold the chat's work. So these are never removed on their own. Each is
+one may hold the chat's work. A chat can also be deleted from a paired desktop
+or the phone, which reach only the chat, through the container's own server.
+When that server answers the rest check and no longer lists the chat, the
+record forgets its chat and the container is stopped. Only the server that the
+chat was started on counts (the record keeps its environment id), and a server
+that does not answer, a resting container or a settled chat changes nothing.
+So these are never removed on their own. Each is
 listed in Settings › Machines › Containers, after the places, with Delete,
 which first says what would be lost, as Delete container does
 (`unownedChatContainers` in `shared/containers.ts`).
@@ -533,8 +753,8 @@ desktop's server sends it through the same request that New chat and the
 phone make (`chat-container-requests.ts`), so the chat owns its container,
 which rests and starts again as every chat's container does. The tool's
 description says that each call makes a new container, and that the first
-container at a place can take several minutes, because the image is built
-there first. The answer carries the chat's address,
+container at a place can take several minutes, because the image is downloaded
+or built there first. The answer carries the chat's address,
 `<environmentId>:<workspaceId>`, which the other conversation tools take as
 `chat`. The calling agent is not told when the chat's turn ends, because
 this desktop does not hear that chat's events. It follows the chat with
@@ -600,6 +820,10 @@ on (`desktop-server.ts`). When they are off, the tool says so.
   Every container on that host mounts it, so an agent in any of them can read
   and change all of it (and send it anywhere: the network is full), and it
   stays when a container is deleted. Delete says so.
+- **Inside, read-only:** the host's agent cache, so no container can change
+  the agent CLIs that another container runs. Only the helper that installs
+  an agent writes to it, from npm or the CLI's own script over the network,
+  with nothing else mounted.
 - **Inside, read-only:** the host's repository cache, so an agent in any
   container on that host can read every repository that a container there has
   cloned. It could already fetch each of them with the shared logins. An
@@ -614,9 +838,15 @@ on (`desktop-server.ts`). When they are off, the tool says so.
 - **BuildDog's server** sits in the image's `/opt/sprintengine-studio`, owned
   by the agent's user, as it was in the home before. This is no change: the
   agent could already change its own container's server (the known gap below).
+- **The published image:** a place trusts the GitHub container registry of
+  BuildDog's own organisation for the image, as an installed app trusts the
+  same organisation's releases for its updates. A pulled image is used only
+  when its recipe label is the recipe that the app works out, which catches a
+  mistake, not an attacker who can push there. The registry sees which places
+  pull which build's image, as the releases page sees downloads.
 - **A chat's own container:** any client allowed to start a chat
   (`conversation:create`) can now cause the desktop to make a container,
-  build the image there and clone the project from its remote, at this
+  pull or build the image there and clone the project from its remote, at this
   computer or at a connected SSH machine. It is held to the same ceiling as
   any chat it starts. Nothing new reaches the container: it gets the same
   logins volume and cache as one a person makes. An agent on this desktop
@@ -641,6 +871,13 @@ on (`desktop-server.ts`). When they are off, the tool says so.
   gets. An agent in the container can drive that container's server (the
   known gap below), so it can see what a carried device does there, as it
   can see the chat itself.
+- **The desktop's extensions in a chat's container:** each runs there with
+  the access that the person approved at the desktop, without being asked
+  again, because the container is made by the person's own desktop for the
+  person's own chat. A worker there reaches the container only: its clone,
+  the logins volume and the network, never the desktop's own files. Its
+  approval covers only the files that were approved, which the container's
+  server checks as any server does.
 - **Known gap:** the agent and BuildDog's server run as the same user, so an
   agent can drive its own container's server. The desktop already holds that
   server to what it holds an SSH machine's server to.

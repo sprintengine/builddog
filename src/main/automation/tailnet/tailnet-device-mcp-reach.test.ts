@@ -2,7 +2,7 @@ import { removeTestFolder, testDatabaseAt } from '../../../../tests/studio-datab
 import { createStudioWorkspaceList } from '../../../server/workspaces/studio-workspace-list'
 import { createStudioWorkspaceReads } from '../../../server/workspaces/studio-workspace-reads'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,7 +17,6 @@ import type { EnvironmentClients } from '../../../shared/environment-clients'
 import type { McpToolRegistration } from '../../../shared/modules/mcp-tools'
 import { TAILNET_SCOPES, tailnetDevicePrincipal, type TailnetScope } from '../../../shared/tailnet'
 import type { WorkspaceSyncSnapshot } from '../../../shared/workspace-sync'
-import { readBacklogItem } from '../../backlog-service'
 import type { ConversationLaunchRequest } from '../../conversation-launch-service'
 import { createWorktreePoolTools } from '../../worktree-pool/worktree-pool-tools'
 import { createAutomationTools, createExtensionReadTools, type AutomationBackends } from '../automation-tools'
@@ -68,8 +67,6 @@ const READ = ['workspace:read', 'workspace:operate'] as const
 const OPERATE = ['workspace:operate'] as const
 const CHAT_READ = ['conversation:read', 'conversation:operate'] as const
 const CHAT_OPERATE = ['conversation:operate'] as const
-const BACKLOG_READ = ['backlog:read', 'backlog:operate'] as const
-const BACKLOG_OPERATE = ['backlog:operate'] as const
 
 const DEVICE_TOOLS: Readonly<Record<string, typeof LOCAL | readonly TailnetScope[]>> = {
   // This machine's workspaces and CLIs. A device sees only this machine's own
@@ -87,14 +84,6 @@ const DEVICE_TOOLS: Readonly<Record<string, typeof LOCAL | readonly TailnetScope
   'extension.list': READ,
   'extension.status': READ,
   'marketplace.list': READ,
-
-  // The projects' backlogs, on the pairing's own backlog scopes; a
-  // `projectRoot` only inside a project open here.
-  'backlog.list': BACKLOG_READ,
-  'backlog.read': BACKLOG_READ,
-  'backlog.update': BACKLOG_OPERATE,
-  'backlog.repair': BACKLOG_OPERATE,
-  'backlog.assign': BACKLOG_OPERATE,
 
   // Starting a chat, on this machine only: a workspace another environment
   // holds is refused before any connection to it is chosen. Moving one, only
@@ -122,7 +111,6 @@ const DEVICE_TOOLS: Readonly<Record<string, typeof LOCAL | readonly TailnetScope
   'agent.launch': LOCAL,
   'conversation.compact': LOCAL,
   'file.view': LOCAL,
-  'backlog.work': LOCAL,
   'terminal.list': LOCAL,
   'terminal.read': LOCAL,
   'terminal.create': LOCAL,
@@ -351,7 +339,6 @@ async function startListener() {
   }
   const launchedHere: ConversationLaunchRequest[] = []
   const created: Array<string | undefined> = []
-  const backlogRoots: string[] = []
   const moved: string[] = []
   const backends = new Proxy(
     {
@@ -377,11 +364,6 @@ async function startListener() {
           result: { workspace: { id: 'w-new', name: 'new', mode: 'agents', folderPath: input.folderPath, agents: {} } },
         }
       },
-      listBacklogItems: async (workspaceRoot: string) => {
-        backlogRoots.push(workspaceRoot)
-        return { ok: true, items: [] }
-      },
-      readBacklogItem,
     },
     { get: (target, key) => (key in target ? target[key as keyof typeof target] : undefined) },
   ) as unknown as AutomationBackends & WorkspaceToolsDeps
@@ -517,14 +499,13 @@ async function startListener() {
     reached,
     launchedHere,
     created,
-    backlogRoots,
     moved,
     paneReached,
     devices,
     // A device paired with every family but not as the owner's own, one
     // paired Read only, and one paired the standard way, the owner's own.
     ...callsAs(await pair(FAMILY_SCOPES, 'android-phone')),
-    readOnly: callsAs(await pair(['workspace:read', 'backlog:read', 'conversation:read'], 'desk-b')),
+    readOnly: callsAs(await pair(['workspace:read', 'conversation:read'], 'desk-b')),
     owners: callsAs(await pair([...TAILNET_SCOPES], 'laptop')),
     close: () => server.stop(),
   }
@@ -601,36 +582,16 @@ test('a device names only folders inside the projects this machine has open', as
         'folder_refused',
         'a chat moved to any folder',
       )
-      assert.equal(
-        (await call('backlog.list', { projectRoot: listener.outside })).code,
-        'folder_refused',
-        'a backlog read in any folder',
-      )
     }
     assert.deepEqual(listener.created, [])
     assert.deepEqual(listener.moved, [])
-    assert.deepEqual(listener.backlogRoots, [])
 
     const inside = join(listener.project, 'packages')
     mkdirSync(inside)
     assert.ok((await listener.overMcp('workspace.create', { folderPath: inside })).ok)
     assert.ok((await listener.overMcp('conversation.change_project', { workspaceId: 'w-here', folder: inside })).ok)
-    assert.ok((await listener.overMcp('backlog.list', { projectRoot: listener.project })).ok)
     assert.deepEqual(listener.created, [inside])
     assert.deepEqual(listener.moved, [inside])
-    assert.deepEqual(listener.backlogRoots, [listener.project])
-  } finally {
-    await listener.close()
-  }
-})
-
-test('a device names the project a worktree chat files under, as it may change files there', async () => {
-  const listener = await startListener()
-  try {
-    // Only the chat's slot is a chat's folder; its project is where it files.
-    assert.ok((await listener.overMcp('backlog.list', { projectRoot: listener.worktreeProject })).ok)
-    assert.deepEqual(listener.backlogRoots, [listener.worktreeProject])
-    assert.equal((await listener.overMcp('backlog.list', { projectRoot: listener.outside })).code, 'folder_refused')
   } finally {
     await listener.close()
   }
@@ -687,7 +648,6 @@ test('the owner’s own device is held to none of that: other machines’ chats,
     assert.ok(
       (await owners.overMcp('conversation.change_project', { workspaceId: 'w-here', folder: listener.outside })).ok,
     )
-    assert.ok((await owners.overMcp('backlog.list', { projectRoot: listener.outside })).ok)
     assert.deepEqual(listener.created, [listener.outside])
     assert.deepEqual(listener.moved, [listener.outside])
     // Paired again as a guest, it is held to the projects from its next request.
@@ -695,29 +655,6 @@ test('the owner’s own device is held to none of that: other machines’ chats,
     listener.devices.updateDeviceScopes(laptop.id, FAMILY_SCOPES)
     assert.equal((await owners.overMcp('workspace.create', { folderPath: listener.outside })).code, 'folder_refused')
     assert.equal((await owners.overMcp('browser.status', { workspaceId: 'w-here' })).code, 'tailnet_local_only')
-  } finally {
-    await listener.close()
-  }
-})
-
-test('a device reads no file outside the project through a link in its backlog, over /mcp or /stream', async () => {
-  const listener = await startListener()
-  try {
-    writeFileSync(join(listener.outside, 'canary.txt'), 'PRIVATE_CANARY\n')
-    mkdirSync(join(listener.project, 'backlog', 'unfiled'), { recursive: true })
-    symlinkSync(join(listener.outside, 'canary.txt'), join(listener.project, 'backlog', 'escape.md'))
-    writeFileSync(join(listener.project, 'backlog', 'unfiled', 'kept.md'), '# Kept\n\nIn the project.\n')
-    for (const device of [listener, listener.readOnly]) {
-      for (const call of [device.overMcp, device.overStream]) {
-        const refused = await call('backlog.read', { projectRoot: listener.project, path: 'backlog/escape.md' })
-        assert.equal(refused.ok, false)
-        assert.equal(refused.code, 'backlog_read_failed')
-        assert.ok(!JSON.stringify(refused.value).includes('PRIVATE_CANARY'))
-        const read = await call('backlog.read', { projectRoot: listener.project, path: 'backlog/unfiled/kept.md' })
-        assert.ok(read.ok)
-        assert.match(String(read.value.body), /In the project\./)
-      }
-    }
   } finally {
     await listener.close()
   }

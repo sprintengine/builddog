@@ -6,7 +6,6 @@ import type { StudioModuleEvent, StudioModuleNotification } from '../../../packa
 import { createMainKernel, createServiceToken } from '../../main/module-host/main-host'
 import type { ModuleLifecycle } from '../../main/modules/module-lifecycle'
 import type { ModuleUsageRegistry } from '../../shared/modules/activity-service'
-import type { ModuleBacklogRegistry } from '../../shared/modules/backlog-service'
 import type { ModuleMethodParsed } from '../../shared/modules/methods'
 import { createStudioModuleHub, type StudioModules } from './studio-modules'
 import { createExtensionEvents } from '../extensions/events/extension-events'
@@ -524,8 +523,8 @@ test('a Studio with no kernel yet answers extension_unavailable; one without mod
 
 // ── The host calls an extension's frames make ───────────────────────────────
 
-/** A real kernel running `acme.board`, with Backlog and usage registries that record each call. */
-function hubWithServices(provide: { backlog?: boolean; usage?: boolean } = { backlog: true, usage: true }) {
+/** A real kernel running `acme.board`, with storage and usage registries that record each call. */
+function hubWithServices(provide: { storage?: boolean; usage?: boolean } = { storage: true, usage: true }) {
   const kernel = createMainKernel({
     resolveModuleManifest: (id) =>
       id === 'acme.board'
@@ -535,38 +534,21 @@ function hubWithServices(provide: { backlog?: boolean; usage?: boolean } = { bac
             version: 1,
             defaultEnabled: true,
             source: 'third-party',
-            permissions: ['backlog:read', 'backlog:operate', 'usage:read'],
+            permissions: ['storage:own', 'usage:read'],
           }
         : undefined,
   })
   const calls: unknown[][] = []
   const host = kernel.hostFor('@host')
-  if (provide.backlog)
-    host.provideService(createServiceToken<Omit<ModuleBacklogRegistry, 'list'>>('backlog.module-service'), () => ({
-      getLocation: async (...args) => {
-        calls.push(['getLocation', ...args])
-        return { ok: true, location: { root: 'backlog', isDefault: true, exists: true } }
+  type Recorded = (...args: unknown[]) => Promise<unknown>
+  if (provide.storage)
+    host.provideService(createServiceToken<{ get: Recorded; set: Recorded }>('core.module-storage'), () => ({
+      get: async (...args) => {
+        calls.push(['get', ...args])
+        return { ok: true, value: 'kept' }
       },
-      create: async (...args) => {
-        calls.push(['create', ...args])
-        return args[2].title === 'denied'
-          ? { ok: false, code: 'not_permitted', message: 'No backlog:operate.' }
-          : { ok: true, id: 'backlog/unfiled/x.md', relativePath: 'unfiled/x.md', path: '/p/x.md' }
-      },
-      updateStatus: async (...args) => {
-        calls.push(['updateStatus', ...args])
-        return { ok: true }
-      },
-      updateTriage: async (...args) => {
-        calls.push(['updateTriage', ...args])
-        return { ok: true }
-      },
-      addLink: async (...args) => {
-        calls.push(['addLink', ...args])
-        return { ok: true }
-      },
-      updateModuleMetadata: async (...args) => {
-        calls.push(['updateModuleMetadata', ...args])
+      set: async (...args) => {
+        calls.push(['set', ...args])
         return { ok: true }
       },
     }))
@@ -593,37 +575,29 @@ const frameCall = (
   commandId = `fc${(nextCommand += 1)}`,
 ) => request('extension.call', { moduleId, frame: 'a'.repeat(64), method, params, commandId })
 
-test('a frame’s Backlog and usage calls reach the services under its extension’s id, their answers as results', async () => {
+test('a frame’s storage and usage calls reach the services under its extension’s id, their answers as results', async () => {
   const { hub, calls } = hubWithServices()
   const { request } = await caller(hub)
-  const at = { workspaceId: 'ws-1' }
-  assert.deepEqual(answerOf(await frameCall(request, 'backlog.location', at)), {
+  assert.deepEqual(answerOf(await frameCall(request, 'storage.get', { key: 'lane' })), {
     ok: true,
-    result: { ok: true, location: { root: 'backlog', isDefault: true, exists: true } },
+    result: { ok: true, value: 'kept' },
   })
-  const item = { ...at, itemId: 'backlog/a.md' }
-  await frameCall(request, 'backlog.create', { ...at, input: { title: 'Ship' } })
-  await frameCall(request, 'backlog.updateStatus', { ...item, status: 'ready' })
-  await frameCall(request, 'backlog.updateTriage', { ...item, triage: { risk: null } })
-  await frameCall(request, 'backlog.updateModuleMetadata', { ...item, value: { lane: 1 } })
+  await frameCall(request, 'storage.set', { key: 'lane', value: 1 })
   assert.deepEqual(answerOf(await frameCall(request, 'usage.query', { query: { from: 0, to: 9 } })), {
     ok: true,
     result: { ok: true, rows: [], scannedAt: 5, sources: [] },
   })
   assert.deepEqual(calls, [
-    ['getLocation', 'acme.board', 'ws-1'],
-    ['create', 'acme.board', 'ws-1', { title: 'Ship' }],
-    ['updateStatus', 'acme.board', 'ws-1', 'backlog/a.md', 'ready'],
-    ['updateTriage', 'acme.board', 'ws-1', 'backlog/a.md', { risk: null }],
-    ['updateModuleMetadata', 'acme.board', 'ws-1', 'backlog/a.md', { lane: 1 }],
+    ['get', 'acme.board', { key: 'lane' }],
+    ['set', 'acme.board', { key: 'lane', value: 1 }],
     ['query', 'acme.board', { from: 0, to: 9 }],
   ])
 })
 
 test('a frame call for an extension not running here, or a service not provided, is refused in an answer', async () => {
-  const { hub, calls } = hubWithServices({ backlog: false })
+  const { hub, calls } = hubWithServices({ storage: false })
   const { request } = await caller(hub)
-  const gone = answerOf(await frameCall(request, 'backlog.location', { workspaceId: 'ws-1' }, 'acme.gone')) as {
+  const gone = answerOf(await frameCall(request, 'storage.get', { key: 'lane' }, 'acme.gone')) as {
     code?: string
   }
   assert.equal(gone.code, 'approval_required')
@@ -631,7 +605,7 @@ test('a frame call for an extension not running here, or a service not provided,
     code?: string
   }
   assert.equal(host.code, 'approval_required', 'the host is not an extension a client speaks for')
-  const missing = answerOf(await frameCall(request, 'backlog.location', { workspaceId: 'ws-1' })) as { code?: string }
+  const missing = answerOf(await frameCall(request, 'storage.get', { key: 'lane' })) as { code?: string }
   assert.equal(missing.code, 'unavailable')
   assert.equal(calls.length, 0)
   const before = await caller(createStudioModuleHub())
@@ -644,12 +618,12 @@ test('a frame call for an extension not running here, or a service not provided,
 test('a retried frame call is carried out once', async () => {
   const { hub, calls } = hubWithServices()
   const { request } = await caller(hub)
-  const params = { workspaceId: 'ws-1', input: { title: 'Once' } }
-  const first = await frameCall(request, 'backlog.create', params, 'acme.board', 'same')
-  assert.deepEqual(answerOf(await frameCall(request, 'backlog.create', params, 'acme.board', 'same')), answerOf(first))
+  const params = { key: 'lane', value: 'Once' }
+  const first = await frameCall(request, 'storage.set', params, 'acme.board', 'same')
+  assert.deepEqual(answerOf(await frameCall(request, 'storage.set', params, 'acme.board', 'same')), answerOf(first))
   assert.equal(calls.length, 1)
   assert.equal(
-    codeOf(await frameCall(request, 'backlog.create', { ...params, input: { title: 'Twice' } }, 'acme.board', 'same')),
+    codeOf(await frameCall(request, 'storage.set', { ...params, value: 'Twice' }, 'acme.board', 'same')),
     'command_id_conflict',
   )
 })
@@ -663,19 +637,19 @@ test('a paired client’s frame calls are held to what the client itself holds, 
     (answerOf(await frameCall(reader.request, 'usage.query', { query: { from: 0, to: 1 } })) as { ok: boolean }).ok,
     true,
   )
-  // The extension may write the Backlog; a client that may not cannot write it through the extension.
-  const refused = answerOf(
-    await frameCall(reader.request, 'backlog.create', { workspaceId: 'ws-1', input: { title: 'No' } }),
-  ) as { ok: boolean; code?: string; message?: string }
+  // The extension may write its own data; a client that may not cannot write it through the extension.
+  const refused = answerOf(await frameCall(reader.request, 'storage.set', { key: 'lane', value: 'No' })) as {
+    ok: boolean
+    code?: string
+    message?: string
+  }
   assert.equal(refused.code, 'not_permitted', JSON.stringify(refused))
-  assert.match(refused.message ?? '', /needs "backlog:operate", which "reader" does not hold/)
-  const operator = await caller(hub, (started) =>
-    pairFakeClient(started.auth, 'operator', ['extensions:operate', 'backlog:operate']),
-  )
-  await frameCall(operator.request, 'backlog.create', { workspaceId: 'ws-1', input: { title: 'Yes' } })
+  assert.match(refused.message ?? '', /needs "extension:operate", which "reader" does not hold/)
+  const operator = await caller(hub, (started) => pairFakeClient(started.auth, 'operator', ['extensions:operate']))
+  await frameCall(operator.request, 'storage.set', { key: 'lane', value: 'Yes' })
   assert.deepEqual(
     calls.map((call) => call[0]),
-    ['query', 'create'],
+    ['query', 'set'],
   )
   assert.equal(
     operator.started.audit.some((entry) => entry.tool === 'extension.call' && entry.moduleId === 'acme.board'),
@@ -721,6 +695,7 @@ test('the installed list names a folder Studio could not read by its place only 
     list: () => [],
     setEnabled: async () => ({ ok: true, module: null }),
     install: async () => ({ ok: false, message: 'no' }),
+    installArchive: async () => ({ ok: false, message: 'no' }),
     approve: async () => ({ ok: true }),
     uninstall: async () => ({ ok: true, removedModuleIds: [] }),
     devFolders: async () => [],
@@ -768,6 +743,7 @@ test('a change to what runs is an owner’s: a paired client holding extensions:
     list: () => [],
     setEnabled: async (moduleId) => (changes.push(moduleId), { ok: true, module: null }),
     install: async () => ({ ok: false, message: 'no' }),
+    installArchive: async () => ({ ok: false, message: 'no' }),
     approve: async () => ({ ok: true }),
     uninstall: async () => ({ ok: true, removedModuleIds: [] }),
     devFolders: async () => [],
@@ -804,6 +780,7 @@ test('the window’s module report is an owner’s: a paired client holding exte
     list: () => [],
     setEnabled: async () => ({ ok: true, module: null }),
     install: async () => ({ ok: false, message: 'no' }),
+    installArchive: async () => ({ ok: false, message: 'no' }),
     approve: async () => ({ ok: true }),
     uninstall: async () => ({ ok: true, removedModuleIds: [] }),
     devFolders: async () => [],

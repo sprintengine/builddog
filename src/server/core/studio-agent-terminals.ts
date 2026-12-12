@@ -48,8 +48,7 @@ import type { ConversationBackend } from './conversation-backend'
 // The terminal agents, as the Studio core owns them:
 // the terminal runtime and its ptys, the agent-state reporter's listener that
 // moves their phases, the launch service every terminal launch goes through
-// (`agent.launch`, `backlog.work`, a schedule, Resume in terminal, a tour, a
-// module), the control plane that types at an agent, the notices an agent
+// (`agent.launch`, a schedule, Resume in terminal, a tour, a module), the control plane that types at an agent, the notices an agent
 // that launched another hears, and the terminals as the Studio protocol serves
 // them. Built by `createStudioCore` in every mode, so the ptys run in the
 // server's process: Electron main in process, the desktop's server out of

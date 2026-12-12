@@ -1,21 +1,21 @@
 import { useCallback, useMemo, useState, type RefObject } from 'react'
 
 import {
-  collapseBacklogSelectionTo,
-  EMPTY_BACKLOG_MULTI_SELECTION,
-  extendBacklogSelectionTo,
-  isBacklogMultiSelectionActive,
-  pruneBacklogSelection,
-  toggleBacklogSelection,
-  type BacklogMultiSelection,
-} from '../../backlog/backlogMultiSelection'
+  collapseSelectionTo,
+  EMPTY_MULTI_SELECTION,
+  extendSelectionTo,
+  isMultiSelectionActive,
+  pruneSelection,
+  toggleSelection,
+  type MultiSelection,
+} from './multiSelection'
 
 // Selecting several chats in the sidebar at once, to settle, snooze, star or
 // retitle them together: Shift-click takes the range from the last clicked
 // row, Cmd-click (Ctrl-click off the Mac) adds or drops one row. A plain click
 // is what it always was, and ends the selection.
 //
-// The model is the Backlog list's (backlogMultiSelection.ts): the chat open in
+// The model is in multiSelection.ts: the chat open in
 // front is the cursor, so the first Cmd-click on another row selects the two,
 // and the selection layers on top without moving the roving tab stop. The
 // order a range is cut from is the rows as drawn, read from the tree when the
@@ -69,15 +69,15 @@ export function useSidebarBulkSelection(options: {
   canSelect: (workspaceId: string) => boolean
 }): SidebarBulkSelection {
   const { treeRef, cursorId, canSelect } = options
-  const [state, setState] = useState<BacklogMultiSelection>(EMPTY_BACKLOG_MULTI_SELECTION)
-  const active = isBacklogMultiSelectionActive(state)
+  const [state, setState] = useState<MultiSelection>(EMPTY_MULTI_SELECTION)
+  const active = isMultiSelectionActive(state)
   const cursor = cursorId && canSelect(cursorId) ? cursorId : null
 
   const click = useCallback(
     (event: ClickLike, workspaceId: string): boolean => {
       const toggle = isToggleClick(event)
       if (!event.shiftKey && !toggle) {
-        setState(collapseBacklogSelectionTo(workspaceId))
+        setState(collapseSelectionTo(workspaceId))
         return false
       }
       // A row that cannot be selected opens as a plain click would.
@@ -85,17 +85,17 @@ export function useSidebarBulkSelection(options: {
       event.preventDefault()
       setState((current) =>
         event.shiftKey
-          ? extendBacklogSelectionTo(current, cursor, workspaceId, drawnChatOrder(treeRef.current, canSelect))
-          : toggleBacklogSelection(current, cursor, workspaceId),
+          ? extendSelectionTo(current, cursor, workspaceId, drawnChatOrder(treeRef.current, canSelect))
+          : toggleSelection(current, cursor, workspaceId),
       )
       return true
     },
     [canSelect, cursor, treeRef],
   )
 
-  const clear = useCallback(() => setState(EMPTY_BACKLOG_MULTI_SELECTION), [])
+  const clear = useCallback(() => setState(EMPTY_MULTI_SELECTION), [])
   const prune = useCallback(
-    (present: ReadonlySet<string>) => setState((current) => pruneBacklogSelection(current, present)),
+    (present: ReadonlySet<string>) => setState((current) => pruneSelection(current, present)),
     [],
   )
 

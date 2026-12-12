@@ -14,17 +14,8 @@
 // Types only: the frame's own bootstrap builds the object, before the
 // extension's code runs.
 
-import type { ModuleBacklogCreated, ModuleBacklogCreateInput, ModuleBacklogLinkInput } from './backlog.js'
-import type { ModuleBacklogLocation, ModuleBacklogResult, ModuleBacklogTriageInput } from './backlog.js'
 import type { UsageQuery, UsageQueryResult } from './activity.js'
-import type {
-  BacklogItemStatus,
-  BacklogItemView,
-  ModuleNotifyInput,
-  ModuleStorageResult,
-  ModuleToastTone,
-  ModuleWorkspaceView,
-} from './index.js'
+import type { ModuleNotifyInput, ModuleStorageResult, ModuleToastTone, ModuleWorkspaceView } from './index.js'
 import type { ModuleMethodAnswer, ModuleMethodContract, ModuleMethodContracts, ModuleMethodsClient } from './methods.js'
 import type { ExtensionEventPayloads, ExtensionFrameEventName } from './events.js'
 import type { JsonValue } from './json-value.js'
@@ -40,32 +31,6 @@ export type ExtensionFrameMethods = {
   // ── Workspaces ──
   'workspace.list': { params: Record<string, never>; result: ModuleWorkspaceView[] }
   'workspace.get': { params: { workspaceId: string }; result: ModuleWorkspaceView | null }
-  // ── The Backlog ──
-  'backlog.list': { params: { workspaceId: string }; result: ModuleBacklogResult<{ items: BacklogItemView[] }> }
-  'backlog.location': {
-    params: { workspaceId: string }
-    result: ModuleBacklogResult<{ location: ModuleBacklogLocation }>
-  }
-  'backlog.create': {
-    params: { workspaceId: string; input: ModuleBacklogCreateInput }
-    result: ModuleBacklogResult<ModuleBacklogCreated>
-  }
-  'backlog.updateStatus': {
-    params: { workspaceId: string; itemId: string; status: BacklogItemStatus }
-    result: ModuleBacklogResult
-  }
-  'backlog.updateTriage': {
-    params: { workspaceId: string; itemId: string; triage: ModuleBacklogTriageInput }
-    result: ModuleBacklogResult
-  }
-  'backlog.addLink': {
-    params: { workspaceId: string; itemId: string; link: ModuleBacklogLinkInput }
-    result: ModuleBacklogResult
-  }
-  'backlog.updateModuleMetadata': {
-    params: { workspaceId: string; itemId: string; value: unknown }
-    result: ModuleBacklogResult
-  }
   // ── Usage ──
   'usage.query': { params: { query: UsageQuery }; result: UsageQueryResult }
   // ── The extension's own data, kept by Studio ──

@@ -78,7 +78,7 @@ export type LiveAgentSession = {
  * Worktree agents are excluded on purpose and everywhere: the ensure-install
  * writes the MAIN checkout's harness dirs, which a CLI running inside a
  * worktree does not read, so a paste there would name a skill that agent cannot
- * find (the same rule the backlog file-drop path keeps).
+ * find.
  *
  * Conversation runtimes never appear here at all — they have no pty, so
  * `listTerminals()` does not carry them, and they have no slash contract to

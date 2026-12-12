@@ -17,9 +17,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, test } from 'vitest'
 
+import { buildTar } from '../../hosts/wsl-install'
+
 import {
   BUILD_READY_MARKER,
   buildImageFromContextScript,
+  CARRY_READY_MARKER,
+  carriedExtensionsScript,
+  removeCarriedExtensionsScript,
   buildImageScript,
   cloneAddress,
   cloneFolderName,
@@ -34,6 +39,7 @@ import {
   execSessionScript,
   mirrorFetchLines,
   prepareLoginsScript,
+  pullImageScript,
   parseDockerStatus,
   parseRepoCache,
   parseUnpushed,
@@ -192,6 +198,24 @@ test('only names Studio minted are spelled bare in a script', () => {
   assert.ok(script.includes(`'https://example.com/it'\\''s $(here).git'`))
 })
 
+test("the desktop's extensions are unpacked in a folder of the container's own, which only that folder's removal touches", async () => {
+  // Docker's stand-in runs the command that it is given inside, here.
+  const dir = fakeBin('carry', { docker: 'eval "inside=\\${$#}"\nPATH=/usr/bin:/bin exec /bin/sh -c "$inside"' })
+  const script = carriedExtensionsScript(NAME)
+  assert.match(script, new RegExp(`^echo ${CARRY_READY_MARKER}\\n`, 'u'))
+  assert.match(script, /exec docker exec -i -u node -e HOME=\/home\/node sprintengine-0123456789abcdef sh -c /u)
+  const tar = buildTar([{ path: 'local.tasks/extension.json', data: Buffer.from('{}'), mode: 0o644 }])
+  const result = await runOnHost(runnerFor(dir), script, { input: tar, timeoutMs: 10_000 })
+  const folder = /^@@carried (\S+)$/mu.exec(result.stdout)?.[1] ?? ''
+  assert.match(folder, /^\/tmp\/builddog-extensions\.[A-Za-z0-9]+$/u, result.stderr)
+  assert.equal(readFileSync(join(folder, 'local.tasks', 'extension.json'), 'utf8'), '{}')
+  rmSync(folder, { recursive: true, force: true })
+  assert.match(removeCarriedExtensionsScript(NAME, folder), /rm -rf -- '\/tmp\/builddog-extensions\.[A-Za-z0-9]+'$/u)
+  assert.throws(() => removeCarriedExtensionsScript(NAME, '/home/node'))
+  assert.throws(() => removeCarriedExtensionsScript(NAME, '/tmp/builddog-extensions.x/../..'))
+  assert.throws(() => carriedExtensionsScript('postgres'))
+})
+
 test('a container is made without capabilities, with its home and the host logins as volumes, on the context it was asked under', () => {
   const run = runContainerScript({ name: NAME, image: IMAGE, machineId: '0123456789abcdef', context: 'colima' })
   assert.match(
@@ -201,13 +225,21 @@ test('a container is made without capabilities, with its home and the host login
   assert.match(run, /\ndocker --context colima run -d /u)
   assert.match(run, / --cap-drop ALL --security-opt no-new-privileges /u)
   assert.match(run, /--label sprintengine\.studio\.container=1 /u)
-  // Its own home, the host's logins and the host's repository cache, read-only: Studio's volumes.
-  // Nothing of the host's folders is mounted.
+  // Its own home, the host's logins, and the host's repository cache and agent cache, read-only:
+  // Studio's volumes. Nothing of the host's folders is mounted.
   assert.deepEqual(run.match(/-v \S+/gu), [
     '-v sprintengine-0123456789abcdef-home:/home/node',
     '-v sprintengine-logins:/studio-logins',
     '-v sprintengine-repos:/studio-repos:ro',
+    '-v sprintengine-agents:/studio-agents:ro',
   ])
+  assert.match(
+    run,
+    /docker --context colima volume create --label sprintengine\.studio\.agents=1 sprintengine-agents /u,
+  )
+  assert.throws(() =>
+    runContainerScript({ name: NAME, image: IMAGE, machineId: '0123456789abcdef', agentsVolume: 'other; id' }),
+  )
   assert.match(run, /docker --context colima volume create --label sprintengine\.studio\.repos=1 sprintengine-repos /u)
   assert.throws(() =>
     runContainerScript({ name: NAME, image: IMAGE, machineId: '0123456789abcdef', reposVolume: 'other; id' }),
@@ -266,6 +298,46 @@ test('an image that carries the server is built from a context sent after the sc
   const arch = await runOnHost(runnerFor(dir), dockerArchScript())
   assert.equal(arch.stdout.trim(), '@@arch arm64')
   assert.throws(() => buildImageFromContextScript('x; id'))
+})
+
+test("a published image is kept under the build's own tag only when its recipe label is this build's, and a pull never fails the script", async () => {
+  const published = '127.0.0.1:5000/builddog-container:0123456789ab'
+  const recipe = 'ab'.repeat(32)
+  // A Docker whose pull answers as told, and which says what was tagged and removed.
+  const dockerWith = (name: string, pull: string, label: string) =>
+    fakeBin(name, {
+      docker: [
+        'case "$1" in',
+        `  pull) ${pull} ;;`,
+        `  image) if [ "$2" = inspect ]; then echo '${label}'; else echo "removed $3" >> "$0.did"; fi ;;`,
+        '  tag) echo "tagged $2 as $3" >> "$0.did" ;;',
+        'esac',
+      ].join('\n'),
+    })
+  const pull = (dir: string) =>
+    runOnHost(runnerFor(dir), pullImageScript({ published, image: IMAGE, recipe }), { timeoutMs: 10_000 })
+  const did = (dir: string) =>
+    existsSync(join(dir, 'docker.did')) ? readFileSync(join(dir, 'docker.did'), 'utf8') : ''
+
+  const okDocker = dockerWith('pull-ok', `echo ${published}`, recipe)
+  const ok = await pull(okDocker)
+  assert.equal(ok.code, 0)
+  assert.equal(ok.stdout.trim(), '@@pull ok')
+  assert.equal(did(okDocker), `tagged ${published} as ${IMAGE}\nremoved ${published}\n`)
+
+  const refused = await pull(dockerWith('pull-refused', 'echo "Error response from daemon: denied" >&2; exit 1', ''))
+  assert.equal(refused.code, 0)
+  assert.equal(refused.stdout.trim(), '@@pull failed')
+  assert.match(refused.stderr, /denied/u)
+
+  // Pushed under this tag, but built from another recipe: removed, and never tagged as this build's.
+  const otherDocker = dockerWith('pull-other', `echo ${published}`, 'cd'.repeat(32))
+  const other = await pull(otherDocker)
+  assert.equal(other.stdout.trim(), '@@pull mismatch')
+  assert.equal(did(otherDocker), `removed ${published}\n`)
+
+  assert.throws(() => pullImageScript({ published: 'ghcr.io/acme/x:tag; id', image: IMAGE, recipe }))
+  assert.throws(() => pullImageScript({ published, image: IMAGE, recipe: 'not a digest' }))
 })
 
 test("a container is removed only when it carries Studio's label, and called gone only when Docker says so", async () => {

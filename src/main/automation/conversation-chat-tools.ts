@@ -144,6 +144,12 @@ export type ConversationChatControl = {
 export type ConversationChatToolsDeps = {
   /** The calling agent's own preset, which a chat it drives may not exceed. */
   resolveAgentPermissionPreset: AgentPermissionResolver
+  /**
+   * A chat that any agent may send to whatever its own ceiling: Dog's. Talking
+   * with other agents is what he is for, so a send to him is not held to the
+   * caller's ceiling (owner ruling 2026-12-11).
+   */
+  openToAll?: (target: ChatTarget) => boolean
   /** Absent where this process has no chats to drive. */
   chats?: ConversationChatControl
   /**
@@ -157,15 +163,6 @@ export type ConversationChatToolsDeps = {
     message: string
     context: McpConnectionContext | undefined
   }) => Promise<{ ok: true; message: string } | { ok: false; message: string }> | null
-  /**
-   * A send that this caller may not make to this chat on this machine, as the
-   * refusal to answer with; null when it may. An agent that Dog started is
-   * refused his chat here, as `dog.message` refuses it.
-   */
-  refuseSend?: (
-    context: McpConnectionContext | undefined,
-    chat: { workspaceId: string; agentId: string },
-  ) => { code: string; message: string } | null
 }
 
 type Target = ChatTarget & { workspaceId: string; agentId: string; title: string | null }
@@ -365,15 +362,11 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         const { target } = resolved
         if (isCallersOwnChat(context, target))
           return toolError('own_chat', copy.server.conversationChatTools.thisIsYourOwnChat)
-        const refused =
-          target.route === null
-            ? deps.refuseSend?.(context, { workspaceId: target.workspaceId, agentId: target.agentId })
-            : null
-        if (refused) return toolError(refused.code, refused.message)
         // Held there, where the chat is, as the message goes: read here first,
         // a preset raised in between would pass.
         const ceiling = launchPermissionCeiling(context, deps.resolveAgentPermissionPreset)
-        const limit = ceiling && !isMostPermissiveCliPermissionPreset(ceiling) ? ceiling : undefined
+        const limit =
+          ceiling && !isMostPermissiveCliPermissionPreset(ceiling) && !deps.openToAll?.(target) ? ceiling : undefined
         let message = headedMessage(chats, context, args.message)
         const hooked = deps.promptHook?.({
           workspaceId: target.workspaceId,

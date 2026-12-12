@@ -369,6 +369,39 @@ A chat's own container (made for it, stopped while it rests, started on send, re
 `src/server/desktop/chat-container-requests.test.ts`, `src/renderer/src/studio/chatContainers.test.ts`,
 `src/renderer/src/hooks/useDeleteSettledChats.container.test.tsx` and
 `packages/studio-protocol/test/chat-containers.test.ts`.
+The image is slim (`src/main/environments/container/container-image.ts`), and the agent CLIs are installed when a chat
+needs one into each place's agent cache (`src/main/environments/container/container-agents.ts`, with
+`installAgentScript` in `src/main/environments/container/container-scripts.ts` and `installAgent` in
+`src/main/environments/container/container-machines.ts`); a second agent on another CLI in a running chat's container
+is installed from its chat view's readiness check (`installAgentInChatContainer` in
+`src/renderer/src/studio/chatContainers.ts`). Tests: `src/main/environments/container/container-agents.test.ts`,
+`src/main/environments/container/container-image.test.ts`, `src/main/environments/container/container-records.test.ts`
+and the agent cache in `src/main/environments/container/container-machines.docker.test.ts`.
+Each release and each nightly publishes the image to the GitHub container registry under the tag that the app works
+out for it (`PUBLISHED_IMAGE_REPOSITORY` in `src/main/environments/container/container-image.ts`), and a place pulls
+it before it builds one (`pullImageScript` in `src/main/environments/container/container-scripts.ts`, `ensureImage` in
+`src/main/environments/container/container-machines.ts`). The release workflow builds it with
+`scripts/release/container-image.mjs` and scans it before the push, and CI scans one on every pull request, with
+`scripts/release/check-image-layers.mjs` for BuildDog's own layers. Tests:
+`src/main/environments/container/container-scripts.test.ts`, the published image in
+`src/main/environments/container/container-machines.docker.test.ts`, and
+`scripts/release/check-image-layers.test.mjs`.
+While a chat's container is made, the chat shows each step as it starts: `ChatContainers.create` in
+`src/main/environments/container/chat-containers.ts` collects them from `ContainerMachines.create`'s `onStep`, the
+server keeps them by command id (`watchSetup` in `src/server/desktop/chat-container-requests.ts`) and pushes them as
+`conversation.containerSetup` (capability `chat-container-setup`), New chat draws them
+(`src/renderer/src/components/workspace/agentComposer/ContainerSetupLines.tsx`, fed by `createEnvironmentChat` in
+`src/renderer/src/studio/environmentDiscovery.ts`), and the phone draws them in
+`mobile/src/features/conversations/NewChatScreen.tsx` (fed by `mobile/src/api/conversationLaunch.ts`). Tests:
+`src/main/environments/container/chat-containers.test.ts`, `src/server/desktop/chat-container-requests.test.ts` and
+`packages/studio-protocol/test/chat-containers.test.ts`.
+A chat's own container is given the desktop's installed, switched-on and approved extensions when it is made and
+each time that it connects again, sent over the desktop's own connection to its server, and installed and approved
+there: `src/main/environments/container/container-extensions.ts`. A container whose server predates `extension-upload`
+is copied into through `docker exec` instead, with `carriedExtensionsScript` in
+`src/main/environments/container/container-scripts.ts`. Tests:
+`src/main/environments/container/container-extensions.test.ts` and the carry in
+`src/main/environments/container/container-machines.docker.test.ts`.
 Setting up a place (this computer or a connected SSH machine: whether it can make containers, and Start Colima,
 Install Colima, Get Docker or the Linux install command): Settings ▸ Machines ▸ Containers,
 `src/renderer/src/components/settings/ContainerPlacesSection.tsx` and
@@ -510,9 +543,6 @@ the chat's own (`src/shared/chat-quotes.ts`, `page`). Doc: `docs/conversations.m
 **Canvas boards**: `src/main/canvas/canvas-service.ts`, `src/server/canvas/canvas-domain.ts`,
 `src/main/automation/canvas-tools.ts`. Doc: `docs/design/canvas-pane.md`.
 
-**Backlog**: `src/main/backlog-service.ts`, `src/server/backlog/backlog-domain.ts`, the panel
-`src/renderer/src/components/panels/BacklogPanel.tsx`. Doc: `docs/backlog-item-schema.md`.
-
 ## Running on its own
 
 **Processes agents started** (dev servers, headless browsers, anything left running): read from the machine's
@@ -542,7 +572,13 @@ capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibilit
 `installed-extensions`). The app's own `extension.*` agent tools, which every such server offers its agents over its
 own extensions and disk: `src/server/extensions/extension-agent-tools.ts` (`extension.open` only where the server has
 a window). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
-`extension.installed`, which names the machine. Tests: `src/server/studio-server.extensions.test.ts`, and
+`extension.installed`, which names the machine. An owner may also send an extension's folder over its connection as
+an archive (`uploads.begin` with `purpose: 'extension'`, then `extension.install { uploadId }`, capability
+`extension-upload`), which the server unpacks into a folder of its own and installs as a folder:
+`src/main/modules/extension-archive.ts` and `installArchive` in `src/main/modules/module-lifecycle.ts`. A chat's own
+container is given the desktop's extensions through those same methods
+(`src/main/environments/container/container-extensions.ts`). Tests: `src/server/studio-server.extensions.test.ts`,
+`src/main/modules/extension-archive.test.ts`, `src/server/rpc/studio-extension-upload.test.ts`, and
 `src/main/environments/ssh/ssh-extensions.docker.test.ts` for an SSH machine in a container.
 
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator
@@ -636,7 +672,7 @@ The wire from the worker to every client: the `surfaces.*` protocol and its limi
 `src/server/rpc/extension-invokers.ts`; the client that every window and browser tab draws a panel through in
 `src/renderer/src/components/extensions/surfaces/` (`surfacePanelSession.ts`, `SurfacePanelView.tsx`,
 `SurfacePanelPane.tsx`), and the panels that a pane's add-tab menu lists, from the machine that its chat belongs
-to, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
+to and only those switched on there, read again when that machine's extensions change, in `machinePanelRows.ts`. Tests: `packages/studio-protocol/test/surfaces.test.ts`,
 `src/server/extensions/surfaces/surface-hub.test.ts`,
 `src/renderer/src/components/extensions/surfaces/SurfacePanelView.test.tsx`,
 `src/renderer/src/components/extensions/surfaces/machinePanelRows.test.ts`,
@@ -671,8 +707,8 @@ Tests: `src/server/pull-requests/pull-request-record.follow.test.ts`,
 **Usage limits for extensions** (`getUsageLimitsService`, `limits:read`, a chat summary's `usageLimit`):
 `src/main/module-host/module-usage-limits.ts`, provided in `src/main/modules/host-data-services.ts` from
 `src/main/usage-limits/store.ts`; the summary's notice in `src/main/module-host/module-conversation-service.ts`; the
-SDK side in `packages/extension-sdk/src/activity.ts`. Doc: `packages/extension-sdk/guide/api-main.md` ("Backlog,
-usage, usage limits and activity"), `packages/extension-sdk/guide/conversations.md` ("When a usage limit stops a
+SDK side in `packages/extension-sdk/src/activity.ts`. Doc: `packages/extension-sdk/guide/api-main.md` ("Usage,
+usage limits and activity"), `packages/extension-sdk/guide/conversations.md` ("When a usage limit stops a
 chat"). Tests: `src/main/module-host/module-usage-limits.test.ts`,
 `src/main/module-host/module-conversation-service.test.ts`, `packages/extension-sdk/test/testing.test.ts`.
 
@@ -882,22 +918,38 @@ still picture stands in when the person asks for less motion. The phone does not
 Tests: `src/renderer/src/components/dog/dogMood.test.ts`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`.
 
-**Dog, the app's orchestrator** (his face beside New chat while Dog is on, named "Open Dog chat"; Settings ▸ Dog): a
+**Dog, the app's orchestrator** (his face on the app rail under Extensions while Dog is on, named "Open Dog chat"; Settings ▸ Dog): a
 chat of the window's own BuildDog's that sees and runs the person's agents through the BuildDog MCP tools. The window
 asks for his chat (`dog.chat`, `packages/studio-protocol/src/dog.ts`, capability `dog`, an owner's) and opens it by its
 address (`src/renderer/src/studio/dogChat.ts`, the button in `src/renderer/src/components/dog/DogSidebarButton.tsx`).
 The BuildDog finds his chat by the mark on its agent's record, or makes it the first time through the normal launch, in
-the `dog` folder in the home's `.builddog`, at Auto (`src/server/core/studio-dog.ts`). His prompt and his notes (`notes.md` in that folder,
+the `dog` folder in the home's `.builddog`, in the full-access mode that never asks (`src/server/core/studio-dog.ts`).
+He has full permissions: nothing on the BuildDog MCP is held back from him, and a chat of his that was made in another
+mode is moved to full access when the BuildDog starts. With no model chosen he starts on Claude Code where it is
+installed, else on Codex (`dogDefaultModel`, from the server's CLI detection). His prompt and his notes (`notes.md` in that folder,
 which he edits himself) reach him as standing instructions each time his chat starts, where a project's knowledge base
 does (`src/shared/dog.ts`). His settings ride in the launch settings (`AgentLaunchSettings.dog`; Settings in
 `src/renderer/src/components/settings/DogSettingsTab.tsx`): his model (pinned ids in `src/shared/cli-model-catalog.ts`),
-the floor above which his Claude chat auto-compacts (`src/main/conversation-auto-compact.ts`), and four switches. A
-switch that is off is refused where his tool calls are handled (`holdDogToSettings` in
-`src/server/core/studio-gateway.ts`); one that is on runs without a card (`chatApproves` in
-`src/main/conversation-runtime.ts`). Other agents ask him with `dog.message` (`src/main/automation/dog-tools.ts`), which
-an agent he started, at any depth, may not call (`viaDog`, passed down by `gatewayCallerStarter` in
-`src/main/automation/launch-permission-cap.ts`). The phone has no button for him.
-Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`.
+which a change moves his existing chat to by the command that a chat's own model picker sends, when it names the CLI
+that the chat runs on (`followModel`). One on another CLI, or his CLI gone, makes his button start a new chat, and the
+old one loses his mark. The floor above which his Claude chat
+auto-compacts (`src/main/conversation-auto-compact.ts`); and whether he is turned on, which each window writes from its
+own Dog switch (`tellStudioDogIs` in `src/renderer/src/studio/dogChat.ts`). Other agents ask him with `dog.message`
+(`src/main/automation/dog-tools.ts`), the ones that he started included, in any mode: a send to his chat is not held
+to the sender's permission ceiling (`openToAll` in `src/main/automation/conversation-chat-tools.ts`). While he is
+turned off it is refused and makes no chat. The phone has no button for him.
+His chat is drawn as a text-message thread: the person's messages and his words are bubbles across from each other,
+with none of his steps, his thinking or BuildDog's notes to him, and while he works one line under the last bubble says
+what he is doing now in a dog's words. Each step gets one line from its state's list, chosen by the step's id so that it
+never flickers, and a step that runs for more than 30 seconds switches to a line that says he is still at it (the
+lines are in `copy.panels.agentChat.dogThread`). The cards that he shows the person, decisions and an error that ended his turn still show. The
+chat view knows his chat by his folder (`isDogFolder`), which every machine's listing names, and filters its timeline
+rows (`src/renderer/src/components/panels/agentChat/dogThread.ts`, drawn by `dogThreadRow.tsx` beside it). The phone
+draws his chat as any other.
+Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`,
+`src/renderer/src/components/dog/DogSidebarButton.test.tsx`,
+`src/renderer/src/components/panels/agentChat/dogThread.test.ts`,
+`src/renderer/src/components/panels/agentChat/dogThreadRow.test.tsx`.
 
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
 over the main window, which main sets to a smaller size while it shows

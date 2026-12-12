@@ -6,8 +6,8 @@ import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
  * decision R78): phase 5's browser and canvas, then the editor and tours,
  * which act on a screen the shell holds.
  *
- * The terminals are the server's (studio-agent-terminals.ts), so `terminal.*`,
- * `agent.*` and `backlog.work` are its own tools in every mode. The worktree
+ * The terminals are the server's (studio-agent-terminals.ts), so `terminal.*`
+ * and `agent.*` are its own tools in every mode. The worktree
  * pool's `worktree` family is the server's, as the pool is (studio-worktree-pool.ts).
  * And `visual`: a preview is drawn in a hidden window of the app. `extension`
  * and `plugin` are the server's own (the scaffold and the plugin sources are

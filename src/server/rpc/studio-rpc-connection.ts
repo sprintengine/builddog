@@ -49,7 +49,13 @@ import {
   projectConversationEvent,
   type ConversationSnapshotFrame,
 } from '../conversation-stream-shaping'
-import { studioClientEvent, studioErrorId, type StudioRpcAnswer, type StudioRpcRouter } from './studio-rpc-router'
+import {
+  studioClientEvent,
+  studioErrorId,
+  studioRuntimeCommandId,
+  type StudioRpcAnswer,
+  type StudioRpcRouter,
+} from './studio-rpc-router'
 import type { ClientToolConnection, ClientToolRegistry } from '../tools/client-tool-registry'
 import type { StudioFiles } from './studio-files'
 import type { StudioPullRequests } from '../pull-requests/pull-request-domain'
@@ -65,7 +71,6 @@ import type { StudioTerminalFollow, StudioTerminals } from '../terminals/studio-
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
-import type { StudioPhoneReads } from '../backlog/backlog-domain'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { copy } from '../../shared/copy'
@@ -218,8 +223,6 @@ export type StudioRpcConnectionOptions = {
   agentSettings?: StudioAgentSettings
   /** What the Studio keeps beside its chats: the `usageLimits.changed` and `usageLimitResumes.changed` streams. */
   chatStores?: StudioChatStores
-  /** The projects' backlogs: the `backlog.changed` stream. */
-  phoneReads?: StudioPhoneReads
   agentSkills?: StudioAgentSkills
   /** Sync of the agents' instructions: the `agentSync.changed` stream. */
   agentSync?: Pick<AgentSyncService, 'onChanged'>
@@ -1683,6 +1686,16 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       const chat = options.chat?.() ?? null
       subscribeFeed(id, 'conversations.changed', chat?.onListChanged ? (deliver) => chat.onListChanged!(deliver) : null)
     },
+    'conversation.containerSetup': (id, params) => {
+      const watch = options.backend.watchContainerSetup
+      const grant = liveGrant()
+      // The create's id as the router holds it for this client, so a client hears only its own creates.
+      subscribeFeed(
+        id,
+        'conversation.containerSetup',
+        watch && grant ? (deliver) => watch(studioRuntimeCommandId(grant, params.commandId), deliver) : null,
+      )
+    },
     'conversation.queued': subscribeQueued,
     'conversation.scheduled': subscribeScheduled,
     'conversation.usageLimits': subscribeUsageLimits,
@@ -1850,7 +1863,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       subscribeFeed(id, 'usageLimits.changed', options.chatStores?.onUsageLimitsChanged ?? null),
     'usageLimitResumes.changed': (id) =>
       subscribeFeed(id, 'usageLimitResumes.changed', options.chatStores?.onUsageLimitResumesChanged ?? null),
-    'backlog.changed': (id) => subscribeFeed(id, 'backlog.changed', options.phoneReads?.backlog.onChanged ?? null),
     'skillSources.updated': (id) =>
       // Held to the local sources this client could name, as `skillSources.checkUpdates` is.
       subscribeFeed(id, 'skillSources.updated', options.agentSkills?.onSourcesUpdated ?? null, (check, asking) =>

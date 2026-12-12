@@ -138,7 +138,7 @@ for (const [name, make] of [
         workspaceRoot: '/Users/dev/repo',
         cli: 'claude-code' as const,
         settings: { servers: [] } as never,
-        skillIds: ['backlog'],
+        skillIds: ['changelog'],
         hostId: 'local',
         integration: null,
         connectorLaunch: false,
@@ -174,7 +174,7 @@ for (const [name, make] of [
         }),
         { ok: false, message: 'The config is not valid JSON.' },
       )
-      await harness.bridge.launches.ensureBuiltinSkillInstalled('/Users/dev/repo', 'backlog', 'codex', {
+      await harness.bridge.launches.ensureBuiltinSkillInstalled('/Users/dev/repo', 'changelog', 'codex', {
         hostId: 'local',
         integration: null,
       })
@@ -186,7 +186,7 @@ for (const [name, make] of [
       assert.deepEqual(calls, [
         ['integration', input],
         ['mcp', '/Users/dev/repo', ['claude-code']],
-        ['skill', '/Users/dev/repo', 'backlog', 'codex', { hostId: 'local', integration: null }],
+        ['skill', '/Users/dev/repo', 'changelog', 'codex', { hostId: 'local', integration: null }],
         ['exclude', '/Users/dev/worktree'],
         ['hook', '/Users/dev/repo', 'codex', { pathStyle: 'posix', hostId: 'local' }],
       ])

@@ -33,8 +33,6 @@ export function deriveContributions(
   if (topBar > 0) adds.push({ kind: 'top-bar', label: copy.settings.extensionContributions.topBarControls(topBar) })
   const commands = contributes.commands.length
   if (commands > 0) adds.push({ kind: 'command', label: copy.settings.extensionContributions.commands(commands) })
-  const backlog = contributes.menus.filter((menu) => menu.where === 'backlog.item').length
-  if (backlog > 0) adds.push({ kind: 'action', label: copy.settings.extensionContributions.backlogActions(backlog) })
   const files = contributes.menus.filter((menu) => menu.where === 'file').length
   if (files > 0) adds.push({ kind: 'action', label: copy.settings.extensionContributions.fileActions(files) })
   const tools = contributes.mcpTools.length

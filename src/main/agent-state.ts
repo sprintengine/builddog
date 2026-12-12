@@ -2391,8 +2391,7 @@ export async function installAgentStateReporter(
 
 // The self-ignore a workspace hooks directory gets: the scripts in it are this
 // app's runtime plumbing, and the registrations naming them hold absolute paths
-// to this machine. Same one-line file the backlog cache and the browser
-// captures already write, and for the same reason — editing someone's own
+// to this machine. Same one-line file the browser captures already write, and for the same reason — editing someone's own
 // `.gitignore` to hide our state is not ours to do.
 const HOOKS_DIR_IGNORE_FILE = '.gitignore'
 const HOOKS_DIR_IGNORE_BODY = '*\n'

@@ -1,13 +1,7 @@
 import React from 'react'
 
 import type { RendererModule } from './renderer-host'
-import {
-  agentBacklogOpenPorts,
-  openAgentBacklogLink,
-  resolveAgentBacklogLink,
-  AGENT_RUNTIME_MODULE_ID,
-  AGENT_TERMINAL_TARGET_KIND,
-} from '../utils/agentBacklogLinks'
+import { AGENT_RUNTIME_MODULE_ID } from './agent-runtime-id'
 import {
   consumePendingExtensionsSurfaceTarget,
   dispatchExtensionsSurfaceTarget,
@@ -36,15 +30,9 @@ const ExtensionsGlobalSurface = React.lazy(
 // gated panels with the host; it does contribute the always-reachable
 // Extensions door surface, and its manifest anchors the dependency
 // graph and presents the core in the chooser.
-//
-// It does own the `agent.terminal` Backlog link kind: when a Backlog item is
-// handed to an agent terminal, the item records which agent is working it and
-// the agent records the item (AgentState.backlogItemRef). Both directions
-// navigate through the always-on core so the link never goes dark on a module
-// toggle.
 export const agentRuntimeRendererModule: RendererModule = {
   manifest: {
-    id: 'agent-runtime',
+    id: AGENT_RUNTIME_MODULE_ID,
     displayName: appCopy.modules.agentRuntimeModule.agentRuntime,
     version: 1,
     publisher: 'sprintengine',
@@ -178,23 +166,6 @@ export const agentRuntimeRendererModule: RendererModule = {
         },
       ],
       Component: ExtensionsGlobalSurface,
-    })
-
-    host.registerBacklogLinkProvider({
-      moduleId: AGENT_RUNTIME_MODULE_ID,
-      targetKinds: [AGENT_TERMINAL_TARGET_KIND],
-      resolveLinkStatus: async (input) => {
-        const { useWorkspaceStore } = await import('../store/workspaceStore')
-        return resolveAgentBacklogLink({
-          ...input,
-          workspaces: useWorkspaceStore.getState().workspaces,
-        })
-      },
-      openLink: async (input) =>
-        openAgentBacklogLink({
-          ...input,
-          ports: await agentBacklogOpenPorts(),
-        }),
     })
   },
 }

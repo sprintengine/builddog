@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { CheckIcon, iconSize } from "./glyphs";
+import { Toggle } from "./Toggle";
 import { useThemedStyles } from "../theme/ThemeProvider";
 import { radius, space, typography, type Theme } from "../theme/tokens";
 
@@ -30,6 +31,11 @@ interface SheetOptionProps {
   labelLines?: number;
   /** What a screen reader says for the row, where the label alone is not all of it; the label when absent. */
   readAs?: string;
+  /**
+   * A standing setting rather than an action: the row ends in a switch in
+   * this state, and a tap anywhere on it flips the switch.
+   */
+  switchedOn?: boolean;
 }
 
 /**
@@ -51,13 +57,15 @@ export function SheetOption({
   aside,
   labelLines,
   readAs,
+  switchedOn,
 }: SheetOptionProps) {
+  const isSwitch = switchedOn !== undefined;
   const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityLabel={readAs ?? label}
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
+      accessibilityRole={isSwitch ? "switch" : "button"}
+      accessibilityState={isSwitch ? { checked: switchedOn, disabled } : { selected, disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -84,6 +92,12 @@ export function SheetOption({
         </Text>
       ) : null}
       {selected ? <CheckIcon size={iconSize.sm} tone="buttonInk" /> : null}
+      {/* Drawn only: the row is the control, and says its state itself. */}
+      {isSwitch ? (
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+          <Toggle disabled={disabled} label={label} onValueChange={() => undefined} value={switchedOn} />
+        </View>
+      ) : null}
     </Pressable>
   );
 }

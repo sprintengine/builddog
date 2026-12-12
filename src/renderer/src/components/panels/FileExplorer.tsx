@@ -2650,7 +2650,7 @@ export default function FileExplorer({ workspaceId }: Props) {
        * The name now lives as the ROOT ROW of the tree, with its path beside
        * it — so the header was a band of chrome restating the first row of the
        * surface. Same ruling, same geometry as
-       * the Git and Backlog panes' bands, so the three pane tabs start their
+       * the Git pane's band, so the pane tabs start their
        * content level. With no folder ready there is nothing to search or act
        * on, and the empty state below carries the path.
        */}

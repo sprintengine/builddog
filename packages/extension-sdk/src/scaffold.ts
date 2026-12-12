@@ -110,7 +110,6 @@ const TEMPLATE_ORDER = [
   'chat-companion',
   'top-bar-item',
   'settings-section',
-  'backlog-action',
   'file-action',
   'mcp-tools',
   'hook-guard',

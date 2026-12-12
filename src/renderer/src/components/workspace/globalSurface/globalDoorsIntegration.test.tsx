@@ -25,9 +25,6 @@ test('globalDoorsIntegration', async () => {
   //  2. A contained door failure, the Extensions catalogues, and the absent /
   //     workspace-less door contract.
   //
-  // (The Backlog door and its section here retired on 2026-09-05: the workspace
-  // pane's Backlog tab is the one Backlog surface.)
-  //
   // The Electron app is not drivable headlessly, so this stands up a real DOM,
   // stubs only the preload boundary, and mounts the actual surfaces against one
   // real store.
@@ -79,8 +76,8 @@ test('globalDoorsIntegration', async () => {
 
   const api: Record<string, unknown> = {
     platform: 'darwin',
-    // The shared backlog scan watches each project's `backlog/`; the preload
-    // contract hands back the watcher's disposer, so the stub must too.
+    // The preload contract hands back a watcher's disposer, so the stub must
+    // too.
     watchPath: async () => async () => {},
     readfile: async (path: string) => {
       if (path.startsWith(sprintengine)) return JSON.stringify({ key: 'MC' })
@@ -105,7 +102,6 @@ test('globalDoorsIntegration', async () => {
     const { createRoot } = await import('react-dom/client')
     const { useWorkspaceStore } = await import('../../../store/workspaceStore')
     const { getRendererHost } = await import('../../../modules')
-    const { __resetBacklogScanSubscriptionsForTests: resetScans } = await import('../../../hooks/useSharedBacklogScan')
 
     async function settle(times = 8): Promise<void> {
       for (let i = 0; i < times; i += 1) {
@@ -611,8 +607,6 @@ test('globalDoorsIntegration', async () => {
       console.log('ok - the absent door says so and keeps the id; a workspace-less door mounts and survives reload')
     }
 
-    // Drop the shared scans (and their watchers) so this process can exit.
-    resetScans()
     console.log('all global-door integration checks passed')
   }
 

@@ -173,7 +173,6 @@ export type * from './ipc/window'
 export type * from './ipc/pane-popout'
 export type * from './ipc/workspace-backup'
 export type * from './ipc/app'
-export type * from './ipc/backlog'
 
 /** `restarting: false` when the person answered Cancel to the quit question. */
 export type AppRestartResult = { restarting: boolean }
@@ -579,6 +578,8 @@ export type ElectronApi = {
   containerStart: (id: string) => Promise<SshEnvironmentResult>
   /** Say that a chat's container's chat is open in this window, so its container is not stopped as unused. */
   containerInUse: (id: string) => Promise<void>
+  /** Give a chat's container an agent on another CLI: installed in its place's agent cache when it lacks it. */
+  containerInstallAgent: (id: string, cli: string) => Promise<SshEnvironmentResult>
   onSshEnvironmentsChanged: (cb: () => void) => () => void
   /** ssh asks something; answer with `sshPromptAnswer`. */
   onSshPrompt: (cb: (request: SshPromptRequest) => void) => () => void

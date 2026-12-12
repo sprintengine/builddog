@@ -75,7 +75,7 @@ function tools(): McpToolRegistration[] {
     inputSchema: { type: 'object', properties: {} },
     handler: async () => toolSuccess({ ok: true, tool: name }),
   })
-  return [tool('workspace.list'), tool('backlog.update'), tool('tailnet.status')]
+  return [tool('workspace.list'), tool('workspace.create'), tool('tailnet.status')]
 }
 
 async function withGateway(run: (gateway: Gateway) => Promise<void>): Promise<void> {
@@ -91,7 +91,7 @@ async function withGateway(run: (gateway: Gateway) => Promise<void>): Promise<vo
     serverName: 'sprintengine-studio',
     serverVersion: '9.9.9',
     resolveTools: () => tools(),
-    isMutation: (name) => name === 'backlog.update',
+    isMutation: (name) => name === 'workspace.create',
     devices,
     peers: { identify: async () => caller, resolve: async () => caller?.name ?? null },
     oauth: { store: oauth },
@@ -443,13 +443,13 @@ test('the full sign-in: approved in Studio, tokens, and the MCP endpoint over St
     assert.match(String(page.headers['content-security-policy']), /default-src 'none'/u)
     assert.equal(page.headers['referrer-policy'], 'no-referrer')
 
-    approve(gateway, signIn, ['workspace:read', 'backlog:read'])
+    approve(gateway, signIn, ['workspace:read', 'conversation:read'])
     const code = await codeFor(gateway, signIn)
     const tokens = await exchange(gateway, signIn, code)
     assert.equal(tokens.status, 200, tokens.text)
     assert.equal(tokens.json.token_type, 'Bearer')
     assert.equal(tokens.json.expires_in, OAUTH_ACCESS_TOKEN_TTL_MS / 1000)
-    assert.equal(tokens.json.scope, 'workspace:read backlog:read')
+    assert.equal(tokens.json.scope, 'workspace:read conversation:read')
     assert.match(tokens.json.access_token, /^mcat_/u)
     assert.match(tokens.json.refresh_token, /^mcrt_/u)
     assert.equal(tokens.headers['cache-control'], 'no-store')
@@ -485,7 +485,7 @@ test('the full sign-in: approved in Studio, tokens, and the MCP endpoint over St
       { jsonrpc: '2.0', id: 2, method: 'tools/list' },
       { 'Mcp-Session-Id': session, 'MCP-Protocol-Version': '2025-06-18' },
     )
-    // Granted workspace:read and backlog:read: the read tool, not the mutation, never the local-only one.
+    // Granted workspace:read and conversation:read: the read tool, not the mutation, never the local-only one.
     assert.deepEqual(
       listed.json.result.tools.map((tool: { name: string }) => tool.name),
       ['workspace.list'],
@@ -494,7 +494,7 @@ test('the full sign-in: approved in Studio, tokens, and the MCP endpoint over St
       jsonrpc: '2.0',
       id: 3,
       method: 'tools/call',
-      params: { name: 'backlog.update', arguments: {} },
+      params: { name: 'workspace.create', arguments: {} },
     })
     assert.equal(refused.json.result.isError, true)
     assert.match(JSON.stringify(refused.json.result), /tailnet_scope_required/u)
@@ -520,7 +520,7 @@ test('the full sign-in: approved in Studio, tokens, and the MCP endpoint over St
     const widened = await mcp(gateway.port, access, { jsonrpc: '2.0', id: 6, method: 'tools/list' })
     assert.deepEqual(
       widened.json.result.tools.map((tool: { name: string }) => tool.name),
-      ['workspace.list', 'backlog.update'],
+      ['workspace.list', 'workspace.create'],
     )
   })
 })
@@ -899,7 +899,7 @@ test('Streamable HTTP: GET and DELETE are 405, mirrored headers must match the b
       gateway.port,
       token,
       { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'workspace.list', arguments: {} } },
-      { 'Mcp-Method': 'tools/call', 'Mcp-Name': `=?base64?${Buffer.from('backlog.update').toString('base64')}?=` },
+      { 'Mcp-Method': 'tools/call', 'Mcp-Name': `=?base64?${Buffer.from('workspace.create').toString('base64')}?=` },
     )
     assert.equal(nameMismatch.json.error.code, -32020)
     const nameMatch = await mcp(

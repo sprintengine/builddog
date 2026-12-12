@@ -6,25 +6,12 @@
  * with one destination is chrome that says nothing.
  * The chat list is the app (terminals left it 2026-09-29), and Settings,
  * Notices, New and the desktop screens are pushes from it.
- *
- * `BacklogNavigator` below is HIDDEN, not deleted: its screens, logic and
- * regression suite are all still here and still green, so restoring the surface
- * is mounting that navigator and nothing else. It leaves symbols unreferenced
- * on purpose, which is the only reason this file suppresses unused-symbol
- * warnings; a genuinely dead symbol here would hide in the same silence, so
- * delete rather than add to this. (The Home command center was hidden the same
- * way until automations, the last thing it rendered, left the phone on
- * 2026-09-29; it is deleted.)
  */
-/* eslint-disable @typescript-eslint/no-unused-vars */
 
 import { CommonActions, type NavigationState } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
 import { useReducedMotion } from "../components/motion";
-import { BacklogItemDetailScreen } from "../features/backlog/BacklogItemDetailScreen";
-import { BacklogScreen } from "../features/backlog/BacklogScreen";
-import { normalizeBacklogWorkspaces } from "../features/backlog/backlogLogic";
 import { buildNotices, splitNotices, bellCount } from "../features/notices/noticesLogic";
 import { useNotices } from "../features/notices/NoticesContext";
 import { NoticesScreen } from "../features/notices/NoticesScreen";
@@ -59,8 +46,8 @@ import { SurfacePanelScreen } from "../features/panels/SurfacePanelScreen";
 import { readWebTargets } from "../features/web/webTargetsLogic";
 import { stackScreenOptions } from "./navigationTheme";
 import { ChatGroupingRoute, PairingRoute, SettingsRoute } from "./routes";
-import { SnapshotWatch, useSessionData, useSnapshot } from "./SessionDataProvider";
-import type { BacklogStackParamList, HomeStackParamList } from "./types";
+import { SnapshotWatch, useSessionData } from "./SessionDataProvider";
+import type { HomeStackParamList } from "./types";
 
 const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 
@@ -101,7 +88,6 @@ const inPlaceOfTop = (target: HomeStackParamList["Conversation"]) => (state: Nav
   const routes = routesInPlaceOfTop(state.routes, { name: "Conversation", params: target }, { name: "HomeOverview" });
   return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
 };
-const BacklogStack = createNativeStackNavigator<BacklogStackParamList>();
 
 export function AppNavigator() {
   const reducedMotion = useReducedMotion();
@@ -550,63 +536,3 @@ export function AppNavigator() {
   );
 }
 
-function BacklogNavigator() {
-  const reducedMotion = useReducedMotion();
-  const {
-    snapshot,
-    snapshotState,
-    snapshotError,
-    isRefreshing,
-    refreshSnapshot,
-    backlogCapabilities,
-    sendBacklogUpdate,
-    currentProject,
-  } = useSnapshot();
-
-  const backlogWorkspaces = normalizeBacklogWorkspaces(snapshot?.backlog);
-
-  return (
-    <BacklogStack.Navigator screenOptions={stackScreenOptions(reducedMotion)}>
-      <BacklogStack.Screen name="BacklogList">
-        {({ navigation }) => (
-          <BacklogScreen
-            backlog={snapshot?.backlog}
-            currentProjectName={currentProject?.name ?? null}
-            currentWorkspacePath={currentProject?.workspacePath ?? null}
-            errorMessage={snapshotError}
-            isLoading={snapshotState === "loading"}
-            isRefreshing={isRefreshing}
-            onOpenItem={(item) =>
-              navigation.navigate("BacklogDetail", {
-                workspacePath: item.workspacePath,
-                relativePath: item.relativePath,
-              })
-            }
-            onRefresh={refreshSnapshot}
-          />
-        )}
-      </BacklogStack.Screen>
-      <BacklogStack.Screen name="BacklogDetail">
-        {({ navigation, route }) => {
-          const workspace = backlogWorkspaces.find(
-            (candidate) => candidate.workspacePath === route.params.workspacePath,
-          );
-          const item =
-            workspace?.items.find((candidate) => candidate.relativePath === route.params.relativePath) ?? null;
-          return (
-            <BacklogItemDetailScreen
-              capabilities={backlogCapabilities}
-              // Same lookup the list row makes, from the same workspace record —
-              // the two surfaces render one epic and must not disagree about its
-              // colour or its id.
-              epicMeta={item?.epic ? workspace?.epics.get(item.epic) : undefined}
-              item={item}
-              onBack={() => navigation.goBack()}
-              onUpdateItem={sendBacklogUpdate}
-            />
-          );
-        }}
-      </BacklogStack.Screen>
-    </BacklogStack.Navigator>
-  );
-}

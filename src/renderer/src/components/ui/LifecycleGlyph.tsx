@@ -2,8 +2,8 @@ import type { CSSProperties, JSX } from 'react'
 import type { TooltipChildProps } from './Tooltip'
 import type { LifecycleState } from '../../../../shared/lifecycle-state'
 
-// One shape-coded lifecycle vocabulary shared by Backlog readiness and every
-// module's own task states. State reads by shape (ring / dashed / spinner / inner-dot /
+// One shape-coded lifecycle vocabulary shared by every module's own task
+// states. State reads by shape (ring / dashed / spinner / inner-dot /
 // "!" / check / slash / "×"), never by color alone — color only reinforces.
 //
 // It is also what StatusDot draws: the app has no status dots, so a status

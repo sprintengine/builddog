@@ -48,18 +48,6 @@ export const SCOPE_ROWS: readonly ScopeRow[] = [
     description: appCopy.remote.scopePickerModel.launchAgentsAndOpenWorkspaces,
   },
   {
-    scope: 'backlog:read',
-    title: appCopy.remote.scopePickerModel.viewBacklog,
-    code: 'backlog:read',
-    description: appCopy.remote.scopePickerModel.itemsEpicsAndTriage,
-  },
-  {
-    scope: 'backlog:operate',
-    title: appCopy.remote.scopePickerModel.operateBacklog,
-    code: 'backlog:operate',
-    description: appCopy.remote.scopePickerModel.editAssignAndSetStatus,
-  },
-  {
     scope: 'conversation:read',
     title: appCopy.remote.scopePickerModel.viewConversations,
     code: 'conversation:read',

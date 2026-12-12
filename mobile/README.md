@@ -228,9 +228,8 @@ under `/tailnet/v1/`:
   `identity` reports what the desktop speaks and whether the pairing still
   stands (`src/api/tailnetControlClient.ts`, `src/api/tailnetTransport.ts`).
 - **The BuildDog protocol:** `studio`, one socket per desktop opened with a
-  short-lived ticket, carries the projects and New chat, the backlogs and
-  shares (`backlog.*`, `shares.list`, heard moving by `backlog.changed`), the
-  pull request viewer (`src/api/desktopStudio.ts`,
+  short-lived ticket, carries the projects and New chat, the shares
+  (`shares.list`), the pull request viewer (`src/api/desktopStudio.ts`,
   `src/api/desktopReads.ts`, `src/api/tailnetWorkspaces.ts`,
   `src/api/conversationLaunch.ts`).
 - **Tools:** `mcp` takes the JSON-RPC tool calls the phone has not yet moved

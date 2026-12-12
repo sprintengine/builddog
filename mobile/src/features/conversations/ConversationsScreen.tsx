@@ -68,6 +68,10 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import type { ConversationTarget } from "./conversationLogic";
 import { isChatSnoozed, resolveSnoozePresets, snoozeOffered, snoozeWakeLabel, splitSnoozed } from "./snoozeLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
+import { CONVERSATION_HIGHLIGHT_COLORS, type ConversationHighlightColor } from "../../../../packages/conversation-protocol/src/public";
+import type { ChatChange } from "../../api/chatLifecycle";
+import { conversationHighlightHexByTheme } from "./highlightColors";
+import { chatThreadCli } from "./launchLogic";
 
 type Section = {
   key: string;
@@ -107,9 +111,11 @@ const LIST_POLL_MS = 120_000;
  *
  * Rows are in the order the person last wrote in each, as on the desktop: a
  * state tints a row and never moves it. Where the desktop takes them, a long
- * press offers Mark unread, which shows the chat's latest finish as unseen
- * again on every device, and Settle, which moves the chat to the desktop's
- * Settled shelf and off this list.
+ * press offers what the desktop's own row menu offers for a paired machine's
+ * chat: Mark unread, Rename, Move to project, Star, Settle, Snooze,
+ * Auto-settle, Auto compact and a highlight colour. What is about the
+ * desktop's own windows and disk (Reveal folder, Move to new window) stays
+ * there.
  */
 export function ConversationsScreen({
   onOpen,
@@ -155,6 +161,7 @@ export function ConversationsScreen({
     snoozeChat,
     markUnreadChat,
     moveChat,
+    changeChat,
     recentWorkspaces,
     streamingDesktops,
     canStart,
@@ -163,13 +170,15 @@ export function ConversationsScreen({
     chatLineDetail,
   } = useChats();
   const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const content = useListContentStyle(space["2xs"]);
   const [query, setQuery] = useState("");
   // The list filters on a deferred copy, so a keystroke paints in the field
   // before the list redraws for it.
   const deferredQuery = useDeferredValue(query);
   const search = useExpandingSearch(() => setQuery(""));
-  // The chat a long press asked about: its sheet offers Mark unread, Snooze, Move to project and Settle.
+  // The chat a long press asked about: its sheet offers what the desktop's
+  // row menu does for a paired machine's chat, as far as the desktop takes it.
   const [menuRow, setMenuRow] = useState<ChatListRow | null>(null);
   // Snooze and Move to project open a sheet of their own from that one: on
   // iOS it opens once the first has gone, or it never appears.
@@ -183,6 +192,17 @@ export function ConversationsScreen({
   const [moveTo, setMoveTo] = useState<
     { projects: PickableProject[]; current: string | null } | { failed: string } | null
   >(null);
+  // The chat being renamed, and the name as typed so far.
+  const [renameRow, setRenameRow] = useState<ChatListRow | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  // The sheet puts the keyboard away as it opens, so the field is focused
+  // once it has slid up rather than as it mounts.
+  const renameInput = useRef<TextInput>(null);
+  useEffect(() => {
+    if (!renameRow) return;
+    const timer = setTimeout(() => renameInput.current?.focus(), 350);
+    return () => clearTimeout(timer);
+  }, [renameRow]);
   // The Snoozed shelf, closed until opened, as each project's is on the desktop.
   const [shelfOpen, setShelfOpen] = useState(false);
   // One row is swiped open at a time; the list's scroll waits while one is dragged.
@@ -410,6 +430,35 @@ export function ConversationsScreen({
     },
     [markUnreadChat],
   );
+  // Star, colour and the two switches change in place, as on the desktop,
+  // where they are rows that stay open to show the change: the sheet shows
+  // the new state at once and puts the old one back if the desktop refuses.
+  const changeInSheet = useCallback(
+    (row: ChatListRow, change: ChatChange, shown: Partial<ChatListRow["thread"]>) => {
+      const same = (current: ChatListRow | null) =>
+        current !== null && current.deviceId === row.deviceId && current.thread.agentId === row.thread.agentId;
+      const before = row.thread;
+      setMenuRow((current) => (same(current) ? { ...current!, thread: { ...current!.thread, ...shown } } : current));
+      void changeChat(row, change).then((done) => {
+        if (!done) setMenuRow((current) => (same(current) ? { ...current!, thread: before } : current));
+      });
+    },
+    [changeChat],
+  );
+  const askRename = useCallback(
+    (row: ChatListRow) => {
+      setMenuRow(null);
+      setRenameDraft(chatRowTitle(row).title);
+      sheetHandoff.after(() => setRenameRow(row));
+    },
+    [sheetHandoff],
+  );
+  const saveRename = useCallback(() => {
+    const row = renameRow;
+    const name = renameDraft.trim();
+    setRenameRow(null);
+    if (row && name && name !== chatRowTitle(row).title) void changeChat(row, { kind: "rename", name });
+  }, [changeChat, renameDraft, renameRow]);
   const offersMarkUnread = (row: ChatListRow) =>
     markUnreadOffered(row, { now, openedAt: openedAt[chatOpenedKey(row.deviceId, row.thread.agentId)] ?? null });
 
@@ -594,14 +643,8 @@ export function ConversationsScreen({
             onPress={() => markUnread(menuRow)}
           />
         ) : null}
-        {menuRow && !isChatSnoozed(menuRow.thread, now) && snoozeOffered(menuRow) ? (
-          <SheetOption
-            label={appCopy.phone.conversations.conversationsScreen.snooze}
-            onPress={() => askSnooze(menuRow, true)}
-          />
-        ) : null}
-        {menuRow?.snoozable && isChatSnoozed(menuRow.thread, now) ? (
-          <SheetOption label={appCopy.phone.conversations.conversationsScreen.wakeNow} onPress={() => wake(menuRow)} />
+        {menuRow?.settleable ? (
+          <SheetOption label={appCopy.phone.conversations.conversationsScreen.rename} onPress={() => askRename(menuRow)} />
         ) : null}
         {/* A chat in a worktree stays with it, as on the desktop: the option
             says so rather than going missing. */}
@@ -615,10 +658,106 @@ export function ConversationsScreen({
         ) : null}
         {menuRow?.settleable ? (
           <SheetOption
+            label={
+              menuRow.thread.highlight?.starred
+                ? appCopy.phone.conversations.conversationsScreen.unstar
+                : appCopy.phone.conversations.conversationsScreen.star
+            }
+            onPress={() => {
+              const starred = !menuRow.thread.highlight?.starred;
+              const color = menuRow.thread.highlight?.color;
+              changeInSheet(menuRow, { kind: "star", starred }, {
+                highlight: starred || color ? { starred, ...(color ? { color } : {}) } : undefined,
+              });
+            }}
+          />
+        ) : null}
+        {menuRow?.settleable ? (
+          <SheetOption
             label={appCopy.phone.conversations.conversationsScreen.settle}
             onPress={() => settle(menuRow)}
           />
         ) : null}
+        {menuRow && !isChatSnoozed(menuRow.thread, now) && snoozeOffered(menuRow) ? (
+          <SheetOption
+            label={appCopy.phone.conversations.conversationsScreen.snooze}
+            onPress={() => askSnooze(menuRow, true)}
+          />
+        ) : null}
+        {menuRow?.snoozable && isChatSnoozed(menuRow.thread, now) ? (
+          <SheetOption label={appCopy.phone.conversations.conversationsScreen.wakeNow} onPress={() => wake(menuRow)} />
+        ) : null}
+        {menuRow?.settleable ? (
+          <SheetOption
+            label={appCopy.phone.conversations.conversationsScreen.autoSettle}
+            onPress={() => {
+              const enabled = menuRow.thread.autoSettle !== true;
+              changeInSheet(menuRow, { kind: "auto-settle", enabled }, { autoSettle: enabled ? true : undefined });
+            }}
+            switchedOn={menuRow.thread.autoSettle === true}
+          />
+        ) : null}
+        {/* Only a Claude chat compacts by itself yet: another says so, as on
+            the desktop. A desktop that does not list the switch has no row. */}
+        {menuRow?.settleable && menuRow.thread.autoCompact !== undefined ? (
+          chatThreadCli(menuRow.thread) === "claude-code" ? (
+            <SheetOption
+              label={appCopy.phone.conversations.conversationsScreen.autoCompact}
+              onPress={() => {
+                const enabled = !menuRow.thread.autoCompact;
+                changeInSheet(menuRow, { kind: "auto-compact", enabled }, { autoCompact: enabled });
+              }}
+              switchedOn={menuRow.thread.autoCompact === true}
+            />
+          ) : (
+            <SheetOption
+              disabled
+              label={appCopy.phone.conversations.conversationsScreen.autoCompact}
+              onPress={() => undefined}
+              sub={appCopy.phone.conversations.conversationsScreen.claudeOnly}
+              switchedOn={false}
+            />
+          )
+        ) : null}
+        {menuRow?.settleable ? (
+          <HighlightSwatches
+            onPick={(color) => {
+              const starred = menuRow.thread.highlight?.starred === true;
+              changeInSheet(menuRow, { kind: "color", color }, {
+                highlight: starred || color ? { starred, ...(color ? { color } : {}) } : undefined,
+              });
+            }}
+            value={menuRow.thread.highlight?.color ?? null}
+          />
+        ) : null}
+      </BottomSheet>
+      <BottomSheet
+        onClose={() => setRenameRow(null)}
+        title={
+          renameRow
+            ? appCopy.phone.conversations.conversationsScreen.renameTitle(chatRowTitle(renameRow).title)
+            : appCopy.phone.conversations.conversationsScreen.rename
+        }
+        visible={renameRow !== null}
+      >
+        <TextInput
+          accessibilityLabel={appCopy.phone.conversations.conversationsScreen.chatName}
+          maxLength={500}
+          onChangeText={setRenameDraft}
+          onSubmitEditing={saveRename}
+          placeholder={appCopy.phone.conversations.conversationsScreen.chatName}
+          placeholderTextColor={theme.colors.textSubtle}
+          ref={renameInput}
+          returnKeyType="done"
+          selectTextOnFocus
+          style={styles.renameInput}
+          value={renameDraft}
+        />
+        <PrimaryButton
+          disabled={!renameDraft.trim()}
+          label={appCopy.phone.conversations.conversationsScreen.save}
+          onPress={saveRename}
+        />
       </BottomSheet>
       <BottomSheet
         onClose={() => setMoveRow(null)}
@@ -664,6 +803,47 @@ export function ConversationsScreen({
           : null}
       </BottomSheet>
     </ScreenFrame>
+  );
+}
+
+/**
+ * A chat's highlight colour, as the desktop's row menu picks it: no colour,
+ * then the seven hues, the chosen one ringed. Picking the chosen one again
+ * leaves it as it is.
+ */
+function HighlightSwatches({
+  value,
+  onPick,
+}: {
+  value: ConversationHighlightColor | null;
+  onPick: (color: ConversationHighlightColor | null) => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const { name } = useTheme();
+  const words = appCopy.phone.conversations.conversationsScreen;
+  return (
+    <View style={styles.swatches}>
+      {[null, ...CONVERSATION_HIGHLIGHT_COLORS].map((color) => {
+        const chosen = color === value;
+        return (
+          <Pressable
+            accessibilityLabel={color ? words.highlightColor(color, chosen) : words.noColor}
+            accessibilityRole="button"
+            accessibilityState={{ selected: chosen }}
+            key={color ?? "none"}
+            onPress={() => (chosen ? undefined : onPick(color))}
+            style={[styles.swatchHit, chosen ? styles.swatchChosen : null]}
+          >
+            <View
+              style={[
+                styles.swatch,
+                color ? { backgroundColor: conversationHighlightHexByTheme[name][color] } : styles.swatchNone,
+              ]}
+            />
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -1336,6 +1516,45 @@ const createStyles = ({ colors }: Theme) =>
     stale: {
       ...typography.meta,
       color: colors.textMuted,
+    },
+    renameInput: {
+      ...typography.body,
+      fontSize: 16,
+      color: colors.textPrimary,
+      borderWidth: 1,
+      borderColor: colors.cardRing,
+      borderRadius: radius.overlay,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
+      marginBottom: space.md,
+    },
+    swatches: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: space.sm,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
+    },
+    swatchHit: {
+      width: hitTargetMin,
+      height: hitTargetMin,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: hitTargetMin / 2,
+      borderWidth: 2,
+      borderColor: "transparent",
+    },
+    swatchChosen: {
+      borderColor: colors.textPrimary,
+    },
+    swatch: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+    },
+    swatchNone: {
+      borderWidth: 1.5,
+      borderColor: colors.textSubtle,
     },
     empty: {
       ...typography.meta,

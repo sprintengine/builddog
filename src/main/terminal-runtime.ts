@@ -208,8 +208,7 @@ export type TerminalRuntimeOptions = {
     connectorLaunch: boolean
   }): Promise<{ ok: true; integration: LaunchIntegration | null } | { ok: false; message: string }>
   // Ensures a built-in skill is installed into the workspace before an agent
-  // launches, so a prefilled invocation of it (a Backlog handoff's `/backlog`)
-  // resolves to a real skill. Best-effort: the caller swallows failures and
+  // launches, so a prefilled invocation of it resolves to a real skill. Best-effort: the caller swallows failures and
   // the prompt still states what to do. `cli` is the agent about to launch: a
   // bundled skill its launch carries in the app's own plugin directory is not
   // copied into the workspace at all (see `ensureSkillInstalled`). `launch` is
@@ -3454,7 +3453,7 @@ async function spawnTerminalNow(
     }
 
     // Skill-at-spawn: install the attached builtin skill (the composer's
-    // "+ Skill" attachment, a Backlog handoff, or a scheduled automation's
+    // "+ Skill" attachment, or a scheduled automation's
     // skill) into the working directory so the prefilled invocation resolves
     // to a present skill. Independent of connector isolation — only connector
     // launches get the MCP-config exclusion below. Best-effort: a failure is
@@ -3645,8 +3644,8 @@ async function spawnTerminalNow(
       cols: initialSize.cols,
       rows: initialSize.rows,
       cwd: launchCwd ?? workingDirectory,
-      // Expose this agent's identity so a typed Backlog handoff can record the
-      // item ↔ agent link. Strips any inherited identity first, so plain
+      // Expose this agent's identity to what it calls through the gateway.
+      // Strips any inherited identity first, so plain
       // terminals carry none and a moved/relaunched session never keeps a
       // stale id.
       env: applyAgentIdentityEnv(env ?? getTerminalEnv(), {

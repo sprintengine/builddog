@@ -132,7 +132,7 @@ test('UseSkillInAgentMenu', async () => {
       stubSessions([liveAgent('only')])
       const used: string[] = []
       const view = mount({
-        skillName: 'Backlog',
+        skillName: 'Changelog',
         directWhenSingle: true,
         onUse: async (session) => {
           used.push(session.sessionId)
@@ -153,7 +153,7 @@ test('UseSkillInAgentMenu', async () => {
     await run('a direct use that fails opens the menu around the message', async () => {
       stubSessions([liveAgent('only')])
       const view = mount({
-        skillName: 'Backlog',
+        skillName: 'Changelog',
         directWhenSingle: true,
         onUse: async () => 'That agent is no longer running. Pick another.',
       })
@@ -172,7 +172,7 @@ test('UseSkillInAgentMenu', async () => {
       stubSessions([liveAgent('a'), liveAgent('b')])
       const used: string[] = []
       const view = mount({
-        skillName: 'Backlog',
+        skillName: 'Changelog',
         directWhenSingle: true,
         onUse: async (session) => {
           used.push(session.sessionId)
@@ -204,7 +204,7 @@ test('UseSkillInAgentMenu', async () => {
       stubSessions([liveAgent('only')])
       const used: string[] = []
       const view = mount({
-        skillName: 'Backlog',
+        skillName: 'Changelog',
         onUse: async (session) => {
           used.push(session.sessionId)
           return null

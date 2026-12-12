@@ -23,7 +23,7 @@ export type DockerStatus = {
   state: 'ready' | 'stopped' | 'not-running' | 'missing' | 'unreachable'
   /** The sentence shown: "Docker 29.2 is running on this Mac (Colima)." */
   words: string
-  /** Whether Studio's image is built there already (the first container builds it). */
+  /** Whether Studio's image is there already (the first container downloads it, or builds it when it cannot). */
   imageReady: boolean
   /** What starting it would run, when Studio can: Colima's own `colima start`. */
   canStart: 'colima' | null
@@ -81,7 +81,7 @@ export type ContainerPlaceView = {
   name: string
   ready: boolean
   words: string
-  /** Whether the image is built there already; the first container there builds it, which takes minutes. */
+  /** Whether the image is there already; the first container there downloads or builds it, which can take minutes. */
   imageReady: boolean
 }
 
@@ -91,7 +91,11 @@ export type RepoCache = { bytes: number; mirrors: number }
 /** One agent in a container's image: its name and its version in words. */
 export type ContainerImageAgent = { cli: string; name: string; version: string }
 
-/** The image a container gets: its tag, the agents in it, and the ones set up in Studio it cannot have. */
+/**
+ * The image a container gets: its tag, the agents that a container made from
+ * it can be given from the place's agent cache, and none that it refuses (an
+ * agent with no Linux install is refused when a chat starts on it).
+ */
 export type ContainerImagePlan = {
   tag: string
   agents: ContainerImageAgent[]
@@ -106,6 +110,11 @@ export type ContainerCreateRequest = {
   clone: string | null
   /** Made for a chat, which then owns it: its name need not be unique, since it is never listed as a machine. */
   forChat?: boolean
+  /**
+   * The agent CLI that the chat starts on, by its id (`claude-code`): it is
+   * installed in the place's agent cache first when the cache lacks it.
+   */
+  agent?: string
 }
 
 /**
@@ -151,8 +160,18 @@ export type SavedContainer = {
   provisioning?: boolean
   /** The image it was started from. */
   image: string
-  /** The agents in that image, by CLI id (none recorded for a container made before images listed them). */
+  /**
+   * The agents that it has, by CLI id: those in its image for a container made
+   * before the agent cache, and those installed in the cache for it since.
+   * None recorded for a container made before images listed them.
+   */
   agents?: string[]
+  /**
+   * It has the host's agent cache mounted read-only, and its image links each
+   * agent's command into it, so an agent that it lacks is installed there
+   * (container-agents.ts). Unset for a container whose image holds its agents.
+   */
+  agentCache?: boolean
   /**
    * Its image carries BuildDog's server, so its connect uses the image's
    * install directory and installs nothing while the versions match. Unset
@@ -164,13 +183,22 @@ export type SavedContainer = {
   repoCache?: boolean
   createdAt: number
   /**
+   * The extensions that the desktop put in it, by their keys there
+   * (container-extensions.ts). Only these are the desktop's to switch off or
+   * uninstall; anything else in the container was installed there and is left alone.
+   */
+  carriedExtensions?: string[]
+  /**
    * The chat that owns it: a container made for one chat, which is never
    * listed as a machine, is stopped while its chat is idle or settled, and is
    * removed with it. `workspaceId` is the chat's id on the container's own
-   * server, null while that chat is still being started. Unset on a
+   * server, null while that chat is still being started, and null again
+   * once its server answers that the chat is gone. `environmentId` is the
+   * environment id of the server that the chat was started on, when it said
+   * one: only that server can say that the chat is gone. Unset on a
    * container that a person made by hand.
    */
-  chat?: { workspaceId: string | null }
+  chat?: { workspaceId: string | null; environmentId?: string }
   /**
    * Stopped because its chat is idle or settled. Nothing connects to it in
    * the background while this is set; sending its chat a message starts it.
@@ -187,10 +215,12 @@ export function isChatContainer(
 
 /**
  * The chat containers that no chat owns: one that was being made for a chat
- * when BuildDog quit or crashed, or one whose chat started but was never
- * written down as its owner. Each is listed for the person to delete, never
- * swept, since the second kind may hold a chat's work. One being made now
- * (`working`) is not among them, nor is any that a chat owns.
+ * when BuildDog quit or crashed, one whose chat started but was never
+ * written down as its owner, and one whose chat its own server no longer
+ * lists (deleted from a paired desktop or the phone, which reach only the
+ * chat). Each is listed for the person to delete, never swept, since it may
+ * hold a chat's work. One being made now (`working`) is not among them, nor
+ * is any that a chat owns.
  */
 export function unownedChatContainers<T extends { container?: Pick<SavedContainer, 'chat'> | null; working?: boolean }>(
   machines: readonly T[],
@@ -323,6 +353,8 @@ export type ChatContainerAnswer =
       }
       /** The container's id among this desktop's machines, and its server's environment id. */
       container: { machine: string; environmentId: string | null }
+      /** The steps that its making took, in words, as they were said while it was made. */
+      setup?: string[]
     }
   | { ok: false; code: string; message: string }
 

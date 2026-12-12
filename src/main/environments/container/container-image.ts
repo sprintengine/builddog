@@ -1,29 +1,46 @@
 import { createHash } from 'node:crypto'
 
-// The Agent SDK names the Claude Code that it is paired with. The package
-// exports no path to this file, so it is read by its place in node_modules.
-import { claudeCodeVersion as SDK_CLAUDE_CODE_VERSION } from '../../../../node_modules/@anthropic-ai/claude-agent-sdk/package.json'
 import type { ContainerImagePlan } from '../../../shared/containers'
-import { copy } from '../../../shared/copy'
 import { hexToken, NODE_RUNTIME_REL, plainToken, serverTreeName } from '../../hosts/remote-install'
+import { AGENTS, AGENTS_ROOT, agentCommandPath, agentKey, cacheAgents } from './container-agents'
 import { LOGINS_ROOT } from './container-logins'
 import { REPOS_ROOT } from './container-repos'
 
-// Studio's image for a container (docs/design/container-chats.md): written
-// here from the agents the person has set up in Studio, at the versions this
-// build of Studio pins, built on the container's host the first time it is
-// needed there, and tagged by a digest of what went into it. Docker keeps it,
-// so every later container on that host with the same agents starts at once,
-// and a changed set of agents (or an app update that moves a version) builds
-// a new one beside the old (the old one is Docker's to prune, never Studio's).
+// Studio's image for a container (docs/design/container-chats.md): the base
+// system (a pinned Debian with Node, git, the GitHub CLI and what agents reach
+// for) and BuildDog's server, with no agent CLI in it. It is written here,
+// pulled from the registry that releases publish it to, or built on the
+// container's host when it was never published, the first time that it is
+// needed there, and tagged by a digest of what went into it, so it changes only with the base
+// or with the app's version. Docker keeps it, so every later container on that
+// host starts at once, and an app update builds a new one beside the old (the
+// old one is Docker's to prune, never Studio's).
 //
-// One layer per agent, in a fixed order after the base, so adding or
-// dropping an agent rebuilds only the layers after it. BuildDog's own server
-// and the pinned Node it runs on are the last layers (`withServerLayer`), so
-// an app update rebuilds only those, once on each host, and a container that
-// starts from the image has its server there already.
+// BuildDog's own server and the pinned Node it runs on are the last layers
+// (`withServerLayer`), so an app update rebuilds only those, once on each
+// host, and a container that starts from the image has its server there
+// already. The agent CLIs are installed when a chat needs one, into a cache
+// at each place (container-agents.ts), not into the image.
 
 export const IMAGE_REPOSITORY = 'sprintengine-studio-agent'
+
+/**
+ * Where the release workflow publishes each release's and each nightly's
+ * image (scripts/release/container-image.mjs), under the same tag that the
+ * app works out for it here. A place pulls its build's image from here before
+ * it builds one, so an app finds exactly the image that holds its own server:
+ * the tag is a digest of the recipe, which names the server's version and its
+ * payload's digest, and the release builds the installers and the image from
+ * one server tree.
+ */
+export const PUBLISHED_IMAGE_REPOSITORY = 'ghcr.io/sprintengine/builddog-container'
+
+/**
+ * The label that a published image carries with the full digest of the
+ * recipe it was built from. A place checks it after a pull, so an image
+ * pushed under the wrong tag is never used as this build's.
+ */
+export const RECIPE_LABEL = 'sprintengine.studio.recipe'
 
 /**
  * Where the image keeps BuildDog's server and its Node: the install directory
@@ -43,7 +60,7 @@ export type ContainerImage = ContainerImagePlan & { dockerfile: string; server?:
 
 /**
  * Node 22 on Debian, pinned by digest (the multi-platform index), so the image a
- * digest names is the same wherever it is built; moved on purpose, with the CLIs.
+ * digest names is the same wherever it is built; moved on purpose.
  */
 const BASE_IMAGE = 'node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee'
 
@@ -56,134 +73,10 @@ const GH = {
   },
 }
 
-/**
- * How each agent CLI gets into a container: an npm package at the version this
- * build of Studio pins, or the CLI's own install script, which takes its newest
- * build when the image is built (said so where the image's agents are listed).
- * A script installs under a directory of its own in /opt, outside the home
- * (a volume, which a new image would never reach), and its command is linked
- * onto PATH.
- */
-type AgentRecipe = { cli: string; name: string; binary: string } & (
-  { npm: string; version: string } | { script: string; dir: string; linkFrom: string }
-)
-
-/**
- * The Claude Code that the image installs: the one that the Agent SDK in this
- * build is paired with. The server in the container drives Claude Code
- * through that SDK, and the SDK refuses a Claude Code that is older than it
- * expects, so the image takes its version from the SDK rather than from a pin
- * of its own that could fall behind. An SDK update changes the Dockerfile, and
- * so the image's tag, and the next container on each host gets a new image.
- */
-export const IMAGE_CLAUDE_CODE_VERSION = plainVersion(SDK_CLAUDE_CODE_VERSION)
-
-function plainVersion(version: unknown): string {
-  if (typeof version === 'string' && /^\d+\.\d+\.\d+$/u.test(version)) return version
-  // not-copy: Only a broken Agent SDK package reaches this, and the image's test fails on it first.
-  throw new Error(`The Agent SDK names no plain Claude Code version (${String(version)}).`)
-}
-
-// not-copy-block: The table holds the product names of the agent command-line tools that the image installs.
-const AGENTS: readonly AgentRecipe[] = [
-  {
-    cli: 'claude-code',
-    name: 'Claude Code',
-    npm: '@anthropic-ai/claude-code',
-    version: IMAGE_CLAUDE_CODE_VERSION,
-    binary: 'claude',
-  },
-  { cli: 'codex', name: 'Codex', npm: '@openai/codex', version: '0.169.0', binary: 'codex' },
-  { cli: 'opencode', name: 'OpenCode', npm: 'opencode-ai', version: '1.19.5', binary: 'opencode' },
-  { cli: 'grok', name: 'Grok', npm: '@xai-official/grok', version: '1.0.77', binary: 'grok' },
-  {
-    cli: 'cursor',
-    name: 'Cursor',
-    script: 'curl -fsS https://cursor.com/install | bash',
-    dir: 'cursor',
-    binary: 'cursor-agent',
-    linkFrom: '.local/bin/cursor-agent',
-  },
-  {
-    cli: 'kimi-code',
-    name: 'Kimi Code',
-    script: 'curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash',
-    dir: 'kimi-code',
-    binary: 'kimi',
-    linkFrom: '.kimi-code/bin/kimi',
-  },
-  {
-    cli: 'muse',
-    name: 'Muse',
-    script: 'curl -fsSL https://dev.meta.ai/install.sh | bash',
-    dir: 'muse',
-    binary: 'muse',
-    linkFrom: '.local/bin/muse',
-  },
-]
-
-/**
- * The agent a container gets for one set up in Studio, by the command it runs:
- * an agent built on another's command (a chat provider on Claude Code's, say)
- * is that one. Null when Studio has no Linux install of that command.
- */
-export function containerAgentFor(binary: string): string | null {
-  return AGENTS.find((agent) => agent.binary === binary)?.cli ?? null
-}
-
-/** Commands every image has already (a plain shell agent runs `sh`): nothing to install, nothing to refuse. */
-export const IMAGE_BASE_COMMANDS: ReadonlySet<string> = new Set(['sh', 'bash', 'node', 'npm', 'git', 'gh'])
-
-/**
- * The image for the agent CLIs set up on this computer: each registered agent
- * whose command was found (`installed`, keyed by its id), by the command it
- * runs. One whose check gave no answer (it failed, or the CLI was being
- * updated) refuses the lot, in words: an image of a guess would differ from
- * the next one, and build an image for nothing.
- */
-export function imageForSetUp(
-  entries: ReadonlyArray<{ id: string; displayName: string; binary?: string | null }>,
-  installed: Readonly<Record<string, { installed?: boolean } | undefined>>,
-  server?: ImageServer | null,
-): ContainerImage {
-  const clis = new Set<string>()
-  const without = new Set<string>()
-  const unknown: string[] = []
-  for (const entry of entries) {
-    if (!entry.binary) continue
-    const found = installed[entry.id]
-    if (!found) {
-      unknown.push(entry.displayName)
-      continue
-    }
-    if (!found.installed || IMAGE_BASE_COMMANDS.has(entry.binary)) continue
-    const cli = containerAgentFor(entry.binary)
-    if (cli) clis.add(cli)
-    else without.add(entry.displayName)
-  }
-  if (unknown.length > 0)
-    throw new Error(copy.main.environments.container.containerImage.couldNotTellWhetherSetUp(unknown))
-  return imageFor([...clis], [...without], server)
-}
-
 const lines = (...each: string[]) => each.join('\n')
 
-/**
- * The Dockerfile for these agents (`containerAgentFor` ids, any order).
- * `without` names agents set up in Studio that have no Linux build Studio can
- * install: left out, and said so.
- */
-export function imageFor(
-  clis: readonly string[],
-  without: readonly string[] = [],
-  server?: ImageServer | null,
-): ContainerImage {
-  const wanted = new Set(clis)
-  const installed = AGENTS.filter((agent) => wanted.has(agent.cli))
-  const refused: ContainerImage['refused'] = [...new Set(without)].sort().map((name) => ({
-    cli: name,
-    why: copy.main.environments.container.containerImage.hasNoLinuxBuildBuildDog(name),
-  }))
+/** The image a container gets: the base system, and BuildDog's server as its last layers when there is one. */
+export function containerImage(server?: ImageServer | null): ContainerImage {
   // not-copy-block: The Dockerfile is read by Docker and its digest names the image, so its lines are not words that the app shows.
   const dockerfile = lines(
     "# Studio's image for a container: written by Studio (container-image.ts), not edited.",
@@ -200,21 +93,23 @@ export function imageFor(
     ' && echo "$sum  /tmp/gh.tgz" | sha256sum -c - \\',
     ` && tar -xzf /tmp/gh.tgz -C /tmp && mv /tmp/gh_${GH.version}_linux_$arch/bin/gh /usr/local/bin/gh && rm -rf /tmp/gh*`,
     '',
-    // One layer each, so a changed set rebuilds only from the first difference.
-    ...installed.map((agent) =>
-      'npm' in agent
-        ? `RUN npm install -g "${agent.npm}@${agent.version}" && npm cache clean --force`
-        : `RUN mkdir -p /opt/${agent.dir} && HOME=/opt/${agent.dir} bash -o pipefail -c '${agent.script}' </dev/null && ln -sf /opt/${agent.dir}/${agent.linkFrom} /usr/local/bin/${agent.binary} && chmod -R a+rX /opt/${agent.dir}`,
-    ),
-    '',
-    '# The CLIs are pinned here: they do not update themselves inside a container that is kept.',
+    '# The agent CLIs that a container is given are pinned: they do not update themselves inside it.',
     'ENV DISABLE_AUTOUPDATER=1',
+    '',
+    '# Each agent CLI is a link into the agent cache, at the version that this build pins and for',
+    '# this architecture. It leads nowhere until a chat at this place has needed that agent.',
+    'RUN arch="$(dpkg --print-architecture)" \\',
+    ...AGENTS.map(
+      (agent) =>
+        ` && ln -s ${AGENTS_ROOT}/${agentKey(agent, '$arch')}/${agentCommandPath(agent)} /usr/local/bin/${agent.binary} \\`,
+    ),
+    ' && true',
     '',
     "# Agents run as the image's own unprivileged user, which owns where the logins volume is",
     "# mounted (Docker gives a new volume this folder's owner); Studio fills it after each start.",
-    '# The repository cache is mounted read-only in a container; only a helper writes to it, as this',
-    "# user. BuildDog's server goes in its own folder, owned by the same user (the last layers).",
-    `RUN mkdir -p ${LOGINS_ROOT} ${REPOS_ROOT} ${SERVER_BASE} && chown node:node ${LOGINS_ROOT} ${REPOS_ROOT} ${SERVER_BASE}`,
+    '# The repository cache and the agent cache are mounted read-only in a container; only a helper',
+    "# writes to them, as this user. BuildDog's server goes in its own folder, owned by the same user.",
+    `RUN mkdir -p ${LOGINS_ROOT} ${REPOS_ROOT} ${AGENTS_ROOT} ${SERVER_BASE} && chown node:node ${LOGINS_ROOT} ${REPOS_ROOT} ${AGENTS_ROOT} ${SERVER_BASE}`,
     'USER node',
     'WORKDIR /home/node',
     'RUN mkdir -p /home/node/work',
@@ -223,22 +118,26 @@ export function imageFor(
     'CMD ["sleep", "infinity"]',
     '',
   )
-  const image: ContainerImage = {
-    tag: tagFor(dockerfile),
-    dockerfile,
-    agents: installed.map((agent) => ({
-      cli: agent.cli,
-      name: agent.name,
-      version: 'npm' in agent ? agent.version : copy.main.environments.container.containerImage.theNewestWhenTheImage,
-    })),
-    refused,
-  }
+  const image: ContainerImage = { tag: tagFor(dockerfile), dockerfile, agents: cacheAgents(), refused: [] }
   return server ? withServerLayer(image, server) : image
+}
+
+/** The full digest of an image's Dockerfile: what its recipe label holds. */
+export function recipeDigest(image: Pick<ContainerImage, 'dockerfile'>): string {
+  return createHash('sha256').update(image.dockerfile).digest('hex')
 }
 
 /** The image's tag: a digest of its Dockerfile, which names the server's version and payload when it has one. */
 function tagFor(dockerfile: string): string {
-  return `${IMAGE_REPOSITORY}:${createHash('sha256').update(dockerfile).digest('hex').slice(0, 12)}`
+  return `${IMAGE_REPOSITORY}:${recipeDigest({ dockerfile }).slice(0, 12)}`
+}
+
+/** The name that the image is published under: the published repository, with the image's own tag. */
+export function publishedImageName(
+  image: Pick<ContainerImage, 'tag'>,
+  repository = PUBLISHED_IMAGE_REPOSITORY,
+): string {
+  return `${repository}:${image.tag.slice(image.tag.lastIndexOf(':') + 1)}`
 }
 
 /**

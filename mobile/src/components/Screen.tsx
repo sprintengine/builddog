@@ -35,7 +35,7 @@ interface ScreenProps extends ScreenChromeProps {
 /**
  * Scrolling screen for documents and forms: the whole body scrolls as one.
  * Lists do not belong here — they use `ScreenFrame` with a virtualized child, so
- * a 300-row backlog never mounts 300 rows.
+ * a 300-row list never mounts 300 rows.
  */
 export function Screen({ onRefresh, refreshing = false, children, ...chrome }: ScreenProps) {
   const styles = useThemedStyles(createStyles);

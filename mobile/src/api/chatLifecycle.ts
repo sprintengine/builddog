@@ -1,4 +1,5 @@
 import type { StudioClient } from "../../../packages/client-runtime/src/public";
+import type { ConversationHighlightColor } from "../../../packages/conversation-protocol/src/public";
 import {
   STUDIO_CHAT_MOVE_ANSWER_MS,
   STUDIO_CHAT_MOVE_CAPABILITY,
@@ -84,7 +85,21 @@ export interface ChatLifecycleApi {
    * desktop's words; a desktop from before the move says it cannot.
    */
   move(workspaceId: string, folder: string): Promise<ApiResult<MovedConversation>>;
+  /**
+   * The chat's marks, its switches and its name, as the desktop's row menu
+   * changes them (`conversation.highlight`, `.setAutoSettle`,
+   * `.setAutoCompact`, `.rename`). Answers whether the desktop took it.
+   */
+  change(workspaceId: string, change: ChatChange): Promise<ApiResult<{ workspaceId: string }>>;
 }
+
+/** One change to a chat's marks, switches or name, from its row's sheet. */
+export type ChatChange =
+  | { kind: "star"; starred: boolean }
+  | { kind: "color"; color: ConversationHighlightColor | null }
+  | { kind: "auto-settle"; enabled: boolean }
+  | { kind: "auto-compact"; enabled: boolean }
+  | { kind: "rename"; name: string };
 
 /** `seen`, for a desktop that reads it; nothing for one that does not, or a row that cannot say. */
 function seenFor(client: StudioClient, seen: StudioChatSeen | null | undefined): { seen?: StudioChatSeen } {
@@ -176,6 +191,24 @@ export function createChatLifecycleApi(
       if (done.ok && done.data === null)
         return { ok: false, errorCode: "command_not_supported", message: copy.phone.api.chatLifecycle.desktopCannotMove };
       return about(workspaceId, done, (data) => ({ folderPath: data!.folderPath, project: data!.project }));
+    },
+    async change(workspaceId, change) {
+      const commandId = newCommandId();
+      const done = await ask(async (client): Promise<unknown> => {
+        switch (change.kind) {
+          case "star":
+            return client.rpc["conversation.highlight"]({ workspaceId, commandId, starred: change.starred });
+          case "color":
+            return client.rpc["conversation.highlight"]({ workspaceId, commandId, color: change.color });
+          case "auto-settle":
+            return client.rpc["conversation.setAutoSettle"]({ workspaceId, commandId, enabled: change.enabled });
+          case "auto-compact":
+            return client.rpc["conversation.setAutoCompact"]({ workspaceId, commandId, enabled: change.enabled });
+          case "rename":
+            return client.rpc["conversation.rename"]({ workspaceId, commandId, name: change.name });
+        }
+      }, CONVERSATION_SETTLE_TIMEOUT_MS);
+      return about(workspaceId, done, () => ({}));
     },
   };
 }

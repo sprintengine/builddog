@@ -5,8 +5,8 @@
  * argv and env; the runtime's spawn handler takes the whole payload as data).
  * What lived in the renderer was the DECISION layer: which CLI when the caller
  * named none, which permission preset, how a connector resolves, and what the
- * agent is called. It lived in a React hook, so `agent.launch`, `backlog.work`,
- * and the old automation runs all failed headless — not because they needed a
+ * agent is called. It lived in a React hook, so `agent.launch` and the old
+ * automation runs all failed headless — not because they needed a
  * window, but because the composition did.
  *
  * This service is that layer, with every input injected:
@@ -110,7 +110,7 @@ export type AgentLaunchServiceDeps = {
    * Whether this CLI may launch as an agent: true exactly when its plugin
    * manifest declares an `agentStateSpec` (hooks are the only supported status
    * mechanism — decision of record 2026-08-31). This service is the shared door
-   * for `agent.launch`, `backlog.work` and `terminal.create`, so gating here
+   * for `agent.launch` and `terminal.create`, so gating here
    * covers them all. Optional so bare test harnesses
    * keep working; production wiring always provides it.
    */
@@ -276,8 +276,8 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
       }
     }
 
-    // The caller's preset when it names one: the agent.launch and backlog.work
-    // tools always do, and they floor an unnamed preset to their most
+    // The caller's preset when it names one: the agent.launch tool always
+    // does, and they floor an unnamed preset to their most
     // restrictive one. A caller that names none gets what the spawn footer
     // shows for this CLI: the preset (and the CLI's own mode) the person chose
     // for it, else the app-wide spawn default, else Auto where the CLI has it.

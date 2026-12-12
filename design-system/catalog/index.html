@@ -21724,7 +21724,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <p>Three conditions, all load-bearing:</p>
 <p>1. <strong>The wash is DECLARED, never sniffed.</strong> A role comes from &quot;Mark directory as&quot; — the person said so — or from a test-naming convention that is a convention, not a guess. No heuristic gets a row a colour, because a heuristic that is wrong 5% of the time makes the whole channel unreadable. 2. <strong>Only two washes exist.</strong> Marking the sources root paints nothing: a wash that covers most of the tree has said nothing. If a third wash is proposed, the domain wants modelling again, not another hue. 3. <strong>Interaction state outranks the wash, always.</strong> A wash is a property of the file; hover and selection are states of the pointer and the keyboard, and they paint over it while they last. A row a person has picked is never tinted by what it happens to be.</p>
 <p>Everything the earlier clause forbade elsewhere still stands: no category code on a control, a section, or a chrome surface, and the folder mark takes a role hue only on the folder the role was declared ON, never down the subtree that inherits it.</p>
-<p><strong>Selection is neutral.</strong> A selected row uses <code>bg.selected</code> — a neutral fill — and lifts its title to <code>text.primary</code>. It does not use the accent, and it does not carry a left bar, a border box, or a glow. A row that is merely *chosen* must never outrank the one action worth taking. The Backlog rows' epic-colour left bar was retired on 2026-09-02 under this rule: the <code>EpicColorDot</code> carries epic identity, and the skeleton no longer reserves the bar.</p>
+<p><strong>Selection is neutral.</strong> A selected row uses <code>bg.selected</code> — a neutral fill — and lifts its title to <code>text.primary</code>. It does not use the accent, and it does not carry a left bar, a border box, or a glow. A row that is merely *chosen* must never outrank the one action worth taking.</p>
 <h4>Quantified restraint</h4>
 <p>Ceilings, not guidelines. Exceeding one signals missing hierarchy; when a view exceeds one, model the domain again rather than adding chrome.</p>
 <p>| Ceiling | Limit | |---|---| | Product accents visible per view | 1 | | Status idioms | 1 — the status mark or a lifecycle glyph, never both; never a dot | | Font families | 2 — <code>font.family.ui</code>, <code>font.family.mono</code> (typeset content excepted; see Type) | | Font weights per view | 3 | | Font sizes per view | 3, repeating title / body / meta | | Border radii per view | 2 | | Controls above the first content row of a panel | 5 — but see the amendment below | | Visual elements per repeated row at rest | 4 — but see the amendment below | | Trailing actions a row may reveal on hover | 2 | | Motion treatments animating at any moment | 1 |</p>
@@ -23063,7 +23063,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 </div>
 <div class="catalog-doc">
 <p><strong>Status: shipped 2026-08-05</strong> — <code>src/renderer/src/components/ui/</code>.</p>
-<p>The small display-only label or count chip: a tone-carrying word (&quot;draft&quot;, &quot;merged&quot;) or a number docked on a row or a control. &quot;Badge&quot; appears across 10+ files today (<code>BacklogRow</code>, <code>WorkspaceActions</code>, <code>PanelSwitches</code>, <code>ThirdPartyModuleList</code>, …) as ad-hoc rounded spans, with count-badge styling reinvented per surface. This entry replaces those with one primitive: <code>font.size.micro</code>/<code>meta</code> type on <code>radius.chip</code>, tones drawn from the <code>status.*-soft</code> fills with their matching ink, never interactive, and never a second status idiom beside a status mark that already says the same thing.</p>
+<p>The small display-only label or count chip: a tone-carrying word (&quot;draft&quot;, &quot;merged&quot;) or a number docked on a row or a control. &quot;Badge&quot; appears across 10+ files today (<code>WorkspaceActions</code>, <code>PanelSwitches</code>, <code>ThirdPartyModuleList</code>, …) as ad-hoc rounded spans, with count-badge styling reinvented per surface. This entry replaces those with one primitive: <code>font.size.micro</code>/<code>meta</code> type on <code>radius.chip</code>, tones drawn from the <code>status.*-soft</code> fills with their matching ink, never interactive, and never a second status idiom beside a status mark that already says the same thing.</p>
 <h4>As shipped</h4>
 <p>Two species under one name, because the audit found two:</p>
 <p>| | Shape | Fill | Ink | |---|---|---|---| | <strong>Count</strong> | circle at one digit, pill beyond | solid <code>tone.*</code> | <code>text.on-accent</code> | | <strong>Label</strong> | pill | <code>tone.*-soft</code> with a <code>tone.*</code> hairline | <code>text.muted</code> |</p>
@@ -23690,7 +23690,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
         <li>
           <button type="button" class="ds-task-card">
             <span class="ds-task-card-id">MC-2114</span>
-            <span class="ds-task-card-title">Backlog repair for orphaned epics</span>
+            <span class="ds-task-card-title">Retry a scheduled agent's failed run</span>
             <span class="ds-task-card-trailing">2d</span>
           </button>
         </li>
@@ -24131,7 +24131,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
         &lt;li&gt;
           &lt;button type=&quot;button&quot; class=&quot;ds-task-card&quot;&gt;
             &lt;span class=&quot;ds-task-card-id&quot;&gt;MC-2114&lt;/span&gt;
-            &lt;span class=&quot;ds-task-card-title&quot;&gt;Backlog repair for orphaned epics&lt;/span&gt;
+            &lt;span class=&quot;ds-task-card-title&quot;&gt;Retry a scheduled agent's failed run&lt;/span&gt;
             &lt;span class=&quot;ds-task-card-trailing&quot;&gt;2d&lt;/span&gt;
           &lt;/button&gt;
         &lt;/li&gt;
@@ -25488,7 +25488,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
         <button class="ds-card-button" type="button">Check the docs against the code</button>
         <button class="ds-card-button" type="button">Find the untested paths</button>
         <button class="ds-card-button" type="button">Audit dependencies</button>
-        <button class="ds-card-button" type="button">Triage the backlog</button>
+        <button class="ds-card-button" type="button">Review the open pull requests</button>
       </div>
     </section>
 </div>
@@ -25563,7 +25563,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
         &lt;button class=&quot;ds-card-button&quot; type=&quot;button&quot;&gt;Check the docs against the code&lt;/button&gt;
         &lt;button class=&quot;ds-card-button&quot; type=&quot;button&quot;&gt;Find the untested paths&lt;/button&gt;
         &lt;button class=&quot;ds-card-button&quot; type=&quot;button&quot;&gt;Audit dependencies&lt;/button&gt;
-        &lt;button class=&quot;ds-card-button&quot; type=&quot;button&quot;&gt;Triage the backlog&lt;/button&gt;
+        &lt;button class=&quot;ds-card-button&quot; type=&quot;button&quot;&gt;Review the open pull requests&lt;/button&gt;
       &lt;/div&gt;
     &lt;/section&gt;
   &lt;/body&gt;
@@ -29039,7 +29039,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <h5>Foot</h5>
 <p>One trailing row for the settings of the model above: the context-window selector, then the effort selector, then a host's permission control, at the end of the row and in that order. Each appears only when the runtime offers that axis. The context window sits before the effort because it is a property of the model, and the effort is the one changed more often. The row wraps rather than truncates. It is separated from the list by space alone.</p>
 <h4>Variants</h4>
-<p>None. Every host opens the same surface with the same axes in the same place: the composer's engine chip, a settings row, a backlog hand-off, an extension's panel. A host may pass a group note and a permission control; it may not rearrange the parts.</p>
+<p>None. Every host opens the same surface with the same axes in the same place: the composer's engine chip, a settings row, a scheduled agent's form, an extension's panel. A host may pass a group note and a permission control; it may not rearrange the parts.</p>
 <h4>States</h4>
 <p>| Part | State | Treatment | |---|---|---| | Trigger | rest, hover, open, focus, disabled | Those of the [trigger button](../trigger-button/component.md): the ground does not change on hover | | Rail button | rest | <code>text.muted</code>, no ground | | Rail button | hover | <code>bg.hover</code>, <code>text.default</code> | | Rail button | selected | <code>bg.selected</code>, <code>text.primary</code>, held under the pointer | | Rail button | while searching | none selected: a search spans every runtime | | Model row | hover | <code>bg.hover</code>, <code>text.primary</code> | | Model row | highlighted | the same as hover: <code>data-active=&quot;true&quot;</code>, the field's <code>aria-activedescendant</code> | | Model row | selected | <code>bg.selected</code>, <code>text.primary</code>, held under the pointer and the highlight | | Star | rest | hidden (<code>opacity: 0</code>) | | Star | revealed | on the row's hover, on the highlight, on its own focus: <code>text.disabled</code>, <code>text.default</code> under the pointer | | Star | starred | always shown, <code>text.muted</code>, the star filled | | List | empty | one line in <code>text.subtle</code>: no model matches the search, or none is offered here |</p>
 <p>The highlight reveals the star because ArrowRight from the field is the star's only keyboard path, and an affordance that appears only under a pointer cannot advertise it.</p>
@@ -32495,11 +32495,11 @@ for (const sentinel of root.querySelectorAll('[data-sentinel]')) {
   <p class="demo-label">List, after a filter — the copy names the filter, because "nothing here" and "nothing matches what you typed" are different states.</p>
   <div class="demo-list">
     <div class="demo-list-header">
-      <span>Backlog · filtered by “overlay”</span>
+      <span>Files · filtered by “overlay”</span>
       <span>0</span>
     </div>
     <div class="ds-empty-state ds-empty-state--list">
-      <p class="ds-empty-state-title">No items match “overlay”</p>
+      <p class="ds-empty-state-title">No files match “overlay”</p>
     </div>
   </div>
 </div>
@@ -32544,7 +32544,7 @@ for (const sentinel of root.querySelectorAll('[data-sentinel]')) {
 <p><strong>Ruling — copy is readable ink, never <code>text.disabled</code>.</strong> One hand-roll rendered its sentence in <code>text.disabled</code>: copy meant to be read, greyed out as though it were a dead control, next to the only thing on screen you could actually do.</p>
 <p><strong>Ruling — no accent disc, and <code>SurfaceCanvasState</code> is not generalized into this.</strong> The intent above proposed basing this on <code>SurfaceCanvasState</code>'s anatomy (a glyph in an <code>accent.soft</code> disc). They are different jobs. A door's *first-run* canvas earns a prominent accent treatment; a list that filtered down to nothing does not, and giving every empty list an accent disc would spend the accent budget on absence. <code>SurfaceCanvasState</code> keeps its richer door-canvas treatment; this is the quiet general one.</p>
 <h4>Consumers (2026-08-05)</h4>
-<p>The three dialects the audit found are one row now. Module absence (workspace and door), the aux windows' bare centred mono text, the review canvas's hand-rolled resting states, the Backlog panel's detail empties and the memory graph's &quot;nothing indexed yet&quot; canvas all render this component; the settings and connectors lists that used to say &quot;nothing here&quot; inside a left-barred div render it at <code>list</code> density.</p>
+<p>The three dialects the audit found are one row now. Module absence (workspace and door), the aux windows' bare centred mono text, the review canvas's hand-rolled resting states and the memory graph's &quot;nothing indexed yet&quot; canvas all render this component; the settings and connectors lists that used to say &quot;nothing here&quot; inside a left-barred div render it at <code>list</code> density.</p>
 <p><strong>Ruling — the glyph slot is a size, not a ceiling.</strong> It is <code>icon.size.lg</code>, and a glyph on the ramp lands exactly on it; an illustration that is deliberately larger (the component gallery's card skeleton) sets its own box rather than overflowing a fixed one into the title.</p>
 <p><code>designSystemAxes.test.ts</code> fails on the next component that names itself for this job without consuming the primitive — with two ruled exceptions on the record there: a first-run chat CANVAS (the richer class this entry declined to absorb) and a card's dashed preview placeholder, which is not a surface with nothing to show.</p>
 </div>
@@ -32737,11 +32737,11 @@ for (const sentinel of root.querySelectorAll('[data-sentinel]')) {
   &lt;p class=&quot;demo-label&quot;&gt;List, after a filter — the copy names the filter, because &quot;nothing here&quot; and &quot;nothing matches what you typed&quot; are different states.&lt;/p&gt;
   &lt;div class=&quot;demo-list&quot;&gt;
     &lt;div class=&quot;demo-list-header&quot;&gt;
-      &lt;span&gt;Backlog · filtered by “overlay”&lt;/span&gt;
+      &lt;span&gt;Files · filtered by “overlay”&lt;/span&gt;
       &lt;span&gt;0&lt;/span&gt;
     &lt;/div&gt;
     &lt;div class=&quot;ds-empty-state ds-empty-state--list&quot;&gt;
-      &lt;p class=&quot;ds-empty-state-title&quot;&gt;No items match “overlay”&lt;/p&gt;
+      &lt;p class=&quot;ds-empty-state-title&quot;&gt;No files match “overlay”&lt;/p&gt;
     &lt;/div&gt;
   &lt;/div&gt;
 &lt;/div&gt;
@@ -37890,7 +37890,7 @@ for (const sentinel of root.querySelectorAll('[data-sentinel]')) {
 <p>There is one status vocabulary, and it is <code>LifecycleGlyph</code> (below). The 24-grid <code>PriorityIcon</code> / <code>StatusIcon</code> pair that used to sit here is gone: it was a second answer to the same question, drawn on a different grid, and the folder status enum it keyed off is now <code>FolderStatus</code> in the shared layer with no glyph family of its own.</p>
 <p><code>StatusDot</code> draws from this same vocabulary: the product draws no status dots (owner ruling 2026-09-28), so a status tone maps onto a lifecycle shape — danger to <code>failed</code>'s ×, warn to <code>needs_input</code>'s !, good and merged to <code>done</code>'s check, neutral to <code>blocked</code>'s bar, accent to <code>in_progress</code>'s held arc — and a live good or accent tone is the working mark (<code>components/liveness</code>). One status idiom per surface still holds: a surface speaks in status tones (<code>StatusDot</code>) _or_ in lifecycle states (<code>LifecycleGlyph</code>), never both, or the same shapes turn up twice saying two different things.</p>
 <h5>Lifecycle (16-grid — <code>ui/LifecycleGlyph.tsx</code>)</h5>
-<p>The shape-coded lifecycle vocabulary shared by Backlog readiness and Automations run state. Ten states, read by shape first — every state survives grayscale — with ink only reinforcing:</p>
+<p>The shape-coded lifecycle vocabulary that Automations run state uses. Ten states, read by shape first — every state survives grayscale — with ink only reinforcing:</p>
 <p>| Shape                 | States                                                                                      | | --------------------- | ------------------------------------------------------------------------------------------- | | Ring (plain / dashed) | <code>todo</code>, <code>ready</code> (heavier stroke), <code>idea</code> (dashed)                                           | | Ring + inner mark     | <code>blocked</code> (bar), <code>paused</code> (pause bars), <code>needs_input</code> (!), <code>archived</code> (slash), <code>failed</code> (×) | | Quarter gauge arc     | <code>in_progress</code> ¼ (spins when <code>live</code>)                                                         | | Filled disc + check   | <code>done</code>                                                                                      |</p>
 <p>Held states (<code>blocked</code>, <code>paused</code>) are neutral ink, never the accent — the accent means _startable or live right now_, and never <code>--tone-error</code> — waiting is calm, not a defect.</p>
 <p>Each state has a framework-neutral asset, <code>glyphs/lifecycle-&lt;state&gt;.svg</code> with the state in kebab case (<code>lifecycle-in-progress.svg</code>, <code>lifecycle-needs-input.svg</code>), drawn exactly as the primitive draws it. The assets are one ink, <code>currentColor</code>: the consumer inks them, in the lifecycle tone or, where a board's lane names its stage, in the lane's quiet <code>text.subtle</code>. The one drawing that differs is <code>done</code>: the primitive knocks its check out in <code>bg.app</code>, which an asset cannot know, so the asset cuts the check out of the disc with a mask and reads on any ground.</p>
@@ -37925,7 +37925,7 @@ for (const sentinel of root.querySelectorAll('[data-sentinel]')) {
 <p>| Export                                            | Concept                             | Shape                                                                                                                                                                                                                                                                                                                                                                                                                   | Asset                                                           | | ------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | | <code>RollbackGlyph</code>                                   | Discard a file's changes            | The undo arrow: a hook doubling back on itself. <strong>Not</strong> <code>ResetIcon</code> — that is &quot;restore a default&quot;, a 24-grid settings act, and this one throws work away                                                                                                                                                                                                                                                                | <code>glyphs/rollback.svg</code>                                           | | <code>MoveToChangelistGlyph</code>                           | Move files between changelists      | Two opposed arrows, one over the other                                                                                                                                                                                                                                                                                                                                                                                  | <code>glyphs/move-to-changelist.svg</code>                                 | | <code>StashGlyph</code>                                      | Stash uncommitted work              | The drawer. One drawing, shared with the Stashes view above                                                                                                                                                                                                                                                                                                                                                             | <code>glyphs/stash.svg</code>                                              | | <code>GroupByGlyph</code>                                    | Grouping options                    | The target: a ring crossed by four ticks                                                                                                                                                                                                                                                                                                                                                                                | <code>glyphs/group-by.svg</code>                                           | | <code>ExpandAllGlyph</code>                                  | Expand every group                  | Two chevrons apart                                                                                                                                                                                                                                                                                                                                                                                                      | <code>glyphs/expand-all.svg</code>                                         | | <code>CollapseAllGlyph</code>                                | Collapse every group                | The same two chevrons, together                                                                                                                                                                                                                                                                                                                                                                                         | <code>glyphs/collapse-all.svg</code>                                       | | <code>NextDifferenceGlyph</code> · <code>PreviousDifferenceGlyph</code> | Step to the next / previous hunk    | An arrow travelling to a rule — the hunk boundary it lands on. ONE drawing, mirrored about y = 8 for the other direction, the way <code>ChevronDownIcon</code> is rotated rather than twinned; a bare chevron would say _disclosure_, which stepping is not. React applies the mirror as a transform; the folder ships both, because a framework-neutral asset a consumer has to transform is not a framework-neutral asset        | <code>glyphs/next-difference.svg</code> · <code>glyphs/previous-difference.svg</code> | | <code>ShowDiffGlyph</code>                                   | Open this file's diff               | Two opposed arrows about a centre line: one running right over it, one running left under it — two versions read against each other. <strong>Not</strong> <code>NextDifferenceGlyph</code>, which the diff window spends on _step to the next hunk_: one mark answering &quot;open the comparison&quot; in one window and &quot;move within the comparison&quot; in the other teaches that the mark means nothing in particular (added 2026-09-09, review of T5/T6) | <code>glyphs/show-diff.svg</code>                                          | | <code>SideBySideGlyph</code>                                 | Diff layout: two panes              | A frame split by one vertical line                                                                                                                                                                                                                                                                                                                                                                                      | <code>glyphs/side-by-side.svg</code>                                       | | <code>UnifiedGlyph</code>                                    | Diff layout: one pane               | The same frame, unsplit. The pair is a two-state toggle, and the presence or absence of the divider _is_ the difference                                                                                                                                                                                                                                                                                                 | <code>glyphs/unified.svg</code>                                            | | <code>GearGlyph</code>                                       | Settings on a toolbar               | A real toothed gear. <code>GeneralSettingsIcon</code> is sliders on the 24-grid rail and the <code>config</code> file kind is an identity mark, so neither serves an action toolbar                                                                                                                                                                                                                                                           | <code>glyphs/gear.svg</code>                                               | | <code>OpenInEditorGlyph</code>                               | Open the file in an editor          | The pencil on the page: the one mark in this family that leaves the diff rather than rearranging it, so it is not another frame (added 2026-09-09 for the diff window's toolbar, T4)                                                                                                                                                                                                                                    | <code>glyphs/open-in-editor.svg</code>                                     | | <code>WriteCommitMessageGlyph</code>                         | Compose the commit message          | Three lines of a message with a crossed spark beside them: _text, composed for you_. A pencil would say a person types it, which is <code>OpenInEditorGlyph</code>'s job                                                                                                                                                                                                                                                           | <code>glyphs/write-commit-message.svg</code>                               | | <code>NewChangelistGlyph</code> · <code>DeleteChangelistGlyph</code>    | Make / remove a changelist          | The bare plus and the bare minus at the family's weight. The changelist is already named by the menu row beside them, so the operator is the whole mark; <code>FolderPlusIcon</code> is a 24-grid folder and a changelist is not a folder (added 2026-09-09, T6)                                                                                                                                                                   | <code>glyphs/new-changelist.svg</code> · <code>glyphs/delete-changelist.svg</code>    | | <code>EditChangelistGlyph</code>                             | Rename a changelist                 | The pencil WITHOUT the page. <code>OpenInEditorGlyph</code> is the pencil on a page and means &quot;hand this file to an editor&quot;; renaming a list touches no file, so it keeps the tool and drops the page                                                                                                                                                                                                                              | <code>glyphs/edit-changelist.svg</code>                                    | | <code>KebabGlyph</code>                                      | More actions (the overflow trigger) | Three dots stacked, <code>r=1.15</code> at y 3.4 / 8 / 12.6. The one mark in this folder made of FILLS: a dot has no line work, and a stroked dot is a circle pretending to be a point. One drawing since 2026-09-09 — <code>OverflowMenu</code> drew it on a 14-grid and the Git group band hand-rolled a 16-grid copy                                                                                                                       | <code>glyphs/kebab.svg</code>                                              | | <code>CreatePatchGlyph</code>                                | Write the selection out as a patch  | A page carrying a diff's two marks, one added line over one taken away: a patch is a file _of_ a difference, so the glyph is both. Not <code>WriteCommitMessageGlyph</code>'s prose lines, and not another frame — every frame in this family is a layout                                                                                                                                                                          | <code>glyphs/create-patch.svg</code>                                       |</p>
 <p>Reused, not redrawn, by the same two surfaces: <code>RefreshIcon</code> (re-read the working tree), <code>FileTypeGlyph</code> <code>lock</code> (the padlock), <code>glyphs/commit.svg</code>, <code>glyphs/worktree.svg</code>, <code>glyphs/history.svg</code> (the view strip), and <code>ChevronDownIcon</code> rotated for disclosure.</p>
 <h5>Utility marks (16-grid)</h5>
-<p>| Export                                                                               | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | | <code>StarGlyph(filled, stroked)</code>                                                         | The one star path for starred/favorite — solid when earned, outlined for menu unstarred states. Caller owns size and ink                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | | <code>RefreshIcon</code>                                                                        | The canonical two-arrow refresh, shared by every panel that offers a manual re-read (Git status, Backlog scan)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | | <code>GitBranchGlyph</code>                                                                     | The branch fork beside a branch name — sidebar rows, the git button, the run-on strip. <code>glyphs/git-branch.svg</code>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | | <code>PresetDialGlyph</code> · <code>LockGlyph</code> · <code>UnlockedGlyph</code> · <code>SparkGlyph</code> · <code>RuleShieldGlyph</code> | The access-level vocabulary (CLI default · Manual · Bypass · Auto) on the permission-preset menu rows and the composer's permission pill — one drawing per concept, shared by both hosts. A CLI's own mode listed beside its level's own takes a mark of its own so two rows never share one: <code>RuleShieldGlyph</code> for Don't ask (never asks, held to the allow rules) and the bare pencil (<code>EditChangelistGlyph</code>) for Accept edits. Inline in <code>AppIcons.tsx</code>; no standalone asset.                                                                                                                                                                                                            | | <code>RemoteMachineGlyph</code>                                                                 | <strong>The Beam</strong> (redrawn 2026-10-04, owner ruling; it was a stack of two server units): a screen on its stand with two arcs of signal off its corner — a machine reached over the air. The one mark for &quot;another machine&quot; in general, where a surface does not say which: the paired-devices list, the &quot;Other machines&quot; group of the machine picker, the tailnet UI, a remote group header (one glyph, machine name beside it or in the tooltip). Also the Device identity family's fallback (above). A surface that names one machine wears that machine's own mark instead (Machine kinds). Stroke 1.4. <code>glyphs/remote-machine.svg</code>                                                          | | <code>ScheduleGlyph</code>                                                                      | A scheduled agent: a prompt that starts a new chat each time its schedule comes round. The plain clock face — hands at the hour, nothing else — on the New chat panel's Scheduled agent switch, its schedule row, the entry beside New chat, each scheduled agent's row in the sidebar's Scheduled section, and beside the title of every chat a scheduled run started, where it is named &quot;Started by a schedule&quot; (accessible name and tooltip) and says where the chat came from, never that it is working. <strong>Not</strong> <code>glyphs/history.svg</code>, whose clock carries a rewind arrow and means _the past_ (the Git log); this one means _a time that is coming_. Stroke 1.4. <code>glyphs/schedule.svg</code> | | <code>WslMachineGlyph</code>                                                                    | A WSL distribution on this computer, which is a machine of its own (&quot;WSL: Ubuntu&quot;): a window with a title bar and a prompt, because the distribution is reached as a shell. The title bar (redrawn 2026-10-04) is what keeps it apart from the plain terminal's frame, <code>TerminalPromptGlyph</code>, which the composer's &quot;Start as&quot; choice draws beside it. It is also the <code>wsl</code> machine kind (Machine kinds, above). Stroke 1.4. <code>glyphs/wsl-machine.svg</code>                                                                                                                                                                                                                                        | | <code>OpenInWindowGlyph</code>                                                                  | _In a window of its own_: a box with an arrow leaving it by the top-right corner. One drawing for every way a surface leaves for its own OS window — the workspace pane's &quot;Pop out pane&quot;, a tab's &quot;Pop out&quot; — and, in a pane tab's glyph slot, for a tab that is showing in a pop-out window right now: the mark the person clicked to send it there is the one that says where it went (the tab's accessible name says it in words). Extracted from the diff band in 2026-10, when the pane's pop-out reached for the same idea. Stroke 1.5. <code>glyphs/open-in-window.svg</code>                                                                                                                   |</p>
+<p>| Export                                                                               | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | | <code>StarGlyph(filled, stroked)</code>                                                         | The one star path for starred/favorite — solid when earned, outlined for menu unstarred states. Caller owns size and ink                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | | <code>RefreshIcon</code>                                                                        | The canonical two-arrow refresh, shared by every panel that offers a manual re-read (Git status)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | | <code>GitBranchGlyph</code>                                                                     | The branch fork beside a branch name — sidebar rows, the git button, the run-on strip. <code>glyphs/git-branch.svg</code>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | | <code>PresetDialGlyph</code> · <code>LockGlyph</code> · <code>UnlockedGlyph</code> · <code>SparkGlyph</code> · <code>RuleShieldGlyph</code> | The access-level vocabulary (CLI default · Manual · Bypass · Auto) on the permission-preset menu rows and the composer's permission pill — one drawing per concept, shared by both hosts. A CLI's own mode listed beside its level's own takes a mark of its own so two rows never share one: <code>RuleShieldGlyph</code> for Don't ask (never asks, held to the allow rules) and the bare pencil (<code>EditChangelistGlyph</code>) for Accept edits. Inline in <code>AppIcons.tsx</code>; no standalone asset.                                                                                                                                                                                                            | | <code>RemoteMachineGlyph</code>                                                                 | <strong>The Beam</strong> (redrawn 2026-10-04, owner ruling; it was a stack of two server units): a screen on its stand with two arcs of signal off its corner — a machine reached over the air. The one mark for &quot;another machine&quot; in general, where a surface does not say which: the paired-devices list, the &quot;Other machines&quot; group of the machine picker, the tailnet UI, a remote group header (one glyph, machine name beside it or in the tooltip). Also the Device identity family's fallback (above). A surface that names one machine wears that machine's own mark instead (Machine kinds). Stroke 1.4. <code>glyphs/remote-machine.svg</code>                                                          | | <code>ScheduleGlyph</code>                                                                      | A scheduled agent: a prompt that starts a new chat each time its schedule comes round. The plain clock face — hands at the hour, nothing else — on the New chat panel's Scheduled agent switch, its schedule row, the entry beside New chat, each scheduled agent's row in the sidebar's Scheduled section, and beside the title of every chat a scheduled run started, where it is named &quot;Started by a schedule&quot; (accessible name and tooltip) and says where the chat came from, never that it is working. <strong>Not</strong> <code>glyphs/history.svg</code>, whose clock carries a rewind arrow and means _the past_ (the Git log); this one means _a time that is coming_. Stroke 1.4. <code>glyphs/schedule.svg</code> | | <code>WslMachineGlyph</code>                                                                    | A WSL distribution on this computer, which is a machine of its own (&quot;WSL: Ubuntu&quot;): a window with a title bar and a prompt, because the distribution is reached as a shell. The title bar (redrawn 2026-10-04) is what keeps it apart from the plain terminal's frame, <code>TerminalPromptGlyph</code>, which the composer's &quot;Start as&quot; choice draws beside it. It is also the <code>wsl</code> machine kind (Machine kinds, above). Stroke 1.4. <code>glyphs/wsl-machine.svg</code>                                                                                                                                                                                                                                        | | <code>OpenInWindowGlyph</code>                                                                  | _In a window of its own_: a box with an arrow leaving it by the top-right corner. One drawing for every way a surface leaves for its own OS window — the workspace pane's &quot;Pop out pane&quot;, a tab's &quot;Pop out&quot; — and, in a pane tab's glyph slot, for a tab that is showing in a pop-out window right now: the mark the person clicked to send it there is the one that says where it went (the tab's accessible name says it in words). Extracted from the diff band in 2026-10, when the pane's pop-out reached for the same idea. Stroke 1.5. <code>glyphs/open-in-window.svg</code>                                                                                                                   |</p>
 <h5>Everyday marks (16-grid — <code>ui/CommonGlyphs.tsx</code>)</h5>
 <p>The marks a surface reaches for that belong to no one family: the ones an extension's surface panel names through its <code>icon</code> props, and the app's own filter and close. Stroke 1.4 (the filter's three lines keep the 1.5 they were drawn at), <code>currentColor</code>.</p>
 <p>| Export          | Asset                 | Drawing                                                                                                               | | --------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------- | | <code>SearchGlyph</code>   | <code>glyphs/search.svg</code>   | A lens and its handle, drawn to the 16-grid                                                                           | | <code>CloseGlyph</code>    | <code>glyphs/close.svg</code>    | The ×, on its own 14-grid; <code>CloseIconButton</code> wears it                                                                 | | <code>InfoGlyph</code>     | <code>glyphs/info.svg</code>     | A lower-case i in a circle: something to know, nothing wrong                                                          | | <code>ErrorGlyph</code>    | <code>glyphs/error.svg</code>    | An exclamation mark in a circle. Never the warning triangle: a failure and a caution must not read alike in grayscale | | <code>DownloadGlyph</code> | <code>glyphs/download.svg</code> | An arrow coming down into a tray                                                                                      | | <code>FilterGlyph</code>   | <code>glyphs/filter.svg</code>   | Three lines narrowing; the filter menu's trigger                                                                      | | <code>LinkGlyph</code>     | <code>glyphs/link.svg</code>     | Two chain links joined on the diagonal. Not the open-external arrow, which leaves; this one joins                     | | <code>RocketGlyph</code>   | <code>glyphs/rocket.svg</code>   | A rocket climbing to the top right, two fins and a short flame: launch, ship                                          | | <code>DatabaseGlyph</code> | <code>glyphs/database.svg</code> | A drum of three disks: stored data                                                                                    | | <code>MockupGlyph</code>   | <code>glyphs/mockup.svg</code>   | A window holding a layout sketch, a picture beside two lines: a design preview of the work. Not <code>open-in-window</code>, which leaves for a window; not <code>link</code>, which joins |</p>
@@ -37950,8 +37950,8 @@ for (const sentinel of root.querySelectorAll('[data-sentinel]')) {
 <h4>Accessibility</h4>
 <ul><li><strong>Decorative is the default.</strong> A glyph whose meaning is carried by adjacent text is <code>aria-hidden=&quot;true&quot;</code> — every core action, identity, and settings icon ships that way.</li><li><strong>Meaning-bearing glyphs label themselves.</strong> A labelled <code>LifecycleGlyph</code>, <code>StarGlyph</code> with <code>label</code>, and <code>PullRequestGlyph</code> with <code>label</code> carry <code>role=&quot;img&quot;</code> + <code>aria-label</code> (and a <code>&lt;title&gt;</code> where hover should confirm). Omit the label only when the row's text already announces the state.</li><li><strong>Icon-only buttons carry <code>aria-label</code></strong> on the button; the glyph inside stays hidden. Pair with a tooltip that says the consequence, not the name.</li><li><strong>Shape first, color second.</strong> Every status and lifecycle state is distinguishable in grayscale; ink only reinforces. Color is never the sole differentiator, with no exception. The one that used to stand here — merged-vs-unmerged on the branch fork, on the ruling that a distinct merge shape read as noise at 16 px — was retired on 2026-09-09: the Pull request family draws merged, open and closed as three different shapes at 16 px, so the ruling's premise is gone and nothing in the system needs colour to carry a state on its own.</li><li><strong>Hit targets.</strong> Nothing interactive below <code>--sem-size-hit-target-min</code>; the glyph pads out, it does not grow.</li></ul>
 <h4>Known drift</h4>
-<p>Shipped divergences from the conventions above, with their backlog homes. Cite these rather than matching the code you happen to be nearest.</p>
-<p>1. <strong>Four icon-button sizes in the chrome strips</strong> — 22 px (<code>WorkspaceIdentity</code> star toggle), 26 px (<code>SidebarChrome</code> <code>BRAND_ROW_BUTTON</code>), 28 px (<code>AppTitleBar</code> / <code>WorkspaceHeader</code> <code>STRIP_BUTTON</code> — off the 26/30/34 control ramp entirely, and with no radius or hover fill where SidebarChrome's 26 px button has both), and 30 px (<code>AppMenuButton</code>). Canon is <code>--sem-size-control-xs</code> (26 px). Tracked as the icon-size conformance axis. _2026-09-02:_ the kit's own off-ramp sites are resolved — <code>CursorErrorPopover</code>'s two 20 px reveal buttons are <code>IconButton</code> / <code>CloseIconButton</code>, and <code>MenuSwatchRow</code>'s 20 px swatches pad out to the 24 px hit-target floor. <strong>Resolved 2026-09-02</strong> for the app chrome too: <code>STRIP_BUTTON</code> is deleted from <code>WorkspaceHeader</code> and <code>AppTitleBar</code>, and every strip, popover-trigger and row glyph button in the renderer is <code>IconButton</code> / <code>CloseIconButton</code> at <code>--sem-size-control-xs</code> (backlog <code>icon-buttons-off-the-control-ramp</code>); the conformance guard's <code>focus-ring-missing</code> rule keeps a bare button from returning. 2. <strong>Per-door rail glyph sizes 16 / 13 / 12 px</strong> — Automations leads rows with 16 px glyphs (titles at x = 42 px), Extensions with bare 13 px <code>icon-xs</code> glyphs and no fixed-width wrapper (39 px), the Design door with a 12 px chip (38 px) — so sibling doors' titles start at three different offsets in the same column. <code>AutomationTypeGlyph</code> compounds it: an 18 px <code>icon-md</code> SVG inside a 16 px box, overflowing by 2 px. Canon: <code>sm</code> glyph in a reserved 16 px slot. Tracked in the glyph-slot ruling (door glyph normalization). 3. <strong>Copy-pasted chrome SVGs.</strong> The back / forward / search / panel-left paths are duplicated between <code>AppTitleBar.tsx</code> and <code>SidebarChrome.tsx</code> rather than shared, and the two copies get different hit areas and hover treatments (item 1). One export, two consumers, is the fix. 4. <strong>Stroke drift at the edges.</strong> The chrome strips draw bespoke 16-grid glyphs at 1.5 with a one-off 1.6 &quot;+&quot;; window controls sit at 1.2–1.4; a backlog toggle at 1.3 beside a skills glyph at 1.5. The 16-grid band is 1.2–1.5, so most of these pass individually — the drift is per-surface inconsistency, resolved by consuming the shared exports (item 3). 5. <strong><code>RefreshIcon</code> is a 16-grid primitive named <code>Icon</code></strong> where the family convention is <code>Glyph</code>. Rename when it next moves. 6. <strong>The <code>glyphs/</code> folder holds thirty-four assets</strong> against a shipped vocabulary of roughly sixty. This entry closes the documentation gap; extracting framework-neutral SVGs for the core-action set into <code>glyphs/</code> (and registering them in <code>design-system.json</code>) remains open. _2026-09-05:_ the Git view marks, the folder and two file-type samples joined the folder. _2026-09-09:_ the seventeen Commit-window and diff-window action marks joined it (Git and diff actions, above), <code>previous-difference</code> among them as a shipped mirror rather than a transform the reader has to apply, and the three pull-request marks with them (Pull request, above). 7. <strong>Two copies of the terminal-prompt drawing.</strong> <code>TerminalPromptGlyph</code> (<code>ui/CodeBlockGlyphs.tsx</code>, stroke 1.4) and the terminal pane kind's private <code>TerminalGlyph</code> (<code>workspace/pane/paneKinds.tsx</code>, stroke 1.5) are the same frame, <code>&gt;</code> and cursor. The pane kind should import the kit's export and drop its own copy.</p>
+<p>Shipped divergences from the conventions above. Cite these rather than matching the code you happen to be nearest.</p>
+<p>1. <strong>Four icon-button sizes in the chrome strips</strong> — 22 px (<code>WorkspaceIdentity</code> star toggle), 26 px (<code>SidebarChrome</code> <code>BRAND_ROW_BUTTON</code>), 28 px (<code>AppTitleBar</code> / <code>WorkspaceHeader</code> <code>STRIP_BUTTON</code> — off the 26/30/34 control ramp entirely, and with no radius or hover fill where SidebarChrome's 26 px button has both), and 30 px (<code>AppMenuButton</code>). Canon is <code>--sem-size-control-xs</code> (26 px). Tracked as the icon-size conformance axis. _2026-09-02:_ the kit's own off-ramp sites are resolved — <code>CursorErrorPopover</code>'s two 20 px reveal buttons are <code>IconButton</code> / <code>CloseIconButton</code>, and <code>MenuSwatchRow</code>'s 20 px swatches pad out to the 24 px hit-target floor. <strong>Resolved 2026-09-02</strong> for the app chrome too: <code>STRIP_BUTTON</code> is deleted from <code>WorkspaceHeader</code> and <code>AppTitleBar</code>, and every strip, popover-trigger and row glyph button in the renderer is <code>IconButton</code> / <code>CloseIconButton</code> at <code>--sem-size-control-xs</code>; the conformance guard's <code>focus-ring-missing</code> rule keeps a bare button from returning. 2. <strong>Per-door rail glyph sizes 16 / 13 / 12 px</strong> — Automations leads rows with 16 px glyphs (titles at x = 42 px), Extensions with bare 13 px <code>icon-xs</code> glyphs and no fixed-width wrapper (39 px), the Design door with a 12 px chip (38 px) — so sibling doors' titles start at three different offsets in the same column. <code>AutomationTypeGlyph</code> compounds it: an 18 px <code>icon-md</code> SVG inside a 16 px box, overflowing by 2 px. Canon: <code>sm</code> glyph in a reserved 16 px slot. Tracked in the glyph-slot ruling (door glyph normalization). 3. <strong>Copy-pasted chrome SVGs.</strong> The back / forward / search / panel-left paths are duplicated between <code>AppTitleBar.tsx</code> and <code>SidebarChrome.tsx</code> rather than shared, and the two copies get different hit areas and hover treatments (item 1). One export, two consumers, is the fix. 4. <strong>Stroke drift at the edges.</strong> The chrome strips draw bespoke 16-grid glyphs at 1.5 with a one-off 1.6 &quot;+&quot;; window controls sit at 1.2–1.4. The 16-grid band is 1.2–1.5, so most of these pass individually — the drift is per-surface inconsistency, resolved by consuming the shared exports (item 3). 5. <strong><code>RefreshIcon</code> is a 16-grid primitive named <code>Icon</code></strong> where the family convention is <code>Glyph</code>. Rename when it next moves. 6. <strong>The <code>glyphs/</code> folder holds thirty-four assets</strong> against a shipped vocabulary of roughly sixty. This entry closes the documentation gap; extracting framework-neutral SVGs for the core-action set into <code>glyphs/</code> (and registering them in <code>design-system.json</code>) remains open. _2026-09-05:_ the Git view marks, the folder and two file-type samples joined the folder. _2026-09-09:_ the seventeen Commit-window and diff-window action marks joined it (Git and diff actions, above), <code>previous-difference</code> among them as a shipped mirror rather than a transform the reader has to apply, and the three pull-request marks with them (Pull request, above). 7. <strong>Two copies of the terminal-prompt drawing.</strong> <code>TerminalPromptGlyph</code> (<code>ui/CodeBlockGlyphs.tsx</code>, stroke 1.4) and the terminal pane kind's private <code>TerminalGlyph</code> (<code>workspace/pane/paneKinds.tsx</code>, stroke 1.5) are the same frame, <code>&gt;</code> and cursor. The pane kind should import the kit's export and drop its own copy.</p>
 </div>
 </div>
 <details class="catalog-source"><summary>components/glyphs/component.css</summary><pre><code>/* Glyphs — the sizing and ink contract for the icon vocabulary.
@@ -39342,8 +39342,8 @@ for (const sentinel of root.querySelectorAll('[data-sentinel]')) {
       </button>
       <button type="button" class="ds-inbox-row">
         <span class="ds-inbox-row-text">
-          <span class="ds-inbox-row-title">Backlog repair finished</span>
-          <span class="ds-inbox-row-supporting">4 orphaned items reattached to their epics</span>
+          <span class="ds-inbox-row-title">Dependency check finished</span>
+          <span class="ds-inbox-row-supporting">2 packages have newer versions</span>
         </span>
         <span class="ds-inbox-row-trailing">1h</span>
       </button>
@@ -39415,8 +39415,8 @@ for (const sentinel of root.querySelectorAll('[data-sentinel]')) {
       </button>
       <button type="button" class="ds-inbox-row">
         <span class="ds-inbox-row-text">
-          <span class="ds-inbox-row-title">Backlog repair finished</span>
-          <span class="ds-inbox-row-supporting">4 orphaned items reattached to their epics</span>
+          <span class="ds-inbox-row-title">Dependency check finished</span>
+          <span class="ds-inbox-row-supporting">2 packages have newer versions</span>
         </span>
         <span class="ds-inbox-row-trailing">1h</span>
       </button>
@@ -39744,8 +39744,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
       &lt;/button&gt;
       &lt;button type=&quot;button&quot; class=&quot;ds-inbox-row&quot;&gt;
         &lt;span class=&quot;ds-inbox-row-text&quot;&gt;
-          &lt;span class=&quot;ds-inbox-row-title&quot;&gt;Backlog repair finished&lt;/span&gt;
-          &lt;span class=&quot;ds-inbox-row-supporting&quot;&gt;4 orphaned items reattached to their epics&lt;/span&gt;
+          &lt;span class=&quot;ds-inbox-row-title&quot;&gt;Dependency check finished&lt;/span&gt;
+          &lt;span class=&quot;ds-inbox-row-supporting&quot;&gt;2 packages have newer versions&lt;/span&gt;
         &lt;/span&gt;
         &lt;span class=&quot;ds-inbox-row-trailing&quot;&gt;1h&lt;/span&gt;
       &lt;/button&gt;
@@ -39817,8 +39817,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
       &lt;/button&gt;
       &lt;button type=&quot;button&quot; class=&quot;ds-inbox-row&quot;&gt;
         &lt;span class=&quot;ds-inbox-row-text&quot;&gt;
-          &lt;span class=&quot;ds-inbox-row-title&quot;&gt;Backlog repair finished&lt;/span&gt;
-          &lt;span class=&quot;ds-inbox-row-supporting&quot;&gt;4 orphaned items reattached to their epics&lt;/span&gt;
+          &lt;span class=&quot;ds-inbox-row-title&quot;&gt;Dependency check finished&lt;/span&gt;
+          &lt;span class=&quot;ds-inbox-row-supporting&quot;&gt;2 packages have newer versions&lt;/span&gt;
         &lt;/span&gt;
         &lt;span class=&quot;ds-inbox-row-trailing&quot;&gt;1h&lt;/span&gt;
       &lt;/button&gt;
@@ -40701,7 +40701,7 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
       </span>
     </button>
     <button type="button" class="demo-row">
-      New backlog item
+      New chat
       <span class="ds-kbd-chord" role="img" aria-label="Command Shift N">
         <kbd class="ds-kbd-chord-key">⌘</kbd>
         <span class="ds-kbd-chord-sep" aria-hidden="true">+</span>
@@ -40899,7 +40899,7 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
       &lt;/span&gt;
     &lt;/button&gt;
     &lt;button type=&quot;button&quot; class=&quot;demo-row&quot;&gt;
-      New backlog item
+      New chat
       &lt;span class=&quot;ds-kbd-chord&quot; role=&quot;img&quot; aria-label=&quot;Command Shift N&quot;&gt;
         &lt;kbd class=&quot;ds-kbd-chord-key&quot;&gt;⌘&lt;/kbd&gt;
         &lt;span class=&quot;ds-kbd-chord-sep&quot; aria-hidden=&quot;true&quot;&gt;+&lt;/span&gt;
@@ -41430,8 +41430,8 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
       </div>
       <button type="button" class="ds-list-row">
         <span class="ds-list-row-text">
-          <span class="ds-list-row-title">backlog</span>
-          <span class="ds-list-row-supporting">Work, create, or triage backlog items and epics</span>
+          <span class="ds-list-row-title">release-notes</span>
+          <span class="ds-list-row-supporting">Draft release notes from the commits since the last tag</span>
         </span>
       </button>
     </div>
@@ -41624,8 +41624,8 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
       </div>
       <button type="button" class="ds-list-row">
         <span class="ds-list-row-text">
-          <span class="ds-list-row-title">backlog</span>
-          <span class="ds-list-row-supporting">Work, create, or triage backlog items and epics</span>
+          <span class="ds-list-row-title">release-notes</span>
+          <span class="ds-list-row-supporting">Draft release notes from the commits since the last tag</span>
         </span>
       </button>
     </div>
@@ -42285,8 +42285,8 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
       &lt;/div&gt;
       &lt;button type=&quot;button&quot; class=&quot;ds-list-row&quot;&gt;
         &lt;span class=&quot;ds-list-row-text&quot;&gt;
-          &lt;span class=&quot;ds-list-row-title&quot;&gt;backlog&lt;/span&gt;
-          &lt;span class=&quot;ds-list-row-supporting&quot;&gt;Work, create, or triage backlog items and epics&lt;/span&gt;
+          &lt;span class=&quot;ds-list-row-title&quot;&gt;release-notes&lt;/span&gt;
+          &lt;span class=&quot;ds-list-row-supporting&quot;&gt;Draft release notes from the commits since the last tag&lt;/span&gt;
         &lt;/span&gt;
       &lt;/button&gt;
     &lt;/div&gt;
@@ -42479,8 +42479,8 @@ document.querySelectorAll('[data-demo-search]').forEach((input) =&gt; {
       &lt;/div&gt;
       &lt;button type=&quot;button&quot; class=&quot;ds-list-row&quot;&gt;
         &lt;span class=&quot;ds-list-row-text&quot;&gt;
-          &lt;span class=&quot;ds-list-row-title&quot;&gt;backlog&lt;/span&gt;
-          &lt;span class=&quot;ds-list-row-supporting&quot;&gt;Work, create, or triage backlog items and epics&lt;/span&gt;
+          &lt;span class=&quot;ds-list-row-title&quot;&gt;release-notes&lt;/span&gt;
+          &lt;span class=&quot;ds-list-row-supporting&quot;&gt;Draft release notes from the commits since the last tag&lt;/span&gt;
         &lt;/span&gt;
       &lt;/button&gt;
     &lt;/div&gt;
@@ -44964,13 +44964,13 @@ document.addEventListener('keydown', (event) =&gt; {
     <header class="ds-panel-header">
       <div class="ds-panel-header-lead">
         <span class="ds-panel-header-identity" aria-hidden="true"></span>
-        <h2 class="ds-panel-header-title">Backlog</h2>
-        <span class="ds-panel-header-count">47</span>
+        <h2 class="ds-panel-header-title">Scheduled agents</h2>
+        <span class="ds-panel-header-count">6</span>
         <span class="ds-panel-header-scope">This project</span>
       </div>
       <div class="ds-panel-header-actions">
-        <button type="button" class="demo-ghost">New item</button>
-        <button type="button" class="demo-kebab" aria-label="Backlog options">
+        <button type="button" class="demo-ghost">New schedule</button>
+        <button type="button" class="demo-kebab" aria-label="Scheduled agents options">
           <svg viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="7" cy="3" r="1.1"/><circle cx="7" cy="7" r="1.1"/><circle cx="7" cy="11" r="1.1"/></svg>
         </button>
       </div>
@@ -45048,13 +45048,13 @@ document.addEventListener('keydown', (event) =&gt; {
     <header class="ds-panel-header">
       <div class="ds-panel-header-lead">
         <span class="ds-panel-header-identity" aria-hidden="true"></span>
-        <h2 class="ds-panel-header-title">Backlog</h2>
-        <span class="ds-panel-header-count">47</span>
+        <h2 class="ds-panel-header-title">Scheduled agents</h2>
+        <span class="ds-panel-header-count">6</span>
         <span class="ds-panel-header-scope">This project</span>
       </div>
       <div class="ds-panel-header-actions">
-        <button type="button" class="demo-ghost">New item</button>
-        <button type="button" class="demo-kebab" aria-label="Backlog options">
+        <button type="button" class="demo-ghost">New schedule</button>
+        <button type="button" class="demo-kebab" aria-label="Scheduled agents options">
           <svg viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="7" cy="3" r="1.1"/><circle cx="7" cy="7" r="1.1"/><circle cx="7" cy="11" r="1.1"/></svg>
         </button>
       </div>
@@ -45401,13 +45401,13 @@ document.addEventListener('keydown', (event) =&gt; {
     &lt;header class=&quot;ds-panel-header&quot;&gt;
       &lt;div class=&quot;ds-panel-header-lead&quot;&gt;
         &lt;span class=&quot;ds-panel-header-identity&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
-        &lt;h2 class=&quot;ds-panel-header-title&quot;&gt;Backlog&lt;/h2&gt;
-        &lt;span class=&quot;ds-panel-header-count&quot;&gt;47&lt;/span&gt;
+        &lt;h2 class=&quot;ds-panel-header-title&quot;&gt;Scheduled agents&lt;/h2&gt;
+        &lt;span class=&quot;ds-panel-header-count&quot;&gt;6&lt;/span&gt;
         &lt;span class=&quot;ds-panel-header-scope&quot;&gt;This project&lt;/span&gt;
       &lt;/div&gt;
       &lt;div class=&quot;ds-panel-header-actions&quot;&gt;
-        &lt;button type=&quot;button&quot; class=&quot;demo-ghost&quot;&gt;New item&lt;/button&gt;
-        &lt;button type=&quot;button&quot; class=&quot;demo-kebab&quot; aria-label=&quot;Backlog options&quot;&gt;
+        &lt;button type=&quot;button&quot; class=&quot;demo-ghost&quot;&gt;New schedule&lt;/button&gt;
+        &lt;button type=&quot;button&quot; class=&quot;demo-kebab&quot; aria-label=&quot;Scheduled agents options&quot;&gt;
           &lt;svg viewBox=&quot;0 0 14 14&quot; fill=&quot;currentColor&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;7&quot; cy=&quot;3&quot; r=&quot;1.1&quot;/&gt;&lt;circle cx=&quot;7&quot; cy=&quot;7&quot; r=&quot;1.1&quot;/&gt;&lt;circle cx=&quot;7&quot; cy=&quot;11&quot; r=&quot;1.1&quot;/&gt;&lt;/svg&gt;
         &lt;/button&gt;
       &lt;/div&gt;
@@ -45485,13 +45485,13 @@ document.addEventListener('keydown', (event) =&gt; {
     &lt;header class=&quot;ds-panel-header&quot;&gt;
       &lt;div class=&quot;ds-panel-header-lead&quot;&gt;
         &lt;span class=&quot;ds-panel-header-identity&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
-        &lt;h2 class=&quot;ds-panel-header-title&quot;&gt;Backlog&lt;/h2&gt;
-        &lt;span class=&quot;ds-panel-header-count&quot;&gt;47&lt;/span&gt;
+        &lt;h2 class=&quot;ds-panel-header-title&quot;&gt;Scheduled agents&lt;/h2&gt;
+        &lt;span class=&quot;ds-panel-header-count&quot;&gt;6&lt;/span&gt;
         &lt;span class=&quot;ds-panel-header-scope&quot;&gt;This project&lt;/span&gt;
       &lt;/div&gt;
       &lt;div class=&quot;ds-panel-header-actions&quot;&gt;
-        &lt;button type=&quot;button&quot; class=&quot;demo-ghost&quot;&gt;New item&lt;/button&gt;
-        &lt;button type=&quot;button&quot; class=&quot;demo-kebab&quot; aria-label=&quot;Backlog options&quot;&gt;
+        &lt;button type=&quot;button&quot; class=&quot;demo-ghost&quot;&gt;New schedule&lt;/button&gt;
+        &lt;button type=&quot;button&quot; class=&quot;demo-kebab&quot; aria-label=&quot;Scheduled agents options&quot;&gt;
           &lt;svg viewBox=&quot;0 0 14 14&quot; fill=&quot;currentColor&quot; aria-hidden=&quot;true&quot;&gt;&lt;circle cx=&quot;7&quot; cy=&quot;3&quot; r=&quot;1.1&quot;/&gt;&lt;circle cx=&quot;7&quot; cy=&quot;7&quot; r=&quot;1.1&quot;/&gt;&lt;circle cx=&quot;7&quot; cy=&quot;11&quot; r=&quot;1.1&quot;/&gt;&lt;/svg&gt;
         &lt;/button&gt;
       &lt;/div&gt;
@@ -45587,8 +45587,8 @@ ENOENT: no such file or directory</span>
         <ul class="ds-popover-scope-list">
           <li>workspace:read</li>
           <li>workspace:operate</li>
-          <li>backlog:read</li>
-          <li>backlog:operate</li>
+          <li>extensions:read</li>
+          <li>extensions:operate</li>
         </ul>
         <div class="ds-popover-scope-rule"></div>
         <div class="ds-popover-scope-headline">
@@ -45659,8 +45659,8 @@ ENOENT: no such file or directory</span>
         <ul class="ds-popover-scope-list">
           <li>workspace:read</li>
           <li>workspace:operate</li>
-          <li>backlog:read</li>
-          <li>backlog:operate</li>
+          <li>extensions:read</li>
+          <li>extensions:operate</li>
         </ul>
         <div class="ds-popover-scope-rule"></div>
         <div class="ds-popover-scope-headline">
@@ -46256,8 +46256,8 @@ ENOENT: no such file or directory&lt;/span&gt;
         &lt;ul class=&quot;ds-popover-scope-list&quot;&gt;
           &lt;li&gt;workspace:read&lt;/li&gt;
           &lt;li&gt;workspace:operate&lt;/li&gt;
-          &lt;li&gt;backlog:read&lt;/li&gt;
-          &lt;li&gt;backlog:operate&lt;/li&gt;
+          &lt;li&gt;extensions:read&lt;/li&gt;
+          &lt;li&gt;extensions:operate&lt;/li&gt;
         &lt;/ul&gt;
         &lt;div class=&quot;ds-popover-scope-rule&quot;&gt;&lt;/div&gt;
         &lt;div class=&quot;ds-popover-scope-headline&quot;&gt;
@@ -46328,8 +46328,8 @@ ENOENT: no such file or directory&lt;/span&gt;
         &lt;ul class=&quot;ds-popover-scope-list&quot;&gt;
           &lt;li&gt;workspace:read&lt;/li&gt;
           &lt;li&gt;workspace:operate&lt;/li&gt;
-          &lt;li&gt;backlog:read&lt;/li&gt;
-          &lt;li&gt;backlog:operate&lt;/li&gt;
+          &lt;li&gt;extensions:read&lt;/li&gt;
+          &lt;li&gt;extensions:operate&lt;/li&gt;
         &lt;/ul&gt;
         &lt;div class=&quot;ds-popover-scope-rule&quot;&gt;&lt;/div&gt;
         &lt;div class=&quot;ds-popover-scope-headline&quot;&gt;
@@ -49160,8 +49160,8 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
     <ul class="ds-scope-pill-set" aria-labelledby="l-granted">
       <li class="ds-scope-pill">workspace:read</li>
       <li class="ds-scope-pill">workspace:operate</li>
-      <li class="ds-scope-pill">backlog:read</li>
-      <li class="ds-scope-pill">backlog:operate</li>
+      <li class="ds-scope-pill">extensions:read</li>
+      <li class="ds-scope-pill">extensions:operate</li>
     </ul>
     <p class="demo-heading demo-heading--second" id="l-missing">Not granted</p>
     <ul class="ds-scope-pill-set" aria-labelledby="l-missing">
@@ -49180,8 +49180,8 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
     <ul class="ds-scope-pill-set" aria-labelledby="d-granted">
       <li class="ds-scope-pill">workspace:read</li>
       <li class="ds-scope-pill">workspace:operate</li>
-      <li class="ds-scope-pill">backlog:read</li>
-      <li class="ds-scope-pill">backlog:operate</li>
+      <li class="ds-scope-pill">extensions:read</li>
+      <li class="ds-scope-pill">extensions:operate</li>
     </ul>
     <p class="demo-heading demo-heading--second" id="d-missing">Not granted</p>
     <ul class="ds-scope-pill-set" aria-labelledby="d-missing">
@@ -49342,8 +49342,8 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
     &lt;ul class=&quot;ds-scope-pill-set&quot; aria-labelledby=&quot;l-granted&quot;&gt;
       &lt;li class=&quot;ds-scope-pill&quot;&gt;workspace:read&lt;/li&gt;
       &lt;li class=&quot;ds-scope-pill&quot;&gt;workspace:operate&lt;/li&gt;
-      &lt;li class=&quot;ds-scope-pill&quot;&gt;backlog:read&lt;/li&gt;
-      &lt;li class=&quot;ds-scope-pill&quot;&gt;backlog:operate&lt;/li&gt;
+      &lt;li class=&quot;ds-scope-pill&quot;&gt;extensions:read&lt;/li&gt;
+      &lt;li class=&quot;ds-scope-pill&quot;&gt;extensions:operate&lt;/li&gt;
     &lt;/ul&gt;
     &lt;p class=&quot;demo-heading demo-heading--second&quot; id=&quot;l-missing&quot;&gt;Not granted&lt;/p&gt;
     &lt;ul class=&quot;ds-scope-pill-set&quot; aria-labelledby=&quot;l-missing&quot;&gt;
@@ -49362,8 +49362,8 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
     &lt;ul class=&quot;ds-scope-pill-set&quot; aria-labelledby=&quot;d-granted&quot;&gt;
       &lt;li class=&quot;ds-scope-pill&quot;&gt;workspace:read&lt;/li&gt;
       &lt;li class=&quot;ds-scope-pill&quot;&gt;workspace:operate&lt;/li&gt;
-      &lt;li class=&quot;ds-scope-pill&quot;&gt;backlog:read&lt;/li&gt;
-      &lt;li class=&quot;ds-scope-pill&quot;&gt;backlog:operate&lt;/li&gt;
+      &lt;li class=&quot;ds-scope-pill&quot;&gt;extensions:read&lt;/li&gt;
+      &lt;li class=&quot;ds-scope-pill&quot;&gt;extensions:operate&lt;/li&gt;
     &lt;/ul&gt;
     &lt;p class=&quot;demo-heading demo-heading--second&quot; id=&quot;d-missing&quot;&gt;Not granted&lt;/p&gt;
     &lt;ul class=&quot;ds-scope-pill-set&quot; aria-labelledby=&quot;d-missing&quot;&gt;
@@ -51641,7 +51641,7 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
       <div class="demo-body">
         <div class="demo-row"><span class="demo-key">Fix login redirect</span><span class="demo-value">04:12</span></div>
         <div class="demo-row"><span class="demo-key">Review the login PR</span><span class="demo-value">01:38</span></div>
-        <div class="demo-row"><span class="demo-key">Backlog triage</span><span class="demo-value">00:22</span></div>
+        <div class="demo-row"><span class="demo-key">Update the changelog</span><span class="demo-value">00:22</span></div>
       </div>
     </aside>
   </div>
@@ -51970,7 +51970,7 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
       &lt;div class=&quot;demo-body&quot;&gt;
         &lt;div class=&quot;demo-row&quot;&gt;&lt;span class=&quot;demo-key&quot;&gt;Fix login redirect&lt;/span&gt;&lt;span class=&quot;demo-value&quot;&gt;04:12&lt;/span&gt;&lt;/div&gt;
         &lt;div class=&quot;demo-row&quot;&gt;&lt;span class=&quot;demo-key&quot;&gt;Review the login PR&lt;/span&gt;&lt;span class=&quot;demo-value&quot;&gt;01:38&lt;/span&gt;&lt;/div&gt;
-        &lt;div class=&quot;demo-row&quot;&gt;&lt;span class=&quot;demo-key&quot;&gt;Backlog triage&lt;/span&gt;&lt;span class=&quot;demo-value&quot;&gt;00:22&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;demo-row&quot;&gt;&lt;span class=&quot;demo-key&quot;&gt;Update the changelog&lt;/span&gt;&lt;span class=&quot;demo-value&quot;&gt;00:22&lt;/span&gt;&lt;/div&gt;
       &lt;/div&gt;
     &lt;/aside&gt;
   &lt;/div&gt;
@@ -56055,7 +56055,7 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
             <td class="ds-table-cell">
               <span class="demo-name">
                 <span class="ds-status-dot ds-status-dot--warn" aria-hidden="true"></span>
-                Backlog triage
+                Dependency audit
               </span>
             </td>
             <td class="ds-table-cell">Sonnet</td>
@@ -56153,7 +56153,7 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
             <td class="ds-table-cell ds-table-cell--numeric">7</td>
           </tr>
           <tr class="ds-table-row">
-            <td class="ds-table-cell">Backlog triage</td>
+            <td class="ds-table-cell">Dependency audit</td>
             <td class="ds-table-cell">Sonnet</td>
             <td class="ds-table-cell ds-table-cell--numeric">1,209,004</td>
             <td class="ds-table-cell ds-table-cell--numeric">31</td>
@@ -56360,7 +56360,7 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
             &lt;td class=&quot;ds-table-cell&quot;&gt;
               &lt;span class=&quot;demo-name&quot;&gt;
                 &lt;span class=&quot;ds-status-dot ds-status-dot--warn&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
-                Backlog triage
+                Dependency audit
               &lt;/span&gt;
             &lt;/td&gt;
             &lt;td class=&quot;ds-table-cell&quot;&gt;Sonnet&lt;/td&gt;
@@ -56458,7 +56458,7 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
             &lt;td class=&quot;ds-table-cell ds-table-cell--numeric&quot;&gt;7&lt;/td&gt;
           &lt;/tr&gt;
           &lt;tr class=&quot;ds-table-row&quot;&gt;
-            &lt;td class=&quot;ds-table-cell&quot;&gt;Backlog triage&lt;/td&gt;
+            &lt;td class=&quot;ds-table-cell&quot;&gt;Dependency audit&lt;/td&gt;
             &lt;td class=&quot;ds-table-cell&quot;&gt;Sonnet&lt;/td&gt;
             &lt;td class=&quot;ds-table-cell ds-table-cell--numeric&quot;&gt;1,209,004&lt;/td&gt;
             &lt;td class=&quot;ds-table-cell ds-table-cell--numeric&quot;&gt;31&lt;/td&gt;
@@ -58696,7 +58696,7 @@ for (const button of document.querySelectorAll('.demo-parked .ds-toast-dismiss')
         <button type="button" class="demo-row" data-tip-title="design-system-conformance" data-tip="Check a surface against the tokens and components it claims to use.">design-system-conformance</button>
         <button type="button" class="demo-row" data-tip-title="terminal-first-review-guide" data-tip="Walk a reviewer through a change from the terminal, before they open the diff.">terminal-first-review-guide</button>
         <button type="button" class="demo-row" data-tip-title="production-reality-gate" data-tip="Refuses sample data, stubbed transports, and disconnected UI state as completion evidence.">production-reality-gate</button>
-        <button type="button" class="demo-row" data-tip-title="backlog" data-tip="Work, create, or triage backlog items and epics.">backlog</button>
+        <button type="button" class="demo-row" data-tip-title="release-notes" data-tip="Draft release notes from the commits since the last tag.">release-notes</button>
       </div>
     </div>
 
@@ -58731,7 +58731,7 @@ for (const button of document.querySelectorAll('.demo-parked .ds-toast-dismiss')
         <button type="button" class="demo-row" data-tip-title="design-system-conformance" data-tip="Check a surface against the tokens and components it claims to use.">design-system-conformance</button>
         <button type="button" class="demo-row" data-tip-title="terminal-first-review-guide" data-tip="Walk a reviewer through a change from the terminal, before they open the diff.">terminal-first-review-guide</button>
         <button type="button" class="demo-row" data-tip-title="production-reality-gate" data-tip="Refuses sample data, stubbed transports, and disconnected UI state as completion evidence.">production-reality-gate</button>
-        <button type="button" class="demo-row" data-tip-title="backlog" data-tip="Work, create, or triage backlog items and epics.">backlog</button>
+        <button type="button" class="demo-row" data-tip-title="release-notes" data-tip="Draft release notes from the commits since the last tag.">release-notes</button>
       </div>
     </div>
 
@@ -59018,7 +59018,7 @@ for (const button of document.querySelectorAll('.demo-parked .ds-toast-dismiss')
         &lt;button type=&quot;button&quot; class=&quot;demo-row&quot; data-tip-title=&quot;design-system-conformance&quot; data-tip=&quot;Check a surface against the tokens and components it claims to use.&quot;&gt;design-system-conformance&lt;/button&gt;
         &lt;button type=&quot;button&quot; class=&quot;demo-row&quot; data-tip-title=&quot;terminal-first-review-guide&quot; data-tip=&quot;Walk a reviewer through a change from the terminal, before they open the diff.&quot;&gt;terminal-first-review-guide&lt;/button&gt;
         &lt;button type=&quot;button&quot; class=&quot;demo-row&quot; data-tip-title=&quot;production-reality-gate&quot; data-tip=&quot;Refuses sample data, stubbed transports, and disconnected UI state as completion evidence.&quot;&gt;production-reality-gate&lt;/button&gt;
-        &lt;button type=&quot;button&quot; class=&quot;demo-row&quot; data-tip-title=&quot;backlog&quot; data-tip=&quot;Work, create, or triage backlog items and epics.&quot;&gt;backlog&lt;/button&gt;
+        &lt;button type=&quot;button&quot; class=&quot;demo-row&quot; data-tip-title=&quot;release-notes&quot; data-tip=&quot;Draft release notes from the commits since the last tag.&quot;&gt;release-notes&lt;/button&gt;
       &lt;/div&gt;
     &lt;/div&gt;
 
@@ -59053,7 +59053,7 @@ for (const button of document.querySelectorAll('.demo-parked .ds-toast-dismiss')
         &lt;button type=&quot;button&quot; class=&quot;demo-row&quot; data-tip-title=&quot;design-system-conformance&quot; data-tip=&quot;Check a surface against the tokens and components it claims to use.&quot;&gt;design-system-conformance&lt;/button&gt;
         &lt;button type=&quot;button&quot; class=&quot;demo-row&quot; data-tip-title=&quot;terminal-first-review-guide&quot; data-tip=&quot;Walk a reviewer through a change from the terminal, before they open the diff.&quot;&gt;terminal-first-review-guide&lt;/button&gt;
         &lt;button type=&quot;button&quot; class=&quot;demo-row&quot; data-tip-title=&quot;production-reality-gate&quot; data-tip=&quot;Refuses sample data, stubbed transports, and disconnected UI state as completion evidence.&quot;&gt;production-reality-gate&lt;/button&gt;
-        &lt;button type=&quot;button&quot; class=&quot;demo-row&quot; data-tip-title=&quot;backlog&quot; data-tip=&quot;Work, create, or triage backlog items and epics.&quot;&gt;backlog&lt;/button&gt;
+        &lt;button type=&quot;button&quot; class=&quot;demo-row&quot; data-tip-title=&quot;release-notes&quot; data-tip=&quot;Draft release notes from the commits since the last tag.&quot;&gt;release-notes&lt;/button&gt;
       &lt;/div&gt;
     &lt;/div&gt;
 
@@ -60222,7 +60222,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
 
   <div class="demo-pane">
     <button type="button" class="demo-row">
-      <span class="ds-truncated-text" data-demo-truncated>Backlog</span>
+      <span class="ds-truncated-text" data-demo-truncated>Files</span>
     </button>
     <button type="button" class="demo-row">
       <span class="ds-truncated-text" data-demo-truncated>design-system-conformance-check-report</span>
@@ -60405,7 +60405,7 @@ triggersOut.textContent = String(document.querySelectorAll('[data-tip]').length)
 
   &lt;div class=&quot;demo-pane&quot;&gt;
     &lt;button type=&quot;button&quot; class=&quot;demo-row&quot;&gt;
-      &lt;span class=&quot;ds-truncated-text&quot; data-demo-truncated&gt;Backlog&lt;/span&gt;
+      &lt;span class=&quot;ds-truncated-text&quot; data-demo-truncated&gt;Files&lt;/span&gt;
     &lt;/button&gt;
     &lt;button type=&quot;button&quot; class=&quot;demo-row&quot;&gt;
       &lt;span class=&quot;ds-truncated-text&quot; data-demo-truncated&gt;design-system-conformance-check-report&lt;/span&gt;
@@ -60823,8 +60823,8 @@ measureAll()
         </aside>
         <div class="ds-workspace-panel-scroll">
           <div class="ds-workspace-panel-measure">
-            <h3 class="demo-heading">Backlog</h3>
-            <p class="demo-copy">Reads, triages and hands out work items. Contributes the Backlog panel and its scan.</p>
+            <h3 class="demo-heading">Canvas</h3>
+            <p class="demo-copy">Draws diagrams on boards beside a chat. Contributes the Canvas pane and its tools.</p>
             <h3 class="demo-heading">Automations</h3>
             <p class="demo-copy">Scheduled and triggered runs. Contributes the rail's standing tool.</p>
           </div>
@@ -61080,8 +61080,8 @@ measureAll()
         &lt;/aside&gt;
         &lt;div class=&quot;ds-workspace-panel-scroll&quot;&gt;
           &lt;div class=&quot;ds-workspace-panel-measure&quot;&gt;
-            &lt;h3 class=&quot;demo-heading&quot;&gt;Backlog&lt;/h3&gt;
-            &lt;p class=&quot;demo-copy&quot;&gt;Reads, triages and hands out work items. Contributes the Backlog panel and its scan.&lt;/p&gt;
+            &lt;h3 class=&quot;demo-heading&quot;&gt;Canvas&lt;/h3&gt;
+            &lt;p class=&quot;demo-copy&quot;&gt;Draws diagrams on boards beside a chat. Contributes the Canvas pane and its tools.&lt;/p&gt;
             &lt;h3 class=&quot;demo-heading&quot;&gt;Automations&lt;/h3&gt;
             &lt;p class=&quot;demo-copy&quot;&gt;Scheduled and triggered runs. Contributes the rail's standing tool.&lt;/p&gt;
           &lt;/div&gt;

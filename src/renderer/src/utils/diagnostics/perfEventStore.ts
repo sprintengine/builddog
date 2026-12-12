@@ -2,7 +2,7 @@
 // -local (no IPC): every perf event already fires in the renderer, and the panel
 // runs in the same process. Bounded so a long session cannot grow it without
 // limit. The aggregator turns raw samples into per scope·event p50/p95/max/count
-// so bursty costs (e.g. a backlog scan's elapsedMs) become visible instead of
+// so bursty costs (e.g. a folder scan's elapsedMs) become visible instead of
 // scrolling past in the console.
 const PERF_EVENT_HISTORY_LIMIT = 1000
 

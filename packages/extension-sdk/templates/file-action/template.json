@@ -1,15 +1,15 @@
 {
   "id": "file-action",
   "title": "Files action",
-  "summary": "A Files tree menu entry whose command the worker runs: it notes the picked files in the Backlog.",
+  "summary": "A Files tree menu entry whose command the worker runs: it keeps a list of the picked files.",
   "permissions": [
-    "backlog:operate"
+    "storage:own"
   ],
   "capabilities": [
     "files",
     "menu",
     "command",
     "worker",
-    "backlog"
+    "storage"
   ]
 }

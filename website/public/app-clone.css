@@ -41,6 +41,22 @@
 /* The chat list: a card on the side ground with a 4px gap of window black
    between it and the workspace. */
 .ac-side { display: flex; flex-direction: column; background: var(--sem-color-bg-surface); padding-right: 4px; min-width: 0; }
+
+/* The side lines: fine diagonal lines over the rail and the chat list, in
+   the colour that the theme sets as --side-lines, as the app's .side-lines
+   class draws them. A theme without that colour has no lines. The app fixes
+   the pattern to the window so that the rail and the list read as one
+   surface. Here both columns draw one image, the width of the two together,
+   and the list shifts it by the rail's width, so the lines run on across the
+   seam. The list's 4px gap before the workspace stays clear, as in the app.
+   The laptop is drawn at about three quarters of its size, where the app's
+   hard-edged 1px stripe lands between pixels: on a screen that scales by
+   1.25 or 1.5 every other line breaks into dots. So each line here fades in
+   and out over 2px instead, which carries the same amount of colour and
+   stays even at every scale. The spacing and the colour are the app's. */
+.ac-rail, .ac-side { background-image: repeating-linear-gradient(45deg, transparent 0, var(--side-lines, transparent) 1px, transparent 2px 12px); background-size: calc(56px + var(--side, 188px)) 100%; background-repeat: no-repeat; }
+.ac-side { background-position: -56px 0; background-clip: content-box; }
+@media (forced-colors: active) { .ac-rail, .ac-side { background-image: none; } }
 .ac-side-chrome { height: 36px; flex: none; display: flex; justify-content: flex-end; align-items: center; gap: var(--sem-space-3xs); padding-right: var(--sem-space-sm); color: var(--sem-color-text-subtle); }
 .ac-side-chrome span { width: 26px; height: 26px; display: grid; place-items: center; }
 .ac-side-chrome svg { width: 16px; height: 16px; }

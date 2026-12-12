@@ -184,7 +184,7 @@ test('durability normalization strips the arrangement a window keeps, and live a
       layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
       editorState: { openFiles: [{ path: '/a.ts', content: 'x', isDirty: true }], activeFilePath: '/a.ts' },
       fileExplorerState: { expandedPaths: ['/repo/src'] },
-      moduleState: { weather: { deck: 'compact' }, backlog: { lens: 'all' } },
+      moduleState: { weather: { deck: 'compact' }, canvas: { lens: 'all' } },
       agents: {
         'agent-1': {
           id: 'agent-1',

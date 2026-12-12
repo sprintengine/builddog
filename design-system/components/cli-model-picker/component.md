@@ -115,7 +115,7 @@ rather than truncates. It is separated from the list by space alone.
 ## Variants
 
 None. Every host opens the same surface with the same axes in the same place:
-the composer's engine chip, a settings row, a backlog hand-off, an extension's
+the composer's engine chip, a settings row, a scheduled agent's form, an extension's
 panel. A host may pass a group note and a permission control; it may not
 rearrange the parts.
 

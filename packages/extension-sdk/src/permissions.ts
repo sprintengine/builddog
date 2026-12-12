@@ -23,9 +23,6 @@ export const EXTENSION_PERMISSIONS = [
   'workspace:operate',
   // Every chat on this machine, read only.
   'conversation:read',
-  'backlog:read',
-  // Create Backlog items and change their status, triage, links and metadata.
-  'backlog:operate',
   // The agent runtimes a chat can run on.
   'providers:read',
   // How full the person's plans are, and when their usage limits reset.

@@ -93,6 +93,27 @@ const STREAM_DRAW_MS = 50;
  * the desktop sends what the cache did not keep.
  */
 const STREAM_SAVE_MS = 1_000;
+/**
+ * How long the write after a snapshot or a fence waits. Each write serialises
+ * the chat's whole log, and one made as the frame arrived held up the first
+ * draw of the chat that the frame had just brought. A write that goes in the
+ * meantime carries it, and leaving the chat or the app writes it at once.
+ */
+const DRAWN_SAVE_MS = 300;
+/** The log of a chat with no events: one array, so that a chat with none draws nothing again. */
+const NO_EVENTS: ConversationEvent[] = [];
+/**
+ * The chats whose outbox is known to be empty on the disk: their last screen
+ * closed with nothing queued and nothing being written, and none has opened
+ * since. Only a chat's screen and the courier write its outbox, and the
+ * courier takes only a chat that closed with something queued, so a chat in
+ * this set and in the remembered transcripts opens without reading the disk.
+ */
+const quietOutboxes = new Set<string>();
+// How many screens of each chat have opened in this run. A screen marks its
+// chat quiet only if no other screen of it opened after this one: a screen
+// above it in the stack may have queued a send that this one never saw.
+const chatOpens = new Map<string, number>();
 
 // Short of memory, the transcripts held for going back to a chat are the
 // first thing to give up: each is a whole chat's log, and every one can be
@@ -184,7 +205,7 @@ export function usePhoneConversation(
       ? conversationTranscripts.recall(transcriptKey(session.deviceId, thread))
       : null;
   const [events, setEvents] = useState<ConversationEvent[]>(
-    () => remembered()?.events ?? [],
+    () => remembered()?.events ?? NO_EVENTS,
   );
   const [state, setState] = useState<ConversationConnectionState>("connecting");
   const [notice, setNotice] = useState("");
@@ -307,6 +328,41 @@ export function usePhoneConversation(
   // is folded from where it was (a streamed word changes one entry), anything
   // else is folded whole.
   const folding = useRef<{ state: IncrementalConversationState; context: HeldContext } | null>(null);
+  // The thread as the screen passes it now. The chat opens with its phase and
+  // reads its `lastSeq` as frames arrive, and a change to either does not
+  // open the chat again.
+  const threadNow = useRef(thread);
+  threadNow.current = thread;
+  // The chat that this hook shows. When it changes, the first render for the
+  // new chat already draws that chat: its remembered transcript or nothing,
+  // connecting, and nothing kept from the chat before. It is set here, during
+  // the render, because the effect that opens the chat runs only after a
+  // frame that would show the old chat under the new one's name.
+  const chatKey = transcriptKey(session?.deviceId ?? "", thread);
+  const [shownChat, setShownChat] = useState(chatKey);
+  if (shownChat !== chatKey) {
+    setShownChat(chatKey);
+    const recalled = remembered()?.events ?? NO_EVENTS;
+    const before = pageHeld(recalled);
+    setEvents(recalled);
+    setState("connecting");
+    setNotice("");
+    setPage({ hasMore: before !== null, beforeCursor: before });
+    setOptimistic([]);
+    setQueued([]);
+    setDesktopHeld([]);
+    setDesktopScheduled([]);
+    setSubagents([]);
+    setUsageLimits([]);
+    setHanding([]);
+    setPendingActionIds(new Set());
+    setActionErrors({});
+    setStoppingAgentIds(new Set());
+    setEffectiveThread(thread);
+    setListedTitle(null);
+    folding.current = null;
+    shown.current = { rows: [], lanes: [], changedTurns: [] };
+  }
   const projection = useMemo(() => {
     const held = folding.current;
     const state = held
@@ -439,6 +495,8 @@ export function usePhoneConversation(
       };
     }) => {
       const owner = lifecycle.current;
+      // Another screen of this chat may open while this one writes.
+      if (change.add && memoryKey) quietOutboxes.delete(memoryKey);
       const patched = (pending: CachedConversation["pending"]) =>
         change.patch
           ? pending.map((item) =>
@@ -472,7 +530,7 @@ export function usePhoneConversation(
       );
       if (owner === lifecycle.current) pendingRef.current = saved.pending;
     },
-    [session?.deviceId, apiOverride, writeCache],
+    [session?.deviceId, apiOverride, writeCache, memoryKey],
   );
   const serialize = useCallback(<T>(work: () => Promise<T>): Promise<T> => {
     const owner = lifecycle.current;
@@ -534,13 +592,14 @@ export function usePhoneConversation(
     },
     [persist, serialize],
   );
-  // A delta's write: at once if none went inside the window, else the newest
-  // waits for the window's end.
+  // A delta's write: at once if none went inside the window and none is
+  // waiting, else the newest waits for the window's end or for the write
+  // already waiting.
   const persistStreamed = useCallback(
     (snapshot: { events: ConversationEvent[]; cursor: Cursor }) => {
       const waiting = streamSave.current;
       const wait = waiting.at + STREAM_SAVE_MS - Date.now();
-      if (wait <= 0) {
+      if (wait <= 0 && !waiting.timer) {
         waiting.at = Date.now();
         return persistLatest(snapshot);
       }
@@ -553,6 +612,31 @@ export function usePhoneConversation(
         void persistLatest(held).catch(() => {});
       }, wait);
       return Promise.resolve();
+    },
+    [persistLatest],
+  );
+  // The write after a snapshot or a fence, made once the screen has drawn
+  // what came. It waits where a streamed write waits, so whichever write goes
+  // first carries the newest log. Its receipts and its reset wait with the
+  // other writes, so the first write to go carries them too, and a write
+  // still waiting in the line is moot.
+  const persistAfterDraw = useCallback(
+    (
+      snapshot: { events: ConversationEvent[]; cursor: Cursor },
+      acknowledged: string[] = [],
+      reset = false,
+    ) => {
+      const queue = unsaved.current;
+      queue.latest++;
+      for (const id of acknowledged) queue.acknowledged.add(id);
+      if (reset) queue.reset = true;
+      const waiting = streamSave.current;
+      waiting.snapshot = snapshot;
+      waiting.timer ??= setTimeout(() => {
+        const held = waiting.snapshot;
+        waiting.timer = null;
+        if (held) void persistLatest(held).catch(() => {});
+      }, DRAWN_SAVE_MS);
     },
     [persistLatest],
   );
@@ -638,13 +722,22 @@ export function usePhoneConversation(
     const durable = session && !apiOverride ? session.deviceId : null;
     if (durable !== null) queuedSends.release(durable, cacheKey);
     const writing = sendsWriting;
-    eventsRef.current = recalled?.events ?? [];
+    // A chat that this run remembers, and whose outbox is known to be empty,
+    // opens at once: the disk holds nothing that would change how it opens.
+    // Every other chat reads the disk first, because the stream must be
+    // handed the outbox when it opens.
+    const quiet = memoryKey !== null && quietOutboxes.delete(memoryKey) && recalled !== null;
+    let outboxKnown = quiet;
+    const openNumber = memoryKey !== null ? (chatOpens.get(memoryKey) ?? 0) + 1 : 0;
+    if (memoryKey !== null) chatOpens.set(memoryKey, openNumber);
+    eventsRef.current = recalled?.events ?? NO_EVENTS;
     pendingRef.current = [];
-    unsaved.current = { latest: 0, acknowledged: new Set(), reset: false };
+    const queue = (unsaved.current = { latest: 0, acknowledged: new Set<string>(), reset: false });
     cacheHealth.current = createCacheSaveHealth();
     const streamed = (streamSave.current = { at: 0, timer: null, snapshot: null });
-    // What a streaming reply had waiting, written now: on leaving the chat
-    // straight to the cache, since the line of writes no longer takes this
+    // What a streaming reply or a snapshot had waiting, written now: on
+    // leaving the chat straight to the cache, with the receipts and the reset
+    // that waited with it, since the line of writes no longer takes this
     // chat's, and on leaving the app through it.
     const saveWaiting = (direct: boolean) => {
       const held = streamed.snapshot;
@@ -652,23 +745,13 @@ export function usePhoneConversation(
       streamed.timer = null;
       streamed.snapshot = null;
       if (!held) return;
-      void (direct ? persist(held) : persistLatest(held)).catch(() => {});
+      void (direct ? persist(held, [...queue.acknowledged], queue.reset) : persistLatest(held)).catch(() => {});
     };
     cursorRef.current = recalled ? cursorOf(recalled) : { lastSeq: 0 };
     actionRequests.current.clear();
-    setPendingActionIds(new Set());
-    setEffectiveThread(thread);
-    setListedTitle(null);
+    // The rest of what is shown was set for this chat as it was rendered.
+    setPendingActionIds((shown) => (shown.size ? new Set() : shown));
     setEvents(eventsRef.current);
-    setOptimistic([]);
-    setQueued([]);
-    setDesktopHeld([]);
-    setDesktopScheduled([]);
-    setSubagents([]);
-    setUsageLimits([]);
-    setHanding([]);
-    const recalledPage = pageHeld(eventsRef.current);
-    setPage({ hasMore: recalledPage !== null, beforeCursor: recalledPage });
     if (!api) {
       setState("blocked");
       setNotice(appCopy.phone.conversations.usePhoneConversation.pairThisDesktopToOpen);
@@ -676,10 +759,11 @@ export function usePhoneConversation(
     }
     const start = async () => {
       const cached =
-        session && !apiOverride
+        session && !apiOverride && !quiet
           ? await loadConversationCache(session.deviceId, cacheKey)
           : null;
       if (disposed) return;
+      outboxKnown = true;
       pendingRef.current = cached?.pending ?? [];
       // The remembered transcript is written on every frame applied and the
       // disk only after it, so the disk is newer only when another screen on
@@ -708,36 +792,39 @@ export function usePhoneConversation(
           .filter((item) => queuedSendStale(item, openedAt))
           .map((item) => item.commandId),
       );
-      setOptimistic(
-        pendingRef.current.map((item) => {
-          const queuedAt = item.queuedAt ?? item.command.composedAt;
-          return {
-            commandId: item.commandId,
-            text: item.command.message,
-            ...(item.command.uploadIds?.length ? { uploads: item.command.uploadIds } : {}),
-            ...(staleAtOpen.has(item.commandId) ? { stale: true } : {}),
-            ...(queuedAt !== undefined ? { queuedAt } : {}),
-          };
-        }),
-      );
-      // A send cached as handed to the desktop is offered to it again
-      // under its id (the desktop holds a repeat once). One the desktop can
-      // no longer hold, the stream keeps here like any other.
-      const handed = (item: CachedConversation["pending"][number]) => item.command.queue === true;
-      setQueued(
-        pendingRef.current
-          .filter((item) => !handed(item) && !staleAtOpen.has(item.commandId))
-          .map((item) => ({
-            commandId: item.commandId,
-            text: item.command.message,
-            uploads: item.command.uploadIds ?? [],
-          })),
-      );
-      setHanding(
-        pendingRef.current
-          .filter((item) => handed(item) && !staleAtOpen.has(item.commandId))
-          .map((item) => handingSend(item.commandId, item.command)),
-      );
+      // An empty outbox adds nothing, and leaves what is shown as it is.
+      if (pendingRef.current.length) {
+        setOptimistic(
+          pendingRef.current.map((item) => {
+            const queuedAt = item.queuedAt ?? item.command.composedAt;
+            return {
+              commandId: item.commandId,
+              text: item.command.message,
+              ...(item.command.uploadIds?.length ? { uploads: item.command.uploadIds } : {}),
+              ...(staleAtOpen.has(item.commandId) ? { stale: true } : {}),
+              ...(queuedAt !== undefined ? { queuedAt } : {}),
+            };
+          }),
+        );
+        // A send cached as handed to the desktop is offered to it again
+        // under its id (the desktop holds a repeat once). One the desktop can
+        // no longer hold, the stream keeps here like any other.
+        const handed = (item: CachedConversation["pending"][number]) => item.command.queue === true;
+        setQueued(
+          pendingRef.current
+            .filter((item) => !handed(item) && !staleAtOpen.has(item.commandId))
+            .map((item) => ({
+              commandId: item.commandId,
+              text: item.command.message,
+              uploads: item.command.uploadIds ?? [],
+            })),
+        );
+        setHanding(
+          pendingRef.current
+            .filter((item) => handed(item) && !staleAtOpen.has(item.commandId))
+            .map((item) => handingSend(item.commandId, item.command)),
+        );
+      }
       current = api.open(
         cacheKey,
         cursorRef.current.lastSeq,
@@ -853,22 +940,24 @@ export function usePhoneConversation(
                   .map((item) => item.payload?.commandId)
                   .filter((id): id is string => typeof id === "string"),
               );
-              void persistLatest(
-                held(),
-                [...acknowledgments],
-                frame.reset === true,
-              ).catch(() => {});
+              persistAfterDraw(held(), [...acknowledgments], frame.reset === true);
               setQueued((previous) =>
                 previous.filter((item) => !acknowledgments.has(item.commandId)),
               );
               setOptimistic((previous) =>
                 previous.filter((item) => !acknowledgments.has(item.commandId)),
               );
+              // The row the chat was opened from already says what the
+              // sessions in its log up to its `lastSeq` made of the chat, so
+              // only a newer one reads the desktop's list again. An older one
+              // is the chat's history, sent again.
+              const listedUpTo = threadNow.current.lastSeq ?? 0;
               if (
                 frame.page.events.some(
                   (item) =>
-                    item.type === "session_started" ||
-                    item.type === "session_updated",
+                    (item.type === "session_started" ||
+                      item.type === "session_updated") &&
+                    (item.seq === undefined || item.seq > listedUpTo),
                 )
               )
                 refreshMetadata();
@@ -885,7 +974,7 @@ export function usePhoneConversation(
                 lastSeq: frame.seq,
                 ...(generation === undefined ? {} : { generation }),
               };
-              void persistLatest(held()).catch(() => {});
+              persistAfterDraw(held());
             } else if (frame.type === "event") {
               eventsRef.current = mergeConversationEvents(eventsRef.current, [
                 frame.event,
@@ -1129,9 +1218,9 @@ export function usePhoneConversation(
             ? {}
             : { generation: cursorRef.current.generation }),
           initiallyBusy:
-            thread.phase === "running" ||
-            thread.phase === "waiting_for_approval" ||
-            thread.phase === "waiting_for_input",
+            threadNow.current.phase === "running" ||
+            threadNow.current.phase === "waiting_for_approval" ||
+            threadNow.current.phase === "waiting_for_input",
         },
       );
       stream.current = current;
@@ -1172,6 +1261,9 @@ export function usePhoneConversation(
           key: cacheKey,
           api,
         });
+      // Nothing left in the outbox and nothing being written to it: the next
+      // screen of this chat need not read the disk to open.
+      else if (memoryKey !== null && outboxKnown && chatOpens.get(memoryKey) === openNumber) quietOutboxes.add(memoryKey);
       actionRequests.current.clear();
       abandonThreadChanges(switches, appCopy.phone.conversations.usePhoneConversation.conversationClosed);
       for (const settle of takingBack.values()) settle({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationClosed });
@@ -1185,10 +1277,10 @@ export function usePhoneConversation(
     cacheKey,
     session?.deviceId,
     apiOverride,
-    thread.phase,
     persist,
     persistLatest,
     persistStreamed,
+    persistAfterDraw,
     mutatePending,
     serialize,
     refreshMetadata,

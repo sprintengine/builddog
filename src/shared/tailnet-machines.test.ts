@@ -37,7 +37,7 @@ test('tailnet-machines', async () => {
   const DAY = 24 * HOUR
   const WEEK = 7 * DAY
 
-  const STRUCTURED: TailnetScope[] = ['workspace:read', 'workspace:operate', 'backlog:read', 'backlog:operate']
+  const STRUCTURED: TailnetScope[] = ['workspace:read', 'workspace:operate']
 
   function peer(over: Partial<TailnetPeer> & { id: string; hostName: string }): TailnetPeer {
     return {

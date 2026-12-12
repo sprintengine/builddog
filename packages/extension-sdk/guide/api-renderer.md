@@ -69,8 +69,6 @@ seconds, each at most 64 KiB.
 | --- | --- | --- | --- |
 | `workspace.list` | `{}` → workspaces | `workspace:read` | `workspace:read` |
 | `workspace.get` | `{ workspaceId }` → workspace or null | `workspace:read` | `workspace:read` |
-| `backlog.list`, `backlog.location` | `{ workspaceId }` → `{ ok, items }`, `{ ok, location }` | `backlog:read` | `backlog:read` |
-| `backlog.create`, `.updateStatus`, `.updateTriage`, `.addLink`, `.updateModuleMetadata` | as the worker's `getBacklogService` | `backlog:operate` | `backlog:operate` |
 | `usage.query` | `{ query }` → as `getUsageService().query` | `usage:read` | `workspace:read` |
 | `storage.get`, `.list` | `{ key \| prefix, workspaceId? }` | `storage:own` | `extension:read` |
 | `storage.set`, `.delete` | `{ key, value?, workspaceId? }` | `storage:own` | `extension:operate` |

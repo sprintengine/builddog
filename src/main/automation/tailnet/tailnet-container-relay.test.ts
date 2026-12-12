@@ -272,7 +272,7 @@ async function refusal(client: StudioClient, method: 'terminal.list' | 'files.re
 
 test("a device opens a container's chat on that container's server, as itself, with no more than it holds here and never an owner", async () => {
   const r = await rig()
-  const phone = r.pair(['workspace:operate', 'conversation:operate', 'backlog:operate'])
+  const phone = r.pair(['workspace:operate', 'conversation:operate'])
   const client = await carriedClient(r, phone.token)
   assert.equal(client.state, 'open')
   assert.equal(client.welcome?.environment?.id, CONTAINER_ENV)
@@ -281,8 +281,6 @@ test("a device opens a container's chat on that container's server, as itself, w
   assert.deepEqual(
     [...client.grant.scopes].sort(),
     [
-      'backlog:operate',
-      'backlog:read',
       'conversation:create',
       'conversation:operate',
       'conversation:read',
@@ -308,7 +306,7 @@ test("a device opens a container's chat on that container's server, as itself, w
 test("the owner's own device here is the owner's own there, with every scope that it holds here", async () => {
   const r = await rig()
   // A Standard pairing: the device is used as the owner's own on this desktop.
-  const desktop = r.pair(['workspace:operate', 'conversation:operate', 'backlog:operate', 'machine:operate'])
+  const desktop = r.pair(['workspace:operate', 'conversation:operate', 'machine:operate'])
   const client = await carriedClient(r, desktop.token)
   assert.equal(client.grant.owner, true)
   assert.equal(client.grant.clientId, `carried:${desktop.id}`)

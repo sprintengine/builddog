@@ -152,7 +152,7 @@ Ruled 2026-08-05. The consuming app exports a handful of primitives
 from its kit that have **no entry here, on purpose**:
 
 `ReasoningSelector`, `CliProviderStateLine`, `InlineSkillPicker`,
-`SkillPickerPopover`, `FilePreviewPane`, `HtmlPreviewCard`.
+`SkillPickerPopover`, `HtmlPreviewCard`.
 
 *(`CliModelPickerButton` and `CliModelPopoverSurface` left the list on
 2026-12-07, after the owner ruled on 2026-12-06 that an extension which asks a

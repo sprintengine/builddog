@@ -267,6 +267,43 @@ regional variants. Any other system language runs the app in en-US, with US
 dates and numbers (`scripts/release/check-locales.mjs` says why). To keep
 another language, add it to both.
 
+The server tree that WSL distributions, SSH machines and chat containers run
+is built once, by the `server-tree` job, and every package leg downloads that
+one tree instead of building its own. Each leg checks that its copy names the
+container image that the release publishes. The `container-image` job builds
+that image from the same tree for `linux/amd64` and `linux/arm64`
+(`scripts/release/container-image.mjs`, with the app's own recipe), scans each
+(a pinned gitleaks over the whole image and its history, and
+`scripts/release/check-image-layers.mjs` over BuildDog's own layers), and only
+then pushes it to `ghcr.io/sprintengine/builddog-container`, under the tag that
+the app works out and under the version. It signs in with its own token, which
+is the only one in the workflow with `packages: write`. A scan that finds
+something stops the push. The release does not wait for this job: an app whose
+image is not there builds its own. The server tree, which the installers carry
+too, is checked by `check-image-layers.mjs` in the server-tree job, and that
+check does stop the release. With `publish=false` the image is built and scanned but
+not pushed. A commit from before the published image builds none, and its
+places build their own, as before. Why the image is published, and what a
+place does when it cannot pull it, is in `docs/design/container-chats.md`.
+
+**Once, in GitHub, after the first nightly that publishes the image:** a
+package that a workflow creates is private, and a place pulls without signing
+in, so every place builds its own image until the package is public. As an
+owner of the organisation:
+
+1. In the organisation's settings, under Packages, allow public packages if
+   only private ones are allowed.
+2. Open the organisation's Packages tab, then `builddog-container`, then
+   Package settings.
+3. Under Danger Zone, change its visibility to Public.
+4. Under Manage Actions access, check that the `builddog` repository is listed
+   with the Write role. A package that the repository's own workflow created
+   is linked to it already; add it if it is not, or the next push is refused.
+
+The image's labels link it to the repository, so its page shows the README and
+the licence. To check a published image by hand, without signing in:
+`docker pull ghcr.io/sprintengine/builddog-container:<version>`.
+
 A tag left by an interrupted draft reserves its version. No version-bump commit
 is pushed to main, and the workflow's own token does not trigger a second
 release from the tag it creates.
@@ -321,7 +358,6 @@ GitHub settings.
   and Nightly on a nightly build.
 - Confirm terminal sessions launch.
 - Confirm Git panel reads status in a real repository.
-- Confirm the Backlog door lists items in a project that has a `backlog/`.
 - Confirm protocol registration for `sprintengine://` auth callbacks still works.
 - Confirm a chat's "Copy link to chat" link opens that chat from a browser or a
   terminal, with the app quit, in the background, and in front; that a link
@@ -459,3 +495,5 @@ For each of (a) to (h) also check:
 - Keep the previous installer available in GitHub Releases.
 - For a bad release, mark the GitHub Release as not latest or remove the updater metadata asset after deciding on the rollback path.
 - Publish a patch release as the preferred rollback mechanism when users may already have installed the bad build.
+- A container image that should not have been published is deleted from the package's page (Package settings, then
+  the version, then Delete). Places that pulled it keep their copy, and a place that has not pulled it builds its own.

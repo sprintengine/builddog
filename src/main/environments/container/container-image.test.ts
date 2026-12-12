@@ -1,61 +1,43 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { test } from 'vitest'
 
-import {
-  containerAgentFor,
-  IMAGE_BASE_COMMANDS,
-  imageContextFiles,
-  imageFor,
-  imageForSetUp,
-  withServerLayer,
-} from './container-image'
+import { AGENTS, agentKey } from './container-agents'
+import { containerImage, imageContextFiles, publishedImageName, recipeDigest, withServerLayer } from './container-image'
 
-// The image a container gets, as Studio writes it from the agents set up on
-// this computer (docs/design/container-chats.md): a pinned base, one layer per
-// agent in a fixed order, pinned npm versions, scripts outside the home.
+// The image a container gets (docs/design/container-chats.md): a pinned base
+// and BuildDog's server, with no agent CLI in it, so it changes only with the
+// base or the app's version.
 
-/** The Claude Code that the installed Agent SDK is paired with, read from its package as npm left it. */
-const SDK_CLAUDE_CODE = (
-  JSON.parse(readFileSync(join(process.cwd(), 'node_modules/@anthropic-ai/claude-agent-sdk/package.json'), 'utf8')) as {
-    claudeCodeVersion: string
-  }
-).claudeCodeVersion
-
-test('the image’s Claude Code is the one that the Agent SDK is paired with, so the SDK never finds it too old', () => {
-  assert.match(SDK_CLAUDE_CODE, /^\d+\.\d+\.\d+$/u)
-  const image = imageFor(['claude-code'])
-  assert.deepEqual(image.agents, [{ cli: 'claude-code', name: 'Claude Code', version: SDK_CLAUDE_CODE }])
-  assert.match(
-    image.dockerfile,
-    new RegExp(`^RUN npm install -g "@anthropic-ai/claude-code@${SDK_CLAUDE_CODE.replaceAll('.', '\\.')}" `, 'mu'),
-  )
+test('the image holds no agent CLI, and the same build always names the same image', () => {
+  const image = containerImage()
+  assert.equal(image.tag, containerImage().tag)
+  assert.match(image.tag, /^sprintengine-studio-agent:[a-f0-9]{12}$/u)
+  assert.match(image.dockerfile, /^FROM node:22-bookworm-slim@sha256:[a-f0-9]{64}$/mu)
+  assert.doesNotMatch(image.dockerfile, /npm install|curl -fsSL? https:\/\/(?!github\.com)/u)
+  assert.deepEqual(image.refused, [])
 })
 
-test('one layer per agent, in a fixed order whatever order they were set up in, after a pinned base', () => {
-  const one = imageFor(['codex', 'claude-code'])
-  const other = imageFor(['claude-code', 'codex'])
-  assert.equal(one.tag, other.tag, 'the same set is the same image')
-  assert.match(one.tag, /^sprintengine-studio-agent:[a-f0-9]{12}$/u)
-  assert.match(one.dockerfile, /^FROM node:22-bookworm-slim@sha256:[a-f0-9]{64}$/mu)
-  const layers = one.dockerfile.split('\n').filter((line) => line.startsWith('RUN npm install -g'))
-  assert.deepEqual(layers, [
-    `RUN npm install -g "@anthropic-ai/claude-code@${SDK_CLAUDE_CODE}" && npm cache clean --force`,
-    'RUN npm install -g "@openai/codex@0.169.0" && npm cache clean --force',
-  ])
-  assert.deepEqual(
-    one.agents.map((agent) => `${agent.name} ${agent.version}`),
-    [`Claude Code ${SDK_CLAUDE_CODE}`, 'Codex 0.169.0'],
+test("each agent's command is a link into the agent cache, at this build's version for the image's own architecture", () => {
+  const { dockerfile, agents } = containerImage()
+  const links = dockerfile.split('\n').filter((line) => line.includes('ln -s /studio-agents/'))
+  assert.equal(links.length, AGENTS.length)
+  assert.match(dockerfile, /^RUN arch="\$\(dpkg --print-architecture\)" \\$/mu)
+  const codex = AGENTS.find((agent) => agent.cli === 'codex')!
+  assert.ok(dockerfile.includes(` && ln -s /studio-agents/codex-0.169.0-$arch/bin/codex /usr/local/bin/codex \\`))
+  assert.equal(agentKey(codex, '$arch'), 'codex-0.169.0-$arch')
+  assert.match(
+    dockerfile,
+    /ln -s \/studio-agents\/cursor-script-[a-f0-9]{12}-\$arch\/\.local\/bin\/cursor-agent \/usr\/local\/bin\/cursor-agent/u,
   )
-  // A changed set is another image; the base it starts from is the same.
-  const more = imageFor(['codex', 'claude-code', 'grok'])
-  assert.notEqual(more.tag, one.tag)
-  assert.ok(more.dockerfile.startsWith(one.dockerfile.split('RUN npm install -g')[0]!))
+  // A container made from it can be given every agent, by name.
+  assert.deepEqual(
+    agents.map((agent) => agent.name),
+    AGENTS.map((agent) => agent.name),
+  )
 })
 
 test('the GitHub CLI is checked against its published digest, and nothing secret is built in', () => {
-  const { dockerfile } = imageFor(['claude-code'])
+  const { dockerfile } = containerImage()
   assert.match(dockerfile, /sha256sum -c -/u)
   assert.match(dockerfile, /gh_2\.83\.1_linux_\$arch\.tar\.gz/u)
   assert.doesNotMatch(dockerfile, /TOKEN|API_KEY|\.credentials/u)
@@ -63,89 +45,19 @@ test('the GitHub CLI is checked against its published digest, and nothing secret
   // So do the repository cache's mount point and the server's folder.
   assert.match(
     dockerfile,
-    /^RUN mkdir -p \/studio-logins \/studio-repos \/opt\/sprintengine-studio && chown node:node \/studio-logins \/studio-repos \/opt\/sprintengine-studio$/mu,
-  )
-})
-
-test('an agent with only an install script gets its newest build, under /opt, and says so', () => {
-  const image = imageFor(['cursor', 'kimi-code', 'muse'])
-  assert.match(
-    image.dockerfile,
-    /^RUN mkdir -p \/opt\/cursor && HOME=\/opt\/cursor bash -o pipefail -c 'curl -fsS https:\/\/cursor\.com\/install \| bash' <\/dev\/null && ln -sf \/opt\/cursor\/\.local\/bin\/cursor-agent \/usr\/local\/bin\/cursor-agent && chmod -R a\+rX \/opt\/cursor$/mu,
-  )
-  assert.match(image.dockerfile, /ln -sf \/opt\/kimi-code\/\.kimi-code\/bin\/kimi \/usr\/local\/bin\/kimi/u)
-  assert.match(image.dockerfile, /ln -sf \/opt\/muse\/\.local\/bin\/muse \/usr\/local\/bin\/muse/u)
-  assert.deepEqual(
-    image.agents.map((agent) => agent.version),
-    [
-      'the newest when the image was built',
-      'the newest when the image was built',
-      'the newest when the image was built',
-    ],
-  )
-  assert.deepEqual(image.refused, [])
-})
-
-test('an agent set up in Studio is found by the command it runs, and one with no Linux build is said', () => {
-  assert.equal(containerAgentFor('claude'), 'claude-code')
-  assert.equal(containerAgentFor('cursor-agent'), 'cursor')
-  assert.equal(containerAgentFor('kimi'), 'kimi-code')
-  assert.equal(containerAgentFor('some-desktop-only-agent'), null)
-  // A plain shell agent needs nothing installed.
-  assert.ok(IMAGE_BASE_COMMANDS.has('sh'))
-  const image = imageFor(['codex'], ['Desktop Agent'])
-  assert.deepEqual(image.refused, [
-    {
-      cli: 'Desktop Agent',
-      why: 'Desktop Agent has no Linux build BuildDog can install, so a container cannot run it.',
-    },
-  ])
-})
-
-test('the agents set up in Studio, by the command each runs: shared commands once, a shell skipped, the unknown named', () => {
-  const entries = [
-    { id: 'claude-code', displayName: 'Claude Code', binary: 'claude' },
-    { id: 'kimi-claude', displayName: 'Kimi on Claude Code', binary: 'claude' },
-    { id: 'zai', displayName: 'Z.ai', binary: 'claude' },
-    { id: 'generic-shell', displayName: 'Generic Shell', binary: 'sh' },
-    { id: 'desktop-only', displayName: 'Desktop Agent', binary: 'desktop-agent' },
-    { id: 'codex', displayName: 'Codex', binary: 'codex' },
-    // A chat provider with no command of its own is not an agent to install.
-    { id: 'claude-agent', displayName: 'Claude', binary: null },
-  ]
-  const image = imageForSetUp(entries, {
-    'claude-code': { installed: false },
-    'kimi-claude': { installed: true },
-    zai: { installed: true },
-    'generic-shell': { installed: true },
-    'desktop-only': { installed: true },
-    codex: { installed: false },
-  })
-  assert.deepEqual(
-    image.agents.map((agent) => agent.cli),
-    ['claude-code'],
-  )
-  assert.deepEqual(
-    image.refused.map((each) => each.cli),
-    ['Desktop Agent'],
-  )
-  // A check that gave no answer is not "not set up": no image of a guess.
-  assert.throws(
-    () => imageForSetUp(entries, { 'claude-code': { installed: true } }),
-    /could not tell whether Kimi on Claude Code, Z\.ai, Generic Shell, Desktop Agent, Codex are set up/u,
+    /^RUN mkdir -p \/studio-logins \/studio-repos \/studio-agents \/opt\/sprintengine-studio && chown node:node \/studio-logins \/studio-repos \/studio-agents \/opt\/sprintengine-studio$/mu,
   )
 })
 
 const SERVER = { version: '0.4.0', digest: 'ab'.repeat(32) }
 
 test("BuildDog's server is the image's last layers, Node before the server, and its version and payload name the tag", () => {
-  const image = imageFor(['claude-code', 'codex'], [], SERVER)
+  const image = containerImage(SERVER)
   assert.deepEqual(image.server, SERVER)
   const steps = image.dockerfile.split('\n').filter((line) => /^(FROM|RUN|COPY|USER|CMD) /u.test(line))
-  // The agents' layers first, then Node, then the server, then the server's check: an app update
-  // changes only the server's tree, so it rebuilds only what follows the agents.
+  // The base first, then Node, then the server, then the server's check: an app update
+  // changes only the server's tree, so it rebuilds only what follows the base.
   const at = (pattern: RegExp) => steps.findIndex((line) => pattern.test(line))
-  assert.ok(at(/npm install -g "@openai\/codex/u) < at(/^COPY .*runtime\/node-/u))
   assert.ok(at(/^COPY .*runtime\/node-/u) < at(/^COPY .*server-0\.4\.0\//u))
   assert.deepEqual(steps.slice(-3), [
     'COPY --chown=node:node runtime/node-v24.21.0/ /opt/sprintengine-studio/runtime/node-v24.21.0/',
@@ -153,21 +65,21 @@ test("BuildDog's server is the image's last layers, Node before the server, and 
     `RUN out="$(/opt/sprintengine-studio/runtime/node-v24.21.0/bin/node /opt/sprintengine-studio/server-0.4.0/server.cjs --version)" && [ "$out" = '0.4.0' ]`,
   ])
   // Everything before the server's layers is the image without it.
-  const without = imageFor(['claude-code', 'codex'])
+  const without = containerImage()
   assert.ok(image.dockerfile.startsWith(without.dockerfile))
   // The tag moves with the server's version and with its payload, and with nothing else of it.
   assert.notEqual(image.tag, without.tag)
-  assert.notEqual(imageFor(['claude-code', 'codex'], [], { ...SERVER, version: '0.4.1' }).tag, image.tag)
-  assert.notEqual(imageFor(['claude-code', 'codex'], [], { ...SERVER, digest: 'cd'.repeat(32) }).tag, image.tag)
-  assert.equal(imageFor(['codex', 'claude-code'], [], { ...SERVER }).tag, image.tag)
+  assert.notEqual(containerImage({ ...SERVER, version: '0.4.1' }).tag, image.tag)
+  assert.notEqual(containerImage({ ...SERVER, digest: 'cd'.repeat(32) }).tag, image.tag)
+  assert.equal(containerImage({ ...SERVER }).tag, image.tag)
   assert.equal(withServerLayer(without, SERVER).tag, image.tag)
   // Names spelled into the Dockerfile are BuildDog's and checked.
-  assert.throws(() => imageFor([], [], { version: '0.4.0; id', digest: SERVER.digest }))
-  assert.throws(() => imageFor([], [], { version: '0.4.0', digest: 'not hex' }))
+  assert.throws(() => containerImage({ version: '0.4.0; id', digest: SERVER.digest }))
+  assert.throws(() => containerImage({ version: '0.4.0', digest: 'not hex' }))
 })
 
 test("the build's context adds the Dockerfile and the install's markers to the SSH install's archive", () => {
-  const image = imageFor([], [], SERVER)
+  const image = containerImage(SERVER)
   const files = imageContextFiles(image, 'ef'.repeat(32))
   assert.deepEqual(
     files.map((file) => [file.path, file.data.toString('utf8')]),
@@ -177,5 +89,19 @@ test("the build's context adds the Dockerfile and the install's markers to the S
       ['server-0.4.0/.ready', SERVER.digest],
     ],
   )
-  assert.throws(() => imageContextFiles(imageFor([]), 'ef'.repeat(32)))
+  assert.throws(() => imageContextFiles(containerImage(), 'ef'.repeat(32)))
+})
+
+test('the published image has the tag that the app works out, and its recipe label is the digest that the tag shortens', () => {
+  const image = containerImage(SERVER)
+  const tag = image.tag.slice(image.tag.indexOf(':') + 1)
+  assert.equal(publishedImageName(image), `ghcr.io/sprintengine/builddog-container:${tag}`)
+  assert.equal(publishedImageName(image, '127.0.0.1:5000/suite'), `127.0.0.1:5000/suite:${tag}`)
+  assert.match(recipeDigest(image), /^[a-f0-9]{64}$/u)
+  assert.ok(recipeDigest(image).startsWith(tag))
+  // Another version is another image, so a nightly and the stable promoted from it each have their own.
+  assert.notEqual(
+    publishedImageName(containerImage({ ...SERVER, version: '0.4.0-nightly.20261211.7' })),
+    publishedImageName(image),
+  )
 })

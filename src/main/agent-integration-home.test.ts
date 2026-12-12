@@ -16,6 +16,7 @@ import {
 } from './agent-integration-home'
 import { hasUnsubstitutedTokens, TEMPLATE_COMMENT_KEY } from './skills/studio-plugin'
 import { test } from 'vitest'
+import { FIXTURE_SKILL_ID, writeFixtureSkillSource } from '../../tests/fixture-skill'
 
 // Shared by the per-case tests below the legacy suite.
 const TEMPLATE_ROOT = join(process.cwd(), 'resources', 'studio-plugin')
@@ -125,7 +126,7 @@ test('a copy materialised before the comment strip is rebuilt, not trusted', asy
 
 test('each bundled skill is a plugin of its own, for the one launch that invokes it', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'sprintengine-agent-integration-'))
-  const LAUNCH_SKILLS_SOURCE = join(process.cwd(), 'resources', 'builtin-skills')
+  const LAUNCH_SKILLS_SOURCE = writeFixtureSkillSource()
   const result = await ensureAgentIntegrationHome({
     templateRoot: TEMPLATE_ROOT,
     reporterSourcePath: REPORTER_SOURCE,
@@ -135,14 +136,14 @@ test('each bundled skill is a plugin of its own, for the one launch that invokes
   })
   assert.ok(result.ok, result.ok ? '' : result.message)
   const { home } = result
-  assert.deepEqual(Object.keys(home.skillPluginDirs), ['backlog'])
+  assert.deepEqual(Object.keys(home.skillPluginDirs), [FIXTURE_SKILL_ID])
   for (const [skillId, pluginDir] of Object.entries(home.skillPluginDirs)) {
     assert.equal(pluginDir, launchSkillPluginDir(home.root, skillId))
     assert.equal(home.pluginDirs.includes(pluginDir), false, 'never passed to every launch')
     const manifest = JSON.parse(await readFile(join(pluginDir, '.claude-plugin', 'plugin.json'), 'utf8')) as {
       name: string
     }
-    // Not the skill's own name, so `/backlog` stays the skill's, and unique
+    // Not the skill's own name, so `/<skill>` stays the skill's, and unique
     // beside the studio plugin.
     assert.equal(manifest.name, `sprintengine-${skillId}`)
     assert.deepEqual(await readdir(join(pluginDir, 'skills')), [skillId], 'one skill, and only that one')
@@ -186,7 +187,7 @@ test('a copy from before the bundle was retired is rebuilt without it', async ()
   assert.equal(existsSync(join(second.home.root, 'studio-skills')), false)
 
   // What a layout-3 build left: Debug Mode's one-skill plugin, retired with it.
-  const withLaunchSkills = { ...options, launchSkillsSourceRoot: join(process.cwd(), 'resources', 'builtin-skills') }
+  const withLaunchSkills = { ...options, launchSkillsSourceRoot: writeFixtureSkillSource() }
   await mkdir(join(second.home.root, 'launch-skills', 'debug', 'skills', 'debug'), { recursive: true })
   await writeFile(join(second.home.root, 'launch-skills', 'debug', 'skills', 'debug', 'SKILL.md'), '# debug\n', 'utf8')
   await writeFile(
@@ -197,7 +198,7 @@ test('a copy from before the bundle was retired is rebuilt without it', async ()
   const third = await ensureAgentIntegrationHome(withLaunchSkills)
   assert.ok(third.ok)
   assert.equal(existsSync(join(third.home.root, 'launch-skills', 'debug')), false)
-  assert.deepEqual(Object.keys(third.home.skillPluginDirs), ['backlog'])
+  assert.deepEqual(Object.keys(third.home.skillPluginDirs), [FIXTURE_SKILL_ID])
 })
 
 test('the copy carries no skills of the plugin, and a copy an earlier layout wrote with them is rebuilt', async () => {

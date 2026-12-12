@@ -7,8 +7,8 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 // never NavHistory, which would walk to wherever the operator happened to be
 // before rather than out of the page they are on. The sidebar chrome's back and
 // forward pair is the history control; this is the hierarchy control, and they
-// disagree often enough to be worth keeping apart (opening Backlog from
-// a module door: history-back returns to the door, this returns to the workspace).
+// disagree often enough to be worth keeping apart (opening one door from
+// another: history-back returns to the first door, this returns to the workspace).
 //
 // `canGoBack` is unconditionally true because there is always somewhere to land:
 // the workspace the door was opened over, or — with no workspace open — the

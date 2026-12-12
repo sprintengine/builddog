@@ -38,12 +38,7 @@ export type {
 } from '../../packages/studio-protocol/src/tailnet-types'
 
 /** Missing scope lists in older pairing requests must not grant features added later. */
-export const TAILNET_LEGACY_REQUEST_SCOPES: readonly TailnetScope[] = [
-  'workspace:read',
-  'workspace:operate',
-  'backlog:read',
-  'backlog:operate',
-]
+export const TAILNET_LEGACY_REQUEST_SCOPES: readonly TailnetScope[] = ['workspace:read', 'workspace:operate']
 
 export function isTailnetScope(value: unknown): value is TailnetScope {
   return typeof value === 'string' && (TAILNET_SCOPES as readonly string[]).includes(value)
@@ -64,7 +59,7 @@ export function normalizeTailnetScopes(value: unknown): TailnetScope[] {
  * Whether a set of granted scopes satisfies a required one.
  *
  * `operate` implies `read` within its family: a device trusted to change a
- * backlog item is necessarily trusted to see it, and granting them separately
+ * workspace is necessarily trusted to see it, and granting them separately
  * would only produce devices that mutate blind. The implication is one-way — no
  * amount of read access ever confers operate — and never crosses families.
  */
@@ -114,8 +109,6 @@ const OWNERS_DEVICE_PERMISSIONS: readonly StudioPermission[] = STUDIO_PERMISSION
 export const TAILNET_SCOPE_PERMISSIONS: { readonly [S in TailnetScope]: readonly StudioPermission[] } = {
   'workspace:read': ['workspace:read'],
   'workspace:operate': ['workspace:read', 'workspace:operate'],
-  'backlog:read': ['backlog:read'],
-  'backlog:operate': ['backlog:read', 'backlog:operate'],
   'conversation:read': ['conversation:read', 'extension:read'],
   'conversation:operate': ['conversation:read', 'conversation:operate', 'extension:read', 'extension:operate'],
   'machine:operate': OWNERS_DEVICE_PERMISSIONS,
@@ -146,8 +139,6 @@ export function tailnetDevicePrincipal(scopes: readonly unknown[]): StudioPrinci
  * - `workspace:operate` also carries `workspaces:operate`: making, changing,
  *   running, pausing and closing the scheduled agents, and reading a pull
  *   request in full.
- * - The backlog scopes carry their own: the backlogs read, and their items
- *   changed.
  * - `conversation:read` carries `extensions:read`, and `conversation:operate`
  *   carries `extensions:operate` as well: the extensions beside a chat go with
  *   it, so a device sees an extension's panels where it sees the chats, and
@@ -163,8 +154,6 @@ export function tailnetDevicePrincipal(scopes: readonly unknown[]): StudioPrinci
 export const TAILNET_SCOPE_STUDIO_SCOPES: { readonly [S in TailnetScope]: readonly StudioScope[] } = {
   'workspace:read': ['workspaces:read'],
   'workspace:operate': ['workspaces:read', 'workspaces:operate'],
-  'backlog:read': ['backlog:read'],
-  'backlog:operate': ['backlog:read', 'backlog:operate'],
   'conversation:read': ['conversation:read', 'extensions:read'],
   'conversation:operate': [
     'conversation:read',

@@ -19,7 +19,6 @@ import { startSentPhotoCopies } from "./src/storage/sentPhotoCopies";
 import { RichRendererHost } from "./src/components/document/rich/RichRendererHost";
 import {
   createSecureDeviceNotesStore,
-  createSecureProjectContextStore,
   createSecureSessionListStore,
   createSecureThemePreferenceStore,
 } from "./src/storage/secureTokenStore";
@@ -54,22 +53,18 @@ function SprintEngineApp() {
 }
 
 /**
- * Owns the durable state — the paired desktop list and the project context
- * (which project the app is in, and which are starred) — and nothing about
+ * Owns the durable state, which is the paired desktop list, and nothing about
  * which screen is showing. Navigation is React Navigation's job
  * from `RootNavigator` down.
  */
 function AppShell() {
   const theme = useTheme();
   const sessionListStore = useMemo(() => createSecureSessionListStore(), []);
-  const projectStore = useMemo(() => createSecureProjectContextStore(), []);
   // What this phone has seen: which chats it opened, which notices it read,
   // and whether the needs-you push is on.
   const notesStore = useMemo(() => createSecureDeviceNotesStore(), []);
   const [sessions, setSessions] = useState<MobileSession[]>([]);
   const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null);
-  const [selectedProjectKey, setSelectedProjectKey] = useState<string | null>(null);
-  const [starredProjectKeys, setStarredProjectKeys] = useState<string[]>([]);
   const [pendingPairingLink, setPendingPairingLink] = useState<{ url: string; sequence: number } | null>(null);
   // Whether the stored pairings have been read. Until then nothing knows
   // whether this phone is paired, and the navigators wait: drawn before it,
@@ -102,25 +97,11 @@ function AppShell() {
       .finally(() => {
         if (isMounted) setPairingsRead(true);
       });
-    // Project context is read once here, so the first render after a cold start
-    // already knows which project the user was in. Until it lands, the provider's
-    // cold-start heuristic applies — never a flash of the wrong project, because
-    // no snapshot has arrived yet either.
-    void projectStore.getCurrentProjectKey().then((storedKey) => {
-      if (isMounted && storedKey) {
-        setSelectedProjectKey(storedKey);
-      }
-    });
-    void projectStore.getStarredProjectKeys().then((storedKeys) => {
-      if (isMounted && storedKeys.length > 0) {
-        setStarredProjectKeys(storedKeys);
-      }
-    });
 
     return () => {
       isMounted = false;
     };
-  }, [sessionListStore, projectStore]);
+  }, [sessionListStore]);
 
   // The one thing a registered scheme hands this shell: a pairing link the
   // desktop minted, held for the pairing screen, which parses it and asks for
@@ -208,20 +189,6 @@ function AppShell() {
       <AppUpdateProvider>
       <SessionDataProvider
         activeDeviceId={activeDeviceId}
-        // State first, storage second: the app must follow the tap even on a
-        // device where secure storage is unavailable — there the choice simply
-        // does not survive the relaunch, which is strictly better than not
-        // switching at all.
-        onSelectProject={async (key) => {
-          setSelectedProjectKey(key);
-          await projectStore.saveCurrentProjectKey(key);
-        }}
-        onStarredProjectKeysChange={async (keys) => {
-          setStarredProjectKeys(keys);
-          await projectStore.saveStarredProjectKeys(keys);
-        }}
-        selectedProjectKey={selectedProjectKey}
-        starredProjectKeys={starredProjectKeys}
         onDisconnect={async () => {
           if (activeDeviceId) {
             // The store promotes the next paired desktop, so a phone with two

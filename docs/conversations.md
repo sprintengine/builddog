@@ -116,7 +116,7 @@ fails with no flag as well keeps its mode and reports its first failure.
 
 Every surface that starts an agent takes all four modes (owner ruling
 2026-09-27, extended 2026-09-30): the launcher, a launch on a paired machine,
-the MCP tools (`agent.launch`, `backlog.work`, `schedule.create`,
+the MCP tools (`agent.launch`, `schedule.create`,
 `conversation.create`), and scheduled agents themselves. A
 launch that names no mode resolves the way the launcher does: the mode chosen
 for that CLI on the machine that runs it, else Auto. The launcher names its
@@ -1473,7 +1473,7 @@ Conversations were the only agents that crossed the tailnet (2026-09-29). A
 paired device that is not the owner's own, phone or desktop, cannot list,
 watch, type into, or start a terminal on this machine: the tools that list
 terminals, read their output or start an agent in one (`terminal.list`,
-`terminal.read`, `terminal.create`, `agent.launch`, `backlog.work`) are served
+`terminal.read`, `terminal.create`, `agent.launch`) are served
 on the local socket only, to the agents and MCP clients on this machine. A
 device paired the standard way holds `machine:operate` (2026-12-08) and is the
 owner's own: it reaches the terminals on the BuildDog protocol and these tools

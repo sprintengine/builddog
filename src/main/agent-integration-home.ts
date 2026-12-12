@@ -113,11 +113,11 @@ const LAUNCH_SKILLS_DIR = 'launch-skills'
 
 /**
  * The plugin holding just `skillId`, which a launch adds as one more
- * `--plugin-dir` when its prompt invokes that skill: a Backlog handoff's
- * `/backlog <item>`. Nothing is written to the repository, and no other
- * session sees the skill. The bare `/backlog` resolves: Claude
- * Code invokes a plugin skill by its bare name whenever no other command
- * claims it, exactly as it did from the retired bundle.
+ * `--plugin-dir` when its prompt invokes that skill as `/<skill> …`.
+ * Nothing is written to the repository, and no other session sees the skill.
+ * The bare `/<skill>` resolves: Claude Code invokes a plugin skill by its bare
+ * name whenever no other command claims it, exactly as it did from the
+ * retired bundle.
  */
 export function launchSkillPluginDir(root: string, skillId: string): string {
   return join(root, LAUNCH_SKILLS_DIR, skillId)
@@ -301,9 +301,9 @@ export async function ensureAgentIntegrationHome(
     await copyFile(statusLineSourcePath, join(root, LAUNCH_STATUS_LINE_REL)).catch(() => undefined)
   }
 
-  // Best-effort too: without them a launch that wants `/backlog` gets the
-  // workspace install instead, which is how the skill arrived before any of
-  // this.
+  // Best-effort too: without them a launch that invokes a bundled skill gets
+  // the workspace install instead, which is how the skill arrived before any
+  // of this.
   if (options.launchSkillsSourceRoot) {
     home.skillPluginDirs = await writeLaunchSkillPlugins(root, options.launchSkillsSourceRoot).catch(() => ({}))
   }

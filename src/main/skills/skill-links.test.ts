@@ -9,6 +9,7 @@ import type { ScannedSkill } from '../../shared/skills'
 import { createConversationSkillsResolver } from '../conversation-skills'
 import { installSkill, uninstallSkill } from './install'
 import { skillDirStaysInRoot } from './skill-dir-containment'
+import { FIXTURE_SKILL_ID, shipFixtureSkill, writeFixtureSkillSource } from '../../../tests/fixture-skill'
 
 const PROVENANCE = { sourceId: 'github:acme/skills', skillId: 'skills/writer', commitSha: 'b81f77a' }
 
@@ -112,19 +113,24 @@ describe.skipIf(process.platform === 'win32')('skill folders stay inside the pro
   })
 
   test("Studio's own skill is attached over a project folder of the same name", async () => {
-    installStudioPlatform(createNodeStudioPlatform({ dataDir: join(base, 'data'), packaged: false, version: '0.0.0' }))
+    const resourcesDir = join(base, 'resources')
+    const shippedRoot = writeFixtureSkillSource(join(resourcesDir, 'builtin-skills'))
+    installStudioPlatform(
+      createNodeStudioPlatform({ dataDir: join(base, 'data'), packaged: true, resourcesDir, version: '0.0.0' }),
+    )
     onTestFinished(() => resetStudioPlatform())
-    const dir = join(workspace, '.agents', 'skills', 'backlog')
+    onTestFinished(shipFixtureSkill())
+    const dir = join(workspace, '.agents', 'skills', FIXTURE_SKILL_ID)
     await mkdir(dir, { recursive: true })
-    await writeFile(join(dir, 'SKILL.md'), '---\nname: backlog\n---\nA project copy.\n')
+    await writeFile(join(dir, 'SKILL.md'), `---\nname: ${FIXTURE_SKILL_ID}\n---\nA project copy.\n`)
     const resolved = await createConversationSkillsResolver()({
       workspaceRoot: workspace,
       mode: 'context',
-      skills: [{ id: 'backlog', sourcePath: dir }],
+      skills: [{ id: FIXTURE_SKILL_ID, sourcePath: dir }],
     })
     expect(resolved.context).not.toContain('A project copy.')
-    const shipped = await readFile(join(process.cwd(), 'resources', 'builtin-skills', 'backlog', 'SKILL.md'), 'utf8')
-    expect(resolved.context).toContain(shipped.split('\n').find((line) => line.startsWith('# ')) ?? '')
+    const shipped = await readFile(join(shippedRoot, FIXTURE_SKILL_ID, 'SKILL.md'), 'utf8')
+    expect(resolved.context).toContain(shipped.split('\n').find((line) => line.startsWith('description:')) ?? '')
     expect(existsSync(join(dir, 'SKILL.md'))).toBe(true)
   })
 })

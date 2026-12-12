@@ -43,14 +43,14 @@ test('an extension names its door by its extension.json id; a built-in module na
   assert.deepEqual(extension.surfaceTarget, { surfaceId: 'acme.radar:board' }, 'filed under the extension’s key')
   assert.equal(extension.extensionsRow, 'acme.radar:board')
   const builtIn = moduleNotificationEntry(
-    delivery({ sourceModuleId: 'backlog', sourceModuleName: 'Backlog', target: { surfaceId: 'backlog' } }),
+    delivery({ sourceModuleId: 'changelog', sourceModuleName: 'Changelog', target: { surfaceId: 'changelog' } }),
   )
   assert.deepEqual(
     builtIn.surfaceTarget,
-    { surfaceId: 'backlog' },
+    { surfaceId: 'changelog' },
     'a module id that is no install key is not rewritten',
   )
-  assert.equal(builtIn.extensionsRow, 'backlog')
+  assert.equal(builtIn.extensionsRow, 'changelog')
 })
 
 test('kept rows and live rows from the stream are filed once each, across a resend; junk is ignored', () => {

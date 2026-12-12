@@ -59,6 +59,12 @@ export type ChatProviderSource = {
   /** Keep a provider's key in the Studio's credential store; answered with its status, never the key. */
   setSecret(input: ConversationSecretSetInput): Promise<ConversationSecretStatusResult>
   clearSecret(input: ConversationSecretClearInput): Promise<ConversationSecretStatusResult>
+  /**
+   * Give the machine the chat runs on an agent CLI that it lacks, where that
+   * machine can be given one (a chat's own container, from its place's agent
+   * cache). Null where it cannot, and absent from a source that never can.
+   */
+  installAgent?(cli: string): Promise<{ ok: true } | { ok: false; message: string } | null>
 }
 
 /** The live sessions of the Studio's chats, by their ids. */

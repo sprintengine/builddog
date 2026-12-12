@@ -858,7 +858,7 @@ samp,
 }
 
 /* Dimmed companions to the .highlight-bg-* fills above. Inactive highlighted
- * rows (sidebar workspaces, backlog items) carry this lower-strength tint across
+ * rows (sidebar workspaces) carry this lower-strength tint across
  * their full width, so a highlight reads at a glance even when the row is not
  * selected; selecting the row swaps to the brighter .highlight-bg-* fill. Clearly
  * visible across the full row but a step below the active fill, which also wins on

@@ -132,10 +132,10 @@ test('an extension’s surfaces register under its install key, to be drawn in f
           panels: [{ id: 'notes', title: 'Notes', icon: 'notes', entry: 'dist/panel.js' }],
           doors: [{ id: 'board', title: 'Board', entry: 'dist/door.js' }],
           settingsSections: [{ id: 'prefs', title: 'Notes', entry: 'dist/panel.js' }],
-          commands: [{ id: 'notes.open', title: 'Open Backlog', action: 'panel.backlog.toggle' }],
+          commands: [{ id: 'notes.open', title: 'Open Git', action: 'panel.git.toggle' }],
           topBarItems: [
             { id: 'open-board', title: 'Open the board', door: 'board' },
-            { id: 'run', title: 'Open Backlog', command: 'notes.open' },
+            { id: 'run', title: 'Open Git', command: 'notes.open' },
           ],
         },
       },
@@ -183,7 +183,7 @@ test('where the Studio draws no frames, an extension adds its commands, and its 
         contributes: {
           panels: [{ id: 'p', title: 'P', entry: 'p.js' }],
           doors: [{ id: 'd', title: 'D', entry: 'd.js' }],
-          commands: [{ id: 'go', title: 'Go', action: 'panel.backlog.toggle' }],
+          commands: [{ id: 'go', title: 'Go', action: 'panel.git.toggle' }],
           topBarItems: [{ id: 'open', title: 'Open', door: 'd' }],
         },
       },
@@ -215,7 +215,7 @@ test('a command without an action calls the worker method of its id; one with an
         contributes: {
           commands: [
             { id: 'notes.clear', title: 'Clear notes', when: 'workspace' },
-            { id: 'notes.backlog', title: 'Show Backlog', action: 'panel.backlog.toggle' },
+            { id: 'notes.git', title: 'Show Git', action: 'panel.git.toggle' },
             { id: 'notes.fetch', title: 'Fetch', action: 'git.fetch' },
           ],
         },
@@ -234,8 +234,8 @@ test('a command without an action calls the worker method of its id; one with an
     },
   ])
 
-  await kernel.getModuleCommand('acme.cmds.notes.backlog')!.run({ activeWorkspaceId: null, activeWorkspaceMode: null })
-  assert.deepEqual(ran, ['panel.backlog.toggle'])
+  await kernel.getModuleCommand('acme.cmds.notes.git')!.run({ activeWorkspaceId: null, activeWorkspaceMode: null })
+  assert.deepEqual(ran, ['panel.git.toggle'])
   assert.equal(calls.length, 1, 'an action command runs no extension code')
   assert.deepEqual(toasts, [])
 
@@ -264,7 +264,6 @@ test('menu items run their command with what they were picked on, under ids the 
   const contributes: Partial<Contributes> = {
     commands: [{ id: 'notes.attach', title: 'Attach a note' }],
     menus: [
-      { where: 'backlog.item', command: 'notes.attach' },
       { where: 'file', command: 'notes.attach' },
       { where: 'notification', command: 'notes.attach' },
     ],
@@ -282,15 +281,6 @@ test('menu items run their command with what they were picked on, under ids the 
     ['acme.menus', 'other.menus'],
     'the same command id in two extensions does not collide',
   )
-
-  const backlog = kernel.getBacklogItemActions().find((action) => action.id === 'acme.menus:notes.attach')!
-  assert.equal(backlog.moduleId, 'acme.menus')
-  assert.equal(backlog.label, 'Attach a note')
-  await backlog.run({
-    workspaceId: 'ws-1',
-    item: { id: 'item-3' },
-    selection: { items: [{ id: 'item-1' }, { id: 'item-3' }] },
-  } as never)
 
   const file = kernel.getFileActions().find((action) => action.id === 'acme.menus:notes.attach')!
   await file.run({
@@ -317,11 +307,6 @@ test('menu items run their command with what they were picked on, under ids the 
   assert.deepEqual(
     calls.map((call) => [call.moduleId, call.method, call.params]),
     [
-      [
-        'acme.menus',
-        'notes.attach',
-        { where: 'backlog.item', workspaceId: 'ws-1', backlogItemIds: ['item-1', 'item-3'] },
-      ],
       [
         'acme.menus',
         'notes.attach',
@@ -478,7 +463,7 @@ test('an extension switched off and then uninstalled is offered nowhere and draw
       key: 'local.gone',
       contributes: {
         panels: [{ id: 'notes', title: 'Notes', entry: 'dist/panel.js' }],
-        commands: [{ id: 'gone.open', title: 'Open Backlog', action: 'panel.backlog.toggle' }],
+        commands: [{ id: 'gone.open', title: 'Open Git', action: 'panel.git.toggle' }],
       },
     },
   ])
@@ -536,9 +521,9 @@ test('trust revoked: its top bar button is gone, and running its command or acti
       contributes: {
         commands: [
           { id: 'revoked.run', title: 'Run it' },
-          { id: 'revoked.backlog', title: 'Show Backlog', action: 'panel.backlog.toggle' },
+          { id: 'revoked.git', title: 'Show Git', action: 'panel.git.toggle' },
         ],
-        topBarItems: [{ id: 'button', title: 'Show Backlog', command: 'revoked.backlog' }],
+        topBarItems: [{ id: 'button', title: 'Show Git', command: 'revoked.git' }],
       },
     },
   ])
@@ -555,7 +540,7 @@ test('trust revoked: its top bar button is gone, and running its command or acti
   // A palette, menu or button drawn before the revocation still holds the
   // command; running it now runs nothing.
   await kernel
-    .getModuleCommand('local.revoked.revoked.backlog')!
+    .getModuleCommand('local.revoked.revoked.git')!
     .run({ activeWorkspaceId: null, activeWorkspaceMode: null })
   await kernel
     .getModuleCommand('local.revoked.revoked.run')!
@@ -738,10 +723,10 @@ test('a server with no window reports what an extension contributes under the id
     settingsSections: [{ id: 'prefs', title: 'Notes', entry: 'dist/panel.js' }],
     settings: [{ key: 'greeting', title: 'Greeting', type: 'string' as const }],
     commands: [
-      { id: 'notes.open', title: 'Open Backlog', action: 'panel.backlog.toggle' as const },
+      { id: 'notes.open', title: 'Open Git', action: 'panel.git.toggle' as const },
       { id: 'notes.tidy', title: 'Tidy' },
     ],
-    menus: [{ where: 'backlog.item' as const, command: 'notes.tidy' }],
+    menus: [{ where: 'file' as const, command: 'notes.tidy' }],
     topBarItems: [{ id: 'open-board', title: 'Open the board', door: 'board' }],
     statusBarItems: [{ id: 'count', text: '3' }],
   }

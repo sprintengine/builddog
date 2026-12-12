@@ -63,7 +63,9 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 
 /* The closing section, on orange, with the footer at its foot. */
 .end { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px), radial-gradient(75% 60% at 50% 104%, #ff9050, transparent 68%), linear-gradient(28deg, #d82f18, #f84924 46%, #fb5a2a); text-align: center; padding: clamp(64px, 10vw, 130px) 0 0; }
-.end img { width: clamp(88px, 11vw, 132px); height: auto; margin: 0 auto 26px; }
+/* The hound is pressed into the orange, and the section's lines carry on down into the cut, a little to one side, because its floor is lower. */
+.end-hound { position: relative; display: block; width: clamp(88px, 11vw, 132px); aspect-ratio: 1700 / 1098.24; margin: 0 auto 26px; background: url(brand/hound-pressed-on-orange.svg) center / contain no-repeat; }
+.end-hound::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px) 5px 0; -webkit-mask: url(brand/hound-mono-on-light.svg) center / contain no-repeat; mask: url(brand/hound-mono-on-light.svg) center / contain no-repeat; }
 .end .actions { justify-content: center; margin-top: 28px; gap: 14px 24px; }
 .link { font-size: 0.98rem; font-weight: 500; text-underline-offset: 4px; }
 .foot { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; margin-top: clamp(64px, 10vw, 120px); padding-top: 22px; padding-bottom: 30px; border-top: 1px solid rgba(25, 13, 8, 0.18); font-size: 0.88rem; color: rgba(25, 13, 8, 0.78); text-align: left; }
@@ -120,7 +122,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 
   <section class="end">
     <div class="wrap">
-      <img class="reveal" src="brand/hound-mono-on-light.svg" alt="" />
+      <span class="end-hound reveal" aria-hidden="true"></span>
       <h2 class="reveal">Free and open source.</h2>
       <div class="actions reveal"><a class="btn" href="/download"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg><span>Download</span></a><a class="link" href="https://github.com/sprintengine/builddog">Read the source on GitHub</a></div>
       <footer class="foot"><span>© 2026 BuildDog</span><nav><a href="https://github.com/sprintengine/builddog#readme">Docs</a><a href="https://github.com/sprintengine/builddog/releases">Changelog</a><a href="https://github.com/sprintengine/builddog">GitHub</a></nav></footer>

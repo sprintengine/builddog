@@ -5,9 +5,9 @@ import { runGitCommand } from './git-run'
 /**
  * One OS watcher per watched root, shared by every caller that watches it.
  *
- * The renderer's file tree, the git status hook, the backlog scan and module
- * file watches all watched the same workspace root, each with its own recursive
- * `fs.watch` — so one `npm install` was delivered to main four times over, and
+ * The renderer's file tree, the git status hook and module file watches all
+ * watched the same workspace root, each with its own recursive `fs.watch` — so
+ * one `npm install` was delivered to main several times over, and
  * every one of those raw events reset a timer on main's event loop. Here the
  * root is watched once and the events are fanned out.
  *

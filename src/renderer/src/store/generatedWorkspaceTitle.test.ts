@@ -122,7 +122,7 @@ test('generatedWorkspaceTitle', async () => {
         },
         { retryDelayMs: 0, wait: async () => {} },
       )
-      assert.equal(requester.titleFromPrompt(WS, '/backlog'), null)
+      assert.equal(requester.titleFromPrompt(WS, '/changelog'), null)
       await settle()
       assert.deepEqual(requests, [])
       assert.equal(resolved, 0, 'the engine is not even resolved for a title that could not land')
@@ -154,12 +154,12 @@ test('generatedWorkspaceTitle', async () => {
       const { requester, requests, applied } = harness({
         heuristic: null,
         titleOpen: true,
-        results: [{ ok: true, value: 'Backlog sweep', ms: 9 }],
+        results: [{ ok: true, value: 'Changelog sweep', ms: 9 }],
       })
-      assert.equal(requester.titleFromPrompt(WS, '/backlog'), null, 'the sync answer is still the heuristic outcome')
+      assert.equal(requester.titleFromPrompt(WS, '/changelog'), null, 'the sync answer is still the heuristic outcome')
       await settle()
       assert.equal(requests.length, 1)
-      assert.deepEqual(applied, [[WS, 'Backlog sweep', null]])
+      assert.deepEqual(applied, [[WS, 'Changelog sweep', null]])
     })
 
     await run('a failed result applies nothing', async () => {

@@ -84,3 +84,41 @@ test('a GitHub SSH address is cloned over HTTPS in the container, and any other 
   assert.equal(containerCloneAddress('https://github.com/acme/app.git'), 'https://github.com/acme/app.git')
   assert.equal(containerCloneAddress('git@git.example.com:acme/app.git'), 'git@git.example.com:acme/app.git')
 })
+
+test('the steps that the shell says of a making reach only the client of that create, and stop with it', async () => {
+  let said: (payload: unknown) => void = () => undefined
+  let finish: () => void = () => undefined
+  const requests = createChatContainerRequests({
+    ask: async (request) => {
+      said({ commandId: request.commandId, steps: ['Checking Docker on this Mac…'] })
+      said({ commandId: request.commandId, steps: ['Checking Docker on this Mac…', 'Cloning acme/app…'] })
+      await new Promise<void>((resolve) => (finish = resolve))
+      return { ...answer, setup: ['Checking Docker on this Mac…', 'Cloning acme/app…'] }
+    },
+  })
+  said = (payload) => requests.setupSaid(payload)
+  const heard: string[][] = []
+  const others: string[][] = []
+  // Heard before the create is sent, as a client subscribes before it sends it.
+  const stop = requests.watchSetup('owner:chat-1', (setup) => heard.push(setup.steps))
+  requests.watchSetup('owner:chat-2', (setup) => others.push(setup.steps))
+  const made = requests.create({
+    place: { kind: 'local' },
+    folder: null,
+    request: { noProject: true, container: { place: { kind: 'local' } } } as never,
+    launchCommandId: 'owner:chat-1',
+  })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  // One that subscribes late is given what is taken already.
+  const late: string[][] = []
+  requests.watchSetup('owner:chat-1', (setup) => late.push(setup.steps))
+  finish()
+  const outcome = await made
+  assert.deepEqual(heard, [['Checking Docker on this Mac…'], ['Checking Docker on this Mac…', 'Cloning acme/app…']])
+  assert.deepEqual(late, [['Checking Docker on this Mac…', 'Cloning acme/app…']])
+  assert.deepEqual(others, [])
+  assert.deepEqual(outcome.ok ? outcome.setup : null, ['Checking Docker on this Mac…', 'Cloning acme/app…'])
+  // Said of a create that is not under way, it is dropped.
+  requests.setupSaid({ commandId: 'abc', steps: ['x'] })
+  stop()
+})

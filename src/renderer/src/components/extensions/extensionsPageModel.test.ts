@@ -6,7 +6,7 @@ import { ALL_PREVIEW_ROWS, entryMatches, extensionsPageView, type ExtensionsPage
 const entry = (name: string, ...words: string[]): ExtensionsPageEntry => ({ key: name, name, words })
 
 const lists = {
-  extensions: [entry('Design', 'Design systems, rendered from disk'), entry('Backlog')],
+  extensions: [entry('Design', 'Design systems, rendered from disk'), entry('Changelog')],
   plugins: [entry('github', 'Anthropic'), entry('review-loop'), entry('documents'), entry('figma'), entry('linear')],
   mcp: [entry('playwright', 'Needs sign-in')],
   skills: [] as ExtensionsPageEntry[],

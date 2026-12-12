@@ -74,19 +74,19 @@ test('a query nothing matches leaves no rows', () => {
 
 test('a pick inserts the command with a trailing space, or the text the command asks for', () => {
   expect(commandInsertText(command('review'))).toBe('/review ')
-  expect(commandInsertText(command('backlog', 'skill', { insertText: '$backlog ' }))).toBe('$backlog ')
+  expect(commandInsertText(command('changelog', 'skill', { insertText: '$changelog ' }))).toBe('$changelog ')
 })
 
 test('later in the message a skill goes in as a phrase, and a row with its own text keeps it', () => {
   expect(commandInsertText(command('design-review', 'skill'), false)).toBe('the design-review skill ')
   expect(commandInsertText(command('design-review', 'skill'), true)).toBe('/design-review ')
-  expect(commandInsertText(command('backlog', 'skill', { insertText: '$backlog ' }), false)).toBe('$backlog ')
+  expect(commandInsertText(command('changelog', 'skill', { insertText: '$changelog ' }), false)).toBe('$changelog ')
 })
 
 test('later in the message only the rows that do something there are offered', () => {
   expect(commandWorksMidMessage(command('model', 'app'))).toBe(true)
   expect(commandWorksMidMessage(command('deploy', 'skill'))).toBe(true)
-  expect(commandWorksMidMessage(command('backlog', 'skill', { insertText: '$backlog ' }))).toBe(true)
+  expect(commandWorksMidMessage(command('changelog', 'skill', { insertText: '$changelog ' }))).toBe(true)
   expect(commandWorksMidMessage(command('compact', 'cli'))).toBe(false)
   expect(commandWorksMidMessage(command('release-notes', 'custom'))).toBe(false)
 })

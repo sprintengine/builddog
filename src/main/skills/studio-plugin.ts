@@ -85,9 +85,9 @@ export const STUDIO_MARKETPLACE_RESOURCE_DIR = 'studio-plugin'
 
 // The marketplace carried a second plugin, `studio-skills` — the workflow
 // skills the app shipped — from 2026-09-06 until 2026-09-28, when it was
-// removed: every Claude launch was handed it whole. The one of those skills a
-// prompt still invokes (`backlog`) lives in `resources/builtin-skills` and
-// reaches only the launch that invokes it (builtin-skills.ts).
+// removed: every Claude launch was handed it whole. A skill that the app ships
+// now lives in `resources/builtin-skills` and reaches only the launch that
+// invokes it (builtin-skills.ts).
 
 /** The marketplace that lists it. */
 export const STUDIO_PLUGIN_MARKETPLACE_NAME = 'sprintengine-studio'

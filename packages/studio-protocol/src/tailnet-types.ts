@@ -14,8 +14,8 @@
 /**
  * Per-device scopes, mirroring the gateway's tool families.
  *
- * Read and operate are separate grants so "watch my backlog from the laptop"
- * does not carry the power to change it.
+ * Read and operate are separate grants so "watch my chats from the laptop"
+ * does not carry the power to change them.
  *
  * `machine:operate` makes the device the owner's own on this machine: it runs
  * commands and changes files here, as the desktop's own window does
@@ -32,8 +32,6 @@
 export const TAILNET_SCOPES = [
   'workspace:read',
   'workspace:operate',
-  'backlog:read',
-  'backlog:operate',
   'conversation:read',
   'conversation:operate',
   'machine:operate',

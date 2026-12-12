@@ -77,12 +77,12 @@ loses the only part that was worth keeping.
 The agent CLIs the app drives — Claude Code, Codex, Cursor, OpenCode, Gemini,
 Grok — are runtimes it integrates with, not competitors. Name them freely.
 
-## No backlog ticket numbers in the tree
+## No tracker ticket numbers in the tree
 
-The backlog is private to the machine it lives on, so `(MC-2183)` in a comment
-is a link nobody outside can follow. Say what the ticket changed instead — "since
+A tracker ticket number such as `(MC-2183)` in a comment is a link that a reader
+of the repository cannot follow. Say what the ticket changed instead — "since
 workspace creation moved to main", not "since MC-2158" — or leave it out when
-the sentence stands without it. A backlog key as data (a fixture's `MC-240`, an
+the sentence stands without it. A ticket key as data (a fixture's `MC-240`, an
 example of the id format) is fine.
 
 ## No real identities in fixtures

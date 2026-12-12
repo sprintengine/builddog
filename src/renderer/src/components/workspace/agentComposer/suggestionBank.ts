@@ -13,8 +13,7 @@
 import { copy as appCopy } from '../../../../../shared/copy'
 
 /** Grouping used to keep one draw from being eight flavours of the same idea. */
-export type SuggestionCategory =
-  'review' | 'design' | 'performance' | 'security' | 'tests' | 'backlog' | 'docs' | 'deps'
+export type SuggestionCategory = 'review' | 'design' | 'performance' | 'security' | 'tests' | 'docs' | 'deps'
 
 export type SuggestionEntry = {
   id: string
@@ -31,10 +30,9 @@ export type SuggestionEntry = {
 // not-copy: this instruction is part of the prompts that the cards send to an agent, not words that a person reads.
 const FILE_DONT_FIX = [
   'Do not fix anything you find. This pass produces a written record, not a change:',
-  'file one Backlog item per finding with `backlog.create` (or, without that tool, a markdown',
-  'file under `backlog/`), each naming the file and the behaviour, why it matters, and what',
-  'would resolve it. If a finding is too small to be worth an item, leave it out rather than',
-  'filing noise. Report the count and the titles when you finish.',
+  'list each finding in your final report, naming the file and the behaviour, why it matters,',
+  'and what would resolve it. If a finding is too small to be worth listing, leave it out',
+  'rather than adding noise. Give the count of findings at the top of the report.',
 ].join(' ')
 
 export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
@@ -158,21 +156,6 @@ export const SUGGESTION_BANK: readonly SuggestionEntry[] = [
       'run a suspect test repeatedly to confirm. A flaky test usually names a real race in the code',
       'underneath — say which, when you can tell.',
       FILE_DONT_FIX,
-    ].join('\n'),
-  },
-  {
-    id: 'triage-backlog',
-    category: 'backlog',
-    title: appCopy.workspace.agentComposer.suggestionBank.triageTheBacklog,
-    // not-copy: this is the startup prompt that the card sends to an agent as its input, not words that a person reads.
-    prompt: [
-      "Triage this project's backlog.",
-      'Read every non-archived item and judge it against the code as it is today: still worth doing,',
-      'already built, overtaken by another change, or simply mis-statused. Duplicates should be',
-      'merged into the better-written item rather than both left open.',
-      'Report your findings grouped, with a one-line reason and a proposed action each, and change',
-      'nothing until the user has approved the list. If you cannot tell whether an item still',
-      'matters, say so rather than guessing it away.',
     ].join('\n'),
   },
   {

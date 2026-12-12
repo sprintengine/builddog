@@ -19,12 +19,11 @@ a private data structure, and changing one is not a local edit.**
 | BuildDog protocol — a client on BuildDog's owner socket (`@builddog/studio-protocol`) | `STUDIO_PROTOCOL_VERSION` (integer)     | `STUDIO_PROTOCOL_MIN_SUPPORTED` .. current        | `packages/studio-protocol/src/handshake.ts`        |
 | Embed `postMessage` — a page framing an embedded conversation (`se.embed`)            | `EMBED_PROTOCOL_VERSION` (integer, `v`) | current only (one version of slack when 2 ships)  | `src/renderer/src/web/embed/embedProtocol.ts`      |
 
-One more version number is near these and is **not** a wire window: the
-backlog item schema version is a file format, and is not negotiated with a peer.
-(`mobileControlWorkspaceSnapshotVersion` was a second; it versioned the mobile
-snapshot's `workspaces` detail body and left the wire with it in v4. The
-mobile-control wire itself, with `mobileControlProtocolVersion`, went on
-2026-11-12: see "The phone's reads are BuildDog protocol methods" below.)
+`mobileControlWorkspaceSnapshotVersion` was once near these and was **not** a
+wire window: it versioned the mobile snapshot's `workspaces` detail body and
+left the wire with it in v4. The mobile-control wire itself, with
+`mobileControlProtocolVersion`, went on 2026-11-12: see "The phone's reads are
+BuildDog protocol methods" below.
 
 The tailnet transport carried a capability list beside its version until
 transport 3 (2026-11-14). What a paired device may ask of a BuildDog is now the
@@ -339,6 +338,18 @@ the file applies an update to it. Items are named `<kind>:<name>`, as
 kinds on the same methods. It is additive: a machine built before it does not
 list the capability, and one that does skips it without asking.
 
+A chat's own container says how its making goes, step by step (capability
+`chat-container-setup`, 2026-12-11). A client that asks for a container
+subscribes to `conversation.containerSetup` with the `commandId` that it then
+sends with `conversation.create`. Each push is every step taken so far, in
+words, the newest last: getting the image, installing the agent, starting the
+container, cloning the project and starting the chat. The create's own answer
+says how it ended, as before. The desktop's shell tells its server each step
+over the server's event `chat-containers.setup`, and the server keeps them
+only while the create is under way. It is additive: a desktop built before it
+does not list the capability, and a client shows only that the chat is
+starting, as it did.
+
 Bump the version instead when the change is not additive: a field that changes
 meaning or type, a field that is removed, a response whose shape a peer is
 already parsing. Nothing a capability flag can describe should bump the version,
@@ -435,8 +446,8 @@ Gone at once, with nothing bridging them: the SDK's `RendererHost` and the
 in-window mount, `extension.rendererEntries` (now `extension.contributions`,
 which carries no code), `extension.setAppState` (an extension's Settings
 values are kept by its BuildDog and written from its frame with `settings.set`),
-the host services `extensionBacklog.*` and `extensionUsage.query` (a frame's
-`backlog.*` and `usage.query`), `getAssetUrl` and the `studio-module://`
+the host service `extensionUsage.query` (a frame's `usage.query`),
+`getAssetUrl` and the `studio-module://`
 asset scheme, and the web listener's switch for extension scripts in a
 browser tab. New permissions `workspace-files:read` and
 `workspace-files:write` give a frame the files of a workspace's folder
@@ -667,6 +678,30 @@ installed on only. A server in a WSL distribution names its machine by the
 distribution ("WSL: Ubuntu"), since the host name that it sees is usually the
 Windows computer's. Any other server names its machine by its host name.
 
+An owner installs from a folder on the server's own disk (`extension.install
+{ path }`), or, where the server says `extension-upload` (2026-12-11), sends
+the folder over its connection: `uploads.begin` with `purpose: 'extension'`
+and the media type `application/gzip` stages a gzip-compressed tar of the
+folder, with extension.json at its root, in `uploads.append` pieces that each
+fit a client frame. Then `extension.install { uploadId }` installs it. Both
+are an owner's alone. A paired device, an embed and any other connection that
+is not an owner's are refused `owner_required` at the upload and at the
+install. No agent tool and no extension host service reaches either. The
+server unpacks the archive into a fresh folder under its data directory
+(`extension-uploads`), never at a path that the sender names. It writes only
+files and folders at relative paths inside that folder, never over one
+already there, and it refuses in words an archive that holds an absolute
+path, a `..`, a link, a device or any other kind of entry. It also refuses an
+archive past `STUDIO_EXTENSION_ARCHIVE_LIMITS`: 32 MiB as sent, 64 MiB of
+files unpacked, and 5,000 files and folders. The SDK's templates and examples
+are 10 to 20 KB, and a development folder may hold 2,000 files and 50 MiB, so
+these leave room for an extension that ships its own dependencies. The server
+then installs that folder through the same path as a folder install, so its
+digests, the stripping of links, signatures and approvals are the same, and
+the answer is `extension.install`'s own. The folder is removed whether the
+install succeeded or not. A server before it does not say the capability,
+and installs only from a path on its own disk.
+
 The desktop app keeps its extensions in the person's BuildDog folder. Any
 other server keeps them in its data directory (`installed-extensions`), so a
 server started on the same computer as the desktop does not list the
@@ -725,11 +760,10 @@ Not built in this platform, and not offered by the SDK:
 
 The permission vocabulary changed at once (owner ruling: there are no users
 yet), and nothing maps the old names: `filesystem:*`, `process:spawn`,
-`network`, `ipc:*`, `module:bridge`, `backlog.*`, `scheduled-agents.manage`,
+`network`, `ipc:*`, `module:bridge`, `scheduled-agents.manage`,
 `storage`, `secrets`, `github`, `mcp:tools` and `conversation:operate` /
 `conversation:read-all` are refused by the validator. Their places are taken
-by `workspace:read`, `workspace:operate`, `backlog:read`, `backlog:operate`,
-`schedules:own`, `storage:own`, `settings:own`, `secrets:own`,
+by `workspace:read`, `workspace:operate`, `schedules:own`, `storage:own`, `settings:own`, `secrets:own`,
 `notifications:show`, `github:api`, `tools:contribute`, `conversation:own`
 and `conversation:read` (every chat, read only). An extension's own methods
 need no permission. The services' refusal code `permission_missing` is gone;
@@ -766,7 +800,7 @@ that `extension.json` is missing. Gone with it: `engines.hostApi`,
 `files` and `signature` inside the manifest, `publisher`, `displayName`,
 `defaultEnabled`, `dependsOn`, `conflictsWith`, `category`; the window's
 `registerRenderer` and every UI `register*` call (panels, workspace types,
-Backlog and file actions, link providers, notification actions, commands,
+file actions, link providers, notification actions, commands,
 Settings sections, nav entries, door badges, top bar items, global and modal
 surfaces), `openWorkspace`, `openModalSurface`, `setSurfaceView`; the worker's
 `registerMain` and `registerSkills`; and the window-shared React, UI kit and
@@ -798,15 +832,9 @@ and nothing says more than that.
 
 What the phone reads of a desktop beside its chats, and the little it changes
 there, are BuildDog protocol methods on the desktop's `/tailnet/v1/studio`
-(2026-11-12), defined once in `packages/studio-protocol/src/backlog.ts` and
+(2026-11-12), defined once in `packages/studio-protocol/src/shares.ts` and
 `pull-request-reads.ts`, which the desktop serves and the phone imports:
 
-- `backlog.list` and the `backlog.changed` stream (`backlog` capability,
-  `backlog:read`): each project's items and epics, the project named by a token
-  (`backlog:<token>`) and never by its folder. `backlog.update`
-  (`backlog:operate`, a mutation under its `commandId`) changes one item's
-  status or triage. Both scopes are new; a paired device holds them with its
-  pairing's `backlog:read` and `backlog:operate`.
 - `shares.list` (`shares`, `workspaces:read`): the pages the machine publishes
   on the tailnet.
 - `pullRequests.detail` and `pullRequests.diff` (`pull-request-reads`,
@@ -816,18 +844,9 @@ there, are BuildDog protocol methods on the desktop's `/tailnet/v1/studio`
 They replace the mobile-control wire: the `workspace.snapshot` and
 `workspace.mobile_command` gateway tools, `mobileControlProtocolVersion` and
 its window, and `packages/studio-protocol/src/mobile-control.ts` with its
-command validator are gone. The phone hears a backlog move rather than polling
-the snapshot. A phone from before this change is refused by the gateway
+command validator are gone. A phone from before this change is refused by the gateway
 (`Unknown tool`) and says the desktop could not answer; a current phone meeting
 an older desktop is told to update it, by the BuildDog handshake.
-
-The desktop's own Backlog panel reaches a project's backlog by its folder on the
-same capability (2026-11-13): `backlog.location`, and under a `commandId`
-`backlog.setRoot`, `.ensureRecords`, `.ensureIds`, `.edit` (one item's change,
-named by its `edit.kind`) and `.createEpic`. Each is an owner's, with its reason
-in the table: it names a folder on that machine and writes its files. A folder
-on an SSH machine is refused in words. Same build on both ends: the window's 17 `backlog:*`
-IPC channels are gone.
 
 ### The conversation contract package
 
@@ -1209,6 +1228,12 @@ can run is `providers:read`; a title or a commit message is
 `command` (in `cliRuntimes` or `runtime`), and names a commit message's
 checkout only inside the folders the BuildDog knows. The desktop's own windows,
 Settings included, reach all of them only this way: their window IPC is gone.
+Dog's settings (`AgentLaunchSettings.dog`) lost the member `mergePullRequests`
+on 2026-12-11, since Dog has no merge switch. No version moved: a BuildDog
+drops the member from a patch that an older window sends and from settings
+that an older build stored, and an older window that reads settings without it
+shows its own default, off. An older BuildDog keeps the value that it stored
+until it is updated.
 An update's answer (`cliRuntimes.update`) carries optional members since
 2026-11-29: `outcome` (`updated`, `up_to_date`, `unchanged`, `manual`,
 `failed`), the `command` that ran, the `manualCommand` to run by hand, and
@@ -1631,8 +1656,8 @@ everything it offered: modules are called extensions everywhere a person or a
 client reads it. Its methods are `extension.read`, `.operate`, `.list`,
 `.setEnabled`, `.install`, `.setTrust` (since replaced by `.approve`), `.uninstall`, `.installed`,
 `.rendererEntries`, `.setAppState` and `.reportRegistry`, its streams
-`extension.events`, `.notifications` and `.changed`, the host services
-`extensionBacklog.*` and `extensionUsage.query`, under the scopes
+`extension.events`, `.notifications` and `.changed`, the host service
+`extensionUsage.query`, under the scopes
 `extensions:read` and `extensions:operate` (permissions `extension:read` and
 `extension:operate`), and its refusals `extension_unavailable` and
 `extension_method_unknown`; params and results are unchanged. The agents'
@@ -1955,10 +1980,6 @@ in the same coordinated change, with both sha256 pins set to the same new hash.
 Step 2's one-release grace reader was skipped for the same reason as in 3; the
 window is still one version wide and still enforced, and nothing reads v3.
 
-The phone's project list and switcher were built from `workspaces` joined with
-`backlog`. With `workspaces` always empty they were already built from `backlog`
-alone, so the phone's projects are unchanged; only the dead join went.
-
 The member-by-member list was in the protocol package's `CHANGELOG.md`, removed
 with the package; `git show 84500b7f2:packages/mobile-control-protocol/CHANGELOG.md`
 still has it.
@@ -1976,7 +1997,7 @@ desktop into a signed module, and the desktop stopped being able to serve any of
 it. It kept emitting `sprintEngines: []` anyway, and the phone kept demanding
 the key, because removing a required member is not additive: a desktop that
 dropped it while the phone still required it would fail EVERY snapshot read on
-the phone with `invalid_payload`, taking backlog and automations down with the
+the phone with `invalid_payload`, taking the rest of the snapshot down with the
 runs. Emitting an empty array forever was the right answer while a paired phone
 existed. It also meant the wire carried a large vocabulary — a whole run type
 tree, nine commands, eight capabilities — that nothing on either side could
@@ -2014,8 +2035,8 @@ refused over it:
   — the case "withdrawn by a build that keeps the version" above.
 - **The route**, `/tailnet/v1/terminal`. An upgrade there is answered 404, which
   is what a peer from before the route existed answered.
-- **Five tools off the tailnet**, `terminal.list`, `terminal.create`,
-  `agent.launch`, `backlog.work` and `automation.run`. All five still exist and
+- **Tools off the tailnet**, `terminal.list`, `terminal.create`,
+  `agent.launch` and `automation.run`. They still exist and
   are served on the local socket, to the agents and MCP clients on this machine;
   a paired device's `tools/list` no longer names them, and a call to one is
   refused as `tailnet_local_only`, the refusal the `tailnet.*` family already
@@ -2062,7 +2083,7 @@ left `src/main/mobile/control/protocol.ts`:
   absent changed.
 - **The collection** `automations` from `mobileSnapshotCollections`. This is
   the part that would have been a bump — it is what made v4 one — because
-  phones built before this ask for `['backlog', 'automations']` on every read,
+  phones built before this ask for `automations` on every read,
   and `workspace.snapshot` refuses a name it does not know. So the name is kept
   as a retired collection (`retiredMobileSnapshotCollections`): accepted in
   `include`, and answered with nothing, the way the upload route still accepts
@@ -2071,7 +2092,7 @@ left `src/main/mobile/control/protocol.ts`:
   `MobileControlAutomationAction` and the `task_not_ready` error code only it
   produced. A command is advertised in the snapshot's `commands` strings, and
   the tailnet never advertised this one: the gateway's `workspace.mobile_command`
-  allowlist is `backlog.update` alone, so since the hosted relay went
+  allowlist never held it, so since the hosted relay went
   (2026-09-27) no transport served it. A phone that sends it is refused
   `command_not_supported` by the gateway, as before.
 

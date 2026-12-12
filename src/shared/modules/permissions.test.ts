@@ -52,7 +52,7 @@ test('the approval says what each tier’s code can do, as this build enforces i
   // Changing a project's files is running code as the person.
   assert.match(extensionApprovalCopy('ui', ['workspace-files:write']), /full access to your account/)
   assert.doesNotMatch(extensionApprovalCopy('ui', ['workspace-files:read']), /full access/)
-  assert.equal(grantsFullAccess(['backlog:read', 'workspace-files:write']), true)
+  assert.equal(grantsFullAccess(['providers:read', 'workspace-files:write']), true)
   assert.match(extensionApprovalCopy('declarative'), /runs no code of its own/)
   assert.match(extensionApprovalCopy('content'), /runs nothing/)
   // What it hands agents is said whatever its tier.
@@ -74,7 +74,6 @@ const NEEDS_CARE = [
   'secrets:own',
   'usage:read',
   'pull-requests:read',
-  'backlog:operate',
   'workspace-files:write',
   'terminals:send',
   'terminals:read',
@@ -105,10 +104,10 @@ test('an unrecognized permission always needs care and names itself', () => {
 
 test('partitioning keeps declared order within each group', () => {
   assert.deepEqual(
-    partitionCapabilityAccess(['storage:own', 'github:api', 'mystery:scope', 'backlog:read', 'conversation:own']),
+    partitionCapabilityAccess(['storage:own', 'github:api', 'mystery:scope', 'providers:read', 'conversation:own']),
     {
       care: ['github:api', 'mystery:scope', 'conversation:own'],
-      standard: ['storage:own', 'backlog:read'],
+      standard: ['storage:own', 'providers:read'],
     },
   )
   assert.deepEqual(partitionCapabilityAccess([]), { care: [], standard: [] })

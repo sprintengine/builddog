@@ -40,6 +40,7 @@ import {
 } from './conversation.js'
 import {
   STUDIO_APPROVAL_RULES_CAPABILITY,
+  STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY,
   STUDIO_CHAT_EXPORT_CAPABILITY,
   STUDIO_CHECKPOINTS_CAPABILITY,
   STUDIO_COMMANDS_CAPABILITY,
@@ -63,6 +64,7 @@ import {
   type StudioFileRoot,
   type StudioFileStat,
 } from './files.js'
+import { STUDIO_EXTENSION_ARCHIVE_LIMITS, STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE } from './modules.js'
 import type { StudioProviderListResult, StudioProviderModelsResult, StudioSecretStatusResult } from './providers.js'
 import type { StudioParsed } from './contract.js'
 import type { StudioScope } from './scopes.js'
@@ -262,9 +264,16 @@ export type StudioChatMethodMap = {
     /**
      * A picture for a send; a file of any type a keyed send carries beside its
      * words (`purpose: 'attachment'`, named); or (`purpose: 'file'`, owners) a
-     * file's bytes for `files.write`.
+     * file's bytes for `files.write`; or, under `extension-upload`
+     * (`purpose: 'extension'`, an owner's alone), an extension's archive for
+     * `extension.install`.
      */
-    params: { mediaType: string; byteLength: number; name?: string; purpose?: 'picture' | 'attachment' | 'file' }
+    params: {
+      mediaType: string
+      byteLength: number
+      name?: string
+      purpose?: 'picture' | 'attachment' | 'file' | 'extension'
+    }
     result: { uploadId: string; chunkBytes: number }
   }
   'uploads.append': {
@@ -791,6 +800,22 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
           return refuse(`A file may be at most ${STUDIO_MAX_FILE_BYTES / (1024 * 1024)} MB.`, 'too_large')
         return studioParams({ mediaType: value.mediaType, byteLength: value.byteLength, purpose: 'file' as const })
       }
+      if (value.purpose === 'extension') {
+        if (value.mediaType !== STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE)
+          return refuse(`An extension is sent as a gzip-compressed tar ("${STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE}").`)
+        if (!(integer(value.byteLength) && value.byteLength > 0))
+          return refuse('"byteLength" is the archive’s size in bytes.')
+        if (value.byteLength > STUDIO_EXTENSION_ARCHIVE_LIMITS.archiveBytes)
+          return refuse(
+            `An extension’s archive may be at most ${STUDIO_EXTENSION_ARCHIVE_LIMITS.archiveBytes / (1024 * 1024)} MB.`,
+            'too_large',
+          )
+        return studioParams({
+          mediaType: STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE,
+          byteLength: value.byteLength,
+          purpose: 'extension' as const,
+        })
+      }
       if (value.purpose === 'attachment') {
         if (!(typeof value.mediaType === 'string' && /^[\w.+-]{1,64}\/[\w.+-]{1,64}$/.test(value.mediaType)))
           return refuse('"mediaType" is the file’s media type.')
@@ -810,7 +835,7 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
         })
       }
       if (value.purpose !== undefined && value.purpose !== 'picture')
-        return refuse('"purpose" is picture, attachment or file.')
+        return refuse('"purpose" is picture, attachment, file or extension.')
       if (!(
         typeof value.mediaType === 'string' &&
         (STUDIO_UPLOAD_MEDIA_TYPES as readonly string[]).includes(value.mediaType)
@@ -1206,7 +1231,22 @@ export type StudioChatTopicMap = {
    * folded into one push. Nothing is replayed on subscribing.
    */
   'conversations.changed': { params: Record<string, never>; payload: StudioListChange; stream: 'push' }
+  /**
+   * The making of a chat's own container, for the create that the client
+   * sends with this `commandId` (`chat-container-setup`): each push is every
+   * step taken so far, in words, the newest last, which is the one under way.
+   * A client subscribes before it sends the create, and the create's answer
+   * says how it ended. What has been taken already is pushed on subscribing.
+   */
+  'conversation.containerSetup': {
+    params: { commandId: string }
+    payload: StudioContainerSetup
+    stream: 'push'
+  }
 }
+
+/** The steps that the making of a chat's container has taken so far, in words, the newest last. */
+export type StudioContainerSetup = { steps: string[] }
 
 /** Which list a `conversations.changed` push says to read again. */
 export type StudioListChange = { what: 'conversations' | 'workspaces' }
@@ -1229,5 +1269,12 @@ export const STUDIO_CHAT_TOPICS: StudioTopicTable<StudioChatTopicMap> = {
     capability: STUDIO_CONVERSATIONS_CAPABILITY,
     push: true,
     params: studioNoParams,
+  },
+  'conversation.containerSetup': {
+    // Held as the create that it follows is.
+    scope: 'conversation:create',
+    capability: STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY,
+    push: true,
+    params: (value) => (id(value.commandId) ? studioParams({ commandId: value.commandId }) : refuse(COMMAND_ID)),
   },
 }

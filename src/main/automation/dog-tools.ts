@@ -1,10 +1,4 @@
-import {
-  toolError,
-  toolSuccess,
-  type McpConnectionContext,
-  type McpToolRegistration,
-  type McpToolResult,
-} from '../../shared/modules/mcp-tools'
+import { toolError, toolSuccess, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { CHAT_SEND_MAX_CHARS, CHAT_WAIT_MAX_MS, chatStateOf } from './conversation-chat-tools'
 import { copy } from '../../shared/copy'
@@ -12,15 +6,15 @@ import { copy } from '../../shared/copy'
 // `dog.message`: another agent asks Dog, the app's orchestrator, to do
 // something, and hears his reply. It is `conversation.send`, `conversation.wait`
 // and `conversation.read` on Dog's chat, in one call, so a send to him holds
-// the caller to the same rules as a send to any chat: its permission ceiling,
-// the extensions' prompt hooks, and the heading that says who sent it.
+// the caller to the same rules as a send to any chat (the extensions' prompt
+// hooks, and the heading that says who sent it), except its permission
+// ceiling: Dog's chat runs at full access, and any agent may still reach him.
 //
-// Two guards keep Dog and his agents from pinging each other forever. An
-// agent that Dog started, himself or through another agent, carries his mark
-// on its record (`AgentStarter.viaDog`, passed down by `gatewayCallerStarter`),
-// and is refused, as Dog himself is. And Dog takes one message at a time: a
-// message while he is in a turn is refused, so a reply is never mixed up with
-// another caller's.
+// Any agent may call it, the ones that Dog started included (owner ruling
+// 2026-12-11): talking to other agents is what he is for. Dog takes one
+// message at a time: a message while he is in a turn is refused, so a reply is
+// never mixed up with another caller's. While Dog is turned off the call is
+// refused, and his chat is not made.
 
 /** How long a call waits for his reply by default. A client may give up on a long call first. */
 export const DOG_MESSAGE_DEFAULT_WAIT_MS = 300_000
@@ -30,8 +24,8 @@ export type DogToolsDeps = {
   ensureChat: () => Promise<
     { ok: true; workspaceId: string; agentId: string } | { ok: false; code: string; message: string }
   >
-  /** Whether the caller is Dog, or an agent that he started at any depth. */
-  startedByDog: (context: McpConnectionContext | undefined) => boolean
+  /** Whether Dog is turned on (`DogSettings.enabled`). */
+  enabled: () => boolean
   /** His chat's session, if it has one. */
   session: (chat: { workspaceId: string; agentId: string }) => ConversationSessionSummary | undefined
   /** The gateway's chat tools, which the call is made of. */
@@ -50,7 +44,7 @@ export function createDogTools(deps: DogToolsDeps): McpToolRegistration[] {
         'the first time. Answers `reply` with his reply when his turn ends. When he is waiting on the person (an ' +
         'approval or a question) it answers `waitingOnPerson`; when he is still working after `timeoutMs` it answers ' +
         '`reply: null` with his chat, which conversation.wait and conversation.read take. Refused with "busy" while ' +
-        'he is answering another message, and with "loop" for Dog himself and for any agent that he started.',
+        'he is answering another message, and with "disabled" while the person has Dog turned off.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -76,7 +70,7 @@ export function createDogTools(deps: DogToolsDeps): McpToolRegistration[] {
           timeoutMs > CHAT_WAIT_MAX_MS
         )
           return toolError('invalid_arguments', copy.server.conversationChatTools.timeoutMsMustBe0To(CHAT_WAIT_MAX_MS))
-        if (deps.startedByDog(context)) return toolError('loop', copy.main.automation.dogTools.startedByDog)
+        if (!deps.enabled()) return toolError('disabled', copy.main.automation.dogTools.dogIsTurnedOff)
         const send = deps.chatTool('conversation.send')
         const wait = deps.chatTool('conversation.wait')
         const read = deps.chatTool('conversation.read')

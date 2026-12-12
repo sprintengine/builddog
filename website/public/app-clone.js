@@ -1,4 +1,4 @@
-// The homepage's clone of the BuildDog window in its Tokyo Night theme. This file
+// The homepage's clone of the BuildDog window in its BuildDog Dark theme. This file
 // writes the frame: the rail, the chat list and the band over the workspace.
 // app-clone-scenes.js writes what plays inside the workspace, and
 // mb-scene.js puts it on the laptop's screen and runs the loop. The look follows the app's own components

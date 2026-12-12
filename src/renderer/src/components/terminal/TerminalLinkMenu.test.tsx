@@ -90,7 +90,6 @@ test('TerminalLinkMenu', async () => {
     const { act } = React
     const { createRoot } = await import('react-dom/client')
     const { TerminalLinkMenu } = await import('./TerminalLinkMenu')
-    const { consumePendingBacklogReveal } = await import('../../utils/backlogReveal')
     const { consumePendingFileReveal } = await import('../../utils/fileReveal')
 
     // jsdom ships no types, so annotate the mount point: without it every query
@@ -155,31 +154,6 @@ test('TerminalLinkMenu', async () => {
       workspaceRoot: ROOT,
     })
 
-    await run('a Backlog item leads with Open in Backlog', () => {
-      const view = mount(fileTarget(`${ROOT}/backlog/2026-07-26-thing.md`))
-      assert.deepEqual(labels(), [
-        'Open in Backlog',
-        'Open in editor',
-        'Open in pop-out window',
-        'Reveal in Files',
-        'Copy path',
-      ])
-      view.unmount()
-    })
-
-    await run('Open in Backlog latches the item for the Backlog panel', () => {
-      const view = mount(fileTarget(`${ROOT}/backlog/2026-07-26-thing.md`))
-      const before = closed
-      click('Open in Backlog')
-      assert.equal(closed, before + 1, 'the menu closes on activation')
-      assert.equal(
-        consumePendingBacklogReveal(WORKSPACE),
-        'backlog/2026-07-26-thing.md',
-        'the project-relative path is latched, not the absolute one',
-      )
-      view.unmount()
-    })
-
     await run('Reveal in Files latches the absolute path for the Files panel', () => {
       const view = mount(fileTarget(`${ROOT}/src/App.tsx`))
       click('Reveal in Files')
@@ -188,12 +162,12 @@ test('TerminalLinkMenu', async () => {
     })
 
     await run('an HTML file leads with Open in browser and reaches the browser', async () => {
-      const view = mount(fileTarget(`${ROOT}/backlog/mockups/thing.html`))
-      assert.equal(labels()[0], 'Open in browser', 'a mockup is not offered as a Backlog item')
+      const view = mount(fileTarget(`${ROOT}/docs/thing.html`))
+      assert.equal(labels()[0], 'Open in browser')
       calls.length = 0
       click('Open in browser')
       await act(async () => {})
-      assert.deepEqual(calls, [`openHtmlFileInBrowser:${ROOT}/backlog/mockups/thing.html`])
+      assert.deepEqual(calls, [`openHtmlFileInBrowser:${ROOT}/docs/thing.html`])
       view.unmount()
     })
 

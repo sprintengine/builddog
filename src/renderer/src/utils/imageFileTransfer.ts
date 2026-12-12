@@ -69,7 +69,7 @@ export function imageFilesFromDataTransfer(data: DataTransfer | null): File[] {
 
 /**
  * Whether a drag carries anything a composer can take: files from the OS, or
- * the studio's own file drag (the Files pane, the Backlog). The studio's drag
+ * the studio's own file drag (the Files pane). The studio's drag
  * carries no `Files` entry, so `dataTransferHasFiles` alone refuses it.
  */
 export function dataTransferHasDroppableFiles(data: DataTransfer | null): boolean {
@@ -105,8 +105,8 @@ export type FileSorting = {
  * whatever its type — a spreadsheet or a folder is as much the agent's to read
  * as a source file, and the composer shows it as a card rather than a string —
  * and is typed as its path where it does not. Images attach as images instead
- * where the surface can send them. One from the studio's own panes (the Files
- * pane, the Backlog) is typed as its path, as a pasted path into the workspace
+ * where the surface can send them. One from the studio's own Files pane is
+ * typed as its path, as a pasted path into the workspace
  * is: it is a reference into the project, not a file brought in from outside.
  */
 export function sortDroppedFiles(data: DataTransfer, sorting: FileSorting): DroppedFiles {
