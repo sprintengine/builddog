@@ -58,6 +58,7 @@
     "lint:code": "oxlint",
     "format": "prettier --write \"*.ts\" \"src/**/*.{ts,tsx}\" \"tests/**/*.ts\" \"packages/*/{src,test,drift,examples}/**/*.{ts,tsx}\" \"scripts/**/*.{js,mjs,cjs}\" \"design-system/scripts/**/*.mjs\"",
     "test:web:smoke": "node scripts/web-smoke.mjs",
+    "screens": "node scripts/screens/run.mjs",
     "test:cross-client": "node scripts/cross-client-gate.mjs",
     "format:check": "prettier --check \"*.ts\" \"src/**/*.{ts,tsx}\" \"tests/**/*.ts\" \"packages/*/{src,test,drift,examples}/**/*.{ts,tsx}\" \"scripts/**/*.{js,mjs,cjs}\" \"design-system/scripts/**/*.mjs\"",
     "knip": "knip --include files,dependencies,unlisted,binaries --no-config-hints",

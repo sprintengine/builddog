@@ -165,6 +165,19 @@ required to merge, as `.github/main-ruleset.json` lists them:
 The web client smoke, the phone app, the Android APK and the SSH machine
 suites run beside them and are expected green too.
 
+### Screenshots of every screen
+
+`npm run screens`, after `npm run build`, starts the built desktop app on a
+throwaway profile and home folder of its own, makes a few chats with the
+stand-in agent, and screenshots every screen in `scripts/screens/screens.mjs`
+in light and dark, at a small and a large window. It also walks first-run
+setup on a fresh profile. The pictures, `results.json` and an `index.html` to
+look through them go to `../.builddog-screens/<time>/` beside the checkout,
+never into it. The report also lists the Settings sections, setup steps, pane
+kinds and dialogs that no screen shows yet. Container screens use the
+machine's Docker and are skipped without it. It runs by hand, not in CI;
+`scripts/screens/run.mjs` lists its options.
+
 ## The design-system rule
 
 UI contributions must consume the design system in `design-system/` rather
