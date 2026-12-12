@@ -131,3 +131,20 @@ test("an image's own steps are the ones after its CMD, and an image without the 
   assert.throws(() => ownSteps(history.slice(0, 4)), /does not carry/u)
   assert.throws(() => ownSteps(history.slice(0, 3)), /cannot be told apart/u)
 })
+
+test("an author's address passes in a file of licence notices, and a token there is still caught", () => {
+  const notices = `${SERVER_BASE}/server-0.4.0/dist/reader.licenses.txt`
+  const dir = plantTree({
+    [notices]: 'Copyright (c) Some Author <someone@acme.dev>\nghp_' + 'a'.repeat(36) + '\n',
+    [`${SERVER_BASE}/server-0.4.0/dist/reader.js`]: '// by someone@acme.dev\n',
+  })
+  try {
+    const findings = checkTree(dir, { within: WITHIN, skipContent: NODE, machine: [] })
+    assert.deepEqual(findings.filter((each) => each.rule === 'email').map((each) => each.file), [
+      `${SERVER_BASE}/server-0.4.0/dist/reader.js`,
+    ])
+    assert.equal(findings.filter((each) => each.file === notices).length, 1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

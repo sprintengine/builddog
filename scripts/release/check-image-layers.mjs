@@ -59,7 +59,8 @@ const HOME_NAMES_ALLOWED = new Set(['node', 'dev', 'me', 'linuxbrew', 'user'])
  * exactly, or by its domain when it starts with `@`.
  */
 const EMAILS_ALLOWED = ['git@github.com', 'noreply@github.com', '@example.com', '@example.org', '@example.net']
-
+/** A file of the licence notices of bundled libraries, as a bundler writes it. */
+const LICENCE_NOTICES = /\.licenses\.txt$/u
 /** The tailnet names that the repository uses as placeholders. */
 const TAILNETS_ALLOWED = new Set(['tail1234.ts.net', 'example.ts.net'])
 
@@ -208,7 +209,12 @@ export function checkTree(dir, { within = null, skipContent = () => false, machi
     const data = readFileSync(join(dir, entry.path))
     // Binary files are read as Latin-1, so a string inside one is still found.
     const text = data.includes(0) ? data.toString('latin1') : data.toString('utf8')
-    for (const finding of checkText(text, machine)) findings.push({ file: entry.path, ...finding })
+    for (const finding of checkText(text, machine)) {
+      // A licence notice names the authors of the libraries that the server
+      // bundles, often with an address, and the licences require it to ship.
+      if (finding.rule === 'email' && LICENCE_NOTICES.test(name)) continue
+      findings.push({ file: entry.path, ...finding })
+    }
   }
   return findings
 }
