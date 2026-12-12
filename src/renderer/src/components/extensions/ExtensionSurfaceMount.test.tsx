@@ -13,6 +13,23 @@ import { ExtensionSurfaceMount } from './ExtensionSurfaceMount'
 
 vi.mock('../../studio/extensions', () => import('../../studio/extensions.double'))
 
+// The chat of a pane, and the machine that a pane of a chat there reaches.
+const paneChat: { environment: { route: string; name: string } | null; chatId: string } = {
+  environment: null,
+  chatId: 'w1',
+}
+vi.mock('../panels/agentChat/paneChat', () => ({ usePaneChat: () => paneChat }))
+let machineStudio: ExtensionFrameStudio | null = null
+let machineContributions: unknown = { extensions: [], failures: {} }
+vi.mock('../../studio/extensionFrameStudio', async (original) => ({
+  ...(await original<typeof import('../../studio/extensionFrameStudio')>()),
+  holdMachineFrameStudio: () => ({
+    ...machineStudio!,
+    client: Promise.resolve({ request: async () => machineContributions }),
+    release: () => undefined,
+  }),
+}))
+
 // A surface's frame loads its document once. A second load is the frame
 // leaving it (`location.href`, `location.replace`, a meta refresh): the window
 // cannot see where it went, and the page there would inherit the bridge, so
@@ -160,9 +177,7 @@ test('a pane tab that holds a panel which draws its own page, on a BuildDog that
   document.body.append(container)
   root = createRoot(container)
   await act(async () => {
-    root!.render(
-      <ExtensionSurfaceMount extensionKey="local.leaver" point="panels" id="deck" workspaceId="w1" remotePane />,
-    )
+    root!.render(<ExtensionSurfaceMount extensionKey="local.leaver" point="panels" id="deck" workspaceId="w1" />)
   })
   assert.equal(
     container.textContent,
@@ -176,8 +191,7 @@ test('a pane tab that holds a panel which draws its own page, on a BuildDog that
 // in a desktop window: the window stages that machine's document in its shell,
 // and the frame's calls, and the pushes it hears, go to that machine, naming
 // the chat by its id there. This window's own Studio is asked nothing.
-test('a frame of another machine’s extension is drawn here and calls that machine', async () => {
-  onDesktop()
+function machineOf() {
   let windowAsked = false
   extensionsDouble.extensionFrame = async () => ((windowAsked = true), { hash: 'a'.repeat(64), html: '' })
   extensionsDouble.extensionCall = async () => ((windowAsked = true), { ok: true, result: null })
@@ -191,6 +205,35 @@ test('a frame of another machine’s extension is drawn here and calls that mach
     onSettingsChanged: () => () => undefined,
     canWriteFiles: async () => true,
   }
+  return { studio, asked, pushed: () => push, windowAsked: () => windowAsked }
+}
+
+/** The same extension installed here, its host's actions counted. */
+function sameExtensionHere(ui?: 'surface') {
+  const host = createRendererHost().hostFor('remote.bell')
+  const used: string[] = []
+  host.openChat = async () => (used.push('openChat'), { ok: true }) as never
+  host.focusTab = () => (used.push('focusTab'), true)
+  host.openGlobalSurface = () => (used.push('openGlobalSurface'), true)
+  registerExtensionSurface({
+    key: 'remote.bell',
+    point: 'panels',
+    contribution: { id: 'bell', title: 'Bell here', entry: 'dist/bell.js', ...(ui ? { ui } : {}) },
+    host,
+  })
+  return used
+}
+
+afterEach(() => {
+  retireExtensionSurfaces('remote.bell')
+  paneChat.environment = null
+  machineStudio = null
+})
+
+test('a frame of another machine’s extension is drawn here and calls that machine', async () => {
+  onDesktop()
+  const { studio, asked, pushed, windowAsked } = machineOf()
+  let push: unknown = null
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -216,6 +259,87 @@ test('a frame of another machine’s extension is drawn here and calls that mach
     asked.map((entry) => entry.method),
     ['workspace.get'],
   )
+  push = pushed()
   assert.equal(typeof push, 'function', 'it hears that machine’s pushes')
-  assert.equal(windowAsked, false)
+  assert.equal(windowAsked(), false)
+})
+
+test('a panel in a pane whose chat is on another machine is that machine’s, though the same extension runs here', async () => {
+  onDesktop()
+  sameExtensionHere('surface')
+  const machine = machineOf()
+  machineStudio = machine.studio
+  machineContributions = {
+    extensions: [
+      {
+        id: 'remote.bell',
+        extension: { contributes: { panels: [{ id: 'bell', title: 'Bell', entry: 'ui/bell.html' }] } },
+      },
+    ],
+    failures: {},
+  }
+  paneChat.environment = { route: 'ssh:build-box', name: 'build-box' }
+  paneChat.chatId = 'ws-there'
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => {
+    root!.render(
+      <ExtensionSurfaceMount extensionKey="remote.bell" point="panels" id="bell" workspaceId="w1" remotePane />,
+    )
+  })
+  await act(async () => undefined)
+  await act(async () => undefined)
+  const frame = container.querySelector('iframe')!
+  assert.equal(frame.getAttribute('src'), `studio-ext://frame/${'d'.repeat(64)}`, 'the machine’s document')
+  assert.equal(frame.getAttribute('title'), 'Bell')
+  ask(frame.contentWindow, 1, 'workspace.get')
+  await act(async () => undefined)
+  assert.deepEqual(
+    machine.asked.map((entry) => entry.method),
+    ['workspace.get'],
+  )
+  assert.equal(machine.windowAsked(), false)
+})
+
+test('a frame of another machine’s extension uses nothing of the same extension here', async () => {
+  onDesktop()
+  const used = sameExtensionHere()
+  const machine = machineOf()
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => {
+    root!.render(
+      <ExtensionSurfaceMount
+        extensionKey="remote.bell"
+        point="panels"
+        id="bell"
+        workspaceId="w1"
+        machine={{ studio: machine.studio, title: 'Bell', chatId: 'ws-there' }}
+      />,
+    )
+  })
+  await act(async () => undefined)
+  const frame = container.querySelector('iframe')!
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      source: frame.contentWindow,
+      data: { se: 1, kind: 'req', id: 1, method: 'chat.draft', params: { workspaceId: 'ws-there', prompt: 'hi' } },
+    }),
+  )
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      source: frame.contentWindow,
+      data: { se: 1, kind: 'req', id: 2, method: 'doors.open', params: { id: 'door' } },
+    }),
+  )
+  await act(async () => undefined)
+  await act(async () => undefined)
+  assert.deepEqual(
+    machine.asked.map((entry) => entry.method),
+    ['chat.draft', 'doors.open'],
+    'the machine admitted both',
+  )
+  assert.deepEqual(used, [], 'the host here did nothing')
 })

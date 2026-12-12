@@ -100,22 +100,19 @@ const now = () => performance.timeOrigin + performance.now()
 
 /**
  * A surface panel (`ui: "surface"`) is drawn from what its worker sends,
- * through the surface reader, and never in a frame. So is a panel in a pane
- * whose chat is on another machine when this window's Studio does not run its
- * extension: that machine's Studio says whether it serves the panel.
+ * through the surface reader, and never in a frame. A panel in a pane whose
+ * chat is on another machine is that machine's, even when this window's
+ * Studio runs an extension of the same name: that machine says what it is.
  */
 export function ExtensionSurfaceMount(props: ExtensionSurfaceMountProps): ReactElement {
   useSyncExternalStore(subscribeExtensionSurfaces, extensionSurfacesVersion, extensionSurfacesVersion)
   if (props.machine) return <FrameSurfaceMount {...props} />
+  const panel = props.point === 'panels' && props.workspaceId !== undefined
+  if (panel && props.remotePane === true) return <MachinePanelMount {...props} />
   const loaded = getExtensionSurface(props.extensionKey, props.point, props.id)
   // A panel that draws its own page, in a window that does not draw frames.
   if (loaded?.desktopOnly) return <EmptyState title={copy.extensions.extensionSurfaceMount.desktopOnly} />
-  const surface =
-    props.point === 'panels' &&
-    props.workspaceId !== undefined &&
-    (loaded?.contribution.ui === 'surface' || (loaded === undefined && props.remotePane === true))
-  if (surface && loaded === undefined) return <MachinePanelMount {...props} />
-  if (surface) return <SurfacePanelMount {...props} loaded={loaded} />
+  if (panel && loaded?.contribution.ui === 'surface') return <SurfacePanelMount {...props} loaded={loaded} />
   return <FrameSurfaceMount {...props} />
 }
 
@@ -136,11 +133,11 @@ function SurfacePanelMount(props: ExtensionSurfaceMountProps & { loaded?: Loaded
 }
 
 /**
- * A panel in a pane whose chat is on another machine, of an extension that
- * this window's Studio does not run: that machine's extension.json says what
- * kind it is. A panel that draws its own page is drawn in a frame here, from
- * that machine's Studio, where the window stages frames in its shell. Any
- * other panel is asked of that machine as a surface panel.
+ * A panel in a pane whose chat is on another machine: that machine's
+ * extension.json says what kind it is. A panel that draws its own page is
+ * drawn in a frame here, from that machine's Studio, where the window stages
+ * frames in its shell. Any other panel is asked of that machine as a surface
+ * panel.
  */
 function MachinePanelMount(props: ExtensionSurfaceMountProps): ReactElement | null {
   const chat = usePaneChat(props.workspaceId!)
@@ -176,7 +173,10 @@ function MachinePanelMount(props: ExtensionSurfaceMountProps): ReactElement | nu
     }
   }, [route, name, chat.chatId, props.extensionKey, props.id])
   if (machine === null) return null
-  if (machine === 'surface') return <SurfacePanelMount {...props} />
+  // A surface panel is asked of that machine. An extension of the same name
+  // here opens its links and files, as it did before.
+  if (machine === 'surface')
+    return <SurfacePanelMount {...props} loaded={getExtensionSurface(props.extensionKey, props.point, props.id)} />
   return <FrameSurfaceMount {...props} machine={machine} />
 }
 
@@ -208,7 +208,9 @@ function FrameSurfaceMount({
   // Re-read when the set changes: a surface whose extension was uninstalled
   // or lost its approval is gone, and its frame with it.
   useSyncExternalStore(subscribeExtensionSurfaces, extensionSurfacesVersion, extensionSurfacesVersion)
-  const loaded = getExtensionSurface(extensionKey, point, id)
+  // Another machine's frame is that machine's alone. Nothing of an extension
+  // of the same name here is used.
+  const loaded = machine ? undefined : getExtensionSurface(extensionKey, point, id)
   const containerRef = useRef<HTMLDivElement | null>(null)
   // A frame takes keyboard focus only on the person's gesture toward it.
   useEffect(() => holdExtensionFrameFocusGuard(), [])
