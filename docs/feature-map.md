@@ -906,8 +906,10 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 
 **Dog, the app's pet** (Settings ▸ Appearance, off until turned on; the setting is `appearance.dog`, kept with the
 window's other appearance settings): he waits on New chat in the hound's place
-(`src/renderer/src/components/workspace/agentComposer/NewChatGreeting.tsx`) and sits above a chat's message box, over
-the pills (`src/renderer/src/components/dog/ChatDog.tsx`, mounted by
+(`src/renderer/src/components/workspace/agentComposer/NewChatGreeting.tsx`), and in a chat he sits at the bottom left
+of the transcript, after the last message, with the turn's status line to his right while a turn runs. He scrolls
+with the transcript as the list's foot (`src/renderer/src/components/dog/ChatDog.tsx`, placed by `TranscriptDogRow` in
+`src/renderer/src/components/panels/agentChat/transcriptEnds.tsx` and mounted by
 `src/renderer/src/components/panels/AgentChatView.tsx`). What he does is read off the chat's transcript, so a chat on a
 paired machine shows the same (`src/renderer/src/components/dog/dogMood.ts`): reading is studying, writing a file is
 typing, searching is searching, other work is working, and between turns he waits, then sleeps after three quiet
@@ -915,6 +917,7 @@ minutes. Clicking him pets him. He is drawn from the brand kit's sprite sheet in
 (`src/renderer/src/components/dog/dogSprites.ts`, played by `src/renderer/src/components/dog/DogSprite.tsx`), and a
 still picture stands in when the person asks for less motion. The phone does not show him: its New chat has no greeting.
 Tests: `src/renderer/src/components/dog/dogMood.test.ts`,
+`src/renderer/src/components/panels/agentChat/transcriptEnds.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`.
 
 **Dog, the app's orchestrator** (his face on the app rail under Extensions while Dog is on, named "Open Dog chat"; Settings ▸ Dog): a

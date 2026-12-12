@@ -1,4 +1,4 @@
-// Dog sitting above a chat's message box, when the person has turned him on
+// Dog sitting at the foot of a chat's transcript, when the person has turned him on
 // (Settings ▸ Appearance). He does what the agent does (dogMood.ts), falls
 // asleep when the chat has been quiet for a while, and smiles when he is
 // petted. Petting him is the only thing that clicking does: he is company, not

@@ -1,13 +1,20 @@
 import { JSDOM } from 'jsdom'
 import { act, createRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, test } from 'vitest'
 import type { LegendListRef } from '@legendapp/list/react'
+import { ChatDog } from '../../dog/ChatDog'
+import { DOG_CELL } from '../../dog/dogSprites'
 import {
   END_FOLLOW_TRIGGERS,
+  rowsBesideDog,
   sentMessageRestOffset,
+  TRANSCRIPT_DOG_SCALE,
   TRANSCRIPT_FOOT,
   TRANSCRIPT_SCROLL_PADDING_CLASS,
+  TranscriptDogFoot,
+  TranscriptDogRow,
   TranscriptHead,
 } from './transcriptEnds'
 import { isNearConversationEnd } from './useStickToBottom'
@@ -279,4 +286,54 @@ test('a sent message comes to rest a sixth of the way down the transcript', () =
   expect(sentMessageRestOffset(undefined)).toBe(0)
   expect(sentMessageRestOffset(0)).toBe(0)
   expect(sentMessageRestOffset(Number.NaN)).toBe(0)
+})
+
+// Dog sits at the transcript's foot, and while a turn runs its status line
+// stands to his right there, not as a row of the list (owner ruling 2026-12-11).
+test('with Dog shown, a trailing status line leaves the rows for his row at the foot', () => {
+  const user = { kind: 'user', id: 'u1' }
+  const working = { kind: 'working', id: 'w1' }
+  const split = rowsBesideDog([user, working], true)
+  expect(split.rows).toEqual([user])
+  expect(split.status).toBe(working)
+  // Between turns there is no status line, and every row stays in the list.
+  const idle = [user]
+  expect(rowsBesideDog(idle, true)).toEqual({ rows: idle, status: null })
+})
+
+test('with Dog off, the rows go to the list exactly as they come, status line and all', () => {
+  const rows = [
+    { kind: 'user', id: 'u1' },
+    { kind: 'working', id: 'w1' },
+  ]
+  const split = rowsBesideDog(rows, false)
+  expect(split.rows).toBe(rows)
+  expect(split.status).toBeNull()
+})
+
+test('Dog at the foot fits the box that his row keeps, so his row is as tall with a status line as without', () => {
+  // The row's box is `size-10`, 40px, and his sprite is drawn at a whole
+  // multiple of its cell.
+  expect(DOG_CELL * TRANSCRIPT_DOG_SCALE).toBeLessThanOrEqual(40)
+  const markup = renderToStaticMarkup(
+    <ChatDog activeTurn={false} awaitingApproval={false} entries={[]} scale={TRANSCRIPT_DOG_SCALE} />,
+  )
+  const side = DOG_CELL * TRANSCRIPT_DOG_SCALE
+  expect(markup).toContain(`width:${side}px;height:${side}px`)
+})
+
+test('his row keeps his place while he is not drawn, and puts the status line to his right', () => {
+  const alone = renderToStaticMarkup(
+    <TranscriptDogFoot>
+      <TranscriptDogRow dog={null} />
+    </TranscriptDogFoot>,
+  )
+  expect(alone).toContain('data-transcript-foot')
+  expect(alone).toContain('size-10')
+  const busy = renderToStaticMarkup(
+    <TranscriptDogRow dog={<span data-dog="" />}>
+      <span data-status="">Thinking</span>
+    </TranscriptDogRow>,
+  )
+  expect(busy.indexOf('data-dog')).toBeLessThan(busy.indexOf('data-status'))
 })
