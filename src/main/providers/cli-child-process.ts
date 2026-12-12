@@ -113,6 +113,38 @@ export function npmShimTarget(
   return null
 }
 
+/**
+ * The file a CLI found on Windows is best started from. npm installs a CLI as
+ * three launchers side by side (`claude`, `claude.cmd`, `claude.ps1`), and
+ * PowerShell's `Get-Command` names the `.ps1` first. Node cannot start that
+ * one (`spawn EFTYPE`), nor the extensionless one, which is a POSIX shell
+ * script, and a PowerShell shim holds a piped stdin until it closes, so a
+ * chat's first message would never arrive. The batch shim beside it is taken
+ * instead, and when that shim only runs the package's own executable, as
+ * Claude Code's does, the executable itself: started directly, it is the
+ * chat's own process, with no command processor between them. Anything else
+ * is returned as it was found.
+ */
+export function windowsLaunchablePath(
+  found: string,
+  deps: { exists?: (path: string) => boolean; readText?: (path: string) => string | null } = {},
+): string {
+  const exists = deps.exists ?? existsSync
+  const readText = deps.readText ?? readTextOrNull
+  const extension = win32.extname(found).toLowerCase()
+  if (extension === '.exe' || extension === '.com') return found
+  let shim = found
+  if (extension === '.ps1' || extension === '') {
+    const beside = win32.join(win32.dirname(found), `${win32.basename(found, win32.extname(found))}.cmd`)
+    if (!exists(beside)) return found
+    shim = beside
+  } else if (extension !== '.cmd') {
+    return found
+  }
+  const target = npmShimTarget(shim, exists, readText, () => null)
+  return target && target.args.length === 0 ? target.file : shim
+}
+
 function readTextOrNull(path: string): string | null {
   try {
     return readFileSync(path, 'utf8')
