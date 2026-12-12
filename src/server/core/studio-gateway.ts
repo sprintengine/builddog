@@ -53,6 +53,10 @@ import { createWorkspaceTools, type ContainerChatListing } from '../workspaces/w
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
 import { createCliRuntimeTools } from './cli-runtime-tools'
 import { createContainerTools } from './container-tools'
+import { createMachineTools } from './machine-tools'
+import { createPairedDesktopClients, withPairedDesktops } from './paired-desktop-clients'
+import type { EnvironmentClients } from '../../shared/environment-clients'
+import type { EnvironmentEntry } from '../../shared/environments'
 import type { ChatContainerEntry, ContainerPlaceView } from '../../shared/containers'
 import {
   formatChatAddress,
@@ -66,7 +70,13 @@ import type { StudioWorkspace } from '../../../packages/studio-protocol/src/work
 import { readStudioEnvironmentId } from '../environment/environment-id'
 import { projectFolders, workspaceFolders } from '../files/known-folders'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
-import { chatEnvironments, environmentCommand, environmentPage } from './environment-chat-calls'
+import {
+  chatEnvironments,
+  environmentCommand,
+  environmentPage,
+  refusalOf,
+  refusalThere,
+} from './environment-chat-calls'
 import type { ContainerChatOutcome, ConversationEnvironments } from '../../main/automation/conversation-tools'
 import type { ChatContainerCreateInput } from '../desktop/chat-container-requests'
 import { copy } from '../../shared/copy'
@@ -139,6 +149,18 @@ export type StudioGatewayOptions = Pick<
    * machine's, a distribution's) knows only its own environment.
    */
   environmentRoutes?: (environmentId: string) => Promise<readonly string[]>
+  /**
+   * Every environment this computer knows, this machine first, read from the
+   * same registry: what `machine.list` names the other machines by. Absent on
+   * a server with no shell, which reaches no other machine.
+   */
+  environmentList?: () => Promise<EnvironmentEntry[]>
+  /**
+   * This computer's clients of its paired desktops' Studios, in place of the
+   * mesh's own (`paired-desktop-clients.ts`). Stood in by tests, which pair
+   * with no real desktop.
+   */
+  pairedDesktopClients?: EnvironmentClients
   /**
    * A gateway tool to leave out of every list now: a family the person
    * switched off (the agents' browser) while it is served here rather than
@@ -232,6 +254,14 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // The GitHub CLI's own sign-in for a host, which is what lets a pull request
   // there be read (`pull_request.link`).
   const gitHubHostToken = createGhHostTokenResolver(sharedGhRunner())
+  // This computer's clients of the other machines' Studios: the core's own
+  // (SSH machines and WSL distributions), and its paired desktops' over the
+  // connection that the mesh below already holds to each.
+  let automation: ReturnType<typeof createAutomationService> | null = null
+  const reachedClients = withPairedDesktops(
+    core.environmentClients,
+    options.pairedDesktopClients ?? createPairedDesktopClients({ mesh: () => automation?.mesh() ?? null }),
+  )
   // Where a chat an agent names lives, by its address: one lookup for every chat tool.
   let ownEnvironmentId: string | null = null
   const environments = chatEnvironments({
@@ -239,11 +269,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       wake: wakeRoute(options.chatContainers),
       isChatContainer: (route) => chatContainerOfRoute(options.chatContainers, route) !== null,
     },
-    clients: core.environmentClients,
+    clients: reachedClients,
     ownEnvironmentId: () => (ownEnvironmentId ??= readStudioEnvironmentId(core.platform.paths.dataDir())),
     routesOf: options.environmentRoutes ?? null,
   })
-  const chats = studioChatControl(core, environments, options.chatContainers)
+  const chats = studioChatControl(core, reachedClients, environments, options.chatContainers)
   const coreTools: McpToolRegistration[] = [
     ...createConversationTools({
       launch: (request) => core.conversationLaunchService.launch(request),
@@ -372,6 +402,12 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ...createCliRuntimeTools({ listCliRuntimes: (cli) => core.cliRuntimes.list(cli) }),
     // `container.places`: where a chat's fresh container can be made, while this desktop makes them.
     ...createContainerTools(options.chatContainers ? { places: () => options.chatContainers!.places() } : {}),
+    // `machine.list`: the other machines this computer reaches, and the chats on each.
+    ...createMachineTools({
+      ...(options.environmentList ? { machines: options.environmentList } : {}),
+      clients: reachedClients,
+      ...(options.chatContainers ? { containerChats: () => options.chatContainers!.chats() } : {}),
+    }),
     // `dog.message`: an agent asks Dog to orchestrate, through the chat tools above.
     ...createDogTools({
       ensureChat: () => core.dog.ensure(),
@@ -435,7 +471,6 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // Client toolsets: offered over the Studio RPC, listed to agents here. The
   // RPC that pairs apps links in each app's reach and who started a chat.
   const clientToolLinks: ClientToolLinks = {}
-  let automation: ReturnType<typeof createAutomationService> | null = null
   const clientTools: ClientToolRegistry = createClientToolRegistry({
     store: createClientToolsetStore({
       database: core.database,
@@ -650,13 +685,15 @@ function createListChangePush() {
  *
  * A chat is found where its address says it lives (`environments.place`,
  * environment-chat-calls.ts), and another environment's is asked of that
- * environment's Studio on the desktop's own client of it
- * (`environmentClients`), with the same protocol methods a window sends,
+ * environment's Studio on the desktop's own client of it (`clients`: an SSH
+ * machine's, a WSL distribution's or a paired desktop's), with the same
+ * protocol methods a window sends,
  * never through this core's runtime (orchestrator ruling 1). A machine that
  * cannot be reached is said so in words.
  */
 function studioChatControl(
   core: StudioCore,
+  clients: EnvironmentClients | null,
   environments: ConversationEnvironments,
   containers?: GatewayChatContainers,
 ): ConversationChatControl {
@@ -666,7 +703,7 @@ function studioChatControl(
   const remoteSession = async (route: string, workspaceId: string, agentId: string) => {
     // A chat whose container rests is at rest, and asking would start nothing.
     if (chatContainerOfRoute(containers, route)?.stopped) return undefined
-    const reached = await core.environmentClients?.clientFor(route)
+    const reached = await clients?.clientFor(route)
     if (!reached?.ok) return undefined
     const listed = await reached.client.request('session.list', { workspaceId, agentId }).catch(() => null)
     if (!listed?.ok) return undefined
@@ -694,7 +731,7 @@ function studioChatControl(
   }
   // A chat another environment holds, as its Studio lists it.
   const there = async (route: string, chatId: string) => {
-    const reached = await core.environmentClients?.clientFor(route)
+    const reached = await clients?.clientFor(route)
     if (!reached) return { ok: false as const, code: 'unavailable', message: UNREACHABLE }
     if (!reached.ok) return { ok: false as const, code: 'unavailable', message: reached.message }
     let rows: StudioWorkspace[]
@@ -704,18 +741,20 @@ function studioChatControl(
       return {
         ok: false as const,
         code: 'unavailable',
-        message: `${reached.name}: ${error instanceof Error ? error.message : String(error)}`,
+        message: refusalThere(route, reached.name, refusalOf(error)),
       }
     }
     const row = rows.find((workspace) => workspace.id === chatId)
     if (!row) return unknownChat(chatId, reached.name)
-    const workspaceRoot = row.folderPath
+    // A paired desktop finds a chat's folder itself, and is never told one
+    // (`keyThere`), so its chat has a key whether or not its folder is listed.
+    const workspaceRoot = row.folderPath ?? (parseEnvironmentRoute(route)?.kind === 'tailnet' ? '' : null)
     const chat: FoundChat = {
       route,
       workspaceId: row.id,
       agents: [...(row.agentIds ?? [])],
       title: row.name || null,
-      keyOf: (agentId) => (workspaceRoot ? { workspaceId: row.id, agentId, workspaceRoot } : null),
+      keyOf: (agentId) => (workspaceRoot === null ? null : { workspaceId: row.id, agentId, workspaceRoot }),
     }
     return { ok: true as const, chat }
   }
@@ -762,10 +801,10 @@ function studioChatControl(
     // it says it holds a call to one (`caller-limit`).
     command: async ({ route, key }, clientId, commandId, command, limit) => {
       if (!route) return hostOf().command(key, clientId, commandId, command, undefined, limit ? { limit } : undefined)
-      return environmentCommand(core.environmentClients, route, key, commandId, command, limit)
+      return environmentCommand(clients, route, key, commandId, command, limit)
     },
     readPage: async ({ route, key }, page) => {
-      if (route) return environmentPage(core.environmentClients, route, key, page)
+      if (route) return environmentPage(clients, route, key, page)
       if (page.before !== undefined) {
         const read = await core.conversations.readConversationPage(key, page.before, page.turns)
         return read.ok

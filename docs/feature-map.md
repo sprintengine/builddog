@@ -296,6 +296,19 @@ the desktop's in `src/main/automation/desktop-gateway-tools.ts`; mutation classe
 `conversation.create`, `.settle` and the rest in `src/main/automation/conversation-tools.ts`.
 Tests: `src/main/automation/conversation-chat-tools.test.ts`, `src/main/automation/conversation-tools.test.ts`.
 
+**Other machines for agents** (`machine.list`): the other machines this computer reaches (paired desktops, SSH
+machines, WSL distributions, chat containers), whether each answers, and the chats on each by address, in
+`src/server/core/machine-tools.ts`. The machines come from the shell's environment registry
+(`SHELL_METHODS.environmentList` in `src/server/desktop/server-methods.ts`, answered in `src/main/app-services.ts`).
+A paired desktop is asked on the connection that the mesh already holds to it
+(`src/server/core/paired-desktop-clients.ts`, over `askStudio` in
+`src/main/automation/tailnet/tailnet-mesh-service.ts`). A guest device is refused it
+(`src/main/automation/tailnet/tailnet-scopes.ts`). Tests: `src/server/core/machine-tools.test.ts`.
+The chat tools reach a chat on any of them by its address: `place` and the calls there in
+`src/server/core/environment-chat-calls.ts`, `studioChatControl` in `src/server/core/studio-gateway.ts`. A paired
+desktop's chat goes over the pairing, held there to the pairing's grant and to the caller's limit. Tests:
+`src/server/core/environment-chat-calls.test.ts`, `src/server/core/studio-gateway-chat-tools.test.ts`.
+
 ## Worktrees
 
 **Worktree pool** (`worktree.lease`, Settings ▸ Worktrees): `src/main/worktree-pool/worktree-pool-service.ts`

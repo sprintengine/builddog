@@ -87,6 +87,7 @@ import type {
   StudioEnvironmentRunAsk,
 } from '../../../packages/studio-protocol/src/environment-access'
 import { createShellEnvironmentClients } from './shell-environment-clients'
+import type { EnvironmentEntry } from '../../shared/environments'
 import { createContainerChatRows } from './container-chat-rows'
 import { createContainerRelay } from './container-relay'
 import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
@@ -464,6 +465,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     environmentRoutes: async (environmentId) => {
       const routes = await rpc.call<unknown>(SHELL_METHODS.environmentRoutes, { environmentId })
       return Array.isArray(routes) ? routes.filter((route): route is string => typeof route === 'string') : []
+    },
+    // The other machines, for `machine.list`: the registry's own list, asked each time.
+    environmentList: async () => {
+      const listed = await rpc.call<unknown>(SHELL_METHODS.environmentList, {})
+      return Array.isArray(listed) ? (listed as EnvironmentEntry[]) : []
     },
     // An agent that starts a chat hears back from it, as one that launches a
     // terminal agent does.

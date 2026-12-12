@@ -172,6 +172,13 @@ export const SHELL_METHODS = {
    */
   environmentRoutes: 'shell.environments.routes',
   /**
+   * `{}` → `EnvironmentEntry[]`: every environment this desktop knows, this
+   * machine first, as its windows read them (`ENVIRONMENT_CHANNELS.list`),
+   * from the same registry. The agents' `machine.list` names the other
+   * machines by it.
+   */
+  environmentList: 'shell.environments.list',
+  /**
    * `{ targetVersion? }` → `StudioUpdateStart`: a client asked this desktop to
    * update itself (`update.start`); the app updater is the shell's.
    */

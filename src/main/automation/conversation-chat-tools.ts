@@ -31,10 +31,11 @@ import { copy } from '../../shared/copy'
 // pieces of work needs it without a person in between.
 //
 // A chat is named by its address or its link, wherever it is: this Studio's
-// own, or one on an SSH machine or a WSL distribution this computer reaches,
-// asked of that environment's Studio (`find`); or, on this machine, by its
-// workspace id. A paired desktop's chat is not reached from here: the server
-// that runs these tools holds no owner connection to a paired desktop.
+// own, or one on an SSH machine, a WSL distribution or a paired desktop this
+// computer reaches, asked of that environment's Studio (`find`); or, on this
+// machine, by its workspace id. A paired desktop is asked over this
+// computer's pairing with it, so it holds each call to what it granted this
+// computer (`src/server/core/environment-chat-calls.ts`).
 //
 // A send goes through the chat's normal send path, the one a paired device's
 // send takes (src/server/core/conversation-host.ts): it resumes a chat at rest, holds
@@ -174,8 +175,9 @@ export function chatRefSchema(): Record<string, unknown> {
       type: 'string',
       description:
         "The chat's address, `<environmentId>:<chatId>`, or its link, `sprintengine://chat/<environmentId>/<chatId>` " +
-        '(what dragging a chat into the composer writes). It may be on this machine or on an SSH machine or WSL ' +
-        'distribution this computer reaches. Give this or `workspaceId`.',
+        '(what dragging a chat into the composer writes). It may be on this machine or on another machine that ' +
+        'this computer reaches: a paired desktop, an SSH machine or a WSL distribution. machine.list gives the ' +
+        'address of every chat on those machines. Give this or `workspaceId`.',
     },
     workspaceId: {
       type: 'string',

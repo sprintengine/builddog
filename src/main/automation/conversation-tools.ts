@@ -351,8 +351,9 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           environment: {
             type: 'string',
             description:
-              'Start the chat on another machine this computer reaches (an SSH machine or a WSL distribution): ' +
-              'its environment id, or the address or link of a chat there, whose environment is taken. ' +
+              'Start the chat on another machine this computer reaches (a paired desktop, an SSH machine or a ' +
+              'WSL distribution): its environment id from machine.list, or the address or link of a chat there, ' +
+              'whose environment is taken. ' +
               '"workspaceId" then names a project there, and "noProject" makes the folder there. Omitted, this machine.',
           },
           noProject: {
