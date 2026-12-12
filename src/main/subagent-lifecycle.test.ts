@@ -80,7 +80,7 @@ test('a sub-agent with background work still running is not put to rest, which w
   h.lifecycle.onSessionIdle({
     sessionId: 'conv-agent-child',
     ...child,
-    backgroundTasks: [{ taskId: 'shell-1', kind: 'shell' }],
+    backgroundTasks: [{ taskId: 'shell-1', kind: 'command' }],
   })
   assert.deepEqual(h.calls, [])
   // Once the work is done, the next time it lets go of its turn it rests.

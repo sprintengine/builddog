@@ -2,6 +2,8 @@ import { expect, test } from 'vitest'
 
 import { sendRecoveringSession, sessionWasLost, steerRecoveringSession, turnWasLost } from './sessionRecovery'
 
+type SendResult = { ok: true } | { ok: false; message: string; code?: string }
+
 const lost = { ok: false as const, code: 'session_not_found', message: 'Conversation session is invalid.' }
 
 test('a send on a session its server no longer holds starts the session again and goes out on that one', async () => {
@@ -88,7 +90,7 @@ test('a view that cannot start a session keeps the refusal it was given', async 
 
 test('a steer that finds its session lost starts the session again and sends the message there as a turn of its own', async () => {
   const sent: string[] = []
-  const result = await steerRecoveringSession({
+  const result = await steerRecoveringSession<SendResult>({
     sessionId: 'conv_old',
     newCommandId: () => 'cmd-1',
     steer: async (sessionId) => {
@@ -108,7 +110,7 @@ test('a steer that finds its session lost starts the session again and sends the
 
 test('a steer that the running turn takes needs no new session', async () => {
   let restarts = 0
-  const result = await steerRecoveringSession({
+  const result = await steerRecoveringSession<SendResult>({
     sessionId: 'conv_live',
     steer: async () => ({ ok: true as const }),
     send: async () => ({ ok: false as const, message: 'never sent' }),
