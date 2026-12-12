@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { accessSync, constants } from 'node:fs'
 import { delimiter, isAbsolute, join, resolve } from 'node:path'
+import type { Options, SpawnedProcess } from '@anthropic-ai/claude-agent-sdk'
 import { cliSpawnTarget } from './cli-child-process'
 
 // Forks a watcher into the group, then becomes the CLI, which keeps the pid,
@@ -30,8 +31,8 @@ const PARENT_DEATH_WATCH_SCRIPT = [
  * so it still fails as not found rather than as a shell's exit code.
  *
  * Windows has no process groups to sweep, and a WSL child is started through
- * `wsl.exe` elsewhere; both are left as they were, but for a Windows batch
- * shim, which is started as `cliSpawnTarget` starts one.
+ * `wsl.exe` elsewhere; both are left as they were, but for the launcher a
+ * Windows package manager wrote, which `cliSpawnTarget` says how to start.
  */
 export function spawnClaudeLocalProcess(
   command: string,
@@ -41,8 +42,6 @@ export function spawnClaudeLocalProcess(
 ): ChildProcess {
   const ownGroup = platform !== 'win32'
   const watched = ownGroup && runnable(command, options)
-  // On Windows an npm batch shim cannot be spawned without the command
-  // processor; it goes the way every other agent CLI's shim does.
   const target = ownGroup
     ? null
     : cliSpawnTarget(command, [...args], { platform, env: options.env, ...(options.cwd ? { cwd: options.cwd } : {}) })
@@ -72,6 +71,22 @@ export function spawnClaudeLocalProcess(
     })
   }
   return child
+}
+
+/**
+ * The SDK option for a query that only asks Claude Code a question (its
+ * models, its commands). The SDK starts such a child itself, which on Windows
+ * fails for a CLI found as a package manager's launcher, so there it is
+ * started as a chat's is. Elsewhere the SDK's own start is left alone.
+ */
+export function claudeProbeSpawn(
+  platform: NodeJS.Platform = process.platform,
+): Pick<Options, 'spawnClaudeCodeProcess'> {
+  if (platform !== 'win32') return {}
+  return {
+    spawnClaudeCodeProcess: ({ command, args, cwd, env, signal }) =>
+      spawnClaudeLocalProcess(command, args, { cwd, env, signal }, platform) as SpawnedProcess,
+  }
 }
 
 // Whether `command` names a file the child could run: a path against the

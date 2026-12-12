@@ -2648,7 +2648,7 @@ export const en = {
       // src/main/providers/cli-child-process.ts
       cliChildProcess: {
         cannotStartSafelyAnArgument: (command: unknown) =>
-          `Cannot start ${command} safely: an argument contains a quote, percent sign or line break.`,
+          `Cannot start ${command} safely: an argument contains a line break.`,
         isABatchFileAndWindows: (command: string, cwd: unknown) =>
           `${command} is a batch file, and Windows cannot start one in ${cwd}: it would run in the Windows folder instead. Set the CLI's command to its .exe in Settings › Agents, or run this chat on its WSL machine.`,
       },
@@ -5787,8 +5787,6 @@ export const en = {
     },
     // src/main/cli-runtime-install.ts
     cliRuntimeInstall: {
-      theProbePrintedNoAnswer: 'The probe printed no answer for this CLI.',
-      theCLICheckTimedOut: (seconds: unknown) => `The CLI check timed out after ${seconds} s.`,
       noPluginManifestFoundFor: (cli: unknown) => `No plugin manifest found for "${cli}".`,
       noAnswer: 'No answer.',
       noLoginShellAnsweredWith: 'No login shell answered with a PATH to look the binary up on.',

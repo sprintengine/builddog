@@ -1,6 +1,6 @@
-// On Windows, CLI detection asks about every native CLI in ONE PowerShell, and
-// about each WSL machine's CLIs in one request to that machine's helper. These
-// cases pin the parse of what the PowerShell prints and the process count.
+// On Windows, CLI detection looks for each of this PC's own CLIs itself, with
+// no shell, and asks about each WSL machine's CLIs in one request to that
+// machine's helper.
 
 import type { ExecutionHostId } from '../shared/execution-host'
 import assert from 'node:assert/strict'
@@ -12,10 +12,9 @@ import { afterAll, beforeAll, beforeEach, test } from 'vitest'
 import type { AgentCli, CliDetectResult, CliRuntimeSettings } from '../shared/electron-api'
 import type { PluginRegistryListEntry } from '../shared/plugin-manifest'
 import { clearCliAvailabilityCache, detectAgentCliAvailability } from './cli-availability'
-import { buildBatchProbeDescriptor, detectCli, detectCliBatch, parseBatchProbeOutput } from './cli-runtime-install'
+import { detectCli, detectCliBatch } from './cli-runtime-install'
 import { createPluginRegistry } from './plugin-registry'
 import { __resetPluginRegistryForTest, __setPluginRegistryForTest } from './plugin-registry-instance'
-import type { RunOutcome, SpawnDescriptor } from './process-run'
 
 let temp = ''
 
@@ -35,79 +34,8 @@ afterAll(() => {
 
 beforeEach(() => clearCliAvailabilityCache())
 
-// What a batch printed for four CLIs, with a banner in front and Windows line
-// endings: found with a version, not found, found but silent past its own
-// deadline, and one the shell never reached.
-const BATCH_FIXTURE = [
-  'Windows PowerShell',
-  '@@SPRINTENGINE_CLI 0',
-  'SPRINTENGINE_PATH:/home/dev/.local/bin/claude',
-  '2.1.4 (Claude Code)',
-  '@@SPRINTENGINE_CLI 1',
-  '@@SPRINTENGINE_NOT_FOUND',
-  '@@SPRINTENGINE_CLI 2',
-  'SPRINTENGINE_PATH:/usr/local/bin/codex',
-  '@@SPRINTENGINE_TIMED_OUT',
-  '@@SPRINTENGINE_CLI 9',
-  'stray output from an index nobody asked for',
-  '',
-].join('\r\n')
-
-test('a batch parse reads found, missing, silent and unanswered CLIs apart', () => {
-  const answers = parseBatchProbeOutput(BATCH_FIXTURE, 4)
-  assert.deepEqual(answers[0], {
-    installed: true,
-    version: '2.1.4 (Claude Code)',
-    resolvedPath: '/home/dev/.local/bin/claude',
-  })
-  assert.deepEqual(answers[1], { installed: false, version: null, resolvedPath: null })
-  assert.deepEqual(answers[2], { installed: true, version: null, resolvedPath: '/usr/local/bin/codex' })
-  assert.ok('error' in answers[3], 'no block is an error, never "not installed"')
-})
-
-test('a batch parse of garbage answers nothing', () => {
-  const answers = parseBatchProbeOutput('wsl: Failed to start the distribution\r\n@@SPRINTENGINE_CLI x\r\n', 2)
-  assert.equal(answers.length, 2)
-  for (const answer of answers) assert.ok('error' in answer)
-})
-
-test('a PowerShell batch reads the same way', () => {
-  const stdout = [
-    '@@SPRINTENGINE_CLI 0',
-    'SPRINTENGINE_PATH:C:\\Users\\dev\\AppData\\Roaming\\npm\\claude.ps1',
-    '2.1.4 (Claude Code)',
-    '',
-    '@@SPRINTENGINE_CLI 1',
-    '@@SPRINTENGINE_NOT_FOUND',
-  ].join('\r\n')
-  const [claude, codex] = parseBatchProbeOutput(stdout, 2)
-  assert.deepEqual(claude, {
-    installed: true,
-    version: '2.1.4 (Claude Code)',
-    resolvedPath: 'C:\\Users\\dev\\AppData\\Roaming\\npm\\claude.ps1',
-  })
-  assert.deepEqual(codex, { installed: false, version: null, resolvedPath: null })
-})
-
-test('the native batch is one encoded PowerShell command', () => {
-  const desc = buildBatchProbeDescriptor({
-    requests: [
-      { binary: 'claude', versionArgs: ['--version'] },
-      { binary: "it's", versionArgs: [] },
-    ],
-  })
-  assert.match(desc.file, /\\WindowsPowerShell\\v1\.0\\powershell\.exe$/u)
-  const script = Buffer.from(desc.args.at(-1) ?? '', 'base64').toString('utf16le')
-  assert.match(script, /@\{ b = 'claude'; a = @\('--version'\) \}/u)
-  assert.match(script, /@\{ b = 'it''s'; a = @\(\) \}/u, 'single quotes are doubled for PowerShell')
-})
-
-function outcome(stdout: string, code = 0): RunOutcome {
-  return { code, stdout, stderr: '', timedOut: false }
-}
-
-test('detectCliBatch starts one process per machine, whatever the CLI count', async () => {
-  const runs: SpawnDescriptor[] = []
+test('detectCliBatch asks each WSL machine once, and looks for this PC’s own CLIs here', async () => {
+  const here: Array<{ cli: AgentCli; platform?: NodeJS.Platform }> = []
   const asked: Array<{ hostId: ExecutionHostId; clis: AgentCli[] }> = []
   const results = await detectCliBatch(
     [
@@ -119,9 +47,9 @@ test('detectCliBatch starts one process per machine, whatever the CLI count', as
     {
       platform: 'win32',
       env: {},
-      run: async (desc) => {
-        runs.push(desc)
-        return outcome('@@SPRINTENGINE_CLI 0\n@@SPRINTENGINE_NOT_FOUND\n')
+      detectHere: async (cli, _runtime, _env, platform) => {
+        here.push({ cli, platform })
+        return { ...found(cli, 'local'), installed: false }
       },
       detectOnHost: async (hostId, group) => {
         asked.push({ hostId, clis: group.map((request) => request.cli) })
@@ -129,8 +57,7 @@ test('detectCliBatch starts one process per machine, whatever the CLI count', as
       },
     },
   )
-  assert.equal(runs.length, 1, 'one PowerShell for the native CLI')
-  assert.match(runs[0].file, /\\WindowsPowerShell\\v1\.0\\powershell\.exe$/u)
+  assert.deepEqual(here, [{ cli: 'cursor', platform: 'win32' }])
   assert.deepEqual(
     asked.sort((a, b) => a.hostId.localeCompare(b.hostId)),
     [
@@ -189,24 +116,23 @@ test('a WSL machine whose helper could not answer reports every CLI there as una
   }
 })
 
-test("the native batch runs Grok's `--version` with its self-updater off, and only a batch with Grok in it", async () => {
-  const envs: NodeJS.ProcessEnv[] = []
-  const env = { PATH: 'C:\\Windows\\System32' }
-  const deps = {
-    platform: 'win32' as NodeJS.Platform,
-    env,
-    run: async (_desc: SpawnDescriptor, runEnv: NodeJS.ProcessEnv) => {
-      envs.push(runEnv)
-      return outcome('')
-    },
-  }
-  await detectCliBatch([{ cli: 'cursor' }, { cli: 'grok' }], deps)
-  await detectCliBatch([{ cli: 'cursor' }], deps)
-  assert.equal(envs[0]?.GROK_DISABLE_AUTOUPDATER, '1')
-  assert.equal(envs[0]?.PATH, 'C:\\Windows\\System32')
-  assert.equal(envs[1]?.GROK_DISABLE_AUTOUPDATER, undefined)
-  assert.deepEqual(env, { PATH: 'C:\\Windows\\System32' }, "the caller's environment is left as it was")
-})
+test.skipIf(process.platform !== 'win32')(
+  'on Windows a CLI is found by its launcher and asked for its version without a shell, Grok with its self-updater off',
+  async () => {
+    // The script its package manager's launcher runs, and that launcher.
+    writeFileSync(join(temp, 'grok.js'), 'console.log("grok 1.0." + process.env.GROK_DISABLE_AUTOUPDATER)\n')
+    writeFileSync(join(temp, 'grok.ps1'), 'exit 1\n')
+    writeFileSync(join(temp, 'grok.cmd'), `@"${process.execPath}" "%~dp0\\grok.js" %*\r\n`)
+    const env = { ...process.env, PATH: temp, GROK_DISABLE_AUTOUPDATER: '0' }
+    const [grok, cursor] = await detectCliBatch([{ cli: 'grok' }, { cli: 'cursor' }], { env })
+    assert.deepEqual(
+      [grok.installed, grok.version, grok.resolvedPath?.toLowerCase()],
+      [true, 'grok 1.0.1', join(temp, 'grok.cmd').toLowerCase()],
+    )
+    assert.deepEqual([cursor.installed, cursor.error], [false, null])
+    assert.equal(env.GROK_DISABLE_AUTOUPDATER, '0')
+  },
+)
 
 test.skipIf(process.platform === 'win32')(
   "Grok's `--version` on this machine runs with its self-updater off, whatever the caller's environment says",

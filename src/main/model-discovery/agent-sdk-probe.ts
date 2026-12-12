@@ -16,6 +16,7 @@ import type { ModelInfo, Options, SDKUserMessage } from '@anthropic-ai/claude-ag
 import type { DiscoveredCliModel } from '../../shared/cli-model-catalog'
 import { defaultProbeEnv } from '../cli-runtime-install'
 import { stripAnthropicAuthEnv } from '../providers/claude-agent-provider'
+import { claudeProbeSpawn } from '../providers/claude-local-process'
 import { CliModelProbeError, type CliModelProbeContext } from './probe-types'
 import { copy } from '../../shared/copy'
 
@@ -115,6 +116,7 @@ export async function probeAgentSdkModels(
         tools: [],
         settingSources: [],
         pathToClaudeCodeExecutable: context.binary,
+        ...claudeProbeSpawn(),
         env: probeEnv((deps.env ?? defaultEnv)()),
         abortController: abort,
       },

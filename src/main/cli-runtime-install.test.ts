@@ -45,17 +45,9 @@ test('cli-runtime-install', async () => {
     assert.match(wslProbe.stdin ?? '', /^exec bash -l <</u)
     assert.ok(wslProbe.stdin?.includes("command -v 'claude'"), wslProbe.stdin ?? '')
 
-    // Windows probe is PowerShell + Get-Command.
-    const winProbe = buildProbeDescriptor({ binary: 'claude', versionArgs: ['--version'], target: 'win32' })
-    assert.match(winProbe.file, /\\WindowsPowerShell\\v1\.0\\powershell\.exe$/u)
-    assert.match(winProbe.args.join(' '), /Get-Command 'claude'/)
-    assert.match(winProbe.args.join(' '), /exit 3/)
-
     // Exists descriptor never invokes the binary, only resolves it.
     const posixExists = buildExistsDescriptor({ binary: 'npm', target: 'linux' })
     assert.match(posixExists.args[1], /command -v 'npm' >\/dev\/null 2>&1 \|\| exit 3/)
-    const winExists = buildExistsDescriptor({ binary: 'npm', target: 'win32' })
-    assert.match(winExists.args.join(' '), /Get-Command 'npm' -ErrorAction SilentlyContinue/)
 
     // Install descriptor passes the command verbatim into the host shell.
     const posixInstall = buildInstallDescriptor({

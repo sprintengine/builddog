@@ -37,8 +37,8 @@ import type { AgentFailure } from '../../packages/conversation-protocol/src/fail
 import { forgetSharedGhLocation } from './github/gh'
 import { access, constants as fsConstants } from 'node:fs/promises'
 import { cliProbeEnv } from './cli-probe-env'
-import { windowsPowerShellPath } from './command-on-path'
-import { windowsLaunchablePath } from './providers/cli-child-process'
+import { resolveWindowsCommand, windowsPowerShellPath } from './command-on-path'
+import { cliSpawnTarget } from './providers/cli-child-process'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
 import { copy } from '../shared/copy'
 
@@ -77,7 +77,9 @@ function runtimeHostId(runtime: Partial<CliRuntimeSettings> | undefined): Execut
   return isWslHostId(hostId) ? hostId : LOCAL_HOST_ID
 }
 
-function isPosixTarget(target: PluginInstallPlatform): boolean {
+type PosixTarget = Exclude<PluginInstallPlatform, 'win32'>
+
+function isPosixTarget(target: PluginInstallPlatform): target is PosixTarget {
   return target === 'darwin' || target === 'linux' || target === 'wsl'
 }
 
@@ -111,53 +113,35 @@ function shellDescriptorForScript(
 }
 
 // Builds a script that prints the resolved path and version, or exits
-// NOT_FOUND_EXIT when the binary is not on PATH.
+// NOT_FOUND_EXIT when the binary is not on PATH. Windows needs no shell for it
+// (see runWindowsVersionProbe).
 export function buildProbeDescriptor(input: {
   binary: string
   versionArgs: string[]
-  target: PluginInstallPlatform
+  target: PosixTarget
   distro?: string | null
 }): SpawnDescriptor {
   const { binary, versionArgs, target, distro } = input
-  if (isPosixTarget(target)) {
-    const bin = posixSingleQuote(binary)
-    const versionPart = versionArgs.map(posixSingleQuote).join(' ')
-    const script = [
-      `command -v ${bin} >/dev/null 2>&1 || exit ${NOT_FOUND_EXIT}`,
-      `printf '${PATH_SENTINEL}%s\\n' "$(command -v ${bin})"`,
-      `${bin} ${versionPart} 2>&1 || true`,
-    ].join('\n')
-    return shellDescriptorForScript(target, script, distro)
-  }
-  const bin = powerShellSingleQuoted(binary)
-  const versionPart = versionArgs.map(powerShellSingleQuoted).join(' ')
+  const bin = posixSingleQuote(binary)
+  const versionPart = versionArgs.map(posixSingleQuote).join(' ')
   const script = [
-    `$ErrorActionPreference='SilentlyContinue'`,
-    `$c = Get-Command ${bin}`,
-    `if (-not $c) { exit ${NOT_FOUND_EXIT} }`,
-    `'${PATH_SENTINEL}' + $c.Source`,
-    `& ${bin} ${versionPart} 2>&1`,
+    `command -v ${bin} >/dev/null 2>&1 || exit ${NOT_FOUND_EXIT}`,
+    `printf '${PATH_SENTINEL}%s\\n' "$(command -v ${bin})"`,
+    `${bin} ${versionPart} 2>&1 || true`,
   ].join('\n')
-  return shellDescriptorForScript(target, script)
+  return shellDescriptorForScript(target, script, distro)
 }
 
 // Builds a script that exits NOT_FOUND_EXIT when a prerequisite binary (npm,
 // brew, curl, …) is absent, without invoking it.
 export function buildExistsDescriptor(input: {
   binary: string
-  target: PluginInstallPlatform
+  target: PosixTarget
   distro?: string | null
 }): SpawnDescriptor {
   const { binary, target, distro } = input
-  if (isPosixTarget(target)) {
-    const bin = posixSingleQuote(binary)
-    return shellDescriptorForScript(target, `command -v ${bin} >/dev/null 2>&1 || exit ${NOT_FOUND_EXIT}`, distro)
-  }
-  const bin = powerShellSingleQuoted(binary)
-  return shellDescriptorForScript(
-    target,
-    `if (-not (Get-Command ${bin} -ErrorAction SilentlyContinue)) { exit ${NOT_FOUND_EXIT} }`,
-  )
+  const bin = posixSingleQuote(binary)
+  return shellDescriptorForScript(target, `command -v ${bin} >/dev/null 2>&1 || exit ${NOT_FOUND_EXIT}`, distro)
 }
 
 // Builds the descriptor that runs an install method's command verbatim in the
@@ -302,35 +286,42 @@ async function runHostVersionProbe(input: {
   return { parsed, inconclusive: false }
 }
 
-// Windows and WSL: the shell probe, unchanged: `command -v` inside WSL's login
-// bash, or `Get-Command` in PowerShell.
-async function runShellVersionProbe(input: {
+// This PC natively: the same two steps as macOS and Linux, with the lookup
+// Windows makes. No shell is asked, so nothing can name a file that only a
+// shell can run, and an absent CLI costs no process.
+async function runWindowsVersionProbe(input: {
   binary: string
   versionArgs: string[]
-  target: PluginInstallPlatform
   env: NodeJS.ProcessEnv
 }): Promise<ProbeVerdict> {
-  const { binary, versionArgs, target, env } = input
+  const { binary, versionArgs, env } = input
+  const resolvedPath = await resolveWindowsCommand(binary, env)
+  if (!resolvedPath) {
+    return { parsed: { installed: false, version: null, resolvedPath: null }, inconclusive: false }
+  }
   const outcome = await runDescriptor(
-    buildProbeDescriptor({ binary, versionArgs, target }),
+    cliSpawnTarget(resolvedPath, versionArgs, { platform: 'win32', env }),
     undefined,
     env,
     PROBE_TIMEOUT_MS,
   )
-  return { parsed: parseProbeOutput(outcome.code, outcome.stdout), inconclusive: outcome.timedOut }
+  // Found, whatever `--version` did, as on macOS and Linux.
+  const printed = outcome.spawnFailed || outcome.timedOut ? '' : `${outcome.stdout}\n${outcome.stderr}`
+  return { parsed: parseProbeOutput(0, `${PATH_SENTINEL}${resolvedPath}\n${printed}`), inconclusive: false }
 }
 
 function isHostPosixTarget(target: PluginInstallPlatform): boolean {
   return target === 'darwin' || target === 'linux'
 }
 
+// A CLI of this machine's own. A WSL machine is asked through its helper.
 async function runVersionProbe(input: {
   binary: string
   versionArgs: string[]
   target: PluginInstallPlatform
   env: NodeJS.ProcessEnv
 }): Promise<ProbeVerdict> {
-  return isHostPosixTarget(input.target) ? runHostVersionProbe(input) : runShellVersionProbe(input)
+  return input.target === 'win32' ? runWindowsVersionProbe(input) : runHostVersionProbe(input)
 }
 
 // PATH augmentation matching what terminal launches get (the managed runtime
@@ -339,28 +330,24 @@ export function defaultProbeEnv(): NodeJS.ProcessEnv {
   return managedInstallEnv() ?? stringProcessEnv()
 }
 
-// Runs an installed CLI with fixed arguments through the same host shell the
-// version probe uses (login bash on POSIX, PowerShell on Windows, wsl.exe for a
-// WSL runtime), so a command that detection found is the command that runs.
-// POSIX `exec`s the binary so the deadline's kill reaches the CLI itself rather
-// than only the shell wrapped around it; PowerShell hands the CLI's own exit
-// code back. Model discovery is the caller: `codex debug models` and siblings.
+// Runs an installed CLI with fixed arguments through a login bash, as the
+// version probe finds it. It `exec`s the binary so the deadline's kill reaches
+// the CLI itself rather than only the shell wrapped around it.
 export function buildCommandDescriptor(input: {
   binary: string
   args: string[]
-  target: PluginInstallPlatform
+  target: PosixTarget
   distro?: string | null
 }): SpawnDescriptor {
   const { binary, args, target, distro } = input
-  if (isPosixTarget(target)) {
-    return shellDescriptorForScript(target, `exec ${[binary, ...args].map(posixSingleQuote).join(' ')}`, distro)
-  }
-  const argv = [binary, ...args].map(powerShellSingleQuoted).join(' ')
-  return shellDescriptorForScript(target, `& ${argv}\nexit $LASTEXITCODE`)
+  return shellDescriptorForScript(target, `exec ${[binary, ...args].map(posixSingleQuote).join(' ')}`, distro)
 }
 
 export type CliCommandOutcome = RunOutcome
 
+// Runs an installed CLI with fixed arguments the way detection found it, so
+// the command that was found is the command that runs. Model discovery is the
+// caller: `codex debug models` and siblings.
 export async function runCliCommand(input: {
   binary: string
   args: string[]
@@ -383,10 +370,16 @@ export async function runCliCommand(input: {
         timeoutMs: input.timeoutMs,
       })
   }
+  const env = { ...(input.env ?? defaultProbeEnv()), ...input.setEnv }
+  if (target === 'win32') {
+    const found = await resolveWindowsCommand(input.binary, env)
+    if (!found) return { code: NOT_FOUND_EXIT, stdout: '', stderr: '', timedOut: false, spawnFailed: true }
+    return runDescriptor(cliSpawnTarget(found, input.args, { platform: 'win32', env }), undefined, env, input.timeoutMs)
+  }
   return runDescriptor(
     buildCommandDescriptor({ binary: input.binary, args: input.args, target }),
     undefined,
-    { ...(input.env ?? defaultProbeEnv()), ...input.setEnv },
+    env,
     input.timeoutMs,
   )
 }
@@ -433,125 +426,19 @@ export async function probeBinaryVersion(
   }
 }
 
-// ── Batched detection (Windows and WSL) ─────────────────────────────────────
+// ── Batched detection (WSL) ─────────────────────────────────────────────────
 //
-// On Windows every probe is a `powershell.exe`, a second or more to start, and
-// the registry holds around ten CLIs. Probing them one process each cost ten
-// such starts per refresh. A batch asks about every CLI in ONE PowerShell, the
-// CLIs' `--version` calls side by side inside it, each with its own deadline,
-// so one slow CLI costs its own answer and not everyone's.
-//
-// A WSL machine asks its helper instead (`WslHost.detectClis`), which walks the
-// person's login PATH without a shell and runs `--version` only for a binary
-// that changed since it last asked.
+// A WSL machine is asked about all of its CLIs in one request to its helper
+// (`WslHost.detectClis`), which walks the person's login PATH without a shell
+// and runs `--version` only for a binary that changed since it last asked.
 
-const BATCH_BLOCK_MARKER = '@@SPRINTENGINE_CLI '
-const BATCH_NOT_FOUND = '@@SPRINTENGINE_NOT_FOUND'
-const BATCH_TIMED_OUT = '@@SPRINTENGINE_TIMED_OUT'
-// Each CLI's `--version` inside the batch.
-export const BATCH_PER_CLI_TIMEOUT_MS = 8_000
-// The whole batch: a login shell or PowerShell start, then the slowest CLI.
-const BATCH_TIMEOUT_MS = 25_000
-
-export type BatchProbeRequest = { binary: string; versionArgs: string[] }
-export type BatchProbeAnswer = ReturnType<typeof parseProbeOutput> | { error: string }
-
-function powerShellBatchProbeScript(requests: readonly BatchProbeRequest[], perCliTimeoutMs: number): string {
-  const list = requests
-    .map(
-      (request) =>
-        `@{ b = ${powerShellSingleQuoted(request.binary)}; a = @(${request.versionArgs.map(powerShellSingleQuoted).join(', ')}) }`,
-    )
-    .join(', ')
-  return [
-    `$ErrorActionPreference = 'SilentlyContinue'`,
-    `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`,
-    `$requests = @(${list})`,
-    // Every found CLI's `--version` starts in its own runspace inside this one
-    // process, so they run side by side and each can be abandoned alone.
-    `$jobs = @()`,
-    `foreach ($r in $requests) {`,
-    `  $c = Get-Command $r.b | Select-Object -First 1`,
-    `  if (-not $c) { $jobs += ,@{ found = $false }; continue }`,
-    `  $ps = [PowerShell]::Create()`,
-    `  [void]$ps.AddScript({ param($b, $a) & $b @a 2>&1 | Out-String -Width 4096 }).AddArgument($r.b).AddArgument($r.a)`,
-    `  $jobs += ,@{ found = $true; source = $c.Source; ps = $ps; handle = $ps.BeginInvoke() }`,
-    `}`,
-    `$deadline = [DateTime]::UtcNow.AddMilliseconds(${perCliTimeoutMs})`,
-    `for ($i = 0; $i -lt $jobs.Count; $i++) {`,
-    `  '${BATCH_BLOCK_MARKER}' + $i`,
-    `  $j = $jobs[$i]`,
-    `  if (-not $j.found) { '${BATCH_NOT_FOUND}'; continue }`,
-    `  '${PATH_SENTINEL}' + $j.source`,
-    `  $left = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)`,
-    `  if ($j.handle.AsyncWaitHandle.WaitOne($left)) { try { $j.ps.EndInvoke($j.handle) } catch {} }`,
-    `  else { '${BATCH_TIMED_OUT}'; [void]$j.ps.BeginStop($null, $null) }`,
-    `}`,
-    `exit 0`,
-  ].join('\n')
-}
-
-/** One PowerShell that probes every request; read by `parseBatchProbeOutput`. */
-export function buildBatchProbeDescriptor(input: {
-  requests: readonly BatchProbeRequest[]
-  perCliTimeoutMs?: number
-}): SpawnDescriptor {
-  const script = powerShellBatchProbeScript(input.requests, input.perCliTimeoutMs ?? BATCH_PER_CLI_TIMEOUT_MS)
-  return {
-    file: windowsPowerShellPath(),
-    args: [
-      '-NoProfile',
-      '-NonInteractive',
-      '-ExecutionPolicy',
-      // not-copy: a PowerShell argument.
-      'Bypass',
-      '-EncodedCommand',
-      Buffer.from(script, 'utf16le').toString('base64'),
-    ],
-  }
-}
-
-/**
- * A batch's output as one answer per request, in request order. Anything
- * before the first block (a login banner) is ignored. A request with no block
- * — the shell died part way, or printed something else — is an error, never
- * "not installed": only a probe that ran says a CLI is absent.
- */
-export function parseBatchProbeOutput(stdout: string, count: number): BatchProbeAnswer[] {
-  const blocks = new Map<number, string[]>()
-  let current: string[] | null = null
-  for (const rawLine of stdout.split(/\r?\n/)) {
-    const line = rawLine.trim()
-    if (line.startsWith(BATCH_BLOCK_MARKER)) {
-      const index = Number(line.slice(BATCH_BLOCK_MARKER.length).trim())
-      current = Number.isInteger(index) && index >= 0 && index < count ? [] : null
-      if (current) blocks.set(index, current)
-      continue
-    }
-    current?.push(line)
-  }
-  const answers: BatchProbeAnswer[] = []
-  for (let index = 0; index < count; index += 1) {
-    const lines = blocks.get(index)
-    if (!lines) {
-      answers.push({ error: copy.main.cliRuntimeInstall.theProbePrintedNoAnswer })
-      continue
-    }
-    if (lines.includes(BATCH_NOT_FOUND)) {
-      answers.push(parseProbeOutput(NOT_FOUND_EXIT, ''))
-      continue
-    }
-    // A CLI whose `--version` hit its own deadline was still found: installed,
-    // with whatever version it printed before, if any.
-    answers.push(parseProbeOutput(0, lines.filter((line) => line !== BATCH_TIMED_OUT).join('\n')))
-  }
-  return answers
-}
+type ProbeAnswer = ReturnType<typeof parseProbeOutput> | { error: string }
 
 export type DetectCliBatchDeps = {
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
-  run?: (desc: SpawnDescriptor, env: NodeJS.ProcessEnv, timeoutMs: number) => Promise<RunOutcome>
+  /** This machine's own detection of one CLI; absent is the real probe. */
+  detectHere?: typeof detectCliHere
   /** A WSL machine's own detection (its Studio server's); absent is the host registry's. */
   detectOnHost?: (
     hostId: ExecutionHostId,
@@ -567,14 +454,7 @@ export type DetectCliBatchDeps = {
   force?: boolean
 }
 
-type BatchItem = { index: number; binary: string; versionArgs: string[] }
-
-function detectResult(
-  cli: AgentCli,
-  binary: string,
-  hostId: ExecutionHostId,
-  answer: BatchProbeAnswer,
-): CliDetectResult {
+function detectResult(cli: AgentCli, binary: string, hostId: ExecutionHostId, answer: ProbeAnswer): CliDetectResult {
   if ('error' in answer) {
     return { cli, binary, installed: false, version: null, resolvedPath: null, hostId, error: answer.error }
   }
@@ -589,38 +469,9 @@ function detectResult(
   }
 }
 
-async function runBatchGroup(
-  items: readonly BatchItem[],
-  deps: DetectCliBatchDeps,
-  env: NodeJS.ProcessEnv,
-): Promise<BatchProbeAnswer[]> {
-  const run =
-    deps.run ??
-    ((desc: SpawnDescriptor, runEnv: NodeJS.ProcessEnv, timeoutMs: number) =>
-      runDescriptor(desc, undefined, runEnv, timeoutMs))
-  try {
-    const outcome = await run(buildBatchProbeDescriptor({ requests: items }), env, BATCH_TIMEOUT_MS)
-    if (outcome.timedOut) {
-      return items.map(() => ({ error: copy.main.cliRuntimeInstall.theCLICheckTimedOut(BATCH_TIMEOUT_MS / 1000) }))
-    }
-    const answers = parseBatchProbeOutput(outcome.stdout, items.length)
-    if (outcome.code !== 0 && answers.every((answer) => 'error' in answer)) {
-      // PowerShell itself failed. Its reason is the first line it printed.
-      const detail = outcome.stderr.trim().split(/\r?\n/)[0] ?? ''
-      return items.map(() => ({ error: `The CLI check exited with code ${outcome.code}. ${detail}`.trim() }))
-    }
-    return answers
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    return items.map(() => ({ error: message }))
-  }
-}
-
 /**
- * `detectCli` for many CLIs at once. On Windows, this PC natively is one
- * PowerShell whatever the count, and each WSL machine is one request to its
- * helper; on macOS and Linux each CLI keeps its own probe, which has the
- * interactive-shell fallback a batch does not.
+ * `detectCli` for many CLIs at once: each WSL machine is one request to its
+ * helper, and each CLI of this machine is its own probe.
  */
 export async function detectCliBatch(
   requests: ReadonlyArray<{ cli: AgentCli; runtime?: Partial<CliRuntimeSettings> }>,
@@ -628,9 +479,8 @@ export async function detectCliBatch(
 ): Promise<CliDetectResult[]> {
   const platform = deps.platform ?? process.platform
   const results: CliDetectResult[] = []
-  const windows: BatchItem[] = []
   const wsl = new Map<ExecutionHostId, number[]>()
-  const posix: number[] = []
+  const here: number[] = []
   requests.forEach(({ cli, runtime }, index) => {
     const manifest = getPluginManifest(cli)
     const hostId = runtimeHostId(runtime)
@@ -645,24 +495,9 @@ export async function detectCliBatch(
       wsl.set(hostId, [...(wsl.get(hostId) ?? []), index])
       return
     }
-    if (target !== 'win32') {
-      posix.push(index)
-      return
-    }
-    windows.push({
-      index,
-      binary: resolveBinary(manifest, runtime),
-      versionArgs: manifest.detect?.versionArgs ?? ['--version'],
-    })
+    here.push(index)
   })
 
-  const env = deps.env ?? defaultProbeEnv()
-  // One PowerShell runs every native CLI's `--version`, so it carries what
-  // each of them is checked with; each variable is read by its own CLI alone.
-  const windowsEnv: NodeJS.ProcessEnv = {
-    ...env,
-    ...Object.fromEntries(windows.flatMap((item) => Object.entries(cliProbeEnv(requests[item.index].cli)))),
-  }
   const force = deps.force === true
   const detectOnHost =
     deps.detectOnHost ??
@@ -672,24 +507,14 @@ export async function detectCliBatch(
       options: { force: boolean },
     ) => hostRegistry().get(hostId).detectClis(group, options))
   await Promise.all([
-    ...posix.map(async (index) => {
-      results[index] = await detectCli(requests[index].cli, requests[index].runtime, deps.env)
+    ...here.map(async (index) => {
+      results[index] = await (deps.detectHere ?? detectCliHere)(
+        requests[index].cli,
+        requests[index].runtime,
+        deps.env,
+        platform,
+      )
     }),
-    ...(windows.length > 0
-      ? [
-          (async () => {
-            const answers = await runBatchGroup(windows, deps, windowsEnv)
-            windows.forEach((item, position) => {
-              results[item.index] = detectResult(
-                requests[item.index].cli,
-                item.binary,
-                LOCAL_HOST_ID,
-                answers[position],
-              )
-            })
-          })(),
-        ]
-      : []),
     ...[...wsl].map(async ([hostId, indexes]) => {
       let answers: CliDetectResult[]
       try {
@@ -755,6 +580,22 @@ export async function detectCli(
   env?: NodeJS.ProcessEnv,
   options: { force?: boolean } = {},
 ): Promise<CliDetectResult> {
+  const target = resolveInstallPlatform(process.platform, runtimeHostId(runtime))
+  if (target !== 'wsl') return detectCliHere(cli, runtime, env)
+  const [result] = await detectCliBatch([{ cli, runtime }], {
+    ...(env ? { env } : {}),
+    ...(options.force ? { force: true } : {}),
+  })
+  return result
+}
+
+/** One CLI of this machine's own: found on its PATH, and asked for its version. */
+async function detectCliHere(
+  cli: AgentCli,
+  runtime?: Partial<CliRuntimeSettings>,
+  env?: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
+): Promise<CliDetectResult> {
   const manifest = getPluginManifest(cli)
   const hostId = runtimeHostId(runtime)
   if (!manifest) {
@@ -769,16 +610,7 @@ export async function detectCli(
     }
   }
   const binary = resolveBinary(manifest, runtime)
-  const target = resolveInstallPlatform(process.platform, hostId)
-  // On Windows a single CLI goes through the batch too, so every probe there
-  // is built, run and read one way.
-  if (target === 'wsl' || target === 'win32') {
-    const [result] = await detectCliBatch([{ cli, runtime }], {
-      ...(env ? { env } : {}),
-      ...(options.force ? { force: true } : {}),
-    })
-    return result
-  }
+  const target = resolveInstallPlatform(platform, hostId)
   const versionArgs = manifest.detect?.versionArgs ?? ['--version']
   try {
     // An explicit caller env still wins over the default probe PATH.
@@ -839,11 +671,11 @@ export type CliExecutableResolver = {
  * Where each CLI a chat starts lives, looked up once per CLI, machine and
  * command override rather than before every process start. A chat's child is
  * started on its first turn and again after every idle reap, suspend, preset
- * or mode change and command probe; a full detection there ran the CLI (or a
- * PowerShell probe) only to print a version nobody reads, which put a second
- * process on the critical path of every respawn. A remembered path that is no
- * longer an executable file is looked up again, and an install, an update or
- * a forced availability refresh forgets every path.
+ * or mode change and command probe; a full detection there ran the CLI only to
+ * print a version nobody reads, which put a second process on the critical
+ * path of every respawn. A remembered path that is no longer an executable
+ * file is looked up again, and an install, an update or a forced availability
+ * refresh forgets every path.
  */
 export function createCliExecutableResolver(deps: {
   lookup(cli: AgentCli, runtime?: Partial<CliRuntimeSettings>): Promise<CliExecutableLookup>
@@ -897,11 +729,11 @@ const cliExecutables = createCliExecutableResolver({
         error: path || loginPath !== null ? null : copy.main.cliRuntimeInstall.noLoginShellAnsweredWith,
       }
     }
+    if (target === 'win32') {
+      return { path: await resolveWindowsCommand(resolveBinary(manifest, runtime), defaultProbeEnv()), error: null }
+    }
     const detection = await detectCli(cli, runtime)
-    const path = detection.installed ? detection.resolvedPath : null
-    // PowerShell names an npm install's `.ps1` launcher first, which no chat
-    // can be started from; see windowsLaunchablePath.
-    return { path: path && target === 'win32' ? windowsLaunchablePath(path) : path, error: detection.error }
+    return { path: detection.installed ? detection.resolvedPath : null, error: detection.error }
   },
   async stillThere(path, runtime) {
     if (resolveInstallPlatform(process.platform, runtimeHostId(runtime)) === 'wsl') return null
@@ -931,6 +763,7 @@ async function prerequisiteAvailable(
   distro: string | null,
 ): Promise<boolean> {
   try {
+    if (target === 'win32') return (await resolveWindowsCommand(requires, process.env)) !== null
     const outcome = await runDescriptor(buildExistsDescriptor({ binary: requires, target, distro }))
     return outcome.code !== NOT_FOUND_EXIT
   } catch {
