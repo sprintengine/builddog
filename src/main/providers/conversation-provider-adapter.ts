@@ -20,8 +20,12 @@ export type ConversationProviderSideQuestionInput = {
   signal: AbortSignal
 }
 
-/** How far `disposeChildProcess` goes; see ConversationProviderAdapter. */
-export type ConversationDisposeOptions = { force?: boolean }
+/** Why a session's child process is ended, for the line that the log keeps about each end. */
+export type ConversationChildEndReason =
+  'idle' | 'rest' | 'setting-changed' | 'session-stopped' | 'shutdown' | 'revert' | 'start-failed'
+
+/** How far `disposeChildProcess` goes, and why; see ConversationProviderAdapter. */
+export type ConversationDisposeOptions = { force?: boolean; reason?: ConversationChildEndReason }
 
 export type ConversationProviderEventStream =
   | ConversationEvent[]
@@ -71,7 +75,10 @@ export type ConversationProviderAdapter = {
   sendTurn(input: MockAdapterTurnInput): ConversationProviderEventStream
   resolveApproval(input: MockAdapterApprovalInput): ConversationProviderEventStream
   interrupt(input: MockAdapterSessionInput): ConversationProviderEventStream
-  stopSession(input: MockAdapterSessionInput): ConversationProviderEventStream
+  stopSession(
+    input: MockAdapterSessionInput,
+    options?: { reason?: ConversationChildEndReason },
+  ): ConversationProviderEventStream
   // Live permission-preset change on a running session. An adapter that owns a
   // provider session with its own permission mode implements this: it pushes the
   // new mode into the live session so the next tool call honors it, and records

@@ -73,6 +73,21 @@ test('a sub-agent ends with its first turn, and rests once the turn has let go',
   assert.deepEqual(h.calls, ['rest conv-agent-child'])
 })
 
+test('a sub-agent with background work still running is not put to rest, which would end that work', () => {
+  const h = harness()
+  h.lifecycle.onConversationEvent(event('turn_completed', child))
+  h.lifecycle.onSessionIdle({ sessionId: 'conv-agent-child', ...child, backgroundAgents: 1 })
+  h.lifecycle.onSessionIdle({
+    sessionId: 'conv-agent-child',
+    ...child,
+    backgroundTasks: [{ taskId: 'shell-1', kind: 'shell' }],
+  })
+  assert.deepEqual(h.calls, [])
+  // Once the work is done, the next time it lets go of its turn it rests.
+  h.lifecycle.onSessionIdle({ sessionId: 'conv-agent-child', ...child })
+  assert.deepEqual(h.calls, ['rest conv-agent-child'])
+})
+
 test("a failed turn keeps the provider's words, and an interrupted one reads as stopped", () => {
   const failed = harness()
   failed.lifecycle.onConversationEvent(event('turn_failed', child, { message: 'Usage limit reached.' }))

@@ -158,6 +158,7 @@ import type {
   MockAdapterSteerInput,
   MockAdapterTurnInput,
   ConversationProviderSteerResult,
+  ConversationChildEndReason,
   ConversationDisposeOptions,
   ConversationProviderSideQuestionInput,
   ConversationToolHooks,
@@ -280,6 +281,27 @@ type ActiveTurn = {
   queue: PushStream<ConversationEvent>
 }
 
+// Why a child ended, for the line that the log keeps about it: what the
+// runtime asks for, and what the adapter decides on its own.
+type ChildEndReason =
+  ConversationChildEndReason | 'runtime-asked' | 'stop-unanswered' | 'rewind' | 'handoff' | 'cli-exited'
+
+// not-copy-block: these words go only to the server's log, which no window shows.
+const CHILD_END_WORDS: Record<ChildEndReason, string> = {
+  idle: 'it was idle',
+  rest: 'the chat was put to rest',
+  'setting-changed': 'a setting changed',
+  'session-stopped': 'the session was stopped',
+  shutdown: 'the server is shutting down',
+  revert: "the chat's files were reverted",
+  'start-failed': 'the session did not start',
+  'runtime-asked': 'the runtime asked',
+  'stop-unanswered': 'it did not answer a stop',
+  rewind: 'the chat was rewound',
+  handoff: 'the chat was handed off',
+  'cli-exited': 'the CLI exited by itself',
+}
+
 type SessionState = {
   sessionId: string
   workspaceId: string
@@ -339,6 +361,8 @@ type SessionState = {
   inputQueue: PushStream<SDKUserMessage> | null
   abort: AbortController | null
   childPid: number | null
+  // How the live child exited, once it has: read when the CLI ends by itself.
+  childExit: { code: number | null; signal: NodeJS.Signals | null } | null
   spawnedAt: number | null
   turn: ActiveTurn | null
   // Claude Code can hold several permission callbacks open at once (parallel
@@ -746,7 +770,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const query = state.query
     if (!query) return
     void acknowledged.then((answered) => {
-      if (!answered && state.query === query) disposeChild(state)
+      if (!answered && state.query === query) disposeChild(state, 'stop-unanswered')
     })
   }
 
@@ -764,8 +788,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     }
   }
 
-  function disposeChild(state: SessionState): boolean {
+  function disposeChild(state: SessionState, reason: ChildEndReason): boolean {
     const hadChild = state.query !== null
+    if (hadChild) logChildEnd(state, reason)
     stopTrackedSubagents(state)
     stopTrackedTasks(state)
     stopTrackedWorkflows(state)
@@ -796,6 +821,27 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     if (state.projectCommands) removeSkillPlugin(state.projectCommands.dir)
     state.projectCommands = null
     return hadChild
+  }
+
+  // One line in the log each time a child ends, with why and with the
+  // background work that ended with it, so that a loss of that work can be
+  // traced to its cause. It carries no message content, prompts or paths.
+  function logChildEnd(state: SessionState, reason: ChildEndReason): void {
+    let agents = 0
+    for (const agent of state.subagents.values()) if (agent.background) agents++
+    let shells = 0
+    for (const tracked of state.tasks.values()) if (tracked.background) shells++
+    // not-copy: this goes only to the server's log, which no window shows.
+    const exit =
+      reason !== 'cli-exited'
+        ? ''
+        : state.childExit
+          ? ` with exit code ${state.childExit.code ?? 'none'} and signal ${state.childExit.signal ?? 'none'}`
+          : ' before its exit code was known'
+    console.info(
+      `[claude-agent] The agent process of session ${state.sessionId} ended because ${CHILD_END_WORDS[reason]}${exit}. ` +
+        `${agents} background agents and ${shells} background shells or monitors were running in it.`,
+    )
   }
 
   // Background agents run inside the child: when it goes, they go with it. Say
@@ -916,7 +962,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     })
     if (state.query !== query) return
     if (!moved) {
-      disposeChild(state)
+      disposeChild(state, 'setting-changed')
       return
     }
     if (target !== undefined) {
@@ -968,7 +1014,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         // runs a session of its own nobody recorded. The next send starts a
         // child on the session as it was.
         if (forking && message.type === 'result' && state.resumeAt === null) {
-          disposeChild(state)
+          disposeChild(state, 'rewind')
           return
         }
       }
@@ -998,7 +1044,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
             }),
           ])
         }
-        disposeChild(state)
+        disposeChild(state, 'cli-exited')
         state.onChildExited?.()
       }
     }
@@ -1113,7 +1159,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // session, so the conversation continues rather than restarting.
     // One with background work in it was moved instead, or replaced, by
     // reconcilePresetWhileBusy before the turn came here.
-    if (state.query && !childHonorsPreset(state) && !backgroundWorkRunning(state)) disposeChild(state)
+    if (state.query && !childHonorsPreset(state) && !backgroundWorkRunning(state))
+      disposeChild(state, 'setting-changed')
     // A child still registering its servers is not ready for a message yet.
     if (state.query) return state.spawning ?? Promise.resolve()
     // Two callers racing past the check above would each stage a plugin folder
@@ -1493,7 +1540,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         return
       }
     }
-    disposeChild(state)
+    disposeChild(state, 'setting-changed')
   }
 
   // The SDK would put these on the child's command line, one `--mcp-config`
@@ -1615,7 +1662,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     if (state.query !== query) return
     if (moved) state.cliMode = target ?? 'default'
     else if (!backgroundWorkRunning(state)) {
-      disposeChild(state)
+      disposeChild(state, 'setting-changed')
       await ensureQuery(state)
     }
   }
@@ -1652,7 +1699,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       }
     }
     if (backgroundWorkRunning(state)) waiting.push(copy.main.providers.claudeAgentProvider.theProjectsChangedCommands)
-    else disposeChild(state)
+    else disposeChild(state, 'setting-changed')
   }
 
   // Move the live child to another chat mode over the control channel rather
@@ -1892,6 +1939,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         inputQueue: null,
         abort: null,
         childPid: null,
+        childExit: null,
         spawnedAt: null,
         turn: null,
         pendingPermissions: new Map(),
@@ -1968,7 +2016,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           } else if (backgroundWorkRunning(state)) {
             waiting.push(copy.main.providers.claudeAgentProvider.theNewEffort)
           } else {
-            disposeChild(state)
+            disposeChild(state, 'setting-changed')
             state.reasoningEffort = input.reasoningEffort
           }
         }
@@ -1980,7 +2028,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           else if (nextMode === 'default' && backgroundWorkRunning(state))
             waiting.push(copy.main.providers.claudeAgentProvider.defaultMode)
           else {
-            disposeChild(state)
+            disposeChild(state, 'setting-changed')
             state.mode = nextMode
           }
         }
@@ -1990,7 +2038,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
             waiting.push(copy.main.providers.claudeAgentProvider.theAttachedSkills)
             skillsWaiting = true
           } else {
-            disposeChild(state)
+            disposeChild(state, 'setting-changed')
             state.skillIds = skillIds
           }
         }
@@ -2202,7 +2250,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       const nextMode = ownSdkMode(state)
       const target = sdkPermissionMode(state)
       if (target === undefined && childIsIdle(state)) {
-        disposeChild(state)
+        disposeChild(state, 'setting-changed')
         return { ok: true }
       }
       const query = state.query
@@ -2227,7 +2275,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         state.childPreset = null
         state.childMode = null
         if (childIsIdle(state)) {
-          disposeChild(state)
+          disposeChild(state, 'setting-changed')
           return { ok: true }
         }
         // A LOOSER mode is in force at once all the same: the child still
@@ -2323,7 +2371,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       try {
         await state.query.setModel(input.nextModelId === CONVERSATION_DEFAULT_MODEL_ID ? undefined : input.nextModelId)
       } catch {
-        if (childIsIdle(state)) disposeChild(state)
+        if (childIsIdle(state)) disposeChild(state, 'setting-changed')
       }
       return { ok: true, ...(notice ? { notice } : {}) }
     },
@@ -2359,7 +2407,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       if (state.turn) return { ok: false, message: copy.main.providers.claudeAgentProvider.stopTheRunningTurnBefore }
       if (input.cursor && !input.cursor.at)
         return { ok: false, message: copy.main.providers.claudeAgentProvider.claudeCodeDidNotRecord }
-      disposeChild(state)
+      disposeChild(state, 'rewind')
       state.providerSessionId = input.cursor?.sessionId ?? null
       state.resumeAt = input.cursor?.at ?? null
       state.lastChainUuid = input.cursor?.at ?? null
@@ -2387,7 +2435,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           ok: false,
           message: copy.main.providers.claudeAgentProvider.workThisChatStartedIs,
         }
-      disposeChild(state)
+      disposeChild(state, 'handoff')
       state.providerSessionId = null
       state.resumeAt = null
       state.lastChainUuid = null
@@ -2413,11 +2461,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       }
     },
 
-    stopSession(input: MockAdapterSessionInput) {
+    stopSession(input: MockAdapterSessionInput, options?: { reason?: ConversationChildEndReason }) {
       const state = sessions.get(input.sessionId)
       if (!state) return []
       state.spawnGeneration += 1
-      disposeChild(state)
+      disposeChild(state, options?.reason ?? 'session-stopped')
       sessions.delete(input.sessionId)
       return [eventFor(state, 'session_closed')]
     },
@@ -2573,7 +2621,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       return { ok: true, breakdown }
     },
 
-    disposeChildProcess(sessionId: string, _options?: ConversationDisposeOptions): boolean {
+    disposeChildProcess(sessionId: string, options?: ConversationDisposeOptions): boolean {
       const state = sessions.get(sessionId)
       if (!state) return false
       // A child still being spawned is called off, so it cannot outlive a
@@ -2581,13 +2629,13 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       const spawning = state.spawning !== null
       if (spawning) state.spawnGeneration += 1
       if (state.query === null) return spawning
-      return disposeChild(state)
+      return disposeChild(state, options?.reason ?? 'runtime-asked')
     },
 
     async disposeAll(): Promise<void> {
       for (const state of sessions.values()) {
         state.spawnGeneration += 1
-        disposeChild(state)
+        disposeChild(state, 'shutdown')
       }
       await Promise.all(removals)
     },
@@ -3105,12 +3153,15 @@ function withoutLaunchToken(env: Record<string, string | undefined>): NodeJS.Pro
 function spawnTrackedChild(state: SessionState, start: () => ChildProcess, now: () => number): SpawnedProcess {
   const child = start()
   state.childPid = child.pid ?? null
+  state.childExit = null
   state.spawnedAt = now()
   child.stderr?.on('data', (data: Buffer) => {
     state.stderrTail = `${state.stderrTail}${data.toString()}`.slice(-4000)
   })
-  child.once('exit', () => {
-    if (state.childPid === child.pid) state.childPid = null
+  child.once('exit', (code, signal) => {
+    if (state.childPid !== child.pid) return
+    state.childPid = null
+    state.childExit = { code, signal }
   })
   // Not started at all: the remembered path is looked up again next time.
   child.once('error', () => {

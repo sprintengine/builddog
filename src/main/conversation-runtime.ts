@@ -1257,7 +1257,7 @@ export class ConversationRuntime {
           !isPermissionSettingRefusal(error)
         )
           throw error
-        validation.adapter.disposeChildProcess?.(sessionId)
+        validation.adapter.disposeChildProcess?.(sessionId, { reason: 'setting-changed' })
         session.permissionPreset = 'none'
         delete session.permissionMode
         try {
@@ -1308,7 +1308,7 @@ export class ConversationRuntime {
       return { ok: true, session: this.toSummary(session) }
     } catch (error) {
       this.sessions.delete(sessionId)
-      validation.adapter.disposeChildProcess?.(sessionId)
+      validation.adapter.disposeChildProcess?.(sessionId, { reason: 'start-failed' })
       return {
         ok: false,
         message: error instanceof Error ? error.message : copy.main.conversationRuntime.conversationCouldNotStart,
@@ -2800,7 +2800,8 @@ export class ConversationRuntime {
         { allowCanceledTurnId: turnId },
       )
     }
-    await this.emitAll(session, adapter.stopSession(session), { allowCanceledTurnId: turnId })
+    const stopping = this.shutDown ? { reason: 'shutdown' as const } : undefined
+    await this.emitAll(session, adapter.stopSession(session, stopping), { allowCanceledTurnId: turnId })
     // A child still being spawned when the stop came is cancelled, not left behind.
     adapter.disposeChildProcess?.(session.sessionId)
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
@@ -2851,7 +2852,12 @@ export class ConversationRuntime {
     // a child running that nothing is waiting for.
     // Forced: Settle and Snooze end the child even while an agent it spawned
     // is working, which the idle sweep never does.
-    if (this.getAdapterForProviderId(session.providerId)?.disposeChildProcess?.(session.sessionId, { force: true }))
+    if (
+      this.getAdapterForProviderId(session.providerId)?.disposeChildProcess?.(session.sessionId, {
+        force: true,
+        reason: 'rest',
+      })
+    )
       // No child is left to send events for a turn it was told to cancel.
       session.canceledTurnIds.clear()
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
@@ -3067,7 +3073,7 @@ export class ConversationRuntime {
       if (!session.stateful) continue
       if (session.status !== 'ready' && session.status !== 'failed') continue
       const adapter = this.getAdapterForProviderId(session.providerId)
-      if (adapter?.disposeChildProcess?.(session.sessionId)) {
+      if (adapter?.disposeChildProcess?.(session.sessionId, { reason: 'idle' })) {
         disposed.push(session.sessionId)
         this.markResting(session)
       } else if (adapter && this.holdsNoChild(adapter, session)) {
@@ -4964,7 +4970,9 @@ export class ConversationRuntime {
       // Idle native children may produce background continuations. Resume their
       // durable cursors on the next send after the file transaction has finished.
       for (const session of sharingFiles)
-        this.getAdapterForProviderId(session.providerId)?.disposeChildProcess?.(session.sessionId)
+        this.getAdapterForProviderId(session.providerId)?.disposeChildProcess?.(session.sessionId, {
+          reason: 'revert',
+        })
       const result = await this.checkpoints.revert(input)
       if (result.ok && result.reverted) {
         const pending = (this.emissionTails.get(path) ?? Promise.resolve())

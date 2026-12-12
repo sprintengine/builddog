@@ -34,6 +34,12 @@ export type SubagentRound = NonNullable<AgentState['subagentRound']>
 
 type ChatRef = { workspaceId: string; agentId: string }
 
+/** What a chat that let go of its turn says of itself, as far as its rest needs. */
+type IdleSummary = Pick<
+  ConversationSessionSummary,
+  'sessionId' | 'workspaceId' | 'agentId' | 'backgroundAgents' | 'backgroundTasks'
+>
+
 export type SubagentLifecycleDeps = {
   /** The agents of a workspace by id, or null when it is not on record here. */
   agentsOf(workspaceId: string): Readonly<Record<string, AgentState>> | null
@@ -56,7 +62,7 @@ export type SubagentLifecycleDeps = {
 
 export type SubagentLifecycle = {
   onConversationEvent(event: ConversationEvent): void
-  onSessionIdle(summary: Pick<ConversationSessionSummary, 'sessionId' | 'workspaceId' | 'agentId'>): void
+  onSessionIdle(summary: IdleSummary): void
   /** A workspace's agents changed: a sub-agent whose parent left goes with it. */
   onAgentsChanged(workspaceId: string): void
   /** Read as the app starts: what was running when it last quit is over. */
@@ -188,9 +194,13 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
     if ((turnEnded && turnWasInterrupted(event)) || event.type === 'session_closed') stopChildren(chat)
   }
 
-  function onSessionIdle(summary: Pick<ConversationSessionSummary, 'sessionId' | 'workspaceId' | 'agentId'>): void {
+  function onSessionIdle(summary: IdleSummary): void {
     const agent = agentOf(summary)
     if (!agent?.subagentOf || !agent.subagentEnd) return
+    // Background agents and shells live inside the chat's CLI process and are
+    // lost when it ends, so a chat with any still running is not put to rest.
+    // The idle sweep ends its process once that work is done.
+    if (summary.backgroundAgents || summary.backgroundTasks?.length) return
     // not-copy: this only goes to the log, which no window shows.
     quietly(deps.rest(summary.sessionId), `Sub-agent ${summary.agentId} did not rest`)
   }
