@@ -23,6 +23,7 @@ import { createAutomationTools, createExtensionReadTools, type AutomationBackend
 import { createWorkspaceTools, type WorkspaceToolsDeps } from '../../../server/workspaces/workspace-tools'
 import { createCliRuntimeTools } from '../../../server/core/cli-runtime-tools'
 import { createContainerTools } from '../../../server/core/container-tools'
+import { createMachineTools } from '../../../server/core/machine-tools'
 import { createBrowserTools } from '../browser-tools'
 import { createCanvasTools } from '../canvas-tools'
 import { createConversationChatTools } from '../conversation-chat-tools'
@@ -81,6 +82,8 @@ const DEVICE_TOOLS: Readonly<Record<string, typeof LOCAL | readonly TailnetScope
   'cli.runtime.list': READ,
   // It names this desktop's SSH machines and runs ssh to each of them: an agent's here alone.
   'container.places': LOCAL,
+  // It names the other machines this desktop reaches and their chats: an agent's here alone.
+  'machine.list': LOCAL,
   'extension.list': READ,
   'extension.status': READ,
   'marketplace.list': READ,
@@ -198,6 +201,7 @@ function builtInTools(): McpToolRegistration[] {
     createWorkspaceTools,
     createCliRuntimeTools,
     createContainerTools,
+    createMachineTools,
     createEditorTools,
     createBrowserTools,
     createVisualTools,

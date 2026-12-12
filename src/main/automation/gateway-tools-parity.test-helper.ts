@@ -20,6 +20,7 @@ import { createAgentSurfaceTools } from '../../server/agent-surfaces/agent-surfa
 import { createWorkspaceTools } from '../../server/workspaces/workspace-tools'
 import { createCliRuntimeTools } from '../../server/core/cli-runtime-tools'
 import { createContainerTools } from '../../server/core/container-tools'
+import { createMachineTools } from '../../server/core/machine-tools'
 import { desktopGatewayTools } from './desktop-gateway-tools'
 import { createEditorTools } from './editor-tools'
 import { createMcpDispatcher, type McpDispatchGate } from './mcp-dispatch'
@@ -82,6 +83,7 @@ export function desktopToolParts(): Parameters<typeof desktopGatewayTools>[0] & 
       ...createWorkspaceTools(stub),
       ...createCliRuntimeTools(stub),
       ...createContainerTools(stub),
+      ...createMachineTools(stub),
       ...createDogTools(stub),
     ],
   }

@@ -4,7 +4,7 @@ import { test } from 'vitest'
 
 import { StudioError, type StudioClient } from '../../../packages/client-runtime/src/public'
 import type { EnvironmentClients } from '../../shared/environment-clients'
-import { chatEnvironments, environmentCommand, environmentPage } from './environment-chat-calls'
+import { agentRouteOf, chatEnvironments, environmentCommand, environmentPage } from './environment-chat-calls'
 
 // The desktop's own callers (the gateway's conversation tools) acting on a
 // chat an SSH machine holds: the same protocol method a window sends, on this
@@ -141,4 +141,121 @@ test("a chat started on a machine is that machine's conversation.create, answere
   })
   const away = await environments.launch('ssh:other-box', { noProject: true })
   assert.ok(!away.ok && away.code === 'unavailable')
+})
+
+// A paired desktop's chat: the same calls, on this computer's pairing with
+// that desktop. Its Studio here is a stand-in; no real second desktop answers.
+
+const PAIRED = 'tailnet:conn-1'
+
+function pairedDesktop(answer: (method: string, params: Record<string, unknown>) => unknown) {
+  const asked: Array<{ method: string; params: Record<string, unknown> }> = []
+  const client = {
+    async request(method: string, params: Record<string, unknown>) {
+      asked.push({ method, params })
+      return answer(method, params)
+    },
+    conversations: {
+      async loadEarlier(ref: Record<string, unknown>) {
+        asked.push({ method: 'conversation.loadEarlier', params: { ref } })
+        return { ok: false, code: 'scope_required', message: 'This app\'s grant does not include "conversation:read".' }
+      },
+    },
+  } as unknown as StudioClient
+  const clients: EnvironmentClients = {
+    clientFor: async () => ({ ok: true, client, name: 'mac-mini' }),
+    onConnected: () => () => undefined,
+  }
+  return { clients, asked }
+}
+
+test("a paired desktop's chat is named by its chat and agent alone, never by a folder", async () => {
+  const { clients, asked } = pairedDesktop(() => ({}))
+  const key = { workspaceId: 'w1', agentId: 'a1', workspaceRoot: '' }
+  const sent = await environmentCommand(
+    clients,
+    PAIRED,
+    key,
+    'cmd-1',
+    { kind: 'send', message: 'hello' } as never,
+    'auto',
+  )
+  assert.deepEqual(sent, { ok: true })
+  assert.deepEqual(asked[0]?.params.key, { workspaceId: 'w1', agentId: 'a1' })
+  // The calling agent's limit goes with it, as it does to an SSH machine.
+  assert.equal(asked[0]?.params.limit, 'auto')
+  await environmentPage(clients, PAIRED, key, { turns: 5 })
+  assert.deepEqual(asked[1]?.params.ref, { workspaceId: 'w1', agentId: 'a1' })
+})
+
+test('what a pairing was not granted is refused in words that say whose grant it is', async () => {
+  const { clients } = pairedDesktop(() => {
+    throw new StudioError('scope_required', 'This app\'s grant does not include "conversation:operate".')
+  })
+  const key = { workspaceId: 'w1', agentId: 'a1', workspaceRoot: '' }
+  const refused = await environmentCommand(clients, PAIRED, key, 'c', { kind: 'send', message: 'x' } as never)
+  assert.ok(!refused.ok)
+  assert.equal(refused.code, 'scope_required')
+  assert.match(
+    refused.message ?? '',
+    /^mac-mini has not granted this computer that\..*conversation:operate.*Settings › Remote on mac-mini/u,
+  )
+  const unread = await environmentPage(clients, PAIRED, key, { turns: 5 })
+  assert.ok(!unread.ok && /mac-mini has not granted this computer that/u.test(unread.message))
+  // The same refusal from an SSH machine, which holds no grant, is left in that machine's words.
+  const { clients: ssh } = machine(() => {
+    throw new StudioError('scope_required', 'Refused.')
+  })
+  const plain = await environmentCommand(ssh, ROUTE, KEY, 'c', { kind: 'interrupt' } as never)
+  assert.equal(!plain.ok && plain.message, 'build-box: Refused.')
+})
+
+test('a chat is placed on a paired desktop by its pairing; an owner connection is taken first, and a guest device is not relayed', async () => {
+  const { clients } = pairedDesktop(() => ({}))
+  const environments = chatEnvironments({
+    clients,
+    ownEnvironmentId: () => 'env-here',
+    startedByAnother: (caller) => caller?.metadata.agentId === 'guests-agent',
+    routesOf: async (id) =>
+      id === 'env-paired'
+        ? [PAIRED]
+        : id === 'env-both'
+          ? [PAIRED, ROUTE]
+          : id === 'env-carried'
+            ? ['relay:conn-1.env-carried']
+            : [],
+  })
+  assert.deepEqual(await environments.place({ environmentId: 'env-paired', chatId: 'w1' }), {
+    ok: true,
+    route: PAIRED,
+    workspaceId: 'w1',
+  })
+  assert.deepEqual(await environments.place({ environmentId: 'env-both', chatId: 'w1' }), {
+    ok: true,
+    route: ROUTE,
+    workspaceId: 'w1',
+  })
+  const carried = await environments.place({ environmentId: 'env-carried', chatId: 'w1' })
+  assert.ok(
+    !carried.ok && carried.code === 'unavailable' && /container that a paired desktop made/u.test(carried.message),
+  )
+  const guest = await environments.place(
+    { environmentId: 'env-paired', chatId: 'w1' },
+    { metadata: { kind: 'remote-tailnet', deviceId: 'dev-1' } },
+  )
+  assert.ok(!guest.ok && guest.code === 'tailnet_local_only')
+  // The owner's own device is held to what the owner is.
+  const owners = await environments.place(
+    { environmentId: 'env-paired', chatId: 'w1' },
+    { metadata: { kind: 'remote-tailnet', deviceId: 'dev-2', ownersDevice: true } },
+  )
+  assert.ok(owners.ok)
+  // An agent in a chat that a paired device or app started here is not carried
+  // to a paired desktop, which never granted whoever asked it. An SSH machine,
+  // which the owner connection reaches, is as it was.
+  const guestsAgent = { metadata: { kind: 'studio-agent' as const, agentId: 'guests-agent' } }
+  const carriedAgent = await environments.place({ environmentId: 'env-paired', chatId: 'w1' }, guestsAgent)
+  assert.ok(!carriedAgent.ok && carriedAgent.code === 'tailnet_local_only')
+  assert.ok((await environments.place({ environmentId: 'env-both', chatId: 'w1' }, guestsAgent)).ok)
+  assert.equal(agentRouteOf([]), null)
 })

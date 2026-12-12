@@ -661,7 +661,10 @@ export function NewChatScreen({
     // the project's name is the only thing the two machines share. One in
     // the project's own folder over one in a worktree of it.
     const result = await apiFor(next.deviceId)?.listWorkspaces();
-    const named = result?.ok ? (result.data ?? []).filter((workspace) => workspace.projectName === target.projectName) : [];
+    // Dog's own chat is no project, whatever its folder is called.
+    const named = result?.ok
+      ? (result.data ?? []).filter((workspace) => workspace.projectName === target.projectName && !workspace.dog)
+      : [];
     const match = named.find((workspace) => !workspace.worktree) ?? named[0];
     if (!match) {
       setMachineState({

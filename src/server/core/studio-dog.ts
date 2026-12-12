@@ -37,6 +37,7 @@ export const DOG_PERMISSION_PRESET: CliPermissionPreset = 'bypass'
 type DogRecord = {
   folderPath?: string | null
   createdAt?: number
+  settledAt?: number | null
   agents: Record<
     string,
     Pick<AgentState, 'dog' | 'conversation' | 'cli' | 'cliPermissionPreset' | 'cliPermissionMode'> | undefined
@@ -57,6 +58,8 @@ export type StudioDogDeps = {
   setModel: (chat: { workspaceId: string; agentId: string }, modelId: string) => Promise<void>
   /** Take his mark off a chat, which then stays as an ordinary chat. */
   release: (chat: { workspaceId: string; agentId: string }) => void
+  /** Bring his chat back when it was settled, since whoever asks for it is about to open it. */
+  unsettle?: (workspaceId: string) => void
   /** Turn on his chat's own Auto compact switch, so every window shows what the Studio does. */
   setAutoCompact: (workspaceId: string) => void
   /** Write the mode his chat runs in on its agent's record, which the chat's next session starts from. */
@@ -190,7 +193,11 @@ export function createStudioDog(deps: StudioDogDeps): StudioDog {
     chat,
     async ensure() {
       const existing = chat()
-      if (existing && !(await mustMove(existing))) return { ok: true, ...existing, created: false }
+      if (existing && !(await mustMove(existing))) {
+        // A settled chat is in no client's list of chats, and the phone opens him from that list.
+        if (deps.record(existing.workspaceId)?.settledAt) deps.unsettle?.(existing.workspaceId)
+        return { ok: true, ...existing, created: false }
+      }
       making ??= make(existing).finally(() => {
         making = null
       })

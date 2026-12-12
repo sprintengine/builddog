@@ -107,3 +107,26 @@ test("workspaces.list's usage fields are read when sent and left off when not", 
   assert.equal("projectFrecency" in byId["ws-old"], false, "an older desktop sends none");
   assert.equal("projectFrecency" in byId["ws-bad"], false, "a score that is not a number is no score");
 });
+
+test("Dog's own chat, as the desktop marks it, is no row in the chat list and no project on New", () => {
+  const { buildChatRows } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationListLogic.js");
+  const workspaces = readDesktopWorkspaces([
+    { id: "ws-dog", name: "Dog", folderPath: "/Users/dev/.builddog/dog", dog: true },
+    // A chat with no mark, from a desktop that does not mark him, is listed as any other.
+    { id: "ws-app", name: "Chat", folderPath: "/Users/dev/app", dog: "yes" },
+  ]);
+  assert.deepEqual(workspaces.map((workspace) => [workspace.workspaceId, workspace.dog]), [
+    ["ws-dog", true],
+    ["ws-app", undefined],
+  ]);
+  const thread = (workspaceId) => ({ workspaceId, agentId: "a", title: "Chat", phase: "idle", updatedAt: NOW, createdAt: NOW });
+  const rows = buildChatRows({
+    deviceId: "mac",
+    desktopName: "Mac",
+    threads: [thread("ws-dog"), thread("ws-app")],
+    workspaces,
+    manage: true,
+  });
+  assert.deepEqual(rows.map((item) => item.thread.workspaceId), ["ws-app"]);
+  assert.deepEqual(pickableProjects(workspaces).map((project) => project.folderPath), ["/Users/dev/app"]);
+});

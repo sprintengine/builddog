@@ -14,7 +14,7 @@ import { CheckIcon } from '../../AppIcons'
 import { Spinner } from '../../ui'
 import { UserTimelineRow, WorkingTimelineRow } from './timelineRows'
 import { useWorktreeInstallOnBranch } from './worktreeInstallRow'
-import { FLOAT_CLEAR_BOTTOM_CLASS } from './transcriptEnds'
+import { FLOAT_CLEAR_BOTTOM_CLASS, TranscriptDogRow } from './transcriptEnds'
 import { copy } from '../../../../../shared/copy'
 
 /** The label every turn's working line opens on, so the line reads the same before and after the agent starts. */
@@ -68,6 +68,7 @@ export function PendingFirstMessage({
   workspaceId,
   preparingWorktree,
   agentName,
+  dog,
 }: {
   text: string
   /** The files and images the message carries, by path, drawn as its cards. */
@@ -79,6 +80,12 @@ export function PendingFirstMessage({
   preparingWorktree: boolean
   /** Who is starting: "Claude", "Codex". */
   agentName: string
+  /**
+   * Dog's place, when he is turned on: the working line stands to his right,
+   * where the transcript's foot draws both once the chat has rows
+   * (`TranscriptDogRow`). Null for his place kept empty.
+   */
+  dog?: React.ReactNode
 }) {
   const branch = useSyncExternalStore(subscribeNewChatWorktreeAttempts, () => newChatWorktreeBranch(workspaceId))
   const install = useWorktreeInstallOnBranch(preparingWorktree ? branch : null)
@@ -99,6 +106,18 @@ export function PendingFirstMessage({
     installed: seen.current.installed,
     agentName,
   })
+  const working = (
+    <WorkingTimelineRow
+      row={{
+        kind: 'working',
+        id: 'pending-first-message-working',
+        stage: 'thinking',
+        label: STARTING_WORKING_LABEL,
+        startedAt: since,
+      }}
+      details={<ChatSetupStepList steps={steps} />}
+    />
+  )
   return (
     // Its bottom clears the pills floating over the transcript's foot.
     <div
@@ -114,16 +133,7 @@ export function PendingFirstMessage({
           ...(files.length ? { files: files.map((path) => ({ path })) } : {}),
         }}
       />
-      <WorkingTimelineRow
-        row={{
-          kind: 'working',
-          id: 'pending-first-message-working',
-          stage: 'thinking',
-          label: STARTING_WORKING_LABEL,
-          startedAt: since,
-        }}
-        details={<ChatSetupStepList steps={steps} />}
-      />
+      {dog === undefined ? working : <TranscriptDogRow dog={dog}>{working}</TranscriptDogRow>}
     </div>
   )
 }

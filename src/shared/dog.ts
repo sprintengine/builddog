@@ -1,11 +1,13 @@
 /**
  * Dog, the app's orchestrator: what every process agrees on about him.
  *
- * Dog is a chat of the Studio's own (`src/server/core/studio-dog.ts`). It runs
- * in a folder of his own in the app's home folder, `~/.builddog/dog`, which
- * also holds his notes, `notes.md`. The notes are given to him whenever his
- * chat starts, and he edits them himself, as any chat edits a file in its own
- * folder.
+ * Dog is a chat of the Studio's own (`src/server/core/studio-dog.ts`), known
+ * by the mark on its agent's record. He is not one of the person's
+ * conversations and he has no project (owner ruling 2026-12-11): his chat is
+ * in no list of chats or projects, and his button on the app rail opens it.
+ * His CLI runs in a working directory in the app's home folder,
+ * `~/.builddog/dog`, which also holds his notes, `notes.md`. The notes are
+ * given to him whenever his chat starts, and he edits them himself.
  *
  * His settings (`DogSettings`, kept in the launch settings) say whether he is
  * turned on, which model his chat runs on and the size above which it compacts
@@ -35,7 +37,13 @@ export function dogFolderIn(home: string, homeDirName: string = STUDIO_HOME_DIR)
   return pathJoin(home, homeDirName, DOG_FOLDER)
 }
 
-/** Whether a folder is his: `<anything>/.builddog/dog`, in either spelling of the app's folder. */
+/**
+ * Whether a folder is his working directory: `<anything>/.builddog/dog`, in
+ * either spelling of the app's folder. The directory is plumbing: his CLI
+ * runs there and his notes live there. It is never a project, so no list of
+ * projects offers it and no other chat starts in it or moves to it. It is not
+ * how his chat is known: that is the mark (`isDogChat`).
+ */
 export function isDogFolder(path: string | null | undefined): boolean {
   const segments = (path ?? '')
     .trim()
@@ -44,6 +52,16 @@ export function isDogFolder(path: string | null | undefined): boolean {
   if (segments.length < 3) return false
   const [home, dog] = segments.slice(-2)
   return dog === DOG_FOLDER && (home === STUDIO_HOME_DIR || home === '.sprintengine')
+}
+
+/**
+ * Whether a chat's record is Dog's own: one of its agents wears his mark
+ * (`AgentState.dog`). His chat is listed nowhere a person picks a chat or a
+ * project, and is opened by his button alone.
+ */
+export function isDogChat(record: { agents?: Record<string, { dog?: true } | undefined> | null }): boolean {
+  for (const agent of Object.values(record.agents ?? {})) if (agent?.dog === true) return true
+  return false
 }
 
 /** His compaction floor when nobody chose one, and the range a choice is held to. */
@@ -147,6 +165,13 @@ export function dogInstruction(input: { notesPath: string; notes: string | null 
       "tools you can see the person's chats and agents (workspace.list, conversation.read, agent.status), wait on " +
       'them (conversation.wait), and run them (agent.launch, conversation.create, conversation.send). You help the ' +
       'person keep their work moving: say what is running, hand work to agents, check on them and report back.',
+    'Chats also run on other machines that this computer reaches: paired desktops, SSH machines, WSL ' +
+      'distributions and chat containers. To see them, call the BuildDog tool machine.list, which names each ' +
+      "machine, says whether it answers, and gives every chat's address. workspace.list and agent.status show only " +
+      "this machine. Pass a chat's address as `chat` to conversation.read, conversation.send, conversation.wait and " +
+      "conversation.interrupt, and a machine's `environmentId` as `environment` to conversation.create. When the " +
+      'person asks about remote agents or other machines, use these BuildDog tools, never an agent list that the ' +
+      "CLI itself offers, such as ListAgents, which knows nothing of BuildDog's chats or machines.",
     'Keep your answers short: a few plain sentences, or a short list when there are several things. Be warm, ' +
       'never chatty. When you start or message an agent, say which one and why in one line.',
     'You have full permissions. You may use every BuildDog MCP tool, start any agent with any settings, message ' +

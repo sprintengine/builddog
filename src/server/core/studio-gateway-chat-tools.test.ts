@@ -16,10 +16,11 @@ import { createStudioGateway } from './studio-gateway'
 // The agents' chat tools take a chat's address or link, wherever the chat is:
 // an SSH machine's chat is found and driven on that machine's Studio, routed
 // by the environment registry the shell keeps (not by a record here); this
-// Studio's own address is this core; a paired desktop's chat, which no tool
-// here could reach before addresses either, is refused in words. A chat is
-// started, settled, starred and the rest there too: the machine's own record
-// is what changes, never a copy here.
+// Studio's own address is this core; a paired desktop's chat is driven on that
+// desktop's Studio over this computer's pairing with it, held there to what
+// the pairing was granted. A chat is started, settled, starred and the rest
+// there too: the machine's own record is what changes, never a copy here.
+// Every other machine here is a stand-in for its Studio.
 
 let scratch = ''
 let savedHome: string | undefined
@@ -184,12 +185,79 @@ function sshMachine() {
   return { clients, asked, record, capabilities, studio, chatPreset }
 }
 
+const PAIRED_ROUTE = 'tailnet:conn-1'
+
+/**
+ * A paired desktop's Studio, as this computer's pairing with it is answered:
+ * it lets only its own owner name a chat by its folder, and refuses what the
+ * pairing was not granted, as its router does.
+ */
+function pairedDesktop() {
+  const asked: Array<{ method: string; params: Record<string, unknown> }> = []
+  const grant = { operate: true, takesLimit: true }
+  const refuseFolder = (key: unknown) => {
+    if ((key as { workspaceRoot?: unknown } | undefined)?.workspaceRoot !== undefined)
+      throw new StudioError('owner_required', 'Only the owner of this machine may name a folder.')
+  }
+  const client = {
+    supports: (capability: string) => capability !== 'caller-limit' || grant.takesLimit,
+    async request(method: string, params: Record<string, unknown>) {
+      refuseFolder(params.key)
+      asked.push({ method, params })
+      if (method === 'workspaces.list')
+        return { workspaces: [{ id: 'ws-p', name: 'On the mini', folderPath: null, agentIds: ['agent-p'] }] }
+      if (method === 'session.list') return { ok: true, sessions: [] }
+      const reads = method === 'conversation.visit'
+      if (!grant.operate && !reads)
+        throw new StudioError('scope_required', 'This app\'s grant does not include "conversation:operate".')
+      if (method === 'conversation.send') return {}
+      if (method === 'conversation.highlight') return { starred: params.starred, color: null }
+      if (method === 'conversation.create')
+        return {
+          conversation: {
+            workspaceId: 'ws-made',
+            agentId: 'agent-m',
+            name: 'Started on the mini',
+            cli: 'claude-code',
+            providerId: 'claude-agent',
+            modelId: 'default',
+            sessionId: 's-m',
+          },
+        }
+      throw new Error(`unexpected ${method}`)
+    },
+    conversations: {
+      async loadEarlier(ref: unknown, before: number, turns: number) {
+        refuseFolder(ref)
+        asked.push({ method: 'conversation.loadEarlier', params: { ref, before, turns } })
+        return { ok: true, page: { events: [], hasMore: false, beforeCursor: null } }
+      },
+    },
+  } as unknown as StudioClient
+  const clients: EnvironmentClients = {
+    clientFor: async (route, capability) => {
+      if (route !== PAIRED_ROUTE)
+        return { ok: false, code: 'unknown_route', message: 'That machine is not paired here.' }
+      if (capability && !(client.supports as (capability: string) => boolean)(capability))
+        return {
+          ok: false,
+          code: 'outdated',
+          message: 'BuildDog on mac-mini is older than this app and cannot do that yet. Update it there.',
+        }
+      return { ok: true, client, name: 'mac-mini' }
+    },
+    onConnected: () => () => undefined,
+  }
+  return { clients, asked, grant }
+}
+
 const script: McpConnectionContext = { metadata: { kind: 'external-local' } }
 const body = (result: McpToolResult) => result.structuredContent as Record<string, any>
 
-test("a tool given a link to an SSH machine's chat drives it there; a paired desktop's is refused in words", async () => {
+test("a tool given a link to an SSH machine's chat drives it there, and a paired desktop's on that desktop", async () => {
   const dataDir = join(scratch, 'data')
   const machine = sshMachine()
+  const desktop = pairedDesktop()
   const core = createStudioCore(createNodeStudioPlatform({ dataDir, packaged: false, version: '0.0.0-test' }), {
     role: 'server',
     environmentClients: machine.clients,
@@ -199,11 +267,14 @@ test("a tool given a link to an SSH machine's chat drives it there; a paired des
     environmentRoutes: async (environmentId) => {
       routesAsked.push(environmentId)
       if (environmentId === 'env-ssh') return [SSH_ROUTE]
-      if (environmentId === 'env-paired') return ['tailnet:conn-1']
-      // Paired and saved over SSH: the SSH route is the one this server holds.
+      if (environmentId === 'env-paired') return [PAIRED_ROUTE]
+      // Paired and saved over SSH: the owner connection is taken before the pairing.
       if (environmentId === 'env-both') return ['tailnet:conn-2', SSH_ROUTE]
+      // A container that a paired desktop made: no agent call reaches it.
+      if (environmentId === 'env-carried') return ['relay:conn-1.env-carried']
       return []
     },
+    pairedDesktopClients: desktop.clients,
   })
   try {
     const tool = (name: string) => gateway.ownTools().find((each) => each.name === name)!
@@ -223,9 +294,35 @@ test("a tool given a link to an SSH machine's chat drives it there; a paired des
     assert.equal(body(read).title, 'Deploy fix')
     assert.ok(machine.asked.some((entry) => entry.method === 'conversation.loadEarlier'))
 
+    // A paired desktop's chat is read and written to there, named by the chat
+    // and the agent alone: that desktop finds the folder itself.
     const paired = await call('conversation.read', { chat: 'env-paired:ws-p' })
-    assert.equal(body(paired).error.code, 'unavailable')
-    assert.match(body(paired).error.message, /paired desktop/u)
+    assert.equal(paired.isError, undefined, JSON.stringify(body(paired)))
+    assert.equal(body(paired).title, 'On the mini')
+    const page = desktop.asked.find((entry) => entry.method === 'conversation.loadEarlier')
+    assert.deepEqual(page?.params.ref, { workspaceId: 'ws-p', agentId: 'agent-p' })
+    const told = await call('conversation.send', { chat: 'env-paired:ws-p', message: 'Ship it.' })
+    assert.equal(told.isError, undefined, JSON.stringify(body(told)))
+    const toldThere = desktop.asked.find((entry) => entry.method === 'conversation.send')
+    assert.deepEqual(toldThere?.params.key, { workspaceId: 'ws-p', agentId: 'agent-p' })
+    assert.equal(toldThere?.params.message, 'Ship it.')
+    // Nothing of it went to the SSH machine.
+    assert.ok(
+      !machine.asked.some((entry) => entry.params.message === 'Ship it.' && entry.params.key === toldThere?.params.key),
+    )
+
+    // A pairing granted less is refused there, and the refusal says whose grant it is.
+    desktop.grant.operate = false
+    const narrowed = await call('conversation.send', { chat: 'env-paired:ws-p', message: 'Again.' })
+    assert.equal(narrowed.isError, true)
+    assert.match(body(narrowed).error.message, /mac-mini has not granted this computer that/u)
+    assert.match(body(narrowed).error.message, /conversation:operate/u)
+    desktop.grant.operate = true
+
+    // A container that a paired desktop made is refused in words.
+    const carried = await call('conversation.read', { chat: 'env-carried:ws-p' })
+    assert.equal(body(carried).error.code, 'unavailable')
+    assert.match(body(carried).error.message, /container that a paired desktop made/u)
 
     const unknown = await call('conversation.read', { chat: 'env-gone:ws-p' })
     assert.equal(body(unknown).error.code, 'unknown_environment')
@@ -253,12 +350,15 @@ test("a tool given a link to an SSH machine's chat drives it there; a paired des
 test("an agent's message to a machine's chat carries its ceiling, which that machine holds the chat to", async () => {
   const dataDir = join(scratch, 'data-ceiling')
   const machine = sshMachine()
+  const desktop = pairedDesktop()
   const core = createStudioCore(createNodeStudioPlatform({ dataDir, packaged: false, version: '0.0.0-test' }), {
     role: 'server',
     environmentClients: machine.clients,
   })
   const gateway = createStudioGateway(core, {
-    environmentRoutes: async (environmentId) => (environmentId === 'env-ssh' ? [SSH_ROUTE] : []),
+    environmentRoutes: async (environmentId) =>
+      environmentId === 'env-ssh' ? [SSH_ROUTE] : environmentId === 'env-paired' ? [PAIRED_ROUTE] : [],
+    pairedDesktopClients: desktop.clients,
   })
   try {
     // The caller: an agent here whose record holds it to `manual`.
@@ -325,6 +425,23 @@ test("an agent's message to a machine's chat carries its ceiling, which that mac
     assert.match(body(old).error.message, /older than this app/u)
     assert.doesNotMatch(body(old).error.message, /its level or stricter/u)
     assert.equal(sent().length, before)
+
+    // A paired desktop is sent the same limit, which it holds beside the
+    // pairing's own ceiling; one too old to hold it is not sent the message.
+    const toDesktop = (message: string) =>
+      gateway
+        .ownTools()
+        .find((each) => each.name === 'conversation.send')!
+        .handler({ chat: 'env-paired:ws-p', message }, capped) as Promise<McpToolResult>
+    const there = await toDesktop('Ship it.')
+    assert.equal(there.isError, undefined, JSON.stringify(body(there)))
+    assert.equal(desktop.asked.at(-1)?.method, 'conversation.send')
+    assert.equal(desktop.asked.at(-1)?.params.limit, 'manual')
+    desktop.grant.takesLimit = false
+    const sentThere = desktop.asked.filter((entry) => entry.method === 'conversation.send').length
+    const outdated = await toDesktop('Again.')
+    assert.match(body(outdated).error.message, /older than this app/u)
+    assert.equal(desktop.asked.filter((entry) => entry.method === 'conversation.send').length, sentThere)
   } finally {
     stopLater(async () => {
       await gateway.shutdown()
@@ -337,20 +454,22 @@ test("an agent's message to a machine's chat carries its ceiling, which that mac
 function machineGateway() {
   const dataDir = join(scratch, 'data-tidy')
   const machine = sshMachine()
+  const desktop = pairedDesktop()
   const core = createStudioCore(createNodeStudioPlatform({ dataDir, packaged: false, version: '0.0.0-test' }), {
     role: 'server',
     environmentClients: machine.clients,
   })
   const gateway = createStudioGateway(core, {
     environmentRoutes: async (environmentId) =>
-      environmentId === 'env-ssh' ? [SSH_ROUTE] : environmentId === 'env-paired' ? ['tailnet:conn-1'] : [],
+      environmentId === 'env-ssh' ? [SSH_ROUTE] : environmentId === 'env-paired' ? [PAIRED_ROUTE] : [],
+    pairedDesktopClients: desktop.clients,
   })
   const call = (tool: string, args: Record<string, unknown>, context: McpConnectionContext = script) =>
     gateway
       .ownTools()
       .find((each) => each.name === tool)!
       .handler(args, context) as Promise<McpToolResult>
-  return { core, gateway, machine, call }
+  return { core, gateway, machine, desktop, call }
 }
 
 // One core for the tests below, up from the start of the file to its end.
@@ -368,7 +487,7 @@ const tidy = () => {
 }
 
 test("each lifecycle tool given an SSH machine's chat by address changes the machine's own record", async () => {
-  const { machine, call } = tidy()
+  const { machine, desktop, call } = tidy()
   machine.asked.length = 0
   const chat = 'env-ssh:ws-deploy'
   const starred = await call('conversation.highlight', { chat, starred: true, color: 'blue' })
@@ -416,13 +535,19 @@ test("each lifecycle tool given an SSH machine's chat by address changes the mac
   assert.equal(body(missing).error.code, 'unknown_workspace')
   assert.match(body(missing).error.message, /build-box/u)
 
-  // A paired desktop's chat, and a paired device asking for a machine's, are refused in words.
+  // A paired desktop's chat is starred on that desktop.
   const paired = await call('conversation.highlight', { chat: 'env-paired:ws-p', starred: true })
-  assert.equal(body(paired).error.code, 'unavailable')
-  assert.match(body(paired).error.message, /paired desktop/u)
+  assert.deepEqual(body(paired), { ok: true, workspaceId: 'ws-p', starred: true, color: null })
+  assert.equal(desktop.asked.at(-1)?.method, 'conversation.highlight')
+  // A paired device asking for another machine's chat, an SSH machine's or a
+  // paired desktop's, is refused in words before any connection is chosen.
   const device: McpConnectionContext = { metadata: { kind: 'remote-tailnet', deviceId: 'dev-1' } } as never
   const relayed = await call('conversation.settle', { chat }, device)
   assert.equal(body(relayed).error.code, 'tailnet_local_only')
+  const before = desktop.asked.length
+  const relayedOn = await call('conversation.highlight', { chat: 'env-paired:ws-p', starred: false }, device)
+  assert.equal(body(relayedOn).error.code, 'tailnet_local_only')
+  assert.equal(desktop.asked.length, before)
   assert.equal(machine.asked.filter((entry) => entry.params.workspaceId === 'ws-deploy').length, 6)
 
   const both = await call('conversation.settle', { chat, workspaceId: 'ws-deploy' })
@@ -430,7 +555,7 @@ test("each lifecycle tool given an SSH machine's chat by address changes the mac
 })
 
 test('conversation.create starts a chat on an SSH machine by its environment', async () => {
-  const { machine, call } = tidy()
+  const { machine, desktop, call } = tidy()
   const started = await call('conversation.create', {
     environment: 'env-ssh',
     workspaceId: 'ws-deploy',
@@ -486,8 +611,18 @@ test('conversation.create starts a chat on an SSH machine by its environment', a
 
   const unknown = await call('conversation.create', { environment: 'env-gone', workspaceId: 'ws-deploy' })
   assert.equal(body(unknown).error.code, 'unknown_environment')
-  const paired = await call('conversation.create', { environment: 'env-paired', workspaceId: 'ws-p' })
-  assert.equal(body(paired).error.code, 'unavailable')
+  // A chat is started on a paired desktop in one of its projects, by that desktop's own create.
+  const paired = await call('conversation.create', {
+    environment: 'env-paired',
+    workspaceId: 'ws-p',
+    newChat: true,
+    prompt: 'Go',
+    notifyParent: false,
+  })
+  assert.equal(paired.isError, undefined, JSON.stringify(body(paired)))
+  assert.equal(body(paired).conversation.workspaceId, 'ws-made')
+  assert.equal(desktop.asked.at(-1)?.method, 'conversation.create')
+  assert.equal(desktop.asked.at(-1)?.params.workspaceId, 'ws-p')
   const bad = await call('conversation.create', { environment: 'not an id', workspaceId: 'ws-deploy' })
   assert.equal(body(bad).error.code, 'invalid_arguments')
 })

@@ -37,6 +37,9 @@ function harness(
   let closed = 0
   const elsewhere: string[] = []
   const host: NewChatConfirmHost = {
+    refuseDogFolder: () => {
+      elsewhere.push('dog')
+    },
     refuseElsewhere: (folder) => {
       elsewhere.push(folder)
     },
@@ -361,4 +364,18 @@ test('a terminal agent takes the worktree made while New chat was open instead o
   })
   assert.equal(worktreesMade(), 0)
   assert.deepEqual(started, [{ kind: 'general', folderPath: '/pool/pool-02' }])
+})
+
+test('Dog’s working directory starts no chat, and the door stays open with why', async () => {
+  const { host, started, projectUses, closed, elsewhere } = harness()
+  const created = await confirmNewChatWith(host, {
+    confirm: CHAT_CONFIRM as never,
+    scopedFolder: '/Users/dev/.builddog/dog',
+    startupPrompt: 'hello',
+  })
+  assert.equal(created, null)
+  assert.deepEqual(started, [], 'no chat starts there')
+  assert.deepEqual(projectUses(), [], 'and it is not a use of a project')
+  assert.equal(closed(), 0)
+  assert.deepEqual(elsewhere, ['dog'], 'the refusal is said once')
 })

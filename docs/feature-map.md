@@ -296,6 +296,19 @@ the desktop's in `src/main/automation/desktop-gateway-tools.ts`; mutation classe
 `conversation.create`, `.settle` and the rest in `src/main/automation/conversation-tools.ts`.
 Tests: `src/main/automation/conversation-chat-tools.test.ts`, `src/main/automation/conversation-tools.test.ts`.
 
+**Other machines for agents** (`machine.list`): the other machines this computer reaches (paired desktops, SSH
+machines, WSL distributions, chat containers), whether each answers, and the chats on each by address, in
+`src/server/core/machine-tools.ts`. The machines come from the shell's environment registry
+(`SHELL_METHODS.environmentList` in `src/server/desktop/server-methods.ts`, answered in `src/main/app-services.ts`).
+A paired desktop is asked on the connection that the mesh already holds to it
+(`src/server/core/paired-desktop-clients.ts`, over `askStudio` in
+`src/main/automation/tailnet/tailnet-mesh-service.ts`). A guest device is refused it
+(`src/main/automation/tailnet/tailnet-scopes.ts`). Tests: `src/server/core/machine-tools.test.ts`.
+The chat tools reach a chat on any of them by its address: `place` and the calls there in
+`src/server/core/environment-chat-calls.ts`, `studioChatControl` in `src/server/core/studio-gateway.ts`. A paired
+desktop's chat goes over the pairing, held there to the pairing's grant and to the caller's limit. Tests:
+`src/server/core/environment-chat-calls.test.ts`, `src/server/core/studio-gateway-chat-tools.test.ts`.
+
 ## Worktrees
 
 **Worktree pool** (`worktree.lease`, Settings ▸ Worktrees): `src/main/worktree-pool/worktree-pool-service.ts`
@@ -902,8 +915,10 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 
 **Dog, the app's pet** (Settings ▸ Appearance, off until turned on; the setting is `appearance.dog`, kept with the
 window's other appearance settings): he waits on New chat in the hound's place
-(`src/renderer/src/components/workspace/agentComposer/NewChatGreeting.tsx`) and sits above a chat's message box, over
-the pills (`src/renderer/src/components/dog/ChatDog.tsx`, mounted by
+(`src/renderer/src/components/workspace/agentComposer/NewChatGreeting.tsx`), and in a chat he sits at the bottom left
+of the transcript, after the last message, with the turn's status line to his right while a turn runs. He scrolls
+with the transcript as the list's foot (`src/renderer/src/components/dog/ChatDog.tsx`, placed by `TranscriptDogRow` in
+`src/renderer/src/components/panels/agentChat/transcriptEnds.tsx` and mounted by
 `src/renderer/src/components/panels/AgentChatView.tsx`). What he does is read off the chat's transcript, so a chat on a
 paired machine shows the same (`src/renderer/src/components/dog/dogMood.ts`): reading is studying, writing a file is
 typing, searching is searching, other work is working, and between turns he waits, then sleeps after three quiet
@@ -911,6 +926,7 @@ minutes. Clicking him pets him. He is drawn from the brand kit's sprite sheet in
 (`src/renderer/src/components/dog/dogSprites.ts`, played by `src/renderer/src/components/dog/DogSprite.tsx`), and a
 still picture stands in when the person asks for less motion. The phone does not show him: its New chat has no greeting.
 Tests: `src/renderer/src/components/dog/dogMood.test.ts`,
+`src/renderer/src/components/panels/agentChat/transcriptEnds.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`.
 
 **Dog, the app's orchestrator** (his face on the app rail under Extensions while Dog is on, named "Open Dog chat"; Settings ▸ Dog): a
@@ -918,7 +934,25 @@ chat of the window's own BuildDog's that sees and runs the person's agents throu
 asks for his chat (`dog.chat`, `packages/studio-protocol/src/dog.ts`, capability `dog`, an owner's) and opens it by its
 address (`src/renderer/src/studio/dogChat.ts`, the button in `src/renderer/src/components/dog/DogSidebarButton.tsx`).
 The BuildDog finds his chat by the mark on its agent's record, or makes it the first time through the normal launch, in
-the `dog` folder in the home's `.builddog`, in the full-access mode that never asks (`src/server/core/studio-dog.ts`).
+the full-access mode that never asks (`src/server/core/studio-dog.ts`).
+He is not one of the conversations and he has no project (owner ruling 2026-12-11). His button is the only way to his
+chat: the BuildDog's list marks it (`StudioWorkspace.dog` on `workspaces.list`, capability `dog-mark`, from
+`src/server/workspaces/studio-workspace-list.ts`), and no list that a person sees holds it. The sidebar, the command
+palette and Settled chats leave it out of the rows that they share (`environmentChatRows` in
+`src/renderer/src/components/workspace/otherMachines/remoteSessionsModel.ts`), and the window's own record of it is
+hidden as a rail-hidden chat is (`isHiddenFromRail` in `src/renderer/src/utils/workspaceVisibility.ts`), so no number
+key or chat switch lands on it. The phone's chat list and New leave it out too
+(`mobile/src/features/conversations/conversationListLogic.ts`), and the agents' `workspace.list` still lists it, with
+the mark. His CLI runs in a working directory, the `dog` folder in the home's `.builddog`, where his notes live. That
+directory is plumbing and never a project (`isDogFolder` in `src/shared/dog.ts`): New chat's project lists and recent
+folders drop it (`newChatProjectOptionsOf` in `src/renderer/src/components/workspace/workspaceManagerHelpers.ts`,
+`remoteProjectsOf` in `src/renderer/src/components/workspace/agentComposer/remoteProjects.ts`,
+`normalizeRecentWorkspaceFolders` in `src/renderer/src/store/slices/settingsSlice.ts`), a use of it is never counted
+(`projectUsageKey` in `src/shared/project-frecency.ts`), New chat opened from his chat opens on no project, and his
+chat names no project in the window's title. No other chat starts there or moves there: the launch refuses one
+(`src/main/conversation-launch-service.ts`, and New chat's own confirm in
+`src/renderer/src/components/workspace/manager/newChatConfirm.ts`), and so does the move (`src/server/core/studio-core.ts`).
+A chat made before this ruling needs nothing done to it: it keeps working, and stops being listed.
 He has full permissions: nothing on the BuildDog MCP is held back from him, and a chat of his that was made in another
 mode is moved to full access when the BuildDog starts. With no model chosen he starts on Claude Code where it is
 installed, else on Codex (`dogDefaultModel`, from the server's CLI detection). His prompt and his notes (`notes.md` in that folder,
@@ -932,19 +966,35 @@ auto-compacts (`src/main/conversation-auto-compact.ts`); and whether he is turne
 own Dog switch (`tellStudioDogIs` in `src/renderer/src/studio/dogChat.ts`). Other agents ask him with `dog.message`
 (`src/main/automation/dog-tools.ts`), the ones that he started included, in any mode: a send to his chat is not held
 to the sender's permission ceiling (`openToAll` in `src/main/automation/conversation-chat-tools.ts`). While he is
-turned off it is refused and makes no chat. The phone has no button for him.
+turned off it is refused and makes no chat.
 His chat is drawn as a text-message thread: the person's messages and his words are bubbles across from each other,
 with none of his steps, his thinking or BuildDog's notes to him, and while he works one line under the last bubble says
 what he is doing now in a dog's words. Each step gets one line from its state's list, chosen by the step's id so that it
 never flickers, and a step that runs for more than 30 seconds switches to a line that says he is still at it (the
 lines are in `copy.panels.agentChat.dogThread`). The cards that he shows the person, decisions and an error that ended his turn still show. The
-chat view knows his chat by his folder (`isDogFolder`), which every machine's listing names, and filters its timeline
-rows (`src/renderer/src/components/panels/agentChat/dogThread.ts`, drawn by `dogThreadRow.tsx` beside it). The phone
-draws his chat as any other.
+chat view knows his chat by his mark (`ChatBinding.dog` in `src/renderer/src/components/panels/agentChat/chatBinding.ts`:
+the mark on its agent's record for a chat of the window's own BuildDog, and the mark in its machine's list for a chat
+on a paired machine, `src/renderer/src/components/panels/agentChat/listedChat.ts`), and filters its timeline
+rows (`src/renderer/src/components/panels/agentChat/dogThread.ts`, drawn by `dogThreadRow.tsx` beside it). A paired
+machine from before the mark is the one place where his thread is still known by his folder (`docs/compatibility.md`).
+On the phone his face sits in the chat list's top bar, and his chat is not a row in the list
+(`mobile/src/features/dog/DogButton.tsx`, mounted by `mobile/src/features/conversations/ConversationsScreen.tsx`). It
+opens the Dog of the desktop that the phone is looking at (the one that Settings ▸ Desktops picks), and is drawn only
+while that desktop serves him (capability `dog`), the phone is the owner's own device there (`dog.chat` is an owner's,
+and a device paired with `machine:operate` is the owner's), and he is turned on there (`DogSettings.enabled`, read with
+`launchSettings.get` and followed on `launchSettings.changed`; the phone has no Dog switch of its own). A press asks for
+his chat with `dog.chat` and opens it in the phone's ordinary chat screen, which names no project or knowledge base for
+it (`mobile/src/api/dogChat.ts`). The phone draws his chat as any chat, not as his thread: the thread's filter works on
+the window's timeline rows, which the phone does not use. His face is the brand kit's still portrait, cut for the phone
+by `mobile/scripts/generate-brand-icons.mjs`.
 Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`,
+`src/server/workspaces/studio-workspace-list.test.ts`,
+`src/renderer/src/components/workspace/otherMachines/remoteSessionsModel.test.ts`,
+`src/renderer/src/studio/environmentDiscovery.test.ts`, `src/renderer/src/utils/workspaceVisibility.test.ts`,
+`src/main/conversation-launch-service.new-chat.test.ts`,
 `src/renderer/src/components/dog/DogSidebarButton.test.tsx`,
 `src/renderer/src/components/panels/agentChat/dogThread.test.ts`,
-`src/renderer/src/components/panels/agentChat/dogThreadRow.test.tsx`.
+`src/renderer/src/components/panels/agentChat/dogThreadRow.test.tsx`, `mobile/src/api/dogChat.regression.test.js`.
 
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
 over the main window, which main sets to a smaller size while it shows
@@ -1103,5 +1153,11 @@ their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/wo
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one
 `component.md` per component), the app's tokens in `src/renderer/src/assets/index.css`, primitives in
 `src/renderer/src/components/ui/`. Lints: `scripts/lint-design-tokens.mjs` and the others `npm run lint` runs.
+
+**Scroll bars** (every scrolling area in a window, the web client and the embed): a bar is drawn only while its area
+scrolls, and under the pointer or while it is dragged. `src/renderer/src/utils/scrollbarReveal.ts` stamps
+`data-scrollbar` on whatever scrolls, and the scroll bar rules in `src/renderer/src/assets/index.css` fade the thumb
+in and out. The same rules hide the bars that the code editor and the terminal draw of their own, outside a scroll.
+Tests: `src/renderer/src/utils/scrollbarReveal.test.ts`.
 
 **Words the app shows**: `src/shared/copy/en.ts` (`npm run report:copy`; `--check` in `npm run lint` holds each file to `scripts/report-copy-baseline.json`).

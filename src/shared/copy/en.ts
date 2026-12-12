@@ -3104,6 +3104,8 @@ export const en = {
         `Workspace "${workspaceId}" has no project folder, so there is nowhere to start the chat.`,
       thatFolderIsOnAn:
         'That folder is on an SSH machine: its chats start on that machine’s BuildDog, not on this computer.',
+      thatFolderIsDogs:
+        'That folder is where Dog works, not a project, so no other chat starts there. Start the chat in a project’s own folder.',
       noCLIWasRequestedAnd: 'No CLI was requested and no last-selected CLI is set.',
       cannotRunAsAChat: (cli: unknown) =>
         `"${cli}" cannot run as a chat agent here. Pick another CLI, or start it as a terminal agent.`,
@@ -3768,6 +3770,8 @@ export const en = {
             `"${toolName}" lets an agent on this machine drive another chat here. A paired device follows and drives this machine's chats through this machine's BuildDog (\`conversation.*\`) instead.`,
           listsThisComputersMachines: (toolName: unknown) =>
             `"${toolName}" lists the SSH machines that this computer reaches and asks each of them about Docker. It is for an agent on this machine.`,
+          listsTheMachinesThisComputer: (toolName: unknown) =>
+            `"${toolName}" lists the other machines that this computer reaches and the chats on them. It is for an agent on this machine.`,
           drivesTheInAppBrowser: (toolName: unknown) =>
             `"${toolName}" drives the in-app browser pane on this machine, which holds the person's own pages and sign-ins, and is served only on its local socket. Run it from an agent on that machine.`,
           drawsAnAgentsVisualIn: (toolName: unknown) =>
@@ -4184,6 +4188,8 @@ export const en = {
         thatIsTheFolderEvery:
           'That is the folder every chat with no project is made in, not a project. Name the project’s own folder.',
         thereIsNoFolderAt: (folderPath: unknown) => `There is no folder at ${folderPath} on this machine.`,
+        thatIsWhereDogWorks:
+          'That folder is where Dog works, not a project, so no chat moves there. Name a project’s own folder.',
         anAgentInThisChat: 'An agent in this chat is still working. Move it once it has finished.',
         theChatsHistoryCouldNot: (reason: unknown) =>
           `The chat's history could not be moved, so the chat stays where it was: ${reason}`,
@@ -8954,6 +8960,10 @@ export const en = {
       canvasBoards: {
         theDesktopDidNotAnswer: 'The desktop did not answer in time.',
       },
+      // mobile/src/api/dogChat.ts
+      dogChat: {
+        hisChatIsNotListedYet: "The desktop made Dog's chat but does not list it yet. Try again in a moment.",
+      },
       // mobile/src/api/desktopReads.ts
       desktopReads: {
         theDesktopDidNotAnswer: 'The desktop did not answer in time.',
@@ -10265,6 +10275,13 @@ export const en = {
       // mobile/src/features/diff/unifiedDiff.ts
       unifiedDiff: {
         theDesktopCouldNotRead: "The desktop could not read this turn's changes.",
+      },
+    },
+    dog: {
+      // mobile/src/features/dog/DogButton.tsx
+      dogButton: {
+        dog: 'Dog',
+        dogsChatDidNotOpen: "Dog's chat did not open",
       },
     },
     fleet: {
@@ -15782,8 +15799,10 @@ export const en = {
         thatMachineCannotBeReached: 'That machine cannot be reached from this computer.',
         thisComputerKnowsNoMachine: (environmentId: unknown) =>
           `This computer knows no machine whose environment id is "${environmentId}".`,
-        thatChatIsOnA:
-          "That chat is on a paired desktop, which an agent here cannot reach: open it on that desktop, or from this computer's window.",
+        thatChatIsInA:
+          'That chat is in a container that a paired desktop made, which an agent here cannot reach. Ask an agent on that desktop, or open the chat in a window.',
+        hasNotGrantedThisComputer: (name: unknown, said: string) =>
+          `${name} has not granted this computer that. It answered: ${said} Its owner can change what this computer may do in Settings › Remote on ${name}.`,
         thatChatIsOnAnother:
           'That chat is on another machine this computer connects to, and a paired device cannot reach it through this computer. Ask that machine, or use one of this computer’s own projects.',
       },
@@ -15864,6 +15883,28 @@ export const en = {
       // src/server/core/container-tools.ts
       containerTools: {
         thePlacesCouldNotBeAsked: (said: string) => `BuildDog could not ask where containers can be made: ${said}`,
+      },
+      // src/server/core/machine-tools.ts
+      machineTools: {
+        connected: 'Connected.',
+        itsContainerRests: 'Its container rests. A message or a read starts it again.',
+        reachesNoOtherMachines: 'This computer reaches no other machines.',
+        cannotBeReachedFromHere: (name: unknown) => `${name} cannot be reached from this computer.`,
+        didNotAnswerInTime: (name: unknown) => `${name} did not answer in time.`,
+        hasNotSaidWhichItIs: (name: unknown) =>
+          `${name} has not answered this computer yet, so its chats have no address here.`,
+        aPairedDesktopsContainer:
+          'A paired desktop made this container, and an agent here cannot reach it. Ask an agent on that desktop.',
+        theMachinesCouldNotBeRead: (said: string) => `BuildDog could not read this computer's machines: ${said}`,
+        aPairedDeviceIsNotRelayed:
+          'A paired device is not shown the other machines that this computer reaches, and cannot reach them through it. Ask each machine itself.',
+      },
+      // src/server/core/paired-desktop-clients.ts
+      pairedDesktopClients: {
+        thatMachineCannotBeReached: 'That machine cannot be reached from this computer.',
+        notPaired: 'That machine is not paired here.',
+        isOlderThanThisApp: (name: unknown) =>
+          `BuildDog on ${name} is older than this app and cannot do that yet. Update it there.`,
       },
       // src/server/core/conversation-backend.ts
       conversationBackend: {
@@ -19929,6 +19970,7 @@ export const en = {
         `A chat agent in ${machineName} runs on that distribution’s own BuildDog server. Start it from New chat with ${machineName} picked, or start a terminal agent here.`,
       thatFolderIsOnAnSshMachine:
         'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
+      thatFolderIsWhereDogWorks: 'That folder is where Dog works, not a project. Pick a project’s own folder.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but couldn't open the chat pane`,
       findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,
       chatStartedOn: (machineName: unknown) => `Chat started on ${machineName}`,

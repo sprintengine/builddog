@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (Dog's chat is marked in the list)
+
+- `STUDIO_DOG_MARK_CAPABILITY` (`dog-mark`) and `StudioWorkspace.dog`. A
+  BuildDog that says it marks Dog's own chat `dog: true` in `workspaces.list`.
+  A client keeps a marked chat out of every list of chats and projects that a
+  person sees, and opens it with `dog.chat`. The row's `folderPath` is where
+  his CLI runs and is not a project. A BuildDog before it marks nothing, and
+  lists his chat as any other.
+
 ### Added (an extension sent over the connection)
 
 - `STUDIO_EXTENSION_UPLOAD_CAPABILITY` (`extension-upload`). A BuildDog that

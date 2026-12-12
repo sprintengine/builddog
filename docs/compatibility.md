@@ -201,7 +201,13 @@ and checks again as the command runs. A BuildDog before it reads the call
 without the member and would carry it out under the connection's ceiling
 alone, so the client runtime refuses a call with a limit to it
 (`ceiling_exceeded`) before anything is sent; an agent here asked to drive
-a chat on such a machine is told to update it. A BuildDog that serves
+a chat on such a machine is told to update it. An agent on a desktop drives
+a chat on a paired desktop the same way (2026-12-11): the same methods, with
+the same `limit`, on the connection the desktop's pairing already opens
+(`/tailnet/v1/studio`), so nothing was added to the wire and no capability
+gates it beyond those each method already has. The paired desktop holds each
+call to the pairing's grant, and a chat is named to it by its chat and agent
+ids alone, never by a folder, which it takes only from its own owner. A BuildDog that serves
 `chat-containers` (2026-12-10) takes `container` (`{ place }`, where `place`
 is `{ kind: 'local' }` or `{ kind: 'ssh', machine }`) on `conversation.create`:
 its desktop makes the chat a fresh container of its own at that place, clones
@@ -1234,6 +1240,26 @@ drops the member from a patch that an older window sends and from settings
 that an older build stored, and an older window that reads settings without it
 shows its own default, off. An older BuildDog keeps the value that it stored
 until it is updated.
+Dog's own chat is marked in `workspaces.list` (`StudioWorkspace.dog`, capability
+`dog-mark`, 2026-12-11). He is not one of the conversations and has no project,
+so a client leaves a marked chat out of every list of chats and projects that a
+person sees, opens it with `dog.chat`, and draws it as his thread. The mark is
+additive. A BuildDog that serves `dog` and not `dog-mark` cannot say which chat
+is his, so a client there knows his thread by the folder that it runs in
+(`.builddog/dog`), as every client did before the mark, and lists the chat as
+the ordinary chat that the BuildDog says it is, until that machine is updated.
+That is the only use of the folder to recognise him. An older client reads the
+list without the mark and lists his chat as before. Whatever the peer, no
+client offers his working directory as a project, and a BuildDog that serves
+`dog-mark` refuses a new chat in it (`invalid_arguments`) and a chat moved to
+it.
+The phone opens Dog with the same `dog.chat` and reads whether he is on with
+`launchSettings.get`, both an owner's, so it needs nothing new on the wire. It
+shows his button only for a BuildDog that serves `dog` and `agent-settings` and
+whose welcome grants this pairing both methods, so a BuildDog from before Dog,
+and a guest device, show none. With a BuildDog that serves `dog` and not
+`dog-mark`, the phone lists his chat as an ordinary chat as well, and the button
+opens the same chat.
 An update's answer (`cliRuntimes.update`) carries optional members since
 2026-11-29: `outcome` (`updated`, `up_to_date`, `unchanged`, `manual`,
 `failed`), the `command` that ran, the `manualCommand` to run by hand, and

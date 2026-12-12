@@ -45,6 +45,62 @@ export const TRANSCRIPT_FOOT = (
   <div aria-hidden="true" data-transcript-foot="" className="pb-[calc(var(--float-clearance,0px)+1rem)]" />
 )
 
+/** How many screen pixels each pixel of Dog's sprite takes at the transcript's foot. */
+export const TRANSCRIPT_DOG_SCALE = 2
+
+/**
+ * Dog at the bottom left of the transcript, after the last message, with the
+ * turn's status line ("Thinking… 10s", "2 agents working") to his right
+ * while a turn runs (owner ruling 2026-12-11). He is part of the conversation:
+ * he starts at the transcript's left text edge and scrolls with it.
+ *
+ * The row is as tall as he is whether or not a status line stands beside him,
+ * and the status line is not a row of the list while he is shown, so nothing
+ * moves when a turn starts or ends. His box keeps its size while `dog` is
+ * absent (a chat that nobody can see runs no animation), so the list's end
+ * does not move when the chat is shown again.
+ */
+export function TranscriptDogRow({
+  dog,
+  children,
+}: {
+  dog?: React.ReactNode
+  /** The turn's status line, while a turn runs. */
+  children?: React.ReactNode
+}): React.JSX.Element {
+  return (
+    // The status line's own padding below is for a row of the list. Beside
+    // him it is centred on him, and anything taller (a New chat's setup steps,
+    // unfolded) grows downward from his head.
+    <div data-transcript-dog="" className="flex items-start gap-2 [&_[data-working-line]]:pb-0">
+      <div className="flex size-10 shrink-0 items-center justify-center">{dog}</div>
+      <div className="flex min-h-10 min-w-0 flex-1 flex-col justify-center">{children}</div>
+    </div>
+  )
+}
+
+/**
+ * The list's rows and the status line that stands beside Dog. While he is
+ * shown, a trailing `working` row leaves the list for his row at the foot.
+ * Without him the rows are the list's as they come.
+ */
+export function rowsBesideDog<Row extends { kind: string }>(
+  rows: Row[],
+  dogShown: boolean,
+): { rows: Row[]; status: Row | null } {
+  const last = rows.at(-1)
+  return dogShown && last?.kind === 'working' ? { rows: rows.slice(0, -1), status: last } : { rows, status: null }
+}
+
+/** The list's foot while Dog is shown: his row, then the gap and the room that the plain foot keeps. */
+export function TranscriptDogFoot({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div data-transcript-foot="" className="pb-[calc(var(--float-clearance,0px)+1rem)]">
+      {children}
+    </div>
+  )
+}
+
 /**
  * What keeps the transcript at its end while the reader is there: a row added
  * or growing, the list itself resizing (a pane dragged, the composer tray

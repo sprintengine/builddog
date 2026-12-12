@@ -213,6 +213,39 @@ test('a kind of workspace kept off the sidebar is not a row', () => {
   assert.deepEqual(listed, [])
 })
 
+test('Dog’s own chat is never a row, at work or settled, and the chats beside it stay', () => {
+  // The window's own Studio lists him as a paired machine does, so one rule covers both.
+  for (const route of ['local', 'tailnet:c1']) {
+    const entry = (settledAt: number | null) => ({
+      browse: browse([
+        held('dog-1', 'Dog', { folderPath: '/Users/dev/.builddog/dog', dog: 'marked', settledAt, row: {} }),
+        held('rw1', 'Port the parser', { settledAt, row: {} }),
+      ]),
+      conversations: [chat('dog-1', { title: 'Dog', phase: 'running' }), chat('rw1')],
+    })
+    assert.deepEqual(
+      rows([source(route, 'mac-mini', entry(null))]).map((row) => row.workspaceId),
+      ['rw1'],
+      `${route}: his chat has no row while its agent works`,
+    )
+    assert.deepEqual(
+      rows([source(route, 'mac-mini', entry(2_000))], { settled: true }).map((row) => row.workspaceId),
+      ['rw1'],
+      `${route}: nor among the settled chats`,
+    )
+  }
+  // A Studio from before his mark cannot say which chat is his: its chat in his folder stays listed.
+  const older = rows([
+    source('tailnet:c1', 'mac-mini', {
+      browse: browse([held('dog-1', 'Dog', { folderPath: '/Users/dev/.builddog/dog', dog: 'by-folder', row: {} })]),
+    }),
+  ])
+  assert.deepEqual(
+    older.map((row) => row.workspaceId),
+    ['dog-1'],
+  )
+})
+
 test('a pairing that may only follow a machine’s chats offers no Settle and no marks', () => {
   const [row] = rows([source('tailnet:c1', 'mac-mini', { conversations: [chat('rw1')], access: 'read' as never })])
   assert.equal(row!.lifecycle, false)

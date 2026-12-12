@@ -1463,7 +1463,7 @@ export function WorkingTimelineRow({
   // turn above, in its own words.
   const thought = row.latestThought
   return (
-    <div ref={ref} className="pb-2 pl-0.5 text-meta text-[color:var(--text-muted)]">
+    <div ref={ref} data-working-line="" className="pb-2 pl-0.5 text-meta text-[color:var(--text-muted)]">
       <div className="flex items-baseline gap-2">
         <span className="chat-shimmer font-medium">
           {row.label}

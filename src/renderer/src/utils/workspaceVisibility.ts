@@ -1,12 +1,14 @@
+import { isDogChat } from '../../../shared/dog'
 import type { WorkspaceMode } from '../../../shared/workspace-mode'
 import { getRendererHost, selectModuleEnabled } from '../modules'
 import type { ModuleEnablementOverrides } from '../../../shared/modules/manifest'
 
 // Workspace-mode predicates so the sidebar rail, the palette and tests can all
-// import them. Callers pass any object carrying a `mode`; only the mode is
-// read. Rail-hidden-ness for a module-registered type is a registered-type
-// query (`hiddenFromRail`), so this file reads the renderer host.
-type WorkspaceModeInput = { mode: WorkspaceMode }
+// import them. Callers pass any object carrying a `mode`; a record's `agents`
+// are read too, for Dog's mark. Rail-hidden-ness for a module-registered type
+// is a registered-type query (`hiddenFromRail`), so this file reads the
+// renderer host.
+type WorkspaceModeInput = { mode: WorkspaceMode; agents?: Parameters<typeof isDogChat>[0]['agents'] }
 
 function moduleEnabledFromOverrides(
   moduleOverrides?: ModuleEnablementOverrides,
@@ -38,6 +40,9 @@ export function isRailHiddenModuleWorkspace(
 // renders its own layout, header, and tabs exactly like any other. What they
 // never do is render as a Projects-list row, a keyboard switch target, or a
 // command-palette result.
+//
+// Dog's own chat is hidden the same way, by the mark on its agent's record: he
+// is not one of the conversations, and his button on the app rail opens him.
 export function isHiddenFromRail(workspace: WorkspaceModeInput, moduleOverrides?: ModuleEnablementOverrides): boolean {
-  return isRailHiddenModuleWorkspace(workspace, moduleOverrides)
+  return isDogChat(workspace) || isRailHiddenModuleWorkspace(workspace, moduleOverrides)
 }

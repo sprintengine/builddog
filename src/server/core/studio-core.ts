@@ -159,7 +159,7 @@ import { createSnapshotStorage } from '../db/snapshot-storage'
 import { conversationStorageSegment } from '../../main/conversation-index'
 import { studioStoreHome, workspaceStorePath } from '../../main/workspace-store'
 import { studioHomeDirName } from '../../main/studio-home'
-import { dogFolderIn, effectiveDogSettings } from '../../shared/dog'
+import { dogFolderIn, effectiveDogSettings, isDogFolder } from '../../shared/dog'
 import { createStudioDog } from './studio-dog'
 import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals'
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
@@ -544,6 +544,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     setAutoCompact: (workspaceId) => {
       conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
+    },
+    unsettle: (workspaceId) => {
+      conversationLifecycle.settle(workspaceId, false, 'system')
     },
     // Through the same bus a chat's own permission picker writes its record by.
     setPermissionPreset: ({ workspaceId, agentId }, preset) => {
@@ -1296,7 +1299,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // the chat's sessions end, its history goes to the new project's store, and
   // its agent starts there on the next turn. A move its agent asked for waits
   // on that agent's turn, as a settle does.
-  const conversationMove = createConversationMove({
+  const chatMove = createConversationMove({
     getRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     updateWorkspaceFields: (workspaceId, patch, actor) =>
       workspaceSyncService.updateWorkspaceFields(workspaceId, patch, actor),
@@ -1341,6 +1344,18 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Conversation move', message })
     },
   })
+  // No chat moves to Dog's working directory, which is not a project.
+  const conversationMove: typeof chatMove = {
+    ...chatMove,
+    move: async (workspaceId, folder, actor, caller) =>
+      isDogFolder(folder)
+        ? {
+            ok: false,
+            code: 'invalid_arguments',
+            message: copy.main.automation.conversationMove.thatIsWhereDogWorks,
+          }
+        : chatMove.move(workspaceId, folder, actor, caller),
+  }
   conversations.onEvent((event) => conversationMove.onConversationEvent(event))
 
   // The rest sweep (studio-settlement.ts): main settles a quiet chat and

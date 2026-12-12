@@ -14,7 +14,6 @@
 import { parseMachinePath } from '../../../../shared/machine-paths'
 import { isWslHostId } from '../../../../shared/execution-host'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
-import { isDogFolder } from '../../../../shared/dog'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -247,8 +246,12 @@ import {
   sentMessageRestOffset,
   useFloatClearance,
   FLOAT_OVER_FOOT_CLASS,
+  rowsBesideDog,
+  TRANSCRIPT_DOG_SCALE,
   TRANSCRIPT_FOOT,
   TRANSCRIPT_SCROLL_PADDING_CLASS,
+  TranscriptDogFoot,
+  TranscriptDogRow,
   TranscriptHead,
 } from './agentChat/transcriptEnds'
 import { ConversationRowFrame } from './agentChat/conversationRowFrame'
@@ -784,10 +787,11 @@ function ConversationChatBodyAt({
   // that environment lists it, else its record's folder.
   const chatFolder = binding.listed?.folder ?? workspace?.folderPath ?? null
   // Dog's chat reads as a text-message thread (dogThread.ts). It is known by
-  // his folder, which every machine's listing names, so his chat reads the
-  // same wherever it is opened. A sub-agent working in his folder is not him.
-  const dogThread = isDogFolder(chatFolder) && binding.subagent === undefined
-  const chatProject = environment.route ? remoteProjectName(chatFolder, environment.label ?? '') : null
+  // his mark, which his Studio's record and every machine's listing carry, so
+  // his chat reads the same wherever it is opened. A sub-agent of his is not him.
+  const dogThread = binding.dog === true && binding.subagent === undefined
+  // His working directory is plumbing, never a project that his chat names.
+  const chatProject = environment.route && !dogThread ? remoteProjectName(chatFolder, environment.label ?? '') : null
 
   const [localReadiness, setReadiness] = useState<ChatReadiness>({ kind: 'loading' })
   // A transport that decides readiness itself (a remote link) replaces this
@@ -1248,7 +1252,7 @@ function ConversationChatBodyAt({
   // The machine the chat runs on is away: a message sent now waits for it.
   const environmentAway = useEnvironmentAway(environment.route, environment.label)
   const waitingOn = environmentAway ? (environment.label ?? appCopy.panels.agentChatView.theMachine) : null
-  const timelineRows = useMemo(() => {
+  const rowsWithStatus = useMemo(() => {
     const rows = deriveConversationTimelineRows(projection.entries, projection.activeTurn, previousRowsRef.current)
     previousRowsRef.current = rows
     return withRequestedTurn(
@@ -1259,6 +1263,15 @@ function ConversationChatBodyAt({
       waitingOn,
     )
   }, [projection.entries, projection.activeTurn, turnRequestedAt, sending, waitingOn, dogThread])
+  // Dog, when he is turned on, sits at the transcript's foot, and the turn's
+  // status line stands to his right there (`TranscriptDogRow`). So the status
+  // line is not a row of the list while he is shown: the foot is as tall with
+  // it as without it, and nothing moves when a turn starts or ends.
+  const dogShown = useWorkspaceStore((s) => s.appSettings.appearance.dog)
+  const { rows: timelineRows, status: statusBesideDog } = useMemo(
+    () => rowsBesideDog(rowsWithStatus, dogShown),
+    [rowsWithStatus, dogShown],
+  )
   // Back, the waiting message goes now: its turn is counted from here, not
   // from when it was written.
   const wasAwayRef = useRef(environmentAway)
@@ -1603,7 +1616,7 @@ function ConversationChatBodyAt({
     // Not on every event: tokens grow the last row, and the list's own
     // end-follow keeps up with that. This lands the first snapshot at the
     // end, and follows a turn starting or ending and a row being added.
-  }, [timelineRows.length, projection.activeTurn, hydrated, atBottomRef])
+  }, [rowsWithStatus.length, projection.activeTurn, hydrated, atBottomRef])
   useEffect(() => {
     const id = pendingUserScrollIdRef.current
     if (!id) return
@@ -3489,7 +3502,7 @@ function ConversationChatBodyAt({
     const working =
       isConversationBusy(projection.activeTurn, projection.awaitingApproval, pending) ||
       steeringTurnId !== null ||
-      timelineRows.some((row) => row.kind === 'working')
+      rowsWithStatus.some((row) => row.kind === 'working')
     if (working) {
       showToast({
         tone: 'warn',
@@ -4297,6 +4310,41 @@ function ConversationChatBodyAt({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, dogThread],
   )
+  // Dog, when he is turned on. A chat that nobody can see keeps no Dog, so a
+  // hidden chat runs no animation; his place at the foot keeps its size.
+  const chatDog = useMemo(
+    () =>
+      dogShown && viewActive ? (
+        <ChatDog
+          activeTurn={projection.activeTurn}
+          awaitingApproval={projection.awaitingApproval}
+          entries={projection.entries}
+          scale={TRANSCRIPT_DOG_SCALE}
+        />
+      ) : null,
+    [dogShown, viewActive, projection.activeTurn, projection.awaitingApproval, projection.entries],
+  )
+  // The list's foot: with Dog shown, his row with the turn's status line to
+  // his right, drawn as the list would have drawn that row (Dog's own chat
+  // says it in his words). An element kept while nothing in it changes, so
+  // the list draws its foot again only when it has to.
+  const transcriptFoot = useMemo(
+    () =>
+      dogShown ? (
+        <TranscriptDogFoot>
+          <TranscriptDogRow dog={chatDog}>
+            {statusBesideDog === null ? null : dogThread ? (
+              <DogThreadRow row={statusBesideDog} chrome={chrome} />
+            ) : (
+              <TimelineRow row={statusBesideDog} chrome={chrome} />
+            )}
+          </TranscriptDogRow>
+        </TranscriptDogFoot>
+      ) : (
+        TRANSCRIPT_FOOT
+      ),
+    [dogShown, chatDog, statusBesideDog, dogThread, chrome],
+  )
 
   const latestCompletedTurnId = shape.latestCompletedTurnId ?? null
   if (hydrated && (atBottom || !replySeenRef.current) && replySeenRef.current?.turnId !== latestCompletedTurnId)
@@ -4932,7 +4980,6 @@ function ConversationChatBodyAt({
   )
   const pillFacts = useChatPillFacts(pillInput)
   const [pillsShown, setPillsShown] = useChatPillsShown()
-  const dogShown = useWorkspaceStore((s) => s.appSettings.appearance.dog)
   const hidePills = useCallback(() => setPillsShown(false), [setPillsShown])
   const showPills = useCallback(() => setPillsShown(true), [setPillsShown])
   // ── What can be done to the chat as a whole ──────────────────────────────
@@ -5337,7 +5384,7 @@ function ConversationChatBodyAt({
             >
               {/* Dog's thread can leave no rows from a page of turns in which he only
                   worked. The list stays then, so that its Load earlier stays. */}
-              {timelineRows.length === 0 && !(dogThread && hasMore) ? (
+              {rowsWithStatus.length === 0 && !(dogThread && hasMore) ? (
                 startupWaiting ? (
                   <PendingFirstMessage
                     text={startupPrompt ?? ''}
@@ -5346,6 +5393,7 @@ function ConversationChatBodyAt({
                     workspaceId={workspaceId}
                     preparingWorktree={readiness.kind === 'preparing-worktree'}
                     agentName={assistantName}
+                    {...(dogShown ? { dog: chatDog } : {})}
                   />
                 ) : !ready ? (
                   <ReadinessState
@@ -5442,7 +5490,7 @@ function ConversationChatBodyAt({
                       ) : null}
                     </TranscriptHead>
                   }
-                  ListFooterComponent={TRANSCRIPT_FOOT}
+                  ListFooterComponent={transcriptFoot}
                   aria-live="off"
                   onScroll={handleLogScroll}
                   onFirstVisibleItemChanged={({ key }) => {
@@ -5484,7 +5532,7 @@ function ConversationChatBodyAt({
               transcript scrolls on beneath the pills and shows between them,
               down to the composer (transcriptEnds.tsx). */}
               <div ref={floatOverFootRef} data-float-over-foot="" className={FLOAT_OVER_FOOT_CLASS}>
-                {!atBottom && timelineRows.length > 0 ? (
+                {!atBottom && rowsWithStatus.length > 0 ? (
                   // Solid at rest, not the outline's transparent ground: it floats
                   // over the transcript, and a see-through pill let the text run
                   // through its label (see FloatingButton in ui/Buttons). It
@@ -5562,19 +5610,6 @@ function ConversationChatBodyAt({
                     className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
                   />
                 ) : null}
-                {/* Dog, when he is turned on: on his own line at the right,
-                    above the pills, so he sits over the box and covers none of
-                    the pills or the transcript's last line. A chat nobody can
-                    see keeps no Dog, so a hidden chat runs no animation. */}
-                {dogShown && viewActive ? (
-                  <div className="flex justify-end">
-                    <ChatDog
-                      activeTurn={projection.activeTurn}
-                      awaitingApproval={projection.awaitingApproval}
-                      entries={projection.entries}
-                    />
-                  </div>
-                ) : null}
                 {pillsShown ? (
                   <ChatPillsRow
                     facts={pillFacts}
@@ -5632,7 +5667,7 @@ function ConversationChatBodyAt({
                 {/* Loading is not a warning — it is the state the screen is in,
                 so it reads as the quiet line it is; anything else here is a
                 degraded session. */}
-                {!ready && !lastKnown && timelineRows.length > 0 ? (
+                {!ready && !lastKnown && rowsWithStatus.length > 0 ? (
                   readiness.kind === 'loading' || readiness.kind === 'installing-agent' ? (
                     <ComposerTrayRow glyph={<Spinner />}>{readinessLabel(readiness)}</ComposerTrayRow>
                   ) : (

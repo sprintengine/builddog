@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 
 import { StudioError } from '../../../packages/client-runtime/src/public'
 import {
+  formatEnvironmentRoute,
   parseEnvironmentRoute,
+  type EnvironmentRoute,
   STUDIO_CALLER_LIMIT_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_COMMAND_METHODS,
@@ -37,6 +39,59 @@ import { copy } from '../../shared/copy'
 // (`EnvironmentClients`), never through this core's runtime (orchestrator
 // ruling 1). No server-to-server call, no routing table: the route is the
 // chat's address's. A machine that cannot be reached is said so in words.
+//
+// An SSH machine's and a WSL distribution's client is this computer's owner
+// connection to it. A paired desktop's is the connection that the mesh holds
+// with this computer's pairing (`paired-desktop-clients.ts`), so every call
+// on it is held there to what that desktop granted this computer, its scopes
+// and its permission ceiling, beside the calling agent's own limit.
+
+/**
+ * The route an agent's call takes to an environment: an SSH machine's or a
+ * WSL distribution's owner connection before a paired desktop's pairing,
+ * since the owner connection is held to nothing but the caller's own limit.
+ * Null when it has neither (a container that a paired desktop made).
+ */
+export function agentRouteOf(routes: readonly EnvironmentRoute[]): EnvironmentRoute | null {
+  return (
+    routes.find((route) => route.kind === 'ssh' || route.kind === 'wsl') ??
+    routes.find((route) => route.kind === 'tailnet') ??
+    null
+  )
+}
+
+const isPairedRoute = (route: string): boolean => parseEnvironmentRoute(route)?.kind === 'tailnet'
+
+/**
+ * A chat's key as the machine a route reaches takes it. A paired desktop is
+ * told the chat and the agent alone: its Studio lets only its own owner name
+ * a chat by its folder, and finds the folder itself.
+ */
+function keyThere(
+  route: string,
+  key: ConversationKey,
+): { workspaceId: string; agentId: string; workspaceRoot?: string } {
+  return isPairedRoute(route)
+    ? { workspaceId: key.workspaceId, agentId: key.agentId }
+    : { workspaceId: key.workspaceId, agentId: key.agentId, workspaceRoot: key.workspaceRoot }
+}
+
+/**
+ * What a machine said when it refused, under its name. A paired desktop that
+ * refuses for want of a grant is said to have granted this computer less,
+ * with where its owner widens it.
+ */
+export function refusalThere(route: string, name: string, refusal: { code?: string; message: string }): string {
+  return refusal.code === 'scope_required' && isPairedRoute(route)
+    ? copy.server.core.environmentChatCalls.hasNotGrantedThisComputer(name, refusal.message)
+    : `${name}: ${refusal.message}`
+}
+
+/** A thrown refusal's code and words. */
+export const refusalOf = (error: unknown): { code?: string; message: string } => ({
+  ...(error instanceof StudioError ? { code: error.code } : {}),
+  message: error instanceof Error ? error.message : String(error),
+})
 
 /** The method a conversation command is on a Studio, by its kind. */
 const COMMAND_METHOD_OF = new Map<string, StudioCommandMethod>(
@@ -76,7 +131,7 @@ export async function environmentCommand(
   const { kind: _kind, ...members } = command
   try {
     const answer = (await (reached.client.request as (method: string, params: unknown) => Promise<unknown>)(method, {
-      key: { workspaceId: key.workspaceId, agentId: key.agentId, workspaceRoot: key.workspaceRoot },
+      key: keyThere(route, key),
       commandId,
       ...members,
       ...(limit ? { limit } : {}),
@@ -86,7 +141,7 @@ export async function environmentCommand(
     return {
       ok: false,
       ...(error instanceof StudioError ? { code: error.code as ConversationGatewayCommandResult['code'] } : {}),
-      message: `${reached.name}: ${error instanceof Error ? error.message : String(error)}`,
+      message: refusalThere(route, reached.name, refusalOf(error)),
     }
   }
 }
@@ -104,16 +159,9 @@ export async function environmentPage(
   if (!reached) return { ok: false, message: copy.server.core.environmentChatCalls.thatMachineCannotBeReached }
   if (!reached.ok) return { ok: false, message: reached.message }
   const read = await reached.client.conversations
-    .loadEarlier(
-      { workspaceId: key.workspaceId, agentId: key.agentId, workspaceRoot: key.workspaceRoot },
-      page.before ?? Number.MAX_SAFE_INTEGER,
-      page.turns,
-    )
-    .catch((error: unknown) => ({
-      ok: false as const,
-      message: error instanceof Error ? error.message : String(error),
-    }))
-  if (!read.ok) return { ok: false, message: `${reached.name}: ${read.message}` }
+    .loadEarlier(keyThere(route, key), page.before ?? Number.MAX_SAFE_INTEGER, page.turns)
+    .catch((error: unknown) => ({ ok: false as const, ...refusalOf(error) }))
+  if (!read.ok) return { ok: false, message: refusalThere(route, reached.name, read) }
   return {
     ok: true,
     events: read.page.events as ConversationEvent[],
@@ -123,7 +171,7 @@ export async function environmentPage(
 }
 
 const UNREACHABLE = copy.server.core.environmentChatCalls.thatMachineCannotBeReached
-const PAIRED_DESKTOP = copy.server.core.environmentChatCalls.thatChatIsOnA
+const PAIRED_CONTAINER = copy.server.core.environmentChatCalls.thatChatIsInA
 const DEVICE_RELAY = copy.server.core.environmentChatCalls.thatChatIsOnAnother
 
 /**
@@ -134,14 +182,15 @@ const DEVICE_RELAY = copy.server.core.environmentChatCalls.thatChatIsOnAnother
  *
  * A chat is named by its address: this Studio's own id is this core; another
  * environment's id is routed by the shell's environment registry (`routesOf`).
- * Only an SSH machine's or a WSL distribution's Studio has a client here; a
- * paired desktop's chat is refused in words.
+ * An SSH machine's, a WSL distribution's and a paired desktop's Studio have a
+ * client here (`agentRouteOf`); a container that a paired desktop made has
+ * none, and its chat is refused in words.
  *
- * Only for this machine's own callers: a call goes out on this desktop's owner
- * connection to that machine, so a paired device asking for it would be
- * driving the SSH machine or the WSL distribution through the desktop, the
- * relay the protocol does not offer devices. A device's call naming another
- * machine is refused before any connection is chosen.
+ * Only for this machine's own callers: a call goes out on this desktop's own
+ * connection to that machine (its owner connection, or its pairing), so a
+ * paired device asking for it would be driving that machine through the
+ * desktop, the relay the protocol does not offer devices. A device's call
+ * naming another machine is refused before any connection is chosen.
  */
 export function chatEnvironments(deps: {
   clients: EnvironmentClients | null
@@ -158,6 +207,12 @@ export function chatEnvironments(deps: {
     wake(route: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>
     isChatContainer(route: string): boolean
   }
+  /**
+   * Whether a caller is an agent in a chat that a paired device or a paired
+   * app started here. Such an agent is not carried to a paired desktop: that
+   * desktop granted this computer's owner, not whoever asked the agent.
+   */
+  startedByAnother?: (caller: McpConnectionContext | undefined) => boolean
 }): ConversationEnvironments {
   const place = async (
     where: { environmentId: string | null; chatId: string | null },
@@ -175,12 +230,16 @@ export function chatEnvironments(deps: {
           code: 'unknown_environment',
           message: copy.server.core.environmentChatCalls.thisComputerKnowsNoMachine(environmentId),
         }
-      route =
-        routes.find((each) => {
-          const kind = parseEnvironmentRoute(each)?.kind
-          return kind === 'ssh' || kind === 'wsl'
-        }) ?? null
-      if (!route) return { ok: false, code: 'unavailable', message: PAIRED_DESKTOP }
+      const taken = agentRouteOf(
+        routes.flatMap((each) => {
+          const parsed = parseEnvironmentRoute(each)
+          return parsed ? [parsed] : []
+        }),
+      )
+      if (!taken) return { ok: false, code: 'unavailable', message: PAIRED_CONTAINER }
+      if (taken.kind === 'tailnet' && deps.startedByAnother?.(caller))
+        return { ok: false, code: 'tailnet_local_only', message: DEVICE_RELAY }
+      route = formatEnvironmentRoute(taken)
     }
     // The owner's own device reaches them through this computer, as its window does.
     if (route && isGuestDevice(caller)) return { ok: false, code: 'tailnet_local_only', message: DEVICE_RELAY }
@@ -207,7 +266,7 @@ export function chatEnvironments(deps: {
         ok: false,
         // A chat that machine does not hold is named as one this machine does not.
         code: code === 'not_found' ? 'unknown_workspace' : code,
-        message: `${reached.name}: ${error instanceof Error ? error.message : String(error)}`,
+        message: refusalThere(route, reached.name, refusalOf(error)),
       }
     }
   }

@@ -859,6 +859,50 @@ test('the transcript’s gap at either end is the list’s own header and footer
   }
 })
 
+// Dog, when he is on, sits at the transcript's foot after the last message,
+// and the turn's status line stands to his right there rather than as a row
+// of the list (owner ruling 2026-12-11). With him off the chat is as it was.
+test('with Dog on, the status line stands beside him at the foot, and he stays there when the turn ends', async () => {
+  const chat = await mountChat({
+    events: [event('user_message', { turnId: 'a', text: 'Check the build' }), event('turn_started', { turnId: 'a' })],
+  })
+  const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+  const appearance = useWorkspaceStore.getState().appSettings.appearance
+  const setDog = (dog: boolean) =>
+    useWorkspaceStore.setState((state) => ({
+      appSettings: { ...state.appSettings, appearance: { ...state.appSettings.appearance, dog } },
+    }))
+  const foot = () => chat.host.querySelector<HTMLElement>('[role="log"] [data-transcript-foot]')!
+  try {
+    // Off: the status line is the list's last row, and the foot is the plain gap.
+    expect(listedKeys.current.some((key) => key.includes('working'))).toBe(true)
+    expect(foot().querySelector('[data-transcript-dog]')).toBeNull()
+    expect(chat.host.querySelector('[data-chat-dog]')).toBeNull()
+
+    await chat.act(async () => setDog(true))
+    expect(
+      listedKeys.current.some((key) => key.includes('working')),
+      'not a row while he is shown',
+    ).toBe(false)
+    const row = foot().querySelector<HTMLElement>('[data-transcript-dog]')!
+    expect(row.querySelector('[data-chat-dog]')).not.toBeNull()
+    expect(row.querySelector('[data-working-line]')?.textContent).toContain('Thinking')
+    // He is in the transcript, not on a line of his own above the composer.
+    expect(chat.host.querySelectorAll('[data-chat-dog]')).toHaveLength(1)
+
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('content_delta', { turnId: 'a', text: 'It builds.' }) })
+      chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })
+    })
+    const after = foot().querySelector<HTMLElement>('[data-transcript-dog]')!
+    expect(after.querySelector('[data-chat-dog]'), 'alone after the last message').not.toBeNull()
+    expect(after.querySelector('[data-working-line]')).toBeNull()
+  } finally {
+    await chat.act(async () => setDog(appearance.dog))
+    await chat.unmount()
+  }
+})
+
 test('opening a folded run of steps does not flash the jump-to-latest pill', async () => {
   const chat = await mountChat({
     events: [

@@ -74,6 +74,14 @@ export type MeshWorkspace = {
    * (`conversation.list`) carry those facts instead.
    */
   row?: MeshWorkspaceRow
+  /**
+   * The chat is Dog's own (shared/dog.ts). `marked`: its machine's list says
+   * so (`dog-mark`), and it is in no list of chats or projects here.
+   * `by-folder`: a machine from before the mark, which cannot say which chat
+   * is his, so the chat in his folder there is drawn as his thread, as it
+   * was, and stays listed as the ordinary chat its machine says it is.
+   */
+  dog?: 'marked' | 'by-folder'
 }
 
 /** A workspace's row facts on the machine that holds it (`StudioWorkspace`'s chat-row members); each absent when it has none. */
