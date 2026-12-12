@@ -10,6 +10,14 @@ updates:
       interval: weekly
     open-pull-requests-limit: 10
     groups:
+      # The SDKs that the chat adapters run on come in their own pull request,
+      # so that a test that another package breaks does not hold them back.
+      # A package joins the first group that it matches, so this one comes
+      # first. Read the SDKs' release notes before merging: they can change
+      # how sessions behave without changing a type.
+      agent-sdks:
+        patterns: ['@anthropic-ai/claude-agent-sdk', '@agentclientprotocol/sdk']
+        update-types: [minor, patch]
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
