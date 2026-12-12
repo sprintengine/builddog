@@ -129,10 +129,7 @@ function name(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= MAX_NAME
 }
 
-/**
- * A destination or a listener: no space or control character, and never one
- * that starts with `-`, which `ssh` would read as an option.
- */
+/** A tailnet listener: no space or control character, and never one that starts with `-`. */
 function reach(value: unknown): value is string {
   return (
     typeof value === 'string' &&
@@ -141,6 +138,50 @@ function reach(value: unknown): value is string {
     !value.startsWith('-') &&
     !/[\s\p{Cc}]/u.test(value)
   )
+}
+
+// The rule that an SSH destination which a person types is held to
+// (`parseDestination` in src/main/environments/ssh/ssh-command.ts), so that a
+// learned destination is never weaker than a typed one: no option, no
+// control, shell or ssh token character, and no `%` outside an IPv6 zone. A
+// test there holds the two to the same answers.
+const SSH_FORBIDDEN = /[\s;|&$`'"<>()\\*?{}[\]!#~^,]/u
+const SSH_USER = /^[\p{L}\p{N}._-]{1,64}$/u
+const SSH_HOST = /^[\p{L}\p{N}._-]{1,253}$/u
+const SSH_IPV6 = /^[0-9A-Fa-f:.]{2,45}(%[A-Za-z0-9_.-]{1,32})?$/u
+
+/** Whether a value is an SSH destination that a person could have typed: an alias, `user@host`, with a port or not. */
+export function isSharedSshDestination(value: unknown): value is string {
+  if (typeof value !== 'string' || !value || value !== value.trim() || value.length > MAX_REACH) return false
+  if (value.startsWith('-') || /\p{Cc}/u.test(value)) return false
+  if (value.includes('%') && !/^(?:[^@\s]+@)?\[[^\]]+%[A-Za-z0-9_.-]+\](?::\d+)?$/u.test(value)) return false
+  let rest = value
+  const at = rest.lastIndexOf('@')
+  if (at !== -1) {
+    if (!SSH_USER.test(rest.slice(0, at))) return false
+    rest = rest.slice(at + 1)
+  }
+  let host = rest
+  let port: number | null = null
+  const bracketed = /^\[([^\]]+)\](?::(\d+))?$/u.exec(rest)
+  if (bracketed) {
+    host = bracketed[1]!
+    if (!SSH_IPV6.test(host)) return false
+    if (bracketed[2]) port = Number(bracketed[2])
+  } else {
+    const colon = rest.lastIndexOf(':')
+    if (colon !== -1 && rest.indexOf(':') === colon) {
+      host = rest.slice(0, colon)
+      if (!/^\d{1,5}$/u.test(rest.slice(colon + 1))) return false
+      port = Number(rest.slice(colon + 1))
+    } else if (colon !== -1) {
+      if (!SSH_IPV6.test(rest)) return false
+      host = rest
+    }
+    if (!host.includes(':') && (SSH_FORBIDDEN.test(host) || !SSH_HOST.test(host))) return false
+  }
+  if (port !== null && (port < 1 || port > 65_535)) return false
+  return !host.startsWith('-') && !host.startsWith('.')
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -156,7 +197,7 @@ export function readSharedPlaceEntry(value: unknown): SharedPlaceEntry | null {
     case 'tailnet':
       return reach(value.tailnet) ? { ...base, kind: 'tailnet', tailnet: value.tailnet } : null
     case 'ssh':
-      return reach(value.ssh) ? { ...base, kind: 'ssh', ssh: value.ssh } : null
+      return isSharedSshDestination(value.ssh) ? { ...base, kind: 'ssh', ssh: value.ssh } : null
     case 'wsl':
     case 'container':
       return isEnvironmentId(value.via) && value.via !== value.id ? { ...base, kind: value.kind, via: value.via } : null
