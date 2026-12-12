@@ -39,6 +39,14 @@ import { writeFileAtomicSync } from '../platform/atomic-file'
 /** The file in the data folder. */
 export const SHARED_PLACES_FILE = 'shared-places.json'
 
+/**
+ * How far ahead of this machine's clock a time that another machine sent may
+ * be. A list or a record dated later than that is not taken: the newest copy
+ * wins, so one dated far ahead would beat every true update after it, whether
+ * a machine's clock is wrong or a machine meant it.
+ */
+export const SHARED_PLACES_CLOCK_SKEW_MS = 5 * 60_000
+
 type DistributiveOmit<T, K extends keyof never> = T extends unknown ? Omit<T, K> : never
 
 /** One of this machine's own places, as the shell says it: the time it was added is kept here. */
@@ -143,8 +151,14 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
     const self = options.environmentId()
     const heard = readSharedPlaces(answer)
     const current = read()
-    // This machine's own list is written here alone.
-    const others = { ...heard, lists: heard.lists.filter((entry) => entry.addedBy !== self) }
+    const latest = now() + SHARED_PLACES_CLOCK_SKEW_MS
+    // This machine's own list is written here alone, and nothing dated ahead of this clock is taken.
+    const others = {
+      lists: heard.lists.filter(
+        (list) => list.addedBy !== self && list.at <= latest && list.places.every((entry) => entry.addedAt <= latest),
+      ),
+      records: heard.records.filter((entry) => entry.at <= latest),
+    }
     const learned = mergeSharedPlaces(current.learned, others)
     if (JSON.stringify(learned) === JSON.stringify(current.learned)) return
     write({ ...current, learned })

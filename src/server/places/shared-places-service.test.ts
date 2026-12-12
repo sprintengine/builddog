@@ -162,3 +162,38 @@ test('a machine with nothing from the shell yet answers only what it learned', (
   const places = service(temporary())
   assert.deepEqual(places.list(), { lists: [], records: [] })
 })
+
+test('a list or a record dated ahead of this clock is not taken, so it cannot beat the true updates after it', async () => {
+  const clock = { t: 1_000_000 }
+  const answers: Record<string, unknown> = {
+    'pairing-desk': {
+      lists: [
+        // A third machine's list, dated as far ahead as a number goes.
+        { addedBy: 'env-third', at: Number.MAX_SAFE_INTEGER, places: [] },
+        // One whose place says it was added in the future.
+        { addedBy: 'env-fourth', at: 900_000, places: [{ ...sshBox, addedAt: Number.MAX_SAFE_INTEGER }] },
+        // A clock a little fast is still taken.
+        { addedBy: DESK, at: 1_000_000 + 60_000, places: [] },
+      ],
+      records: [
+        { kind: 'forget', id: BUILD_BOX, at: Number.MAX_SAFE_INTEGER, by: 'device-phone' },
+        { kind: 'revoke', id: 'device-old', at: 999_000, by: 'device-phone' },
+      ],
+    },
+  }
+  const peers = peersAnswering(answers, { 'pairing-desk': ['machine:operate'] })
+  const places = service(temporary(), { peers, clock })
+  await places.askPeers()
+  assert.deepEqual(places.list(), {
+    lists: [{ addedBy: DESK, at: 1_060_000, places: [] }],
+    records: [{ kind: 'revoke', id: 'device-old', at: 999_000, by: 'device-phone' }],
+  })
+
+  // The third machine's true list, when it comes, is taken.
+  answers['pairing-desk'] = { lists: [{ addedBy: 'env-third', at: 1_000_500, places: [] }], records: [] }
+  await places.askPeers()
+  assert.deepEqual(
+    places.list().lists.map((list) => list.addedBy),
+    [DESK, 'env-third'],
+  )
+})
