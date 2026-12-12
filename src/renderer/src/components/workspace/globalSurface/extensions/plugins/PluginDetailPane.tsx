@@ -70,6 +70,10 @@ export type PluginDetailPaneProps = {
   onRemoveSkill: (skillId: string) => void
   onInstallMcp: (serverId: string) => void
   onRemoveMcp: (serverId: string) => void
+  /** Installs every MCP server that the plugin declares, and nothing else. */
+  onConnect: () => void
+  /** What the last install or removal in this pane did. */
+  notice: { text: string; tone: 'info' | 'warn' | 'error' } | null
   onUpdateInstalled: () => void
   onUninstall: (record: InstalledPluginRecord) => void
   onClose: () => void
@@ -107,6 +111,7 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
     [query, servers],
   )
   const showFilter = skills.length + servers.length > 8
+  const connected = servers.length > 0 && servers.every((server) => props.installedMcpIds.has(server.id))
   // Who published it and what version, in one line under the name. The About
   // list below carries the rest — where it comes from and at what commit.
   const subtitle = [plugin.author, plugin.version ? `v${plugin.version}` : '', plugin.category]
@@ -131,6 +136,34 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
       <ScrollArea className="mt-4 flex-1 px-3 pb-3">
         {plugin.description ? (
           <p className="px-3 pt-4 text-body leading-relaxed text-[color:var(--text-default)]">{plugin.description}</p>
+        ) : null}
+
+        {props.notice ? (
+          <div className="px-3 pt-3">
+            {props.notice.tone === 'info' ? (
+              <p className="text-body text-[color:var(--text-default)]">{props.notice.text}</p>
+            ) : (
+              <InlineNotice tone={props.notice.tone}>{props.notice.text}</InlineNotice>
+            )}
+          </div>
+        ) : null}
+
+        {plugin.componentsKnown && servers.length > 0 ? (
+          <div className="flex items-center justify-between gap-3 px-3 pt-4">
+            <p className="text-body text-[color:var(--text-muted)]">
+              {connected
+                ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.connectedEverywhere
+                : props.availability.reason ||
+                  copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.connectAddsServers(plugin.name)}
+            </p>
+            {connected ? null : (
+              <PrimaryButton disabled={!props.availability.enabled || busy} onClick={props.onConnect}>
+                {props.busyItem === 'connect'
+                  ? copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.connecting
+                  : copy.workspace.globalSurface.extensions.plugins.pluginDetailPane.connect}
+              </PrimaryButton>
+            )}
+          </div>
         ) : null}
 
         {props.reading ? (

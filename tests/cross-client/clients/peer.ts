@@ -21,6 +21,7 @@ import {
   pairedTarget,
   withEnvironmentStudio,
 } from '../../../src/renderer/src/studio/environmentStudio'
+import { holdMachineFrameStudio } from '../../../src/renderer/src/studio/extensionFrameStudio'
 import { createSurfacePanelSession } from '../../../src/renderer/src/components/extensions/surfaces/surfacePanelSession'
 import { createPairedChatTransport } from '../../../src/renderer/src/components/panels/agentChat/pairedChat'
 import type { ConversationTransport } from '../../../src/renderer/src/components/panels/agentChat/conversationTransport'
@@ -89,6 +90,11 @@ export async function peerClient(input: {
     device: {
       // On the window's bridge itself: the embed's page takes `window` over in this process.
       ask: (work) => withEnvironmentStudio(pairedTarget(machine), work, { api: pairedWindowApi }),
+      // A pane whose chat is on that machine draws its extensions' frames so (ExtensionSurfaceMount.tsx).
+      frames: () =>
+        holdMachineFrameStudio(pairedTarget(machine), (target) =>
+          holdEnvironmentStudio(target, { api: pairedWindowApi }),
+        ),
       // The mesh buys a window's ticket for that machine's Studio; it has no
       // way left to name an environment there.
       async ticket() {

@@ -16,7 +16,6 @@ import { getGitChangelists } from '../git-changelists'
 import { getGitStatus } from '../git-status'
 import { runGitCommand } from '../git-utils'
 import { listGitWorktrees } from '../git-worktree-list'
-import type { AgentWrittenFiles } from './agent-written-files'
 import type { EditorRevealBroker } from './editor-reveal-broker'
 import type { PathPolicyFs } from './path-policy'
 
@@ -37,7 +36,6 @@ export function editorSessionFrom(snapshot: TerminalSessionSnapshot): EditorAgen
     gitRoot: snapshot.observedCheckout?.gitRoot ?? null,
     hostId: snapshot.hostId ?? null,
     pathStyle: snapshot.pathStyle ?? null,
-    fileChanges: (snapshot.fileChanges ?? []).map((change) => change.path),
   }
 }
 
@@ -109,7 +107,6 @@ export function createGitEditorDiffSource(userDataDir: () => string): EditorDiff
 export function createEditorToolBackends(options: {
   findWorkspace: EditorToolsDeps['findWorkspace']
   listTerminalSessions: () => readonly TerminalSessionSnapshot[]
-  agentWrittenFiles: AgentWrittenFiles
   broker: EditorRevealBroker
   userDataDir: () => string
   isAppFocused: () => boolean
@@ -118,7 +115,6 @@ export function createEditorToolBackends(options: {
     findWorkspace: options.findWorkspace,
     findAgentSession: (workspaceId, agentId) =>
       findEditorAgentSession(options.listTerminalSessions(), workspaceId, agentId),
-    agentWrittenPaths: (workspaceId, agentId) => options.agentWrittenFiles.pathsOf(workspaceId, agentId),
     resolveRepoRoot: (directory) => getGitRepoRoot(directory),
     listWorktreePaths: async (repoRoot) => {
       const listed = await listGitWorktrees(repoRoot, { resolvedRoot: true })

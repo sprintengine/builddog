@@ -406,7 +406,9 @@ test('pluginsSurfaceModel', async () => {
         mcpServers: [{}],
         warnings: [],
       }),
-      'Installed: 2 skills copied for Claude Code, Codex, Shared agents directory; 1 MCP server added.',
+      'Installed: 2 skills copied for Claude Code, Codex, Shared agents directory; 1 MCP server added. ' +
+        'New chats can use it, and a chat that is already open can from its next message. ' +
+        'You may be asked to sign in the first time.',
     )
     assert.equal(
       summarizePluginInstall({ harnesses: [], mcpServers: [], warnings: ['x failed'] }),

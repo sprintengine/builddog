@@ -18,6 +18,7 @@ import { extensionSettingValues, settingValueProblem } from '../../../packages/e
 import { moduleAppStateMirrorFor } from '../module-host/module-app-state-mirror'
 import { readExtensionContent, type ContentAnswer } from './extension-content'
 import { EXTENSION_FRAME_THEMES } from '../../shared/extension-frame-themes.generated'
+import { extensionFrameDocuments } from '../../server/extensions/frames/frame-cache'
 import { buildExtensionFrameDocument, extensionFrameHash } from '../../server/extensions/frames/frame-document'
 import {
   LIVE_ENABLED_MODULE_IDS,
@@ -612,6 +613,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
         if (entry.contentKey !== undefined) frameDocuments.set(documentKey, built)
       }
       const { hash, html } = built
+      extensionFrameDocuments.put(hash, html)
       // What this document's calls may use at most: what the approval held now.
       pinExtensionFrame(hash, moduleId, standingContext().approvals.get(moduleId)?.access.permissions ?? [])
       return { ok: true, hash, html }

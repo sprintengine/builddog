@@ -846,7 +846,7 @@ export const en = {
       notAvailableHere: 'This extension is not available here',
       unavailableBody:
         'It is off, not approved yet, or not installed on the copy of BuildDog this window is connected to.',
-      desktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
+      desktopOnly: 'This panel draws its own page, which the BuildDog that this window is connected to cannot show.',
       thisWindowCouldNotHold: 'This window could not hold the frame.',
       theExtensionCouldNotDraw: 'The extension could not draw this.',
       itTriedToLoadAnother: 'It tried to load another page in its place, so BuildDog closed it.',
@@ -1171,8 +1171,6 @@ export const en = {
         `MCP sync writer for format "${format}" is not implemented yet; BuildDog-launched agents require a workspace stdio MCP config writer for plugin "${id}".`,
       mCPSyncWriterForFormat2: (format: unknown, id: unknown) =>
         `MCP sync writer for format "${format}" is not implemented yet; declared in plugin "${id}".`,
-      claudeUserScopedMCPSync: (name: unknown) =>
-        `Claude user-scoped MCP sync is not implemented yet for ${name}; use workspace scope or claude mcp add.`,
       isNotValidJSONFix: (path: unknown) => `${path} is not valid JSON. Fix it before syncing Claude MCPs.`,
       doesNotContainTheManaged: (mcpJsonPath: unknown) =>
         `${mcpJsonPath} does not contain the managed BuildDog MCP entry that was just written; refusing to pre-approve the server id.`,
@@ -3843,15 +3841,12 @@ export const en = {
         thisConnectionIsBoundTo: 'This connection is bound to its own workspace; drop `workspaceId`.',
         thisConnectionIsNotBound: 'This connection is not bound to a workspace; pass `workspaceId`.',
         workspaceIsNotKnownTo: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known to the running app.`,
-        aPairedDevice: 'A paired device',
         filesMustList1To: '`files` must list 1 to 8 locations.',
         filesListsLocationsAtMost: (count: unknown, max: unknown) =>
           `\`files\` lists ${count} locations; at most ${max}. Pick the ones that matter, or use editor_open_diff with \`paths\`.`,
         onlyOneLocationPerCall: 'Only one location per call opens as a diff; this one opened as the file.',
         theFileHasNoUncommitted: 'The file has no uncommitted changes in a repository here, so it opened as the file.',
         nothingWasOpenedSeeEach: "Nothing was opened; see each file's `reason`.",
-        filesMarkedAwaitingOwnerAre:
-          'Files marked awaiting_owner are outside this workspace: the person was asked whether to open them. Do not open them another way.',
         changesMustBeOneOf: (kinds: unknown) => `\`changes\` must be one of ${kinds}.`,
         onlyMustBeMineOr: '`only` must be "mine" or "all".',
         pathsMustBeAList: '`paths` must be a list of file paths.',
@@ -14139,6 +14134,10 @@ export const en = {
     extensions: {
       thisCopyOfBuildDogDoes: (method: unknown) => `This copy of BuildDog does not serve ${method}.`,
     },
+    // src/renderer/src/studio/extensionFrameStudio.ts
+    extensionFrameStudio: {
+      notForAnotherMachine: 'An extension on another machine cannot start a chat in this window.',
+    },
     // src/renderer/src/studio/hosts.ts
     hosts: {
       thisCopyOfBuildDogDoes: "This copy of BuildDog does not list this computer's machines.",
@@ -14421,7 +14420,6 @@ export const en = {
     studioRpcRouter: {
       notTheContainerPaired:
         'This is not the container that the device was paired with. It was made again, so open the chat again.',
-      framesDesktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
       chatRunsLooserThanApp: (ceiling: string) =>
         `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
       extensionInvoker: (browser: boolean, owner: boolean, name: string) =>
@@ -14721,7 +14719,7 @@ export const en = {
         notInstalled: 'This panel’s extension is not running on this machine.',
         notDeclared: (extensionId: string, panelId: string) =>
           `Extension "${extensionId}" has no surface panel "${panelId}" on this machine.`,
-        desktopOnly: 'This panel draws its own page, which only BuildDog’s desktop window shows.',
+        desktopOnly: 'This panel draws its own page, which cannot be shown here.',
         tooManyHere: (limit: number) =>
           `This window already shows ${limit} extension panels, the most it draws at once.`,
         tooManyViewers: (limit: number) =>
@@ -17491,7 +17489,7 @@ export const en = {
         aReleaseChecklistPanel:
           'A release checklist as a surface panel, so that my desktop window, a paired window and a browser tab all see the same ticks, with a drawer for the notes of each step.',
         aSketchPadPanel:
-          'A desktop-only panel that draws its own page: a sketch pad where I draw quick diagrams with the mouse and save each one in the project.',
+          'A panel that draws its own page: a sketch pad where I draw quick diagrams with the mouse and save each one in the project.',
         sharedReleaseChecklist: 'Shared release checklist',
         aChecklistEveryWindowSees: 'A checklist that every window and browser tab sees.',
         explainThisFile: 'Explain this file',
@@ -17958,14 +17956,6 @@ export const en = {
         aFolderThere: 'A folder there',
       },
     },
-    // src/renderer/src/components/workspace/AgentRevealStrip.tsx
-    agentRevealStrip: {
-      wantsToShowYou: ' wants to show you',
-      open: 'Open',
-      dismiss: 'Dismiss',
-      anAgent: 'An agent',
-      filesOutsideThisWorkspace: (awaitingCount: unknown) => `${awaitingCount} files outside this workspace`,
-    },
     // src/renderer/src/components/workspace/AgentTabIdentityPopover.tsx
     agentTabIdentityPopover: {
       conversation: (name: unknown) => `${name} — conversation`,
@@ -18172,6 +18162,11 @@ export const en = {
         plugins: {
           // src/renderer/src/components/workspace/globalSurface/extensions/plugins/PluginDetailPane.tsx
           pluginDetailPane: {
+            connect: 'Connect',
+            connecting: 'Connecting…',
+            connectAddsServers: (name: string) =>
+              `Connect adds ${name}'s MCP server to your chats in every project, without its skills.`,
+            connectedEverywhere: 'Your chats in every project can use this server.',
             couldnTRead: (name: unknown) => `Couldn't read ${name}`,
             itsComponentsCanTBe: "Its components can't be listed",
             tryAgain: 'Try again',
@@ -18293,6 +18288,8 @@ export const en = {
               `${count} ${count === 1 ? 'skill' : 'skills'} copied for ${harnesses}`,
             mcpServersAdded: (count: number) => `${count} MCP ${count === 1 ? 'server' : 'servers'} added`,
             installedParts: (parts: string) => `Installed: ${parts}.`,
+            serversReachChats:
+              'New chats can use it, and a chat that is already open can from its next message. You may be asked to sign in the first time.',
             installed: 'Installed.',
           },
         },

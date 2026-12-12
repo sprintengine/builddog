@@ -10,6 +10,10 @@
 // after it: what a client meets when it and its server are on different
 // versions. A client draws the older one and refuses the newer one.
 //
+// The `door` draws its own page in a frame (door.js). A frame's call to the
+// `ring` method is answered here as the client that drew the frame, and the
+// worker pushes who rang to every open frame.
+//
 // It imports the SDK, which it does not carry: the server lends it its own.
 
 const { COMPONENT_CATALOG_ID, Button, Heading, Stack, Text, action, bind, definePanel } = require(
@@ -56,6 +60,17 @@ function writtenFor(panel, catalogId) {
 }
 
 exports.activate = (studio) => {
+  // The door's frame rings the worker, and every open frame hears who rang.
+  studio.registerMethods({
+    ring: {
+      access: 'operate',
+      params: () => ({ ok: true, params: {} }),
+      handler: (_params, { clientId }) => {
+        studio.emit('rang', { by: clientId })
+        return { ok: true, result: { by: clientId } }
+      },
+    },
+  })
   if (!studio.supports('surface-panels')) return
   const storage = getModuleStorage(studio)
   const keyOf = (workspaceId) => `counter.${workspaceId ?? 'none'}`

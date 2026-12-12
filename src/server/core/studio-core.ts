@@ -55,6 +55,7 @@ import { WEB_UPLOADS_DIRNAME } from '../web/web-uploads'
 import { attachmentImagesRoot } from '../../main/attachment-image-file'
 import {
   conversationMcpServer,
+  userWideChatMcpServers,
   createConversationLaunchService,
   SUBAGENT_TASK_ORIGIN,
 } from '../../main/conversation-launch-service'
@@ -642,6 +643,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const parent = agents?.[agent.subagentOf.agentId]
       return parent?.cliPermissionPreset ? normalizeCliPermissionPreset(parent.cliPermissionPreset) : current
     },
+    userMcpServers: (client) => userWideChatMcpServers(agentLaunchSettings.get().mcp?.servers, client),
     ...(options.resolveStudioMcpServer ? { resolveStudioMcpServer: options.resolveStudioMcpServer } : {}),
     // Every session start and turn, whoever sent it, finds the chat's folder
     // where it should be first: a slot the pool gave back is brought back.

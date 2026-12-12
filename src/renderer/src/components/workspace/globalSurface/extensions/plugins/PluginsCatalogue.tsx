@@ -1262,6 +1262,23 @@ export function PluginsCatalogue({
         void installPluginItems(openSource, openPlugin, { mcpServerIds: [serverId] }, `mcp:${serverId}`)
       }
       onRemoveMcp={(serverId) => void removePluginMcp(openSource, openInstallRecord, serverId)}
+      onConnect={() =>
+        void installPluginItems(
+          openSource,
+          openPlugin,
+          { mcpServerIds: openPlugin.components.mcpServers.map((server) => server.id) },
+          'connect',
+        )
+      }
+      notice={
+        report?.sourceId === openSource.id
+          ? report.error
+            ? { text: report.error, tone: 'error' }
+            : report.outcome
+              ? { text: report.outcome.text, tone: report.outcome.tone }
+              : null
+          : null
+      }
       onUpdateInstalled={() => {
         if (!openInstallRecord) return
         const skillIds = openPlugin.components.skills
@@ -1274,7 +1291,11 @@ export function PluginsCatalogue({
         void installPluginItems(openSource, openPlugin, { skillIds, mcpServerIds }, 'update')
       }}
       onUninstall={(record) => void uninstallPlugin(openSource, record)}
-      onClose={() => setOpenRow(null)}
+      onClose={() => {
+        // The panel showed what its install did, so the next plugin opens without it.
+        setReport(null)
+        setOpenRow(null)
+      }}
     />
   ) : null
 

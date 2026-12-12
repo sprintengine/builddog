@@ -159,10 +159,10 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
             'What the project starts as. "surface-panel" (the default) is a panel that the worker owns as data ' +
             '(`definePanel`, `"ui": "surface"`) and that BuildDog draws with its own controls in the desktop ' +
             'window, a paired window, a browser tab and the phone. Start there for any panel. The others: blank ' +
-            '(a desktop-only panel that says hello: the smallest project that draws its own page), panel (a desktop-only panel that draws its own page ' +
-            'in a frame, `"ui": "html"`, shown only in the desktop’s own window: choose it only when the panel ' +
-            'must own its pixels), door (a desktop-only page of its own, opened from the Extensions page), ' +
-            'editor (a desktop-only custom editor for a file type), chat-companion (an agent working in chats ' +
+            '(a panel that says hello: the smallest project that draws its own page), panel (a panel that draws its own page ' +
+            'in a frame, `"ui": "html"`, shown in a desktop window and a browser tab but not on the phone: choose it only when the panel ' +
+            'must own its pixels), door (a page of its own in a frame, opened from the Extensions page), ' +
+            'editor (a custom editor for a file type, in a frame), chat-companion (an agent working in chats ' +
             'it starts), top-bar-item, settings-section, file-action, mcp-tools (tools agents ' +
             'call), hook-guard (agent hooks), agent-kit (skills and an MCP server).',
         },
@@ -260,8 +260,8 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
       'time: how to start (start), a surface panel end to end, which every window draws (panels), the ' +
       'catalogue of components that a panel draws with (components), the dev loop with no build step ' +
       '(dev-loop), which API adds which surface (surfaces), the manifest, permissions, the rules that bite, ' +
-      'the frame API of the desktop-only kind and the worker’s API (api-renderer, api-main), chats, brokers, ' +
-      'styling a desktop-only frame, troubleshooting a module BuildDog will not list, approve or run, and publishing. Before you build or change ' +
+      'the frame API of the frame kind and the worker’s API (api-renderer, api-main), chats, brokers, ' +
+      'styling a frame, troubleshooting a module BuildDog will not list, approve or run, and publishing. Before you build or change ' +
       'any BuildDog extension, read topic `start`, even when extension.create did not make the project: it is the ' +
       'working method, the dev loop and the approval rules. Without a topic the answer lists them all.',
     inputSchema: {

@@ -43,6 +43,12 @@ export const CLIENT_CAPABILITIES = [
   'file-uploads',
   /** Administer the tailnet lane and pair other machines and apps: the desktop app's alone (phase 9 spec, 14.8). */
   'tailnet-admin',
+  /**
+   * Hold an extension frame's document in the shell and serve it from
+   * `studio-ext://frame/<hash>`: a desktop window's, local or paired. A browser
+   * tab loads the document from its Studio's web listener instead.
+   */
+  'extension-frame-staging',
 ] as const
 
 export type ClientCapability = (typeof CLIENT_CAPABILITIES)[number]

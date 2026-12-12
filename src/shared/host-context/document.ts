@@ -72,7 +72,7 @@ export type HostContextInput = {
 }
 
 /**
- * Four lines, because a host-context document is read on every turn: when to
+ * Three lines, because a host-context document is read on every turn: when to
  * reach for the editor tools instead of pasting paths, and the one answer an
  * agent must not retry into. The tool descriptions carry the rest.
  */
@@ -81,7 +81,6 @@ export const EDITOR_TOOLS_HOST_CONTEXT_SECTION = [
   'To point the person at code, open it rather than pasting paths: `editor_open` with the files and line ranges you mean, or `editor_open_diff` for your changes (optionally `paths` and a `focus`).',
   'They open in the app without taking focus. Add a one-line `note` saying why you are showing it.',
   '`shown: "not_visible"` means no window shows this workspace; it opens when they switch to it — say so and do not retry.',
-  'Files outside the workspace you did not write come back `awaiting_owner`: the person decides whether to open them.',
 ].join('\n')
 
 /**

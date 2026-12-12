@@ -43,7 +43,7 @@ development folder and reloads it each time a file in it is saved. The first
 time, approve it once in BuildDog (Settings → Extensions). After every reload it
 checks the extension (`--check`: the manifest, the worker activated against
 the SDK's fake host, each surface panel opened in a headless viewer, each
-frame's imports). When the extension has a desktop-only frame, it also writes
+frame's imports). When the extension has a frame, it also writes
 a PNG of it to `extension/.sprintengine/shots/` (`--shot`): open the picture to
 see what you drew. `npx --no-install builddog-extension shot` takes one on
 demand. A surface panel has no frame to picture: open it in BuildDog, and test
@@ -65,9 +65,9 @@ BuildDog loads the files in `extension/` as they are; nothing is compiled.
   data, and handles what the person does, and `studio.registerPanels` offers
   it. Every client draws it with its own controls: the desktop window, a
   paired window and a browser tab. No code of the extension runs there.
-- A desktop-only frame (`mount`: a panel with `"ui": "html"`, a door, a
-  settings section or an editor) runs in a sandboxed frame in the desktop's
-  own window only. BuildDog removes its types and gathers the files it imports
+- A frame (`mount`: a panel with `"ui": "html"`, a door, a settings
+  section or an editor) runs sandboxed in a desktop window or a browser tab,
+  and never on the phone. BuildDog removes its types and gathers the files it imports
   by a relative path (`./list` finds `list.ts`). It cannot import a package by
   name (`react`, or the SDK's values): only `import type` from
   `@builddog/extension-sdk`. Draw with DOM APIs, and put styles in a
@@ -107,7 +107,8 @@ that `npm run dev` writes.
   installing, and BuildDog enforces many of them.
 - Prefer a surface panel: the desktop window, a paired window, a browser tab
   and the phone draw it. Use a frame only for what
-  must draw its own page, and say in its description that it is desktop-only.
+  must draw its own page, and say in its description that the phone does not
+  show it.
 - A frame runs sandboxed: no network, no Node, and nothing of BuildDog's
   window. It reaches BuildDog only through
   `studio.host.call(method, params)`, which BuildDog checks against the

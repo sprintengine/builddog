@@ -325,18 +325,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         observers: {
           // Each agent's own changelist, holding exactly the lines it wrote.
           onAgentLaunched: (session) => agentChangelistFeed.onAgentLaunched(session),
-          onAgentFileEdit: (input) => {
-            // Under the workspace the process reports itself in, which is
-            // where the shell's editor tools look: an agent moved to another
-            // chat still names that one.
-            const { launchWorkspaceId, workspaceId, agentId } = input.session
-            rpc.emit(SERVER_EVENTS.agentFileWritten, {
-              workspaceId: launchWorkspaceId ?? workspaceId ?? null,
-              agentId,
-              path: input.path,
-            })
-            agentChangelistFeed.onAgentFileEdit(input)
-          },
+          onAgentFileEdit: (input) => agentChangelistFeed.onAgentFileEdit(input),
           onAgentSessionExit: (session) => agentChangelistFeed.onAgentSessionExit(session),
           // Where each agent works and the tool calls that may have opened a
           // pull request, for its marks: read below, once the socket exists.

@@ -57,7 +57,7 @@ export const EXTENSION_GUIDE_TOPICS: readonly ExtensionGuideTopic[] = [
   {
     id: 'api-renderer',
     summary:
-      'The desktop-only kind: the `studio` that a frame’s mount is handed (an html panel, a door, a settings section, a custom editor), with its host calls, worker methods, events and ready().',
+      'The frame kind: the `studio` that a frame’s mount is handed (an html panel, a door, a settings section, a custom editor), with its host calls, worker methods, events and ready().',
   },
   {
     id: 'api-main',
@@ -78,7 +78,7 @@ export const EXTENSION_GUIDE_TOPICS: readonly ExtensionGuideTopic[] = [
   {
     id: 'styling',
     summary:
-      'The desktop-only kind: drawing a frame of your own with plain DOM or JSX, the theme properties, BuildDog’s kit and your own CSS.',
+      'The frame kind: drawing a frame of your own with plain DOM or JSX, the theme properties, BuildDog’s kit and your own CSS.',
   },
   {
     id: 'troubleshooting',

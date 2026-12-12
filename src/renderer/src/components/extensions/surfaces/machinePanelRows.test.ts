@@ -54,3 +54,26 @@ test('a panel of an extension installed only on the chat’s machine is offered,
     false,
   )
 })
+
+test('a window that stages frames offers the machine’s panels that draw their own page too', () => {
+  const result = {
+    extensions: [
+      {
+        id: 'local.tasks',
+        extension: {
+          contributes: {
+            panels: [
+              { id: 'tasks', title: 'Tasks', ui: 'surface' },
+              { id: 'notes', title: 'Notes', entry: 'ui/notes.html' },
+            ],
+          },
+        },
+      },
+    ],
+    failures: {},
+  } as unknown as ExtensionContributionsResult
+  assert.deepEqual(
+    surfacePanelRowsOf(result, true).map((row) => row.panel),
+    ['tasks', 'notes'],
+  )
+})

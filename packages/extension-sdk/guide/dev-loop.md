@@ -108,7 +108,7 @@ run them only on code you trust.
   opened in the testing kit's headless viewer on a worker activated afresh,
   once for each scenario of its `<panel id>.check.ts` beside the worker, or
   once against an empty BuildDog (the `panels` topic). A frame of the
-  desktop-only kind has its module graph built as BuildDog builds it, and its
+  frame kind has its module graph built as BuildDog builds it, and its
   entry checked for `mount`. Answers `key`, `ok`, `worker` (`{ ok, methods,
   tools, hooks, logs }` or `{ ok: false, error }`, the error at
   `file:line:col`; `null` without a worker), `surfaces` (`[{ point, id, entry,
@@ -190,7 +190,7 @@ Every event from BuildDog also carries `seq` (rising) and `at`.
 - `--check` runs `check` on this machine after each reload, and reads how
   BuildDog runs it now: `ok` only when both pass, the live state being
   `runs_worker` or `runs_without_worker`.
-- `--shot <out-dir>` writes a PNG of the first frame of the desktop-only kind
+- `--shot <out-dir>` writes a PNG of the first frame of the frame kind
   (an html panel, a door or a settings section; `--shot-panel <id>` names a
   panel) to `<out-dir>/<key>-<id>.png` after each reload. Read the PNG: it is
   the frame as BuildDog draws it, with its host calls answered by BuildDog. A
@@ -315,7 +315,7 @@ credentials, the ones `git` already uses here.
 
 ## `shot <dir|key> [--panel <id> | --door <id> | --settings <id>]`
 
-A PNG of one frame of the desktop-only kind as BuildDog draws it: its real
+A PNG of one frame of the frame kind as BuildDog draws it: its real
 frame document, in a hidden window of the desktop app, with its host calls
 answered by BuildDog. Without a surface named, the first panel, door or
 settings section. A surface panel has no frame, so it is not pictured: its
@@ -339,7 +339,7 @@ An agent with BuildDog's MCP tools can skip the CLI: `extension.dev.load`
 and `steps`: a surface panel opened in a headless viewer on the server that
 runs its worker, acted on as the person would, answered as an outline of
 what it drew) and `visual.extension_shot` (`moduleId`, `point`, `id`, `out`;
-a desktop-only frame). They answer the
+a frame). They answer the
 same results; a failure is the tool's error with the same codes. A paired
 device cannot use them: a development folder is a path on this machine.
 `extension.install` (`source`), `extension.update` (`moduleId`, or `all:

@@ -62,6 +62,7 @@ import {
   editorViewsVersion,
   extensionEditorViewId,
   extensionEditorsFor,
+  machineEditorsFor,
   resolveExtensionEditor,
   subscribeEditorViews,
 } from '../../modules/extension-editors'
@@ -71,6 +72,9 @@ import { EditorViewPicker } from '../extensions/EditorViewPicker'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
 import { usePaneFolder } from './agentChat/paneFolder'
+import { usePaneChat } from './agentChat/paneChat'
+import { clientSupports } from '../../clientCapabilities'
+import { useMachineContributions } from '../extensions/surfaces/machinePanelRows'
 
 // The editor's three non-content states, each in its own kit idiom so a failed
 // read never renders like an empty pane (principles.md → Accessibility;
@@ -182,7 +186,21 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
   useSyncExternalStore(subscribeExtensionSurfaces, extensionSurfacesVersion, extensionSurfacesVersion)
   useSyncExternalStore(subscribeEditorViews, editorViewsVersion, editorViewsVersion)
   const activeRelativePath = workspaceRelativePath(folderPath, activeFilePath)
-  const editorMatches = activeFilePath && activeRelativePath ? extensionEditorsFor(activeFilePath) : []
+  // A chat on another machine has its files opened by that machine's
+  // extensions, in a window that stages their frames in its shell.
+  const paneChat = usePaneChat(workspaceId)
+  const machineContributions = useMachineContributions(paneChat.environment)
+  const editorMatches =
+    !activeFilePath || !activeRelativePath
+      ? []
+      : !paneChat.environment
+        ? extensionEditorsFor(activeFilePath)
+        : machineContributions && clientSupports('extension-frame-staging')
+          ? machineEditorsFor(machineContributions, activeFilePath, {
+              ...paneChat.environment,
+              chatId: paneChat.chatId,
+            })
+          : []
   const extensionEditor = activeFilePath ? resolveExtensionEditor(workspaceId, activeFilePath, editorMatches) : null
   const isImage = Boolean(activeFilePath && activeFile && isImageFile(activeFile.path || activeFile.name))
   const activeFileHasRuntimeBuffer = activeFilePath ? hasEditorBuffer(workspaceId, activeFilePath) : false

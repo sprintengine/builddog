@@ -1,32 +1,30 @@
 // Which files an agent may put in front of the person, and how its spelling of
 // a path becomes one this machine can open.
 //
-// Three tiers, decided on the file's REAL path (symlinks resolved), because the
+// Decided on the file's REAL path (symlinks resolved), because the
 // containment helpers in `path-containment.ts` deliberately compare the path a
 // caller handed over rather than the inode it lands on — and a symlink in the
 // repository pointing at `~/.ssh/id_ed25519` is exactly the case this has to
-// see through:
+// see through.
 //
-//   1. Inside the workspace folder, the agent's working directory, its
-//      worktree, or any worktree of that repository → opened.
-//   2. Outside all of those, but a file this agent session reported writing
-//      (its edit hooks, the same feed its changelist is built from) → opened.
-//      That is the patch it wrote to /tmp for the person to copy to a VM.
-//   3. Anything else → the person decides: "Claude wants to show you <path>",
-//      Open or Dismiss.
+// An agent on this machine may open any file that is not in the never-shown
+// set below, inside the workspace or not, and nobody is asked first. The agent
+// runs as the person and can read the file already, so a question would guard
+// nothing; the files that do need guarding are refused outright instead.
 //
-// And one set is never shown, whatever the tier: credentials (`~/.ssh`,
-// `~/.aws`, `~/.gnupg`, `~/.config/gh` and its Windows home, `~/.netrc`,
+// The never-shown set, whoever asks: credentials (`~/.ssh`, `~/.aws`,
+// `~/.gnupg`, `~/.config/gh` and its Windows home, `~/.netrc`,
 // `~/.git-credentials`, `~/.kube`, `~/.docker`, keychains) and the app's own
-// user-data folder. Reading them is not the danger — the agent runs as the
-// person and can read them already — putting one on screen, where it can be
-// screenshotted or shared, is.
+// user-data folder. Reading them is not the danger, since the agent can read
+// them already. Putting one on screen, where it can be screenshotted or
+// shared, is.
 //
-// A paired remote device gets tier 1 only: it is a different machine asking,
-// and "this agent wrote it" is a claim about a local session it does not have.
-// Nor is it shown a file with a second name (a hard link): that name can be
-// anywhere on the same disk, so the workspace's file may really be one of the
-// person's files elsewhere, and no real path can tell.
+// A paired remote device gets less: only a file inside the workspace folder,
+// the agent's working directory, its worktree, or any worktree of that
+// repository. It is a different machine asking, and it does not run as the
+// person here. Nor is it shown a file with a second name (a hard link): that
+// name can be anywhere on the same disk, so the workspace's file may really be
+// one of the person's files elsewhere, and no real path can tell.
 //
 // WSL: an agent in a distribution speaks Linux paths. A relative path is joined
 // onto its working directory in LINUX form first (joining `src/a.ts` onto a
@@ -40,7 +38,7 @@ import { comparablePath, isWindowsPath, toWslPath, wslToWindowsPath } from '../.
 import type { EditorRevealReason } from '../../shared/editor-reveal'
 import { copy } from '../../shared/copy'
 
-/** The file-system reads the policy needs, injected so the tiers are testable. */
+/** The file-system reads the policy needs, injected so the rules are testable. */
 export type PathPolicyFs = {
   realpath(path: string): Promise<string>
   stat(path: string): Promise<{ isFile(): boolean; size: number; nlink?: number }>
@@ -105,19 +103,16 @@ export function resolveAgentPath(
 }
 
 export type PathTrust = {
-  /** Tier 1, already real (symlinks resolved) where they exist. */
+  /** The workspace's folders, already real (symlinks resolved) where they exist. */
   trustedRoots: readonly string[]
-  /** Tier 2: `comparablePath` spellings of every file this agent session wrote. */
-  agentWritten: ReadonlySet<string>
-  /** A paired remote device: tier 1 only. */
+  /** A paired remote device: the trusted roots only. */
   remote: boolean
   homeDir: string
   userDataDir: string
 }
 
 export type PathClassification =
-  | { status: 'opened'; realPath: string; lineCount: number; tier: 'workspace' | 'agent_written' }
-  | { status: 'awaiting_owner'; realPath: string; reason: 'outside_workspace' }
+  | { status: 'opened'; realPath: string; lineCount: number; tier: 'workspace' | 'elsewhere' }
   | { status: 'refused'; reason: EditorRevealReason; message: string }
 
 /** Past this the editor would not open it either (`MAX_TEXT_FILE_READ_BYTES`). */
@@ -191,26 +186,6 @@ function looksBinary(content: Buffer): boolean {
 }
 
 /**
- * The agent wrote THIS file: the real file is one it reported, or the path it
- * reported leads to it through its folders only. A path it wrote that has since
- * become a symlink to something else is not what it wrote.
- */
-async function wroteThisFile(
-  path: string,
-  realPath: string,
-  written: ReadonlySet<string>,
-  fs: PathPolicyFs,
-): Promise<boolean> {
-  if (written.has(comparablePath(realPath))) return true
-  if (!written.has(comparablePath(path))) return false
-  const separator = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
-  if (separator <= 0) return false
-  const folder = await fs.realpath(path.slice(0, separator)).catch(() => null)
-  if (!folder) return false
-  return comparablePath(`${folder}/${path.slice(separator + 1)}`) === comparablePath(realPath)
-}
-
-/**
  * Decide one resolved path. Sensitive paths are refused before the file system
  * is touched and again after the real path is known, so neither a direct
  * spelling nor a symlink reaches one.
@@ -262,16 +237,12 @@ export async function classifyAgentPath(path: string, trust: PathTrust, fs: Path
   }
 
   const insideTrusted = trust.trustedRoots.some((root) => isInsideComparable(root, realPath))
-  const written = !trust.remote && (await wroteThisFile(path, realPath, trust.agentWritten, fs))
-  if (!insideTrusted && !written) {
-    if (trust.remote) {
-      return {
-        status: 'refused',
-        reason: 'outside_workspace',
-        message: copy.main.editorReveal.pathPolicy.aPairedDeviceCanOnly,
-      }
+  if (!insideTrusted && trust.remote) {
+    return {
+      status: 'refused',
+      reason: 'outside_workspace',
+      message: copy.main.editorReveal.pathPolicy.aPairedDeviceCanOnly,
     }
-    return { status: 'awaiting_owner', realPath, reason: 'outside_workspace' }
   }
 
   let content: Buffer
@@ -287,7 +258,7 @@ export async function classifyAgentPath(path: string, trust: PathTrust, fs: Path
     status: 'opened',
     realPath,
     lineCount: countLines(content),
-    tier: insideTrusted ? 'workspace' : 'agent_written',
+    tier: insideTrusted ? 'workspace' : 'elsewhere',
   }
 }
 

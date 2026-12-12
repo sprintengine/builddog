@@ -43,11 +43,11 @@ scaffolds a project that already loads in BuildDog and passes its own tests. The
 | Template | What it starts you with | Tier |
 | --- | --- | --- |
 | `surface-panel` | A small task board that the worker owns and every BuildDog client draws (`"ui": "surface"`): a layout and data, moves that the worker answers, a drawer and a dialog for each viewer, with its tests and `check` scenarios | `worker` |
-| `blank` | One small desktop-only panel (`"ui": "html"`): the smallest extension that draws its own page | `ui` |
-| `panel` | A desktop-only notes panel, saved in the extension's app state | `ui` |
-| `door` | A desktop-only full-window door listing the open workspaces | `ui` |
+| `blank` | One small panel that draws its own page (`"ui": "html"`): the smallest extension that draws its own page | `ui` |
+| `panel` | A notes panel that draws its own page, saved in the extension's app state | `ui` |
+| `door` | A full-window door listing the open workspaces | `ui` |
 | `editor` | A custom editor for `.kv` files: a form of keys and values BuildDog opens, saves and keeps in step with disk | `ui` |
-| `chat-companion` | A worker that starts and follows chats of its own, and a desktop-only panel to drive it | `worker` |
+| `chat-companion` | A worker that starts and follows chats of its own, and a panel of its own page to drive it | `worker` |
 | `top-bar-item` | A top bar button opening a focus-timer door | `ui` |
 | `settings-section` | A section in Settings, and a command that opens Settings | `ui` |
 | `file-action` | A Files-tree menu command whose worker keeps a list of the picked files | `worker` |
@@ -662,9 +662,8 @@ when a launch token or the tailnet proved who is calling
 ## A surface's `studio`
 
 A panel with `"ui": "html"`, a door or a settings section runs in a
-sandboxed frame of its own, in the desktop's own window only: no Node, no
-network, and nothing of BuildDog's window. A browser tab, a paired window and
-the phone do not show it. Its
+sandboxed frame of its own, in a desktop window or a browser tab: no Node, no
+network, and nothing of BuildDog's window. The phone does not show it. Its
 `mount(root, studio)` is handed the frame's root and an `ExtensionMountContext`:
 
 - **`surface`**: `{ point, id, workspaceId?, args? }`, which contribution this

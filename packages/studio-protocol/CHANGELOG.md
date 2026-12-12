@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Changed (an extension's frames are drawn in every desktop window and browser tab)
+
+- `extension.frame` is answered for every connection that holds
+  `extensions:read`: a browser tab and a desktop window paired with the
+  machine are given the document, as the desktop's own window is. A BuildDog
+  before it answers them `extension_unavailable`. So a panel with
+  `ui: 'html'`, a door, a settings section and a custom editor are drawn in
+  those clients too, and the phone still draws none of them.
+- `extension.call` and the `extension.events` and `extension.studioEvents`
+  pushes are unchanged. Each call from a frame is held to the extension's
+  approval and to the grant of the connection that drew the frame, so a
+  pairing that may not write files neither writes nor saves through one.
+- A BuildDog with a web listener serves a frame's document at
+  `/ext-frame/<hash>` and a wrapper document at `/ext-frame-host/<hash>`, to a
+  paired browser whose session holds `extensions:read`, as `extension.frame`
+  asks. It serves only documents that it built lately for some client
+  (`ExtensionFrameDocument.hash`), and any such browser may load any of them
+  by its hash. A browser tab loads the
+  wrapper, whose policy lets its one frame hold that document and nothing
+  else. A desktop window, local or paired, stages the document with its shell
+  as before.
+
 ### Removed (the built-in Design)
 
 - `designSystem.library`, `designSystem.arrivals`, `designSystem.register`,

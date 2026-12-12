@@ -614,10 +614,11 @@ its folder and access), the review `src/renderer/src/components/settings/Approva
 `src/main/modules/extension-approvals.test.ts`.
 
 **Extension frames** (a panel with `"ui": "html"`, a door, a settings section or a custom editor, drawn in a sandboxed
-frame in the desktop's own window only; a browser tab, a paired window and the phone do not draw one, and
-`drawsExtensionFrames` in `src/renderer/src/studio/extensions.ts` says so): the
+frame in a desktop window, local or paired, and in a browser tab, which loads it inside the web listener's wrapper
+document; the phone does not draw one, and `drawsExtensionFrames` in `src/renderer/src/studio/extensions.ts` says
+which windows do): the
 document in `src/server/extensions/frames/` (`frame-document.ts`, `frame-bootstrap.ts`, and the web listener's
-`frame-route.ts`), the desktop shell's `src/main/extension-frames/extension-frame-shell.ts`, the window's bridge
+`frame-route.ts` with its `frame-cache.ts`), the desktop shell's `src/main/extension-frames/extension-frame-shell.ts`, the window's bridge
 `src/renderer/src/modules/extension-frame-host.ts` and mount
 `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx`; a frame's host calls in
 `src/main/module-host/extension-frame-calls.ts`; the entry contract in `packages/extension-sdk/src/frame.ts`.
@@ -909,6 +910,13 @@ paths of `src/renderer/src/components/workspace/WorkspaceManager.tsx`; shown in
 
 **Skills and plugins**: `src/main/skills/`, `src/server/agent-setup/`, `src/main/marketplace/` (Claude Code
 plugins from the marketplace). Doc: `resources/marketplace/README.md`.
+A plugin's MCP server is installed for every project, unless it runs out of the plugin's own files in one project
+(`src/shared/mcp/server-from-scanned.ts`). A plugin's panel has Connect, which installs its servers without its skills
+(`src/renderer/src/components/workspace/globalSurface/extensions/plugins/PluginDetailPane.tsx`). Claude Code and Codex
+chats get the servers for every project with the extensions' servers (`userWideChatMcpServers` in
+`src/main/conversation-launch-service.ts`, `withUserMcpServers` in `src/main/conversation-runtime.ts`), so a Claude chat
+that is already open adds one at its next turn and a Codex chat at its next start. Tests:
+`src/main/user-wide-mcp-servers.test.ts`.
 
 **Skill marks** (the mark beside every skill: its plugin's logo, else a glyph a word in its name picks, else
 a shape its name hashes to): the picking and the drawings in `packages/conversation-timeline/src/skillGlyphs.ts`,
