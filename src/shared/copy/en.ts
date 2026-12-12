@@ -3843,15 +3843,12 @@ export const en = {
         thisConnectionIsBoundTo: 'This connection is bound to its own workspace; drop `workspaceId`.',
         thisConnectionIsNotBound: 'This connection is not bound to a workspace; pass `workspaceId`.',
         workspaceIsNotKnownTo: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known to the running app.`,
-        aPairedDevice: 'A paired device',
         filesMustList1To: '`files` must list 1 to 8 locations.',
         filesListsLocationsAtMost: (count: unknown, max: unknown) =>
           `\`files\` lists ${count} locations; at most ${max}. Pick the ones that matter, or use editor_open_diff with \`paths\`.`,
         onlyOneLocationPerCall: 'Only one location per call opens as a diff; this one opened as the file.',
         theFileHasNoUncommitted: 'The file has no uncommitted changes in a repository here, so it opened as the file.',
         nothingWasOpenedSeeEach: "Nothing was opened; see each file's `reason`.",
-        filesMarkedAwaitingOwnerAre:
-          'Files marked awaiting_owner are outside this workspace: the person was asked whether to open them. Do not open them another way.',
         changesMustBeOneOf: (kinds: unknown) => `\`changes\` must be one of ${kinds}.`,
         onlyMustBeMineOr: '`only` must be "mine" or "all".',
         pathsMustBeAList: '`paths` must be a list of file paths.',
@@ -17957,14 +17954,6 @@ export const en = {
       remoteProjects: {
         aFolderThere: 'A folder there',
       },
-    },
-    // src/renderer/src/components/workspace/AgentRevealStrip.tsx
-    agentRevealStrip: {
-      wantsToShowYou: ' wants to show you',
-      open: 'Open',
-      dismiss: 'Dismiss',
-      anAgent: 'An agent',
-      filesOutsideThisWorkspace: (awaitingCount: unknown) => `${awaitingCount} files outside this workspace`,
     },
     // src/renderer/src/components/workspace/AgentTabIdentityPopover.tsx
     agentTabIdentityPopover: {

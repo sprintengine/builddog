@@ -38,9 +38,7 @@ function harness(windowIds: string[], waitMs = 30) {
 
 const request = (workspaceId: string, name = 'a.ts'): Omit<EditorRevealRequest, 'requestId'> => ({
   workspaceId,
-  agentName: 'Claude',
   files: [{ path: `/Users/dev/repo/${name}`, displayPath: name, name, range: { startLine: 3 } }],
-  awaiting: [],
   diff: null,
 })
 
@@ -110,7 +108,7 @@ test('editor state comes from the window that shows the workspace, and is null w
     h.broker.handleStateReply(target, {
       requestId: payload.requestId,
       outcome: 'answered',
-      state: { windowVisible: true, active: null, openFiles: ['/Users/dev/repo/a.ts'], awaitingOwner: 1 },
+      state: { windowVisible: true, active: null, openFiles: ['/Users/dev/repo/a.ts'] },
     })
   })
   const state = await h.broker.queryState('ws-5')
@@ -118,7 +116,6 @@ test('editor state comes from the window that shows the workspace, and is null w
     windowVisible: true,
     active: null,
     openFiles: ['/Users/dev/repo/a.ts'],
-    awaitingOwner: 1,
   })
   h.answer((target, payload) =>
     h.broker.handleStateReply(target, { requestId: payload.requestId, outcome: 'declined' }),

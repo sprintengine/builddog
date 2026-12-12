@@ -47,8 +47,6 @@ export type EditorAgentSession = {
   gitRoot: string | null
   hostId: string | null
   pathStyle: string | null
-  /** The files this session has reported editing. */
-  fileChanges: readonly string[]
 }
 
 /** A diff view's changed files, repo-relative and posix. */
@@ -68,11 +66,6 @@ export type EditorDiffSource = {
 export type EditorToolsDeps = {
   findWorkspace(workspaceId: string): { folderPath: string | null } | null
   findAgentSession(workspaceId: string, agentId: string): EditorAgentSession | null
-  /**
-   * Every file this agent reported writing since the app started, any
-   * repository. Agent ids are only unique within a workspace, so both name it.
-   */
-  agentWrittenPaths(workspaceId: string, agentId: string): Iterable<string>
   resolveRepoRoot(directory: string): Promise<string | null>
   listWorktreePaths(repoRoot: string): Promise<string[]>
   fs: PathPolicyFs
@@ -101,7 +94,7 @@ type ClassifiedLocation = {
 type FileEntry = {
   path: string
   displayPath: string
-  status: 'opened' | 'awaiting_owner' | 'refused'
+  status: 'opened' | 'refused'
   reason: EditorRevealReason | null
   lineCount?: number
   view?: 'file' | 'diff'
@@ -194,7 +187,6 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     workspaceId: string
     workspaceRoot: string | null
     agentId: string | null
-    agentName: string | null
     remote: boolean
     session: EditorAgentSession | null
     pathContext: AgentPathContext
@@ -215,11 +207,6 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       workspaceId,
       workspaceRoot,
       agentId,
-      // The name the strip says is speaking. A paired device's declared agent
-      // name is not proof of anything, so it is named as the device it is.
-      agentName: remote
-        ? (metadata?.deviceName ?? copy.main.automation.editorTools.aPairedDevice)
-        : (metadata?.agentName ?? null),
       remote,
       session,
       pathContext: {
@@ -263,22 +250,9 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     return real
   }
 
-  function writtenSetOf(scope: CallScope): Set<string> {
-    const written = new Set<string>()
-    if (scope.remote || !scope.agentId) return written
-    const add = (raw: string): void => {
-      const resolved = resolveAgentPath(raw, scope.pathContext)
-      if (resolved.ok) written.add(comparablePath(resolved.value.path))
-    }
-    for (const path of deps.agentWrittenPaths(scope.workspaceId, scope.agentId)) add(path)
-    for (const path of scope.session?.fileChanges ?? []) add(path)
-    return written
-  }
-
   async function classifyLocations(scope: CallScope, locations: EditorLocation[]): Promise<ClassifiedLocation[]> {
     const trust = {
       trustedRoots: await trustedRootsOf(scope),
-      agentWritten: writtenSetOf(scope),
       remote: scope.remote,
       homeDir: deps.homeDir(),
       userDataDir: deps.userDataDir(),
@@ -321,19 +295,12 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
         path: verdict.realPath,
         displayPath,
         name: editorFileName(resolved.value.path),
-        range: location.range
-          ? verdict.status === 'opened'
-            ? clampEditorRange(location.range, verdict.lineCount)
-            : location.range
-          : null,
+        range: location.range ? clampEditorRange(location.range, verdict.lineCount) : null,
       }
       out.push({
         location,
         resolved: resolved.value,
-        entry:
-          verdict.status === 'opened'
-            ? { ...base, status: 'opened' as const, reason: null, lineCount: verdict.lineCount, view: 'file' as const }
-            : { ...base, status: 'awaiting_owner' as const, reason: verdict.reason },
+        entry: { ...base, status: 'opened' as const, reason: null, lineCount: verdict.lineCount, view: 'file' as const },
         target,
       })
     }
@@ -385,30 +352,16 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     const files = classified
       .filter((item) => item.entry.status === 'opened' && item.entry.view === 'file' && item.target)
       .map((item) => item.target as EditorRevealFileTarget)
-    const awaiting = classified
-      .filter((item) => item.entry.status === 'awaiting_owner' && item.target)
-      .map((item) => item.target as EditorRevealFileTarget)
     const entries = classified.map((item) => item.entry)
 
-    if (files.length === 0 && awaiting.length === 0 && !diff) {
-      // Nothing to show and nothing to ask: no window is touched, and the
-      // answer says why file by file.
+    if (files.length === 0 && !diff) {
+      // Nothing to show: no window is touched, and the answer says why file by
+      // file.
       return success({ shown: null, files: entries, note: copy.main.automation.editorTools.nothingWasOpenedSeeEach })
     }
-    const { shown } = await deps.reveal({
-      workspaceId,
-      agentName: scope.agentName,
-      files,
-      awaiting,
-      diff,
-    })
+    const { shown } = await deps.reveal({ workspaceId, files, diff })
     const hint = shownNote(shown)
-    const awaitingHint = awaiting.length > 0 ? copy.main.automation.editorTools.filesMarkedAwaitingOwnerAre : undefined
-    return success({
-      shown,
-      files: entries,
-      ...(hint || awaitingHint ? { note: [hint, awaitingHint].filter(Boolean).join(' ') } : {}),
-    })
+    return success({ shown, files: entries, ...(hint ? { note: hint } : {}) })
   }
 
   /** A file's own uncommitted diff, if it has one in a repository the agent may show. */
@@ -643,9 +596,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     }
     const { shown } = await deps.reveal({
       workspaceId,
-      agentName: scope.agentName,
       files: [],
-      awaiting: [],
       diff,
     })
     const listed = shownPaths.slice(0, MAX_LISTED_DIFF_FILES).map<FileEntry>((relative) => ({
@@ -724,7 +675,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       appFocused: deps.isAppFocused(),
       active: windowState?.active ?? null,
       openFiles: windowState?.openFiles ?? [],
-      pendingForOwner: (windowState?.awaitingOwner ?? 0) + queued,
+      pendingForOwner: queued,
       // The person opens files in the pop-out editor window: what is open there
       // is not in `active` / `openFiles`.
       ...(windowState?.fileSurface ? { fileSurface: windowState.fileSurface } : {}),
@@ -736,7 +687,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       name: 'editor.open',
       mutates: true,
       description:
-        "Open files in the person's editor, scrolled to and briefly highlighting the lines you mean. Use it instead of pasting paths into your reply whenever you want them to look at specific code — the 3 files that matter out of 40, the function you changed, a patch you wrote outside the repo for them to copy. It never takes keyboard focus or raises a window. `shown: not_visible` means no window is showing this workspace: it opens when they switch to it, so say so and do not retry. Files outside the workspace that you did not write come back `awaiting_owner` — the person is asked to Open or Dismiss.",
+        "Open files in the person's editor, scrolled to and briefly highlighting the lines you mean. Use it instead of pasting paths into your reply whenever you want them to look at specific code — the 3 files that matter out of 40, the function you changed, a patch you wrote outside the repo for them to copy. It never takes keyboard focus or raises a window. `shown: not_visible` means no window is showing this workspace: it opens when they switch to it, so say so and do not retry.",
       inputSchema: {
         type: 'object',
         properties: {
