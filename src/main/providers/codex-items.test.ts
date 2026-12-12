@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { codexTool, codexToolResult } from './codex-items'
+import { codexStdinWrite, codexTool, codexToolResult } from './codex-items'
 import type { ThreadItem } from './codex-protocol'
 
 test('a Codex file change that moves its file names the destination beside the file', () => {
@@ -82,4 +82,37 @@ test('an MCP step with more pictures than are kept says how many more in its wor
   )
   assert.equal(result.images?.length, 8)
   assert.equal(result.output, 'Captured 10 pages.\n[2 more images not shown]')
+})
+
+test('a generated picture that Codex sends only as a file id says it was made but cannot be shown', () => {
+  const picture = (extra: Record<string, unknown>) =>
+    ({
+      type: 'imageGeneration',
+      id: 'img',
+      status: 'completed',
+      revisedPrompt: 'a fox',
+      failure: null,
+      generationId: null,
+      ...extra,
+    }) as unknown as ThreadItem
+  assert.deepEqual(codexToolResult(picture({ fileId: 'file_1' })), {
+    output: 'Codex made a picture, but it could not be shown here.',
+    status: 'ok',
+  })
+  // Saved to disk, or sent as bytes, the picture is shown and needs no words.
+  assert.deepEqual(codexToolResult(picture({ fileId: 'file_1', savedPath: '/Users/dev/fox.png' })), {
+    output: '',
+    status: 'ok',
+  })
+  assert.deepEqual(codexToolResult(picture({ result: 'aGVsbG8=' })), { output: '', status: 'ok' })
+})
+
+test("a terminal input is read back out of Codex's shell quoting", () => {
+  assert.deepEqual(codexStdinWrite('write_stdin --session-id 4 y'), { terminal: '4', input: 'y' })
+  assert.deepEqual(codexStdinWrite(`write_stdin --session-id 4 'a b'"'"'c'`), { terminal: '4', input: "a b'c" })
+  assert.deepEqual(codexStdinWrite('write_stdin --session-id 4 "say \\"hi\\" \\\\ \\$HOME"'), {
+    terminal: '4',
+    input: 'say "hi" \\ $HOME',
+  })
+  assert.equal(codexStdinWrite('npm test'), null)
 })

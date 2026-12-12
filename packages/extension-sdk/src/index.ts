@@ -1022,8 +1022,10 @@ export type CompanionRunStructuredOptions<T> = {
    *   `approval_requested`; show them, and relay the person's answer with
    *   `respondToApproval`. The run waits until each is answered (or you
    *   `interrupt`).
-   * - `auto`: the host approves every request, which is as loose as a chat on
-   *   `bypass`. Needs the `conversation:bypass` permission: without it the run
+   * - `auto`: the host approves each request, which is as loose as a chat on
+   *   `bypass`. As on `bypass`, a request that only a person may answer is
+   *   not approved: it waits for the person, as it does under `ask`.
+   *   Needs the `conversation:bypass` permission: without it the run
    *   is refused (the promise rejects, naming the permission), and it is
    *   refused too while your module serves an MCP tool call from an agent that
    *   asks before acting.

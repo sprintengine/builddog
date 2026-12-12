@@ -676,6 +676,16 @@ export function deriveConversationRows(
         text: entry.failureDetail || 'This turn could not finish.',
         at: endedAt,
       })
+    // A reply the connection cut off part way is marked as a stopped turn is,
+    // so half a reply does not read as a whole one.
+    else if (entry.cutOff)
+      rows.push({
+        kind: 'message',
+        id: `cut-off:${turn}`,
+        role: 'assistant',
+        text: 'The reply was cut off before it finished.',
+        at: endedAt,
+      })
     if (entry.status === 'complete') {
       // The turn's steps, counted as the desktop's footer counts them: not
       // its agents, nor what it made for the person to look at.

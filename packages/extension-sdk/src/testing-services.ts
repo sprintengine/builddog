@@ -1396,7 +1396,7 @@ function companionsRegistry(context: FakeServiceContext): { registry: object; ha
         const tools = options.tools ?? 'none'
         if (tools === 'auto' && !context.permissions.has('conversation:bypass')) {
           throw new Error(
-            `Extension "${context.moduleId}" must be approved for "conversation:bypass" to run a companion task with tools: 'auto', which approves every tool call without asking.`,
+            `Extension "${context.moduleId}" must be approved for "conversation:bypass" to run a companion task with tools: 'auto', which approves tool calls without asking, except the ones that only a person may answer, which wait for the person.`,
           )
         }
         // A live intent spawns the session, as the host's first runStructured does.

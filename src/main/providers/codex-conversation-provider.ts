@@ -52,7 +52,7 @@ import {
 } from '../conversation-commands/codex'
 import type { ConversationCommand } from '../../shared/conversation/commands'
 import { CONVERSATION_GOAL_STATUS_WORDS } from '../../shared/conversation/goal'
-import { codexPlanInput, codexTool, codexToolResult } from './codex-items'
+import { codexPlanInput, codexStdinWrite, codexTool, codexToolResult } from './codex-items'
 import { codexMcpEnv, codexMcpServerFields, tomlInlineTable } from '../codex-mcp-overrides'
 import { saveToolResultImages, type SaveToolResultImages } from './tool-result-images'
 import type {
@@ -91,10 +91,14 @@ const CHILD_MESSAGE_CHARS = 32 * 1024
 // being asked before it goes with the mentions as text alone.
 const SKILLS_WAIT_MS = 5_000
 // Who this app is to Codex. The experimental API is what Codex's own clients
-// run on, and the surface its newer items are reported through.
+// run on, and the surface its newer items are reported through. A command
+// that Codex wants only a person to approve reaches a client that says it
+// shows those to a person (`requiredHumanApproval`). Codex rejects the command
+// outright for any other client. The card that such a command raises is
+// marked so that nothing answers it but the person.
 const CODEX_INITIALIZE = {
   clientInfo: { name: 'sprintengine_studio', title: STUDIO_PRODUCT_NAME, version: '1.0.0' },
-  capabilities: { experimentalApi: true },
+  capabilities: { experimentalApi: true, requiredHumanApproval: true },
 }
 // How long the read of the account's usage limits at start may take before it
 // is let go. It never holds a turn up; the pushes that follow replace it.
@@ -795,14 +799,30 @@ export function createCodexConversationProvider(
       state.pending.set(requestId, { rpcId, kind: isQuestion ? 'question' : 'tool', questions })
       const raise = (item: RecordValue) => {
         if (state.turn !== turn || !state.pending.has(requestId)) return
-        const mapped = isCommand
+        // Input for a terminal that is already running, rather than a command
+        // to run: the item it names is that terminal's command, when this
+        // turn started it.
+        const stdin =
+          isCommand && params.kind === 'writeStdin'
+            ? (codexStdinWrite(params.command) ?? { terminal: '', input: text(params.command) })
+            : null
+        const terminal = stdin ? text(item.command) : ''
+        const mapped = stdin
           ? {
               // not-copy: the name of a tool, which the chat's rows compare as they do the CLIs' own tool names.
-              name: 'Bash',
+              name: 'WriteStdin',
               kind: 'command',
-              input: { command: params.command ?? item.command, cwd: params.cwd ?? item.cwd },
+              input: { stdin: stdin.input, terminal: terminal || stdin.terminal },
             }
-          : codexTool(item as ThreadItem)
+          : isCommand
+            ? {
+                // not-copy: the name of a tool, which the chat's rows compare as they do the CLIs' own tool names.
+                name: 'Bash',
+                kind: 'command',
+                input: { command: params.command ?? item.command, cwd: params.cwd ?? item.cwd },
+              }
+            : codexTool(item as ThreadItem)
+        const words = copy.main.providers.codexConversationProvider
         emit(state, 'approval_requested', {
           requestId,
           // not-copy: the names of tools, which the chat's rows compare as they do the CLIs' own tool names.
@@ -811,13 +831,19 @@ export function createCodexConversationProvider(
           input: mapped?.input ?? { reason: params.reason },
           toolKind: mapped?.kind ?? 'file_edit',
           cwd: state.input.workspaceRoot,
-          summary:
-            text(params.reason) ||
-            (isCommand
-              ? text(params.command ?? item.command)
-              : isPatch
-                ? copy.main.providers.codexConversationProvider.applyTheProposedFileChanges
-                : text(questions[0]?.question)),
+          summary: stdin
+            ? terminal
+              ? words.typeIntoTheTerminalRunning(JSON.stringify(stdin.input), terminal)
+              : words.typeIntoTerminal(JSON.stringify(stdin.input), stdin.terminal)
+            : text(params.reason) ||
+              (isCommand
+                ? text(params.command ?? item.command)
+                : isPatch
+                  ? words.applyTheProposedFileChanges
+                  : text(questions[0]?.question)),
+          // Codex asks a person, and only a person, to run this one, once: no
+          // permission mode, remembered rule or "always" answers it.
+          ...(isCommand && params.kind === 'humanCommand' ? { mustAsk: true, suppressAlwaysAllowRule: true } : {}),
           ...(isQuestion
             ? {
                 questions: questions.map((question) => ({
@@ -1167,9 +1193,13 @@ export function createCodexConversationProvider(
     )
   }
   // A subagent is a thread of its own. Its lane opens under the step that
-  // spawned it, and carries its status and what it says.
-  function openLane(state: Session, threadId: string, toolUseId: string, description: string) {
+  // spawned it, and carries its status and what it says. The model and the
+  // reasoning effort that it runs on ride in its input, where a Claude Code
+  // agent's lane carries them, so the lane names them the same way.
+  function openLane(state: Session, threadId: string, toolUseId: string, description: string, runsOn?: RecordValue) {
     if (!threadId || state.children.has(threadId)) return
+    const model = text(runsOn?.model)
+    const effort = text(runsOn?.reasoningEffort)
     state.children.set(threadId, { toolUseId, lastText: '', done: false })
     if (state.turn) state.turn.textItem = null
     emit(state, 'tool_started', {
@@ -1181,7 +1211,7 @@ export function createCodexConversationProvider(
       tool: 'Agent',
       kind: 'subagent',
       subagentLane: true,
-      input: { description },
+      input: { description, ...(model ? { model } : {}), ...(effort ? { effort } : {}) },
     })
     emitSessionEvent(state, 'subagent_status', { toolUseId, status: 'running', description })
   }
@@ -1209,7 +1239,7 @@ export function createCodexConversationProvider(
   }
   function subAgentActivity(state: Session, item: RecordValue) {
     const threadId = text(item.agentThreadId)
-    openLane(state, threadId, text(item.id), agentName(text(item.agentPath)))
+    openLane(state, threadId, text(item.id), agentName(text(item.agentPath)), item)
     const child = state.children.get(threadId)
     if (!child) return
     if (item.kind === 'completed') settleLane(state, child, 'completed')
@@ -1228,6 +1258,7 @@ export function createCodexConversationProvider(
           threadId,
           receivers.length > 1 ? `${text(item.id)}:${threadId}` : text(item.id),
           summarize(text(item.prompt)) || copy.main.providers.codexConversationProvider.codexAgent,
+          item,
         )
     for (const [threadId, value] of Object.entries(record(item.agentsStates))) {
       const child = state.children.get(threadId)
@@ -2273,9 +2304,26 @@ export function codexTurnFailure(error: unknown, usageLimited = false): AgentFai
       return { kind: 'rate_limited', retryable: true, cli }
     case 'serverOverloaded':
     case 'internalServerError':
+    // The flex tier and the policy checks are out of capacity for a moment.
+    case 'flexUnavailable':
+    case 'policyCapacityUnavailable':
       return { kind: 'overloaded', retryable: true, cli }
     case 'unauthorized':
       return { kind: 'auth_expired', retryable: false, cli }
+    // A spending cap on the key, the project, the organisation or the session,
+    // and a request that an inference hook turned down: the account refused
+    // it, and whoever manages the account is the one who can change that.
+    // Codex's own words stay the detail. A request that a content policy
+    // refused (cyber, bio, misalignment) has no kind: asking the account's
+    // manager does not change what was asked, so Codex's words are all.
+    case 'apiKeySpendLimitExceeded':
+    case 'projectSpendLimitExceeded':
+    case 'organizationSpendLimitExceeded':
+    case 'sessionBudgetExceeded':
+    case 'inferenceHookDenied':
+      return { kind: 'access_refused', retryable: false, cli }
+    case 'modelNotFound':
+      return { kind: 'model_unavailable', retryable: false, cli }
     case 'httpConnectionFailed':
     case 'responseStreamConnectionFailed':
     case 'responseStreamDisconnected':

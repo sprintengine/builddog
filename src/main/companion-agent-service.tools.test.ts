@@ -28,7 +28,7 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
 })
 
-async function setup(): Promise<{
+async function setup(adapter = createMockConversationProvider()): Promise<{
   runtime: ConversationRuntime
   service: CompanionAgentService
   workspaceRoot: string
@@ -37,7 +37,7 @@ async function setup(): Promise<{
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'companion-tools-'))
   const runtime = new ConversationRuntime({
     database: testChatDatabase(),
-    adapters: [createMockConversationProvider()],
+    adapters: [adapter],
     getProviderById: () => undefined,
     secretStore: {
       getStatus: async () => ({ ok: false, message: 'unused' }),
@@ -139,6 +139,41 @@ test('tools: ask leaves the approval open until it is answered', async () => {
   assert.ok(events.some((event) => event.type === 'turn_completed'))
   const again = await handle.respondToApproval({ requestId: requested[0]!, decision: 'once' })
   assert.equal(again.ok, false, 'an answered request is no longer open')
+})
+
+test('tools: auto leaves a request that only a person may answer to the person, as Bypass does', async () => {
+  const mock = createMockConversationProvider()
+  const { service, workspaceRoot } = await setup({
+    ...mock,
+    async *sendTurn(input) {
+      for await (const event of await mock.sendTurn(input))
+        yield event.type === 'approval_requested' ? { ...event, payload: { ...event.payload, mustAsk: true } } : event
+    },
+  })
+  const handle = service.attach({ ...SPEC, workspaceRoot })
+  const requested: string[] = []
+  const events: ConversationEvent[] = []
+  handle.onEvent((event) => {
+    events.push(event)
+    if (event.type === 'approval_requested') requested.push(String(event.payload?.requestId))
+  })
+  const run = handle.runStructured({ prompt: 'Go.', tools: 'auto', retries: 0, validate: notJson })
+  const settled = run.then(
+    () => 'resolved',
+    () => 'rejected',
+  )
+  for (let waited = 0; requested.length === 0 && waited < 2000; waited += 10) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(requested.length, 1)
+  assert.equal(
+    events.some((event) => event.type === 'approval_resolved'),
+    false,
+    'the run did not answer it',
+  )
+  assert.deepEqual(await handle.respondToApproval({ requestId: requested[0]!, decision: 'once' }), { ok: true })
+  assert.equal(await settled, 'rejected', 'the person answered, and the mock reply failed validation')
 })
 
 test('a policy that is not one of the three is refused', async () => {

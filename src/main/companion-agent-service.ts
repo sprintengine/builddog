@@ -318,7 +318,17 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
         // `auto` allows it, `none` denies it, and `ask` leaves it for the
         // person. Deferred to a microtask so we never re-enter the runtime
         // mid-emit. Chat sends (send()) answer nothing: those are the person's.
-        if (requestId && entry.sessionId && collector.tools !== 'ask' && event.payload?.autoApproved !== true) {
+        // `auto` is as loose as Bypass, and like Bypass it leaves a tool
+        // request that the runtime says a person must answer (`mustAsk`) to
+        // the person. `none` may still deny one, since nothing then runs.
+        const personOnly = event.payload?.mustAsk === true && (event.payload?.kind ?? 'tool') === 'tool'
+        if (
+          requestId &&
+          entry.sessionId &&
+          collector.tools !== 'ask' &&
+          event.payload?.autoApproved !== true &&
+          !(personOnly && collector.tools === 'auto')
+        ) {
           const sessionId = entry.sessionId
           const approved = collector.tools === 'auto'
           queueMicrotask(() => void answerApproval(entry, sessionId, requestId, approved))
@@ -668,8 +678,9 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
 // the person already has — would share a conversation.
 //
 // The handle it gives a module checks the two answers to an agent's tool call
-// that let the agent act: a structured run with `tools: 'auto'` approves every
-// one, which is as loose as `bypass`, so it needs `conversation:bypass` (and is
+// that let the agent act: a structured run with `tools: 'auto'` approves each
+// one, except the ones that only a person may answer, which wait for the
+// person. That is as loose as `bypass`, so it needs `conversation:bypass` (and is
 // refused while the module serves a capped agent's tool call, as `allowedTools`
 // is); and allowing one with `respondToApproval` is relaying the person's
 // answer, as a module does for its chats, so it needs `conversation:own`.

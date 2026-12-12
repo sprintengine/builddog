@@ -1289,6 +1289,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // marked stopped by the person, which its own resume then refuses. A
       // Claude Code older than the option ignores it and kills them as before.
       perTaskStopAffordance: true,
+      // Where auto mode's safety check cannot run, the call comes to canUseTool
+      // as an approval card instead of being refused. Refused, a run that met
+      // one ends in an error. Every chat asks: nothing tells a chat that
+      // nobody watches apart, and a scheduled run's or an agent's chat already
+      // waits on its cards for a person like any other.
+      askWhenAutoModeCannotCheck: true,
       permissionMode,
       // Every child may be switched into bypass while it runs: the CLI takes
       // `setPermissionMode('bypassPermissions')` only from a child started with
@@ -1750,6 +1756,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       defaultToNo?: boolean
       suppressAlwaysAllowRule?: boolean
       matchedAskRule?: unknown
+      autoModeUnchecked?: true
     },
   ): Promise<PermissionResult> {
     // Bypass means no approval cards, subagents included. The CLI still asks
@@ -1764,7 +1771,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // bypassing holds whatever that child still asks about. A child whose own
     // settings refused bypass runs in a mode that asks on purpose: while the
     // chat is on Bypass, what it asks goes to the person, and the runtime does
-    // not answer it as Bypass either (`mustAsk`).
+    // not answer it as Bypass either (`mustAsk`). Nor does any mode answer a
+    // call that auto mode's safety check could not judge: the person does, for
+    // that call alone, so no "always allow" is offered for it.
+    const autoModeUnchecked = permissionContext?.autoModeUnchecked === true
     const bypassable =
       !(state.bypassRefused && state.permissionPreset === 'bypass') &&
       state.mode !== 'plan' &&
@@ -1772,7 +1782,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       toolName !== 'AskUserQuestion' &&
       toolName !== 'ExitPlanMode' &&
       !permissionContext?.defaultToNo &&
-      !permissionContext?.matchedAskRule
+      !permissionContext?.matchedAskRule &&
+      !autoModeUnchecked
     if (bypassable && state.childPreset === 'bypass' && state.permissionPreset === 'bypass')
       return { behavior: 'allow', updatedInput: toolInput }
     // A tool that fires after the turn's `result` (e.g. once a background
@@ -1801,7 +1812,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       cwd: state.workspaceRoot,
       ...(permissionContext?.agentID ? { originAgentId: permissionContext.agentID } : {}),
       ...(permissionContext?.defaultToNo ? { defaultToNo: true } : {}),
-      ...(permissionContext?.suppressAlwaysAllowRule ? { suppressAlwaysAllowRule: true } : {}),
+      ...(permissionContext?.suppressAlwaysAllowRule || autoModeUnchecked ? { suppressAlwaysAllowRule: true } : {}),
       // What bypass would still have asked (a safety check, the person's own
       // ask rule, anything in plan or ask mode): no mode answers it for them.
       ...(bypassable ? {} : { mustAsk: true }),
@@ -3373,6 +3384,10 @@ export function mapSdkMessage(
     // cleared at every result.
     refusalFallbackNoted?: boolean
     refusalExplanation?: string
+    // The main chain's latest reply was cut off part way (`aborted` on its
+    // assistant message: a broken stream), so the turn's end says that it
+    // was. Cleared at every result.
+    replyCutOff?: boolean
   },
   message: Record<string, unknown>,
   // exchangeContinues: a `result` that answers only part of what the child was
@@ -3715,6 +3730,7 @@ export function mapSdkMessage(
         (state.streamedText === true &&
           (messageId === undefined || !state.streamedTextMessageId || state.streamedTextMessageId === messageId))
       if (!parentToolUseId) state.streamedText = false
+      if (!parentToolUseId && !madeUp) state.replyCutOff = message.aborted === true
       for (const rawBlock of content) {
         const block = asRecord(rawBlock)
         if (
@@ -3926,6 +3942,8 @@ export function mapSdkMessage(
       const refusalExplanation = state.refusalExplanation
       state.refusalExplanation = undefined
       state.refusalFallbackNoted = false
+      const replyCutOff = state.replyCutOff === true
+      state.replyCutOff = false
       const refusals = [...(state.usageRefusals?.values() ?? [])]
       const heardRefusal = refusals.length > 0 || state.assistantRateLimited === true
       const authFailed = state.assistantAuthFailed === true
@@ -4010,6 +4028,11 @@ export function mapSdkMessage(
         const errors = Array.isArray(message.errors) ? message.errors.filter((entry) => typeof entry === 'string') : []
         const resultText = typeof message.result === 'string' ? message.result : ''
         const reported = errors.join('; ') || resultText
+        // A run whose actions auto mode refused without its safety check ends
+        // as an error whose `result` is only the reply, which the chat already
+        // shows. Where nothing else explains the error, what went wrong is the
+        // refused actions.
+        const unchecked = message.subtype === 'success' ? autoModeUncheckedDenials(message) : []
         // A child asked to fork at a point its session does not have fails
         // before it starts. The rewind cannot be taken up; the session goes
         // on from where it was, and the cursor the rewind recorded is replaced
@@ -4038,7 +4061,14 @@ export function mapSdkMessage(
         }
         const failure = missingForkPoint
           ? null
-          : claudeTurnFailure({ authFailed, usageLimited, rateLimited: heardRefusal, resetAt: limitResetsAt, reported })
+          : claudeTurnFailure({
+              authFailed,
+              usageLimited,
+              rateLimited: heardRefusal,
+              resetAt: limitResetsAt,
+              reported,
+              autoModeUnchecked: unchecked.length > 0,
+            })
         if (missingForkPoint) {
           state.resumeAt = null
           // The point it was given is not one to go back to either.
@@ -4053,7 +4083,12 @@ export function mapSdkMessage(
             reason: typeof message.subtype === 'string' && message.subtype !== 'success' ? message.subtype : 'provider',
             message: missingForkPoint
               ? copy.main.providers.claudeAgentProvider.claudeCodeCouldNotGo
-              : [reported || copy.main.providers.claudeAgentProvider.claudeCodeReportedAnError, refusalExplanation]
+              : [
+                  failure?.kind === 'auto_mode_unchecked'
+                    ? copy.main.providers.claudeAgentProvider.autoModeCouldNotCheck(unchecked)
+                    : reported || copy.main.providers.claudeAgentProvider.claudeCodeReportedAnError,
+                  refusalExplanation,
+                ]
                   .filter(Boolean)
                   .join('\n\n'),
             ...(failure ? { failure } : {}),
@@ -4070,6 +4105,8 @@ export function mapSdkMessage(
           eventFor(state, 'turn_completed', {
             turnId,
             ...(text !== undefined ? { text } : {}),
+            // A reply the connection cut off part way reads as one, not as whole.
+            ...(replyCutOff ? { cutOff: true } : {}),
             ...(turnUsage ? { usage: turnUsage } : {}),
             ...(costUsd !== undefined ? { costUsd } : {}),
             ...(typeof message.duration_ms === 'number' ? { durationMs: message.duration_ms } : {}),
@@ -4828,6 +4865,16 @@ function withAgentIdentity(server: ConversationMcpServer, env: Record<string, st
   return { ...server, env: { ...server.env, ...identity, SPRINTENGINE_AGENT_CLI: 'claude-code' } }
 }
 
+// The actions a `result` says auto mode refused without its safety check
+// (`permission_denials[].auto_mode_unchecked`), by tool name, each once.
+function autoModeUncheckedDenials(message: Record<string, unknown>): string[] {
+  const denials = Array.isArray(message.permission_denials) ? message.permission_denials.map(asRecord) : []
+  const names = denials.flatMap((denial) =>
+    denial?.auto_mode_unchecked && typeof denial.tool_name === 'string' ? [denial.tool_name] : [],
+  )
+  return [...new Set(names)]
+}
+
 /**
  * What kind of failure a Claude Code turn ended in, from what the CLI said
  * about it: the `authentication_failed` and `rate_limit` codes on its
@@ -4841,6 +4888,7 @@ export function claudeTurnFailure(input: {
   rateLimited: boolean
   resetAt: number | null
   reported: string
+  autoModeUnchecked?: boolean
 }): AgentFailure | null {
   const cli = 'claude-code'
   if (input.usageLimited)
@@ -4855,5 +4903,9 @@ export function claudeTurnFailure(input: {
   if (/\boverloaded\b|\b529\b/i.test(input.reported)) return { kind: 'overloaded', retryable: true, cli }
   if (/prompt is too long|context (?:window|length)|exceed(?:s|ed)? the (?:model'?s )?context/i.test(input.reported))
     return { kind: 'context_full', retryable: false, cli }
+  // Only when nothing above explains the error: a usage limit or a lapsed
+  // sign-in also leaves the safety check without a verdict. The check may
+  // answer next time, as after an outage.
+  if (input.autoModeUnchecked) return { kind: 'auto_mode_unchecked', retryable: true, cli }
   return null
 }
