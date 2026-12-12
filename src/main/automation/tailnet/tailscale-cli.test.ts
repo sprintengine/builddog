@@ -19,7 +19,8 @@ vi.mock('fs', async (importOriginal) => ({
   existsSync: () => false,
 }))
 
-import { runTailscale, runTailscaleResult } from './tailscale-cli'
+import { createNodeStudioPlatform, installStudioPlatform, resetStudioPlatform } from '../../../server/platform/platform'
+import { runTailscale, runTailscaleResult, TEST_TAILSCALE_CLI_ENV } from './tailscale-cli'
 
 const actual = await vi.importActual<typeof import('child_process')>('child_process')
 
@@ -199,3 +200,19 @@ test.skipIf(process.platform === 'win32')(
   () => withStandIn('exec sleep 30', expectEndedAtDeadline, ["trap '' TERM"]),
   60_000,
 )
+
+test('a build that is not packaged runs the stand-in CLI that the environment names', async () => {
+  vi.stubEnv(TEST_TAILSCALE_CLI_ENV, '/Users/dev/stand-in/tailscale')
+  try {
+    installStudioPlatform(createNodeStudioPlatform({ dataDir: tmpdir(), packaged: false, version: '0.0.0' }))
+    await runTailscale(['version'], 5_000)
+    assert.equal(spawn.mock.calls.at(-1)?.[0], '/Users/dev/stand-in/tailscale')
+
+    installStudioPlatform(createNodeStudioPlatform({ dataDir: tmpdir(), packaged: true, version: '0.0.0' }))
+    await runTailscale(['version'], 5_000)
+    assert.equal(spawn.mock.calls.at(-1)?.[0], 'tailscale')
+  } finally {
+    resetStudioPlatform()
+    vi.unstubAllEnvs()
+  }
+})
