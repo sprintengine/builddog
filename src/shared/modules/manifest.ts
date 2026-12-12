@@ -47,6 +47,8 @@ export type {
 export const BUNDLED_MODULE_IDS: readonly string[] = [
   'agent-runtime',
   'canvas',
+  // RESERVED for the out-of-tree Design extension, which replaced the built-in
+  // Design. Same rule as 'sprint-engine' below.
   'design',
   // RETIRED, still reserved: the Design Wizard (the guided brief) was deleted
   // 2026-09-08. Its id stays here so a third-party module can never install

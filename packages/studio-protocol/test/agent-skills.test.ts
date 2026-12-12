@@ -34,30 +34,9 @@ test('a folder a client that is not an owner may name travels as a folder, never
   )
   assert.deepEqual(ok(parseStudioMethodParams('workspaceSkills.list', {})), { workspaceFolder: null })
   assert.ok(refused(parseStudioMethodParams('workspaceSkills.list', { workspaceFolder: 7 })))
-  assert.ok(refused(parseStudioMethodParams('designSystem.read', { bundleFolder: '' })))
-  assert.ok(refused(parseStudioMethodParams('designSystem.read', { bundleFolder: '/a\0b' })))
 })
 
-test('an attach names a library entry or a folder; an installed copy names its CLI and machine', () => {
-  assert.deepEqual(
-    ok(
-      parseStudioMethodParams('designSystem.attach', {
-        commandId: 'c',
-        source: { kind: 'folder', folder: '/Users/dev/ds', extra: 1 },
-        workspaceFolder: '/Users/dev/app',
-      }),
-    ),
-    { commandId: 'c', source: { kind: 'folder', folder: '/Users/dev/ds' }, workspaceFolder: '/Users/dev/app' },
-  )
-  assert.ok(
-    refused(
-      parseStudioMethodParams('designSystem.attach', {
-        commandId: 'c',
-        source: { kind: 'path', path: '/x' },
-        workspaceFolder: '/Users/dev/app',
-      }),
-    ),
-  )
+test('an installed copy names its CLI and machine', () => {
   assert.ok(
     refused(parseStudioMethodParams('installedSkills.list', { workspaceFolder: null, pluginId: 'c', hostId: 'ssh:x' })),
   )
@@ -91,14 +70,14 @@ test("a card's actions are read again by the Studio; here, only their shape", ()
   assert.ok(refused(parseStudioMethodParams('cards.run', { ...card, mcpSyncEnabled: 'yes' })))
 })
 
-test('a plugin, a bundle lint and a card are an owner’s, each with its reason; the rest go by scope', () => {
+test('a plugin and a card are an owner’s, each with its reason; the rest go by scope', () => {
   const owners = Object.keys(STUDIO_AGENT_SKILLS_METHODS)
     .filter((method) => {
       const access = STUDIO_METHOD_ACCESS[method as keyof typeof STUDIO_AGENT_SKILLS_METHODS]
       return 'permissions' in access && access.owner !== undefined
     })
     .sort()
-  assert.deepEqual(owners, ['cards.run', 'designSystem.lint', 'skillPlugins.install', 'skillPlugins.uninstall'])
+  assert.deepEqual(owners, ['cards.run', 'skillPlugins.install', 'skillPlugins.uninstall'])
   for (const method of owners) {
     const access = STUDIO_METHOD_ACCESS[method as keyof typeof STUDIO_AGENT_SKILLS_METHODS]
     assert.ok('owner' in access && typeof access.owner === 'string' && access.owner.length > 20, method)

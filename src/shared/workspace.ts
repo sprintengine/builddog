@@ -341,40 +341,6 @@ export type AppSettings = {
    */
   projectIcons?: Record<string, ProjectIconSetting>
   recentWorkspaceFolders: string[]
-  /**
-   * The project the Design door is showing, chosen with its own project chip.
-   *
-   * The door opens from the Extensions drawer, which is global: without this it
-   * bound to whichever workspace happened to be focused last, so pointing the
-   * app at another folder made it claim knowledge of a project the user never
-   * chose (owner, 2026-09-07). It is a VIEWING scope and nothing else — what an
-   * agent is told about a design system still comes from the presence of
-   * `design-system/` in its own execution root, so browsing project B here can
-   * never change what an agent in project A is told.
-   *
-   * Null (the default) means "follow the active workspace", which is also where
-   * a stored folder that has since gone lands.
-   */
-  designProjectScopePath: string | null
-  /**
-   * When the Design door last SHOWED each design system: bundle id → ISO.
-   *
-   * The bundle id is `designSystemRegistrationId(path)` — the library's own
-   * stable key for a folder, so the attached in-project copy and the same folder
-   * registered in the library are one bundle here, which is what they are.
-   *
-   * It is what "New" is measured against: an entry that arrived after this
-   * stamp is marked, and opening the bundle re-stamps it so the next visit is
-   * clean. Per MACHINE, deliberately — this is a fact about what this person has
-   * looked at on this computer, not about the bundle, and it must never be
-   * written into a folder someone else authored.
-   *
-   * `{}` (the default) means nothing has been opened yet, and a bundle absent
-   * from the map has never been seen: everything in it is treated as already
-   * seen except what arrived inside the last thirty days, so a fresh profile
-   * pointed at a five-year-old repo surfaces this week rather than every week.
-   */
-  designSystemSeen: Record<string, string>
   appearance: AppearanceSettings
   /** Capability-module enablement overrides, keyed by module id. */
   modules: ModuleEnablementOverrides
@@ -542,8 +508,8 @@ export type DiagnosticLogInput = {
   sessionId?: string
   navigationTarget?: NotificationNavigationTarget
   /**
-   * The part of Extensions this news belongs to (`ExtensionsRowId`: design,
-   * plugins, skills), when the emitter
+   * The part of Extensions this news belongs to (`ExtensionsRowId`: plugins
+   * or skills), when the emitter
    * knows. Absent, the row is read off `source` (`extensionsRowOfNotification`).
    * A string rather than the row type because this shape is shared with the
    * main process and persists to localStorage; unknown values fall back to the

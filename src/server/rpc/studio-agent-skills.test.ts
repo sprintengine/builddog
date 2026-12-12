@@ -27,8 +27,8 @@ import type { StudioChatBackend, StudioPathPurpose } from './studio-rpc-types'
 // The `agent-skills` family over a real socket: every method under an owner,
 // a paired app and a grant that may only read chats; the folders a client
 // that is not an owner may name, checked on what they resolve to, including
-// the folder an id stands for (a library entry, a local source); the library
-// and the sources a paired app is shown; and the sources' stream.
+// the folder an id stands for (a local source); the sources a paired app is
+// shown; and the sources' stream.
 
 const cleanups: Array<() => unknown> = []
 afterEach(async () => {
@@ -60,34 +60,10 @@ const CHECK: SkillSourceUpdateCheck = {
   skipped: [],
 }
 
-/** A domain that writes down each call by its path (`skills.install`, `designSystem.read`) and answers `{ ok: true }`. */
+/** A domain that writes down each call by its path (`skills.install`, `runCard`) and answers `{ ok: true }`. */
 function stub() {
   const asked: string[] = []
   const sources = new Set<(check: SkillSourceUpdateCheck) => void>()
-  const library = {
-    entries: [
-      {
-        id: 'inside',
-        path: `${HERE}/design`,
-        name: 'Inside',
-        version: '1',
-        summary: '',
-        releasedAt: null,
-        sourceState: 'ok',
-        addedAt: '',
-      },
-      {
-        id: 'outside',
-        path: `${ELSEWHERE}/design`,
-        name: 'Outside',
-        version: '1',
-        summary: '',
-        releasedAt: null,
-        sourceState: 'ok',
-        addedAt: '',
-      },
-    ],
-  }
   const record =
     (path: string, answer: unknown = { ok: true }) =>
     async (..._args: unknown[]) => {
@@ -141,10 +117,6 @@ function stub() {
     agentCapabilities: group('agentCapabilities', ['resolve']),
     agentSkillInstaller: group('agentSkillInstaller', ['attach']),
     installedSkills: group('installedSkills', ['list', 'remove']),
-    designSystem: {
-      ...group('designSystem', ['register', 'forget', 'read', 'seed', 'lint', 'attach', 'detach']),
-      library: async () => library,
-    },
     runCard: record('runCard'),
   } as unknown as StudioAgentSkills
   return {
@@ -219,21 +191,6 @@ const CALLS: Record<StudioAgentSkillsMethod, () => Record<string, unknown>> = {
   }),
   'agentCapabilities.resolve': () => ({ workspaceFolder: ELSEWHERE, pluginId: 'claude-code' }),
   'agentSkills.attach': () => ({ commandId: c(), workspaceFolder: ELSEWHERE, skillId: 'studio-ship' }),
-  'designSystem.library': () => ({}),
-  'designSystem.arrivals': () => ({}),
-  'designSystem.register': () => ({ commandId: c(), folder: `${ELSEWHERE}/design` }),
-  'designSystem.forget': () => ({ commandId: c(), id: 'outside' }),
-  'designSystem.read': () => ({ bundleFolder: `${ELSEWHERE}/design` }),
-  'designSystem.seed': () => ({
-    commandId: c(),
-    sourceFolder: null,
-    targetFolder: `${ELSEWHERE}/new`,
-    name: 'N',
-    summary: '',
-  }),
-  'designSystem.lint': () => ({ commandId: c(), bundleFolder: `${ELSEWHERE}/design` }),
-  'designSystem.attach': () => ({ commandId: c(), source: { kind: 'library', id: 'outside' }, workspaceFolder: HERE }),
-  'designSystem.detach': () => ({ commandId: c(), workspaceFolder: ELSEWHERE }),
   'cards.run': () => ({
     commandId: c(),
     slug: 'card',
@@ -245,16 +202,15 @@ const CALLS: Record<StudioAgentSkillsMethod, () => Record<string, unknown>> = {
   }),
 }
 
-const OWNERS_ONLY = ['cards.run', 'designSystem.lint', 'skillPlugins.install', 'skillPlugins.uninstall']
+const OWNERS_ONLY = ['cards.run', 'skillPlugins.install', 'skillPlugins.uninstall']
 const ownersOnly = (method: string) => {
   const access = STUDIO_METHOD_ACCESS[method as StudioAgentSkillsMethod]
   return 'permissions' in access && access.owner !== undefined
 }
-/** Whether a call names a folder outside what Studio knows, itself or by the id of a library entry registered there. */
-const namesAFolder = (params: Record<string, unknown>) =>
-  JSON.stringify(params).includes(ELSEWHERE) || JSON.stringify(params).includes('"outside"')
+/** Whether a call names a folder outside what Studio knows. */
+const namesAFolder = (params: Record<string, unknown>) => JSON.stringify(params).includes(ELSEWHERE)
 
-test('every method of the family has a call here, and only those four are an owner’s', () => {
+test('every method of the family has a call here, and only those three are an owner’s', () => {
   assert.deepEqual(Object.keys(CALLS).sort(), Object.keys(STUDIO_AGENT_SKILLS_METHODS).sort())
   assert.deepEqual(Object.keys(CALLS).filter(ownersOnly).sort(), OWNERS_ONLY)
 })
@@ -269,17 +225,12 @@ test('a Studio advertises its skills only where it holds them; an older one is a
   assert.equal(window.welcome.t === 'welcome' && window.welcome.capabilities.includes('agent-skills'), true)
 })
 
-test('an owner reaches every method, names any folder, sees the whole library and hears the sources', async () => {
+test('an owner reaches every method, names any folder and hears the sources', async () => {
   const { started, asked, emitSources } = await serve()
   const owner = await client(started.path, OWNER_TOKEN)
   for (const [method, params] of Object.entries(CALLS))
     assert.deepEqual([method, codeOf(await owner.request(method, params()))], [method, null])
-  assert.ok(asked.includes('runCard') && asked.includes('skills.installPlugin') && asked.includes('designSystem.lint'))
-  const library = resultOf(await owner.request('designSystem.library', {})) as { entries: Array<{ id: string }> }
-  assert.deepEqual(
-    library.entries.map((entry) => entry.id),
-    ['inside', 'outside'],
-  )
+  assert.ok(asked.includes('runCard') && asked.includes('skills.installPlugin'))
   const listed = resultOf(await owner.request('skillSources.list', {})) as { sources: Array<{ id: string }> }
   assert.deepEqual(
     listed.sources.map((source) => source.id),
@@ -327,13 +278,6 @@ test('a paired app names only the folders Studio knows, on what they resolve to,
     'installedSkills.remove',
     'agentCapabilities.resolve',
     'agentSkillInstaller.attach',
-    'designSystem.register',
-    'designSystem.forget',
-    'designSystem.read',
-    'designSystem.seed',
-    'designSystem.lint',
-    'designSystem.attach',
-    'designSystem.detach',
     'runCard',
   ]
   assert.deepEqual(
@@ -344,17 +288,8 @@ test('a paired app names only the folders Studio knows, on what they resolve to,
   for (const [method, params] of [
     ['workspaceSkills.list', { workspaceFolder: HERE }],
     ['skills.install', { commandId: c(), sourceId: 'github:a/b', skillId: 's', workspaceFolder: HERE }],
-    ['designSystem.read', { bundleFolder: `${HERE}/design` }],
-    [
-      'designSystem.seed',
-      { commandId: c(), sourceFolder: `${HERE}/design`, targetFolder: `${HERE}/new`, name: 'N', summary: '' },
-    ],
-    ['designSystem.attach', { commandId: c(), source: { kind: 'library', id: 'inside' }, workspaceFolder: HERE }],
     ['skills.install', { commandId: c(), sourceId: 'github:a/b', skillId: 's', workspaceFolder: null }],
     ['skills.install', { commandId: c(), sourceId: LOCAL_HERE, skillId: 's', workspaceFolder: HERE }],
-    ['designSystem.forget', { commandId: c(), id: 'inside' }],
-    // An id the library does not hold names no folder: forgetting it forgets nothing.
-    ['designSystem.forget', { commandId: c(), id: 'unknown' }],
     ['skills.scan', { sourceId: 'github:a/b' }],
     ['skills.scan', { sourceId: LOCAL_HERE }],
     ['skills.readFile', { sourceId: LOCAL_HERE, skillId: 's', path: 'SKILL.md' }],
@@ -364,8 +299,6 @@ test('a paired app names only the folders Studio knows, on what they resolve to,
   ] as const)
     assert.deepEqual([method, codeOf(await app.request(method, params))], [method, null])
   // A path that climbs out of a known folder is the folder it climbs to, a local source's included.
-  const climbs = await app.request('designSystem.read', { bundleFolder: `${HERE}/../private/design` })
-  assert.equal(codeOf(climbs), 'not_found')
   const climbsSource = await app.request('skills.scan', { sourceId: `local:${HERE}/../private/skills` })
   assert.equal(codeOf(climbsSource), 'not_found')
   // A source named on its own, without a workspace, is still its folder.
@@ -386,14 +319,6 @@ test('a paired app names only the folders Studio knows, on what they resolve to,
     asked.filter((path) => path === 'skills.syncSource'),
     [],
   )
-  // The library shows it only what it could name.
-  const library = resultOf(await app.request('designSystem.library', {})) as { entries: Array<{ id: string }> }
-  assert.deepEqual(
-    library.entries.map((entry) => entry.id),
-    ['inside'],
-  )
-  // The retired arrivals listing still answers an older client, with nothing.
-  assert.deepEqual(resultOf(await app.request('designSystem.arrivals', {})), { bundles: [] })
   // The sources show it every repository, and only the local sources it could name.
   const listed = resultOf(await app.request('skillSources.list', {})) as { sources: Array<{ id: string }> }
   assert.deepEqual(
@@ -402,7 +327,7 @@ test('a paired app names only the folders Studio knows, on what they resolve to,
   )
 })
 
-test('a paired app reads from a folder it may only read, and installs, attaches or seeds nothing there', async () => {
+test('a paired app reads from a folder it may only read, and installs or attaches nothing there', async () => {
   const { started, asked } = await serve()
   const scopes: StudioScope[] = [
     'providers:read',
@@ -421,15 +346,12 @@ test('a paired app reads from a folder it may only read, and installs, attaches 
       { commandId: c(), workspaceFolder: STORE, pluginId: 'claude-code', installationId: 'i' },
     ],
     ['agentSkills.attach', { commandId: c(), workspaceFolder: STORE, skillId: 'studio-ship' }],
-    ['designSystem.seed', { commandId: c(), sourceFolder: null, targetFolder: `${STORE}/new`, name: 'N', summary: '' }],
-    ['designSystem.detach', { commandId: c(), workspaceFolder: STORE }],
   ] as const)
     assert.deepEqual([method, codeOf(await app.request(method, params))], [method, 'not_found'])
   assert.deepEqual(asked, [], 'no write reached the domain')
   for (const [method, params] of [
     ['workspaceSkills.list', { workspaceFolder: STORE }],
     ['skills.scan', { sourceId: `local:${STORE}/skills` }],
-    ['designSystem.read', { bundleFolder: `${STORE}/design` }],
   ] as const)
     assert.deepEqual([method, codeOf(await app.request(method, params))], [method, null])
 })
@@ -543,7 +465,6 @@ test('an owner names any folder, by id as by path, whichever connection it asks 
   const card = (workspaceRoot: string | null) => ({ ...CALLS['cards.run'](), workspaceRoot })
   const calls = [
     ['cards.run', card(ELSEWHERE)],
-    ['designSystem.forget', CALLS['designSystem.forget']()],
     ['skillPlugins.install', { ...CALLS['skillPlugins.install'](), sourceId: LOCAL_ELSEWHERE, workspaceRoot: HERE }],
     ['skills.readFile', CALLS['skills.readFile']()],
   ] as const

@@ -38,9 +38,8 @@ const REVOKED = { owner: false, scopes: [] as string[] }
  * each CLI and MCP server runs here and hold the MCP servers' keys; and what
  * writes the programs and hooks the agent CLIs run (an MCP sync, an adopted
  * configuration); a plugin's install and
- * uninstall (its hooks and MCP servers), a design bundle's lint (it runs the
- * bundle's own script) and a card's Go (modules, plugins and MCP servers in
- * one press); an extension's code fetched, reviewed, installed, updated or
+ * uninstall (its hooks and MCP servers) and a card's Go (modules, plugins and
+ * MCP servers in one press); an extension's code fetched, reviewed, installed, updated or
  * removed, and a new extension project written on this disk. In git: what moves a branch, rewrites history or discards
  * work, what reaches a remote with this machine's credentials, removing or
  * unlocking agents' worktrees, and the GitHub account Studio holds. The
@@ -75,7 +74,6 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'cards.run',
   'commitMessage.cancel',
   'commitMessage.draft',
-  'designSystem.lint',
   // Dog sees and runs the owner's agents.
   'dog.chat',
   'environment.cliPathsChanged',

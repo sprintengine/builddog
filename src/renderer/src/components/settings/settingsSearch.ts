@@ -51,7 +51,6 @@ const SECTION_TERMS: Readonly<Record<string, string>> = {
   github: 'git github gh token pull requests source control',
   trackers: 'issues tickets backlog board',
   knowledge: 'docs notes knowledge base',
-  'design-system': 'design tokens components',
   modules: 'plugins add-ons addons install catalogue marketplace',
   remote: 'tailscale tailnet phone mobile pair devices',
   log: 'errors warnings diagnostics logs',

@@ -1,13 +1,19 @@
-// The skill folders an extension hands agents (`contributes.skills`), checked
-// as Studio checks them when it installs or loads an extension: each is a
-// folder in the extension holding a SKILL.md, within the size and file-count
-// limits. One check, shared by Studio and `builddog-extension validate`,
+// The skill folders an extension hands agents (`contributes.skills`) and its
+// agent context files (`contributes.agentContext`), checked as Studio checks
+// them when it installs or loads an extension: each skill is a folder in the
+// extension holding a SKILL.md, within the size and file-count limits, and
+// each agent context file is a file within its size limit. One check, shared by Studio and `builddog-extension validate`,
 // so a folder the CLI passes is one Studio loads.
 
 import { lstatSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { SKILL_FILE_MAX_BYTES, SKILL_FOLDER_MAX_FILES, type ExtensionManifest } from './extension-manifest.js'
+import {
+  AGENT_CONTEXT_FILE_MAX_BYTES,
+  SKILL_FILE_MAX_BYTES,
+  SKILL_FOLDER_MAX_FILES,
+  type ExtensionManifest,
+} from './extension-manifest.js'
 
 /** One thing wrong with a skill folder, at the manifest field that names it. */
 export type SkillFolderIssue = { path: string; message: string }
@@ -60,4 +66,20 @@ function countFiles(dir: string, limit: number): number {
     }
   }
   return count
+}
+
+/** What is wrong with each agent context file `extension` names under `folder`; empty when nothing is. */
+export function agentContextFileIssues(
+  extension: Pick<ExtensionManifest, 'contributes'>,
+  folder: string,
+): SkillFolderIssue[] {
+  const issues: SkillFolderIssue[] = []
+  for (const [index, entry] of extension.contributes.agentContext.entries()) {
+    const path = `contributes.agentContext[${index}].path`
+    const file = lstatOrNull(join(folder, ...entry.path.split('/')))
+    if (!file?.isFile()) issues.push({ path, message: `is not a file in the extension: ${entry.path}.` })
+    else if (file.size > AGENT_CONTEXT_FILE_MAX_BYTES)
+      issues.push({ path, message: `is over ${AGENT_CONTEXT_FILE_MAX_BYTES / 1024} KiB: ${entry.path}.` })
+  }
+  return issues
 }

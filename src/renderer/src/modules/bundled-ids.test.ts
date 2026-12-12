@@ -16,8 +16,8 @@ test('bundled-ids', async () => {
   // in-tree one — is still an id a person recognises and a first-party trust
   // decision may key on, so releasing it back into the third-party namespace
   // would let an impostor inherit that trust. `review` is the extracted Reviews
-  // module and `sprint-engine` the extracted Sprint Engine (both
-  // publisher-locked reservations); the others are retired — `mobile-relay` with
+  // module, `sprint-engine` the extracted Sprint Engine and `design` the
+  // extracted Design (all publisher-locked reservations); the others are retired — `mobile-relay` with
   // the hosted relay, when the phone moved to the tailnet, `automations` when
   // scheduled agents replaced it, `voice-dictation` when dictation was
   // removed, and `memory-graph` when the knowledge graph panel was.
@@ -27,6 +27,7 @@ test('bundled-ids', async () => {
     'design-wizard',
     'review',
     'sprint-engine',
+    'design',
     'mobile-relay',
     'automations',
     'voice-dictation',

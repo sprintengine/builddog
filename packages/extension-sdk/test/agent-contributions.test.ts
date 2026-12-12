@@ -1,4 +1,5 @@
-// What an extension hands agents and chats: skills and MCP servers, and model
+// What an extension hands agents and chats: skills, agent context and MCP
+// servers, and model
 // providers, which are accepted and no longer read. Each point's checks in
 // extension.json, the tier they need, and the rules for the paths, commands
 // and URLs they name.
@@ -6,7 +7,14 @@
 import { expect, test } from 'vitest'
 
 import { requiredExtensionTier, validateExtensionManifest } from '../src/extension-manifest.js'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { agentContextFor } from '../src/testing-agent-context.js'
+import { agentContextFileIssues } from '../src/skill-folders.js'
 import {
+  AGENT_CONTEXT_MATCH_TOKEN,
   EXTENSION_PATH_TOKEN,
   agentEndpointUrlProblem,
   extensionMcpServerName,
@@ -201,4 +209,43 @@ test('a manifest that still declares providers validates as before, and the fiel
 test('what BuildDog calls each is namespaced by the install key', () => {
   expect(extensionMcpServerName('acme.tools', 'search')).toBe('acme_tools_search')
   expect(extensionMcpServerName('acme-co.tools', 'search')).not.toBe(extensionMcpServerName('acme.co-tools', 'search'))
+})
+
+const designContext = { id: 'design', match: 'design-system/design-system.json', path: 'context/design.md' }
+
+test('agent context validates at the declarative tier, with contained paths and a Markdown file', () => {
+  const value = manifest({ agentContext: [designContext] })
+  expect(issues(value)).toEqual([])
+  const result = validateExtensionManifest(value)
+  if (result.ok) expect(requiredExtensionTier(result.manifest)).toBe('declarative')
+  expect(issues(manifest({ agentContext: [designContext] }, { tier: 'content' })).join('\n')).toMatch(
+    /needs "declarative"/,
+  )
+  expect(issues(manifest({ agentContext: [{ ...designContext, match: '../outside' }] })).join('\n')).toMatch(
+    /agentContext\[0\]\.match: must be a relative path inside the project/,
+  )
+  expect(issues(manifest({ agentContext: [{ ...designContext, path: 'context/design.txt' }] })).join('\n')).toMatch(
+    /agentContext\[0\]\.path/,
+  )
+})
+
+test('agent context is given only in a project that holds its match, with the matched folder filled in', () => {
+  const root = mkdtempSync(join(tmpdir(), 'agent-context-'))
+  const extensionDir = join(root, 'extension')
+  mkdirSync(join(extensionDir, 'context'), { recursive: true })
+  writeFileSync(join(extensionDir, 'context', 'design.md'), `Read \`${AGENT_CONTEXT_MATCH_TOKEN}/USAGE.md\`.\n`)
+  const result = validateExtensionManifest(manifest({ agentContext: [designContext] }))
+  if (!result.ok) throw new Error('the manifest is valid')
+  expect(agentContextFileIssues(result.manifest, extensionDir)).toEqual([])
+
+  const project = join(root, 'project')
+  mkdirSync(join(project, 'design-system'), { recursive: true })
+  expect(agentContextFor({ manifest: result.manifest, extensionDir, projectRoot: project })).toEqual([])
+  writeFileSync(join(project, 'design-system', 'design-system.json'), '{}')
+  expect(agentContextFor({ manifest: result.manifest, extensionDir, projectRoot: project })).toEqual([
+    `## Sample\n\nRead \`${join(project, 'design-system')}/USAGE.md\`.`,
+  ])
+
+  writeFileSync(join(extensionDir, 'context', 'design.md'), 'x'.repeat(4097))
+  expect(agentContextFileIssues(result.manifest, extensionDir)[0]?.message).toMatch(/over 4 KiB/)
 })

@@ -79,6 +79,7 @@ test('the smallest manifest validates, with no permissions and every point empty
     statusBarItems: [],
     settings: [],
     skills: [],
+    agentContext: [],
     mcpServers: [],
   })
 })

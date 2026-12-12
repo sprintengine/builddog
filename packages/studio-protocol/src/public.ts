@@ -38,7 +38,7 @@ export * from './chat-stores.js'
 export * from './shares.js'
 export * from './pull-request-reads.js'
 export * from './pull-request-create.js'
-// The skills, design systems and cards they are given.
+// The skills and cards they are given.
 export * from './agent-skills.js'
 // A Studio's scheduled agents.
 export * from './schedules.js'

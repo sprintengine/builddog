@@ -1593,6 +1593,7 @@ export {
   STUDIO_EXTENSION_VERSION,
   EXTENSION_SETTING_TYPES,
   SKILL_FILE_MAX_BYTES,
+  AGENT_CONTEXT_FILE_MAX_BYTES,
   SKILL_FOLDER_MAX_FILES,
   compareBuildDogVersions,
   compareStudioVersions,
@@ -1628,6 +1629,7 @@ export {
   type ExtensionMcpToolContribution,
   type ExtensionMenuContribution,
   type ExtensionSkillContribution,
+  type ExtensionAgentContextContribution,
   type ExtensionMenuPlace,
   type ExtensionSurfaceContribution,
   type ExtensionSurfacePoint,
@@ -1766,11 +1768,14 @@ export {
   type ThemeScheme,
 } from './content-themes.js'
 
-// What an extension hands agents and chats (skills and MCP servers): the path
-// token, the URL rules, and the names Studio gives each, shared by the
-// validator, the install review and the host.
+// What an extension hands agents and chats (skills, agent context and MCP
+// servers): the path tokens, the URL rules, the names Studio gives each and the
+// section an agent context entry adds, shared by the validator, the install
+// review and the host.
 export {
+  AGENT_CONTEXT_MATCH_TOKEN,
   EXTENSION_PATH_TOKEN,
+  agentContextSection,
   agentEndpointUrlProblem,
   extensionMcpServerName,
   extensionPathUseProblem,

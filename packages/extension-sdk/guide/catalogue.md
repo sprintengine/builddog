@@ -34,7 +34,17 @@ and the kill list are read over HTTPS from BuildDog's catalogue repository.
 {
   "id": "acme.notes",
   "source": { "url": "https://github.com/acme/studio-extensions.git", "ref": "main", "path": "notes" },
-  "releases": [{ "version": "1.2.0", "commit": "…", "contentHash": "…", "tier": "ui", "minimumStudio": "0.13.0", "permissions": [], "contributes": [{ "kind": "panels", "name": "notes" }] }]
+  "releases": [
+    {
+      "version": "1.2.0",
+      "commit": "…",
+      "contentHash": "…",
+      "tier": "ui",
+      "minimumStudio": "0.13.0",
+      "permissions": [],
+      "contributes": [{ "kind": "panels", "name": "notes" }]
+    }
+  ]
 }
 ```
 
@@ -164,7 +174,7 @@ added asks first.
 | `extensions[].releases[].minimumStudio` | string | yes | 0.13.0 | The manifest’s `engines.studio` without `>=`. An older BuildDog lists the extension but does not install this release. |
 | `extensions[].releases[].permissions` | `workspace:read` \| `workspace:operate` \| `conversation:read` \| `providers:read` \| `limits:read` \| `usage:read` \| `pull-requests:read` \| `workspace-files:read` \| `workspace-files:write` \| `storage:own` \| `settings:own` \| `secrets:own` \| `notifications:show` \| `conversation:own` \| `conversation:bypass` \| `chat:draft` \| `schedules:own` \| `agents:generate` \| `agents:companion` \| `github:api` \| `tools:contribute` \| `terminals:send` \| `terminals:read`[] (at most 23) | yes | 0.13.0 | Every permission the release asks for. BuildDog refuses an install whose manifest asks for different ones. |
 | `extensions[].releases[].contributes` | object[] (at most 256) | yes | 0.13.0 | What the release adds, one item per contribution. BuildDog refuses an install whose manifest adds something else. |
-| `extensions[].releases[].contributes[].kind` | `commands` \| `menus` \| `topBarItems` \| `panels` \| `doors` \| `settingsSections` \| `mcpTools` \| `hooks` \| `events` \| `syntaxes` \| `themes` \| `customEditors` \| `keybindings` \| `statusBarItems` \| `settings` \| `skills` \| `mcpServers` \| `providers` | yes | 0.13.0 | The contribution point. |
+| `extensions[].releases[].contributes[].kind` | `commands` \| `menus` \| `topBarItems` \| `panels` \| `doors` \| `settingsSections` \| `mcpTools` \| `hooks` \| `events` \| `syntaxes` \| `themes` \| `customEditors` \| `keybindings` \| `statusBarItems` \| `settings` \| `skills` \| `agentContext` \| `mcpServers` \| `providers` | yes | 0.13.0 | The contribution point. |
 | `extensions[].releases[].contributes[].name` | string | yes | 0.13.0 | What the item is called: its id, or its command for a menu or keybinding. |
 | `extensions[].releases[].name` | string |  | 0.13.0 | The manifest’s `name`. |
 | `extensions[].releases[].license` | string |  | 0.13.0 | SPDX license expression. |

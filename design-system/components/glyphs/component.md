@@ -566,8 +566,7 @@ status mark.
 (keyboard), `AgentsSettingsIcon` (robot),
 `GithubSettingsIcon` (branch),
 `TrackersSettingsIcon` (tagged file), `KnowledgeSettingsIcon` (node
-triangle), `DesignSystemSettingsIcon` (disc, square and triangle),
-`ModulesSettingsIcon` (2 × 2 grid), `MachinesSettingsIcon` (a screen with a
+triangle), `ModulesSettingsIcon` (2 × 2 grid), `MachinesSettingsIcon` (a screen with a
 prompt; Windows only), `MobileSettingsIcon` (phone),
 `RemoteSettingsIcon` (two linked machines).
 All at `iconStroke` so the rail reads as one set.

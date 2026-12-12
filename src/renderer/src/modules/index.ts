@@ -9,7 +9,6 @@ import { windowModuleMethodCaller } from '../studio/moduleMethods'
 import { markStartup } from '../utils/startupTimeline'
 import { agentRuntimeRendererModule } from './agent-runtime-module'
 import { canvasRendererModule } from './canvas-module'
-import { designRendererModule } from './design-module'
 import { devToolsRendererModule } from './dev-tools-module'
 import { gitRendererModule } from './git-module'
 import { scheduledAgentsRendererModule } from './scheduled-agents-module'
@@ -30,7 +29,6 @@ import { activeWorkspaceIdOfWindow, chatViewOfWorkspace, windowOfWorkspace } fro
 const BUNDLED_RENDERER_MODULES: RendererModule[] = [
   agentRuntimeRendererModule,
   canvasRendererModule,
-  designRendererModule,
   devToolsRendererModule,
   gitRendererModule,
   scheduledAgentsRendererModule,

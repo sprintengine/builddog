@@ -144,6 +144,8 @@ export type ExtensionHookContributionView = { point: string; onError?: 'pass' | 
 /** A Studio event an extension's worker hears (`workspace.created`, `agent.status.changed`, …). */
 export type ExtensionEventContributionView = { on: string }
 /** A skill an extension hands agents: a folder holding a SKILL.md. */
+/** A section of an agent's standing instructions, given when the agent's project holds `match`. */
+export type ExtensionAgentContextContributionView = { id: string; match: string; path: string }
 export type ExtensionSkillContributionView = { id: string; path: string }
 /** An MCP server an extension hands agents: a local command (`stdio`) or a hosted server (`http`). */
 export type ExtensionMcpServerContributionView = {
@@ -173,6 +175,8 @@ export type ExtensionContributionsView = {
   statusBarItems: ExtensionStatusBarItemContributionView[]
   settings: ExtensionSettingContributionView[]
   skills: ExtensionSkillContributionView[]
+  /** Absent from a server older than the point. */
+  agentContext?: ExtensionAgentContextContributionView[]
   mcpServers: ExtensionMcpServerContributionView[]
 }
 export type ExtensionManifestView = {

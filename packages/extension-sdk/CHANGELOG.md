@@ -2,6 +2,20 @@
 
 ## 4.0.0-beta.1
 
+### Agent context
+
+- `contributes.agentContext` adds a section to the standing instructions of
+  an agent that starts in a project holding a given file. Each entry names the
+  `match` to look for in the project and the `path` of a Markdown file in the
+  extension, of at most 4 KiB, in which `${match}` stands for the matched
+  folder's absolute path. Terminal agents and chats both get it. It is a
+  `declarative` contribution, with no permission and no approval prompt.
+- `validate` and `check` refuse an entry whose file is missing or too large,
+  and `inspect` lists each entry with what it matches.
+- `agentContextFor` in `@builddog/extension-sdk/testing` answers the sections
+  an agent starting in a folder would be given, and `agentContextSection`,
+  `AGENT_CONTEXT_MATCH_TOKEN` and `AGENT_CONTEXT_FILE_MAX_BYTES` are exported.
+
 ### Themes
 
 - `contributes.themes` lists colour themes, each an `id`, a `name` and the

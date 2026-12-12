@@ -85,7 +85,6 @@ import {
 } from './versionControlProviders'
 import { ProjectKnowledgeList } from './ProjectKnowledgeList'
 import { MODULE_SECTION_TAB_PREFIX, moduleSectionTabId, resolveInitialSettingsTab } from './settingsSections'
-import { DesignSystemSettings } from './DesignSystemSettings'
 import { orderInstalledPlugins } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { AgentConfigAdoptionStatus } from '../onboarding/agentConfigAdoption'
 import { ConversationImportSettings } from './ConversationImportSettings'
@@ -98,7 +97,6 @@ import {
   GithubSettingsIcon,
   TrackersSettingsIcon,
   KnowledgeSettingsIcon,
-  DesignSystemSettingsIcon,
   ModulesSettingsIcon,
   RemoteSettingsIcon,
   MachinesSettingsIcon,
@@ -170,7 +168,6 @@ type SettingsTabId =
   | 'machines'
   | 'worktrees'
   | 'knowledge'
-  | 'design-system'
   | 'remote'
   | 'log'
 
@@ -207,7 +204,6 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   { id: 'github', label: appCopy.settings.settingsPanel.versionControl, icon: GithubSettingsIcon },
   { id: 'trackers', label: appCopy.settings.settingsPanel.ticketTrackers, icon: TrackersSettingsIcon },
   { id: 'knowledge', label: appCopy.settings.settingsPanel.knowledge, icon: KnowledgeSettingsIcon },
-  { id: 'design-system', label: appCopy.settings.settingsPanel.designSystem, icon: DesignSystemSettingsIcon },
   // Titled for what a person installs; the id stays `modules`, a persisted
   // deep-link target (the Extensions drawer, a disabled door's explainer).
   { id: 'modules', label: appCopy.settings.settingsPanel.extensions, icon: ModulesSettingsIcon },
@@ -224,7 +220,7 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
 const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
   { label: 'app', ids: ['general', 'appearance', 'shortcuts', 'settled-chats'] },
   { label: 'agents', ids: ['agents', 'dog', 'machines', 'worktrees'] },
-  { label: 'workspace', ids: ['github', 'trackers', 'knowledge', 'design-system', 'modules'] },
+  { label: 'workspace', ids: ['github', 'trackers', 'knowledge', 'modules'] },
   { label: 'companion', ids: ['remote', 'log'] },
 ]
 
@@ -256,7 +252,6 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
     value === 'machines' ||
     value === 'worktrees' ||
     value === 'knowledge' ||
-    value === 'design-system' ||
     value === 'remote' ||
     value === 'log'
   )
@@ -759,7 +754,6 @@ export default function SettingsPanel({
   const setKeepRunningInBackground = useWorkspaceStore((s) => s.setKeepRunningInBackground)
   const activeKnowledgeConfig = resolveProjectKnowledgeConfig(activeWorkspace?.folderPath, projectKnowledgeRoots)
   const activeProjectRoot = activeKnowledgeConfig?.projectRoot ?? activeWorkspace?.folderPath ?? null
-  const activeDesignSystemRoot = activeWorkspace?.folderPath ?? null
   // The app update as main reports it, shared with the Settings badges
   // (appUpdateStore) so the version row and the badge on General are one answer.
   const updateState = useAppUpdateStore((s) => s.state)
@@ -1638,31 +1632,6 @@ export default function SettingsPanel({
           />
 
           <ProjectKnowledgeList activeProjectRoot={activeProjectRoot} />
-        </div>
-      ) : null}
-
-      {activeSettingsTab === 'design-system' ? (
-        <div
-          role="tabpanel"
-          id="settings-panel-design-system"
-          aria-labelledby="settings-tab-design-system"
-          className="space-y-4"
-        >
-          <SettingsPageHeader
-            title={appCopy.settings.settingsPanel.designSystem}
-            meta={
-              activeDesignSystemRoot ? (
-                <span
-                  className="inline-block max-w-[260px] truncate align-bottom font-mono"
-                  title={activeDesignSystemRoot}
-                >
-                  {basename(activeDesignSystemRoot)}
-                </span>
-              ) : undefined
-            }
-          />
-
-          <DesignSystemSettings workspaceRoot={activeDesignSystemRoot} />
         </div>
       ) : null}
 

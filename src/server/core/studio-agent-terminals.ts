@@ -42,6 +42,7 @@ import { createAgentStateListener } from '../terminals/agent-state-listener'
 import { createStudioTerminals } from '../terminals/studio-terminals'
 import type { TerminalLaunchPreparation } from '../terminals/terminal-launch-preparation'
 import { headlessTerminalViewer } from '../terminals/terminal-viewer'
+import { agentContextSections } from '../extensions/agent-contributions/projection'
 import type { ConversationBackend } from './conversation-backend'
 
 // The terminal agents, as the Studio core owns them:
@@ -178,6 +179,8 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     }),
     agentPrompts,
     logDiagnostic: logTerminal,
+    // What installed extensions add to an agent's host context in its project.
+    agentContextFor: (cwd) => agentContextSections(dataDir, cwd),
     ...(prepare
       ? {
           prepareLaunchIntegration: prepare.prepareLaunchIntegration,

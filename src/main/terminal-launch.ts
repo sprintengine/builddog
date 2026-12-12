@@ -6,7 +6,6 @@ import { dirname, join } from 'path'
 import type { AgentCli, CliRuntimeSettings, TerminalPathStyle } from '../shared/electron-api'
 import type { CliPermissionSetting } from '../shared/cli-permission-mode'
 import type { PluginContextInjectionMode } from '../shared/plugin-manifest'
-import { DESIGN_SYSTEM_BUNDLE_DIRECTORY_NAME } from '../shared/design-system/bundle-scaffold'
 import {
   buildCursorHostContextPluginManifest,
   buildCursorHostContextRuleFile,
@@ -1123,7 +1122,8 @@ export function cleanupTerminalStartupScript(scriptPath: string | undefined): vo
 // ── Host context ────────────────────────────────────────────────────────────
 //
 // Everything the host wants the agent to know that is NOT the user's request —
-// today: an attached design system, and the project's knowledge folder. It used
+// today: the project's knowledge folder, the sections that installed extensions
+// add for the project, and the editor tools. It used
 // to be two sentences the RENDERER pasted after the user's prompt, which meant
 // the model could not tell host from user, a resumed session was never told at
 // all, and a headless launch got only half of it. It is built here instead,
@@ -1157,11 +1157,7 @@ export type HostContextDelivery = {
  * Resolve, build and (for the out-of-band channels) write this launch's host
  * context.
  *
- * The design-system predicate is unchanged from the renderer's: the document
- * carries a design section when and only when `<executionRoot>/design-system/`
- * exists — deliberately independent of the knowledge folder, so a repo with a
- * design system and no knowledge folder still gets told. A failed write
- * degrades to no context rather than to an empty flag:
+ * A failed write degrades to no context rather than to an empty flag:
  * `--append-system-prompt-file ""` is worse than silence.
  *
  * `onHost` is a WSL launch's: the document is not written here but added to
@@ -1177,13 +1173,12 @@ export function resolveHostContextDelivery(input: {
   onHost?: { dir: string; files: HostLaunchFile[] }
   /** The session is an agent bound to a workspace, so it can call the editor tools. */
   editorTools?: boolean
+  /** What installed extensions add for this project, each a whole section. */
+  extensionSections?: readonly string[]
 }): HostContextDelivery {
   const injection = getPluginManifest(input.cli)?.contextInjection
   const mode = injection?.mode ?? 'prompt'
-  const bundlePath = join(input.cwd, DESIGN_SYSTEM_BUNDLE_DIRECTORY_NAME)
-  const attached = designSystemAttached(bundlePath)
   const document = buildHostContextDocument({
-    ...(attached ? { designSystem: { bundlePath } } : {}),
     // `knowledgeRootPath` is set only when the configured root actually resolved,
     // so its presence IS the ok/not-ok the shared builder asks for — the same
     // pair the launch already carries into the session env.
@@ -1196,6 +1191,7 @@ export function resolveHostContextDelivery(input: {
           },
         }
       : {}),
+    ...(input.extensionSections?.length ? { extensionSections: input.extensionSections } : {}),
     // Out-of-band channels only. On the prompt fallback the document is pasted
     // after the person's first message, and four lines of tool advice are not
     // worth putting in their words; those CLIs learn the editor tools from the
@@ -1234,15 +1230,6 @@ function contextInjectionWritesPluginDir(
   injection: { mode?: PluginContextInjectionMode; args?: string[] } | undefined,
 ): boolean {
   return injection?.mode === 'argv' && Boolean(injection.args?.includes('--plugin-dir'))
-}
-
-/** Never let a probe failure (a permission error on the root) fail a launch. */
-function designSystemAttached(bundlePath: string): boolean {
-  try {
-    return existsSync(bundlePath)
-  } catch {
-    return false
-  }
 }
 
 function hostContextSessionKey(sessionId: string, cwd: string): string {
@@ -1360,7 +1347,7 @@ export function cleanupHostContextFile(contextPath: string | undefined): Promise
  *
  * Both are withheld together when the document could not be written, so a
  * manifest that spends `{{contextFile}}` never renders a flag with an empty
- * value. `contextText` is path-normalized too: it names the design-system folder
+ * value. `contextText` is path-normalized too: it names the project's folders
  * and the knowledge root absolutely, and a Windows path inside a document handed
  * to a CLI running under WSL points at nothing.
  */
@@ -1566,6 +1553,12 @@ export function getShellLaunchConfig(
   hostContextOptions: {
     editorTools?: boolean
     /**
+     * The sections that installed extensions add for this project
+     * (`contributes.agentContext`), matched and filled in by the server that
+     * starts the agent.
+     */
+    agentContext?: readonly string[]
+    /**
      * The bundled skills this launch's prompt invokes. A launch that takes the app's plugin
      * directories is handed each as a plugin of its own; see
      * `bundledSkillDeliveredAtLaunch`, which answers from the same copy.
@@ -1588,8 +1581,8 @@ export function getShellLaunchConfig(
   // Never on WSL: what it would name are this machine's files.
   const integration = launchHost.kind === 'wsl' ? undefined : hostContextOptions.integration
 
-  // The host's own context for this launch (an attached design system, the
-  // project's knowledge folder), built here so EVERY
+  // The host's own context for this launch (the project's knowledge folder and
+  // what installed extensions add for the project), built here so EVERY
   // launcher gets the same document — interactive, mobile, and the headless
   // AgentLaunchService all arrive at this function. The manifest's
   // `contextInjection` decides the channel; only the prompt fallback touches
@@ -1605,6 +1598,7 @@ export function getShellLaunchConfig(
     ...(knowledgeRelativeRoot ? { knowledgeRelativeRoot } : {}),
     ...(onHost ? { onHost } : {}),
     ...(hostContextOptions.editorTools ? { editorTools: true } : {}),
+    ...(hostContextOptions.agentContext?.length ? { extensionSections: hostContextOptions.agentContext } : {}),
   })
   const launchPrompt = applyHostContextToPrompt(hostContext, initialPrompt)
   const hostContextPath = hostContext.filePath ?? undefined

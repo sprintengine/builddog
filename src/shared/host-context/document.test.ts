@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 
-import { DESIGN_SYSTEM_ATTACHED_PROMPT_LINE } from '../design-system/attach'
 import { knowledgeLaunchContext } from '../project-knowledge'
 import {
   HOST_CONTEXT_BOUNDARY_LINE,
@@ -17,10 +16,14 @@ import {
 import { test } from 'vitest'
 
 test('document', async () => {
-  // The host-context document (design door). Two invariants carry the
-  // whole feature: the boundary is stated FIRST in every mode, and the wording of
-  // both sections is the wording the old prompt suffixes already used — the
-  // channel changed, the instructions did not.
+  // The host-context document. Two invariants carry the whole feature: the
+  // boundary is stated FIRST in every mode, and the knowledge section's wording
+  // is the wording the old prompt suffix already used — the channel changed, the
+  // instructions did not.
+
+  // A section that an installed extension adds for the project
+  // (`contributes.agentContext`), as the server that starts the agent fills it in.
+  const SECTION = '## Design\n\nA design system is attached at `/repo/design-system`.'
 
   function run(name: string, body: () => void): void {
     body()
@@ -34,7 +37,7 @@ test('document', async () => {
   })
 
   run('the boundary line comes first, in every document', () => {
-    const doc = buildHostContextDocument({ designSystem: { bundlePath: '/repo/design-system' } })
+    const doc = buildHostContextDocument({ extensionSections: [SECTION] })
     assert.ok(doc)
     assert.equal(doc.split('\n')[0], HOST_CONTEXT_BOUNDARY_LINE)
     // It says who is speaking and that this is not the user talking — the whole
@@ -43,15 +46,14 @@ test('document', async () => {
     assert.match(HOST_CONTEXT_BOUNDARY_LINE, /not part of the user/)
   })
 
-  run('a design system with no knowledge folder still emits — the knowledge-independent invariant', () => {
-    const doc = buildHostContextDocument({ designSystem: { bundlePath: '/repo/design-system' } })
+  run('an extension’s section with no knowledge folder still emits — the knowledge-independent invariant', () => {
+    const doc = buildHostContextDocument({ extensionSections: [SECTION] })
     assert.ok(doc)
-    assert.ok(doc.includes(DESIGN_SYSTEM_ATTACHED_PROMPT_LINE), 'the shipped line, verbatim')
-    assert.ok(doc.includes('/repo/design-system'), 'and the absolute path the flag channel can afford')
+    assert.ok(doc.includes(SECTION), 'the section, verbatim')
     assert.ok(!doc.includes('## Knowledge'), 'no knowledge section when none is configured')
   })
 
-  run('a knowledge folder with no design system still emits', () => {
+  run('a knowledge folder with no extension section still emits', () => {
     const doc = buildHostContextDocument({
       knowledge: { ok: true, rootPath: '/repo/knowledge', relativeRoot: 'knowledge' },
     })
@@ -61,7 +63,7 @@ test('document', async () => {
     assert.ok(doc.includes(shipped.promptSuffix), 'same sentence the prompt suffix used')
     assert.ok(doc.includes('## Knowledge\n\nThis project keeps its notes as Markdown in `knowledge`.'))
     assert.match(doc, /Read the index notes there first\./)
-    assert.ok(!doc.includes('design system is attached'), 'no design section when none is attached')
+    assert.ok(!doc.includes('## Design'), 'no extension section when none is given')
   })
 
   run('a configured-but-unreadable knowledge root is still said out loud', () => {
@@ -73,18 +75,18 @@ test('document', async () => {
     assert.match(doc, /Do not guess another knowledge folder/)
   })
 
-  run('both sections appear, design system first', () => {
+  run('both sections appear, the extension’s first', () => {
     const doc = buildHostContextDocument({
-      designSystem: { bundlePath: '/repo/design-system' },
+      extensionSections: [SECTION],
       knowledge: { ok: true, rootPath: '/repo/knowledge', relativeRoot: 'knowledge' },
     })
     assert.ok(doc)
     assert.ok(doc.indexOf('## Knowledge') > 0, 'the knowledge section is there')
-    assert.ok(doc.indexOf('## Design system') < doc.indexOf('## Knowledge'))
+    assert.ok(doc.indexOf('## Design') < doc.indexOf('## Knowledge'))
   })
 
   run('the prompt fallback puts the block AFTER the request', () => {
-    const doc = buildHostContextDocument({ designSystem: { bundlePath: '/repo/design-system' } })
+    const doc = buildHostContextDocument({ extensionSections: [SECTION] })
     const wrapped = wrapHostContextForPrompt(doc, 'Build the settings page.')
     assert.ok(wrapped)
     assert.ok(wrapped.startsWith('Build the settings page.'), 'the request is first so the title hook sees it')
@@ -111,7 +113,7 @@ test('document', async () => {
   })
 
   run('the Cursor plugin rule is always-apply and carries the same document', () => {
-    const doc = buildHostContextDocument({ designSystem: { bundlePath: '/repo/design-system' } }) as string
+    const doc = buildHostContextDocument({ extensionSections: [SECTION] }) as string
     const rule = buildCursorHostContextRuleFile(doc)
     assert.ok(rule.startsWith('---\n'))
     assert.match(rule, /^alwaysApply: true$/m)
@@ -135,4 +137,13 @@ test('an agent bound to a workspace is told when to open files instead of pastin
   assert.ok(EDITOR_TOOLS_HOST_CONTEXT_SECTION.split('\n').length <= 4)
   // A launch without the tools says nothing new.
   assert.equal(buildHostContextDocument({ editorTools: false }), null)
+})
+
+test('an extension’s agent context is a section of its own, and alone is enough for a document', () => {
+  const section = '## Design\n\nA design system is attached at `/Users/dev/app/design-system`.'
+  const doc = buildHostContextDocument({ extensionSections: [section] })
+  assert.ok(doc)
+  assert.equal(doc.split('\n')[0], HOST_CONTEXT_BOUNDARY_LINE)
+  assert.ok(doc.endsWith(section))
+  assert.equal(buildHostContextDocument({ extensionSections: [] }), null)
 })

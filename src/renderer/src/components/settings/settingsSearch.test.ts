@@ -84,7 +84,6 @@ test('every setting listed is in a section the page has', () => {
       'github',
       'trackers',
       'knowledge',
-      'design-system',
       'modules',
       'remote',
       'log',

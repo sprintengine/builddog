@@ -143,6 +143,7 @@ export { FAKE_EFFORT_LEVELS, FAKE_PULL_REQUEST_LIMITS, MODULE_STORAGE_VALUE_LIMI
 export type { PanelControls, PanelElement, PanelQuery, PanelTarget, PanelTreeNode } from './testing-window.js'
 // A surface panel under test: a headless viewer that runs BuildDog's own surface reader.
 export { defineSurfaceCheck, openSurface } from './testing-surfaces.js'
+export { agentContextFor, type AgentContextForInput } from './testing-agent-context.js'
 export type {
   HeadlessSurfaceReader,
   HeadlessSurfaceReaderModule,

@@ -1413,6 +1413,58 @@
           "x-since": "0.13.0",
           "x-tier": "declarative"
         },
+        "agentContext": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "title": "AgentContextContribution",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "description": "Id, unique among this extension’s agent context entries.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "design-system"
+                ]
+              },
+              "match": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+$",
+                "description": "A file or folder to look for in the project that an agent starts in, relative to the project’s folder. The section is added only when it is there.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "design-system/design-system.json"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Mm][Dd])$",
+                "description": "A Markdown file in the extension, at most 4 KiB: the section that agents are given. `${match}` in it stands for the absolute path of the matched folder (`match` itself when it is a folder, else the folder that holds it), as the machine that starts the agent names it.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "agent-context/design-system.md"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "match",
+              "path"
+            ]
+          },
+          "description": "Sections that BuildDog adds to an agent’s standing instructions when the project it starts in holds a given file, under the extension’s name. Terminal agents and chats both get them. No extension code runs for them, so they ask for no permission and no approval; they are listed when the extension is installed.",
+          "x-since": "0.13.0",
+          "x-tier": "declarative"
+        },
         "mcpServers": {
           "type": "array",
           "maxItems": 16,

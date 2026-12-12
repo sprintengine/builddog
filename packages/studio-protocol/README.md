@@ -119,13 +119,11 @@ The `welcome`'s `grant` is what the connection may do:
   a chat's title or a commit message (`textGeneration.chatTitle`,
   `commitMessage.draft` and `.cancel`) is an owner's: it runs a CLI on the
   BuildDog's machine outside any chat.
-- The skills, design systems and cards a BuildDog's agents are given are under
+- The skills and cards a BuildDog's agents are given are under
   `agent-skills`: what can be installed and what a workspace's agents have is
-  `providers:read`, reading a design bundle `files:read`, the skill sources and
-  the design library `settings:write`, installing or removing a skill
-  `environment:maintain`, and seeding, attaching or detaching a bundle
-  `files:write`. A plugin's install and uninstall, a bundle's lint and a card's
-  Go (`cards.run`) are an owner's.
+  `providers:read`, the skill sources `settings:write`, and installing or
+  removing a skill `environment:maintain`. A plugin's install and uninstall
+  and a card's Go (`cards.run`) are an owner's.
 - `extensions:read` — hear what this BuildDog's modules say: the `extension.events`
   and `extension.notifications` streams, and call the methods they declare
   `read` (`extension.read`), under the `extension-host` capability. Under
@@ -209,8 +207,8 @@ The `welcome`'s `grant` is what the connection may do:
   a send, a `/` list's folder, an agent's plan file, a commit message's
   checkout) only inside the folders BuildDog knows. What starts something in
   a folder (a chat, a `/` list's CLI, a side question, a schedule's run) or
-  writes there (a skill, a plugin, a design system, an MCP setup or a
-  workspace) names only a folder it may change: a chat's folder or its
+  writes there (a skill, a plugin, an MCP setup or a workspace) names only a
+  folder it may change: a chat's folder or its
   project, never BuildDog's own stores, which it only reads. A
   client asks whether its grant reaches a method with
   `studioGrantAllows(grant, method)` (`STUDIO_METHOD_ACCESS` holds the table)

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Removed (the built-in Design)
+
+- `designSystem.library`, `designSystem.arrivals`, `designSystem.register`,
+  `designSystem.forget`, `designSystem.read`, `designSystem.seed`,
+  `designSystem.lint`, `designSystem.attach` and `designSystem.detach`, with
+  their types: the bundle view (`DesignSystemBundleView` and the views it
+  holds), the manifest, the library entry, and the results of a read, a seed,
+  a lint, an attach and a detach. Design is now an extension, which reads and
+  writes design systems in its own worker, so BuildDog no longer serves them.
+  The `agent-skills` capability stays for the methods that remain. A Studio
+  answers the methods `unknown_method`, and an older client that asks loses
+  only Design.
+
 ### Added (Dog's chat is marked in the list)
 
 - `STUDIO_DOG_MARK_CAPABILITY` (`dog-mark`) and `StudioWorkspace.dog`. A

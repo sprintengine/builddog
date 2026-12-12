@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import type {
   CardRunInput,
   CardRunResult,
-  DesignSystemAttachSource,
   McpServerConfig,
   SkillSourceUpdateCheck,
 } from '../../../packages/studio-protocol/src/public'
@@ -12,20 +11,6 @@ import { createAgentSkillInstaller, type AgentSkillInstaller } from '../../main/
 import { createCapabilityWatcher } from '../../main/capability-watcher'
 import { runCard, type CardRunDeps } from '../../main/cards/run-card'
 import { detectCli } from '../../main/cli-runtime-install'
-import { attachDesignSystemBundle, detachDesignSystemBundle } from '../../main/design-system/attach'
-import { runDesignSystemBundleLint } from '../../main/design-system/bundle-lint-run'
-import { readDesignSystemBundle } from '../../main/design-system/bundle-read'
-import { seedDesignSystemBundle } from '../../main/design-system/bundle-scaffold'
-import { runBundleScriptInChildProcess } from '../../main/design-system/bundle-script-process'
-import {
-  defaultDesignSystemLibraryRoot,
-  defaultDesignSystemRegistryPath,
-  forgetDesignSystemFolder,
-  listDesignSystemLibrary,
-  registerDesignSystemFolder,
-  type LibraryPaths,
-} from '../../main/design-system/library-registry'
-import { resolveDesignSystemTemplatesDir } from '../../main/design-system/templates-path'
 import { cloneRepository } from '../../main/git-clone'
 import { githubRepoFromRemote } from '../../main/git-github'
 import { createGitTransportProbe } from '../../main/git-transport-probe'
@@ -57,15 +42,14 @@ import type { StudioPlatform } from '../platform/platform'
 import { createStudioSkillArtwork, type StudioSkillArtwork } from './studio-skill-artwork'
 import { copy } from '../../shared/copy'
 
-// The skills, design systems and cards a Studio's agents are given
+// The skills and cards a Studio's agents are given
 // (`agent-skills`), composed in the core so every server serves them about
 // its own machine: the desktop in process or in a process of its own, and a
 // server on a WSL or SSH machine.
 //
 // What only a desktop can do is handed in, and a server without it answers in
 // words: moving a removed skill to the Trash (Electron's `shell`).
-// Everything else (git, the GitHub token, a bundle's own scripts, which run
-// in a child process of this one) is the server's own.
+// Everything else (git and the GitHub token) is the server's own.
 
 /** A clone nobody has read in sixty days is not worth the disk; the reader rebuilds it on the next read. */
 const SKILL_REPO_CACHE_IDLE_MS = 60 * 24 * 60 * 60 * 1000
@@ -93,21 +77,6 @@ export type StudioAgentSkills = {
   agentCapabilities: AgentCapabilityService
   agentSkillInstaller: AgentSkillInstaller
   installedSkills: ReturnType<typeof createInstalledSkillsService>
-  designSystem: {
-    library(): ReturnType<typeof listDesignSystemLibrary>
-    register(folder: string): ReturnType<typeof registerDesignSystemFolder>
-    forget(id: string): ReturnType<typeof forgetDesignSystemFolder>
-    read(bundleFolder: string): ReturnType<typeof readDesignSystemBundle>
-    seed(input: {
-      sourceFolder: string | null
-      targetFolder: string
-      name: string
-      summary: string
-    }): ReturnType<typeof seedDesignSystemBundle>
-    lint(bundleFolder: string): ReturnType<typeof runDesignSystemBundleLint>
-    attach(source: DesignSystemAttachSource, workspaceFolder: string): ReturnType<typeof attachDesignSystemBundle>
-    detach(workspaceFolder: string): ReturnType<typeof detachDesignSystemBundle>
-  }
   runCard(input: CardRunInput): Promise<CardRunResult>
 }
 
@@ -184,11 +153,6 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
     listInstalled: (folder) => workspaceSkills.listWorkspaceSkills({ workspaceRoot: folder, includeGlobal: true }),
   })
 
-  const libraryPaths = (): LibraryPaths => ({
-    registryPath: defaultDesignSystemRegistryPath(),
-    legacyRoot: defaultDesignSystemLibraryRoot(),
-  })
-
   const cardDeps: CardRunDeps = {
     syncMcp: (input) => deps.mcpConfig.sync(input),
     getSkillScan: (input) => skills.getScan(input),
@@ -231,25 +195,6 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
     agentCapabilities,
     agentSkillInstaller,
     installedSkills,
-    designSystem: {
-      library: () => listDesignSystemLibrary(libraryPaths()),
-      register: (folder) => registerDesignSystemFolder(libraryPaths(), folder),
-      forget: (id) => forgetDesignSystemFolder(libraryPaths(), id),
-      read: (bundleFolder) => readDesignSystemBundle(bundleFolder),
-      // The one place the design surface writes a bundle, and only into the
-      // folder the person picked; it never overwrites an existing one.
-      seed: (input) =>
-        seedDesignSystemBundle({
-          sourceDir: input.sourceFolder?.trim() ? input.sourceFolder : null,
-          targetDir: input.targetFolder,
-          name: input.name,
-          summary: input.summary,
-          templatesDir: resolveDesignSystemTemplatesDir(platform.paths),
-        }),
-      lint: (bundleFolder) => runDesignSystemBundleLint(bundleFolder, runBundleScriptInChildProcess),
-      attach: (source, workspaceFolder) => attachDesignSystemBundle(source, workspaceFolder, libraryPaths()),
-      detach: (workspaceFolder) => detachDesignSystemBundle(workspaceFolder),
-    },
     runCard: async (input) => {
       const request = reparseCard(input)
       if (!request.ok) return refusedCard(null, request.message)
