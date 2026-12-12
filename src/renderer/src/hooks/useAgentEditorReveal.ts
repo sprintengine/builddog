@@ -10,9 +10,7 @@ import type {
 import { useWorkspaceStore } from '../store/workspaceStore'
 import {
   activeEditorView,
-  getAgentRevealNotice,
   isOwnerTyping,
-  setAgentRevealNotice,
   setPendingRevealWorkspaces,
   trackWindowKeystrokes,
 } from '../utils/agentEditorReveal'
@@ -102,15 +100,6 @@ export async function openRevealedFile(
 /** Open everything a reveal carries. Pure routing: the checks were main's. */
 export async function performEditorReveal(request: EditorRevealRequest, mode: RevealMode): Promise<void> {
   const { workspaceId } = request
-  // An Open / Dismiss question the person has not answered yet stays until
-  // they do, or until a newer reveal asks its own.
-  const previous = getAgentRevealNotice(workspaceId)
-  setAgentRevealNotice(workspaceId, {
-    requestId: request.requestId,
-    agentName: request.agentName,
-    awaiting: request.awaiting.length > 0 ? request.awaiting : (previous?.awaiting ?? []),
-  })
-
   // The first file ends up in front: the rest open behind it first, then it.
   const [first, ...rest] = request.files
   for (const file of rest) await openRevealedFile(workspaceId, file, { background: true })
@@ -137,16 +126,6 @@ export async function performEditorReveal(request: EditorRevealRequest, mode: Re
   }
 }
 
-/** The person said Open to files outside the workspace. */
-export async function openAwaitingFiles(workspaceId: string): Promise<void> {
-  const notice = getAgentRevealNotice(workspaceId)
-  if (!notice) return
-  setAgentRevealNotice(workspaceId, { ...notice, awaiting: [] })
-  const [first, ...rest] = notice.awaiting
-  for (const file of rest) await openRevealedFile(workspaceId, file, { background: true })
-  if (first) await openRevealedFile(workspaceId, first, { background: false })
-}
-
 function windowStateFor(workspaceId: string): EditorWindowState {
   const store = useWorkspaceStore.getState()
   const editorState = chatViewOfWorkspace(store, workspaceId)?.editorState
@@ -155,7 +134,6 @@ function windowStateFor(workspaceId: string): EditorWindowState {
     windowVisible: isWindowVisible(),
     active: activeEditorView(workspaceId, editorState?.activeFilePath ?? null),
     openFiles: (editorState?.openFiles ?? []).map((file) => file.path),
-    awaitingOwner: getAgentRevealNotice(workspaceId)?.awaiting.length ?? 0,
   }
 }
 

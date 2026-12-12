@@ -347,7 +347,7 @@ test('designSystemAxes', async () => {
       // 13 → 12, 2026-12-04: the hosted cards left the catalogue's foot.
       // 12 → 11, 2026-12-06: the skill offer's rule left with the area skills.
       // 11 → 10, 2026-12-11: the built-in Design door left for its extension.
-      'components/workspace': 10,
+      'components/workspace': 9,
       'components/worktree': 1,
       utils: 5,
     },

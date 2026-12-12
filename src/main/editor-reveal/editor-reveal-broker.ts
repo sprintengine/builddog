@@ -228,7 +228,6 @@ function readStateReply(payload: unknown): EditorStateReply | null {
       openFiles: Array.isArray(state.openFiles)
         ? state.openFiles.filter((path): path is string => typeof path === 'string').slice(0, 200)
         : [],
-      awaitingOwner: typeof state.awaitingOwner === 'number' && state.awaitingOwner >= 0 ? state.awaitingOwner : 0,
       ...(state.fileSurface === 'app' || state.fileSurface === 'popout' ? { fileSurface: state.fileSurface } : {}),
     },
   }

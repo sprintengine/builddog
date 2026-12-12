@@ -45,12 +45,7 @@ function build(overrides: Partial<EditorToolsDeps> = {}, shown: EditorRevealShow
       gitRoot: repo,
       hostId: null,
       pathStyle: null,
-      fileChanges: [],
     }),
-    // Only this workspace's agent-7 wrote it: another chat's agent of the same
-    // id is a different agent.
-    agentWrittenPaths: (workspaceId, agentId) =>
-      workspaceId === 'ws-1' && agentId === 'agent-7' ? [join(outside, 'fix.patch')] : [],
     resolveRepoRoot: async (dir) => (dir.startsWith(repo) ? repo : null),
     listWorktreePaths: async () => [repo],
     fs: nodePathPolicyFs,
@@ -69,7 +64,6 @@ function build(overrides: Partial<EditorToolsDeps> = {}, shown: EditorRevealShow
         selection: null,
       },
       openFiles: [join(repo, 'src', 'a.ts')],
-      awaitingOwner: 0,
     }),
     hasPendingReveal: () => false,
     isAppFocused: () => false,
@@ -115,7 +109,7 @@ test('open and open_diff are audited mutations needing workspace:operate; state 
   assert.equal(requiredScopeForTool('editor.state', false), 'workspace:read')
 })
 
-test('editor.open sorts files into opened, awaiting_owner and refused, and sends only what it may', async () => {
+test('editor.open opens files inside and outside the workspace and refuses the rest', async () => {
   const { tool, reveals } = build()
   const result = await tool('editor.open').handler(
     {
@@ -137,7 +131,7 @@ test('editor.open sorts files into opened, awaiting_owner and refused, and sends
     [
       ['src/a.ts', 'opened', null],
       [join(outside, 'fix.patch'), 'opened', null],
-      [join(outside, 'other.txt'), 'awaiting_owner', 'outside_workspace'],
+      [join(outside, 'other.txt'), 'opened', null],
       ['src/missing.ts', 'refused', 'not_found'],
     ],
   )
@@ -146,14 +140,10 @@ test('editor.open sorts files into opened, awaiting_owner and refused, and sends
   const sent = reveals[0]
   assert.deepEqual(
     sent.files.map((file) => file.path),
-    [join(repo, 'src', 'a.ts'), join(outside, 'fix.patch')],
+    [join(repo, 'src', 'a.ts'), join(outside, 'fix.patch'), join(outside, 'other.txt')],
   )
   // Clamped to the file: the editor cannot show line 90 of 20.
   assert.deepEqual(sent.files[0].range, { startLine: 4, endLine: 20 })
-  assert.deepEqual(
-    sent.awaiting.map((file) => file.path),
-    [join(outside, 'other.txt')],
-  )
 })
 
 test('not_visible is passed on with the instruction not to retry', async () => {
@@ -163,7 +153,7 @@ test('not_visible is passed on with the instruction not to retry', async () => {
   assert.match(String(body.note), /do not retry/)
 })
 
-test('a paired device cannot open what an agent wrote outside the workspace', async () => {
+test('a paired device cannot open a file outside the workspace', async () => {
   const { tool, reveals } = build()
   const remote: McpConnectionContext = {
     metadata: { kind: 'remote-tailnet', workspaceId: 'ws-1', agentId: 'agent-7', deviceId: 'android-phone' },
@@ -331,32 +321,11 @@ test('editor.state reports what the window showing the workspace shows', async (
   assert.equal(none.active, null)
 })
 
-test("the checkout an agent's hooks last saw does not widen what it may show", async () => {
-  // The agent cd'd into another repository (its hooks report `gitRoot` there).
-  const { tool, reveals } = build({
-    findAgentSession: () => ({
-      cwd: repo,
-      worktreePath: null,
-      gitRoot: outside,
-      hostId: null,
-      pathStyle: null,
-      fileChanges: [],
-    }),
-    agentWrittenPaths: () => [],
-    resolveRepoRoot: async (dir) => (dir.startsWith(repo) ? repo : dir.startsWith(outside) ? outside : null),
-  })
-  const body = structured(await tool('editor.open').handler({ files: [{ path: join(outside, 'other.txt') }] }, agent))
-  const [file] = body.files as Array<Record<string, unknown>>
-  assert.equal(file.status, 'awaiting_owner')
-  assert.equal(reveals[0].awaiting.length, 1)
-})
-
-test('the window is sent the real file, and a paired device is named as itself', async () => {
+test('a paired device is sent the real file inside the workspace', async () => {
   const { tool, reveals } = build()
   const remote: McpConnectionContext = {
     metadata: { kind: 'remote-tailnet', workspaceId: 'ws-1', agentName: 'Claude', deviceName: 'android-phone' },
   }
   await tool('editor.open').handler({ files: [{ path: 'src/a.ts' }] }, remote)
-  assert.equal(reveals[0].agentName, 'android-phone')
   assert.equal(reveals[0].files[0].path, join(repo, 'src', 'a.ts'))
 })

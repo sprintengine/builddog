@@ -23,7 +23,6 @@ import { pairedConnectionOf } from '../../studio/environmentStudio'
 // rule with hardcoded dark color variables that painted over our theme
 // tokens on every non-dark theme — the dark horizontal bars in light mode.
 import 'flexlayout-react/style/combined.css'
-import { AgentRevealStrip } from './AgentRevealStrip'
 import { FLEX_LAYOUT_ICONS } from './flexLayoutIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showToast } from '../../store/toastStore'
@@ -2205,10 +2204,6 @@ function WorkspaceLayoutBody({
   }
 
   return (
-    // An agent's note (AgentRevealStrip) stands just under the band, over the
-    // tab's content: above the layout it would push the top row of strips out of
-    // the band. The layout's own box is always the same element, whether or not a
-    // note is showing, so a note arriving never remounts a terminal.
     <div
       className="relative flex h-full flex-col"
       onMouseDownCapture={handleMouseDownCapture}
@@ -2217,9 +2212,6 @@ function WorkspaceLayoutBody({
       onPointerOverCapture={(event) => bandStripPin.track(event.target)}
       onFocusCapture={(event) => bandStripPin.track(event.target)}
     >
-      <div className="absolute inset-x-0 top-[36px] z-[var(--z-float)]">
-        <AgentRevealStrip workspaceId={workspaceId} />
-      </div>
       <div className="relative min-h-0 flex-1">
         {showsListedFloorDoor ? (
           <div className="absolute inset-0 z-[var(--z-float)]" data-listed-floor-door="">

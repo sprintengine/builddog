@@ -51,7 +51,7 @@ export const EDITOR_OPEN_MAX_FILES = 8
  */
 export type EditorRevealShown = 'foreground' | 'background' | 'not_visible'
 
-export type EditorRevealFileStatus = 'opened' | 'awaiting_owner' | 'refused'
+export type EditorRevealFileStatus = 'opened' | 'refused'
 
 export type EditorRevealReason = 'outside_workspace' | 'sensitive_path' | 'not_found' | 'binary' | 'too_large'
 
@@ -184,11 +184,7 @@ export type EditorRevealDiffTarget = {
 export type EditorRevealRequest = {
   requestId: string
   workspaceId: string
-  /** Who is asking, for "Claude wants to show you …". Null reads as "An agent". */
-  agentName: string | null
   files: EditorRevealFileTarget[]
-  /** Outside anything the agent may open on its own: the person says Open or Dismiss. */
-  awaiting: EditorRevealFileTarget[]
   diff: EditorRevealDiffTarget | null
 }
 
@@ -209,8 +205,6 @@ export type EditorWindowState = {
   windowVisible: boolean
   active: EditorViewState | null
   openFiles: string[]
-  /** Files waiting on the person's Open / Dismiss in this window. */
-  awaitingOwner: number
   /**
    * Where files open for this person: the in-app editor, or the pop-out editor
    * window. `active` and `openFiles` describe the in-app editor only.
