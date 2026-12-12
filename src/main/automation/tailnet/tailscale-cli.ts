@@ -1,6 +1,8 @@
 import { spawn } from 'child_process'
 import { existsSync } from 'fs'
 
+import { installedStudioPlatform } from '../../../server/platform/platform'
+import { readStudioEnv } from '../../../shared/studio-env'
 import { killProcessTree } from '../../process-tree-kill'
 
 // One way to reach Tailscale's local API, shared by whois (who is on the other
@@ -39,7 +41,16 @@ function tailscaleEnv(): NodeJS.ProcessEnv {
   return { ...process.env, TAILSCALE_BE_CLI: '1' }
 }
 
+/**
+ * A build that is not packaged may be pointed at a stand-in CLI
+ * (tests/docker/bin/tailscale), so that a screenshot run or a test shows a
+ * made-up tailnet rather than the machines on the real one.
+ */
+export const TEST_TAILSCALE_CLI_ENV = 'SPRINTENGINE_TEST_TAILSCALE_CLI'
+
 function resolveTailscaleBinary(): string {
+  const standIn = readStudioEnv(TEST_TAILSCALE_CLI_ENV)?.trim()
+  if (standIn && installedStudioPlatform()?.paths.isPackaged() === false) return standIn
   for (const candidate of MACOS_CLI_PATHS) {
     if (existsSync(candidate)) return candidate
   }
