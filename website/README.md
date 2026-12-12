@@ -32,14 +32,25 @@ it.
   - `agents.js` and `agents.css` draw the agents section. Each harness's mark
     is extruded into a solid object that floats, tilts toward the pointer and
     can be thrown.
-  - `arch.js` and `arch.css` draw the architecture as a 2D animation in six
-    steps. First the network grows: the servers, the clients, and the SSH and
-    Tailscale links between them. Then one server opens to show an
-    extension's code and the A2UI messages that it sends. The Mac app, the
-    Windows app, a phone and a browser each draw the same board, and a card
-    that is moved on the phone moves on all of them. The code and the
-    messages follow the extension SDK and the surface reader, shortened. It
-    is a drawing of the idea and does not run the real reader.
+  - `arch.js` and `arch.css` draw the section "BuildDog architecture". It is
+    a 2.5D drawing in SVG of the devices on a floor, and it plays in five
+    beats. First a server runs agents on the Mac Studio and a Linux server,
+    and a MacBook Pro, Chrome and an Android phone connect to it. Then a
+    Docker container and a Cloudflare container each get a server of their
+    own. Then pairing: one machine learns of all the other servers, and each
+    client connects straight to each one. Then the seat: what an agent shows
+    comes to the front on the device where you sit, and an agent acts on that
+    device through the BuildDog MCP. The finale is extensions, which plug
+    into the BuildDog MCP on the server while their screens appear on every
+    client. In each beat BuildDog says what is happening in a white bubble
+    that points at the thing that it is about. Dots under the drawing show
+    the beat that is playing, and a dot can be clicked to jump to its beat.
+    The drawing pauses while the mouse is over it, and it plays only while
+    it is on screen and the page is in view. At phone width it uses a tall
+    layout. With reduced motion it shows the finished finale as a still,
+    with every sentence that the bubbles say listed under it. The same list
+    is always there for a screen reader. The section's ground is cream, so
+    the drawing has only a light look.
   - `fonts/` holds Inter, and JetBrains Mono for code, served from the site
     itself, with their licences.
   - `404.html` is the page for anything that isn't found, in the homepage's
