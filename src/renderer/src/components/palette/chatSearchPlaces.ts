@@ -52,6 +52,9 @@ export function chatSearchPlaces(input: ChatSearchPlacesInput): ChatSearchPlace[
       search: (query) =>
         searchEnvironmentChats({ route: source.route, name: source.machineName }, query, { onlyWhenConnected: true }),
       rowOf: (chat) => {
+        // Dog's own chat is in no list, so what was said in it is no row either.
+        const listed = source.entry.browse?.workspaces.find((workspace) => workspace.id === chat.workspaceId)
+        if (listed?.dog === 'marked') return null
         const key = environmentChatKey(source.environmentId, source.route, chat.workspaceId)
         return {
           id: workspaceSwitchRowId(key),

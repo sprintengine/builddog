@@ -98,6 +98,8 @@ function legacyLocalOnly(toolName: string): boolean {
     toolName.startsWith('surface.') ||
     // Since agents list the places for a chat's container: it names this desktop's SSH machines and runs ssh to them.
     toolName === 'container.places' ||
+    // Since agents list the other machines and their chats: a device is not relayed through this desktop to them.
+    toolName === 'machine.list' ||
     // Since Dog took messages from agents: a device talks to his chat as to any chat.
     toolName === 'dog.message'
   )

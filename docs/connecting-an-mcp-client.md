@@ -108,6 +108,10 @@ the MCP endpoint only:
 - The tools that configure who may reach this machine, start terminals, or act
   for an agent running on this machine stay on this machine's own socket, for
   every remote caller.
+- It is not relayed through this machine to the other machines that this
+  machine reaches. `machine.list`, which names those machines and their chats,
+  and a chat address on one of them are refused to it, unless its permissions
+  are the owner's own (`machine:operate`).
 - Its sign-in only works from the machine that finished it, as Tailscale names
   that machine. A copied token presented from another machine on the tailnet
   is refused. Behind HTTPS, the machine is the one Tailscale Serve reports. A

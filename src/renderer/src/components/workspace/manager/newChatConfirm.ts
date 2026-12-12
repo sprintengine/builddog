@@ -1,6 +1,7 @@
 import type { ExecutionHostId } from '../../../../../shared/execution-host'
 import { workspaceProjectRootOf } from '../../../../../shared/worktree-paths'
 import { isMachinePath } from '../../../../../shared/machine-paths'
+import { isDogFolder } from '../../../../../shared/dog'
 import { isProjectlessChatsRoot } from '../../../../../shared/projectless-chats'
 import type { WorkspaceId, WorkspaceWorktree } from '../../../../../shared/workspace'
 import type { NewChatWorktreeResult, PendingNewChatWorktree } from '../../../utils/newChatWorktree'
@@ -86,6 +87,8 @@ export type NewChatConfirmHost = {
   closePanel: () => void
   /** Say why nothing started: the folder is another machine's (an SSH machine's `ssh://…`). */
   refuseElsewhere: (folderPath: string) => void
+  /** Say why nothing started: the folder is Dog's working directory, which is not a project. */
+  refuseDogFolder: () => void
 }
 
 /** Answers the chat it created, or null when it created none (each refusal says why). */
@@ -101,6 +104,13 @@ export async function confirmNewChatWith(
   // open with the draft.
   if (!extension && scopedFolder && isMachinePath(scopedFolder)) {
     host.refuseElsewhere(scopedFolder)
+    return null
+  }
+  // Dog's working directory is not a project, however the folder was named
+  // (browsed to, typed): no chat but his own starts there, as the launch path
+  // refuses one that an agent or another device asks for.
+  if (scopedFolder && isDogFolder(scopedFolder)) {
+    host.refuseDogFolder()
     return null
   }
   // No project — picked, or none chosen at all — is still somewhere: a folder

@@ -142,3 +142,24 @@ test('asked for its own chats only, it leaves out what another environment holds
     WORKSPACES.splice(WORKSPACES.indexOf(copy), 1)
   }
 })
+
+test('Dog’s own chat is listed with his mark, and its folder is scored as no project', async () => {
+  const dogFolder = '/Users/dev/.builddog/dog'
+  WORKSPACES.push(
+    workspace('ws-dog', {
+      folderPath: dogFolder,
+      agents: { 'agent-dog': { dog: true } as never, helper: {} as never },
+    }),
+  )
+  try {
+    // A use that a build from before the rule recorded is never read.
+    const rows = await list({ [dogFolder]: { score: 3, scoredAt: NOW, lastUsedAt: NOW, useCount: 3 } })
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    assert.equal(byId.get('ws-dog')?.dog, true, 'an agent on MCP and a client on the protocol both read the mark')
+    assert.equal(byId.get('ws-dog')?.projectFrecency, 0)
+    assert.equal(byId.get('ws-dog')?.projectLastUsedAt, null)
+    assert.equal('dog' in byId.get('ws-app')!, false, 'no other chat is marked')
+  } finally {
+    WORKSPACES.pop()
+  }
+})

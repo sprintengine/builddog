@@ -145,3 +145,40 @@ test("a forgotten machine's scheduled messages are no longer shown in its chat",
   expect(seen.at(-1), 'gone once it is forgotten').toBe(0)
   expect(following.has('conversation.scheduled'), 'and no longer followed').toBe(false)
 })
+
+test("a chat is Dog's by the mark on its agent's record, whatever folder it stands in", async () => {
+  const store = useWorkspaceStore.getState()
+  const agents = (dog: boolean) => ({
+    'agent-1': { name: 'Dog', conversation: { providerId: 'fake' }, ...(dog ? { dog: true } : {}) } as never,
+  })
+  // His own chat, and an ordinary chat that stands in his working directory.
+  const his = store.addWorkspace(template, { name: 'Dog', folderPath: '/Users/dev/app' })
+  const other = store.addWorkspace(template, { name: 'Dog', folderPath: '/Users/dev/.builddog/dog' })
+  useWorkspaceStore.setState((state) => ({
+    workspaces: state.workspaces.map((workspace) =>
+      workspace.id === his
+        ? { ...workspace, agents: agents(true) }
+        : workspace.id === other
+          ? { ...workspace, agents: agents(false) }
+          : workspace,
+    ),
+  }))
+  const seen = new Map<string, boolean | undefined>()
+  function Probe({ workspaceId }: { workspaceId: string }) {
+    seen.set(workspaceId, useLocalChatBinding(workspaceId, 'agent-1')?.dog)
+    return null
+  }
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  await act(async () =>
+    root?.render(
+      <>
+        <Probe workspaceId={his} />
+        <Probe workspaceId={other} />
+      </>,
+    ),
+  )
+  expect(seen.get(his)).toBe(true)
+  expect(seen.get(other)).toBeUndefined()
+})

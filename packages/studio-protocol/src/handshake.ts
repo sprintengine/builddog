@@ -524,6 +524,15 @@ export const STUDIO_CONTAINER_CHAT_LIST_CAPABILITY = 'container-chat-list' as co
 export const STUDIO_DOG_CAPABILITY = 'dog' as const
 
 /**
+ * `workspaces.list` marks Dog's own chat (`StudioWorkspace.dog`), so that a
+ * client knows him by the mark and keeps his chat out of its lists of chats
+ * and projects. A Studio before it marks nothing: a client there knows his
+ * chat's thread by the folder it runs in, as it did, and lists it as the
+ * ordinary chat that the Studio says it is.
+ */
+export const STUDIO_DOG_MARK_CAPABILITY = 'dog-mark' as const
+
+/**
  * `conversation.create` takes `mode` (`plan` or `ask`): the mode every turn of
  * the new chat runs in, its first included, kept on the chat, as a create on
  * that machine's own window or gateway applies it. A Studio before it reads
@@ -707,6 +716,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
   STUDIO_DOG_CAPABILITY,
   STUDIO_EXTENSION_UPLOAD_CAPABILITY,
+  STUDIO_DOG_MARK_CAPABILITY,
 ] as const
 
 /**

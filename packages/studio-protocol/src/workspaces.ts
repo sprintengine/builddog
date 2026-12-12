@@ -39,6 +39,12 @@ export type StudioWorkspace = {
   agentIds?: string[]
   /** When the chat was settled, ms epoch; null while it is in the list. */
   settledAt?: number | null
+  /**
+   * The chat is Dog's own (`dog.ts`, capability `dog-mark`). A client lists it
+   * nowhere a person picks a chat or a project, and opens it with `dog.chat`.
+   * Its `folderPath` is where his CLI runs, which is not a project.
+   */
+  dog?: true
   repository?: StudioWorkspaceRepository | null
   /** The project's hue, as this Studio's sidebar paints it; null for no folder. */
   projectHue?: number | null

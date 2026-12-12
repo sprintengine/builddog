@@ -5,6 +5,7 @@
 
 import { cliForConversationProvider } from '../../../../shared/conversation-harness'
 import { executionHostLabel, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
+import { isDogFolder } from '../../../../shared/dog'
 import { isProjectlessChatsRoot, projectlessScopeOf } from '../../../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { isStarred } from '../../utils/highlight'
@@ -526,7 +527,8 @@ export function showsNoWorkspaceState(input: {
  * from, never its worktree folder (owner, 2026-10-08): the folder is where the
  * chat runs, and offering it listed every pool slot as a project of its own.
  * The chats started without a project are not a project either: the picker
- * offers them as its own "No project" row.
+ * offers them as its own "No project" row. Dog's working directory is not a
+ * project, whichever chat stands in it.
  */
 export function newChatProjectOptionsOf(
   workspaces: readonly Workspace[],
@@ -534,7 +536,7 @@ export function newChatProjectOptionsOf(
   const byKey = new Map<string, { path: string; label: string; lastUsedAt: number }>()
   for (const workspace of workspaces) {
     const path = workspaceProjectRoot(workspace)?.trim()
-    if (!path || isProjectlessChatsRoot(path)) continue
+    if (!path || isProjectlessChatsRoot(path) || isDogFolder(path)) continue
     const key = path.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase()
     const usedAt = workspaceLastUserMessageAt(workspace)
     const known = byKey.get(key)
@@ -554,7 +556,9 @@ export function newChatProjectOptionsOf(
  * worktree was cut from; its own Worktree switch decides whether it gets one.
  * A draft parked before this rule held a worktree path too, and maps the same
  * way. A chat started without a project hands on "No project", never its own
- * folder. A folder handed in on purpose is kept as given.
+ * folder. Dog's chat hands on nothing: his working directory is not a project,
+ * and a draft that an earlier build parked on it opens on no project. A
+ * folder handed in on purpose is kept as given.
  */
 export function newChatInheritedScope(
   explicit: string | null | undefined,
@@ -563,7 +567,7 @@ export function newChatInheritedScope(
 ): string | null {
   if (explicit !== undefined) return projectlessScopeOf(explicit) ?? explicit
   const inherited = parkedFolder ?? (active ? workspaceProjectRootOf(active) : null)
-  if (!inherited) return null
+  if (!inherited || isDogFolder(inherited)) return null
   return projectlessScopeOf(inherited) ?? workspaceProjectRootOf({ folderPath: inherited }) ?? inherited
 }
 

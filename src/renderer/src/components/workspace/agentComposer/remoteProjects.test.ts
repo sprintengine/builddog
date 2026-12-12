@@ -71,6 +71,19 @@ test('remoteProjects', async () => {
     )
   })
 
+  check('Dog’s own chat and his working directory are no project over there', () => {
+    const projects = remoteProjectsOf([
+      { ...chat('d1', 'Dog', '/Users/dev/.builddog/dog'), dog: 'marked' },
+      // A chat that lost his mark still stands in his directory, which is not a project.
+      chat('d0', 'Dog', '/Users/dev/.builddog/dog'),
+      chat('w1', 'plain', '/Users/dev/app', repo('app')),
+    ])
+    assert.deepEqual(
+      projects.map((project) => project.folderPath),
+      ['/Users/dev/app'],
+    )
+  })
+
   check('a chat in an app-made worktree files under its project, never as a row of its own', () => {
     // The owner's list: real projects buried under `pool-01`, `chat-k_iq`, …
     // — the worktrees chats over there run in, each listed as a project.
