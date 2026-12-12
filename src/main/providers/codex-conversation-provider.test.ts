@@ -2018,6 +2018,14 @@ test('the handshake asks for the experimental API, and extra app-server argument
   expect(f.connection.args).toEqual(['-c', 'features.code_mode_host=false', ...GRACE])
 })
 
+test('the handshake says that commands only a person may approve are shown to a person', async () => {
+  const f = fixture()
+  await runTurn(f, [])
+  expect(f.calls.find((call) => call.method === 'initialize')?.params).toMatchObject({
+    capabilities: { experimentalApi: true, requiredHumanApproval: true },
+  })
+})
+
 test("Codex waits 10 s, not its own 1 s, for a new thread's MCP servers, so a cold npx server's tools are there from the first turn", async () => {
   const f = fixture()
   await runTurn(f, [])
