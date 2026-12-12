@@ -59,6 +59,8 @@ import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio
 import { editorSaveDecision } from '../extensions/hooks/extension-hooks'
 import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
+import { createSharedPlacesService, type OwnSharedPlace } from '../places/shared-places-service'
+import { readStudioEnvironmentId } from '../environment/environment-id'
 
 // The Studio RPC over a core: the owner socket in `<dataDir>/run` that local
 // applications follow, drive and start chats through. It serves the same
@@ -100,6 +102,12 @@ export function createStudioRpc(
     terminalAgents?: StudioTerminalAgents
     /** A chat's own container, where the shell around this Studio makes them (a desktop with containers on). */
     chatContainers?: StudioConversationBackendDeps['chatContainers']
+    /**
+     * This machine's own places, as the shell that holds the registry of
+     * places says them (a desktop's main process). Without it, the shared
+     * list holds only what this machine learned from its paired machines.
+     */
+    ownPlaces?: (listener: (places: OwnSharedPlace[]) => void) => () => void
   } = {},
 ): StudioRpcService {
   // The dev servers this machine publishes on the tailnet: Settings and the
@@ -133,8 +141,39 @@ export function createStudioRpc(
     core.onAgentLaunch(() => agentSync.beforeAgentLaunch())
     agentSync.start()
   }
+  // The places that the owner's machines share (shared-places-service.ts): a
+  // desktop's, since only a desktop pairs with other machines and holds a
+  // registry of places. A WSL distribution's or an SSH machine's BuildDog is
+  // one of those places, and leaves it out.
+  const sharedPlaces =
+    options.hostKind === 'wsl' || options.hostKind === 'ssh'
+      ? undefined
+      : createSharedPlacesService({
+          dataDir: () => core.platform.paths.dataDir(),
+          environmentId: () => readStudioEnvironmentId(core.platform.paths.dataDir()),
+          peers: () => {
+            const mesh = gateway.mesh()
+            return {
+              list: () =>
+                mesh.listConnections().map((connection) => ({
+                  id: connection.id,
+                  machineName: connection.machineName,
+                  scopes: connection.scopes,
+                })),
+              ask: (connectionId, work) => mesh.askStudio(connectionId, work),
+              onReached: (listener) => mesh.onMachineReached(listener),
+            }
+          },
+          log: (message) =>
+            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Shared places', message }),
+        })
+  if (sharedPlaces) {
+    options.ownPlaces?.((places) => sharedPlaces.setOwn(places))
+    sharedPlaces.start()
+  }
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),
+    ...(sharedPlaces ? { sharedPlaces } : {}),
     ...(options.hostKind ? { hostKind: options.hostKind } : {}),
     ...(options.browserTabs ? { browserTabs: options.browserTabs } : {}),
     ...(options.containerChats ? { containerChats: options.containerChats } : {}),

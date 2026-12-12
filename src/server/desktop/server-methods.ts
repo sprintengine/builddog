@@ -279,6 +279,14 @@ export const SERVER_EVENTS = {
    */
   chatContainers: 'chat-containers.list',
   /**
+   * Shell → server: this desktop's own places (`OwnSharedPlace[]`), whole,
+   * on every change and to a server that has just started: the SSH machines,
+   * WSL distributions, containers and paired machines that its registry of
+   * places knows by their environment id. The server shares them with the
+   * owner's other devices (`places.list`).
+   */
+  ownPlaces: 'places.own',
+  /**
    * Server → shell: `{ machine }`, a paired device has the chat of this chat
    * container open, through a socket that this desktop carries: it counts as
    * used, as a window that has the chat open does, so it is not stopped under

@@ -92,6 +92,7 @@ import { createContainerChatRows } from './container-chat-rows'
 import { createContainerRelay } from './container-relay'
 import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
 import { createChatContainerRequests } from './chat-container-requests'
+import type { OwnSharedPlace } from '../places/shared-places-service'
 import {
   parseChatContainerEntries,
   type ChatContainerAnswer,
@@ -651,6 +652,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     // Another device's boards, through the shell's canvas service, which its
     // windows and agents draw through too (canvas-shell-bridge.ts).
     canvas: shellCanvasOverControl(rpc),
+    // This desktop's own places, as main's registry of places says them.
+    ownPlaces: (listener) =>
+      rpc.on(SERVER_EVENTS.ownPlaces, (payload) =>
+        listener(Array.isArray(payload) ? (payload as OwnSharedPlace[]) : []),
+      ),
   })
   const domains = provideServerChat({
     core,

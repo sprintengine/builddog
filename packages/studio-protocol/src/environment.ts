@@ -84,8 +84,11 @@ export function environmentDescriptorOf(
  *     server in the container. The desktop carries the socket there, and the
  *     server admits this client as that desktop's device, never as an owner.
  *
- * An SSH machine or a WSL distribution is reached only from the desktop that
- * holds its connection: a paired device has no route to it.
+ * A paired device has no route to another desktop's SSH machine or WSL
+ * distribution yet. Since 2026-12-12 it learns of them from that desktop's
+ * shared list of places (`places.ts`), and connecting to them is a later
+ * step: an SSH machine with the device's own SSH access, and a WSL
+ * distribution through the desktop that runs it.
  */
 export type EnvironmentRoute =
   | { kind: 'local' }
