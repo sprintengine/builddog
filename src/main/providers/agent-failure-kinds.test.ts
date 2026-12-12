@@ -63,15 +63,12 @@ test("Codex's codexErrorInfo becomes a kind, the objects among them too", () => 
   assert.equal(codexTurnFailure(undefined, true)?.kind, 'usage_limit', 'a limit heard earlier in the turn counts')
 })
 
-test("Codex's spending caps, policy refusals and missing models become kinds a person can act on", () => {
+test("Codex's spending caps, hook refusals and missing models become kinds a person can act on", () => {
   const kinds = {
     apiKeySpendLimitExceeded: 'access_refused',
     projectSpendLimitExceeded: 'access_refused',
     organizationSpendLimitExceeded: 'access_refused',
     sessionBudgetExceeded: 'access_refused',
-    cyberPolicy: 'access_refused',
-    bioPolicy: 'access_refused',
-    misalignmentPolicyViolation: 'access_refused',
     inferenceHookDenied: 'access_refused',
     modelNotFound: 'model_unavailable',
     flexUnavailable: 'overloaded',
@@ -80,10 +77,11 @@ test("Codex's spending caps, policy refusals and missing models become kinds a p
   for (const [code, kind] of Object.entries(kinds))
     assert.equal(codexTurnFailure({ codexErrorInfo: code })?.kind, kind, code)
   assert.equal(codexTurnFailure({ codexErrorInfo: 'flexUnavailable' })?.retryable, true)
-  assert.equal(codexTurnFailure({ codexErrorInfo: 'cyberPolicy' })?.retryable, false)
-  // Too many denied steps ends the turn, but no kind names its next step: the
-  // words stay the detail.
-  assert.equal(codexTurnFailure({ codexErrorInfo: 'tooManyDenials' }), null)
+  assert.equal(codexTurnFailure({ codexErrorInfo: 'inferenceHookDenied' })?.retryable, false)
+  // A content policy refusing the request, or too many denied steps, ends the
+  // turn, but no kind names its next step: Codex's words stay the detail.
+  for (const code of ['cyberPolicy', 'bioPolicy', 'misalignmentPolicyViolation', 'tooManyDenials'])
+    assert.equal(codexTurnFailure({ codexErrorInfo: code }), null, code)
 })
 
 test('an error that knows its kind hands it to the catch that reports it', () => {
