@@ -779,17 +779,24 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     }
     // Recorded as the send is accepted, not when the command answers: a send
     // is answered when its whole turn has ended, and the turn's tool calls
-    // go to the client that sent it.
-    if (carried.kind === 'send') noteSender(key, asking)
-    const outcome = await backend.command(
-      key,
-      grant.clientId,
-      studioRuntimeCommandId(grant, params.commandId),
-      carried,
-      fingerprint,
-      // None to hold it to at the loosest: a call that may drive any chat.
-      isMostPermissiveCliPermissionPreset(ceiling) ? undefined : ceiling,
-    )
+    // go to the client that sent it. A send that is refused puts back the
+    // client before it.
+    const undoSender = carried.kind === 'send' ? noteSender(key, asking) : undefined
+    const outcome = await backend
+      .command(
+        key,
+        grant.clientId,
+        studioRuntimeCommandId(grant, params.commandId),
+        carried,
+        fingerprint,
+        // None to hold it to at the loosest: a call that may drive any chat.
+        isMostPermissiveCliPermissionPreset(ceiling) ? undefined : ceiling,
+      )
+      .catch((error: unknown) => {
+        undoSender?.()
+        throw error
+      })
+    if (!outcome.ok) undoSender?.()
     // The chat runs looser than this call may drive: in the host's words for
     // a call that named its limit, and in the app's own for its ceiling.
     if (!outcome.ok && outcome.code === 'ceiling_exceeded')
@@ -809,13 +816,16 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
    * active client now. A desktop's own window, and a desktop that reaches the
    * server over the shell port, are desktop clients. A browser tab never is.
    */
-  function noteSender(conversation: { workspaceId: string; agentId: string }, { grant, context }: Asking): void {
+  function noteSender(
+    conversation: { workspaceId: string; agentId: string },
+    { grant, context }: Asking,
+  ): (() => void) | undefined {
     const tools = options.tools
-    if (!tools) return
+    if (!tools) return undefined
     const desktop =
       context.browser !== true &&
       (context.ownWindow || context.shell === true || tools.instanceOf(context.connectionId)?.kind === 'desktop')
-    tools.noteSent(
+    return tools.noteSent(
       { workspaceId: conversation.workspaceId, agentId: conversation.agentId },
       { clientId: grant.clientId, desktop },
     )

@@ -309,7 +309,7 @@ test('a client that sends a message becomes the active client as the send is acc
   const noteSent = registry.noteSent
   registry.noteSent = (conversation, sender) => {
     noted.push({ ...conversation, ...sender })
-    noteSent(conversation, sender)
+    return noteSent(conversation, sender)
   }
   const key = { workspaceId: 'ws-1', agentId: 'agent-1' }
   const desktop = await open(OWNER_TOKEN, { name: 'Laptop', kind: 'desktop', instanceId: 'laptop-0123456789abcdef' })
@@ -329,4 +329,36 @@ test('a client that sends a message becomes the active client as the send is acc
     { ...key, clientId: 'owner', desktop: true },
     { ...key, clientId: 'phone', desktop: false },
   ])
+})
+
+test('a send that is refused leaves the active client as it was', async () => {
+  const { open, registry } = await setup()
+  // A home desktop and a browser tab that both offer the canvas.
+  const frames: Record<string, StudioCallFrame[]> = { home: [], tab: [] }
+  for (const [name, kind] of [
+    ['home', 'desktop'],
+    ['tab', 'web'],
+  ] as const)
+    registry.attach({
+      connectionId: `fake-${name}`,
+      clientId: 'owner',
+      clientName: name,
+      kind,
+      instanceId: `${name}-0123456789abcdef`,
+      owner: true,
+      home: name === 'home',
+      shell: name === 'home' ? 'all' : ['canvas'],
+      audited: false,
+      send: (frame) => void (frame.t === 'call' && frames[name].push(frame)),
+    })
+  for (const name of ['home', 'tab']) registry.offer(`fake-${name}`, toolset('canvas'))
+  const key = { workspaceId: 'ws-1', agentId: 'agent-1' }
+  const desktop = await open(OWNER_TOKEN, { name: 'Desk', kind: 'desktop', instanceId: 'desk-0123456789abcdef' })
+  await request(desktop, 's1', 'conversation.send', { key, commandId: 'c1', message: 'hi' })
+  // The tab's send is refused because another send to the chat is being prepared.
+  const tab = await open(OWNER_TOKEN, { name: 'Tab', kind: 'web', instanceId: 'tab-0123456789abcdef' })
+  const refused = await request(tab, 's2', 'conversation.send', { key, commandId: 'c2', message: 'behind another' })
+  assert.equal(refused.t === 'res' && refused.ok, false)
+  void registry.call({ caller: { ...caller, conversation: key }, toolset: 'canvas', tool: 'spawn_enemy', args: {} })
+  assert.deepEqual([frames.home.length, frames.tab.length], [1, 0])
 })

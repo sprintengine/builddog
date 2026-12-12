@@ -928,11 +928,19 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   }
 
   /** A client sent a conversation a message: it is that conversation's active client now. */
-  function noteSent(conversation: ConversationRef, sender: ActiveClient): void {
+  function noteSent(conversation: ConversationRef, sender: ActiveClient): () => void {
     const key = conversationKey(conversation)
+    const before = activeClients.get(key)
+    const entry = { clientId: sender.clientId, desktop: sender.desktop }
     activeClients.delete(key)
-    activeClients.set(key, { clientId: sender.clientId, desktop: sender.desktop })
+    activeClients.set(key, entry)
     while (activeClients.size > MAX_ACTIVE_CLIENTS) activeClients.delete(activeClients.keys().next().value!)
+    // Undone when the send is refused, unless another client has sent since.
+    return () => {
+      if (activeClients.get(key) !== entry) return
+      activeClients.delete(key)
+      if (before) activeClients.set(key, before)
+    }
   }
 
   /** Open one conversation to one app toolset, or close it. Answers the toolsets it is open to. */
