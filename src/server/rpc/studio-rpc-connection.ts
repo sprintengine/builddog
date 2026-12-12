@@ -2018,8 +2018,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       grant: outcome.grant,
       ...(outcome.pairingToken ? { pairing: { token: outcome.pairingToken } } : {}),
     })
-    // Attached once its welcome is queued, so a call sent to a process that is
-    // coming back reaches it after the welcome it waits for.
+    // Attached once its welcome is queued, so no call reaches it before the welcome it waits for.
     if (options.tools && studioGrantPrincipal(outcome.grant).permissions.has('tools:offer')) {
       options.tools.attach(toolsConnection(outcome.grant, frame.client))
       toolsAttached = true
@@ -2050,10 +2049,11 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       clientId: grant.clientId,
       clientName: grant.owner && client.name ? client.name : grant.name,
       kind,
-      // A client that names no process run gets one of its own per
-      // connection: nothing is redelivered to it after a drop.
+      // A client that names no process run gets one of its own per connection.
       instanceId: client.instanceId ?? `connection-${options.connectionId}-${randomBytes(6).toString('hex')}`,
       owner: grant.owner,
+      // The desktop on the server's own machine reaches it over the shell port.
+      home: shellPort,
       shell,
       audited: !shellPort,
       send: (toolFrame) => enqueueLive(toolFrame),

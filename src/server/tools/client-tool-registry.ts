@@ -29,16 +29,17 @@ import { copy } from '../../shared/copy'
 // away. Transport-free: a connection is a `send` and an id, a call is a
 // promise, and the gateway and the RPC each hold one end.
 //
-// The unit is an instance, not a connection: one client process, named by the
-// `instanceId` its hello carried, across its reconnects. A connection that
-// drops leaves its instance in place for a grace (20 s), with its offers, its
-// affinities and the calls it was running; the same process reconnecting and
-// offering again picks those calls up where they were, each sent once more
-// under its own id and marked as a redelivery, and the SDK answers a call it
-// has seen from its own memory. A process that restarted has a new instance
-// id and none of that memory, so nothing is redelivered to it: a read is
-// routed once more, and a mutation is answered `client_disconnected`, so a
-// mutation runs at most once.
+// The unit is a connection. When a connection drops, its offers go with it,
+// and every call that it was running is answered at once: the agent is told
+// that the client went away and that the action may or may not have finished.
+// Nothing is retried, and nothing waits for the client to come back.
+//
+// A tool that needs a real machine (the toolsets that the desktop's shell
+// offers) goes to the conversation's active client when that is a connected
+// desktop client of the owner's, otherwise to the home client, and otherwise
+// to whichever other client offers it most recently. Every other toolset goes
+// to the client that offered it most recently. Which client is the active
+// client and which is the home client are each decided in one function below.
 //
 // Nothing is ever taken back from an agent's list here (that is the gateway's
 // catalog); a tool whose client has gone answers one sentence saying so.
@@ -55,6 +56,11 @@ export type ClientToolConnection = ClientToolInstanceInfo & {
   connectionId: string
   owner: boolean
   /**
+   * The home client: the desktop client on the server's own machine, which
+   * reaches it over the port that main holds (or the front door's stream).
+   */
+  home?: boolean
+  /**
    * The toolsets reserved for Studio's own shell this connection may offer:
    * `'all'` for the shell, a list for a client that may offer only some (a
    * web client offers the canvas), none for an app.
@@ -67,7 +73,7 @@ export type ClientToolConnection = ClientToolInstanceInfo & {
 
 /** Who is calling a client tool: an agent's gateway connection. */
 export type ClientToolCaller = {
-  /** The gateway connection, for affinity, its in-flight bound and `agent_gone`. */
+  /** The gateway connection, for its in-flight bound and `agent_gone`. */
   gatewayConnectionId: string
   metadata: McpConnectionMetadata
   /**
@@ -148,8 +154,10 @@ export type ClientToolRegistryOptions = {
   }) => void
   log?: (message: string) => void
   now?: () => number
-  graceMs?: number
 }
+
+/** The client that sent a conversation's latest message, and whether it is a desktop client. */
+export type ActiveClient = { clientId: string; desktop: boolean }
 
 type Offered = {
   offer: StudioToolsetOffer
@@ -161,32 +169,17 @@ type Offered = {
 }
 
 type Instance = ClientToolInstanceInfo & {
-  key: string
   owner: boolean
+  home: boolean
   audited: boolean
   shell: ClientToolConnection['shell']
-  connection: ClientToolConnection | null
+  connection: ClientToolConnection
   offers: Map<string, Offered>
-  focus: { focused: boolean; workspaceIds: Set<string> } | null
-  focusedAt: number
-  /** When its connection dropped, while it waits out its grace. */
-  graceTimer: ReturnType<typeof setTimeout> | null
-  /** Offers and withdrawals in the last minute on its current connection, for the rate limit. */
+  /** Offers and withdrawals in the last minute, for the rate limit. */
   offerTimes: number[]
-  /**
-   * Toolsets it offered on a connection before this one, not yet offered
-   * again. Nothing is sent under them; if they are not offered again within
-   * the grace they go, as an instance's offers go when it does not come back.
-   */
-  stale: Set<string>
-  staleTimer: ReturnType<typeof setTimeout> | null
-  /** Cancels for calls it was sent, held while it has no connection to tell. */
-  pendingCancels: StudioCancelFrame[]
   /** Whether it was ever sent a call, so a reply that comes late is a reply and not a frame out of place. */
   called: boolean
 }
-
-type CallState = 'waiting' | 'sent' | 'orphaned'
 
 type Call = {
   id: string
@@ -195,33 +188,25 @@ type Call = {
   wireName: string
   input: Record<string, unknown>
   caller: ClientToolCaller
-  mutates: boolean
   timeoutMs: number
   instance: Instance
-  state: CallState
-  /** Connections this id was sent to, so a second send is marked a redelivery. */
-  sentTo: Set<string>
-  rerouted: boolean
-  /** Prefixed to the first text part when the toolset moved to another client under this caller. */
-  notice?: string
   deadline: ReturnType<typeof setTimeout>
   onProgress?: (progress: { progress?: number; total?: number; message?: string }) => void
   settle: (outcome: ClientToolCallOutcome) => void
 }
 
-type Affinity = { instanceKey: string | null; movedFrom?: string }
-
-const DEFAULT_GRACE_MS = STUDIO_TOOL_LIMITS.reconnectGraceMs
 const BUSY_RETRY_MS = 500
-const MAX_AFFINITIES = 8192
-const MAX_PENDING_CANCELS = 256
-const MAX_DEPARTED = 1024
-const SHELL_KIND_ORDER: Record<StudioClientKind, number> = { desktop: 0, web: 1, headless: 2, app: 3 }
+const MAX_ACTIVE_CLIENTS = 4096
+
+/** Whether a toolset needs a real machine: one of the toolsets that the desktop's shell offers. */
+function needsRealMachine(builtIn: boolean): boolean {
+  return builtIn
+}
 
 /**
  * Whether a call to a tool may change something. A shell's own tool says so
  * when it does; an app's is taken to unless it says it does not, so a
- * mutation an app forgot to mark is never retried as a read.
+ * mutation an app forgot to mark is never taken for a read.
  */
 function mutatesOf(builtIn: boolean, tool: StudioToolSpec): boolean {
   return builtIn ? tool.mutates === true : tool.mutates !== false
@@ -241,25 +226,18 @@ export type ClientToolRegistry = ReturnType<typeof createClientToolRegistry>
 
 export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   const now = options.now ?? Date.now
-  const graceMs = options.graceMs ?? DEFAULT_GRACE_MS
+  // By connection id.
   const instances = new Map<string, Instance>()
-  const byConnection = new Map<string, Instance>()
   const calls = new Map<string, Call>()
   // The newest definition of each toolset any client offered, kept after the
   // client goes: a catalog that listed a tool keeps describing it.
   const definitions = new Map<string, Offered>()
   // Why a toolset with no offer has none: its client withdrew it, or left.
   const lastGone = new Map<string, 'withdrawn' | 'disconnected'>()
-  const affinities = new Map<string, Affinity>()
-  // Conversations an app started, by instance, while this process runs: the
-  // record says which client, this says which of its processes.
-  const startedInstances = new Map<string, string>()
+  // The client that sent each conversation's latest message, while this
+  // process runs. A conversation that no client sent to has none.
+  const activeClients = new Map<string, ActiveClient>()
   const buckets = new Map<string, { tokens: number; at: number }>()
-  // Instances whose grace ran out after they were sent calls, by key, with the
-  // cancels for what they were running. The process may only have been slow
-  // to come back: it is told what it may stop, and a reply it still sends is
-  // dropped rather than read as a frame out of place, which ends the connection.
-  const departed = new Map<string, StudioCancelFrame[]>()
   let sequence = 0
   let closed = false
   const callPrefix = randomBytes(6).toString('hex')
@@ -275,10 +253,6 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     }
   }
   const conversationKey = (ref: ConversationRef) => `${ref.workspaceId}\u0000${ref.agentId}`
-  const affinityKey = (caller: ClientToolCaller, toolset: string) =>
-    caller.conversation
-      ? `c\u0000${conversationKey(caller.conversation)}\u0000${toolset}`
-      : `g\u0000${caller.gatewayConnectionId}\u0000${toolset}`
   const servedBy = (instance: Instance): ClientToolServedBy => ({
     clientId: instance.clientId,
     clientName: instance.clientName,
@@ -341,175 +315,64 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
 
   // ── Instances ─────────────────────────────────────────────────────────────
 
-  function instanceKey(clientId: string, instanceId: string): string {
-    return `${clientId}\u0000${instanceId}`
-  }
-
-  function offering(toolset: string, includeAway = true): Instance[] {
-    return [...instances.values()].filter(
-      (instance) => instance.offers.has(toolset) && (includeAway || instance.connection !== null),
-    )
+  /** The connected clients that offer a toolset. */
+  function offering(toolset: string): Instance[] {
+    return [...instances.values()].filter((instance) => instance.offers.has(toolset))
   }
 
   function sentCount(instance: Instance): number {
     let count = 0
-    for (const call of calls.values()) if (call.instance === instance && call.state === 'sent') count++
+    for (const call of calls.values()) if (call.instance === instance) count++
     return count
   }
 
   function connectionOf(connectionId: string): Instance | null {
-    return byConnection.get(connectionId) ?? null
+    return instances.get(connectionId) ?? null
   }
 
-  /**
-   * A connection said hello and may offer tools. The same instance id from the
-   * same client is the same process coming back: it takes its instance over
-   * (and a connection it had still open is told its calls went elsewhere).
-   */
+  /** A connection said hello and may offer tools. */
   function attach(connection: ClientToolConnection): void {
     if (closed) return
-    const key = instanceKey(connection.clientId, connection.instanceId)
-    let instance = instances.get(key)
-    if (instance) {
-      if (instance.graceTimer) clearTimeout(instance.graceTimer)
-      instance.graceTimer = null
-      const previous = instance.connection
-      if (previous && previous.connectionId !== connection.connectionId) {
-        byConnection.delete(previous.connectionId)
-        for (const call of calls.values())
-          if (call.instance === instance && call.state === 'sent') {
-            safeSend(previous, { t: 'cancel', id: call.id, reason: 'client_replaced' })
-            call.state = 'orphaned'
-          }
-      }
-      instance.connection = connection
-      instance.clientName = connection.clientName
-      instance.kind = connection.kind
-      instance.shell = connection.shell
-      instance.audited = connection.audited
-      if (previous?.connectionId !== connection.connectionId) {
-        // The rate limit is a connection's: a process that comes back may offer again.
-        instance.offerTimes = []
-        // What it offered before waits for it to offer again, within a grace.
-        if (instance.offers.size > 0) {
-          for (const name of instance.offers.keys()) instance.stale.add(name)
-          if (instance.staleTimer) clearTimeout(instance.staleTimer)
-          instance.staleTimer = setTimeout(() => expireStale(instance!), graceMs)
-          instance.staleTimer.unref?.()
-        }
-        // What was cancelled while it was away is told to it now.
-        for (const frame of instance.pendingCancels.splice(0)) safeSend(connection, frame)
-      }
-    } else {
-      const before = departed.get(key)
-      departed.delete(key)
-      instance = {
-        key,
-        clientId: connection.clientId,
-        clientName: connection.clientName,
-        kind: connection.kind,
-        instanceId: connection.instanceId,
-        owner: connection.owner,
-        audited: connection.audited,
-        shell: connection.shell,
-        connection,
-        offers: new Map(),
-        focus: null,
-        focusedAt: 0,
-        graceTimer: null,
-        offerTimes: [],
-        stale: new Set(),
-        staleTimer: null,
-        pendingCancels: [],
-        called: before !== undefined,
-      }
-      instances.set(key, instance)
-      for (const frame of before ?? []) safeSend(connection, frame)
-    }
-    byConnection.set(connection.connectionId, instance)
+    instances.set(connection.connectionId, {
+      clientId: connection.clientId,
+      clientName: connection.clientName,
+      kind: connection.kind,
+      instanceId: connection.instanceId,
+      owner: connection.owner,
+      home: connection.home === true,
+      audited: connection.audited,
+      shell: connection.shell,
+      connection,
+      offers: new Map(),
+      offerTimes: [],
+      called: false,
+    })
   }
 
   /**
-   * A connection closed. Its instance keeps everything for the grace; calls it
-   * was running wait for it to come back, and so do calls routed to it since.
+   * A connection closed. Its offers go at once, and every call that it was
+   * running is answered now: it may or may not have finished, and it is not
+   * tried again anywhere.
    */
   function detach(connectionId: string): void {
-    const instance = byConnection.get(connectionId)
-    byConnection.delete(connectionId)
-    if (!instance || instance.connection?.connectionId !== connectionId) return
-    instance.connection = null
-    for (const call of calls.values()) if (call.instance === instance && call.state === 'sent') call.state = 'orphaned'
-    if (instance.offers.size === 0 && ![...calls.values()].some((call) => call.instance === instance)) {
-      instances.delete(instance.key)
-      return
-    }
-    instance.graceTimer = setTimeout(() => expire(instance), graceMs)
-    instance.graceTimer.unref?.()
-    changed()
-  }
-
-  /** The grace ran out: the instance's offers go, its affinities move, and its calls are settled. */
-  function expire(instance: Instance): void {
-    if (instances.get(instance.key) !== instance || instance.connection) return
-    instance.graceTimer = null
-    instances.delete(instance.key)
+    const instance = instances.get(connectionId)
+    if (!instance) return
+    instances.delete(connectionId)
     for (const toolset of instance.offers.keys()) if (!offering(toolset).length) lastGone.set(toolset, 'disconnected')
+    const hadOffers = instance.offers.size > 0
     instance.offers.clear()
-    for (const affinity of affinities.values())
-      if (affinity.instanceKey === instance.key) {
-        affinity.instanceKey = null
-        affinity.movedFrom = instance.clientName
-      }
-    if (instance.staleTimer) clearTimeout(instance.staleTimer)
-    instance.staleTimer = null
-    instance.stale.clear()
-    if (instance.called) {
-      // What it was sent is answered here or elsewhere now: it may stop.
-      const cancels = [...instance.pendingCancels]
-      for (const call of calls.values())
-        if (call.instance === instance && call.sentTo.size > 0)
-          cancels.push({ t: 'cancel', id: call.id, reason: 'client_replaced' })
-      departed.delete(instance.key)
-      departed.set(instance.key, cancels.slice(-MAX_PENDING_CANCELS))
-      while (departed.size > MAX_DEPARTED) departed.delete(departed.keys().next().value!)
-    }
-    instance.pendingCancels = []
     for (const call of [...calls.values()])
       if (call.instance === instance)
-        settleElsewhere(
+        finish(
           call,
-          copy.server.tools.clientToolRegistry.disconnectedWhileRunning(instance.clientName, call.wireName),
+          failure(
+            'client_disconnected',
+            copy.server.tools.clientToolRegistry.itMayOrMayNot(
+              copy.server.tools.clientToolRegistry.disconnectedWhileRunning(instance.clientName, call.wireName),
+            ),
+          ),
         )
-    changed()
-  }
-
-  /**
-   * A call its client can no longer answer: one never sent, or a read, is
-   * tried once more elsewhere; a mutation it may have run is answered so.
-   */
-  function settleElsewhere(call: Call, why: string): void {
-    if (call.state === 'waiting' || (call.state === 'orphaned' && !call.mutates && !call.rerouted)) {
-      if (call.state === 'orphaned') call.rerouted = true
-      reroute(call)
-      return
-    }
-    finish(call, failure('client_disconnected', copy.server.tools.clientToolRegistry.itMayOrMayNot(why)))
-  }
-
-  /** A process came back and did not offer again what it offered before: those toolsets go. */
-  function expireStale(instance: Instance): void {
-    instance.staleTimer = null
-    if (instances.get(instance.key) !== instance || !instance.stale.size) return
-    const gone = [...instance.stale]
-    instance.stale.clear()
-    for (const name of gone) {
-      instance.offers.delete(name)
-      if (!offering(name).length) lastGone.set(name, 'disconnected')
-    }
-    for (const call of [...calls.values()])
-      if (call.instance === instance && gone.includes(call.toolset) && call.state !== 'sent')
-        settleElsewhere(call, copy.server.tools.clientToolRegistry.cameBackWithout(instance.clientName, call.wireName))
-    changed()
+    if (hadOffers) changed()
   }
 
   function safeSend(connection: ClientToolConnection, frame: StudioCallFrame | StudioCancelFrame): void {
@@ -628,11 +491,6 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       tools: new Map(toolset.tools.map((tool) => [tool.name, tool])),
     }
     instance.offers.set(name, offered)
-    instance.stale.delete(name)
-    if (!instance.stale.size && instance.staleTimer) {
-      clearTimeout(instance.staleTimer)
-      instance.staleTimer = null
-    }
     definitions.set(name, offered)
     lastGone.delete(name)
     audit(true)
@@ -648,19 +506,6 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       } catch (error) {
         options.log?.(`A first-offer listener threw: ${error instanceof Error ? error.message : String(error)}`)
       }
-    // The same process back within its grace: what it was running, and what
-    // waited for it, goes to it now.
-    // One for a tool this offer no longer has is answered, not left to its deadline.
-    if (instance.connection)
-      for (const call of [...calls.values()])
-        if (call.instance === instance && call.toolset === name && call.state !== 'sent') {
-          if (offered.tools.has(call.tool)) send(call)
-          else
-            settleElsewhere(
-              call,
-              copy.server.tools.clientToolRegistry.noLongerOffers(instance.clientName, call.wireName),
-            )
-        }
     changed()
     return {
       ok: true,
@@ -693,13 +538,8 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     const retryAfterMs = rateLimited(instance)
     if (retryAfterMs !== null) return { ok: false, code: 'busy', message: OFFER_RATE_MESSAGE, retryAfterMs }
     instance.offers.delete(toolset)
-    instance.stale.delete(toolset)
     if (!offering(toolset).length) lastGone.set(toolset, 'withdrawn')
-    // A call sent before may still be answered; one that was waiting for this
-    // offer is not left to its deadline.
-    for (const call of [...calls.values()])
-      if (call.instance === instance && call.toolset === toolset && call.state !== 'sent')
-        settleElsewhere(call, copy.server.tools.clientToolRegistry.noLongerOffers(instance.clientName, call.wireName))
+    // A call sent before may still be answered.
     if (instance.audited)
       options.audit?.({
         clientId: instance.clientId,
@@ -713,16 +553,9 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     return { ok: true, withdrawn: true }
   }
 
-  function focus(connectionId: string, hint: { focused: boolean; workspaceIds: string[] }): void {
-    const instance = connectionOf(connectionId)
-    if (!instance) return
-    instance.focus = { focused: hint.focused, workspaceIds: new Set(hint.workspaceIds) }
-    if (hint.focused) instance.focusedAt = now()
-  }
-
   // ── What agents see ───────────────────────────────────────────────────────
 
-  /** Every client tool this caller may be listed, from a toolset someone offers now (within its grace too). */
+  /** Every client tool this caller may be listed, from a toolset someone offers now. */
   function visibleTools(caller: ClientToolCaller): ClientToolDefinition[] {
     const out: ClientToolDefinition[] = []
     const names = new Set<string>()
@@ -777,7 +610,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
           clientName: instance.clientName,
           kind: instance.kind,
           instanceId: instance.instanceId,
-          connected: instance.connection !== null,
+          connected: true,
         })),
         tools: describe(name, offered).map((definition) => ({
           name: definition.tool.name,
@@ -791,63 +624,55 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
 
   // ── Routing ───────────────────────────────────────────────────────────────
 
-  function candidates(toolset: string, tool: string): Instance[] {
-    return offering(toolset).filter((instance) => instance.offers.get(toolset)!.tools.has(tool))
+  /** The client that sent this caller's conversation its latest message, if any did. */
+  function activeClientOf(caller: ClientToolCaller): ActiveClient | null {
+    return caller.conversation ? (activeClients.get(conversationKey(caller.conversation)) ?? null) : null
   }
 
-  function rank(list: Instance[], caller: ClientToolCaller, toolset: string): Instance | null {
-    if (!list.length) return null
-    const workspaceId = caller.conversation?.workspaceId ?? caller.metadata.workspaceId
-    const started = caller.conversation ? startedInstances.get(conversationKey(caller.conversation)) : undefined
-    const score = (instance: Instance): number[] => [
-      instance.connection ? 0 : 1,
-      workspaceId && instance.focus?.focused && instance.focus.workspaceIds.has(workspaceId) ? 0 : 1,
-      workspaceId && instance.focus?.workspaceIds.has(workspaceId) ? 0 : 1,
-      started && started === instance.key ? 0 : 1,
-      SHELL_KIND_ORDER[instance.kind],
-      -instance.focusedAt,
-      -(instance.offers.get(toolset)?.offeredAt ?? 0),
-    ]
-    const compare = (a: number[], b: number[]) => {
-      for (let index = 0; index < a.length; index++) if (a[index] !== b[index]) return a[index] - b[index]
-      return 0
-    }
-    return [...list].sort((a, b) => compare(score(a), score(b)))[0]
+  /** Whether a client is the home client: the desktop client on the server's own machine. */
+  function isHomeClient(instance: Instance): boolean {
+    return instance.home && instance.kind === 'desktop'
   }
 
-  type Route = { instance: Instance; notice?: string; key: string; affinity: Affinity }
+  /** Whether a client is the active client, when that is a desktop client that the owner controls. */
+  function isActiveDesktop(instance: Instance, active: ActiveClient | null): boolean {
+    return (
+      active !== null &&
+      active.desktop &&
+      instance.kind === 'desktop' &&
+      instance.owner &&
+      instance.clientId === active.clientId
+    )
+  }
+
+  /** Of several clients, the one that offered the toolset most recently. */
+  function newest(list: Instance[], toolset: string): Instance | null {
+    let best: Instance | null = null
+    for (const instance of list)
+      if (!best || instance.offers.get(toolset)!.offeredAt >= best.offers.get(toolset)!.offeredAt) best = instance
+    return best
+  }
 
   /**
-   * Where one call goes: its conversation's affinity if that client still
-   * offers the tool, else the best other. Nothing is saved until `keep`: a
-   * call answered busy before it is sent must not use up the notice that the
-   * toolset moved.
+   * Where one call goes. A tool that needs a real machine goes to the active
+   * client when it is a desktop client of the owner's, otherwise to the home
+   * client. Any other offer, and a real-machine tool that neither of those
+   * offers (the canvas of a browser tab), goes to the client that offered it
+   * most recently.
    */
-  function route(caller: ClientToolCaller, toolset: string, tool: string): Route | null {
-    const key = affinityKey(caller, toolset)
-    const affinity = affinities.get(key)
-    const list = candidates(toolset, tool)
-    const held = affinity?.instanceKey ? instances.get(affinity.instanceKey) : undefined
-    if (affinity && held && list.includes(held)) return { instance: held, key, affinity }
-    const best = rank(list, caller, toolset)
-    if (!best) return null
-    // Moved: its client went (the grace ran out), or still runs and no longer
-    // offers it (a withdrawal), and another client takes it.
-    const movedFrom = !affinity ? undefined : affinity.instanceKey === null ? affinity.movedFrom : held?.clientName
-    const offered = best.offers.get(toolset)!
-    const notice =
-      movedFrom !== undefined
-        ? copy.server.tools.clientToolRegistry.isNowIn(toolset, offered.title, best.clientName)
-        : undefined
-    return { instance: best, ...(notice ? { notice } : {}), key, affinity: { instanceKey: best.key } }
-  }
-
-  /** The route a call took, kept: used, so kept longest, and the bound drops the affinities nobody uses. */
-  function keep(routed: Route): void {
-    affinities.delete(routed.key)
-    affinities.set(routed.key, routed.affinity)
-    // One per conversation and toolset: the oldest go first past a bound.
-    while (affinities.size > MAX_AFFINITIES) affinities.delete(affinities.keys().next().value!)
+  function route(caller: ClientToolCaller, toolset: string, tool: string): Instance | null {
+    const list = offering(toolset).filter((instance) => instance.offers.get(toolset)!.tools.has(tool))
+    if (!list.length) return null
+    if (needsRealMachine(list[0].offers.get(toolset)!.builtIn)) {
+      const active = activeClientOf(caller)
+      const chosen =
+        newest(
+          list.filter((instance) => isActiveDesktop(instance, active)),
+          toolset,
+        ) ?? newest(list.filter(isHomeClient), toolset)
+      if (chosen) return chosen
+    }
+    return newest(list, toolset)
   }
 
   // ── Calls ─────────────────────────────────────────────────────────────────
@@ -868,10 +693,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     if (gone === 'withdrawn' && !isStudioBuiltInToolset(toolset))
       return failure('tool_withdrawn', copy.server.tools.clientToolRegistry.noLongerOffers2(title, wireName))
     if (isStudioBuiltInToolset(toolset))
-      return failure(
-        'client_unavailable',
-        copy.server.tools.clientToolRegistry.openBuildDogOnADesktopToUse(toolset, title),
-      )
+      return failure('client_unavailable', copy.server.tools.clientToolRegistry.noDesktopIsConnected(toolset, title))
     return failure('client_unavailable', copy.server.tools.clientToolRegistry.isNotRunningStartIt(title, wireName))
   }
 
@@ -921,20 +743,8 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   }
 
   function send(call: Call): void {
-    const connection = call.instance.connection
-    if (
-      !connection ||
-      call.instance.stale.has(call.toolset) ||
-      !call.instance.offers.get(call.toolset)?.tools.has(call.tool)
-    ) {
-      call.state = call.sentTo.size ? 'orphaned' : 'waiting'
-      return
-    }
-    const redelivery = call.sentTo.size > 0
-    call.sentTo.add(connection.connectionId)
-    call.state = 'sent'
     call.instance.called = true
-    safeSend(connection, {
+    safeSend(call.instance.connection, {
       t: 'call',
       id: call.id,
       toolset: call.toolset,
@@ -942,7 +752,6 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       input: call.input,
       context: contextFor(call),
       timeoutMs: call.timeoutMs,
-      ...(redelivery ? { redelivery: true as const } : {}),
     })
   }
 
@@ -950,50 +759,14 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     if (calls.get(call.id) !== call) return
     calls.delete(call.id)
     clearTimeout(call.deadline)
-    const prefixed =
-      call.notice && !result.isError
-        ? (() => {
-            const index = result.content.findIndex((part) => part.type === 'text')
-            if (index === -1)
-              return { ...result, content: [{ type: 'text' as const, text: call.notice! }, ...result.content] }
-            const content = [...result.content]
-            const part = content[index] as { type: 'text'; text: string }
-            content[index] = { type: 'text', text: `${call.notice}\n\n${part.text}` }
-            return { ...result, content }
-          })()
-        : result
-    call.settle({ result: prefixed, servedBy: servedBy(call.instance) })
+    call.settle({ result, servedBy: servedBy(call.instance) })
   }
 
-  /** Stop waiting for a call: the agent is answered at once, and its client told if it had it. */
+  /** Stop waiting for a call: the agent is answered at once, and its client told, since its handler may still be running. */
   function cancel(call: Call, reason: StudioCancelReason, result: StudioToolResult): void {
     if (calls.get(call.id) !== call) return
-    // A client that was sent the call is told, now or when it comes back:
-    // its handler may still be running.
-    if (call.sentTo.size > 0) {
-      const frame: StudioCancelFrame = { t: 'cancel', id: call.id, reason }
-      const connection = call.instance.connection
-      if (connection) safeSend(connection, frame)
-      else {
-        call.instance.pendingCancels.push(frame)
-        if (call.instance.pendingCancels.length > MAX_PENDING_CANCELS) call.instance.pendingCancels.shift()
-      }
-    }
+    safeSend(call.instance.connection, { t: 'cancel', id: call.id, reason })
     finish(call, result)
-  }
-
-  function reroute(call: Call): void {
-    const next = route(call.caller, call.toolset, call.tool)
-    if (!next || next.instance === call.instance) {
-      finish(call, unavailable(call.toolset, call.tool))
-      return
-    }
-    keep(next)
-    call.instance = next.instance
-    if (next.notice) call.notice = next.notice
-    // A new client has never seen this id, so it is not a redelivery there.
-    call.sentTo.clear()
-    send(call)
   }
 
   /**
@@ -1020,9 +793,8 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
         result: failure('client_unavailable', copy.server.tools.clientToolRegistry.hasNotBeenOpenedTo(title, wireName)),
       })
     }
-    const routed = route(caller, toolset, tool)
-    if (!routed) return Promise.resolve({ result: unavailable(toolset, tool) })
-    const { instance } = routed
+    const instance = route(caller, toolset, tool)
+    if (!instance) return Promise.resolve({ result: unavailable(toolset, tool) })
     const definition = instance.offers.get(toolset)!
     const spec = definition.tools.get(tool)!
     let running = 0
@@ -1031,7 +803,6 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     if (sentCount(instance) >= STUDIO_TOOL_LIMITS.callsInFlightPerConnection)
       return Promise.resolve(busy(instance.clientName))
     if (!instance.owner && !takeToken(instance.clientId)) return Promise.resolve(busy(instance.clientName))
-    keep(routed)
     const timeoutMs = spec.timeoutMs ?? STUDIO_TOOL_LIMITS.defaultTimeoutMs
     return new Promise<ClientToolCallOutcome>((resolve) => {
       const id = `${callPrefix}-${++sequence}`
@@ -1042,13 +813,8 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
         wireName,
         input: input.args,
         caller,
-        mutates: mutatesOf(definition.builtIn, spec),
         timeoutMs,
         instance,
-        state: 'waiting',
-        sentTo: new Set(),
-        rerouted: false,
-        ...(routed.notice ? { notice: routed.notice } : {}),
         deadline: setTimeout(() => {
           const current = calls.get(id)
           if (!current) return
@@ -1076,8 +842,9 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
           if (current)
             cancel(current, 'interrupted', failure('cancelled', copy.server.tools.clientToolRegistry.cancelled))
         }
+        // Aborted before it was sent: there is nothing for the client to stop.
         if (input.signal.aborted) {
-          abort()
+          finish(entry, failure('cancelled', copy.server.tools.clientToolRegistry.cancelled))
           return
         }
         input.signal.addEventListener('abort', abort, { once: true })
@@ -1150,21 +917,19 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     return count
   }
 
-  /** An agent's gateway connection closed: its calls are cancelled and its own affinities forgotten. */
+  /** An agent's gateway connection closed: its calls are cancelled. */
   function gatewayConnectionClosed(gatewayConnectionId: string): void {
     for (const entry of [...calls.values()])
       if (entry.caller.gatewayConnectionId === gatewayConnectionId)
         cancel(entry, 'agent_gone', failure('cancelled', copy.server.tools.clientToolRegistry.cancelled))
-    const prefix = `g\u0000${gatewayConnectionId}\u0000`
-    for (const key of [...affinities.keys()]) if (key.startsWith(prefix)) affinities.delete(key)
   }
 
-  /** A conversation this client process started: routing prefers it for that conversation. */
-  function noteStarted(connectionId: string, conversation: ConversationRef): void {
-    const instance = connectionOf(connectionId)
-    if (!instance) return
-    startedInstances.set(conversationKey(conversation), instance.key)
-    while (startedInstances.size > 4096) startedInstances.delete(startedInstances.keys().next().value!)
+  /** A client sent a conversation a message: it is that conversation's active client now. */
+  function noteSent(conversation: ConversationRef, sender: ActiveClient): void {
+    const key = conversationKey(conversation)
+    activeClients.delete(key)
+    activeClients.set(key, { clientId: sender.clientId, desktop: sender.desktop })
+    while (activeClients.size > MAX_ACTIVE_CLIENTS) activeClients.delete(activeClients.keys().next().value!)
   }
 
   /** Open one conversation to one app toolset, or close it. Answers the toolsets it is open to. */
@@ -1202,10 +967,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   function forgetClient(clientId: string): string[] {
     for (const instance of [...instances.values()]) {
       if (instance.clientId !== clientId) continue
-      if (instance.graceTimer) clearTimeout(instance.graceTimer)
-      if (instance.staleTimer) clearTimeout(instance.staleTimer)
-      instances.delete(instance.key)
-      if (instance.connection) byConnection.delete(instance.connection.connectionId)
+      instances.delete(instance.connection.connectionId)
       for (const entry of [...calls.values()])
         if (entry.instance === instance)
           finish(
@@ -1216,7 +978,6 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
             ),
           )
     }
-    for (const key of [...departed.keys()]) if (key.startsWith(`${clientId}\u0000`)) departed.delete(key)
     let names: string[] = []
     try {
       names = options.store.forgetClient(clientId)
@@ -1236,7 +997,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
 
   /** Settles once every named toolset has an offer from a connected client, or the wait runs out. */
   function whenOffered(toolsets: readonly string[], timeoutMs: number): Promise<boolean> {
-    const ready = () => toolsets.every((name) => offering(name, false).length > 0)
+    const ready = () => toolsets.every((name) => offering(name).length > 0)
     if (ready()) return Promise.resolve(true)
     return new Promise((resolve) => {
       const started = now()
@@ -1259,13 +1020,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
         'shutting_down',
         failure('client_unavailable', copy.server.tools.clientToolRegistry.buildDogIsShuttingDown),
       )
-    for (const instance of instances.values()) {
-      if (instance.graceTimer) clearTimeout(instance.graceTimer)
-      if (instance.staleTimer) clearTimeout(instance.staleTimer)
-    }
     instances.clear()
-    byConnection.clear()
-    departed.clear()
   }
 
   return {
@@ -1273,14 +1028,13 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     detach,
     offer,
     withdraw,
-    focus,
     reply,
     unreadableReply,
     progress,
     call,
     cancelCallsFor,
     gatewayConnectionClosed,
-    noteStarted,
+    noteSent,
     grant,
     grantsOf: (conversation: ConversationRef) => options.store.grantsOf(conversation),
     forgetClient,
@@ -1318,30 +1072,24 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     pendingCalls: () => calls.size,
     /**
      * The toolsets one paired client's name is bound to, and how each stands
-     * now: offered by a connected process, waiting out a reconnect, or not offered.
+     * now: offered by a connected process, or not offered.
      */
     toolsetsOf(clientId: string): Array<{
       name: string
       title: string
       tools: number
-      state: 'offered' | 'reconnecting' | 'not_offered'
+      state: 'offered' | 'not_offered'
     }> {
       return options.store
         .bindings()
         .filter((binding) => binding.clientId === clientId)
         .map((binding) => {
-          const holders = offering(binding.toolset)
           const definition = definitions.get(binding.toolset)
           return {
             name: binding.toolset,
             title: definition?.title ?? binding.title,
             tools: definition?.tools.size ?? 0,
-            state:
-              holders.length === 0
-                ? ('not_offered' as const)
-                : holders.some((instance) => instance.connection !== null)
-                  ? ('offered' as const)
-                  : ('reconnecting' as const),
+            state: offering(binding.toolset).length ? ('offered' as const) : ('not_offered' as const),
           }
         })
     },

@@ -303,7 +303,7 @@ export function relayShellToolsets(input: {
       const outcome = await input.registry.call({
         caller: {
           // One gateway connection per WSL agent connection, for the Windows
-          // side's affinity and in-flight bounds.
+          // side's in-flight bounds.
           gatewayConnectionId: `${connection.key}:${call.context.connection.workspaceId ?? ''}:${call.context.connection.agentId ?? call.id}`,
           metadata: { ...call.context.connection, kind: call.context.connection.kind },
           ...(call.context.conversation ? { conversation: call.context.conversation } : {}),
