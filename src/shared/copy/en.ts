@@ -2666,6 +2666,9 @@ export const en = {
       codexConversationProvider: {
         allowToContinue: (app: unknown) => `Allow ${app} to continue?`,
         applyTheProposedFileChanges: 'Apply the proposed file changes?',
+        typeIntoTheTerminalRunning: (input: unknown, command: unknown) =>
+          `Type ${input} into the terminal that is running ${command}?`,
+        typeIntoTerminal: (input: unknown, terminal: unknown) => `Type ${input} into terminal ${terminal}?`,
         codexCouldNotListIts: 'Codex could not list its skills.',
         codexConversationWasClosed: 'Codex conversation was closed.',
         codexIsNotLoggedIn: 'Codex is not logged in. Run codex login in a terminal, then retry.',

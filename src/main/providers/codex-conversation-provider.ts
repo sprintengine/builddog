@@ -52,7 +52,7 @@ import {
 } from '../conversation-commands/codex'
 import type { ConversationCommand } from '../../shared/conversation/commands'
 import { CONVERSATION_GOAL_STATUS_WORDS } from '../../shared/conversation/goal'
-import { codexPlanInput, codexTool, codexToolResult } from './codex-items'
+import { codexPlanInput, codexStdinWrite, codexTool, codexToolResult } from './codex-items'
 import { codexMcpEnv, codexMcpServerFields, tomlInlineTable } from '../codex-mcp-overrides'
 import { saveToolResultImages, type SaveToolResultImages } from './tool-result-images'
 import type {
@@ -795,14 +795,30 @@ export function createCodexConversationProvider(
       state.pending.set(requestId, { rpcId, kind: isQuestion ? 'question' : 'tool', questions })
       const raise = (item: RecordValue) => {
         if (state.turn !== turn || !state.pending.has(requestId)) return
-        const mapped = isCommand
+        // Input for a terminal that is already running, rather than a command
+        // to run: the item it names is that terminal's command, when this
+        // turn started it.
+        const stdin =
+          isCommand && params.kind === 'writeStdin'
+            ? (codexStdinWrite(params.command) ?? { terminal: '', input: text(params.command) })
+            : null
+        const terminal = stdin ? text(item.command) : ''
+        const mapped = stdin
           ? {
               // not-copy: the name of a tool, which the chat's rows compare as they do the CLIs' own tool names.
-              name: 'Bash',
+              name: 'WriteStdin',
               kind: 'command',
-              input: { command: params.command ?? item.command, cwd: params.cwd ?? item.cwd },
+              input: { stdin: stdin.input, terminal: terminal || stdin.terminal },
             }
-          : codexTool(item as ThreadItem)
+          : isCommand
+            ? {
+                // not-copy: the name of a tool, which the chat's rows compare as they do the CLIs' own tool names.
+                name: 'Bash',
+                kind: 'command',
+                input: { command: params.command ?? item.command, cwd: params.cwd ?? item.cwd },
+              }
+            : codexTool(item as ThreadItem)
+        const words = copy.main.providers.codexConversationProvider
         emit(state, 'approval_requested', {
           requestId,
           // not-copy: the names of tools, which the chat's rows compare as they do the CLIs' own tool names.
@@ -811,13 +827,19 @@ export function createCodexConversationProvider(
           input: mapped?.input ?? { reason: params.reason },
           toolKind: mapped?.kind ?? 'file_edit',
           cwd: state.input.workspaceRoot,
-          summary:
-            text(params.reason) ||
-            (isCommand
-              ? text(params.command ?? item.command)
-              : isPatch
-                ? copy.main.providers.codexConversationProvider.applyTheProposedFileChanges
-                : text(questions[0]?.question)),
+          summary: stdin
+            ? terminal
+              ? words.typeIntoTheTerminalRunning(JSON.stringify(stdin.input), terminal)
+              : words.typeIntoTerminal(JSON.stringify(stdin.input), stdin.terminal)
+            : text(params.reason) ||
+              (isCommand
+                ? text(params.command ?? item.command)
+                : isPatch
+                  ? words.applyTheProposedFileChanges
+                  : text(questions[0]?.question)),
+          // Codex asks a person, and only a person, to run this one, once: no
+          // permission mode, remembered rule or "always" answers it.
+          ...(isCommand && params.kind === 'humanCommand' ? { mustAsk: true, suppressAlwaysAllowRule: true } : {}),
           ...(isQuestion
             ? {
                 questions: questions.map((question) => ({

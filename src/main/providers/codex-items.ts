@@ -160,6 +160,42 @@ export function codexPlanInput(update: TurnPlanUpdatedNotification): RecordValue
   }
 }
 
+/**
+ * What a `writeStdin` approval would type into a running terminal, and that
+ * terminal's id. Codex sends the request as the shell-quoted words
+ * `write_stdin --session-id <id> <input>`, so the input is read back out of
+ * its quoting. Null for a command of any other shape.
+ */
+export function codexStdinWrite(command: unknown): { terminal: string; input: string } | null {
+  const match = /^write_stdin --session-id (\S+) (.+)$/su.exec(typeof command === 'string' ? command : '')
+  return match ? { terminal: match[1], input: shellWord(match[2]) } : null
+}
+
+// One word as Codex's shell quoting writes it: bare runs, '…' kept as it is,
+// and "…" with a backslash before $, `, " and \. Anything else is left as sent.
+function shellWord(word: string): string {
+  let out = ''
+  for (let index = 0; index < word.length; index += 1) {
+    const char = word[index]
+    if (char === "'") {
+      const end = word.indexOf("'", index + 1)
+      if (end === -1) return word
+      out += word.slice(index + 1, end)
+      index = end
+    } else if (char === '"') {
+      let closed = false
+      for (index += 1; index < word.length && !closed; index += 1) {
+        if (word[index] === '\\' && index + 1 < word.length) out += word[++index]
+        else if (word[index] === '"') closed = true
+        else out += word[index]
+      }
+      if (!closed) return word
+      index -= 1
+    } else out += char
+  }
+  return out
+}
+
 function record(value: unknown): RecordValue {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as RecordValue) : {}
 }
