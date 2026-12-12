@@ -294,6 +294,11 @@ the desktop's in `src/main/automation/desktop-gateway-tools.ts`; mutation classe
 
 **Agent-to-chat tools** (`conversation.send`, `.read`, `.wait`, `.interrupt`): `src/main/automation/conversation-chat-tools.ts`;
 `conversation.create`, `.settle` and the rest in `src/main/automation/conversation-tools.ts`.
+Both `conversation.send` and `conversation.create` take `images`, the paths of pictures on this machine, which
+`src/main/automation/conversation-images.ts` reads. They reach the chat as a person's pictures do: the host's own
+uploads for a chat here, and `uploads.*` on the machine that holds one elsewhere (`stageImages` in
+`src/server/core/studio-gateway.ts`, `environmentImageUploads` in `src/server/core/environment-chat-calls.ts`). A chat
+created on another machine starts without its prompt, which then follows as a send with the pictures.
 Tests: `src/main/automation/conversation-chat-tools.test.ts`, `src/main/automation/conversation-tools.test.ts`.
 
 **Other machines for agents** (`machine.list`): the other machines this computer reaches (paired desktops, SSH

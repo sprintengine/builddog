@@ -24,6 +24,9 @@ import { parseChatAddress } from '../../../packages/studio-protocol/src/environm
 import { launchPermissionCeiling, type AgentPermissionResolver } from './launch-permission-cap'
 import { isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { copy } from '../../shared/copy'
+import type { ConversationImageAttachment } from '../../../packages/conversation-timeline/src/attachments'
+import { readImages } from './conversation-images'
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_TURN } from '../../shared/conversation-attachments'
 
 // One chat's agent driving another chat on this machine: sending it a message,
 // reading what was said in it, waiting on it, and stopping it. The person does
@@ -131,6 +134,17 @@ export type ConversationChatControl = {
     command: ConversationCommand,
     limit?: ConversationPermissionPreset,
   ): Promise<ConversationGatewayCommandResult>
+  /**
+   * Pictures put where the chat lives for its next send, as a person's are:
+   * the ids of the uploads that hold them there, which a `send` names as
+   * `uploadIds` under the same `clientId`. Absent where this process takes
+   * no pictures.
+   */
+  stageImages?(
+    target: ChatTarget,
+    clientId: string,
+    images: ConversationImageAttachment[],
+  ): Promise<{ ok: true; uploadIds: string[] } | { ok: false; code: string; message: string }>
   /** The newest `turns` turns, or the ones that end just before `before`. */
   readPage(
     target: ChatTarget,
@@ -183,6 +197,19 @@ export function chatRefSchema(): Record<string, unknown> {
       type: 'string',
       description: 'A chat on this machine, by its workspace id from workspace.list. Give this or `chat`.',
     },
+  }
+}
+
+/** The schema of the `images` member that both tools take. */
+export function imagesSchema(): Record<string, unknown> {
+  return {
+    type: 'array',
+    maxItems: MAX_ATTACHMENTS_PER_TURN,
+    items: { type: 'string' },
+    description:
+      'Pictures sent with the message: absolute paths of PNG, JPEG, WebP or GIF files on this machine, each at ' +
+      `most ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB, and at most ${MAX_ATTACHMENTS_PER_TURN} of them. They reach ` +
+      'the chat wherever it runs. A chat whose agent cannot see pictures refuses them.',
   }
 }
 
@@ -337,7 +364,8 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         "Send a message to another chat, on this machine or one it reaches, as if it were typed into that chat's composer. " +
         '`mode` "queue" (the default) sends it now when the chat is not in a turn, and otherwise holds it here ' +
         'and sends it the moment the turn ends (kept across a restart). "steer" delivers it into the running ' +
-        "turn where the chat's CLI takes a message mid-turn, and is queued otherwise. A chat at rest is resumed " +
+        "turn where the chat's CLI takes a message mid-turn, and is queued otherwise. `images` sends pictures with " +
+        'the message, by their paths on this machine. A chat at rest is resumed ' +
         'for it, and a chat whose container rests has its container started first. Called by an agent of this app, the message is headed with which chat it came from, and the ' +
         "chat may run no looser than the caller's own permission preset: one that does is refused with " +
         '"permission_escalation". Answers `queued` (held for the turn\'s end) and `sentAt`, which ' +
@@ -348,6 +376,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
           ...targetSchema(),
           message: { type: 'string', description: `The message, at most ${CHAT_SEND_MAX_CHARS} characters.` },
           mode: { type: 'string', enum: ['queue', 'steer'], description: 'How a message to a chat mid-turn goes.' },
+          images: imagesSchema(),
         },
         required: ['message'],
         additionalProperties: false,
@@ -359,6 +388,10 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
           return toolError('invalid_arguments', copy.server.conversationChatTools.messageMustBe1To(CHAT_SEND_MAX_CHARS))
         if (args.mode !== undefined && args.mode !== 'queue' && args.mode !== 'steer')
           return toolError('invalid_arguments', copy.server.conversationChatTools.modeMustBeQueueOr)
+        const read = args.images === undefined ? null : await readImages(args.images)
+        if (read && !read.ok) return toolError('invalid_arguments', read.message)
+        const images = read?.ok ? read.images : []
+        if (images.length && !chats.stageImages) return unavailable()
         const resolved = await resolveTarget(chats, args, { wake: true })
         if (!resolved.ok) return toolError(resolved.code, resolved.message)
         const { target } = resolved
@@ -384,18 +417,26 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         const working = chatStateOf(await chats.session(target))
         const steer = args.mode === 'steer'
         const sentAt = (chats.now ?? Date.now)()
-        const send = (hold: boolean) =>
-          chats.command(
+        const clientId = clientIdOf(context)
+        // The pictures are put there afresh for each try, since a send that
+        // the chat refuses may have spent them.
+        const send = async (hold: boolean): Promise<ConversationGatewayCommandResult> => {
+          const staged = images.length ? await chats.stageImages!(target, clientId, images) : null
+          if (staged && !staged.ok)
+            return { ok: false, code: staged.code as ConversationGatewayCommandResult['code'], message: staged.message }
+          return chats.command(
             target,
-            clientIdOf(context),
+            clientId,
             randomUUID(),
             {
               kind: 'send',
               message,
+              ...(staged?.ok ? { uploadIds: staged.uploadIds } : {}),
               ...(steer ? { steer: true as const } : hold ? { queue: true as const } : {}),
             },
             limit,
           )
+        }
         // A chat free now takes the message at once, as the agent's own (the
         // held queue sends what it holds as the person's words). One in a turn
         // holds it for the turn's end; so does one whose turn began between
