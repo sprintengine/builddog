@@ -976,7 +976,10 @@ His chat is drawn as a text-message thread: the person's messages and his words 
 with none of his steps, his thinking or BuildDog's notes to him, and while he works one line under the last bubble says
 what he is doing now in a dog's words. Each step gets one line from its state's list, chosen by the step's id so that it
 never flickers, and a step that runs for more than 30 seconds switches to a line that says he is still at it (the
-lines are in `copy.panels.agentChat.dogThread`). The cards that he shows the person, decisions and an error that ended his turn still show. The
+lines are in `copy.panels.agentChat.dogThread`). The cards that he shows the person, decisions and an error that ended his turn still show.
+His box is a plain message box, with the "+" and the send alone (owner ruling 2026-12-12): no MCP or Skills button,
+context ring, usage mark or model picker (`AgentChatView.tsx`). His model is set in Settings ▸ Dog, and the "+" menu
+still opens the skills and MCPs card. The
 chat view knows his chat by his mark (`ChatBinding.dog` in `src/renderer/src/components/panels/agentChat/chatBinding.ts`:
 the mark on its agent's record for a chat of the window's own BuildDog, and the mark in its machine's list for a chat
 on a paired machine, `src/renderer/src/components/panels/agentChat/listedChat.ts`), and filters its timeline

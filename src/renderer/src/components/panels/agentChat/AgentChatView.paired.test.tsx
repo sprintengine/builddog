@@ -329,6 +329,7 @@ async function mountRemote({
   restartSession = false,
   knowledgeBase = false,
   knowledgeBaseThere = null,
+  dog = false,
   commands,
   refused,
   worktreeExtensions,
@@ -406,6 +407,8 @@ async function mountRemote({
   knowledgeBaseThere?: { kind: 'folder'; path: string } | null
   /** Why this window's connection to that machine is refused, where it is: it then follows nothing. */
   refused?: StudioError
+  /** The machine lists the chat as Dog's own, by his mark. */
+  dog?: boolean
   /** What the machine lists as the chat's CLI commands. */
   commands?: Parameters<typeof farMethods>[2]
 }) {
@@ -521,9 +524,18 @@ async function mountRemote({
         })),
       }
     : {}
+  const dogAnswers: Record<string, (params: Record<string, unknown>) => unknown> = dog
+    ? {
+        'workspaces.list': () => ({
+          workspaces: [
+            { id: key.workspaceId, name: 'Dog', folderPath: '/Users/dev/.builddog/dog', agents: {}, dog: true },
+          ],
+        }),
+      }
+    : {}
   const studio: PairedStudiosDouble = fakePairedStudios(
     api,
-    { ...answers, 'workspaces.extensions': workspaceExtensions, ...knowledgeAnswers },
+    { ...answers, 'workspaces.extensions': workspaceExtensions, ...knowledgeAnswers, ...dogAnswers },
     {
       capabilities: served({
         conversations: true,
@@ -1315,6 +1327,35 @@ test('a pairing that may only follow has no Skills button', async () => {
   try {
     await settleTurn(chat)
     expect(chat.host.querySelector('[data-chat-skills-button]')).toBeNull()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test.each([false, true])('Dog\'s box is a plain message box, the "+" and the send alone (Dog: %s)', async (dog) => {
+  const chat = await mountRemote({
+    access: 'operate',
+    dog,
+    sendSkills: true,
+    agentReads: allAgentReads,
+    capabilities: ableChat,
+    commands: FAR_SKILLS,
+    extensions: {
+      skills: [],
+      servers: [{ id: 'github', transport: 'http', scope: 'session', status: 'connected', toolCount: 0, tools: [] }],
+    },
+  })
+  try {
+    await settleTurn(chat)
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('usage_updated', { contextWindow: 200_000, contextUsed: 76_000 }) }),
+    )
+    const shown = (selector: string) => chat.host.querySelector(selector) !== null
+    // An ordinary chat has them all, so the same reads finding none in his say something.
+    expect(shown('[data-chat-skills-button]')).toBe(!dog)
+    expect(shown('[data-composer-context]')).toBe(!dog)
+    expect(shown('[aria-label^="Engine:"]')).toBe(!dog)
+    expect(shown('[data-chat-mcp-button]')).toBe(!dog)
   } finally {
     await chat.unmount()
   }
