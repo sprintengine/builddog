@@ -40,9 +40,9 @@
       cam: [600, 360],
     },
     n: {
-      vb: [420, 900], s: 0.56, label: 11.5,
-      pos: { desk: [138, 332], rack: [338, 308], ctrA: [282, 432], ctrB: [92, 490], laptop: [108, 670], browser: [298, 590], phone: [318, 782] },
-      cam: [210, 505],
+      vb: [420, 850], s: 0.56, label: 11.5,
+      pos: { desk: [138, 332], rack: [338, 308], ctrA: [282, 432], ctrB: [92, 490], laptop: [108, 670], browser: [282, 590], phone: [380, 782] },
+      cam: [210, 480],
     },
   }
 
@@ -711,9 +711,10 @@
     return null
   }
 
-  // The paths of the links in each layout, as route() chose them. After a
-  // device moves, delete its layout here, and route() chooses again.
-  const ROUTES = {"w":{"lDD":{"a":{"chip":true},"b":{"port":[146,-100]},"da":[-30,0],"db":[30,0],"hits":0,"cross":0},"lLD":{"a":{"port":[131,-80]},"b":{"chip":true},"da":[44.3,0],"db":[-101.9,101.9],"hits":1,"cross":0,"v":[360,440],"v1":[321.3,440],"v2":[486.1,440]},"lBD":{"a":{"port":[80,-214]},"b":{"chip":true},"da":[0,-56.9],"db":[35.6,35.6],"hits":0,"cross":0,"v":[760,320],"v1":[761.1,369.8],"v2":[759,275.9]},"lPD":{"a":{"port":[-39,-110]},"b":{"chip":true},"da":[-44.7,0],"db":[87.9,-87.9],"hits":0,"cross":0,"v":[800,520],"v1":[800,559.1],"v2":[800,411.2]},"lLB":{"a":{"port":[90,-168]},"b":{"chip":true},"da":[0,-115.8],"db":[115.8,0],"hits":0,"cross":0},"lLR":{"a":{"port":[-90,-168]},"b":{"chip":true},"da":[0,-63.5],"db":[-350.3,0],"hits":0,"cross":0,"v":[40,320],"v1":[40,375.6],"v2":[40,13.5]},"lRA":{"a":{"chip":true},"b":{"chip":true},"da":[103.7,0],"db":[0,-103.7],"hits":0,"cross":0},"lPR":{"a":{"port":[39,-110]},"b":{"chip":true},"da":[211.7,0],"db":[149.7,-149.7],"hits":0,"cross":0},"lBR":{"a":{"port":[118,-140]},"b":{"chip":true},"da":[156.9,0],"db":[-25.6,25.6],"hits":0,"cross":1,"v":[800,120],"v1":[745,245.8],"v2":[812.7,90.9]}},"n":{"lDD":{"a":{"chip":true},"b":{"port":[146,-100]},"da":[-18,0],"db":[18,0],"hits":0,"cross":0},"lLD":{"a":{"port":[131,-80]},"b":{"chip":true},"da":[68.1,0],"db":[-145.7,145.7],"hits":0,"cross":0,"v":[216,792],"v1":[216,851.6],"v2":[216,611.7]},"lBD":{"a":{"port":[80,-214]},"b":{"chip":true},"da":[0,-29.8],"db":[0,-73.7],"hits":1,"cross":0,"v":[384,408],"v1":[410.1,408],"v2":[319.6,408]},"lPD":{"a":{"port":[-39,-110]},"b":{"chip":true},"da":[-40.3,0],"db":[-152.1,152.1],"hits":0,"cross":0,"v":[264,816],"v1":[264,851.3],"v2":[264,627.7]},"lLB":{"a":{"port":[90,-168]},"b":{"chip":true},"da":[0,-29],"db":[39.9,0],"hits":0,"cross":0,"v":[168,504],"v1":[168,529.4],"v2":[168,469]},"lLR":{"a":{"port":[-90,-168]},"b":{"chip":true},"da":[0,-174.6],"db":[-90.9,0],"hits":0,"cross":0,"v":[120,144],"v1":[-32.7,144],"v2":[199.6,144]},"lRA":{"a":{"chip":true},"b":{"chip":true},"da":[66,-66],"db":[-29.3,-29.3],"hits":0,"cross":0,"v":[384,408],"v1":[407.4,329.8],"v2":[373.6,442.7]},"lPR":{"a":{"port":[0,-174]},"b":{"chip":true},"da":[0,-89.4],"db":[87.3,-87.3],"hits":0,"cross":0,"v":[408,480],"v1":[408,558.2],"v2":[408,372]},"lBR":{"a":{"port":[80,-214]},"b":{"chip":true},"da":[0,-26.7],"db":[80.6,-80.6],"hits":0,"cross":0,"v":[408,456],"v1":[408,479.4],"v2":[408,356.2]}}}
+  // The paths of the links in the wide layout, as route() chose them. After
+  // a device moves, delete the layout here, and route() chooses again. The
+  // tall layout has no entry, because its plain curves are quick to choose.
+  const ROUTES = {"w":{"lDD":{"a":{"chip":true},"b":{"port":[146,-100]},"da":[-30,0],"db":[30,0],"hits":0,"cross":0},"lLD":{"a":{"port":[131,-80]},"b":{"chip":true},"da":[44.3,0],"db":[-101.9,101.9],"hits":1,"cross":0,"v":[360,440],"v1":[321.3,440],"v2":[486.1,440]},"lBD":{"a":{"port":[80,-214]},"b":{"chip":true},"da":[0,-56.9],"db":[35.6,35.6],"hits":0,"cross":0,"v":[760,320],"v1":[761.1,369.8],"v2":[759,275.9]},"lPD":{"a":{"port":[-39,-110]},"b":{"chip":true},"da":[-44.7,0],"db":[87.9,-87.9],"hits":0,"cross":0,"v":[800,520],"v1":[800,559.1],"v2":[800,411.2]},"lLB":{"a":{"port":[90,-168]},"b":{"chip":true},"da":[0,-115.8],"db":[115.8,0],"hits":0,"cross":0},"lLR":{"a":{"port":[-90,-168]},"b":{"chip":true},"da":[0,-63.5],"db":[-350.3,0],"hits":0,"cross":0,"v":[40,320],"v1":[40,375.6],"v2":[40,13.5]},"lRA":{"a":{"chip":true},"b":{"chip":true},"da":[103.7,0],"db":[0,-103.7],"hits":0,"cross":0},"lPR":{"a":{"port":[39,-110]},"b":{"chip":true},"da":[211.7,0],"db":[149.7,-149.7],"hits":0,"cross":0},"lBR":{"a":{"port":[118,-140]},"b":{"chip":true},"da":[156.9,0],"db":[-25.6,25.6],"hits":0,"cross":1,"v":[800,120],"v1":[745,245.8],"v2":[812.7,90.9]}}}
 
   // Building the drawing for a layout, and drawing a state into it.
   let L, R // the layout, and the references into the drawing
@@ -863,8 +864,12 @@
   // slow, so its result is kept in ROUTES and the page uses that. When a
   // layout is missing from ROUTES, the search runs as the page loads and
   // prints what it chose, to be saved in ROUTES.
+  // In the tall layout the devices stand close together, and a bend would
+  // send a link the long way round. There each link is a plain curve with
+  // no waypoint, which leaves each end heading toward the other, and the
+  // search is quick enough to run as the page loads.
   function route() {
-    const mode = L === LAYOUTS.n ? 'n' : 'w'
+    const mode = L === LAYOUTS.n ? 'n' : 'w', plain = mode === 'n'
     if (ROUTES[mode]) { R.route = ROUTES[mode]; return }
     const S = base(L)
     allOn(S)
@@ -909,12 +914,13 @@
       return { hits, len }
     }
     const step = 40 * k, vias = [null]
-    for (let x = step; x < W; x += step) for (let y = step; y < H; y += step) vias.push([x, y])
+    if (!plain) for (let x = step; x < W; x += step) for (let y = step; y < H; y += step) vias.push([x, y])
     const done = {}
     const pick = (l) => {
       const [a, b] = ENDS[l], pool = []
       for (const ea of ends(a)) for (const eb of ends(b)) {
         const A = ea.p, D = eb.p, direct = Math.hypot(D[0] - A[0], D[1] - A[1])
+        if (plain && (ea.dir[0] * (D[0] - A[0]) + ea.dir[1] * (D[1] - A[1]) < 0.2 * direct || eb.dir[0] * (A[0] - D[0]) + eb.dir[1] * (A[1] - D[1]) < 0.2 * direct)) continue
         for (const v of vias) {
           if (v && Math.hypot(v[0] - A[0], v[1] - A[1]) + Math.hypot(D[0] - v[0], D[1] - v[1]) > direct * 1.9 + 60 * k) continue
           const span1 = v ? Math.hypot(v[0] - A[0], v[1] - A[1]) : direct, span2 = v ? Math.hypot(D[0] - v[0], D[1] - v[1]) : direct
@@ -951,9 +957,9 @@
       return out
     }
     const order = ['lDD', 'lLD', 'lBD', 'lPD', 'lLB', 'lLR', 'lRA', 'lPR', 'lBR']
-    for (let pass = 0; pass < 2; pass++) for (const l of order) { delete done[l]; done[l] = pick(l) }
+    for (let pass = 0; pass < (plain ? 1 : 2); pass++) for (const l of order) { delete done[l]; done[l] = pick(l) }
     R.route = done
-    console.info(`ROUTES.${mode} =`, JSON.stringify(done, (k, v) => (k === 'pts' ? undefined : v)))
+    if (!plain) console.info(`ROUTES.${mode} =`, JSON.stringify(done, (k, v) => (k === 'pts' ? undefined : v)))
     return done
   }
   // The point where a link joins one of its ends, as the drawing moves.
