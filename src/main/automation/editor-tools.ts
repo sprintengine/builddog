@@ -300,7 +300,13 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       out.push({
         location,
         resolved: resolved.value,
-        entry: { ...base, status: 'opened' as const, reason: null, lineCount: verdict.lineCount, view: 'file' as const },
+        entry: {
+          ...base,
+          status: 'opened' as const,
+          reason: null,
+          lineCount: verdict.lineCount,
+          view: 'file' as const,
+        },
         target,
       })
     }
