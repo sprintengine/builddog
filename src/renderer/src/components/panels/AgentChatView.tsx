@@ -120,6 +120,7 @@ import {
   LOST_REQUEST,
   sendRecoveringSession,
   sessionWasLost,
+  settleLostSession,
   steerRecoveringSession,
   turnWasLost,
 } from './agentChat/sessionRecovery'
@@ -1195,21 +1196,23 @@ function ConversationChatBodyAt({
   }, [events, userTurns])
   // The last sequence number in the log as this view holds it, and the one at
   // which the view found its session lost (a server restart took it). A turn
-  // still shown as running then runs nowhere, so it does not hold the queue.
+  // still shown as running then runs nowhere, and a request still open there
+  // waits for nothing, so neither holds the composer or the queue.
   const lastEventSeq = events.findLast((event) => event.seq !== undefined)?.seq ?? 0
   const lastEventSeqRef = useRef(lastEventSeq)
   lastEventSeqRef.current = lastEventSeq
   const [lostThroughSeq, setLostThroughSeq] = useState<number | null>(null)
-  const lostTurn = syncedProjection.activeTurn && turnWasLost(lostThroughSeq, lastEventSeq)
+  const lostTurn =
+    (syncedProjection.activeTurn || syncedProjection.awaitingApproval) && turnWasLost(lostThroughSeq, lastEventSeq)
   const projection = useMemo(
-    () => (lostTurn ? { ...syncedProjection, activeTurn: false } : syncedProjection),
+    () => (lostTurn ? settleLostSession(syncedProjection) : syncedProjection),
     [syncedProjection, lostTurn],
   )
   // The transcript's shape — its turns, requests and messages — without the
   // words streaming into the latest reply. What is derived from the shape is
   // computed when it changes, not on every token.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const shapeEntries = useMemo(() => projection.entries, [structureRevision])
+  const shapeEntries = useMemo(() => projection.entries, [structureRevision, lostTurn])
   const shape = useMemo(() => transcriptShape(shapeEntries), [shapeEntries])
 
   // A sent picture's bytes stay with the local turn only until the transcript

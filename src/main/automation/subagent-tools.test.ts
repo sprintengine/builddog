@@ -368,8 +368,9 @@ test('cancel stops a working sub-agent and leaves a finished one as it is', asyn
   assert.deepEqual(h.stops, [subagentId])
   done = true
   const after = await h.call('subagent.cancel', { subagentId, reason: 'Not needed' })
+  // It keeps its status. The stop is still asked for, so that any background work it left running ends.
   assert.equal(body(after).status, 'completed')
-  assert.equal(h.stops.length, 1)
+  assert.deepEqual(h.stops, [subagentId, subagentId])
 })
 
 test("the tools are for this machine's chats alone, and a person who asks to be asked sees every start", () => {

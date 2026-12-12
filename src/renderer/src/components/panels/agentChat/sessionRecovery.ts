@@ -1,5 +1,6 @@
 import { CONVERSATION_SESSION_NOT_FOUND } from '../../../../../shared/conversation-runtime'
 import { copy } from '../../../../../shared/copy'
+import type { ConversationProjection } from './conversationProjection'
 
 // A chat view keeps its session's id for as long as it is mounted, but the
 // session can go while the view holds it: the server that held it restarted
@@ -90,4 +91,20 @@ export async function steerRecoveringSession<R extends ActionResult>(input: {
  */
 export function turnWasLost(lostThroughSeq: number | null, lastSeq: number): boolean {
   return lostThroughSeq !== null && lastSeq <= lostThroughSeq
+}
+
+/**
+ * The chat as it reads once its session is found lost: nothing runs there
+ * any more, and nothing waits for an answer. A request still open is shown
+ * as cancelled, so neither it nor the turn holds the composer or the queue.
+ */
+export function settleLostSession(projection: ConversationProjection): ConversationProjection {
+  return {
+    ...projection,
+    activeTurn: false,
+    awaitingApproval: false,
+    entries: projection.entries.map((entry) =>
+      entry.kind === 'approval' && entry.status === 'pending' ? { ...entry, status: 'cancelled' as const } : entry,
+    ),
+  }
 }

@@ -1,6 +1,13 @@
 import { expect, test } from 'vitest'
 
-import { sendRecoveringSession, sessionWasLost, steerRecoveringSession, turnWasLost } from './sessionRecovery'
+import type { ConversationProjection } from './conversationProjection'
+import {
+  sendRecoveringSession,
+  sessionWasLost,
+  settleLostSession,
+  steerRecoveringSession,
+  turnWasLost,
+} from './sessionRecovery'
 
 type SendResult = { ok: true } | { ok: false; message: string; code?: string }
 
@@ -128,4 +135,18 @@ test('a turn shown as running on a lost session holds nothing until the log move
   expect(turnWasLost(40, 40)).toBe(true)
   // The next session wrote to the log: what it says about the turn stands again.
   expect(turnWasLost(40, 41)).toBe(false)
+})
+
+test('a request left open on a lost session no longer holds the chat, and reads as cancelled', () => {
+  const pending = { kind: 'approval', requestId: 'req-1', status: 'pending' }
+  const answered = { kind: 'approval', requestId: 'req-0', status: 'approved' }
+  const lostChat = {
+    activeTurn: true,
+    awaitingApproval: true,
+    entries: [answered, pending],
+  } as unknown as ConversationProjection
+  const settled = settleLostSession(lostChat)
+  expect(settled.activeTurn).toBe(false)
+  expect(settled.awaitingApproval).toBe(false)
+  expect(settled.entries).toEqual([answered, { ...pending, status: 'cancelled' }])
 })
