@@ -3333,6 +3333,10 @@ export function mapSdkMessage(
     // cleared at every result.
     refusalFallbackNoted?: boolean
     refusalExplanation?: string
+    // The main chain's latest reply was cut off part way (`aborted` on its
+    // assistant message: a broken stream), so the turn's end says that it
+    // was. Cleared at every result.
+    replyCutOff?: boolean
   },
   message: Record<string, unknown>,
   // exchangeContinues: a `result` that answers only part of what the child was
@@ -3675,6 +3679,7 @@ export function mapSdkMessage(
         (state.streamedText === true &&
           (messageId === undefined || !state.streamedTextMessageId || state.streamedTextMessageId === messageId))
       if (!parentToolUseId) state.streamedText = false
+      if (!parentToolUseId && !madeUp) state.replyCutOff = message.aborted === true
       for (const rawBlock of content) {
         const block = asRecord(rawBlock)
         if (
@@ -3886,6 +3891,8 @@ export function mapSdkMessage(
       const refusalExplanation = state.refusalExplanation
       state.refusalExplanation = undefined
       state.refusalFallbackNoted = false
+      const replyCutOff = state.replyCutOff === true
+      state.replyCutOff = false
       const refusals = [...(state.usageRefusals?.values() ?? [])]
       const heardRefusal = refusals.length > 0 || state.assistantRateLimited === true
       const authFailed = state.assistantAuthFailed === true
@@ -4045,6 +4052,8 @@ export function mapSdkMessage(
           eventFor(state, 'turn_completed', {
             turnId,
             ...(text !== undefined ? { text } : {}),
+            // A reply the connection cut off part way reads as one, not as whole.
+            ...(replyCutOff ? { cutOff: true } : {}),
             ...(turnUsage ? { usage: turnUsage } : {}),
             ...(costUsd !== undefined ? { costUsd } : {}),
             ...(typeof message.duration_ms === 'number' ? { durationMs: message.duration_ms } : {}),

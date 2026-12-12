@@ -94,3 +94,36 @@ test('a stopped exchange’s usage is not carried into the next turn', () => {
     outputTokens: 2,
   })
 })
+
+const reply = (text: string, extra: Record<string, unknown> = {}) => ({
+  type: 'assistant',
+  parent_tool_use_id: null,
+  uuid: `a-${text.length}`,
+  message: { id: `msg-${text.length}`, content: [{ type: 'text', text }] },
+  ...extra,
+})
+
+test('a reply the connection cut off part way says so on turn_completed', () => {
+  const state = mapperState()
+  mapSdkMessage(state, reply('The migration adds two col', { aborted: true }))
+  const events = mapSdkMessage(state, result({ result: 'The migration adds two col' }))
+  expect(events.find((event) => event.type === 'turn_completed')?.payload?.cutOff).toBe(true)
+
+  // The next turn's whole reply is not marked.
+  const next = mapSdkMessage(state, result({ result: 'Done.' }))
+  expect(next.find((event) => event.type === 'turn_completed')?.payload?.cutOff).toBeUndefined()
+})
+
+test('a cut-off attempt that a whole reply followed, or an agent’s cut-off words, leave the turn unmarked', () => {
+  const state = mapperState()
+  mapSdkMessage(state, reply('The migration adds', { aborted: true }))
+  mapSdkMessage(state, reply('The migration adds two columns.'))
+  expect(
+    mapSdkMessage(state, result({})).find((event) => event.type === 'turn_completed')?.payload?.cutOff,
+  ).toBeUndefined()
+
+  mapSdkMessage(state, reply('Looking at the sch', { aborted: true, parent_tool_use_id: 'toolu_agent' }))
+  expect(
+    mapSdkMessage(state, result({})).find((event) => event.type === 'turn_completed')?.payload?.cutOff,
+  ).toBeUndefined()
+})

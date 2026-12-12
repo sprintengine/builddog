@@ -27,6 +27,10 @@ calls go, for every machine): `src/renderer/src/components/panels/agentChat/conv
 and `studioChat.ts`. Wire: `conversation.*`, `session.*` (`packages/studio-protocol/src/chat.ts`).
 Doc: `docs/conversations.md`. Tests: `src/main/conversation-runtime.test.ts`,
 `packages/conversation-timeline/test/`, `src/seams/studioRpcSeam.test.ts`.
+A reply that the connection cut off part way wears the mark that a stopped turn has: Claude Code's `aborted`
+assistant message becomes `cutOff` on `turn_completed` (`claude-agent-provider.ts`), which the projection keeps on
+the turn and the phone's rows draw as a line under the reply (`conversationRows.ts`). Tests:
+`packages/conversation-timeline/test/cutOffReply.test.ts`, `src/main/providers/claude-agent-provider-turn-end.test.ts`.
 
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
 `composerControls.tsx`, `composerContextPicker.tsx`; the slash commands in `src/main/conversation-commands/`.

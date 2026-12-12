@@ -100,7 +100,8 @@ function DogReply({ row, chrome }: { row: AssistantRow; chrome: TimelineChrome }
           <ConversationMarkdown text={entry.text} streaming={entry.status === 'streaming'} />
         </div>
       ) : null}
-      {entry.status === 'interrupted' ? (
+      {/* A reply the connection cut off part way wears the same mark. */}
+      {entry.status === 'interrupted' || entry.cutOff ? (
         <span data-copy-exclude="" className="text-micro text-[color:var(--text-subtle)]">
           {appCopy.panels.agentChat.timelineRows.interrupted}
         </span>

@@ -113,6 +113,22 @@ test('opened reasoning reads as markdown, not as its raw marks', async () => {
   expect(body.textContent).not.toContain('**')
 })
 
+test('a reply the connection cut off wears the mark a stopped turn has, and a whole one does not', async () => {
+  const cut = await mount(
+    <AssistantTurnBlock
+      entry={assistant({ text: 'The migration adds two col', cutOff: true })}
+      tools={[]}
+      decisions={[]}
+      chrome={chrome}
+    />,
+  )
+  expect(cut.textContent).toContain('Interrupted')
+  await act(async () =>
+    root!.render(<AssistantTurnBlock entry={assistant()} tools={[]} decisions={[]} chrome={chrome} />),
+  )
+  expect(cut.textContent).not.toContain('Interrupted')
+})
+
 // What a rich write's HTML would paste as, without the charset line.
 const pastedText = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
 
