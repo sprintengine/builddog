@@ -103,20 +103,19 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 
   <section class="arch" id="how">
     <div class="wrap">
-      <h2 class="reveal">Extensions run on the server and send their screens back as A2UI data.</h2>
-      <p class="ar-lede reveal">So every device can show your extensions: the Mac and Windows apps, your phone and the browser. You build an extension’s screens from the components in our SDK.</p>
+      <h2 class="reveal">BuildDog architecture</h2>
     </div>
-    <div class="ar-stage"><div class="ar-fit"><div class="ar" id="arch" aria-hidden="true"></div></div></div>
+    <div class="ar-stage-wrap">
+      <div class="ar-stage">
+        <svg aria-hidden="true"></svg>
+        <div class="ar-overlay" aria-hidden="true">
+          <div class="ar-bub"><img src="brand/hound-color.svg" alt="" /><p></p></div>
+        </div>
+      </div>
+    </div>
     <div class="ar-cap"><div class="wrap">
-      <ol class="ar-steps">
-        <li>A BuildDog server runs on each machine that you choose: a Linux box, a container on it, a cloud machine or your Mac.</li>
-        <li>You use the servers from the Mac app, the Windows app, your phone or a browser.</li>
-        <li>Each client connects to each server over SSH or Tailscale.</li>
-        <li>An extension is code that runs on the server. It describes its panel as A2UI data, which is plain JSON.</li>
-        <li>The server sends that data to every client, and each client draws the panel inside the app with its own controls.</li>
-        <li>When you drag a card on your phone, the phone tells the server, and the server moves the card on every device.</li>
-      </ol>
-      <div class="ar-bar"></div>
+      <div class="ar-dots"></div>
+      <ul class="ar-lines"></ul>
     </div></div>
   </section>
 
