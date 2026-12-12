@@ -46,6 +46,10 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'server.info': ANY,
   'server.ping': ANY,
   'update.status': ANY,
+  // The places that the owner's machines share: any grant may ask, and only
+  // the owner's own device (`machine:operate`) is told. Any other is answered
+  // with an empty list.
+  'places.list': ANY,
 
   // Chat list, following a chat, its changes, side reads, search, approval rules.
   'conversation.list': CHAT_READ,
@@ -307,6 +311,7 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'agentSync.compare': 'this machine’s own file beside another machine’s, for the person deciding here',
   'agentSync.apply': 'writes an agent’s instructions file on this machine: only this machine applies an update',
   'agentSync.changed': 'the push of the same state, for this machine’s own Settings',
+  'places.changed': 'every place that the owner’s machines know, pushed to the owner’s own devices only',
 }
 
 /**
@@ -906,8 +911,11 @@ test('a read-only device follows chats and reads workspaces, and drives, starts 
   assert.ok(reach.methods.includes('workspaces.list'))
 })
 
-test('a device paired with nothing reaches only the connection and the update status', () => {
-  assert.deepEqual(reachOf(grantOf([])), { methods: ['server.info', 'server.ping', 'update.status'], topics: [] })
+test('a device paired with nothing reaches only the connection, the update status and an empty list of places', () => {
+  assert.deepEqual(reachOf(grantOf([])), {
+    methods: ['places.list', 'server.info', 'server.ping', 'update.status'],
+    topics: [],
+  })
 })
 
 test('a revoked device holds no grant at all, and so reaches nothing', () => {

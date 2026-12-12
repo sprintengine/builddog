@@ -46,8 +46,7 @@ function peersAnswering(
   return {
     asked,
     reach: (id) => reached?.(id),
-    list: () =>
-      Object.keys(scopes).map((id): SharedPlacesPeer => ({ id, machineName: id, scopes: scopes[id]! })),
+    list: () => Object.keys(scopes).map((id): SharedPlacesPeer => ({ id, machineName: id, scopes: scopes[id]! })),
     async ask(id, work) {
       asked.push(id)
       return work({

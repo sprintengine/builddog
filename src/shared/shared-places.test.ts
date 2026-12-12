@@ -114,5 +114,10 @@ test('a forgotten place is hidden, and shows again once it is added again', () =
   )
   // The owner removed it and later added it again: its entry is newer than the record.
   const addedAgain = mergeSharedPlaces(forgotten, deskList(900, [sshBox, { ...container, addedAt: 800 }]))
-  assert.deepEqual(sharedPlacesOf(addedAgain).map((place) => place.id).sort(), [BUILD_BOX, CONTAINER].sort())
+  assert.deepEqual(
+    sharedPlacesOf(addedAgain)
+      .map((place) => place.id)
+      .sort(),
+    [BUILD_BOX, CONTAINER].sort(),
+  )
 })

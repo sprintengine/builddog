@@ -4,6 +4,7 @@ import type { StudioDog } from '../../server/core/studio-dog'
 import type { FileViews } from '../../server/file-views/file-views'
 import type { AgentSurfaces } from '../../server/agent-surfaces/agent-surfaces'
 import type { AgentSyncService } from '../../server/agent-sync/agent-sync-service'
+import type { SharedPlacesService } from '../../server/places/shared-places-service'
 import type { StudioEditorSaveHooks } from '../../server/rpc/studio-file-system'
 import type { Duplex } from 'node:stream'
 import type { DistributionTerminalHost } from '../../server/wsl/distribution-terminal-host'
@@ -286,6 +287,8 @@ export type StudioRpcServiceOptions = {
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
   /** Sync of the agents' instructions with the paired machines (`agent-sync`): a desktop's. */
   agentSync?: AgentSyncService
+  /** The shared list of places (`shared-places`): a desktop's. */
+  sharedPlaces?: SharedPlacesService
   /** The machine's boards, for another device (`canvas-boards`): where the canvas service runs in this process. */
   canvas?: StudioCanvasDomain
   /** How this Studio is updated (`update.*`); by hand when not given. */
@@ -602,6 +605,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.dog ? { dog: options.dog } : {}),
       ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
       ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+      ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
       ...(options.canvas ? { canvas: options.canvas } : {}),
       ...(options.updates ? { updates: options.updates } : {}),
       ...(options.modules ? { modules: options.modules } : {}),
@@ -641,6 +645,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       await starting
       // Sync of the agents' instructions stops asking the paired machines with the server that answers for it.
       options.agentSync?.stop()
+      options.sharedPlaces?.stop()
       await server?.stop()
       await windows?.stop()
     },
