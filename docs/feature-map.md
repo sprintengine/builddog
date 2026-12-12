@@ -1132,8 +1132,11 @@ list in `src/renderer/src/components/settings/CliModelList.tsx`. Wire: `cliModel
 `codexTurnFailure`, `src/main/providers/agent-failure-error.ts`); what each means to a person in
 `packages/conversation-timeline/src/agentFailure.ts`, drawn by the desktop's turn card (`TurnErrorBlock` in
 `src/renderer/src/components/panels/agentChat/timelineRows.tsx`) and the phone's
-(`mobile/src/features/conversations/conversationParts.tsx`). Tests:
-`packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`.
+(`mobile/src/features/conversations/conversationParts.tsx`). An ACP agent that reports, when asked for its
+auth status, that it is signed out fails its chat's start with the same sign-in failure, before a session opens
+(`src/main/providers/acp-conversation-provider.ts`). Tests:
+`packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`,
+`src/main/providers/acp-conversation-provider.test.ts`.
 
 **Extensions page** (the rail's Extensions glyph: one page in the main area, beside the chats, with five filters, a
 search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Retry, and

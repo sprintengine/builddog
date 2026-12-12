@@ -722,6 +722,7 @@ function acpConnection(sdk: AcpSdk, handlers: AcpClientHandlers, stream: Stream)
   return {
     initialize: (params: InitializeRequest) => agent.request(methods.initialize, params),
     authenticate: (params: { methodId: string }) => agent.request(methods.authenticate, params),
+    authStatus: () => agent.request(methods.auth.status, {}),
     newSession: (params: NewSessionRequest) => agent.request(methods.session.new, params),
     loadSession: (params: LoadSessionRequest) => agent.request(methods.session.load, params),
     forkSession: (params: ForkSessionRequest) => agent.request(methods.session.fork, params),
@@ -1699,6 +1700,15 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         }
         if (profile.authenticate && hello.authMethods?.some((method) => method.id === profile.authenticate))
           await connection.authenticate({ methodId: profile.authenticate })
+        // An agent that can say whether it is signed in is asked before a
+        // session opens, so a signed-out one fails here with how to sign in
+        // (the hint added below) rather than part way into the first turn.
+        // Any other state, or no answer, goes on as before.
+        if (hello.agentCapabilities?.auth?.status) {
+          const status = await connection.authStatus().catch(() => null)
+          if (status?.state === 'unauthenticated')
+            throw new Error(copy.server.acpConversationProvider.isNotSignedIn(profile.displayName))
+        }
         // Replayed history is suppressed while loading. The flag must drop on
         // every exit, or the failure this startup reports is suppressed too
         // and the turn that triggered a reload never receives a terminal event.

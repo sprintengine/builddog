@@ -37,6 +37,7 @@ import type { ConversationCommandCatalog } from '../../shared/conversation/comma
 import { conversationCommandsFor, onConversationCommandsChanged } from '../conversation-commands/registry'
 import { projectConversation } from '../../../packages/conversation-timeline/src/conversationProjection'
 import { deriveTodoProgress } from '../../../packages/conversation-timeline/src/todoProgress'
+import { inferAgentFailure } from '../../../packages/conversation-timeline/src/agentFailure'
 
 // A separate process speaks JSON-RPC over real stdio, including agent-to-client
 // permission and file requests. No installed CLI or network is needed in CI.
@@ -53,10 +54,12 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(m.method==='initialize'){require('node:fs').writeFileSync('client-capabilities.json',JSON.stringify(p.clientCapabilities))}
  // AGY_VERSION: the version Antigravity's handshake names itself with; AGY_VERSION_RAW: the whole string, in any form.
  if(m.method==='initialize'&&(process.env.AGY_VERSION||process.env.AGY_VERSION_RAW))return result(m.id,{protocolVersion:1,agentInfo:{name:'Antigravity ACP Server',version:process.env.AGY_VERSION_RAW??'agy_acp_server_'+process.env.AGY_VERSION},agentCapabilities:{loadSession:true},authMethods:[]});
- if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.DELETES?{delete:{}}:{})}},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
+ if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.DELETES?{delete:{}}:{})},...(process.env.AUTH_STATUS?{auth:{status:{}}}:{})},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
  if(m.method==='session/load'&&p.sessionId==='gone')return send({id:m.id,error:{code:-32002,message:'Resource not found'}});
  if(m.method==='session/load'&&require('node:fs').existsSync('busy-session'))return send({id:m.id,error:{code:-32603,message:'Internal error',data:{details:'rate limit reached'}}});
  if((m.method==='session/new'||m.method==='session/load')&&require('node:fs').existsSync('fail-session'))return send({id:m.id,error:{code:-32603,message:'session store unavailable'}});
+ // AUTH_STATUS: the state the agent reports when asked whether it is signed in.
+ if(m.method==='auth/status')return result(m.id,{state:process.env.AUTH_STATUS});
  // AUTH_REQUIRED: as Antigravity answers every request before it is signed in.
  if(process.env.AUTH_REQUIRED&&m.method.startsWith('session/'))return send({id:m.id,error:{code:-32000,message:'Authentication required'}});
  // AGY_MODELS: a session with a model option and, beside it, a separate thinking level option. The ids are stand-ins, not Antigravity's own.
@@ -1364,6 +1367,28 @@ test("an Antigravity chat that is not signed in fails at once with the agent's o
   const pending = presetFixture('antigravity-agent', 'none', { AUTH_REQUIRED: '1' })
   await expect(pending).rejects.toThrow('Authentication required')
   await expect(pending).rejects.toThrow('agy acp --login')
+})
+
+test('an ACP agent that says it is signed out fails at the start with how to sign in, before a session opens', async () => {
+  const pending = fixture(false, undefined, { AUTH_STATUS: 'unauthenticated' })
+  await expect(pending).rejects.toThrow('Test agent is not signed in. Configure test agent.')
+  // A shipped agent's words read as a sign-in failure, so the turn card offers its sign-in.
+  const cursor = await presetFixture('cursor-agent', 'none', { AUTH_STATUS: 'unauthenticated' }).catch(
+    (error: Error) => error,
+  )
+  expect(inferAgentFailure((cursor as Error).message, undefined).kind).toBe('auth_expired')
+  // Signed in, or a state the protocol may add later, starts as before.
+  for (const state of ['authenticated', 'not_required', 'unknown', 'expired']) {
+    const f = await fixture(false, undefined, { AUTH_STATUS: state })
+    try {
+      expect(
+        f.started.map((event) => event.type),
+        state,
+      ).toEqual(['session_started'])
+    } finally {
+      await f.cleanup()
+    }
+  }
 })
 
 test('ACP gives OpenCode bypass as an allow-everything permission rule, and none leaves its config alone', async () => {
