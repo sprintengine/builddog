@@ -34,6 +34,8 @@ export const AGENT_FAILURE_KINDS = [
   'overloaded',
   /** The conversation no longer fits the model's context window. */
   'context_full',
+  /** The model the chat asked for does not exist, or the account cannot use it. */
+  'model_unavailable',
   /** The chat's worktree could not be made. */
   'worktree_failed',
   /** The system refused the CLI a folder (macOS Files and Folders). */

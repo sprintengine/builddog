@@ -52,6 +52,29 @@ test("Codex's codexErrorInfo becomes a kind, the objects among them too", () => 
   assert.equal(codexTurnFailure(undefined, true)?.kind, 'usage_limit', 'a limit heard earlier in the turn counts')
 })
 
+test("Codex's spending caps, policy refusals and missing models become kinds a person can act on", () => {
+  const kinds = {
+    apiKeySpendLimitExceeded: 'access_refused',
+    projectSpendLimitExceeded: 'access_refused',
+    organizationSpendLimitExceeded: 'access_refused',
+    sessionBudgetExceeded: 'access_refused',
+    cyberPolicy: 'access_refused',
+    bioPolicy: 'access_refused',
+    misalignmentPolicyViolation: 'access_refused',
+    inferenceHookDenied: 'access_refused',
+    modelNotFound: 'model_unavailable',
+    flexUnavailable: 'overloaded',
+    policyCapacityUnavailable: 'overloaded',
+  }
+  for (const [code, kind] of Object.entries(kinds))
+    assert.equal(codexTurnFailure({ codexErrorInfo: code })?.kind, kind, code)
+  assert.equal(codexTurnFailure({ codexErrorInfo: 'flexUnavailable' })?.retryable, true)
+  assert.equal(codexTurnFailure({ codexErrorInfo: 'cyberPolicy' })?.retryable, false)
+  // Too many denied steps ends the turn, but no kind names its next step: the
+  // words stay the detail.
+  assert.equal(codexTurnFailure({ codexErrorInfo: 'tooManyDenials' }), null)
+})
+
 test('an error that knows its kind hands it to the catch that reports it', () => {
   const error = new AgentFailureError('Codex CLI is not installed.', {
     kind: 'cli_missing',

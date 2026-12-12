@@ -2273,9 +2273,27 @@ export function codexTurnFailure(error: unknown, usageLimited = false): AgentFai
       return { kind: 'rate_limited', retryable: true, cli }
     case 'serverOverloaded':
     case 'internalServerError':
+    // The flex tier and the policy checks are out of capacity for a moment.
+    case 'flexUnavailable':
+    case 'policyCapacityUnavailable':
       return { kind: 'overloaded', retryable: true, cli }
     case 'unauthorized':
       return { kind: 'auth_expired', retryable: false, cli }
+    // A spending cap on the key, the project, the organisation or the session,
+    // and a request that a policy or an inference hook turned down: the account
+    // refused it, and whoever manages the account is the one who can change
+    // that. Codex's own words stay the detail.
+    case 'apiKeySpendLimitExceeded':
+    case 'projectSpendLimitExceeded':
+    case 'organizationSpendLimitExceeded':
+    case 'sessionBudgetExceeded':
+    case 'cyberPolicy':
+    case 'bioPolicy':
+    case 'misalignmentPolicyViolation':
+    case 'inferenceHookDenied':
+      return { kind: 'access_refused', retryable: false, cli }
+    case 'modelNotFound':
+      return { kind: 'model_unavailable', retryable: false, cli }
     case 'httpConnectionFailed':
     case 'responseStreamConnectionFailed':
     case 'responseStreamDisconnected':
