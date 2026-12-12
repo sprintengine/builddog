@@ -781,15 +781,26 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         copy.server.studioRpcRouter.allowingARequestForThe(CONVERSATION_RULE_FLOOR, ceiling),
       )
     }
-    const outcome = await backend.command(
-      key,
-      grant.clientId,
-      studioRuntimeCommandId(grant, params.commandId),
-      carried,
-      fingerprint,
-      // None to hold it to at the loosest: a call that may drive any chat.
-      isMostPermissiveCliPermissionPreset(ceiling) ? undefined : ceiling,
-    )
+    // Recorded as the send is accepted, not when the command answers: a send
+    // is answered when its whole turn has ended, and the turn's tool calls
+    // go to the client that sent it. A send that is refused puts back the
+    // client before it.
+    const undoSender = carried.kind === 'send' ? noteSender(key, asking) : undefined
+    const outcome = await backend
+      .command(
+        key,
+        grant.clientId,
+        studioRuntimeCommandId(grant, params.commandId),
+        carried,
+        fingerprint,
+        // None to hold it to at the loosest: a call that may drive any chat.
+        isMostPermissiveCliPermissionPreset(ceiling) ? undefined : ceiling,
+      )
+      .catch((error: unknown) => {
+        undoSender?.()
+        throw error
+      })
+    if (!outcome.ok) undoSender?.()
     // The chat runs looser than this call may drive: in the host's words for
     // a call that named its limit, and in the app's own for its ceiling.
     if (!outcome.ok && outcome.code === 'ceiling_exceeded')
@@ -804,6 +815,26 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     return { ok: true, carried, answer: outcome.notice ? { notice: outcome.notice } : {} }
   }
 
+  /**
+   * A client sent a conversation a message, so it is the conversation's
+   * active client now. A desktop's own window, and a desktop that reaches the
+   * server over the shell port, are desktop clients. A browser tab never is.
+   */
+  function noteSender(
+    conversation: { workspaceId: string; agentId: string },
+    { grant, context }: Asking,
+  ): (() => void) | undefined {
+    const tools = options.tools
+    if (!tools) return undefined
+    const desktop =
+      context.browser !== true &&
+      (context.ownWindow || context.shell === true || tools.instanceOf(context.connectionId)?.kind === 'desktop')
+    return tools.noteSent(
+      { workspaceId: conversation.workspaceId, agentId: conversation.agentId },
+      { clientId: grant.clientId, desktop },
+    )
+  }
+
   /** A command whose answer is the runtime's notice alone. */
   async function plainCommand(
     asking: Asking,
@@ -816,8 +847,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
   async function create(
     params: StudioMethodParams<'conversation.create'>,
-    { grant, voice, context }: Asking,
+    asking: Asking,
   ): Promise<StudioRpcAnswer<'conversation.create'>> {
+    const { grant, voice, context } = asking
     const { commandId, limit, ...asked } = params
     const ceiling = clampPresetToCeiling(limit, grant.ceiling) ?? grant.ceiling
     // A folder no workspace names yet, as one path (`a//b/./c/..` is `a/b`),
@@ -861,9 +893,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       })
     }
     const created = await pending
-    if (created.ok && context.connectionId)
-      // The process that started it is where its calls go first (routing, 6.2).
-      options.tools?.noteStarted(context.connectionId, created.conversation)
+    if (created.ok) noteSender(created.conversation, asking)
     return created.ok
       ? { ok: true, result: { conversation: created.conversation } }
       : voice.failedFrom(created.code, created.message, 'conversation.create')
@@ -1910,9 +1940,10 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       const withdrawn = options.tools.withdraw(context.connectionId, toolset)
       return withdrawn.ok ? { ok: true, result: { withdrawn: withdrawn.withdrawn } } : refused(withdrawn)
     },
-    'tools.focus': (focus, { context }) => {
+    // A client's focus hint once ranked where a call went. Nothing reads it
+    // now: it is taken and dropped, so that a client that still sends it is answered.
+    'tools.focus': () => {
       if (!options.tools) return unserved('tools.focus')
-      options.tools.focus(context.connectionId, focus)
       return { ok: true, result: {} }
     },
     'tools.catalog': (_params, { grant }) => {

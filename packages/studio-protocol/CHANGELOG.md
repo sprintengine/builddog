@@ -25,6 +25,20 @@
   does not read. It refuses an SSH destination that starts with `-` or holds
   a space.
 
+### Changed (a client that drops is not waited for)
+
+- A client that drops leaves at once: its offers go, and every call that it
+  was running is answered `client_disconnected`. Nothing is sent again as a
+  redelivery, so a BuildDog of this version never sets `redelivery` on a
+  call. A client may still read it from an older BuildDog.
+- `STUDIO_TOOL_LIMITS.reconnectGraceMs` is removed, because there is no grace
+  any more. `StudioToolsetProvider.connected` stays, and is always true.
+- `tools.focus` is still answered, and BuildDog no longer reads it. A tool
+  that needs a real machine goes to the client that sent the chat its latest
+  message when that is a desktop client of the owner's, and otherwise to the
+  desktop client on the server's own machine. Any other toolset goes to the
+  client that offered it most recently.
+
 ### Changed (an extension's frames are drawn in every desktop window and browser tab)
 
 - `extension.frame` is answered for every connection that holds

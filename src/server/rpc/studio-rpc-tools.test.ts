@@ -9,6 +9,7 @@ import {
   OWNER_TOKEN,
   connectLineClient,
   createFakeAuthenticator,
+  createFakeBackend,
   hello,
   pairFakeClient,
   startTestServer,
@@ -30,7 +31,7 @@ const toolset = (name: string) => ({
   tools: [{ name: 'spawn_enemy', description: 'Spawn one.', inputSchema: { type: 'object' } }],
 })
 
-async function setup(): Promise<{
+async function setup(backend?: ReturnType<typeof createFakeBackend>): Promise<{
   registry: ClientToolRegistry
   offers: string[]
   path: string
@@ -47,7 +48,7 @@ async function setup(): Promise<{
     audit: (entry) => offers.push(`${entry.clientId}:${entry.toolset}`),
   })
   const auth = createFakeAuthenticator()
-  const started = await startTestServer({ tools: registry, auth })
+  const started = await startTestServer({ tools: registry, auth, ...(backend ? { backend } : {}) })
   cleanups.push(() => started.dispose())
   cleanups.push(() => registry.close())
   return {
@@ -289,4 +290,75 @@ test('the desktop’s own port is the shell whatever its hello says, and its off
   )
   assert.deepEqual(offers, [])
   toServer.end()
+})
+
+test('a client that sends a message becomes the active client as the send is accepted', async () => {
+  // A send is answered when its whole turn has ended: this one's turn stays open.
+  const backend = createFakeBackend()
+  const command = backend.command.bind(backend)
+  let endTurn!: () => void
+  const turn = new Promise<void>((resolve) => {
+    endTurn = resolve
+  })
+  backend.command = async (...args) => {
+    await turn
+    return command(...args)
+  }
+  const { open, auth, registry } = await setup(backend)
+  const noted: unknown[] = []
+  const noteSent = registry.noteSent
+  registry.noteSent = (conversation, sender) => {
+    noted.push({ ...conversation, ...sender })
+    return noteSent(conversation, sender)
+  }
+  const key = { workspaceId: 'ws-1', agentId: 'agent-1' }
+  const desktop = await open(OWNER_TOKEN, { name: 'Laptop', kind: 'desktop', instanceId: 'laptop-0123456789abcdef' })
+  const sent = request(desktop, 's1', 'conversation.send', { key, commandId: 'c1', message: 'hi' })
+  // The turn's tool calls go to the sender while the turn runs, so it is recorded before the send is answered.
+  for (let tries = 0; noted.length === 0 && tries < 200; tries++) await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.deepEqual(noted, [{ ...key, clientId: 'owner', desktop: true }])
+  endTurn()
+  const answered = await sent
+  assert.equal(answered.t === 'res' && answered.ok, true)
+  const phone = await open(pairFakeClient(auth, 'phone', ['conversation:read', 'conversation:operate']))
+  const again = await request(phone, 's2', 'conversation.send', { key, commandId: 'c2', message: 'hi again' })
+  assert.equal(again.t === 'res' && again.ok, true)
+  // A send to a chat that is not there changes nothing.
+  await request(phone, 's3', 'conversation.send', { key: { ...key, agentId: 'nobody' }, commandId: 'c3', message: 'x' })
+  assert.deepEqual(noted, [
+    { ...key, clientId: 'owner', desktop: true },
+    { ...key, clientId: 'phone', desktop: false },
+  ])
+})
+
+test('a send that is refused leaves the active client as it was', async () => {
+  const { open, registry } = await setup()
+  // A home desktop and a browser tab that both offer the canvas.
+  const frames: Record<string, StudioCallFrame[]> = { home: [], tab: [] }
+  for (const [name, kind] of [
+    ['home', 'desktop'],
+    ['tab', 'web'],
+  ] as const)
+    registry.attach({
+      connectionId: `fake-${name}`,
+      clientId: 'owner',
+      clientName: name,
+      kind,
+      instanceId: `${name}-0123456789abcdef`,
+      owner: true,
+      home: name === 'home',
+      shell: name === 'home' ? 'all' : ['canvas'],
+      audited: false,
+      send: (frame) => void (frame.t === 'call' && frames[name].push(frame)),
+    })
+  for (const name of ['home', 'tab']) registry.offer(`fake-${name}`, toolset('canvas'))
+  const key = { workspaceId: 'ws-1', agentId: 'agent-1' }
+  const desktop = await open(OWNER_TOKEN, { name: 'Desk', kind: 'desktop', instanceId: 'desk-0123456789abcdef' })
+  await request(desktop, 's1', 'conversation.send', { key, commandId: 'c1', message: 'hi' })
+  // The tab's send is refused because another send to the chat is being prepared.
+  const tab = await open(OWNER_TOKEN, { name: 'Tab', kind: 'web', instanceId: 'tab-0123456789abcdef' })
+  const refused = await request(tab, 's2', 'conversation.send', { key, commandId: 'c2', message: 'behind another' })
+  assert.equal(refused.t === 'res' && refused.ok, false)
+  void registry.call({ caller: { ...caller, conversation: key }, toolset: 'canvas', tool: 'spawn_enemy', args: {} })
+  assert.deepEqual([frames.home.length, frames.tab.length], [1, 0])
 })
