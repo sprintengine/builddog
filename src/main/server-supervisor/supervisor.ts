@@ -16,7 +16,7 @@ import { copy } from '../../shared/copy'
 //
 //                  ┌──────────── fork ────────────┐
 //   IDLE ─start──► STARTING ──ready──► READY       │
-//                    │  │                │  exit, crash, or 3 missed pongs (killed first)
+//                    │  │                │  exit, crash, or 60 s without a pong (killed first)
 //      exit 64–67 ◄──┘  │ exit/timeout   ▼
 //      (no retry)       └────────────► BACKOFF 0.5 s · 1 · 2 · 4 · 8 · 10 s ──timer──┘
 //          │                              │ 5 crashes in 120 s, or 3 failed boots
@@ -103,7 +103,18 @@ export type ServerSupervisor = {
 export type SupervisorTiming = {
   bootBudgetMs: number
   pingIntervalMs: number
-  missedPongsToKill: number
+  /**
+   * How long the server may go without answering any ping before it is killed.
+   * The kill ends every running agent, so a slow server is given a long while.
+   */
+  silenceToKillMs: number
+  /** After this long without a pong, the slow server is noted in the log once. */
+  silenceToNoteMs: number
+  /**
+   * A ping tick that fires this much later than its interval means that the
+   * main process itself stalled, so that interval is not held against the server.
+   */
+  tickLateMs: number
   backoffMs: readonly number[]
   /** Time in READY after which the backoff starts over. */
   backoffResetMs: number
@@ -123,7 +134,9 @@ export type SupervisorTiming = {
 export const DEFAULT_SUPERVISOR_TIMING: SupervisorTiming = {
   bootBudgetMs: 15_000,
   pingIntervalMs: 5_000,
-  missedPongsToKill: 3,
+  silenceToKillMs: 60_000,
+  silenceToNoteMs: 15_000,
+  tickLateMs: 1_000,
   backoffMs: [500, 1_000, 2_000, 4_000, 8_000, 10_000],
   backoffResetMs: 60_000,
   crashWindowMs: 120_000,
@@ -176,7 +189,11 @@ export function createServerSupervisor(deps: SupervisorDeps): ServerSupervisor {
   let stopTimer: ReturnType<typeof setTimeout> | null = null
   let forks = 0
   let pingSeq = 0
-  let unansweredPings = 0
+  // The time that has passed without any pong, counting only the intervals in
+  // which the main process's own ping timer fired on time.
+  let silentMs = 0
+  let silenceNoted = false
+  let lastTickAt = 0
   let watchdogPaused = false
   // What happens when the current child exits, decided before it does.
   let onChildExit: ((exit: ServerExit) => void) | null = null
@@ -286,7 +303,10 @@ export function createServerSupervisor(deps: SupervisorDeps): ServerSupervisor {
         return
       }
       case 'pong':
-        if (frame.seq === pingSeq) unansweredPings = 0
+        // Any pong, even one for an older ping, shows that the server is alive.
+        if (silenceNoted) log(`the server answered again after ${silentMs} ms`)
+        silentMs = 0
+        silenceNoted = false
         health.loopLagMs = frame.loopLagMs
         health.rssMb = frame.rssMb
         return
@@ -304,18 +324,31 @@ export function createServerSupervisor(deps: SupervisorDeps): ServerSupervisor {
 
   function startPings(): void {
     if (pingTimer) clearInterval(pingTimer)
-    unansweredPings = 0
+    silentMs = 0
+    silenceNoted = false
+    lastTickAt = now()
     pingTimer = setInterval(() => {
+      const tickAt = now()
+      const lateMs = tickAt - lastTickAt - timing.pingIntervalMs
+      lastTickAt = tickAt
       if (state.kind !== 'ready' || !child) return
       if (watchdogPaused) return
-      if (unansweredPings >= timing.missedPongsToKill) {
-        log(`the server missed ${unansweredPings} pings; killing it (event loop lag ${health.loopLagMs ?? '?'} ms)`)
+      // A late tick means that the main process was the one that stalled, so
+      // the server's silence in that interval is not counted against it.
+      if (lateMs <= timing.tickLateMs) silentMs += timing.pingIntervalMs
+      if (silentMs >= timing.silenceToKillMs) {
+        log(
+          `the server has not answered a ping for ${silentMs} ms; killing it (event loop lag ${health.loopLagMs ?? '?'} ms)`,
+        )
         if (pingTimer) clearInterval(pingTimer)
         pingTimer = null
         child.kill()
         return
       }
-      unansweredPings++
+      if (silentMs >= timing.silenceToNoteMs && !silenceNoted) {
+        silenceNoted = true
+        log(`the server is slow to answer: no pong for ${silentMs} ms (event loop lag ${health.loopLagMs ?? '?'} ms)`)
+      }
       pingSeq++
       child.postMessage({ t: 'ping', seq: pingSeq })
     }, timing.pingIntervalMs)
@@ -516,7 +549,7 @@ export function createServerSupervisor(deps: SupervisorDeps): ServerSupervisor {
       resumeTimer = setTimeout(() => {
         resumeTimer = null
         watchdogPaused = false
-        unansweredPings = 0
+        silentMs = 0
       }, timing.resumeGraceMs)
     },
   }
