@@ -974,7 +974,16 @@ the mark on its agent's record for a chat of the window's own BuildDog, and the 
 on a paired machine, `src/renderer/src/components/panels/agentChat/listedChat.ts`), and filters its timeline
 rows (`src/renderer/src/components/panels/agentChat/dogThread.ts`, drawn by `dogThreadRow.tsx` beside it). A paired
 machine from before the mark is the one place where his thread is still known by his folder (`docs/compatibility.md`).
-The phone has no button for him and no longer lists his chat, so it has no way to open him.
+On the phone his face sits in the chat list's top bar, and his chat is not a row in the list
+(`mobile/src/features/dog/DogButton.tsx`, mounted by `mobile/src/features/conversations/ConversationsScreen.tsx`). It
+opens the Dog of the desktop that the phone is looking at (the one that Settings ▸ Desktops picks), and is drawn only
+while that desktop serves him (capability `dog`), the phone is the owner's own device there (`dog.chat` is an owner's,
+and a device paired with `machine:operate` is the owner's), and he is turned on there (`DogSettings.enabled`, read with
+`launchSettings.get` and followed on `launchSettings.changed`; the phone has no Dog switch of its own). A press asks for
+his chat with `dog.chat` and opens it in the phone's ordinary chat screen, which names no project or knowledge base for
+it (`mobile/src/api/dogChat.ts`). The phone draws his chat as any chat, not as his thread: the thread's filter works on
+the window's timeline rows, which the phone does not use. His face is the brand kit's still portrait, cut for the phone
+by `mobile/scripts/generate-brand-icons.mjs`.
 Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main/automation/dog-tools.test.ts`,
 `src/server/workspaces/studio-workspace-list.test.ts`,
 `src/renderer/src/components/workspace/otherMachines/remoteSessionsModel.test.ts`,
@@ -982,7 +991,7 @@ Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main
 `src/main/conversation-launch-service.new-chat.test.ts`,
 `src/renderer/src/components/dog/DogSidebarButton.test.tsx`,
 `src/renderer/src/components/panels/agentChat/dogThread.test.ts`,
-`src/renderer/src/components/panels/agentChat/dogThreadRow.test.tsx`.
+`src/renderer/src/components/panels/agentChat/dogThreadRow.test.tsx`, `mobile/src/api/dogChat.regression.test.js`.
 
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
 over the main window, which main sets to a smaller size while it shows

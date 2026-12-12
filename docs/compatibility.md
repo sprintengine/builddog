@@ -1253,6 +1253,13 @@ list without the mark and lists his chat as before. Whatever the peer, no
 client offers his working directory as a project, and a BuildDog that serves
 `dog-mark` refuses a new chat in it (`invalid_arguments`) and a chat moved to
 it.
+The phone opens Dog with the same `dog.chat` and reads whether he is on with
+`launchSettings.get`, both an owner's, so it needs nothing new on the wire. It
+shows his button only for a BuildDog that serves `dog` and `agent-settings` and
+whose welcome grants this pairing both methods, so a BuildDog from before Dog,
+and a guest device, show none. With a BuildDog that serves `dog` and not
+`dog-mark`, the phone lists his chat as an ordinary chat as well, and the button
+opens the same chat.
 An update's answer (`cliRuntimes.update`) carries optional members since
 2026-11-29: `outcome` (`updated`, `up_to_date`, `unchanged`, `manual`,
 `failed`), the `command` that ran, the `manualCommand` to run by hand, and
