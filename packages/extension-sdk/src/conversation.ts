@@ -89,6 +89,9 @@ export type ModuleConversationTurnUsage = {
  *   the turn ended without one. `reply(ref)` reads it for you.
  * - `usage`: what the turn spent (`ModuleConversationTurnUsage`).
  * - `costUsd`: what the turn cost, where the provider prices it.
+ * - `cutOff`: the turn's last reply was cut off part way, as when the
+ *   connection dropped while it was being written, so `text` may end
+ *   mid-sentence.
  *
  * `host.supports('conversation-replies')` says the host records `text` and
  * `usage`.
@@ -96,6 +99,7 @@ export type ModuleConversationTurnUsage = {
 export type ModuleConversationTurnCompletedPayload = {
   turnId?: string
   text?: string
+  cutOff?: boolean
   usage?: ModuleConversationTurnUsage
   costUsd?: number
   durationMs?: number
