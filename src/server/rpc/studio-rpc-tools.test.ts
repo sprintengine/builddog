@@ -290,3 +290,26 @@ test('the desktop’s own port is the shell whatever its hello says, and its off
   assert.deepEqual(offers, [])
   toServer.end()
 })
+
+test('a client that sends a message becomes the active client, and a desktop client is marked so', async () => {
+  const { open, auth, registry } = await setup()
+  const noted: unknown[] = []
+  const noteSent = registry.noteSent
+  registry.noteSent = (conversation, sender) => {
+    noted.push({ ...conversation, ...sender })
+    noteSent(conversation, sender)
+  }
+  const key = { workspaceId: 'ws-1', agentId: 'agent-1' }
+  const desktop = await open(OWNER_TOKEN, { name: 'Laptop', kind: 'desktop', instanceId: 'laptop-0123456789abcdef' })
+  const sent = await request(desktop, 's1', 'conversation.send', { key, commandId: 'c1', message: 'hi' })
+  assert.equal(sent.t === 'res' && sent.ok, true)
+  const phone = await open(pairFakeClient(auth, 'phone', ['conversation:read', 'conversation:operate']))
+  const again = await request(phone, 's2', 'conversation.send', { key, commandId: 'c2', message: 'hi again' })
+  assert.equal(again.t === 'res' && again.ok, true)
+  // A send that is refused changes nothing.
+  await request(phone, 's3', 'conversation.send', { key: { ...key, agentId: 'nobody' }, commandId: 'c3', message: 'x' })
+  assert.deepEqual(noted, [
+    { ...key, clientId: 'owner', desktop: true },
+    { ...key, clientId: 'phone', desktop: false },
+  ])
+})

@@ -42,13 +42,12 @@ type Harness = {
   ): ClientToolConnection & { frames: Array<StudioCallFrame | StudioCancelFrame> }
 }
 
-async function harness(options: { expect?: string[]; reach?: 'own' | 'all'; graceMs?: number } = {}): Promise<Harness> {
+async function harness(options: { expect?: string[]; reach?: 'own' | 'all' } = {}): Promise<Harness> {
   const directory = mkdtempSync(join(tmpdir(), 'client-tool-gateway-'))
   const registry = createClientToolRegistry({
     store: createClientToolsetStore({}),
     servedFamilies: () => ['workspace'],
     reachOf: () => options.reach ?? 'own',
-    ...(options.graceMs !== undefined ? { graceMs: options.graceMs } : {}),
   })
   const gateway = createClientToolGateway({
     registry,
@@ -225,7 +224,7 @@ test('a catalog only grows: a gone client’s tool stays listed and answers clie
 // at the start for the whole thread. That is enough: the catalog only grows,
 // and a tool whose client has gone answers that as a result.
 test('an agent that lists once and ignores list_changed is answered for every tool it listed', async () => {
-  const { registry, socketPath, client } = await harness({ reach: 'all', graceMs: 20 })
+  const { registry, socketPath, client } = await harness({ reach: 'all' })
   const shell = client('owner', 'all')
   registry.offer(shell.connectionId, toolset('browser', ['status']))
   const lister = await agent(socketPath, { agentId: 'chat-1', workspaceId: 'ws-1', cliId: 'codex' })
@@ -234,16 +233,9 @@ test('an agent that lists once and ignores list_changed is answered for every to
   const game = client('game-app')
   registry.offer(game.connectionId, toolset('game', ['spawn_enemy']))
   await lister.next(listChanged)
-  // The desktop goes, past its grace: the tool the agent listed is answered,
-  // as a result rather than a protocol error, with why it cannot run.
+  // The desktop goes: the tool the agent listed is answered, as a result
+  // rather than a protocol error, with why it cannot run.
   registry.detach(shell.connectionId)
-  // The registry's next change after the detach is the grace running out.
-  await new Promise<void>((resolve) => {
-    const stop = registry.subscribe(() => {
-      stop()
-      resolve()
-    })
-  })
   const gone = await lister.request('tools/call', { name: 'browser.status', arguments: {} })
   assert.equal(gone.error, undefined)
   assert.match(JSON.stringify(gone.result), /client_unavailable/)
