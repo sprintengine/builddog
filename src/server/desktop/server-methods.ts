@@ -300,11 +300,6 @@ export const SERVER_EVENTS = {
   canvasUnsubscribe: 'canvas.unsubscribe',
   /** Server → shell: `{ ref, subscriberId }`, a person drew on a board from another device. */
   canvasHumanInput: 'canvas.human-input',
-  /**
-   * Server → shell: `{ workspaceId, agentId, path }`, a file an agent wrote, so
-   * the editor tools may show it without asking (agent-written-files.ts).
-   */
-  agentFileWritten: 'agents.file-written',
   /** Shell → server hints (6.3). */
   hintPower: 'hint.power',
   /**

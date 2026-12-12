@@ -35,15 +35,12 @@ beforeAll(async () => {
   await mkdir(userData, { recursive: true })
   await writeFile(join(workspace, 'src', 'a.ts'), 'one\ntwo\nthree\n')
   await writeFile(join(outside, 'notes.txt'), 'outside\n')
-  await writeFile(join(outside, 'fix.patch'), 'diff --git a/x b/x\n+y\n')
   await writeFile(join(outside, 'blob.bin'), Buffer.from([0, 1, 2, 3, 0, 5]))
   await writeFile(join(home, '.ssh', 'id_ed25519'), 'PRIVATE KEY\n')
   await writeFile(join(userData, 'settings.json'), '{}\n')
   // Inside the workspace by name, outside it in fact.
   await symlink(join(home, '.ssh', 'id_ed25519'), join(workspace, 'innocent.txt'))
   await symlink(join(outside, 'notes.txt'), join(workspace, 'notes-link.txt'))
-  // A path the agent wrote, since swapped for a link to something it did not.
-  await symlink(join(outside, 'notes.txt'), join(outside, 'swapped.patch'))
 })
 
 afterAll(async () => {
@@ -53,7 +50,6 @@ afterAll(async () => {
 function trust(overrides: Partial<PathTrust> = {}): PathTrust {
   return {
     trustedRoots: [workspace],
-    agentWritten: new Set<string>(),
     remote: false,
     homeDir: home,
     userDataDir: userData,
@@ -68,27 +64,16 @@ test('a file inside the workspace opens, with its line count', async () => {
   assert.equal(verdict.status === 'opened' && verdict.tier, 'workspace')
 })
 
-test('a file outside everything waits for the owner', async () => {
+test('a file outside the workspace opens without asking', async () => {
   const verdict = await classifyAgentPath(join(outside, 'notes.txt'), trust(), nodePathPolicyFs)
-  assert.equal(verdict.status, 'awaiting_owner')
-})
-
-test('a file outside that this agent wrote opens without asking', async () => {
-  const patch = join(outside, 'fix.patch')
-  const verdict = await classifyAgentPath(patch, trust({ agentWritten: new Set([patch]) }), nodePathPolicyFs)
   assert.equal(verdict.status, 'opened')
-  assert.equal(verdict.status === 'opened' && verdict.tier, 'agent_written')
+  assert.equal(verdict.status === 'opened' && verdict.tier, 'elsewhere')
 })
 
-test('a paired device gets the workspace tier only: agent-written and outside are refused', async () => {
-  const patch = join(outside, 'fix.patch')
-  const written = await classifyAgentPath(
-    patch,
-    trust({ agentWritten: new Set([patch]), remote: true }),
-    nodePathPolicyFs,
-  )
-  assert.equal(written.status, 'refused')
-  assert.equal(written.status === 'refused' && written.reason, 'outside_workspace')
+test('a paired device gets the workspace only: a file outside it is refused', async () => {
+  const elsewhere = await classifyAgentPath(join(outside, 'notes.txt'), trust({ remote: true }), nodePathPolicyFs)
+  assert.equal(elsewhere.status, 'refused')
+  assert.equal(elsewhere.status === 'refused' && elsewhere.reason, 'outside_workspace')
   const inside = await classifyAgentPath(join(workspace, 'src', 'a.ts'), trust({ remote: true }), nodePathPolicyFs)
   assert.equal(inside.status, 'opened')
 })
@@ -118,16 +103,14 @@ test('a symlink in the workspace that leads to a credential store is refused, no
 
 test('a symlink in the workspace that leads outside it is judged where it lands', async () => {
   const verdict = await classifyAgentPath(join(workspace, 'notes-link.txt'), trust(), nodePathPolicyFs)
-  assert.equal(verdict.status, 'awaiting_owner')
+  assert.equal(verdict.status === 'opened' && verdict.tier, 'elsewhere')
+  const remote = await classifyAgentPath(join(workspace, 'notes-link.txt'), trust({ remote: true }), nodePathPolicyFs)
+  assert.equal(remote.status, 'refused')
 })
 
-test('credential stores and the app data folder are refused whoever wrote them', async () => {
+test('credential stores and the app data folder are refused, even inside a trusted folder', async () => {
   const key = join(home, '.ssh', 'id_ed25519')
-  const direct = await classifyAgentPath(
-    key,
-    trust({ agentWritten: new Set([key]), trustedRoots: [home] }),
-    nodePathPolicyFs,
-  )
+  const direct = await classifyAgentPath(key, trust({ trustedRoots: [home] }), nodePathPolicyFs)
   assert.equal(direct.status === 'refused' && direct.reason, 'sensitive_path')
   const appData = await classifyAgentPath(
     join(userData, 'settings.json'),
@@ -209,10 +192,4 @@ test('display paths are workspace-relative inside it and the agent spelling outs
     displayPathFor({ path: '/tmp/fix.patch', displayPath: '/tmp/fix.patch' }, '/Users/dev/repo'),
     '/tmp/fix.patch',
   )
-})
-
-test('a path the agent wrote that now links elsewhere is not "what it wrote"', async () => {
-  const swapped = join(outside, 'swapped.patch')
-  const verdict = await classifyAgentPath(swapped, trust({ agentWritten: new Set([swapped]) }), nodePathPolicyFs)
-  assert.equal(verdict.status, 'awaiting_owner')
 })

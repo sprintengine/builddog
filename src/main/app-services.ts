@@ -99,7 +99,6 @@ import { createWorkspaceRecordingOutputs } from './browser/recording-output'
 import { createBrowserTools } from './automation/browser-tools'
 import { createCanvasTools } from './automation/canvas-tools'
 import { createEditorTools } from './automation/editor-tools'
-import { createAgentWrittenFiles } from './editor-reveal/agent-written-files'
 import { createEditorRevealBroker } from './editor-reveal/editor-reveal-broker'
 import { createEditorToolBackends } from './editor-reveal/editor-tool-backends'
 import { EDITOR_REVEAL_PENDING_CHANNEL } from '../shared/editor-reveal'
@@ -824,16 +823,6 @@ export function createAppServices(
   const moduleRegistryMirror = createModuleRegistryMirror()
   server.rpc.on(SERVER_EVENTS.mirrorModuleRegistry, (snapshot) => void moduleRegistryMirror.write(snapshot))
 
-  // What each agent wrote, for the editor reveal: a file outside the workspace
-  // that the asking agent wrote itself may be shown without asking the person.
-  // The server's terminals say each file their agents write.
-  const agentWrittenFiles = createAgentWrittenFiles()
-  server.rpc.on(SERVER_EVENTS.agentFileWritten, (raw) => {
-    const { workspaceId, agentId, path } = (raw ?? {}) as Record<string, unknown>
-    if (typeof agentId === 'string' && typeof path === 'string')
-      agentWrittenFiles.note(typeof workspaceId === 'string' ? workspaceId : undefined, agentId, path)
-  })
-
   // The saved update channel is main's: the updater is configured here, before
   // any renderer exists to ask.
   const updateChannelStore = createUpdateChannelStore({
@@ -1132,7 +1121,6 @@ export function createAppServices(
       findWorkspace: (workspaceId) =>
         workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId) ?? null,
       listTerminalSessions: () => shellTerminals.list(),
-      agentWrittenFiles,
       broker: editorRevealBroker,
       userDataDir: () => app.getPath('userData'),
       isAppFocused: () => anyWindowFocused(),
