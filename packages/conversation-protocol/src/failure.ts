@@ -40,6 +40,8 @@ export const AGENT_FAILURE_KINDS = [
   'worktree_failed',
   /** The system refused the CLI a folder (macOS Files and Folders). */
   'permission_folder',
+  /** Auto mode refused actions because its safety check could not judge them. */
+  'auto_mode_unchecked',
   'unknown',
 ] as const
 
