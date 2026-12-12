@@ -40,6 +40,12 @@ test("Claude Code's own codes become kinds", () => {
     retryable: true,
     cli: 'claude-code',
   })
+  assert.equal(
+    claude({ autoModeUnchecked: true, usageLimited: true })?.kind,
+    'usage_limit',
+    'an unchecked call only explains the error when nothing else does',
+  )
+  assert.equal(claude({ autoModeUnchecked: true, authFailed: true })?.kind, 'auth_expired')
   assert.equal(claude({ reported: 'Something else' }), null, 'no code, no guess: the words stay the detail')
 })
 

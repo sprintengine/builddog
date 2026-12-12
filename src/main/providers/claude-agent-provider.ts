@@ -3975,16 +3975,13 @@ export function mapSdkMessage(
       const isError = message.is_error === true || message.subtype !== 'success'
       if (isError) {
         const errors = Array.isArray(message.errors) ? message.errors.filter((entry) => typeof entry === 'string') : []
+        const resultText = typeof message.result === 'string' ? message.result : ''
+        const reported = errors.join('; ') || resultText
         // A run whose actions auto mode refused without its safety check ends
         // as an error whose `result` is only the reply, which the chat already
-        // shows; what went wrong is the refused actions.
+        // shows. Where nothing else explains the error, what went wrong is the
+        // refused actions.
         const unchecked = message.subtype === 'success' ? autoModeUncheckedDenials(message) : []
-        const resultText = unchecked.length
-          ? copy.main.providers.claudeAgentProvider.autoModeCouldNotCheck(unchecked)
-          : typeof message.result === 'string'
-            ? message.result
-            : ''
-        const reported = errors.join('; ') || resultText
         // A child asked to fork at a point its session does not have fails
         // before it starts. The rewind cannot be taken up; the session goes
         // on from where it was, and the cursor the rewind recorded is replaced
@@ -4035,7 +4032,12 @@ export function mapSdkMessage(
             reason: typeof message.subtype === 'string' && message.subtype !== 'success' ? message.subtype : 'provider',
             message: missingForkPoint
               ? copy.main.providers.claudeAgentProvider.claudeCodeCouldNotGo
-              : [reported || copy.main.providers.claudeAgentProvider.claudeCodeReportedAnError, refusalExplanation]
+              : [
+                  failure?.kind === 'auto_mode_unchecked'
+                    ? copy.main.providers.claudeAgentProvider.autoModeCouldNotCheck(unchecked)
+                    : reported || copy.main.providers.claudeAgentProvider.claudeCodeReportedAnError,
+                  refusalExplanation,
+                ]
                   .filter(Boolean)
                   .join('\n\n'),
             ...(failure ? { failure } : {}),
@@ -4835,8 +4837,6 @@ export function claudeTurnFailure(input: {
   autoModeUnchecked?: boolean
 }): AgentFailure | null {
   const cli = 'claude-code'
-  // Its safety check may answer next time, as after an outage.
-  if (input.autoModeUnchecked) return { kind: 'auto_mode_unchecked', retryable: true, cli }
   if (input.usageLimited)
     return { kind: 'usage_limit', retryable: false, cli, ...(input.resetAt !== null ? { resetAt: input.resetAt } : {}) }
   if (input.authFailed) {
@@ -4849,5 +4849,9 @@ export function claudeTurnFailure(input: {
   if (/\boverloaded\b|\b529\b/i.test(input.reported)) return { kind: 'overloaded', retryable: true, cli }
   if (/prompt is too long|context (?:window|length)|exceed(?:s|ed)? the (?:model'?s )?context/i.test(input.reported))
     return { kind: 'context_full', retryable: false, cli }
+  // Only when nothing above explains the error: a usage limit or a lapsed
+  // sign-in also leaves the safety check without a verdict. The check may
+  // answer next time, as after an outage.
+  if (input.autoModeUnchecked) return { kind: 'auto_mode_unchecked', retryable: true, cli }
   return null
 }
