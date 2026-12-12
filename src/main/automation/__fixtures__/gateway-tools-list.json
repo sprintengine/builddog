@@ -114,7 +114,7 @@
     },
     {
       "name": "editor.open",
-      "sha256": "a93819f154389f57cfb9e9eaff217c5063d088e0a979e8fbc86ea752b169ef78"
+      "sha256": "42572847b685e4381c363d4f0eaa4f023d8b52178315ba92319378db187daf6f"
     },
     {
       "name": "editor.open_diff",
@@ -596,7 +596,7 @@
     },
     {
       "name": "editor.open",
-      "sha256": "a93819f154389f57cfb9e9eaff217c5063d088e0a979e8fbc86ea752b169ef78"
+      "sha256": "42572847b685e4381c363d4f0eaa4f023d8b52178315ba92319378db187daf6f"
     },
     {
       "name": "editor.open_diff",
