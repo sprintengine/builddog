@@ -10,6 +10,7 @@ import { connectEmbed, EmbedUnavailable } from './embedClient'
 import { EmbeddedConversation } from './EmbeddedConversation'
 import { postToHost, readHostMessage, type EmbedToHost } from './embedProtocol'
 import { copy } from '../../../../shared/copy'
+import { bindScrollbarReveal } from '../../utils/scrollbarReveal'
 
 // The embed page's boot (phase 9 spec, 5.4). It reads the embed from its
 // address, takes its token from the fragment (and removes it from the address
@@ -31,6 +32,9 @@ function applyMode(mode: 'light' | 'dark' | 'system'): void {
   document.documentElement.setAttribute('data-mode', dark ? 'dark' : 'light')
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
 }
+
+// The embed draws its scroll bars as the app does: only while an area scrolls.
+bindScrollbarReveal()
 
 const fragmentToken = new URLSearchParams(window.location.hash.slice(1)).get('token')
 window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)

@@ -25,6 +25,7 @@ import { markStartup, markStartupAt } from './utils/startupTimeline'
 import { loadMonacoAfterFirstPaint } from './utils/monacoLoader'
 import { motionClock } from './utils/motionClock'
 import { setTerminalRepaintPauseReporter } from './utils/terminalRepaintPause'
+import { bindScrollbarReveal } from './utils/scrollbarReveal'
 import { bindTruncateMarquee } from './utils/truncateMarquee'
 import { bindWindowActivityAttribute } from './utils/windowActivity'
 
@@ -75,6 +76,10 @@ bindFocusSourceAttribute()
 // Text cut at its box's edge slides under a resting pointer, so the rest of it
 // can be read (utils/truncateMarquee.ts).
 bindTruncateMarquee()
+
+// `data-scrollbar` on whatever scrolls: a scroll bar is drawn only while its
+// area scrolls (utils/scrollbarReveal.ts, index.css).
+bindScrollbarReveal()
 
 // `data-selection-pane-focused` on the body: the selection tiers rest a
 // surface's leading list while another pane holds focus (index.css).

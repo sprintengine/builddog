@@ -3699,26 +3699,81 @@ body[data-selection-pane-focused]
   overflow: hidden;
 }
 
+/* ── Scroll bars show only while their area scrolls ─────────────────────────
+ * A bar is not drawn at rest: no thumb, no track, no tint (owner ruling
+ * 2026-12-11). utils/scrollbarReveal.ts stamps `data-scrollbar="shown"` on an
+ * element while it scrolls, and `"rest"` a moment after it stops. The thumb
+ * fades with it, and it shows at once under the pointer or while it is
+ * dragged, so it can still be grabbed.
+ *
+ * Chromium draws a styled bar in a lane of its own and has no overlay mode
+ * for it, so the lane stays where it always was and only the thumb comes and
+ * goes. Nothing moves sideways when a bar appears.
+ *
+ * The thumb cannot be animated itself, so the fade runs on
+ * `--scrollbar-alpha`, which the scroller animates and the thumb inherits.
+ * Each child of a scroller sets its own value, so that the animation does not
+ * restyle the whole of a long transcript on every frame. These rules sit in
+ * the base layer, under every utility, so a scroller that has a transition of
+ * its own keeps it, and its bar then shows and hides without the fade. */
+@property --scrollbar-alpha {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@layer base {
+  :where([data-scrollbar]) > * {
+    --scrollbar-alpha: 0;
+  }
+
+  [data-scrollbar='shown'] {
+    --scrollbar-alpha: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :where([data-scrollbar]) {
+      transition: --scrollbar-alpha 320ms ease-out;
+    }
+
+    :where([data-scrollbar='shown']) {
+      transition-duration: 120ms;
+    }
+  }
+}
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
+  background: color-mix(in srgb, var(--scrollbar-thumb) calc(var(--scrollbar-alpha) * 100%), transparent);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
-::-webkit-scrollbar-thumb:hover {
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
   background: var(--scrollbar-thumb-hover);
   background-clip: padding-box;
   border: 2px solid transparent;
+}
+
+/* Monaco and xterm draw their own bars and show them while the pointer is
+ * anywhere over the editor or the terminal. Here they show only while that
+ * area scrolls, while the pointer is over the bar itself, or while its thumb
+ * is dragged. Their own opacity transition does the fade. */
+.monaco-scrollable-element:not([data-scrollbar='shown']) > .scrollbar.visible:not(:hover, :has(> .slider.active)),
+.xterm-scrollable-element:not([data-scrollbar='shown'])
+  > .xterm-scrollbar.xterm-visible:not(:hover, :has(> .xterm-slider.xterm-active)) {
+  opacity: 0;
 }
 
 /* A horizontal strip that scrolls without ever drawing a scrollbar (the pane
