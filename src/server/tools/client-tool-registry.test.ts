@@ -473,6 +473,27 @@ test('with no home client and a phone as the active client, the agent is told no
   assert.match(answered.result.content[0].type === 'text' ? answered.result.content[0].text : '', /No BuildDog desktop/)
 })
 
+test('a browser tab that the person sent from takes the canvas that it offers, and the browser stays with the desktop', async () => {
+  const home = connect('owner', { shell: 'all', home: true })
+  const tab = connect('owner', { shell: ['canvas'], kind: 'web' })
+  registry.offer(home.connectionId, toolset('canvas', [tool('list')]))
+  registry.offer(home.connectionId, toolset('browser', [tool('status')]))
+  registry.offer(tab.connectionId, toolset('canvas', [tool('list')]))
+  const chat = { workspaceId: 'ws-1', agentId: 'chat' }
+  const calls = (connection: FakeConnection) => connection.frames.filter((frame) => frame.t === 'call').length
+  const use = (name: string, toolName: string) =>
+    void registry.call({ caller: agent('chat'), toolset: name, tool: toolName, args: {} })
+  // Sent from the tab: the canvas goes to the tab, and the browser, which only the desktop offers, to the desktop.
+  registry.noteSent(chat, { clientId: 'owner', desktop: false })
+  use('canvas', 'list')
+  use('browser', 'status')
+  assert.deepEqual([calls(home), calls(tab)], [1, 1])
+  // Sent from a desktop window: the canvas goes to the desktop.
+  registry.noteSent(chat, { clientId: 'owner', desktop: true })
+  use('canvas', 'list')
+  assert.deepEqual([calls(home), calls(tab)], [2, 1])
+})
+
 test('any other offer goes to the client that offered it most recently', async () => {
   // A browser tab's canvas, with no desktop client to take it.
   const olderTab = connect('owner', { shell: ['canvas'], kind: 'web' })

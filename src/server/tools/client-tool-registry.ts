@@ -35,9 +35,9 @@ import { copy } from '../../shared/copy'
 // Nothing is retried, and nothing waits for the client to come back.
 //
 // A tool that needs a real machine (the toolsets that the desktop's shell
-// offers) goes to the conversation's active client when that is a connected
-// desktop client of the owner's, otherwise to the home client, and otherwise
-// to whichever other client offers it most recently. Every other toolset goes
+// offers) goes to the conversation's active client when that client of the
+// owner's offers it, otherwise to the home client, and otherwise to whichever
+// other client offers it most recently. Every other toolset goes
 // to the client that offered it most recently. Which client is the active
 // client and which is the home client are each decided in one function below.
 //
@@ -634,14 +634,17 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     return instance.home && instance.kind === 'desktop'
   }
 
-  /** Whether a client is the active client, when that is a desktop client that the owner controls. */
-  function isActiveDesktop(instance: Instance, active: ActiveClient | null): boolean {
+  /**
+   * Whether a connection is the active client's own: of the owner's, with its
+   * client id, and a desktop client exactly when the sender was one. So a
+   * browser tab that the person sent from takes the canvas that it offers.
+   */
+  function isActiveClient(instance: Instance, active: ActiveClient | null): boolean {
     return (
       active !== null &&
-      active.desktop &&
-      instance.kind === 'desktop' &&
       instance.owner &&
-      instance.clientId === active.clientId
+      instance.clientId === active.clientId &&
+      (instance.kind === 'desktop') === active.desktop
     )
   }
 
@@ -655,7 +658,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
 
   /**
    * Where one call goes. A tool that needs a real machine goes to the active
-   * client when it is a desktop client of the owner's, otherwise to the home
+   * client when it is the owner's and offers the tool, otherwise to the home
    * client. Any other offer, and a real-machine tool that neither of those
    * offers (the canvas of a browser tab), goes to the client that offered it
    * most recently.
@@ -667,7 +670,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       const active = activeClientOf(caller)
       const chosen =
         newest(
-          list.filter((instance) => isActiveDesktop(instance, active)),
+          list.filter((instance) => isActiveClient(instance, active)),
           toolset,
         ) ?? newest(list.filter(isHomeClient), toolset)
       if (chosen) return chosen
