@@ -318,7 +318,17 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
         // `auto` allows it, `none` denies it, and `ask` leaves it for the
         // person. Deferred to a microtask so we never re-enter the runtime
         // mid-emit. Chat sends (send()) answer nothing: those are the person's.
-        if (requestId && entry.sessionId && collector.tools !== 'ask' && event.payload?.autoApproved !== true) {
+        // `auto` is as loose as Bypass, and like Bypass it leaves a tool
+        // request that the runtime says a person must answer (`mustAsk`) to
+        // the person. `none` may still deny one, since nothing then runs.
+        const personOnly = event.payload?.mustAsk === true && (event.payload?.kind ?? 'tool') === 'tool'
+        if (
+          requestId &&
+          entry.sessionId &&
+          collector.tools !== 'ask' &&
+          event.payload?.autoApproved !== true &&
+          !(personOnly && collector.tools === 'auto')
+        ) {
           const sessionId = entry.sessionId
           const approved = collector.tools === 'auto'
           queueMicrotask(() => void answerApproval(entry, sessionId, requestId, approved))

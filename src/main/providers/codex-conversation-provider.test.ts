@@ -32,6 +32,8 @@ import { conversationCommandsFor } from '../conversation-commands/registry'
 import { onUsageLimitHit, resetUsageLimitsStore, usageLimitsStore, usageRateLimit } from '../usage-limits/store'
 import type { UsageLimitHit } from '../../shared/usage-limits'
 import { SURFACES_INSTRUCTION, VISUALS_INSTRUCTION } from './visuals-guidance'
+import { permissionModeAllows } from '../../shared/conversation/permissionModes'
+import { approvalRuleCandidate } from '../../shared/conversation/approvalRules'
 
 function fixture(
   setup: {
@@ -350,6 +352,74 @@ test('command and patch approvals stay pending until individually answered', asy
   expect(
     f.events.find((event) => event.type === 'approval_requested' && event.payload?.action === 'Edit')?.payload?.input,
   ).toMatchObject({ edits: [{ path: 'src/a.ts', patch: expect.stringContaining('+new') }] })
+})
+
+test('a request to type into a running terminal says what it types and into which terminal', async () => {
+  const f = fixture()
+  await f.adapter.startSession(f.input)
+  const done = f.send()
+  await f.started
+  await f.message({
+    method: 'item/started',
+    params: { item: { type: 'commandExecution', id: 'shell', command: 'python3 manage.py shell', processId: '7' } },
+  })
+  // Codex quotes the words as a shell would: here a newline and a quote.
+  await f.message({
+    id: 31,
+    method: 'item/commandExecution/requestApproval',
+    params: { kind: 'writeStdin', itemId: 'shell', command: `write_stdin --session-id 7 'print(1)\n'"'"` },
+  })
+  // A terminal that an earlier turn started is named by its id.
+  await f.message({
+    id: 32,
+    method: 'item/commandExecution/requestApproval',
+    params: { kind: 'writeStdin', itemId: 'older', command: 'write_stdin --session-id 9 y' },
+  })
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  const [here, earlier] = f.events.filter((event) => event.type === 'approval_requested').map((event) => event.payload)
+  expect(here).toMatchObject({
+    action: 'WriteStdin',
+    toolKind: 'command',
+    input: { stdin: "print(1)\n'", terminal: 'python3 manage.py shell' },
+    summary: 'Type "print(1)\\n\'" into the terminal that is running python3 manage.py shell?',
+  })
+  expect(here?.input).not.toHaveProperty('command')
+  expect(earlier).toMatchObject({ input: { stdin: 'y', terminal: '9' }, summary: 'Type "y" into terminal 9?' })
+})
+
+test('a command that Codex wants only a person to approve is never answered for them', async () => {
+  const f = fixture()
+  await f.adapter.startSession(f.input)
+  const done = f.send()
+  await f.started
+  await f.message({
+    id: 41,
+    method: 'item/commandExecution/requestApproval',
+    params: { kind: 'humanCommand', itemId: 'deploy', approvalId: 'once', command: 'make deploy' },
+  })
+  await f.message({
+    id: 42,
+    method: 'item/commandExecution/requestApproval',
+    params: { kind: 'command', itemId: 'test', command: 'npm test' },
+  })
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  const [human, plain] = f.events.filter((event) => event.type === 'approval_requested').map((event) => event.payload)
+  expect(human).toMatchObject({ action: 'Bash', mustAsk: true, suppressAlwaysAllowRule: true })
+  expect(plain).not.toHaveProperty('mustAsk')
+  // No permission mode answers it, Bypass included, and no rule can match it.
+  const request = {
+    action: String(human?.action),
+    input: human?.input,
+    toolKind: 'command' as const,
+    requestKind: 'tool',
+    mustAsk: true,
+    suppressAlwaysAllowRule: true,
+  }
+  for (const mode of ['bypass', 'auto'] as const)
+    expect(permissionModeAllows(mode, request, '/workspace/app')).toBe(false)
+  expect(approvalRuleCandidate(request, '/workspace/app')).toBeNull()
 })
 
 test('a patch approval that arrives before its item waits for the diff', async () => {
@@ -1668,6 +1738,43 @@ test('a subagent is a lane: its steps nest under it, its words and end are its o
   // The child's usage is not the conversation's, and its text is not the reply.
   expect(payloads(events, 'usage_updated')).toEqual([])
   expect(payloads(events, 'content_delta').map((payload) => payload.text)).toEqual(['It said PONG.'])
+})
+
+test("a subagent's lane names the model and the effort that it runs on, as a Claude Code agent's does", async () => {
+  const f = fixture()
+  const spawn = {
+    id: 'call_spawn',
+    type: 'collabAgentToolCall',
+    tool: 'spawnAgent',
+    status: 'completed',
+    senderThreadId: 'native-thread',
+    receiverThreadIds: ['spawned-thread'],
+    prompt: 'Find the cache',
+    model: 'gpt-5.5-mini',
+    reasoningEffort: 'high',
+    agentsStates: {},
+  }
+  const activity = {
+    id: 'call_activity',
+    type: 'subAgentActivity',
+    kind: 'started',
+    agentThreadId: 'resolved-thread',
+    agentPath: '/root/scout',
+    model: 'gpt-5.5',
+    reasoningEffort: null,
+  }
+  // An older Codex sends neither.
+  const older = { id: 'call_older', type: 'subAgentActivity', kind: 'started', agentThreadId: 'old', agentPath: '/a' }
+  const events = await runTurn(f, [
+    { method: 'item/completed', params: { threadId: 'native-thread', item: spawn } },
+    { method: 'item/started', params: { threadId: 'native-thread', item: activity } },
+    { method: 'item/started', params: { threadId: 'native-thread', item: older } },
+  ])
+  expect(payloads(events, 'tool_started').map((payload) => payload.input)).toEqual([
+    { description: 'Find the cache', model: 'gpt-5.5-mini', effort: 'high' },
+    { description: 'scout', model: 'gpt-5.5' },
+    { description: 'a' },
+  ])
 })
 
 test('a usage update says the model’s window and the latest request’s size, never the session’s running sum', async () => {

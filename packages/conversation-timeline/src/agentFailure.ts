@@ -203,6 +203,13 @@ export function presentAgentFailure(
         sentence: 'It is busy right now. Retry in a moment.',
         actions: retry,
       }
+    case 'model_unavailable':
+      return {
+        kind: failure.kind,
+        title: 'This model is not available',
+        sentence: 'Pick another model for this chat, then retry.',
+        actions: retry,
+      }
     case 'context_full':
       return {
         kind: failure.kind,
