@@ -14488,6 +14488,8 @@ export const en = {
         "Antigravity chats can't run in Manual or Auto yet. Choose No flag, which runs agy in its own mode, or Bypass.",
       couldNotBeStartedFrom: (agent: string, command: string, reason: string | undefined) =>
         `${agent} could not be started from ${command}: ${reason ?? 'the process did not start.'}`,
+      // Followed by the agent's own way to sign in, such as "Run agent login in a terminal."
+      isNotSignedIn: (displayName: unknown) => `${displayName} is not signed in.`,
       runAgentLoginInA: 'Run agent login in a terminal.',
       runOpencodeAuthLoginIn: 'Run opencode auth login in a terminal and configure a working model.',
       runGrokLoginInA: 'Run grok login in a terminal.',

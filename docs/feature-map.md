@@ -167,6 +167,14 @@ Tests: `src/shared/new-chat-memory.test.ts`, `src/server/agent-setup/new-chat-me
 and the rest sweep in `src/main/automation/workspace-settlement-sweep.ts`. Wire: `chat-lifecycle`
 (`packages/studio-protocol/src/chat-lifecycle.ts`). Tests: `src/main/automation/conversation-lifecycle.test.ts`.
 
+**Chat titles** (the name that a chat is listed by): the list names a chat by its workspace's name, which is set from
+the first message and then by a model when model-written titles are on, in the process that runs the chat
+(`src/main/text-generation/chat-titler.ts`). Each of a chat's agents also has a thread title, folded from its
+transcript in `src/main/conversation-index.ts`. An ACP agent that names its session with a `session_info_update`
+sets that thread title as a generated one, which never replaces a name the person typed
+(`src/main/providers/acp-conversation-provider.ts`). Tests: `src/main/text-generation/chat-titler.test.ts`,
+`src/main/conversation-index.test.ts`, `src/main/providers/acp-conversation-provider.test.ts`.
+
 **How the chat list is grouped and how tall its rows are** (By project, By status, By date, By connection, All
 chats; two-line or one-line rows, and what a one-line row shows before its title): the settings in
 `src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatListRowStyle`, `chatLineDetail`), set from
@@ -1128,8 +1136,11 @@ list in `src/renderer/src/components/settings/CliModelList.tsx`. Wire: `cliModel
 `codexTurnFailure`, `src/main/providers/agent-failure-error.ts`); what each means to a person in
 `packages/conversation-timeline/src/agentFailure.ts`, drawn by the desktop's turn card (`TurnErrorBlock` in
 `src/renderer/src/components/panels/agentChat/timelineRows.tsx`) and the phone's
-(`mobile/src/features/conversations/conversationParts.tsx`). Tests:
-`packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`.
+(`mobile/src/features/conversations/conversationParts.tsx`). An ACP agent that reports, when asked for its
+auth status, that it is signed out fails its chat's start with the same sign-in failure, before a session opens
+(`src/main/providers/acp-conversation-provider.ts`). Tests:
+`packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`,
+`src/main/providers/acp-conversation-provider.test.ts`.
 
 **Extensions page** (the rail's Extensions glyph: one page in the main area, beside the chats, with five filters, a
 search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Retry, and
