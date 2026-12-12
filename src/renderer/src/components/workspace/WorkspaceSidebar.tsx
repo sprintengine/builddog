@@ -61,6 +61,11 @@ import { changelistOwnerId } from '../../../../shared/git/changelists'
 import { folderIdentityKey, useFolderRepositoryIdentities } from './useFolderRepositoryIdentities'
 import { FolderIdentityIcon } from './FolderIdentityIcon'
 import { ProjectIconDialog } from './sidebar/ProjectIconDialog'
+import {
+  projectIconPlaceOfConversation,
+  projectIconPlaceOfGroup,
+  type ProjectIconPlace,
+} from './sidebar/projectIconPlace'
 import { getRendererHost, selectModuleEnabled } from '../../modules'
 import type { WorkspaceTypeRowAction } from '../../modules/renderer-host'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
@@ -1047,7 +1052,7 @@ function WorkspaceSidebar({
   } | null>(null)
   const [typeActionBusy, setTypeActionBusy] = useState(false)
   const [confirmForget, setConfirmForget] = useState<string | null>(null)
-  const [iconFolder, setIconFolder] = useState<{ path: string; hue: number | null } | null>(null)
+  const [iconFolder, setIconFolder] = useState<{ place: ProjectIconPlace; hue: number | null } | null>(null)
 
   const renameInputRef = useRef<HTMLInputElement>(null)
   const sidebarRef = useRef<HTMLElement>(null)
@@ -1947,7 +1952,7 @@ function WorkspaceSidebar({
   // clock does, and Settings keeps the default.
   const chatListView = useWorkspaceStore((s) => s.chatListView)
   const chatListRowStyle = useWorkspaceStore((s) => s.chatListRowStyle)
-  const chatLineDetail = useWorkspaceStore((s) => s.chatLineDetail)
+  const chatLineParts = useWorkspaceStore((s) => s.chatLineParts)
 
   const groupByKey = useMemo(() => {
     const map = new Map<string, FolderGroup>()
@@ -2163,6 +2168,16 @@ function WorkspaceSidebar({
     [groupByKey, keyOf, projectColorOf],
   )
 
+  // Where a chat's project keeps its icon, for its menu: its header's, else
+  // (another machine's chat whose header says none) the chat's own.
+  const chatIconPlace = (groupKey: string, conversation?: RemoteConversation): ProjectIconPlace | null => {
+    const group = groupByKey.get(groupKey)
+    return (
+      (group ? projectIconPlaceOfGroup(group) : null) ??
+      (conversation ? projectIconPlaceOfConversation(conversation) : null)
+    )
+  }
+
   // The same line for a conversation on a paired machine. It resolves through
   // the SAME group the tree files it under, so a remote chat of a project open
   // here reads with that project's name and that project's hue — which is the
@@ -2176,7 +2191,12 @@ function WorkspaceSidebar({
     (conversation: RemoteConversation): FlatProjectLine => {
       const groupKey = remoteGroupKeyOf(conversation)
       const group = groupByKey.get(groupKey)
+      // A project also open here shows this computer's icon of it, as it shows
+      // this computer's name for it; any other is read on the chat's machine.
+      const iconOf = (group && !group.remote ? projectIconPlaceOfGroup(group) : null) ??
+        projectIconPlaceOfConversation(conversation) ?? { folderPath: null, environment: null }
       return {
+        iconOf,
         name: group?.displayName ?? remoteProjectName(conversation.workspaceRoot, conversation.machineName),
         folderPath: group?.fullPath ?? conversation.workspaceRoot,
         color: projectColorOf(groupKey),
@@ -3076,9 +3096,8 @@ function WorkspaceSidebar({
     const flatProject = options?.flatProject ?? null
     // One line per chat, as a local row draws it (`WorkspaceRow`).
     const oneLine = chatListRowStyle === 'line'
-    const lineProject = oneLine && (chatLineDetail === 'project' || chatLineDetail === 'both') ? flatProject : null
-    const lineMachine =
-      oneLine && !options?.inConnectionFold && (chatLineDetail === 'connection' || chatLineDetail === 'both')
+    const lineProject = oneLine && (chatLineParts.icon || chatLineParts.name) ? flatProject : null
+    const lineMachine = oneLine && !options?.inConnectionFold && chatLineParts.connection
     const starred = conversation.highlight?.starred === true
     const highlighted = hasHighlightOverride(conversation.highlight)
     const asleepUntil = options?.snoozed ? conversation.snoozedUntil : null
@@ -3248,7 +3267,9 @@ function WorkspaceSidebar({
               ) : flatProject ? null : (
                 <MachineRowGlyph machine={machine} />
               )}
-              {lineProject ? <LineProject project={lineProject} /> : null}
+              {lineProject ? (
+                <LineProject project={lineProject} icon={chatLineParts.icon} name={chatLineParts.name} />
+              ) : null}
               {/* A schedule over there started this chat: the clock its own
                 machine's row wears beside the title, in both shapes of the list. */}
               {scheduledAgentId ? <ScheduledRunGlyph scheduledAgentId={scheduledAgentId} /> : null}
@@ -3806,6 +3827,7 @@ function WorkspaceSidebar({
     const visibleWorkspaces = sortWorkspacesByUserMessage(
       group.workspaces.filter((workspace) => !starredWorkspaceIds.has(workspace.id)),
     )
+    const iconPlace = projectIconPlaceOfGroup(group)
     const folderBodyId = `ws-folder-body-${group.key.replace(/[^a-z0-9]+/giu, '-')}`
     // Folded, the header says how many of the rows it hides are waiting on
     // the person (`projectWaiting.ts`): the rows a fold would draw, so a
@@ -3905,8 +3927,7 @@ function WorkspaceSidebar({
                 {/* A remote group's root lives on another machine: looking
                   it up on THIS disk would present an unrelated local
                   folder's logo (or stat a path that does not exist), so
-                  the header wears the neutral mark until the gateway
-                  serves project identity.
+                  its icon is read on the machine that holds the folder.
 
                   The project's colour rides the same slot, and the logo still
                   wins inside FolderIdentityIcon: a detected logo already
@@ -3914,7 +3935,8 @@ function WorkspaceSidebar({
                   answer it twice. The "No folder" bucket is not a project at
                   all, so it gets the dashed outline instead of a hue. */}
                 <FolderIdentityIcon
-                  folderPath={group.remote ? null : group.fullPath}
+                  folderPath={group.remote ? (iconPlace?.folderPath ?? null) : group.fullPath}
+                  environment={iconPlace?.environment ?? null}
                   projectless={group.key === PROJECTLESS_GROUP_KEY}
                   className="icon-sm shrink-0 transition-opacity group-hover/folder:opacity-0"
                   color={projectColorOf(group.key)}
@@ -4364,6 +4386,10 @@ function WorkspaceSidebar({
             const workspace = railWorkspaceById.get(contextMenu.workspaceId)
             return workspace ? localMoveOffer(workspace) : null
           })()}
+          hasProject={(() => {
+            const workspace = railWorkspaceById.get(contextMenu.workspaceId)
+            return workspace ? chatIconPlace(keyOf(workspace)) !== null : false
+          })()}
           onMove={(folder) => {
             const workspace = railWorkspaceById.get(contextMenu.workspaceId)
             setContextMenu(null)
@@ -4427,6 +4453,12 @@ function WorkspaceSidebar({
             }
             if (action === 'rename') {
               startRename(workspace)
+              setContextMenu(null)
+              return
+            }
+            if (action === 'project-icon') {
+              const place = chatIconPlace(keyOf(workspace))
+              if (place) setIconFolder({ place, hue: projectColorOf(keyOf(workspace)) })
               setContextMenu(null)
               return
             }
@@ -4550,6 +4582,7 @@ function WorkspaceSidebar({
             const conversation = drawnRemote.find((candidate) => candidate.key === remoteMenu.key)
             if (!conversation) return null
             const target = conversation
+            const remoteIconPlace = chatIconPlace(remoteGroupKeyOf(conversation), conversation)
             const chatLink = conversation.environmentId
               ? chatLinkFor({ environmentId: conversation.environmentId, chatId: conversation.workspaceId })
               : null
@@ -4575,6 +4608,7 @@ function WorkspaceSidebar({
                 now={now}
                 working={conversation.activity === 'working'}
                 move={remoteMoveOffer(conversation)}
+                hasProject={remoteIconPlace !== null}
                 onMove={(folder) => {
                   setRemoteMenu(null)
                   changeRemoteChat(target, { kind: 'move', folder })
@@ -4592,7 +4626,14 @@ function WorkspaceSidebar({
                     return
                   }
                   setRemoteMenu(null)
-                  if (action === 'rename') setRenamingRemote({ key: conversation.key, value: conversation.title })
+                  if (action === 'project-icon') {
+                    if (remoteIconPlace)
+                      setIconFolder({
+                        place: remoteIconPlace,
+                        hue: projectColorOf(remoteGroupKeyOf(conversation)),
+                      })
+                  } else if (action === 'rename')
+                    setRenamingRemote({ key: conversation.key, value: conversation.title })
                   else if (action === 'new-chat') {
                     const project = remoteNewChatTargetOf(conversation)
                     if (project) startRemoteNewChat(project)
@@ -4651,9 +4692,8 @@ function WorkspaceSidebar({
             }
             if (action === 'reveal' && group.fullPath) onRevealFolder(group.fullPath)
             if (action === 'forget' && group.fullPath) setConfirmForget(group.fullPath)
-            if (action === 'icon' && group.fullPath) {
-              setIconFolder({ path: group.fullPath, hue: projectColorOf(group.key) })
-            }
+            const place = action === 'icon' ? projectIconPlaceOfGroup(group) : null
+            if (place) setIconFolder({ place, hue: projectColorOf(group.key) })
           }}
         />
       ) : null}
@@ -4704,7 +4744,8 @@ function WorkspaceSidebar({
           and a closed dialog has no business rendering with it. */}
       {iconFolder ? (
         <ProjectIconDialog
-          folderPath={iconFolder.path}
+          folderPath={iconFolder.place.folderPath}
+          environment={iconFolder.place.environment}
           projectHue={iconFolder.hue}
           onClose={() => setIconFolder(null)}
         />
@@ -4976,10 +5017,9 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   // already names it, and the project only where the row has no folder
   // header above it to say it.
   const oneLine = useWorkspaceStore((s) => s.chatListRowStyle) === 'line'
-  const lineDetail = useWorkspaceStore((s) => s.chatLineDetail)
-  const lineProject = oneLine && (lineDetail === 'project' || lineDetail === 'both') ? flatProject : null
-  const lineMachine =
-    oneLine && !options?.inConnectionFold && (lineDetail === 'connection' || lineDetail === 'both') ? rowMachine : null
+  const lineParts = useWorkspaceStore((s) => s.chatLineParts)
+  const lineProject = oneLine && (lineParts.icon || lineParts.name) ? flatProject : null
+  const lineMachine = oneLine && !options?.inConnectionFold && lineParts.connection ? rowMachine : null
   // A chat whose agent has Studio watching a pull request reads as working
   // between its turns, the way a chat with a monitor running does: it is
   // waiting to be woken, not done. Its seat wears the working mark, and Settle
@@ -5482,7 +5522,9 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       ) : rowMachine && !flatProject ? (
         <MachineRowGlyph machine={rowMachine} />
       ) : null}
-      {lineProject ? <LineProject project={lineProject} dim={emphasis === 'quiet'} /> : null}
+      {lineProject ? (
+        <LineProject project={lineProject} icon={lineParts.icon} name={lineParts.name} dim={emphasis === 'quiet'} />
+      ) : null}
       {/* A schedule started this chat. Beside the title in both shapes of the
           list: the project line says where a chat is, not how it began. */}
       {isScheduledRunChat(workspace) ? <ScheduledRunGlyph scheduledAgentId={workspace.scheduledAgentId} /> : null}
@@ -5633,10 +5675,10 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
           row; in the tree the folder header says the project instead and the
           clock rides whichever line the row happens to end on.
 
-          A folder glyph, not the project's logo: the logo belongs to the one
-          header that names the project (reversed 2026-09-02 for
-          exactly this — a project's mark once per chat is repetition), and
-          this line is a row's filing, not a heading. */}
+          It opens on the project's own icon where it has one, because no
+          header above says the project here, and an icon is known at a glance
+          where a name is read (owner request 2026-12-12). In the tree the
+          header wears it, once, and the rows under it none. */}
       {flatProject && !oneLine ? (
         <ProjectLine
           project={flatProject}

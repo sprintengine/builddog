@@ -7,7 +7,7 @@ import {
   type ProjectIconSetting,
 } from '../../../../../shared/project-icon'
 import { PROJECT_ICON_FILE_KEY_PREFIX, useProjectIconSetting } from '../../../hooks/useProjectIcon'
-import { useProjectLogo } from '../../../hooks/useProjectLogo'
+import { projectIconKey, useProjectLogo } from '../../../hooks/useProjectLogo'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { PROJECT_COLOR_PRESETS, PROJECT_SWATCH_CLASS, projectColorStyle } from '../../../utils/projectColor'
 import { forgetProjectLogo } from '../../../utils/projectLogos'
@@ -17,11 +17,14 @@ import { Field, Input, OutlineButton, SegmentedControl } from '../../ui'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../../ui/Modal'
 import { ProjectMonogram } from '../ProjectMonogram'
 import { filesApi } from '../../../studio/files'
+import type { ProjectEnvironment } from '../../../studio/projectIcons'
 import { copy } from '../../../../../shared/copy'
 
 // Choose a project's icon: the one detected in its repo (the default), an image
 // file of the person's, or a monogram generated from its name on one of the
-// picker's named hues. Opened from the project header's menu.
+// picker's named hues. Opened from the project header's menu and from a chat's.
+// A project on another machine takes one too: its logo is read there, and a
+// choice made here is this window's, from a file on this computer.
 //
 // A chosen file is read through main's logo guards before it is offered, so
 // the preview here is exactly what the sidebar will show, and a file the
@@ -56,11 +59,14 @@ export function nearestPresetHue(hue: number): number {
 
 export function ProjectIconDialog({
   folderPath,
+  environment = null,
   projectHue,
   onClose,
 }: {
   /** The project's folder; null keeps the dialog closed. */
   folderPath: string | null
+  /** The machine the folder is on; null for this computer. */
+  environment?: ProjectEnvironment | null
   /** The hue the project wears now, which a new monogram starts from. */
   projectHue: number | null
   onClose: () => void
@@ -68,7 +74,13 @@ export function ProjectIconDialog({
   return (
     <Modal open={folderPath !== null} onClose={onClose} labelledBy="project-icon-title" size="standard">
       {folderPath ? (
-        <ProjectIconDialogBody key={folderPath} folderPath={folderPath} projectHue={projectHue} onClose={onClose} />
+        <ProjectIconDialogBody
+          key={projectIconKey(folderPath, environment?.id ?? null)}
+          folderPath={folderPath}
+          environment={environment}
+          projectHue={projectHue}
+          onClose={onClose}
+        />
       ) : null}
     </Modal>
   )
@@ -76,16 +88,18 @@ export function ProjectIconDialog({
 
 function ProjectIconDialogBody({
   folderPath,
+  environment,
   projectHue,
   onClose,
 }: {
   folderPath: string
+  environment: ProjectEnvironment | null
   projectHue: number | null
   onClose: () => void
 }) {
-  const current = useProjectIconSetting(folderPath)
+  const current = useProjectIconSetting(folderPath, environment?.id ?? null)
   const setProjectIcon = useWorkspaceStore((s) => s.setProjectIcon)
-  const detectedSrc = useProjectLogo(folderPath)
+  const detectedSrc = useProjectLogo(folderPath, environment)
   const name = basename(folderPath) || folderPath
   const fieldId = React.useId()
 
@@ -121,7 +135,9 @@ function ProjectIconDialogBody({
   }, [readFile, savedFilePath])
 
   const chooseFile = async () => {
-    const picked = await window.api.openProjectIconFile({ defaultPath: file?.path ?? folderPath }).catch(() => null)
+    // The picker shows this computer's disk, where another machine's folder is not.
+    const defaultPath = file?.path ?? (environment ? undefined : folderPath)
+    const picked = await window.api.openProjectIconFile(defaultPath ? { defaultPath } : {}).catch(() => null)
     if (picked) await readFile(picked)
   }
 
@@ -140,7 +156,7 @@ function ProjectIconDialogBody({
   const save = () => {
     if (next === undefined) return
     if (next?.kind === 'file') forgetProjectLogo(`${PROJECT_ICON_FILE_KEY_PREFIX}${next.path}`)
-    setProjectIcon(folderPath, next)
+    setProjectIcon(projectIconKey(folderPath, environment?.id ?? null), next)
     onClose()
   }
 

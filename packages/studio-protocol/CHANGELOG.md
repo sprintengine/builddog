@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (a project's icon for whoever lists its chats)
+
+- `STUDIO_PROJECT_ICONS_CAPABILITY` (`project-icons`) and `projects.icon`: the
+  logo that `files.projectLogo` finds in a project's folder, on
+  `workspaces:read`, so that a paired device draws it beside the project's
+  chats. A folder that the client may not name is answered with no logo.
+
 ### Changed (an extension's frames are drawn in every desktop window and browser tab)
 
 - `extension.frame` is answered for every connection that holds

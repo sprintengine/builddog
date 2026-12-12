@@ -10,7 +10,6 @@ import {
   CheckIcon,
   ChevronIcon,
   CliLogo,
-  FolderGlyph,
   GearIcon,
   iconSize,
   LifecycleGlyph,
@@ -39,7 +38,8 @@ import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useChats } from "./ChatsContext";
 import { markUnreadOffered } from "./chatLifecycleLogic";
 import { chatHostMark, pullRequestMark, type MachineMarkView } from "./chatMarks";
-import type { ChatLineDetail } from "./chatGrouping";
+import type { ChatLineParts } from "../../../../src/shared/chat-line-parts";
+import { ProjectIcon } from "./ProjectIcon";
 import { MachineMarkLabel, openPullRequest, PullRequestMarkButton } from "./ChatMarkViews";
 import {
   chatCliMark,
@@ -169,7 +169,7 @@ export function ConversationsScreen({
     canStart,
     chatGrouping: view,
     chatRowStyle,
-    chatLineDetail,
+    chatLineParts,
   } = useChats();
   const { session } = useSessionData();
   const styles = useThemedStyles(createStyles);
@@ -297,7 +297,7 @@ export function ConversationsScreen({
   );
   // The Connection view's headers name the desktop or machine, so its rows do not.
   const showDesktop = streamingDesktops > 1 && view !== "connection";
-  const lineDetail = chatRowStyle === "line" ? chatLineDetail : null;
+  const lineParts = chatRowStyle === "line" ? chatLineParts : null;
   const sections = useMemo<Section[]>(() => {
     const matching = rows.filter((row) => matchesChatSearch(row, deferredQuery));
     // Sleeping chats leave the list for a Snoozed shelf at its foot, soonest
@@ -581,7 +581,7 @@ export function ConversationsScreen({
               onSwipeOpen={swipeOpened}
               onSwiping={setSwiping}
               onWake={asleep && item.snoozable ? wake : undefined}
-              lineDetail={lineDetail}
+              lineParts={lineParts}
               row={item}
               settled={section.key === "earlier"}
               showConnection={view !== "connection" || asleep}
@@ -614,6 +614,7 @@ export function ConversationsScreen({
               hue={section.hue ?? null}
               name={section.title ?? "Other"}
               projectless={section.projectless === true}
+              project={section.data.find((row) => row.projectFolder) ?? null}
             />
           ) : section.title ? (
             <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -961,7 +962,7 @@ const ChatRow = memo(function ChatRow({
   showDesktop,
   showProject,
   showConnection,
-  lineDetail,
+  lineParts,
   onOpen,
   onMenu,
   onSettle,
@@ -986,7 +987,7 @@ const ChatRow = memo(function ChatRow({
   /** Whether the row may name where it runs: not under a Connection header, which already has. */
   showConnection: boolean;
   /** What a one-line row shows before its title; null draws the row on two lines. */
-  lineDetail: ChatLineDetail | null;
+  lineParts: ChatLineParts | null;
   onOpen: (row: ChatListRow) => void;
   /** The row's long press: a sheet of what can be done to the chat. Absent where nothing can. */
   onMenu?: (row: ChatListRow) => void;
@@ -1107,15 +1108,15 @@ const ChatRow = memo(function ChatRow({
         onPress={() => onOpen(row)}
         style={({ pressed }) => [
           styles.row,
-          lineDetail ? styles.rowLine : null,
+          lineParts ? styles.rowLine : null,
           state === "needs-input" ? styles.needsInput : null,
           state === "finished" ? styles.finished : null,
           pressed ? styles.pressed : null,
         ]}
       >
-        {lineDetail ? (
+        {lineParts ? (
           <View style={styles.line}>
-            {showConnection && (lineDetail === "connection" || lineDetail === "both") ? (
+            {showConnection && lineParts.connection ? (
               <View style={styles.lineLead}>
                 {machine ? (
                   <MachineGlyph colour={machine.colour} kind={machine.kind} size={iconSize.xs} />
@@ -1127,12 +1128,18 @@ const ChatRow = memo(function ChatRow({
                 </Text>
               </View>
             ) : null}
-            {showProject && row.projectName && (lineDetail === "project" || lineDetail === "both") ? (
+            {showProject && row.projectName && (lineParts.icon || lineParts.name) ? (
               <View style={styles.lineLead}>
-                {row.projectless ? <NoProjectGlyph size={iconSize.xs} /> : <FolderGlyph ink={projectInk} size={iconSize.xs} />}
-                <Text numberOfLines={1} style={styles.projectText}>
-                  {row.projectName}
-                </Text>
+                {!lineParts.icon ? null : row.projectless ? (
+                  <NoProjectGlyph size={iconSize.xs} />
+                ) : (
+                  <ProjectIcon deviceId={row.deviceId} folder={row.projectFolder} ink={projectInk} size={iconSize.sm} />
+                )}
+                {lineParts.name ? (
+                  <Text numberOfLines={1} style={styles.projectText}>
+                    {row.projectName}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
             <Text
@@ -1175,7 +1182,7 @@ const ChatRow = memo(function ChatRow({
                     {row.projectless ? (
                       <NoProjectGlyph size={iconSize.xs} />
                     ) : (
-                      <FolderGlyph ink={projectInk} size={iconSize.xs} />
+                      <ProjectIcon deviceId={row.deviceId} folder={row.projectFolder} ink={projectInk} size={iconSize.sm} />
                     )}
                     <Text numberOfLines={1} style={styles.projectText}>
                       {project}
@@ -1289,24 +1296,27 @@ function ConnectionHeader({ name, mark, count }: { name: string; mark: MachineMa
   );
 }
 
-/** A project in the project view: its folder in its hue, its name, and how many chats. */
+/** A project in the project view: its own icon, else its folder in its hue, its name, and how many chats. */
 function ProjectHeader({
   name,
   hue,
   count,
   projectless,
+  project,
 }: {
   name: string;
   hue: number | null;
   count: number;
   projectless: boolean;
+  /** One of its chats, which says the desktop and the folder that its icon is read by; null when none says a folder. */
+  project: Pick<ChatListRow, "deviceId" | "projectFolder"> | null;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors, isDark } = useTheme();
   const ink = projectHueColor(hue, isDark ? "dark" : "light") ?? colors.textMuted;
   return (
     <View accessibilityLabel={`${name}, ${count} ${count === 1 ? "chat" : "chats"}`} accessibilityRole="header" style={styles.projectHeader}>
-      {projectless ? <NoProjectGlyph size={iconSize.sm} /> : <FolderGlyph ink={ink} size={iconSize.sm} />}
+      {projectless ? <NoProjectGlyph size={iconSize.sm} /> : <ProjectIcon deviceId={project?.deviceId ?? ""} folder={project?.projectFolder} ink={ink} size={iconSize.sm} />}
       <Text numberOfLines={1} style={[styles.projectHeaderText, { color: ink }]}>
         {name}
       </Text>

@@ -89,6 +89,13 @@ test('projectLogos', async () => {
 
       ensureProjectLogo('/repo', failing)
       assert.equal(calls, 1, 'a failed detection is not retried on the next render')
+
+      // Another machine that did not answer is asked again by the next ask.
+      ensureProjectLogo('far', failing, { askAgainAfterFailure: true })
+      await flush()
+      ensureProjectLogo('far', failing, { askAgainAfterFailure: true })
+      await flush()
+      assert.equal(calls, 3)
     }
 
     {

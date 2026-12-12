@@ -20,7 +20,16 @@ test('listing a folder’s folders is held as starting a chat there is, behind i
   )
   // The rest of the family stays behind `file-system`, so a Studio before the listing still serves it.
   for (const [method, other] of Object.entries(STUDIO_FILE_SYSTEM_METHODS))
-    if (method !== 'files.listFolders') assert.equal(other.capability, 'file-system', method)
+    if (method !== 'files.listFolders' && method !== 'projects.icon')
+      assert.equal(other.capability, 'file-system', method)
+})
+
+test('a project’s icon is held as the list of its chats is, behind its own capability', () => {
+  const spec = STUDIO_FILE_SYSTEM_METHODS['projects.icon']
+  assert.equal(spec.scope, 'workspaces:read')
+  assert.equal(spec.mutation, false)
+  assert.equal(spec.capability, 'project-icons')
+  assert.equal(parseStudioMethodParams('projects.icon', { folder: '' }).ok, false)
 })
 
 test('a folder is named by a path, `~` included', () => {

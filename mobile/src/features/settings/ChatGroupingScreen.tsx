@@ -6,14 +6,13 @@ import { space } from "../../theme/tokens";
 import {
   CHAT_GROUPING_LABEL,
   CHAT_GROUPINGS,
-  CHAT_LINE_DETAIL_LABEL,
-  CHAT_LINE_DETAILS,
+  CHAT_LINE_PART_LABEL,
   CHAT_ROW_STYLE_LABEL,
   CHAT_ROW_STYLES,
   type ChatGrouping,
-  type ChatLineDetail,
   type ChatRowStyle,
 } from "../conversations/chatGrouping";
+import { CHAT_LINE_PARTS, type ChatLinePart, type ChatLineParts } from "../../../../src/shared/chat-line-parts";
 import { copy } from "../../../../src/shared/copy";
 
 const groupingAccessibilityLabel: Record<ChatGrouping, string> = {
@@ -24,21 +23,21 @@ const groupingAccessibilityLabel: Record<ChatGrouping, string> = {
 };
 
 const rowStyleAccessibilityLabel: Record<ChatRowStyle, string> = {
-  full: copy.phone.settings.chatGroupingScreen.showChatsOnTwoLines,
+  full: copy.phone.settings.chatGroupingScreen.showChatsInFull,
   line: copy.phone.settings.chatGroupingScreen.showChatsOnOneLine,
 };
 
-const lineDetailAccessibilityLabel: Record<ChatLineDetail, string> = {
-  title: copy.phone.settings.chatGroupingScreen.showTitleOnly,
-  project: copy.phone.settings.chatGroupingScreen.showTitleAndProject,
-  connection: copy.phone.settings.chatGroupingScreen.showTitleAndConnection,
-  both: copy.phone.settings.chatGroupingScreen.showTitleProjectAndConnection,
+const linePartAccessibilityLabel: Record<ChatLinePart, string> = {
+  icon: copy.phone.settings.chatGroupingScreen.showProjectIcon,
+  name: copy.phone.settings.chatGroupingScreen.showProjectName,
+  connection: copy.phone.settings.chatGroupingScreen.showConnection,
 };
 
 /**
  * How Home lists its chats, as rows with a check, as Appearance has: how the
- * chats are grouped, then whether each row takes two lines or one, then, only
- * while it takes one, what that line shows before the title. Space alone
+ * chats are grouped, then whether each row is one line or verbose, then, only
+ * while it is one line, what that line shows before the title, where each
+ * choice is on or off by itself. Space alone
  * separates the three runs, since each choice names itself. The desktop
  * sidebar offers the same views; the choice is this phone's own.
  */
@@ -47,16 +46,16 @@ export function ChatGroupingScreen({
   onChange,
   rowStyle,
   onRowStyleChange,
-  lineDetail,
-  onLineDetailChange,
+  lineParts,
+  onLinePartsChange,
   onBack,
 }: {
   grouping: ChatGrouping;
   onChange: (grouping: ChatGrouping) => void;
   rowStyle: ChatRowStyle;
   onRowStyleChange: (style: ChatRowStyle) => void;
-  lineDetail: ChatLineDetail;
-  onLineDetailChange: (detail: ChatLineDetail) => void;
+  lineParts: ChatLineParts;
+  onLinePartsChange: (parts: ChatLineParts) => void;
   onBack: () => void;
 }) {
   const contentStyle = useListContentStyle(space["3xs"]);
@@ -85,13 +84,13 @@ export function ChatGroupingScreen({
         {rowStyle === "line" ? (
           <>
             <View style={styles.gap} />
-            {CHAT_LINE_DETAILS.map((option) => (
+            {CHAT_LINE_PARTS.map((part) => (
               <SettingsChoice
-                accessibilityLabel={lineDetailAccessibilityLabel[option]}
-                key={option}
-                label={CHAT_LINE_DETAIL_LABEL[option]}
-                onPress={() => onLineDetailChange(option)}
-                selected={option === lineDetail}
+                accessibilityLabel={linePartAccessibilityLabel[part]}
+                key={part}
+                label={CHAT_LINE_PART_LABEL[part]}
+                onPress={() => onLinePartsChange({ ...lineParts, [part]: !lineParts[part] })}
+                selected={lineParts[part]}
               />
             ))}
           </>

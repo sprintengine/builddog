@@ -83,6 +83,7 @@
     "src/features/conversations/shownSteps.ts",
     "src/features/conversations/conversationImageLogic.ts",
     "src/features/conversations/conversationListLogic.ts",
+    "src/features/conversations/projectIcons.ts",
     "src/features/conversations/launchLogic.ts",
     "src/features/conversations/modelPickerLogic.ts",
     "src/features/conversations/chatMarks.ts",

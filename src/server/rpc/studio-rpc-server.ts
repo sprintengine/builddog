@@ -24,6 +24,7 @@ import {
   STUDIO_BOARD_FILES_CAPABILITY,
   STUDIO_FILE_SYSTEM_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
+  STUDIO_PROJECT_ICONS_CAPABILITY,
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
   STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY,
   STUDIO_GIT_CAPABILITY,
@@ -352,7 +353,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_BOARD_FILES_CAPABILITY || options.files !== undefined) &&
         ((capability !== STUDIO_FILE_SYSTEM_CAPABILITY &&
           capability !== STUDIO_FILES_CAPABILITY &&
-          capability !== STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY) ||
+          capability !== STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY &&
+          capability !== STUDIO_PROJECT_ICONS_CAPABILITY) ||
           options.fileSystem !== undefined) &&
         (capability !== STUDIO_GIT_CAPABILITY || options.git !== undefined) &&
         (capability !== STUDIO_WORKTREES_CAPABILITY || options.worktrees !== undefined) &&

@@ -53,6 +53,7 @@ function fileManager(): string {
 }
 
 export const chatMenuTooltips = {
+  projectIcon: () => words.chooseProjectIcon,
   open: (where: ChatMenuPlace = LOCAL) =>
     where.kind === 'local' ? words.openThisChat : words.followHere(where.machineName),
   markUnread: (_where: ChatMenuPlace = LOCAL) => words.markLatestReplyUnread,

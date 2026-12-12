@@ -36,7 +36,9 @@ import {
   type ChatListRow,
   type ChatListStale,
 } from "./conversationListLogic";
-import type { ChatGrouping, ChatLineDetail, ChatRowStyle } from "./chatGrouping";
+import { DEFAULT_CHAT_LINE_PARTS, type ChatLineParts } from "../../../../src/shared/chat-line-parts";
+import type { ChatGrouping, ChatRowStyle } from "./chatGrouping";
+import { readProjectIcons } from "./projectIcons";
 import { keepUnchanged } from "./keepUnchanged";
 import type { FollowUpBehavior } from "./followUp";
 import { createRecentRead } from "./recentRead";
@@ -207,8 +209,8 @@ export interface ChatsValue {
   chatRowStyle: ChatRowStyle;
   setChatRowStyle: (style: ChatRowStyle) => void;
   /** What a one-line row shows before its title: nothing, its project (the default), its connection, or both. */
-  chatLineDetail: ChatLineDetail;
-  setChatLineDetail: (detail: ChatLineDetail) => void;
+  chatLineParts: ChatLineParts;
+  setChatLineParts: (parts: ChatLineParts) => void;
   /**
    * What a message sent while an agent works does by default: wait for the
    * turn to end, or go into it now. A long press on the send does the other.
@@ -327,6 +329,8 @@ export function ChatsProvider({
   // The rows as last drawn, for how many a failed desktop keeps.
   const chatsRef = useRef(chats);
   chatsRef.current = chats;
+  // The icon of each project that the list names, read once from its desktop.
+  useEffect(() => readProjectIcons(chats, apiFor), [chats, apiFor]);
   const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const generation = useRef(0);
@@ -656,15 +660,15 @@ export function ChatsProvider({
   );
 
   const [chatRowStyle, setChatRowStyleState] = useState<ChatRowStyle>("full");
-  const [chatLineDetail, setChatLineDetailState] = useState<ChatLineDetail>("project");
+  const [chatLineParts, setChatLinePartsState] = useState<ChatLineParts>(DEFAULT_CHAT_LINE_PARTS);
   useEffect(() => {
     if (!notesStore) return;
     let live = true;
     void notesStore.getChatRowStyle().then((style) => {
       if (live) setChatRowStyleState(style);
     });
-    void notesStore.getChatLineDetail().then((detail) => {
-      if (live) setChatLineDetailState(detail);
+    void notesStore.getChatLineParts().then((parts) => {
+      if (live) setChatLinePartsState(parts);
     });
     return () => {
       live = false;
@@ -677,10 +681,10 @@ export function ChatsProvider({
     },
     [notesStore],
   );
-  const setChatLineDetail = useCallback(
-    (detail: ChatLineDetail) => {
-      setChatLineDetailState(detail);
-      void notesStore?.saveChatLineDetail(detail);
+  const setChatLineParts = useCallback(
+    (parts: ChatLineParts) => {
+      setChatLinePartsState(parts);
+      void notesStore?.saveChatLineParts(parts);
     },
     [notesStore],
   );
@@ -1025,8 +1029,8 @@ export function ChatsProvider({
       setChatGrouping,
       chatRowStyle,
       setChatRowStyle,
-      chatLineDetail,
-      setChatLineDetail,
+      chatLineParts,
+      setChatLineParts,
       followUpBehavior,
       setFollowUpBehavior,
     }),
@@ -1059,8 +1063,8 @@ export function ChatsProvider({
       setChatGrouping,
       chatRowStyle,
       setChatRowStyle,
-      chatLineDetail,
-      setChatLineDetail,
+      chatLineParts,
+      setChatLineParts,
       followUpBehavior,
       setFollowUpBehavior,
     ],

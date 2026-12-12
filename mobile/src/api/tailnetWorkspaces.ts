@@ -4,11 +4,13 @@ import type { StudioClient } from "../../../packages/client-runtime/src/public";
 import {
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
   STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
+  STUDIO_PROJECT_ICONS_CAPABILITY,
   type KnowledgeBaseChoice,
   type KnowledgeBaseChoices,
   type KnowledgeBaseRepository,
   type KnowledgeBaseView,
   type NewChatMemory,
+  type ProjectLogo,
 } from "../../../packages/studio-protocol/src/public";
 import { copy } from "../../../src/shared/copy";
 import { readCliRuntimes, type CliRuntime } from "../features/conversations/launchLogic";
@@ -129,6 +131,12 @@ export interface WorkspacesApi {
    * Refused by a desktop from before the memory, which New reads as on.
    */
   readNewChatMemory(folder: string): Promise<ApiResult<NewChatMemory>>;
+  /**
+   * The project's own icon, found in its folder on the desktop
+   * (`projects.icon`, `workspaces:read`). Refused by a desktop from before it,
+   * whose projects keep their folder.
+   */
+  readProjectIcon(folder: string): Promise<ApiResult<{ logo: ProjectLogo | null }>>;
   /** Remember where that project's New chat leaves the switch (`newChatMemory.set`, `workspaces:operate`). */
   rememberNewChatWorktree(folder: string, worktree: boolean): Promise<ApiResult<NewChatMemory>>;
   /**
@@ -281,6 +289,15 @@ export function createTailnetWorkspacesApi(
       ask(options, async (client) => knowledgeBaseClient(client).request("knowledgeBase.repositories", {}), studio),
     readNewChatMemory: (folder) =>
       ask(options, async (client) => newChatMemoryClient(client).request("newChatMemory.get", { folder }), studio),
+    readProjectIcon: (folder) =>
+      ask(
+        options,
+        async (client) => {
+          if (!client.supports(STUDIO_PROJECT_ICONS_CAPABILITY)) throw new Error("project_icons_unsupported");
+          return client.request("projects.icon", { folder });
+        },
+        studio,
+      ),
     readMcpServers: (workspaceId, cli, agentId) =>
       ask(
         options,

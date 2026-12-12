@@ -3,7 +3,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { VersionControlProviderId, VersionControlProviderProbe } from '../../../../shared/version-control'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { forceCliModelRefresh } from '../../store/cliModelDiscovery'
-import type { ChatLineDetail, ChatListRowStyle, ChatListView } from '../../store/slices/settingsSlice'
+import type { ChatListRowStyle, ChatListView } from '../../store/slices/settingsSlice'
+import { CHAT_LINE_PARTS } from '../../../../shared/chat-line-parts'
+import { CHAT_LINE_PART_GLYPH } from '../workspace/sidebar/chatLinePartGlyphs'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
 import type { RegisteredSettingsSection } from '../../modules/renderer-host'
 import { AgentBrowserSettings } from './AgentBrowserSettings'
@@ -31,6 +33,7 @@ import { ScrollArea } from '../ui/ScrollArea'
 import { WorkspacePanel } from '../ui/WorkspacePanel'
 import {
   Badge,
+  ChipButton,
   GhostButton,
   IconButton,
   InlineNotice,
@@ -748,8 +751,8 @@ export default function SettingsPanel({
   const setChatListView = useWorkspaceStore((s) => s.setChatListView)
   const chatListRowStyle = useWorkspaceStore((s) => s.chatListRowStyle)
   const setChatListRowStyle = useWorkspaceStore((s) => s.setChatListRowStyle)
-  const chatLineDetail = useWorkspaceStore((s) => s.chatLineDetail)
-  const setChatLineDetail = useWorkspaceStore((s) => s.setChatLineDetail)
+  const chatLineParts = useWorkspaceStore((s) => s.chatLineParts)
+  const setChatLinePart = useWorkspaceStore((s) => s.setChatLinePart)
   const keepRunningInBackground = useWorkspaceStore((s) => s.appSettings.keepRunningInBackground)
   const setKeepRunningInBackground = useWorkspaceStore((s) => s.setKeepRunningInBackground)
   const activeKnowledgeConfig = resolveProjectKnowledgeConfig(activeWorkspace?.folderPath, projectKnowledgeRoots)
@@ -1261,26 +1264,32 @@ export default function SettingsPanel({
                 <SegmentedControl<ChatListRowStyle>
                   ariaLabel={appCopy.settings.settingsPanel.chatRows}
                   items={[
-                    { value: 'full', label: appCopy.settings.settingsPanel.twoLines },
                     { value: 'line', label: appCopy.settings.settingsPanel.oneLine },
+                    { value: 'full', label: appCopy.settings.settingsPanel.verbose },
                   ]}
                   value={chatListRowStyle}
                   onChange={setChatListRowStyle}
                 />
               </SettingsRow>
               {chatListRowStyle === 'line' ? (
-                <SettingsRow label={appCopy.settings.settingsPanel.besideTheTitle}>
-                  <SegmentedControl<ChatLineDetail>
-                    ariaLabel={appCopy.settings.settingsPanel.besideTheTitle}
-                    items={[
-                      { value: 'title', label: appCopy.settings.settingsPanel.nothing },
-                      { value: 'project', label: appCopy.settings.settingsPanel.project },
-                      { value: 'connection', label: appCopy.settings.settingsPanel.connection },
-                      { value: 'both', label: appCopy.settings.settingsPanel.both },
-                    ]}
-                    value={chatLineDetail}
-                    onChange={setChatLineDetail}
-                  />
+                <SettingsRow label={appCopy.settings.settingsPanel.beforeTheTitle}>
+                  <div
+                    role="group"
+                    aria-label={appCopy.settings.settingsPanel.beforeTheTitle}
+                    className="flex flex-wrap justify-end gap-1"
+                  >
+                    {CHAT_LINE_PARTS.map((part) => (
+                      <ChipButton
+                        key={part}
+                        variant="pill"
+                        pressed={chatLineParts[part]}
+                        onClick={() => setChatLinePart(part, !chatLineParts[part])}
+                      >
+                        {CHAT_LINE_PART_GLYPH[part]}
+                        {appCopy.settings.settingsPanel.chatLineParts[part]}
+                      </ChipButton>
+                    ))}
+                  </div>
                 </SettingsRow>
               ) : null}
               {/* The one way a row moves on its own (owner ruling 2026-09-09

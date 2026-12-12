@@ -56,11 +56,9 @@ import type { CatalogueView } from '../components/workspace/globalSurface/extens
 import type { ExtensionsFilter } from '../components/extensions/extensionsPageModel'
 import {
   createSettingsSlice,
-  isChatLineDetail,
   isChatListRowStyle,
   isChatListView,
   normalizeAppSettings,
-  type ChatLineDetail,
   type ChatListRowStyle,
   type ChatListView,
   type DiffViewMode,
@@ -68,6 +66,7 @@ import {
   type SettingsOverlayOptions,
   type SettingsOverlayState,
 } from './slices/settingsSlice'
+import { readChatLineParts, type ChatLinePart, type ChatLineParts } from '../../../shared/chat-line-parts'
 import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
 import { clampWorkspaceAsideWidth } from '../components/workspace/workspaceAsideWidth'
 import { createWorkspacePaneSlice, type WorkspacePaneSliceActions } from './slices/workspacePaneSlice'
@@ -179,8 +178,8 @@ export interface WorkspaceStore
   // title. Persisted beside chatListView and set from the same two places.
   chatListRowStyle: ChatListRowStyle
   setChatListRowStyle: (style: ChatListRowStyle) => void
-  chatLineDetail: ChatLineDetail
-  setChatLineDetail: (detail: ChatLineDetail) => void
+  chatLineParts: ChatLineParts
+  setChatLinePart: (part: ChatLinePart, shown: boolean) => void
   sidebarWidth: number
   setSidebarWidth: (width: number) => void
   // Bumped after a skill/plugin install or uninstall so pickers re-read the
@@ -575,7 +574,7 @@ type SettingsEnvelopeState = {
   sidebarCollapsed: unknown
   chatListView: unknown
   chatListRowStyle: unknown
-  chatLineDetail: unknown
+  chatLineParts: unknown
   sidebarWidth: unknown
   workspacePaneWidth: unknown
   openFilesInExternalWindow: unknown
@@ -666,7 +665,7 @@ export const SETTINGS_ENVELOPE_FIELDS = [
   'sidebarCollapsed',
   'chatListView',
   'chatListRowStyle',
-  'chatLineDetail',
+  'chatLineParts',
   'sidebarWidth',
   'workspacePaneWidth',
   'openFilesInExternalWindow',
@@ -703,7 +702,7 @@ function partializeWorkspaceStoreState(s: WorkspaceStore): PersistedWorkspaceSli
     sidebarCollapsed: s.sidebarCollapsed,
     chatListView: s.chatListView,
     chatListRowStyle: s.chatListRowStyle,
-    chatLineDetail: s.chatLineDetail,
+    chatLineParts: s.chatLineParts,
     sidebarWidth: s.sidebarWidth,
     workspacePaneWidth: s.workspacePaneWidth,
     openFilesInExternalWindow: s.openFilesInExternalWindow,
@@ -1090,7 +1089,9 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
                 sidebarCollapsed?: boolean
                 chatListView?: string
                 chatListRowStyle?: string
-                chatLineDetail?: string
+                chatLineParts?: unknown
+                /** The one choice of four that `chatLineParts` replaced; read once, then no longer written. */
+                chatLineDetail?: unknown
                 sidebarWidth?: number
                 workspacePaneWidth?: number
               }
@@ -1103,6 +1104,7 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
           workspaceWindows: _windows,
           primaryWorkspaceWindowId: _primary,
           workspaceRegistryEmptyState: _empty,
+          chatLineDetail: olderLineDetail,
           ...persistedRest
         } = state ?? {}
         const workspaces = current.workspaces
@@ -1118,7 +1120,7 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
           chatListRowStyle: isChatListRowStyle(state?.chatListRowStyle)
             ? state.chatListRowStyle
             : current.chatListRowStyle,
-          chatLineDetail: isChatLineDetail(state?.chatLineDetail) ? state.chatLineDetail : current.chatLineDetail,
+          chatLineParts: readChatLineParts(state?.chatLineParts, olderLineDetail),
           sidebarWidth:
             typeof state?.sidebarWidth === 'number' ? clampSidebarWidth(state.sidebarWidth) : current.sidebarWidth,
           workspacePaneWidth:

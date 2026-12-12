@@ -347,6 +347,19 @@ test('a top-level app icon outranks one in a folder, and the folders keep their 
   ])
 })
 
+test('a desktop app’s PNG icon, and the icon of a web app kept in a folder, are the logo', async () => {
+  for (const path of [
+    '/repo/build/icon.png',
+    '/repo/resources/icon.png',
+    '/repo/src-tauri/icons/icon.png',
+    '/repo/apps/web/public/favicon.ico',
+    '/repo/frontend/public/favicon.svg',
+  ]) {
+    const { io } = createIo({ [path]: { bytes: pngOfWidth(32) } })
+    expect((await detectProjectLogo('/repo', io))?.path).toBe(path)
+  }
+})
+
 test('an app icon with no PNG in it falls through to the next candidate', async () => {
   const { io } = createIo({
     '/repo/build/icon.icns': { bytes: icnsFile(['it32', Buffer.alloc(64)]) },

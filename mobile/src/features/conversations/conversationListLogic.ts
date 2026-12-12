@@ -39,6 +39,8 @@ export interface ChatListRow {
   workspaceTitle?: string | null;
   /** What groups chats into one project (repository, else folder); see `DesktopWorkspace.projectKey`. */
   projectKey?: string | null;
+  /** The project's own folder on the desktop, which its icon is asked for by; absent for no project. */
+  projectFolder?: string | null;
   /** The project's hue from the desktop, or null to draw the folder in the resting ink. */
   projectHue?: number | null;
   /** How many listed chats share this chat's workspace, itself included. */
@@ -276,6 +278,7 @@ export function buildChatRows(input: {
       ...(workspace?.projectless ? { projectless: true } : {}),
       workspaceTitle: workspace?.name ?? null,
       projectKey: workspace?.projectKey ?? null,
+      ...(workspace?.projectFolder && !workspace.projectless ? { projectFolder: workspace.projectFolder } : {}),
       projectHue: workspace?.projectHue ?? null,
       settleable: input.manage,
       canMarkUnread: input.manage,

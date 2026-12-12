@@ -42,14 +42,35 @@ const PROJECT_LOGO_CANDIDATES = [
 // candidate, each by a single existence check on its exact path — still no
 // walk.
 // not-copy: these are file paths that the code looks for on disk.
-const PROJECT_LOGO_NESTED_CANDIDATES = ['build/icon.icns', 'resources/icon.icns', 'Resources/AppIcon.icns'] as const
+const PROJECT_LOGO_NESTED_CANDIDATES = [
+  'build/icon.icns',
+  'resources/icon.icns',
+  'Resources/AppIcon.icns',
+  'build/icon.png',
+  'resources/icon.png',
+  'src-tauri/icons/icon.png',
+] as const
 
 // The folders a web project keeps its favicon in, each listed once and ranked
 // as the top level is (`rankProjectLogoCandidates`): Vite's and Create React
 // App's `public/`, the Next.js app router's `app/` and `src/app/`, and the
-// `assets/` and `static/` other toolchains serve. Tried after the top level
+// `assets/` and `static/` other toolchains serve. Then the same for a repo
+// that keeps its web app in `web/`, `apps/web/`, `frontend/` or `client/`.
+// Tried after the top level
 // and the page's own `<link rel="icon">`, in this order; still no walk.
-const PROJECT_LOGO_FOLDERS = ['public', 'app', 'src/app', 'assets', 'static'] as const
+const PROJECT_LOGO_FOLDERS = [
+  'public',
+  'app',
+  'src/app',
+  'assets',
+  'static',
+  'web/public',
+  'apps/web/public',
+  'apps/web/app',
+  'apps/web/src/app',
+  'frontend/public',
+  'client/public',
+] as const
 
 // The pages whose `<link rel="icon">` names the favicon, by where a web
 // project keeps its entry page.

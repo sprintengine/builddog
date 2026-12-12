@@ -4,8 +4,9 @@ import { normalizeFolderKey } from '../../../shared/project-hue'
 import type { ProjectIconSetting } from '../../../shared/project-icon'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { ensureProjectLogo, getProjectLogoDataUrl, subscribeProjectLogos } from '../utils/projectLogos'
-import { useProjectLogo } from './useProjectLogo'
+import { projectIconKey, useProjectLogo } from './useProjectLogo'
 import { filesApi } from '../studio/files'
+import type { ProjectEnvironment } from '../studio/projectIcons'
 
 /** What a project's icon slot shows; null keeps the folder glyph. */
 export type ProjectIconView = { kind: 'image'; src: string } | { kind: 'monogram'; text: string; hue: number } | null
@@ -14,10 +15,19 @@ export type ProjectIconView = { kind: 'image'; src: string } | { kind: 'monogram
 // folder path can be, so every surface that shows the project reads it once.
 export const PROJECT_ICON_FILE_KEY_PREFIX = 'icon-file:'
 
-/** The person's chosen icon for a project folder, or undefined when there is none. */
-export function useProjectIconSetting(folderPath: string | null | undefined): ProjectIconSetting | undefined {
+/**
+ * The person's chosen icon for a project folder, or undefined when there is
+ * none. One for a project on another machine is this window's own choice, kept
+ * here under that machine's id.
+ */
+export function useProjectIconSetting(
+  folderPath: string | null | undefined,
+  environmentId: string | null = null,
+): ProjectIconSetting | undefined {
   return useWorkspaceStore((s) =>
-    folderPath?.trim() ? s.appSettings.projectIcons?.[normalizeFolderKey(folderPath)] : undefined,
+    folderPath?.trim()
+      ? s.appSettings.projectIcons?.[normalizeFolderKey(projectIconKey(folderPath, environmentId))]
+      : undefined,
   )
 }
 
@@ -37,8 +47,11 @@ export function resolveProjectIconView(
   return detectedSrc ? { kind: 'image', src: detectedSrc } : null
 }
 
-export function useProjectIcon(folderPath: string | null | undefined): ProjectIconView {
-  const setting = useProjectIconSetting(folderPath)
+export function useProjectIcon(
+  folderPath: string | null | undefined,
+  environment: ProjectEnvironment | null = null,
+): ProjectIconView {
+  const setting = useProjectIconSetting(folderPath, environment?.id ?? null)
   const filePath = setting?.kind === 'file' ? setting.path : null
   const fileKey = filePath ? `${PROJECT_ICON_FILE_KEY_PREFIX}${filePath}` : null
   useEffect(() => {
@@ -51,6 +64,6 @@ export function useProjectIcon(folderPath: string | null | undefined): ProjectIc
     () => null,
   )
   // A monogram needs no detection; a chosen file still has it as its fallback.
-  const detectedSrc = useProjectLogo(setting?.kind === 'monogram' ? null : folderPath)
+  const detectedSrc = useProjectLogo(setting?.kind === 'monogram' ? null : folderPath, environment)
   return resolveProjectIconView(setting, fileSrc, detectedSrc)
 }

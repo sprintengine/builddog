@@ -10,6 +10,7 @@ import {
 } from '../../../../shared/launch-settings'
 import { normalizeMachineMarkSettings, type MachineMarkSetting } from '../../../../shared/machine-identity'
 import { normalizeProjectUsageMap } from '../../../../shared/project-frecency'
+import { DEFAULT_CHAT_LINE_PARTS, type ChatLinePart, type ChatLineParts } from '../../../../shared/chat-line-parts'
 import { normalizeProjectNewChatWorktree } from '../../../../shared/new-chat-memory'
 import {
   AGENT_BRANCH_PREFIX,
@@ -944,10 +945,10 @@ export interface SettingsSliceState {
   // opens on hover (owner request 2026-12-10). Kept beside `chatListView` for
   // the same reason, and set from the same two places.
   chatListRowStyle: ChatListRowStyle
-  // What a one-line row shows before its title: nothing, the project, the
-  // connection, or both. The title always shows. Read only while
-  // `chatListRowStyle` is `line`.
-  chatLineDetail: ChatLineDetail
+  // What a one-line row shows before its title: the project's icon, its name
+  // and the connection, each on or off by itself (owner request 2026-12-12).
+  // The title always shows. Read only while `chatListRowStyle` is `line`.
+  chatLineParts: ChatLineParts
   sidebarCollapsed: boolean
   // User-resizable expanded width of the workspace sidebar, in px. Persisted so
   // the rail reopens at the width the user dragged it to. Only meaningful while
@@ -997,17 +998,10 @@ export function isChatListRowStyle(value: unknown): value is ChatListRowStyle {
   return value === 'full' || value === 'line'
 }
 
-// What a one-line row shows beside its title. See `chatLineDetail` above.
-export type ChatLineDetail = 'title' | 'project' | 'connection' | 'both'
-
-export function isChatLineDetail(value: unknown): value is ChatLineDetail {
-  return value === 'title' || value === 'project' || value === 'connection' || value === 'both'
-}
-
 export interface SettingsSliceActions {
   setChatListView: (view: ChatListView) => void
   setChatListRowStyle: (style: ChatListRowStyle) => void
-  setChatLineDetail: (detail: ChatLineDetail) => void
+  setChatLinePart: (part: ChatLinePart, shown: boolean) => void
   setSidebarCollapsed: (collapsed: boolean) => void
   setSidebarWidth: (width: number) => void
   setWorkspacePaneWidth: (width: number) => void
@@ -1271,7 +1265,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     activeModalSurfaceWorkspaceId: null,
     chatListView: 'all',
     chatListRowStyle: 'full',
-    chatLineDetail: 'project',
+    chatLineParts: DEFAULT_CHAT_LINE_PARTS,
     sidebarCollapsed: false,
     sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
     workspacePaneWidth: WORKSPACE_ASIDE_DEFAULT_WIDTH,
@@ -1292,9 +1286,9 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.chatListRowStyle = style
       }),
 
-    setChatLineDetail: (detail) =>
+    setChatLinePart: (part, shown) =>
       set((state) => {
-        state.chatLineDetail = detail
+        state.chatLineParts = { ...state.chatLineParts, [part]: shown }
       }),
 
     setSidebarCollapsed: (collapsed) =>

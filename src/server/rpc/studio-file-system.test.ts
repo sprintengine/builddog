@@ -131,6 +131,7 @@ function calls(workspace: string): Record<StudioFileSystemMethod, Record<string,
     'files.exists': { path: join(workspace, 'a.txt') },
     'files.checkWorkspaceFolder': { path: workspace },
     'files.projectLogo': { folderPath: workspace },
+    'projects.icon': { folder: workspace },
     'files.projectIcon': { path: join(workspace, 'a.txt') },
     'files.searchContent': { rootPath: workspace, query: '' },
     'files.cancelContentSearch': {},
@@ -166,7 +167,13 @@ test('every method of the family has a call here, and none is an owner’s alone
       [
         method,
         undefined,
-        method === 'files.listFolders' ? 'conversation:create' : spec.mutation ? 'files:write' : 'files:read',
+        method === 'files.listFolders'
+          ? 'conversation:create'
+          : method === 'projects.icon'
+            ? 'workspaces:read'
+            : spec.mutation
+              ? 'files:write'
+              : 'files:read',
       ],
     )
 })
@@ -342,8 +349,11 @@ test('each grant reaches what its scopes name, and nothing more', async () => {
   for (const [method, params] of Object.entries(calls(workspace))) {
     assert.deepEqual(
       [method, codeOf(await reader.request(method, params))].map((v) => (v === 'not_found' ? null : v)),
-      // The files' reader starts no chat, so it lists no folders for one either.
-      [method, WRITES.has(method) || method === 'files.listFolders' ? 'scope_required' : null],
+      // The files' reader starts no chat and lists none, so it reads neither's folders.
+      [
+        method,
+        WRITES.has(method) || method === 'files.listFolders' || method === 'projects.icon' ? 'scope_required' : null,
+      ],
     )
     assert.deepEqual([method, codeOf(await chats.request(method, params))], [method, 'scope_required'])
   }
@@ -393,6 +403,19 @@ test('the folders inside a folder are listed for whoever may start a chat there,
     const other = await client(started.path, pairFakeClient(started.auth, scopes.join('+'), scopes))
     assert.equal(codeOf(await other.request('files.listFolders', { path: workspace })), 'scope_required')
   }
+})
+
+test('whoever lists the chats reads a known project’s icon, and no other folder’s', async () => {
+  const { started, workspace, outside } = await serve()
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+  for (const folder of [workspace, outside]) writeFileSync(join(folder, 'logo.svg'), svg)
+  const device = await client(started.path, pairFakeClient(started.auth, 'device', ['workspaces:read']))
+  type Icon = { logo: { dataUrl: string } | null }
+  const { logo } = resultOf<Icon>(await device.request('projects.icon', { folder: workspace }))
+  assert.equal(logo?.dataUrl, `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`)
+  for (const folder of [outside, join(workspace, 'link'), `${workspace}/../outside`])
+    assert.deepEqual(resultOf(await device.request('projects.icon', { folder })), { logo: null })
+  assert.equal(codeOf(await device.request('files.projectLogo', { folderPath: workspace })), 'scope_required')
 })
 
 test('a Studio without its files says no folder listing either', async () => {

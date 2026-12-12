@@ -124,7 +124,7 @@ export {
 } from './cliPermissionPresets'
 export { Popover } from './Popover'
 export { FilterMenu } from './FilterMenu'
-export type { FilterMenuGroup } from './FilterMenu'
+export type { FilterMenuGroup, FilterMenuToggleGroup } from './FilterMenu'
 export type { PopoverProps, PopoverPlacement, PopoverTriggerArgs } from './Popover'
 export { UseSkillInAgentMenu } from './UseSkillInAgentMenu'
 export type { UseSkillInAgentMenuProps } from './UseSkillInAgentMenu'

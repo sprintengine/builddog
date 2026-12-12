@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { test } from 'vitest'
 
-import { STUDIO_CHAT_ROWS_CAPABILITY } from '../../../../../packages/studio-protocol/src/public'
+import {
+  STUDIO_CHAT_ROWS_CAPABILITY,
+  STUDIO_PROJECT_ICONS_CAPABILITY,
+} from '../../../../../packages/studio-protocol/src/public'
 
 test('WorkspaceSidebar.remoteGroup', async () => {
   // Where a chat born on a paired machine files (owner, 2026-09-11, REVERSING
@@ -59,6 +62,8 @@ test('WorkspaceSidebar.remoteGroup', async () => {
 
   const detected: string[] = []
   const identityReads: string[] = []
+  const iconsAsked: string[] = []
+  const RELAY_LOGO = 'data:image/png;base64,UkVMQVk='
   domWindow.api = {
     platform: 'darwin',
     // A module's nav entry may subscribe to its own index on mount; a silent
@@ -116,6 +121,13 @@ test('WorkspaceSidebar.remoteGroup', async () => {
           recencyAt: Date.now() - (index + 1) * hour,
         })),
       }),
+      'projects.icon': (params: unknown) => {
+        const { folder } = params as { folder: string }
+        iconsAsked.push(folder)
+        return folder === '/Users/me/relay'
+          ? { logo: { path: folder, mtimeMs: 1, dataUrl: RELAY_LOGO } }
+          : { logo: null }
+      },
       'conversation.list': () => ({
         conversations: airChats.map((chat, index) => ({
           workspaceId: chat.id,
@@ -135,7 +147,7 @@ test('WorkspaceSidebar.remoteGroup', async () => {
       }),
     },
     // A Studio of today, whose rows carry what a row draws (`chat-rows`).
-    { capabilities: [...PAIRED_STUDIO_CAPABILITIES, STUDIO_CHAT_ROWS_CAPABILITY] },
+    { capabilities: [...PAIRED_STUDIO_CAPABILITIES, STUDIO_CHAT_ROWS_CAPABILITY, STUDIO_PROJECT_ICONS_CAPABILITY] },
   )
   const { followEnvironmentChats } = await import('../../studio/environmentChats')
   followEnvironmentChats([{ route: 'tailnet:c1', name: 'MacBook Air' }])
@@ -275,6 +287,27 @@ test('WorkspaceSidebar.remoteGroup', async () => {
     const noFolderRows = textOf('No folder')
     assert.equal(noFolderRows.length, 1, 'only the genuinely folderless local row is under No folder')
     assert.ok(noFolderRows[0]!.includes('Echo'))
+
+    // A project on another machine wears the icon found there: on its header
+    // here, and on each chat's own row in a list with no project headers.
+    const relayIcons = () => container.querySelectorAll(`img[src="${RELAY_LOGO}"]`).length
+    assert.equal(relayIcons(), 1, 'the header of the project that is only there')
+    await act(async () => {
+      useWorkspaceStore.setState({ chatListView: 'all' })
+      await new Promise((resolve) => dom.window.setTimeout(resolve, 0))
+    })
+    for (const name of ['Charlie', 'Delta']) {
+      const row = [...container.querySelectorAll('[data-remote-conversation]')].find((each) =>
+        each.textContent?.includes(name),
+      )
+      assert.ok(row?.querySelector(`img[src="${RELAY_LOGO}"]`), `${name} shows its project's icon`)
+    }
+    assert.deepEqual(
+      iconsAsked.filter((folder) => folder === '/Users/me/relay'),
+      ['/Users/me/relay'],
+      'asked once, for the project and not its worktree',
+    )
+    assert.ok(!detected.includes('/Users/me/relay'), 'and still never looked up on the local disk')
 
     act(() => {
       root.unmount()

@@ -205,6 +205,8 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // the device opens and starts a new chat there.
   'newChatMemory.get': WORKSPACE,
   'newChatMemory.set': WORKSPACE_OPERATE,
+  // The icon of a project whose chats the device lists.
+  'projects.icon': WORKSPACE,
   // The phone's Web: the machine's shares on a workspace read, and a pull
   // request read in full where the old command lane allowed it (operate).
   'shares.list': WORKSPACE,

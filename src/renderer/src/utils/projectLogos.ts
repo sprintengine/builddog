@@ -46,6 +46,13 @@ export function getProjectLogoDataUrl(folderPath: string | null | undefined): st
 export function ensureProjectLogo(
   folderPath: string | null | undefined,
   detect: (folderPath: string) => Promise<ProjectLogo | null>,
+  options: {
+    /**
+     * Do not keep a failed read as a miss: another machine that was asleep
+     * has a logo once it answers, so the next ask reads it again.
+     */
+    askAgainAfterFailure?: boolean
+  } = {},
 ): void {
   if (!folderPath) return
   if (entries.has(folderPath)) return
@@ -65,7 +72,8 @@ export function ensureProjectLogo(
       // Detection is best-effort decoration: a failed scan keeps the glyph and
       // is not worth a surfaced error. It stays cached as a miss so the failing
       // call is not repeated for every row on every render.
-      entries.set(folderPath, { status: 'ready', dataUrl: null })
+      if (options.askAgainAfterFailure) entries.delete(folderPath)
+      else entries.set(folderPath, { status: 'ready', dataUrl: null })
       emit()
     })
 }

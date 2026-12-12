@@ -1,11 +1,11 @@
 import { isLinkId } from "../../../packages/studio-protocol/src/chat-link";
 import { MobileSession } from "../api/types";
+import { DEFAULT_CHAT_LINE_PARTS, type ChatLineParts } from "../../../src/shared/chat-line-parts";
 import {
   readChatGrouping,
-  readChatLineDetail,
+  readStoredChatLineParts,
   readChatRowStyle,
   type ChatGrouping,
-  type ChatLineDetail,
   type ChatRowStyle,
 } from "../features/conversations/chatGrouping";
 import { readFollowUpBehavior, type FollowUpBehavior } from "../features/conversations/followUp";
@@ -70,7 +70,9 @@ const followUpBehaviorKey = "multicode.mobile.followUpBehavior.v1";
 // How each chat on Home is drawn: "full" (two lines) or "line" (one), and
 // what a one-line row shows before its title.
 const chatRowStyleKey = "multicode.mobile.chatRowStyle.v1";
-const chatLineDetailKey = "multicode.mobile.chatLineDetail.v1";
+const chatLinePartsKey = "multicode.mobile.chatLineParts.v1";
+// The one choice of four that the parts replaced: read where no parts are stored.
+const olderChatLineDetailKey = "multicode.mobile.chatLineDetail.v1";
 
 export interface StoredSessionList {
   schemaVersion: 3;
@@ -184,9 +186,9 @@ export interface DeviceNotesStore {
   /** Whether each chat on Home takes two lines or one; never chosen reads as two. */
   getChatRowStyle(): Promise<ChatRowStyle>;
   saveChatRowStyle(style: ChatRowStyle): Promise<void>;
-  /** What a one-line row shows before its title; never chosen reads as its project. */
-  getChatLineDetail(): Promise<ChatLineDetail>;
-  saveChatLineDetail(detail: ChatLineDetail): Promise<void>;
+  /** What a one-line row shows before its title; never chosen reads as its project's icon and name. */
+  getChatLineParts(): Promise<ChatLineParts>;
+  saveChatLineParts(parts: ChatLineParts): Promise<void>;
   /** What a message sent while an agent works does by default; never chosen reads as Queue. */
   getFollowUpBehavior(): Promise<FollowUpBehavior>;
   saveFollowUpBehavior(behavior: FollowUpBehavior): Promise<void>;
@@ -215,7 +217,7 @@ export const createDeviceNotesStore = (adapter: SessionStorageAdapter | null): D
   let cachedReadIds: string[] = [];
   let cachedGrouping: ChatGrouping = "recent";
   let cachedRowStyle: ChatRowStyle = "full";
-  let cachedLineDetail: ChatLineDetail = "project";
+  let cachedLineParts: ChatLineParts = DEFAULT_CHAT_LINE_PARTS;
   let cachedFollowUp: FollowUpBehavior = "steer";
   // One write of the opened-at map at a time. Marks made while one is going
   // out are written together by the one after it: a fresh pairing marks every
@@ -331,16 +333,19 @@ export const createDeviceNotesStore = (adapter: SessionStorageAdapter | null): D
       const activeAdapter = await getAvailableAdapter(adapter);
       if (activeAdapter) await activeAdapter.setItem(chatRowStyleKey, style);
     },
-    async getChatLineDetail() {
+    async getChatLineParts() {
       const activeAdapter = await getAvailableAdapter(adapter);
-      if (!activeAdapter) return cachedLineDetail;
-      cachedLineDetail = readChatLineDetail(await activeAdapter.getItem(chatLineDetailKey));
-      return cachedLineDetail;
+      if (!activeAdapter) return cachedLineParts;
+      cachedLineParts = readStoredChatLineParts(
+        await activeAdapter.getItem(chatLinePartsKey),
+        await activeAdapter.getItem(olderChatLineDetailKey),
+      );
+      return cachedLineParts;
     },
-    async saveChatLineDetail(detail) {
-      cachedLineDetail = detail;
+    async saveChatLineParts(parts) {
+      cachedLineParts = parts;
       const activeAdapter = await getAvailableAdapter(adapter);
-      if (activeAdapter) await activeAdapter.setItem(chatLineDetailKey, detail);
+      if (activeAdapter) await activeAdapter.setItem(chatLinePartsKey, JSON.stringify(parts));
     },
     async getFollowUpBehavior() {
       const activeAdapter = await getAvailableAdapter(adapter);

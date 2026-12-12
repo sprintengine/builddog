@@ -175,6 +175,18 @@ row simply **does not receive it**. Writing a second highlight beside the first
 to cancel it would be two declarations of one property at equal specificity, and
 the shipped code had four hosts that had tried exactly that.
 
+### The toggle row
+
+A few parts of one thing that are each on or off by themselves are a row of
+buttons side by side under their group label, not a list of every combination
+(owner request 2026-12-12: what a one-line chat row shows before its title). Two
+to four of them, each a glyph over a word or two, each `menuitemcheckbox` with
+`aria-checked`. A pressed one holds `bg.selected` with a `border.strong` edge,
+`text.strong` ink and its glyph in the accent; one that is off is an outline on
+no ground, in `text.subtle`. Pressing one leaves the menu open, because a person
+tries them together. The row is one tab stop, and the arrow keys walk it with
+the rows around it.
+
 ### What a row must pass through
 
 An item that swallows its caller's attributes is not usable outside the menu that
@@ -375,7 +387,8 @@ recognise them coming back:
 `MenuItem` / `MenuDivider` / `MenuFlyoutItem` / `MenuSwatchRow` vocabulary —
 `MenuSwatchRow` being the one row that is not a label, a line of colour swatches
 for picking a workspace accent without leaving the menu),
-`OverflowMenu.tsx` (the kebab), `FilterMenu.tsx` (the narrowing glyph).
+`OverflowMenu.tsx` (the kebab), `FilterMenu.tsx` (the narrowing glyph, and the
+toggle row as a `FilterMenuToggleGroup`).
 
 **Reconciled 2026-08-05.** `ContextMenu` moved furthest: onto the popover shell
 (7px radius, `border.strong`, `bg.surface-raised`), vertical-only padding so its

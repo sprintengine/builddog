@@ -179,6 +179,9 @@ export const fakeWorkspacesApi: WorkspacesApi = {
             : { kind: "mcp", serverId: choice.serverId, name: choice.serverId };
     return { ok: true as const, data: { projectRoot: folder, knowledgeBase: knowledge, home: "/Users/dev" } };
   },
+  async readProjectIcon() {
+    return { ok: true as const, data: { logo: null } };
+  },
   async readNewChatMemory(folder) {
     return { ok: true as const, data: { projectRoot: folder, worktree: newChatWorktree.get(folder) ?? true } };
   },

@@ -6,7 +6,11 @@ import {
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
-import { STUDIO_FILE_SYSTEM_CAPABILITY, STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY } from './handshake.js'
+import {
+  STUDIO_FILE_SYSTEM_CAPABILITY,
+  STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
+  STUDIO_PROJECT_ICONS_CAPABILITY,
+} from './handshake.js'
 import { isStudioPath } from './key.js'
 
 // The files on a Studio's machine by their absolute paths: what the Files
@@ -143,6 +147,11 @@ export type StudioFileSystemMethodMap = {
   'files.checkWorkspaceFolder': { params: Path; result: WorkspaceFolderCheckResult; errors: Unknown }
   /** The logo at the top of a project's folder, if any. A folder the client may not name has none. */
   'files.projectLogo': { params: { folderPath: string }; result: { logo: ProjectLogo | null } }
+  /**
+   * The same logo, for a client that lists the project's chats and reads no
+   * files (`project-icons`). A folder the client may not name has none.
+   */
+  'projects.icon': { params: { folder: string }; result: { logo: ProjectLogo | null } }
   /** A picture chosen as a project's icon. One the client may not name is none. */
   'files.projectIcon': { params: Path; result: { logo: ProjectLogo | null } }
   /** Lines matching `query` under a folder. A newer search from the same connection ends this one. */
@@ -276,6 +285,14 @@ export const STUDIO_FILE_SYSTEM_METHODS: StudioMethodTable<StudioFileSystemMetho
       isStudioPath(value.folderPath)
         ? studioParams({ folderPath: value.folderPath })
         : refuse('"folderPath" is the project’s folder.'),
+  },
+  // Held as the list of chats is: the icon says which project a chat is in.
+  'projects.icon': {
+    scope: 'workspaces:read',
+    mutation: false,
+    capability: STUDIO_PROJECT_ICONS_CAPABILITY,
+    params: (value) =>
+      isStudioPath(value.folder) ? studioParams({ folder: value.folder }) : refuse('"folder" is the project’s folder.'),
   },
   'files.projectIcon': { ...reading, params: path },
   'files.searchContent': {

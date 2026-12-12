@@ -55,7 +55,8 @@ async function makeHarness() {
   terminalsDouble.onTerminalSessionsDelta = () => () => {}
   domWindow.api = {
     platform: 'darwin',
-    detectProjectLogo: async () => null,
+    detectProjectLogo: async (folder: string) =>
+      folder === '/projA' ? { dataUrl: 'data:image/png;base64,AA==' } : null,
     getWorkspaceChangeSummary: async () => null,
   }
 
@@ -146,7 +147,7 @@ async function makeHarness() {
     useWorkspaceStore.setState({
       chatListView: 'all',
       chatListRowStyle: 'full',
-      chatLineDetail: 'project',
+      chatLineParts: { icon: true, name: true, connection: false },
       workspaces,
     } as never)
 
@@ -273,16 +274,46 @@ test('by connection files every chat under the machine it runs on, this computer
   assert.deepEqual(idsIn(section), ['w1', 'w2', 'w3', 'w4'], "in the stream's own order, newest message first")
 })
 
+test('the parts of a one-line row are buttons in the menu, each on or off by itself', async () => {
+  const { act, useWorkspaceStore, render, settle, trigger } = harness
+  const part = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')].find(
+      (item) => item.textContent?.trim() === label,
+    ) ?? null
+  await render()
+  // An earlier pick leaves the menu open, as it does for a person.
+  if (!harness.option('One line')) act(() => trigger()!.click())
+  await settle()
+  assert.equal(part('Project icon'), null, 'they change nothing while rows are verbose')
+  act(() => harness.option('One line')!.click())
+  await settle()
+  assert.equal(part('Project icon')!.getAttribute('aria-checked'), 'true')
+  act(() => part('Project name')!.click())
+  await settle()
+  assert.equal(part('Project name')!.getAttribute('aria-checked'), 'false')
+  assert.deepEqual(useWorkspaceStore.getState().chatLineParts, { icon: true, name: false, connection: false })
+})
+
 test('one line per chat: the project before the title as chosen, and no line under it', async () => {
   const { container, useWorkspaceStore, render, settle } = harness
-  useWorkspaceStore.setState({ chatListRowStyle: 'line', chatLineDetail: 'project' } as never)
+  useWorkspaceStore.setState({
+    chatListRowStyle: 'line',
+    chatLineParts: { icon: true, name: true, connection: false },
+  } as never)
   await render()
   const row = () => container.querySelector<HTMLElement>('[role="treeitem"][data-workspace-id="w1"]')!
   assert.equal(row().querySelectorAll(':scope > div.h-5').length, 0, 'no project line above the title')
   assert.match(row().textContent ?? '', /projA/u, 'the project is said on the title line')
 
-  useWorkspaceStore.setState({ chatLineDetail: 'title' } as never)
+  // The icon alone still says the project, to a screen reader and on hover.
+  useWorkspaceStore.setState({ chatLineParts: { icon: true, name: false, connection: false } } as never)
   await settle()
+  assert.doesNotMatch(row().textContent ?? '', /projA/u)
+  assert.ok(row().querySelector('[role="img"][aria-label="projA"] img'), 'the project’s own logo, on a chat row')
+
+  useWorkspaceStore.setState({ chatLineParts: { icon: false, name: false, connection: false } } as never)
+  await settle()
+  assert.equal(row().querySelector('[aria-label="projA"]'), null)
   assert.doesNotMatch(row().textContent ?? '', /projA/u, 'the title alone, when that is the choice')
   assert.match(row().textContent ?? '', /Alpha/u)
 })

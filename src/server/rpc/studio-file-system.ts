@@ -218,6 +218,13 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
       if (!at.ok) return ok({ logo: null })
       return ok({ logo: await fileSystem.projectLogo(at.path) })
     },
+    // The same logo for whoever lists the project's chats, its folder held to the same rule.
+    'projects.icon': async ({ folder }, asking) => {
+      if (!fileSystem) return unserved('projects.icon')
+      const at = await placePath(fileSystem, folder, asking, 'read')
+      if (!at.ok) return ok({ logo: null })
+      return ok({ logo: await fileSystem.projectLogo(at.path) })
+    },
     'files.projectIcon': async ({ path }, asking) => {
       if (!fileSystem) return unserved('files.projectIcon')
       const at = await placePath(fileSystem, path, asking, 'read')

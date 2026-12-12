@@ -8,9 +8,11 @@ import { useChatJumpHint } from './chatJumpHints'
 import { machineNameOf, type MachineRef } from '../../../../../shared/machine-identity'
 import { useMachineIdentity, useMachineName } from '../../../hooks/useMachineIdentity'
 import { useChangePulse } from '../../../hooks/useChangePulse'
-import React, { useState } from 'react'
+import React, { useState, type ReactElement } from 'react'
 import { shortMachineName } from '../../remote/machineRowModel'
-import { FolderTypeIcon, GitBranchGlyph, NoProjectGlyph, ScheduleGlyph } from '../../AppIcons'
+import { GitBranchGlyph, ScheduleGlyph } from '../../AppIcons'
+import { FolderIdentityIcon } from '../FolderIdentityIcon'
+import type { ProjectIconPlace } from './projectIconPlace'
 import { projectlessScopeOf } from '../../../../../shared/projectless-chats'
 import { PROJECT_MARK_CLASS, projectColorStyle, type ProjectColor } from '../../../utils/projectColor'
 import { formatElapsedMs } from '../../../utils/relativeTime'
@@ -311,6 +313,31 @@ export type FlatProjectLine = {
   folderPath: string | null
   color: ProjectColor | null
   unfiled: boolean
+  /**
+   * Where the project's icon is read: its folder, and the machine that folder
+   * is on. Absent where that is `folderPath` on this computer.
+   */
+  iconOf?: ProjectIconPlace | { folderPath: null; environment: null }
+}
+
+/**
+ * One project line's icon slot: its chosen icon, its repo's logo, or the folder
+ * in its hue. A function and not a component, so a row draws nothing extra for it.
+ */
+function projectLineIcon(project: FlatProjectLine, className = ''): ReactElement {
+  const place = project.iconOf ?? { folderPath: project.folderPath, environment: null }
+  return (
+    <FolderIdentityIcon
+      className={`icon-sm shrink-0 ${className}`.trim()}
+      folderPath={place.folderPath}
+      environment={place.environment}
+      color={project.color}
+      unfiled={project.unfiled}
+      // The scope, not just the root: a paired machine's chat reports its own
+      // folder inside the root, and that is "No project" too.
+      projectless={projectlessScopeOf(project.folderPath) !== null}
+    />
+  )
 }
 
 export function ProjectLine({
@@ -347,21 +374,12 @@ export function ProjectLine({
         machine={machine}
         projectInk={{ color: project.unfiled ? null : project.color, className: restClass }}
       />
-      {/* THE glyph the project's colour lives on in the flat stream
+      {/* The project's own icon, and where it has none THE glyph the
+          project's colour lives on in the flat stream
           (one-colour-per-project, 2026-09-09). The name beside it stays
           in the row's own ink: the hue identifies the project, and a
           coloured word would be a second, louder saying of it. */}
-      {/* The scope, not just the root: a paired machine's chat reports its own
-          folder inside the root, and that is "No project" too. */}
-      {projectlessScopeOf(project.folderPath) ? (
-        <NoProjectGlyph className="icon-xs shrink-0" />
-      ) : (
-        <FolderTypeIcon
-          className={`icon-xs shrink-0 ${restClass}`.trim()}
-          color={project.color}
-          unfiled={project.unfiled}
-        />
-      )}
+      {projectLineIcon(project, restClass)}
       <span className="min-w-0 truncate">{project.name}</span>
       {/* No pull request count here (owner, 2026-10-02). This line repeats
           down every row of a project, so a project-wide count on it read as
@@ -557,22 +575,42 @@ export function ConnectionFoldRow({
 
 /**
  * The project, said inline before the title on a one-line row (owner request
- * 2026-12-10): the folder glyph in the project's hue and the project's name,
- * the same two marks the project line of a two-line row draws. The name gives
- * way first when the row is narrow, so the title keeps most of the line.
+ * 2026-12-10): its icon, its name, or both, as the person chose. The name
+ * gives way first when the row is narrow, so the title keeps most of the line.
+ * An icon on its own carries the name as its label and its tooltip.
  */
-export function LineProject({ project, dim = false }: { project: FlatProjectLine; dim?: boolean }) {
+export function LineProject({
+  project,
+  icon,
+  name,
+  dim = false,
+}: {
+  project: FlatProjectLine
+  icon: boolean
+  name: boolean
+  dim?: boolean
+}) {
+  if (!name) {
+    if (!icon) return null
+    return (
+      <Tooltip content={project.name} placement="bottom" wrapperClassName="flex shrink-0 items-center">
+        <span
+          role="img"
+          aria-label={project.name}
+          className="flex shrink-0 items-center text-[color:var(--text-muted)]"
+        >
+          {projectLineIcon(project)}
+        </span>
+      </Tooltip>
+    )
+  }
   return (
     <span
       className={`flex min-w-0 max-w-[40%] shrink items-center gap-1 text-meta ${
         dim ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-muted)]'
       }`}
     >
-      {projectlessScopeOf(project.folderPath) ? (
-        <NoProjectGlyph className="icon-xs shrink-0" />
-      ) : (
-        <FolderTypeIcon className="icon-xs shrink-0" color={project.color} unfiled={project.unfiled} />
-      )}
+      {icon ? projectLineIcon(project) : null}
       <span className="min-w-0 truncate">{project.name}</span>
     </span>
   )

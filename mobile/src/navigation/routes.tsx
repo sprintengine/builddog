@@ -138,14 +138,14 @@ export function SettingsRoute({
 
 /** Settings → Chat list, in both stacks Settings is mounted in. */
 export function ChatGroupingRoute({ onBack }: { onBack: () => void }) {
-  const { chatGrouping, setChatGrouping, chatRowStyle, setChatRowStyle, chatLineDetail, setChatLineDetail } = useChats();
+  const { chatGrouping, setChatGrouping, chatRowStyle, setChatRowStyle, chatLineParts, setChatLineParts } = useChats();
   return (
     <ChatGroupingScreen
       grouping={chatGrouping}
-      lineDetail={chatLineDetail}
+      lineParts={chatLineParts}
       onBack={onBack}
       onChange={setChatGrouping}
-      onLineDetailChange={setChatLineDetail}
+      onLinePartsChange={setChatLineParts}
       onRowStyleChange={setChatRowStyle}
       rowStyle={chatRowStyle}
     />

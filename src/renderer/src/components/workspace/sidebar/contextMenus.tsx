@@ -13,6 +13,7 @@ import {
   resolveSnoozePresets,
 } from '../../../utils/workspaceSnooze'
 import { newChatProjectTarget, type FolderGroup } from './folderGroups'
+import { projectIconPlaceOfGroup } from './projectIconPlace'
 import { isSettledWorkspace, normalizeAutoSettleAfterDays } from '../../../utils/workspaceSettle'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
@@ -391,6 +392,7 @@ export type EnvironmentChatMenuAction =
   | 'toggle-auto-compact'
   | 'stop-watching'
   | 'new-chat'
+  | 'project-icon'
   // ── This computer's chat, as the window holds it ──
   | 'regenerate-title'
   | 'reveal'
@@ -453,6 +455,7 @@ export function EnvironmentChatContextMenu({
   working,
   local = null,
   move = null,
+  hasProject = false,
   onMove,
   onClose,
   onSelect,
@@ -491,6 +494,8 @@ export function EnvironmentChatContextMenu({
   working: boolean
   /** Move to project, where the chat's machine takes it from here; null leaves it off the menu. */
   move?: ChatMoveOffer | null
+  /** The chat is in a project, on whichever machine, so its project's icon can be chosen. */
+  hasProject?: boolean
   /** A project picked on the Move to project page, by its folder there. */
   onMove?: (folder: string) => void
   onClose: () => void
@@ -643,6 +648,13 @@ export function EnvironmentChatContextMenu({
               >
                 {appCopy.workspace.sidebar.contextMenus.moveToProject}
               </SlidingMenuRow>
+            ) : null}
+            {/* Here as well as on the project's header, which only the By
+                project list draws. */}
+            {hasProject ? (
+              <ChatMenuItem tooltip={tips.projectIcon()} onClick={() => onSelect('project-icon')}>
+                {appCopy.workspace.sidebar.contextMenus.projectIcon}
+              </ChatMenuItem>
             ) : null}
             {canCopyLink ? (
               <ChatMenuItem tooltip={tips.copyLink(where)} onClick={() => onSelect('copy-link')}>
@@ -825,9 +837,9 @@ export function FolderContextMenu({
       {canReveal ? (
         <MenuItem onClick={() => onSelect('reveal')}>{appCopy.workspace.sidebar.contextMenus.revealFolder}</MenuItem>
       ) : null}
-      {/* The icon is a folder's, on this disk: a chosen file is a path here,
-          so only a project with a folder that is present offers it. */}
-      {canReveal && !isProjectlessChatsRoot(group.fullPath) ? (
+      {/* A project on another machine takes one too: the choice is this
+          window's, and what it replaces is the logo read there. */}
+      {projectIconPlaceOfGroup(group) ? (
         <MenuItem onClick={() => onSelect('icon')}>{appCopy.workspace.sidebar.contextMenus.projectIcon}</MenuItem>
       ) : null}
       {/* The same swatch control the row menu spends on "Highlight color", one

@@ -164,13 +164,26 @@ and the rest sweep in `src/main/automation/workspace-settlement-sweep.ts`. Wire:
 (`packages/studio-protocol/src/chat-lifecycle.ts`). Tests: `src/main/automation/conversation-lifecycle.test.ts`.
 
 **How the chat list is grouped and how tall its rows are** (By project, By status, By date, By connection, All
-chats; two-line or one-line rows, and what a one-line row shows before its title): the settings in
-`src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatListRowStyle`, `chatLineDetail`), set from
+chats; one-line or verbose rows, and what a one-line row shows before its title: the project's icon, its name, the
+connection): the settings in
+`src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatListRowStyle`, `chatLineParts`), the parts in
+`src/shared/chat-line-parts.ts`, set from
 `src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Appearance; the By connection
 folds in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
-`mobile/src/features/conversations/chatGrouping.ts`. Tests:
+`mobile/src/features/conversations/chatGrouping.ts`. Tests: `src/shared/chat-line-parts.test.ts`,
 `src/renderer/src/components/workspace/sidebar/connectionSections.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceSidebar.groupChats.test.tsx`.
+
+**A project's icon** (the logo found in its folder, or the one chosen from a chat's or a project header's menu):
+found by `src/main/project-logo.ts`; drawn by `src/renderer/src/components/workspace/FolderIdentityIcon.tsx` over
+`src/renderer/src/hooks/useProjectIcon.ts`; where each row's is read in
+`src/renderer/src/components/workspace/sidebar/projectIconPlace.ts`; chosen in
+`src/renderer/src/components/workspace/sidebar/ProjectIconDialog.tsx` and kept by each window. A project on another
+machine is read there, by `src/renderer/src/studio/projectIcons.ts` and the phone's
+`mobile/src/features/conversations/projectIcons.ts`. Wire: `projects.icon` (capability `project-icons`,
+`packages/studio-protocol/src/file-system.ts`), served by `src/server/rpc/studio-file-system.ts`. Tests:
+`src/main/project-logo.test.ts`, `src/server/rpc/studio-file-system.test.ts`,
+`mobile/src/features/conversations/projectIcons.regression.test.js`.
 
 **Auto compact and self-compaction**: `src/main/conversation-auto-compact.ts` wired in
 `src/server/core/studio-auto-compact.ts`; an agent's own `conversation.compact` in

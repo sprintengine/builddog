@@ -31,9 +31,26 @@ export type FilterMenuGroup = {
   onChange: (value: string) => void
 }
 
+/**
+ * Choices that are each on or off by themselves, drawn as a row of buttons
+ * that stay pressed (design-system/components/menu, The toggle row). For a few
+ * parts of one thing, where a list of every combination would have to be read
+ * to be understood.
+ */
+export type FilterMenuToggleGroup = {
+  label: string
+  toggles: ReadonlyArray<{
+    value: string
+    label: string
+    icon: React.ReactNode
+    on: boolean
+    onChange: (on: boolean) => void
+  }>
+}
+
 type FilterMenuProps = {
   ariaLabel: string
-  groups: ReadonlyArray<FilterMenuGroup>
+  groups: ReadonlyArray<FilterMenuGroup | FilterMenuToggleGroup>
   className?: string
   // `sm`, the default, is a panel toolbar's glyph. `md` is the icon button's
   // `md` step, for a trigger that stands in a row of `md` icon buttons (the
@@ -68,10 +85,11 @@ export function FilterMenu({ ariaLabel, groups, className, size = 'sm' }: Filter
   }
 
   const onOptionKey = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === 'ArrowDown') {
+    // Left and right too: the toggles of one group sit side by side.
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
       event.preventDefault()
       focusByOffset(event.currentTarget, 1)
-    } else if (event.key === 'ArrowUp') {
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
       event.preventDefault()
       focusByOffset(event.currentTarget, -1)
     } else if (event.key === 'Home') {
@@ -84,7 +102,9 @@ export function FilterMenu({ ariaLabel, groups, className, size = 'sm' }: Filter
     }
   }
 
-  const active = groups.some((group) => group.defaultValue !== undefined && group.value !== group.defaultValue)
+  const active = groups.some(
+    (group) => 'items' in group && group.defaultValue !== undefined && group.value !== group.defaultValue,
+  )
 
   return (
     <Popover
@@ -119,17 +139,21 @@ export function FilterMenu({ ariaLabel, groups, className, size = 'sm' }: Filter
         </button>
       )}
     >
-      {groups.map((group, index) => (
-        <FilterGroup
-          key={group.label}
-          label={group.label}
-          items={group.items}
-          current={group.value}
-          onSelect={group.onChange}
-          onOptionKey={onOptionKey}
-          divider={index > 0}
-        />
-      ))}
+      {groups.map((group, index) =>
+        'items' in group ? (
+          <FilterGroup
+            key={group.label}
+            label={group.label}
+            items={group.items}
+            current={group.value}
+            onSelect={group.onChange}
+            onOptionKey={onOptionKey}
+            divider={index > 0}
+          />
+        ) : (
+          <FilterToggleGroup key={group.label} group={group} onOptionKey={onOptionKey} divider={index > 0} />
+        ),
+      )}
     </Popover>
   )
 }
@@ -188,6 +212,52 @@ function FilterGroup({
           </button>
         )
       })}
+    </div>
+  )
+}
+
+function FilterToggleGroup({
+  group,
+  onOptionKey,
+  divider,
+}: {
+  group: FilterMenuToggleGroup
+  onOptionKey: (event: React.KeyboardEvent<HTMLButtonElement>) => void
+  divider: boolean
+}): JSX.Element {
+  return (
+    <div role="group" aria-label={group.label} className={`py-1 ${divider ? 'mt-1.5' : ''}`}>
+      <p className={`${MENU_GROUP_LABEL_CLASS} pb-1.5`}>{group.label}</p>
+      <div className="grid auto-cols-fr grid-flow-col gap-1.5 px-2.5 pb-1">
+        {group.toggles.map((toggle, index) => (
+          <button
+            key={toggle.value}
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={toggle.on}
+            data-filter-option="true"
+            // One tab stop for the row, as each list has one; the arrows walk the rest.
+            tabIndex={index === 0 ? 0 : -1}
+            onKeyDown={onOptionKey}
+            onClick={() => toggle.onChange(!toggle.on)}
+            className={[
+              'interactive flex flex-col items-center gap-1 rounded-sm border px-1.5 py-2 text-micro transition-colors',
+              FOCUS_RING_CLASS,
+              toggle.on
+                ? 'border-[color:var(--border-strong)] bg-[color:var(--bg-selected)] text-[color:var(--text-strong)]'
+                : 'border-[color:var(--border-subtle)] bg-transparent text-[color:var(--text-subtle)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-default)]',
+            ].join(' ')}
+          >
+            <span
+              aria-hidden="true"
+              className={`flex shrink-0 items-center ${toggle.on ? 'text-[color:var(--accent-primary)]' : ''}`}
+            >
+              {toggle.icon}
+            </span>
+            <span className="whitespace-nowrap">{toggle.label}</span>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

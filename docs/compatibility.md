@@ -1325,6 +1325,12 @@ the launch settings as `projectNewChatWorktree`. A build before it drops that
 field when it reads the settings, so its own new chats open the switch on, as
 they always did; a client that sees no `new-chat-memory` on a machine opens
 the switch on there and remembers nothing, with nothing to say about it.
+`project-icons` (2026-12-12) adds `projects.icon`: the logo found in a
+project's folder on that BuildDog's machine, read on `workspaces:read`, the
+folder held to the ones the BuildDog knows for a client that is not an owner.
+It is the answer of `files.projectLogo`, which needs `files:read` and so no
+paired device holds. A client that sees no `project-icons` on a machine draws
+that machine's projects with their coloured folder, as every client did before.
 A machine's mark in the launch settings (`machineMarks`) carries an optional
 `name` (2026-12-08): what this client calls the machine in place of its host
 name. It is this client's own. It is not synced, and a machine is never told

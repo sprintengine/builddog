@@ -533,6 +533,15 @@ export const STUDIO_DOG_CAPABILITY = 'dog' as const
 export const STUDIO_DOG_MARK_CAPABILITY = 'dog-mark' as const
 
 /**
+ * A project's own icon, for whoever lists its chats (`projects.icon`). It is
+ * the logo that `files.projectLogo` finds, on the grant that reads the
+ * workspaces, because a paired device that lists a project's chats does not
+ * read files. A Studio before it does not list it, and a client draws the
+ * project's folder there, as it always did. Served with `file-system`.
+ */
+export const STUDIO_PROJECT_ICONS_CAPABILITY = 'project-icons' as const
+
+/**
  * `conversation.create` takes `mode` (`plan` or `ask`): the mode every turn of
  * the new chat runs in, its first included, kept on the chat, as a create on
  * that machine's own window or gateway applies it. A Studio before it reads
@@ -717,6 +726,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_DOG_CAPABILITY,
   STUDIO_EXTENSION_UPLOAD_CAPABILITY,
   STUDIO_DOG_MARK_CAPABILITY,
+  STUDIO_PROJECT_ICONS_CAPABILITY,
 ] as const
 
 /**

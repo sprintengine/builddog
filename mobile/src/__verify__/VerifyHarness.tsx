@@ -15,7 +15,7 @@ import { AppNavigator } from "../navigation/AppNavigator";
 import type { HomeStackParamList } from "../navigation/types";
 import { ChatsContext, ChatsProvider, useChats } from "../features/conversations/ChatsContext";
 import { ChatLinkScreen } from "../features/conversations/ChatLinkScreen";
-import { readChatGrouping, readChatLineDetail, readChatRowStyle } from "../features/conversations/chatGrouping";
+import { readChatGrouping, readChatRowStyle, readStoredChatLineParts } from "../features/conversations/chatGrouping";
 import type { ConversationTarget } from "../features/conversations/conversationLogic";
 import { NoticesProvider } from "../features/notices/NoticesContext";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
@@ -337,8 +337,8 @@ const verifyNotesStore: DeviceNotesStore = {
   saveChatGrouping: asyncNoop,
   getChatRowStyle: async () => readChatRowStyle(process.env.EXPO_PUBLIC_VERIFY_CHAT_ROW_STYLE),
   saveChatRowStyle: asyncNoop,
-  getChatLineDetail: async () => readChatLineDetail(process.env.EXPO_PUBLIC_VERIFY_CHAT_LINE_DETAIL),
-  saveChatLineDetail: asyncNoop,
+  getChatLineParts: async () => readStoredChatLineParts(null, process.env.EXPO_PUBLIC_VERIFY_CHAT_LINE_DETAIL),
+  saveChatLineParts: asyncNoop,
   // EXPO_PUBLIC_VERIFY_FOLLOW_UP=queue photographs the chat with Queue chosen.
   getFollowUpBehavior: async () => (process.env.EXPO_PUBLIC_VERIFY_FOLLOW_UP === "queue" ? "queue" : "steer"),
   saveFollowUpBehavior: asyncNoop,

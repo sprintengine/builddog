@@ -187,31 +187,37 @@ test("a connection grouping survives a relaunch", async () => {
   assert.equal(await createDeviceNotesStore(adapter).getChatGrouping(), "connection");
 });
 
-test("rows take two lines and show the project on one until chosen, and both choices survive a relaunch", async () => {
+test("rows are verbose and show the project on one line until chosen, and both choices survive a relaunch", async () => {
   const adapter = memoryAdapter();
   const store = createDeviceNotesStore(adapter);
   assert.equal(await store.getChatRowStyle(), "full");
-  assert.equal(await store.getChatLineDetail(), "project");
+  assert.deepEqual(await store.getChatLineParts(), { icon: true, name: true, connection: false });
 
   await store.saveChatRowStyle("line");
-  await store.saveChatLineDetail("both");
+  const iconOnly = { icon: true, name: false, connection: false };
+  await store.saveChatLineParts(iconOnly);
   assert.equal(adapter.values["multicode.mobile.chatRowStyle.v1"], "line");
-  assert.equal(adapter.values["multicode.mobile.chatLineDetail.v1"], "both");
+  assert.deepEqual(JSON.parse(adapter.values["multicode.mobile.chatLineParts.v1"]), iconOnly);
   const reopened = createDeviceNotesStore(adapter);
   assert.equal(await reopened.getChatRowStyle(), "line");
-  assert.equal(await reopened.getChatLineDetail(), "both");
+  assert.deepEqual(await reopened.getChatLineParts(), iconOnly);
 
   await adapter.setItem("multicode.mobile.chatRowStyle.v1", "compact");
-  await adapter.setItem("multicode.mobile.chatLineDetail.v1", "everything");
+  await adapter.setItem("multicode.mobile.chatLineParts.v1", "{everything");
+  await adapter.setItem("multicode.mobile.chatLineDetail.v1", "connection");
   const garbled = createDeviceNotesStore(adapter);
-  assert.equal(await garbled.getChatRowStyle(), "full", "an unknown style reads as two lines");
-  assert.equal(await garbled.getChatLineDetail(), "project", "an unknown detail reads as the project");
+  assert.equal(await garbled.getChatRowStyle(), "full", "an unknown style reads as verbose");
+  assert.deepEqual(
+    await garbled.getChatLineParts(),
+    { icon: false, name: false, connection: true },
+    "unreadable parts read as the older choice showed",
+  );
 
   const unstored = createDeviceNotesStore(UNAVAILABLE);
   await unstored.saveChatRowStyle("line");
-  await unstored.saveChatLineDetail("title");
+  await unstored.saveChatLineParts(iconOnly);
   assert.equal(await unstored.getChatRowStyle(), "line");
-  assert.equal(await unstored.getChatLineDetail(), "title");
+  assert.deepEqual(await unstored.getChatLineParts(), iconOnly);
 });
 
 test("with storage unavailable the notes still apply for the session, they just do not survive it", async () => {

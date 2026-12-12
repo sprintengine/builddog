@@ -6,11 +6,12 @@
 // rule itself is `chatDateSections`, and the connection rule
 // `groupChatsByConnection`.
 //
-// The same screen chooses how each row is drawn: two lines, the row the list
+// The same screen chooses how each row is drawn: verbose, the row the list
 // has always had, or one line, which holds the title and, before it, the
-// project, the connection, both or neither. The value names are the desktop
+// project's icon, its name and the connection, as chosen. The value names are the desktop
 // sidebar's, so that both apps mean the same thing by each.
 
+import { readChatLineParts, type ChatLinePart, type ChatLineParts } from "../../../../src/shared/chat-line-parts";
 import { copy } from "../../../../src/shared/copy";
 
 export type ChatGrouping = "recent" | "project" | "date" | "connection";
@@ -36,13 +37,13 @@ export function readChatGrouping(stored: string | null | undefined, legacyByProj
   return legacyByProject === "true" ? "project" : "recent";
 }
 
-/** How a row is drawn: the two lines that the list has always had, or one. */
+/** How a row is drawn: in full, as the list always has, or on one line. */
 export type ChatRowStyle = "full" | "line";
 
-export const CHAT_ROW_STYLES: readonly ChatRowStyle[] = ["full", "line"];
+export const CHAT_ROW_STYLES: readonly ChatRowStyle[] = ["line", "full"];
 
 export const CHAT_ROW_STYLE_LABEL: Record<ChatRowStyle, string> = {
-  full: copy.phone.conversations.chatGrouping.twoLines,
+  full: copy.phone.conversations.chatGrouping.verbose,
   line: copy.phone.conversations.chatGrouping.oneLine,
 };
 
@@ -51,19 +52,20 @@ export function readChatRowStyle(stored: string | null | undefined): ChatRowStyl
   return stored === "line" ? "line" : "full";
 }
 
-/** What a one-line row shows before its title. It means nothing while rows are two lines. */
-export type ChatLineDetail = "title" | "project" | "connection" | "both";
-
-export const CHAT_LINE_DETAILS: readonly ChatLineDetail[] = ["title", "project", "connection", "both"];
-
-export const CHAT_LINE_DETAIL_LABEL: Record<ChatLineDetail, string> = {
-  title: copy.phone.conversations.chatGrouping.titleOnly,
-  project: copy.phone.conversations.chatGrouping.titleAndProject,
-  connection: copy.phone.conversations.chatGrouping.titleAndConnection,
-  both: copy.phone.conversations.chatGrouping.titleProjectAndConnection,
+/** What a one-line row shows before its title, each part on or off by itself. It means nothing while rows are verbose. */
+export const CHAT_LINE_PART_LABEL: Record<ChatLinePart, string> = {
+  icon: copy.phone.conversations.chatGrouping.projectIcon,
+  name: copy.phone.conversations.chatGrouping.projectName,
+  connection: copy.phone.conversations.chatGrouping.connection,
 };
 
-/** The stored detail; nothing stored, or anything unreadable, is the title with its project. */
-export function readChatLineDetail(stored: string | null | undefined): ChatLineDetail {
-  return stored === "title" || stored === "project" || stored === "connection" || stored === "both" ? stored : "project";
+/** The stored parts, else what the older stored choice of one in four showed; unreadable is the default. */
+export function readStoredChatLineParts(stored: string | null | undefined, olderChoice: string | null | undefined): ChatLineParts {
+  let parts: unknown = null;
+  try {
+    parts = stored ? JSON.parse(stored) : null;
+  } catch {
+    parts = null;
+  }
+  return readChatLineParts(parts, olderChoice);
 }
