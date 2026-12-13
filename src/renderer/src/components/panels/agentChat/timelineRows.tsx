@@ -1593,8 +1593,8 @@ export function StopAgentButton({
 }: {
   laneId: string
   stop: (laneId: string) => Promise<boolean>
-  /** `md` in an agent's own box, the size a chat's Stop is there. */
-  size?: 'xs' | 'md'
+  /** `md` in an agent's own box, the size a chat's Stop is there; `sm` on a row of the Subagents list. */
+  size?: 'xs' | 'sm' | 'md'
 }) {
   const [stopping, setStopping] = useState(false)
   return (
@@ -1622,7 +1622,7 @@ export function StopAgentButton({
           })
         }}
       >
-        <StopGlyph className={size === 'md' ? 'icon-sm' : 'icon-xs'} />
+        <StopGlyph className={size === 'xs' ? 'icon-xs' : 'icon-sm'} />
       </IconButton>
     </Tooltip>
   )

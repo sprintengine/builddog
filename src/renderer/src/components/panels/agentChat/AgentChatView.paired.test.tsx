@@ -1106,6 +1106,30 @@ test('an agent in a chat over there has a Stop of its own, which stops that agen
   }
 })
 
+test("an agent at work in a chat over there has a Stop on its row in the panel's Subagents list, which stops it there", async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    stopSubagents: true,
+    capabilities: { ...thread.capabilities!, stopSubagent: true },
+  })
+  try {
+    await startAgent(chat)
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 450)))
+    const rowStop = chat.host.querySelector<HTMLButtonElement>(
+      '[data-subagent-row] button[aria-label="Stop this agent"]',
+    )
+    expect(rowStop).not.toBeNull()
+    await chat.act(async () => rowStop!.click())
+    expect(chat.far['conversation.stopSubagent']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      toolUseId: 'toolu_agent',
+    })
+    expect(chat.far['conversation.interrupt']).not.toHaveBeenCalled()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('no Stop on an agent where the machine cannot stop one by itself, or lists its chat as unable', async () => {
   for (const options of [
     { stopSubagents: false, capabilities: { ...thread.capabilities!, stopSubagent: true } },

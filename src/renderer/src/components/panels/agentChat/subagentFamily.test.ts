@@ -94,3 +94,51 @@ test('a child says how it stands in words', () => {
     ['waiting', 'Waiting on you'],
   ])
 })
+
+test('a child at work can be stopped from the list, through its own chat, and one that has ended cannot', async () => {
+  const stopLane = vi.fn(async () => true)
+  const stopChat = vi.fn(async () => true)
+  const running = {
+    ...lane('running'),
+    status: 'running' as const,
+    agent: { state: 'running' as const, taskId: 't-r' },
+  }
+  const result = subagentFamilyOf({
+    views: [],
+    viewedAgentId: 'root',
+    rootName: 'Calendar screen rebuild',
+    rootCli: 'claude-code',
+    viewedCli: 'claude-code',
+    nameOfChat: () => undefined,
+    chats: [
+      chat,
+      { ...chat, id: 'sub-2', status: 'completed', endedAt: 2 },
+      { ...chat, id: 'sub-3', status: 'starting' },
+    ],
+    entries: [running, lane('finished'), { ...running, id: 'workflow-agent' }],
+    push: vi.fn(),
+    pop: vi.fn(),
+    hasMore: false,
+    loadEarlier: () => undefined,
+    stopLane,
+    stopChat,
+    isWorkflowLane: (id) => id === 'workflow-agent',
+  })
+  expect(result.children.map((member) => [member.key, member.stop !== undefined])).toEqual([
+    ['chat:sub-1', true],
+    ['chat:sub-2', false],
+    ['chat:sub-3', false],
+    ['lane:running', true],
+    ['lane:finished', false],
+    ['lane:workflow-agent', false],
+  ])
+  await result.children[0]!.stop!()
+  expect(stopChat).toHaveBeenCalledWith(chat)
+  await result.children[3]!.stop!()
+  expect(stopLane).toHaveBeenCalledWith('running')
+})
+
+test('a chat that cannot stop its children offers no Stop beside them', () => {
+  const { result } = family([], [{ ...lane('running'), status: 'running' }], [chat])
+  expect(result.children.every((member) => member.stop === undefined)).toBe(true)
+})
