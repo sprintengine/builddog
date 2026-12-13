@@ -10,8 +10,6 @@ import {
   type EditorRevealDiffTarget,
   type EditorRevealFileTarget,
   type EditorRevealReason,
-  type EditorRevealRequest,
-  type EditorRevealShown,
   type EditorWindowState,
 } from '../../shared/editor-reveal'
 import { changelistOwnerId, normalizeChangelistPath } from '../../shared/git/changelists'
@@ -32,6 +30,12 @@ import { copy } from '../../shared/copy'
 
 // The editor.* family: an agent puts files, or a diff, in front of the person at
 // the lines it means — instead of pasting paths into its reply and hoping.
+//
+// `editor.open` and `editor.open_diff` are the server's own tools. Each writes
+// what the chat's editor shows (server/editor-state) and returns at once: no
+// client is asked, so neither fails for want of one. A client that has the chat
+// open draws it in its own editor, now or when the chat is opened. `editor.state`
+// asks a window what it shows, so the desktop's shell serves it.
 //
 // Opening is a MUTATION for the gateway's two purposes (studio-gateway-tools):
 // every call is audited, and a paired device needs `workspace:operate` to make
@@ -63,19 +67,32 @@ export type EditorDiffSource = {
   agentChangelistPaths(repoRoot: string, owner: { workspaceId: string; agentId: string }): Promise<string[] | null>
 }
 
-export type EditorToolsDeps = {
-  findWorkspace(workspaceId: string): { folderPath: string | null } | null
+/** What the chat's editor is to show: the files, or the diff with the repo-relative files it holds. */
+export type EditorShowing = {
+  workspaceId: string
+  files: EditorRevealFileTarget[]
+  diff: (EditorRevealDiffTarget & { files: string[]; elsewhere?: boolean }) | null
+}
+
+type WorkspaceFinder = { findWorkspace(workspaceId: string): { folderPath: string | null } | null }
+
+/** What `editor.open` and `editor.open_diff` need: the server's reads, and where to write what the editor shows. */
+export type EditorShowToolsDeps = WorkspaceFinder & {
   findAgentSession(workspaceId: string, agentId: string): EditorAgentSession | null
   resolveRepoRoot(directory: string): Promise<string | null>
   listWorktreePaths(repoRoot: string): Promise<string[]>
   fs: PathPolicyFs
   homeDir(): string
   userDataDir(): string
-  reveal(request: Omit<EditorRevealRequest, 'requestId'>): Promise<{ shown: EditorRevealShown }>
+  record(showing: EditorShowing): void
+  diff: EditorDiffSource
+}
+
+/** What `editor.state` needs: the desktop's windows. */
+export type EditorStateToolDeps = WorkspaceFinder & {
   queryState(workspaceId: string): Promise<EditorWindowState | null>
   hasPendingReveal(workspaceId: string): boolean
   isAppFocused(): boolean
-  diff: EditorDiffSource
 }
 
 const CHANGES: readonly EditorDiffChanges[] = ['uncommitted', 'branch', 'staged', 'unstaged', 'commit']
@@ -155,34 +172,63 @@ const WORKSPACE_SCHEMA = {
   description: "Only for a connection that is not an agent's own; a BuildDog agent is bound to its workspace.",
 } as const
 
-/**
- * The shown/not-shown sentence an agent should relay. Written here once so
- * every tool says it the same way, and so the one instruction that matters —
- * do not retry into a window nobody is looking at — rides every answer.
- */
-function shownNote(shown: EditorRevealShown): string | undefined {
-  if (shown === 'background') return copy.main.automation.editorTools.thePersonWasTypingSo
-  if (shown === 'not_visible') {
-    return copy.main.automation.editorTools.noWindowIsShowingThis
+const OPEN_SCHEMA = {
+  type: 'object',
+  properties: {
+    files: {
+      type: 'array',
+      minItems: 1,
+      maxItems: EDITOR_OPEN_MAX_FILES,
+      items: LOCATION_SCHEMA,
+      description: 'The locations, in the order to show them. The first ends up in front.',
+    },
+    workspaceId: WORKSPACE_SCHEMA,
+  },
+  required: ['files'],
+  additionalProperties: false,
+} as const
+
+const OPEN_DIFF_SCHEMA = {
+  type: 'object',
+  properties: {
+    changes: { type: 'string', enum: [...CHANGES], description: 'Which diff. Default "uncommitted".' },
+    commit: { type: 'string', description: 'With `changes: "commit"`: a hash of one of this branch\'s commits.' },
+    only: {
+      type: 'string',
+      enum: ['mine', 'all'],
+      description: 'Working-tree views: "mine" (default) shows the files you changed, "all" every change.',
+    },
+    paths: {
+      type: 'array',
+      items: { type: 'string' },
+      maxItems: MAX_DIFF_PATHS,
+      description: 'Show only these files (absolute, cwd-relative or repo-relative).',
+    },
+    focus: { ...LOCATION_SCHEMA, description: 'The file and lines to land on.' },
+    workspaceId: WORKSPACE_SCHEMA,
+  },
+  additionalProperties: false,
+} as const
+
+function resolveWorkspace(
+  deps: WorkspaceFinder,
+  args: Record<string, unknown>,
+  context?: McpConnectionContext,
+): string | McpToolResult {
+  const bound = context?.metadata.workspaceId
+  const explicit = str(args, 'workspaceId')
+  if (bound && explicit && explicit !== bound) {
+    return failure('forbidden', copy.main.automation.editorTools.thisConnectionIsBoundTo)
   }
-  return undefined
+  const workspaceId = bound ?? explicit
+  if (!workspaceId) return failure('no_workspace', copy.main.automation.editorTools.thisConnectionIsNotBound)
+  if (!deps.findWorkspace(workspaceId)) {
+    return failure('unknown_workspace', copy.main.automation.editorTools.workspaceIsNotKnownTo(workspaceId))
+  }
+  return workspaceId
 }
 
-export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] {
-  function resolveWorkspace(args: Record<string, unknown>, context?: McpConnectionContext): string | McpToolResult {
-    const bound = context?.metadata.workspaceId
-    const explicit = str(args, 'workspaceId')
-    if (bound && explicit && explicit !== bound) {
-      return failure('forbidden', copy.main.automation.editorTools.thisConnectionIsBoundTo)
-    }
-    const workspaceId = bound ?? explicit
-    if (!workspaceId) return failure('no_workspace', copy.main.automation.editorTools.thisConnectionIsNotBound)
-    if (!deps.findWorkspace(workspaceId)) {
-      return failure('unknown_workspace', copy.main.automation.editorTools.workspaceIsNotKnownTo(workspaceId))
-    }
-    return workspaceId
-  }
-
+export function createEditorShowTools(deps: EditorShowToolsDeps): McpToolRegistration[] {
   type CallScope = {
     workspaceId: string
     workspaceRoot: string | null
@@ -316,7 +362,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
   // ── editor.open ─────────────────────────────────────────────────────────────
 
   async function open(args: Record<string, unknown>, context?: McpConnectionContext): Promise<McpToolResult> {
-    const workspaceId = resolveWorkspace(args, context)
+    const workspaceId = resolveWorkspace(deps, args, context)
     if (typeof workspaceId !== 'string') return workspaceId
     if (!Array.isArray(args.files) || args.files.length === 0) {
       return failure('invalid_arguments', copy.main.automation.editorTools.filesMustList1To)
@@ -339,7 +385,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
 
     // At most one location becomes a diff (the view has one file under the
     // cursor at a time); a second `view: "diff"` opens as a file and says so.
-    let diff: EditorRevealDiffTarget | null = null
+    let diff: EditorShowing['diff'] = null
     for (const item of classified) {
       if (item.location.view !== 'diff' || item.entry.status !== 'opened' || !item.target) continue
       if (diff) {
@@ -354,6 +400,13 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       diff = target
       item.entry.view = 'diff'
     }
+    if (diff) {
+      // A file's diff is in the file's repository, which need not be the
+      // agent's own checkout that a client follows the changes of.
+      const checkout = scope.session?.worktreePath ?? scope.session?.cwd ?? scope.workspaceRoot
+      const own = checkout ? await deps.resolveRepoRoot(checkout).catch(() => null) : null
+      if (diff.repoRoot !== own) diff = { ...diff, elsewhere: true }
+    }
 
     const files = classified
       .filter((item) => item.entry.status === 'opened' && item.entry.view === 'file' && item.target)
@@ -365,16 +418,15 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       // file.
       return success({ shown: null, files: entries, note: copy.main.automation.editorTools.nothingWasOpenedSeeEach })
     }
-    const { shown } = await deps.reveal({ workspaceId, files, diff })
-    const hint = shownNote(shown)
-    return success({ shown, files: entries, ...(hint ? { note: hint } : {}) })
+    deps.record({ workspaceId, files, diff })
+    return success({ files: entries, note: copy.main.automation.editorTools.itShowsInTheChatsEditor })
   }
 
   /** A file's own uncommitted diff, if it has one in a repository the agent may show. */
   async function diffTargetForFile(
     file: EditorRevealFileTarget,
     location: EditorLocation,
-  ): Promise<EditorRevealDiffTarget | null> {
+  ): Promise<EditorShowing['diff']> {
     const repoRoot = await deps.resolveRepoRoot(dirname(file.path)).catch(() => null)
     if (!repoRoot) return null
     const changed = await deps.diff.workingTree(repoRoot).catch(() => [])
@@ -390,6 +442,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       changelistId: null,
       paths: null,
       totalChangedFiles: changed.length,
+      files: [relative!],
       focusPath: file.path,
       focusKind: entry.unstaged ? 'unstaged' : 'staged',
       focusRange: location.range ?? null,
@@ -400,7 +453,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
   // ── editor.open_diff ────────────────────────────────────────────────────────
 
   async function openDiff(args: Record<string, unknown>, context?: McpConnectionContext): Promise<McpToolResult> {
-    const workspaceId = resolveWorkspace(args, context)
+    const workspaceId = resolveWorkspace(deps, args, context)
     if (typeof workspaceId !== 'string') return workspaceId
     const changes = (args.changes ?? 'uncommitted') as EditorDiffChanges
     if (!CHANGES.includes(changes)) {
@@ -588,7 +641,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     }
 
     const absolute = (relative: string): string => joinRepo(repoRoot, relative)
-    const diff: EditorRevealDiffTarget = {
+    const diff: NonNullable<EditorShowing['diff']> = {
       repoRoot,
       scope: viewerScope,
       step,
@@ -599,12 +652,9 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       focusKind: focusKindOf(focusRelative),
       focusRange,
       focusSide,
+      files: shownPaths.slice(0, MAX_DIFF_PATHS),
     }
-    const { shown } = await deps.reveal({
-      workspaceId,
-      files: [],
-      diff,
-    })
+    deps.record({ workspaceId, files: [], diff })
     const listed = shownPaths.slice(0, MAX_LISTED_DIFF_FILES).map<FileEntry>((relative) => ({
       path: absolute(relative),
       displayPath: relative,
@@ -612,9 +662,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       reason: null,
       view: 'diff',
     }))
-    const hint = shownNote(shown)
     return success({
-      shown,
       files: [...listed, ...entries],
       fileCount: shownPaths.length,
       totalChangedFiles,
@@ -622,7 +670,7 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
       ...(shownPaths.length > MAX_LISTED_DIFF_FILES
         ? { omittedFromList: shownPaths.length - MAX_LISTED_DIFF_FILES }
         : {}),
-      ...(hint ? { note: hint } : {}),
+      note: copy.main.automation.editorTools.itShowsInTheChatsEditor,
     })
   }
 
@@ -669,10 +717,29 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
     return null
   }
 
-  // ── editor.state ────────────────────────────────────────────────────────────
+  return [
+    {
+      name: 'editor.open',
+      mutates: true,
+      description:
+        "Open files in the person's editor, scrolled to and briefly highlighting the lines you mean. Use it instead of pasting paths into your reply whenever you want them to look at specific code — the 3 files that matter out of 40, the function you changed, a patch you wrote outside the repo for them to copy. It shows in this chat's editor on every device that has the chat open, now or when they open it, so say so and do not retry.",
+      inputSchema: OPEN_SCHEMA,
+      handler: open,
+    },
+    {
+      name: 'editor.open_diff',
+      mutates: true,
+      description:
+        "Open the diff viewer on your own changes (by default only the files you edited — your changelist), optionally narrowed to `paths` and landing on `focus` at a line range. Use it when the person should review what you changed rather than read a file. `changes` picks the view: uncommitted (default), staged, unstaged, branch (everything the branch adds over its base) or commit (with `commit`). `paths` shows just those files with a way to show the rest. It shows in this chat's editor on every device that has the chat open, now or when they open it, so say so and do not retry.",
+      inputSchema: OPEN_DIFF_SCHEMA,
+      handler: openDiff,
+    },
+  ]
+}
 
+export function createEditorStateTool(deps: EditorStateToolDeps): McpToolRegistration[] {
   async function state(args: Record<string, unknown>, context?: McpConnectionContext): Promise<McpToolResult> {
-    const workspaceId = resolveWorkspace(args, context)
+    const workspaceId = resolveWorkspace(deps, args, context)
     if (typeof workspaceId !== 'string') return workspaceId
     const windowState = await deps.queryState(workspaceId)
     const queued = deps.hasPendingReveal(workspaceId) ? 1 : 0
@@ -689,56 +756,6 @@ export function createEditorTools(deps: EditorToolsDeps): McpToolRegistration[] 
   }
 
   return [
-    {
-      name: 'editor.open',
-      mutates: true,
-      description:
-        "Open files in the person's editor, scrolled to and briefly highlighting the lines you mean. Use it instead of pasting paths into your reply whenever you want them to look at specific code — the 3 files that matter out of 40, the function you changed, a patch you wrote outside the repo for them to copy. It never takes keyboard focus or raises a window. `shown: not_visible` means no window is showing this workspace: it opens when they switch to it, so say so and do not retry.",
-      inputSchema: {
-        type: 'object',
-        properties: {
-          files: {
-            type: 'array',
-            minItems: 1,
-            maxItems: EDITOR_OPEN_MAX_FILES,
-            items: LOCATION_SCHEMA,
-            description: 'The locations, in the order to show them. The first ends up in front.',
-          },
-          workspaceId: WORKSPACE_SCHEMA,
-        },
-        required: ['files'],
-        additionalProperties: false,
-      },
-      handler: open,
-    },
-    {
-      name: 'editor.open_diff',
-      mutates: true,
-      description:
-        'Open the diff viewer on your own changes (by default only the files you edited — your changelist), optionally narrowed to `paths` and landing on `focus` at a line range. Use it when the person should review what you changed rather than read a file. `changes` picks the view: uncommitted (default), staged, unstaged, branch (everything the branch adds over its base) or commit (with `commit`). `paths` shows just those files with a way to show the rest. Never takes focus; `shown: not_visible` means it opens when they switch to the workspace — say so, do not retry.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          changes: { type: 'string', enum: [...CHANGES], description: 'Which diff. Default "uncommitted".' },
-          commit: { type: 'string', description: 'With `changes: "commit"`: a hash of one of this branch\'s commits.' },
-          only: {
-            type: 'string',
-            enum: ['mine', 'all'],
-            description: 'Working-tree views: "mine" (default) shows the files you changed, "all" every change.',
-          },
-          paths: {
-            type: 'array',
-            items: { type: 'string' },
-            maxItems: MAX_DIFF_PATHS,
-            description: 'Show only these files (absolute, cwd-relative or repo-relative).',
-          },
-          focus: { ...LOCATION_SCHEMA, description: 'The file and lines to land on.' },
-          workspaceId: WORKSPACE_SCHEMA,
-        },
-        additionalProperties: false,
-      },
-      handler: openDiff,
-    },
     {
       name: 'editor.state',
       description:

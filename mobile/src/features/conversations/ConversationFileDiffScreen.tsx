@@ -50,12 +50,15 @@ const SAMPLE = "0".repeat(16);
 export function ConversationFileDiffScreen({
   conversation,
   turnSeq,
+  editorShown,
   path,
   onBack,
   onOpenFile,
 }: {
   conversation: LiveConversationKey;
   turnSeq: number;
+  /** The diff that the chat's editor shows, at this opening, in place of a turn's. */
+  editorShown?: string;
   path: string;
   onBack: () => void;
   /** Another file of the same turn, in place of this one. */
@@ -64,7 +67,7 @@ export function ConversationFileDiffScreen({
   const styles = useThemedStyles(createStyles);
   const inset = useScreenBottomInset();
   const live = useLiveConversation(conversation);
-  const turn = { ...conversation, turnSeq };
+  const turn = { ...conversation, turnSeq, ...(editorShown === undefined ? {} : { editorShown }) };
   const { view, retry } = useTurnFile(live, turn, path);
   const ready = view.status === "ready" ? view.value : null;
   // The list outlives the file being loaded, so the pager holds still while

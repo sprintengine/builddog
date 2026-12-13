@@ -1046,6 +1046,9 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     cancelCallsFor,
     gatewayConnectionClosed,
     noteSent,
+    /** The client that sent a conversation's latest message, or null when none is on record. */
+    activeClientOf: (conversation: ConversationRef): ActiveClient | null =>
+      activeClients.get(conversationKey(conversation)) ?? null,
     grant,
     grantsOf: (conversation: ConversationRef) => options.store.grantsOf(conversation),
     forgetClient,

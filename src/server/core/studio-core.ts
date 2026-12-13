@@ -172,6 +172,7 @@ import { createStudioScheduledMessages, studioHeldMessages, studioScheduledSends
 import { AGENT_COMPACT_ORIGIN, createStudioAutoCompact, sendStudioCompaction } from './studio-auto-compact'
 import { createConversationSelfCompact } from '../../main/automation/conversation-self-compact'
 import { createFileViews } from '../file-views/file-views'
+import { createEditorStates } from '../editor-state/editor-state'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
 import { createStudioSettlement } from './studio-settlement'
@@ -1714,8 +1715,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // The files a chat's agent showed the person in the chat (`file.view`),
   // which the person saves from the chat (`fileViews.*`): kept here, beside
   // the chats, so a paired device and a browser tab save on this machine.
+  // What each chat's editor shows (`editor.open`), whose files are read and saved as the views' are.
+  const editorStates = createEditorStates()
   const fileViews = createFileViews({
     database,
+    editorShows: ({ workspaceId }, path) => editorStates.shows(workspaceId, path),
     folderOf: ({ workspaceId, agentId }) => {
       const record = workspaceRegistry.getRecord(workspaceId)
       return conversationWorkingRoot(record?.agents[agentId], record?.folderPath) ?? null
@@ -2141,6 +2145,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversationMove,
     selfCompact,
     fileViews,
+    /** What each chat's editor shows (editor-state.ts). */
+    editorStates,
     /** The surfaces that chats' agents draw in their chats (agent-surfaces.ts). */
     agentSurfaces,
     /** The Settled chats settings, as the windows push them; the rest sweep reads them. */

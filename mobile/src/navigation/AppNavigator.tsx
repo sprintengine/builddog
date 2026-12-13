@@ -9,7 +9,7 @@
  */
 
 import { CommonActions, type NavigationState } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { createNativeStackNavigator, type NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { useReducedMotion } from "../components/motion";
 import { buildNotices, splitNotices, bellCount } from "../features/notices/noticesLogic";
@@ -31,6 +31,9 @@ import { ConversationAgentScreen } from "../features/conversations/ConversationA
 import { ConversationWorkflowScreen } from "../features/conversations/ConversationWorkflowScreen";
 import { ConversationPlanScreen } from "../features/conversations/ConversationPlanScreen";
 import { ConversationChangesScreen } from "../features/conversations/ConversationChangesScreen";
+import { ConversationEditorFilesScreen } from "../features/conversations/ConversationEditorFilesScreen";
+import { editorDiffFocus, editorShownFiles } from "../features/conversations/editorShown";
+import type { StudioEditorShown } from "../../../packages/studio-protocol/src/public";
 import { ConversationFileDiffScreen } from "../features/conversations/ConversationFileDiffScreen";
 import { PullRequestFileScreen } from "../features/pullRequests/PullRequestFileScreen";
 import { PullRequestScreen } from "../features/pullRequests/PullRequestScreen";
@@ -61,6 +64,23 @@ const sameChat = (params: Partial<ChatParams> | undefined, chat: ChatParams) =>
  * left. A chat not in the stack below is not opened afresh from here; Back
  * stands in.
  */
+/**
+ * What the chat's editor shows, opened over the chat on the phone that sent
+ * its latest message (`editorShown.ts`): its files in the file view, else its
+ * diff, on the file it lands on.
+ */
+const openEditorShown =
+  (navigation: NativeStackNavigationProp<HomeStackParamList>, chat: ChatParams) => (shown: StudioEditorShown) => {
+    if (shown.files.length > 0) {
+      navigation.push("ConversationEditorFiles", { ...chat, files: editorShownFiles(shown) });
+      return;
+    }
+    if (!shown.diff) return;
+    const focus = editorDiffFocus(shown);
+    if (focus) navigation.push("ConversationFileDiff", { ...chat, turnSeq: 0, editorShown: shown.id, path: focus });
+    else navigation.push("ConversationChanges", { ...chat, turnSeq: 0, editorShown: shown.id });
+  };
+
 function backToChat(
   navigation: { getState: () => { routes: readonly { name: string; params?: object }[] }; pop: (count: number) => void; goBack: () => void },
   chat: ChatParams,
@@ -179,6 +199,7 @@ export function AppNavigator() {
               }
               onOpenPlan={(requestId) => navigation.push("ConversationPlan", { ...chat, requestId })}
               onOpenChanges={(turnSeq) => navigation.push("ConversationChanges", { ...chat, turnSeq })}
+              onOpenEditorShown={openEditorShown(navigation, chat)}
               onOpenPullRequest={
                 viewsPullRequests(chat.deviceId)
                   ? (url) => navigation.push("PullRequest", { deviceId: chat.deviceId, url })
@@ -265,8 +286,18 @@ export function AppNavigator() {
           <ConversationChangesScreen
             conversation={route.params}
             turnSeq={route.params.turnSeq}
+            {...(route.params.editorShown === undefined ? {} : { editorShown: route.params.editorShown })}
             onBack={() => navigation.goBack()}
             onOpenFile={(path) => navigation.push("ConversationFileDiff", { ...route.params, path })}
+          />
+        )}
+      </HomeStack.Screen>
+      <HomeStack.Screen name="ConversationEditorFiles" options={{ headerShown: false }}>
+        {({ navigation, route }) => (
+          <ConversationEditorFilesScreen
+            conversation={route.params}
+            files={route.params.files}
+            onBack={() => navigation.goBack()}
           />
         )}
       </HomeStack.Screen>
@@ -275,6 +306,7 @@ export function AppNavigator() {
           <ConversationFileDiffScreen
             conversation={route.params}
             turnSeq={route.params.turnSeq}
+            {...(route.params.editorShown === undefined ? {} : { editorShown: route.params.editorShown })}
             path={route.params.path}
             onBack={() => navigation.goBack()}
             // In place, not pushed: stepping through ten files should not
@@ -321,6 +353,7 @@ export function AppNavigator() {
             }
             onOpenPlan={(requestId) => navigation.push("ConversationPlan", { ...route.params, requestId })}
             onOpenChanges={(turnSeq) => navigation.push("ConversationChanges", { ...route.params, turnSeq })}
+            onOpenEditorShown={openEditorShown(navigation, route.params)}
             onOpenChat={({ workspaceId, agentId }) =>
               navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
             }

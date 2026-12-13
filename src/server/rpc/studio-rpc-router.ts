@@ -97,6 +97,7 @@ import { createStudioPhoneReadsHandlers } from './studio-phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
 import { createStudioChatLifecycleHandlers } from './studio-chat-lifecycle'
 import { createStudioFileViewsHandlers } from './studio-file-views'
+import type { EditorStates } from '../editor-state/editor-state'
 import { createStudioDogHandlers } from './studio-dog'
 import type { StudioDog } from '../core/studio-dog'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
@@ -322,6 +323,8 @@ export type StudioRpcRouterOptions = {
   agentSurfaces?: Pick<AgentSurfaces, 'act' | 'chatOfViewer'>
   /** The files chats' agents showed; without them, `fileViews.*` is answered `unavailable`. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** What each chat's editor shows; without it, `editorState.read` is answered `unavailable`. */
+  editorStates?: Pick<EditorStates, 'read'>
   /** Dog's chat; without him, `dog.chat` is answered `unavailable`. */
   dog?: Pick<StudioDog, 'ensure'>
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
@@ -820,19 +823,32 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
    * active client now. A desktop's own window, and a desktop that reaches the
    * server over the shell port, are desktop clients. A browser tab never is.
    */
+  /** Whether the asking connection is a desktop client's, as the active client record tells them apart. */
+  function askingDesktop({ context }: Asking): boolean {
+    return (
+      context.browser !== true &&
+      (context.ownWindow ||
+        context.shell === true ||
+        options.tools?.instanceOf(context.connectionId)?.kind === 'desktop')
+    )
+  }
+
   function noteSender(
     conversation: { workspaceId: string; agentId: string },
-    { grant, context }: Asking,
+    asking: Asking,
   ): (() => void) | undefined {
     const tools = options.tools
     if (!tools) return undefined
-    const desktop =
-      context.browser !== true &&
-      (context.ownWindow || context.shell === true || tools.instanceOf(context.connectionId)?.kind === 'desktop')
     return tools.noteSent(
       { workspaceId: conversation.workspaceId, agentId: conversation.agentId },
-      { clientId: grant.clientId, desktop },
+      { clientId: asking.grant.clientId, desktop: askingDesktop(asking) },
     )
+  }
+
+  /** Whether the asking client sent the conversation's latest message: the active client. */
+  function sentLatest(conversation: { workspaceId: string; agentId: string }, asking: Asking): boolean {
+    const active = options.tools?.activeClientOf(conversation) ?? null
+    return active !== null && active.clientId === asking.grant.clientId && active.desktop === askingDesktop(asking)
   }
 
   /** A command whose answer is the runtime's notice alone. */
@@ -2690,6 +2706,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
     ...createStudioFileViewsHandlers({
       ...(options.fileViews ? { views: options.fileViews } : {}),
+      ...(options.editorStates ? { editorStates: options.editorStates } : {}),
+      sentLatest,
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 

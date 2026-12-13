@@ -3,6 +3,7 @@ import type { IJsonModel } from 'flexlayout-react'
 import { current, isDraft } from 'immer'
 import { nanoid } from 'nanoid'
 import { moveEditorBuffer } from '../../utils/editorBuffers'
+import { moveServerDocument } from '../../utils/serverDocuments'
 import { isPlaceholderAgentName } from '../../utils/agentNames'
 import { isSettledWorkspace, settleWorkspacePatch, wakeWorkspacePatch } from '../../utils/workspaceSettle'
 import { hasSnooze, snoozeWorkspacePatch, wakeSnoozedWorkspacePatch } from '../../utils/workspaceSnooze'
@@ -2041,6 +2042,7 @@ export function createWorkspacesSlice(
     moveOpenFileToWorkspace: (sourceWorkspaceId, destWorkspaceId, path) => {
       if (sourceWorkspaceId === destWorkspaceId) return
       moveEditorBuffer(sourceWorkspaceId, destWorkspaceId, path)
+      moveServerDocument(sourceWorkspaceId, destWorkspaceId, path)
       set((state) => {
         const source = chatViewOfWorkspace(state, sourceWorkspaceId)
         const dest = chatViewOfWorkspace(state, destWorkspaceId)

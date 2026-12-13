@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createEditorStates, type EditorStates } from '../editor-state/editor-state'
 import { Duplex, PassThrough } from 'node:stream'
 import { afterEach, test } from 'vitest'
 
@@ -31,7 +32,10 @@ const toolset = (name: string) => ({
   tools: [{ name: 'spawn_enemy', description: 'Spawn one.', inputSchema: { type: 'object' } }],
 })
 
-async function setup(backend?: ReturnType<typeof createFakeBackend>): Promise<{
+async function setup(
+  backend?: ReturnType<typeof createFakeBackend>,
+  editorStates?: Pick<EditorStates, 'read'>,
+): Promise<{
   registry: ClientToolRegistry
   offers: string[]
   path: string
@@ -48,7 +52,12 @@ async function setup(backend?: ReturnType<typeof createFakeBackend>): Promise<{
     audit: (entry) => offers.push(`${entry.clientId}:${entry.toolset}`),
   })
   const auth = createFakeAuthenticator()
-  const started = await startTestServer({ tools: registry, auth, ...(backend ? { backend } : {}) })
+  const started = await startTestServer({
+    tools: registry,
+    auth,
+    ...(backend ? { backend } : {}),
+    ...(editorStates ? { editorStates } : {}),
+  })
   cleanups.push(() => started.dispose())
   cleanups.push(() => registry.close())
   return {
@@ -329,6 +338,28 @@ test('a client that sends a message becomes the active client as the send is acc
     { ...key, clientId: 'owner', desktop: true },
     { ...key, clientId: 'phone', desktop: false },
   ])
+})
+
+test('what a chat’s editor shows comes to the front only for the client that sent its latest message', async () => {
+  const states = createEditorStates()
+  const { open, auth } = await setup(undefined, states)
+  const key = { workspaceId: 'ws-1', agentId: 'agent-1' }
+  const desktop = await open(OWNER_TOKEN, { name: 'Desk', kind: 'desktop', instanceId: 'desk-0123456789abcdef' })
+  const before = await request(desktop, 'r0', 'editorState.read', { key })
+  assert.deepEqual(before.t === 'res' && before.ok ? before.result : null, { shown: null })
+  const file = { path: '/Users/dev/repo/a.ts', displayPath: 'a.ts', name: 'a.ts', range: null }
+  states.record('ws-1', { files: [file], diff: null })
+  const phone = await open(pairFakeClient(auth, 'phone', ['conversation:read', 'conversation:operate']))
+  await request(phone, 's1', 'conversation.send', { key, commandId: 'c1', message: 'show me' })
+  const shownTo = async (client: LineClient, id: string) => {
+    const answer = await request(client, id, 'editorState.read', { key })
+    assert.equal(answer.t === 'res' && answer.ok, true)
+    return (answer as { result: { shown: { front: boolean; files: unknown[] } } }).result.shown
+  }
+  const toPhone = await shownTo(phone, 'r1')
+  assert.equal(toPhone.front, true, 'the phone sent the latest message')
+  assert.deepEqual(toPhone.files, [file])
+  assert.equal((await shownTo(desktop, 'r2')).front, false, 'the desktop opens it behind what is in front')
 })
 
 test('a send that is refused leaves the active client as it was', async () => {

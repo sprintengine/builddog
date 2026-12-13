@@ -27,9 +27,11 @@ import type {
 import {
   STUDIO_COMMAND_METHODS,
   STUDIO_CONVERSATIONS_CAPABILITY,
+  STUDIO_EDITOR_STATE_CAPABILITY,
   containerChatsOf,
   studioGrantAllowsTopic,
   type StudioContainerChat,
+  type StudioEditorShown,
   type StudioCommandMethod,
   type StudioMethod,
 } from "../../../packages/studio-protocol/src/public";
@@ -113,6 +115,8 @@ export type ChatRead =
   | { type: "loadEarlier"; beforeCursor: number; turnLimit?: number }
   | { type: "getToolDetail"; toolUseId: string }
   | { type: "getTurnDiff"; turnSeq: number; path?: string }
+  /** The diff that the chat's editor shows (`editorState.diff`), as the desktop's git reads it now. */
+  | { type: "getEditorDiff"; path?: string }
   | { type: "getEvent"; seq: number; id: string };
 
 export interface ConversationStreamHandlers {
@@ -224,6 +228,12 @@ export interface ConversationApi {
    * answers only for a path that chat showed.
    */
   fileView(ref: ConversationFileViewRef): Promise<ConversationFileView>;
+  /**
+   * What the chat's editor shows (`editorState.read`, `editor-state`): the
+   * files or the diff that its agent last opened. Null before it opened any,
+   * and from a desktop that does not keep it.
+   */
+  editorShown(key: { workspaceId: string; agentId: string }): Promise<StudioEditorShown | null>;
   /**
    * The skills the chat's CLI says it runs in the chat's folder on the desktop:
    * the skill rows of its `/` list (`conversation.listCommands`), for the
@@ -390,6 +400,11 @@ export function createDesktopConversationsApi(
     uploadFile: async (file) => upload(await studio(), file, "attachment"),
     picture: (ref) => picture(target, studio, ref),
     fileView: (ref) => fileView(studio, ref),
+    editorShown: async (key) => {
+      const client = await studio();
+      if (!client.supports(STUDIO_EDITOR_STATE_CAPABILITY)) return null;
+      return (await client.request("editorState.read", { key })).shown;
+    },
     skills: (key) => skills(studio, key),
   };
 }
@@ -982,6 +997,11 @@ function openStream(input: {
             return reading.request("conversation.turnDiff", {
               key: ref,
               turnSeq: request.turnSeq,
+              ...(request.path === undefined ? {} : { path: request.path }),
+            });
+          case "getEditorDiff":
+            return reading.request("editorState.diff", {
+              key: ref,
               ...(request.path === undefined ? {} : { path: request.path }),
             });
           case "getEvent":

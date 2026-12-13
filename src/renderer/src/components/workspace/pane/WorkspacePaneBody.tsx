@@ -199,18 +199,29 @@ function PairedDiffTab({
     },
     [workspaceId, tab.id],
   )
+  // The tab follows the chat's own checkout, so a diff in another repository
+  // (a worktree, a submodule) is not drawn from it.
+  if (tab.diff?.reveal?.elsewhere)
+    return <EmptyState title={appCopy.workspace.pane.workspacePaneBody.theDiffIsInAnother} />
   return (
     <DiffViewer
       // One chat's changes to a mount: another chat's are another checkout.
       key={source.root}
       repoRoot={source.root}
       source={source}
-      focusPath={null}
+      focusPath={tab.diff?.focusPath ?? null}
       focusKind={null}
       workspaceId={workspaceId}
       variant="pane"
       onItemCountChange={onDiffCountChange}
       branchSteps
+      // What the chat's editor shows (editor.open_diff): its narrowing, its
+      // step and the lines to land on, as the local tab takes them.
+      pathsFilter={tab.diff?.reveal?.paths ?? null}
+      focusStep={tab.diff?.reveal?.step ?? null}
+      focusRange={tab.diff?.reveal?.range ?? null}
+      focusSide={tab.diff?.reveal?.side ?? 'modified'}
+      revealKey={tab.diff?.reveal?.key ?? null}
       keptStep={keptStep}
       onKeepStep={keepStep}
       visible={active}

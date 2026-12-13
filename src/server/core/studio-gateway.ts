@@ -51,6 +51,8 @@ import { createPullRequestTools } from '../pull-requests/pull-request-tools'
 import { studioPullRequestCreationDeps } from '../pull-requests/pull-request-creation'
 import { createLocalServerTools } from '../local-servers/local-server-tools'
 import { createFileViewTools } from '../file-views/file-view-tools'
+import { createEditorShowTools } from '../../main/automation/editor-tools'
+import { createEditorShowBackends } from '../../main/editor-reveal/editor-tool-backends'
 import { createAgentSurfaceTools } from '../agent-surfaces/agent-surface-tools'
 import { createWorkspaceTools, type ContainerChatListing } from '../workspaces/workspace-tools'
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
@@ -406,6 +408,18 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ...createLocalServerTools({ link: (key, input) => core.localServers.linkForAgent(key, input) }),
     // Files an agent shows the person in its chat, to read and edit there.
     ...createFileViewTools({ views: core.fileViews }),
+    // `editor.open` and `editor.open_diff`: what the chat's editor shows, written
+    // here and drawn by each client that has the chat open (editor-state.ts).
+    ...createEditorShowTools(
+      createEditorShowBackends({
+        findWorkspace: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId) ?? null,
+        listTerminalSessions: () => core.agentTerminals?.runtime.sessions.listTerminals() ?? [],
+        userDataDir: () => platform.paths.dataDir(),
+        record: ({ workspaceId, files, diff }) => {
+          core.editorStates.record(workspaceId, { files, diff })
+        },
+      }),
+    ),
     // Surfaces an agent draws in its chat, to show the person something live or ask with it.
     ...createAgentSurfaceTools({ surfaces: core.agentSurfaces }),
     // `worktree.lease` and `worktree.release`: a worktree of the agent's own
@@ -514,7 +528,15 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Client tools', message })
       },
     }),
-    servedFamilies: () => new Set(resolveGatewayTools().map((tool) => tool.name.split('.')[0])),
+    // Not `editor`: Studio serves `editor.open` and `editor.open_diff`, and the
+    // shell still offers `editor.state`, which asks its windows. A tool of the
+    // same spelling as one of Studio's is still refused (`servedTools`).
+    servedFamilies: () =>
+      new Set(
+        resolveGatewayTools()
+          .map((tool) => tool.name.split('.')[0]!)
+          .filter((family) => family !== 'editor'),
+      ),
     servedTools: () => resolveGatewayTools().map((tool) => tool.name),
     reservedNames: () =>
       new Set((options.resolveModuleTools?.() ?? []).map((contribution) => contribution.moduleId.toLowerCase())),
