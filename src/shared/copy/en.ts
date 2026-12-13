@@ -9402,6 +9402,10 @@ export const en = {
         working: 'Working',
         finished: 'Finished',
       },
+      // mobile/src/features/conversations/ConversationEditorFilesScreen.tsx
+      conversationEditorFilesScreen: {
+        files: 'Files',
+      },
       // mobile/src/features/conversations/ConversationChangesScreen.tsx
       conversationChangesScreen: {
         changedFiles: 'Changed files',
