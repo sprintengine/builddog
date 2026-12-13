@@ -55,6 +55,8 @@ export const SSH_ENV_CHANNELS = {
   containerInstallAgent: 'environments:ssh:container-install-agent',
   /** renderer → main: a window has a chat's container's chat open now `{ id }`, which counts as use. */
   containerInUse: 'environments:ssh:container-in-use',
+  /** renderer → main: open an SSH machine that the shared list names `{ id, name, ssh }`, with this computer's own SSH. */
+  openLearned: 'environments:ssh:open-learned',
   /** renderer → main: the diagnostics for one machine `{ id }`, redacted for copying. */
   diagnostics: 'environments:ssh:diagnostics',
   /** main → renderer: the list changed; carries nothing, a window asks again. */
