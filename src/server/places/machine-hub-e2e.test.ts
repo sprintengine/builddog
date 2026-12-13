@@ -70,10 +70,9 @@ const test = anywhere.skipIf(process.platform === 'win32')
 //
 // Three other things stand in for the desktop around a server, and each is
 // said where it is done: the desktop's main process, which says a machine's
-// own places to its server and checks a machine that was just paired; the
-// agent, whose tool calls are made on the gateway's tool table in this
-// process rather than over the MCP socket; and a browser tab, which is an
-// owner's connection that says it is a web client.
+// own places to its server; the agent, whose tool calls are made on the
+// gateway's tool table in this process rather than over the MCP socket; and a
+// browser tab, which is an owner's connection that says it is a web client.
 
 // ── The fake tailnet ────────────────────────────────────────────────────────
 
@@ -250,10 +249,8 @@ async function pairByHand(from: Machine, to: Machine): Promise<MeshConnection> {
     from.gateway.mesh().pair({ pairingUrl: pairingUrl('127.0.0.1', to.port, offer.token), deviceName: from.node }),
   )
   assert.ok(paired.ok, paired.ok ? '' : paired.message)
-  // The desktop's list of machines checks a machine that was just paired
-  // (desktop-environments.ts), and the machine says which BuildDog it is in
-  // that first answer.
-  await from.run(() => from.gateway.mesh().checkReachability(paired.connection.id))
+  // The mesh checks a machine that was just paired at once, and the machine
+  // says which BuildDog it is in that first answer.
   return until(
     () =>
       from.gateway

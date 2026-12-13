@@ -407,6 +407,25 @@ test('every machine is one list: a paired desktop and an SSH machine sit beside 
   expect(remote).toBe(1)
 })
 
+test('Refresh checks again each paired desktop that has not said which Studio it is', async () => {
+  const paired = (environmentId: string | null, connection: string, name: string): EnvironmentEntry => ({
+    environmentId,
+    displayName: name,
+    routes: [{ kind: 'tailnet', connection }],
+    machine: { kind: 'paired', name },
+    descriptor: null,
+    connection: { state: 'up', detail: 'Connected', lastReachedAt: null },
+    compatibility: 'unknown',
+  })
+  others = [paired('env-mini', 'tnc_1', 'mac-mini'), paired(null, 'tnc_2', 'build-box')]
+  await render()
+  listCalls.length = 0
+  const refresh = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Refresh')!
+  await act(async () => refresh.click())
+  expect(retries).toEqual(['tailnet:tnc_2'])
+  expect(listCalls).toEqual([{ all: true, refresh: true }])
+})
+
 test('Sign in on an SSH machine whose host key is not known yet connects it, so ssh can ask about the key', async () => {
   const api = (window as unknown as { api: Record<string, unknown> }).api
   // A background try in BatchMode stopped at the unknown host key: the machine waits on the person.
