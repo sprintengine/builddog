@@ -25,6 +25,8 @@ export const DOCKER_LINUX_INSTALL = 'curl -fsSL https://get.docker.com | sh'
 
 export function placeState(status: DockerStatus): PlaceState {
   if (status.state === 'stopped') return 'not-running'
+  // Docker answers there, but cannot make containers: it stands as one that is not running does.
+  if (status.state === 'unusable') return 'not-running'
   return status.state
 }
 
