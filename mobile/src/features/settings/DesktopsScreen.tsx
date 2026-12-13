@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import type { SharedPlaces } from "../../../../packages/studio-protocol/src/public";
 import type { MobileSession } from "../../api/types";
@@ -22,8 +22,8 @@ import { phonePlaceViews } from "./phonePlaces";
  * Under them, the places that the desktops share and that this phone cannot
  * open itself: a machine that it is being introduced to, one that it is not
  * paired with any way to, an SSH machine, a container and a WSL distribution.
- * Each says in a sentence how it stands, and is not a button. A desktop that
- * another one added says so after its state.
+ * Each says in a sentence how it stands. Pressing one asks whether to forget
+ * it on every device. A desktop that another one added says so after its state.
  */
 export function DesktopsScreen({
   sessions,
@@ -34,7 +34,10 @@ export function DesktopsScreen({
   onOpenDesktop,
   onStartPairing,
   sharedPlaces,
+  onForgetPlace,
 }: {
+  /** Forget a place on every device of the owner. */
+  onForgetPlace?: (placeId: string) => void;
   sessions: MobileSession[];
   /** The places that the paired desktops share, merged. */
   sharedPlaces: SharedPlaces | null;
@@ -51,6 +54,12 @@ export function DesktopsScreen({
   const ordered = orderSessionsForFleet(sessions);
   const places = phonePlaceViews(sharedPlaces, sessions);
   const learned = places.filter((view) => view.here.kind !== "known");
+  const words = copy.phone.settings.desktopsScreen;
+  const askToForget = (place: { id: string; name: string }) =>
+    Alert.alert(words.forgetPlace(place.name), words.itLeavesEveryDevice, [
+      { text: words.cancel, style: "cancel" },
+      { text: words.forget, style: "destructive", onPress: () => onForgetPlace?.(place.id) },
+    ]);
   const addedBy = (session: MobileSession) =>
     addedByWords(places.find((view) => view.place.id === session.environmentId));
 
@@ -93,6 +102,7 @@ export function DesktopsScreen({
                   key={view.place.id}
                   leading={<StatusDot tone="neutral" />}
                   meta={sentence}
+                  {...(onForgetPlace ? { onPress: () => askToForget(view.place) } : {})}
                   title={view.place.name}
                 />
               );

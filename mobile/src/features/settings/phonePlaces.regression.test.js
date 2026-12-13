@@ -9,7 +9,7 @@ const test = require("node:test");
 // and says of an SSH machine that it cannot open it.
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { createPlacesRunner, phonePlaceViews, runPlacesPass } = require(path.join(buildRoot, "src/features/settings/phonePlaces.js"));
+const { createPlacesRunner, forgottenSessions, phonePlaceViews, runPlacesPass } = require(path.join(buildRoot, "src/features/settings/phonePlaces.js"));
 const { placeSentence } = require(path.join(buildRoot, "../src/shared/place-states.js"));
 
 const desk = {
@@ -139,4 +139,16 @@ test("one pass runs at a time, and a refresh during it introduces nothing twice"
   assert.equal(kept.length, 2);
   assert.equal(kept[0].introduced.length, 1);
   assert.deepEqual(kept[1].introduced, []);
+});
+
+test("a pairing with a place that the owner forgot later goes, and one made after the forget stays", () => {
+  const forgetAt = Date.parse("2026-12-05T00:00:00.000Z");
+  const withForget = { ...shared, records: [{ kind: "forget", id: "env-desk", at: forgetAt, by: "env-laptop" }] };
+  assert.deepEqual(
+    forgottenSessions(withForget, [desk]).map((session) => session.deviceId),
+    ["device-desk"],
+  );
+  const pairedAgain = { ...desk, pairedAt: "2026-12-06T00:00:00.000Z" };
+  assert.deepEqual(forgottenSessions(withForget, [pairedAgain]), []);
+  assert.deepEqual(forgottenSessions(shared, [desk]), []);
 });

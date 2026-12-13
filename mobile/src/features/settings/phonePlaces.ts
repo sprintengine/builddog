@@ -52,6 +52,22 @@ function endpointOf(baseUrl: string): string {
   }
 }
 
+/**
+ * The phone's pairings with places that the owner forgot after the phone paired
+ * with them: each is removed from the phone, as a desktop drops its pairing.
+ * A pairing made after the forget is kept.
+ */
+export function forgottenSessions(shared: SharedPlaces | null, sessions: readonly MobileSession[]): MobileSession[] {
+  if (!shared) return [];
+  const forgotten = new Map<string, number>();
+  for (const entry of shared.records)
+    if (entry.kind === "forget") forgotten.set(entry.id, Math.max(entry.at, forgotten.get(entry.id) ?? 0));
+  return sessions.filter((session) => {
+    const at = session.environmentId ? forgotten.get(session.environmentId) : undefined;
+    return at !== undefined && Date.parse(session.pairedAt) < at;
+  });
+}
+
 /** How each place stands on the phone. */
 export function phonePlaceViews(shared: SharedPlaces | null, sessions: readonly MobileSession[]): PlaceView[] {
   if (!shared) return [];

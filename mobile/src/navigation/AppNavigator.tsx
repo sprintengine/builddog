@@ -121,6 +121,7 @@ export function AppNavigator() {
     isFleetRefreshing,
     refreshFleet,
     sharedPlaces,
+    forgetPlace,
     selectSession,
     removeSession,
     renameSession,
@@ -542,6 +543,7 @@ export function AppNavigator() {
               onStartPairing={() => navigation.navigate("Pairing")}
               sessions={sessions}
               sharedPlaces={sharedPlaces}
+              onForgetPlace={forgetPlace}
             />
           )
         }

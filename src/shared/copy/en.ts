@@ -10627,6 +10627,10 @@ export const en = {
         noDesktopsArePairedWith: 'No desktops are paired with this phone.',
         pairAnotherDesktop: 'Pair another desktop',
         pairADesktop: 'Pair a desktop',
+        forgetPlace: (name: string) => `Forget ${name}?`,
+        itLeavesEveryDevice: 'It leaves the list on every one of your devices, until it is added again.',
+        forget: 'Forget',
+        cancel: 'Cancel',
       },
       // mobile/src/features/settings/SettingsScreen.tsx
       settingsScreen: {
