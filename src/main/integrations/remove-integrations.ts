@@ -88,6 +88,8 @@ export type IntegrationRemovalOptions = {
   kinds?: ReadonlySet<LedgerKind>
   /** Only this machine's entries (`local`, `wsl:<distro>`). Absent: every machine. */
   hostId?: string
+  /** Only the entries this accepts, of those that the kinds and the machine let through. */
+  where?: (entry: IntegrationLedgerEntry) => boolean
   /** Stop before the next entry once `Date.now()` passes this; what is left stays listed for the next run. */
   deadline?: number
   /** Asked before each kind of entry: true stops the run there, leaving the rest listed. */
@@ -244,7 +246,8 @@ function toItem(entry: IntegrationLedgerEntry): IntegrationRemovalItem {
 
 function inScope(entry: IntegrationLedgerEntry, options: IntegrationRemovalOptions): boolean {
   if (options.hostId && entry.hostId !== options.hostId) return false
-  return options.kinds ? options.kinds.has(entry.kind) : true
+  if (options.kinds && !options.kinds.has(entry.kind)) return false
+  return options.where ? options.where(entry) : true
 }
 
 /** Record what a fresh scan finds, so the plan covers writes the ledger never saw. */

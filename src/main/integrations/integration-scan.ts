@@ -26,8 +26,8 @@ import {
   AGENT_STATE_HOOK_TAG,
 } from '../agent-state'
 import {
-  agentConfigDir,
   agentConfigFolderInHome,
+  globalAgentConfigDir,
   localAgentConfigContext,
 } from '../../server/platform/agent-config-dirs'
 import type { GitCommandResult } from '../git'
@@ -302,7 +302,8 @@ export async function scanHomeIntegrations(
     found.push({ kind: 'launcher', path: launcherDir, marker: 'owned', createdFile: true, ...base })
   }
   if (home.hostId === 'local') {
-    const claude = agentConfigDir('claude', localAgentConfigContext(home.native, env))
+    // What an earlier build left in the person's own Claude folder.
+    const claude = globalAgentConfigDir('claude', localAgentConfigContext(home.native, env))
     const knownPath = join(claude, 'plugins', 'known_marketplaces.json')
     const known = await readJson(knownPath)
     if (known && STUDIO_PLUGIN_MARKETPLACE_NAME in known) {
