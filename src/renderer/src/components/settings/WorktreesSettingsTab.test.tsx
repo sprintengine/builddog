@@ -415,6 +415,22 @@ test('installing dependencies is off for a project until turned on, and is saved
   })
 })
 
+test('the most worktrees per project folded into the disk limit row, keeping its stored value', async () => {
+  Object.assign((window as unknown as { api: object }).api, {
+    getWorktreePoolSettings: async () => ({ enabled: true, keepIdle: 3, maxSlots: 8, diskLimitGb: 30 }),
+  })
+  await render()
+  const perProject = host.querySelector<HTMLElement>('[role="combobox"][aria-label="Most worktrees per project"]')!
+  const disk = host.querySelector<HTMLElement>('[role="combobox"][aria-label="Disk limit"]')!
+  expect(perProject.textContent).toContain('8')
+  // One row, read as one sentence: "Disk limit 30 GB, and at most 8 per project".
+  let row: HTMLElement | null = disk
+  while (row && !row.contains(perProject)) row = row.parentElement
+  expect(row?.textContent).toContain('and at most')
+  expect(row?.parentElement?.textContent).toContain('Disk limit')
+  expect(row?.parentElement?.textContent).not.toContain('Give back idle worktrees after')
+})
+
 test('a running dependency install shows on its worktree’s row, and Cancel stops it', async () => {
   const cancelled: string[] = []
   let changed: ((view: unknown) => void) | null = null

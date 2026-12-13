@@ -11954,7 +11954,9 @@ export const en = {
     settingsRegistry: {
       keepRunningWhenTheLast: 'Keep running when the last window closes',
       pauseIdleTerminalsAfter: 'Pause idle terminals after',
-      minutes: 'minutes',
+      // The rest of the row's sentence: "after 30 minutes, except the 3 most recent".
+      minutesExceptThe: 'minutes, except the',
+      mostRecent: 'most recent',
       alwaysKeepRunning: 'Number of recent terminals that are never paused',
     },
     // src/renderer/src/components/settings/SettledChatsSettingsTab.tsx
@@ -12385,6 +12387,9 @@ export const en = {
       reuseWorktreesForNewChats: 'Reuse worktrees for new chats',
       readyWorktreesToKeep: 'Ready worktrees to keep per project',
       mostWorktreesPerProject: 'Most worktrees per project',
+      // The rest of the disk limit row's sentence: "40 GB, and at most 12 per project".
+      andAtMost: 'and at most',
+      perProject: 'per project',
       giveBackIdleWorktreesAfter: 'Return idle worktrees to pool after',
       diskLimit: 'Disk limit',
       gB2: (diskLimitGb: unknown) => `${diskLimitGb} GB`,

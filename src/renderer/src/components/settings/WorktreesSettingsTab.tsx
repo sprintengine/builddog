@@ -745,15 +745,6 @@ export function WorktreesSettingsTab({
             onChange={(value) => void updateSettings({ keepIdle: Number(value) })}
           />
         </SettingRow>
-        <SettingRow label={appCopy.settings.worktreesSettingsTab.mostWorktreesPerProject} disabled={!settings.enabled}>
-          <Select
-            ariaLabel={appCopy.settings.worktreesSettingsTab.mostWorktreesPerProject}
-            items={MAX_SLOT_ITEMS}
-            value={String(settings.maxSlots)}
-            disabled={!settings.enabled}
-            onChange={(value) => void updateSettings({ maxSlots: Number(value) })}
-          />
-        </SettingRow>
         <SettingRow
           label={appCopy.settings.worktreesSettingsTab.giveBackIdleWorktreesAfter}
           disabled={!settings.enabled}
@@ -773,6 +764,10 @@ export function WorktreesSettingsTab({
             onChange={(value) => void updateSettings({ idleReturnMinutes: Number(value) })}
           />
         </SettingRow>
+        {/* The pool's two limits, read as one sentence (owner, 2026-12-13): the
+            disk that it may take, and the most worktrees that one project may
+            hold. The second is still the one that the pool-full notice tells a
+            person to raise here. */}
         <SettingRow label={appCopy.settings.worktreesSettingsTab.diskLimit} disabled={!settings.enabled}>
           <Select
             ariaLabel={appCopy.settings.worktreesSettingsTab.diskLimit}
@@ -792,6 +787,19 @@ export function WorktreesSettingsTab({
             disabled={!settings.enabled}
             onChange={(value) => void updateSettings({ diskLimitGb: value === 'none' ? null : Number(value) })}
           />
+          <span className="text-body text-[color:var(--text-muted)]">
+            {appCopy.settings.worktreesSettingsTab.andAtMost}
+          </span>
+          <Select
+            ariaLabel={appCopy.settings.worktreesSettingsTab.mostWorktreesPerProject}
+            items={MAX_SLOT_ITEMS}
+            value={String(settings.maxSlots)}
+            disabled={!settings.enabled}
+            onChange={(value) => void updateSettings({ maxSlots: Number(value) })}
+          />
+          <span className="text-body text-[color:var(--text-muted)]">
+            {appCopy.settings.worktreesSettingsTab.perProject}
+          </span>
         </SettingRow>
         <SettingRow label={appCopy.settings.worktreesSettingsTab.location}>
           <code className="rounded-[var(--radius-chip)] bg-[color:var(--bg-well)] px-2 py-1 font-mono text-meta text-[color:var(--text-default)]">

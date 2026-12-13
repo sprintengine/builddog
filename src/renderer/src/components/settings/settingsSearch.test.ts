@@ -71,6 +71,14 @@ test('a setting that moved is found on its new page', () => {
   expect(tabOf(words.ticketTrackersTab.ticketTrackers)).toBe('git')
 })
 
+test('a folded setting is found by the words of the row that it folded into', () => {
+  // "Always keep N terminals running" is part of the pause row now.
+  expect(searchSettings(index, 'keep running recent')[0]).toMatchObject({
+    tab: 'advanced',
+    label: words.settingsRegistry.pauseIdleTerminalsAfter,
+  })
+})
+
 test('an extension section is found by its name and its description', () => {
   expect(searchSettings(index, 'forecasts')).toEqual([
     { tab: 'module-section:weather', label: 'Weather', terms: 'Forecasts for your city', section: true, byName: false },

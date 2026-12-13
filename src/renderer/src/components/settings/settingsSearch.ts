@@ -142,8 +142,11 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'worktrees', label: words.worktreesSettingsTab.reuseWorktreesForNewChats },
   { tab: 'worktrees', label: words.worktreesSettingsTab.readyWorktreesToKeep },
   { tab: 'worktrees', label: words.worktreesSettingsTab.giveBackIdleWorktreesAfter, terms: 'release' },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.mostWorktreesPerProject, terms: 'limit maximum' },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.diskLimit, terms: 'space storage size' },
+  {
+    tab: 'worktrees',
+    label: words.worktreesSettingsTab.diskLimit,
+    terms: 'space storage size most worktrees per project maximum slots',
+  },
   { tab: 'worktrees', label: words.worktreesSettingsTab.location, terms: 'folder path directory' },
   { tab: 'worktrees', label: words.worktreesSettingsTab.installDependenciesWhenTheLockfile, terms: 'npm packages' },
   { tab: 'worktrees', label: words.worktreesSettingsTab.installCommand, terms: 'npm dependencies' },
@@ -189,8 +192,11 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'remote', remotePage: 'browsers', label: words.browsersSettings.pairAnotherBrowser, terms: 'web' },
 
   // Advanced
-  { tab: 'advanced', label: words.settingsRegistry.pauseIdleTerminalsAfter, terms: 'suspend memory ram terminals' },
-  { tab: 'advanced', label: words.settingsRegistry.alwaysKeepRunning, terms: 'suspend memory' },
+  {
+    tab: 'advanced',
+    label: words.settingsRegistry.pauseIdleTerminalsAfter,
+    terms: 'suspend memory ram terminals always keep running recent',
+  },
   { tab: 'advanced', label: words.settingsPanel.checkForCLIUpdates, terms: 'versions' },
   { tab: 'advanced', label: words.chatAppearanceRows.chatTextContrast, terms: 'ink readability' },
   { tab: 'advanced', label: words.chatAppearanceRows.showReplies, terms: 'messages streaming' },

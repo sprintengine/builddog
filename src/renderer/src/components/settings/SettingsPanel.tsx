@@ -300,26 +300,28 @@ function RegistrySwitchRow({
   return <SettingToggle label={descriptor.label} enabled={checked} onChange={onChange} disabled={disabled} />
 }
 
-// Number input for terminal-memory settings ("Pause idle terminals after",
-// "Number of recent terminals that are never paused"). Edits live in local string state so a half-typed or
-// briefly-empty value isn't clamped/rounded out from under the user; the store
-// (which clamps to the field's min/max) is written on blur or Enter. A
-// blank/invalid commit reverts to the persisted value.
-function CommittedNumberField({
+// One number field of a registry setting. Edits live in local string state so
+// a half-typed or briefly-empty value isn't clamped/rounded out from under the
+// user; the store (which clamps to the field's min/max) is written on blur or
+// Enter. A blank/invalid commit reverts to the persisted value. `labelled` names
+// the field by its descriptor when no row label points at it.
+function CommittedNumberInput({
   descriptor,
   value,
   onCommit,
+  labelled = false,
 }: {
   descriptor: SettingDescriptor
   value: number
   onCommit: (value: number) => void
+  labelled?: boolean
 }) {
   const [draft, setDraft] = useState<string>(String(value))
   useEffect(() => {
     setDraft(String(value))
   }, [value])
   if (descriptor.field.type !== 'number') return null
-  const { min, max, step, unit } = descriptor.field
+  const { min, max, step } = descriptor.field
   const commit = (): void => {
     // Revert a blank/whitespace field to the persisted value — `Number('')` is 0
     // (finite), which would otherwise clamp to the field floor rather than
@@ -338,41 +340,55 @@ function CommittedNumberField({
     setDraft(String(clamped))
   }
   return (
-    <SettingsRow label={descriptor.label} htmlFor={descriptor.id}>
-      <Input
-        id={descriptor.id}
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={max}
-        step={step}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (isImeKey(event)) return
-          if (event.key === 'Enter') event.currentTarget.blur()
-        }}
-        size="md"
-        variant="well"
-        fullWidth={false}
-        className={`w-20 text-right ${MONO_FIELD}`}
-      />
-      {unit ? <span className="text-body text-[color:var(--text-muted)]">{unit}</span> : null}
-    </SettingsRow>
+    <Input
+      id={descriptor.id}
+      aria-label={labelled ? descriptor.label : undefined}
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      step={step}
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (isImeKey(event)) return
+        if (event.key === 'Enter') event.currentTarget.blur()
+      }}
+      size="md"
+      variant="well"
+      fullWidth={false}
+      className={`w-20 text-right ${MONO_FIELD}`}
+    />
   )
 }
 
-function IdleSuspendField({ descriptor }: { descriptor: SettingDescriptor }) {
+// Terminal memory, read as one sentence: "Pause idle terminals after 30
+// minutes, except the 3 most recent". The count of recent terminals that are
+// never paused was a row of its own until Settings was regrouped (owner,
+// 2026-12-13); it folded into this row and keeps its own stored value, so a
+// person who had changed it keeps the same behaviour.
+function TerminalMemoryRow({
+  minutesDescriptor,
+  keepDescriptor,
+}: {
+  minutesDescriptor: SettingDescriptor
+  keepDescriptor: SettingDescriptor
+}) {
   const minutes = useWorkspaceStore((s) => s.appSettings.terminalIdleSuspendMinutes)
   const setMinutes = useWorkspaceStore((s) => s.setTerminalIdleSuspendMinutes)
-  return <CommittedNumberField descriptor={descriptor} value={minutes} onCommit={setMinutes} />
-}
-
-function KeepRecentAliveField({ descriptor }: { descriptor: SettingDescriptor }) {
   const count = useWorkspaceStore((s) => s.appSettings.terminalKeepRecentAlive)
   const setCount = useWorkspaceStore((s) => s.setTerminalKeepRecentAlive)
-  return <CommittedNumberField descriptor={descriptor} value={count} onCommit={setCount} />
+  return (
+    <SettingsRow label={minutesDescriptor.label} htmlFor={minutesDescriptor.id}>
+      <CommittedNumberInput descriptor={minutesDescriptor} value={minutes} onCommit={setMinutes} />
+      <span className="text-body text-[color:var(--text-muted)]">
+        {appCopy.settings.settingsRegistry.minutesExceptThe}
+      </span>
+      <CommittedNumberInput descriptor={keepDescriptor} value={count} onCommit={setCount} labelled />
+      <span className="text-body text-[color:var(--text-muted)]">{appCopy.settings.settingsRegistry.mostRecent}</span>
+    </SettingsRow>
+  )
 }
 
 // The Agents page header: the name on the left, the freshness fact and the two
@@ -1644,8 +1660,9 @@ export default function SettingsPanel({
           <SettingsPageHeader title={appCopy.settings.settingsPanel.advanced} />
           {/* What most people never change (owner, 2026-12-13). */}
           <SettingCard>
-            {idleSuspendDescriptor ? <IdleSuspendField descriptor={idleSuspendDescriptor} /> : null}
-            {keepRecentAliveDescriptor ? <KeepRecentAliveField descriptor={keepRecentAliveDescriptor} /> : null}
+            {idleSuspendDescriptor && keepRecentAliveDescriptor ? (
+              <TerminalMemoryRow minutesDescriptor={idleSuspendDescriptor} keepDescriptor={keepRecentAliveDescriptor} />
+            ) : null}
             {/* One switch for every machine: main compares each machine's
                 installed CLIs against the registry, and this turns all of it
                 off. */}
