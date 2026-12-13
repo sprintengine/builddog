@@ -394,7 +394,7 @@
     },
     {
       "name": "extension.dev.load",
-      "sha256": "1e2036ed39042d80f5c42de9a3538186f30b199e7cc94c70a2d2f6bf70017432"
+      "sha256": "cddf16b79f7198078665813d764e55503222b91a7449cac5ade2f0632be1fb12"
     },
     {
       "name": "extension.dev.unload",
@@ -406,7 +406,7 @@
     },
     {
       "name": "extension.dev.events",
-      "sha256": "0bf0d70aaa460da7edbd8d3fd81aa114c8d0c94c8836239bc660f7923ed83c8c"
+      "sha256": "933ce813c6f3160006b26a9c8a9e3a6c5cac50d34da776affbbfcbcdcb560934"
     },
     {
       "name": "extension.dev.request",
@@ -876,7 +876,7 @@
     },
     {
       "name": "extension.dev.load",
-      "sha256": "1e2036ed39042d80f5c42de9a3538186f30b199e7cc94c70a2d2f6bf70017432"
+      "sha256": "cddf16b79f7198078665813d764e55503222b91a7449cac5ade2f0632be1fb12"
     },
     {
       "name": "extension.dev.unload",
@@ -888,7 +888,7 @@
     },
     {
       "name": "extension.dev.events",
-      "sha256": "0bf0d70aaa460da7edbd8d3fd81aa114c8d0c94c8836239bc660f7923ed83c8c"
+      "sha256": "933ce813c6f3160006b26a9c8a9e3a6c5cac50d34da776affbbfcbcdcb560934"
     },
     {
       "name": "extension.dev.request",
