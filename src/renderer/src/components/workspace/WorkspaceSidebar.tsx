@@ -3318,7 +3318,9 @@ function WorkspaceSidebar({
                         as="span"
                         text={conversation.title}
                         marquee
-                        className={`min-w-0 flex-1 ${working || needsAttention || unseenDone ? 'font-semibold' : ''} ${
+                        // From its own width, as a local row's title: a
+                        // project name beside it gives way first.
+                        className={`min-w-0 flex-auto ${working || needsAttention || unseenDone ? 'font-semibold' : ''} ${
                           conversation.lastKnown ? 'text-[color:var(--text-muted)]' : ''
                         }`}
                       />
