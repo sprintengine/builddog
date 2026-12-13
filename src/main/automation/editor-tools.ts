@@ -172,9 +172,6 @@ const WORKSPACE_SCHEMA = {
   description: "Only for a connection that is not an agent's own; a BuildDog agent is bound to its workspace.",
 } as const
 
-const OPEN_DESCRIPTION =
-  "Open files in the person's editor, scrolled to and briefly highlighting the lines you mean. Use it instead of pasting paths into your reply whenever you want them to look at specific code — the 3 files that matter out of 40, the function you changed, a patch you wrote outside the repo for them to copy. It shows in this chat's editor on every device that has the chat open, now or when they open it, so say so and do not retry."
-
 const OPEN_SCHEMA = {
   type: 'object',
   properties: {
@@ -190,9 +187,6 @@ const OPEN_SCHEMA = {
   required: ['files'],
   additionalProperties: false,
 } as const
-
-const OPEN_DIFF_DESCRIPTION =
-  "Open the diff viewer on your own changes (by default only the files you edited — your changelist), optionally narrowed to `paths` and landing on `focus` at a line range. Use it when the person should review what you changed rather than read a file. `changes` picks the view: uncommitted (default), staged, unstaged, branch (everything the branch adds over its base) or commit (with `commit`). `paths` shows just those files with a way to show the rest. It shows in this chat's editor on every device that has the chat open, now or when they open it, so say so and do not retry."
 
 const OPEN_DIFF_SCHEMA = {
   type: 'object',
@@ -720,14 +714,16 @@ export function createEditorShowTools(deps: EditorShowToolsDeps): McpToolRegistr
     {
       name: 'editor.open',
       mutates: true,
-      description: OPEN_DESCRIPTION,
+      description:
+        "Open files in the person's editor, scrolled to and briefly highlighting the lines you mean. Use it instead of pasting paths into your reply whenever you want them to look at specific code — the 3 files that matter out of 40, the function you changed, a patch you wrote outside the repo for them to copy. It shows in this chat's editor on every device that has the chat open, now or when they open it, so say so and do not retry.",
       inputSchema: OPEN_SCHEMA,
       handler: open,
     },
     {
       name: 'editor.open_diff',
       mutates: true,
-      description: OPEN_DIFF_DESCRIPTION,
+      description:
+        "Open the diff viewer on your own changes (by default only the files you edited — your changelist), optionally narrowed to `paths` and landing on `focus` at a line range. Use it when the person should review what you changed rather than read a file. `changes` picks the view: uncommitted (default), staged, unstaged, branch (everything the branch adds over its base) or commit (with `commit`). `paths` shows just those files with a way to show the rest. It shows in this chat's editor on every device that has the chat open, now or when they open it, so say so and do not retry.",
       inputSchema: OPEN_DIFF_SCHEMA,
       handler: openDiff,
     },
