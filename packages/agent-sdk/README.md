@@ -214,19 +214,21 @@ await game.withdraw()
   your process when it is over. A tool's deadline is 60 s unless it names one
   (1 s to 600 s). `STUDIO_TOOL_LIMITS` has them all.
 - **Reconnects.** What you offered is offered again on every new connection.
-  A call BuildDog sends again after a drop (the same id, `call.redelivered`)
+  A call that is running when the connection drops is answered at once: the
+  agent is told that the app went away and that the action may or may not
+  have finished. BuildDog does not send it again. An older BuildDog may send
+  it again after a reconnect (the same id, `call.redelivered`), and then it
   joins the handler still running or is answered from the reply already
-  given, so a handler runs once per call. A process that restarted is a new
-  process to BuildDog: a call its predecessor was running is not sent to it.
+  given, so a handler runs once per call.
 - **Names.** A toolset name is bound to your pairing the first time you offer
   it; another app is refused it (`name_taken`), and BuildDog's own families
   (`browser`, `canvas`, `workspace`, …) are refused (`reserved_name`).
   Revoking the pairing releases the name and forgets every approval for it.
 
-`client.tools.catalog()` lists the toolsets this client may see, and
-`client.tools.focus({ focused, workspaceIds })` tells BuildDog which workspaces
-a client with a screen shows, so a call goes to the one in front of the person.
-See `examples/offer-tools.mjs`.
+`client.tools.catalog()` lists the toolsets this client may see. When more
+than one process offers the same toolset, a call goes to the one that offered
+it most recently. `client.tools.focus()` is still answered, and BuildDog no
+longer reads it. See `examples/offer-tools.mjs`.
 
 ## In process
 

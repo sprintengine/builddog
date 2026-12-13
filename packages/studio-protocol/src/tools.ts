@@ -138,8 +138,6 @@ export const STUDIO_TOOL_LIMITS = {
   maxTimeoutMs: 600_000,
   /** Studio waits this much past a tool's deadline for the round trip. */
   timeoutSlackMs: 5_000,
-  /** How long a client that dropped keeps its offers, its calls and its place, waiting for it to come back. */
-  reconnectGraceMs: 20_000,
 } as const
 
 // ── Shapes ──────────────────────────────────────────────────────────────────
@@ -195,7 +193,7 @@ export type StudioToolsetProvider = {
   clientName: string
   kind: StudioClientKind
   instanceId: string
-  /** False while the client is away within its reconnect grace. */
+  /** Whether the client is connected. A client that drops leaves the list at once, so a BuildDog that waits for none always says true. */
   connected: boolean
 }
 

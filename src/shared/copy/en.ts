@@ -15486,16 +15486,11 @@ export const en = {
         thisConnectionDoesNotOffer: (toolset: unknown) => `This connection does not offer "${toolset}".`,
         noAppGivesAgentsTools: (toolset: unknown) => `No app gives agents "${toolset}" tools.`,
         buildDogCouldNotRecordThat: 'BuildDog could not record that.',
-        openBuildDogOnADesktopToUse: (toolset: string, title: string) =>
-          `Open BuildDog on a desktop and connect it to this machine to use ${toolset === 'browser' ? 'the browser' : toolset === 'canvas' ? 'the canvas' : title}.`,
-        isNowIn: (toolset: string, title: string, clientName: string) =>
-          toolset === 'browser'
-            ? `The browser is now in ${clientName}. Tab ids from before no longer apply.`
-            : `${toolset === 'canvas' ? 'The canvas' : title.replace(/^./, (first) => first.toUpperCase())} is now in ${clientName}. What it handed out before may no longer apply.`,
+        noDesktopIsConnected: (toolset: string, title: string) =>
+          `No BuildDog desktop is connected to this machine, and ${toolset === 'browser' ? 'the browser' : toolset === 'canvas' ? 'the canvas' : title} needs one.`,
         disconnectedWhileRunning: (clientName: unknown, wireName: unknown) =>
           `${clientName} disconnected while running ${wireName}.`,
         itMayOrMayNot: (why: unknown) => `${why} It may or may not have finished; check before retrying.`,
-        cameBackWithout: (clientName: unknown, wireName: unknown) => `${clientName} came back without ${wireName}.`,
         buildDogServesToolsItself: (name: unknown) => `BuildDog serves "${name}" tools itself.`,
         buildDogServesAToolAgents: (clash: unknown) => `BuildDog serves a tool agents may see as "${clash}" itself.`,
         isReservedForBuildDogsOwn: (name: unknown) => `"${name}" is reserved for BuildDog's own tools.`,
@@ -15505,7 +15500,6 @@ export const en = {
           `Apps may give agents at most ${appToolsPerServer} tools in all.`,
         anotherAppAlreadyGivesAgents: (name: unknown) => `Another app already gives agents "${name}" tools.`,
         buildDogCouldNotRecordThat2: 'BuildDog could not record that toolset.',
-        noLongerOffers: (clientName: unknown, wireName: unknown) => `${clientName} no longer offers ${wireName}.`,
         noLongerOffers2: (title: unknown, wireName: unknown) => `${title} no longer offers ${wireName}.`,
         isNotRunningStartIt: (title: unknown, wireName: unknown) =>
           `${title} is not running. Start it to use ${wireName}.`,
