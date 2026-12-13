@@ -3261,7 +3261,7 @@ function WorkspaceSidebar({
                       now={now}
                       seatOverlay={lineIndex === 0 && seatOnAgentLines ? actions : undefined}
                       disambiguate={lines.length > 1}
-                      rowOwnsStatus={placed.rowOwnsStatus}
+                      rowOwnsStatus={!seatOnAgentLines}
                     />
                   ))}
                 </React.Fragment>
@@ -5455,7 +5455,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
     workspace,
     sessions: peekSessions,
     conversations: conversationSessions,
-    status: peekStatusOf(seatActivity, idleRecencyText),
+    status: peekStatusOf(seatActivity, idleRecencyText, recency?.workingSince ?? null),
     now,
     platform: hostPlatform(),
     pullRequestsByAgent: chatLinePullRequestsByAgent,
@@ -5717,7 +5717,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             seatOverlay={index === 0 && seatOnAgentLines ? rowActionsOverlay : undefined}
             disambiguate={rowLines.lines.length > 1}
             dim={emphasis === 'quiet'}
-            rowOwnsStatus={placed.rowOwnsStatus}
+            rowOwnsStatus={!seatOnAgentLines}
             onOpenDiff={
               lineAgentId
                 ? () =>
@@ -5781,7 +5781,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
                 />
                 {statusSeat}
               </>
-            ) : !placed.rowOwnsStatus ? (
+            ) : seatOnAgentLines ? (
               <ConversationLineSeat
                 session={session}
                 now={now}

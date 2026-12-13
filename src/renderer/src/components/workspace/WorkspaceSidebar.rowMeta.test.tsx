@@ -146,8 +146,8 @@ test('truncation is an ordered give-way: the branch yields, never mark / diff / 
   assert.match(markup, /size-icon-sm shrink-0/, 'the mark never shrinks')
   assert.match(markup, /inline-flex shrink-0/, 'the diff never shrinks')
   assert.match(markup, /ml-auto flex h-5 shrink-0/, 'nor the seat')
-  // At rest the seat is as wide as what it says; on hover the one action takes the time's place.
-  assert.match(markup, /group-hover:min-w-icon-sm/, 'on hover it keeps no more than the action’s width')
+  // The seat is as wide as what it says; on hover the one action is drawn over it.
+  assert.doesNotMatch(markup, /group-hover:min-w-/, 'it does not widen on hover')
   assert.match(markup, /overflow-hidden/, 'the line clips rather than spilling past the gutter')
 })
 
@@ -251,7 +251,7 @@ test('each scope claims exactly what its checkout supports, in FILES', () => {
   assert.doesNotMatch(linesOnly, /[+−](202|122)\b/, 'and never the lines in its place')
 })
 
-test('the seat is the line’s own: working mark + how long, or how long idle', () => {
+test('the seat is the line’s own: the working mark, or how long idle', () => {
   // The working clock is the window's own, ticking without the row: `now` is
   // the idle seat's. Frozen, so a slow run cannot read a fifth second.
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -259,7 +259,7 @@ test('the seat is the line’s own: working mark + how long, or how long idle', 
   try {
     const working = view({ working: true, workingSince: NOW - 4_000 })
     assert.match(working, /aria-label="Agent working"/)
-    assert.match(working, /sr-only">Working for 4s/)
+    assert.doesNotMatch(working, /4s|Working for/, 'the dots alone: how long is in the closed tooltip')
   } finally {
     vi.useRealTimers()
   }
@@ -288,27 +288,11 @@ test('the row’s revealed actions ride the first line’s seat, whose content s
   assert.doesNotMatch(view({ idleSince: NOW - 60_000 }), /group-hover:opacity-0/, 'a later line keeps its seat')
 })
 
-test('a working seat shows the dots alone, with how long in words a screen reader says', () => {
-  // The window's clock, frozen, so a slow run cannot read a fifth second.
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(NOW)
-  try {
-    workingSeat(NOW)
-  } finally {
-    vi.useRealTimers()
-  }
+test('a working seat shows the dots alone, and runs no clock while nobody reads the time', () => {
+  const markup = renderToStaticMarkup(<WorkingSeatMark label="Agent working" since={NOW - 4_000} />)
+  assert.match(markup, /Agent working/, 'the mark says working, in words a screen reader reads')
+  assert.doesNotMatch(markup, /4s|Working for/, 'the time is only in the tooltip, which is closed')
 })
-
-function workingSeat(now: number): void {
-  const seconds = renderToStaticMarkup(<WorkingSeatMark label="Agent working" since={now - 4_000} />)
-  assert.match(seconds, /sr-only">Working for 4s/, 'the time is said, and in seconds for the first minute')
-  const visible = seconds.replace(/<span class="sr-only">.*?<\/span>/gu, '')
-  assert.doesNotMatch(visible, /4s/, 'and not drawn: the dots alone say the agent is at work')
-  const minutes = renderToStaticMarkup(<WorkingSeatMark label="Agent working" since={now - 5 * 60_000} />)
-  assert.match(minutes, /Working for 5m/, "past a minute it joins the sidebar's usual scale")
-  // A turn without a start time is the dots and nothing else.
-  assert.doesNotMatch(renderToStaticMarkup(<WorkingSeatMark label="Agent working" since={null} />), /Working for/)
-}
 
 test('the attention flash is one-shot: nothing on first paint, and never on the way out', () => {
   // The first render never pulses — a row that is ALREADY waiting when the

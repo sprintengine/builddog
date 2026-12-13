@@ -6,10 +6,10 @@ import { ComposerPlusGlyph } from '../ui/ComposerGlyphs'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import {
   CHAT_ROW_MAX_LINES,
-  CHAT_ROW_PIECES,
   CHAT_ROW_PRESET_ORDER,
   CHAT_ROW_PRESETS,
   chatRowPresetOf,
+  chatRowSpares,
   type ChatRowPiece,
   type ChatRowPreset,
 } from '../workspace/sidebar/chatRowLayout'
@@ -53,8 +53,7 @@ export function ChatRowBuilder() {
   const [dropLine, setDropLine] = useState<number | null>(null)
   // Three places to drop a chip, whatever the layout holds now.
   const slots = Array.from({ length: CHAT_ROW_MAX_LINES }, (_, index) => layout.lines[index] ?? [])
-  const used = new Set(slots.flat())
-  const spares = CHAT_ROW_PIECES.filter((piece) => !used.has(piece))
+  const spares = chatRowSpares(layout)
 
   const place = (piece: ChatRowPiece, line: number, at?: number) => {
     const next = slots.map((pieces) => pieces.filter((other) => other !== piece))

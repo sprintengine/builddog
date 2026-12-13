@@ -489,27 +489,22 @@ export const WAKE_ALARM_GLYPH = (
  * were already saying they were busy, and it moved the title's ellipsis as it
  * grew. The time comes back when the turn stops, as the idle time.
  *
- * How long it has run is still there, for whoever asks: in the tooltip, and
- * in words a screen reader says. The tooltip's clock runs only while it is
- * open. The words tick on the window's shared clocks, as the visible number
- * did, so this adds no timer.
+ * How long it has run is in the tooltip, whose clock runs only while it is
+ * open; on a row with a card, which opens no tooltip, the card says it
+ * (`peekStatusOf`). The mark's own label says "working" to a screen reader,
+ * so nothing on the row ticks while the time is not being read.
  */
 export function WorkingSeatMark({ label, since }: { label: string; since: number | null }) {
   if (since === null) return <WorkingMark label={label} />
   return (
-    <>
-      <Tooltip content={<WorkingFor since={since} />} placement="bottom" wrapperClassName="flex shrink-0 items-center">
-        <WorkingMark label={label} />
-      </Tooltip>
-      <span className="sr-only">
-        <WorkingFor since={since} />
-      </span>
-    </>
+    <Tooltip content={<WorkingFor since={since} />} placement="bottom" wrapperClassName="flex shrink-0 items-center">
+      <WorkingMark label={label} />
+    </Tooltip>
   )
 }
 
 /** "Working for 12m", advancing in seconds for the turn's first minute and on the sidebar's coarse scale after. */
-export function WorkingFor({ since }: { since: number }) {
+function WorkingFor({ since }: { since: number }) {
   // Seconds for the turn's first minute, the sidebar's coarse scale after.
   // Both beats are the window's shared clocks, so every working row ticks on
   // one timer, and it stops while the window cannot be seen.

@@ -222,16 +222,13 @@ export type PlacedRowPieces = {
   statusLine: number
   agentsDrawn: boolean
   /**
-   * The row says its status once, so the agents' lines say none of their own.
-   * True in the flat stream, and in the tree whenever the title is not the
-   * first line.
-   */
-  rowOwnsStatus: boolean
-  /**
    * In the tree, a row whose first line is its title, holding the status,
    * gives its seat to the first of the agents' lines when it has any. That is
    * where the tree has carried it since 2026-09-04, so the title takes the
-   * whole of its line (owner ruling).
+   * whole of its line (owner ruling). Only then does each agent's line say its
+   * own status. Anywhere else the row says its status once, where the layout
+   * put it, or not at all when the person took it out, and the agents' lines
+   * say none.
    */
   seatMayRideAgentLines: boolean
 }
@@ -245,14 +242,24 @@ export function placeRowPieces(lines: readonly ChatRowPiece[][], flat: boolean):
   const at = titlePieces.indexOf('title')
   const statusLine = lines.findIndex((line) => line.includes('status'))
   const agentsDrawn = lines.some((line) => line[0] === 'agents')
-  const rowOwnsStatus = flat || titleLine > 0
   return {
     titleLine,
     beforeTitle: titlePieces.slice(0, Math.max(0, at)),
     afterTitle: titlePieces.slice(at + 1).filter((piece) => piece !== 'status'),
     statusLine,
     agentsDrawn,
-    rowOwnsStatus,
-    seatMayRideAgentLines: !rowOwnsStatus && agentsDrawn && statusLine === titleLine,
+    seatMayRideAgentLines: !flat && titleLine === 0 && agentsDrawn && statusLine === 0,
   }
+}
+
+/**
+ * The pieces the builder offers to add: the ones the layout leaves out. The
+ * agents' lines are not offered while three lines are in use, because adding
+ * them there would have to merge two of the person's lines to make room.
+ */
+export function chatRowSpares(layout: ChatRowLayout): ChatRowPiece[] {
+  const used = new Set(layout.lines.flat())
+  return CHAT_ROW_PIECES.filter(
+    (piece) => !used.has(piece) && (piece !== 'agents' || layout.lines.length < CHAT_ROW_MAX_LINES),
+  )
 }

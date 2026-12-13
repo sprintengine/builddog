@@ -4,6 +4,7 @@ import {
   CHAT_ROW_PRESETS,
   chatRowLayoutFromLegacy,
   chatRowPresetOf,
+  chatRowSpares,
   normalizeChatRowLayout,
   placeRowPieces,
   resolveChatRowLayout,
@@ -99,14 +100,25 @@ test('in the flat stream the project line stays, and a chat here wears no machin
 
 test('the seat rides the first agent line only in the tree, and only with the status on the title', () => {
   const tree = placeRowPieces(rowLinesFor(CHAT_ROW_PRESETS.twoLines, { tree: true, machine: false }), false)
-  expect(tree).toMatchObject({ titleLine: 0, statusLine: 0, rowOwnsStatus: false, seatMayRideAgentLines: true })
+  expect(tree).toMatchObject({ titleLine: 0, statusLine: 0, seatMayRideAgentLines: true })
 
   const flat = placeRowPieces(rowLinesFor(CHAT_ROW_PRESETS.twoLines, { tree: false, machine: false }), true)
-  expect(flat).toMatchObject({ titleLine: 1, statusLine: 0, rowOwnsStatus: true, seatMayRideAgentLines: false })
+  expect(flat).toMatchObject({ titleLine: 1, statusLine: 0, seatMayRideAgentLines: false })
 
-  const noStatus = placeRowPieces([['title'], ['agents']], false)
-  expect(noStatus).toMatchObject({ statusLine: -1, seatMayRideAgentLines: false })
+  // In the tree, a row whose status is taken out, or moved to a line of its
+  // own, does not hand its seat to the agents' lines, so they say no status.
+  expect(placeRowPieces([['title'], ['agents']], false)).toMatchObject({ statusLine: -1, seatMayRideAgentLines: false })
+  expect(placeRowPieces([['title'], ['status'], ['agents']], false)).toMatchObject({
+    statusLine: 1,
+    seatMayRideAgentLines: false,
+  })
 
   const oneLine = placeRowPieces([['icon', 'project', 'title', 'status']], true)
   expect(oneLine).toMatchObject({ beforeTitle: ['icon', 'project'], afterTitle: [], agentsDrawn: false })
+})
+
+test('the builder offers the agents only while a line is free for them', () => {
+  expect(chatRowSpares({ lines: [['title'], ['icon'], ['project']] })).not.toContain('agents')
+  expect(chatRowSpares({ lines: [['title'], ['icon', 'project']] })).toContain('agents')
+  expect(chatRowSpares(CHAT_ROW_PRESETS.twoLines)).toEqual([])
 })
