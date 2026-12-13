@@ -224,15 +224,16 @@ export type TailnetDeviceStore = {
    */
   nodeOf(deviceId: string): TailnetPeerIdentity | null
   /**
-   * Revoke a device, and every device that it introduced here (`origin.introducer`):
-   * a pairing that a revoked machine made here goes with it.
+   * Revoke a device. Only that device goes: a device that it introduced here
+   * (`origin.introducer`) stays.
    */
   revokeDevice(deviceId: string): boolean
   /**
    * Revoke every device bound to the tailnet node `stableNodeId` that was paired
-   * before `before` (ms since the epoch), with the devices that each introduced:
-   * what a revoke record in the shared list does on each machine. A device paired
-   * later, such as the same phone paired again, is kept. Answers the ids revoked.
+   * before `before` (ms since the epoch): what a revoke record in the shared list
+   * does on each machine. A device paired later, such as the same phone paired
+   * again, is kept, and so is a device that a revoked one introduced. Answers the
+   * ids revoked.
    */
   revokeNode(stableNodeId: string, before: number): string[]
   /**
@@ -388,12 +389,9 @@ export function createTailnetDeviceStore(options: {
     void table.save(devices.map((device) => ({ id: device.id, body: JSON.stringify(device) })))
   }
 
-  /** Revoke these devices and every device that one of them introduced, and tell the listeners each id. */
+  /** Revoke these devices, and tell the listeners each id. */
   function revokeAll(ids: readonly string[]): string[] {
     const gone = new Set(ids.filter((id) => devices.some((device) => device.id === id)))
-    // An introduced device cannot introduce, so one step reaches every one.
-    for (const device of devices)
-      if (device.origin.introducer && gone.has(device.origin.introducer)) gone.add(device.id)
     if (gone.size === 0) return []
     devices = devices.filter((device) => !gone.has(device.id))
     persist()

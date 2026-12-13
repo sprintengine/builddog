@@ -406,9 +406,9 @@ the same capability, 2026-12-13), and reads where each revoke has reached with
 `places.revokes` (`{}` → `{ revokes }`). Both are the owner's own. A revoke
 record names the tailnet node that the device is bound to, because a device
 has a different pairing on each machine. A machine that writes or first hears
-one revokes every device bound to that node that was paired before the record,
-and every device that one of those introduced. A device paired later, such as
-the same phone paired again, is kept. A pairing that is not bound to a node
+one revokes every device bound to that node that was paired before the record.
+A device paired later, such as the same phone paired again, is kept, and so is
+a device that a revoked one introduced. A pairing that is not bound to a node
 yet cannot be matched, and goes only where the owner revokes it. A forget
 record names the place's environment id. A machine that writes or first hears
 one drops its own pairing with the place, made before the record, and the

@@ -184,9 +184,9 @@ export function createStudioRpc(
             mesh: () => gateway.mesh(),
           }),
           // What a record does here. A revoke revokes the devices bound to the
-          // node that were paired before it, with what each introduced. A
-          // forget drops this machine's pairing with the place, made before it,
-          // and the shell's own saved route to it.
+          // node that were paired before it, and nothing else. A forget drops
+          // this machine's pairing with the place, made before it, and the
+          // shell's own saved route to it.
           act: (record) => {
             if (record.kind === 'revoke') {
               gateway.revokeTailnetNode(record.id, record.at)

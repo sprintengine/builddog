@@ -69,7 +69,7 @@ test('an introduced device keeps the device that introduced it across a restart'
   assert.equal(restarted.nodeOf(other.device.id), null)
 })
 
-test('revoking a machine revokes the devices that it introduced', () => {
+test('revoking a machine keeps the devices that it introduced', () => {
   const store = createTailnetDeviceStore({ database: testDatabaseAt(scratch()) })
   const desk = store.mintDevice({ ...mint, name: 'desk', origin: { kind: 'reverse', by: 'desk' } } as never)
   const introduced = store.mintDevice({
@@ -82,10 +82,10 @@ test('revoking a machine revokes the devices that it introduced', () => {
   const revoked: string[] = []
   store.onDeviceRevoked((id) => revoked.push(id))
   assert.equal(store.revokeDevice(desk.device.id), true)
-  assert.deepEqual(revoked.sort(), [desk.device.id, introduced.device.id].sort())
+  assert.deepEqual(revoked, [desk.device.id])
   assert.deepEqual(
     store.listDevices().map((device) => device.id),
-    [kept.device.id],
+    [introduced.device.id, kept.device.id],
   )
 })
 
